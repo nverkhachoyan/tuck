@@ -1,41 +1,26 @@
-import {
-	useCallback,
-	useEffect,
-	useLayoutEffect,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { useEffect, useRef } from "react";
 import {
 	Platform,
-	Pressable,
 	StyleSheet,
 	Text,
 	View,
 	type ViewInstance,
 } from "react-native";
-import { type NativeGesture, ScrollView } from "react-native-gesture-handler";
 import Animated, {
 	Easing,
 	FadeInRight,
 	FadeOutRight,
-	useSharedValue,
 } from "react-native-reanimated";
 import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
-import { IconButton } from "@/ui/controls/IconButton";
 import { Surface } from "@/ui/controls/Surface";
 import { BottomSheet, PanelHeader } from "@/ui/overlays/BottomSheet";
 import { colors, radii, typography } from "@/ui/theme";
 import type { EditorDocument, LayerGroup } from "../../document/document";
 import type { Layer } from "../../layers/layer";
 import type { EditorStoreActions } from "../../store/editorSlice";
-import {
-	LayerRow,
-	type LayerRowActions,
-	ROW_HEIGHT,
-	StaticLayerRow,
-} from "./LayerRow";
-import { layerListEntries } from "./layerListEntries";
+import { FlatLayerList } from "./FlatLayerList";
+import { GroupedLayerList } from "./GroupedLayerList";
+import { type LayerRowActions, ROW_HEIGHT } from "./LayerRow";
 
 const SIDEBAR_WIDTH = 340;
 const SIDEBAR_MARGIN = 12;
@@ -167,160 +152,29 @@ function LayerList({
 	onSetHidden,
 	onSetLocked,
 	onDelete,
+	background,
+	onSetBackground,
 	...props
 }: LayerListProps & { compact: boolean }) {
 	const rowActions = { onSelect, onMove, onSetHidden, onSetLocked, onDelete };
+	const contentContainerStyle = [styles.column, styles.content];
+	const footer = <BackgroundRow value={background} onPick={onSetBackground} />;
 	return props.groups.length > 0 ? (
-		<GroupedLayerList {...props} rowActions={rowActions} />
+		<GroupedLayerList
+			{...props}
+			rowActions={rowActions}
+			contentContainerStyle={contentContainerStyle}
+			footer={footer}
+		/>
 	) : (
-		<FlatLayerList {...props} rowActions={rowActions} />
-	);
-}
-
-// A list's props, with the rows' actions gathered for each row to take.
-type ListBodyProps = Omit<LayerListProps, keyof LayerRowActions> & {
-	compact: boolean;
-	rowActions: LayerRowActions;
-};
-
-function FlatLayerList({
-	layers,
-	background,
-	selectedLayerIds,
-	onSetBackground,
-	compact,
-	rowActions,
-}: ListBodyProps) {
-	const selectedIds = useMemo(
-		() => new Set(selectedLayerIds),
-		[selectedLayerIds],
-	);
-	const rows = useMemo(() => layers.slice().reverse(), [layers]);
-	const order = useSharedValue(rows.map((layer) => layer.id));
-	const dragId = useSharedValue<string | null>(null);
-	const [scrollGesture, setScrollGesture] = useState<NativeGesture | null>(
-		null,
-	);
-	// The scroll view reports its gesture from an effect. On web that object
-	// is new every render, and storing each one re-renders forever. The
-	// handler tag stays put for the life of the scroll view.
-	const scrollTag = useRef<number | null>(null);
-	const takeScrollGesture = useCallback((gesture: NativeGesture) => {
-		if (scrollTag.current === gesture.handlerTag) return;
-		scrollTag.current = gesture.handlerTag;
-		setScrollGesture(gesture);
-	}, []);
-
-	useLayoutEffect(() => {
-		order.value = rows.map((layer) => layer.id);
-	}, [order, rows]);
-
-	return (
-		<ScrollView
-			onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER={takeScrollGesture}
-			contentContainerStyle={[styles.column, styles.content]}
-		>
-			<View style={{ height: rows.length * ROW_HEIGHT }}>
-				{rows.map((layer, slot) => (
-					<LayerRow
-						key={layer.id}
-						layer={layer}
-						slot={slot}
-						count={rows.length}
-						order={order}
-						dragId={dragId}
-						scrollGesture={scrollGesture}
-						selected={selectedIds.has(layer.id)}
-						compact={compact}
-						{...rowActions}
-					/>
-				))}
-			</View>
-			{rows.length === 0 && (
-				<Text style={styles.empty}>
-					Text, drawings, photos, and stickers you add appear here.
-				</Text>
-			)}
-			<BackgroundRow value={background} onPick={onSetBackground} />
-		</ScrollView>
-	);
-}
-
-function GroupedLayerList({
-	layers,
-	groups,
-	background,
-	selectedLayerIds,
-	onSetBackground,
-	compact,
-	rowActions,
-	onSetGroupHidden,
-	onSetGroupLocked,
-	onDeleteGroup,
-}: ListBodyProps) {
-	const selectedIds = useMemo(
-		() => new Set(selectedLayerIds),
-		[selectedLayerIds],
-	);
-	const [expanded, setExpanded] = useState<ReadonlySet<string>>(
-		() => new Set(),
-	);
-	const entries = useMemo(
-		() => layerListEntries(layers, groups),
-		[layers, groups],
-	);
-	return (
-		<ScrollView contentContainerStyle={[styles.column, styles.content]}>
-			{entries.map((entry) => {
-				if (entry.type === "layer") {
-					const { layer } = entry;
-					return (
-						<StaticLayerRow
-							key={layer.id}
-							layer={layer}
-							selected={selectedIds.has(layer.id)}
-							compact={compact}
-							{...rowActions}
-						/>
-					);
-				}
-				const { group, layers: children } = entry;
-				const isExpanded = expanded.has(group.id);
-				return (
-					<View key={group.id}>
-						<GroupRow
-							group={group}
-							layers={children}
-							expanded={isExpanded}
-							compact={compact}
-							onToggle={() =>
-								setExpanded((current) => {
-									const next = new Set(current);
-									if (next.has(group.id)) next.delete(group.id);
-									else next.add(group.id);
-									return next;
-								})
-							}
-							onSetHidden={onSetGroupHidden}
-							onSetLocked={onSetGroupLocked}
-							onDelete={onDeleteGroup}
-						/>
-						{isExpanded &&
-							children.map((child) => (
-								<View key={child.id} style={styles.groupChild}>
-									<StaticLayerRow
-										layer={child}
-										selected={selectedIds.has(child.id)}
-										compact={compact}
-										{...rowActions}
-									/>
-								</View>
-							))}
-					</View>
-				);
-			})}
-			<BackgroundRow value={background} onPick={onSetBackground} />
-		</ScrollView>
+		<FlatLayerList
+			layers={props.layers}
+			selectedLayerIds={props.selectedLayerIds}
+			compact={props.compact}
+			rowActions={rowActions}
+			contentContainerStyle={contentContainerStyle}
+			footer={footer}
+		/>
 	);
 }
 
@@ -336,61 +190,6 @@ function BackgroundRow({
 		<View style={styles.row}>
 			<Text style={styles.label}>Background</Text>
 			<BackgroundPicker value={value} onPick={onPick} />
-		</View>
-	);
-}
-
-function GroupRow({
-	group,
-	layers,
-	expanded,
-	compact,
-	onToggle,
-	onSetHidden,
-	onSetLocked,
-	onDelete,
-}: {
-	group: LayerGroup;
-	layers: Layer[];
-	expanded: boolean;
-	compact: boolean;
-	onToggle: () => void;
-	onSetHidden: (id: string, hidden: boolean) => void;
-	onSetLocked: (id: string, locked: boolean) => void;
-	onDelete: (id: string) => void;
-}) {
-	const hidden = layers.every((layer) => layer.hidden);
-	const locked = layers.every((layer) => layer.locked);
-	return (
-		<View style={[styles.groupRow, hidden && styles.dimmed]}>
-			<Pressable
-				style={styles.groupMain}
-				onPress={onToggle}
-				accessibilityRole="button"
-				accessibilityLabel={`${expanded ? "Collapse" : "Expand"} ${group.name}`}
-			>
-				<Text style={styles.disclosure}>{expanded ? "⌄" : "›"}</Text>
-				<Text style={styles.groupLabel} numberOfLines={1}>
-					{group.name} · {layers.length}
-				</Text>
-			</Pressable>
-			<View style={[styles.groupActions, compact && styles.compactActions]}>
-				<IconButton
-					icon={hidden ? "eye-off-outline" : "eye-outline"}
-					label={hidden ? `Show ${group.name}` : `Hide ${group.name}`}
-					onPress={() => onSetHidden(group.id, !hidden)}
-				/>
-				<IconButton
-					icon={locked ? "lock-closed-outline" : "lock-open-outline"}
-					label={locked ? `Unlock ${group.name}` : `Lock ${group.name}`}
-					onPress={() => onSetLocked(group.id, !locked)}
-				/>
-				<IconButton
-					icon="trash-outline"
-					label={`Delete ${group.name}`}
-					onPress={() => onDelete(group.id)}
-				/>
-			</View>
 		</View>
 	);
 }
@@ -503,30 +302,4 @@ const styles = StyleSheet.create({
 		flex: 1,
 		color: colors.textPrimary,
 	},
-	// One line stays centered in the row. Wrapped lines use a normal line
-	// height and grow the box, so they sit above Background.
-	empty: {
-		...typography.label,
-		minHeight: ROW_HEIGHT,
-		lineHeight: 18,
-		paddingVertical: (ROW_HEIGHT - 18) / 2,
-		paddingHorizontal: 20,
-		color: colors.textSecondary,
-	},
-	groupRow: {
-		height: ROW_HEIGHT,
-		flexDirection: "row",
-		alignItems: "center",
-		marginHorizontal: 8,
-		paddingLeft: 12,
-		borderRadius: radii.medium,
-		backgroundColor: colors.surfaceHover,
-	},
-	groupMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
-	disclosure: { ...typography.title, color: colors.textSecondary },
-	groupLabel: { ...typography.bodyStrong, flex: 1, color: colors.textPrimary },
-	groupActions: { flexDirection: "row", gap: 22, paddingLeft: 12 },
-	compactActions: { gap: 14 },
-	groupChild: { marginLeft: 16 },
-	dimmed: { opacity: 0.4 },
 });

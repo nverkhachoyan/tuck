@@ -6,7 +6,7 @@ import { useStore } from "../store";
 import type { ToolControllers } from "../tools/defineTool";
 import { escapeCancels, type ToolId, type ToolSpecs } from "../tools/toolSpec";
 import { layerActionsFor, modeChrome, toolbarEntries } from "./editorChrome";
-import { layerKindName } from "./layersPanel/LayerRow";
+import { layerKindName } from "./layersPanel/LayerThumbnail";
 
 /**
  * The dock's panel, and its title, Cancel, and Done (`modeActions`), chosen
