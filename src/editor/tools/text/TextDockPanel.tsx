@@ -1,21 +1,11 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { clampHue, useHsvColor } from "@/ui/color/ColorPicker";
-import { ColorSliderBar } from "@/ui/color/ColorSliderBar";
-import {
-	gradientBackground,
-	HUE_GRADIENT,
-	toneGradient,
-} from "@/ui/color/gradient";
-import { hsvToHex, hsvToTone, toneToHsv } from "@/ui/color/hsv";
 import { Chip } from "@/ui/controls/Chip";
 import { FadeRow, MeasuredItem } from "@/ui/controls/FadeRow";
 import { Highlight } from "@/ui/controls/Highlight";
-import { IconButton } from "@/ui/controls/IconButton";
 import { interaction } from "@/ui/interaction";
-import { colors, radii, typography, webTransition } from "@/ui/theme";
+import { colors, typography, webTransition } from "@/ui/theme";
 import {
 	type TextAlign,
 	type TextFont,
@@ -24,11 +14,9 @@ import {
 	textFonts,
 } from "../../layers/text/text";
 import { TEXT_FONTS } from "../../render/fonts";
-import { ColorChip } from "../../shell/ColorOptions";
 import { ColorSwatches, customSwatch } from "../../shell/ColorSwatches";
-import { BarChip, BarGroup, BarSections } from "../../shell/ContextBar";
-import { OptionSegments } from "../../shell/OptionSegments";
-import { useColorTarget, useEditorContext } from "../editorContext";
+import { useEditorContext } from "../editorContext";
+import { InlineTextColorPicker } from "./InlineTextColorPicker";
 import { NEXT_ALIGN, type TextColorKey } from "./textSettings";
 import type { TextController } from "./useTextTool";
 
@@ -40,7 +28,7 @@ const TAB_HEIGHT = 30;
 // Inside the panel's rounded corners.
 const PADDING = 16;
 
-const FONT_LABELS: Record<TextFont, string> = {
+export const FONT_LABELS: Record<TextFont, string> = {
 	classic: "Classic",
 	modern: "Modern",
 	serif: "Serif",
@@ -58,12 +46,6 @@ const TABS: { tab: Tab; label: string }[] = [
 	{ tab: "background", label: "Box" },
 ];
 
-const ALIGNS: { align: TextAlign; label: string; icon: AlignIcon }[] = [
-	{ align: "left", label: "Align left", icon: "format-align-left" },
-	{ align: "center", label: "Align center", icon: "format-align-center" },
-	{ align: "right", label: "Align right", icon: "format-align-right" },
-];
-
 type AlignIcon =
 	| "format-align-left"
 	| "format-align-center"
@@ -73,18 +55,6 @@ const ALIGN_ICONS: Record<TextAlign, AlignIcon> = {
 	left: "format-align-left",
 	center: "format-align-center",
 	right: "format-align-right",
-};
-
-const COLOR_NAMES: Record<TextColorKey, string> = {
-	color: "Text color",
-	outlineColor: "Outline",
-	backgroundColor: "Box",
-};
-
-const COLOR_TITLES: Record<TextColorKey, string> = {
-	color: "Color",
-	outlineColor: "Outline",
-	backgroundColor: "Box",
 };
 
 /** Text's dock panel: the style of the text being typed or selected. */
@@ -101,145 +71,6 @@ export function TextDock({ controller: text }: { controller: TextController }) {
 				onClosePicker={text.closePicker}
 			/>
 		)
-	);
-}
-
-/**
- * Text's options in the wide header, which put the caret back in the
- * hidden input as a chip closes while text is typed.
- */
-export function TextToolBar({
-	controller: text,
-}: {
-	controller: TextController;
-}) {
-	const { styledText, edit, inputRef } = text;
-	return (
-		styledText && (
-			<TextBar
-				layer={styledText}
-				onChange={text.style}
-				restoreFocus={edit ? () => inputRef.current?.focus() : undefined}
-			/>
-		)
-	);
-}
-
-const HUE_STEP = 10;
-const TONE_STEP = 0.05;
-
-/**
- * In-place color picker inside the 100pt dock when a custom swatch is tapped.
- * Keeps the virtual keyboard open while typing text by avoiding overlays.
- */
-function InlineTextColorPicker({
-	layer,
-	colorKey,
-	onChange,
-	onPreview,
-	onClose,
-}: {
-	layer: TextLayer;
-	colorKey: TextColorKey;
-	onChange: (patch: TextLayerEdit) => void;
-	onPreview?: (patch: TextLayerEdit) => void;
-	onClose: () => void;
-}) {
-	const value = layer[colorKey] ?? layer.color;
-	const { onPickCustom, onEyedropper } = useColorTarget((color) =>
-		onChange({ [colorKey]: color }),
-	);
-	const { hsv, latest, change, end, nudge } = useHsvColor(
-		value,
-		onPreview && ((color) => onPreview({ [colorKey]: color })),
-		onPickCustom,
-	);
-
-	const pureHex = hsvToHex({ hue: hsv.hue, saturation: 1, value: 1 });
-	const currentHex = hsvToHex(hsv);
-	const tone = hsvToTone(hsv);
-
-	const changeHue = (fraction: number) =>
-		change({ ...latest.current, hue: clampHue(fraction * 360) });
-	const changeTone = (fraction: number) =>
-		change(toneToHsv(latest.current.hue, fraction));
-	const stepHue = (step: 1 | -1) =>
-		nudge({
-			...latest.current,
-			hue: clampHue(latest.current.hue + step * HUE_STEP),
-		});
-	const stepTone = (step: 1 | -1) =>
-		nudge(
-			toneToHsv(
-				latest.current.hue,
-				hsvToTone(latest.current) + step * TONE_STEP,
-			),
-		);
-
-	return (
-		<View style={styles.inlinePickerContainer}>
-			<View style={styles.inlinePickerHeader}>
-				<Pressable
-					accessibilityRole="button"
-					accessibilityLabel="Back to text style tabs"
-					onPress={onClose}
-					style={(state) => {
-						const { pressed, hovered } = interaction(state);
-						return [
-							styles.inlineHeaderBack,
-							webTransition,
-							hovered && styles.tabHovered,
-							pressed && styles.tabPressed,
-						];
-					}}
-				>
-					<Ionicons name="chevron-back" size={18} color={colors.textPrimary} />
-					<Text style={styles.inlineHeaderBackText}>Back</Text>
-				</Pressable>
-				<Text style={styles.inlineHeaderTitle}>{COLOR_NAMES[colorKey]}</Text>
-				<View style={styles.inlineHeaderRight}>
-					{onEyedropper && (
-						<IconButton
-							icon="eyedrop-outline"
-							label="Pick a color from canvas"
-							onPress={() => {
-								onClose();
-								onEyedropper();
-							}}
-						/>
-					)}
-					<View style={styles.inlineHexBadge}>
-						<Text style={styles.inlineHexText}>{currentHex}</Text>
-					</View>
-				</View>
-			</View>
-			<View style={styles.inlineSliders}>
-				<ColorSliderBar
-					value={hsv.hue / 360}
-					thumbColor={pureHex}
-					background={styles.hues}
-					onMove={changeHue}
-					onEnd={end}
-					accessibilityLabel="Hue"
-					accessibilityValue={{ min: 0, max: 360, now: Math.round(hsv.hue) }}
-					onStep={stepHue}
-				/>
-				<ColorSliderBar
-					value={tone}
-					thumbColor={currentHex}
-					background={toneGradient(pureHex)}
-					onMove={changeTone}
-					onEnd={end}
-					accessibilityLabel="Tone"
-					accessibilityValue={{
-						min: 0,
-						max: 100,
-						now: Math.round(tone * 100),
-					}}
-					onStep={stepTone}
-				/>
-			</View>
-		</View>
 	);
 }
 
@@ -330,105 +161,6 @@ function TextStylePanel({
 				/>
 			</View>
 		</View>
-	);
-}
-
-/**
- * A text layer's style in the wide editor's header: alignment, then the
- * font, then Color, Outline, and Box. Alignment stays icons. The phone keeps
- * the tabs. `restoreFocus` puts the caret back in the hidden input when a
- * chip closes, and only while text is being typed.
- */
-function TextBar({
-	layer,
-	onChange,
-	restoreFocus,
-}: {
-	layer: TextLayer;
-	onChange: (patch: TextLayerEdit) => void;
-	restoreFocus?: () => void;
-}) {
-	const { customColor, setCustomColor, startEyedropper } = useEditorContext();
-	const chip = (key: TextColorKey, noneLabel?: string) => (
-		<ColorChip
-			key={key}
-			label={COLOR_NAMES[key]}
-			title={COLOR_TITLES[key]}
-			value={layer[key]}
-			customColor={customColor}
-			noneLabel={noneLabel}
-			onPick={(color) => {
-				if (key === "color" && !color) return;
-				onChange({ [key]: color });
-			}}
-			onPickCustom={(color) => {
-				onChange({ [key]: color });
-				setCustomColor(color);
-			}}
-			onEyedropper={() =>
-				startEyedropper((color) => onChange({ [key]: color }))
-			}
-			restoreFocus={restoreFocus}
-		/>
-	);
-	return (
-		<BarSections>
-			<BarGroup>
-				<OptionSegments
-					label="Alignment"
-					iconsOnly
-					options={ALIGNS.map(({ label, icon }) => ({ title: label, icon }))}
-					selected={ALIGNS.findIndex((choice) => choice.align === layer.align)}
-					onSelect={(index) => {
-						const align = ALIGNS[index]?.align;
-						if (align && align !== layer.align) onChange({ align });
-					}}
-				/>
-			</BarGroup>
-			<BarGroup>
-				<FontChip
-					font={layer.font}
-					onPick={(font) => onChange({ font })}
-					restoreFocus={restoreFocus}
-				/>
-			</BarGroup>
-			<BarGroup>
-				{chip("color")}
-				{chip("outlineColor", "No outline")}
-				{chip("backgroundColor", "No background")}
-			</BarGroup>
-		</BarSections>
-	);
-}
-
-/** The font in use, opening the previews. */
-function FontChip({
-	font,
-	onPick,
-	restoreFocus,
-}: {
-	font: TextFont;
-	onPick: (font: TextFont) => void;
-	restoreFocus?: () => void;
-}) {
-	return (
-		<BarChip
-			label={FONT_LABELS[font]}
-			icon="format-font"
-			text={FONT_LABELS[font]}
-			textStyle={{ fontFamily: TEXT_FONTS[font].family }}
-			restoreFocus={restoreFocus}
-		>
-			{(close) => (
-				<FontPicker
-					value={font}
-					onPick={(picked) => {
-						onPick(picked);
-						close();
-					}}
-				/>
-			)}
-		</BarChip>
 	);
 }
 
@@ -538,7 +270,7 @@ function Tab({
 }
 
 /** Each font's name, drawn in that font. */
-function FontPicker({
+export function FontPicker({
 	value,
 	onPick,
 }: {
@@ -657,52 +389,4 @@ const styles = StyleSheet.create({
 	fontLabelSelected: {
 		color: colors.onHighlight,
 	},
-	inlinePickerContainer: {
-		flex: 1,
-		justifyContent: "center",
-		paddingHorizontal: PADDING,
-		gap: 6,
-	},
-	inlinePickerHeader: {
-		height: 30,
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "space-between",
-	},
-	inlineHeaderBack: {
-		flexDirection: "row",
-		alignItems: "center",
-		height: 30,
-		paddingRight: 6,
-		borderRadius: radii.small,
-		gap: 2,
-	},
-	inlineHeaderBackText: {
-		...typography.labelStrong,
-		color: colors.textPrimary,
-	},
-	inlineHeaderTitle: {
-		...typography.labelStrong,
-		color: colors.textSecondary,
-	},
-	inlineHeaderRight: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 8,
-	},
-	inlineHexBadge: {
-		paddingHorizontal: 6,
-		paddingVertical: 2,
-		borderRadius: radii.small,
-		backgroundColor: colors.surfaceHover,
-	},
-	inlineHexText: {
-		...typography.caption,
-		color: colors.textPrimary,
-		fontVariant: ["tabular-nums"],
-	},
-	inlineSliders: {
-		gap: 6,
-	},
-	hues: gradientBackground(HUE_GRADIENT),
 });
