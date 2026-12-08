@@ -93,7 +93,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 
 ### Tooling
 
-- Type-checks run TypeScript 7, but the root keeps `typescript` on 6, because TypeScript 7's package has no JavaScript API and Expo's CLI imports one. The root's `typecheck` runs `typescript7`, an alias for 7; `docs/interactive` and `packages/skia-text-input` depend on 7 as `typescript`. Bump all three, and the version pinned for Zed's tsgo extension in `.zed/settings.json`, together. Drop the alias once Expo works with 7.
+- Type-checks run TypeScript 7, but the root keeps `typescript` on 6, because TypeScript 7's package has no JavaScript API and Expo's CLI imports one. The root's `typecheck` runs `typescript7` (an alias for 7) and then each workspace package's `typecheck`; `docs/interactive` and `packages/skia-text-input` depend on 7 as `typescript`. Bump all three, and the version pinned for Zed's tsgo extension in `.zed/settings.json`, together. Drop the alias once Expo works with 7.
 - Projects in the simulators, the emulator, and the local web app are test data: edit them freely while checking a change, and don't restore or report them.
 
 ## Conventions
@@ -105,7 +105,8 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 - Take colors from `colors` in `ui/theme.ts`, never literals that assume one palette (day or night is picked at launch and never switches while running). Draw over the photo in `colors.selection`; fade to a palette color with `fadeTo`.
 - Take text sizes and weights from `typography`, corners from `radii`, and gaps from `space`; a one-off gap off the scale may stay literal. Literal font sizes only for Anton display text, font previews, and the text editor's 16px hidden input. Circles keep half their size as a radius.
 - Name component files in PascalCase, other modules in camelCase. Prefer growing an existing file over adding a single-use one. Split out a component once it keeps state or effects of its own that the rest of the file doesn't read, and a module once its tests would need a separate setup.
-- A doc comment longer than a short paragraph is a sentence on what it is, then a short list, one line per behavior or parameter.
+- Default to no comment; prefer clearer names and smaller functions. Keep a comment only when the code can't be understood without it — a non-obvious invariant, security or correctness constraint, external bug workaround, or justified lint/type suppression — condensed to 1–2 lines. Delete narration, section banners, milestone tags, obvious parameter docs, and verbose docblocks on internal code.
+- No compatibility shims or internal re-export barrels: update call sites directly to the defining module. Only `@/editor`, `@/editor/openDocument`, and `@/editor/core` are kept as domain entrypoints.
 - Name the editor document `document`, not `doc`. The DOM lib's global `document` means a missing parameter still type-checks.
 - Tests live in `__tests__/` beside what they test, in a file named for the source file it tests, start with `/// <reference types="node" />` (TypeScript 6 no longer includes `@types` packages by default), and import with an explicit `.ts` extension (Node's type stripping needs it). A tested module imports its dependencies by relative `.ts` path and nothing React-based (store slices import only types from `zustand`; tests use `createStore` from `zustand/vanilla`).
 - A tool's hook (`useController`) takes what it works on through `ToolEnv`, the store, or a shared preference; its views read the frame around them (`wide`, the tray, the insets) from `tools/editorContext.ts`. The hook runs in `Editor`'s body, above the `EditorContext` provider, so it can't read the context.
@@ -127,7 +128,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 
 ## Code Checks
 
-- After code changes, run `pnpm check` (formatting and lint; `pnpm format` fixes), `pnpm typecheck`, and `pnpm test` when touching the editor's document or layer files, store slices, or other pure modules (it covers `modules/` too). Run `pnpm build:web` after changing `.web` files, the entry files, or imports TypeScript doesn't check (assets, untyped imports): Metro catches an import that won't resolve. CI runs all four.
+- After code changes, run `pnpm check` (formatting and lint; `pnpm format` fixes), `pnpm typecheck` (covers the root and workspace packages), and `pnpm test` when touching the editor's document or layer files, store slices, or other pure modules (covers `modules/` and workspace packages too). Run `pnpm build:web` after changing `.web` files, the entry files, or imports TypeScript doesn't check (assets, untyped imports): Metro catches an import that won't resolve. CI runs all four.
 
 ## Dev Servers and Ports
 
