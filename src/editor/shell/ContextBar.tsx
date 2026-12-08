@@ -39,8 +39,8 @@ export function ContextBar({
 }: {
 	title: string;
 	after?: ReactNode;
-	// Prevents mousedown default on web so pressing the bar keeps the caret in
-	// the typing tool's hidden input.
+	// While text is typed, a press in the bar must leave the caret in the hidden
+	// input.
 	keepFocus?: boolean;
 	children: ReactNode;
 } & ModeActionProps) {
@@ -76,6 +76,7 @@ export function ContextBar({
 
 export type BarIcon = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
+// Each option is measured, so the bar's edge fade can stop between them.
 export function BarGroup({ children }: { children: ReactNode }) {
 	return <FadeGroup style={styles.group}>{children}</FadeGroup>;
 }
@@ -109,6 +110,7 @@ export function BarButton({
 	shortcut?: string;
 	busy?: boolean;
 	disabled?: boolean;
+	// Makes it a switch, whose icon shows whether it's on.
 	checked?: boolean;
 	iconOnly?: boolean;
 	onPress: () => void;
@@ -159,8 +161,8 @@ export function BarButton({
 	);
 }
 
-// Opens choices in a modal popover; `children` may take `close` to dismiss it
-// immediately after a selection so the next press reaches the canvas.
+// `label` is for screen readers, `text` is drawn. The popover is modal, so a
+// choice that's complete once made calls `close`, freeing the canvas's next press.
 export function BarChip({
 	label,
 	icon,

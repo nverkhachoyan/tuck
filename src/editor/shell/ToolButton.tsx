@@ -37,13 +37,13 @@ const fitOneLine = {
 	minimumFontScale: 0.8,
 } as const;
 
-// Vertical rail buttons place tooltips to the right rather than below.
+// In a column, tooltips go beside the tools rather than over the next one down.
 const InRail = createContext(false);
 
 type ToolIconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-// `selected` highlights the button; `marked` marks the rail's open tool with a
-// bold label and selected accessibility state without the highlight fill.
+// Only one thing is ever highlighted, by `selected`. `marked` (the rail's open
+// tool) and `open` (a button whose tray is open) show by a bold label alone.
 export function ToolButton({
 	label,
 	icon,
@@ -63,6 +63,7 @@ export function ToolButton({
 }: {
 	label: string;
 	icon: ToolIconName;
+	// Drawn in place of `icon`.
 	glyph?: ReactNode;
 	shortcut?: string;
 	tone?: "default" | "danger";
@@ -288,7 +289,7 @@ const styles = StyleSheet.create({
 		paddingTop: compactControls ? space.xxs : space.xs,
 		paddingBottom: compactControls ? space.xs : space.sm,
 	},
-	// Uses `flexGrow` instead of `flex` so the content can overflow and scroll.
+	// `flex` would hold the row to the panel's width, so it would never scroll.
 	row: {
 		flexGrow: 1,
 		justifyContent: "center",

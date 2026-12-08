@@ -5,7 +5,7 @@ import { colors, radii } from "@/ui/theme";
 
 const TRAY_MAX_WIDTH = 520;
 
-// Reports the open tray's height (or 0 when closed) so the canvas fits above it.
+// Told the open tray's height, or 0 once it closes, so the canvas fits above it.
 export const TrayHeight = createContext<(height: number) => void>(() => {});
 
 export function Tray({
@@ -20,6 +20,7 @@ export function Tray({
 	rightInset?: number;
 	dismissLabel?: string;
 	onDismiss?: () => void;
+	// False lets the press reach the canvas, whose tool closes the tray afterward.
 	dismissOnOutsidePress?: boolean;
 	children: ReactNode;
 }) {

@@ -53,7 +53,7 @@ function IconThumbnail({ icon }: { icon: IconName }) {
 	);
 }
 
-// Renders a mark's ink offscreen, falling back to the draw icon until ready.
+// Shows the draw icon until the ink is drawn, or if it can't be.
 function MarkThumbnail({ layer }: { layer: DrawingLayer }) {
 	const [picture, setPicture] = useState<string | null>(null);
 	useEffect(() => {

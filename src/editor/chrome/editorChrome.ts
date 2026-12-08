@@ -39,6 +39,7 @@ type ChromeDone = "tool" | "deselect";
 
 type ChromeActions = {
 	title: string;
+	// Absent when there's nothing to take back.
 	cancel?: "tool";
 	done?: ChromeDone;
 	doneLabel?: string;
@@ -48,14 +49,17 @@ type ChromeActions = {
 type ModeChrome = {
 	panel: DockPanel;
 	actions: ChromeActions | null;
+	// In the wide header's context bar, in place of the project's title.
 	inBar: boolean;
 };
 
 export type ModeChromeInput = {
 	specs: ToolSpecs;
 	tool: ToolId | null;
+	// Edits the selected layer in place, so its panel shows with no tool open.
 	stylingTool: ToolId | null;
 	layerName: string | null;
+	// Null leaves Done out; undefined keeps its usual label.
 	toolDoneLabel?: string | null;
 	toolDoneVariant?: "primary" | "secondary";
 	wide: boolean;

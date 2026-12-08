@@ -4,9 +4,8 @@ import type { EditorDocument } from "./document/document";
 import { useStore } from "./store";
 import type { NoticeAction } from "./tools/defineTool";
 
-// Long enough to read it and reach Undo, short enough not to linger. A
-// note with a second action (Refine) stays up longer: deciding on it takes
-// more than reaching for Undo.
+// A note with a second action (Refine) stays up longer: deciding on it takes more
+// than reaching for Undo.
 const SHOWN_MS = 5000;
 const ACTION_SHOWN_MS = 20000;
 
@@ -17,15 +16,8 @@ type Notice = {
 	action?: NoticeAction;
 };
 
-/**
- * Deleting a layer or a group of layers, and what a tool notifies (Find's
- * redaction), say so, with Undo, and the tool's own `action` if it gives one.
- * The note goes once anything else changes the document or drops the deletion's
- * undo step (as finishing a tool does when a mark was drawn and deleted in one
- * run), since Undo would then take back another change instead, after a few
- * seconds, or once its action is pressed. A note with a second action (Refine)
- * stays up longer, since deciding on it takes more than reaching for Undo.
- */
+// The note goes once anything else changes the document or drops its undo step,
+// since Undo would then take back another change instead.
 export function useEditNotice(document: EditorDocument) {
 	const {
 		undo,
@@ -67,7 +59,6 @@ export function useEditNotice(document: EditorDocument) {
 
 	return {
 		message: notice?.message ?? null,
-		// Sends the note away without taking anything back.
 		dismiss: () => setNotice(null),
 		action: notice?.action && {
 			label: notice.action.label,
@@ -97,13 +88,11 @@ export function useEditNotice(document: EditorDocument) {
 			if (!group) return;
 			deleted(`${group.name} deleted`, () => deleteLayerGroup(id));
 		},
-		// Shows `message`, once a tool has changed the document.
+		// Call it once the tool has changed the document.
 		notify: (message: string, action?: NoticeAction) =>
 			setNotice({ message, after: useStore.getState().document, action }),
-		// A change made just before a tool opened (Find's redaction, as Redact
-		// opens) sits before the new session's start, where Undo doesn't
-		// reach. The session has no changes of its own while the note shows,
-		// so it's closed for the Undo and opened again.
+		// A change made just before a tool opened sits before its session, where
+		// Undo can't reach, so the unchanged session closes for it and reopens.
 		undo: () => {
 			const { toolSession, document: current } = useStore.getState();
 			if (toolSession && toolSession.document === current) {

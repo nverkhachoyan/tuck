@@ -9,8 +9,7 @@ import {
 } from "./redactLook";
 
 const KEY = "redactLook";
-// Legacy key from builds that stored the redaction look inside Redact's
-// settings.
+// Where earlier builds kept the look, inside Redact's settings.
 const EARLIER_KEY = "redactSettings";
 
 const parseSavedLook = (saved: unknown) =>
@@ -18,8 +17,8 @@ const parseSavedLook = (saved: unknown) =>
 
 export function useRedactLook() {
 	const [look, setLook] = usePreference(KEY, parseSavedLook);
-	// Migrate a legacy look into `KEY` before Redact rewrites `EARLIER_KEY`
-	// without it.
+	// Saves an earlier build's look under `KEY` before Redact rewrites
+	// `EARLIER_KEY` without it.
 	useEffect(() => {
 		if (readPreference(KEY) === undefined) writePreference(KEY, look);
 	}, [look]);

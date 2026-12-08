@@ -11,8 +11,6 @@ import { OptionSegments } from "./OptionSegments";
 import type { RedactLook } from "./redactLook";
 import { ToolChoices, ToolOption } from "./ToolOptions";
 
-// The redaction effects, in the order the bars and Redact's tray list them:
-// each one's name and the bar's icon for it.
 export const EFFECTS = [
 	{ title: "Solid", effect: "solid", icon: "format-color-fill" },
 	{ title: "Blur", effect: "blur", icon: "blur" },
@@ -32,11 +30,7 @@ type RedactLookProps<T extends RedactLook> = {
 	onEyedropper: () => void;
 };
 
-/**
- * The effect's controls, one each, so a bar group can measure them apart:
- * a chip for Solid, Blur, or Pixelate, then the color when the effect is
- * solid. The chip's popover holds the effect's strength, never the color.
- */
+// Separate elements rather than a component, so a bar group can measure each.
 export function redactLookItems<T extends RedactLook>({
 	settings,
 	customColor,
@@ -107,10 +101,6 @@ export function redactLookItems<T extends RedactLook>({
 	];
 }
 
-/**
- * How the redaction looks, as rows of a tray (see `ToolOptions`): the
- * effect, then the color for Solid or the strength for Blur and Pixelate.
- */
 export function RedactLookOptions<T extends RedactLook>({
 	settings,
 	customColor,
@@ -162,10 +152,6 @@ export function RedactLookOptions<T extends RedactLook>({
 	);
 }
 
-/**
- * Blur's or pixelation's strengths, ringed when chosen, in Redact's tray and
- * in the effect chip's popover. `nowrap` keeps them on one line.
- */
 export function StrengthChoices({
 	effect,
 	strength,
@@ -197,7 +183,6 @@ export function StrengthChoices({
 	);
 }
 
-/** A dot whose halo spreads further the stronger the blur. */
 function StrengthDot({ strength }: { strength: number }) {
 	const size = 14 + strength * 7;
 	return (
@@ -212,7 +197,6 @@ function StrengthDot({ strength }: { strength: number }) {
 	);
 }
 
-/** Four pixels, larger the larger the pixelation's. */
 function PixelSquare({ strength }: { strength: number }) {
 	const size = 14 + strength * 6;
 	return (
@@ -225,10 +209,6 @@ function PixelSquare({ strength }: { strength: number }) {
 	);
 }
 
-/**
- * A solid effect's color as a tile, or blur's or pixelation's mark, drawn in
- * `color`.
- */
 export function EffectGlyph({
 	settings,
 	effect,
@@ -252,7 +232,6 @@ export function EffectGlyph({
 	);
 }
 
-/** An effect icon and its visible name, compact enough to leave the tray room. */
 function EffectChoice({
 	label,
 	selected,

@@ -69,11 +69,8 @@ import { useEditorToolbox } from "./useEditorToolbox";
 
 const parseCustomColor = (saved: unknown) => (isHexColor(saved) ? saved : null);
 
-/**
- * Draws the store's document, which can differ from `document` while a tool
- * previews changes. `tools` is read once at mount because each tool's hook
- * runs on every render.
- */
+// Draws the store's document, which differs from `document` while a tool
+// previews. `tools` can't change while mounted: each one's hook runs every render.
 export function Editor({
 	document: opened,
 	host,
@@ -125,6 +122,8 @@ export function Editor({
 	);
 	const { mode, eyedropper } = modeState;
 	const tool = mode.type === "tool" ? mode.tool : null;
+	// A tool that keeps a draft until Done takes the keys: Export would leave the
+	// draft out, and a layer edit would change the document under it.
 	const draftOpen = takesKeys(mode, specs);
 	const layersOpen = modeState.sheet === "layers";
 
@@ -207,6 +206,7 @@ export function Editor({
 	});
 	const { wide, layersBeside, dockInset, inspector, inspectorPinned } = layout;
 	const toolOptionsOpen = openTray(mode) !== null;
+	// The last color picked from a picker, shared by every custom swatch.
 	const [customColor, setCustomColor] = usePreference(
 		"customColor",
 		parseCustomColor,
@@ -237,8 +237,8 @@ export function Editor({
 		host.leave();
 	};
 
-	// Drawn by the open tool and kept selected so Delete removes it without
-	// putting the tool down.
+	// What the open tool drew stays selected, so Delete takes it without putting
+	// the tool down.
 	const drawnSelected =
 		canvasInput.input.type === "tool" &&
 		restyles(canvasInput.input.tool, selectedLayer);
@@ -376,6 +376,7 @@ export function Editor({
 				}
 			: null;
 
+	// In the header on a wide window, or else floating by the selection.
 	const selectionActions = selectedLayers.length > 0 &&
 		canvasInput.input.type === "select" && (
 			<LayerSelectionBar
@@ -413,6 +414,7 @@ export function Editor({
 						}
 					>
 						<HeaderActions
+							// A tall window's inspector already shows the layers.
 							layers={
 								!inspectorPinned && (!tool || layersBeside)
 									? {

@@ -37,7 +37,7 @@ export function SizeChoices({
 	);
 }
 
-// Display diameters in points for the five size presets, not true stroke widths.
+// The dots' diameters in points, which show the sizes' order, not their widths.
 export const SIZE_DOTS = [4, 7, 11, 16, 22];
 
 export function SizeChip({

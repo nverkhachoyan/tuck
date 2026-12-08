@@ -19,8 +19,8 @@ import { colors, typography } from "@/ui/theme";
 import type { Layer } from "../../layers/layer";
 import { LayerRow, type LayerRowActions, ROW_HEIGHT } from "./LayerRow";
 
-// Rows sit at absolute positions driven by `order` on the UI thread, so
-// dragging slides sibling rows without React re-rendering until drop.
+// Rows sit at absolute positions taken from `order` on the UI thread, so a drag
+// slides them without React rendering until it ends.
 export function FlatLayerList({
 	layers,
 	selectedLayerIds,
@@ -46,9 +46,8 @@ export function FlatLayerList({
 	const [scrollGesture, setScrollGesture] = useState<NativeGesture | null>(
 		null,
 	);
-	// The scroll view reports its gesture from an effect. On web that object
-	// is new every render, and storing each one re-renders forever. The
-	// handler tag stays put for the life of the scroll view.
+	// On web the gesture object is new every render, and storing each one
+	// re-renders forever. Its handler tag lasts as long as the scroll view.
 	const scrollTag = useRef<number | null>(null);
 	const takeScrollGesture = useCallback((gesture: NativeGesture) => {
 		if (scrollTag.current === gesture.handlerTag) return;

@@ -4,8 +4,8 @@ import type { DrawingLayer, PenTip } from "../../layers/drawing/drawing.ts";
 import type { Layer } from "../../layers/layer.ts";
 import { swatchName } from "../../shell/swatches.ts";
 
-// What the panel calls each pen tip's mark. Pen's own buttons name the tips
-// ("Highlighter"), but the panel can't import a tool.
+// Not Pen's own names for its tips ("Highlighter"), since the panel can't import
+// a tool.
 const MARK_KINDS: Record<PenTip | "pen", string> = {
 	pen: "pen",
 	marker: "highlight",
@@ -13,12 +13,8 @@ const MARK_KINDS: Record<PenTip | "pen", string> = {
 	neon: "neon",
 };
 
-/**
- * A mark's name in the layers panel, from its kind and color: "Red pen",
- * "Yellow highlight", or just "Pen" for a color that isn't a swatch.
- * "Drawing" when its pen strokes differ in tip or color, as a drawing saved
- * before marks may, or it has none.
- */
+// "Red pen", or just "Pen" for a color that isn't a swatch. "Drawing" when the
+// strokes differ, as in a drawing saved before marks, or there are none.
 export function markName(layer: DrawingLayer): string {
 	let tip: PenTip | "pen" | null = null;
 	let color: string | null = null;
@@ -41,11 +37,8 @@ export function markName(layer: DrawingLayer): string {
 		: `${kind[0].toUpperCase()}${kind.slice(1)}`;
 }
 
-/**
- * Which of `tiles` to show a mark's picture on: the one its pen colors stand
- * out from most, judged by the faintest of them, so black ink doesn't sit on
- * a dark tile. The first tile when it has no pens or none does better.
- */
+// The tile a mark's pen colors stand out from most, judged by the faintest of
+// them, so black ink doesn't sit on a dark tile.
 export function markTile(
 	layer: DrawingLayer,
 	tiles: readonly string[],
@@ -71,11 +64,8 @@ type LayerListEntry =
 	| { type: "layer"; layer: Layer }
 	| { type: "group"; group: LayerGroup; layers: Layer[] };
 
-/**
- * The layers panel's rows, top first: each layer on its own, or the group
- * it's in, once, where the group's topmost layer is, holding its layers top
- * first. A group lists only the layers the document still has.
- */
+// Rows top first, a group's where its topmost layer is. A group lists only the
+// layers the document still has.
 export function layerListEntries(
 	layers: readonly Layer[],
 	groups: readonly LayerGroup[],

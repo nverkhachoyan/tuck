@@ -1,4 +1,4 @@
-// Plain TypeScript so chrome tests can load tool entries in Node.
+// Plain TypeScript, so the chrome's tests can read the labels.
 
 import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ComponentProps } from "react";
@@ -21,6 +21,7 @@ export type ToolEntry = {
 	id: string;
 	label: string;
 	icon: ToolIcon;
+	// The letter that picks it up; `shortcut` is its line in the shortcuts list.
 	key: string;
 	shortcut: string;
 	needsImage: boolean;
@@ -31,6 +32,7 @@ export type ToolEntry = {
 
 export type ToolStarters = Record<string, () => void>;
 
+// Their keys are in `TOOL_KEYS`.
 export const TOOLS: Record<
 	OwnTool,
 	{ label: string; icon: ToolIcon; shortcut: string }

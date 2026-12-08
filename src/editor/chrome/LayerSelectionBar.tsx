@@ -5,10 +5,7 @@ import { type ArrangeMove, canArrangeLayers } from "../layers/layerEdits";
 import { useStore } from "../store";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";
 
-/**
- * Moving the selected layers in the stack (`arrange`), and whether they can
- * move forward or backward while keeping locked layers fixed.
- */
+// Locked layers keep their places, so the others move around them.
 export function useArrangeSelected(
 	document: EditorDocument,
 	selectedLayers: readonly Layer[],
@@ -22,13 +19,8 @@ export function useArrangeSelected(
 	};
 }
 
-/**
- * The selection bar for the selected `layers`: Edit for a single layer a tool
- * edits in place (`onEdit`), Free resize for a single text or image, Separate
- * for a single unlocked drawing in pieces, and Arrange, Duplicate, and Delete
- * for one or several. `inBar` gives the wide header's group instead of the bar
- * that floats by the selection.
- */
+// `inBar` gives the wide header's group instead of the bar that floats by the
+// selection.
 export function LayerSelectionBar({
 	layers,
 	inBar = false,

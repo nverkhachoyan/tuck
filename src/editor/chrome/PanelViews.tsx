@@ -28,6 +28,8 @@ export type PanelContext = {
 	layerActions: ComponentProps<typeof LayerActionsPanel> | undefined;
 };
 
+// These are called as functions, so they can't use hooks. `modeChrome` picks
+// `"layer"` only with a layer selected, so `layerActions` is there.
 const LAYER_PANEL: {
 	dock: (context: PanelContext) => ReactNode;
 	bar: (context: PanelContext) => ReactNode;

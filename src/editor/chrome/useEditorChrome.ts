@@ -8,19 +8,8 @@ import { escapeCancels, type ToolId, type ToolSpecs } from "../tools/toolSpec";
 import { layerActionsFor, modeChrome, toolbarEntries } from "./editorChrome";
 import { layerKindName } from "./layersPanel/LayerThumbnail";
 
-/**
- * The dock's panel, and its title, Cancel, and Done (`modeActions`), chosen
- * once for both layouts (see `modeChrome`): for the open tool, or the
- * selected layer and the tool styling it (`stylingTool`). On a wide screen
- * the panel sits in the header's context bar (`inBar`).
- *
- * `deleteDrawn` deletes the layer the open tool drew, while it's selected:
- * Delete then joins the mode's actions, so touch has it without the keyboard.
- *
- * Also derives the toolbar entries with variants and busy states, the tool
- * starters mapped to active variants, and the layer actions for the selected
- * layer.
- */
+// `deleteDrawn` deletes the selected layer the open tool drew. Delete then joins
+// the mode's actions, so touch has it without a keyboard.
 export function useEditorChrome({
 	specs,
 	tool,
@@ -121,8 +110,6 @@ export function useEditorChrome({
 	);
 	const isToolAvailable = isAvailableProp ?? defaultIsToolAvailable;
 
-	// Tools entries on the rail and dock, updated with each tool's active
-	// variant and flyout choices.
 	const toolEntries = useMemo(() => {
 		return toolbox.entries.map((entry): ToolEntry => {
 			const openTool = controllers[entry.id];
@@ -164,8 +151,7 @@ export function useEditorChrome({
 		isToolAvailable,
 	]);
 
-	// The buttons that spin: Add photo while a photo is on its way, and the
-	// tools whose work is running (including a variant's tool).
+	// A variant's tool spins its parent's button too.
 	const busy = useMemo(() => {
 		const ids = [...busyTools];
 		if (addBusy) ids.push("photo");
@@ -194,8 +180,6 @@ export function useEditorChrome({
 		[toolEntries, startTool],
 	);
 
-	// What the dock offers for the selected layer: the tools that act on it,
-	// and the buttons tools add for it, each in the toolbar's order.
 	const layerTools =
 		selectedLayer &&
 		layerActionsFor(selectedLayer, specs, toolbox.toolbar, isToolAvailable);

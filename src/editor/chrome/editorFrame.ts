@@ -18,8 +18,8 @@ export function editorFrame(windowWidth: number, windowHeight: number) {
 	};
 }
 
-// Returns the card's left edge beside a fitted photo, or null to keep it along
-// the canvas bottom.
+// The left edge for a tool's card beside a tall photo, which a card along the
+// bottom would shrink, or null when there's no room for it whole.
 export function cardBeside({
 	documentSize,
 	stage,
@@ -28,7 +28,9 @@ export function cardBeside({
 	gap,
 }: {
 	documentSize: Size;
+	// The whole canvas, under the rail and inspector too.
 	stage: Size;
+	// What covers the stage with no card open.
 	inset: { left: number; right: number; bottom: number };
 	cardWidth: number;
 	gap: number;

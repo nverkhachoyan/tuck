@@ -19,14 +19,16 @@ import { type ModeActionProps, modeActionButtons } from "../shell/modeActions";
 const CONTENT_HEIGHT = 100;
 const FOOTER_HEIGHT = 44;
 const DOCK_HEIGHT = CONTENT_HEIGHT + FOOTER_HEIGHT;
+// Wide enough for the text panel's tabs and actions side by side.
 const DOCK_MAX_WIDTH = 520;
 const DOCK_MARGIN = 10;
 const KEYBOARD_GAP = 8;
 export const INSPECTOR_WIDTH = 352;
-// Minimum height of the wide bottom tool card; matches the space reserved by
-// `useEditorLayout`.
+// The least height of a wide window's bottom tool card, sized for the tallest
+// one's contents (Find's results, or Adjust's choices and dial).
 export const CARD_HEIGHT = 172;
-// Width when a tool card stands beside a tall photo (`cardBeside`).
+// A tool card's width beside a tall photo (`cardBeside`): room for Adjust's
+// four chips in a row.
 export const SIDE_CARD_WIDTH = 360;
 export const PANEL_GAP = compactControls ? space.xs : space.sm;
 export const PANEL_RADIUS = compactControls ? radii.medium : radii.large;
@@ -58,8 +60,8 @@ export function Dock({
 	footer?: ReactNode;
 	keyboardOverlap?: number;
 	rightInset?: number;
-	// Prevents mousedown default on web so pressing the dock keeps the caret in
-	// the typing tool's hidden input.
+	// While text is typed, a press in the dock must leave the caret in the
+	// hidden input.
 	keepFocus?: boolean;
 	children: ReactNode;
 }) {
@@ -116,8 +118,8 @@ export function Inspector({ children }: { children: ReactNode }) {
 	);
 }
 
-// Hides the centered title when Done is a primary action phrase so the button
-// has room without truncating.
+// A filled Done ("Redact 5 chosen") takes the title's room, since the
+// highlighted tool already says where you are.
 export function DockFooter({
 	title,
 	...actions
