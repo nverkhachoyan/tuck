@@ -25,14 +25,15 @@ export {
 	releaseObjects,
 } from "./src/objectSelection";
 
-// Android requires Google Play services, and iOS requires version 17 for background.
+// Android needs Google Play services, which some phones don't have, and iOS
+// needs version 17 to find the background.
 export function isAvailable(feature: Feature): boolean {
 	return ImageAnalysisModule.isAvailable(feature);
 }
 
 export async function detectFaces(uri: string): Promise<Rect[]> {
 	const { width, height } = await ImageAnalysisModule.imageSize(uri);
-	// Android ML Kit searches every scale itself, so tiling only slows it down.
+	// ML Kit looks at the image at every scale itself, so tiles only slow it.
 	const tiles =
 		Platform.OS === "android"
 			? [{ x: 0, y: 0, width, height }]
@@ -45,6 +46,8 @@ export function detectText(uri: string): Promise<TextRegion[]> {
 	return ImageAnalysisModule.detectText(uri);
 }
 
+// Finds the subject `at` a point, or every subject in the image without one.
+// It's null if there's none.
 export function subjectMask(
 	uri: string,
 	at?: ImagePoint,

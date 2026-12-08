@@ -9,8 +9,8 @@ import { Wordmark } from "./HomeHeader";
 import { HOME_MAX_WIDTH } from "./ProjectList";
 import type { HomeBusyAction } from "./useHomeProjects";
 
-// Static web export prerenders with no projects, so it always renders the hero.
-// Native defines `window` too, so guard with `Platform.OS`.
+// The web export renders its HTML ahead of time, with no projects to list, so it
+// always shows the hero. `window` is defined on native too.
 export const prerendering =
 	Platform.OS === "web" && typeof window === "undefined";
 

@@ -5,7 +5,8 @@ import { ASSETS, decode, lazyTask } from "./mediaPipe";
 const faceDetector = lazyTask(
 	(vision, fileset): Promise<Vision.FaceDetector> =>
 		vision.FaceDetector.createFromOptions(fileset, {
-			// Use the full-range model so small faces in group photos are detected.
+			// The full-range model finds the small faces in group photos, which
+			// the default, made for selfies, misses.
 			baseOptions: {
 				modelAssetPath: `${ASSETS}/blaze_face_full_range.tflite`,
 			},
@@ -28,7 +29,7 @@ export async function mediaPipeFaces(
 	try {
 		const detector = await faceDetector();
 		return tiles.map((tile) => {
-			// Each tile needs its own canvas because MediaPipe fails on resized ones.
+			// A canvas of its own: MediaPipe fails on one resized between calls.
 			const canvas = new OffscreenCanvas(tile.width, tile.height);
 			const context = canvas.getContext("2d");
 			if (!context) throw new Error("Couldn't draw the image");

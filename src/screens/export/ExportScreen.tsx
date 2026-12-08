@@ -35,7 +35,8 @@ export default function ExportScreen() {
 	const document = useRouteDocument(id);
 	const focused = useIsFocused();
 
-	// Redirect to the editor on a direct link or reload when the project is not open.
+	// Reached from a link or a reload, the project isn't open yet: the editor
+	// opens it. Left behind in the stack for another project, wait instead.
 	if (!document) {
 		return focused ? <Redirect href={editorHref(id)} /> : null;
 	}
@@ -60,8 +61,8 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 		useExportActions(state, format);
 	const ready = state.status === "ready";
 
-	// On web, Escape closes, Enter saves when no control has focus, and Mod+C
-	// copies when no text is selected.
+	// On web, Escape closes, Enter saves unless a control has focus (which
+	// Enter presses), and ⌘/Ctrl+C copies unless text is selected.
 	const onKey = useEffectEvent((event: KeyboardEvent) => {
 		if (event.key === "Escape") {
 			close();
@@ -99,8 +100,8 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 			style={[styles.container, { height: sheet.height }]}
 			onLayout={sheet.measure}
 		>
-			{/* The scrim sits behind the sheet so web clicks on the sheet do not
-			    bubble to it and dismiss export. */}
+			{/* Behind the sheet, not around it: on web, a click on the sheet
+			    would bubble up to it and close the sheet. */}
 			<Pressable
 				style={[StyleSheet.absoluteFill, styles.scrim]}
 				onPress={close}
@@ -201,7 +202,8 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 							<Text style={styles.note}>
 								Exports leave out the photo's location and camera details.
 							</Text>
-							{/* Dismiss straight to home so the finished editing session closes. */}
+							{/* Saved, the edit is finished: straight back to the projects,
+							    which ends the session, rather than through the editor. */}
 							{saved && (
 								<Button
 									label="Back to projects"

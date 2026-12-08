@@ -1,13 +1,16 @@
 import type { Bbox, Worker } from "tesseract.js";
 import type { Rect, TextRegion } from "../ImageAnalysis.types";
 
-// Served from `public/tesseract/` via `scripts/copy-web-assets.mjs`.
+// Copied into public/ by scripts/copy-web-assets.mjs, so nothing is fetched
+// from a CDN.
 const ASSETS = "/tesseract";
 
-// Filter out icon glyphs because Tesseract's confidence cannot distinguish them.
+// Tesseract reads icons as words too, but only real text has a letter or a
+// digit. Its confidence can't tell them apart.
 const TEXT = /[\p{L}\p{N}]/u;
 
-// Split wide gaps so label-and-value rows separate like Vision and ML Kit do.
+// A gap this many times the words' height starts a new line, as in Vision and ML
+// Kit. Tesseract joins a label and the value across from it.
 const MAX_WORD_GAP = 1.5;
 
 let worker: Promise<Worker> | undefined;
@@ -22,11 +25,13 @@ function textWorker(): Promise<Worker> {
 					langPath: ASSETS,
 					workerBlobURL: false,
 				});
-				// Layout analysis finds light text on dark bubbles and separates icons.
+				// Reading the page as one block, the default, skips light text on a
+				// dark bubble. Finding the layout also keeps icons out of lines.
 				await created.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
 				return created;
 			},
 		);
+		// Try again next time, say once the connection is back.
 		starting.catch(() => {
 			if (worker === starting) worker = undefined;
 		});
@@ -35,7 +40,7 @@ function textWorker(): Promise<Worker> {
 	return worker;
 }
 
-// Tesseract applies EXIF orientation before recognizing text.
+// Tesseract applies the image's EXIF orientation before it looks.
 export async function tesseractText(uri: string): Promise<TextRegion[]> {
 	const { data } = await (await textWorker()).recognize(
 		uri,
@@ -49,7 +54,7 @@ export async function tesseractText(uri: string): Promise<TextRegion[]> {
 				const words = line.words
 					.filter((word) => TEXT.test(word.text))
 					.map((word) => rect(word.bbox));
-				// Recompute line bounds from kept words so filtered icons are excluded.
+				// The line's own box would still cover the words left out.
 				for (const run of splitAtGaps(words)) {
 					regions.push({ line: union(run), words: run });
 				}

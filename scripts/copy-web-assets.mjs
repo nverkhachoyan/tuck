@@ -1,4 +1,5 @@
-// Copy WebAssembly binaries and ML models into `public/` to avoid CDN fetches.
+// Copies the WebAssembly and models the web app loads into public/, so the app
+// serves them itself rather than fetching them from CDNs.
 
 import { copyFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -20,7 +21,8 @@ copy(
 	"canvaskit.wasm",
 );
 
-// Copy only LSTM Tesseract cores because the app never uses the legacy engine.
+// Tesseract's worker picks one core by what the browser supports. The app never
+// asks for the legacy engine, so only the LSTM engine's are needed.
 copy(
 	require.resolve("tesseract.js/dist/worker.min.js"),
 	"tesseract/worker.min.js",
@@ -38,7 +40,7 @@ copy(
 	"tesseract/eng.traineddata.gz",
 );
 
-// Copy MediaPipe's script and WASM builds; models are checked into the repo.
+// MediaPipe's FilesetResolver picks the SIMD build where the browser has SIMD.
 const mediaPipeFiles = ["vision_bundle.js"];
 for (const build of ["", "_nosimd"]) {
 	mediaPipeFiles.push(
@@ -49,11 +51,13 @@ for (const build of ["", "_nosimd"]) {
 for (const file of mediaPipeFiles) {
 	copy(require.resolve(`@mediapipe/tasks-vision/${file}`), `mediapipe/${file}`);
 }
+// npm has neither model, so version 1 of each, from Google's MediaPipe models,
+// is kept in the repository.
 for (const model of ["blaze_face_full_range.tflite", "magic_touch.tflite"]) {
 	copy(`modules/image-analysis/models/${model}`, `mediapipe/${model}`);
 }
 
-// Resolve ONNX Runtime files from its main entry because it exports none.
+// The runtime's package exports none of these files.
 const onnxRuntime = dirname(require.resolve("onnxruntime-web"));
 for (const file of [
 	"ort.webgpu.bundle.min.mjs",
@@ -61,6 +65,7 @@ for (const file of [
 ]) {
 	copy(join(onnxRuntime, file), `onnxruntime/${file}`);
 }
+// An ONNX export of MobileSAM, from Acly/MobileSAM on Hugging Face.
 for (const model of [
 	"mobile_sam_image_encoder.onnx",
 	"sam_mask_decoder_multi.onnx",

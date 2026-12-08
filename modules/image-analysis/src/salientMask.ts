@@ -2,19 +2,20 @@ import type { ImageBox } from "./ImageAnalysis.types";
 
 const SALIENT_CONFIDENCE = 0.5;
 
-// Reject stray specks (<0.2%) or full-frame washes (>98%) while keeping small
-// off-center subjects (~1–2% of the frame).
+// A mask smaller than this is a stray speck, and a larger one the whole frame.
+// A real subject in a wide landscape can be only 1–2% of it.
 export const MIN_SALIENT_AREA = 0.002;
 export const MAX_SALIENT_AREA = 0.98;
 
-// Merge boxes that overlap after expanding each by 10% of its longer side so
-// subjects split across thin bridges stay whole.
+// Boxes that overlap once each grows by this share of its longer side merge, so
+// a subject split at a thin bridge (like handlebars) stays whole.
 const BOX_MERGE_GAP = 0.1;
 
-// Cap refined boxes so a fragmented mask cannot trigger many SAM runs.
+// A cap, so a fragmented mask can't start many MobileSAM runs.
 export const MAX_REFINED_BOXES = 4;
 
-// Fall back to U²-Net-p when MobileSAM's refined mask diverges below this IoU.
+// Below this, MobileSAM strayed from the subject U²-Net-p found, whose mask is
+// kept instead.
 export const MIN_REFINEMENT_IOU = 0.7;
 
 type SalientMaskCheck = {
@@ -155,6 +156,8 @@ function boxesNear(a: PixelBox, b: PixelBox): boolean {
 	);
 }
 
+// `refinedPixels` run from 0 to 255, one every `stride` values: 4 reads the red
+// of RGBA.
 export function maskAgreementIoU(
 	salientProbs: ArrayLike<number>,
 	refinedPixels: ArrayLike<number>,

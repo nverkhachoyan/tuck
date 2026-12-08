@@ -1,9 +1,10 @@
 import type { Size } from "../../editor/core.ts";
 
 export const MIN_CANVAS_SIDE = 16;
-// Matches export's side cap so a new canvas is never shrunk on export.
+// Export's limit: a longer side would be shrunk on the way out.
 export const MAX_CANVAS_SIDE = 8192;
-// Matches the photo picker's pixel limit.
+// Matches the photo picker's limit: as large as the editor and export
+// already hold.
 const MAX_CANVAS_PIXELS = 25_000_000;
 
 export const DEFAULT_CUSTOM_SIZE: Size = { width: 1200, height: 800 };
@@ -19,7 +20,7 @@ export type Preset = (typeof PRESETS)[number];
 
 type CanvasSizeCheck =
 	| { size: Size; problem: null }
-	// Empty fields report no problem until the user submits.
+	// The problem is null while a field is empty: nothing to fix yet.
 	| { size: null; problem: string | null };
 
 export function checkCanvasSize(

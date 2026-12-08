@@ -1,15 +1,17 @@
 import type { Size } from "../../editor/core.ts";
 
-// Matches the photo picker's limit so full-size photos are not resampled and
-// expanded canvases stay within mobile memory limits.
+// Matches the photo picker's limit, so a photo exports at full size. A canvas
+// expanded past it can be more than a phone can hold while encoding.
 const MAX_PIXELS = 25_000_000;
 const MAX_SIDE = 8192;
 
-// Offer a smaller preset only when it is meaningfully smaller than full size.
+// Longer sides, each offered at `SMALLER_AT_MOST` of the full size or less: a
+// 1280-wide photo isn't offered 1080.
 const PRESETS = [2048, 1080];
 const SMALLER_AT_MOST = 0.75;
 
 export type ExportSize = Size & {
+	// Of the document's own size.
 	scale: number;
 };
 

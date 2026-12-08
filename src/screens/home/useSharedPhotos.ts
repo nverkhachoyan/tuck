@@ -4,8 +4,8 @@ import { listenForLaunchedPhotos } from "@/photos/sharedPhoto";
 import { useHasOpenSession } from "@/session/useProjectSession";
 import type { HomeStatus } from "./useHomeProjects";
 
-// Wait for the editor's session to end because home is idle for one render
-// before saving starts. Clear `shared` at once; web "Open with" arrives here too.
+// A photo shared from another app arrives as home's `shared` param, and so does
+// one the installed web app is opened with.
 export function useSharedPhotos({
 	focused,
 	status,
@@ -19,7 +19,10 @@ export function useSharedPhotos({
 	const { shared } = useLocalSearchParams<{ shared?: string }>();
 	const sessionOpen = useHasOpenSession();
 	useEffect(() => {
+		// Back from the editor, home is idle for a render before it starts saving,
+		// so this waits for the session to end.
 		if (!shared || !focused || status !== "idle" || sessionOpen) return;
+		// Cleared at once, so it opens only once.
 		router.setParams({ shared: undefined });
 		void openSharedPhoto(shared);
 	}, [shared, focused, status, sessionOpen, router, openSharedPhoto]);

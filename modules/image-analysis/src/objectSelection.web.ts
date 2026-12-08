@@ -157,8 +157,8 @@ export async function objectMasks(
 	};
 }
 
-// Small boxes refine on a crop without encoding the whole image; larger ones
-// reuse or populate the whole-image encoding so Cut → Refine is instant.
+// A small box is read from a crop, without encoding the whole image. A larger
+// one encodes it, so opening Cut → Refine afterward is instant.
 export async function refineBoxMask(
 	uri: string,
 	box: ImageBox,
@@ -235,8 +235,8 @@ async function cropForEncoder(
 	}
 }
 
-// Points return null while encoding, whereas boxes wait because a box's center
-// is a poor stand-in for what it frames.
+// A point takes the image only once it's ready, but a box waits for it, since
+// the subject at a box's center is a poor stand-in for what it boxes.
 async function whenRead(uri: string, prompt: ObjectPrompt) {
 	const reading = prepared?.uri === uri ? prepared : null;
 	if (!reading) return null;

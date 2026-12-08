@@ -27,7 +27,7 @@ export default function CreateScreen() {
 	const { bottom } = useSafeAreaInsets();
 	const spread = useWindowDimensions().width >= SPREAD_MIN_WIDTH;
 	const [creatingKey, setCreatingKey] = useState<string | null>(null);
-	// Guard synchronously so a second tap cannot start another project.
+	// Set at once, so a second tap can't start another project meanwhile.
 	const creating = useRef(false);
 	const busy = creatingKey !== null;
 

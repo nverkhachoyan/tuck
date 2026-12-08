@@ -9,6 +9,7 @@ import {
 import { decode } from "./mediaPipe";
 
 const INPUT_SIDE = 320;
+// The longer side of U²-Net-p's own mask, when MobileSAM's isn't used.
 const MAX_MASK_SIDE = 1024;
 
 type Reply = {
@@ -46,8 +47,8 @@ function ask(message: object, transfer: Transferable[] = []): Promise<Reply> {
 	});
 }
 
-// Locate subjects with U²-Net-p, refine each box with MobileSAM, and fall back
-// to U²-Net-p's mask if refinement fails or disagrees.
+// U²-Net-p finds the subjects, and MobileSAM sharpens their edges. If that fails
+// or disagrees, U²-Net-p's own mask is used.
 export async function salientSubject(uri: string): Promise<SubjectMask | null> {
 	const image = await decode(uri);
 	const scale = Math.min(

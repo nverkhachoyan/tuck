@@ -87,7 +87,7 @@ export function useExportActions(state: RenderState, format: ExportFormat) {
 				await copyImage(image);
 				setCopied(true);
 			},
-			// Replace the browser's generic clipboard refusal message with guidance.
+			// A refused write's own message is the browser's, not ours.
 			Platform.OS === "web"
 				? "Download it instead."
 				: "Save or share it instead.",
@@ -97,14 +97,14 @@ export function useExportActions(state: RenderState, format: ExportFormat) {
 }
 
 export function useSheetFit() {
-	// On iOS the modal frame starts below the window top, leaving a gap under the
-	// sheet unless measured. Wait for that measurement before the entering slide.
+	// On iOS the modal starts below the window's top but is as tall as the stack,
+	// so the height that fits is measured from where the screen starts.
 	const screenSize = useWindowDimensions();
 	const containerRef = useRef<ViewInstance>(null);
 	const [measuredOriginY, setOriginY] = useState<number | null>(null);
 	const originY = measuredOriginY ?? 0;
-	// Shrink the preview in JS instead of letting the sheet compress its content,
-	// which fights the entering slide on web.
+	// On a short window the preview gives way first, down to its least height.
+	// Shrinking the sheet's content instead fought its entering slide on web.
 	const { bottom } = useSafeAreaInsets();
 	const [headerHeight, setHeaderHeight] = useState(0);
 	const [optionsHeight, setOptionsHeight] = useState(0);
@@ -125,6 +125,8 @@ export function useSheetFit() {
 	return {
 		containerRef,
 		height: screenSize.height - originY,
+		// The sheet waits for this: its entering slide settles where the
+		// container's bottom was when it began.
 		measured: measuredOriginY !== null,
 		measure: () =>
 			containerRef.current?.measureInWindow((_x, y) => setOriginY(y)),

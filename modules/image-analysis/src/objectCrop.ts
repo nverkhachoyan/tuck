@@ -1,21 +1,24 @@
 import type { ImageBox, Rect, Size } from "./ImageAnalysis.types";
 
-// These crop constants must stay aligned with `ObjectSelector.kt` on Android
-// and `ObjectSelector.swift` on iOS.
+// These must match `ObjectSelector.kt` and `ObjectSelector.swift`. The first is
+// the side of MobileSAM's square input.
 export const ENCODER_SIDE = 1024;
-// Margin added on every side as a share of the box's longer side.
+// The margin on every side of a box, as a share of its longer side.
 const CROP_PAD = 0.1;
-// Skip crop re-encoding when the padded crop exceeds this share of the photo.
+// A crop is skipped when its longer side is over this share of the photo's.
 const MAX_CROP_SHARE = 0.5;
-// Minimum crop longer side in source pixels to avoid degenerate upscaling.
+// The least a crop's longer side can be, in the photo's pixels.
 const MIN_CROP_PIXELS = 16;
 export const REFINED_MASK_MAX_SIDE = 2048;
 
 export type ObjectCropPlan = {
+	// The whole photo's mask, and the part of it in pixels that the crop covers.
 	output: Size;
 	paste: Rect;
+	// The crop in the photo's own pixels, and the size it's scaled to for SAM.
 	source: Rect;
 	encode: Size;
+	// Left, top, right, and bottom, in pixels of `encode`.
 	promptBox: [number, number, number, number];
 };
 
@@ -23,6 +26,7 @@ function clamp(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value));
 }
 
+// Null when the object is large enough in the whole photo, or too small to crop.
 export function planObjectCrop(
 	source: Size,
 	box: ImageBox,

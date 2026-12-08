@@ -2,11 +2,11 @@ import type * as Vision from "@mediapipe/tasks-vision";
 import type { ImagePoint, SubjectMask } from "../ImageAnalysis.types";
 import { ASSETS, decode, lazyTask } from "./mediaPipe";
 
-// MagicTouch processes at 512 px, so capping input size avoids wasted memory.
+// MagicTouch looks at the image at 512 pixels, so a larger input only costs
+// time and memory. The mask is stretched over the photo when it's drawn.
 const MAX_SIDE = 1024;
 const SUBJECT_CONFIDENCE = 0.5;
 
-// MagicTouch v1 runs only through `InteractiveSegmenterLegacy`.
 const segmenter = lazyTask(
 	(vision, fileset): Promise<Vision.InteractiveSegmenterLegacy> =>
 		vision.InteractiveSegmenterLegacy.createFromOptions(fileset, {
@@ -16,7 +16,8 @@ const segmenter = lazyTask(
 		}),
 );
 
-// Point-prompted fallback before MobileSAM finishes encoding.
+// Answers a tap until MobileSAM has read the photo, or looks at the photo's
+// center without one. It's null if there's no subject there.
 export async function mediaPipeSubject(
 	uri: string,
 	at: ImagePoint | null,
@@ -40,7 +41,7 @@ export async function mediaPipeSubject(
 		keypoint: at ?? { x: 0.5, y: 0.5 },
 	});
 	try {
-		// The last confidence mask is the subject category.
+		// One mask per category: the background's, then the subject's.
 		const mask = result.confidenceMasks?.at(-1);
 		if (!mask) throw new Error("MediaPipe returned no mask");
 		return await encodeMask(mask.getAsFloat32Array(), mask.width, mask.height);

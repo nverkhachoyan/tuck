@@ -1,25 +1,28 @@
-// Copied unbundled into `public/` by `copy-web-assets.mjs`, so this worker
-// imports ONNX Runtime by absolute URL.
+// `copy-web-assets.mjs` serves this as it is, unbundled, as
+// /mobile-sam-worker.js, so it imports ONNX Runtime by its URL.
 import * as ort from "/onnxruntime/ort.webgpu.bundle.min.mjs";
 
-// Pass only the `.wasm` URL so the bundle does not fetch external glue code.
+// Only the WebAssembly's address: a folder would have the bundle fetch the
+// glue it already holds.
 ort.env.wasm.wasmPaths = {
 	wasm: "/onnxruntime/ort-wasm-simd-threaded.asyncify.wasm",
 };
-// WebAssembly threads require cross-origin isolation, which the site omits.
+// The site isn't cross-origin isolated, so WebAssembly gets no threads.
 ort.env.wasm.numThreads = 1;
 
+// WebGPU where the browser has it, which encodes about three times faster.
 const PROVIDERS = ["webgpu", "wasm"];
-// Drop masks whose area is within 5% of a smaller candidate.
+// Masks whose areas are this close to a smaller one's add nothing to grow to.
 const SAME_AREA = 0.05;
-// Steepen the sigmoid so low-logit box masks stay opaque instead of ghosting.
+// How much steeper than its sigmoid a mask's coverage rises at its edge. A box's
+// mask can be unsure all through, and the sigmoid alone left a ghost of it.
 const SHARPNESS = 8;
 
 let sessions = null;
 let encoded = null;
 
 function load() {
-	// Create sessions sequentially because WebGPU rejects concurrent creation.
+	// One after the other: WebGPU sessions can't be made at the same time.
 	sessions ??= (async () => [
 		await ort.InferenceSession.create(
 			"/mobile-sam/mobile_sam_image_encoder.onnx",
@@ -36,7 +39,8 @@ function load() {
 	return sessions;
 }
 
-// Pad to a fixed 1024 square with ImageNet mean so embeddings match Core ML.
+// The encoder takes a fixed square, so Core ML can run it on iOS, and normalizes
+// it. SAM pads it with ImageNet's mean, which normalizes to nothing.
 const SIDE = 1024;
 const MEAN = [123.675, 116.28, 103.53];
 
@@ -72,16 +76,17 @@ async function encode(image) {
 	encoded?.embeddings.dispose();
 	encoded = null;
 	encoded = await runEncoder(image);
-	// Warm up the decoder so WebGPU setup cost does not stall the first tap.
+	// WebGPU's first run of the decoder takes a second to set up, which
+	// would otherwise come with the first tap.
 	disposeAll(await decode(pointPrompt(encoded.width / 2, encoded.height / 2)));
 }
 
-// Include SAM's required padding point (`-1`) when prompting without a box.
+// A point, and the padding point SAM's decoder expects without a box.
 function pointPrompt(x, y) {
 	return { coords: [x, y, 0, 0], labels: [1, -1] };
 }
 
-// Label top-left and bottom-right box corners as `2` and `3` for SAM.
+// A box, as its top left and bottom right corners, labelled as SAM's are.
 function boxPrompt([left, top, right, bottom]) {
 	return { coords: [left, top, right, bottom], labels: [2, 3] };
 }
@@ -146,7 +151,8 @@ function coverageMask(logits, offset, size) {
 	return { values, area };
 }
 
-// Boxes use only decoder output 0; points use the three multi-scale outputs.
+// The decoder's first output is the one mask a box needs. For a point, the other
+// three go from a part of the object to the whole.
 async function select(data) {
 	const box = data.box !== undefined;
 	const output = await decode(
@@ -181,6 +187,7 @@ async function select(data) {
 	};
 }
 
+// Leaves the whole image's encoding in place.
 async function selectCrop({ image, box, outputWidth, outputHeight, paste }) {
 	const crop = await runEncoder(image);
 	let output;
@@ -224,16 +231,18 @@ function encodePng(values, width, height) {
 	return canvas.convertToBlob({ type: "image/png" });
 }
 
-// Serialize worker messages so each tap waits for the preceding encode.
+// One message at a time, so a tap waits for the encoding before it.
 let queue = Promise.resolve();
 
 self.addEventListener("message", ({ data }) => {
 	queue = queue.then(async () => {
 		try {
 			if (data.type === "encode") {
+				// `image` is an ImageBitmap no larger than the encoder's square.
 				await encode(data.image);
 				self.postMessage({ id: data.id });
 			} else if (data.type === "select") {
+				// A point (`x`, `y`) or `box`, in the encoded image's pixels.
 				self.postMessage({ id: data.id, ...(await select(data)) });
 			} else if (data.type === "selectCrop") {
 				self.postMessage({ id: data.id, ...(await selectCrop(data)) });

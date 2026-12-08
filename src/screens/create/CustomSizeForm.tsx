@@ -184,7 +184,7 @@ function SideField({
 			<TextInput
 				ref={inputRef}
 				value={value}
-				// Strip non-digits so a pasted value like "1080px" still parses.
+				// Digits only, so a pasted "1080px" still reads as a size.
 				onChangeText={(text) => onChange(text.replace(/\D/g, ""))}
 				onFocus={() => {
 					setFocused(true);
@@ -220,7 +220,8 @@ function SideField({
 	);
 }
 
-// Suppress the browser's focus ring because the field draws its own focus border.
+// Browsers ring a focused field in their own blue. The field's own border
+// shows focus instead.
 const fieldFocusStyle =
 	Platform.OS === "web"
 		? ({ outlineStyle: "none" } as unknown as TextStyle)

@@ -67,8 +67,8 @@ export function ProjectCard({
 	onFinishRename,
 	onContextMenu,
 }: ProjectCardProps) {
-	// Track the pointer across the card and its buttons so moving onto them
-	// does not hide them.
+	// Tracked around the card and its buttons together, so moving onto them
+	// doesn't hide them.
 	const [pointerOver, setPointerOver] = useState(false);
 	const [keyboardFocused, setKeyboardFocused] = useState(false);
 	const cardRootRef = useRef<ViewInstance>(null);
@@ -169,7 +169,8 @@ export function ProjectCard({
 						);
 						return;
 					}
-					// Android shows at most three alert buttons, so Cancel is dropped there.
+					// Android shows only the first three buttons, so Cancel is
+					// dropped there. Back or a tap outside closes the menu instead.
 					showAlert(
 						label,
 						detail,
@@ -252,8 +253,8 @@ export function ProjectCard({
 					);
 				}}
 			</Pressable>
-			{/* The caption field sits beside the card so pressing it does not trigger
-			    the card. */}
+			{/* Beside the card rather than in it, so a press on the field is the
+			    field's alone. */}
 			{showCaptionField && (
 				<View style={[styles.caption, styles.editingCaption]}>
 					{unavailable ? (
@@ -359,6 +360,7 @@ const styles = StyleSheet.create({
 	card: {
 		gap: space.xs,
 	},
+	// A print on the table, with the canvas's shadows (see `EditorScene`).
 	print: {
 		alignItems: "center",
 		justifyContent: "center",
@@ -405,6 +407,7 @@ const styles = StyleSheet.create({
 		...typography.caption,
 		color: colors.textSecondary,
 	},
+	// Where the caption sits in the card, with room for the field's padding.
 	editingCaption: {
 		marginTop: 6,
 	},

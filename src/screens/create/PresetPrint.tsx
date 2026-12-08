@@ -117,6 +117,7 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "center",
 	},
+	// Photo-paper corners and shadows, like a `ProjectCard`'s print.
 	print: {
 		borderRadius: 3,
 		overflow: "hidden",

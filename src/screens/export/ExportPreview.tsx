@@ -24,6 +24,8 @@ export function DoneLabel({ label }: { label: string }) {
 	);
 }
 
+// It shows the render's own small copy (see `useRenderedDocument`), so it holds
+// no Skia image.
 export function ExportPreview({
 	state,
 	aspect,
@@ -34,8 +36,10 @@ export function ExportPreview({
 	onHeaderHeight,
 }: {
 	state: RenderState;
+	// Width over height.
 	aspect: number;
 	height: number;
+	// Where the strip starts in the sheet: the height of the header above it.
 	onHeaderHeight: (height: number) => void;
 	onBlack: boolean;
 	checkered: boolean;
@@ -61,7 +65,7 @@ export function ExportPreview({
 		>
 			{preview && fitted && (
 				<View style={[styles.print, fitted]}>
-					{/* `print` casts the shadow while `printFace` clips the image inside. */}
+					{/* The print casts the shadow, and this clips what's on it. */}
 					<View style={styles.printFace}>
 						{checkered && (
 							<CheckerFill
@@ -116,10 +120,11 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.canvasWell,
 		overflow: "hidden",
 	},
-	// JPEG fills transparency with pure black, independent of the active palette.
+	// What a JPEG fills transparency with: the file's black, not a palette's.
 	previewOnBlack: {
 		backgroundColor: "#000000",
 	},
+	// A print's shadows on the table, as the editor draws the canvas's.
 	print: {
 		boxShadow: `0 1px 1.5px ${colors.shadow}, 0 8px 14px ${colors.shadow}`,
 	},
@@ -149,7 +154,7 @@ const styles = StyleSheet.create({
 		...typography.label,
 		color: colors.textSecondary,
 	},
-	// Match the primary button height so replacing it causes no layout shift.
+	// Where the button was, the same size, so nothing shifts.
 	done: {
 		height: 56,
 		flexDirection: "row",
