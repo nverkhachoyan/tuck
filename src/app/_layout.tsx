@@ -104,18 +104,22 @@ export function ErrorBoundary({
 	);
 }
 
-/**
- * What support needs to look into a crash, for the user to paste into an
- * email. Tuck sends nothing itself.
- */
 function errorDetails(error: Error): string {
 	return [
 		`Tuck ${Constants.expoConfig?.version ?? ""}`,
 		Platform.OS === "web"
 			? `${navigator.userAgent}\n${window.location.pathname}`
 			: `${Platform.OS} ${Platform.Version}`,
-		error.stack ?? `${error.name}: ${error.message}`,
+		describeError(error),
+		error.cause ? `Caused by ${describeError(error.cause)}` : "",
 	].join("\n");
+}
+
+// Only Chrome's stacks include the message.
+function describeError(error: unknown): string {
+	return error instanceof Error && error.stack
+		? `${error}\n${error.stack}`
+		: String(error);
 }
 
 function Routes() {

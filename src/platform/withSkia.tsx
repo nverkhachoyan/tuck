@@ -26,7 +26,11 @@ export function withSkia(
 			.then((module) => module.default)
 			.catch((error: unknown) => {
 				failed = true;
-				throw error;
+				if (Platform.OS !== "web") throw error;
+				throw new Error(
+					"Part of Tuck didn't load. Check your connection and try again.",
+					{ cause: error },
+				);
 			});
 		return promise;
 	}
