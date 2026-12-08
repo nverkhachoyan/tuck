@@ -18,12 +18,9 @@ import { redactBrushStrokeKind } from "./strokes/redactBrush";
 import { shapeStrokeKind } from "./strokes/shape";
 import {
 	DIMMED_OPACITY,
-	type HoveredStroke,
 	type LiveStroke,
 	type StrokeKind,
 } from "./strokes/strokeTypes";
-
-export type { HoveredStroke, LiveStroke };
 
 const NOOP_STROKE: StrokeKind = {
 	reaches: () => false,
@@ -31,7 +28,7 @@ const NOOP_STROKE: StrokeKind = {
 };
 
 /** Each canvas tool kind's live stroke behavior, keyed by `tool.type`. */
-export const STROKE_KINDS: {
+const STROKE_KINDS: {
 	[K in CanvasTool["type"]]: StrokeKind<Extract<CanvasTool, { type: K }>>;
 } = {
 	draw: drawStrokeKind,

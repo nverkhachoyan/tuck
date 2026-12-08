@@ -14,10 +14,10 @@ export const TAP_SLOP_PX = 6;
 
 // A box dragged around an object must be at least this big each way, in
 // screen pixels: smaller, it was a tap that slipped, and selects nothing.
-export const BOX_MIN_PX = 24;
+const BOX_MIN_PX = 24;
 
 /** What a finished stroke with a tool asks for. */
-export type StrokeIntent =
+type StrokeIntent =
 	// What the stroke made with its tool, for the editor: a brush's points, a
 	// box, a shape, the color under the stroke's end, or the object under a
 	// tap or inside a dragged box.

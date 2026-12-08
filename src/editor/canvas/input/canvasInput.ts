@@ -37,7 +37,7 @@ export type LiveAdjustment = {
 	matrix: DerivedValue<ColorMatrix>;
 };
 
-export type InputRules = {
+type InputRules = {
 	// What the selection does: holds still, without handles; transforms with
 	// any gesture; or, while dragging out boxes or shapes, moves and resizes
 	// with one finger that lands on it or its handles, which the tool's

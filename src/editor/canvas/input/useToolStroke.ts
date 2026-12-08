@@ -3,8 +3,9 @@ import { useSharedValue } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
 import type { Size } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
-import { type LiveStroke, strokeKindOf } from "../SceneLayer";
+import { strokeKindOf } from "../SceneLayer";
 import { findLayerAt, type LayerTarget } from "../selection/hitTest";
+import type { LiveStroke } from "../strokes/strokeTypes";
 import {
 	type CanvasHover,
 	useEraseTracking,
@@ -19,8 +20,6 @@ import {
 import { strokeIntent } from "./strokeIntent";
 import { useModifierKeys } from "./useModifierKeys";
 import { usePaintGesture } from "./usePaintGesture";
-
-export type { CanvasHover };
 
 /**
  * A tool's stroke: the points drawn live, the gesture that gathers them, and

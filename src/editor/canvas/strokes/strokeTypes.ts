@@ -48,7 +48,7 @@ export type HoveredStroke = { id: string; index: number };
  */
 export const DIMMED_OPACITY = 0.33;
 
-export type LayerStrokeProps = {
+type LayerStrokeProps = {
 	layer: Layer;
 	uri?: string;
 	stroke: LiveStroke;

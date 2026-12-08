@@ -15,7 +15,7 @@ import { ROTATION_SNAP, snapAngle } from "./snapping.ts";
 // follows the finger on the UI thread.
 
 /** A line's placement, and whether its angle snapped to a quarter turn. */
-export type LinePlacement = ShapePlacement & { snapped: boolean };
+type LinePlacement = ShapePlacement & { snapped: boolean };
 
 /**
  * The line from `tail` to `head` as a shape places it: its middle, its

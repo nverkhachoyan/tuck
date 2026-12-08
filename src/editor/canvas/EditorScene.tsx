@@ -9,7 +9,7 @@ import { toTransformList } from "../layers/layerTransform";
 import { CanvasBackground } from "./Checkerboard";
 import type { LiveAdjustment } from "./input/canvasInput";
 import { type CanvasRegion, RegionOutline } from "./RegionOutline";
-import { type LiveStroke, NewLayerStroke, SceneLayer } from "./SceneLayer";
+import { NewLayerStroke, SceneLayer } from "./SceneLayer";
 import { isClippedToCanvas } from "./selection/layerTargets";
 import type { LiveTransform } from "./selection/liveTransform";
 import {
@@ -19,6 +19,7 @@ import {
 	SnapGuides,
 	useScreenPixels,
 } from "./selection/SelectionOverlay";
+import type { LiveStroke } from "./strokes/strokeTypes";
 
 // The canvas's shadows on the table around it, as a print's: a tight one
 // where it touches and a soft one that lifts it, in screen pixels. At night,

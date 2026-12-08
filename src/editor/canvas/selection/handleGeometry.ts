@@ -10,8 +10,8 @@ import {
 // the UI thread. Sizes come in as arguments: `handleMetrics.ts` picks them
 // for the platform, which keeps this file free of React Native and testable.
 
-export type Corner = "top-left" | "top-right" | "bottom-right" | "bottom-left";
-export type Side = "top" | "right" | "bottom" | "left";
+type Corner = "top-left" | "top-right" | "bottom-right" | "bottom-left";
+type Side = "top" | "right" | "bottom" | "left";
 export type Handle = Corner | Side | "rotate";
 /** A handle that resizes a box that resizes freely. */
 export type ResizeHandle = Corner | Side;
