@@ -365,7 +365,7 @@ export function useEditorTools({
  * own effects change the document. With `absorbs`, the session takes over
  * the undo step made just before the tool opened.
  */
-export function useToolSession(
+function useToolSession(
 	tool: ToolId | null,
 	reopened: number,
 	previews: boolean,

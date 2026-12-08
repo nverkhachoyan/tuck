@@ -32,7 +32,8 @@ import {
 	withPenSize,
 } from "./penSettings";
 import type { PenController } from "./usePenTool";
-export type PenTipMeta = {
+
+type PenTipMeta = {
 	tip: PenTipChoice;
 	title: string;
 	icon: ComponentProps<typeof MaterialCommunityIcons>["name"];

@@ -18,8 +18,8 @@ import {
 import type { MarkPatch } from "../../layers/drawing/drawingEdits.ts";
 
 export type PenTipChoice = "pen" | PenTip;
-export type EndsTip = "marker" | "ink";
-export type OpacityTip = "pen" | "ink" | "neon";
+type EndsTip = "marker" | "ink";
+type OpacityTip = "pen" | "ink" | "neon";
 export const smoothings = ["off", "light", "strong"] as const;
 export type Smoothing = (typeof smoothings)[number];
 
@@ -90,12 +90,12 @@ const roundShare = (share: number) => Math.round(share * 1e5) / 1e5;
 const roundOpacity = (opacity: number) => Math.round(opacity * 100) / 100;
 
 /** `share` kept within `tip`'s slider range. */
-export function clampSize(tip: PenTipChoice, share: number): number {
+function clampSize(tip: PenTipChoice, share: number): number {
 	const [min, max] = PEN_SIZE_RANGE[tip];
 	return roundShare(Math.min(max, Math.max(min, share)));
 }
 
-export function clampOpacity(opacity: number): number {
+function clampOpacity(opacity: number): number {
 	return roundOpacity(Math.min(1, Math.max(MIN_OPACITY, opacity)));
 }
 
