@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { readPreference, writePreference } from "@/platform/preferenceStore";
 import { usePreference } from "@/platform/usePreference";
-import type { CanvasInput } from "../../canvas/canvasInput";
-import type { ToolStroke } from "../../canvas/canvasTool";
+import type { CanvasInput } from "../../canvas/input/canvasInput";
+import type { ToolStroke } from "../../canvas/input/canvasTool";
 import { removedLayers } from "../../layers/drawing/drawingEdits";
 import type { Layer } from "../../layers/layer";
 import { SHAPE_NAMES } from "../../shell/shapeIcons";

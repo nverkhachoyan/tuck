@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CanvasInput } from "../../canvas/canvasInput";
-import { regionAt } from "../../canvas/hitTest";
+import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { CanvasRegion } from "../../canvas/RegionOutline";
+import { regionAt } from "../../canvas/selection/hitTest";
 import type { DetectionFeature } from "../../detection/imageDetection";
 import { boundingBox, type Point, type Rect } from "../../document/geometry";
 import type { RedactionBoxPlacement } from "../../layers/redaction/redaction";

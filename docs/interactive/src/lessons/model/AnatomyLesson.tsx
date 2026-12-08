@@ -436,7 +436,7 @@ export function AnatomyLesson() {
 		},
 		{
 			label: "layerBounds",
-			file: "src/editor/canvas/layerBounds.ts",
+			file: "src/editor/canvas/selection/layerBounds.ts",
 			name: "layerBounds",
 		},
 		{

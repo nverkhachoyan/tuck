@@ -11,8 +11,11 @@ import { rectFromCorners } from "../../document/geometry";
 import { identityTransform } from "../../layers/base";
 import type { RedactionEffect } from "../../layers/redaction/redaction";
 import { redactionFilter } from "../../render/redactionFilters";
-import type { CanvasTool } from "../canvasTool";
-import { SELECTION_STROKE_PX, useScreenPixels } from "../SelectionOverlay";
+import type { CanvasTool } from "../input/canvasTool";
+import {
+	SELECTION_STROKE_PX,
+	useScreenPixels,
+} from "../selection/SelectionOverlay";
 import {
 	dragEnds,
 	type LiveStroke,

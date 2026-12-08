@@ -8,7 +8,7 @@ import { StyleSheet } from "react-native";
 import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import { Group, Paint } from "react-native-skia";
 import { colorScheme, colors, HEADER_HEIGHT } from "@/ui/theme";
-import { SELECTION_HALO } from "../../canvas/SelectionOverlay";
+import { SELECTION_HALO } from "../../canvas/selection/SelectionOverlay";
 import { TextLayerView } from "../../layers/text/TextLayerView";
 import {
 	textCaretRect,

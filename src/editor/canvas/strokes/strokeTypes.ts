@@ -4,8 +4,8 @@ import type { SkPath } from "react-native-skia";
 import type { Point } from "../../document/geometry";
 import type { ColorMatrix } from "../../layers/image/adjustments";
 import type { Layer } from "../../layers/layer";
-import type { CanvasTool } from "../canvasTool";
-import type { LiveTransform } from "../liveTransform";
+import type { CanvasTool } from "../input/canvasTool";
+import type { LiveTransform } from "../selection/liveTransform";
 
 /**
  * A stroke being painted with a tool, drawn live until the document has it:

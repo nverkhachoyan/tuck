@@ -284,7 +284,7 @@ export function StrokesLesson() {
 		},
 		{
 			label: "findLayerAt",
-			file: "src/editor/canvas/hitTest.ts",
+			file: "src/editor/canvas/selection/hitTest.ts",
 			name: "findLayerAt",
 		},
 	];

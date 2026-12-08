@@ -5,7 +5,7 @@ import type { CutStroke } from "../../layers/image/image";
 import { LayerContent } from "../../layers/LayerContent";
 import { toInverseTransformList } from "../../layers/layerTransform";
 import { strokePath } from "../../render/strokePaths";
-import type { CanvasTool } from "../canvasTool";
+import type { CanvasTool } from "../input/canvasTool";
 import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
 
 type CutBrushTool = Extract<CanvasTool, { type: "cutBrush" }>;

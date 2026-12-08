@@ -1,4 +1,4 @@
-import type { CanvasInput } from "../../canvas/canvasInput";
+import type { CanvasInput } from "../../canvas/input/canvasInput";
 import { useStore } from "../../store";
 import type { ToolEnv } from "../defineTool";
 

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { usePreference } from "@/platform/usePreference";
-import type { CanvasInput } from "../../canvas/canvasInput";
-import type { ToolStroke } from "../../canvas/canvasTool";
+import type { CanvasInput } from "../../canvas/input/canvasInput";
+import type { ToolStroke } from "../../canvas/input/canvasTool";
 import {
 	redactionEffect,
 	sameEffect,

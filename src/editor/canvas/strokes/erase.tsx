@@ -12,9 +12,9 @@ import type { DrawingLayer } from "../../layers/drawing/drawing";
 import { LayerContent } from "../../layers/LayerContent";
 import { toInverseTransformList } from "../../layers/layerTransform";
 import type { ShapeLayer } from "../../layers/shape/shape";
-import { type CanvasTool, strokeReaches } from "../canvasTool";
+import { type CanvasTool, strokeReaches } from "../input/canvasTool";
 import { LiveShape } from "../LiveLayerContent";
-import type { LiveTransform } from "../liveTransform";
+import type { LiveTransform } from "../selection/liveTransform";
 import { BrushRing } from "./BrushRing";
 import {
 	DIMMED_OPACITY,

@@ -18,10 +18,13 @@ import {
 	strokesHitBy,
 } from "../../layers/strokes";
 import { strokePath } from "../../render/strokePaths";
-import { type CanvasTool, strokeReaches } from "../canvasTool";
-import { HIT_PADDING_PX, type LayerTarget } from "../hitTest";
-import { shareOnce } from "../layerTargets";
-import { type DocumentViewport, viewPointToDocument } from "../viewport";
+import { type CanvasTool, strokeReaches } from "../input/canvasTool";
+import { HIT_PADDING_PX, type LayerTarget } from "../selection/hitTest";
+import { shareOnce } from "../selection/layerTargets";
+import {
+	type DocumentViewport,
+	viewPointToDocument,
+} from "../viewport/viewport";
 import type { HoveredStroke, LiveStroke } from "./strokeTypes";
 import { noted, useFreeReplaced, usePathsBuilt } from "./useFreeReplaced";
 

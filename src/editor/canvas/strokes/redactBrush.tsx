@@ -7,7 +7,7 @@ import {
 	recordRedactionStrokes,
 } from "../../render/redactionPictures";
 import { strokePath } from "../../render/strokePaths";
-import type { CanvasTool } from "../canvasTool";
+import type { CanvasTool } from "../input/canvasTool";
 import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
 
 type RedactBrushTool = Extract<CanvasTool, { type: "redactBrush" }>;

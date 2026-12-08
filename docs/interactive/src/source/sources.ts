@@ -1,5 +1,5 @@
-import hitTest from "@src/editor/canvas/hitTest.ts?raw";
-import layerBounds from "@src/editor/canvas/layerBounds.ts?raw";
+import hitTest from "@src/editor/canvas/selection/hitTest.ts?raw";
+import layerBounds from "@src/editor/canvas/selection/layerBounds.ts?raw";
 import documentFile from "@src/editor/document/document.ts?raw";
 import crop from "@src/editor/document/documentEdits.ts?raw";
 import framing from "@src/editor/document/framing.ts?raw";
@@ -67,8 +67,8 @@ export const sources = {
 	"src/editor/layers/redaction/RedactionLayerView.tsx": redactionLayerView,
 	"src/editor/render/renderDocument.tsx": renderDocument,
 	"src/editor/layers/text/TextLayerView.tsx": textLayerView,
-	"src/editor/canvas/hitTest.ts": hitTest,
-	"src/editor/canvas/layerBounds.ts": layerBounds,
+	"src/editor/canvas/selection/hitTest.ts": hitTest,
+	"src/editor/canvas/selection/layerBounds.ts": layerBounds,
 	"src/editor/tools/crop/cropGeometry.ts": cropGeometry,
 	"src/screens/export/exportFormat.ts": exportFormat,
 	"src/screens/export/exportSizes.ts": exportSizes,

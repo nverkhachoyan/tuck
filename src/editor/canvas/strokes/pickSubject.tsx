@@ -2,14 +2,14 @@ import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import { Group, Rect, rect } from "react-native-skia";
 import { colors } from "@/ui/theme";
 import { rectFromCorners } from "../../document/geometry";
-import type { CanvasTool } from "../canvasTool";
+import type { CanvasTool } from "../input/canvasTool";
+import { TAP_SLOP_PX } from "../input/strokeIntent";
 import {
 	SELECTION_HALO,
 	SELECTION_HALO_PX,
 	SELECTION_STROKE_PX,
 	useScreenPixels,
-} from "../SelectionOverlay";
-import { TAP_SLOP_PX } from "../strokeIntent";
+} from "../selection/SelectionOverlay";
 import {
 	dragEnds,
 	type LiveStroke,

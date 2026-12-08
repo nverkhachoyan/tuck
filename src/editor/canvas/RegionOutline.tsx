@@ -3,7 +3,7 @@ import { Group, Path, Rect, rect, Skia } from "react-native-skia";
 import { colors } from "@/ui/theme";
 import { toTransformList } from "../layers/layerTransform";
 import type { RedactionBoxPlacement } from "../layers/redaction/redaction";
-import { useScreenPixels } from "./SelectionOverlay";
+import { useScreenPixels } from "./selection/SelectionOverlay";
 
 // A region's check mark's radius, in screen pixels: a share of the
 // region's shorter side on screen, within these bounds, so marks on small

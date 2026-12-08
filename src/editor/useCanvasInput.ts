@@ -1,5 +1,5 @@
-import { canvasInputFor } from "./canvas/canvasInput";
-import type { ToolStroke } from "./canvas/canvasTool";
+import { canvasInputFor } from "./canvas/input/canvasInput";
+import type { ToolStroke } from "./canvas/input/canvasTool";
 import type { EditorDocument } from "./document/document";
 import type { Point } from "./document/geometry";
 import type { EditorModeAction, Eyedropper } from "./editorMode";
