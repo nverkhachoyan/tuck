@@ -1,19 +1,13 @@
-import type { EditorDocument } from "../document/document";
-import type { Point } from "../document/geometry";
-import type { EditorModeAction, Eyedropper } from "../editorMode";
-import { sampleColor } from "../render/renderDocument";
-import { isCustomColor } from "../shell/ColorSwatches";
-import type { ToolControllers } from "../tools/defineTool";
-import type { ToolId } from "../tools/toolSpec";
-import { canvasInputFor } from "./canvasInput";
-import type { ToolStroke } from "./canvasTool";
+import { canvasInputFor } from "./canvas/canvasInput";
+import type { ToolStroke } from "./canvas/canvasTool";
+import type { EditorDocument } from "./document/document";
+import type { Point } from "./document/geometry";
+import type { EditorModeAction, Eyedropper } from "./editorMode";
+import { sampleColor } from "./render/renderDocument";
+import { isCustomColor } from "./shell/ColorSwatches";
+import type { ToolControllers } from "./tools/defineTool";
+import type { ToolId } from "./tools/toolSpec";
 
-/**
- * What input on the canvas does for the editor's state (see
- * `canvasInputFor`), with the open `tool`'s input from its definition, and
- * where what it makes goes: a picked color to the eyedropper's target, and
- * the rest to the open tool. Spread onto `EditorCanvas`.
- */
 export function useCanvasInput({
 	document,
 	tool,
@@ -30,14 +24,11 @@ export function useCanvasInput({
 	onCustomColor: (color: string) => void;
 }) {
 	const open = tool ? controllers[tool] : null;
-	// Each tool memoizes its own input, so this one changes only with it.
 	const input = canvasInputFor({
 		eyedropper: eyedropper !== null,
 		toolInput: open?.definition.canvasInput?.(open.controller) ?? null,
 	});
 
-	// A picked color becomes the custom color too, unless a swatch already
-	// has it. Where the canvas shows nothing, it keeps waiting for a tap.
 	const pickColor = async (point: Point) => {
 		const target = eyedropper;
 		if (!target) return;
@@ -47,7 +38,6 @@ export function useCanvasInput({
 		if (isCustomColor(color)) onCustomColor(color);
 		dispatchMode({ type: "stopEyedropper", eyedropper: target });
 	};
-	// The eyedropper's pick is the editor's; the rest are the open tool's.
 	const finishStroke = (stroke: ToolStroke) => {
 		if (stroke.type === "pickColor") void pickColor(stroke.point);
 		else open?.definition.finishStroke?.(open.controller, stroke);

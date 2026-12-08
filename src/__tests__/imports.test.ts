@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { describe, test } from "node:test";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
@@ -36,6 +36,19 @@ function bannedImports(source: string): string[] {
 	return found;
 }
 
+// Static import and export-from specifiers, including `import type`,
+// `export type`, multi-line, and side-effect imports.
+function allStaticSpecifiers(source: string): string[] {
+	const found: string[] = [];
+	const pattern =
+		/(?:^|\n)[ \t]*(?:import|export)\s+(?:type\s+)?(?:[^;"']*?\sfrom\s+)?["']([^"']+)["']/g;
+	for (const match of source.matchAll(pattern)) {
+		const specifier = match[1];
+		if (specifier) found.push(specifier);
+	}
+	return found;
+}
+
 // Static runtime imports and re-exports (omitting `import type`, `export type`,
 // and dynamic `import(...)`).
 function staticValueSpecifiers(source: string): string[] {
@@ -47,6 +60,16 @@ function staticValueSpecifiers(source: string): string[] {
 		if (specifier) found.push(specifier);
 	}
 	return found;
+}
+
+function resolveLocalBase(fromFile: string, specifier: string): string | null {
+	if (specifier.startsWith("@/")) {
+		return join(SRC_ROOT, specifier.slice(2));
+	}
+	if (specifier.startsWith(".")) {
+		return resolve(dirname(fromFile), specifier);
+	}
+	return null;
 }
 
 // Metro's web resolution order (AGENTS.md): `.web.ts`, `.ts`, `.web.tsx`, `.tsx`.
@@ -62,14 +85,8 @@ const WEB_EXTENSIONS = [
 ];
 
 function resolveWebModule(fromFile: string, specifier: string): string | null {
-	let base: string;
-	if (specifier.startsWith("@/")) {
-		base = join(SRC_ROOT, specifier.slice(2));
-	} else if (specifier.startsWith(".")) {
-		base = resolve(dirname(fromFile), specifier);
-	} else {
-		return null;
-	}
+	const base = resolveLocalBase(fromFile, specifier);
+	if (!base) return null;
 	if (existsSync(base) && statSync(base).isFile()) return base;
 	for (const ext of WEB_EXTENSIONS) {
 		const candidate = `${base}${ext}`;
@@ -85,10 +102,6 @@ function isSkiaModule(specifier: string): boolean {
 	);
 }
 
-/**
- * Walks static runtime imports on web from `entry` and returns the shortest
- * chain that reaches `react-native-skia`, or null if none does.
- */
 function findStaticPathToSkia(entry: string): string[] | null {
 	const visited = new Set<string>([entry]);
 	const queue: { file: string; trail: string[] }[] = [
@@ -129,6 +142,12 @@ function findFiles(dir: string, match: (name: string) => boolean): string[] {
 	return files;
 }
 
+function isTsFile(name: string): boolean {
+	return (
+		(name.endsWith(".ts") || name.endsWith(".tsx")) && !name.endsWith(".d.ts")
+	);
+}
+
 function findPlainTsFiles(dir: string): string[] {
 	return findFiles(
 		dir,
@@ -162,12 +181,7 @@ describe("import boundaries", () => {
 	});
 
 	test("web entry and app routes never reach react-native-skia through static imports", () => {
-		const routes = findFiles(
-			join(SRC_ROOT, "app"),
-			(name) =>
-				(name.endsWith(".ts") || name.endsWith(".tsx")) &&
-				!name.endsWith(".d.ts"),
-		);
+		const routes = findFiles(join(SRC_ROOT, "app"), isTsFile);
 		const entries = [join(REPO_ROOT, "index.web.ts"), ...routes];
 		const chains: string[] = [];
 
@@ -177,6 +191,31 @@ describe("import boundaries", () => {
 		}
 
 		assert.deepEqual(chains, []);
+	});
+
+	test("canvas files never import editorMode or tools/", () => {
+		const editorRoot = join(SRC_ROOT, "editor");
+		const editorMode = join(editorRoot, "editorMode");
+		const editorTools = join(editorRoot, "tools");
+		const canvasFiles = findFiles(join(editorRoot, "canvas"), isTsFile);
+		const violations: string[] = [];
+
+		for (const file of canvasFiles) {
+			for (const specifier of allStaticSpecifiers(readFileSync(file, "utf8"))) {
+				const base = resolveLocalBase(file, specifier);
+				if (!base) continue;
+				const target = base.replace(/(?:\.web)?\.tsx?$/, "");
+				if (
+					target === editorMode ||
+					target === editorTools ||
+					target.startsWith(`${editorTools}${sep}`)
+				) {
+					violations.push(`${relative(REPO_ROOT, file)}: ${specifier}`);
+				}
+			}
+		}
+
+		assert.deepEqual(violations, []);
 	});
 
 	test("static value specifier scan catches re-exports and ignores type-only or dynamic imports", () => {

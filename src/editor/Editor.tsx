@@ -19,7 +19,6 @@ import { space } from "@/ui/theme";
 import { restyles } from "./canvas/canvasTool";
 import { EditorCanvas, type EditorCanvasHandle } from "./canvas/EditorCanvas";
 import type { SceneDraft } from "./canvas/EditorScene";
-import { useCanvasInput } from "./canvas/useCanvasInput";
 import { DevHud } from "./chrome/DevHud";
 import { Dock, DockFooter } from "./chrome/Dock";
 import { EditorHeader } from "./chrome/EditorHeader";
@@ -74,6 +73,7 @@ import { EditorContext, type EditorContextValue } from "./tools/editorContext";
 import { escapeCancels } from "./tools/toolSpec";
 import { useEditorTools } from "./tools/useEditorTools";
 import { useAddImage } from "./useAddImage";
+import { useCanvasInput } from "./useCanvasInput";
 import { useEditNotice } from "./useEditNotice";
 import { useEditorMode } from "./useEditorMode";
 import {
