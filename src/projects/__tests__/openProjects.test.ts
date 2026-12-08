@@ -86,6 +86,244 @@ describe("autosave", () => {
 		assert.equal(savedLayer.text, "SECOND");
 		assert.equal(projects.getAutosaveError(), null);
 	});
+
+	test("queueAutosave debounces 500ms, restarts the timer, and shares one slot across projects", async (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		const harness = createHarness();
+		const { projects } = harness;
+		const a = await projects.createProject(photo);
+		const b = await projects.createProject(photo);
+
+		projects.queueAutosave(a.id, addText(a.document, "A1"));
+		t.mock.timers.tick(400);
+		await tick();
+		assert.equal(harness.writes, 0);
+
+		projects.queueAutosave(a.id, addText(a.document, "A2"));
+		t.mock.timers.tick(400);
+		await tick();
+		assert.equal(harness.writes, 0);
+
+		projects.queueAutosave(b.id, addText(b.document, "B1"));
+		t.mock.timers.tick(499);
+		await tick();
+		assert.equal(harness.writes, 0);
+
+		t.mock.timers.tick(1);
+		await tick();
+		assert.equal(harness.writes, 1);
+		assert.equal(harness.files.has(a.id), false);
+		assert.equal(harness.files.has(b.id), true);
+	});
+
+	test("flushAutosave clears the timer and keeps an error while a newer save is pending", async (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		t.mock.method(console, "warn", () => {});
+		let mode: "fail" | "pause" | "ok" = "fail";
+		let resolvePaused: (() => void) | undefined;
+		const harness = createHarness(async (id, json, files) => {
+			if (mode === "fail") throw new Error("Storage unavailable");
+			if (mode === "pause") {
+				await new Promise<void>((resolve) => {
+					resolvePaused = resolve;
+				});
+			}
+			files.set(id, json);
+		});
+		const { projects } = harness;
+		const { id, document } = await projects.createProject(photo);
+
+		projects.queueAutosave(id, addText(document, "FAIL"));
+		projects.flushAutosave();
+		await tick();
+		assert.equal(
+			projects.getAutosaveError(),
+			"Your latest edits couldn't be saved.",
+		);
+
+		mode = "pause";
+		projects.queueAutosave(id, addText(document, "FIRST"));
+		projects.flushAutosave();
+		t.mock.timers.tick(1000);
+		await tick();
+		assert.equal(harness.writes, 2);
+		assert.ok(resolvePaused);
+
+		projects.queueAutosave(id, addText(document, "SECOND"));
+		resolvePaused();
+		await tick();
+		assert.equal(
+			projects.getAutosaveError(),
+			"Your latest edits couldn't be saved.",
+		);
+
+		mode = "ok";
+		projects.flushAutosave();
+		await tick();
+		assert.equal(projects.getAutosaveError(), null);
+	});
+
+	test("a re-queued failed autosave does not schedule a timer", async (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		t.mock.method(console, "warn", () => {});
+		const harness = createHarness(async () => {
+			throw new Error("Storage unavailable");
+		});
+		const { projects } = harness;
+		const { id, document } = await projects.createProject(photo);
+
+		projects.queueAutosave(id, addText(document, "FIRST"));
+		projects.flushAutosave();
+		await tick();
+		assert.equal(harness.writes, 1);
+
+		t.mock.timers.tick(5000);
+		await tick();
+		assert.equal(harness.writes, 1);
+	});
+
+	test("a failed autosave on a closed project logs no warning and sets no error", async (t) => {
+		const warn = t.mock.method(console, "warn", () => {});
+		let rejectWrite: ((error: Error) => void) | undefined;
+		const harness = createHarness(async () => {
+			await new Promise<void>((_resolve, reject) => {
+				rejectWrite = reject;
+			});
+		});
+		const { projects } = harness;
+		const { id, document } = await projects.createProject(photo);
+
+		projects.queueAutosave(id, addText(document, "EDITED"));
+		projects.flushAutosave();
+		await tick();
+		assert.ok(rejectWrite);
+
+		const closing = projects.closeProject(id, document);
+		rejectWrite(new Error("Storage unavailable"));
+		await closing;
+		await tick();
+		assert.equal(warn.mock.callCount(), 0);
+		assert.equal(projects.getAutosaveError(), null);
+	});
+
+	test("closeProject cancels its own pending autosave synchronously without affecting another project", async (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		const harness = createHarness();
+		const { projects } = harness;
+
+		const a = await projects.createProject(photo);
+		projects.queueAutosave(a.id, addText(a.document, "A"));
+		const closeA = projects.closeProject(a.id, a.document);
+		t.mock.timers.tick(1000);
+		await closeA;
+		await tick();
+		assert.equal(harness.writes, 0);
+
+		const b = await projects.createProject(photo);
+		const c = await projects.createProject(photo);
+		projects.queueAutosave(c.id, addText(c.document, "C"));
+		await projects.closeProject(b.id, b.document);
+		t.mock.timers.tick(500);
+		await tick();
+		assert.equal(harness.writes, 1);
+		assert.equal(harness.files.has(c.id), true);
+	});
+
+	test("successful close drops pending autosave and clears error; failed close keeps state for retry", async (t) => {
+		t.mock.method(console, "warn", () => {});
+		let fail = true;
+		const harness = createHarness(async (id, json, files) => {
+			if (fail) throw new Error("Storage unavailable");
+			files.set(id, json);
+		});
+		const { projects } = harness;
+		const { id, document } = await projects.createProject(photo);
+		const edited = addText(document, "EDITED");
+
+		projects.queueAutosave(id, edited);
+		projects.flushAutosave();
+		await tick();
+		assert.equal(
+			projects.getAutosaveError(),
+			"Your latest edits couldn't be saved.",
+		);
+
+		await assert.rejects(
+			projects.closeProject(id, edited),
+			/Storage unavailable/,
+		);
+		assert.equal(
+			projects.getAutosaveError(),
+			"Your latest edits couldn't be saved.",
+		);
+		assert.equal(projects.hasUnsavedChanges(id, edited), true);
+
+		fail = false;
+		await projects.closeProject(id, edited);
+		assert.equal(projects.getAutosaveError(), null);
+		const writesAfterClose = harness.writes;
+		projects.flushAutosave();
+		await tick();
+		assert.equal(harness.writes, writesAfterClose);
+	});
+
+	test("starting or opening a project clears the error and listeners fire only on changes", async (t) => {
+		t.mock.method(console, "warn", () => {});
+		let fail = false;
+		const harness = createHarness(async (id, json, files) => {
+			if (fail) throw new Error("Storage unavailable");
+			files.set(id, json);
+		});
+		const { projects } = harness;
+		const savedId = await createSavedProject(harness);
+
+		let notifications = 0;
+		const unsubscribe = projects.subscribeAutosave(() => {
+			notifications++;
+		});
+
+		fail = true;
+		const first = await projects.createProject(photo);
+		projects.queueAutosave(first.id, addText(first.document, "ONE"));
+		projects.flushAutosave();
+		await tick();
+		assert.equal(notifications, 1);
+
+		projects.flushAutosave();
+		await tick();
+		assert.equal(notifications, 1);
+
+		await projects.createBlankProject(canvas);
+		assert.equal(projects.getAutosaveError(), null);
+		assert.equal(notifications, 2);
+
+		projects.queueAutosave(first.id, addText(first.document, "TWO"));
+		projects.flushAutosave();
+		await tick();
+		assert.equal(notifications, 3);
+
+		await projects.createProject(photo);
+		assert.equal(projects.getAutosaveError(), null);
+		assert.equal(notifications, 4);
+
+		projects.queueAutosave(first.id, addText(first.document, "THREE"));
+		projects.flushAutosave();
+		await tick();
+		assert.equal(notifications, 5);
+
+		await projects.openProject(savedId);
+		assert.equal(projects.getAutosaveError(), null);
+		assert.equal(notifications, 6);
+
+		await projects.createBlankProject(canvas);
+		assert.equal(notifications, 6);
+
+		unsubscribe();
+		projects.queueAutosave(first.id, addText(first.document, "FOUR"));
+		projects.flushAutosave();
+		await tick();
+		assert.equal(notifications, 6);
+	});
 });
 
 describe("closing and reopening", () => {
