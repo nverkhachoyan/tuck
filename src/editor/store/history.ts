@@ -11,8 +11,8 @@ export type EditorSnapshot = {
 // "one" squashes the session, "each" keeps every edit, "marks" groups by mark.
 export type ToolSessionSteps = "one" | "each" | "marks";
 
-// Undo stops at opened (open-time doc, or past an absorbed/setup edit) and redo at redoStop.
-// Previews hide uncommitted changes from selectAppDocument until commit.
+// Cancel returns to `document`. Undo stops at `opened`, which is later when the session took
+// over the step before it (`absorbs`) or changed the document as it opened.
 export type ToolSession = EditorSnapshot & {
 	opened: EditorDocument;
 	undoStop: EditorSnapshot | undefined;
@@ -28,7 +28,6 @@ export function snapshotOf({
 	return { document, selectedLayerIds };
 }
 
-// Steps after undoStop, or all of past if undoStop was evicted.
 export function pastIn(
 	past: EditorSnapshot[],
 	{ undoStop }: ToolSession,
@@ -36,7 +35,7 @@ export function pastIn(
 	return undoStop ? past.slice(past.indexOf(undoStop) + 1) : past;
 }
 
-// Steps up to and including undoStop, or empty if undoStop was evicted.
+// Empty once a long session has pushed `undoStop` out of `past`, as `indexOf` gives -1.
 export function pastBefore(
 	past: EditorSnapshot[],
 	{ undoStop }: ToolSession,
@@ -44,8 +43,8 @@ export function pastBefore(
 	return undoStop ? past.slice(0, past.indexOf(undoStop) + 1) : [];
 }
 
-// Keeps one snapshot per consecutive run of edits to the same mark (added/changed/removed layer).
-// Multi-layer edits stay isolated; layer-unchanged edits fall back to selection; reverted marks drop.
+// One step per run of changes to the same mark, dropping a mark that ends as it began.
+// Marks come from the documents, since a tap between changes moves the selection unrecorded.
 export function stepsByMark(
 	steps: EditorSnapshot[],
 	current: EditorSnapshot,

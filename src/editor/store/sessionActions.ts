@@ -11,7 +11,7 @@ import {
 import { selectCanRedo, selectCanUndo } from "./selectors.ts";
 
 export function createSessionActions(set: EditorSet, get: () => EditorState) {
-	// With absorbs, start before the last undo step so this session owns both.
+	// With `absorbs`, the session starts before the last undo step, as though its tool made it.
 	const beginToolSession = (
 		previews = false,
 		steps: ToolSessionSteps = "one",
@@ -31,7 +31,7 @@ export function createSessionActions(set: EditorSet, get: () => EditorState) {
 		set({ toolSession: newSession }, false, "editor/beginToolSession");
 	};
 
-	// Advance opened past an automatic setup edit so undo stops here.
+	// For a change a tool makes as it opens, which isn't the user's to undo.
 	const startToolSessionHere = () => {
 		const { document, toolSession } = get();
 		if (!document || !toolSession || toolSession.opened === document) return;
@@ -42,7 +42,8 @@ export function createSessionActions(set: EditorSet, get: () => EditorState) {
 		);
 	};
 
-	// A previewing cancel drops session work and restores prior redo; otherwise redo restores it as one step.
+	// Redo brings the canceled changes back as one step, unless they were only previewed:
+	// then redo goes back to the steps from before the session.
 	const cancelToolSession = () => {
 		const { document, selectedLayerIds, toolSession, past, future } = get();
 		if (!document || !toolSession) return;
@@ -86,6 +87,7 @@ export function createSessionActions(set: EditorSet, get: () => EditorState) {
 			set({ toolSession: null }, false, "editor/commitToolSession");
 			return;
 		}
+		// Nothing changed since it opened, so an absorbed step or opening change goes too.
 		if (document === toolSession.opened) {
 			cancelToolSession();
 			return;
