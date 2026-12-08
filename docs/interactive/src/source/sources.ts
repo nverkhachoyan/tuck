@@ -30,6 +30,8 @@ import renderDocument from "@src/editor/render/renderDocument.tsx?raw";
 import editorSlice from "@src/editor/store/editorSlice.ts?raw";
 import history from "@src/editor/store/history.ts?raw";
 import storeIndex from "@src/editor/store/index.ts?raw";
+import selectors from "@src/editor/store/selectors.ts?raw";
+import sessionActions from "@src/editor/store/sessionActions.ts?raw";
 import cropGeometry from "@src/editor/tools/crop/cropGeometry.ts?raw";
 import exportFormat from "@src/screens/export/exportFormat.ts?raw";
 import exportSizes from "@src/screens/export/exportSizes.ts?raw";
@@ -71,6 +73,8 @@ export const sources = {
 	"src/editor/store/editorSlice.ts": editorSlice,
 	"src/editor/store/history.ts": history,
 	"src/editor/store/index.ts": storeIndex,
+	"src/editor/store/selectors.ts": selectors,
+	"src/editor/store/sessionActions.ts": sessionActions,
 };
 
 export type SourceFile = keyof typeof sources;

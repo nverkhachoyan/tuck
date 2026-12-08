@@ -9,10 +9,8 @@ import type { ImageLayer } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
 import type { ToolStarters } from "../shell/toolList";
 import { useStore } from "../store";
-import {
-	selectSelectedLayer,
-	type ToolSessionSteps,
-} from "../store/editorSlice";
+import type { ToolSessionSteps } from "../store/history";
+import { selectSelectedLayer } from "../store/selectors";
 import {
 	definitionOf,
 	type NoticeAction,

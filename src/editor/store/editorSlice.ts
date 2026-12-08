@@ -47,10 +47,7 @@ import {
 	transformLayer,
 	transformLayers,
 } from "../layers/layerEdits.ts";
-import type {
-	RedactionEffect,
-	RedactionLayer,
-} from "../layers/redaction/redaction.ts";
+import type { RedactionEffect } from "../layers/redaction/redaction.ts";
 import {
 	addMaskedRedaction,
 	addRedactionBox,
@@ -58,10 +55,9 @@ import {
 	paintRedaction,
 	setRedactionEffect,
 } from "../layers/redaction/redactionEdits.ts";
-import type { ShapeLayer } from "../layers/shape/shape.ts";
 import { addShape, setShapeStyle } from "../layers/shape/shapeEdits.ts";
 import type { MaskStroke } from "../layers/strokes.ts";
-import type { TextLayer, TextLayerEdit } from "../layers/text/text.ts";
+import type { TextLayerEdit } from "../layers/text/text.ts";
 import {
 	updateTextLayer as editTextLayer,
 	addTextLayer as placeTextLayer,
@@ -69,135 +65,38 @@ import {
 import {
 	type EditorSnapshot,
 	MAX_HISTORY,
-	pastBefore,
-	pastIn,
-	snapshotOf,
-	stepsByMark,
 	type ToolSession,
-	type ToolSessionSteps,
 } from "./history.ts";
-
-export {
-	type EditorSnapshot,
-	MAX_HISTORY,
-	stepsByMark,
-	type ToolSession,
-	type ToolSessionSteps,
-} from "./history.ts";
+import {
+	NO_IDS,
+	normalizeSelection,
+	sameIds,
+	selectSelectedLayer,
+	selectSelectedLayerId,
+	selectSelectedTextLayer,
+} from "./selectors.ts";
+import { createSessionActions } from "./sessionActions.ts";
 
 export type EditorState = {
 	document: EditorDocument | null;
-	// What the app calls this session (a project, say), or null; the editor
-	// uses it only to key what it caches for the document.
+	// Session key from the app (e.g. project id), used only to key editor caches.
 	key: string | null;
-	// Selected layer ids in bottom-to-top document order, with no duplicates.
+	// Bottom-to-top document order, no duplicates.
 	selectedLayerIds: readonly string[];
 	past: EditorSnapshot[];
 	future: EditorSnapshot[];
-	// While a tool is open, where it started: Cancel returns there (and redo
-	// undoes the cancel), and its changes become one undo step when it's done,
-	// unless its spec keeps more (`undoSteps`).
 	toolSession: ToolSession | null;
 };
 
-const NO_IDS: readonly string[] = [];
-const NO_LAYERS: readonly Layer[] = [];
-
-function sameIds(a: readonly string[], b: readonly string[]): boolean {
-	return a.length === b.length && a.every((id, index) => id === b[index]);
-}
-
-function normalizeSelection(
-	document: EditorDocument | null,
-	ids: readonly string[],
-): readonly string[] {
-	if (!document || ids.length === 0) return NO_IDS;
-	const wanted = new Set(ids);
-	const ordered = document.layers
-		.filter((layer) => wanted.has(layer.id))
-		.map((layer) => layer.id);
-	return ordered.length === 0 ? NO_IDS : ordered;
-}
-
-type EditorSet = (
+export type EditorSet = (
 	partial: Partial<EditorState>,
 	replace?: false,
 	action?: string,
 ) => void;
 
-export const selectSelectedLayerId = ({
-	selectedLayerIds,
-}: Pick<EditorState, "selectedLayerIds">): string | null =>
-	selectedLayerIds.length === 1 ? selectedLayerIds[0] : null;
-
-export const selectSelectedLayer = (state: EditorState): Layer | undefined => {
-	const id = selectSelectedLayerId(state);
-	return id === null
-		? undefined
-		: state.document?.layers.find((layer) => layer.id === id);
-};
-
-let cachedLayersDoc: EditorDocument | null = null;
-let cachedLayersIds: readonly string[] = NO_IDS;
-let cachedLayers: readonly Layer[] = NO_LAYERS;
-
-export const selectSelectedLayers = ({
-	document,
-	selectedLayerIds,
-}: Pick<EditorState, "document" | "selectedLayerIds">): readonly Layer[] => {
-	if (!document || selectedLayerIds.length === 0) return NO_LAYERS;
-	if (document === cachedLayersDoc && selectedLayerIds === cachedLayersIds) {
-		return cachedLayers;
-	}
-	const selected = new Set(selectedLayerIds);
-	cachedLayersDoc = document;
-	cachedLayersIds = selectedLayerIds;
-	cachedLayers = document.layers.filter((layer) => selected.has(layer.id));
-	return cachedLayers;
-};
-
-export const selectSelectedTextLayer = (
-	state: EditorState,
-): TextLayer | undefined => {
-	const layer = selectSelectedLayer(state);
-	return layer?.type === "text" ? layer : undefined;
-};
-
-export const selectSelectedRedaction = (
-	state: EditorState,
-): RedactionLayer | undefined => {
-	const layer = selectSelectedLayer(state);
-	return layer?.type === "redaction" ? layer : undefined;
-};
-
-export const selectSelectedShape = (
-	state: EditorState,
-): ShapeLayer | undefined => {
-	const layer = selectSelectedLayer(state);
-	return layer?.type === "shape" ? layer : undefined;
-};
-
-/**
- * The document as the app sees it, to save or draw a thumbnail of: where a
- * session started while its tool only previews its changes.
- */
-export const selectAppDocument = ({ document, toolSession }: EditorState) =>
-	toolSession?.previews ? toolSession.document : document;
-
-// Within a session, not past its start: Cancel is the way back from there.
-export const selectCanUndo = ({ past, document, toolSession }: EditorState) =>
-	past.length > 0 && document !== toolSession?.opened;
-
-export const selectCanRedo = ({ future, toolSession }: EditorState) =>
-	future.length > 0 && future[0] !== toolSession?.redoStop;
-
-// `get` is the document and its history. An action calls another directly,
-// since reading it from `get().actions` makes that action's return type `any`.
-export function createEditorActions(set: EditorSet, get: () => EditorState) {
-	// The selection after `document` became `next`: a layer the edit added on
-	// top, so a stroke or restyle right after changes it, or else each selected
-	// layer that's still there and wasn't just hidden or locked, in document
-	// order.
+// Actions call each other directly; reading get().actions widens the return type to any.
+function createEditorActions(set: EditorSet, get: () => EditorState) {
+	// Selects a newly added top layer, or keeps selected layers not newly hidden/locked.
 	const selectionAfter = (
 		document: EditorDocument,
 		next: EditorDocument,
@@ -221,8 +120,7 @@ export function createEditorActions(set: EditorSet, get: () => EditorState) {
 		return sameIds(selectedLayerIds, kept) ? selectedLayerIds : kept;
 	};
 
-	// An edit that returns the document it was given changed nothing, so
-	// there's no step to record.
+	// Identity check skips no-op edits without recording history.
 	const setDocument = (
 		action: string,
 		update: (document: EditorDocument) => EditorDocument,
@@ -280,125 +178,11 @@ export function createEditorActions(set: EditorSet, get: () => EditorState) {
 			layer.id,
 		]);
 
-	// The document the last nudge produced. While it's still the current one,
-	// nothing else has changed since, so the next nudge joins its undo step.
+	// Consecutive nudges to the same target coalesce into one undo step.
 	let lastNudge: { document: EditorDocument; ids: readonly string[] } | null =
 		null;
 
-	// By id, like `transformLayer`: text edited in place is committed to
-	// the layer it came from, whatever is selected by then.
 	const updateTextLayer = edit("editor/updateTextLayer", editTextLayer);
-
-	// With `absorbs`, the session starts from before the last undo step, as
-	// though the tool had made it (see `ToolSession`'s `opened`).
-	const beginToolSession = (
-		previews = false,
-		steps: ToolSessionSteps = "one",
-		absorbs = false,
-	) => {
-		const { document, selectedLayerIds, past, future, toolSession } = get();
-		if (!document || toolSession) return;
-		const absorbed = absorbs ? past.at(-1) : undefined;
-		const newSession: ToolSession = {
-			...(absorbed ?? { document, selectedLayerIds }),
-			opened: document,
-			undoStop: past.at(absorbed ? -2 : -1),
-			redoStop: future[0],
-			previews,
-			steps,
-		};
-		set({ toolSession: newSession }, false, "editor/beginToolSession");
-	};
-
-	// Undo stops at the document as it is now, as though the session had
-	// opened on it: for a change a tool makes as it opens (Cut's empty
-	// selection), which isn't the user's to undo.
-	const startToolSessionHere = () => {
-		const { document, toolSession } = get();
-		if (!document || !toolSession || toolSession.opened === document) return;
-		set(
-			{ toolSession: { ...toolSession, opened: document } },
-			false,
-			"editor/startToolSessionHere",
-		);
-	};
-
-	// The session's steps become one from where it started, or stay one
-	// per change or per mark (`steps`). Mark steps undo to the selection the
-	// session started with, not a mark drawn along the way; `"each"` keeps
-	// each step's own selection so Select's edits restore what was selected.
-	const commitToolSession = () => {
-		const { document, selectedLayerIds, toolSession, past } = get();
-		if (!document || !toolSession) return;
-		if (document === toolSession.document) {
-			set({ toolSession: null }, false, "editor/commitToolSession");
-			return;
-		}
-		if (document === toolSession.opened) {
-			cancelToolSession();
-			return;
-		}
-		const own = pastIn(past, toolSession);
-		const kept =
-			toolSession.steps === "one"
-				? [snapshotOf(toolSession)]
-				: toolSession.steps === "each"
-					? own
-					: stepsByMark(own, { document, selectedLayerIds }).map((step) => ({
-							document: step.document,
-							selectedLayerIds: toolSession.selectedLayerIds,
-						}));
-		set(
-			{
-				past: [...pastBefore(past, toolSession), ...kept].slice(-MAX_HISTORY),
-				future: [],
-				toolSession: null,
-			},
-			false,
-			"editor/commitToolSession",
-		);
-	};
-
-	// Redo brings the canceled changes back as one step. Any change in the
-	// session cleared the redo steps from before it, so `future` holds only
-	// the session's own undone steps, which still follow on from there. A
-	// session that only previews leaves nothing to redo: what it showed
-	// wasn't an edit (Cut's selection), so the redo steps go back to the
-	// ones from before it.
-	const cancelToolSession = () => {
-		const { document, selectedLayerIds, toolSession, past, future } = get();
-		if (!document || !toolSession) return;
-		if (toolSession.previews) {
-			const stop = toolSession.redoStop
-				? future.indexOf(toolSession.redoStop)
-				: -1;
-			set(
-				{
-					...snapshotOf(toolSession),
-					past: pastBefore(past, toolSession),
-					future: stop === -1 ? [] : future.slice(stop),
-					toolSession: null,
-				},
-				false,
-				"editor/cancelToolSession",
-			);
-			return;
-		}
-		if (document === toolSession.document) {
-			set({ toolSession: null }, false, "editor/cancelToolSession");
-			return;
-		}
-		set(
-			{
-				...snapshotOf(toolSession),
-				past: pastBefore(past, toolSession),
-				future: [{ document, selectedLayerIds }, ...future],
-				toolSession: null,
-			},
-			false,
-			"editor/cancelToolSession",
-		);
-	};
 
 	return {
 		openDocument: (document: EditorDocument, key: string | null) =>
@@ -429,9 +213,6 @@ export function createEditorActions(set: EditorSet, get: () => EditorState) {
 				"editor/closeDocument",
 			),
 
-		// Edits that forward straight to a document/layer edit function. Those
-		// that add on top select the new layer through `selectionAfter`; detector
-		// proposals (`addRedactionBoxes`) select nothing since the group was added.
 		addTextLayer: edit("editor/addTextLayer", placeTextLayer),
 		eraseStroke: edit("editor/eraseStroke", eraseStroke),
 		eraseWholeStrokes: edit("editor/eraseWholeStrokes", eraseWholeStrokes),
@@ -556,8 +337,6 @@ export function createEditorActions(set: EditorSet, get: () => EditorState) {
 			);
 		},
 
-		// Joins the mark `joinId` (see `continuesMark`) or starts one on top.
-		// The mark it lands in is selected, so Pen can ask about it next.
 		drawStroke: (
 			stroke: Stroke & { type: "pen" },
 			joinId: string | null = null,
@@ -566,14 +345,11 @@ export function createEditorActions(set: EditorSet, get: () => EditorState) {
 				drawStroke(document, joinId, stroke),
 			),
 
-		// Like `drawStroke`, a new redaction is selected, so the next stroke
-		// joins it.
 		paintRedaction: (stroke: MaskStroke, effect: RedactionEffect) =>
 			setDocument("editor/paintRedaction", (document) =>
 				paintRedaction(document, selectSelectedLayerId(get()), stroke, effect),
 			),
 
-		// One undo step; the first piece keeps the id, and stays selected.
 		separateSelectedDrawing: () => {
 			const id = selectSelectedLayerId(get());
 			if (!id) return;
@@ -584,7 +360,7 @@ export function createEditorActions(set: EditorSet, get: () => EditorState) {
 			);
 		},
 
-		// By id, like `setMask`. The copy is selected, though it isn't on top.
+		// Selects the inserted copy even though it isn't on top.
 		addCutCopy: (
 			id: string,
 			selection: Pick<ImageLayer, "mask" | "maskStrokes">,
@@ -602,8 +378,6 @@ export function createEditorActions(set: EditorSet, get: () => EditorState) {
 			if (selected) updateTextLayer(selected.id, patch);
 		},
 
-		// A run of nudges to the same layer, like holding an arrow key, is a
-		// single undo step.
 		nudgeLayer: (id: string, dx: number, dy: number) => {
 			const { document } = get();
 			if (!document) return;
@@ -618,7 +392,6 @@ export function createEditorActions(set: EditorSet, get: () => EditorState) {
 			lastNudge = { document: next, ids };
 		},
 
-		// A run of nudges to the same selection is a single undo step.
 		nudgeSelectedLayers: (dx: number, dy: number) => {
 			const { document, selectedLayerIds } = get();
 			if (!document || selectedLayerIds.length === 0) return;
@@ -686,40 +459,7 @@ export function createEditorActions(set: EditorSet, get: () => EditorState) {
 			);
 		},
 
-		undo: () => {
-			const { document, selectedLayerIds, past, future } = get();
-			const previous = past.at(-1);
-			if (!document || !previous || !selectCanUndo(get())) return;
-			set(
-				{
-					...previous,
-					past: past.slice(0, -1),
-					future: [{ document, selectedLayerIds }, ...future],
-				},
-				false,
-				"editor/undo",
-			);
-		},
-
-		redo: () => {
-			const { document, selectedLayerIds, past, future } = get();
-			const [next, ...rest] = future;
-			if (!document || !next || !selectCanRedo(get())) return;
-			set(
-				{
-					...next,
-					past: [...past, { document, selectedLayerIds }],
-					future: rest,
-				},
-				false,
-				"editor/redo",
-			);
-		},
-
-		beginToolSession,
-		startToolSessionHere,
-		commitToolSession,
-		cancelToolSession,
+		...createSessionActions(set, get),
 	};
 }
 

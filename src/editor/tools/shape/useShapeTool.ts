@@ -4,7 +4,7 @@ import { usePreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/canvasInput";
 import type { ToolStroke } from "../../canvas/canvasTool";
 import { useStore } from "../../store";
-import { selectSelectedShape } from "../../store/editorSlice";
+import { selectSelectedShape } from "../../store/selectors";
 import type { ToolEnv } from "../defineTool";
 import {
 	parseShapeSettings,

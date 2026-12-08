@@ -66,7 +66,7 @@ import {
 	selectCanUndo,
 	selectSelectedLayer,
 	selectSelectedLayers,
-} from "./store/editorSlice";
+} from "./store/selectors";
 import { BUILT_IN_TOOLBAR } from "./tools/builtInSpecs";
 import { BUILT_IN_TOOLS } from "./tools/builtInTools";
 import { definitionOf, type ToolList } from "./tools/defineTool";
