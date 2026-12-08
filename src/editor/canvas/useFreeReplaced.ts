@@ -4,7 +4,8 @@ import {
 	type DerivedValue,
 	useAnimatedReaction,
 } from "react-native-reanimated";
-import type { SkPath } from "react-native-skia";
+
+type Freeable = { dispose: () => void };
 
 const web = Platform.OS === "web";
 
@@ -14,32 +15,38 @@ function afterTwoFrames(then: () => void) {
 	requestAnimationFrame(() => requestAnimationFrame(then));
 }
 
-export function noted<T extends SkPath | null>(built: SkPath[], path: T): T {
+export function noted<T extends Freeable | null>(
+	built: Freeable[],
+	object: T,
+): T {
 	"worklet";
-	if (web && path) built.push(path);
-	return path;
+	if (web && object) built.push(object);
+	return object;
 }
 
-export function usePathsBuilt(): SkPath[] {
-	const [built] = useState<SkPath[]>(() => []);
+export function useBuilt(): Freeable[] {
+	const [built] = useState<Freeable[]>(() => []);
 	return built;
 }
 
-// CanvasKit never frees an SkPath on web. Every path is `noted` as it's built, since
-// a reaction never sees the first, or one replaced between two of its runs.
+// CanvasKit never frees an object on web. Each is `noted` as it's built, since a
+// reaction misses the first, and only those are freed: a value may also be cached.
 export function useFreeReplaced(
-	built: SkPath[],
-	path: DerivedValue<SkPath>,
-	secondPath: DerivedValue<SkPath> = path,
+	built: Freeable[],
+	value: Pick<DerivedValue<Freeable>, "value">,
+	secondValue = value,
 ) {
 	useAnimatedReaction(
-		() => (web ? [path.value, secondPath.value] : null),
+		() => (web ? [value.value, secondValue.value] : null),
 		(now) => {
 			if (!now) return;
 			const stale = built.filter((each) => !now.includes(each));
 			if (stale.length === 0) return;
-			built.length = 0;
-			built.push(...new Set(now));
+			built.splice(
+				0,
+				built.length,
+				...built.filter((each) => now.includes(each)),
+			);
 			afterTwoFrames(() => {
 				for (const each of new Set(stale)) each.dispose();
 			});

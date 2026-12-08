@@ -56,7 +56,9 @@ function recordRedaction(
 		canvas.saveLayer(undefined, bounds);
 		canvas.drawColor(Skia.Color(effect.color));
 	} else {
-		canvas.saveLayer(undefined, bounds, redactionFilter(effect, transform));
+		const filter = redactionFilter(effect, transform);
+		canvas.saveLayer(undefined, bounds, filter);
+		filter.dispose();
 	}
 	const mask = Skia.Paint();
 	mask.setBlendMode(BlendMode.DstIn);
@@ -64,7 +66,10 @@ function recordRedaction(
 	drawShape(canvas);
 	canvas.restore();
 	canvas.restore();
-	return recorder.finishRecordingAsPicture();
+	const picture = recorder.finishRecordingAsPicture();
+	recorder.dispose();
+	mask.dispose();
+	return picture;
 }
 
 export function recordRedactionStrokes(
@@ -102,6 +107,8 @@ export function recordRedactionStrokes(
 			draw(live.mark);
 			canvas.restore();
 		}
+		pen.dispose();
+		eraser.dispose();
 	});
 }
 

@@ -36,7 +36,7 @@ import {
 	liveBoxOf,
 	liveTransformOf,
 } from "./selection/liveTransform";
-import { noted, useFreeReplaced, usePathsBuilt } from "./useFreeReplaced";
+import { noted, useBuilt, useFreeReplaced } from "./useFreeReplaced";
 
 export function LiveRedaction({
 	layer,
@@ -101,10 +101,16 @@ function LiveFilteredBox({
 	live: LiveTransform;
 }) {
 	const { id, transform } = layer;
+	const built = useBuilt();
 	const filter = useDerivedValue(
-		() => redactionFilter(effect, liveTransformOf(live, id, transform)),
+		() =>
+			noted(
+				built,
+				redactionFilter(effect, liveTransformOf(live, id, transform)),
+			),
 		[id, effect, transform],
 	);
+	useFreeReplaced(built, filter);
 	return <BackdropFilter clip={box} filter={<ImageFilter filter={filter} />} />;
 }
 
@@ -120,7 +126,7 @@ export function LiveShape({
 }) {
 	const { id, shape, strokeWidth } = layer;
 	const { halfWidth, halfHeight } = shapeBox(layer);
-	const built = usePathsBuilt();
+	const built = useBuilt();
 	const path = useDerivedValue(() => {
 		const box = liveBoxOf(live, id, { halfWidth, halfHeight });
 		return noted(
@@ -151,12 +157,14 @@ function LiveFilteredStrokes({
 	const committed = strokesPicture(layer);
 	const marks = maskMarks(layer.strokes);
 	const box = drawingBox(layer);
+	const built = useBuilt();
 	const picture = useDerivedValue(() => {
 		const current = liveTransformOf(live, id, transform);
 		return transformsEqual(current, transform)
 			? committed
-			: recordLayerStrokes(effect, marks, box, current);
+			: noted(built, recordLayerStrokes(effect, marks, box, current));
 	}, [layer]);
+	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }
 
@@ -188,11 +196,16 @@ function LiveMaskedPicture({
 }) {
 	const { id, effect, width, height, transform } = layer;
 	const committed = maskedRedactionPicture(layer, mask);
+	const built = useBuilt();
 	const picture = useDerivedValue(() => {
 		const current = liveTransformOf(live, id, transform);
 		return transformsEqual(current, transform)
 			? committed
-			: recordMaskedRedaction(effect, mask, width, height, current);
+			: noted(
+					built,
+					recordMaskedRedaction(effect, mask, width, height, current),
+				);
 	}, [layer, mask]);
+	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }

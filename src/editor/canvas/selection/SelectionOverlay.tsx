@@ -5,7 +5,7 @@ import type { EditorDocument } from "../../document/document";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
 import { buildPath } from "../../render/strokePaths";
-import { noted, useFreeReplaced, usePathsBuilt } from "../useFreeReplaced";
+import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { handleSides } from "./handleGeometry";
 import { handleMetrics, shownHandles } from "./handleMetrics";
 import { layerBounds } from "./layerBounds";
@@ -130,7 +130,7 @@ export function SnapGuides({
 }) {
 	const outline = useScreenPixels(viewScale, SELECTION_STROKE_PX);
 	const { width, height } = document;
-	const built = usePathsBuilt();
+	const built = useBuilt();
 	const path = useDerivedValue(() => {
 		const builder = Skia.PathBuilder.Make();
 		const x = live.guideX.value;
@@ -180,7 +180,7 @@ export function SelectionHandles({
 		}),
 	);
 
-	const built = usePathsBuilt();
+	const built = useBuilt();
 	const shapes = useDerivedValue(() => {
 		const lines = Skia.PathBuilder.Make();
 		const handles = Skia.PathBuilder.Make();
