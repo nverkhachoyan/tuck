@@ -1,8 +1,6 @@
 import type { Point, Rect, Size } from "../../document/geometry.ts";
 import { photoCorners } from "./cropGeometry.ts";
 
-// Dragging the crop box's handles, in crop space (see `cropGeometry.ts`).
-
 // A canvas's side can grow to this many times the photo's longer side.
 const MAX_CANVAS_FACTOR = 2;
 
@@ -19,7 +17,7 @@ export type CropHandle =
 
 type Edge = "left" | "top" | "right" | "bottom";
 
-/** Which edges and center lines a drag landed on, as `SNAP` bits. */
+// Bits for the edges and center lines a drag snapped to.
 export const SNAP = {
 	left: 1,
 	top: 2,
@@ -29,11 +27,8 @@ export const SNAP = {
 	centerY: 32,
 } as const;
 
-/**
- * How far the photo reaches along one axis, on a line across the other:
- * along x at height `at` for "x", along y at `at` across for "y". A line past
- * the photo is moved onto its nearest edge first.
- */
+// How far the photo reaches along `axis` on a line `at` across it. A line past
+// the photo is moved onto its nearest edge first.
 function photoSpan(
 	corners: Point[],
 	axis: "x" | "y",
@@ -63,11 +58,8 @@ function photoSpan(
 	return { min, max };
 }
 
-/**
- * Where an edge would sit to just reach the photo's edge, given where the
- * box's other edges are: a straight photo's own edge, or for a straightened
- * one the farthest the edge can go with both its corners on the photo.
- */
+// Where `edge` just reaches the photo's: a straight photo's own edge, or the
+// farthest it can go with both its corners on a straightened one.
 function edgeTarget(edge: Edge, box: Rect, corners: Point[]): number {
 	"worklet";
 	if (edge === "left" || edge === "right") {
@@ -89,10 +81,10 @@ export type CropDragLimits = {
 	angle: number;
 	// Width / height to keep, or null to resize freely.
 	ratio: number | null;
-	// The smallest side, and where the box has to stay (what's on screen).
 	minSize: number;
+	// What's on screen, where the box has to stay.
 	bounds: Rect;
-	// How close an edge must come to snap onto the photo's edge.
+	// How close an edge must come to the photo's to snap onto it.
 	tolerance: number;
 };
 
@@ -101,10 +93,6 @@ const clamp = (value: number, low: number, high: number) => {
 	return Math.min(Math.max(value, low), Math.max(low, high));
 };
 
-/**
- * Moving the whole box: each axis snaps to whichever of its edges or its
- * center (onto the photo's) is nearest, and the box stays in bounds.
- */
 function moveBox(
 	start: Rect,
 	dx: number,
@@ -154,18 +142,15 @@ function moveBox(
 	return { box, snapped };
 }
 
-/** Which way `handle` moves along an axis: toward `low` (-1), `high` (1), or neither. */
+// -1 toward `low`, 1 toward `high`, or 0 for neither.
 function handleDirection(handle: CropHandle, low: Edge, high: Edge): number {
 	"worklet";
 	if (handle.includes(low)) return -1;
 	return handle.includes(high) ? 1 : 0;
 }
 
-/**
- * What a resize in `direction` keeps put along an axis the box spans from
- * `low` to `high`: the side across from the moving one, or the middle when
- * it grows both ways.
- */
+// What a resize keeps put: the side across from the moving one, or the middle
+// when the box grows both ways.
 function fixedPoint(direction: number, low: number, high: number): number {
 	"worklet";
 	if (direction > 0) return low;
@@ -173,17 +158,13 @@ function fixedPoint(direction: number, low: number, high: number): number {
 	return (low + high) / 2;
 }
 
-/** Where a span `size` long starts, keeping `fixed` put (see `fixedPoint`). */
 function spanStart(fixed: number, direction: number, size: number): number {
 	"worklet";
 	return fixed - (size * (1 - direction)) / 2;
 }
 
-/**
- * Resizing with the ratio kept. A corner scales the box from the opposite
- * corner, following the pointer along the box's diagonal; an edge moves out
- * and grows the other way evenly about the box's middle.
- */
+// With the ratio kept, a corner scales the box along its diagonal, and an edge
+// grows it the other way evenly about its middle.
 function resizeLocked(
 	start: Rect,
 	handle: CropHandle,
@@ -223,7 +204,6 @@ function resizeLocked(
 		scale = (height + vertical * dy) / height;
 	}
 
-	// However far the box may grow from its fixed corner, edge, or middle.
 	const room = (
 		fixed: number,
 		direction: number,
@@ -242,7 +222,6 @@ function resizeLocked(
 	const minScale = minSize / Math.min(width, height);
 	scale = clamp(scale, minScale, maxScale);
 
-	// Snap whichever moving edge is nearest its target.
 	let snapped = 0;
 	let nearest = tolerance;
 	const box = boxAt(scale);
@@ -270,11 +249,8 @@ function resizeLocked(
 	return { box: boxAt(scale), snapped };
 }
 
-/**
- * The box after dragging `handle` by (dx, dy) from `start`, in crop space.
- * Edges snap onto the photo's edges, so a crop meets them exactly and
- * dragging past them on purpose expands the canvas; `snapped` says which did.
- */
+// In crop space (`cropGeometry.ts`). Edges snap onto the photo's, so a crop meets
+// them exactly and dragging past them on purpose expands the canvas.
 export function dragCrop(
 	start: Rect,
 	handle: CropHandle,
@@ -296,7 +272,6 @@ export function dragCrop(
 	let snapped = 0;
 	const moves = (edge: Edge) => handle.includes(edge);
 
-	// Moves one edge within its range, snapping onto its target.
 	const moveEdge = (edge: Edge, raw: number, low: number, high: number) => {
 		const value = clamp(raw, low, high);
 		const target = edgeTarget(edge, box, corners);
@@ -349,11 +324,8 @@ export function dragCrop(
 	return { box, snapped };
 }
 
-/**
- * The handle at a point on screen, given the box's on-screen edges. Handles
- * reach `radius` outside the box but less inside, so a small box can still
- * be moved by its middle.
- */
+// Handles reach `radius` outside the box but less inside, so a small box can
+// still be moved by its middle.
 export function cropHandleAt(
 	edges: { left: number; top: number; right: number; bottom: number },
 	point: Point,

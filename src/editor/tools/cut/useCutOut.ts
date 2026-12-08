@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { SkImage } from "react-native-skia";
-import {
-	deleteTemporaryFile,
-	writeTemporaryPng,
-} from "@/platform/temporaryFile";
+import { writeTemporaryPng } from "@/platform/temporaryFile";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import {
 	findObjectMasks,
-	findSubjectMask,
 	isCutOutAvailable,
 	isSubjectModelDownloading,
 	type ObjectPrompt,
@@ -18,53 +13,20 @@ import {
 } from "../../detection/subjectDetection";
 import type { ImageLayer } from "../../layers/image/image";
 import { isCutOut } from "../../layers/image/mask";
-import { decodedImages, decodeImage } from "../../render/decodedImages";
 import { combineMasks, invertedMask } from "./cutMask";
-import { type LastPick, nextMask, picksAgain } from "./pickGrowth";
+import {
+	type CutPick,
+	decodeMasks,
+	pickedMask,
+	subjectMaskOf,
+	withMask,
+} from "./cutMaskOps";
+import { nextMask, picksAgain } from "./pickGrowth";
 
-/**
- * The last pick, kept to grow or shrink it: the masks found where it was
- * tapped, the one it took, the image's mask before it (`base`), and whether
- * it added to that or took out of it.
- */
-type Pick = LastPick & {
-	masks: SkImage[];
-	index: number;
-	base: string | undefined;
-	add: boolean;
-};
+type PickSize = { mask: string; index: number; count: number };
 
-/** Which of the last pick's masks it took, of how many, and the mask it left. */
-export type PickSize = { mask: string; index: number; count: number };
-
-/**
- * Selects what to cut out of `image`, and turns a selection inside out. The
- * selection is the image's mask while Cut is open; one that selects nothing
- * is `emptyMask`, a black pixel stretched over the image.
- * - `findAll` adds every subject to the selection (`subjectMaskOf`).
- * - `pick` adds the subject at a point or in a box, or once Segment Anything
- *   is ready, any object there, or takes it out of the selection. Another
- *   tap on the same spot grows what it took, from a part to the whole and
- *   around again, and `resize` steps it a size larger or smaller
- *   (`pickSize`, while the selection is what it left). A box finds one
- *   mask, so it has neither.
- * - While `picking`, the image is read ahead for that.
- * - `clear` selects nothing, resolving whether it did, and `invert` turns
- *   the selection inside out (`inverting` meanwhile).
- * - `latest` is the image as it is by then, which each of these changes.
- * - A new mask goes to `onMask` once `keep` has put its file where the
- *   document can use it, saying whether to keep the strokes that refined
- *   the selection; `onMask` decides whether the image still wants it.
- *   Inverting goes to `onInvert`.
- * - `finding` says which is being found, while one is; `detecting` narrows
- *   that to calls actually running on-device detection (excluding instant
- *   re-taps or resizes). Only one of these runs at a time: another meanwhile
- *   does nothing.
- * - `news` says what the last one did, for a screen reader, or what was
- *   last given to `announce`.
- * - `canFind` is false while this device can't find subjects, when only the
- *   brushes select.
- */
+// While Cut is open, the selection is the image's mask. One that selects nothing
+// is a black pixel stretched over the image (`emptyMask`).
 export function useCutOut({
 	key,
 	image,
@@ -77,12 +39,16 @@ export function useCutOut({
 	key: string | null;
 	image: ImageLayer | undefined;
 	picking: boolean;
+	// The image as it is by now, which may have changed while a mask was found.
 	latest: (layerId: string) => ImageLayer | undefined;
+	// Puts a new mask's file where the document can use it.
 	keep: (uri: string) => Promise<string>;
 	onMask: (layerId: string, mask: string, keepStrokes: boolean) => void;
 	onInvert: (layerId: string, mask: string) => void;
 }) {
 	const [finding, setFinding] = useState<"all" | "one" | null>(null);
+	// Like `finding`, but only while detection runs: growing the last pick is
+	// instant.
 	const [detecting, setDetecting] = useState<"all" | "one" | null>(null);
 	const [inverting, setInverting] = useState(false);
 	const [news, setNews] = useState<string | null>(null);
@@ -95,7 +61,7 @@ export function useCutOut({
 	// The mask that selects nothing, made once per session.
 	const found = useRef({ key, empty: null as Promise<string> | null });
 	if (found.current.key !== key) found.current = { key, empty: null };
-	const lastPick = useRef<Pick | null>(null);
+	const lastPick = useRef<CutPick | null>(null);
 	const forgetPick = () => {
 		for (const mask of lastPick.current?.masks ?? []) mask.dispose();
 		lastPick.current = null;
@@ -134,8 +100,7 @@ export function useCutOut({
 		return session.empty;
 	};
 
-	// Runs `task` unless another is running, saying which is being found,
-	// and resolves whether it ran to the end.
+	// Resolves whether `task` ran to the end. Only one runs at a time.
 	const exclusive = async (
 		kind: "all" | "one" | null,
 		task: () => Promise<void>,
@@ -198,8 +163,12 @@ export function useCutOut({
 			setNews("Subjects selected");
 		});
 
-	// Leaves the image with `next`'s mask, `grown` from the last pick.
-	const applyPick = async (current: ImageLayer, next: Pick, grown: boolean) => {
+	// A pick `grown` from the last one shares its masks, so it never frees them.
+	const applyPick = async (
+		current: ImageLayer,
+		next: CutPick,
+		grown: boolean,
+	) => {
 		let kept: string;
 		try {
 			kept = await keep(writeTemporaryPng(await pickedMask(next)));
@@ -325,45 +294,11 @@ export function useCutOut({
 
 class PickOvertaken extends Error {}
 
-// The mask of every subject found in each image file, for the session whose
-// key found them, since its project keeps the files until it closes.
-let foundSubjects = {
-	key: null as string | null,
-	masks: new Map<string, string>(),
-};
-
-/**
- * The mask of every subject in the image at `uri`, kept with `keep`, or null
- * when there's none. Cut and Remove BG find each image's once while the
- * session's `key` stays the same.
- */
-export async function subjectMaskOf(
-	key: string | null,
-	uri: string,
-	keep: (uri: string) => Promise<string>,
-): Promise<string | null> {
-	if (foundSubjects.key !== key) {
-		foundSubjects = { key, masks: new Map() };
-	}
-	const session = foundSubjects;
-	const kept = session.masks.get(uri);
-	if (kept !== undefined) return kept;
-	const mask = await findSubjectMask(uri);
-	if (!mask) return null;
-	const subject = await keep(mask.uri);
-	session.masks.set(uri, subject);
-	return subject;
-}
-
-/**
- * A first pick by `prompt` on `image`, as it is now, adding to its mask or
- * taking out of it: the objects found there, or null when nothing was.
- */
 async function newPick(
 	image: ImageLayer,
 	prompt: ObjectPrompt,
 	add: boolean,
-): Promise<Pick | null> {
+): Promise<CutPick | null> {
 	const objects = await findObjectMasks(image.uri, prompt);
 	const masks = await decodeMasks(objects.masks.map(({ uri }) => uri));
 	if (masks.length === 0) return null;
@@ -376,39 +311,4 @@ async function newPick(
 		base: image.mask,
 		add,
 	};
-}
-
-/** Decodes found masks' files, deleting each once it's read. */
-async function decodeMasks(uris: string[]): Promise<SkImage[]> {
-	const masks: SkImage[] = [];
-	try {
-		for (const uri of uris) masks.push(await decodeImage(uri));
-		return masks;
-	} catch (error) {
-		for (const mask of masks) mask.dispose();
-		throw error;
-	} finally {
-		for (const uri of uris) deleteTemporaryFile(uri);
-	}
-}
-
-/** Runs `use` with the mask at `uri`, decoded. */
-async function withMask<T>(
-	uri: string,
-	use: (mask: SkImage) => Promise<T>,
-): Promise<T> {
-	const held = decodedImages.acquire(uri);
-	try {
-		return await use(await held.decoded);
-	} finally {
-		held.release();
-	}
-}
-
-/** The mask a pick leaves its image with, as a grayscale PNG's bytes. */
-function pickedMask({ masks, index, base, add }: Pick): Promise<Uint8Array> {
-	const picked = masks[index];
-	const mode = add ? "add" : "takeOut";
-	if (base === undefined) return combineMasks(null, picked, mode);
-	return withMask(base, (mask) => combineMasks(mask, picked, mode));
 }

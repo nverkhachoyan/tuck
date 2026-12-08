@@ -22,14 +22,8 @@ const EARLIER_KEY = "brushSettings";
 const parseSavedShapeSettings = (saved: unknown) =>
 	parseShapeSettings(saved === undefined ? readPreference(EARLIER_KEY) : saved);
 
-/**
- * Controller for vector geometric shapes.
- * - Manages shape kind, stroke width, and outline color.
- * - Restyles the selected shape on change. While the tool is open, a new
- *   kind lets go of the shape just drawn and is kept for the next drag;
- *   color and size still restyle it.
- * - Drags out new shapes via canvasInput.
- */
+// While the tool is open, a new kind lets go of the shape just drawn and waits
+// for the next drag. Color and size still restyle it.
 export function useShapeTool({
 	open,
 	documentSize,

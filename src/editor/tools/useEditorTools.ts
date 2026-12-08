@@ -21,22 +21,6 @@ import {
 } from "./defineTool";
 import { dropsWork, type ToolId } from "./toolSpec";
 
-/**
- * All of the editor's tools (`tools`, which must not change while it's
- * mounted), their undo session, and their starters, Done, and Cancel. Every
- * other close (`putDownTool`: Escape, a tap away, Android's back button,
- * picking up another tool) runs the open tool's Done, except for a tool
- * that only `previews` or `picks` what it does, which it drops as Cancel
- * does. Leaving the editor (`leaveTool`) runs Done for one that picks, and
- * a tap away (`tapAway`) does nothing while the tool holds work. Each
- * tool's controller comes from its definition's `useController`, given what
- * `env` and the mode say of it. `editorOf` finds the tool that edits a layer
- * in place (its definition's `edit`), and `editLayer` starts it. The order below
- * matters: `useToolSession` runs first, so its effect begins the session
- * before the effect at the end runs a tool's `started`. Running it earlier
- * would put what it does, like Cut's remembered cut, in the session's
- * starting document, where Cancel can't take it back.
- */
 export function useEditorTools({
 	tools,
 	document,
@@ -67,11 +51,13 @@ export function useEditorTools({
 	);
 	const selectedLayer = useStore(selectSelectedLayer);
 	const tool = mode.type === "tool" ? mode.tool : null;
-	// Counts the open tool being started again, as the rail does, which
-	// ends its session and begins another.
+	// Counts the open tool being started again, as the rail does, which begins a
+	// new session.
 	const [reopened, setReopened] = useState(0);
 
 	const openSpec = tool === null ? null : definitionOf(tools[tool]).spec;
+	// Ahead of the tools' hooks and `started`, so what those change is in the
+	// session, where Cancel can take it back.
 	useToolSession(
 		tool,
 		reopened,
@@ -82,7 +68,6 @@ export function useEditorTools({
 
 	const closeTool = () => dispatchMode({ type: "endTool" });
 	const openImageId = mode.type === "tool" ? mode.layerId : null;
-	// The layer whose actions opened the tool, while it's still there.
 	const openOnId = mode.type === "tool" ? mode.on : null;
 	const openOn =
 		openOnId === null
@@ -119,11 +104,8 @@ export function useEditorTools({
 		});
 		controllers[id] = { definition, controller };
 	}
-	// Done does what the tool's own Done does, then closes it, and lets go of
-	// the selection if the tool asks, unless a layer's actions opened it: that
-	// layer stays selected, with its actions. Its session ends at once rather than
-	// when the tool unmounts, so the app sees its changes right away, as Back
-	// needs when it saves before leaving.
+	// The session ends at once rather than as the tool unmounts, so Back, which
+	// saves before leaving, sees its changes.
 	const finishTool = () => {
 		if (!tool) return;
 		const { definition, controller } = controllers[tool];
@@ -132,29 +114,26 @@ export function useEditorTools({
 		closeTool();
 		if (definition.deselectOnDone && openOnId === null) selectLayer(null);
 	};
-	// What a tool picks was never in the document, so dropping the picks
-	// keeps the session's other changes, such as a layer hidden meanwhile.
+	// What a tool picks was never in the document, so dropping it keeps the
+	// session's other changes, such as a layer hidden meanwhile.
 	const cancelTool = () => {
 		if (!tool) return;
 		if (definitionOf(tools[tool]).spec.picks) commitToolSession();
 		else cancelToolSession();
 		closeTool();
 	};
-	// What a preview shows or a tool picks isn't an edit until the tool's
-	// own Done, so any other close drops it (Cut's selection, Find's regions).
+	// A preview or a pick isn't an edit until the tool's own Done, so any other
+	// close drops it.
 	const putDownTool = () => {
 		if (!tool) return;
 		if (dropsWork(definitionOf(tools[tool]).spec)) cancelTool();
 		else finishTool();
 	};
-	// Leaving the editor applies what a tool picked rather than dropping it
-	// out of sight, so no face chosen in Find is left unredacted.
+	// Leaving the editor applies picks so no chosen face is left unredacted.
 	const leaveTool = () => {
 		if (tool && definitionOf(tools[tool]).spec.picks) finishTool();
 		else putDownTool();
 	};
-	// A tap away puts the tool down, unless that would drop what it holds: a
-	// preview that has changed the document, or what it picked.
 	const previewChanged = useStore(
 		(state) =>
 			state.toolSession?.previews === true &&
@@ -164,18 +143,15 @@ export function useEditorTools({
 	const holding =
 		current !== null &&
 		(previewChanged || current.definition.holds?.(current.controller) === true);
+	// A tap away mustn't drop what the tool holds.
 	const tapAway = holding ? undefined : putDownTool;
-	// A tool that needs a photo works in or on `image`: the selected one, or
-	// else the main one. Its `started` runs from the effect below, once its
-	// session has begun, or at once when it's already open on that photo.
-	// Starting a tool that's open, as the rail does, opens it again. An
-	// action runs on the photo and opens nothing. `on` is the layer whose
-	// actions opened it, which stays selected.
 	const selectedImage =
 		selectedLayer?.type === "image" && !selectedLayer.hidden
 			? selectedLayer
 			: null;
 	const pendingStart = useRef<{ tool: ToolId; image: ImageLayer } | null>(null);
+	// `started` waits for the effect below, once the tool's session has begun.
+	// `on` is the layer whose actions opened the tool, which stays selected.
 	const startTool = (
 		next: ToolId,
 		image = definitionOf(tools[next]).spec.stickers && selectedImage
@@ -210,8 +186,7 @@ export function useEditorTools({
 		if (next === tool) setReopened((count) => count + 1);
 		dispatchMode({ type: "startTool", start });
 	};
-	// What a tool's `startTool` runs, from this render whenever it's called,
-	// as from a notice shown renders ago.
+	// A ref, so a notice shown renders ago starts the tool from this render.
 	const latestOpenOn = useRef<
 		(next: ToolId, image: ImageLayer, absorbs: boolean) => void
 	>(() => {});
@@ -220,19 +195,14 @@ export function useEditorTools({
 		if (tool && tool !== next) putDownTool();
 		startTool(next, image, null, absorbs);
 	};
-	// The tool that edits `layer` in place, if any.
 	const editorOf = (layer: Layer): ToolId | undefined =>
 		Object.keys(tools).find((id) => definitionOf(tools[id]).edit?.owns(layer));
-	// The tool that styles `layer`, if any.
 	const stylerOf = (layer: Layer): ToolId | undefined =>
 		Object.keys(tools).find(
 			(id) =>
 				definitionOf(tools[id]).stylesLayer?.(layer) ??
 				definitionOf(tools[id]).edit?.owns(layer),
 		);
-	// `layer`'s editor, set to edit it with what it places at `point` in the
-	// document, or at its end, then opened. Any other open tool finishes
-	// first.
 	const editLayer = (layer: Layer, point?: Point) => {
 		const id = editorOf(layer);
 		if (id === undefined) return;
@@ -256,7 +226,6 @@ export function useEditorTools({
 		definition.started?.(controller, pending.image);
 	});
 
-	// Android's back button puts the open tool down.
 	const onBack = useEffectEvent(putDownTool);
 	useEffect(() => {
 		if (!tool) return;
@@ -270,16 +239,12 @@ export function useEditorTools({
 		return () => subscription.remove();
 	}, [tool]);
 
-	// What each tool's key, button, and layer action picks up. A selected
-	// drawing or redaction takes the strokes, as its own Draw or Redact does.
 	const starters: ToolStarters = {
 		...Object.fromEntries(
 			Object.keys(tools).map((next) => [next, () => startTool(next)]),
 		),
 		photo: addPhoto,
 	};
-	// The same from the selected layer's actions, which opens each tool on
-	// that layer (see `ToolEnv`'s `on`).
 	const layerStarters: ToolStarters = Object.fromEntries(
 		Object.keys(tools).map((next) => [
 			next,
@@ -287,13 +252,11 @@ export function useEditorTools({
 		]),
 	);
 
-	// The tools whose buttons spin, while what they run is working.
 	const busy = Object.keys(controllers).filter((id) => {
 		const { definition, controller } = controllers[id];
 		return definition.busy?.(controller) === true;
 	});
 
-	// The active work banner any tool reports, shown over the canvas.
 	let busyNotice: ToolBusy | null = null;
 	for (const { definition, controller } of Object.values(controllers)) {
 		const notice = definition.busyNotice?.(controller) ?? null;
@@ -303,15 +266,12 @@ export function useEditorTools({
 		}
 	}
 
-	// [ and ] step the open tool's brush, if it has one.
 	const stepToolSize = (step: 1 | -1) => {
 		if (!tool) return;
 		const { definition, controller } = controllers[tool];
 		definition.stepSize?.(controller, step);
 	};
 
-	// The open tool's key steps to its next kind (a shape, a pen tip), if
-	// it has kinds of its own.
 	const stepToolVariant = () => {
 		if (!tool) return;
 		const { definition, controller } = controllers[tool];
@@ -324,8 +284,6 @@ export function useEditorTools({
 		definition.selectVariant?.(controller, next.id);
 	};
 
-	// The header's Reset takes back the open tool's changes to its image, if
-	// it offers that, and each tool may have something to announce.
 	const openTool = tool && controllers[tool];
 	const resetEdit = openTool
 		? openTool.definition.reset?.(openTool.controller)
@@ -356,16 +314,9 @@ export function useEditorTools({
 	};
 }
 
-/**
- * A tool's changes as one session: one undo step (or one per change or
- * mark, as `steps` says), or none if canceled. Closing the tool any way,
- * leaving the editor included, keeps them, unless it only `previews` them,
- * and each change of `reopened` starts a new session for the same tool.
- * Called ahead of the tool hooks, so the session has begun before a tool's
- * own effects change the document. With `absorbs`, the session takes over
- * the undo step made just before the tool opened.
- */
-export function useToolSession(
+// Closing the tool any way keeps its changes, unless it only `previews` them.
+// `absorbs` takes in the undo step made just before the tool opened.
+function useToolSession(
 	tool: ToolId | null,
 	reopened: number,
 	previews: boolean,

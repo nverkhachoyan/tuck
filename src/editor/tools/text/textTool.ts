@@ -1,7 +1,8 @@
 import { textIndexAt } from "../../layers/text/textLayerLayout";
 import { defineTool } from "../defineTool";
+import { TextDock } from "./TextDockPanel";
 import { TextDraft, TextInput } from "./TextEditing";
-import { TextDock, TextToolBar } from "./TextStylePanel";
+import { TextToolBar } from "./TextToolBar";
 import { textSpec } from "./textSpec";
 import { type TextController, useTextTool } from "./useTextTool";
 

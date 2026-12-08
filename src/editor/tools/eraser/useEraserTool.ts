@@ -30,16 +30,6 @@ const parseSavedEraserSettings = (saved: unknown) =>
 const erasedName = (layer: Layer) =>
 	layer.type === "shape" ? SHAPE_NAMES[layer.shape] : "Drawing";
 
-/**
- * Controller for erasing drawings and shapes.
- * - Manages its mode (Eraser or Stroke eraser) and eraser size index.
- * - Erases on drag via canvasInput, through every unlocked drawing and
- *   shape the swipe crosses, or only the drawing whose actions opened it
- *   (`on`).
- * - Closes once that drawing is erased away.
- * - Says when a swipe removes a whole drawing or shape (`news`), naming the
- *   topmost one that went; Undo brings back the whole swipe.
- */
 export function useEraserTool({
 	documentSize,
 	notify,
@@ -65,6 +55,8 @@ export function useEraserTool({
 		if (next !== settings) setSettings(next);
 	};
 
+	// The drawing whose actions opened the tool, or null to erase every unlocked
+	// drawing and shape the swipe crosses.
 	const scope = on?.id ?? null;
 	const canvasInput = useMemo(
 		(): CanvasInput => ({

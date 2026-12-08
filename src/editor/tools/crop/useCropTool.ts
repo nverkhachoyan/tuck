@@ -45,23 +45,12 @@ const REFIT = { duration: 220 };
 // pixels. The crop gesture lets the box be dragged out into it.
 const CROP_INSET_PX = 20;
 
-/** Crop's modes, each with its own controls. */
 export type CropTab = "crop" | "rotate" | "canvas";
 
 export type CropController = ReturnType<typeof useCropTool>;
 
-/**
- * Crop's state and actions: the crop, shared with its gestures on the UI
- * thread and settled into React after each change, the aspect, fill, and
- * whether other layers turn too, the chosen tab, and the view fitted around
- * the photo and box.
- * - The draft starts from the document each time the tool opens, and again
- *   if the document changes while it's open (Done, then opened again at
- *   once from the rail).
- * - Nothing reaches the document until `done`, which reframes it once
- *   inside the tool's session, so the crop is one undo step and Cancel
- *   leaves none.
- */
+// The draft starts over each time Crop opens, or the document changes under it.
+// Only `done` writes it back, so Cancel leaves no undo step.
 export function useCropTool({ document, open }: ToolEnv) {
 	const { reframe } = useStore((state) => state.actions);
 	const anchor = useMemo(() => framingAnchor(document), [document]);

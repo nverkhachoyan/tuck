@@ -20,11 +20,6 @@ export const ERASER_MODES: readonly EraserModeMeta[] = [
 export const eraserModeOf = (mode: EraserMode): EraserModeMeta =>
 	ERASER_MODES.find((item) => item.mode === mode) ?? ERASER_MODES[0];
 
-/**
- * Eraser options in the wide editor's header bar:
- * - Eraser or Stroke eraser, as segments
- * - Size selector chip, for the Eraser only
- */
 export function EraserBar({
 	controller: { settings, change, setMode },
 }: {
@@ -56,11 +51,6 @@ export function EraserBar({
 	);
 }
 
-/**
- * Dock buttons on phone:
- * - Eraser and Stroke eraser
- * - The Eraser's size choices beside them (no nested levels)
- */
 export function EraserPanel({
 	controller: { settings, change, setMode },
 }: {

@@ -13,9 +13,12 @@ describe("picksAgain", () => {
 
 	test("picks again near the last pick, on the cut it left", () => {
 		assert.equal(picksAgain(last, layer, { x: 0.51, y: 0.49 }), true);
+		assert.equal(picksAgain(last, layer, { x: 0.5199, y: 0.4801 }), true);
 	});
 
 	test("starts over farther away, on another image, or a changed cut", () => {
+		assert.equal(picksAgain(last, layer, { x: 0.521, y: 0.5 }), false);
+		assert.equal(picksAgain(last, layer, { x: 0.5, y: 0.479 }), false);
 		assert.equal(picksAgain(last, layer, { x: 0.6, y: 0.5 }), false);
 		assert.equal(
 			picksAgain(last, { ...layer, id: "other" }, { x: 0.5, y: 0.5 }),

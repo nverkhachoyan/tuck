@@ -19,20 +19,14 @@ import {
 import { mapDetectionRects, mapWordRects } from "./mapDetectionRects";
 import { type DetectionScope, useImageDetection } from "./useImageDetection";
 
-/**
- * Reviewing what Find found, one region at a time, in reading order:
- * `current` is the region shown, or null before stepping; `step` moves on
- * or back (starting at either end), `toggle` includes or leaves out the
- * region shown, and `stop` ends the review.
- */
 export type FindReview = {
+	// The region shown, or null before the first step.
 	current: {
 		sourceIndex: number;
 		position: number;
 		count: number;
 		feature: DetectionFeature;
 		included: boolean;
-		// Where it is in the document, to zoom to.
 		bounds: Rect;
 	} | null;
 	count: number;
@@ -43,15 +37,6 @@ export type FindReview = {
 
 export type FindController = ReturnType<typeof useFindTool>;
 
-/**
- * Find: faces and text found in `image`, placed in the document, to choose
- * from and redact, and to review one at a time. What's found goes stale when
- * the image or the document changes shape, and is let go once Find closes.
- * `canvasInput` chooses a region tapped on the canvas, while there's an
- * image to search; a second tap on a chosen line narrows it to the word
- * under the finger, whose words are then shown and chosen one by one. Reviewing zooms the canvas to each region (`view`).
- * Redacting says how many regions it redacted (`notify`).
- */
 export function useFindTool({
 	document,
 	image,
@@ -172,9 +157,8 @@ export function useFindTool({
 	};
 	useReviewZoom(review, view);
 
-	// A tap on a region chooses it, narrows it, or leaves it out
-	// (`tapChoice`), and moves a review there. On a line chosen whole, the
-	// word tapped is the nearest one to the point.
+	// A tap on a line chosen whole narrows it to the word nearest the point
+	// (`tapChoice`). A review moves to what's tapped.
 	const { tap: tapDetection } = detection;
 	const chosenWhole = found?.selected;
 	const tap = useCallback(
@@ -243,13 +227,8 @@ export function useFindTool({
 	};
 }
 
-/**
- * Reviewing what Find found zooms to each region it steps to, and back to
- * the fit once it stops (finishing or leaving Find included). Keyed on
- * the region, so other renders don't undo a pan. In Find's hook rather
- * than a view, which the tray and the layout mount and unmount: a remount
- * mid-review would forget it zoomed in, and leaving wouldn't fit again.
- */
+// Keyed on the region, so other renders don't undo a pan. A view would forget it
+// had zoomed when the layout remounts it, and leaving wouldn't fit again.
 function useReviewZoom(review: FindReview, view: ToolEnv["view"]) {
 	const reviewedRegion = review.current?.sourceIndex ?? null;
 	const reviewBounds = useRef<Rect | null>(null);

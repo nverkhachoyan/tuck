@@ -33,11 +33,6 @@ import type { DetectionScope, ImageDetectionState } from "./useImageDetection";
 // them, where the buttons would leave it a few letters' width.
 const STACK_BELOW_WIDTH = 480;
 
-/**
- * What Find looks for, in place of the toolbar: faces, text, or both, each
- * scanning the photo as it's picked, and the style what's found is redacted
- * in, which opens over the canvas.
- */
 export function FindPanel({
 	controller: { state, find },
 }: {
@@ -75,7 +70,6 @@ const SCOPES = [
 	{ scope: "both", label: "Both", icon: "image-search-outline" },
 ] as const;
 
-/** Find's redaction style options in the wide editor's header bar. */
 export function FindBar() {
 	const { look, changeLook } = useRedactLook();
 	const colorTarget = useColorTarget((color) => changeLook({ color }));
@@ -92,10 +86,7 @@ export function FindBar() {
 	);
 }
 
-/**
- * How the scan is going, then what it found, to choose from and redact, in
- * a tray. It has no backdrop: taps on the canvas toggle the regions found.
- */
+// It has no backdrop, so taps on the canvas toggle the regions found.
 export function FindTray({ controller }: { controller: FindController }) {
 	const { bottomInset, rightInset } = useEditorContext();
 	return (
@@ -105,7 +96,6 @@ export function FindTray({ controller }: { controller: FindController }) {
 	);
 }
 
-/** Find's scope choices and scan results in the wide editor's bottom card. */
 export function FindCard({ controller }: { controller: FindController }) {
 	const { state, find } = controller;
 	const scanned = state.status === "idle" ? null : state.scope;
@@ -130,12 +120,10 @@ export function FindCard({ controller }: { controller: FindController }) {
 	);
 }
 
-// How the scan is going and what it found: the tray's content, and the
-// card's.
 function FindResults({ controller }: { controller: FindController }) {
 	const { cancel } = useEditorContext();
-	// The results' own width, not the window's: the layers sidebar can narrow
-	// the canvas on web.
+	// The results' own width, not the window's: the layers sidebar can narrow the
+	// canvas on web.
 	const [stacked, setStacked] = useState(false);
 	return (
 		<FindBody
@@ -147,7 +135,6 @@ function FindResults({ controller }: { controller: FindController }) {
 	);
 }
 
-/** The look Find redacts with, in a tray above the dock (see `ToolOptions`). */
 export function FindOptions() {
 	const { bottomInset, rightInset, closeTray } = useEditorContext();
 	const { look, changeLook } = useRedactLook();
@@ -226,8 +213,6 @@ function FindBody({
 						issue={state.issues[0]?.message}
 					/>
 				)}
-				{/* A scan that failed can be tried again; one that found nothing
-				    leaves drawing a box by hand, in Redact. */}
 				{state.status === "empty" &&
 					(state.issues[0] ? (
 						<Status
@@ -249,7 +234,6 @@ function FindBody({
 	);
 }
 
-// What a screen reader hears as the scan goes and the choice changes.
 function announcement(
 	state: ImageDetectionState,
 	count: number,
@@ -269,7 +253,6 @@ function announcement(
 	}
 }
 
-// What was found and what's chosen of it, once some are left out.
 function foundTitle(count: number, selected: number): string {
 	return selected === count
 		? `${count} found`
@@ -327,7 +310,6 @@ function Found({
 	);
 }
 
-// What a screen reader hears for the region under review.
 function reviewValue({ current }: FindReview): string {
 	if (!current) return "";
 	const kind = current.feature === "faces" ? "Face" : "Text";
@@ -335,13 +317,8 @@ function reviewValue({ current }: FindReview): string {
 	return `${kind} ${current.position + 1} of ${current.count}, ${state}`;
 }
 
-/**
- * What was found, one region at a time: back, where the review is, on, and
- * whether the region shown is included. Each step zooms the canvas to it.
- * For a screen reader it's one adjustable control (swipe up or down to step,
- * double tap to include or leave out); on web, while it has focus, the arrow
- * keys step and Space toggles, without reaching the editor's shortcuts.
- */
+// One adjustable control to a screen reader. On web, the keys it uses while
+// focused don't reach the editor's shortcuts.
 function ReviewRow({ review }: { review: FindReview }) {
 	const { current, count, step, toggle, stop } = review;
 	const onAccessibilityAction = ({ nativeEvent }: AccessibilityActionEvent) => {
@@ -421,7 +398,6 @@ const REVIEW_ACTIONS = [
 	{ name: "activate" },
 ];
 
-// Whether the region under review is included: a box that's checked or not.
 function IncludeSwitch({
 	included,
 	onPress,

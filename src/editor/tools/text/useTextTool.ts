@@ -26,29 +26,20 @@ import {
 
 export type TextController = ReturnType<typeof useTextTool>;
 
-/**
- * Text being edited in place: its layer as typed so far, which is drawn in
- * place of the document's (or on top when `isNew`: it's added once editing
- * ends), and its caret or selection. The caret shows while `focused`.
- */
 export type TextEditState = {
 	layer: TextLayer;
+	// Not in the document until editing ends.
 	isNew: boolean;
 	selection: TextSelection;
 	focused: boolean;
 	// Where the caret starts, once the input first has focus.
 	initialSelection: TextSelection;
-	// New text is placed in `area`, the part of the photo in view when it began.
+	// New text is placed in the part of the photo in view when it began.
 	area?: Rect;
 };
 
-/**
- * Typing on the canvas, and styling text. Text is open exactly while it's
- * typed: `startNew` and `startEditing` ready the edit before it opens, and
- * closing it any way but Done (`commit`) drops what's typed. What's typed
- * and restyled meanwhile stays on the edit, so the whole edit is one undo
- * step. With nothing typed, its panel styles the selected text.
- */
+// What's typed and restyled stays on the edit until `commit`, as one undo step.
+// Closing any other way drops it.
 export function useTextTool({
 	document,
 	open,
@@ -109,9 +100,8 @@ export function useTextTool({
 			focused: false,
 		});
 	};
-	// Finishing with no text discards a new layer and deletes an existing one.
 	// New text is left unselected, so Text is still in the dock for the next
-	// caption; a drag still moves it, and a tap selects it.
+	// caption.
 	const commit = () => {
 		if (!edit) return;
 		const { layer, isNew, area } = edit;
@@ -134,9 +124,8 @@ export function useTextTool({
 		commit();
 		close();
 	};
-	// Restyles the text being typed, or else the selected text, and new text
-	// starts in the same style. On web, the panel's buttons take focus from
-	// the text being typed, so it takes the keyboard back.
+	// On web, the panel's buttons take focus from the text being typed, so it
+	// takes the keyboard back.
 	const style = (patch: TextLayerEdit) => {
 		setTextStyle((current) => withTextEdit(current, patch));
 		if (!edit) {
@@ -204,10 +193,8 @@ export function useTextTool({
 	};
 }
 
-/**
- * The index in `layer`'s text at `point`, in its space, or null off its box
- * and `padding`; a null `padding` takes the nearest index anywhere.
- */
+// Null when `point`, in the layer's space, is off its box and `padding`. A null
+// `padding` takes the nearest index anywhere.
 function textIndexIn(
 	layer: TextLayer,
 	point: Point,

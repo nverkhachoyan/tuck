@@ -9,21 +9,11 @@ import { visibleImageLayer } from "../../document/framing";
 import type { ImageLayer } from "../../layers/image/image";
 import { useStore } from "../../store";
 import { defineTool, type ToolEnv } from "../defineTool";
+import { subjectMaskOf } from "./cutMaskOps";
 import { removeBgSpec } from "./removeBgSpec";
-import { subjectMaskOf } from "./useCutOut";
 
 export type RemoveBgController = ReturnType<typeof useRemoveBg>;
 
-/**
- * Remove BG: cuts an image down to its subjects as one undo step, replacing
- * any cut it had, with a notice that offers Refine, which opens Cut on it.
- * - Subjects found by Cut in the same session are used again
- *   (`subjectMaskOf`), and its masks are kept through the host's
- *   `addImage`.
- * - An alert says when there's no subject, the model is still downloading,
- *   or this device can't find subjects.
- * - `busy` while it runs; another press meanwhile does nothing.
- */
 function useRemoveBg({
 	addImage,
 	notify,
