@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { EditorDocument } from "../../editor/core.ts";
-import { isProjectOpenElsewhere } from "../openProjects.ts";
+import { isProjectOpenElsewhere } from "../projectContract.ts";
 import {
 	PHOTO_FILE,
 	PROJECT_VERSION,

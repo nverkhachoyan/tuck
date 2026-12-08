@@ -3,157 +3,44 @@ import {
 	createDocumentFromImage,
 	type EditorDocument,
 	hasEdits,
-	type Size,
 } from "../editor/core.ts";
+import { createAutosaveQueue } from "./autosaveQueue.ts";
+import {
+	createProjectId,
+	imageUrls,
+	type MakePreview,
+	type OpenProjectsCoordination,
+	PROJECT_GONE_MESSAGE,
+	ProjectOpenElsewhereError,
+	type ProjectStorage,
+	parseOpenableProject,
+	type RenderThumbnail,
+} from "./projectContract.ts";
 import {
 	imageFiles,
-	isImageFile,
 	mapImageUris,
 	newImageFile,
 	PHOTO_FILE,
 	PROJECT_VERSION,
 	type ProjectThumbnail,
-	parseSavedProject,
-	type SavedProject,
 } from "./projectFile.ts";
 
-/**
- * Where projects are kept: `projectStorage.ts`, or `.web.ts` in browsers.
- * An image's canvas preview, the smaller copy of a large photo that the
- * canvas draws, is kept with the image under its file's name.
- * - `storeImage`, `storePreview`: move a picked file in, and return its URL.
- * - `copyImage`, `removeImage`, `removeProject`: take the preview along.
- * - `previewUrl`: null when the image has none, or it was purged.
- * - `releaseImage`: frees any URL the others returned.
- */
-export type ProjectStorage = {
-	claimProject(id: string): Promise<boolean>;
-	releaseProject(id: string): Promise<void>;
-	storeImage(id: string, file: string, uri: string): Promise<string>;
-	storePreview(id: string, file: string, uri: string): Promise<string>;
-	copyImage(fromId: string, file: string, toId: string): Promise<void>;
-	imageUrl(id: string, file: string): Promise<string>;
-	previewUrl(id: string, file: string): Promise<string | null>;
-	releaseImage(url: string): void;
-	listImages(id: string): Promise<string[]>;
-	removeImage(id: string, file: string): Promise<void>;
-	readProjectFile(id: string): Promise<string | null>;
-	writeProjectFile(id: string, json: string): Promise<void>;
-	removeProject(id: string): Promise<void>;
-	removeInactiveProject(
-		id: string,
-		shouldRemove: (json: string | null) => boolean,
-	): Promise<void>;
-	listProjectIds(): Promise<string[]>;
-};
-
-/**
- * Makes a canvas preview of a stored image as a temporary file, or null when
- * it's small enough to draw itself (`makePreview` in `photos/`).
- */
-export type MakePreview = (
-	url: string,
-	size: Size,
-	opaque: boolean,
-) => Promise<string | null>;
-
-/** Draws a document as a thumbnail's data URL; see `ProjectThumbnail`. */
-export type RenderThumbnail = (document: EditorDocument) => Promise<string>;
-
-/** Shared state between `openProjects` and `projectLibrary`. */
-export type OpenProjectsCoordination = {
-	isOpen(id: string): boolean;
-	waitForClosing(): Promise<unknown>;
-	afterClosing<T>(work: () => Promise<T>): Promise<T>;
-};
-
-// The contract's shared messages, so both storage implementations and the
-// lifecycle word them the same.
-export const MISSING_IMAGE_MESSAGE = "One of this project's photos is missing.";
-export const NEWER_VERSION_MESSAGE =
-	"It may have been saved by a newer version of the app.";
-export const PROJECT_GONE_MESSAGE = "This project no longer exists.";
-
-/** Another tab holds the project, so this one can't claim it. */
-export const PROJECT_OPEN_ELSEWHERE = "open-elsewhere";
-
-const OPEN_ELSEWHERE_MESSAGE =
-	"This project is open in another tab. Close it there, then try again.";
-
-export class ProjectOpenElsewhereError extends Error {
-	readonly code = PROJECT_OPEN_ELSEWHERE;
-	constructor() {
-		super(OPEN_ELSEWHERE_MESSAGE);
-		this.name = "ProjectOpenElsewhereError";
-	}
-}
-
-export function isProjectOpenElsewhere(error: unknown): boolean {
-	return (
-		typeof error === "object" &&
-		error !== null &&
-		"code" in error &&
-		error.code === PROJECT_OPEN_ELSEWHERE
-	);
-}
-
 type OpenProject = {
-	// The file behind each image URL the document may use: every file the
-	// project had when opened, or has been given since. They're kept until it
-	// closes, so undo can bring back a layer that used one.
+	// Image URL -> stored filename. Kept until close so undo can restore deleted layers.
 	images: Map<string, string>;
-	// The canvas preview's URL for each image URL that has one.
 	previews: Map<string, string>;
 	createdAt: number;
-	// Opened from the list, rather than started this session.
 	reopened: boolean;
-	// The document as last saved, so an unchanged one isn't written again
-	// (and doesn't move up the list).
+	// Last written document JSON, so unchanged saves don't rewrite or bump list order.
 	savedJson: string | null;
-	// The saved file's `updatedAt`, and the thumbnail and name it carries.
 	updatedAt: number;
 	thumbnail: ProjectThumbnail | null;
 	name: string | null;
-	// Autosaves and closing writes must finish in document order.
+	// Serializes autosaves and closing writes in document order.
 	writing: Promise<void>;
 };
 
-const AUTOSAVE_DELAY_MS = 500;
-
-export function createProjectId() {
-	return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-/** A saved project's file, or null if this version can't open it. */
-export function parseOpenableProject(json: string): SavedProject | null {
-	const saved = parseSavedProject(json);
-	if (!saved || ![...imageFiles(saved.document)].every(isImageFile)) {
-		return null;
-	}
-	return saved;
-}
-
-export async function imageUrls(
-	storage: ProjectStorage,
-	id: string,
-	files: Set<string>,
-): Promise<Map<string, string>> {
-	const urls = new Map<string, string>();
-	try {
-		for (const file of files) {
-			urls.set(file, await storage.imageUrl(id, file));
-		}
-		return urls;
-	} catch (error) {
-		for (const url of urls.values()) storage.releaseImage(url);
-		throw error;
-	}
-}
-
-/**
- * Builds the saved file's JSON around `savedJson` so an autosave doesn't
- * stringify or parse the document a second time.
- */
+// Splices `savedJson` directly so autosave doesn't stringify or parse the document twice.
 function serializeOpenProject(
 	project: OpenProject,
 	updatedAt: number,
@@ -178,8 +65,7 @@ export function createOpenProjects(
 ) {
 	const openProjects = new Map<string, OpenProject>();
 
-	// Closing a project saves or removes it; everything else waits for that, so
-	// a project reopened right away is read as it was just saved.
+	// Serializes closes so an immediate reopen reads the just-saved state.
 	let closing: Promise<unknown> = Promise.resolve();
 
 	function afterClosing<T>(work: () => Promise<T>): Promise<T> {
@@ -188,56 +74,26 @@ export function createOpenProjects(
 		return done;
 	}
 
-	// Keeps the queue usable after a failed write, and returns the error to
-	// the caller.
+	// Keeps the write chain alive after a failed write while rejecting the caller.
 	function queueWrite(project: OpenProject, work: () => Promise<void>) {
 		const written = project.writing.then(work);
 		project.writing = written.catch(() => {});
 		return written;
 	}
 
-	let latestSaveRevision = 0;
-	let pendingSave: {
-		id: string;
-		document: EditorDocument;
-		revision: number;
-	} | null = null;
-	let saveTimer: ReturnType<typeof setTimeout> | undefined;
-	let autosaveError: string | null = null;
-	const autosaveListeners = new Set<() => void>();
+	const autosave = createAutosaveQueue({
+		save: saveProject,
+		isOpen: (id) => openProjects.has(id),
+	});
 
-	function setAutosaveError(error: string | null) {
-		if (autosaveError === error) return;
-		autosaveError = error;
-		for (const listener of autosaveListeners) listener();
-	}
-
-	function subscribeAutosave(listener: () => void) {
-		autosaveListeners.add(listener);
-		return () => autosaveListeners.delete(listener);
-	}
-
-	function getAutosaveError() {
-		return autosaveError;
-	}
-
-	/**
-	 * The name an open project was given, if any. It can't be renamed while
-	 * it's open, so this holds for the session.
-	 */
 	function openProjectName(id: string): string | null {
 		return openProjects.get(id)?.name ?? null;
 	}
 
-	/** The canvas preview for an open project's image URL, if it has one. */
 	function previewUri(id: string, url: string): string | null {
 		return openProjects.get(id)?.previews.get(url) ?? null;
 	}
 
-	/**
-	 * Keeps a picked image's preview with it. The canvas can draw the image
-	 * itself, so a failure only costs memory until it's rebuilt on open.
-	 */
 	async function storePreview(
 		id: string,
 		file: string,
@@ -251,11 +107,6 @@ export function createOpenProjects(
 		}
 	}
 
-	/**
-	 * Each of an opened document's large images' previews, made again for any
-	 * missing (saved before previews, or purged). A failure is logged, and the
-	 * canvas draws that image itself.
-	 */
 	async function openPreviews(
 		id: string,
 		document: EditorDocument,
@@ -281,7 +132,6 @@ export function createOpenProjects(
 		}
 	}
 
-	/** When an open project was made, beside `openProjectName`. */
 	function openProjectCreatedAt(id: string): number | null {
 		return openProjects.get(id)?.createdAt ?? null;
 	}
@@ -307,35 +157,6 @@ export function createOpenProjects(
 		);
 	}
 
-	function queueAutosave(id: string, document: EditorDocument) {
-		pendingSave = { id, document, revision: ++latestSaveRevision };
-		clearTimeout(saveTimer);
-		saveTimer = setTimeout(flushAutosave, AUTOSAVE_DELAY_MS);
-	}
-
-	function flushAutosave() {
-		clearTimeout(saveTimer);
-		const pending = pendingSave;
-		pendingSave = null;
-		if (!pending) return;
-		saveProject(pending.id, pending.document)
-			.then(() => {
-				if (!pendingSave && pending.revision === latestSaveRevision) {
-					setAutosaveError(null);
-				}
-			})
-			.catch((error: unknown) => {
-				if (!openProjects.has(pending.id)) return;
-				// A newer edit may already be writing, with no timer left to find.
-				if (pending.revision === latestSaveRevision && !pendingSave) {
-					pendingSave = pending;
-				}
-				console.warn("Autosave failed", error);
-				setAutosaveError("Your latest edits couldn't be saved.");
-			});
-	}
-
-	/** Starts a project from a picked photo, which moves into it with its preview. */
 	function createProject(photo: {
 		uri: string;
 		width: number;
@@ -395,7 +216,7 @@ export function createOpenProjects(
 				name: null,
 				writing: Promise.resolve(),
 			});
-			setAutosaveError(null);
+			autosave.clearAutosaveError();
 			return { id, document };
 		} catch (error) {
 			await storage.removeProject(id).catch(() => {});
@@ -404,10 +225,6 @@ export function createOpenProjects(
 		}
 	}
 
-	/**
-	 * A saved project's document, or null if this version can't open it.
-	 * Throws if the project no longer exists.
-	 */
 	async function openProject(id: string): Promise<EditorDocument | null> {
 		await closing;
 		if (!(await storage.claimProject(id))) {
@@ -439,7 +256,7 @@ export function createOpenProjects(
 				writing: Promise.resolve(),
 			};
 			openProjects.set(id, project);
-			setAutosaveError(null);
+			autosave.clearAutosaveError();
 			opened = true;
 			return document;
 		} finally {
@@ -447,10 +264,6 @@ export function createOpenProjects(
 		}
 	}
 
-	/**
-	 * Saves an open project's document in order. A return to the original photo
-	 * must replace an earlier saved edit, even while the editor remains open.
-	 */
 	async function saveProject(
 		id: string,
 		document: EditorDocument,
@@ -477,10 +290,6 @@ export function createOpenProjects(
 		});
 	}
 
-	/**
-	 * Renders a thumbnail of the saved document when the one it carries is
-	 * missing or older. It only decorates the list, so a failure is logged.
-	 */
 	async function refreshThumbnail(
 		id: string,
 		document: EditorDocument,
@@ -510,11 +319,6 @@ export function createOpenProjects(
 		}
 	}
 
-	/**
-	 * Moves a picked photo into an open project as a file of its own, with its
-	 * canvas preview when it has one, and returns its URL there, for a new
-	 * image layer's `uri` or `mask`.
-	 */
 	async function addImage(
 		id: string,
 		uri: string,
@@ -526,8 +330,7 @@ export function createOpenProjects(
 		const file = newImageFile(opaque);
 		const url = await storage.storeImage(id, file, uri);
 		const previewUrl = preview ? await storePreview(id, file, preview) : null;
-		// Closed meanwhile: the unused file goes when the project next closes,
-		// or with the project, if it wasn't kept.
+		// Closed while storing: release the URLs; the orphan file is pruned on next close.
 		if (openProjects.get(id) !== project) {
 			storage.releaseImage(url);
 			if (previewUrl !== null) storage.releaseImage(previewUrl);
@@ -538,11 +341,6 @@ export function createOpenProjects(
 		return url;
 	}
 
-	/**
-	 * Removes a closing project's image files that no layer uses, including
-	 * any a session that ended early left behind. They only take space, and a
-	 * later close tries again, so a failure is logged.
-	 */
 	async function removeUnusedImages(id: string, document: EditorDocument) {
 		try {
 			const saved = savedDocument(id, document);
@@ -556,23 +354,12 @@ export function createOpenProjects(
 		}
 	}
 
-	/**
-	 * Ends an editing session: saves the last changes, or removes the project
-	 * if it was started this session and is still just the photo or an empty
-	 * canvas. A reopened project is kept even with every edit removed. A kept
-	 * project's thumbnail is brought up to date with `renderThumbnail`, when
-	 * given, and image files no layer uses are removed: undo can't bring
-	 * them back after closing.
-	 */
 	function closeProject(
 		id: string,
 		document: EditorDocument,
 		renderThumbnail?: RenderThumbnail,
 	): Promise<void> {
-		if (pendingSave?.id === id) {
-			clearTimeout(saveTimer);
-			pendingSave = null;
-		}
+		autosave.cancelPending(id);
 		return afterClosing(async () => {
 			const project = openProjects.get(id);
 			if (!project) return;
@@ -588,8 +375,8 @@ export function createOpenProjects(
 			}
 			// A failed close leaves the document and images available for a retry.
 			openProjects.delete(id);
-			if (pendingSave?.id === id) pendingSave = null;
-			setAutosaveError(null);
+			autosave.cancelPending(id);
+			autosave.clearAutosaveError();
 			for (const url of project.images.keys()) storage.releaseImage(url);
 			for (const url of project.previews.values()) storage.releaseImage(url);
 			await storage.releaseProject(id);
@@ -604,14 +391,14 @@ export function createOpenProjects(
 
 	return {
 		coordination,
-		subscribeAutosave,
-		getAutosaveError,
+		subscribeAutosave: autosave.subscribeAutosave,
+		getAutosaveError: autosave.getAutosaveError,
 		openProjectName,
 		openProjectCreatedAt,
 		previewUri,
 		hasUnsavedChanges,
-		queueAutosave,
-		flushAutosave,
+		queueAutosave: autosave.queueAutosave,
+		flushAutosave: autosave.flushAutosave,
 		createProject,
 		createBlankProject,
 		openProject,

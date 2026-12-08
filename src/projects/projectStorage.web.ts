@@ -1,29 +1,23 @@
-import { MISSING_IMAGE_MESSAGE, type ProjectStorage } from "./openProjects.ts";
+import {
+	MISSING_IMAGE_MESSAGE,
+	type ProjectStorage,
+} from "./projectContract.ts";
 import { PHOTO_FILE } from "./projectFile";
-
-// Browsers give the app no file system to keep projects in, so they live in
-// IndexedDB: each project's JSON in one store, and its image files' bytes,
-// if it has any, in another, each with its canvas preview if it has one.
-// A transaction either completes or leaves nothing, so saves need no draft.
 
 const DATABASE = "tuck";
 const PROJECTS = "projects";
 const PHOTOS = "photos";
 
-// Where an image file is kept in PHOTOS. A project's `PHOTO_FILE` is under
-// its id, where builds from before added photos look for it; any other file
-// is under [id, file].
+// PHOTO_FILE is keyed by id for backwards compatibility; added images use [id, file].
 function imageKey(id: string, file: string): IDBValidKey {
 	return file === PHOTO_FILE ? id : [id, file];
 }
 
-// Where an image's canvas preview is kept in PHOTOS, beside the image.
 function previewKey(id: string, file: string): IDBValidKey {
 	return [id, file, "preview"];
 }
 
-// Every [id, file] and [id, file, "preview"] key of one project: arrays sort
-// after strings, so [id, []] comes after all of them.
+// Arrays sort after strings in IDB, so [id, []] bounds all [id, ...] keys.
 function addedImageKeys(id: string): IDBKeyRange {
 	return IDBKeyRange.bound([id], [id, []]);
 }
@@ -36,7 +30,6 @@ const heldLocks = new Map<
 >();
 const lockName = (id: string) => `tuck-project-${id}`;
 
-/** Keep a project claimed until its editor closes, including across tabs. */
 export async function claimProject(id: string): Promise<boolean> {
 	if (!navigator.locks) return true;
 	if (heldLocks.has(id)) return false;
@@ -83,10 +76,9 @@ function openDatabase(): Promise<IDBDatabase> {
 			};
 			request.onsuccess = () => {
 				const opened = request.result;
-				// Builds before previews were kept here kept them in a database
-				// of their own; any left are rebuilt on open.
+				// Drop legacy separate previews DB from older builds; missing previews rebuild on open.
 				indexedDB.deleteDatabase("tuck-previews");
-				// Let a newer version of the app, open in another tab, upgrade it.
+				// Close so another tab running a newer version can upgrade the DB.
 				opened.onversionchange = () => {
 					opened.close();
 					if (database === opening) database = null;
@@ -97,7 +89,6 @@ function openDatabase(): Promise<IDBDatabase> {
 			request.onblocked = () =>
 				reject(new Error("Close this app's other tabs, then try again."));
 		});
-		// A failed open is tried again next time.
 		opening.catch(() => {
 			if (database === opening) database = null;
 		});
@@ -106,7 +97,6 @@ function openDatabase(): Promise<IDBDatabase> {
 	return database;
 }
 
-/** Runs `work` in a transaction, and resolves with its request's result once committed. */
 async function run<T>(
 	stores: string[],
 	mode: IDBTransactionMode,
@@ -116,12 +106,11 @@ async function run<T>(
 	const request = work(transaction);
 	return new Promise((resolve, reject) => {
 		transaction.oncomplete = () => resolve(request.result);
-		// A failed request aborts the transaction, which by then holds the error.
+		// A failed request aborts the transaction, which then holds the error.
 		transaction.onabort = () => reject(transaction.error);
 	});
 }
 
-/** Copies a picked photo into a project as `file`, and returns a URL for it. */
 export async function storeImage(
 	id: string,
 	file: string,
@@ -131,12 +120,11 @@ export async function storeImage(
 	await run([PHOTOS], "readwrite", (t) =>
 		t.objectStore(PHOTOS).put(blob, imageKey(id, file)),
 	);
-	// The picker's URL keeps its own copy of the photo alive until revoked.
+	// Revoke the picker's blob URL so it doesn't leak after copying into IDB.
 	if (uri.startsWith("blob:")) URL.revokeObjectURL(uri);
 	return URL.createObjectURL(blob);
 }
 
-/** Copies an image's canvas preview into a project beside it, and returns a URL for it. */
 export async function storePreview(
 	id: string,
 	file: string,
@@ -150,7 +138,6 @@ export async function storePreview(
 	return URL.createObjectURL(blob);
 }
 
-/** Copies an image, and its preview if it has one. */
 export async function copyImage(fromId: string, file: string, toId: string) {
 	const [blob, preview] = await Promise.all(
 		[imageKey(fromId, file), previewKey(fromId, file)].map(
@@ -186,7 +173,6 @@ export async function previewUrl(
 	return blob ? URL.createObjectURL(blob) : null;
 }
 
-/** Frees a URL from `storeImage`, `imageUrl`, or their preview counterparts once nothing shows it. */
 export function releaseImage(url: string) {
 	URL.revokeObjectURL(url);
 }
@@ -213,7 +199,6 @@ export async function removeImage(id: string, file: string) {
 	});
 }
 
-/** The project's JSON, or null if it was never saved. */
 export async function readProjectFile(id: string): Promise<string | null> {
 	const json: string | undefined = await run([PROJECTS], "readonly", (t) =>
 		t.objectStore(PROJECTS).get(id),
@@ -222,8 +207,7 @@ export async function readProjectFile(id: string): Promise<string | null> {
 }
 
 export async function writeProjectFile(id: string, json: string) {
-	// Asks the browser not to clear projects when it's short on space, once
-	// there's one worth keeping. It may still say no; Firefox asks the user.
+	// Ask for persistent storage once a project is worth keeping.
 	if (!askedToPersist) {
 		askedToPersist = true;
 		void navigator.storage?.persist?.();
@@ -241,7 +225,6 @@ export async function removeProject(id: string) {
 	});
 }
 
-/** Only clean a project if no tab can still be editing it. */
 export async function removeInactiveProject(
 	id: string,
 	shouldRemove: (json: string | null) => boolean,
@@ -265,16 +248,13 @@ export async function listProjectIds(): Promise<string[]> {
 			run([store], "readonly", (t) => t.objectStore(store).getAllKeys()),
 		),
 	);
-	// Older builds delete only a project's own key, leaving its [id, file]
-	// images behind; listing them finds the project to clean up.
+	// Older builds left [id, file] keys behind; listing PHOTOS finds them for cleanup.
 	const ids = keys
 		.flat()
 		.map((key) => String(Array.isArray(key) ? key[0] : key));
 	return [...new Set(ids)];
 }
 
-// Checked against the shared contract here, so a drift from it fails in
-// this file rather than at the wiring in `projectService.ts`.
 const storage: ProjectStorage = {
 	claimProject,
 	releaseProject,

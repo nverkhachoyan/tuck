@@ -9,7 +9,7 @@ import {
 	type ProjectStorage,
 	parseOpenableProject,
 	type RenderThumbnail,
-} from "./openProjects.ts";
+} from "./projectContract.ts";
 import {
 	copyName,
 	imageFiles,
@@ -27,10 +27,6 @@ export function createProjectLibrary(
 	storage: ProjectStorage,
 	open: OpenProjectsCoordination,
 ) {
-	/**
-	 * Runs `work` on a saved project that no editor has open, here or in
-	 * another tab, holding it until the work is done.
-	 */
 	async function withClosedProject<T>(
 		id: string,
 		work: () => Promise<T>,
@@ -46,17 +42,12 @@ export function createProjectLibrary(
 		}
 	}
 
-	/** A closed project's saved file, which this version can open. */
 	async function readSaved(id: string): Promise<SavedProject> {
 		const json = await storage.readProjectFile(id);
 		return savedFromJson(json);
 	}
 
-	/**
-	 * The saved file as another tab may be writing it. A write replaces the
-	 * file whole, so a read is the previous save or the next one. A read that
-	 * doesn't parse is tried once more, in case it caught the replace.
-	 */
+	// Another tab may be replacing the file atomically; retry once if a parse fails.
 	async function readSavedUnclaimed(id: string): Promise<SavedProject> {
 		const json = await storage.readProjectFile(id);
 		try {
@@ -81,11 +72,7 @@ export function createProjectLibrary(
 		});
 	}
 
-	/**
-	 * Names a saved project, or with a name that's blank (see `projectName`),
-	 * lists it by its text again. It keeps its place in the list: a rename
-	 * isn't an edit.
-	 */
+	// Preserves updatedAt so renaming doesn't reorder the list.
 	function renameProject(id: string, text: string): Promise<void> {
 		return withClosedProject(id, async () => {
 			const { name: _, ...saved } = await readSaved(id);
@@ -95,11 +82,6 @@ export function createProjectLibrary(
 		});
 	}
 
-	/**
-	 * Copies a saved project, with the image files its layers use, as a new
-	 * one called `name`, at the top of the list. Its thumbnail comes along,
-	 * still as up to date as the original's was.
-	 */
 	function duplicateProject(id: string, name: string): Promise<void> {
 		return withClosedProject(id, async () => {
 			const saved = await readSaved(id);
@@ -107,11 +89,7 @@ export function createProjectLibrary(
 		});
 	}
 
-	/**
-	 * A new project with the last saved copy of `id`, which another tab may
-	 * still hold open. It isn't claimed here: the read takes whatever whole
-	 * file is saved, and the copy is claimed on its own.
-	 */
+	// Reads without claiming so a project open in another tab can still be copied.
 	async function copyOpenProject(id: string): Promise<string> {
 		const saved = await readSavedUnclaimed(id);
 		const listed = await listProjects();
@@ -122,7 +100,6 @@ export function createProjectLibrary(
 		return writeCopy(id, saved, copyName(label, labels));
 	}
 
-	/** `saved`, and the image files its layers use, as a new project called `name`. */
 	async function writeCopy(
 		fromId: string,
 		saved: SavedProject,
@@ -160,11 +137,7 @@ export function createProjectLibrary(
 		}
 	}
 
-	/**
-	 * Saved projects, most recently edited first. Removes projects that were
-	 * never saved, from sessions that ended (or crashed) before an edit; keeps
-	 * ones it can't read, such as from a newer version of the app.
-	 */
+	// Cleans up abandoned never-saved projects; keeps unreadable newer-version ones.
 	async function listProjects(): Promise<ProjectSummary[]> {
 		await open.waitForClosing();
 		const ids = await storage.listProjectIds();
@@ -201,13 +174,6 @@ export function createProjectLibrary(
 			);
 	}
 
-	/**
-	 * Renders a thumbnail for a closed project whose one is missing or older
-	 * than its latest save, as when a session ended without closing, and
-	 * returns it. Returns null when there's nothing to do: the project is up
-	 * to date, open here or in another tab, or changed while rendering. It
-	 * only decorates the list, so a failure is logged.
-	 */
 	async function updateThumbnail(
 		id: string,
 		render: RenderThumbnail,
@@ -229,7 +195,6 @@ export function createProjectLibrary(
 		}
 	}
 
-	/** Renders a closed project's saved document, holding its images meanwhile. */
 	async function renderSaved(
 		id: string,
 		document: EditorDocument,
@@ -245,12 +210,7 @@ export function createProjectLibrary(
 		}
 	}
 
-	/**
-	 * Gives a closed project `thumbnail`, if its file is still the save it was
-	 * rendered from. With the other writes to closed projects, so one opening
-	 * meanwhile waits for this rather than finding it claimed. False when the
-	 * project is open, here or in another tab, or has changed.
-	 */
+	// Runs in afterClosing so a concurrent open waits instead of seeing the project claimed.
 	function writeClosedThumbnail(
 		id: string,
 		thumbnail: ProjectThumbnail,
