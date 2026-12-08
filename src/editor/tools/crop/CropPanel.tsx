@@ -3,11 +3,11 @@ import type { ComponentProps } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BackgroundPicker, backgroundLabel } from "@/ui/BackgroundPicker";
-import { Chip } from "@/ui/Chip";
-import { Highlight } from "@/ui/Highlight";
+import { BackgroundPicker, backgroundLabel } from "@/ui/color/BackgroundPicker";
+import { SwatchChip } from "@/ui/color/SwatchChip";
+import { Chip } from "@/ui/controls/Chip";
+import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
-import { SwatchChip } from "@/ui/SwatchChip";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
 import {
 	BarButton,

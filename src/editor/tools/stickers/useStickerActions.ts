@@ -1,6 +1,6 @@
 import { useCallback, useRef } from "react";
 import { errorMessage } from "@/ui/errorMessage";
-import { showAlert } from "@/ui/showAlert";
+import { showAlert } from "@/ui/overlays/showAlert";
 import {
 	SAVED_STICKER_MAX_SIDE,
 	type StickerImage,

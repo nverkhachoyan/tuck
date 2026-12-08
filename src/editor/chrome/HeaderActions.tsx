@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
-import { Button } from "@/ui/Button";
-import { IconButton } from "@/ui/IconButton";
+import { Button } from "@/ui/controls/Button";
+import { IconButton } from "@/ui/controls/IconButton";
 import { LAYERS_KEY } from "../shortcuts";
 
 /**

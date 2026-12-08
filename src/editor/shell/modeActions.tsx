@@ -1,11 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Button } from "@/ui/Button";
+import { Button } from "@/ui/controls/Button";
+import { TextButton } from "@/ui/controls/TextButton";
 import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
-import { TextButton } from "@/ui/TextButton";
-import { useTooltip } from "@/ui/Tooltip";
+import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, space, webTransition } from "@/ui/theme";
 
 const BUTTON_SIZE = compactControls ? 36 : 44;

@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import { StyleSheet, View, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Surface } from "@/ui/Surface";
+import { Surface } from "@/ui/controls/Surface";
 import { space } from "@/ui/theme";
 import type { ToolEntry, ToolStarters } from "../shell/toolList";
 import type { ToolId } from "../tools/toolSpec";

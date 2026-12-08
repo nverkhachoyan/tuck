@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import type { ProjectSummary } from "@/projects/projectFile";
 import { interaction } from "@/ui/interaction";
-import { Popover } from "@/ui/Popover";
+import { Popover } from "@/ui/overlays/Popover";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { ProjectCard } from "./ProjectCard";
 import {

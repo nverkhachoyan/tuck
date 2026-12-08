@@ -9,9 +9,9 @@ import {
 import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Popover } from "@/ui/Popover";
-import { Surface } from "@/ui/Surface";
+import { Surface } from "@/ui/controls/Surface";
+import { BottomSheet } from "@/ui/overlays/BottomSheet";
+import { Popover } from "@/ui/overlays/Popover";
 import { colors } from "@/ui/theme";
 import { type EditorModeState, openTray } from "../editorMode";
 import { ContextBar } from "../shell/ContextBar";

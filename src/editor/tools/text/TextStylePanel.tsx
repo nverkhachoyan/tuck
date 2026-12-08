@@ -2,13 +2,18 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Chip } from "@/ui/Chip";
-import { ColorSliderBar, clampHue, useHsvColor } from "@/ui/ColorPicker";
-import { FadeRow, MeasuredItem } from "@/ui/FadeRow";
-import { gradientBackground, HUE_GRADIENT, toneGradient } from "@/ui/gradient";
-import { Highlight } from "@/ui/Highlight";
-import { hsvToHex, hsvToTone, toneToHsv } from "@/ui/hsv";
-import { IconButton } from "@/ui/IconButton";
+import { clampHue, useHsvColor } from "@/ui/color/ColorPicker";
+import { ColorSliderBar } from "@/ui/color/ColorSliderBar";
+import {
+	gradientBackground,
+	HUE_GRADIENT,
+	toneGradient,
+} from "@/ui/color/gradient";
+import { hsvToHex, hsvToTone, toneToHsv } from "@/ui/color/hsv";
+import { Chip } from "@/ui/controls/Chip";
+import { FadeRow, MeasuredItem } from "@/ui/controls/FadeRow";
+import { Highlight } from "@/ui/controls/Highlight";
+import { IconButton } from "@/ui/controls/IconButton";
 import { interaction } from "@/ui/interaction";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
 import {

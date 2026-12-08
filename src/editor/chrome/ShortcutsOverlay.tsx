@@ -1,8 +1,8 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { PanelHeader } from "@/ui/BottomSheet";
-import { Surface } from "@/ui/Surface";
-import { formatShortcut } from "@/ui/Tooltip";
+import { Surface } from "@/ui/controls/Surface";
+import { PanelHeader } from "@/ui/overlays/BottomSheet";
+import { formatShortcut } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography } from "@/ui/theme";
 import type { ShortcutGroup } from "../shortcuts";
 

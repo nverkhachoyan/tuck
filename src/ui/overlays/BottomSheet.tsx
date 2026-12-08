@@ -1,0 +1,175 @@
+import type { ReactNode } from "react";
+import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import {
+	GestureDetector,
+	type PanGesture,
+	usePanGesture,
+} from "react-native-gesture-handler";
+import Animated, {
+	Easing,
+	SlideInDown,
+	SlideOutDown,
+	useAnimatedStyle,
+	useSharedValue,
+	withTiming,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
+import { IconButton } from "../controls/IconButton";
+import { Surface } from "../controls/Surface";
+import { colors, radii, typography } from "../theme";
+
+const DECELERATE = Easing.bezier(0.2, 0, 0, 1);
+const ACCELERATE = Easing.bezier(0.3, 0, 1, 1);
+const SHEET_IN = SlideInDown.duration(280).easing(DECELERATE);
+const SHEET_OUT = SlideOutDown.duration(200).easing(ACCELERATE);
+// How long, in seconds, a released drag is carried on at its speed to see whether
+// it closes the sheet.
+const SWIPE_MOMENTUM = 0.15;
+const SWIPE_SETTLE = { duration: 200, easing: DECELERATE };
+
+// `onClose` should be stable, or each render rebuilds the swipe. The card drags
+// inside the view that slides in and out, so they don't fight over a transform.
+export function BottomSheet({
+	title,
+	closeLabel,
+	onClose,
+	children,
+}: {
+	title: string;
+	closeLabel: string;
+	onClose: () => void;
+	children: ReactNode;
+}) {
+	const { bottom } = useSafeAreaInsets();
+	const drag = useSharedValue(0);
+	const height = useSharedValue(0);
+
+	const swipe = usePanGesture({
+		activeOffsetY: [-8, 8],
+		onUpdate: (event) => {
+			drag.value = Math.max(0, event.translationY);
+		},
+		onDeactivate: (event) => {
+			const coast = event.translationY + event.velocityY * SWIPE_MOMENTUM;
+			if (!event.canceled && coast > height.value / 3) {
+				drag.value = withTiming(
+					Math.max(drag.value, height.value),
+					SWIPE_SETTLE,
+					(finished) => {
+						if (finished) scheduleOnRN(onClose);
+					},
+				);
+			} else {
+				drag.value = withTiming(0, SWIPE_SETTLE);
+			}
+		},
+	});
+	const dragged = useAnimatedStyle(() => ({
+		transform: [{ translateY: drag.value }],
+	}));
+
+	return (
+		<Animated.View
+			entering={SHEET_IN}
+			exiting={SHEET_OUT}
+			style={styles.sheetSlot}
+		>
+			<Animated.View
+				onLayout={(event) => {
+					height.value = event.nativeEvent.layout.height;
+				}}
+				style={[styles.sheet, dragged]}
+			>
+				<Surface
+					style={styles.sheetCard}
+					contentStyle={[styles.shrink, { paddingBottom: bottom }]}
+				>
+					<PanelHeader
+						title={title}
+						closeLabel={closeLabel}
+						onClose={onClose}
+						swipe={swipe}
+					/>
+					{children}
+				</Surface>
+			</Animated.View>
+		</Animated.View>
+	);
+}
+
+export function PanelHeader({
+	title,
+	closeLabel,
+	onClose,
+	swipe,
+}: {
+	title: string;
+	closeLabel: string;
+	onClose: () => void;
+	swipe?: PanGesture;
+}) {
+	const header = (
+		<View style={[styles.header, swipe && handleCursor]}>
+			{swipe && <View style={styles.grabber} />}
+			<Text style={styles.title} accessibilityRole="header">
+				{title}
+			</Text>
+			<IconButton icon="close" label={closeLabel} onPress={onClose} />
+		</View>
+	);
+	return swipe ? (
+		<GestureDetector gesture={swipe}>{header}</GestureDetector>
+	) : (
+		header
+	);
+}
+
+const handleCursor =
+	Platform.OS === "web" ? ({ cursor: "grab" } as unknown as ViewStyle) : null;
+
+const styles = StyleSheet.create({
+	shrink: {
+		flexShrink: 1,
+	},
+	sheetSlot: {
+		maxHeight: "100%",
+	},
+	sheet: {
+		flexShrink: 1,
+	},
+	sheetCard: {
+		flexShrink: 1,
+		borderTopLeftRadius: radii.large,
+		borderTopRightRadius: radii.large,
+		borderBottomLeftRadius: 0,
+		borderBottomRightRadius: 0,
+	},
+	header: {
+		width: "100%",
+		maxWidth: 560,
+		alignSelf: "center",
+		height: 52,
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		paddingLeft: 20,
+		paddingRight: 22,
+		borderBottomWidth: StyleSheet.hairlineWidth,
+		borderBottomColor: colors.border,
+	},
+	grabber: {
+		position: "absolute",
+		top: 6,
+		left: "50%",
+		width: 36,
+		height: 5,
+		marginLeft: -18,
+		borderRadius: 2.5,
+		backgroundColor: colors.borderStrong,
+	},
+	title: {
+		...typography.bodyStrong,
+		color: colors.textPrimary,
+	},
+});

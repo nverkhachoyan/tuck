@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { ScreenHeader } from "@/ui/ScreenHeader";
+import { ScreenHeader } from "@/ui/controls/ScreenHeader";
 import { colors } from "@/ui/theme";
 
 /**

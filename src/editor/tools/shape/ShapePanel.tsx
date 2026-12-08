@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { StyleSheet, View } from "react-native";
-import { RingChoice } from "@/ui/RingChoice";
+import { RingChoice } from "@/ui/controls/RingChoice";
 import { colors, space } from "@/ui/theme";
 import { type ShapeKind, shapeKinds } from "../../layers/shape/shape";
 import {

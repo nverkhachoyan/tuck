@@ -21,10 +21,10 @@ import Animated, {
 	FadeOutRight,
 	useSharedValue,
 } from "react-native-reanimated";
-import { BackgroundPicker } from "@/ui/BackgroundPicker";
-import { BottomSheet, PanelHeader } from "@/ui/BottomSheet";
-import { IconButton } from "@/ui/IconButton";
-import { Surface } from "@/ui/Surface";
+import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
+import { IconButton } from "@/ui/controls/IconButton";
+import { Surface } from "@/ui/controls/Surface";
+import { BottomSheet, PanelHeader } from "@/ui/overlays/BottomSheet";
 import { colors, radii, typography } from "@/ui/theme";
 import type { EditorDocument, LayerGroup } from "../../document/document";
 import type { Layer } from "../../layers/layer";

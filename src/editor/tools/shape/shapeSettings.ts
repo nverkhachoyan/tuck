@@ -1,4 +1,4 @@
-import { isHexColor } from "../../../ui/color.ts";
+import { isHexColor } from "../../../ui/color/color.ts";
 import type { Size } from "../../document/geometry.ts";
 import {
 	type ShapeEdit,

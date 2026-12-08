@@ -1,4 +1,4 @@
-import { isHexColor } from "../../../ui/color.ts";
+import { isHexColor } from "../../../ui/color/color.ts";
 import {
 	defaultTextStyle,
 	type TextAlign,

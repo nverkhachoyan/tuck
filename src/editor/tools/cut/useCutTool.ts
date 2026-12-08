@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
 import { usePreference } from "@/platform/usePreference";
 import { errorMessage } from "@/ui/errorMessage";
-import { showAlert } from "@/ui/showAlert";
+import { showAlert } from "@/ui/overlays/showAlert";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
 import {

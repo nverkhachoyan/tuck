@@ -7,8 +7,8 @@ import {
 	type ViewStyle,
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { ColorSliderBar } from "@/ui/ColorPicker";
-import { RingChoice } from "@/ui/RingChoice";
+import { ColorSliderBar } from "@/ui/color/ColorSliderBar";
+import { RingChoice } from "@/ui/controls/RingChoice";
 import { colors, radii, space, typography } from "@/ui/theme";
 import type { PenEnds, PenTip } from "../layers/drawing/drawing";
 import { BarChip } from "./ContextBar";

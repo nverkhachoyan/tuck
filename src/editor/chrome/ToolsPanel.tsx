@@ -7,9 +7,9 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import { Highlight } from "@/ui/Highlight";
+import { Highlight } from "@/ui/controls/Highlight";
 import { chosenOnWeb, interaction } from "@/ui/interaction";
-import { Popover } from "@/ui/Popover";
+import { Popover } from "@/ui/overlays/Popover";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { ToolButton, ToolGrid, ToolRow } from "../shell/ToolButton";
 import type { ToolEntry, ToolStarters } from "../shell/toolList";

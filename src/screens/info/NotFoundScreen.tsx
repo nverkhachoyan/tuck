@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
-import { Button } from "@/ui/Button";
+import { Button } from "@/ui/controls/Button";
 import { space } from "@/ui/theme";
 import { InfoPage, Paragraph, Section } from "./InfoPage";
 

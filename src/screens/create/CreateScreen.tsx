@@ -20,13 +20,13 @@ import { usePreference } from "@/platform/usePreference";
 import { editorHref } from "@/projects/projectRoute";
 import { hasOpenSession, startBlank } from "@/session/appSession";
 import { PageHead } from "@/site/PageHead";
-import { Announcement } from "@/ui/Announcement";
-import { BackgroundPicker } from "@/ui/BackgroundPicker";
-import { Button } from "@/ui/Button";
-import { CheckerFill } from "@/ui/CheckerFill";
-import { IconButton } from "@/ui/IconButton";
+import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
+import { CheckerFill } from "@/ui/color/CheckerFill";
+import { Button } from "@/ui/controls/Button";
+import { IconButton } from "@/ui/controls/IconButton";
+import { ScreenHeader } from "@/ui/controls/ScreenHeader";
 import { interaction } from "@/ui/interaction";
-import { ScreenHeader } from "@/ui/ScreenHeader";
+import { Announcement } from "@/ui/overlays/Announcement";
 import {
 	CHECKER_CELL,
 	colorScheme,

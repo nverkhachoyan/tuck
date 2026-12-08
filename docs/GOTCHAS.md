@@ -61,7 +61,7 @@ How it was found, which works for any Skia object on web:
 
 ## Keys never reached React inside a popover
 
-Fixed November 23, 2026, in `ui/Popover.web.tsx`.
+Fixed November 23, 2026, in `ui/overlays/Popover.web.tsx`.
 
 * **Seen:** on web, the pen's Opacity slider, in a popover, didn't step with the arrow keys, though its `onKeyDown` was on the element. Calling the handler from the element's React props worked.
 * **Cause:** the popover is portaled into `document.body`, and React listens for its events there. To keep keys from the window's shortcuts, the popover stopped `keydown` on its own layer, which sits between the control and the body, so React's listener never ran: no React key handler inside a popover saw a key.

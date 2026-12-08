@@ -8,9 +8,9 @@ import {
 } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Surface } from "@/ui/controls/Surface";
+import { TextButton } from "@/ui/controls/TextButton";
 import { compactControls } from "@/ui/density";
-import { Surface } from "@/ui/Surface";
-import { TextButton } from "@/ui/TextButton";
 import { colors, radii, space, typography } from "@/ui/theme";
 import { type ModeActionProps, modeActionButtons } from "../shell/modeActions";
 

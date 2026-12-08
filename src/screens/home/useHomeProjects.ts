@@ -19,7 +19,7 @@ import {
 	updateThumbnail,
 } from "@/session/appSession";
 import { errorMessage } from "@/ui/errorMessage";
-import { showAlert } from "@/ui/showAlert";
+import { showAlert } from "@/ui/overlays/showAlert";
 import { displayLabel } from "./projectGrid";
 
 // A null id edits a photo that couldn't be saved.

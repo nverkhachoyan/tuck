@@ -15,7 +15,7 @@ import {
 	Picture,
 	type SkPath,
 } from "react-native-skia";
-import { mixColors } from "@/ui/color";
+import { mixColors } from "@/ui/color/color";
 import {
 	drawingPicture,
 	holdDrawingPicture,

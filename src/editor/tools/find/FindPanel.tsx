@@ -10,10 +10,10 @@ import {
 	Text,
 	View,
 } from "react-native";
-import { Announcement } from "@/ui/Announcement";
-import { Button } from "@/ui/Button";
-import { IconButton } from "@/ui/IconButton";
+import { Button } from "@/ui/controls/Button";
+import { IconButton } from "@/ui/controls/IconButton";
 import { interaction } from "@/ui/interaction";
+import { Announcement } from "@/ui/overlays/Announcement";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { BarGroup, BarSections } from "../../shell/ContextBar";
 import {

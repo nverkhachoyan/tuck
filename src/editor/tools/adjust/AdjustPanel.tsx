@@ -6,8 +6,8 @@ import Animated, {
 	withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { Chip } from "@/ui/Chip";
-import { Surface } from "@/ui/Surface";
+import { Chip } from "@/ui/controls/Chip";
+import { Surface } from "@/ui/controls/Surface";
 import { colors, radii, space, typography } from "@/ui/theme";
 import {
 	type AdjustmentKey,
