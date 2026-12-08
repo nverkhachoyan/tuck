@@ -352,9 +352,9 @@ function ReviewRow({ review }: { review: FindReview }) {
 			focusable
 			accessibilityRole="adjustable"
 			accessibilityLabel="Review"
-			aria-valuemin={1}
+			aria-valuemin={0}
 			aria-valuemax={count}
-			aria-valuenow={current ? current.position + 1 : undefined}
+			aria-valuenow={current ? current.position + 1 : 0}
 			aria-valuetext={current ? reviewValue(review) : `${count} to review`}
 			accessibilityActions={REVIEW_ACTIONS}
 			onAccessibilityAction={onAccessibilityAction}
