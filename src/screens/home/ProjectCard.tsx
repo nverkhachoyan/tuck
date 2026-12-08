@@ -3,7 +3,6 @@ import type { ComponentProps, RefObject } from "react";
 import { useRef, useState } from "react";
 import {
 	ActivityIndicator,
-	Image,
 	Platform,
 	Pressable,
 	StyleSheet,
@@ -14,7 +13,6 @@ import {
 } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import type { ProjectSummary } from "@/projects/projectFile";
-import { CheckerFill } from "@/ui/color/CheckerFill";
 import { interaction } from "@/ui/interaction";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { useTooltip } from "@/ui/overlays/Tooltip";
@@ -26,11 +24,12 @@ import {
 	webTransition,
 } from "@/ui/theme";
 import { NameField } from "./NameField";
+import { ProjectThumbnail } from "./ProjectThumbnail";
 import { displayLabel, formatDate } from "./projectGrid";
 
 const nightPrint = colorScheme === "dark";
 
-export type ProjectCardProps = {
+type ProjectCardProps = {
 	project: ProjectSummary;
 	width: number;
 	order: number;
@@ -171,7 +170,7 @@ export function ProjectCard({
 						return;
 					}
 					// Android shows only the first three buttons, so Cancel is
-					// dropped there; back or a tap outside closes the menu instead.
+					// dropped there. Back or a tap outside closes the menu instead.
 					showAlert(
 						label,
 						detail,
@@ -224,7 +223,7 @@ export function ProjectCard({
 									(pressed || opening) && !isNaming && styles.printPressed,
 								]}
 							>
-								<Thumbnail
+								<ProjectThumbnail
 									url={unavailable ? null : project.thumbnail}
 									unavailable={unavailable}
 									size={width}
@@ -308,7 +307,6 @@ export function ProjectCard({
 	);
 }
 
-/** A small round button over a card's corner. */
 function CardButton({
 	icon,
 	tooltipLabel,
@@ -354,47 +352,6 @@ function CardButton({
 				}}
 			</Pressable>
 			{tooltip}
-		</>
-	);
-}
-
-/**
- * The project's last closed look, filling a square as a photo library's
- * thumbnails do. A placeholder until it has one, or if it can't be read.
- */
-function Thumbnail({
-	url,
-	unavailable,
-	size,
-}: {
-	url: string | null;
-	unavailable: boolean;
-	size: number;
-}) {
-	const [failed, setFailed] = useState(false);
-	if (!url || failed) {
-		return (
-			<Ionicons
-				name={unavailable ? "alert-circle-outline" : "image-outline"}
-				size={28}
-				color={colors.textTertiary}
-			/>
-		);
-	}
-	return (
-		<>
-			{/* Thumbnails are PNGs only where the canvas is see-through. */}
-			{url.startsWith("data:image/png") && (
-				<CheckerFill width={size} height={size} cell={Math.max(4, size / 24)} />
-			)}
-			<Image
-				source={{ uri: url }}
-				alt=""
-				accessible={false}
-				resizeMode="cover"
-				onError={() => setFailed(true)}
-				style={StyleSheet.absoluteFill}
-			/>
 		</>
 	);
 }
@@ -450,8 +407,7 @@ const styles = StyleSheet.create({
 		...typography.caption,
 		color: colors.textSecondary,
 	},
-	// Where the caption sits in the card while it's out of it (see
-	// `ProjectCard`), with room for the field's padding.
+	// Where the caption sits in the card, with room for the field's padding.
 	editingCaption: {
 		marginTop: 6,
 	},

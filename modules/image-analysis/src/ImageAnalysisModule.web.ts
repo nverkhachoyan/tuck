@@ -7,10 +7,10 @@ import type {
 	SubjectMask,
 	TextRegion,
 } from "./ImageAnalysis.types";
-import { imageSize, mediaPipeFaces } from "./mediaPipeFaces";
-import { mediaPipeSubject } from "./mediaPipeSubject";
-import { salientSubject } from "./salientSubject";
-import { tesseractText } from "./tesseractText";
+import { imageSize, mediaPipeFaces } from "./web/mediaPipeFaces";
+import { mediaPipeSubject } from "./web/mediaPipeSubject";
+import { salientSubject } from "./web/salientSubject";
+import { tesseractText } from "./web/tesseractText";
 
 class ImageAnalysisModule extends NativeModule {
 	isAvailable(feature: Feature): boolean {

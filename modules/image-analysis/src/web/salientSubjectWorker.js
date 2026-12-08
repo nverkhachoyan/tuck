@@ -1,12 +1,5 @@
-// Salient-object segmentation (U²-Net-p) in a worker, for one-shot Remove BG
-// and Cut → Subjects on web: `salientSubject.ts` starts it, and
-// `copy-web-assets.mjs` serves it as /salient-subject-worker.js.
-//
-// Messages in: { id, type: "segment", image } with an ImageBitmap already
-// resized to SIDE×SIDE.
-// Out: { id, error } or { id, probs, side } with probs a transferred
-// Float32Array of SIDE×SIDE foreground probabilities in [0, 1].
-
+// `copy-web-assets.mjs` serves this as it is, unbundled, as
+// /salient-subject-worker.js, so it imports ONNX Runtime by its URL.
 import * as ort from "/onnxruntime/ort.webgpu.bundle.min.mjs";
 
 ort.env.wasm.wasmPaths = {
@@ -69,7 +62,7 @@ async function segment(image) {
 	}
 
 	try {
-		// Copy out before disposing the output tensors so the buffer can transfer.
+		// Copied out before the output tensors go, so the buffer can transfer.
 		const probs = new Float32Array(output[session.outputNames[0]].data);
 		return { probs, side: SIDE };
 	} finally {

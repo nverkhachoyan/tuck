@@ -79,6 +79,17 @@ describe("evaluateSalientMask", () => {
 		assert.equal(result.hasSubject, false);
 	});
 
+	test("uses 0.5 as the foreground confidence threshold", () => {
+		const below = evaluateSalientMask(
+			new Float32Array([0.49, 0.49, 0.49, 0.49]),
+		);
+		assert.equal(below.hasSubject, false);
+		assert.equal(below.area, 0);
+		const at = evaluateSalientMask(new Float32Array([0.5, 0.5, 0.1, 0.1]));
+		assert.equal(at.hasSubject, true);
+		assert.equal(at.area, 0.5);
+	});
+
 	test("clamps out-of-range values into [0, 1]", () => {
 		const result = evaluateSalientMask(new Float32Array([1.5, -0.2, 0.9, 0.1]));
 		assert.equal(result.hasSubject, true);
@@ -110,6 +121,19 @@ describe("salientSubjectBoxes", () => {
 			width: 0.44,
 			height: 0.45,
 		});
+	});
+
+	test("merges boxes only when their 10% padded extents overlap", () => {
+		const side = 100;
+		const close = new Float32Array(side * side);
+		paintRect(close, side, 10, 20, 30, 40);
+		paintRect(close, side, 34, 20, 54, 40);
+		assert.equal(salientSubjectBoxes(close, side).length, 1);
+
+		const apart = new Float32Array(side * side);
+		paintRect(apart, side, 10, 20, 30, 40);
+		paintRect(apart, side, 35, 20, 55, 40);
+		assert.equal(salientSubjectBoxes(apart, side).length, 2);
 	});
 
 	test("keeps separated subjects as distinct boxes, largest first", () => {

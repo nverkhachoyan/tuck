@@ -1,17 +1,5 @@
-// Segment Anything (MobileSAM) in a worker, for selecting any object under a
-// tap on web: `objectSelection.web.ts` starts it, and `copy-web-assets.mjs`
-// serves it as /mobile-sam-worker.js. It encodes one image at a time, once,
-// then answers each tap from that encoding.
-//
-// Messages in: { id, type: "encode", image } with an ImageBitmap already
-// sized for the encoder (1024 pixels on its longer side, at most),
-// { id, type: "select", x, y } or { id, type: "select", box: [left, top,
-// right, bottom] } in its pixels, and { id, type: "selectCrop", image, box,
-// outputWidth, outputHeight, paste } to encode and decode a crop without
-// replacing the whole-image encoding. Out: { id, error } or { id, masks,
-// likeliest } with each mask a grayscale PNG blob, smallest first, and the
-// index of the one the model thinks likeliest (a box gets one mask).
-
+// `copy-web-assets.mjs` serves this as it is, unbundled, as
+// /mobile-sam-worker.js, so it imports ONNX Runtime by its URL.
 import * as ort from "/onnxruntime/ort.webgpu.bundle.min.mjs";
 
 // Only the WebAssembly's address: a folder would have the bundle fetch the
@@ -26,9 +14,8 @@ ort.env.wasm.numThreads = 1;
 const PROVIDERS = ["webgpu", "wasm"];
 // Masks whose areas are this close to a smaller one's add nothing to grow to.
 const SAME_AREA = 0.05;
-// How much steeper than its sigmoid a mask's coverage rises across its edge.
-// A box's mask can be unsure all through (logits under 3 inside), and at its
-// sigmoid an object taken out after being added left a ghost of itself.
+// How much steeper than its sigmoid a mask's coverage rises at its edge. A box's
+// mask can be unsure all through, and the sigmoid alone left a ghost of it.
 const SHARPNESS = 8;
 
 let sessions = null;
@@ -52,9 +39,8 @@ function load() {
 	return sessions;
 }
 
-// The encoder takes a fixed square (so Core ML can run it on iOS), HWC with
-// values 0–255, and normalizes it itself. The image goes at its top left,
-// padded with ImageNet's mean, which normalizes to nothing, as SAM pads.
+// The encoder takes a fixed square, so Core ML can run it on iOS, and normalizes
+// it. SAM pads it with ImageNet's mean, which normalizes to nothing.
 const SIDE = 1024;
 const MEAN = [123.675, 116.28, 103.53];
 
@@ -165,10 +151,8 @@ function coverageMask(logits, offset, size) {
 	return { values, area };
 }
 
-// The decoder's three masks for a point, from a part to the whole: its
-// first output is the single mask it gives when told not to guess, which
-// the other three cover. A box says which object it means, so it gets that
-// first output alone.
+// The decoder's first output is the one mask a box needs. For a point, the other
+// three go from a part of the object to the whole.
 async function select(data) {
 	const box = data.box !== undefined;
 	const output = await decode(
@@ -203,6 +187,7 @@ async function select(data) {
 	};
 }
 
+// Leaves the whole image's encoding in place.
 async function selectCrop({ image, box, outputWidth, outputHeight, paste }) {
 	const crop = await runEncoder(image);
 	let output;
@@ -253,9 +238,11 @@ self.addEventListener("message", ({ data }) => {
 	queue = queue.then(async () => {
 		try {
 			if (data.type === "encode") {
+				// `image` is an ImageBitmap no larger than the encoder's square.
 				await encode(data.image);
 				self.postMessage({ id: data.id });
 			} else if (data.type === "select") {
+				// A point (`x`, `y`) or `box`, in the encoded image's pixels.
 				self.postMessage({ id: data.id, ...(await select(data)) });
 			} else if (data.type === "selectCrop") {
 				self.postMessage({ id: data.id, ...(await selectCrop(data)) });

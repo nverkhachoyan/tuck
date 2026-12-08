@@ -1,24 +1,20 @@
 import type { Bbox, Worker } from "tesseract.js";
-import type { Rect, TextRegion } from "./ImageAnalysis.types";
+import type { Rect, TextRegion } from "../ImageAnalysis.types";
 
 // Copied into public/ by scripts/copy-web-assets.mjs, so nothing is fetched
 // from a CDN.
 const ASSETS = "/tesseract";
 
 // Tesseract reads icons as words too, but only real text has a letter or a
-// digit. Its confidence can't tell them apart: it scores gray text it
-// misreads at 0, higher than an icon.
+// digit. Its confidence can't tell them apart.
 const TEXT = /[\p{L}\p{N}]/u;
 
-// Tesseract runs a screenshot's label and the value across from it into one
-// line. A gap this many times the words' height starts a new one, as Vision
-// and ML Kit do.
+// A gap this many times the words' height starts a new line, as in Vision and ML
+// Kit. Tesseract joins a label and the value across from it.
 const MAX_WORD_GAP = 1.5;
 
 let worker: Promise<Worker> | undefined;
 
-// Started on first use, so neither the library nor its WebAssembly loads
-// until someone looks for text.
 function textWorker(): Promise<Worker> {
 	if (!worker) {
 		const starting = import("tesseract.js").then(
@@ -29,10 +25,8 @@ function textWorker(): Promise<Worker> {
 					langPath: ASSETS,
 					workerBlobURL: false,
 				});
-				// tesseract.js reads the page as one block of text by default,
-				// which skips light text on a dark bubble in a screenshot.
-				// Finding the layout reads it, and keeps an icon beside a label
-				// out of the label's line.
+				// Reading the page as one block, the default, skips light text on a
+				// dark bubble. Finding the layout also keeps icons out of lines.
 				await created.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
 				return created;
 			},
@@ -46,7 +40,7 @@ function textWorker(): Promise<Worker> {
 	return worker;
 }
 
-/** Tesseract applies the image's EXIF orientation before it looks. */
+// Tesseract applies the image's EXIF orientation before it looks.
 export async function tesseractText(uri: string): Promise<TextRegion[]> {
 	const { data } = await (await textWorker()).recognize(
 		uri,

@@ -4,12 +4,12 @@ import type {
 	ObjectPrompt,
 	SubjectMask,
 } from "./ImageAnalysis.types";
-import { decode } from "./mediaPipe";
 import {
 	ENCODER_SIDE,
 	type ObjectCropPlan,
 	planObjectCrop,
 } from "./objectCrop";
+import { decode } from "./web/mediaPipe";
 
 type Reply = { id: number; error?: string; masks?: Blob[]; likeliest?: number };
 
@@ -51,11 +51,6 @@ function ask(message: object, transfer: Transferable[] = []): Promise<Reply> {
 	});
 }
 
-/**
- * Starts reading the image at `uri` for selecting objects in it: loads the
- * model, the first time, and encodes the image, in a worker. Resolves once
- * taps on it can be answered. A new image takes the place of the last.
- */
 export function prepareObjects(uri: string): Promise<void> {
 	if (prepared?.uri === uri) return prepared.done;
 	const preparing: NonNullable<typeof prepared> = {
@@ -98,12 +93,6 @@ export function prepareObjects(uri: string): Promise<void> {
 	return preparing.done;
 }
 
-/**
- * Masks of the object `prompt` points at or boxes in the image at `uri` (see
- * `ObjectMasks`), as grayscale PNGs' blob URLs. Null while a point's image
- * isn't ready (see `prepareObjects`); a box waits for its image, and is null
- * only if reading it fails or it's let go meanwhile.
- */
 export async function objectMasks(
 	uri: string,
 	prompt: ObjectPrompt,
@@ -168,12 +157,8 @@ export async function objectMasks(
 	};
 }
 
-/**
- * Refines a single normalized `box` on the image at `uri` using the shared
- * MobileSAM worker. Small subjects use `selectCrop` directly without encoding
- * the whole image; larger subjects reuse or populate the whole-image encoding
- * (so opening Cut → Refine afterward is instant).
- */
+// A small box is read from a crop, without encoding the whole image. A larger
+// one encodes it, so opening Cut → Refine afterward is instant.
 export async function refineBoxMask(
 	uri: string,
 	box: ImageBox,
@@ -250,9 +235,8 @@ async function cropForEncoder(
 	}
 }
 
-// The image at `uri` once it's read for `prompt`, or null: a point takes it
-// only once it's ready, while a box waits for it, since the subject at a
-// box's center is a poor stand-in for what it boxes.
+// A point takes the image only once it's ready, but a box waits for it, since
+// the subject at a box's center is a poor stand-in for what it boxes.
 async function whenRead(uri: string, prompt: ObjectPrompt) {
 	const reading = prepared?.uri === uri ? prepared : null;
 	if (!reading) return null;

@@ -1,30 +1,24 @@
 import type { ImageBox, Rect, Size } from "./ImageAnalysis.types";
 
-/** Side length of MobileSAM's square image encoder input, in pixels. */
+// These must match `ObjectSelector.kt` and `ObjectSelector.swift`. The first is
+// the side of MobileSAM's square input.
 export const ENCODER_SIDE = 1024;
-/** Margin added on every side of a box, as a fraction of its longer side. */
-export const CROP_PAD = 0.1;
-/** Skip crop re-encoding when the padded crop's longer side exceeds this share of the photo's. */
-export const MAX_CROP_SHARE = 0.5;
-/** Minimum crop longer side in source pixels to avoid degenerate upscaling. */
-export const MIN_CROP_PIXELS = 16;
-/** Longer-side cap of the full-image mask produced from a crop decode. */
+// The margin on every side of a box, as a share of its longer side.
+const CROP_PAD = 0.1;
+// A crop is skipped when its longer side is over this share of the photo's.
+const MAX_CROP_SHARE = 0.5;
+// The least a crop's longer side can be, in the photo's pixels.
+const MIN_CROP_PIXELS = 16;
 export const REFINED_MASK_MAX_SIDE = 2048;
 
-/**
- * Geometry for decoding a small boxed object on a crop from the full-resolution
- * photo and pasting it into a full-image mask.
- * - `output`: dimensions of the returned full-image mask.
- * - `paste`: integer pixel rectangle inside `output` covered by the crop.
- * - `source`: matching crop rectangle in upright source-photo pixels.
- * - `encode`: dimensions to scale `source` to before padding to `ENCODER_SIDE`.
- * - `promptBox`: `[left, top, right, bottom]` inside `encode`.
- */
 export type ObjectCropPlan = {
+	// The whole photo's mask, and the part of it in pixels that the crop covers.
 	output: Size;
 	paste: Rect;
+	// The crop in the photo's own pixels, and the size it's scaled to for SAM.
 	source: Rect;
 	encode: Size;
+	// Left, top, right, and bottom, in pixels of `encode`.
 	promptBox: [number, number, number, number];
 };
 
@@ -32,11 +26,7 @@ function clamp(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value));
 }
 
-/**
- * Computes how to crop, encode, decode, and paste back a mask for `box` (normalized
- * to `[0, 1]`) on a photo of size `source`, or `null` when the object is already
- * large enough on the whole-image pass or the box is degenerate.
- */
+// Null when the object is large enough in the whole photo, or too small to crop.
 export function planObjectCrop(
 	source: Size,
 	box: ImageBox,

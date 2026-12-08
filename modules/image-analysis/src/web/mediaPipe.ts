@@ -6,10 +6,9 @@ export const ASSETS = "/mediapipe";
 
 let vision: Promise<typeof Vision> | undefined;
 
-// Metro can't bundle the library: every build of it calls `import()` with a
-// computed path, which Metro rejects. Its script build defines a global
-// `Vision` instead. Loaded once, on first use, for every task.
-export function loadVision(): Promise<typeof Vision> {
+// Metro can't bundle the library, since it calls `import()` with a computed
+// path. Its script build defines a global `Vision` instead.
+function loadVision(): Promise<typeof Vision> {
 	if (!vision) {
 		demoteInfoLogs();
 		const loading = new Promise<typeof Vision>((resolve, reject) => {
@@ -39,11 +38,8 @@ type WasmFileset = Awaited<
 	ReturnType<typeof Vision.FilesetResolver.forVisionTasks>
 >;
 
-/**
- * A MediaPipe task, created on first use so neither the library nor its
- * WebAssembly loads until someone needs it. A failed start is tried again
- * by the next caller.
- */
+// A task is created on first use, so nothing loads until someone needs it. The
+// next caller tries a failed start again.
 export function lazyTask<T>(
 	create: (vision: typeof Vision, fileset: WasmFileset) => Promise<T>,
 ): () => Promise<T> {
@@ -62,9 +58,8 @@ export function lazyTask<T>(
 	};
 }
 
-// MediaPipe's WebAssembly writes every log line to stderr, which reaches
-// `console.error`, so the development build's overlay showed "INFO: Created
-// TensorFlow Lite XNNPACK delegate" as an error after every first Find.
+// MediaPipe's WebAssembly logs to stderr, which reaches `console.error`, so the
+// development build's overlay showed its INFO lines as errors.
 let infoLogsDemoted = false;
 function demoteInfoLogs() {
 	if (infoLogsDemoted) return;
