@@ -2,7 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { ColorSliderBar, clampHue, useHsvColor } from "@/ui/color/ColorPicker";
+import { clampHue, useHsvColor } from "@/ui/color/ColorPicker";
+import { ColorSliderBar } from "@/ui/color/ColorSliderBar";
 import {
 	gradientBackground,
 	HUE_GRADIENT,
