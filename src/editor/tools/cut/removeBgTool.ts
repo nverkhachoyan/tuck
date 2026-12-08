@@ -9,8 +9,8 @@ import { visibleImageLayer } from "../../document/framing";
 import type { ImageLayer } from "../../layers/image/image";
 import { useStore } from "../../store";
 import { defineTool, type ToolEnv } from "../defineTool";
+import { subjectMaskOf } from "./cutMaskOps";
 import { removeBgSpec } from "./removeBgSpec";
-import { subjectMaskOf } from "./useCutOut";
 
 export type RemoveBgController = ReturnType<typeof useRemoveBg>;
 

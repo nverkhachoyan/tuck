@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { useMemo, useRef, useState } from "react";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
 import { usePreference } from "@/platform/usePreference";
 import { errorMessage } from "@/ui/errorMessage";
@@ -27,6 +26,7 @@ import { useStore } from "../../store";
 import { selectSelectedLayer } from "../../store/selectors";
 import type { ToolBusy, ToolEnv } from "../defineTool";
 import { removedMask } from "./cutMask";
+import { subjectMaskOf } from "./cutMaskOps";
 import {
 	type CutTapMode,
 	type CutVariant,
@@ -35,8 +35,9 @@ import {
 	parseCutSettings,
 	stepCutSize,
 } from "./cutSettings";
-import { subjectMaskOf, useCutOut } from "./useCutOut";
+import { useCutOut } from "./useCutOut";
 import { useCutRedaction } from "./useCutRedaction";
+import { useHeldTapMode } from "./useHeldTapMode";
 
 export type CutController = ReturnType<typeof useCutTool>;
 
@@ -361,7 +362,6 @@ export function useCutTool({
 			newLayer: selected ? () => newLayer(selected) : undefined,
 			adjust:
 				selected && canAdjust ? () => adjustSelection(selected) : undefined,
-			keepOnly: selected ? keepOnly : undefined,
 			remove: removal
 				? () => void remove(removal.from, removal.selection)
 				: undefined,
@@ -397,7 +397,6 @@ export function useCutTool({
 		doneLabel,
 		doneVariant,
 		commit,
-		done: commit,
 		finishStroke: (stroke: ToolStroke) => {
 			switch (stroke.type) {
 				case "cutBrush": {
@@ -427,30 +426,3 @@ export function useCutTool({
 
 const point = (at: ImagePoint | null) => at && { point: at };
 const box = (rect: ImageBox | null) => rect && { box: rect };
-
-/**
- * Which way a tap goes while a key is held on web: Shift adds, and Alt
- * subtracts. Null otherwise, and once the window loses focus.
- */
-function useHeldTapMode() {
-	const held = useRef<CutTapMode | null>(null);
-	useEffect(() => {
-		// Native has a `window`, but no events on it.
-		if (Platform.OS !== "web") return;
-		const read = (event: KeyboardEvent) => {
-			held.current = event.altKey ? "subtract" : event.shiftKey ? "add" : null;
-		};
-		const forget = () => {
-			held.current = null;
-		};
-		window.addEventListener("keydown", read);
-		window.addEventListener("keyup", read);
-		window.addEventListener("blur", forget);
-		return () => {
-			window.removeEventListener("keydown", read);
-			window.removeEventListener("keyup", read);
-			window.removeEventListener("blur", forget);
-		};
-	}, []);
-	return held;
-}

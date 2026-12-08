@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { SkImage } from "react-native-skia";
-import {
-	deleteTemporaryFile,
-	writeTemporaryPng,
-} from "@/platform/temporaryFile";
+import { writeTemporaryPng } from "@/platform/temporaryFile";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import {
 	findObjectMasks,
-	findSubjectMask,
 	isCutOutAvailable,
 	isSubjectModelDownloading,
 	type ObjectPrompt,
@@ -18,24 +13,18 @@ import {
 } from "../../detection/subjectDetection";
 import type { ImageLayer } from "../../layers/image/image";
 import { isCutOut } from "../../layers/image/mask";
-import { decodedImages, decodeImage } from "../../render/decodedImages";
 import { combineMasks, invertedMask } from "./cutMask";
-import { type LastPick, nextMask, picksAgain } from "./pickGrowth";
-
-/**
- * The last pick, kept to grow or shrink it: the masks found where it was
- * tapped, the one it took, the image's mask before it (`base`), and whether
- * it added to that or took out of it.
- */
-type Pick = LastPick & {
-	masks: SkImage[];
-	index: number;
-	base: string | undefined;
-	add: boolean;
-};
+import {
+	type CutPick,
+	decodeMasks,
+	pickedMask,
+	subjectMaskOf,
+	withMask,
+} from "./cutMaskOps";
+import { nextMask, picksAgain } from "./pickGrowth";
 
 /** Which of the last pick's masks it took, of how many, and the mask it left. */
-export type PickSize = { mask: string; index: number; count: number };
+type PickSize = { mask: string; index: number; count: number };
 
 /**
  * Selects what to cut out of `image`, and turns a selection inside out. The
@@ -95,7 +84,7 @@ export function useCutOut({
 	// The mask that selects nothing, made once per session.
 	const found = useRef({ key, empty: null as Promise<string> | null });
 	if (found.current.key !== key) found.current = { key, empty: null };
-	const lastPick = useRef<Pick | null>(null);
+	const lastPick = useRef<CutPick | null>(null);
 	const forgetPick = () => {
 		for (const mask of lastPick.current?.masks ?? []) mask.dispose();
 		lastPick.current = null;
@@ -199,7 +188,11 @@ export function useCutOut({
 		});
 
 	// Leaves the image with `next`'s mask, `grown` from the last pick.
-	const applyPick = async (current: ImageLayer, next: Pick, grown: boolean) => {
+	const applyPick = async (
+		current: ImageLayer,
+		next: CutPick,
+		grown: boolean,
+	) => {
 		let kept: string;
 		try {
 			kept = await keep(writeTemporaryPng(await pickedMask(next)));
@@ -325,36 +318,6 @@ export function useCutOut({
 
 class PickOvertaken extends Error {}
 
-// The mask of every subject found in each image file, for the session whose
-// key found them, since its project keeps the files until it closes.
-let foundSubjects = {
-	key: null as string | null,
-	masks: new Map<string, string>(),
-};
-
-/**
- * The mask of every subject in the image at `uri`, kept with `keep`, or null
- * when there's none. Cut and Remove BG find each image's once while the
- * session's `key` stays the same.
- */
-export async function subjectMaskOf(
-	key: string | null,
-	uri: string,
-	keep: (uri: string) => Promise<string>,
-): Promise<string | null> {
-	if (foundSubjects.key !== key) {
-		foundSubjects = { key, masks: new Map() };
-	}
-	const session = foundSubjects;
-	const kept = session.masks.get(uri);
-	if (kept !== undefined) return kept;
-	const mask = await findSubjectMask(uri);
-	if (!mask) return null;
-	const subject = await keep(mask.uri);
-	session.masks.set(uri, subject);
-	return subject;
-}
-
 /**
  * A first pick by `prompt` on `image`, as it is now, adding to its mask or
  * taking out of it: the objects found there, or null when nothing was.
@@ -363,7 +326,7 @@ async function newPick(
 	image: ImageLayer,
 	prompt: ObjectPrompt,
 	add: boolean,
-): Promise<Pick | null> {
+): Promise<CutPick | null> {
 	const objects = await findObjectMasks(image.uri, prompt);
 	const masks = await decodeMasks(objects.masks.map(({ uri }) => uri));
 	if (masks.length === 0) return null;
@@ -376,39 +339,4 @@ async function newPick(
 		base: image.mask,
 		add,
 	};
-}
-
-/** Decodes found masks' files, deleting each once it's read. */
-async function decodeMasks(uris: string[]): Promise<SkImage[]> {
-	const masks: SkImage[] = [];
-	try {
-		for (const uri of uris) masks.push(await decodeImage(uri));
-		return masks;
-	} catch (error) {
-		for (const mask of masks) mask.dispose();
-		throw error;
-	} finally {
-		for (const uri of uris) deleteTemporaryFile(uri);
-	}
-}
-
-/** Runs `use` with the mask at `uri`, decoded. */
-async function withMask<T>(
-	uri: string,
-	use: (mask: SkImage) => Promise<T>,
-): Promise<T> {
-	const held = decodedImages.acquire(uri);
-	try {
-		return await use(await held.decoded);
-	} finally {
-		held.release();
-	}
-}
-
-/** The mask a pick leaves its image with, as a grayscale PNG's bytes. */
-function pickedMask({ masks, index, base, add }: Pick): Promise<Uint8Array> {
-	const picked = masks[index];
-	const mode = add ? "add" : "takeOut";
-	if (base === undefined) return combineMasks(null, picked, mode);
-	return withMask(base, (mask) => combineMasks(mask, picked, mode));
 }

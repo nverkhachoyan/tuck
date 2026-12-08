@@ -1,6 +1,7 @@
 import type { ToolVariant } from "../../shell/toolList";
 import { defineTool } from "../defineTool";
-import { CutBar, CutOptions, CutPanel, TapModifierPill } from "./CutPanel";
+import { CutBar } from "./CutBar";
+import { CutOptions, CutPanel, TapModifierPill } from "./CutPanel";
 import type { CutVariant } from "./cutSettings";
 import { cutSpec } from "./cutSpec";
 import { removeBgSpec } from "./removeBgSpec";
