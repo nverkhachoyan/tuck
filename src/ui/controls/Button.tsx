@@ -14,7 +14,6 @@ import { colors, radii, space, typography, webTransition } from "../theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 type ButtonVariant = "primary" | "secondary" | "danger";
-// Small is for bars across the top of a screen, which it fits.
 type ButtonSize = "large" | "medium" | "small";
 
 type ButtonProps = Omit<PressableProps, "style" | "children"> & {
@@ -23,9 +22,8 @@ type ButtonProps = Omit<PressableProps, "style" | "children"> & {
 	iconPosition?: "start" | "end";
 	variant?: ButtonVariant;
 	size?: ButtonSize;
-	// Swaps the icon for a spinner and ignores presses while keeping full contrast.
+	// Shows a spinner and blocks presses without dimming opacity like `disabled`.
 	busy?: boolean;
-	// On web, a hover shows the label with this key (see `useTooltip`).
 	shortcut?: string;
 };
 

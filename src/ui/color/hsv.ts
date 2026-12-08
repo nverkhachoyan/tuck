@@ -1,17 +1,10 @@
 import { parseHex, type Rgb, toHex } from "./color.ts";
 
-/**
- * A color as a color picker holds it: `hue` in degrees (0 to 360), and
- * `saturation` and `value` (brightness) from 0 to 1.
- */
+// `hue` is in degrees (0 to 360); `saturation` and `value` are 0 to 1.
 export type Hsv = { hue: number; saturation: number; value: number };
 
 const TYPED_HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-/**
- * Parses user-typed hex text into `#RRGGBB` or null.
- * Accepts optional leading `#` and 3-digit shorthand.
- */
 export function parseTypedHex(text: string): string | null {
 	const match = TYPED_HEX.exec(text.trim());
 	if (!match) return null;
@@ -22,7 +15,6 @@ export function parseTypedHex(text: string): string | null {
 	return `#${digits.toUpperCase()}`;
 }
 
-/** Converts HSV to `#RRGGBB` in uppercase. */
 export function hsvToHex({ hue, saturation, value }: Hsv): string {
 	const h = (((hue % 360) + 360) % 360) / 60;
 	const chroma = value * saturation;
@@ -43,10 +35,7 @@ export function hsvToHex({ hue, saturation, value }: Hsv): string {
 	return toHex([(r + m) * 255, (g + m) * 255, (b + m) * 255]);
 }
 
-/**
- * Converts `#RRGGBB` into HSV or null.
- * Grays retain `fallbackHue` so white or black drags preserve chosen hue.
- */
+// Grays have no hue, so they keep `fallbackHue` to preserve the user's chosen hue while dragging through white or black.
 export function hexToHsv(hex: string, fallbackHue = 0): Hsv | null {
 	const rgb = parseHex(hex);
 	if (!rgb) return null;
@@ -62,11 +51,7 @@ export function hexToHsv(hex: string, fallbackHue = 0): Hsv | null {
 	return { hue, saturation: max === 0 ? 0 : chroma / max, value: max };
 }
 
-/**
- * Maps a 1D tone along White -> Pure Hue -> Black (0 to 1) to an HSV color.
- * - Tone <= 0.5: shades from White (0) to Pure Hue (0.5).
- * - Tone > 0.5: shades from Pure Hue (0.5) to Black (1.0).
- */
+// Maps 1D tone (0 = white, 0.5 = pure hue, 1 = black) into HSV.
 export function toneToHsv(hue: number, tone: number): Hsv {
 	const t = Math.min(1, Math.max(0, tone));
 	if (t <= 0.5) {
@@ -75,16 +60,12 @@ export function toneToHsv(hue: number, tone: number): Hsv {
 	return { hue, saturation: 1, value: 1 - (t - 0.5) * 2 };
 }
 
-/**
- * Projects an HSV color onto a 1D tone from White (0) through Pure Hue (0.5) to Black (1).
- * Maps inverse Lightness (1 - L) so all grays and hues round-trip with toneToHsv.
- */
+// Uses inverse HSL lightness (1 - L) so grays and saturated hues both round-trip with `toneToHsv`.
 export function hsvToTone({ saturation, value }: Hsv): number {
 	const tone = 1 - value * (1 - saturation / 2);
 	return Math.min(1, Math.max(0, tone));
 }
 
-/** CSS linear-gradient string for the 1D tone bar across white, pure hue, and black. */
 export function toneGradientCss(pureHex: string): string {
 	return `linear-gradient(to right, #FFFFFF 0%, ${pureHex} 50%, #000000 100%)`;
 }

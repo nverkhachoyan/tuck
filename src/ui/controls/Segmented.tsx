@@ -3,11 +3,6 @@ import { interaction } from "../interaction";
 import { colors, radii, space, typography, webTransition } from "../theme";
 import { Highlight } from "./Highlight";
 
-/**
- * A row of two or three choices, each a name over an optional detail, with
- * the chosen one highlighted. Without a `label` shown above, the row is named
- * by `accessibilityLabel`, as when a heading already names it.
- */
 export function Segmented({
 	label,
 	accessibilityLabel,

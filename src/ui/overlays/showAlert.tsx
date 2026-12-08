@@ -1,9 +1,6 @@
 import { Alert, type AlertButton, type AlertOptions } from "react-native";
 
-/**
- * `Alert.alert`, with a web counterpart in `showAlert.web.tsx`. A `.tsx`
- * file, though it has no JSX, so Metro prefers the web one: see AGENTS.md.
- */
+// Kept as `.tsx` so Metro resolves `showAlert.web.tsx` over it on web.
 export function showAlert(
 	title: string,
 	message?: string,

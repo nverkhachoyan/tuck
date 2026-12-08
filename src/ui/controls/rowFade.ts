@@ -1,13 +1,9 @@
-// Where the context bar's fade ends: on the first option that doesn't fit
-// whole, on either side, so the edge falls between options instead of across
-// a label. Positions are in the scrolling row's coordinates.
-
-/** An option's box, in its group's coordinates or its parent option's. */
+// Option box in its group's or parent option's coordinate space.
 export type ItemBox = { parent: string; x: number; width: number };
 
 type Edges = { left: number; right: number };
 
-// An option's left and right in the row: its ancestors' x added to its own.
+// Sums each option's ancestor offsets into scrolling-row coordinates.
 export function rowEdges(
 	groups: Record<string, number>,
 	items: Record<string, ItemBox>,
@@ -31,8 +27,7 @@ export function rowEdges(
 	return edges;
 }
 
-// Drop a box that only exists to hold smaller options, such as the view
-// around a whole segmented control. The fade stops on the options inside.
+// Drops wrapper boxes that only enclose smaller options (e.g. a segmented control) so the fade snaps to leaf options.
 export function leafEdges(edges: Edges[]): Edges[] {
 	return edges.filter((edge) => {
 		const width = edge.right - edge.left;
@@ -47,8 +42,7 @@ export function leafEdges(edges: Edges[]): Edges[] {
 	});
 }
 
-// The left edge of the first option that doesn't fit in the row, or null
-// when the visible row already ends between options.
+// Left edge of the first option overflowing `visibleRight`, or null when the row already ends between options.
 export function fadeCut(edges: readonly Edges[], visibleRight: number) {
 	let cut: number | null = null;
 	for (const edge of edges) {
@@ -59,8 +53,7 @@ export function fadeCut(edges: readonly Edges[], visibleRight: number) {
 	return cut;
 }
 
-// The right edge of the last option that runs in from the left, so scrolling
-// back doesn't slice a label either.
+// Right edge of the last option clipped on the left by `offset`, or null when the row starts between options.
 export function fadeCutLeft(edges: readonly Edges[], offset: number) {
 	let cut: number | null = null;
 	for (const edge of edges) {

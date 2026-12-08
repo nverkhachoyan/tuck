@@ -9,18 +9,10 @@ import { HexField } from "./HexField";
 import { type Hsv, hexToHsv, hsvToHex } from "./hsv";
 import { useNormalizedDrag } from "./useNormalizedDrag";
 
-// Standard widths and heights for color picker controls.
 const MIN_WIDTH = 290;
 const FIELD_HEIGHT = 120;
 const HUE_STEP = 10;
 
-/**
- * 2D saturation/brightness field and 1D hue slider for picking colors.
- * - `value`: current hex color `#RRGGBB`.
- * - `onChange`: live color update during drag.
- * - `onChangeEnd`: committed color when touch releases.
- * - `onEyedropper`: optional canvas color picker callback.
- */
 export function ColorPicker({
 	value,
 	onChange,
@@ -104,14 +96,7 @@ export function ColorPicker({
 
 const RED: Hsv = { hue: 0, saturation: 1, value: 1 };
 
-/**
- * The HSV state behind a custom color control, kept in step with `value`.
- * - `hsv`: what the controls show; a gray from `value` keeps the last hue.
- * - `latest`: the newest color, for gesture callbacks between renders.
- * - `change`: shows a color and reports it to `onChange`.
- * - `end`: commits the newest color to `onChangeEnd`.
- * - `nudge`: changes and commits at once, for accessibility steps.
- */
+// Keeps HSV state in step with `value` while preserving the last hue across grays; `latest` lets gesture callbacks read the newest color between renders.
 export function useHsvColor(
 	value: string,
 	onChange: ((color: string) => void) | undefined,
@@ -139,7 +124,6 @@ export function useHsvColor(
 	return { hsv, latest, change, end, nudge };
 }
 
-/** Keeps a hue within 0 to 360 degrees. */
 export function clampHue(hue: number): number {
 	return Math.min(360, Math.max(0, hue));
 }
@@ -160,7 +144,7 @@ const styles = StyleSheet.create({
 		...StyleSheet.absoluteFill,
 		borderRadius: radii.small,
 	},
-	// Explicitly white and black at zero opacity to avoid gray midpoint.
+	// Fade to the same color at zero alpha so the gradient never passes through gray.
 	whiteAcross: gradientBackground(
 		"linear-gradient(to right, #FFFFFF, rgba(255, 255, 255, 0))",
 	),

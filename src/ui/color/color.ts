@@ -1,9 +1,8 @@
 const HEX = /^#([0-9a-f]{6})$/i;
 
-/** Red, green, and blue, 0 to 255 each. */
+// 8-bit RGB channels, 0 to 255 each.
 export type Rgb = [number, number, number];
 
-/** A `#RRGGBB` color's channels, or null if it isn't one. */
 export function parseHex(hex: string): Rgb | null {
 	const match = HEX.exec(hex);
 	if (!match) return null;
@@ -11,7 +10,6 @@ export function parseHex(hex: string): Rgb | null {
 	return [(channels >> 16) & 255, (channels >> 8) & 255, channels & 255];
 }
 
-/** Channels as `#RRGGBB` in capitals, each rounded and clamped to 0–255. */
 export function toHex(rgb: Rgb): string {
 	const channels = rgb.map((channel) =>
 		Math.round(Math.min(255, Math.max(0, channel)))
@@ -21,17 +19,11 @@ export function toHex(rgb: Rgb): string {
 	return `#${channels.join("")}`.toUpperCase();
 }
 
-/** Whether `value` is a color as the app keeps them: `#RRGGBB`. */
 export function isHexColor(value: unknown): value is string {
 	return typeof value === "string" && HEX.test(value);
 }
 
-/**
- * The average of unpremultiplied RGBA pixels, 8 bits a channel, as
- * `#RRGGBB`, or null if they're all transparent. Each pixel counts as
- * much as it's opaque, so a see-through edge doesn't pull the average
- * toward whatever color its invisible pixels hold.
- */
+// Alpha-weighted average of unpremultiplied 8-bit RGBA pixels, or null when every pixel is transparent.
 export function averageColor(pixels: ArrayLike<number>): string | null {
 	const sum: Rgb = [0, 0, 0];
 	let weight = 0;
@@ -46,10 +38,7 @@ export function averageColor(pixels: ArrayLike<number>): string | null {
 	return toHex(sum.map((channel) => channel / weight) as Rgb);
 }
 
-/**
- * `#RRGGBB` `amount` of the way from `from` to `to` (0 is `from`, 1 is
- * `to`). A color that isn't `#RRGGBB` comes back as it is.
- */
+// Linearly blends two `#RRGGBB` colors by `amount` (0..1); returns `from` unchanged if either color is invalid.
 export function mixColors(from: string, to: string, amount: number): string {
 	const start = parseHex(from);
 	const end = parseHex(to);
@@ -59,17 +48,13 @@ export function mixColors(from: string, to: string, amount: number): string {
 	);
 }
 
-// A channel's share of light, 0 to 1, as WCAG defines it from sRGB.
+// WCAG sRGB-to-linear luminance transfer function.
 function linear(channel: number): number {
 	const value = channel / 255;
 	return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
-/**
- * How far apart two `#RRGGBB` colors are in lightness, as WCAG's contrast
- * ratio: 1 for the same lightness, 21 for black on white. A color that
- * isn't `#RRGGBB` contrasts with nothing (1).
- */
+// WCAG contrast ratio (1..21) between two `#RRGGBB` colors, or 1 if either is invalid.
 export function contrastRatio(a: string, b: string): number {
 	const first = parseHex(a);
 	const second = parseHex(b);

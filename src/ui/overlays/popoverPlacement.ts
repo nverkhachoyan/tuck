@@ -1,4 +1,3 @@
-// Distance from the anchor control and outer window margins.
 const POPOVER_GAP = 8;
 const POPOVER_MARGIN = 8;
 
@@ -11,12 +10,7 @@ export type PopoverRect = {
 
 export type PopoverPlacement = "below" | "above" | "beside";
 
-/**
- * Computes where a card hangs from `anchor`, clamped inside the viewport.
- * - `below`: hangs under the control, or flips above near the bottom.
- * - `above`: hangs over the control, centered horizontally, or flips below near the top.
- * - `beside`: right of the control, top-aligned, moving up near the bottom.
- */
+// Places a card beside, below, or above `anchor`, flipping on overflow and clamping to viewport margins.
 export function placePopover(
 	anchor: PopoverRect,
 	card: { width: number; height: number },

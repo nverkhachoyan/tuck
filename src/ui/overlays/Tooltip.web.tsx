@@ -19,10 +19,8 @@ import { colors, floatingShadow, radii, space, typography } from "../theme";
 import type { TooltipAnchorProps, TooltipSide } from "./Tooltip";
 
 const SHOW_DELAY_MS = 500;
-// After one tooltip hides, the next shows at once for this long, so running
-// the pointer along a toolbar reads each button without waiting.
+// Grace window after a tooltip hides during which the next tooltip opens immediately.
 const WARM_MS = 400;
-// From the control, and from the window's edges.
 const GAP = 8;
 const MARGIN = 8;
 
@@ -32,12 +30,7 @@ const isMac =
 	typeof navigator !== "undefined" &&
 	/Mac|iPhone|iPad/.test(navigator.userAgent);
 
-/**
- * Shows the label after a moment of hover, below the control or above it
- * near the window's bottom, or with `side` "right", beside it, for a column
- * of controls, where below would cover the next one. It's portaled to the
- * page's body, so a scroll view or a transformed parent can't clip it.
- */
+// Portals to document.body so scroll views and transformed parents don't clip the tooltip.
 export function useTooltip(
 	text: string,
 	shortcut?: string,
@@ -67,7 +60,6 @@ export function useTooltip(
 		if (shownRef.current) warmUntil = Date.now() + WARM_MS;
 		setVisible(false);
 	}, [clearTimer, setVisible]);
-	// A click answers the question the tooltip would have.
 	const onPressIn = useCallback(() => {
 		clearTimer();
 		setVisible(false);
@@ -97,7 +89,7 @@ function Bubble({
 	const bubbleRef = useRef<ViewInstance>(null);
 	const [position, setPosition] = useState<{ left: number; top: number }>();
 
-	// Measured once drawn, still invisible, then placed and faded in.
+	// Measure while invisible on first paint, then position and animate in.
 	useLayoutEffect(() => {
 		const target = anchor.current as unknown as HTMLElement | null;
 		const bubble = bubbleRef.current as unknown as HTMLElement | null;
@@ -165,7 +157,7 @@ const MAC_KEYS: Record<string, string> = {
 };
 const OTHER_KEYS: Record<string, string> = { Delete: "Del", Escape: "Esc" };
 
-/** "mod+shift+Z" as this platform writes it: ⇧⌘Z on a Mac, Ctrl+Shift+Z elsewhere. */
+// Formats shortcuts like "mod+shift+Z" as "⇧⌘Z" on Apple platforms and "Ctrl+Shift+Z" elsewhere.
 export function formatShortcut(shortcut: string) {
 	const parts = shortcut.split("+");
 	const key = parts[parts.length - 1];
@@ -177,7 +169,7 @@ export function formatShortcut(shortcut: string) {
 	return isMac ? [...held, keyLabel].join("") : [...held, keyLabel].join("+");
 }
 
-// React Native's style types lack fixed positioning, which only web has.
+// React Native's style types omit web-only `position: "fixed"`.
 const fixed = { position: "fixed" } as unknown as ViewStyle;
 
 const styles = StyleSheet.create({

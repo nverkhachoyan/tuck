@@ -12,18 +12,10 @@ import { Popover } from "../overlays/Popover";
 import { colors, radii, typography, webTransition } from "../theme";
 import { CheckerFill } from "./CheckerFill";
 
-// As tall as the context bar's other options.
 const CHIP = compactControls ? 36 : 44;
 const CHIP_SWATCH = 20;
 
-/**
- * A color as a round swatch, with an optional word beside it, that opens its
- * choices in a popover, for the context bar.
- * - `value` null draws as a slash for no color (`empty: "none"`) or as the
- *   checkerboard for transparent (`empty: "transparent"`).
- * - `children` gets `close`, to close once a choice is made.
- * - `label` is what a screen reader hears, for the chip and its popover.
- */
+// Swatch button that opens its choices in a popover; `value: null` renders a slash ("none") or checkerboard ("transparent").
 export function SwatchChip({
 	label,
 	title,
@@ -36,7 +28,7 @@ export function SwatchChip({
 	title?: string;
 	value: string | null;
 	empty: "none" | "transparent";
-	// Where focus goes when the popover closes, instead of back here.
+	// Overrides where focus returns when the popover closes instead of this chip.
 	restoreFocus?: () => void;
 	children: (close: () => void) => ReactNode;
 }) {

@@ -19,26 +19,16 @@ import { IconButton } from "../controls/IconButton";
 import { Surface } from "../controls/Surface";
 import { colors, radii, typography } from "../theme";
 
-// `webTransition`'s curve, for arriving, and its mirror for leaving.
 const DECELERATE = Easing.bezier(0.2, 0, 0, 1);
 const ACCELERATE = Easing.bezier(0.3, 0, 1, 1);
 const SHEET_IN = SlideInDown.duration(280).easing(DECELERATE);
 const SHEET_OUT = SlideOutDown.duration(200).easing(ACCELERATE);
-// A released sheet closes if its drag, carried on at the release speed for
-// this long (in seconds), would pass a third of its height.
+// Momentum lookahead (seconds) used to decide whether a released swipe closes the sheet.
 const SWIPE_MOMENTUM = 0.15;
 const SWIPE_SETTLE = { duration: 200, easing: DECELERATE };
 
-/**
- * A card along the bottom of its parent, with a header that drags it down:
- * released, it closes or settles back. It slides in when mounted and out
- * when unmounted. `onClose` should be stable, or the swipe is rebuilt on
- * every render.
- *
- * The card moves inside the view that slides it in and out, so the two
- * animations don't fight over one transform, and once swiped away, the exit
- * slide runs out of sight. Its content pads the home indicator's area.
- */
+// Keep `onClose` stable so the swipe gesture isn't rebuilt on every render.
+// The dragged view sits inside the enter/exit wrapper so the two transforms don't fight.
 export function BottomSheet({
 	title,
 	closeLabel,
@@ -107,10 +97,6 @@ export function BottomSheet({
 	);
 }
 
-/**
- * A floating panel's title and close button, with a grabber when it can be
- * swiped.
- */
 export function PanelHeader({
 	title,
 	closeLabel,

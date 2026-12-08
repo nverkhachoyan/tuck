@@ -2,11 +2,7 @@ import { useRef } from "react";
 import type { LayoutChangeEvent } from "react-native";
 import { usePanGesture } from "react-native-gesture-handler";
 
-/**
- * Reports finger location across a view from (0, 0) to (1, 1), then the
- * same unclamped, for a drag measured from where it began.
- * Runs on the JS thread and commits on pan finalize.
- */
+// Reports clamped (0..1) and unclamped pointer coordinates across a view; unclamped values let relative drags track past the edges.
 export function useNormalizedDrag(
 	onMove: (x: number, y: number, rawX: number, rawY: number) => void,
 	onEnd?: () => void,
@@ -23,8 +19,7 @@ export function useNormalizedDrag(
 			y / height,
 		);
 	};
-	// On iOS a pan only activates once the finger moves, but a tap still
-	// begins and finalizes it.
+	// On iOS a pan only activates once the finger moves, so taps commit via onFinalize.
 	const gesture = usePanGesture({
 		runOnJS: true,
 		minDistance: 0,

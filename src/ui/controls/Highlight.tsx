@@ -9,28 +9,13 @@ import Animated, {
 } from "react-native-reanimated";
 import { colors } from "../theme";
 
-// A little off square, as a marker stroke is.
 const TILT = "-2deg";
 const SWIPE = { duration: 120, easing: Easing.out(Easing.cubic) };
-// How far across the swipe starts. It starts opaque and already past the
-// middle, so the chosen thing's ink has the highlight behind it on the first
-// frame, before Reanimated starts the swipe (a frame or two late on web).
+// Starts partially filled so `colors.onHighlight` text stays legible before Reanimated begins the swipe on web.
 const SWIPE_START = 0.6;
 
-/**
- * The highlighter swiped behind a chosen thing: a tool, a font, a size. It
- * fills its parent, so render it as the chosen control's first child, behind
- * the rest, and color what's drawn over it `colors.onHighlight`, which the
- * night palette needs. `style` can move its edges. Colors and swatches are
- * ringed instead (`RingChoice`).
- *
- * `under` draws a short, thick stroke along the parent's foot instead, for
- * the chosen tab: clear of the label, which keeps its own color.
- *
- * It swipes the rest of the way across from its left as it appears. That's
- * a shared value rather than an entering animation: on web, Reanimated pins
- * an entering view's position while a parent animates in, as a sheet does.
- */
+// Render as the chosen control's first child behind content colored with `colors.onHighlight` (or pass `under` for a tab underline).
+// Driven by a shared value instead of a Reanimated entering animation, which misplaces views inside animating parents like `BottomSheet` on web.
 export function Highlight({
 	under = false,
 	style,
@@ -43,8 +28,7 @@ export function Highlight({
 	useEffect(() => {
 		progress.value = withTiming(1, SWIPE);
 	}, [progress]);
-	// On web, the first frame can be stamped before the swipe started, which
-	// the easing turns into a step backward.
+	// Clamp to 0 because web's first frame can be stamped before the swipe starts, turning easing negative.
 	const swiped = useAnimatedStyle(() => ({
 		transform: [
 			{ rotate: TILT },

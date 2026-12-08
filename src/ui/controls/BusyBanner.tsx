@@ -17,20 +17,10 @@ import { Announcement } from "../overlays/Announcement";
 import { colors, floatingShadow, radii, space, typography } from "../theme";
 
 const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };
-// Reveal the optional reassurance note only once work has run long enough
-// that someone might wonder if it's stuck (e.g. first-time model load or WASM).
+// Delay before revealing the optional reassurance `detail` note on long operations.
 const SLOW_MS = 1800;
 
-/**
- * Says that on-device work is running, floating over the bottom of the canvas
- * in the same slot as `Toast` without blocking touches.
- * - `message`: short active status (e.g. "Removing background…"), also read
- *   out to a screen reader.
- * - `detail`: quieter note shown underneath if the work runs past `SLOW_MS`.
- * - `delayMs`: wait before appearing or announcing, so fast operations don't
- *   flash.
- * - `inset`: keeps it clear of the dock, rail, sidebar, and any open tray.
- */
+// Non-interactive status banner in the bottom toast slot; `delayMs` avoids flashing on fast operations.
 export function BusyBanner({
 	message,
 	detail,
@@ -133,8 +123,7 @@ function BusyBannerView({
 }
 
 const styles = StyleSheet.create({
-	// A plain view carries `pointerEvents: "none"`: on web, Reanimated drops
-	// `pointerEvents` from an animated view's inline style.
+	// Kept on a plain View because Reanimated drops `pointerEvents: "none"` on web.
 	area: {
 		position: "absolute",
 		alignItems: "center",

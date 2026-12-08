@@ -12,13 +12,7 @@ import {
 import { Button } from "../controls/Button";
 import { colors, radii, space, typography } from "../theme";
 
-/**
- * React Native Web's `Alert.alert` does nothing, so errors would vanish and a
- * prompt guarding navigation would block it forever. This draws the alert in
- * the page instead, as its own React root over everything, with every
- * button. Escape or a click outside picks the cancel button, as does the
- * lone OK of an alert with no buttons.
- */
+// React Native Web's `Alert.alert` is a no-op, so mount a modal dialog in its own React root.
 export function showAlert(
 	title: string,
 	message?: string,
@@ -31,8 +25,7 @@ export function showAlert(
 		document.activeElement instanceof HTMLElement
 			? document.activeElement
 			: null;
-	// Keys typed in the dialog stop here, so the page's shortcuts don't act
-	// on what's behind it.
+	// Stop keys inside the dialog from reaching page-level shortcuts.
 	host.addEventListener("keydown", (event) => event.stopPropagation());
 
 	let closed = false;
@@ -73,13 +66,11 @@ function AlertDialog({
 	const cancel =
 		buttons.find((button) => button.style === "cancel") ??
 		(buttons.length === 1 ? buttons[0] : undefined);
-	// Cancel first, as the platforms order them.
 	const ordered = [
 		...buttons.filter((button) => button.style === "cancel"),
 		...buttons.filter((button) => button.style !== "cancel"),
 	];
-	// Focus starts on the action, or on Cancel when the action destroys
-	// something, so Return alone can't.
+	// Focus Cancel when the primary action is destructive so Enter alone can't trigger it.
 	const action = ordered.find((button) => button.style !== "cancel");
 	const focusIndex =
 		action && action.style !== "destructive" ? ordered.indexOf(action) : 0;
@@ -92,8 +83,7 @@ function AlertDialog({
 		];
 		buttonsIn()[focusIndex]?.focus();
 
-		// Modal: keys meant for the page behind stop here, and Tab cycles
-		// through the dialog's own buttons.
+		// Trap Tab within the dialog and block background shortcuts while open.
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
 				event.preventDefault();
@@ -120,9 +110,7 @@ function AlertDialog({
 
 	return (
 		<View style={[styles.scrim, fixed]}>
-			{/* Behind the card, so a click on the card doesn't count as outside.
-				Closing on the click itself, not the press, leaves no click to
-				land on the page once the dialog is gone. */}
+			{/* Sibling behind the card so clicks inside don't dismiss and the click doesn't fall through to the page. */}
 			<Pressable
 				style={StyleSheet.absoluteFill}
 				focusable={false}
@@ -164,7 +152,7 @@ function AlertDialog({
 	);
 }
 
-// React Native's style types lack fixed positioning, which only web has.
+// React Native's style types omit web-only `position: "fixed"`.
 const fixed = { position: "fixed" } as unknown as ViewStyle;
 
 const styles = StyleSheet.create({

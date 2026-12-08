@@ -2,14 +2,7 @@ import type { ReactNode } from "react";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { colors, floatingShadow, restingShadow } from "../theme";
 
-/**
- * An opaque panel over the canvas, like the selection bar or a sheet. It
- * reads the same over any photo: a frosted one took on the photo's colors.
- * `style` gives its size, position, and corners; `contentStyle` lays out
- * what's inside, clipped to the corners. A `resting` one lies beside the
- * canvas instead, like the wide editor's rail: the screen's own color, with
- * a fainter edge and shadow.
- */
+// Opaque panel container: `style` sets size, position, and corners; `contentStyle` lays out clipped inner content.
 export function Surface({
 	resting = false,
 	style,
@@ -37,8 +30,7 @@ export function Surface({
 	);
 }
 
-// The shadow and the clipping sit on separate views, so clipping the content
-// to the corners can't clip the shadow away too.
+// Keeps shadow on the outer view and corner clipping on the inner view so `overflow: "hidden"` doesn't clip the shadow.
 function cornersOf(style: StyleProp<ViewStyle>): ViewStyle {
 	const {
 		borderRadius,
@@ -64,7 +56,6 @@ const styles = StyleSheet.create({
 	restingShadow: {
 		boxShadow: restingShadow,
 	},
-	// Fills a panel of fixed size, or wraps its content in one sized by it.
 	surface: {
 		flexGrow: 1,
 		overflow: "hidden",

@@ -14,18 +14,7 @@ import {
 
 const BACK_SIZE = compactControls ? 36 : 44;
 
-/**
- * Top bar with a Back action, an optional centered title (with a `subtitle`
- * under it, in small print), and an optional trailing action. `bar` takes
- * the title's place and fills the room between Back and the action: the
- * wide editor's context. Back is a chevron; `backLabel` names where it goes, for
- * assistive tech and as its tooltip on web. With `backColumn`, Back is
- * centered over a column that wide at the bar's left (the wide editor's
- * rail) rather than lined up with the edge. Without `onBack`, the title, if
- * any, takes Back's place. Crop's phone header has neither: it covers the
- * editor like a dialog, and its name is in the dock's footer. On a wide
- * window that name and its options are the header's bar.
- */
+// Top bar with optional Back (`backColumn` centers it over a leading rail), centered title/subtitle or `bar` slot, and trailing `action`.
 export function ScreenHeader({
 	title,
 	subtitle,
@@ -118,7 +107,6 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		paddingHorizontal: space.md,
 	},
-	// Fills the room between Back and the trailing action.
 	barSlot: {
 		flex: 1,
 		minWidth: 0,
@@ -126,7 +114,7 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		marginLeft: space.sm,
 	},
-	// Centered on the whole bar rather than the space left of Back.
+	// Centered across the full bar rather than the space beside Back.
 	titleContainer: {
 		...StyleSheet.absoluteFill,
 		alignItems: "center",
@@ -145,7 +133,7 @@ const styles = StyleSheet.create({
 		...typography.caption,
 		color: colors.textSecondary,
 	},
-	// Pulled left so the chevron, not its target, lines up with the edge.
+	// Pulled left so the chevron aligns with the screen padding rather than its hit box.
 	back: {
 		width: BACK_SIZE,
 		height: BACK_SIZE,

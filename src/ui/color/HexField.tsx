@@ -3,7 +3,6 @@ import { StyleSheet, TextInput } from "react-native";
 import { colors, radii, typography } from "../theme";
 import { parseTypedHex } from "./hsv";
 
-/** Editable hex code field for web viewports. */
 export function HexField({
 	color,
 	onPick,

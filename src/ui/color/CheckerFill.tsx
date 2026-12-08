@@ -2,18 +2,12 @@ import { StyleSheet, View } from "react-native";
 import { colors } from "../theme";
 
 type CheckerFillProps = {
-	// The parent's size, which this fills.
 	width: number;
 	height: number;
-	// A square's side.
 	cell: number;
 };
 
-/**
- * The checkerboard that stands for transparency, in plain views, filling
- * its parent (which should clip it). Web draws it with one gradient instead;
- * see `CheckerFill.web.tsx`.
- */
+// Native checkerboard grid clipped by its parent; web uses a single CSS gradient in `CheckerFill.web.tsx`.
 export function CheckerFill({ width, height, cell }: CheckerFillProps) {
 	const rows = Math.ceil(height / cell);
 	const columns = Math.ceil(width / cell);

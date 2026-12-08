@@ -40,16 +40,10 @@ type WebKeyDownEvent = {
 
 const STEP_ACTIONS = [{ name: "increment" }, { name: "decrement" }] as const;
 
-// How far from the thumb's middle a touch takes hold of it, in pixels.
+// Distance in pixels from the thumb's center that grabs it instead of jumping.
 const THUMB_GRAB = THUMB / 2 + 8;
 
-/**
- * 1D slider bar for hue, tone, or a tool's value, with a circular thumb.
- * - A touch on the thumb drags it from where it is, so a tap or a drag
- *   back to where it began leaves the value as it was; a touch elsewhere
- *   on the track jumps there.
- * - `onStep` steps it from screen readers and, on web, the arrow keys.
- */
+// A touch on the thumb drags it relative to its current value, while a touch elsewhere on the track jumps straight there.
 export function ColorSliderBar({
 	value,
 	thumbColor,
@@ -61,7 +55,6 @@ export function ColorSliderBar({
 	onStep,
 	style,
 }: ColorSliderBarProps) {
-	// Where a drag that took hold of the thumb began: its value, and the touch.
 	const grab = useRef<{ from: number; at: number } | null>(null);
 	const drag = useNormalizedDrag(
 		(x, _y, rawX) => {
@@ -126,7 +119,6 @@ export function ColorSliderBar({
 	);
 }
 
-// +1 for an increment accessibility action, -1 for a decrement.
 function stepOf(event: AccessibilityActionEvent): 1 | -1 {
 	return event.nativeEvent.actionName === "increment" ? 1 : -1;
 }

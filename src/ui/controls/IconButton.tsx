@@ -10,18 +10,10 @@ type IconName = ComponentProps<typeof Ionicons>["name"];
 type IconButtonTone = "default" | "danger";
 
 const ICON_SIZE = 22;
-// The round highlight drawn behind the icon on hover and press.
 const HALO = 36;
 const HALO_INSET = (HALO - ICON_SIZE) / 2;
 
-/**
- * A borderless icon-only button. `label` is required because it's the only
- * name a screen reader gets, and on web it's the tooltip, with `shortcut`
- * (see `useTooltip`). `selected` highlights a toggle that's on.
- *
- * Its halo overhangs by a negative margin, so the button lays out at the
- * icon's own size wherever it's placed.
- */
+// Borderless icon button whose hover/press halo overhangs via negative margin so layout size stays `ICON_SIZE`.
 export function IconButton({
 	icon,
 	label,

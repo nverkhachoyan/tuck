@@ -1,10 +1,6 @@
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import { colors } from "../theme";
 
-/**
- * The checkerboard that stands for transparency, filling its parent: one
- * repeating gradient, where native lays out a view per square.
- */
 export function CheckerFill({
 	cell,
 }: {
@@ -16,8 +12,7 @@ export function CheckerFill({
 		<View
 			style={[
 				styles.fill,
-				// React Native's style types lack background images, which only
-				// web has.
+				// React Native's style types omit CSS background properties used on web.
 				{
 					backgroundImage: `repeating-conic-gradient(${colors.checkerDark} 0% 25%, ${colors.checkerLight} 0% 50%)`,
 					backgroundSize: `${cell * 2}px ${cell * 2}px`,

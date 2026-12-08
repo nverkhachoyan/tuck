@@ -4,18 +4,10 @@ import { chosenOnWeb, interaction } from "../interaction";
 import { colors, radii, webTransition } from "../theme";
 import { Highlight } from "./Highlight";
 
-// The minimum comfortable touch target, and the ring that marks the chosen
-// option inside it.
 export const RING_TARGET = 44;
 const RING = 36;
 
-/**
- * One of a row of round choices, like a color, ringed when it's the one
- * chosen. `children` is what it shows, at most `RING` across. An icon
- * rather than a color or a dot takes the `highlight` variant, marked as
- * other options are; its `children` can be a function of the color to draw
- * the icon in, which changes while it's highlighted.
- */
+// Round choice control ringed when selected (or highlighted via `variant="highlight"`, passing ink color to render-prop `children`).
 export function RingChoice({
 	label,
 	selected,

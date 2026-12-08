@@ -43,12 +43,6 @@ export type PopoverProps = {
 const DECELERATE = Easing.bezier(0.2, 0, 0, 1);
 const ENTRANCE_MS = 160;
 
-/**
- * A card anchored to a control and kept inside the window.
- * - `placement` defaults to `below` (under the control, or above near the window's bottom).
- * - Outside press closes the card.
- * - Animates in with a 160ms ease toward anchor once measured.
- */
 export function Popover({
 	anchor,
 	open,
@@ -82,8 +76,7 @@ export function Popover({
 	);
 }
 
-// Android's modal has no `onDismiss`, and closes before anything it would
-// stand in the way of, so it's called as the popover closes.
+// Android's Modal has no `onDismiss`, so fire it when `open` transitions to false.
 function useDismissElsewhere(open: boolean, onDismiss?: () => void) {
 	const wasOpen = useRef(open);
 	useEffect(() => {
@@ -156,8 +149,7 @@ function PopoverFrame({
 
 	return (
 		<View style={styles.frame}>
-			{/* Behind the card, not around it: a press on the card would
-			    otherwise count as outside and close it. */}
+			{/* Sibling behind the card rather than a wrapper so presses inside the card don't dismiss it. */}
 			<Pressable
 				style={StyleSheet.absoluteFill}
 				onPress={onClose}

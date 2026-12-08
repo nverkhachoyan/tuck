@@ -8,18 +8,10 @@ import {
 } from "react-native";
 import { colors } from "../theme";
 
-// Wide enough to spare a margin around the stage.
 const FRAMED_MIN_WIDTH = 600;
 const FRAME = 8;
 
-/**
- * The area a canvas sits in, in the screen's own color, so the photo rests
- * on the same surface as the bars around it. It's inset on every side on a
- * wide screen, unless `frameless`, for where bars already border it (the wide
- * editor's rail and inspector). The editor and the crop tool share it, so
- * the canvas keeps its place between them. `toBottom` runs it down to the
- * screen's edge, under the editor's dock; otherwise something sits below it.
- */
+// Canvas well shared by the editor and crop tool; adds outer margins on wide screens unless `frameless`.
 export function CanvasStage({
 	ref,
 	toBottom = false,

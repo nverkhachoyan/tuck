@@ -14,14 +14,6 @@ import { Announcement } from "./Announcement";
 
 const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };
 
-/**
- * A short note that something happened, floating over the bottom of the
- * canvas, with an action to take it back, after `secondAction` when there's
- * one, and a dismiss ✕ on the right when `onDismiss` is given. `inset`
- * keeps it clear of the dock
- * and any panel beside the canvas. It rises in as it mounts, and a screen
- * reader hears it too. Whoever shows it decides when it goes.
- */
 export function Toast({
 	message,
 	action,
@@ -69,8 +61,7 @@ export function Toast({
 }
 
 const styles = StyleSheet.create({
-	// A plain view carries `box-none`: on web, Reanimated drops it from an
-	// animated view's inline style.
+	// Kept on a plain View because Reanimated drops `pointerEvents: "box-none"` on web.
 	area: {
 		position: "absolute",
 		alignItems: "center",

@@ -18,8 +18,7 @@ import { colors, floatingShadow, radii, space } from "../theme";
 import type { PopoverProps } from "./Popover";
 import { type PopoverPlacement, placePopover } from "./popoverPlacement";
 
-// What Tab cycles through. A React Native pressable is a `role="button"`,
-// not a `<button>`.
+// React Native Web pressables render as `role="button"` rather than `<button>`.
 const FOCUSABLE = [
 	"button",
 	"a[href]",
@@ -32,13 +31,7 @@ const FOCUSABLE = [
 	'[role="switch"]',
 ].join(", ");
 
-/**
- * A card anchored to a control and kept inside the window.
- * - Portaled to document.body, outside transformed ancestors.
- * - `placement` defaults to `below` (under the control, or above near the window's bottom).
- * - Escape closes in the capture phase before editor shortcuts run.
- * - Animates in with a 160ms ease toward anchor once measured.
- */
+// Portals to document.body outside transformed ancestors and intercepts Escape in capture phase before editor shortcuts run.
 export function Popover({
 	anchor,
 	open,
@@ -148,8 +141,7 @@ function PopoverFrame({
 		const items = focusableIn(card);
 		(items[0] ?? card).focus();
 
-		// Capture, so this runs before a shortcut listening on the window as
-		// the key bubbles. Stopping it here keeps that shortcut from seeing it.
+		// Capture phase runs before window-level editor shortcuts so Escape closes the popover alone.
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
 				event.preventDefault();
@@ -179,10 +171,7 @@ function PopoverFrame({
 		};
 	}, [anchor]);
 
-	// After the control has seen the key: other keys stay in the dialog, so a
-	// shortcut listening on the window doesn't act on what's behind it. On
-	// the body it's portaled into, where React listens too, and added after
-	// React's listener, which a stop on the layer would cut off.
+	// Attached to document.body (after React's delegate) so keys handled inside the dialog don't bubble to window shortcuts.
 	useEffect(() => {
 		const layer = layerRef.current as unknown as HTMLElement | null;
 		if (!layer) return;
@@ -245,7 +234,7 @@ function focusableIn(card: HTMLElement) {
 	return [...card.querySelectorAll<HTMLElement>(FOCUSABLE)];
 }
 
-// React Native's style types lack fixed positioning, which only web has.
+// React Native's style types omit web-only `position: "fixed"`.
 const fixed = { position: "fixed" } as unknown as ViewStyle;
 
 const styles = StyleSheet.create({
@@ -254,8 +243,7 @@ const styles = StyleSheet.create({
 		right: 0,
 		bottom: 0,
 		left: 0,
-		// Above the editor, below a tooltip (1000) and an alert (2000), so a
-		// control in the card can still show its hover label.
+		// Above the editor, below tooltips (1000) and alerts (2000).
 		zIndex: 900,
 	},
 	card: {

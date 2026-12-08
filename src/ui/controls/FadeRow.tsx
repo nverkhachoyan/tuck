@@ -27,15 +27,11 @@ import {
 	rowEdges,
 } from "./rowFade";
 
-// How wide the fade is. On either side it ends on the first option that
-// doesn't fit whole, so the edge falls between options instead of across a label.
 const FADE_WIDTH = 32;
-// Long enough that a drag's scroll events, throttled below, don't each move
-// the fade: it settles once they stop.
+// Debounce scroll events so the fade snaps once scrolling settles.
 const FADE_SETTLE_MS = 120;
 
-// Item positions, in a group's coordinates or a parent item's, so the fade
-// can add them up to a position in the scrolling row.
+// Positions are reported relative to a group or parent item so `rowFade` can sum them into row coordinates.
 type RowMetricsApi = {
 	reportGroup: (id: string, x: number) => void;
 	reportItem: (id: string, parent: string, x: number, width: number) => void;
@@ -44,18 +40,13 @@ type RowMetricsApi = {
 };
 
 const RowMetrics = createContext<RowMetricsApi | null>(null);
-// The group, or the measured option, this control is laid out in.
 const RowParent = createContext<string | null>(null);
 
 function near(a: number, b: number) {
 	return Math.abs(a - b) < 0.5;
 }
 
-/**
- * One measured option. Its `onLayout` x is relative to its parent, and nested
- * options (a segment inside a segmented control) report through `RowParent`,
- * so a box that only wraps other options isn't where the fade stops.
- */
+// Reports its layout box relative to `RowParent`; nested items report through their parent so containers aren't treated as leaf cut points.
 export function MeasuredItem({ children }: { children: ReactNode }) {
 	const metrics = useContext(RowMetrics);
 	const parent = useContext(RowParent);
@@ -78,10 +69,6 @@ export function MeasuredItem({ children }: { children: ReactNode }) {
 	);
 }
 
-/**
- * A row of options laid out straight in a `FadeRow`, each one measured.
- * Elsewhere it's a plain view.
- */
 export function FadeGroup({
 	style,
 	children,
@@ -115,19 +102,12 @@ export function FadeGroup({
 	);
 }
 
-/** Controls in a `FadeRow` that aren't its options, such as a popover's. */
+// Opts nested controls (like a popover's contents) out of `FadeRow` option measurement.
 export function Unmeasured({ children }: { children: ReactNode }) {
 	return <RowParent.Provider value={null}>{children}</RowParent.Provider>;
 }
 
-/**
- * A row that scrolls sideways when it doesn't fit, and fades out where more
- * of it is hidden.
- * - Its options are each a `MeasuredItem`, laid out straight in the row or in
- *   a `FadeGroup`. The fade ends between them, rather than across a label.
- * - The fade settles once scrolling stops.
- * - With no options measured, the right edge fades while more is past it.
- */
+// Horizontally scrolling row whose edge fades snap between measured options rather than cutting across a label.
 export function FadeRow({
 	style,
 	contentStyle,
@@ -137,7 +117,6 @@ export function FadeRow({
 	contentStyle?: StyleProp<ViewStyle>;
 	children: ReactNode;
 }) {
-	// Options laid out straight in the row measure from its start.
 	const rowId = useId();
 	const [width, setWidth] = useState(0);
 	const [contentWidth, setContentWidth] = useState(0);

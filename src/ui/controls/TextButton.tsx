@@ -5,16 +5,10 @@ import { colors, radii, typography, webTransition } from "../theme";
 
 type TextButtonTone = "default" | "strong" | "danger";
 
-// The highlight's reach past the label on each side, taken back by a
-// negative margin, so the button lays out at the label's own size.
+// Hover/press background overhangs via negative margin so the button lays out at the label's own size.
 const PAD_X = 10;
 const PAD_Y = 6;
 
-/**
- * A borderless, label-only button for headers and inline panel actions. On
- * web, with `shortcut`, a hover shows the label with that key (see
- * `useTooltip`).
- */
 export function TextButton({
 	label,
 	tone = "default",
