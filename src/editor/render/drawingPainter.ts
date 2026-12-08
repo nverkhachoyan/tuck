@@ -4,7 +4,6 @@ import {
 	PaintStyle,
 	type SkCanvas,
 	Skia,
-	type SkPath,
 	type SkPicture,
 	StrokeCap,
 	StrokeJoin,
@@ -26,6 +25,7 @@ import {
 	visibleReach,
 } from "../layers/drawing/drawing";
 import { createPictureCache } from "../layers/drawing/drawingPictures";
+import { afterSkiaDraws } from "./holdUntilDrawn";
 import { inkBounds, pathFor, roundedEndsOutline } from "./strokePaths";
 
 function drawStroke(canvas: SkCanvas, stroke: Stroke, full: boolean) {
@@ -122,32 +122,6 @@ function drawStroke(canvas: SkCanvas, stroke: Stroke, full: boolean) {
 		corner?.dispose();
 		outline?.dispose();
 	}
-}
-
-// Two frames: after an update, the canvas replays its last recording for one.
-function afterSkiaDraws(free: () => void) {
-	requestAnimationFrame(() => requestAnimationFrame(free));
-}
-
-// Only the latest release may free an outline, and only if nothing holds it by
-// then (docs/GOTCHAS.md, "A delayed free can belong to an earlier release").
-const heldOutlines = new Map<SkPath, { holders: number; release: number }>();
-let releases = 0;
-
-export function holdOutline(outline: SkPath): () => void {
-	const entry = heldOutlines.get(outline) ?? { holders: 0, release: 0 };
-	entry.holders += 1;
-	heldOutlines.set(outline, entry);
-	return () => {
-		entry.holders -= 1;
-		const mine = ++releases;
-		entry.release = mine;
-		afterSkiaDraws(() => {
-			if (entry.holders > 0 || entry.release !== mine) return;
-			heldOutlines.delete(outline);
-			outline.dispose();
-		});
-	};
 }
 
 const drawingPictures = createPictureCache<SkPicture>(afterSkiaDraws);

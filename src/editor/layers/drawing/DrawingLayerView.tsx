@@ -19,8 +19,8 @@ import { mixColors } from "@/ui/color/color";
 import {
 	drawingPicture,
 	holdDrawingPicture,
-	holdOutline,
 } from "../../render/drawingPainter";
+import { holdUntilDrawn } from "../../render/holdUntilDrawn";
 import {
 	inkBounds,
 	pathFor,
@@ -50,7 +50,7 @@ function useSettledOutline(path: SkPath | null, width: number) {
 		() => (path ? roundedEndsOutline(path, width) : null),
 		[path, width],
 	);
-	useEffect(() => (outline ? holdOutline(outline) : undefined), [outline]);
+	useEffect(() => (outline ? holdUntilDrawn(outline) : undefined), [outline]);
 	return outline;
 }
 

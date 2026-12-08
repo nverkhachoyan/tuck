@@ -1,3 +1,5 @@
+import { type ComponentProps, useEffect, useMemo } from "react";
+import { Platform } from "react-native";
 import {
 	BackdropFilter,
 	ImageFilter,
@@ -6,7 +8,12 @@ import {
 	rect,
 	type SkImage,
 } from "react-native-skia";
-import { redactionFilter } from "../../render/redactionFilters";
+import type { Transform } from "../../document/geometry";
+import { holdUntilDrawn } from "../../render/holdUntilDrawn";
+import {
+	type FilterEffect,
+	redactionFilter,
+} from "../../render/redactionFilters";
 import {
 	maskedRedactionPicture,
 	strokesPicture,
@@ -37,11 +44,26 @@ export function RedactionLayerView({
 	return layer.effect.type === "solid" ? (
 		<Rect rect={box} color={layer.effect.color} />
 	) : (
-		<BackdropFilter
-			clip={box}
-			filter={
-				<ImageFilter filter={redactionFilter(layer.effect, layer.transform)} />
-			}
-		/>
+		<FilteredBox box={box} effect={layer.effect} transform={layer.transform} />
 	);
+}
+
+export function FilteredBox({
+	box,
+	effect,
+	transform,
+}: {
+	box: ComponentProps<typeof BackdropFilter>["clip"];
+	effect: FilterEffect;
+	transform: Transform;
+}) {
+	const filter = useMemo(
+		() => redactionFilter(effect, transform),
+		[effect, transform],
+	);
+	useEffect(
+		() => (Platform.OS === "web" ? holdUntilDrawn(filter) : undefined),
+		[filter],
+	);
+	return <BackdropFilter clip={box} filter={<ImageFilter filter={filter} />} />;
 }
