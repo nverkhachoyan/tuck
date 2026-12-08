@@ -29,14 +29,14 @@ import { usePhotoDrop } from "@/platform/usePhotoDrop";
 import { editorHref } from "@/projects/projectRoute";
 import { openSessionKey, useHasOpenSession } from "@/session/useProjectSession";
 import { PageHead } from "@/site/PageHead";
-import { Announcement } from "@/ui/Announcement";
-import { Button } from "@/ui/Button";
-import { DropOverlay } from "@/ui/DropOverlay";
+import { Button } from "@/ui/controls/Button";
+import { Highlight } from "@/ui/controls/Highlight";
+import { IconButton } from "@/ui/controls/IconButton";
+import { TextButton } from "@/ui/controls/TextButton";
 import { compactControls } from "@/ui/density";
-import { Highlight } from "@/ui/Highlight";
-import { IconButton } from "@/ui/IconButton";
 import { interaction } from "@/ui/interaction";
-import { TextButton } from "@/ui/TextButton";
+import { Announcement } from "@/ui/overlays/Announcement";
+import { DropOverlay } from "@/ui/overlays/DropOverlay";
 import {
 	colors,
 	fonts,

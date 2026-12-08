@@ -9,8 +9,8 @@ import {
 	type ViewInstance,
 	type ViewStyle,
 } from "react-native";
-import { Button } from "./Button";
-import { colors, radii, space, typography } from "./theme";
+import { Button } from "../controls/Button";
+import { colors, radii, space, typography } from "../theme";
 
 /**
  * React Native Web's `Alert.alert` does nothing, so errors would vanish and a

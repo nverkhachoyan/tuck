@@ -9,7 +9,7 @@ import {
 	Skia,
 	type SkRect,
 } from "react-native-skia";
-import { parseHex } from "@/ui/color";
+import { parseHex } from "@/ui/color/color";
 import { CHECKER_CELL, colors } from "@/ui/theme";
 
 const CHECKER_SAMPLING = {

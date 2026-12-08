@@ -13,8 +13,8 @@ import Animated, {
 	useSharedValue,
 	withTiming,
 } from "react-native-reanimated";
-import { Announcement } from "./Announcement";
-import { colors, floatingShadow, radii, space, typography } from "./theme";
+import { Announcement } from "../overlays/Announcement";
+import { colors, floatingShadow, radii, space, typography } from "../theme";
 
 const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };
 // Reveal the optional reassurance note only once work has run long enough

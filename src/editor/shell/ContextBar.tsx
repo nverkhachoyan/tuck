@@ -20,12 +20,17 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
+import {
+	FadeGroup,
+	FadeRow,
+	MeasuredItem,
+	Unmeasured,
+} from "@/ui/controls/FadeRow";
+import { Highlight } from "@/ui/controls/Highlight";
 import { compactControls } from "@/ui/density";
-import { FadeGroup, FadeRow, MeasuredItem, Unmeasured } from "@/ui/FadeRow";
-import { Highlight } from "@/ui/Highlight";
 import { interaction } from "@/ui/interaction";
-import { Popover } from "@/ui/Popover";
-import { useTooltip } from "@/ui/Tooltip";
+import { Popover } from "@/ui/overlays/Popover";
+import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { type ModeActionProps, ModeActions } from "./modeActions";
 

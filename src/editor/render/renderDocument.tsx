@@ -8,7 +8,7 @@ import {
 	type SkImage,
 } from "react-native-skia";
 import { measurePerfSpan } from "@/platform/perf";
-import { averageColor } from "@/ui/color";
+import { averageColor } from "@/ui/color/color";
 import { type EditorDocument, hasTransparency } from "../document/document";
 import type { Rect } from "../document/geometry";
 import { CutCoverage, ImageLayerView } from "../layers/image/ImageLayerView";

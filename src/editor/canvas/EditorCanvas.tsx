@@ -21,7 +21,7 @@ import {
 } from "react-native-gesture-handler";
 import { useDerivedValue, useSharedValue } from "react-native-reanimated";
 import { Canvas, Group } from "react-native-skia";
-import { Surface } from "@/ui/Surface";
+import { Surface } from "@/ui/controls/Surface";
 import { colors, space, typography } from "@/ui/theme";
 import type { EditorDocument } from "../document/document";
 import type {

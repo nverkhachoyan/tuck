@@ -9,12 +9,12 @@ import {
 import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
 import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
-import { Announcement } from "@/ui/Announcement";
-import { BusyBanner } from "@/ui/BusyBanner";
-import { CanvasStage } from "@/ui/CanvasStage";
-import { isHexColor } from "@/ui/color";
-import { DropOverlay } from "@/ui/DropOverlay";
-import { Toast } from "@/ui/Toast";
+import { isHexColor } from "@/ui/color/color";
+import { BusyBanner } from "@/ui/controls/BusyBanner";
+import { CanvasStage } from "@/ui/controls/CanvasStage";
+import { Announcement } from "@/ui/overlays/Announcement";
+import { DropOverlay } from "@/ui/overlays/DropOverlay";
+import { Toast } from "@/ui/overlays/Toast";
 import { space } from "@/ui/theme";
 import { EditorCanvas, type EditorCanvasHandle } from "./canvas/EditorCanvas";
 import type { SceneDraft } from "./canvas/EditorScene";

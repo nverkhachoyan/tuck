@@ -30,12 +30,12 @@ import type { SkImage } from "react-native-skia";
 import { type EditorDocument, hasTransparency } from "@/editor/core";
 import { editorHref } from "@/projects/projectRoute";
 import { useRouteDocument } from "@/session/useProjectSession";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { CheckerFill } from "@/ui/CheckerFill";
+import { CheckerFill } from "@/ui/color/CheckerFill";
+import { Button } from "@/ui/controls/Button";
+import { Segmented } from "@/ui/controls/Segmented";
 import { errorMessage } from "@/ui/errorMessage";
-import { Segmented } from "@/ui/Segmented";
-import { showAlert } from "@/ui/showAlert";
+import { BottomSheet } from "@/ui/overlays/BottomSheet";
+import { showAlert } from "@/ui/overlays/showAlert";
 import {
 	CHECKER_CELL,
 	colors,

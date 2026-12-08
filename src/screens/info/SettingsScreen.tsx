@@ -2,7 +2,7 @@ import { reloadAppAsync } from "expo";
 import { useState } from "react";
 import { writePreference } from "@/platform/preferenceStore";
 import { useHasOpenSession } from "@/session/useProjectSession";
-import { Segmented } from "@/ui/Segmented";
+import { Segmented } from "@/ui/controls/Segmented";
 import { THEME_PREFERENCE, type ThemeSetting, themeSetting } from "@/ui/theme";
 import { InfoPage, Paragraph, Section } from "./InfoPage";
 

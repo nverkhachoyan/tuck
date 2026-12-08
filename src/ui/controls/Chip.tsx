@@ -7,9 +7,9 @@ import {
 	View,
 	type ViewStyle,
 } from "react-native";
+import { chosenOnWeb, interaction } from "../interaction";
+import { colors, radii, webTransition } from "../theme";
 import { Highlight } from "./Highlight";
-import { chosenOnWeb, interaction } from "./interaction";
-import { colors, radii, webTransition } from "./theme";
 
 /**
  * A small choice in a row of them, highlighted while `selected`.

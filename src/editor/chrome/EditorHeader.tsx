@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ScreenHeader } from "@/ui/ScreenHeader";
+import { ScreenHeader } from "@/ui/controls/ScreenHeader";
 import { RAIL_INSET } from "./useEditorLayout";
 
 /**

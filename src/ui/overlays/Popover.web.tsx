@@ -14,9 +14,9 @@ import {
 	type ViewInstance,
 	type ViewStyle,
 } from "react-native";
+import { colors, floatingShadow, radii, space } from "../theme";
 import type { PopoverProps } from "./Popover";
 import { type PopoverPlacement, placePopover } from "./popoverPlacement";
-import { colors, floatingShadow, radii, space } from "./theme";
 
 // What Tab cycles through. A React Native pressable is a `role="button"`,
 // not a `<button>`.

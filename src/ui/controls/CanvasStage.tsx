@@ -6,7 +6,7 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import { colors } from "./theme";
+import { colors } from "../theme";
 
 // Wide enough to spare a margin around the stage.
 const FRAMED_MIN_WIDTH = 600;

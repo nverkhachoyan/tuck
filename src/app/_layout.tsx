@@ -8,7 +8,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { isSkiaLoaded, loadSkia, resetFailedSkia } from "@/platform/skia";
 import { PageHead } from "@/site/PageHead";
 import { SUPPORT_EMAIL } from "@/site/site";
-import { Button } from "@/ui/Button";
+import { Button } from "@/ui/controls/Button";
 import { errorMessage } from "@/ui/errorMessage";
 import { colorScheme, colors, space, typography } from "@/ui/theme";
 

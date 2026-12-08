@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
+import { RingChoice } from "../controls/RingChoice";
+import { colors } from "../theme";
 import { CheckerFill } from "./CheckerFill";
-import { RingChoice } from "./RingChoice";
-import { colors } from "./theme";
 
 const SWATCH_SIZE = 26;
 

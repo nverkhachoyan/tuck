@@ -6,11 +6,11 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
+import { compactControls } from "../density";
+import { interaction } from "../interaction";
+import { Popover } from "../overlays/Popover";
+import { colors, radii, typography, webTransition } from "../theme";
 import { CheckerFill } from "./CheckerFill";
-import { compactControls } from "./density";
-import { interaction } from "./interaction";
-import { Popover } from "./Popover";
-import { colors, radii, typography, webTransition } from "./theme";
 
 // As tall as the context bar's other options.
 const CHIP = compactControls ? 36 : 44;

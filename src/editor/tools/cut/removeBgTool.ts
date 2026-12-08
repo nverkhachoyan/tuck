@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { errorMessage } from "@/ui/errorMessage";
-import { showAlert } from "@/ui/showAlert";
+import { showAlert } from "@/ui/overlays/showAlert";
 import {
 	isCutOutAvailable,
 	isSubjectModelDownloading,

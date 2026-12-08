@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { ImageFormat } from "react-native-skia";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
 import { errorMessage } from "@/ui/errorMessage";
-import { showAlert } from "@/ui/showAlert";
+import { showAlert } from "@/ui/overlays/showAlert";
 import type { Rect } from "../../document/geometry";
 import type { ImageLayer } from "../../layers/image/image";
 import { renderCutShape } from "../../render/renderDocument";

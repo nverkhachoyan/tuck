@@ -1,8 +1,8 @@
 import type { RefObject } from "react";
 import { StyleSheet, View, type ViewInstance } from "react-native";
-import { FadeGroup } from "@/ui/FadeRow";
-import { gradientBackground } from "@/ui/gradient";
-import { RING_TARGET, RingChoice } from "@/ui/RingChoice";
+import { gradientBackground } from "@/ui/color/gradient";
+import { FadeGroup } from "@/ui/controls/FadeRow";
+import { RING_TARGET, RingChoice } from "@/ui/controls/RingChoice";
 import { colors } from "@/ui/theme";
 import { SWATCHES } from "./swatches";
 

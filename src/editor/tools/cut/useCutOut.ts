@@ -5,7 +5,7 @@ import {
 	writeTemporaryPng,
 } from "@/platform/temporaryFile";
 import { errorMessage } from "@/ui/errorMessage";
-import { showAlert } from "@/ui/showAlert";
+import { showAlert } from "@/ui/overlays/showAlert";
 import {
 	findObjectMasks,
 	findSubjectMask,

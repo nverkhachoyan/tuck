@@ -1,9 +1,9 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ComponentProps, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { fadeTo } from "@/ui/gradient";
-import { RingChoice } from "@/ui/RingChoice";
-import { Segmented } from "@/ui/Segmented";
+import { fadeTo } from "@/ui/color/gradient";
+import { RingChoice } from "@/ui/controls/RingChoice";
+import { Segmented } from "@/ui/controls/Segmented";
 import { colors, space } from "@/ui/theme";
 import { MIN_OPACITY, type PenEnds } from "../../layers/drawing/drawing";
 import { ColorChip, ColorOptions } from "../../shell/ColorOptions";

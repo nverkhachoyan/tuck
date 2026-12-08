@@ -1,8 +1,8 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ComponentProps, useContext, useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { RingChoice } from "@/ui/RingChoice";
-import { Surface } from "@/ui/Surface";
+import { RingChoice } from "@/ui/controls/RingChoice";
+import { Surface } from "@/ui/controls/Surface";
 import { colors, radii, space, typography } from "@/ui/theme";
 import {
 	BarButton,

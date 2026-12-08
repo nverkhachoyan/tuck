@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { errorMessage } from "@/ui/errorMessage";
-import { showAlert } from "@/ui/showAlert";
+import { showAlert } from "@/ui/overlays/showAlert";
 import type { EditorHost } from "../../editorHost";
 import { isCutOut } from "../../layers/image/mask";
 import { SAVED_STICKER_MAX_SIDE } from "../../savedStickers/savedStickers";

@@ -1,10 +1,10 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ComponentProps, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Highlight } from "@/ui/Highlight";
+import { Highlight } from "@/ui/controls/Highlight";
+import { Surface } from "@/ui/controls/Surface";
 import { interaction } from "@/ui/interaction";
-import { Surface } from "@/ui/Surface";
-import { useTooltip } from "@/ui/Tooltip";
+import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import type { ArrangeMove } from "../layers/layerEdits";
 import {

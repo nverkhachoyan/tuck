@@ -22,12 +22,12 @@ import Animated, {
 	useSharedValue,
 	withTiming,
 } from "react-native-reanimated";
+import { colors, floatingShadow, radii, space } from "../theme";
 import {
 	type PopoverPlacement,
 	type PopoverRect,
 	placePopover,
 } from "./popoverPlacement";
-import { colors, floatingShadow, radii, space } from "./theme";
 
 export type PopoverProps = {
 	anchor: RefObject<ViewInstance | null>;

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { usePhotoDrop } from "@/platform/usePhotoDrop";
 import { errorMessage } from "@/ui/errorMessage";
-import { showAlert } from "@/ui/showAlert";
+import { showAlert } from "@/ui/overlays/showAlert";
 import type { EditorHost, PickedImage } from "./editorHost";
 
 const FAILURES = {

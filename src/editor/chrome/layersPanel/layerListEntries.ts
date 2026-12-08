@@ -1,4 +1,4 @@
-import { contrastRatio } from "../../../ui/color.ts";
+import { contrastRatio } from "../../../ui/color/color.ts";
 import type { LayerGroup } from "../../document/document.ts";
 import type { DrawingLayer, PenTip } from "../../layers/drawing/drawing.ts";
 import type { Layer } from "../../layers/layer.ts";

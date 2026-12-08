@@ -9,7 +9,7 @@ import {
 	StrokeCap,
 	StrokeJoin,
 } from "react-native-skia";
-import { mixColors } from "@/ui/color";
+import { mixColors } from "@/ui/color/color";
 import {
 	type DrawingLayer,
 	inkOpacity,

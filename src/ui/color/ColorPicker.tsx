@@ -11,10 +11,10 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import { IconButton } from "../controls/IconButton";
+import { colors, radii, typography } from "../theme";
 import { gradientBackground, HUE_GRADIENT } from "./gradient";
 import { type Hsv, hexToHsv, hsvToHex, parseTypedHex } from "./hsv";
-import { IconButton } from "./IconButton";
-import { colors, radii, typography } from "./theme";
 
 // Standard widths and heights for color picker controls.
 const MIN_WIDTH = 290;

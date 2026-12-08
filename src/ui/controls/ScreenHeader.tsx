@@ -1,16 +1,16 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { compactControls } from "./density";
-import { interaction } from "./interaction";
-import { useTooltip } from "./Tooltip";
+import { compactControls } from "../density";
+import { interaction } from "../interaction";
+import { useTooltip } from "../overlays/Tooltip";
 import {
 	colors,
 	HEADER_HEIGHT,
 	space,
 	typography,
 	webTransition,
-} from "./theme";
+} from "../theme";
 
 const BACK_SIZE = compactControls ? 36 : 44;
 

@@ -14,10 +14,10 @@ import {
 } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import type { ProjectSummary } from "@/projects/projectFile";
-import { CheckerFill } from "@/ui/CheckerFill";
+import { CheckerFill } from "@/ui/color/CheckerFill";
 import { interaction } from "@/ui/interaction";
-import { showAlert } from "@/ui/showAlert";
-import { useTooltip } from "@/ui/Tooltip";
+import { showAlert } from "@/ui/overlays/showAlert";
+import { useTooltip } from "@/ui/overlays/Tooltip";
 import {
 	colorScheme,
 	colors,

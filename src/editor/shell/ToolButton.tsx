@@ -20,10 +20,10 @@ import {
 	type ViewInstance,
 } from "react-native";
 import { hapticTick } from "@/platform/haptics";
+import { Highlight } from "@/ui/controls/Highlight";
 import { compactControls } from "@/ui/density";
-import { Highlight } from "@/ui/Highlight";
 import { chosenOnWeb, interaction, pressAtOnce } from "@/ui/interaction";
-import { useTooltip } from "@/ui/Tooltip";
+import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 
 // A tool's narrowest width, and the space a row of them leaves between them

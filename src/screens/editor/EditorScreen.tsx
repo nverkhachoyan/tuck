@@ -16,8 +16,8 @@ import {
 	useProjectSession,
 	useSessionProjectId,
 } from "@/session/useProjectSession";
-import { Button } from "@/ui/Button";
-import { ScreenHeader } from "@/ui/ScreenHeader";
+import { Button } from "@/ui/controls/Button";
+import { ScreenHeader } from "@/ui/controls/ScreenHeader";
 import { colors, space, typography } from "@/ui/theme";
 import { EditorOpening, leaveEditor } from "./EditorOpening";
 

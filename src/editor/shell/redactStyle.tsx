@@ -1,9 +1,9 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Highlight } from "@/ui/Highlight";
+import { Highlight } from "@/ui/controls/Highlight";
+import { RingChoice } from "@/ui/controls/RingChoice";
 import { chosenOnWeb } from "@/ui/interaction";
-import { RingChoice } from "@/ui/RingChoice";
 import { colors, radii, space, typography } from "@/ui/theme";
 import { ColorChip, ColorOptions } from "./ColorOptions";
 import { BarChip, OptionSegments } from "./ContextBar";
