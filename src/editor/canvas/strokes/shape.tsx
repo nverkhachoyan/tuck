@@ -5,8 +5,8 @@ import { toTransformList } from "../../layers/layerTransform";
 import { shapePath } from "../../layers/shape/ShapeLayerView";
 import { isLineShape } from "../../layers/shape/shape";
 import { lineReach } from "../../layers/shape/shapeGeometry";
-import type { CanvasTool } from "../canvasTool";
-import { shapeFromDrag } from "../shapeDrag";
+import type { CanvasTool } from "../input/canvasTool";
+import { shapeFromDrag } from "../selection/shapeDrag";
 import {
 	dragEnds,
 	type LiveStroke,

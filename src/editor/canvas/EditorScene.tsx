@@ -7,18 +7,18 @@ import type { EditorDocument } from "../document/document";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
 import { CanvasBackground } from "./Checkerboard";
-import type { LiveAdjustment } from "./canvasInput";
-import { isClippedToCanvas } from "./layerTargets";
-import type { LiveTransform } from "./liveTransform";
+import type { LiveAdjustment } from "./input/canvasInput";
 import { type CanvasRegion, RegionOutline } from "./RegionOutline";
 import { type LiveStroke, NewLayerStroke, SceneLayer } from "./SceneLayer";
+import { isClippedToCanvas } from "./selection/layerTargets";
+import type { LiveTransform } from "./selection/liveTransform";
 import {
 	GroupMemberOutlines,
 	SelectionHandles,
 	SelectionOutline,
 	SnapGuides,
 	useScreenPixels,
-} from "./SelectionOverlay";
+} from "./selection/SelectionOverlay";
 
 // The canvas's shadows on the table around it, as a print's: a tight one
 // where it touches and a soft one that lifts it, in screen pixels. At night,

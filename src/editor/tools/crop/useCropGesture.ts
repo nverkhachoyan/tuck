@@ -10,11 +10,14 @@ import {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
-import { handleMetrics, hasFinePointer } from "../../canvas/handleMetrics";
+import {
+	handleMetrics,
+	hasFinePointer,
+} from "../../canvas/selection/handleMetrics";
 import {
 	type DocumentViewport,
 	viewRectToDocument,
-} from "../../canvas/viewport";
+} from "../../canvas/viewport/viewport";
 import type { Rect, Size } from "../../document/geometry";
 import { type CropHandle, cropHandleAt, dragCrop } from "./cropDrag";
 import { type CropState, cropAngle } from "./cropGeometry";

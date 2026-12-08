@@ -5,8 +5,8 @@ import type {
 import { useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { usePreference } from "@/platform/usePreference";
-import type { CanvasInput } from "../../canvas/canvasInput";
-import { layerBounds } from "../../canvas/layerBounds";
+import type { CanvasInput } from "../../canvas/input/canvasInput";
+import { layerBounds } from "../../canvas/selection/layerBounds";
 import type { Point, Rect } from "../../document/geometry";
 import {
 	createTextLayer,

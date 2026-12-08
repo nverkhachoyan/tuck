@@ -35,7 +35,7 @@ import {
 	type LiveTransform,
 	liveBoxOf,
 	liveTransformOf,
-} from "./liveTransform";
+} from "./selection/liveTransform";
 
 /**
  * A redaction that follows the live values while it's selected, as

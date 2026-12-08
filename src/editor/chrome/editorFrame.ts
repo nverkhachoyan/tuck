@@ -1,4 +1,4 @@
-import { fitDocumentToView, PHOTO_INSET } from "../canvas/viewport.ts";
+import { fitDocumentToView, PHOTO_INSET } from "../canvas/viewport/viewport.ts";
 import type { Size } from "../document/geometry.ts";
 
 // Wide enough to show layers in a sidebar rather than a bottom sheet.

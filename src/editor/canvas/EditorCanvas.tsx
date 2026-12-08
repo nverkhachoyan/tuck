@@ -36,15 +36,33 @@ import {
 	transformAbout,
 } from "../document/geometry";
 import type { Layer } from "../layers/layer";
-import { cursorStyle } from "./canvasCursor";
-import { type CanvasInput, inputRules, outlinedLayerFor } from "./canvasInput";
-import { cutImageId, type ToolStroke } from "./canvasTool";
 import { EditorScene, type SceneDraft } from "./EditorScene";
 import { FitButton } from "./FitButton";
-import { handleUnder } from "./handleMetrics";
-import { findLayerAt, insidePaddedBox, type LayerTarget } from "./hitTest";
-import { layerBounds } from "./layerBounds";
-import { layerTargets, resizeMode } from "./layerTargets";
+import { cursorStyle } from "./input/canvasCursor";
+import {
+	type CanvasInput,
+	inputRules,
+	outlinedLayerFor,
+} from "./input/canvasInput";
+import { cutImageId, type ToolStroke } from "./input/canvasTool";
+import { useBrushRing, useCanvasCursor } from "./input/useCanvasCursor";
+import { useCanvasTap, useTwoFingerTap } from "./input/useCanvasTap";
+import { useDialDrag } from "./input/useDialDrag";
+import { useEditTextGesture } from "./input/useEditTextGesture";
+import { useKeepTextFocus } from "./input/useKeepTextFocus";
+import { useModifierKeys } from "./input/useModifierKeys";
+import { useRegionTap } from "./input/useRegionTap";
+import { useToolStroke } from "./input/useToolStroke";
+import type { CanvasRegion } from "./RegionOutline";
+import { strokeKindOf } from "./SceneLayer";
+import { handleUnder } from "./selection/handleMetrics";
+import {
+	findLayerAt,
+	insidePaddedBox,
+	type LayerTarget,
+} from "./selection/hitTest";
+import { layerBounds } from "./selection/layerBounds";
+import { layerTargets, resizeMode } from "./selection/layerTargets";
 import {
 	type LiveLayerState,
 	type LiveTransform,
@@ -53,29 +71,19 @@ import {
 	SELECTION_GROUP_ID,
 	syncLiveTransform,
 	useLiveTransform,
-} from "./liveTransform";
-import type { CanvasRegion } from "./RegionOutline";
-import { strokeKindOf } from "./SceneLayer";
-import { SelectionBarFrame } from "./SelectionBarFrame";
-import { MarqueeBox } from "./SelectionOverlay";
-import { useBrushRing, useCanvasCursor } from "./useCanvasCursor";
-import { useCanvasTap, useTwoFingerTap } from "./useCanvasTap";
-import { useCanvasZoom } from "./useCanvasZoom";
-import { useDialDrag } from "./useDialDrag";
-import { useEditTextGesture } from "./useEditTextGesture";
-import { useKeepTextFocus } from "./useKeepTextFocus";
-import { useLayerTransformGesture } from "./useLayerTransformGesture";
-import { useMarqueeGesture } from "./useMarqueeGesture";
-import { useModifierKeys } from "./useModifierKeys";
-import { useRegionTap } from "./useRegionTap";
-import { useToolStroke } from "./useToolStroke";
-import { useViewGesture } from "./useViewGesture";
+} from "./selection/liveTransform";
+import { SelectionBarFrame } from "./selection/SelectionBarFrame";
+import { MarqueeBox } from "./selection/SelectionOverlay";
+import { useLayerTransformGesture } from "./selection/useLayerTransformGesture";
+import { useMarqueeGesture } from "./selection/useMarqueeGesture";
+import { useCanvasZoom } from "./viewport/useCanvasZoom";
+import { useViewGesture } from "./viewport/useViewGesture";
 import {
 	type DocumentViewport,
 	PHOTO_INSET,
 	type ViewFrame,
 	viewPointToDocument,
-} from "./viewport";
+} from "./viewport/viewport";
 
 const SELECT: CanvasInput = { type: "select" };
 const NO_LAYERS: readonly Layer[] = [];

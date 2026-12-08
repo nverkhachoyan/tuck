@@ -493,8 +493,8 @@ export function TransformsLesson() {
 						<p>
 							Move the point into layer space and any layer, however it's turned
 							or stretched, becomes an upright box around the origin. The
-							editor's <code>canvas/hitTest.ts</code> does exactly this for
-							every tap.
+							editor's <code>canvas/selection/hitTest.ts</code> does exactly
+							this for every tap.
 						</p>
 					</div>
 					<div className="card">

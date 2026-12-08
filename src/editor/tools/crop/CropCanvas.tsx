@@ -9,13 +9,16 @@ import {
 import { Canvas, Fill, Group, Path, Skia } from "react-native-skia";
 import { colors } from "@/ui/theme";
 import { CanvasBackground } from "../../canvas/Checkerboard";
-import { type CanvasCursor, cursorStyle } from "../../canvas/canvasCursor";
+import {
+	type CanvasCursor,
+	cursorStyle,
+} from "../../canvas/input/canvasCursor";
 import {
 	SELECTION_HALO,
 	SELECTION_HALO_PX,
 	SELECTION_STROKE_PX,
-} from "../../canvas/SelectionOverlay";
-import type { DocumentViewport } from "../../canvas/viewport";
+} from "../../canvas/selection/SelectionOverlay";
+import type { DocumentViewport } from "../../canvas/viewport/viewport";
 import {
 	type PhotoPlacement,
 	rebaseTransform,

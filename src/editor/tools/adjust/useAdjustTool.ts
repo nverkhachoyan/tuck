@@ -7,7 +7,7 @@ import {
 	useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
-import type { CanvasInput } from "../../canvas/canvasInput";
+import type { CanvasInput } from "../../canvas/input/canvasInput";
 import {
 	type AdjustmentKey,
 	type Adjustments,

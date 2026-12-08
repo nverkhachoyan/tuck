@@ -15,7 +15,7 @@ import {
 	roundedEndsOutline,
 	strokePath,
 } from "../../render/strokePaths";
-import type { CanvasTool } from "../canvasTool";
+import type { CanvasTool } from "../input/canvasTool";
 import { BrushRing } from "./BrushRing";
 import {
 	DIMMED_OPACITY,

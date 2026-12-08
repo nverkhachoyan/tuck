@@ -14,7 +14,7 @@ import {
 } from "react-native-reanimated";
 import { rect } from "react-native-skia";
 import { scheduleOnRN } from "react-native-worklets";
-import { blendViewports, fitRectToView } from "../../canvas/viewport";
+import { blendViewports, fitRectToView } from "../../canvas/viewport/viewport";
 import type { EditorDocument } from "../../document/document";
 import { documentFraming, framingAnchor } from "../../document/framing";
 import type { Size } from "../../document/geometry";

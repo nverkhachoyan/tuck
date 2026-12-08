@@ -1,4 +1,4 @@
-import type { CanvasTool } from "../../canvas/canvasTool.ts";
+import type { CanvasTool } from "../../canvas/input/canvasTool.ts";
 import type { Size } from "../../document/geometry.ts";
 import type { CutStroke } from "../../layers/image/image.ts";
 

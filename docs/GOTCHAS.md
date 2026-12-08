@@ -70,7 +70,7 @@ Fixed November 23, 2026, in `ui/Popover.web.tsx`.
 
 ## A moved group snapped back for a frame on release
 
-Fixed November 24, 2026, in `editor/canvas/liveTransform.ts`.
+Fixed November 24, 2026, in `editor/canvas/selection/liveTransform.ts`.
 
 * **Seen:** on web, dragging a selection of several drawings with the mouse and letting go: the drawings jumped back to where the drag started, then to where it ended. One selected layer didn't do it.
 * **Cause:** a group member draws as its document transform moved by the live group change (`liveTransformOf`), in a `useDerivedValue` whose closure holds the document transform. On release the commit lands, and `EditorCanvas`'s layout effect syncs the live values, resetting the change to nothing. That write re-ran each member's old mapper, which still held the transform from before the commit, so it drew the old place. Reanimated restarts a derived value's mapper with new dependencies only in a passive `useEffect` (`useDerivedValueCommon.ts`), after the layout effect, and that restart drew the new place. A single layer reads the live values whole and never uses its closure's transform, so it didn't jump.

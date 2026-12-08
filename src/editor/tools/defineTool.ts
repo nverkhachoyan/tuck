@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import type { DerivedValue } from "react-native-reanimated";
-import type { CanvasInput } from "../canvas/canvasInput";
-import type { ToolStroke } from "../canvas/canvasTool";
+import type { CanvasInput } from "../canvas/input/canvasInput";
+import type { ToolStroke } from "../canvas/input/canvasTool";
 import type { EditorDocument } from "../document/document";
 import type { Point, Rect, Size } from "../document/geometry";
 import type { EditorHost, PickedImage } from "../editorHost";
