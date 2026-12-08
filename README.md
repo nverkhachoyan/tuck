@@ -65,7 +65,7 @@ CI runs all four checks on every push to `main` and on pull requests:
 ```sh
 pnpm check       # Biome formatting and lint rules (pnpm format to fix)
 pnpm typecheck   # TypeScript
-pnpm test        # Node unit tests across src/ and modules/
+pnpm test        # Node unit tests across src/, modules/, and packages/
 pnpm build:web   # Static web export, service worker, and CSP check
 ```
 
