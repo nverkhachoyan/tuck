@@ -9,8 +9,6 @@ import {
 import { decode } from "./mediaPipe";
 
 const INPUT_SIDE = 320;
-// Aspect-preserving fallback mask resolution when MobileSAM is skipped or
-// disagrees with U²-Net-p.
 const MAX_MASK_SIDE = 1024;
 
 type Reply = {
@@ -48,14 +46,8 @@ function ask(message: object, transfer: Transferable[] = []): Promise<Reply> {
 	});
 }
 
-/**
- * A mask of the salient foreground subjects in the image at `uri`:
- * - Stage 1 runs U²-Net-p (320×320) in an ONNX Runtime Web worker to locate
- *   salient subjects anywhere in the frame and reject empty scenes.
- * - Stage 2 refines each subject box with MobileSAM (up to 2048 px on crops
- *   for small subjects, 1024 px on whole images) for crisp edges, falling back
- *   to U²-Net-p's mask if MobileSAM fails or disagrees (`IoU < 0.70`).
- */
+// Locate subjects with U²-Net-p, refine each box with MobileSAM, and fall back
+// to U²-Net-p's mask if refinement fails or disagrees.
 export async function salientSubject(uri: string): Promise<SubjectMask | null> {
 	const image = await decode(uri);
 	const scale = Math.min(
@@ -107,7 +99,7 @@ async function tryRefineWithSam(
 
 		const iou = await maskBlobIoU(probs, side, candidate.uri);
 		if (iou >= MIN_REFINEMENT_IOU) {
-			// Revoke any intermediate parts that were combined into a new URL.
+			// Revoke intermediate part URLs once combined into a single mask.
 			for (const part of parts) {
 				if (part.uri !== candidate.uri) URL.revokeObjectURL(part.uri);
 			}

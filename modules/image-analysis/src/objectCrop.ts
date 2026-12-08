@@ -1,25 +1,16 @@
 import type { ImageBox, Rect, Size } from "./ImageAnalysis.types";
 
-/** Side length of MobileSAM's square image encoder input, in pixels. */
+// These crop constants must stay aligned with `ObjectSelector.kt` on Android
+// and `ObjectSelector.swift` on iOS.
 export const ENCODER_SIDE = 1024;
-/** Margin added on every side of a box, as a fraction of its longer side. */
+// Margin added on every side as a share of the box's longer side.
 const CROP_PAD = 0.1;
-/** Skip crop re-encoding when the padded crop's longer side exceeds this share of the photo's. */
+// Skip crop re-encoding when the padded crop exceeds this share of the photo.
 const MAX_CROP_SHARE = 0.5;
-/** Minimum crop longer side in source pixels to avoid degenerate upscaling. */
+// Minimum crop longer side in source pixels to avoid degenerate upscaling.
 const MIN_CROP_PIXELS = 16;
-/** Longer-side cap of the full-image mask produced from a crop decode. */
 export const REFINED_MASK_MAX_SIDE = 2048;
 
-/**
- * Geometry for decoding a small boxed object on a crop from the full-resolution
- * photo and pasting it into a full-image mask.
- * - `output`: dimensions of the returned full-image mask.
- * - `paste`: integer pixel rectangle inside `output` covered by the crop.
- * - `source`: matching crop rectangle in upright source-photo pixels.
- * - `encode`: dimensions to scale `source` to before padding to `ENCODER_SIDE`.
- * - `promptBox`: `[left, top, right, bottom]` inside `encode`.
- */
 export type ObjectCropPlan = {
 	output: Size;
 	paste: Rect;
@@ -32,11 +23,6 @@ function clamp(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value));
 }
 
-/**
- * Computes how to crop, encode, decode, and paste back a mask for `box` (normalized
- * to `[0, 1]`) on a photo of size `source`, or `null` when the object is already
- * large enough on the whole-image pass or the box is degenerate.
- */
 export function planObjectCrop(
 	source: Size,
 	box: ImageBox,

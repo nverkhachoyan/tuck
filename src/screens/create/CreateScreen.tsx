@@ -25,16 +25,14 @@ export default function CreateScreen() {
 	const router = useRouter();
 	const [background, setBackground] = useState<string | null>("#FFFFFF");
 	const { bottom } = useSafeAreaInsets();
-	// Wide enough for the four presets to sit in one row across the light table.
 	const spread = useWindowDimensions().width >= SPREAD_MIN_WIDTH;
 	const [creatingKey, setCreatingKey] = useState<string | null>(null);
-	// Set at once, so a second tap can't start another project meanwhile.
+	// Guard synchronously so a second tap cannot start another project.
 	const creating = useRef(false);
 	const busy = creatingKey !== null;
 
 	const handleCreate = async ({ width, height }: Size, key: string) => {
-		// An editor whose save failed is still open until the welcome screen
-		// closes it.
+		// A failed save leaves the editor session open until Home closes it.
 		if (creating.current || hasOpenSession()) return;
 		creating.current = true;
 		setCreatingKey(key);
@@ -119,8 +117,6 @@ const styles = StyleSheet.create({
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: colors.border,
 	},
-	// A phone-width column on the light table; widens on tablet/laptop so all
-	// four prints stand in one row.
 	content: {
 		width: "100%",
 		maxWidth: 480,

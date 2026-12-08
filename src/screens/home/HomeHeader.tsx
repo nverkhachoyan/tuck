@@ -6,7 +6,6 @@ import { TextButton } from "@/ui/controls/TextButton";
 import { colors, fonts, HEADER_HEIGHT, space } from "@/ui/theme";
 import { HOME_MAX_WIDTH } from "./ProjectList";
 
-/** Home's header over its projects: the wordmark, start actions on wide screens, Edit, and Settings. */
 export function HomeHeader({
 	editing,
 	onToggleEditing,
@@ -42,11 +41,6 @@ export function HomeHeader({
 	);
 }
 
-/**
- * "Tuck" in Anton, the captions' typeface, in black on a highlighter swipe:
- * one mark that reads on paper and on the night palette's graphite, and
- * matches the app icon. It swipes in as it appears.
- */
 export function Wordmark({ size }: { size: number }) {
 	return (
 		<View accessibilityRole="header">

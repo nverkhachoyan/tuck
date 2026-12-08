@@ -4,10 +4,6 @@ import { Image, StyleSheet } from "react-native";
 import { CheckerFill } from "@/ui/color/CheckerFill";
 import { colors } from "@/ui/theme";
 
-/**
- * The project's last closed look, filling a square as a photo library's
- * thumbnails do. A placeholder until it has one, or if it can't be read.
- */
 export function ProjectThumbnail({
 	url,
 	unavailable,

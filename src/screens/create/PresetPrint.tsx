@@ -21,10 +21,6 @@ const PREVIEW_PHONE = 120;
 const PREVIEW_SPREAD = 136;
 const nightPrint = colorScheme === "dark";
 
-/**
- * A canvas preset laid directly on the light table as a print, with its name,
- * dimensions, and ratio underneath, matching Home's project prints.
- */
 export function PresetPrint({
 	preset,
 	background,
@@ -121,7 +117,6 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "center",
 	},
-	// Photo-paper corners and dual print shadows, matching `ProjectList`.
 	print: {
 		borderRadius: 3,
 		overflow: "hidden",

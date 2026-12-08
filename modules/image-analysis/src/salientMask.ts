@@ -1,30 +1,20 @@
 import type { ImageBox } from "./ImageAnalysis.types";
 
-/** How sure a pixel must be to count as foreground. */
 const SALIENT_CONFIDENCE = 0.5;
 
-/**
- * Reject only empty / stray-speck masks (<0.2%) or masks covering virtually
- * the entire frame (>98%). Real off-center subjects in wide landscapes can be
- * ~1–2% of the frame, so the lower bound stays well below 3%.
- */
+// Reject stray specks (<0.2%) or full-frame washes (>98%) while keeping small
+// off-center subjects (~1–2% of the frame).
 export const MIN_SALIENT_AREA = 0.002;
 export const MAX_SALIENT_AREA = 0.98;
 
-/**
- * Nearby salient components whose boxes overlap after expanding each by this
- * share of its longer side merge into one box before MobileSAM refines them,
- * so a subject split across a thin bridge (like handlebars) stays whole.
- */
+// Merge boxes that overlap after expanding each by 10% of its longer side so
+// subjects split across thin bridges stay whole.
 const BOX_MERGE_GAP = 0.1;
 
-/** Cap refined boxes so a fragmented mask cannot trigger many SAM runs. */
+// Cap refined boxes so a fragmented mask cannot trigger many SAM runs.
 export const MAX_REFINED_BOXES = 4;
 
-/**
- * Minimum IoU between U²-Net-p's salient mask and MobileSAM's refined mask.
- * Below this, SAM diverged from the detected subject and we keep U²-Net-p's.
- */
+// Fall back to U²-Net-p when MobileSAM's refined mask diverges below this IoU.
 export const MIN_REFINEMENT_IOU = 0.7;
 
 type SalientMaskCheck = {
@@ -33,11 +23,6 @@ type SalientMaskCheck = {
 	maxConfidence: number;
 };
 
-/**
- * Measures foreground coverage of a salient-object probability map (`0–1`)
- * and reports whether it represents a plausible subject rather than an empty
- * scene or full-frame wash.
- */
 export function evaluateSalientMask(
 	confidences: ArrayLike<number>,
 ): SalientMaskCheck {
@@ -66,11 +51,6 @@ type PixelBox = {
 	maxY: number;
 };
 
-/**
- * Normalized bounding boxes of salient foreground components in a `side × side`
- * probability map, sorted largest first and merged where nearby boxes overlap
- * within `BOX_MERGE_GAP`.
- */
 export function salientSubjectBoxes(
 	confidences: ArrayLike<number>,
 	side: number,
@@ -127,7 +107,6 @@ export function salientSubjectBoxes(
 		}
 	}
 
-	// Merge boxes whose padded extents overlap until fixed point.
 	const merged = [...components];
 	let changed = true;
 	while (changed) {
@@ -176,11 +155,6 @@ function boxesNear(a: PixelBox, b: PixelBox): boolean {
 	);
 }
 
-/**
- * Intersection-over-union between a salient probability map (`0–1`) and a
- * same-size refined grayscale mask (`0–255` red channel from RGBA ImageData
- * or single-channel bytes, selected by `stride`).
- */
 export function maskAgreementIoU(
 	salientProbs: ArrayLike<number>,
 	refinedPixels: ArrayLike<number>,

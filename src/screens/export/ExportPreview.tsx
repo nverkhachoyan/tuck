@@ -13,7 +13,6 @@ import {
 } from "@/ui/theme";
 import type { RenderState } from "./useRenderedDocument";
 
-// The preview's margin inside its strip.
 const PREVIEW_INSET = space.md;
 
 export function DoneLabel({ label }: { label: string }) {
@@ -25,14 +24,6 @@ export function DoneLabel({ label }: { label: string }) {
 	);
 }
 
-/**
- * The image being exported, fitted into a strip on the light table with a
- * print's shadow: a check before it leaves, not a control. While it renders,
- * and if rendering fails, the strip says so, over the last render while
- * there's one. A transparent document sits on black when the format fills it
- * so, and on the checkerboard when it keeps it. It shows the render's own
- * small copy (see `useRenderedDocument`), so it holds no Skia image.
- */
 export function ExportPreview({
 	state,
 	aspect,
@@ -43,10 +34,8 @@ export function ExportPreview({
 	onHeaderHeight,
 }: {
 	state: RenderState;
-	// The document's width over its height.
 	aspect: number;
 	height: number;
-	// Where the strip starts in the sheet: the height of the header above it.
 	onHeaderHeight: (height: number) => void;
 	onBlack: boolean;
 	checkered: boolean;
@@ -72,7 +61,7 @@ export function ExportPreview({
 		>
 			{preview && fitted && (
 				<View style={[styles.print, fitted]}>
-					{/* The print casts the shadow; this clips what's on it. */}
+					{/* `print` casts the shadow while `printFace` clips the image inside. */}
 					<View style={styles.printFace}>
 						{checkered && (
 							<CheckerFill
@@ -105,8 +94,6 @@ export function ExportPreview({
 	);
 }
 
-// An image of `aspect` (its width over its height), fitted into the strip
-// inside its margin, in whole points.
 function fitInto(aspect: number, width: number, height: number) {
 	const room = {
 		width: width - PREVIEW_INSET * 2,
@@ -129,11 +116,10 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.canvasWell,
 		overflow: "hidden",
 	},
-	// What a JPEG fills transparency with: the file's black, not a palette's.
+	// JPEG fills transparency with pure black, independent of the active palette.
 	previewOnBlack: {
 		backgroundColor: "#000000",
 	},
-	// A print's shadows on the table, as the editor draws the canvas's.
 	print: {
 		boxShadow: `0 1px 1.5px ${colors.shadow}, 0 8px 14px ${colors.shadow}`,
 	},
@@ -151,7 +137,6 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 		gap: space.xs,
 	},
-	// Over the last render while the next one runs.
 	statusOver: {
 		position: "absolute",
 		paddingHorizontal: space.sm,
@@ -164,7 +149,7 @@ const styles = StyleSheet.create({
 		...typography.label,
 		color: colors.textSecondary,
 	},
-	// Where the button was, the same size, so nothing shifts.
+	// Match the primary button height so replacing it causes no layout shift.
 	done: {
 		height: 56,
 		flexDirection: "row",

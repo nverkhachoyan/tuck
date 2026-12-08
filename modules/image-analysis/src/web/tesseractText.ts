@@ -1,24 +1,17 @@
 import type { Bbox, Worker } from "tesseract.js";
 import type { Rect, TextRegion } from "../ImageAnalysis.types";
 
-// Copied into public/ by scripts/copy-web-assets.mjs, so nothing is fetched
-// from a CDN.
+// Served from `public/tesseract/` via `scripts/copy-web-assets.mjs`.
 const ASSETS = "/tesseract";
 
-// Tesseract reads icons as words too, but only real text has a letter or a
-// digit. Its confidence can't tell them apart: it scores gray text it
-// misreads at 0, higher than an icon.
+// Filter out icon glyphs because Tesseract's confidence cannot distinguish them.
 const TEXT = /[\p{L}\p{N}]/u;
 
-// Tesseract runs a screenshot's label and the value across from it into one
-// line. A gap this many times the words' height starts a new one, as Vision
-// and ML Kit do.
+// Split wide gaps so label-and-value rows separate like Vision and ML Kit do.
 const MAX_WORD_GAP = 1.5;
 
 let worker: Promise<Worker> | undefined;
 
-// Started on first use, so neither the library nor its WebAssembly loads
-// until someone looks for text.
 function textWorker(): Promise<Worker> {
 	if (!worker) {
 		const starting = import("tesseract.js").then(
@@ -29,15 +22,11 @@ function textWorker(): Promise<Worker> {
 					langPath: ASSETS,
 					workerBlobURL: false,
 				});
-				// tesseract.js reads the page as one block of text by default,
-				// which skips light text on a dark bubble in a screenshot.
-				// Finding the layout reads it, and keeps an icon beside a label
-				// out of the label's line.
+				// Layout analysis finds light text on dark bubbles and separates icons.
 				await created.setParameters({ tessedit_pageseg_mode: PSM.AUTO });
 				return created;
 			},
 		);
-		// Try again next time, say once the connection is back.
 		starting.catch(() => {
 			if (worker === starting) worker = undefined;
 		});
@@ -46,7 +35,7 @@ function textWorker(): Promise<Worker> {
 	return worker;
 }
 
-/** Tesseract applies the image's EXIF orientation before it looks. */
+// Tesseract applies EXIF orientation before recognizing text.
 export async function tesseractText(uri: string): Promise<TextRegion[]> {
 	const { data } = await (await textWorker()).recognize(
 		uri,
@@ -60,7 +49,7 @@ export async function tesseractText(uri: string): Promise<TextRegion[]> {
 				const words = line.words
 					.filter((word) => TEXT.test(word.text))
 					.map((word) => rect(word.bbox));
-				// The line's own box would still cover the words left out.
+				// Recompute line bounds from kept words so filtered icons are excluded.
 				for (const run of splitAtGaps(words)) {
 					regions.push({ line: union(run), words: run });
 				}

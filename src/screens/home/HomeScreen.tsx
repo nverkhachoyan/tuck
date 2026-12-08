@@ -25,12 +25,10 @@ import { HOME_MAX_WIDTH, ProjectList } from "./ProjectList";
 import { useHomeProjects } from "./useHomeProjects";
 import { useSharedPhotos } from "./useSharedPhotos";
 
-// Wide enough to be used with a mouse, where reach doesn't matter: the ways
-// to start head the projects, or sit with the wordmark when there are none.
-// Narrower, they sit at the bottom, under the thumb.
+// Wide screens place start actions at the top; narrower ones keep them at the
+// bottom under the thumb.
 const START_ON_TOP_MIN_WIDTH = 1024;
-// Matches the editor dock's max width so bottom-bar buttons don't stretch
-// across a tablet or medium window.
+// Matches the editor dock's max width so bottom-bar buttons do not stretch.
 const BOTTOM_BAR_MAX_WIDTH = 520;
 
 export default function HomeScreen() {
@@ -54,13 +52,11 @@ export default function HomeScreen() {
 	} = useHomeProjects();
 	const applyUpdate = useUpdateReady();
 	const { width } = useWindowDimensions();
-	// Room for the hint about pasting and dropping.
 	const wide = width >= 560;
 	const startOnTop = width >= START_ON_TOP_MIN_WIDTH;
 	const { bottom } = useSafeAreaInsets();
 
-	// On web, an image pasted or dropped here opens like a chosen one. Only
-	// while this screen is in front: it stays mounted under the editor.
+	// Home stays mounted under the editor, so paste and drop run only while focused.
 	const focused = useIsFocused();
 	const { dragging } = usePhotoDrop({
 		enabled: focused && status === "idle",
@@ -72,11 +68,9 @@ export default function HomeScreen() {
 	useSharedPhotos({ focused, status, openSharedPhoto });
 
 	const hasProjects = projects.length > 0;
-	// Empty-only chrome waits until `listed` so returning users don't see a
-	// flash of hero actions or footer links before their projects mount.
+	// Empty-only chrome waits until `listed` so returning users see no flash.
 	const showEmpty = !hasProjects && (listed || prerendering);
 	const blocked = status !== "idle";
-	// Editing names, which leaving the screen ends.
 	const [editing, setEditing] = useState(false);
 	const [scrollTopKey, setScrollTopKey] = useState(0);
 	useFocusEffect(useCallback(() => () => setEditing(false), []));
@@ -204,7 +198,6 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-	// Paper, or with projects, the table they lie on between the bars.
 	screen: {
 		flex: 1,
 		backgroundColor: colors.background,
@@ -240,7 +233,6 @@ const styles = StyleSheet.create({
 		maxWidth: BOTTOM_BAR_MAX_WIDTH,
 		gap: space.sm,
 	},
-	// With the wordmark on a wide empty home: the actions, the hint, the links.
 	heroActions: {
 		width: "100%",
 		maxWidth: 640,

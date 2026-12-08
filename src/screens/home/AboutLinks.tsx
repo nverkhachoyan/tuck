@@ -4,7 +4,6 @@ import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 
-// The pages the app stores link to, which belong in the app too.
 const ABOUT_PAGES = [
 	{ label: "Support", href: "/support" },
 	{ label: "Privacy", href: "/privacy" },
@@ -19,8 +18,8 @@ export function AboutLinks() {
 			style={styles.aboutLinks}
 		>
 			{ABOUT_PAGES.map(({ label, href }) => (
-				// An anchor on web. Its slot replaces the Pressable's style, so the
-				// look that follows hover and press is on a view inside.
+				// `Link asChild` merges styles onto its child, so hover and press styles
+				// must live on a view inside `Pressable`.
 				<Link key={href} href={href} asChild>
 					<Pressable hitSlop={6}>
 						{(state) => {

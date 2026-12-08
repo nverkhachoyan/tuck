@@ -2,15 +2,11 @@ import type * as Vision from "@mediapipe/tasks-vision";
 import type { ImagePoint, SubjectMask } from "../ImageAnalysis.types";
 import { ASSETS, decode, lazyTask } from "./mediaPipe";
 
-// MagicTouch looks at the image at 512 pixels, so a larger input only costs
-// time and memory. The mask is stretched over the photo when it's drawn.
+// MagicTouch processes at 512 px, so capping input size avoids wasted memory.
 const MAX_SIDE = 1024;
-
-// How sure a pixel must be to count as the subject when deciding there is one.
 const SUBJECT_CONFIDENCE = 0.5;
 
-// Version 1 of MagicTouch from Google's MediaPipe models, kept in the
-// repository like the face model (see scripts/copy-web-assets.mjs).
+// MagicTouch v1 runs only through `InteractiveSegmenterLegacy`.
 const segmenter = lazyTask(
 	(vision, fileset): Promise<Vision.InteractiveSegmenterLegacy> =>
 		vision.InteractiveSegmenterLegacy.createFromOptions(fileset, {
@@ -20,13 +16,7 @@ const segmenter = lazyTask(
 		}),
 );
 
-/**
- * A mask of the subject `at` a point (falling back to the image's center if
- * omitted): used on web for point-prompted taps before MobileSAM finishes
- * encoding. Automatic subject detection uses `salientSubject` instead. It's a
- * grayscale PNG's blob URL, white where the subject is, or null when nothing
- * is found there.
- */
+// Point-prompted fallback before MobileSAM finishes encoding.
 export async function mediaPipeSubject(
 	uri: string,
 	at: ImagePoint | null,
@@ -50,7 +40,7 @@ export async function mediaPipeSubject(
 		keypoint: at ?? { x: 0.5, y: 0.5 },
 	});
 	try {
-		// One mask per category: the background's, then the subject's.
+		// The last confidence mask is the subject category.
 		const mask = result.confidenceMasks?.at(-1);
 		if (!mask) throw new Error("MediaPipe returned no mask");
 		return await encodeMask(mask.getAsFloat32Array(), mask.width, mask.height);

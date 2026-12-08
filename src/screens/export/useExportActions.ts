@@ -16,8 +16,6 @@ import type { RenderState } from "./useRenderedDocument";
 
 type Busy = "saving" | "sharing" | "copying";
 
-// The preview strip's height, taller on a wide window. On a window too short
-// for the sheet, under its cap, the strip gives way first, down to the least.
 const PREVIEW_HEIGHT = 180;
 const WIDE_PREVIEW_HEIGHT = 220;
 const MIN_PREVIEW_HEIGHT = 120;
@@ -25,11 +23,6 @@ const WIDE_MIN_WIDTH = 1024;
 // Must match ExportScreen's `styles.column.maxHeight` ("90%").
 const SHEET_MAX_SHARE = 0.9;
 
-/**
- * Save, Share, and Copy for the render in `state`. Each runs alone, with the
- * others off until it's done (`busy`), and alerts if it throws. `saved` and
- * `copied` say a save or copy landed, until `changed` says an option moved.
- */
 export function useExportActions(state: RenderState, format: ExportFormat) {
 	const [busy, setBusy] = useState<Busy | null>(null);
 	const [saved, setSaved] = useState(false);
@@ -40,8 +33,6 @@ export function useExportActions(state: RenderState, format: ExportFormat) {
 		setCopied(false);
 	};
 
-	// Alerts under `failureTitle` if `run` throws, with `failureMessage` or
-	// else the error's own.
 	const runAction = async (
 		action: Busy,
 		failureTitle: string,
@@ -96,7 +87,7 @@ export function useExportActions(state: RenderState, format: ExportFormat) {
 				await copyImage(image);
 				setCopied(true);
 			},
-			// A refused write's own message is the browser's, not ours.
+			// Replace the browser's generic clipboard refusal message with guidance.
 			Platform.OS === "web"
 				? "Download it instead."
 				: "Save or share it instead.",
@@ -105,22 +96,15 @@ export function useExportActions(state: RenderState, format: ExportFormat) {
 	return { busy, saved, copied, changed, handleSave, handleShare, handleCopy };
 }
 
-/** The sheet's container and preview strip, fitted to the window. */
 export function useSheetFit() {
-	// On iOS the modal's frame starts below the window's top but is laid out
-	// as tall as the stack, which leaves a gap under the sheet. Measured from
-	// where the screen starts, which its own height doesn't move, the
-	// container reaches the window's bottom exactly. The sheet waits for
-	// that measurement: its entering slide settles where the container's
-	// bottom was when it began, which a later change of height leaves behind.
+	// On iOS the modal frame starts below the window top, leaving a gap under the
+	// sheet unless measured. Wait for that measurement before the entering slide.
 	const screenSize = useWindowDimensions();
 	const containerRef = useRef<ViewInstance>(null);
 	const [measuredOriginY, setOriginY] = useState<number | null>(null);
 	const originY = measuredOriginY ?? 0;
-	// The preview strip's height: its own, or on a window too short for the
-	// sheet under its cap, what's left beside the header above it and the
-	// options below, but no less than `MIN_PREVIEW_HEIGHT`. Shrinking the
-	// sheet's content to fit instead fought its entering slide on web.
+	// Shrink the preview in JS instead of letting the sheet compress its content,
+	// which fights the entering slide on web.
 	const { bottom } = useSafeAreaInsets();
 	const [headerHeight, setHeaderHeight] = useState(0);
 	const [optionsHeight, setOptionsHeight] = useState(0);

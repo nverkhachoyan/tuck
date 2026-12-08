@@ -30,14 +30,12 @@ import { canShareImages, saveLabels } from "./saveImage";
 import { useExportActions, useSheetFit } from "./useExportActions";
 import { useRenderedDocument } from "./useRenderedDocument";
 
-/** Export, as a sheet over the editor. */
 export default function ExportScreen() {
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const document = useRouteDocument(id);
 	const focused = useIsFocused();
 
-	// Reached from a link or a reload, the project isn't open yet: the editor
-	// opens it. Left behind in the stack for another project, wait instead.
+	// Redirect to the editor on a direct link or reload when the project is not open.
 	if (!document) {
 		return focused ? <Redirect href={editorHref(id)} /> : null;
 	}
@@ -62,8 +60,8 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 		useExportActions(state, format);
 	const ready = state.status === "ready";
 
-	// On web, Escape closes, Enter saves unless a control has focus (which
-	// Enter presses), and ⌘/Ctrl+C copies unless text is selected.
+	// On web, Escape closes, Enter saves when no control has focus, and Mod+C
+	// copies when no text is selected.
 	const onKey = useEffectEvent((event: KeyboardEvent) => {
 		if (event.key === "Escape") {
 			close();
@@ -101,8 +99,8 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 			style={[styles.container, { height: sheet.height }]}
 			onLayout={sheet.measure}
 		>
-			{/* Behind the sheet, not around it: on web, a click on the sheet
-			    would bubble up to it and close the sheet. */}
+			{/* The scrim sits behind the sheet so web clicks on the sheet do not
+			    bubble to it and dismiss export. */}
 			<Pressable
 				style={[StyleSheet.absoluteFill, styles.scrim]}
 				onPress={close}
@@ -175,7 +173,6 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 								/>
 							)}
 							<View style={styles.secondaryActions}>
-								{/* Most desktop browsers can't share files. */}
 								{canShare && (
 									<View style={styles.secondaryAction}>
 										<Button
@@ -204,8 +201,7 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 							<Text style={styles.note}>
 								Exports leave out the photo's location and camera details.
 							</Text>
-							{/* Saved, the edit is finished: straight back to the projects,
-						    which ends the session, rather than through the editor. */}
+							{/* Dismiss straight to home so the finished editing session closes. */}
 							{saved && (
 								<Button
 									label="Back to projects"
@@ -221,10 +217,6 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 	);
 }
 
-/**
- * A size's name: the document's own size (or the largest export can hold,
- * when that's too big), then smaller ones for sharing.
- */
 function sizeName(index: number, sizes: ExportSize[]) {
 	if (index === 0) return sizes[0].scale === 1 ? "Full size" : "Largest";
 	if (sizes.length > 2 && index === 1) return "Medium";
@@ -243,7 +235,6 @@ const styles = StyleSheet.create({
 	scrim: {
 		backgroundColor: colors.sheetScrim,
 	},
-	// A phone's width, and no wider on a large screen.
 	column: {
 		width: "100%",
 		maxWidth: 480,

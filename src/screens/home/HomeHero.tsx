@@ -9,17 +9,11 @@ import { Wordmark } from "./HomeHeader";
 import { HOME_MAX_WIDTH } from "./ProjectList";
 import type { HomeBusyAction } from "./useHomeProjects";
 
-// The web export renders the page ahead of time, where there are no
-// projects to list, and its HTML is all a search engine or a slow connection
-// sees, so that render always shows the hero. (`window` is defined on native.)
+// Static web export prerenders with no projects, so it always renders the hero.
+// Native defines `window` too, so guard with `Platform.OS`.
 export const prerendering =
 	Platform.OS === "web" && typeof window === "undefined";
 
-/**
- * The ways to start a project: open a photo, paste one, or a blank canvas.
- * - `row`: side by side on a wide screen, rather than stacked in the bottom bar.
- * - `inHeader`: inline beside the wordmark over projects, using small pills on mouse pointers.
- */
 export function StartActions({
 	busyAction,
 	blocked,
@@ -83,11 +77,6 @@ export function StartActions({
 	);
 }
 
-/**
- * An empty home's hero: the wordmark and the tagline, once `showWordmark`.
- * In the app, that's once the list is known to be empty, so a returning
- * user's projects don't replace a flash of it.
- */
 export function HomeHero({
 	showWordmark,
 	children,
@@ -125,7 +114,6 @@ export function PasteHint() {
 	);
 }
 
-/** A notice across the column: an icon, a message, and its buttons. */
 export function Notice({
 	icon,
 	color,
@@ -179,9 +167,6 @@ const styles = StyleSheet.create({
 		color: colors.textSecondary,
 		textAlign: "center",
 	},
-	// Stacked under the thumb: the photo first, the other ways under it. In a
-	// row across a wide screen, centered on an empty home or inline in the
-	// header beside the wordmark when projects exist.
 	start: {
 		gap: space.xs,
 	},

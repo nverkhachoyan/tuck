@@ -1,14 +1,12 @@
 import type * as Vision from "@mediapipe/tasks-vision";
 
-// Copied into public/ by scripts/copy-web-assets.mjs, so nothing is fetched
-// from a CDN or Google's storage.
+// Served from `public/mediapipe/` via `scripts/copy-web-assets.mjs`.
 export const ASSETS = "/mediapipe";
 
 let vision: Promise<typeof Vision> | undefined;
 
-// Metro can't bundle the library: every build of it calls `import()` with a
-// computed path, which Metro rejects. Its script build defines a global
-// `Vision` instead. Loaded once, on first use, for every task.
+// Metro rejects MediaPipe's computed `import()`, so load its script build that
+// sets global `Vision`. Failed loads clear the cache so later calls retry.
 function loadVision(): Promise<typeof Vision> {
 	if (!vision) {
 		demoteInfoLogs();
@@ -26,7 +24,6 @@ function loadVision(): Promise<typeof Vision> {
 			};
 			document.head.append(script);
 		});
-		// Try again next time, say once the connection is back.
 		loading.catch(() => {
 			if (vision === loading) vision = undefined;
 		});
@@ -39,11 +36,7 @@ type WasmFileset = Awaited<
 	ReturnType<typeof Vision.FilesetResolver.forVisionTasks>
 >;
 
-/**
- * A MediaPipe task, created on first use so neither the library nor its
- * WebAssembly loads until someone needs it. A failed start is tried again
- * by the next caller.
- */
+// Create a MediaPipe task on first use and retry after any failed start.
 export function lazyTask<T>(
 	create: (vision: typeof Vision, fileset: WasmFileset) => Promise<T>,
 ): () => Promise<T> {
@@ -62,9 +55,8 @@ export function lazyTask<T>(
 	};
 }
 
-// MediaPipe's WebAssembly writes every log line to stderr, which reaches
-// `console.error`, so the development build's overlay showed "INFO: Created
-// TensorFlow Lite XNNPACK delegate" as an error after every first Find.
+// MediaPipe writes `INFO:` lines to stderr, which triggers the dev error overlay
+// unless demoted to `console.info`.
 let infoLogsDemoted = false;
 function demoteInfoLogs() {
 	if (infoLogsDemoted) return;
@@ -79,8 +71,7 @@ function demoteInfoLogs() {
 	};
 }
 
-// MediaPipe looks at the pixels it's handed, so the image is decoded with its
-// EXIF orientation applied first.
+// Decode with EXIF orientation applied before MediaPipe reads the pixels.
 export async function decode(uri: string): Promise<ImageBitmap> {
 	const response = await fetch(uri);
 	if (!response.ok) throw new Error(`Couldn't read the image at ${uri}`);

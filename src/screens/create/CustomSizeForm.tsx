@@ -24,7 +24,6 @@ import {
 
 const SIDE_HEIGHT = 44;
 
-/** Fields for a width and height of the user's own, remembered once used. */
 export function CustomSize({
 	spread,
 	disabled,
@@ -185,7 +184,7 @@ function SideField({
 			<TextInput
 				ref={inputRef}
 				value={value}
-				// Digits only, so a pasted "1080px" still reads as a size.
+				// Strip non-digits so a pasted value like "1080px" still parses.
 				onChangeText={(text) => onChange(text.replace(/\D/g, ""))}
 				onFocus={() => {
 					setFocused(true);
@@ -221,8 +220,7 @@ function SideField({
 	);
 }
 
-// Browsers ring a focused field in their own blue; the field's own border
-// shows focus instead.
+// Suppress the browser's focus ring because the field draws its own focus border.
 const fieldFocusStyle =
 	Platform.OS === "web"
 		? ({ outlineStyle: "none" } as unknown as TextStyle)
@@ -275,7 +273,6 @@ const styles = StyleSheet.create({
 	side: {
 		gap: space.xxs,
 	},
-	// Centered on the fields beside it.
 	swap: {
 		height: SIDE_HEIGHT,
 		justifyContent: "center",

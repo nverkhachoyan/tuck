@@ -4,14 +4,8 @@ import { listenForLaunchedPhotos } from "@/photos/sharedPhoto";
 import { useHasOpenSession } from "@/session/useProjectSession";
 import type { HomeStatus } from "./useHomeProjects";
 
-/**
- * Opens a photo shared from another app, which arrives as home's `shared`
- * param, once the editor's session has ended: coming back from the editor,
- * this screen is idle for a render before it starts saving. The param goes
- * at once, so it opens only once. On web, a photo the installed app is
- * opened with ("Open with" on the desktop) comes the same way; each opens
- * its own window, at home.
- */
+// Wait for the editor's session to end because home is idle for one render
+// before saving starts. Clear `shared` at once; web "Open with" arrives here too.
 export function useSharedPhotos({
 	focused,
 	status,

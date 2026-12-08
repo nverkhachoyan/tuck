@@ -1,41 +1,25 @@
-// Segment Anything (MobileSAM) in a worker, for selecting any object under a
-// tap on web: `objectSelection.web.ts` starts it, and `copy-web-assets.mjs`
-// serves it as /mobile-sam-worker.js. It encodes one image at a time, once,
-// then answers each tap from that encoding.
-//
-// Messages in: { id, type: "encode", image } with an ImageBitmap already
-// sized for the encoder (1024 pixels on its longer side, at most),
-// { id, type: "select", x, y } or { id, type: "select", box: [left, top,
-// right, bottom] } in its pixels, and { id, type: "selectCrop", image, box,
-// outputWidth, outputHeight, paste } to encode and decode a crop without
-// replacing the whole-image encoding. Out: { id, error } or { id, masks,
-// likeliest } with each mask a grayscale PNG blob, smallest first, and the
-// index of the one the model thinks likeliest (a box gets one mask).
-
+// Copied unbundled into `public/` by `copy-web-assets.mjs`, so this worker
+// imports ONNX Runtime by absolute URL.
 import * as ort from "/onnxruntime/ort.webgpu.bundle.min.mjs";
 
-// Only the WebAssembly's address: a folder would have the bundle fetch the
-// glue it already holds.
+// Pass only the `.wasm` URL so the bundle does not fetch external glue code.
 ort.env.wasm.wasmPaths = {
 	wasm: "/onnxruntime/ort-wasm-simd-threaded.asyncify.wasm",
 };
-// The site isn't cross-origin isolated, so WebAssembly gets no threads.
+// WebAssembly threads require cross-origin isolation, which the site omits.
 ort.env.wasm.numThreads = 1;
 
-// WebGPU where the browser has it, which encodes about three times faster.
 const PROVIDERS = ["webgpu", "wasm"];
-// Masks whose areas are this close to a smaller one's add nothing to grow to.
+// Drop masks whose area is within 5% of a smaller candidate.
 const SAME_AREA = 0.05;
-// How much steeper than its sigmoid a mask's coverage rises across its edge.
-// A box's mask can be unsure all through (logits under 3 inside), and at its
-// sigmoid an object taken out after being added left a ghost of itself.
+// Steepen the sigmoid so low-logit box masks stay opaque instead of ghosting.
 const SHARPNESS = 8;
 
 let sessions = null;
 let encoded = null;
 
 function load() {
-	// One after the other: WebGPU sessions can't be made at the same time.
+	// Create sessions sequentially because WebGPU rejects concurrent creation.
 	sessions ??= (async () => [
 		await ort.InferenceSession.create(
 			"/mobile-sam/mobile_sam_image_encoder.onnx",
@@ -52,9 +36,7 @@ function load() {
 	return sessions;
 }
 
-// The encoder takes a fixed square (so Core ML can run it on iOS), HWC with
-// values 0–255, and normalizes it itself. The image goes at its top left,
-// padded with ImageNet's mean, which normalizes to nothing, as SAM pads.
+// Pad to a fixed 1024 square with ImageNet mean so embeddings match Core ML.
 const SIDE = 1024;
 const MEAN = [123.675, 116.28, 103.53];
 
@@ -90,17 +72,16 @@ async function encode(image) {
 	encoded?.embeddings.dispose();
 	encoded = null;
 	encoded = await runEncoder(image);
-	// WebGPU's first run of the decoder takes a second to set up, which
-	// would otherwise come with the first tap.
+	// Warm up the decoder so WebGPU setup cost does not stall the first tap.
 	disposeAll(await decode(pointPrompt(encoded.width / 2, encoded.height / 2)));
 }
 
-// A point, and the padding point SAM's decoder expects without a box.
+// Include SAM's required padding point (`-1`) when prompting without a box.
 function pointPrompt(x, y) {
 	return { coords: [x, y, 0, 0], labels: [1, -1] };
 }
 
-// A box, as its top left and bottom right corners, labelled as SAM's are.
+// Label top-left and bottom-right box corners as `2` and `3` for SAM.
 function boxPrompt([left, top, right, bottom]) {
 	return { coords: [left, top, right, bottom], labels: [2, 3] };
 }
@@ -165,10 +146,7 @@ function coverageMask(logits, offset, size) {
 	return { values, area };
 }
 
-// The decoder's three masks for a point, from a part to the whole: its
-// first output is the single mask it gives when told not to guess, which
-// the other three cover. A box says which object it means, so it gets that
-// first output alone.
+// Boxes use only decoder output 0; points use the three multi-scale outputs.
 async function select(data) {
 	const box = data.box !== undefined;
 	const output = await decode(
@@ -246,7 +224,7 @@ function encodePng(values, width, height) {
 	return canvas.convertToBlob({ type: "image/png" });
 }
 
-// One message at a time, so a tap waits for the encoding before it.
+// Serialize worker messages so each tap waits for the preceding encode.
 let queue = Promise.resolve();
 
 self.addEventListener("message", ({ data }) => {
