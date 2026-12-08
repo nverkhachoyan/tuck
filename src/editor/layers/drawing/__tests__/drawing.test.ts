@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	createDrawingLayer,
+	inkOpacity,
 	inkRect,
 	isDrawingLayer,
 	layerBlend,
@@ -170,6 +171,13 @@ test("ink opacity is the tip's own unless saved, and never the highlighter's", (
 	assert.equal(strokeOpacity({ ...pen, opacity: 0.3 }), 0.3);
 	assert.equal(strokeOpacity({ ...pen, opacity: -2 }), MIN_OPACITY);
 	assert.equal(strokeOpacity({ ...pen, tip: "marker", opacity: 0.9 }), 0.45);
+});
+
+test("inkOpacity draws multiplying highlighters at full strength", () => {
+	assert.equal(inkOpacity({ ...pen, tip: "marker" }, true), 1);
+	assert.equal(inkOpacity({ ...pen, tip: "marker" }, false), MARKER_OPACITY);
+	assert.equal(inkOpacity({ ...pen, tip: "ink" }, true), MARKER_OPACITY);
+	assert.equal(inkOpacity({ ...pen, opacity: 0.6 }, true), 0.6);
 });
 
 // Strokes save nothing for these, so a change would restyle every saved one.

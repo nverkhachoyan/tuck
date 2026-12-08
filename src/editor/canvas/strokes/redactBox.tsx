@@ -9,8 +9,8 @@ import {
 import { colors } from "@/ui/theme";
 import { rectFromCorners } from "../../document/geometry";
 import { identityTransform } from "../../layers/base";
-import { redactionFilter } from "../../layers/redaction/RedactionLayerView";
 import type { RedactionEffect } from "../../layers/redaction/redaction";
+import { redactionFilter } from "../../render/redactionFilters";
 import type { CanvasTool } from "../canvasTool";
 import { SELECTION_STROKE_PX, useScreenPixels } from "../SelectionOverlay";
 import {

@@ -1,11 +1,6 @@
 import { useDerivedValue } from "react-native-reanimated";
 import { Group, Paint } from "react-native-skia";
-import {
-	BrushStroke,
-	inkBounds,
-	roundedEndsOutline,
-	strokePath,
-} from "../../layers/drawing/DrawingLayerView";
+import { BrushStroke } from "../../layers/drawing/DrawingLayerView";
 import {
 	type PenBrush,
 	ROUNDED_END,
@@ -15,6 +10,11 @@ import {
 } from "../../layers/drawing/drawing";
 import { LayerContent } from "../../layers/LayerContent";
 import { toInverseTransformList } from "../../layers/layerTransform";
+import {
+	inkBounds,
+	roundedEndsOutline,
+	strokePath,
+} from "../../render/strokePaths";
 import type { CanvasTool } from "../canvasTool";
 import { BrushRing } from "./BrushRing";
 import {

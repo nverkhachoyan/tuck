@@ -1,10 +1,10 @@
 import { useDerivedValue } from "react-native-reanimated";
 import { Group } from "react-native-skia";
-import { strokePath } from "../../layers/drawing/DrawingLayerView";
 import { MaskStrokePath } from "../../layers/image/ImageLayerView";
 import type { CutStroke } from "../../layers/image/image";
 import { LayerContent } from "../../layers/LayerContent";
 import { toInverseTransformList } from "../../layers/layerTransform";
+import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../canvasTool";
 import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
 

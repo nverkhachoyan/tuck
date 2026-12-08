@@ -1,12 +1,12 @@
 import { useDerivedValue } from "react-native-reanimated";
 import { Picture } from "react-native-skia";
 import { identityTransform } from "../../layers/base";
-import { strokePath } from "../../layers/drawing/DrawingLayerView";
+import type { RedactionStrokes } from "../../layers/redaction/redaction";
 import {
 	maskMarks,
 	recordRedactionStrokes,
-} from "../../layers/redaction/RedactionLayerView";
-import type { RedactionStrokes } from "../../layers/redaction/redaction";
+} from "../../render/redactionPictures";
+import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../canvasTool";
 import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
 
