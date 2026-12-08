@@ -140,12 +140,16 @@ describe("stepPenSize & withPenSize", () => {
 		const atMax = withPenSize(pen, 1);
 		assert.equal(atMax.sizes.pen, max);
 		assert.equal(stepPenSize(atMax, 1), atMax);
+		assert.equal(withPenSize(pen, -0.5).sizes.pen, min);
+		assert.equal(withPenSize(pen, 0.0123456).sizes.pen, 0.01235);
 	});
 
 	test("the slider runs across the range and back", () => {
 		const [min, max] = PEN_SIZE_RANGE.ink;
 		assert.equal(sliderToSize("ink", 0), min);
 		assert.equal(sliderToSize("ink", 1), max);
+		assert.equal(sliderToSize("ink", -0.5), min);
+		assert.equal(sliderToSize("ink", 1.5), max);
 		const share = PEN_SIZES.ink[2];
 		assert.ok(
 			Math.abs(sliderToSize("ink", sizeToSlider("ink", share)) - share) < 1e-4,
@@ -160,9 +164,14 @@ describe("stepPenSize & withPenSize", () => {
 	test("the opacity slider maps MIN_OPACITY..1 across 0..1 and keeps bounds steady", () => {
 		assert.equal(opacityToSlider(MIN_OPACITY), 0);
 		assert.equal(opacityToSlider(1), 1);
+		assert.equal(opacityToSlider(0), 0);
+		assert.equal(opacityToSlider(2), 1);
 		assert.equal(sliderToOpacity(0), MIN_OPACITY);
 		assert.equal(sliderToOpacity(1), 1);
+		assert.equal(sliderToOpacity(-0.2), MIN_OPACITY);
+		assert.equal(sliderToOpacity(1.2), 1);
 		assert.equal(sliderToOpacity(opacityToSlider(0.45)), 0.45);
+		assert.equal(withPenOpacity(defaultPenSettings, 0.456).opacity.pen, 0.46);
 		const atMin = withPenOpacity(defaultPenSettings, MIN_OPACITY);
 		assert.equal(withPenOpacity(atMin, 0), atMin);
 		assert.equal(withPenOpacity(defaultPenSettings, 1.5), defaultPenSettings);
