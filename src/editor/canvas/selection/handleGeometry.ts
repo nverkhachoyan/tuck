@@ -14,6 +14,8 @@ export type ResizeHandle = Corner | Side;
 // drags either end of a line independently.
 export type ResizeMode = "none" | "box" | "stretch" | "endpoints";
 
+// Along each of the layer's axes: -1 is its left or top side, 1 its right or
+// bottom, and 0 halfway between.
 const HANDLE_SIDES: Record<ResizeHandle, { x: -1 | 0 | 1; y: -1 | 0 | 1 }> = {
 	"top-left": { x: -1, y: -1 },
 	top: { x: 0, y: -1 },
@@ -109,8 +111,8 @@ function resizeAxis(
 	return { half: length / 2, center: side * (length / 2 - half) };
 }
 
-// `offset` is in layer-space units; opposite sides stay fixed and never shrink
-// below `minSize` (or starting size if already smaller).
+// `offset` is in layer-space units. The opposite sides stay put, and the box stays
+// at least `minSize` each way, or its starting size where that's smaller.
 export function resizeByDrag(
 	transform: Transform,
 	box: Box,

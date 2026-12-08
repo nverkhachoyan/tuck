@@ -8,6 +8,7 @@ import {
 	transformAbout,
 } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
+import type { InputRules } from "../input/canvasInput";
 import { layerBounds } from "./layerBounds";
 import { resizeMode } from "./layerTargets";
 import {
@@ -35,7 +36,7 @@ export function useSelectionFrame({
 	onCommitGroupTransform,
 	onResizeBox,
 }: {
-	selectionRule: "still" | "drags" | "transforms";
+	selectionRule: InputRules["selection"];
 	selectedLayer: Layer | undefined;
 	selectedLayers: readonly Layer[];
 	live: LiveTransform;
@@ -56,9 +57,8 @@ export function useSelectionFrame({
 					: NO_LAYERS
 				: selectedLayers;
 
-	// Stored in a ref read during render so a rotated group's box stays turned in
-	// the same render its committed rotation lands in, then resets if any member
-	// changes rotation or the selection changes.
+	// Keeps a rotated group's box turned until a member's rotation or the selection
+	// changes. A ref, so it's turned in the render its committed rotation lands in.
 	const groupTurn = useRef<{
 		rotation: number;
 		members: ReadonlyMap<string, number>;

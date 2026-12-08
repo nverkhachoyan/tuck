@@ -14,6 +14,7 @@ const MARKER_HIDDEN_BELOW_PX = 12;
 
 export type CanvasRegion = RedactionBoxPlacement & {
 	sourceIndex: number;
+	// Set when this is one word of the region at `sourceIndex`.
 	word?: number;
 	selected: boolean;
 };

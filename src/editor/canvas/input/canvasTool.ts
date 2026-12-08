@@ -15,7 +15,8 @@ import type {
 import type { MaskStroke } from "../../layers/strokes.ts";
 import type { Handle } from "../selection/handleGeometry.ts";
 
-// `smoothing` is in screen points; `on` names the mark Pen was opened on.
+// `smoothing` is in screen points, and `on` is the mark Pen was opened on. An
+// eraser's `stroke` mode takes whole strokes; `scope` keeps it to one drawing.
 export type CanvasTool =
 	| { type: "draw"; brush: PenBrush; smoothing?: number; on?: string }
 	| {
@@ -35,7 +36,7 @@ export type CanvasTool =
 	| { type: "cutBrush"; layerId: string; brush: Omit<CutStroke, "points"> }
 	| { type: "pickSubject"; layerId: string };
 
-// Points, rects, placements, and eraser `reach` are all in document space.
+// All in document space. A pen's times decide which mark its stroke joins.
 export type ToolStroke =
 	| (Extract<CanvasTool, { type: "draw" }> & {
 			points: number[];
@@ -79,12 +80,14 @@ const CANVAS_TOOLS: Record<
 	pickSubject: { dragsOut: false, restyles: null },
 };
 
+// Whether a drag on the selected `layer` moves it rather than drawing another.
 export function drags(tool: CanvasTool, layer: Layer | undefined): boolean {
 	return (
 		!layer?.locked && CANVAS_TOOLS[tool.type].dragsOut && restyles(tool, layer)
 	);
 }
 
+// Whether `tool`'s settings show and change `layer`'s style.
 export function restyles(
 	tool: CanvasTool,
 	layer: Layer | undefined,

@@ -10,6 +10,7 @@ import type { DocumentViewport } from "./viewport";
 
 const EASE = { duration: 250, easing: Easing.bezier(0.2, 0, 0, 1) };
 
+// What the canvas draws with: it eases to a new viewport that gestures use at once.
 export type ShownViewport = {
 	scale: SharedValue<number>;
 	offsetX: SharedValue<number>;

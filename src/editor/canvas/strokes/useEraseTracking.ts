@@ -28,6 +28,7 @@ import {
 import type { HoveredStroke, LiveStroke } from "./strokeTypes";
 import { noted, useFreeReplaced, usePathsBuilt } from "./useFreeReplaced";
 
+// In view points.
 export type CanvasHover = {
 	x: SharedValue<number>;
 	y: SharedValue<number>;
@@ -88,6 +89,7 @@ export function useEraseTracking({
 				: [],
 		[tool, targets, document],
 	);
+	// A locked layer's target has no strokes, so the Eraser can't cross it.
 	const crossable = useMemo(
 		() =>
 			tool?.type === "erase" && tool.scope === null
@@ -120,6 +122,7 @@ export function useEraseTracking({
 				: [],
 		[tool, targets, document],
 	);
+	// In document units.
 	const touchReach = scale > 0 ? HIT_PADDING_PX / scale : 0;
 	const eraserWidth =
 		tool?.type === "erase"
@@ -127,6 +130,8 @@ export function useEraseTracking({
 				? touchReach * 2
 				: tool.width
 			: 0;
+	// Runs the tests `erasesShape` and `eraseWholeStrokes` do, so what dims as it's
+	// crossed is what the document erases.
 	const onSegment = useMemo(() => {
 		if (
 			crossable.length === 0 &&

@@ -7,17 +7,20 @@ import type { Layer } from "../../layers/layer";
 import type { CanvasTool } from "../input/canvasTool";
 import type { LiveTransform } from "../selection/liveTransform";
 
-// `points` are in document space; `landedId` lets the scene stop drawing the
-// live stroke in the same render the document commits it, avoiding a blink.
+// Drawn live until `landedId` says the document has it. Clearing `points` instead
+// would blink: a shared value redraws the canvas before the new document renders.
 export type LiveStroke = {
 	tool: CanvasTool;
+	// Flat pairs in document space.
 	points: SharedValue<number[]>;
 	id: SharedValue<number>;
 	landedId: number;
 	reaches: (layer: Layer) => boolean;
 	startsLayer: boolean;
 	erasePath: DerivedValue<SkPath> | null;
+	// By drawing id: only drawings the Eraser has come near save a layer for it.
 	nearDrawings: SharedValue<Record<string, boolean>> | null;
+	// Shape ids, then stroke indices by drawing id, dimmed until the Eraser lifts.
 	crossed: SharedValue<string[]> | null;
 	crossedStrokes: SharedValue<Record<string, number[]>> | null;
 	hoveredStroke: DerivedValue<HoveredStroke | null> | null;

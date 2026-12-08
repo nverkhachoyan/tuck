@@ -64,6 +64,7 @@ export function useWheelZoom({
 		const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE_PX : 1;
 		const current = readShownViewport(shown);
 		let next: DocumentViewport;
+		// Browsers report a trackpad pinch as a wheel with Ctrl held.
 		if (event.ctrlKey || event.metaKey) {
 			const bounds = element.getBoundingClientRect();
 			const delta = Math.max(

@@ -43,7 +43,7 @@ export function useRegionTap({
 			}
 			const under = findLayerAt(targets, point)?.id ?? null;
 			const image = document.layers.find((layer) => layer.id === input.imageId);
-			// Locked images are omitted from `targets` and clipped to the document.
+			// A locked image can't be hit, and shows only inside the document.
 			const onImage =
 				under === null
 					? image !== undefined &&

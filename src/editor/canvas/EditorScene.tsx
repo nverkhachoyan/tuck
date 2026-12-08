@@ -30,6 +30,7 @@ const LIFT_BLUR_PX = 14;
 const EDGE_PX = 1;
 const showEdge = colorScheme === "dark";
 
+// `render` draws `layer` in place of the document's, or on top when it `isNew`.
 export type SceneDraft = {
 	layer: Layer;
 	isNew: boolean;
@@ -49,6 +50,7 @@ type EditorSceneProps = {
 	groupMembers: readonly Layer[];
 	adjusting: LiveAdjustment | null;
 	cuttingOutId: string | null;
+	// Dims every other drawing and shape, on screen only.
 	dimExcept: string | null;
 	regions: readonly CanvasRegion[];
 	// Must be stable so image layers do not re-decode on every render.

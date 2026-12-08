@@ -17,6 +17,7 @@ type StrokeIntent =
 	| { type: "finish"; stroke: ToolStroke }
 	| { type: "tapAway"; point: Point }
 	| { type: "select"; point: Point; kind: "redaction" | "shape" }
+	// A box too thin to show, dropped rather than taken for a tap.
 	| { type: "none" };
 
 // `points` are flat [x, y, ...] pairs in document space.

@@ -130,6 +130,8 @@ export function LiveShape({
 	);
 }
 
+// A blur or pixelation is sized in document pixels, so it's recorded again for the
+// live transform during a gesture rather than scaled along with the layer.
 function LiveFilteredStrokes({
 	layer,
 	effect,

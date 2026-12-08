@@ -105,6 +105,7 @@ type EditorCanvasProps = {
 	onNudgeSelection?: (dx: number, dy: number) => void;
 	onToolStroke?: (stroke: ToolStroke) => void;
 	onToolInteractionEnd?: () => void;
+	// Puts the tool down; the tap then selects what's under it.
 	onTapAway?: () => void;
 	onUndo?: () => void;
 	// Insets covered by floating chrome; `trayInset` is excluded from the fit so

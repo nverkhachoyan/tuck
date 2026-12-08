@@ -37,7 +37,8 @@ export type LayerTarget = {
 	anchored: boolean;
 };
 
-/** Topmost selectable layer under a document-space point, or null. */
+// A layer of strokes is hit only near its ink, so a tap inside a drawn circle
+// reaches what's under it.
 export function findLayerAt(
 	targets: readonly LayerTarget[],
 	point: Point,
@@ -167,9 +168,8 @@ function pointNearQuad(
 	);
 }
 
-// Whether a layer-space segment (p0, p1) comes within sqrt(reachSquared) of
-// the quad (c0, c1, c2, c3). Exact: either it meets the quad or the minimum
-// distance is attained at a segment endpoint or a quad corner.
+// Whether a layer-space segment comes within sqrt(reachSquared) of the quad. Exact:
+// they meet, or the least distance is at a segment endpoint or a quad corner.
 function segmentNearQuad(
 	p0: Point,
 	p1: Point,

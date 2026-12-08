@@ -43,7 +43,7 @@ export function cursorForHandle(
 	return RESIZE_CURSORS[Math.round(axis / 45) % 4];
 }
 
-// Browsers have no rotate cursor; fall back to grab.
+// Browsers have no rotate cursor, so this draws one, falling back to a grab hand.
 const rotateIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#000" stroke-width="4"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M12.9 7.1H17V3"/></g><g stroke="#fff" stroke-width="2"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M12.9 7.1H17V3"/></g></svg>`;
 const rotateCursor = `url("data:image/svg+xml,${encodeURIComponent(rotateIcon)}") 12 12, grab`;
 

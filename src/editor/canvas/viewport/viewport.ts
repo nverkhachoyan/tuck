@@ -119,6 +119,8 @@ function clamp(value: number, min: number, max: number): number {
 	return Math.min(Math.max(value, min), max);
 }
 
+// The lowest and highest offset along one axis at which a document `extent` long on
+// screen covers the area, less `inset`, or sits in its middle where it's shorter.
 function settledOffsets(
 	extent: number,
 	start: number,

@@ -21,13 +21,18 @@ export type CanvasInput =
 
 export type LiveAdjustment = {
 	layerId: string;
+	// Follows the dial on the UI thread, without rendering React.
 	matrix: DerivedValue<ColorMatrix>;
 };
 
-type InputRules = {
+export type InputRules = {
+	// `drags`: one finger on the selection or its handles moves or resizes it,
+	// and anywhere else it draws with the tool.
 	selection: "still" | "transforms" | "drags";
 	twoFingers: "selection" | "view";
+	// Where one finger pans the view.
 	oneFinger: "anywhere" | "offSelection" | null;
+	// `hover` leaves the cursor to what's under the pointer.
 	cursor: "pointer" | "crosshair" | "grab" | "ew-resize" | "default" | "hover";
 };
 

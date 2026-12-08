@@ -10,17 +10,19 @@ import {
 } from "../../document/geometry";
 import type { ResizeMode } from "./handleGeometry";
 
+// `LiveTransform.activeId` while several layers are selected.
 export const SELECTION_GROUP_ID = "__selection_group__";
 
 const NO_GROUP_IDS: readonly string[] = [];
 const NO_TRANSFORMS: readonly Transform[] = [];
 
-// UI-thread transform state for the active layer or virtual selection group.
-// While `heldId` is set, syncs from React leave these values to the gesture.
+// What gestures write each frame and the active layer, or group, draws from; the
+// document gets only the result. A sync leaves whatever `heldId` holds alone.
 export type LiveTransform = {
 	activeId: SharedValue<string | null>;
 	heldId: SharedValue<string | null>;
 	groupIds: SharedValue<readonly string[]>;
+	// The members' document transforms, in `groupIds`' order.
 	groupTransforms: SharedValue<readonly Transform[]>;
 	groupStartX: SharedValue<number>;
 	groupStartY: SharedValue<number>;
@@ -29,9 +31,11 @@ export type LiveTransform = {
 	scaleX: SharedValue<number>;
 	scaleY: SharedValue<number>;
 	rotation: SharedValue<number>;
+	// The selection box, as the UI thread can't lay out text to measure it.
 	halfWidth: SharedValue<number>;
 	halfHeight: SharedValue<number>;
 	resizeMode: SharedValue<ResizeMode>;
+	// The document's lines a drag has snapped onto, vertical at x = `guideX`.
 	guideX: SharedValue<number | null>;
 	guideY: SharedValue<number | null>;
 };

@@ -18,6 +18,7 @@ import {
 	type DocumentViewport,
 	viewPointToDocument,
 } from "../viewport/viewport";
+import type { InputRules } from "./canvasInput";
 import type { CanvasLookups } from "./canvasTool";
 
 function liveHandleAt(
@@ -72,7 +73,7 @@ export function useCanvasGestureArbitration({
 	onToggleSelectLayer,
 	onTapSelectedLayer,
 }: {
-	oneFingerMode: "anywhere" | "offSelection" | null;
+	oneFingerMode: InputRules["oneFinger"];
 	isSelect: boolean;
 	isMarquee: boolean;
 	dragsSelection: boolean;
@@ -91,6 +92,8 @@ export function useCanvasGestureArbitration({
 	onToggleSelectLayer?: (id: string) => void;
 	onTapSelectedLayer?: (point: Point) => void;
 }) {
+	// Where one finger pans the view. The view's gesture and the layers' both ask
+	// where the finger lands, so only one of them takes the drag.
 	const dragAlone = useMemo(() => {
 		if (oneFingerMode === null) return null;
 		if (oneFingerMode === "anywhere") {
@@ -160,6 +163,8 @@ export function useCanvasGestureArbitration({
 		};
 	}, [drawsBox]);
 
+	// Where a drag moves the selection. With a tool, its box counts only where
+	// it's the topmost layer, so a new shape can start inside it.
 	const selectionDrag = useMemo(() => {
 		if (!dragsSelection && !isMarquee) return null;
 		const onSelection = (x: number, y: number) => {

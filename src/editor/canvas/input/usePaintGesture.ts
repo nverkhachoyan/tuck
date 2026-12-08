@@ -16,9 +16,8 @@ const STILL_PX = 8;
 const HOLD_PX = 3;
 const STILL_MS = 500;
 
-// Commits from `onFinalize` and cancels on a second finger manually because iOS
-// pans with `minDistance: 0` only activate on movement, so a dot tap never hits
-// `onDeactivate` and `maxPointers` would conflate taps with multi-touch.
+// Commits from `onFinalize`, since iOS activates a pan only once it moves and a tap
+// must leave a dot. `maxPointers` would fail like a tap, so it isn't used to cancel.
 export function usePaintGesture({
 	viewport,
 	points,
@@ -34,7 +33,9 @@ export function usePaintGesture({
 }: {
 	viewport: DocumentViewport;
 	points: SharedValue<number[]>;
+	// Goes up by one with each stroke.
 	strokeId: SharedValue<number>;
+	// Times are in milliseconds since the epoch.
 	onStroke: (
 		points: number[],
 		id: number,
@@ -98,6 +99,7 @@ export function usePaintGesture({
 		if (tick) scheduleOnRN(hapticTick);
 	};
 
+	// Lifting, cancelling, or rearming bumps `generation`, so an older timer is stale.
 	const onStill = (token: number) => {
 		"worklet";
 		if (generation.value !== token) return;

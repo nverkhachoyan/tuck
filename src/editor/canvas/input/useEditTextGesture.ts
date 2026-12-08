@@ -12,7 +12,8 @@ import {
 } from "../viewport/viewport";
 import { TAP_SLOP_PX } from "./strokeIntent";
 
-// `indexAt` receives layer-space coordinates; `padding === null` clamps to nearest.
+// `indexAt` takes a layer-space point, and gives null more than `padding` layer
+// units off the text. A null `padding` gives the nearest index instead.
 export type EditText = {
 	layer: Layer;
 	text: string;

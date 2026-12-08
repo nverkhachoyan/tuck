@@ -91,10 +91,12 @@ export function useLayerTransformGesture({
 	onHoverEnd: () => void;
 	// Worklet; returns true when another gesture owns the touch-down point.
 	standsAside?: ((screenX: number, screenY: number) => boolean) | null;
+	// One finger only: no tap, pinch, or rotate, and no picking up another layer.
 	dragOnly?: boolean;
 	enabled?: boolean;
 }) {
-	// Shared values (not `let`s) hold gesture-start state across worklet calls.
+	// Gesture-start state must be shared values: a worklet copies the `let`s it
+	// captures, so writes to them are lost.
 	const startScaleX = useSharedValue(1);
 	const startScaleY = useSharedValue(1);
 	const startRotation = useSharedValue(0);
@@ -111,6 +113,7 @@ export function useLayerTransformGesture({
 		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
 		box: { halfWidth: 0, halfHeight: 0 },
 	});
+	// How many of pan, pinch, and rotate are running; the last to end commits.
 	const activeCount = useSharedValue(0);
 	const moved = useSharedValue(false);
 	const resizedBox = useSharedValue(false);

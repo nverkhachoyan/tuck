@@ -25,8 +25,8 @@ export function usePathsBuilt(): SkPath[] {
 	return built;
 }
 
-// On web CanvasKit never finalizes SkPath objects, so free every `noted` path
-// that is no longer current (reactions miss the first and last path otherwise).
+// CanvasKit never frees an SkPath on web. Every path is `noted` as it's built, since
+// a reaction never sees the first, or one replaced between two of its runs.
 export function useFreeReplaced(
 	built: SkPath[],
 	path: DerivedValue<SkPath>,
