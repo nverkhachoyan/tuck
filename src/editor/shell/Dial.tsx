@@ -122,8 +122,6 @@ export function Dial({
 	const ruler = useAnimatedStyle(() => ({
 		transform: [{ translateX: width / 2 - (value.value / step) * pxPerStep }],
 	}));
-	// From 0 to the value, under the ticks, so how far it's moved reads at a
-	// glance.
 	const fill = useAnimatedStyle(() => {
 		const offset = (value.value / step) * pxPerStep;
 		return {
@@ -132,8 +130,6 @@ export function Dial({
 		};
 	});
 
-	// Accessibility actions and web arrow keys originate on the JS thread;
-	// run the same worklet callbacks as a gesture on the UI thread.
 	const setFromControl = useCallback(
 		(target: number) => {
 			const next = Math.min(max, Math.max(-max, target));
@@ -189,12 +185,10 @@ export function Dial({
 					focusable
 					accessibilityRole="adjustable"
 					accessibilityLabel={label}
-					accessibilityValue={{
-						min: -maxSteps,
-						max: maxSteps,
-						now: steps,
-						text: valueText(steps),
-					}}
+					aria-valuemin={-maxSteps}
+					aria-valuemax={maxSteps}
+					aria-valuenow={steps}
+					aria-valuetext={valueText(steps)}
 					accessibilityActions={[
 						{ name: "increment", label: increaseLabel },
 						{ name: "decrement", label: decreaseLabel },
