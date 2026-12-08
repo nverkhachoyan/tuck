@@ -1,9 +1,4 @@
-/**
- * Wraps performance.mark and performance.measure when __DEV__ is set and
- * the methods exist, and safely no-ops otherwise. Missing methods on Hermes
- * or restricted runtimes never throw.
- */
-
+// No-ops outside dev or when User Timing methods are missing (e.g. Hermes).
 function isDevEnabled(): boolean {
 	return typeof __DEV__ !== "undefined"
 		? Boolean(__DEV__)
@@ -14,10 +9,6 @@ let nextSpanId = 0;
 
 const noop = () => {};
 
-/**
- * Starts a performance span with the given name.
- * Returns a completion function that records the end mark and measure.
- */
 export function startPerfSpan(name: string): () => void {
 	if (!isDevEnabled()) return noop;
 	const perf = typeof performance !== "undefined" ? performance : undefined;
@@ -47,14 +38,11 @@ export function startPerfSpan(name: string): () => void {
 				perf.clearMarks(endMark);
 			}
 		} catch {
-			// Safely ignore missing or failing User Timing methods in Hermes
+			// Ignore missing or failing User Timing methods in Hermes.
 		}
 	};
 }
 
-/**
- * Measures the execution of a synchronous or asynchronous function as a named span.
- */
 export function measurePerfSpan<T>(
 	name: string,
 	fn: () => Promise<T>,
@@ -78,5 +66,3 @@ export function measurePerfSpan<T>(
 		throw error;
 	}
 }
-
-export { measurePerfSpan as measureSpan, startPerfSpan as startSpan };

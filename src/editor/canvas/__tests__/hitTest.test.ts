@@ -15,40 +15,8 @@ import {
 	layersInRect,
 	regionAt,
 } from "../hitTest.ts";
+import { at, target } from "./testTargets.ts";
 
-const at = (x: number, y: number): Transform => ({
-	x,
-	y,
-	scaleX: 1,
-	scaleY: 1,
-	rotation: 0,
-});
-
-// A 100×100 box centered on (x, y).
-function target(
-	id: string,
-	x: number,
-	y: number,
-	options: {
-		locked?: boolean;
-		strokes?: DrawingLayer["strokes"] | RedactionStrokes["strokes"];
-	} = {},
-): LayerTarget {
-	const box = { halfWidth: 50, halfHeight: 50 };
-	return {
-		id,
-		transform: at(x, y),
-		box,
-		hitBox: options.locked ? null : box,
-		hitPadding: 0,
-		strokes: options.strokes ? { value: options.strokes } : null,
-		clipped: false,
-		resizeMode: "none",
-		anchored: false,
-	};
-}
-
-// A horizontal line across the middle of a 100×100 drawing.
 const line: DrawingLayer = {
 	id: "drawing",
 	type: "drawing",

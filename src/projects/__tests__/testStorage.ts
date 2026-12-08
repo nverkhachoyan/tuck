@@ -20,7 +20,7 @@ export type Write = (
 	files: Map<string, string>,
 ) => Promise<void>;
 
-export function createProjectLifecycle(
+function createProjectLifecycle(
 	storage: ProjectStorage,
 	makePreview?: MakePreview,
 ) {
@@ -38,17 +38,12 @@ export function createHarness(
 	write: Write = async (id, json, files) => {
 		files.set(id, json);
 	},
-	// When a read should see something other than the saved file, such as a
-	// file another tab is in the middle of replacing.
 	read?: (id: string, files: Map<string, string>) => Promise<string | null>,
 	makePreview?: MakePreview,
 ) {
 	const files = new Map<string, string>();
-	// Each project's image files; a project with none has no entry.
 	const images = new Map<string, Set<string>>();
-	// Each project's image files that have a preview, likewise.
 	const previews = new Map<string, Set<string>>();
-	// Every URL handed out, and every one released.
 	const issued: string[] = [];
 	const released: string[] = [];
 	const issue = (url: string) => {
@@ -61,7 +56,6 @@ export function createHarness(
 		kept.get(id)?.delete(file);
 		if (kept.get(id)?.size === 0) kept.delete(id);
 	};
-	// Projects another tab holds open, which can't be claimed here.
 	const openElsewhere = new Set<string>();
 	let copyImage: ProjectStorage["copyImage"] = async (fromId, file, toId) => {
 		if (!images.get(fromId)?.has(file)) throw new Error("Missing image");
@@ -127,8 +121,7 @@ export function createHarness(
 	};
 	return {
 		projects: createProjectLifecycle(storage, makePreview),
-		// A new session over the same storage, as after a reload or the app
-		// being killed: whatever was open was never closed.
+		// Simulates a reload/crash: whatever was open is never closed.
 		restart() {
 			this.projects = createProjectLifecycle(storage, makePreview);
 		},
@@ -189,7 +182,6 @@ export function savedProject(
 	return saved;
 }
 
-// A project with one saved edit, closed.
 export async function createSavedProject(
 	harness: ReturnType<typeof createHarness>,
 ) {

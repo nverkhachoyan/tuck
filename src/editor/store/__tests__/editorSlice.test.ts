@@ -1,12 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { devtools } from "zustand/middleware";
-import { createStore } from "zustand/vanilla";
-import {
-	createBlankDocument,
-	createDocumentFromImage,
-} from "../../document/document.ts";
+import { createBlankDocument } from "../../document/document.ts";
 import { documentFraming } from "../../document/framing.ts";
 import type { DrawingLayer, Stroke } from "../../layers/drawing/drawing.ts";
 import { neutralAdjustments } from "../../layers/image/adjustments.ts";
@@ -14,10 +9,7 @@ import type { ImageLayer } from "../../layers/image/image.ts";
 import type { RedactionLayer } from "../../layers/redaction/redaction.ts";
 import type { ShapeLayer } from "../../layers/shape/shape.ts";
 import type { MaskStroke } from "../../layers/strokes.ts";
-import type { TextLayer } from "../../layers/text/text.ts";
 import {
-	createEditorSlice,
-	type EditorSlice,
 	selectSelectedLayer,
 	selectSelectedLayerId,
 	selectSelectedLayers,
@@ -25,35 +17,15 @@ import {
 	selectSelectedShape,
 	selectSelectedTextLayer,
 } from "../editorSlice.ts";
-
-const photo = () =>
-	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);
-
-function createTestStore() {
-	return createStore<EditorSlice>()(
-		devtools((...args) => ({ ...createEditorSlice(...args) }), {
-			enabled: false,
-		}),
-	);
-}
-
-function storeWithText() {
-	const store = createTestStore();
-	const actions = store.getState().actions;
-	actions.openDocument(photo(), "project-1");
-	actions.addTextLayer("TOP TEXT");
-	const text = store.getState().document?.layers.at(-1) as TextLayer;
-	return { store, text };
-}
+import {
+	createTestStore,
+	photo,
+	storeWithText,
+	textLayers,
+} from "./testStore.ts";
 
 const firstImage = (store: ReturnType<typeof createTestStore>) =>
 	store.getState().document?.layers[0] as ImageLayer;
-
-function textLayers(store: ReturnType<typeof createTestStore>) {
-	return (store.getState().document?.layers ?? []).filter(
-		(layer): layer is TextLayer => layer.type === "text",
-	);
-}
 
 describe("editorSlice", () => {
 	test("opening a document replaces the previous one and clears selection", () => {
