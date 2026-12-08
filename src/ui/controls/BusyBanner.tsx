@@ -17,10 +17,10 @@ import { Announcement } from "../overlays/Announcement";
 import { colors, floatingShadow, radii, space, typography } from "../theme";
 
 const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };
-// Delay before revealing the optional reassurance `detail` note on long operations.
+// How long work runs before `detail` shows, to say it isn't stuck.
 const SLOW_MS = 1800;
 
-// Non-interactive status banner in the bottom toast slot; `delayMs` avoids flashing on fast operations.
+// `delayMs` waits before showing or announcing it, so quick work doesn't flash.
 export function BusyBanner({
 	message,
 	detail,

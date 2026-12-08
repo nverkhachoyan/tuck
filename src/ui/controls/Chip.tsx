@@ -11,7 +11,8 @@ import { chosenOnWeb, interaction } from "../interaction";
 import { colors, radii, webTransition } from "../theme";
 import { Highlight } from "./Highlight";
 
-// `style` sizes the touch target and `frameStyle` styles the inner chip; callers switch child ink to `colors.onHighlight` when selected.
+// `style` is the touch target and `frameStyle` the chip inside it. Callers draw
+// their content in `colors.onHighlight` while it's selected.
 export function Chip({
 	selected,
 	onPress,

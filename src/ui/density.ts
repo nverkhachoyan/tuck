@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 
-// Read once at load for fine-pointer web viewports so styles size for a mouse; iPads report a coarse pointer and keep touch sizes.
+// Sizes controls for a mouse, read once at load so styles can use it. An iPad
+// reports a coarse pointer even with a trackpad.
 export const compactControls =
 	Platform.OS === "web" &&
 	typeof matchMedia === "function" &&

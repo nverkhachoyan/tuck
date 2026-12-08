@@ -61,7 +61,7 @@ export function Toast({
 }
 
 const styles = StyleSheet.create({
-	// Kept on a plain View because Reanimated drops `pointerEvents: "box-none"` on web.
+	// A plain View, since on web Reanimated drops `pointerEvents: "box-none"`.
 	area: {
 		position: "absolute",
 		alignItems: "center",

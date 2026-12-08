@@ -43,7 +43,8 @@ const STEP_ACTIONS = [{ name: "increment" }, { name: "decrement" }] as const;
 // Distance in pixels from the thumb's center that grabs it instead of jumping.
 const THUMB_GRAB = THUMB / 2 + 8;
 
-// A touch on the thumb drags it relative to its current value, while a touch elsewhere on the track jumps straight there.
+// A touch on the thumb drags it from where it is, so a tap leaves the value
+// alone; a touch elsewhere on the track jumps there.
 export function ColorSliderBar({
 	value,
 	thumbColor,

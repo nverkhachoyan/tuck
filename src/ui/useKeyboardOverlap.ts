@@ -6,7 +6,8 @@ import {
 	type ViewInstance,
 } from "react-native";
 
-// Pixels of `ref` covered by the software keyboard while `enabled`; returns 0 when the window already resized, on web, or with a hardware keyboard.
+// Measures the overlap rather than the keyboard's height, so it's 0 where the
+// system already resized the window, and always on web.
 export function useKeyboardOverlap(
 	ref: RefObject<ViewInstance | null>,
 	enabled: boolean,

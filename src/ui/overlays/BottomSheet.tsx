@@ -23,12 +23,13 @@ const DECELERATE = Easing.bezier(0.2, 0, 0, 1);
 const ACCELERATE = Easing.bezier(0.3, 0, 1, 1);
 const SHEET_IN = SlideInDown.duration(280).easing(DECELERATE);
 const SHEET_OUT = SlideOutDown.duration(200).easing(ACCELERATE);
-// Momentum lookahead (seconds) used to decide whether a released swipe closes the sheet.
+// How long, in seconds, a released drag is carried on at its speed to see whether
+// it closes the sheet.
 const SWIPE_MOMENTUM = 0.15;
 const SWIPE_SETTLE = { duration: 200, easing: DECELERATE };
 
-// Keep `onClose` stable so the swipe gesture isn't rebuilt on every render.
-// The dragged view sits inside the enter/exit wrapper so the two transforms don't fight.
+// `onClose` should be stable, or each render rebuilds the swipe. The card drags
+// inside the view that slides in and out, so they don't fight over a transform.
 export function BottomSheet({
 	title,
 	closeLabel,

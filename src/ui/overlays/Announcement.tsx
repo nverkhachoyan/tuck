@@ -7,7 +7,8 @@ import {
 	View,
 } from "react-native";
 
-// React Native Web's `announceForAccessibility` is a no-op, so web renders a visually hidden polite live region instead.
+// React Native Web's `announceForAccessibility` is a no-op, so web renders a
+// visually hidden polite live region instead.
 export function Announcement({ message }: { message: string | null }) {
 	useEffect(() => {
 		if (Platform.OS !== "web" && message) {

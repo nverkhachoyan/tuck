@@ -19,7 +19,8 @@ import { colors, floatingShadow, radii, space, typography } from "../theme";
 import type { TooltipAnchorProps, TooltipSide } from "./Tooltip";
 
 const SHOW_DELAY_MS = 500;
-// Grace window after a tooltip hides during which the next tooltip opens immediately.
+// For this long after one hides, the next shows at once, so running along a
+// toolbar doesn't wait at each button.
 const WARM_MS = 400;
 const GAP = 8;
 const MARGIN = 8;
@@ -30,7 +31,7 @@ const isMac =
 	typeof navigator !== "undefined" &&
 	/Mac|iPhone|iPad/.test(navigator.userAgent);
 
-// Portals to document.body so scroll views and transformed parents don't clip the tooltip.
+// Portaled to the body, so a scroll view or transformed parent can't clip it.
 export function useTooltip(
 	text: string,
 	shortcut?: string,
@@ -157,7 +158,8 @@ const MAC_KEYS: Record<string, string> = {
 };
 const OTHER_KEYS: Record<string, string> = { Delete: "Del", Escape: "Esc" };
 
-// Formats shortcuts like "mod+shift+Z" as "⇧⌘Z" on Apple platforms and "Ctrl+Shift+Z" elsewhere.
+// Formats shortcuts like "mod+shift+Z" as "⇧⌘Z" on Apple platforms and
+// "Ctrl+Shift+Z" elsewhere.
 export function formatShortcut(shortcut: string) {
 	const parts = shortcut.split("+");
 	const key = parts[parts.length - 1];

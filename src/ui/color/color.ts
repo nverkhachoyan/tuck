@@ -23,7 +23,8 @@ export function isHexColor(value: unknown): value is string {
 	return typeof value === "string" && HEX.test(value);
 }
 
-// Alpha-weighted average of unpremultiplied 8-bit RGBA pixels, or null when every pixel is transparent.
+// Averages unpremultiplied 8-bit RGBA pixels, each counting as much as it's
+// opaque. Null when they're all transparent.
 export function averageColor(pixels: ArrayLike<number>): string | null {
 	const sum: Rgb = [0, 0, 0];
 	let weight = 0;
@@ -38,7 +39,8 @@ export function averageColor(pixels: ArrayLike<number>): string | null {
 	return toHex(sum.map((channel) => channel / weight) as Rgb);
 }
 
-// Linearly blends two `#RRGGBB` colors by `amount` (0..1); returns `from` unchanged if either color is invalid.
+// `amount` of the way from `from` to `to`, or `from` as it is when either isn't
+// `#RRGGBB`.
 export function mixColors(from: string, to: string, amount: number): string {
 	const start = parseHex(from);
 	const end = parseHex(to);
@@ -54,7 +56,7 @@ function linear(channel: number): number {
 	return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
-// WCAG contrast ratio (1..21) between two `#RRGGBB` colors, or 1 if either is invalid.
+// WCAG's contrast ratio, from 1 to 21, or 1 when either isn't `#RRGGBB`.
 export function contrastRatio(a: string, b: string): number {
 	const first = parseHex(a);
 	const second = parseHex(b);

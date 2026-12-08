@@ -10,7 +10,7 @@ export type TooltipAnchorProps = {
 	onPressIn?: () => void;
 };
 
-// No-op on native (touch screens have no hover); web implementation is in `Tooltip.web.tsx`.
+// Touch screens have no hover, so only `Tooltip.web.tsx` does anything.
 export function useTooltip(
 	_text: string,
 	_shortcut?: string,

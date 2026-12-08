@@ -31,7 +31,7 @@ const FOCUSABLE = [
 	'[role="switch"]',
 ].join(", ");
 
-// Portals to document.body outside transformed ancestors and intercepts Escape in capture phase before editor shortcuts run.
+// Portaled to the body, as a transformed ancestor would move a fixed position.
 export function Popover({
 	anchor,
 	open,
@@ -141,7 +141,7 @@ function PopoverFrame({
 		const items = focusableIn(card);
 		(items[0] ?? card).focus();
 
-		// Capture phase runs before window-level editor shortcuts so Escape closes the popover alone.
+		// In the capture phase, so a window shortcut doesn't see the Escape too.
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
 				event.preventDefault();
@@ -171,7 +171,8 @@ function PopoverFrame({
 		};
 	}, [anchor]);
 
-	// Attached to document.body (after React's delegate) so keys handled inside the dialog don't bubble to window shortcuts.
+	// Keeps other keys from window shortcuts. On the body, after React's own
+	// listener there, which stopping them on the layer would cut off.
 	useEffect(() => {
 		const layer = layerRef.current as unknown as HTMLElement | null;
 		if (!layer) return;

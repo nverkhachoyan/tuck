@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { colors, radii, space, typography } from "../theme";
 
-// Full-screen drop indicator with `pointerEvents: "none"` so the drop still reaches the page.
+// Pointer events pass through, so the drop reaches the page.
 export function DropOverlay({ label }: { label: string }) {
 	return (
 		<Animated.View

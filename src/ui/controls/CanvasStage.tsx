@@ -11,7 +11,7 @@ import { colors } from "../theme";
 const FRAMED_MIN_WIDTH = 600;
 const FRAME = 8;
 
-// Canvas well shared by the editor and crop tool; adds outer margins on wide screens unless `frameless`.
+// The editor and Crop share it, so the canvas keeps its place between them.
 export function CanvasStage({
 	ref,
 	toBottom = false,

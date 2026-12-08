@@ -13,7 +13,7 @@ const ICON_SIZE = 22;
 const HALO = 36;
 const HALO_INSET = (HALO - ICON_SIZE) / 2;
 
-// Borderless icon button whose hover/press halo overhangs via negative margin so layout size stays `ICON_SIZE`.
+// Its halo overhangs by a negative margin, so it lays out at the icon's own size.
 export function IconButton({
 	icon,
 	label,

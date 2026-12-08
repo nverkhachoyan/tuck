@@ -10,7 +10,7 @@ export type PopoverRect = {
 
 export type PopoverPlacement = "below" | "above" | "beside";
 
-// Places a card beside, below, or above `anchor`, flipping on overflow and clamping to viewport margins.
+// `below` and `above` flip where they don't fit, and `beside` slides up.
 export function placePopover(
 	anchor: PopoverRect,
 	card: { width: number; height: number },

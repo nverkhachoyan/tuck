@@ -15,7 +15,8 @@ import { CheckerFill } from "./CheckerFill";
 const CHIP = compactControls ? 36 : 44;
 const CHIP_SWATCH = 20;
 
-// Swatch button that opens its choices in a popover; `value: null` renders a slash ("none") or checkerboard ("transparent").
+// A null `value` draws as a slash when `empty` is "none", or as the checkerboard
+// when it's "transparent".
 export function SwatchChip({
 	label,
 	title,

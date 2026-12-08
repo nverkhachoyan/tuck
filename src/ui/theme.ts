@@ -18,8 +18,8 @@ function parseThemeSetting(saved: unknown): ThemeSetting {
 
 export const themeSetting = parseThemeSetting(readPreference(THEME_PREFERENCE));
 
-// Picked once at launch since styles read `colors` at creation, so changing the setting reloads the app.
-// Native controls (keyboard, alerts, status bar) are pinned to the same scheme so they match.
+// Picked at launch, as styles read `colors` once: changing the setting reloads the
+// app. The keyboard, alerts, and status bar are pinned to the same scheme.
 export const colorScheme: "light" | "dark" =
 	themeSetting !== "system"
 		? themeSetting
@@ -57,12 +57,12 @@ const day = {
 	// Drop target and confirmation tint.
 	highlightSoft: "rgba(255, 228, 51, 0.28)",
 	highlightBorder: "#E8C800",
-	// Selected layers and overlays drawn over the photo (snap guides, detection regions).
+	// The selected layer, and anything else drawn over the photo.
 	selection: "#2F6BFF",
 	selectionSoft: "rgba(47, 107, 255, 0.16)",
 	selectionBorder: "rgba(47, 107, 255, 0.55)",
 	onSelection: "#FFFFFF",
-	// Ring around a chosen color (`RingChoice`); other choices use `ui/controls/Highlight.tsx`.
+	// A chosen color's ring (`RingChoice`). Other choices are highlighted.
 	chosen: "#000000",
 	// Hairline border around swatches so white and black both stay visible.
 	swatchRing: "rgba(0, 0, 0, 0.2)",
@@ -152,7 +152,8 @@ export const restingShadow =
 		? "0 8px 24px rgba(0, 0, 0, 0.35)"
 		: "0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.06)";
 
-// Display headings match `TEXT_FONTS.classic`; controls keep the system font.
+// The name `TEXT_FONTS.classic` is registered under. The system font stands in
+// until it loads.
 export const fonts = {
 	display: "Anton",
 };
@@ -163,7 +164,8 @@ export const HEADER_HEIGHT = compactControls ? 48 : 56;
 // Transparency checkerboard cell size in screen pixels.
 export const CHECKER_CELL = 8;
 
-// Eases hover and press changes on web; React Native's style types omit CSS transition properties.
+// Starts at full speed, so a hover shows on its first frame. React Native's style
+// types leave out CSS transitions.
 export const webTransition =
 	Platform.OS === "web"
 		? ({

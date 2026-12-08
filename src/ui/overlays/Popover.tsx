@@ -76,7 +76,7 @@ export function Popover({
 	);
 }
 
-// Android's Modal has no `onDismiss`, so fire it when `open` transitions to false.
+// Android's Modal has no `onDismiss`, so it's called as `open` turns false.
 function useDismissElsewhere(open: boolean, onDismiss?: () => void) {
 	const wasOpen = useRef(open);
 	useEffect(() => {
@@ -149,7 +149,7 @@ function PopoverFrame({
 
 	return (
 		<View style={styles.frame}>
-			{/* Sibling behind the card rather than a wrapper so presses inside the card don't dismiss it. */}
+			{/* Behind the card, not around it, so a press on the card doesn't close it. */}
 			<Pressable
 				style={StyleSheet.absoluteFill}
 				onPress={onClose}

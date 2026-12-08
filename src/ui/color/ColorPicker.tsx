@@ -96,7 +96,8 @@ export function ColorPicker({
 
 const RED: Hsv = { hue: 0, saturation: 1, value: 1 };
 
-// Keeps HSV state in step with `value` while preserving the last hue across grays; `latest` lets gesture callbacks read the newest color between renders.
+// Follows `value`, keeping the last hue through grays, which have none. `latest`
+// is for gesture callbacks that run between renders.
 export function useHsvColor(
 	value: string,
 	onChange: ((color: string) => void) | undefined,
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
 		...StyleSheet.absoluteFill,
 		borderRadius: radii.small,
 	},
-	// Fade to the same color at zero alpha so the gradient never passes through gray.
+	// Each fades to its own color at zero alpha, so neither passes through gray.
 	whiteAcross: gradientBackground(
 		"linear-gradient(to right, #FFFFFF, rgba(255, 255, 255, 0))",
 	),

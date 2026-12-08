@@ -1,14 +1,16 @@
 import { Platform, type ViewStyle } from "react-native";
 import { toneGradientCss } from "./hsv";
 
-// Uses CSS `backgroundImage` on web (omitted by RN's style types) and `experimental_backgroundImage` on native.
+// React Native's experimental background image on native, and CSS's own on web,
+// which its style types leave out.
 export function gradientBackground(gradient: string): ViewStyle {
 	return Platform.OS === "web"
 		? ({ backgroundImage: gradient } as unknown as ViewStyle)
 		: { experimental_backgroundImage: gradient };
 }
 
-// Fades from the same `#RRGGBB` color at `from` alpha instead of `transparent`, which interpolates through gray.
+// Fades from `hex` at `from` alpha rather than from `transparent`, which passes
+// through gray.
 export function fadeTo(direction: string, hex: string, from = 0): ViewStyle {
 	const [r, g, b] = [1, 3, 5].map((at) =>
 		Number.parseInt(hex.slice(at, at + 2), 16),

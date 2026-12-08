@@ -35,7 +35,8 @@ export function hsvToHex({ hue, saturation, value }: Hsv): string {
 	return toHex([(r + m) * 255, (g + m) * 255, (b + m) * 255]);
 }
 
-// Grays have no hue, so they keep `fallbackHue` to preserve the user's chosen hue while dragging through white or black.
+// A gray has no hue, so it takes `fallbackHue`: dragging through white or black
+// keeps the hue that was chosen.
 export function hexToHsv(hex: string, fallbackHue = 0): Hsv | null {
 	const rgb = parseHex(hex);
 	if (!rgb) return null;
@@ -60,7 +61,8 @@ export function toneToHsv(hue: number, tone: number): Hsv {
 	return { hue, saturation: 1, value: 1 - (t - 0.5) * 2 };
 }
 
-// Uses inverse HSL lightness (1 - L) so grays and saturated hues both round-trip with `toneToHsv`.
+// Uses inverse HSL lightness (1 - L) so grays and saturated hues both round-trip
+// with `toneToHsv`.
 export function hsvToTone({ saturation, value }: Hsv): number {
 	const tone = 1 - value * (1 - saturation / 2);
 	return Math.min(1, Math.max(0, tone));

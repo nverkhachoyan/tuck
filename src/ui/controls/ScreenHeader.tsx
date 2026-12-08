@@ -14,7 +14,8 @@ import {
 
 const BACK_SIZE = compactControls ? 36 : 44;
 
-// Top bar with optional Back (`backColumn` centers it over a leading rail), centered title/subtitle or `bar` slot, and trailing `action`.
+// `bar` takes the title's place and fills the room beside Back. `backColumn` is
+// the width of a rail at the left to center Back over.
 export function ScreenHeader({
 	title,
 	subtitle,
@@ -133,7 +134,7 @@ const styles = StyleSheet.create({
 		...typography.caption,
 		color: colors.textSecondary,
 	},
-	// Pulled left so the chevron aligns with the screen padding rather than its hit box.
+	// Pulled left so the chevron, not its target, lines up with the edge.
 	back: {
 		width: BACK_SIZE,
 		height: BACK_SIZE,

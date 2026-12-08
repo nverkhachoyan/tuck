@@ -7,7 +7,8 @@ import { Highlight } from "./Highlight";
 export const RING_TARGET = 44;
 const RING = 36;
 
-// Round choice control ringed when selected (or highlighted via `variant="highlight"`, passing ink color to render-prop `children`).
+// Colors are ringed when chosen, and icons take the `highlight` variant, with
+// `children` a function of the color to draw the icon in.
 export function RingChoice({
 	label,
 	selected,

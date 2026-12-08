@@ -7,7 +7,7 @@ type CheckerFillProps = {
 	cell: number;
 };
 
-// Native checkerboard grid clipped by its parent; web uses a single CSS gradient in `CheckerFill.web.tsx`.
+// Fills its parent, which should clip it.
 export function CheckerFill({ width, height, cell }: CheckerFillProps) {
 	const rows = Math.ceil(height / cell);
 	const columns = Math.ceil(width / cell);

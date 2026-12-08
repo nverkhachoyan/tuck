@@ -12,7 +12,7 @@ import {
 import { Button } from "../controls/Button";
 import { colors, radii, space, typography } from "../theme";
 
-// React Native Web's `Alert.alert` is a no-op, so mount a modal dialog in its own React root.
+// React Native Web's `Alert.alert` does nothing, so this mounts its own dialog.
 export function showAlert(
 	title: string,
 	message?: string,
@@ -70,7 +70,7 @@ function AlertDialog({
 		...buttons.filter((button) => button.style === "cancel"),
 		...buttons.filter((button) => button.style !== "cancel"),
 	];
-	// Focus Cancel when the primary action is destructive so Enter alone can't trigger it.
+	// Focus starts on Cancel when the action destroys something, so Return can't.
 	const action = ordered.find((button) => button.style !== "cancel");
 	const focusIndex =
 		action && action.style !== "destructive" ? ordered.indexOf(action) : 0;
@@ -110,7 +110,8 @@ function AlertDialog({
 
 	return (
 		<View style={[styles.scrim, fixed]}>
-			{/* Sibling behind the card so clicks inside don't dismiss and the click doesn't fall through to the page. */}
+			{/* Behind the card, so a click on it doesn't close it. Closing on the click,
+			    not the press, leaves no click to land on the page. */}
 			<Pressable
 				style={StyleSheet.absoluteFill}
 				focusable={false}

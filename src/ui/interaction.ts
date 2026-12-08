@@ -5,7 +5,7 @@ type InteractionState = {
 	hovered: boolean;
 };
 
-// Reads the `hovered` flag React Native Web adds at runtime but React Native's types omit.
+// React Native Web reports `hovered`, which React Native's types leave out.
 export function interaction(
 	state: PressableStateCallbackType,
 ): InteractionState {
@@ -15,13 +15,14 @@ export function interaction(
 	return { pressed: state.pressed, hovered };
 }
 
-// Removes React Native Web's 50ms press-in delay so pressed feedback is immediate like native.
+// React Native Web holds a press back 50ms in case it turns into a scroll; this
+// shows it at once, as native does.
 export const pressAtOnce = (
 	Platform.OS === "web" ? { delayPressIn: 0 } : {}
 ) as object;
 
-// React Native Web drops `accessibilityState.selected` and `aria-selected` is invalid on buttons,
-// so choice buttons expose `aria-pressed` on web instead. Pass `undefined` when not a choice.
+// React Native Web ignores `accessibilityState.selected`, and a button can't take
+// `aria-selected`. `undefined` is for a button that isn't a choice.
 export function chosenOnWeb(chosen: boolean | undefined) {
 	return (
 		Platform.OS === "web" && chosen !== undefined

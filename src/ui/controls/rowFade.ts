@@ -27,7 +27,8 @@ export function rowEdges(
 	return edges;
 }
 
-// Drops wrapper boxes that only enclose smaller options (e.g. a segmented control) so the fade snaps to leaf options.
+// Drops boxes that only hold smaller options, as a segmented control's does, so
+// the fade stops at the options inside.
 export function leafEdges(edges: Edges[]): Edges[] {
 	return edges.filter((edge) => {
 		const width = edge.right - edge.left;
@@ -42,7 +43,8 @@ export function leafEdges(edges: Edges[]): Edges[] {
 	});
 }
 
-// Left edge of the first option overflowing `visibleRight`, or null when the row already ends between options.
+// The left edge of the first option past `visibleRight`, or null when the row
+// already ends between options.
 export function fadeCut(edges: readonly Edges[], visibleRight: number) {
 	let cut: number | null = null;
 	for (const edge of edges) {
@@ -53,7 +55,8 @@ export function fadeCut(edges: readonly Edges[], visibleRight: number) {
 	return cut;
 }
 
-// Right edge of the last option clipped on the left by `offset`, or null when the row starts between options.
+// The right edge of the last option cut off at `offset`, or null when the row
+// already starts between options.
 export function fadeCutLeft(edges: readonly Edges[], offset: number) {
 	let cut: number | null = null;
 	for (const edge of edges) {

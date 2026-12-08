@@ -11,11 +11,12 @@ import { colors } from "../theme";
 
 const TILT = "-2deg";
 const SWIPE = { duration: 120, easing: Easing.out(Easing.cubic) };
-// Starts partially filled so `colors.onHighlight` text stays legible before Reanimated begins the swipe on web.
+// How far across the swipe starts, so the ink over it is legible before
+// Reanimated begins, a frame or two late on web.
 const SWIPE_START = 0.6;
 
-// Render as the chosen control's first child behind content colored with `colors.onHighlight` (or pass `under` for a tab underline).
-// Driven by a shared value instead of a Reanimated entering animation, which misplaces views inside animating parents like `BottomSheet` on web.
+// Must be the control's first child, under content in `colors.onHighlight`. On web,
+// an entering animation would land misplaced inside a sheet that's animating in.
 export function Highlight({
 	under = false,
 	style,
@@ -28,7 +29,8 @@ export function Highlight({
 	useEffect(() => {
 		progress.value = withTiming(1, SWIPE);
 	}, [progress]);
-	// Clamp to 0 because web's first frame can be stamped before the swipe starts, turning easing negative.
+	// On web the first frame can be stamped before the swipe started, which the
+	// easing turns into a step backward.
 	const swiped = useAnimatedStyle(() => ({
 		transform: [
 			{ rotate: TILT },

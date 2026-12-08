@@ -5,7 +5,8 @@ import { colors, radii, typography, webTransition } from "../theme";
 
 type TextButtonTone = "default" | "strong" | "danger";
 
-// Hover/press background overhangs via negative margin so the button lays out at the label's own size.
+// The highlight's reach past the label, taken back by a negative margin so the
+// button lays out at the label's own size.
 const PAD_X = 10;
 const PAD_Y = 6;
 
