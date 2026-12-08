@@ -11,7 +11,7 @@ import {
 	sameStyle,
 } from "../../layers/drawing/marks";
 import { useStore } from "../../store";
-import { selectSelectedLayerId } from "../../store/editorSlice";
+import { selectSelectedLayerId } from "../../store/selectors";
 import type { ToolEnv } from "../defineTool";
 import {
 	markPatch,

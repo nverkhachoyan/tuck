@@ -6,7 +6,7 @@ import { isCutOut } from "../../layers/image/mask";
 import { SAVED_STICKER_MAX_SIDE } from "../../savedStickers/savedStickers";
 import { cutOutSticker } from "../../savedStickers/saveSticker";
 import { useStore } from "../../store";
-import { selectSelectedLayer } from "../../store/editorSlice";
+import { selectSelectedLayer } from "../../store/selectors";
 import type { useSavedStickers } from "./useSavedStickers";
 
 /**

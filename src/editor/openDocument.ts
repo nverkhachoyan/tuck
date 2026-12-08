@@ -1,12 +1,9 @@
 import type { EditorDocument } from "./document/document";
 import { useStore } from "./store";
-import { type EditorState, selectAppDocument } from "./store/editorSlice";
+import type { EditorState } from "./store/editorSlice";
+import { selectAppDocument } from "./store/selectors";
 
-/**
- * What the app sees of the editor: the document open in it, or
- * null, and the key the app opened it with. While a tool only previews its
- * changes (Cut's selection), the document is the one from before it opened.
- */
+// While a tool only previews, document is where the session started.
 export type OpenDocument = Pick<EditorState, "document" | "key">;
 
 const openDocumentOf = (state: EditorState): OpenDocument => ({

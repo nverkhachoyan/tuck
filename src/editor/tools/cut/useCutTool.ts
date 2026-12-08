@@ -24,7 +24,7 @@ import {
 import { cutOutSticker, saveSticker } from "../../savedStickers/saveSticker";
 import { useRedactLook } from "../../shell/useRedactLook";
 import { useStore } from "../../store";
-import { selectSelectedLayer } from "../../store/editorSlice";
+import { selectSelectedLayer } from "../../store/selectors";
 import type { ToolBusy, ToolEnv } from "../defineTool";
 import { removedMask } from "./cutMask";
 import {

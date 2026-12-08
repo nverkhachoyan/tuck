@@ -4,14 +4,13 @@ import { describe, test } from "node:test";
 import { createBlankDocument } from "../../document/document.ts";
 import type { DrawingLayer, Stroke } from "../../layers/drawing/drawing.ts";
 import { neutralAdjustments } from "../../layers/image/adjustments.ts";
+import { MAX_HISTORY, stepsByMark } from "../history.ts";
 import {
-	MAX_HISTORY,
 	selectAppDocument,
 	selectCanRedo,
 	selectCanUndo,
 	selectSelectedLayerId,
-	stepsByMark,
-} from "../editorSlice.ts";
+} from "../selectors.ts";
 import {
 	createTestStore,
 	photo,

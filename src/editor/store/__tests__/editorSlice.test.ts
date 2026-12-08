@@ -16,7 +16,7 @@ import {
 	selectSelectedRedaction,
 	selectSelectedShape,
 	selectSelectedTextLayer,
-} from "../editorSlice.ts";
+} from "../selectors.ts";
 import {
 	createTestStore,
 	photo,

@@ -9,7 +9,7 @@ import {
 } from "../../shell/redactLook";
 import { useRedactLook } from "../../shell/useRedactLook";
 import { useStore } from "../../store";
-import { selectSelectedRedaction } from "../../store/editorSlice";
+import { selectSelectedRedaction } from "../../store/selectors";
 import type { ToolEnv } from "../defineTool";
 import {
 	parseRedactSettings,

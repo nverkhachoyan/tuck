@@ -16,7 +16,7 @@ import {
 } from "../../layers/text/text";
 import { textIndexAt } from "../../layers/text/textLayerLayout";
 import { useStore } from "../../store";
-import { selectSelectedTextLayer } from "../../store/editorSlice";
+import { selectSelectedTextLayer } from "../../store/selectors";
 import type { ToolEnv } from "../defineTool";
 import {
 	parseTextStyle,
