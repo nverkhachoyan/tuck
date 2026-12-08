@@ -55,6 +55,20 @@ describe("planObjectCrop", () => {
 	});
 
 	test("returns null when the padded crop exceeds half the photo's longer side", () => {
+		assert.notEqual(
+			planObjectCrop(
+				{ width: 1000, height: 1000 },
+				{ x: 0.3, y: 0.3, width: 0.4, height: 0.4 },
+			),
+			null,
+		);
+		assert.equal(
+			planObjectCrop(
+				{ width: 1000, height: 1000 },
+				{ x: 0.29, y: 0.29, width: 0.42, height: 0.42 },
+			),
+			null,
+		);
 		assert.equal(
 			planObjectCrop(
 				{ width: 4000, height: 3000 },
@@ -96,6 +110,20 @@ describe("planObjectCrop", () => {
 	});
 
 	test("returns null for degenerate or tiny crops", () => {
+		assert.notEqual(
+			planObjectCrop(
+				{ width: 1000, height: 1000 },
+				{ x: 0.5, y: 0.5, width: 0.014, height: 0.014 },
+			),
+			null,
+		);
+		assert.equal(
+			planObjectCrop(
+				{ width: 1000, height: 1000 },
+				{ x: 0.5, y: 0.5, width: 0.013, height: 0.013 },
+			),
+			null,
+		);
 		assert.equal(
 			planObjectCrop(
 				{ width: 4000, height: 3000 },
