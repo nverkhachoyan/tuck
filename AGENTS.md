@@ -62,21 +62,21 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 - The service worker's caches hold unhashed files in each version, so look in `CURRENT` before other versions (`caches.match` alone returns the oldest). To remove the worker, deploy a `sw.js` that unregisters itself; deleting the file leaves it running.
 - Metro prefers a platform file only over one with the same extension (`.web.ts`, `.ts`, `.web.tsx`, `.tsx` in turn), so `foo.ts` silently beats `foo.web.tsx`: give both the same extension. A `.web` file can import only types from its counterpart, since the path resolves back to itself.
 - React Native defines `window` on native too, without `addEventListener`: guard browser-only code with `Platform.OS === "web"`, not `typeof window`.
-- React Native Web's `Alert.alert` and `AccessibilityInfo.announceForAccessibility` are no-ops: use `showAlert` and `Announcement` from `ui/`.
+- React Native Web's `Alert.alert` and `AccessibilityInfo.announceForAccessibility` are no-ops: use `showAlert` and `Announcement` from `ui/overlays/`.
 - React Native Web ignores `accessibilityState.expanded`, `checked`, and `selected`, and `accessibilityValue`: also set `aria-expanded`, `aria-checked`, or `aria-selected`, and use the `aria-value*` props for a value. It doesn't pass `inert` through either: set it on the element from a ref (on iOS, use `accessibilityViewIsModal`).
 - `Pressable` fires `onPress` from the DOM `click`, which bubbles from any child, including a `TextInput`. Don't wrap an input in a tap-to-dismiss `Pressable`: put an `absoluteFill` `Pressable` behind it as a sibling and give the input `position: "relative"`.
 - `Pressable` passes `hovered` to its `style` and `children` callbacks on web: read it with `interaction()` (`ui/interaction.ts`) and ease it with `webTransition`. For hover over a group, use `onPointerEnter`/`onPointerLeave` on a wrapper and count only `pointerType === "mouse"`.
 - `Link asChild` hands its child a merged `style` array, so a `Pressable`'s style function never runs: style a view inside from the children callback.
 - Reanimated renders an `Animated.View`'s style inline, which drops `pointerEvents: "box-none"`: put `box-none` on a plain `View` around it, keep that mounted, and toggle the animated child.
-- A Reanimated `entering` animation inside a parent that's animating in (a `BottomSheet`) can land misplaced. For a small appear animation, drive a shared value from a mount effect (`ui/Highlight.tsx`).
+- A Reanimated `entering` animation inside a parent that's animating in (a `BottomSheet`) can land misplaced. For a small appear animation, drive a shared value from a mount effect (`ui/controls/Highlight.tsx`).
 - A `BottomSheet` whose content is taller than its slot shrinks and fights its slide-in: size the content to fit in JavaScript.
 - A closing screen opened again before navigation lets go can come back with its state after its effects were cleaned up. Don't trust state a cleanup freed until effects run again (`useRenderedDocument`).
 - On web React focuses an `autoFocus` element while its events are off, so `onFocus` never runs: focus from a mount effect instead. The `TextInput` ref is the DOM `<textarea>` (`setSelectionRange`, not `setSelection`). On iOS, `selectTextOnFocus` ignores `autoFocus`: select in `onFocus` with `ref.setSelection(0, length)`. A selection set from code (`setSelection`) never reaches `onSelectionChange` on iOS: report it yourself (`HiddenTextInput` does).
 - Web-only CSS values (`cursor: "nwse-resize"`) need an `as unknown as ViewStyle` cast, inside a `Platform.OS === "web"` branch. A later style's `undefined` doesn't clear an earlier value: leave the key off.
-- For a gradient behind a view, use `gradientBackground` (`ui/gradient.ts`). Fade to a color at zero alpha, not `transparent`, which passes through gray.
+- For a gradient behind a view, use `gradientBackground` (`ui/color/gradient.ts`). Fade to a color at zero alpha, not `transparent`, which passes through gray.
 - A vertical `ScrollView`'s `onLayout` width includes its scrollbar on web: measure a `View` inside it.
 - React Native Web's `Image` `onLoad` has no `nativeEvent.source`: read sizes with `Image.getSize`.
-- `ui/Popover` stops Escape in the window's capture phase; another window listener still runs and must honor `defaultPrevented`. Its `restoreFocus` runs from the unmount cleanup through a ref, since an effect listing the callback re-runs on each new identity.
+- `ui/overlays/Popover` stops Escape in the window's capture phase; another window listener still runs and must honor `defaultPrevented`. Its `restoreFocus` runs from the unmount cleanup through a ref, since an effect listing the callback re-runs on each new identity.
 - `Children.toArray` doesn't enter a component, and an `onLayout` x is relative to the parent, not the scrolled viewport (both matter in `FadeRow`).
 - React Native Web runs `onLayout` from a `ResizeObserver`, so it fires when a view changes size, not when it only moves. To measure again a view that a sibling pushed along, remount it (a `key`).
 
