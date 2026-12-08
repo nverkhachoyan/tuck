@@ -1,11 +1,17 @@
 import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
-import { type ErrorBoundaryProps, Stack } from "expo-router";
+import {
+	type ErrorBoundaryProps,
+	Stack,
+	usePathname,
+	useRouter,
+} from "expo-router";
 import { useEffect, useState } from "react";
 import { Platform, StatusBar, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { isSkiaLoaded, loadSkia, resetFailedSkia } from "@/platform/skia";
+import { leaveEditor } from "@/screens/editor/EditorOpening";
 import { PageHead } from "@/site/PageHead";
 import { SUPPORT_EMAIL } from "@/site/site";
 import { Button } from "@/ui/controls/Button";
@@ -15,7 +21,7 @@ import { colorScheme, colors, space, typography } from "@/ui/theme";
 const barStyle = colorScheme === "dark" ? "light-content" : "dark-content";
 
 // A screen that fails leaves the Stack, and so the address, in place.
-export const unstable_settings = { screenErrorBoundary: ErrorBoundary };
+export const unstable_settings = { screenErrorBoundary: ScreenErrorBoundary };
 
 export default function Layout() {
 	// Only the editor waits for the text fonts (its route suspends on them),
@@ -44,7 +50,22 @@ export default function Layout() {
 	);
 }
 
-export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+function ScreenErrorBoundary(props: ErrorBoundaryProps) {
+	const router = useRouter();
+	const atHome = usePathname() === "/";
+	return (
+		<ErrorBoundary
+			{...props}
+			onBack={atHome ? undefined : () => leaveEditor(router)}
+		/>
+	);
+}
+
+export function ErrorBoundary({
+	error,
+	retry,
+	onBack,
+}: ErrorBoundaryProps & { onBack?: () => void }) {
 	const [copied, setCopied] = useState(false);
 	const handleRetry = () => {
 		resetFailedSkia();
@@ -69,6 +90,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 			<Text style={styles.failureMessage}>{errorMessage(error)}</Text>
 			<View style={styles.failureActions}>
 				<Button label="Try again" variant="primary" onPress={handleRetry} />
+				{onBack && <Button label="Back" onPress={onBack} />}
 				<Button
 					label={copied ? "Copied" : "Copy details"}
 					icon={copied ? "checkmark" : "copy-outline"}
@@ -151,6 +173,8 @@ const styles = StyleSheet.create({
 	},
 	failureActions: {
 		flexDirection: "row",
+		flexWrap: "wrap",
+		justifyContent: "center",
 		gap: space.xs,
 	},
 	failureHint: {
