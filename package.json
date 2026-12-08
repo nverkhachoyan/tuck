@@ -16,7 +16,8 @@
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.ts\" \"modules/**/*.test.ts\" \"packages/**/*.test.ts\"",
     "postinstall": "node scripts/copy-web-assets.mjs",
     "build:web": "expo export -p web && cp dist/+not-found.html dist/404.html && node scripts/write-service-worker.mjs && node scripts/check-csp.mjs",
-    "deploy": "pnpm build:web && pnpm dlx eas-cli@latest deploy"
+    "deploy": "pnpm build:web && pnpm dlx eas-cli@latest deploy",
+    "release": "node scripts/release.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/anton": "^0.4.2",
@@ -58,7 +59,7 @@
     "tesseract.js": "^7.0.0",
     "zustand": "^5.0.16"
   },
-  "version": "1.0.0",
+  "version": "0.0.0",
   "private": true,
   "devDependencies": {
     "@biomejs/biome": "^2.6.3",
