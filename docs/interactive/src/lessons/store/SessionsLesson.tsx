@@ -1,10 +1,10 @@
 import type { RedactionEffect } from "@src/editor/layers/redaction/redaction.ts";
+import type { EditorSlice } from "@src/editor/store/editorSlice.ts";
 import {
-	type EditorSlice,
 	selectCanRedo,
 	selectCanUndo,
 	selectSelectedRedaction,
-} from "@src/editor/store/editorSlice.ts";
+} from "@src/editor/store/selectors.ts";
 import { useState } from "react";
 import { useStore } from "zustand";
 import { SourceView } from "../../source/SourceView.tsx";
@@ -171,17 +171,17 @@ export function SessionsLesson() {
 	const tabs: { label: string; file: SourceFile; name: string }[] = [
 		{
 			label: "beginToolSession",
-			file: "src/editor/store/editorSlice.ts",
+			file: "src/editor/store/sessionActions.ts",
 			name: "beginToolSession",
 		},
 		{
 			label: "commitToolSession",
-			file: "src/editor/store/editorSlice.ts",
+			file: "src/editor/store/sessionActions.ts",
 			name: "commitToolSession",
 		},
 		{
 			label: "cancelToolSession",
-			file: "src/editor/store/editorSlice.ts",
+			file: "src/editor/store/sessionActions.ts",
 			name: "cancelToolSession",
 		},
 		{
@@ -191,12 +191,12 @@ export function SessionsLesson() {
 		},
 		{
 			label: "selectCanUndo",
-			file: "src/editor/store/editorSlice.ts",
+			file: "src/editor/store/selectors.ts",
 			name: "selectCanUndo",
 		},
 		{
 			label: "selectCanRedo",
-			file: "src/editor/store/editorSlice.ts",
+			file: "src/editor/store/selectors.ts",
 			name: "selectCanRedo",
 		},
 		{
@@ -416,7 +416,8 @@ export function SessionsLesson() {
 			<section className="read-the-code">
 				<h2>Read the code</h2>
 				<p>
-					Sessions in <code>src/editor/store/editorSlice.ts</code>. Every check
+					Sessions in <code>src/editor/store/sessionActions.ts</code> and
+					selectors in <code>src/editor/store/selectors.ts</code>. Every check
 					is an identity check on snapshots, as in the document chapter.
 				</p>
 				<div className="tabs" role="tablist">

@@ -1,7 +1,5 @@
-import type {
-	EditorSlice,
-	EditorSnapshot,
-} from "@src/editor/store/editorSlice.ts";
+import type { EditorSlice } from "@src/editor/store/editorSlice.ts";
+import type { EditorSnapshot } from "@src/editor/store/history.ts";
 import { DocumentScene, Selection } from "../model/layerViews.tsx";
 
 // Past steps shown before they're summed up as "and N more".
@@ -44,11 +42,6 @@ function Thumbnail({
 	);
 }
 
-/**
- * The store's history as pictures: `past` oldest first, the document now,
- * and `future` in the order redo brings it back. A tool's session marks the
- * step it started from and the redo step it stops at.
- */
 export function HistoryTimeline({ state }: { state: EditorSlice }) {
 	const { past, future, toolSession, document, selectedLayerIds } = state;
 	if (!document) return null;

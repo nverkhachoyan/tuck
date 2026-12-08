@@ -1,12 +1,12 @@
 import type { Layer } from "@src/editor/layers/layer.ts";
+import type { EditorSlice } from "@src/editor/store/editorSlice.ts";
+import { MAX_HISTORY } from "@src/editor/store/history.ts";
 import {
-	type EditorSlice,
-	MAX_HISTORY,
 	selectCanRedo,
 	selectCanUndo,
 	selectSelectedLayer,
 	selectSelectedLayerId,
-} from "@src/editor/store/editorSlice.ts";
+} from "@src/editor/store/selectors.ts";
 import { useState } from "react";
 import { useStore } from "zustand";
 import { SourceView } from "../../source/SourceView.tsx";
@@ -180,8 +180,16 @@ export function HistoryLesson() {
 			file: "src/editor/store/editorSlice.ts",
 			name: "nudgeLayer",
 		},
-		{ label: "undo", file: "src/editor/store/editorSlice.ts", name: "undo" },
-		{ label: "redo", file: "src/editor/store/editorSlice.ts", name: "redo" },
+		{
+			label: "undo",
+			file: "src/editor/store/sessionActions.ts",
+			name: "undo",
+		},
+		{
+			label: "redo",
+			file: "src/editor/store/sessionActions.ts",
+			name: "redo",
+		},
 		{
 			label: "selectionAfter",
 			file: "src/editor/store/editorSlice.ts",
@@ -422,8 +430,9 @@ export function HistoryLesson() {
 			<section className="read-the-code">
 				<h2>Read the code</h2>
 				<p>
-					The store's history in <code>src/editor/store/editorSlice.ts</code>,
-					and the one place it's combined into <code>useStore</code>.
+					The store's edits in <code>src/editor/store/editorSlice.ts</code>,
+					undo and redo in <code>src/editor/store/sessionActions.ts</code>, and
+					the one place it's combined into <code>useStore</code>.
 				</p>
 				<div className="tabs" role="tablist">
 					{tabs.map((candidate) => (
