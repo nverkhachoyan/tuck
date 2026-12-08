@@ -85,11 +85,8 @@ export function createProjectSession({
 		return document !== null && key !== null;
 	}
 
-	/**
-	 * Starts a session from a picked photo. Without storage, the photo can
-	 * still be edited, just not kept. Returns null when an unclosed session is
-	 * still in the editor.
-	 */
+	// Null while an unclosed session is in the editor. Without storage, the photo
+	// can still be edited, just not kept.
 	async function startFromPhoto(
 		photo: SessionPhoto,
 	): Promise<{ id: string | null; document: EditorDocument } | null> {
@@ -109,11 +106,6 @@ export function createProjectSession({
 		return opened;
 	}
 
-	/**
-	 * Starts a session from a blank canvas. Without storage, the canvas can
-	 * still be edited, just not kept. Returns null when an unclosed session is
-	 * still in the editor.
-	 */
 	async function startBlank(
 		canvas: SessionCanvas,
 	): Promise<{ id: string | null; document: EditorDocument } | null> {
@@ -132,12 +124,8 @@ export function createProjectSession({
 		return opened;
 	}
 
-	/**
-	 * Ends the current editing session: saves its last edits and refreshes its
-	 * thumbnail when it has a saved project, then clears the editor's document
-	 * unless another session already took its place. A failed save throws
-	 * before clearing the editor, so the session stays open for a retry.
-	 */
+	// A failed save throws before the editor is cleared, so the session stays open
+	// for a retry.
 	async function end(): Promise<void> {
 		const { document, key: projectId } = editor.getOpenDocument();
 		if (!document) return;
@@ -149,11 +137,7 @@ export function createProjectSession({
 		}
 	}
 
-	/**
-	 * Opens a saved project by id, first ending any session the editor holds.
-	 * When `stillWanted` turns false while reading, or another session opens
-	 * meanwhile, the project is closed again and null is returned.
-	 */
+	// Null when it's no longer wanted, or another session opened, by the time it's read.
 	async function open(
 		routeId: string,
 		stillWanted?: () => boolean,
@@ -174,7 +158,6 @@ export function createProjectSession({
 		return { id: routeId, document: opened };
 	}
 
-	/** Copies a project (even one open in another tab) and opens the copy. */
 	async function openCopy(
 		id: string,
 	): Promise<{ id: string; document: EditorDocument } | null> {
@@ -182,17 +165,12 @@ export function createProjectSession({
 		return open(copyId);
 	}
 
-	/** Renders an outdated thumbnail for a closed project. */
 	function updateThumbnail(id: string): Promise<string | null> {
 		const render = thumbnailFor(id);
 		if (!render) return Promise.resolve(null);
 		return projects.updateThumbnail(id, render);
 	}
 
-	/**
-	 * Moves an image into the open project, or leaves it where the picker put
-	 * it when the session has no saved project.
-	 */
 	async function addImage(
 		projectId: string | null,
 		uri: string,
@@ -206,7 +184,6 @@ export function createProjectSession({
 		return uri;
 	}
 
-	/** What home lists the open project as. */
 	function title(projectId: string | null, document: EditorDocument): string {
 		if (projectId === null) return projectLabel(document, Date.now());
 		return (

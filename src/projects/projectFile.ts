@@ -8,8 +8,8 @@ import {
 } from "../editor/core.ts";
 import { formatCreatedAt } from "./formatCreatedAt.ts";
 
-// Bump on breaking schema changes and upgrade older versions in upgradeProject.
-// v2: background/locked/flipped; v3: optional photo; v4: groups; v5: mask files (older builds would prune them).
+// Bump, and extend `upgradeProject`, only when older builds would lose data, as v5's mask
+// files they'd remove as unused. They already list unknown layers and files as unavailable.
 export const PROJECT_VERSION = 5;
 
 export const PHOTO_FILE = "original.jpg";
