@@ -11,26 +11,15 @@ import { type LiveTransform, liveTransformOf } from "./liveTransform";
 import type { LiveMarquee } from "./useMarqueeGesture";
 
 export const SELECTION_STROKE_PX = 1.5;
-// Under the selection's lines, so they read on light photos as on dark ones.
-// Crop's frame uses the same width.
 export const SELECTION_HALO_PX = 3.5;
 export const SELECTION_HALO = "rgba(0, 0, 0, 0.22)";
-// Each member of a selection of several layers, under the group's outline.
 const MEMBER_STROKE_PX = 1;
 const MEMBER_HALO_PX = 2.5;
 
-/**
- * `px` screen pixels in document units, following the view's scale as a
- * zoom changes it.
- */
 export function useScreenPixels(viewScale: DerivedValue<number>, px: number) {
 	return useDerivedValue(() => px / viewScale.value, [viewScale, px]);
 }
 
-/**
- * A layer's selection outline where the document has it, with no handles:
- * what a tool acts on, while gestures leave it be.
- */
 export function SelectionOutline({
 	layer,
 	viewScale,
@@ -63,10 +52,6 @@ export function SelectionOutline({
 	);
 }
 
-/**
- * A thin outline around each layer in a selection of several, following the
- * group's gestures, so it's clear which layers the group's box holds.
- */
 export function GroupMemberOutlines({
 	layers,
 	live,
@@ -132,7 +117,6 @@ function MemberOutline({
 	);
 }
 
-/** The document's edge or center lines the dragged layer has snapped onto. */
 export function SnapGuides({
 	document,
 	viewScale,
@@ -169,13 +153,8 @@ export function SnapGuides({
 	);
 }
 
-/**
- * The selected layer's outline and its corner (scale) and knob (rotate)
- * handles, and a box's side (resize) handles when it resizes freely, drawn
- * from the live values so they follow gestures. The group translates and
- * rotates with the layer but doesn't scale: the scale moves the corners
- * instead, so handles stay the same size on screen.
- */
+// Translates and rotates with the layer without scaling the Group so strokes
+// and handles keep a constant on-screen size.
 export function SelectionHandles({
 	live,
 	viewScale,
@@ -197,8 +176,6 @@ export function SelectionHandles({
 		}),
 	);
 
-	// The outline and the stem up to the knob as one path, and the corner
-	// dots, side pills, and knob as another.
 	const shapes = useDerivedValue(() => {
 		const lines = Skia.PathBuilder.Make();
 		const handles = Skia.PathBuilder.Make();
@@ -211,7 +188,6 @@ export function SelectionHandles({
 		lines.addRect(Skia.XYWHRect(-w, -h, w * 2, h * 2));
 		const scale = viewScale.value;
 		const radius = (handleMetrics.size / scale) * 0.6;
-		// Pills along the sides, so they read as pulling that side out.
 		const long = radius * 3.2;
 		const short = radius * 1.5;
 		const shown = shownHandles(
@@ -232,7 +208,6 @@ export function SelectionHandles({
 			const sides = handleSides(handle);
 			const x = sides.x * w;
 			const y = sides.y * h;
-			// A corner, or a line's end, which moves every way.
 			if (
 				(sides.x !== 0 && sides.y !== 0) ||
 				live.resizeMode.value === "endpoints"
@@ -287,10 +262,7 @@ export function SelectionHandles({
 	);
 }
 
-/**
- * The Select tool's drag box in screen pixels: a faint fill inside a haloed
- * outline, driven from shared values so no Skia path is built while dragging.
- */
+// Driven from plain shared numbers in screen pixels so no Skia path allocates per frame.
 export function MarqueeBox({ box }: { box: LiveMarquee }) {
 	const fillOpacity = useDerivedValue(() => (box.active.value ? 0.12 : 0));
 	const strokeOpacity = useDerivedValue(() => (box.active.value ? 1 : 0));

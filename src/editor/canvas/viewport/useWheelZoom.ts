@@ -19,28 +19,16 @@ import {
 	zoomViewportAbout,
 } from "./viewport";
 
-// Held for a pinch with Ctrl + mouse wheel, and repeated while held on
-// Windows, so they don't commit one.
+// Ignored on keydown because holding Ctrl for wheel zoom repeats on Windows.
 const MODIFIER_KEYS = new Set(["Control", "Meta", "Shift", "Alt"]);
-// A mouse wheel's line, where the browser counts in lines, in pixels.
 const LINE_PX = 16;
-// How much zooming each pixel of a pinch scrolls, and the most one event
-// counts, so a mouse wheel's notch zooms a step rather than a leap.
+// Caps a single mouse-wheel notch so it steps instead of leaping.
 const ZOOM_PER_PX = 0.01;
 const MAX_ZOOM_PX = 25;
 const COMMIT_DELAY_MS = 150;
 
-/**
- * Zooms and pans the view with the wheel on web. A trackpad pinch, which
- * browsers report as wheel events with `ctrlKey` set (as they do Ctrl +
- * mouse wheel), or the wheel with ⌘, zooms about the pointer; scrolling,
- * with two fingers on a trackpad, pans.
- *
- * `shown` follows each event. The wheel has no end event, so the result
- * commits once it goes quiet, or sooner at the next press or key anywhere,
- * before that input's own handlers run, so they see the view it left.
- * The returned function commits it at once.
- */
+// Web wheel events have no end event, so `shown` updates live and commits on
+// idle or in capture phase before the next pointer/key input.
 export function useWheelZoom({
 	target,
 	shown,
@@ -56,8 +44,7 @@ export function useWheelZoom({
 		undefined,
 	);
 	const pending = useRef<DocumentViewport | null>(null);
-	// The latest, so a new one (the frame changed) doesn't resubscribe and
-	// drop a commit that's waiting.
+	// Ref avoids re-subscribing listeners and dropping a pending commit on frame change.
 	const commit = useRef(onCommit);
 	useLayoutEffect(() => {
 		commit.current = onCommit;
@@ -77,6 +64,7 @@ export function useWheelZoom({
 		const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE_PX : 1;
 		const current = readShownViewport(shown);
 		let next: DocumentViewport;
+		// Browsers report a trackpad pinch as a wheel with Ctrl held.
 		if (event.ctrlKey || event.metaKey) {
 			const bounds = element.getBoundingClientRect();
 			const delta = Math.max(

@@ -12,11 +12,7 @@ import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
 
 type RedactBrushTool = Extract<CanvasTool, { type: "redactBrush" }>;
 
-/**
- * A redaction's strokes with one still being painted, in the layer's own
- * space, or on its own in document space when it will start a new one
- * (`layer` is null). Recorded again as the stroke grows.
- */
+// `layer === null` records a standalone stroke in document space for a new layer.
 function LiveRedactionStrokes({
 	layer,
 	stroke,

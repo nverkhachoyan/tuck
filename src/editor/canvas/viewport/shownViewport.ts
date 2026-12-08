@@ -8,16 +8,9 @@ import {
 } from "react-native-reanimated";
 import type { DocumentViewport } from "./viewport";
 
-// How the drawing eases to a new viewport.
 const EASE = { duration: 250, easing: Easing.bezier(0.2, 0, 0, 1) };
 
-/**
- * The viewport the canvas draws with, on the UI thread. It eases to each new
- * target, as when a tray opens, the keyboard rises, or a key zooms, while
- * gestures use the target at once. With Reduce Motion on, it jumps there.
- * Zooming with fingers or the wheel moves it directly (`showViewport`) as it
- * goes, and commits once it stops.
- */
+// What the canvas draws with: it eases to a new viewport that gestures use at once.
 export type ShownViewport = {
 	scale: SharedValue<number>;
 	offsetX: SharedValue<number>;
@@ -53,7 +46,6 @@ export function readShownViewport(shown: ShownViewport): DocumentViewport {
 	};
 }
 
-/** Shows `viewport` at once, stopping any easing. */
 export function showViewport(
 	shown: ShownViewport,
 	viewport: DocumentViewport,

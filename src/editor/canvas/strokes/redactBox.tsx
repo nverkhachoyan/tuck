@@ -25,10 +25,6 @@ import {
 
 type RedactBoxTool = Extract<CanvasTool, { type: "redactBox" }>;
 
-/**
- * A redaction's box as it's dragged out, in document space, outlined so a
- * blur or pixelation over a plain area still shows where it goes.
- */
 function LiveBox({
 	stroke,
 	effect,

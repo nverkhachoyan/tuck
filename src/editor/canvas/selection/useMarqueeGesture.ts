@@ -9,10 +9,9 @@ import {
 import { type LayerTarget, layersInRect } from "./hitTest";
 
 // Above the tap gesture's 10px maxDistance so a gesture is cleanly either a
-// tap or a box drag, never both.
+// tap or a marquee drag, never both.
 const MIN_DRAG_DISTANCE = 11;
 
-/** The Select tool's drag box in screen pixels, driven on the UI thread. */
 export type LiveMarquee = {
 	active: SharedValue<boolean>;
 	x: SharedValue<number>;
@@ -21,15 +20,6 @@ export type LiveMarquee = {
 	height: SharedValue<number>;
 };
 
-/**
- * Drags out a selection box off the current selection and reports the layers
- * caught when the finger lifts (`onFinish`).
- * - Stands aside where `standsAside` says the selection's own drag takes the
- *   finger (on a selected layer or its handles).
- * - Cancels without selecting if a second finger lands (pinch/rotate/undo).
- * - Draws in screen pixels through `marqueeBox`, using plain shared numbers so
- *   no Skia path is allocated per frame.
- */
 export function useMarqueeGesture({
 	viewport,
 	layers,
@@ -40,7 +30,6 @@ export function useMarqueeGesture({
 }: {
 	viewport: DocumentViewport;
 	layers: SharedValue<readonly LayerTarget[]>;
-	// Whether the box replaces the selection rather than adding to it.
 	replaces: SharedValue<boolean>;
 	standsAside?: ((screenX: number, screenY: number) => boolean) | null;
 	onFinish: (ids: readonly string[], replace: boolean) => void;

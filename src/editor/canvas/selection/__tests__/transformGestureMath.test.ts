@@ -1,0 +1,236 @@
+/// <reference types="node" />
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { Box, Transform } from "../../../document/geometry.ts";
+import type { AxisLines } from "../snapping.ts";
+import {
+	clampScale,
+	computeLineEndDrag,
+	computeResizedFrame,
+	computeScaledPair,
+	computeSnappedMove,
+	computeSnappedRotation,
+} from "../transformGestureMath.ts";
+
+const UNIT: Transform = { x: 100, y: 100, scaleX: 1, scaleY: 1, rotation: 0 };
+const BOX: Box = { halfWidth: 50, halfHeight: 30 };
+const LINES: { x: AxisLines; y: AxisLines } = {
+	x: { edges: [0, 400], centers: [200] },
+	y: { edges: [0, 300], centers: [150] },
+};
+
+const close = (actual: number, expected: number, eps = 1e-9) =>
+	assert.ok(
+		Math.abs(actual - expected) <= eps,
+		`expected ${actual} ≈ ${expected}`,
+	);
+
+describe("clampScale & computeScaledPair", () => {
+	it("clamps scale at both min and max bounds", () => {
+		assert.equal(clampScale(0.05), 0.2);
+		assert.equal(clampScale(0.2), 0.2);
+		assert.equal(clampScale(2.5), 2.5);
+		assert.equal(clampScale(8), 8);
+		assert.equal(clampScale(15), 8);
+	});
+
+	it("preserves unequal scaleX/scaleY ratio when unclamped and at both clamps", () => {
+		const mid = computeScaledPair(3, 1.5, 3);
+		close(mid.scaleX, 3);
+		close(mid.scaleY, 6);
+
+		const low = computeScaledPair(0.05, 2, 1);
+		close(low.scaleX, 0.2);
+		close(low.scaleY, 0.1);
+
+		const high = computeScaledPair(12, 2, 0.5);
+		close(high.scaleX, 8);
+		close(high.scaleY, 2);
+	});
+});
+
+describe("computeSnappedMove", () => {
+	it("snaps just inside screen-pixel tolerance and leaves just outside unsnapped", () => {
+		// At viewScale = 2, SNAP_PX (8) is 4 document units.
+		const inside = computeSnappedMove(UNIT, BOX, 203.9, 146.1, LINES, 2);
+		assert.deepEqual(inside, {
+			snappedX: 200,
+			snappedY: 150,
+			guideX: 200,
+			guideY: 150,
+		});
+
+		const outside = computeSnappedMove(UNIT, BOX, 204.1, 145.9, LINES, 2);
+		assert.deepEqual(outside, {
+			snappedX: null,
+			snappedY: null,
+			guideX: null,
+			guideY: null,
+		});
+	});
+
+	it("snaps an edge onto canvas edges", () => {
+		// Left edge of a 50-halfWidth box at x = 53 is 3, within 8px at scale 1.
+		const result = computeSnappedMove(UNIT, BOX, 53, 80, LINES, 1);
+		assert.equal(result.snappedX, 50);
+		assert.equal(result.guideX, 0);
+		assert.equal(result.snappedY, null);
+		assert.equal(result.guideY, null);
+	});
+});
+
+describe("computeSnappedRotation", () => {
+	it("snaps near quarter turns and returns null outside tolerance", () => {
+		const threeDeg = (3 * Math.PI) / 180;
+		const fiveDeg = (5 * Math.PI) / 180;
+		close(
+			computeSnappedRotation(Math.PI / 2 + threeDeg) ?? Number.NaN,
+			Math.PI / 2,
+		);
+		close(computeSnappedRotation(-threeDeg) ?? Number.NaN, 0);
+		assert.equal(computeSnappedRotation(Math.PI / 2 + fiveDeg), null);
+	});
+});
+
+describe("computeResizedFrame", () => {
+	it("resizes a box layer by updating box dimensions and snapping sides", () => {
+		// Dragging right edge from x=150 to x=196 (within 8px of center line 200 at scale 1).
+		const res = computeResizedFrame(
+			UNIT,
+			BOX,
+			"right",
+			{ x: 150, y: 100 },
+			{ x: 196, y: 100 },
+			LINES,
+			1,
+			false,
+			"box",
+		);
+		assert.equal(res.resizedBox, true);
+		assert.equal(res.guideX, 200);
+		assert.equal(res.guideY, null);
+		close(res.box.halfWidth, 75);
+		close(res.box.halfHeight, 30);
+		close(res.transform.x, 125);
+		close(res.transform.y, 100);
+		assert.equal(res.transform.scaleX, 1);
+	});
+
+	it("resizes a stretch layer by updating scaleX/scaleY and keeping box unchanged", () => {
+		const start: Transform = { ...UNIT, scaleX: 2, scaleY: 1 };
+		// Right edge in document space is 100 + 50 * 2 = 200. Dragging +100 doubles width.
+		const res = computeResizedFrame(
+			start,
+			BOX,
+			"right",
+			{ x: 200, y: 100 },
+			{ x: 300, y: 100 },
+			{ x: { edges: [], centers: [] }, y: { edges: [], centers: [] } },
+			1,
+			false,
+			"stretch",
+		);
+		assert.equal(res.resizedBox, false);
+		assert.deepEqual(res.box, BOX);
+		close(res.transform.scaleX, 3);
+		close(res.transform.scaleY, 1);
+		close(res.transform.x, 150);
+	});
+
+	it("enforces minimum box size in screen pixels", () => {
+		// At viewScale = 1, MIN_BOX_PX = 12 -> min halfWidth = 6.
+		const res = computeResizedFrame(
+			UNIT,
+			BOX,
+			"right",
+			{ x: 150, y: 100 },
+			{ x: 0, y: 100 },
+			{ x: { edges: [], centers: [] }, y: { edges: [], centers: [] } },
+			1,
+			false,
+			"box",
+		);
+		close(res.box.halfWidth, 6);
+		close(res.transform.x, 56);
+	});
+
+	it("preserves aspect ratio when aspectLocked is true", () => {
+		const res = computeResizedFrame(
+			UNIT,
+			BOX,
+			"bottom-right",
+			{ x: 150, y: 130 },
+			{ x: 250, y: 140 },
+			{ x: { edges: [], centers: [] }, y: { edges: [], centers: [] } },
+			1,
+			true,
+			"box",
+		);
+		close(
+			res.box.halfWidth / res.box.halfHeight,
+			BOX.halfWidth / BOX.halfHeight,
+		);
+		close(res.box.halfWidth, 100);
+		close(res.box.halfHeight, 60);
+	});
+});
+
+describe("computeLineEndDrag", () => {
+	const lineStart: Transform = {
+		x: 100,
+		y: 100,
+		scaleX: 2,
+		scaleY: 2,
+		rotation: 0,
+	};
+	// With scaleX = 2 and halfWidth = 25, endpoints are at x = 50 (tail) and x = 150 (head).
+	const lineBox: Box = { halfWidth: 25, halfHeight: 0 };
+
+	it("drags the right (head) end while keeping the tail fixed", () => {
+		const res = computeLineEndDrag(
+			lineStart,
+			lineBox,
+			"right",
+			{ x: 150, y: 100 },
+			{ x: 250, y: 100 },
+			1,
+		);
+		// Tail stays at 50, head moves to 250 -> center 150, width 200 -> halfWidth 200 / 2 / 2 = 50.
+		close(res.x, 150);
+		close(res.y, 100);
+		close(res.halfWidth, 50);
+		close(res.rotation, 0);
+		close(res.snappedRotation ?? Number.NaN, 0);
+	});
+
+	it("drags the left (tail) end while keeping the head fixed and leaves non-quarter angle unsnapped", () => {
+		const res = computeLineEndDrag(
+			lineStart,
+			lineBox,
+			"left",
+			{ x: 50, y: 100 },
+			{ x: 50, y: 200 },
+			1,
+		);
+		// Head stays at (150, 100), tail moves to (50, 200).
+		close(res.x, 100);
+		close(res.y, 150);
+		close(res.halfWidth, Math.hypot(100, -100) / 2 / 2);
+		close(res.rotation, Math.atan2(-100, 100));
+		assert.equal(res.snappedRotation, null);
+	});
+
+	it("enforces minimum line length in screen pixels", () => {
+		// At viewScale = 2, MIN_BOX_PX = 12 -> min length = 6 doc units -> halfWidth = 6 / 2 / 2 = 1.5.
+		const res = computeLineEndDrag(
+			lineStart,
+			lineBox,
+			"right",
+			{ x: 150, y: 100 },
+			{ x: 51, y: 100 },
+			2,
+		);
+		close(res.halfWidth, 1.5);
+	});
+});

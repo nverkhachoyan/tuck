@@ -19,11 +19,6 @@ import {
 
 type PickSubjectTool = Extract<CanvasTool, { type: "pickSubject" }>;
 
-/**
- * The box dragged around an object to select it, outlined over a halo with
- * no fill, so the photo under it stays readable. Nothing shows while the
- * drag could still be a tap.
- */
 function LiveBox({
 	stroke,
 	viewScale,

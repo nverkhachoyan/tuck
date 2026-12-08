@@ -5,29 +5,17 @@ import {
 	toDocumentSpace,
 } from "../../document/geometry.ts";
 
-// The selection's corner (scale) and knob (rotate) handles, the side handles
-// of a box that resizes freely, and the drags that grab them. Worklets, like `editor/document/geometry.ts`, so gestures run them on
-// the UI thread. Sizes come in as arguments: `handleMetrics.ts` picks them
-// for the platform, which keeps this file free of React Native and testable.
-
-export type Corner = "top-left" | "top-right" | "bottom-right" | "bottom-left";
-export type Side = "top" | "right" | "bottom" | "left";
+type Corner = "top-left" | "top-right" | "bottom-right" | "bottom-left";
+type Side = "top" | "right" | "bottom" | "left";
 export type Handle = Corner | Side | "rotate";
-/** A handle that resizes a box that resizes freely. */
 export type ResizeHandle = Corner | Side;
 
-/**
- * How a layer's handles change its box, if they do, rather than scale it:
- * `box` resizes its sides each on its own (a redaction's box, or a shape's),
- * `stretch` does too but by stretching its scale (an image or text set to),
- * and `endpoints` drags either end of a line anywhere, turning it too.
- */
+// `box` resizes box dimensions, `stretch` scales scaleX/scaleY, `endpoints`
+// drags either end of a line independently.
 export type ResizeMode = "none" | "box" | "stretch" | "endpoints";
 
-/**
- * Where each handle sits on its box, along each of the layer's axes: -1 on
- * its left or top side, 1 on its right or bottom, 0 halfway between.
- */
+// Along each of the layer's axes: -1 is its left or top side, 1 its right or
+// bottom, and 0 halfway between.
 const HANDLE_SIDES: Record<ResizeHandle, { x: -1 | 0 | 1; y: -1 | 0 | 1 }> = {
 	"top-left": { x: -1, y: -1 },
 	top: { x: 0, y: -1 },
@@ -46,7 +34,6 @@ export const CORNERS: readonly Corner[] = [
 	"bottom-left",
 ];
 
-/** The sides of its box a handle moves (see `HANDLE_SIDES`). */
 export function handleSides(handle: ResizeHandle): {
 	x: -1 | 0 | 1;
 	y: -1 | 0 | 1;
@@ -55,11 +42,7 @@ export function handleSides(handle: ResizeHandle): {
 	return HANDLE_SIDES[handle];
 }
 
-/**
- * Document-space center of one of a box's handles. The knob sits
- * `knobOffset` document units above the middle of the top edge, however the
- * layer is scaled, so it stays the same distance away on screen.
- */
+// Returns document-space center; `knobOffset` is in document units independent of layer scale.
 export function handlePosition(
 	transform: Transform,
 	box: Box,
@@ -70,7 +53,6 @@ export function handlePosition(
 	const { halfWidth: w, halfHeight: h } = box;
 	if (handle === "rotate") {
 		const top = toDocumentSpace(transform, { x: 0, y: -h });
-		// The layer's "up", rotated with it.
 		const upX = Math.sin(transform.rotation);
 		const upY = -Math.cos(transform.rotation);
 		return { x: top.x + upX * knobOffset, y: top.y + upY * knobOffset };
@@ -79,10 +61,6 @@ export function handlePosition(
 	return toDocumentSpace(transform, { x: sides.x * w, y: sides.y * h });
 }
 
-/**
- * Which of `handles` is within `radius` document units of a document-space
- * point, or null. When handles overlap (a tiny box), the nearest one wins.
- */
 export function handleAt(
 	transform: Transform,
 	box: Box,
@@ -105,10 +83,6 @@ export function handleAt(
 	return nearest;
 }
 
-/**
- * The scale after dragging a corner from `from` to `to`: it grows with the
- * pointer's distance from the center, so the grabbed corner follows it.
- */
 export function scaleByDrag(
 	center: Point,
 	from: Point,
@@ -122,8 +96,6 @@ export function scaleByDrag(
 	return startScale * (distance / startDistance);
 }
 
-// `resizeByDrag` along one of the layer's axes: the box's new half length,
-// and how far its center moves in the layer's space.
 function resizeAxis(
 	half: number,
 	side: -1 | 0 | 1,
@@ -139,14 +111,8 @@ function resizeAxis(
 	return { half: length / 2, center: side * (length / 2 - half) };
 }
 
-/**
- * A box that resizes freely, after dragging one of its handles by `offset`
- * in its layer's own units (see `toLayerSpace`): a side handle moves that
- * side, and a corner the two sides that meet there. The opposite sides stay
- * put, so the box's center moves with its size, and its transform with it.
- * Its sides stay at least `minSize` apart, or as close as they started if
- * nearer, so the box can't collapse or turn inside out.
- */
+// `offset` is in layer-space units. The opposite sides stay put, and the box stays
+// at least `minSize` each way, or its starting size where that's smaller.
 export function resizeByDrag(
 	transform: Transform,
 	box: Box,
@@ -165,10 +131,7 @@ export function resizeByDrag(
 	};
 }
 
-/**
- * Like `resizeByDrag`, but keeps the box's starting proportions. The dragged
- * side keeps its opposite side fixed; an untouched axis grows about center.
- */
+// Preserves aspect ratio; untouched axis on a side drag grows about center.
 export function resizeLockedByDrag(
 	transform: Transform,
 	box: Box,

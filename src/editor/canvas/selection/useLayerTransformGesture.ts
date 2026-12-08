@@ -10,14 +10,12 @@ import {
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
-import {
-	type Box,
-	boundingBox,
-	type GroupTransformChange,
-	type Point,
-	type Size,
-	type Transform,
-	toLayerSpace,
+import type {
+	Box,
+	GroupTransformChange,
+	Point,
+	Size,
+	Transform,
 } from "../../document/geometry";
 import {
 	continueTravel,
@@ -30,10 +28,7 @@ import {
 } from "../viewport/viewport";
 import {
 	type Handle,
-	handleSides,
 	type ResizeHandle,
-	resizeByDrag,
-	resizeLockedByDrag,
 	rotateByDrag,
 	scaleByDrag,
 } from "./handleGeometry";
@@ -45,7 +40,6 @@ import {
 	type LayerTarget,
 } from "./hitTest";
 import {
-	clampScale,
 	holdLayer,
 	type LiveTransform,
 	liveGroupChange,
@@ -53,63 +47,17 @@ import {
 	readLiveTransform,
 	SELECTION_GROUP_ID,
 } from "./liveTransform";
-import { dragLineEnd } from "./shapeDrag";
+import { type AxisLines, snapLinesFor } from "./snapping";
 import {
-	type AxisLines,
-	ROTATION_SNAP,
-	snapAngle,
-	snapLinesFor,
-	snapSides,
-	snapSpan,
-} from "./snapping";
-
-// A dragged layer snaps onto the document's and the other layers' edges and
-// centers from this many screen pixels away.
-const SNAP_PX = 8;
-// How thin a box resizing freely can get, in screen pixels.
-const MIN_BOX_PX = 12;
+	computeLineEndDrag,
+	computeResizedFrame,
+	computeScaledPair,
+	computeSnappedMove,
+	computeSnappedRotation,
+} from "./transformGestureMath";
 
 const NO_LINES: AxisLines = { edges: [], centers: [] };
 
-/**
- * Selects a layer and transforms the selection about its center.
- * - A tap selects. Pan, pinch, and rotate transform the selected layer.
- * - A pan that starts on a handle scales it (corners) or rotates it (the
- *   knob) instead of moving it, about its center like a pinch.
- * - A layer with a resize mode has side handles too, and its corners and
- *   sides resize it instead, keeping the opposite sides put. That commits
- *   through `onResize`.
- * - A line has handles only at its ends, which drag that end anywhere,
- *   turning the line about the other. That commits through `onResize` too.
- * - Which handle is decided at touch-down, on the UI thread, from the live
- *   values.
- * - A one-finger drag that starts on another layer picks that layer up at
- *   once: it's hit-tested here, on the UI thread, against `layers`, and
- *   `onSelect` tells React. Inside the selection's box, only a layer over
- *   the selection is picked up: from anywhere else there, the drag moves
- *   the selection, even an anchored one.
- * - Two fingers never pick one up. With nothing selected, they zoom the
- *   view (see `useViewGesture`).
- * - Dragging empty space outside the box keeps moving the selection, which
- *   helps with small text, unless it's `anchored` (a redaction, which moves
- *   only from on itself).
- * - A one-finger drag from where `standsAside` says another gesture takes
- *   it (the view's, or a tool's) is left alone, from touch-down to lift.
- * - With `dragOnly`, only one finger's drag moves the selection or its
- *   handles: there's no tap, pinch, or rotate, and no other layer is picked
- *   up.
- * - Moving snaps the layer's edges onto the edges of the document and the
- *   other layers, or its center onto their centers.
- * - A side being resized snaps onto any of those lines, and rotating
- *   settles on quarter turns, with a haptic tick as each snap lands.
- * - While any of pan, pinch, or rotate runs, the layer it transforms is
- *   held (`live.heldId`): a sync from the document leaves it be, and the
- *   gestures stand still if the selection moves off it.
- * - The result is committed once, when the last of them ends, and only if
- *   the layer actually moved.
- * - With a mouse, hovering reports the pointer (`onHover`) so the canvas
- *   can show cursors.
- */
 export function useLayerTransformGesture({
 	live,
 	aspectLocked,
@@ -133,50 +81,44 @@ export function useLayerTransformGesture({
 	viewport: DocumentViewport;
 	documentSize: Size;
 	onTap: (screenX: number, screenY: number) => void;
-	// Without it, a drag only ever moves the current selection.
+	// Without `onSelect`, a drag only moves the current selection.
 	onSelect?: (id: string) => void;
 	onCommit: (id: string, transform: Transform) => void;
 	onCommitGroup?: (change: GroupTransformChange) => void;
-	// A resized box: its transform, and its new size in its own units.
+	// `box` is in layer-space units.
 	onResize: (id: string, transform: Transform, box: Box) => void;
 	onHover: (screenX: number, screenY: number) => void;
 	onHoverEnd: () => void;
-	// Whether one finger landing at a point is another gesture's. A worklet.
+	// Worklet; returns true when another gesture owns the touch-down point.
 	standsAside?: ((screenX: number, screenY: number) => boolean) | null;
+	// One finger only: no tap, pinch, or rotate, and no picking up another layer.
 	dragOnly?: boolean;
 	enabled?: boolean;
 }) {
-	// Gesture-start snapshots. These must be shared values: plain `let`
-	// variables captured by worklets are copied, so writes wouldn't persist.
-	// The pinch's and the rotation's run alongside the pan's.
+	// Gesture-start state must be shared values: a worklet copies the `let`s it
+	// captures, so writes to them are lost.
 	const startScaleX = useSharedValue(1);
 	const startScaleY = useSharedValue(1);
 	const startRotation = useSharedValue(0);
-	// Where the pan began, and how far its pointers have moved since. Not the
-	// pan's own translation: on iOS that skips the activation distance, and
-	// it's measured from the fingers' midpoint, which jumps as a finger lands.
+	// Tracks pointer travel directly because RNGH pan translation skips activation
+	// distance on iOS and jumps when a second finger lands.
 	const downX = useSharedValue(0);
 	const downY = useSharedValue(0);
 	const travel = useSharedValue<PointerTravel>(
 		startTravel({ x: 0, y: 0, numberOfPointers: 0 }),
 	);
-	// The handle this pan grabbed, if any, and the layer when the pan started.
-	// Assign `panStart` whole: Reanimated doesn't track a write to a field.
 	const dragHandle = useSharedValue<Handle | null>(null);
+	// Assign `panStart` whole: Reanimated does not track nested field writes.
 	const panStart = useSharedValue<{ transform: Transform; box: Box }>({
 		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
 		box: { halfWidth: 0, halfHeight: 0 },
 	});
-	// How many of pan / pinch / rotate are running, whether any moved, and
-	// whether a handle resized the box.
+	// How many of pan, pinch, and rotate are running; the last to end commits.
 	const activeCount = useSharedValue(0);
 	const moved = useSharedValue(false);
 	const resizedBox = useSharedValue(false);
-	// What this drag's layer snaps onto, gathered when it starts.
 	const snapLines = useSharedValue({ x: NO_LINES, y: NO_LINES });
-	// Whether this pan's drag is another gesture's, and the pan stands aside.
 	const aside = useSharedValue(false);
-	// Whether this pan started off an anchored selection, which stays put.
 	const pinned = useSharedValue(false);
 
 	const toDocument = (screenX: number, screenY: number) => {
@@ -184,7 +126,7 @@ export function useLayerTransformGesture({
 		return viewPointToDocument(viewport, { x: screenX, y: screenY });
 	};
 
-	// Ticks when a value lands on its snap, not on every frame it stays there.
+	// Compare before writing so haptics fire only on a new snap.
 	const settle = (
 		value: SharedValue<number>,
 		raw: number,
@@ -197,106 +139,84 @@ export function useLayerTransformGesture({
 
 	const moveTo = (x: number, y: number) => {
 		"worklet";
-		const tolerance = SNAP_PX / viewport.scale;
-		const lines = snapLines.value;
-		const extent = boundingBox(readLiveTransform(live), readLiveBox(live));
-		const snapX = snapSpan(
+		const movedTo = computeSnappedMove(
+			readLiveTransform(live),
+			readLiveBox(live),
 			x,
-			extent.halfWidth,
-			lines.x.edges,
-			lines.x.centers,
-			tolerance,
-		);
-		const snapY = snapSpan(
 			y,
-			extent.halfHeight,
-			lines.y.edges,
-			lines.y.centers,
-			tolerance,
+			snapLines.value,
+			viewport.scale,
 		);
-		settle(live.x, x, snapX?.center ?? null);
-		settle(live.y, y, snapY?.center ?? null);
-		live.guideX.value = snapX?.line ?? null;
-		live.guideY.value = snapY?.line ?? null;
+		settle(live.x, x, movedTo.snappedX);
+		settle(live.y, y, movedTo.snappedY);
+		live.guideX.value = movedTo.guideX;
+		live.guideY.value = movedTo.guideY;
 	};
 
-	// Scales the layer to `scale` across, from the scale it had when the
-	// gesture began, keeping its aspect ratio.
 	const scaleTo = (scale: number, fromScaleX: number, fromScaleY: number) => {
 		"worklet";
-		const scaleX = clampScale(scale);
+		const { scaleX, scaleY } = computeScaledPair(scale, fromScaleX, fromScaleY);
 		live.scaleX.value = scaleX;
-		live.scaleY.value = fromScaleY * (scaleX / fromScaleX);
+		live.scaleY.value = scaleY;
 	};
 
 	const rotateTo = (angle: number) => {
 		"worklet";
-		settle(live.rotation, angle, snapAngle(angle, Math.PI / 2, ROTATION_SNAP));
+		settle(live.rotation, angle, computeSnappedRotation(angle));
 	};
 
-	// Resizes the held box by dragging `handle` from `from` to `to`, in the
-	// frame it had when the drag began, snapping each side it moves.
 	const resizeTo = (handle: ResizeHandle, from: Point, to: Point) => {
 		"worklet";
 		const { transform: start, box } = panStart.value;
-		const minSize =
-			MIN_BOX_PX / (viewport.scale * Math.min(start.scaleX, start.scaleY));
-		const a = toLayerSpace(start, from);
-		const b = toLayerSpace(start, to);
-		const { offset, guideX, guideY } = snapSides(
+		const next = computeResizedFrame(
 			start,
 			box,
-			handleSides(handle),
-			{ x: b.x - a.x, y: b.y - a.y },
+			handle,
+			from,
+			to,
 			snapLines.value,
-			SNAP_PX / viewport.scale,
-			minSize,
+			viewport.scale,
+			aspectLocked.value,
+			live.resizeMode.value,
 		);
 		if (
-			(guideX !== null && guideX !== live.guideX.value) ||
-			(guideY !== null && guideY !== live.guideY.value)
+			(next.guideX !== null && next.guideX !== live.guideX.value) ||
+			(next.guideY !== null && next.guideY !== live.guideY.value)
 		) {
 			scheduleOnRN(hapticTick);
 		}
-		live.guideX.value = guideX;
-		live.guideY.value = guideY;
-		const next = aspectLocked.value
-			? resizeLockedByDrag(start, box, handle, offset, minSize)
-			: resizeByDrag(start, box, handle, offset, minSize);
+		live.guideX.value = next.guideX;
+		live.guideY.value = next.guideY;
 		live.x.value = next.transform.x;
 		live.y.value = next.transform.y;
 		if (live.resizeMode.value === "stretch") {
-			live.scaleX.value = start.scaleX * (next.box.halfWidth / box.halfWidth);
-			live.scaleY.value = start.scaleY * (next.box.halfHeight / box.halfHeight);
+			live.scaleX.value = next.transform.scaleX;
+			live.scaleY.value = next.transform.scaleY;
 		} else {
 			live.halfWidth.value = next.box.halfWidth;
 			live.halfHeight.value = next.box.halfHeight;
 		}
-		resizedBox.value = live.resizeMode.value === "box";
+		resizedBox.value = next.resizedBox;
 	};
 
-	// Drags a line's end, as `handle` grabbed it, from `from` to `to`, in the
-	// frame it had when the drag began. Its other end stays put, and it
-	// settles on quarter turns as a rotation does.
 	const dragEndTo = (handle: ResizeHandle, from: Point, to: Point) => {
 		"worklet";
 		const { transform: start, box } = panStart.value;
-		const line = dragLineEnd(
+		const line = computeLineEndDrag(
 			start,
-			box.halfWidth,
-			handleSides(handle).x < 0 ? -1 : 1,
-			{ x: to.x - from.x, y: to.y - from.y },
-			MIN_BOX_PX / viewport.scale,
+			box,
+			handle,
+			from,
+			to,
+			viewport.scale,
 		);
-		settle(live.rotation, line.rotation, line.snapped ? line.rotation : null);
+		settle(live.rotation, line.rotation, line.snappedRotation);
 		live.x.value = line.x;
 		live.y.value = line.y;
-		live.halfWidth.value = line.width / 2 / start.scaleX;
+		live.halfWidth.value = line.halfWidth;
 		resizedBox.value = true;
 	};
 
-	// Drags `handle` by the pan's travel: the knob rotates, a line's end
-	// moves, a box with a resize mode resizes, and anything else scales.
 	const dragHandleBy = (handle: Handle, dx: number, dy: number) => {
 		"worklet";
 		const start = panStart.value.transform;
@@ -318,7 +238,6 @@ export function useLayerTransformGesture({
 		}
 	};
 
-	// The first gesture to start holds the selected layer, if there is one.
 	const gestureStarted = () => {
 		"worklet";
 		if (activeCount.value === 0) {
@@ -329,7 +248,6 @@ export function useLayerTransformGesture({
 		activeCount.value += 1;
 	};
 
-	// Whether `live` still holds the layer the gestures started on.
 	const holding = () => {
 		"worklet";
 		const id = live.heldId.value;
@@ -355,10 +273,8 @@ export function useLayerTransformGesture({
 		live.heldId.value = null;
 	};
 
-	// Picks up the layer under the pan's touch-down point, or, inside the
-	// selection's box, a layer over the selection there; keeps the selection
-	// otherwise, pinning an anchored one where it is when the drag came from
-	// outside its box.
+	// Inside the selection box only a layer above it is picked up; outside it,
+	// an anchored selection (redaction) stays pinned instead of moving.
 	const pickUp = () => {
 		"worklet";
 		const point = toDocument(downX.value, downY.value);
@@ -401,9 +317,8 @@ export function useLayerTransformGesture({
 		},
 	});
 
-	// Starts on activation (after the finger moves), not touch-down, so a tap
-	// on an unselected layer stays a plain select.
-	// Dragging only, a second finger is the view's (10 is the default).
+	// Starts on activation (not touch-down) so a tap on an unselected layer stays
+	// a plain select; in `dragOnly`, a second finger belongs to the view.
 	const pan = usePanGesture({
 		enabled,
 		maxPointers: dragOnly ? 1 : 10,
@@ -511,7 +426,6 @@ export function useLayerTransformGesture({
 		onDeactivate: gestureEnded,
 	});
 
-	// Only a mouse hovers; the canvas turns positions into cursors.
 	const hover = useHoverGesture({
 		enabled: enabled && hasFinePointer,
 		onBegin: (event) => {

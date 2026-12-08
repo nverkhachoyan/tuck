@@ -6,9 +6,6 @@ import {
 	type Transform,
 } from "../../document/geometry.ts";
 
-// Worklets, like `editor/document/geometry.ts`, so gestures run them on the UI thread.
-
-/** How near a quarter turn a layer's or a line's angle settles on it. */
 export const ROTATION_SNAP = (4 * Math.PI) / 180;
 
 export function snapTo(
@@ -20,13 +17,7 @@ export function snapTo(
 	return Math.abs(value - target) <= tolerance ? target : null;
 }
 
-/**
- * Snaps a span along one axis, given by its center and half its length:
- * either end onto one of `edges`, or its center onto one of `centers`,
- * whichever is closest within `tolerance`. Returns the span's new center and
- * the line it snapped to, or null when no line is in reach. On a tie the
- * center wins, so a span as long as the canvas shows the center line.
- */
+// Center snaps win ties over edge snaps so a canvas-width layer shows the center guide.
 export function snapSpan(
 	center: number,
 	halfLength: number,
@@ -56,10 +47,6 @@ export function snapSpan(
 	return snap;
 }
 
-/**
- * The multiple of `step` within `tolerance` of `angle` (all in radians), or
- * null, so upright is easy to hit exactly.
- */
 export function snapAngle(
 	angle: number,
 	step: number,
@@ -91,15 +78,7 @@ function nearestLine(
 	return nearest;
 }
 
-/**
- * Snaps a side of a layer's box that's being dragged onto any of `lines`,
- * edge or center. The side sits at `position` along the layer's own `axis`,
- * in its units. Returns where the side lands, in the same terms, and the
- * document's line it snapped to: a vertical line at x = `line` when `guide`
- * is "x", a horizontal one when it's "y". Null when no line is in reach, or
- * when the layer is turned off a quarter turn, which leaves its sides
- * slanted across the lines.
- */
+// `position` is in layer-space units; returns null when rotated off a quarter turn.
 export function snapSide(
 	transform: Transform,
 	axis: "x" | "y",
@@ -109,7 +88,6 @@ export function snapSide(
 ): { position: number; guide: "x" | "y"; line: number } | null {
 	"worklet";
 	const { cos, sin } = cosSin(transform.rotation);
-	// One unit along the layer's axis, in document space.
 	const stepX = axis === "x" ? cos * transform.scaleX : -sin * transform.scaleY;
 	const stepY = axis === "x" ? sin * transform.scaleX : cos * transform.scaleY;
 	let guide: "x" | "y";
@@ -132,14 +110,7 @@ export function snapSide(
 	return { position: position + (line - at) / step, guide, line };
 }
 
-/**
- * Snaps each side a resize moves onto `lines` (see `snapSide`).
- * - `transform`, `box`: the layer when the resize began.
- * - `sides`: which side moves along each axis, -1, 1, or 0 for neither.
- * - `offset`: the drag, in the layer's own units.
- * - `minSize`: a snap that would take the box under it is skipped.
- * Returns the offset with each snap applied, and the lines snapped onto.
- */
+// `offset` is in layer-space units; skips snaps that would shrink below `minSize`.
 export function snapSides(
 	transform: Transform,
 	box: Box,
@@ -164,7 +135,6 @@ export function snapSides(
 		const position = side * half + offset[axis];
 		const snap = snapSide(transform, axis, position, lines, tolerance);
 		if (!snap) continue;
-		// Unless that takes the box under its minimum (see `resizeByDrag`).
 		if (side * snap.position + half < Math.min(minSize, half * 2)) continue;
 		snapped[axis] += snap.position - position;
 		if (snap.guide === "x") guideX = snap.line;
@@ -173,11 +143,7 @@ export function snapSides(
 	return { offset: snapped, guideX, guideY };
 }
 
-/**
- * Along one axis of a canvas `length` long: its edges and center, then the
- * ends and middle of each span. Lines off the canvas are left out, since
- * nothing past its edges is exported.
- */
+// Omits lines outside [0, length] since nothing past the canvas edge exports.
 function axisLines(
 	length: number,
 	spans: readonly { start: number; end: number }[],
@@ -194,12 +160,6 @@ function axisLines(
 	return { edges, centers };
 }
 
-/**
- * The lines a dragged layer snaps onto over a canvas of `size`: the canvas's
- * edges and center, and those of the upright box around each of `others`.
- * A `clipped` layer is cut off at the canvas's edge, so it counts only as
- * far as the canvas shows it.
- */
 export function snapLinesFor(
 	size: Size,
 	others: readonly { transform: Transform; box: Box; clipped: boolean }[],
@@ -218,7 +178,6 @@ export function snapLinesFor(
 			right = Math.min(size.width, right);
 			top = Math.max(0, top);
 			bottom = Math.min(size.height, bottom);
-			// Entirely off the canvas: nothing of it shows.
 			if (left > right || top > bottom) continue;
 		}
 		spansX.push({ start: left, end: right });

@@ -26,7 +26,6 @@ type EraseTool = Extract<CanvasTool, { type: "erase" }>;
 
 const NO_STROKES: readonly number[] = [];
 
-// A stroke at a third of its strength while `dimmed` lists its index.
 function DimmedStroke({
 	index,
 	dimmed,
@@ -43,11 +42,8 @@ function DimmedStroke({
 	return <Group opacity={opacity}>{children}</Group>;
 }
 
-/**
- * A drawing the Eraser can reach, which its live line joins once it has
- * come near (`nearDrawings`), and leaves once the stroke lands: until then
- * the drawing keeps drawing without a saved layer, if it needs none.
- */
+// Joins the live erase path only once `nearDrawings` flags it, so untouched
+// drawings avoid paying for a saved layer.
 function ErasedDrawing({
 	layer,
 	stroke,
@@ -91,10 +87,6 @@ function ErasedDrawing({
 	);
 }
 
-/**
- * A drawing the Stroke eraser reaches, each stroke it has touched, or a
- * click would take, at a third of its strength.
- */
 function StrokeErasedDrawing({
 	layer,
 	stroke,
@@ -147,7 +139,6 @@ function StrokeErasedDrawing({
 	);
 }
 
-/** A shape at a third of its strength while the Eraser has crossed it. */
 function CrossedShape({
 	layer,
 	live,

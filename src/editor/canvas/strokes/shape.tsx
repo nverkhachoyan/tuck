@@ -16,10 +16,6 @@ import {
 
 type DrawShapeTool = Extract<CanvasTool, { type: "drawShape" }>;
 
-/**
- * A shape as it's dragged out, from where the drag began to where it is, as
- * the document will have it: a box between them, or a line to it.
- */
 function LiveNewShape({
 	stroke,
 	tool,

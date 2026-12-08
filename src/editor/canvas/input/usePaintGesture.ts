@@ -9,46 +9,15 @@ import {
 	viewPointToDocument,
 } from "../viewport/viewport";
 
-// A point closer than this to the last one, in screen pixels, adds nothing
-// anyone could see.
 const MIN_POINT_GAP_PX = 1.5;
-// Holding a pen within this many screen pixels for `STILL_MS` straightens
-// its stroke: the highlighter's before its first move, as a press. Once a
-// stroke has moved, a hold must keep within `HOLD_PX`, so slow tracing, which
-// covers about 8 pixels in that time, isn't taken for one.
+// Stillness thresholds in screen pixels: `STILL_PX` before the first move, then
+// tighter `HOLD_PX` mid-stroke so slow tracing does not trigger straightening.
 const STILL_PX = 8;
 const HOLD_PX = 3;
 const STILL_MS = 500;
 
-/**
- * Painting with one finger. The line it draws gathers in `points`, in
- * document space, for the canvas to draw as it grows, and is handed to
- * `onStroke` once the finger lifts, with the stroke's `strokeId`. Each
- * stroke's id is one more than the last's. A second finger cancels it.
- *
- * It commits when the gesture finishes, however it does: iOS only activates
- * a pan once the finger moves, so a tap that doesn't would otherwise leave
- * no dot. For the same reason a second finger is watched for here rather
- * than failing the pan with `maxPointers`, which a tap would also look like.
- *
- * A stroke that starts where `standsAside` says, which is decided where the
- * finger lands, is left alone to lift, and handed to no one.
- *
- * `onSegment`, a worklet, hears each piece of line as it's added: the first
- * point alone, then each new point with the one before it. An empty list
- * starts over, for a new stroke or a cancelled one.
- *
- * When `straighten` is set, a pen held still for half a second, once it has
- * moved, turns its stroke into the line from where it began. With
- * `straightenAtStart`, a hold before the first move does too (the
- * highlighter: hold, then drag a line). Shift held at its first move
- * (`shiftHeld`) does that from the start. It then follows as that line.
- *
- * `smoothing`, in screen points, is how far the line trails the finger: it
- * moves only once the finger pulls past that, so a wobble smaller than it
- * doesn't show (a "lazy brush"). The line catches up where the finger lifts.
- * A straightened line follows the finger.
- */
+// Commits from `onFinalize`, since iOS activates a pan only once it moves and a tap
+// must leave a dot. `maxPointers` would fail like a tap, so it isn't used to cancel.
 export function usePaintGesture({
 	viewport,
 	points,
@@ -64,21 +33,23 @@ export function usePaintGesture({
 }: {
 	viewport: DocumentViewport;
 	points: SharedValue<number[]>;
+	// Goes up by one with each stroke.
 	strokeId: SharedValue<number>;
-	// When the finger landed and lifted, in milliseconds since the epoch.
+	// Times are in milliseconds since the epoch.
 	onStroke: (
 		points: number[],
 		id: number,
 		startedAt: number,
 		endedAt: number,
 	) => void;
-	// Whether one finger landing at a point is another gesture's. A worklet.
+	// Worklet; returns true when another gesture owns the touch-down point.
 	standsAside?: ((screenX: number, screenY: number) => boolean) | null;
-	// A pen: hold still, or hold Shift on web, and it draws a line.
 	straighten?: boolean;
 	straightenAtStart?: boolean;
+	// Screen points the lazy brush trails behind the pointer.
 	smoothing?: number;
 	shiftHeld?: SharedValue<boolean> | null;
+	// Worklet; receives [] on reset/cancel, [x, y] on first point, or [x0, y0, x1, y1].
 	onSegment?: ((points: number[]) => void) | null;
 	enabled?: boolean;
 }) {
@@ -86,22 +57,18 @@ export function usePaintGesture({
 	const aside = useSharedValue(false);
 	const straight = useSharedValue(false);
 	const moved = useSharedValue(false);
-	// Whether it has strayed from where it landed, so a hold is mid-stroke.
 	const strayed = useSharedValue(false);
 	const generation = useSharedValue(0);
 	const anchorX = useSharedValue(0);
 	const anchorY = useSharedValue(0);
 	const startedAt = useSharedValue(0);
-	// Where a smoothed line's tip is, in document space.
 	const brushX = useSharedValue(0);
 	const brushY = useSharedValue(0);
-	// Where the finger last was, in document space, for a smoothed line to
-	// end at.
 	const fingerX = useSharedValue(0);
 	const fingerY = useSharedValue(0);
 	const tick = Platform.OS !== "web";
 
-	// Rounded as the model rounds strokes, so a saved stroke is what was drawn.
+	// Match the model's 0.01 rounding so saved strokes match what was drawn.
 	const toDocument = (x: number, y: number) => {
 		"worklet";
 		const point = viewPointToDocument(viewport, { x, y });
@@ -132,8 +99,7 @@ export function usePaintGesture({
 		if (tick) scheduleOnRN(hapticTick);
 	};
 
-	// The UI thread's timer. A move past `STILL_PX` starts another, and
-	// lifting or straightening bumps `generation` so an older one does nothing.
+	// Lifting, cancelling, or rearming bumps `generation`, so an older timer is stale.
 	const onStill = (token: number) => {
 		"worklet";
 		if (generation.value !== token) return;
@@ -148,7 +114,6 @@ export function usePaintGesture({
 		setTimeout(onStill, STILL_MS, token);
 	};
 
-	// Adds a point once the finger is far enough from the last.
 	const extendStroke = (x: number, y: number) => {
 		"worklet";
 		const gap = MIN_POINT_GAP_PX / viewport.scale;
@@ -167,8 +132,6 @@ export function usePaintGesture({
 		onSegment?.(first ? [x, y] : [lastX, lastY, x, y]);
 	};
 
-	// Pulls the line's tip toward the finger, once it's more than
-	// `smoothing` away, and adds it.
 	const followFinger = (x: number, y: number) => {
 		"worklet";
 		if (smoothing <= 0) {
@@ -189,8 +152,6 @@ export function usePaintGesture({
 		);
 	};
 
-	// Waits for stillness afresh once the finger strays from where it last
-	// started waiting: past `STILL_PX` from where it landed, then `HOLD_PX`.
 	const restartStillness = (screenX: number, screenY: number) => {
 		"worklet";
 		const dx = screenX - anchorX.value;
@@ -203,9 +164,7 @@ export function usePaintGesture({
 		armStillness();
 	};
 
-	// On web, it activates at touch-down. Only touch-downs decide whether
-	// it's cancelled: the first finger starts afresh, and fingers that land
-	// together arrive as one touch-down, before the pan begins.
+	// Simultaneous fingers arrive as one `onTouchesDown` before `onBegin`.
 	return usePanGesture({
 		enabled,
 		minDistance: 0,

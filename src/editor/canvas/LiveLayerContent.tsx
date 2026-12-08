@@ -37,13 +37,6 @@ import {
 	liveTransformOf,
 } from "./selection/liveTransform";
 
-/**
- * A redaction that follows the live values while it's selected, as
- * `LiveLayer` places it: a box's size as its sides are dragged, and a blur
- * or pixelation that holds in document pixels while a gesture moves or
- * scales the layer, rather than moving and growing with it until the
- * gesture commits.
- */
 export function LiveRedaction({
 	layer,
 	live,
@@ -114,11 +107,6 @@ function LiveFilteredBox({
 	return <BackdropFilter clip={box} filter={<ImageFilter filter={filter} />} />;
 }
 
-/**
- * A shape that follows the live values while it's selected, as `LiveLayer`
- * places it: its box's size as its sides are dragged, or its length as an
- * end is. `opacity` dims it while the Eraser crosses it.
- */
 export function LiveShape({
 	layer,
 	live,
@@ -142,10 +130,8 @@ export function LiveShape({
 	);
 }
 
-/**
- * Blurred or pixelated strokes, recorded again for the live transform while
- * it's off the document's. Otherwise they're the picture export draws.
- */
+// A blur or pixelation is sized in document pixels, so it's recorded again for the
+// live transform during a gesture rather than scaled along with the layer.
 function LiveFilteredStrokes({
 	layer,
 	effect,
@@ -168,11 +154,6 @@ function LiveFilteredStrokes({
 	return <Picture picture={picture} />;
 }
 
-/**
- * A masked redaction, once its mask has decoded. A blurred or pixelated one
- * is recorded again for the live transform while it's off the document's,
- * like `LiveFilteredStrokes`.
- */
 function LiveMaskedRedaction({
 	layer,
 	live,

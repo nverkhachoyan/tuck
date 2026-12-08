@@ -9,7 +9,7 @@ import { toTransformList } from "../layers/layerTransform";
 import { CanvasBackground } from "./Checkerboard";
 import type { LiveAdjustment } from "./input/canvasInput";
 import { type CanvasRegion, RegionOutline } from "./RegionOutline";
-import { type LiveStroke, NewLayerStroke, SceneLayer } from "./SceneLayer";
+import { NewLayerStroke, SceneLayer } from "./SceneLayer";
 import { isClippedToCanvas } from "./selection/layerTargets";
 import type { LiveTransform } from "./selection/liveTransform";
 import {
@@ -19,10 +19,10 @@ import {
 	SnapGuides,
 	useScreenPixels,
 } from "./selection/SelectionOverlay";
+import type { LiveStroke } from "./strokes/strokeTypes";
 
-// The canvas's shadows on the table around it, as a print's: a tight one
-// where it touches and a soft one that lifts it, in screen pixels. At night,
-// where a shadow barely shows, a hairline edge keeps a black canvas visible.
+// Canvas drop shadows in screen pixels; dark mode adds a hairline edge so a
+// black canvas stays visible.
 const CONTACT_OFFSET_PX = 1;
 const CONTACT_BLUR_PX = 1.5;
 const LIFT_OFFSET_PX = 8;
@@ -30,11 +30,7 @@ const LIFT_BLUR_PX = 14;
 const EDGE_PX = 1;
 const showEdge = colorScheme === "dark";
 
-/**
- * A layer the open tool is editing in place (its definition's `draft`):
- * `layer` as placed, which the scene draws with `render` in place of the
- * document's, or on top of the layers when `isNew`.
- */
+// `render` draws `layer` in place of the document's, or on top when it `isNew`.
 export type SceneDraft = {
 	layer: Layer;
 	isNew: boolean;
@@ -45,44 +41,23 @@ type EditorSceneProps = {
 	document: EditorDocument;
 	selectedLayerId: string | null;
 	draft: SceneDraft | null;
-	// Screen pixels per document unit, as shown: it follows a zoom as it goes.
 	viewScale: DerivedValue<number>;
-	// The same once the view settles, for what's too costly to draw again on
-	// every frame of a zoom (the checkerboard).
+	// Settled scale avoids redrawing the checkerboard on every frame of a zoom.
 	settledScale: number;
 	live: LiveTransform;
 	stroke: LiveStroke | null;
-	// Outlined without handles, as a tool's target: it holds still.
 	outlinedLayer: Layer | null;
-	// Each layer of a selection of several, outlined under the group's box.
 	groupMembers: readonly Layer[];
 	adjusting: LiveAdjustment | null;
-	// The image being cut, which shows its cut as a selection.
 	cuttingOutId: string | null;
-	// While set, every drawing and shape but this one draws dimmed, as out
-	// of reach. On screen only.
+	// Dims every other drawing and shape, on screen only.
 	dimExcept: string | null;
-	// What a `regions` input shows over the canvas.
 	regions: readonly CanvasRegion[];
-	// An image layer's file couldn't be read or decoded. Must be stable.
+	// Must be stable so image layers do not re-decode on every render.
 	onImageError: (error: unknown) => void;
-	// Resolves an image layer's display URI to a cached preview texture.
 	previewUri?: (uri: string) => string | null;
 };
 
-/**
- * The editor's counterpart to `DocumentRenderScene`: draws every layer in document
- * space, but loads images asynchronously, lets the selected layer follow
- * the live gesture values, fades whatever export will crop, and draws the
- * selection above everything. A transparent canvas shows a checkerboard.
- *
- * A locked image is cut off at the canvas's edge, like a crop. Once unlocked
- * it moves like any layer, so it fades past the edge instead. The canvas
- * sits on the table like a print, with a shadow around it.
- *
- * What's sized in screen pixels (outlines, handles, the shadow) keeps its
- * size on screen at any zoom, following `viewScale` on the UI thread.
- */
 export function EditorScene({
 	document,
 	selectedLayerId,

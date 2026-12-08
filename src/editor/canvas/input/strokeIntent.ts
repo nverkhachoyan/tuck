@@ -8,33 +8,19 @@ import { HIT_PADDING_PX } from "../selection/hitTest.ts";
 import { shapeFromDrag } from "../selection/shapeDrag.ts";
 import type { CanvasTool, ToolStroke } from "./canvasTool.ts";
 
-// A box or a line dragged no further than this either way, in screen
-// pixels, was a tap; a box this thin in only one way is dropped.
+// Screen-pixel thresholds: drags under TAP_SLOP_PX count as taps; subject
+// boxes smaller than BOX_MIN_PX on either side are dropped as slipped taps.
 export const TAP_SLOP_PX = 6;
+const BOX_MIN_PX = 24;
 
-// A box dragged around an object must be at least this big each way, in
-// screen pixels: smaller, it was a tap that slipped, and selects nothing.
-export const BOX_MIN_PX = 24;
-
-/** What a finished stroke with a tool asks for. */
-export type StrokeIntent =
-	// What the stroke made with its tool, for the editor: a brush's points, a
-	// box, a shape, the color under the stroke's end, or the object under a
-	// tap or inside a dragged box.
+type StrokeIntent =
 	| { type: "finish"; stroke: ToolStroke }
-	// A tap off the document, which puts the tool down.
 	| { type: "tapAway"; point: Point }
-	// A tap on the document, which selects the layer of `kind` under it, a
-	// box to restyle, or else nothing.
 	| { type: "select"; point: Point; kind: "redaction" | "shape" }
-	// A box too thin to show, which is dropped rather than taken for a tap.
+	// A box too thin to show, dropped rather than taken for a tap.
 	| { type: "none" };
 
-/**
- * What a stroke of at least one point pair means for `tool`: its `points`
- * are flat pairs in document space, measured against the tap slop at the
- * view's `scale`; `times` are when it began and ended, which a pen's keeps.
- */
+// `points` are flat [x, y, ...] pairs in document space.
 export function strokeIntent(
 	tool: CanvasTool,
 	points: number[],
@@ -97,7 +83,6 @@ export function insideDocument(size: Size, point: Point): boolean {
 	);
 }
 
-/** Whether a stroke's points, flat pairs, all stay within `slop` of its first. */
 function staysWithin(points: number[], slop: number): boolean {
 	for (let i = 2; i < points.length; i += 2) {
 		if (Math.hypot(points[i] - points[0], points[i + 1] - points[1]) > slop) {

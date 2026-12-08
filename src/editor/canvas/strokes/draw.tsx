@@ -27,10 +27,6 @@ import { noted, useFreeReplaced, usePathsBuilt } from "./useFreeReplaced";
 
 type DrawTool = Extract<CanvasTool, { type: "draw" }>;
 
-/**
- * A stroke as it's being painted, in document space. Keyed by `landedId`, so
- * a landed stroke gives way to the document's copy in one update.
- */
 function LivePath({
 	stroke,
 	brush,
@@ -74,7 +70,6 @@ function LivePath({
 	);
 }
 
-// How round a pen's size ring is: its ends' shape.
 const RING_CORNER = { round: 0.5, rounded: ROUNDED_END, square: 0 };
 
 export const drawStrokeKind: StrokeKind<DrawTool> = {
