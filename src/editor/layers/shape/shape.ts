@@ -75,7 +75,8 @@ export function createShapeLayer(
 		: { ...base, shape, width, height };
 }
 
-// Ignores a `shape` from the other geometry family, keeping `layer` if unchanged.
+// It's `layer` itself when nothing would change. A kind with other geometry than
+// the layer's is ignored.
 export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 	const { shape = layer.shape, color = layer.color } = edit;
 	const strokeWidth = edit.strokeWidth ?? layer.strokeWidth;

@@ -27,8 +27,8 @@ export function createCaretLayout(
 	return {
 		caretRect: (index) => {
 			const j = toMeasured(index);
-			// Stand before the character unless it ends the line. Otherwise stand
-			// after the one before, which `caretText` ensures isn't a line break.
+			// Before the character it's at, or at a line's end, after the one before,
+			// which is never a line break (see `caretText`).
 			const before = j < measured.length && measured[j] !== "\n";
 			const rects = before
 				? paragraph.getRectsForRange(j, j + 1)

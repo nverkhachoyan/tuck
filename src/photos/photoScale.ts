@@ -11,7 +11,7 @@ export const PREVIEW_LONG_SIDE = 4096;
 // Looks the same as 1, at about half the size on disk. Export uses 0.95.
 export const JPEG_QUALITY = 0.92;
 
-// Scale factor to fit the pixel and side limits, or 1 when it already fits.
+// How much to shrink a photo to fit every limit, or 1 if it already does.
 export function photoScale(
 	photo: Size,
 	maxPixels: number,
@@ -39,7 +39,7 @@ export function scaledPhotoSize(
 	};
 }
 
-// Canvas preview size, or null when no preview is needed.
+// Null when the photo is small enough to need no preview.
 export function previewSize(photo: Size): Size | null {
 	const scale = photoScale(
 		photo,

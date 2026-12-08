@@ -10,6 +10,7 @@ const FOLDER = "shared-photos";
 // A name those pick, so a link can't reach any other file.
 const NAME = /^[\w-]+\.\w+$/;
 
+// The photo that a <scheme>://share?file=<name> link names, or null.
 export function sharedPhotoName(url: string): string | null {
 	const { hostname, queryParams } = Linking.parse(url);
 	const file = queryParams?.file;
@@ -18,7 +19,7 @@ export function sharedPhotoName(url: string): string | null {
 		: null;
 }
 
-// Imports a shared photo and deletes the shared copy either way.
+// The shared copy is deleted either way. Throws if it's gone or can't be read.
 export async function importSharedPhoto(name: string): Promise<PickedPhoto> {
 	const folder = sharedFolder();
 	const file = folder && NAME.test(name) ? new File(folder, name) : null;
@@ -45,7 +46,8 @@ function sharedFolder(): Directory | null {
 	return container ? new Directory(container, FOLDER) : null;
 }
 
-// Web receives launched files; native apps are only shared to.
+// On web, the installed app can be opened with a photo. Native apps are only
+// shared to.
 export function listenForLaunchedPhotos(
 	_listener: (name: string) => void,
 ): () => void {

@@ -1,14 +1,14 @@
-// Measured, never drawn: narrow for caret alignment and not whitespace, which
-// Skia gives no box on an empty line.
+// Measured, never drawn. It's narrow, so it sits about where an empty line's caret
+// would, and not whitespace, which Skia gives no box on a line of its own.
 const EMPTY_LINE_FILLER = ".";
 
-// Adds a filler on each empty line so Skia can measure it without changing
-// wrapping or line heights.
+// Skia gives an empty line nothing to measure, so each gets a filler, which can't
+// change how the text wraps or how tall its lines are.
 export type CaretText = {
 	caretText: string;
-	// Where text index `i` falls in `caretText`, before any empty-line filler.
+	// `toCaret[i]` is where the text's index `i` falls, before its line's filler.
 	toCaret: number[];
-	// The text index for `caretText` index `j`, on either side of a filler.
+	// `fromCaret[j]` is the text's index for `j`, on either side of a filler.
 	fromCaret: number[];
 };
 

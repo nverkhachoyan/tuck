@@ -17,12 +17,12 @@ type Offscreen = {
 let shared: Offscreen | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
-// Drawings run one at a time so only one holds the surface. No drawing may
-// call `drawOffscreen` from inside another, or the chain would deadlock.
+// Drawings run one at a time, so only one holds the surface. A drawing that
+// started another and waited for it would wait forever.
 let queue: Promise<unknown> = Promise.resolve();
 
-// Skia's offscreen surfaces share a page-lived WebGL context and `drawAsImage`
-// never disposes its surface (hundreds of MB for a camera photo).
+// Skia's `drawAsImage` never disposes its surface, hundreds of megabytes for a
+// camera photo. This draws into one it keeps, and frees once idle.
 export function drawOffscreen(
 	element: ReactElement,
 	size: { width: number; height: number },
@@ -44,8 +44,8 @@ async function draw(
 			if (!surface) return null;
 			const canvas = surface.getCanvas();
 			canvas.clear(Skia.Color("transparent"));
-			// Flushing makes this surface's WebGL context current before photos from
-			// `offscreenPhotos` upload into it.
+			// Flushing makes this WebGL context current again, after an onscreen
+			// canvas's, since `offscreenPhotos` upload into whichever one is.
 			surface.flush();
 			canvas.drawPicture(picture);
 			surface.flush();
@@ -88,8 +88,8 @@ function surfaceFor(width: number, height: number): JsiSkSurface | null {
 	return shared?.surface ?? null;
 }
 
-// Builds a surface on its own WebGL context so `free` releases its GPU memory
-// and textures (see docs/GOTCHAS.md).
+// Skia's `MakeOffscreen` draws on a shared WebGL context that's never freed. This
+// has its own, which `free` gives back with its textures (docs/GOTCHAS.md).
 function makeOffscreen(width: number, height: number): Offscreen | null {
 	const offscreen = new OffscreenCanvas(width, height);
 	const handle = CanvasKit.GetWebGLContext(offscreen);

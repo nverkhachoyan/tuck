@@ -26,8 +26,8 @@ function svgMatrix(transform: Transform): string {
 	return `matrix(${a} ${b} ${c} ${d} ${tx} ${ty})`;
 }
 
-// Approximates `textLayerLayout.ts` with a 2D canvas so the browser doesn't
-// need CanvasKit here.
+// The app lays text out with Skia (`textLayerLayout.ts`), which needs CanvasKit.
+// This measures with a 2D canvas instead: close, but not to the pixel.
 const LINE_HEIGHT = 1.2;
 let layouts = new WeakMap<TextLayer, TextLayout>();
 antonLoaded.then(() => {
@@ -328,7 +328,7 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 	);
 }
 
-// A layer's content in its own space; redactions draw in `PlacedLayer`.
+// A layer's content in its own space. Redactions draw in `PlacedLayer`.
 function LayerContent({ layer }: { layer: Layer }) {
 	switch (layer.type) {
 		case "image":

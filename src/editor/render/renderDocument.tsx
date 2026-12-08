@@ -25,14 +25,14 @@ import { offscreenPhotos } from "./offscreenPhotos";
 // at 3x.
 const THUMBNAIL_SIZE = 360;
 
-// Renders at 1 unit = 1 pixel when `scale` is 1.
+// At a `scale` of 1, a document unit is a pixel.
 export async function renderDocument(
 	document: EditorDocument,
 	scale = 1,
 ): Promise<SkImage> {
 	return measurePerfSpan("tuck:render-document", async () => {
-		// Only await fonts when the document has text so a font failure doesn't
-		// block exporting text-free documents.
+		// Nothing above an offscreen render waits for the fonts. A document without
+		// text doesn't either, so fonts that failed to load don't stop its export.
 		if (document.layers.some((layer) => layer.type === "text")) {
 			await loadFonts();
 		}
@@ -67,8 +67,8 @@ export async function renderDocument(
 // photo's noise makes any single pixel a poor sample of what's there.
 const SAMPLE_RADIUS = 2;
 
-// Averaged `#RRGGBB` color around `point` in document space, or null outside
-// the canvas or where transparent. Only those pixels are drawn.
+// The color export would draw around `point`, in document space, or null outside
+// the canvas or where it's transparent. Only the pixels it averages are drawn.
 export async function sampleColor(
 	document: EditorDocument,
 	point: { x: number; y: number },
@@ -113,8 +113,8 @@ export async function sampleColor(
 	}
 }
 
-// Data URL thumbnail using preview URIs when available: JPEG, or PNG when
-// some of the canvas is see-through.
+// A data URL of a JPEG, or of a PNG when some of the canvas is transparent. It
+// decodes preview URIs instead of full camera photos where there are any.
 export async function renderThumbnail(
 	document: EditorDocument,
 	resolvePreview?: (uri: string) => string | null,
@@ -151,8 +151,8 @@ export async function renderThumbnail(
 // keeps.
 const TRIM_SIZE = 512;
 
-// Trimmed cut-out in the layer's space (flipped and adjusted, not turned or
-// scaled), capped at `maxSide`. Throws when the cut keeps nothing.
+// What the cut keeps, trimmed, as it looks in the layer: flipped and adjusted,
+// but not turned or scaled. Throws when the cut keeps nothing.
 export async function renderCutOut(
 	layer: ImageLayer,
 	maxSide: number,
@@ -165,8 +165,8 @@ export async function renderCutOut(
 	return image;
 }
 
-// White-on-transparent mask of the cut and its trimmed rect in the layer's
-// space (flipped, from top left), capped at `maxSide`. Throws if empty.
+// The cut's shape in white, and where it is in the image's pixels, from its top
+// left as it shows (flipped, if it is). Throws when the cut keeps nothing.
 export function renderCutShape(
 	layer: ImageLayer,
 	maxSide: number,

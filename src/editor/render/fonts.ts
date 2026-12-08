@@ -9,14 +9,14 @@ import { use } from "react";
 import { Skia, type SkTypefaceFontProvider } from "react-native-skia";
 import type { TextFont } from "../layers/text/text";
 
-// Bundled because system fonts differ per platform and CanvasKit on web has
-// none, so exports match everywhere. Each `family` registers with Skia and RN.
+// Bundled so a document exports the same everywhere: system fonts differ, and
+// CanvasKit on web has none. Skia and React Native both know it as `family`.
 export const TEXT_FONTS: Record<TextFont, { family: string; source: number }> =
 	{
 		classic: { family: "Anton", source: Anton_400Regular },
 		modern: { family: "Montserrat-ExtraBold", source: Montserrat_800ExtraBold },
 		serif: { family: "PlayfairDisplay-Bold", source: PlayfairDisplay_700Bold },
-		// All text fonts use the SIL OFL except Permanent Marker (Apache 2.0).
+		// Apache 2.0, where the others are under the SIL Open Font License.
 		marker: { family: "PermanentMarker", source: PermanentMarker_400Regular },
 		typewriter: { family: "CourierPrime-Bold", source: CourierPrime_700Bold },
 	};
@@ -42,8 +42,8 @@ export function loadFonts(): Promise<void> {
 	return fontsPromise;
 }
 
-// Until reset, `loadFonts` keeps returning the failed promise so `use` sees
-// it reject into an error boundary instead of suspending forever.
+// Until then `loadFonts` keeps returning the failed promise, which `use` must
+// see reject to reach an error boundary rather than suspend forever.
 export function resetFailedFonts() {
 	if (!fontsFailed) return;
 	fontsFailed = false;
@@ -67,13 +67,13 @@ async function loadSkiaFonts() {
 	fontProvider = provider;
 }
 
-// Starts loading without waiting and leaves failures for `LoadFonts`/`loadFonts`.
+// A failure is left for `LoadFonts` or `loadFonts` to report.
 export function preloadFonts() {
 	if (typeof window === "undefined") return;
 	loadFonts().catch(() => {});
 }
 
-// Requires `LoadFonts` above or an awaited `loadFonts`.
+// This needs `LoadFonts` above it, or an awaited `loadFonts`.
 export function getFontProvider(): SkTypefaceFontProvider {
 	if (!fontProvider) {
 		throw new Error("Text laid out before fonts loaded; mount <LoadFonts />");

@@ -17,7 +17,7 @@ type ToolMode = {
 	on: string | null;
 	// Whether its tray is open, always false for a tool without one.
 	optionsOpen: boolean;
-	// Whether its undo session takes over the step before it.
+	// Whether its undo session takes over the step before it (see `ToolSession`).
 	absorbs: boolean;
 };
 
@@ -128,8 +128,8 @@ export function editorModeReducer(
 	}
 }
 
-// Puts away a tool whose target image or photo is gone, returning the same
-// `state` when nothing changes.
+// Puts away a tool whose image is gone or hidden, or that needs a photo when
+// none is left. It's the same `state` when nothing changes.
 export function settle(
 	state: EditorModeState,
 	targets: ModeTargets,
@@ -155,8 +155,8 @@ export type ShortcutCommand =
 	| { type: "doneWithTool" }
 	| { type: "nextVariant" };
 
-// "editable" edits in place, "drawn" is the open tool's selected mark or
-// shape, "layer" is any other single layer, and "many" is several layers.
+// "editable" is a layer a tool edits in place, "drawn" one the open tool draws (a
+// shape in Shape, a mark in Pen), "layer" any other one, and "many" several.
 export type ShortcutSelection = "editable" | "drawn" | "layer" | "many" | null;
 
 // "held" is a key used up doing nothing, and null is one left to the browser.
@@ -179,8 +179,8 @@ export function shortcutCommand(
 	// The view zooms whatever's in use, and Export takes it as it is, as the
 	// header's button does.
 	if (shortcut.type === "zoom" || shortcut.type === "export") return shortcut;
-	// Escape stops picking, lets go of a kept selection, then puts the tool down
-	// keeping its work.
+	// Escape stops picking, or puts the tool down, keeping its work as Back does.
+	// The selection holds still while a tool is in use, but for what it draws.
 	if (state.eyedropper) {
 		return shortcut.type === "deselect" ? { type: "stopEyedropper" } : null;
 	}
@@ -213,8 +213,8 @@ export function shortcutCommand(
 			return shortcut;
 		}
 		if (shortcut.type === "delete" && selection === "drawn") return shortcut;
-		// A tool holding a draft or picks (`cancels`) keeps the keys until it's
-		// done or canceled. Other tools yield to another tool's key or step kinds.
+		// A tool holding a draft or picks (see `cancels`) keeps the keys. Any other
+		// gives way to another tool's key, and its own steps to its next kind.
 		if (shortcut.type === "tool" && !spec?.cancels) {
 			return shortcut.tool === state.mode.tool
 				? { type: "nextVariant" }

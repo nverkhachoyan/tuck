@@ -18,8 +18,8 @@ export function isCutOutAvailable(): boolean {
 	return isAvailable("background");
 }
 
-// Each mask is a new file of its own, or null when no subject is found. With
-// `at` it's only the subject there; otherwise every salient subject.
+// A new file of its own, or null when there's no subject. With `at` it's only
+// the subject there, and without it every salient one.
 export function findSubjectMask(
 	uri: string,
 	at?: ImagePoint,
@@ -27,8 +27,8 @@ export function findSubjectMask(
 	return subjectMask(uri, at);
 }
 
-// Until object selection is ready, taps pick subjects and boxes wait. If it
-// fails, both fall back to picking subjects.
+// Until this is done, taps pick subjects and boxes wait. If it fails, both pick
+// subjects.
 export function prepareObjectSelection(uri: string) {
 	if (!canSelectObjects()) return;
 	prepareObjects(uri).catch((error: unknown) => {
@@ -40,8 +40,8 @@ export function releaseObjectSelection() {
 	releaseObjects();
 }
 
-// Each mask is a new file, or empty when nothing is there. Falls back to the
-// subject at the point or box center when object selection isn't ready.
+// Until the image is ready a point gets the one subject there. A box waits, and
+// gets the subject at its center only where that failed or can't be done.
 export async function findObjectMasks(
 	uri: string,
 	prompt: ObjectPrompt,
