@@ -20,7 +20,6 @@ describe("formatBytes", () => {
 
 	test("formats megabytes", () => {
 		assert.equal(formatBytes(1024 * 1024), "1.0 MB");
-		// 97,880,832 bytes (24MP iPhone photo bitmap uncompressed)
 		assert.equal(formatBytes(97_880_832), "93.3 MB");
 	});
 });

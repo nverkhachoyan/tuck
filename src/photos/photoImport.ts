@@ -3,8 +3,6 @@ import * as ImagePicker from "expo-image-picker";
 import { AlphaType, ColorType, Skia } from "react-native-skia";
 import { JPEG_QUALITY, previewSize, scaledPhotoSize } from "./photoScale";
 
-export { JPEG_QUALITY } from "./photoScale";
-
 export type PickedPhoto = {
 	uri: string;
 	width: number;
@@ -20,18 +18,10 @@ export type PickPhotoResult =
 	| { status: "canceled" };
 
 export type PickPhotoOptions = {
-	// Shrinks the photo so its shorter side is at most this many pixels.
 	maxShortSide?: number;
-	// And so its longer side is at most this many.
 	maxLongSide?: number;
 };
 
-/**
- * Lets the user pick a photo, re-encoded so the editor can always read it. The
- * system picker runs outside the app and returns only what the user chooses, so
- * no library permission is needed. Throws if the photo can't be read or
- * re-encoded.
- */
 export async function pickPhoto(
 	options: PickPhotoOptions = {},
 ): Promise<PickPhotoResult> {
@@ -47,11 +37,6 @@ export async function pickPhoto(
 	return { status: "picked", photo };
 }
 
-/**
- * An image from elsewhere, as a URI (a pasted or dropped file's blob URL on
- * web), made ready for the editor like a picked photo. Throws if it can't be
- * read or re-encoded.
- */
 export async function importPhoto(
 	uri: string,
 	options: PickPhotoOptions = {},
@@ -59,13 +44,7 @@ export async function importPhoto(
 	return reencode(uri, options);
 }
 
-/**
- * Skia can't decode HEIC, the default on iPhone, so every photo is re-encoded
- * for the editor, and oversized ones shrink on the way. JPEG can't hold
- * transparency, so an image with any becomes a PNG. When the photo exceeds
- * `PREVIEW_LONG_SIDE`, its canvas preview is resized from the same bitmap
- * before releasing it.
- */
+// Re-encodes for Skia (no HEIC); uses PNG when any pixel has alpha.
 async function reencode(
 	uri: string,
 	{ maxShortSide, maxLongSide }: PickPhotoOptions,
@@ -110,11 +89,6 @@ async function reencode(
 	}
 }
 
-/**
- * A canvas preview for a stored image that lacks one (a project saved before
- * one-pass import, or whose cached previews were purged), as a temporary
- * file, or null when the image is small enough to draw itself.
- */
 export async function makePreview(
 	uri: string,
 	size: { width: number; height: number },
@@ -137,16 +111,9 @@ export async function makePreview(
 	}
 }
 
-// How many pixels `isOpaque` copies out at a time, so a large image's
-// aren't all copied at once.
 const SCAN_PIXELS = 1 << 20;
 
-/**
- * Whether every pixel of an image is opaque. Most images' formats say so;
- * one with an alpha channel, as screenshots often have, is checked pixel by
- * pixel. An image Skia can't decode, like an iPhone's HEIC photos, counts as
- * opaque.
- */
+// Images Skia can't decode (e.g. HEIC) count as opaque.
 async function isOpaque(uri: string): Promise<boolean> {
 	const image = Skia.Image.MakeFromEncoded(await Skia.Data.fromURI(uri));
 	if (!image) return true;

@@ -6,14 +6,6 @@ import type {
 } from "./photoImport";
 import { JPEG_QUALITY, previewSize, scaledPhotoSize } from "./photoScale";
 
-export type {
-	PickedPhoto,
-	PickPhotoOptions,
-	PickPhotoResult,
-} from "./photoImport";
-export { JPEG_QUALITY } from "./photoScale";
-
-/** See `photoImport.ts`. */
 export async function pickPhoto(
 	options: PickPhotoOptions = {},
 ): Promise<PickPhotoResult> {
@@ -29,7 +21,6 @@ export async function pickPhoto(
 	return { status: "picked", photo };
 }
 
-/** See `photoImport.ts`. */
 export async function importPhoto(
 	uri: string,
 	options: PickPhotoOptions = {},
@@ -37,11 +28,6 @@ export async function importPhoto(
 	return reencode(uri, options);
 }
 
-/**
- * See `photoImport.ts`. Decodes with the browser and encodes straight from
- * an `OffscreenCanvas` at the preview's size, as import does, rather than
- * through `expo-image-manipulator`'s full-size PNG.
- */
 export async function makePreview(
 	uri: string,
 	size: { width: number; height: number },
@@ -62,15 +48,9 @@ export async function makePreview(
 	}
 }
 
-// How many pixels `isCanvasOpaque` copies out at a time, so a large image's
-// aren't all copied at once.
 const SCAN_PIXELS = 1 << 20;
 
-/**
- * Decodes the photo once with the browser (which applies EXIF rotation and
- * keeps the bitmap outside CanvasKit's heap), then encodes the photo and its
- * canvas preview directly from `OffscreenCanvas` without an intermediate PNG.
- */
+// Decodes via browser (applies EXIF, stays out of CanvasKit heap) and encodes from OffscreenCanvas.
 async function reencode(
 	uri: string,
 	{ maxShortSide, maxLongSide }: PickPhotoOptions,

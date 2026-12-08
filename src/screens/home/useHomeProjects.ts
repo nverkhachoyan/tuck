@@ -8,12 +8,7 @@ import { deleteTemporaryFile } from "@/platform/temporaryFile";
 import { isProjectOpenElsewhere } from "@/projects/openProjects";
 import { copyName, type ProjectSummary } from "@/projects/projectFile";
 import { editorHref } from "@/projects/projectRoute";
-import {
-	deleteProject,
-	duplicateProject,
-	listProjects,
-	renameProject,
-} from "@/projects/projectService";
+import { projects as projectService } from "@/projects/projectService";
 import {
 	end,
 	hasOpenSession,
@@ -39,11 +34,6 @@ export type HomeStatus =
 
 export type HomeBusyAction = "choose" | "paste" | "project" | null;
 
-/**
- * One piece of work runs at a time, and `status` names it. Between them,
- * thumbnails that a session ending without Back left missing or outdated
- * are rendered again.
- */
 export function useHomeProjects() {
 	const router = useRouter();
 	const [status, setStatus] = useState<HomeStatus>("loading");
@@ -51,14 +41,9 @@ export function useHomeProjects() {
 	const [openingProjectId, setOpeningProjectId] = useState<string | null>(null);
 	const [announcement, setAnnouncement] = useState<string | null>(null);
 	const [projects, setProjects] = useState<ProjectSummary[]>([]);
-	// Whether the list has loaded once, so its empty state can show.
 	const [listed, setListed] = useState(false);
-	// Picking plus re-encoding a large photo takes a few seconds, and so can
-	// saving. Set at once, so a second tap meanwhile can't start more work
-	// before the status re-renders.
+	// Set synchronously so a second tap can't start work before status re-renders.
 	const busy = useRef(false);
-	// Counts passes over the list's outdated thumbnails. Any other work, or
-	// leaving the screen, ends the current one.
 	const thumbnailPass = useRef(0);
 
 	const run = useCallback(
@@ -78,8 +63,6 @@ export function useHomeProjects() {
 		[],
 	);
 
-	// One at a time, so the list stays responsive, each card updating as its
-	// thumbnail lands.
 	const updateThumbnails = useCallback(async (list: ProjectSummary[]) => {
 		const pass = ++thumbnailPass.current;
 		for (const project of list) {
@@ -99,7 +82,7 @@ export function useHomeProjects() {
 
 	const refreshProjects = useCallback(async () => {
 		try {
-			const list = await listProjects();
+			const list = await projectService.listProjects();
 			setProjects(list);
 			void updateThumbnails(list);
 		} catch (error) {
@@ -109,8 +92,6 @@ export function useHomeProjects() {
 		}
 	}, [updateThumbnails]);
 
-	// Coming back here, however the editor was left, ends that session: its
-	// last edits are saved, and the list shows them.
 	const finishSession = useCallback(() => {
 		return run(hasSavedSession() ? "saving" : "loading", async () => {
 			try {
@@ -168,7 +149,6 @@ export function useHomeProjects() {
 			{ action: "choose" },
 		);
 
-	/** Opens a pasted or dropped image, as a chosen photo opens. */
 	const openImage = (uri: string) =>
 		open(
 			"Couldn't open image",
@@ -176,7 +156,6 @@ export function useHomeProjects() {
 			{ action: "choose" },
 		);
 
-	/** Opens a photo shared from another app, as a chosen photo opens. */
 	const openSharedPhoto = (name: string) =>
 		open(
 			"Couldn't open the shared photo",
@@ -184,7 +163,7 @@ export function useHomeProjects() {
 			{ action: "choose" },
 		);
 
-	/** Reads the clipboard only from this user action, so iOS can prompt here. */
+	// Reads the clipboard only from this user action so iOS can prompt here.
 	const pasteImage = () =>
 		open(
 			"Couldn't paste image",
@@ -248,7 +227,7 @@ export function useHomeProjects() {
 							setAnnouncement(null);
 							let deleted = false;
 							try {
-								await deleteProject(id);
+								await projectService.deleteProject(id);
 								deleted = true;
 							} catch (error) {
 								showAlert("Couldn't delete project", errorMessage(error));
@@ -261,7 +240,6 @@ export function useHomeProjects() {
 		);
 	};
 
-	// Changes a saved project in place, then lists them all again.
 	const changeProject = (failure: string, change: () => Promise<void>) =>
 		run("saving", async () => {
 			try {
@@ -273,9 +251,10 @@ export function useHomeProjects() {
 		});
 
 	const renameSavedProject = (id: string, name: string) =>
-		changeProject("Couldn't rename project", () => renameProject(id, name));
+		changeProject("Couldn't rename project", () =>
+			projectService.renameProject(id, name),
+		);
 
-	// Named for the original, as the first copy of it not yet listed.
 	const duplicateSavedProject = async (id: string): Promise<boolean> => {
 		const original = projects.find((project) => project.id === id);
 		if (original?.status !== "ready") return false;
@@ -286,7 +265,7 @@ export function useHomeProjects() {
 		let created = false;
 		await changeProject("Couldn't duplicate project", async () => {
 			setAnnouncement(null);
-			await duplicateProject(id, nextName);
+			await projectService.duplicateProject(id, nextName);
 			created = true;
 		});
 		if (created) setAnnouncement(`Created ${displayLabel(nextName)}`);

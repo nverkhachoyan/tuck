@@ -2,19 +2,12 @@ import { type ProcessMemory, readProcessMemory } from "process-memory";
 import { useEffect, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import type { ImageCacheSnapshot } from "../render/imageCache.ts";
-import { formatBytes } from "../shell/formatBytes.ts";
-
-export { formatBytes };
+import { formatBytes } from "./formatBytes.ts";
 
 export type DevHudProps = {
 	getSnapshot: () => ImageCacheSnapshot;
 };
 
-/**
- * Dev-only performance overlay showing frame time, count of decoded images,
- * and estimated bitmap bytes, and on iOS the process footprint and how much
- * more memory it may take before Jetsam.
- */
 export function DevHud({ getSnapshot }: DevHudProps) {
 	const [metrics, setMetrics] = useState({
 		frameTime: 0,
