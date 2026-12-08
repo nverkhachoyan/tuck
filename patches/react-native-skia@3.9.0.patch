@@ -197,6 +197,22 @@ index 2e2ef8dccf81c4d522ddc6a87da5278336715824..ad8249a466755d39a1baa14db417a8e2
  };
  //# sourceMappingURL=SkiaWebRenderer.js.map
 \ No newline at end of file
+diff --git a/lib/module/web/LoadSkiaWeb.js b/lib/module/web/LoadSkiaWeb.js
+index cb11667d5bb97ff61d5c660efe60c82cf6b71567..3ba9f79b6dd25111d45113120b3e1aeeeb1fcbec 100644
+--- a/lib/module/web/LoadSkiaWeb.js
++++ b/lib/module/web/LoadSkiaWeb.js
+@@ -6,7 +6,10 @@ export const LoadSkiaWeb = async opts => {
+   if (global.CanvasKit !== undefined) {
+     return;
+   }
+-  ckSharedPromise = ckSharedPromise !== null && ckSharedPromise !== void 0 ? ckSharedPromise : CanvasKitInit(opts);
++  ckSharedPromise ??= CanvasKitInit(opts).catch(error => {
++    ckSharedPromise = undefined;
++    throw error;
++  });
+   const CanvasKit = await ckSharedPromise;
+   // The CanvasKit API is stored on the global object and used
+   // to create the JsiSKApi in the Skia.web.ts file.
 diff --git a/src/skia/web/SharedWebGLContext.ts b/src/skia/web/SharedWebGLContext.ts
 index d078c7c2835bc33ce11317dd807c443f8ca2f1e6..61468e049c839990350a7786c0af5f2f33a07bb4 100644
 --- a/src/skia/web/SharedWebGLContext.ts
@@ -410,3 +426,28 @@ index ea9cc4f0c7dabaeffcfe3539a1125355103aa2c8..db1defc3a911be175a87480fcceb239f
  
    return rendererRef;
  };
+diff --git a/src/web/LoadSkiaWeb.tsx b/src/web/LoadSkiaWeb.tsx
+index c878ace74abdb84a4a38096cedb797f6aca5eb92..5907654c49ec5349034861cb13055c744c46e30a 100644
+--- a/src/web/LoadSkiaWeb.tsx
++++ b/src/web/LoadSkiaWeb.tsx
+@@ -10,13 +10,18 @@ declare global {
+   var CanvasKit: CanvasKitType;
+ }
+ 
+-let ckSharedPromise: Promise<CanvasKitType>;
++let ckSharedPromise: Promise<CanvasKitType> | undefined;
+ 
+ export const LoadSkiaWeb = async (opts?: CanvasKitInitOptions) => {
+   if (global.CanvasKit !== undefined) {
+     return;
+   }
+-  ckSharedPromise = ckSharedPromise ?? CanvasKitInit(opts);
++  ckSharedPromise ??= (CanvasKitInit(opts) as Promise<CanvasKitType>).catch(
++    (error) => {
++      ckSharedPromise = undefined;
++      throw error;
++    }
++  );
+   const CanvasKit = await ckSharedPromise;
+   // The CanvasKit API is stored on the global object and used
+   // to create the JsiSKApi in the Skia.web.ts file.
