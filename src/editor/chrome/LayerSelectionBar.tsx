@@ -1,13 +1,9 @@
 import type { EditorDocument } from "../document/document";
 import { drawingPieces } from "../layers/drawing/drawingEdits";
 import type { Layer } from "../layers/layer";
-import { canArrangeLayers } from "../layers/layerEdits";
+import { type ArrangeMove, canArrangeLayers } from "../layers/layerEdits";
 import { useStore } from "../store";
-import {
-	type ArrangeMove,
-	SelectionBar,
-	SelectionBarItems,
-} from "./SelectionBar";
+import { SelectionBar, SelectionBarItems } from "./SelectionBar";
 
 /**
  * Moving the selected layers in the stack (`arrange`), and whether they can

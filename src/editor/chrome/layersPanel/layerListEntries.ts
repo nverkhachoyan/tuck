@@ -67,7 +67,7 @@ export function markTile(
 	return best;
 }
 
-export type LayerListEntry =
+type LayerListEntry =
 	| { type: "layer"; layer: Layer }
 	| { type: "group"; group: LayerGroup; layers: Layer[] };
 

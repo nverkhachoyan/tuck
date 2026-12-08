@@ -24,7 +24,7 @@ const STRENGTH_NAMES = {
 	pixelate: ["Small pixels", "Medium pixels", "Large pixels"],
 } as const;
 
-export type RedactLookProps<T extends RedactLook> = {
+type RedactLookProps<T extends RedactLook> = {
 	settings: T;
 	customColor: string | null;
 	onChange: (settings: T) => void;

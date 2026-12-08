@@ -19,7 +19,7 @@ export function isCustomColor(value: string | null): value is string {
  * A swatch that opens a color picker: a rainbow, around a custom color
  * (`color`) once there is one. It's chosen whenever the value is custom.
  */
-export type CustomSwatch = {
+type CustomSwatch = {
 	color: string | null;
 	onPress: () => void;
 	anchorRef?: RefObject<ViewInstance | null>;

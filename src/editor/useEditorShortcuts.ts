@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent } from "react";
 import { Platform } from "react-native";
-import type { ArrangeMove } from "./chrome/SelectionBar";
 import { assertNever } from "./document/assertNever";
 import {
 	type EditorModeAction,
@@ -9,6 +8,7 @@ import {
 	type ShortcutSelection,
 	shortcutCommand,
 } from "./editorMode";
+import type { ArrangeMove } from "./layers/layerEdits";
 import type { ToolStarters } from "./shell/toolList";
 import { type Shortcut, shortcutFor } from "./shortcuts";
 import type { ToolSpecs } from "./tools/toolSpec";

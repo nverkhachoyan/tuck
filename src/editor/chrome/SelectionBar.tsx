@@ -13,12 +13,10 @@ import {
 	BarButton as HeaderButton,
 } from "../shell/ContextBar";
 
-export type { ArrangeMove };
-
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 /** What the selection bar offers, in either place it shows. */
-export type SelectionActions = {
+type SelectionActions = {
 	canMoveForward: boolean;
 	canMoveBackward: boolean;
 	onEdit?: () => void;

@@ -51,9 +51,9 @@ export type DockPanel = ToolId | "layer" | "idle";
 
 // What Done applies to: the open tool, or the selection, which Done lets go
 // of.
-export type ChromeDone = "tool" | "deselect";
+type ChromeDone = "tool" | "deselect";
 
-export type ChromeActions = {
+type ChromeActions = {
 	title: string;
 	// The open tool's Cancel; absent when there's nothing to take back, as
 	// with a selected layer.
@@ -64,7 +64,7 @@ export type ChromeActions = {
 	doneVariant?: "primary" | "secondary";
 };
 
-export type ModeChrome = {
+type ModeChrome = {
 	panel: DockPanel;
 	// The title and actions for the dock's footer or the context bar, for the
 	// open tool, or the selected layer and the tool styling it.
