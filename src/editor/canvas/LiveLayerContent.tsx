@@ -11,16 +11,7 @@ import {
 	type SkRect,
 } from "react-native-skia";
 import { transformsEqual } from "../document/geometry";
-import {
-	type FilterEffect,
-	maskedRedactionPicture,
-	maskMarks,
-	RedactionLayerView,
-	recordLayerStrokes,
-	recordMaskedRedaction,
-	redactionFilter,
-	strokesPicture,
-} from "../layers/redaction/RedactionLayerView";
+import { RedactionLayerView } from "../layers/redaction/RedactionLayerView";
 import type {
 	RedactionBox,
 	RedactionLayer,
@@ -31,6 +22,14 @@ import { shapePath } from "../layers/shape/ShapeLayerView";
 import type { ShapeLayer } from "../layers/shape/shape";
 import { shapeBox } from "../layers/shape/shapeGeometry";
 import { drawingBox } from "../layers/strokes";
+import { type FilterEffect, redactionFilter } from "../render/redactionFilters";
+import {
+	maskedRedactionPicture,
+	maskMarks,
+	recordLayerStrokes,
+	recordMaskedRedaction,
+	strokesPicture,
+} from "../render/redactionPictures";
 import { useDecodedImage } from "../render/useDecodedImage";
 import {
 	type LiveTransform,

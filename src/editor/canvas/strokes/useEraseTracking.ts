@@ -10,7 +10,6 @@ import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
 import type { EditorDocument } from "../../document/document";
 import type { Point } from "../../document/geometry";
-import { strokePath } from "../../layers/drawing/DrawingLayerView";
 import { visibleReach } from "../../layers/drawing/drawing";
 import {
 	hitTestDrawing,
@@ -18,6 +17,7 @@ import {
 	strokeBoxes,
 	strokesHitBy,
 } from "../../layers/strokes";
+import { strokePath } from "../../render/strokePaths";
 import { type CanvasTool, strokeReaches } from "../canvasTool";
 import { HIT_PADDING_PX, type LayerTarget } from "../hitTest";
 import { shareOnce } from "../layerTargets";

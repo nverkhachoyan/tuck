@@ -11,28 +11,14 @@ import {
 	ColorMatrix as SkiaColorMatrix,
 	Image as SkiaImage,
 } from "react-native-skia";
-import { pathFor } from "../drawing/DrawingLayerView";
+import { pathFor } from "../../render/strokePaths";
 import { adjustmentMatrix, type ColorMatrix } from "./adjustments";
 import type { CutStroke, ImageLayer } from "./image";
 
 const MIRRORED = [{ scaleX: -1 }];
-// While a cut is refined, the whole photo shows, and what it selects is
-// washed and outlined in the selection color.
 const SELECTION_WASH = 0.35;
-// The outline's width, as a share of the image's shorter side.
 const SELECTION_EDGE = 0.003;
 
-/**
- * Draws an already-decoded image layer in its own space, centered on the
- * origin, mirrored there if it's flipped, colored by its adjustments, and
- * cut out by its decoded `mask` and its `maskStrokes` when it has them.
- * Callers position it with the layer's transform. A live `matrix` (a shared
- * value) colors it instead, while a control is changing its adjustments.
- * `liveMask` is a stroke still being painted on the cut, in the image's own
- * pixels. With a `selectionColor`, the cut doesn't hide anything: the whole
- * image shows, with what the cut keeps washed and outlined in that color,
- * as a selection.
- */
 export function ImageLayerView({
 	layer,
 	image,
@@ -78,8 +64,7 @@ export function ImageLayerView({
 					)}
 				</>
 			) : cutMask ? (
-				// The mask covers the image exactly, so nothing needs clipping
-				// to it, which would draw the image twice.
+				// The mask matches the image bounds, so clip={false} avoids drawing the image twice.
 				<Mask mode="luminance" clip={false} mask={cutMask}>
 					{content}
 				</Mask>
@@ -90,11 +75,7 @@ export function ImageLayerView({
 	);
 }
 
-/**
- * What `cutMask` selects of the image drawn as `children`: washed in
- * `color`, and outlined in it where a dilated copy of the mask reaches past
- * the mask itself (morphology, unlike a runtime shader, works on web).
- */
+// Dilated minus original mask outlines the selection using morphology, which works on web unlike runtime shaders.
 function Selection({
 	layer,
 	cutMask,
@@ -139,10 +120,6 @@ function Selection({
 	);
 }
 
-/**
- * A wash of `color` over what's drawn before it in the same layer, only
- * where that has pixels, so a transparent image isn't tinted as a box.
- */
 function Tint({
 	layer,
 	color,
@@ -162,11 +139,6 @@ function Tint({
 	);
 }
 
-/**
- * What of an image layer its cut shows, in luminance, in the image's own
- * space before it's flipped: its `mask` stretched over it (or white without
- * one), with its `maskStrokes` and then `children` painted over that.
- */
 export function CutMask({
 	layer,
 	mask,
@@ -197,10 +169,6 @@ export function CutMask({
 	);
 }
 
-/**
- * What an image layer's cut keeps, as white over transparency, in the
- * layer's own space: flipped with it, so it lies over what it keeps.
- */
 export function CutCoverage({
 	layer,
 	mask,
@@ -221,8 +189,7 @@ export function CutCoverage({
 	);
 }
 
-/** An image layer's box in its own space, centered on the origin. */
-export function imageBox(layer: { width: number; height: number }) {
+function imageBox(layer: { width: number; height: number }) {
 	return {
 		x: -layer.width / 2,
 		y: -layer.height / 2,
@@ -231,12 +198,7 @@ export function imageBox(layer: { width: number; height: number }) {
 	};
 }
 
-/**
- * A stroke on a cut's mask: a pen paints white, which shows the image, and
- * an eraser black, which hides it. They're luminance, not colors, so they
- * don't follow the palette. A feathered one's edge is blurred. `path` can be
- * a shared value, for a stroke still growing.
- */
+// White/black are mask luminance values, not theme colors.
 export function MaskStrokePath({
 	path,
 	stroke,

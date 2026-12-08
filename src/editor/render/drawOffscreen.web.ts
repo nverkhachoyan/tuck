@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { drawAsPicture, type SkImage, Skia } from "react-native-skia";
 import { JsiSkSurface } from "react-native-skia/lib/module/skia/web/JsiSkSurface";
-import { retainDrawingPictures } from "../layers/drawing/DrawingLayerView";
+import { retainDrawingPictures } from "./drawingPainter";
 
 // How long the shared surface outlives its last drawing, so its GPU memory
 // (a camera photo's is hundreds of megabytes) goes once export is done.

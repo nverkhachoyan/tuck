@@ -1,0 +1,206 @@
+import {
+	BlendMode,
+	FilterMode,
+	MipmapMode,
+	PaintStyle,
+	rect,
+	type SkCanvas,
+	type SkImage,
+	Skia,
+	type SkPath,
+	type SkPicture,
+	type SkRect,
+	StrokeCap,
+	StrokeJoin,
+} from "react-native-skia";
+import type { Box, Transform } from "../document/geometry";
+import type {
+	RedactionEffect,
+	RedactionMask,
+	RedactionStrokes,
+} from "../layers/redaction/redaction";
+import { drawingBox, type MaskStroke } from "../layers/strokes";
+import { filterReach, redactionFilter } from "./redactionFilters";
+import { pathFor } from "./strokePaths";
+
+const UNBOUNDED = 1_000_000;
+
+type MaskMark = { path: SkPath; width: number; eraser: boolean };
+
+function withReach(box: SkRect, reach: number): SkRect {
+	"worklet";
+	return rect(
+		box.x - reach,
+		box.y - reach,
+		box.width + reach * 2,
+		box.height + reach * 2,
+	);
+}
+
+// Skia's declarative API can't save a backdrop layer with a DstIn mask, so redactions record an SkPicture.
+function recordRedaction(
+	effect: RedactionEffect,
+	transform: Transform,
+	bounds: SkRect | null,
+	drawShape: (canvas: SkCanvas) => void,
+): SkPicture {
+	"worklet";
+	const recorder = Skia.PictureRecorder();
+	const canvas = recorder.beginRecording(
+		bounds ??
+			Skia.XYWHRect(-UNBOUNDED, -UNBOUNDED, UNBOUNDED * 2, UNBOUNDED * 2),
+	);
+	if (effect.type === "solid") {
+		canvas.saveLayer(undefined, bounds);
+		canvas.drawColor(Skia.Color(effect.color));
+	} else {
+		canvas.saveLayer(undefined, bounds, redactionFilter(effect, transform));
+	}
+	const mask = Skia.Paint();
+	mask.setBlendMode(BlendMode.DstIn);
+	canvas.saveLayer(mask, bounds);
+	drawShape(canvas);
+	canvas.restore();
+	canvas.restore();
+	return recorder.finishRecordingAsPicture();
+}
+
+export function recordRedactionStrokes(
+	effect: RedactionEffect,
+	transform: Transform,
+	strokeMarks: MaskMark[],
+	live: { mark: MaskMark; layerTransform: Transform | null } | null,
+	bounds: SkRect | null,
+): SkPicture {
+	"worklet";
+	return recordRedaction(effect, transform, bounds, (canvas) => {
+		const pen = Skia.Paint();
+		pen.setAntiAlias(true);
+		pen.setStyle(PaintStyle.Stroke);
+		pen.setStrokeCap(StrokeCap.Round);
+		pen.setStrokeJoin(StrokeJoin.Round);
+		const eraser = pen.copy();
+		eraser.setBlendMode(BlendMode.Clear);
+		const draw = (mark: MaskMark) => {
+			const paint = mark.eraser ? eraser : pen;
+			paint.setStrokeWidth(mark.width);
+			canvas.drawPath(mark.path, paint);
+		};
+		for (const mark of strokeMarks) draw(mark);
+		if (live) {
+			const t = live.layerTransform;
+			canvas.save();
+			if (t) {
+				canvas.scale(1 / t.scaleX, 1 / t.scaleY);
+				canvas.rotate((-t.rotation * 180) / Math.PI, 0, 0);
+				canvas.translate(-t.x, -t.y);
+			}
+			draw(live.mark);
+			canvas.restore();
+		}
+	});
+}
+
+export function recordMaskedRedaction(
+	effect: RedactionEffect,
+	mask: SkImage,
+	width: number,
+	height: number,
+	transform: Transform,
+): SkPicture {
+	"worklet";
+	const box = rect(-width / 2, -height / 2, width, height);
+	return recordRedaction(
+		effect,
+		transform,
+		withReach(box, filterReach(effect, transform)),
+		(canvas) => {
+			canvas.drawImageRectOptions(
+				mask,
+				rect(0, 0, mask.width(), mask.height()),
+				box,
+				FilterMode.Linear,
+				MipmapMode.None,
+			);
+		},
+	);
+}
+
+export function recordLayerStrokes(
+	effect: RedactionEffect,
+	strokeMarks: MaskMark[],
+	box: Box,
+	transform: Transform,
+): SkPicture {
+	"worklet";
+	// Pad bounds by filterReach so filtered edges match unbounded live painting.
+	const { halfWidth, halfHeight } = box;
+	return recordRedactionStrokes(
+		effect,
+		transform,
+		strokeMarks,
+		null,
+		withReach(
+			rect(-halfWidth, -halfHeight, halfWidth * 2, halfHeight * 2),
+			filterReach(effect, transform),
+		),
+	);
+}
+
+const marks = new WeakMap<MaskStroke[], MaskMark[]>();
+
+export function maskMarks(strokes: MaskStroke[]): MaskMark[] {
+	let result = marks.get(strokes);
+	if (!result) {
+		result = strokes.map((stroke) => ({
+			path: pathFor(stroke),
+			width: stroke.width,
+			eraser: stroke.type === "eraser",
+		}));
+		marks.set(strokes, result);
+	}
+	return result;
+}
+
+// Layers never change in place, so each version is recorded once for editor and export.
+const pictures = new WeakMap<RedactionStrokes, SkPicture>();
+
+export function strokesPicture(layer: RedactionStrokes): SkPicture {
+	let picture = pictures.get(layer);
+	if (!picture) {
+		picture = recordLayerStrokes(
+			layer.effect,
+			maskMarks(layer.strokes),
+			drawingBox(layer),
+			layer.transform,
+		);
+		pictures.set(layer, picture);
+	}
+	return picture;
+}
+
+// Keyed by decoded mask first so the picture releases with the mask rather than pinning undo history.
+const maskPictures = new WeakMap<SkImage, WeakMap<RedactionMask, SkPicture>>();
+
+export function maskedRedactionPicture(
+	layer: RedactionMask,
+	mask: SkImage,
+): SkPicture {
+	let byLayer = maskPictures.get(mask);
+	if (!byLayer) {
+		byLayer = new WeakMap();
+		maskPictures.set(mask, byLayer);
+	}
+	let picture = byLayer.get(layer);
+	if (!picture) {
+		picture = recordMaskedRedaction(
+			layer.effect,
+			mask,
+			layer.width,
+			layer.height,
+			layer.transform,
+		);
+		byLayer.set(layer, picture);
+	}
+	return picture;
+}

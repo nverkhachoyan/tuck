@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { drawAsImage, type SkImage } from "react-native-skia";
-import { retainDrawingPictures } from "../layers/drawing/DrawingLayerView";
+import { retainDrawingPictures } from "./drawingPainter";
 
 /**
  * Draws `element` into an image `size` pixels across, offscreen. Skia's own
