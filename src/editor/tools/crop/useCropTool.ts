@@ -49,8 +49,8 @@ export type CropTab = "crop" | "rotate" | "canvas";
 
 export type CropController = ReturnType<typeof useCropTool>;
 
-// Draft starts from the document on open (and if the document changes while
-// open), committing once in `done` so Cancel leaves no undo step.
+// The draft starts over each time Crop opens, or the document changes under it.
+// Only `done` writes it back, so Cancel leaves no undo step.
 export function useCropTool({ document, open }: ToolEnv) {
 	const { reframe } = useStore((state) => state.actions);
 	const anchor = useMemo(() => framingAnchor(document), [document]);

@@ -23,7 +23,8 @@ export const NEXT_ALIGN: Record<TextAlign, TextAlign> = {
 	right: "left",
 };
 
-// Falls back to defaults per field; null outline/background stays off.
+// Each part an older build or a damaged save got wrong is the default's. An
+// outline or box saved as off stays off.
 export function parseTextStyle(saved: unknown): TextLayerStyle {
 	if (typeof saved !== "object" || saved === null) return defaultTextStyle;
 	const { font, color, outlineColor, backgroundColor, align } = saved as Record<

@@ -55,6 +55,8 @@ export function useEraserTool({
 		if (next !== settings) setSettings(next);
 	};
 
+	// The drawing whose actions opened the tool, or null to erase every unlocked
+	// drawing and shape the swipe crosses.
 	const scope = on?.id ?? null;
 	const canvasInput = useMemo(
 		(): CanvasInput => ({

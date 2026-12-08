@@ -42,7 +42,7 @@ export const PEN_SIZES: Record<PenTipChoice, number[]> = {
 	neon: [0.012, 0.022, 0.038, 0.06, 0.09],
 };
 
-// Size slider bounds, as shares of the canvas's shorter side.
+// The size slider's ends, past the quick picks both ways.
 export const PEN_SIZE_RANGE: Record<PenTipChoice, [number, number]> = {
 	pen: [0.0015, 0.12],
 	marker: [0.005, 0.18],
@@ -50,14 +50,14 @@ export const PEN_SIZE_RANGE: Record<PenTipChoice, [number, number]> = {
 	neon: [0.005, 0.18],
 };
 
-// Trail distance behind the finger, in screen points.
+// How far behind the finger a smoothed stroke trails, in screen points.
 export const SMOOTHING_PX: Record<Smoothing, number> = {
 	off: 0,
 	light: 4,
 	strong: 12,
 };
 
-// Step ratio for `[` and `]` size shortcuts.
+// How much `[` and `]` change the size.
 const SIZE_STEP = 1.15;
 
 export const defaultPenSettings: PenSettings = {
@@ -102,7 +102,7 @@ export function sliderToOpacity(along: number): number {
 	);
 }
 
-// Logarithmic scale so thin lines get as much slider travel as thick ones.
+// The slider is logarithmic, so thin lines get as much of it as thick ones.
 export function sizeToSlider(tip: PenTipChoice, share: number): number {
 	const [min, max] = PEN_SIZE_RANGE[tip];
 	return Math.log(share / min) / Math.log(max / min);
@@ -113,14 +113,15 @@ export function sliderToSize(tip: PenTipChoice, along: number): number {
 	return clampSize(tip, min * (max / min) ** Math.min(1, Math.max(0, along)));
 }
 
-// Returns the matching preset index within 1%, or -1 for a custom width.
+// The quick pick `share` is, within 1%, or -1 for a size of its own.
 export function presetIndex(tip: PenTipChoice, share: number): number {
 	return PEN_SIZES[tip].findIndex(
 		(preset) => Math.abs(preset - share) <= preset * 0.01,
 	);
 }
 
-// Migrates legacy brush settings, including integer quick-pick size indexes.
+// Reads earlier builds' brush settings too, where a size was a quick pick's
+// index.
 export function parsePenSettings(saved: unknown): PenSettings {
 	if (typeof saved !== "object" || saved === null) return defaultPenSettings;
 	const {
@@ -224,7 +225,7 @@ export function stepPenSize(settings: PenSettings, step: 1 | -1): PenSettings {
 	return withPenSize(settings, next);
 }
 
-// Null for the highlighter, which has no opacity setting.
+// Null for the highlighter, which has none.
 export function penOpacity(settings: PenSettings): number | null {
 	const { tip } = settings;
 	return tip === "marker" ? null : settings.opacity[tip];
@@ -244,7 +245,7 @@ export function withPenOpacity(
 	};
 }
 
-// Null for tips that always use round ends.
+// Null for a tip that always ends round.
 export function penEndsOf(settings: PenSettings): PenEnds | null {
 	const { tip } = settings;
 	return tip === "marker" || tip === "ink" ? settings.ends[tip] : null;
@@ -267,7 +268,8 @@ export function penBrushFor(settings: PenSettings, size: Size): PenBrush {
 	});
 }
 
-// Keeps the mark's exact opacity unrounded so new strokes still join it.
+// The opacity is the mark's exactly, not rounded as a slider's, so strokes drawn
+// into the mark match it.
 export function withSelectedMark(
 	settings: PenSettings,
 	layer: DrawingLayer,

@@ -86,7 +86,7 @@ export function FindBar() {
 	);
 }
 
-// No backdrop so canvas taps still toggle found regions.
+// It has no backdrop, so taps on the canvas toggle the regions found.
 export function FindTray({ controller }: { controller: FindController }) {
 	const { bottomInset, rightInset } = useEditorContext();
 	return (
@@ -122,7 +122,8 @@ export function FindCard({ controller }: { controller: FindController }) {
 
 function FindResults({ controller }: { controller: FindController }) {
 	const { cancel } = useEditorContext();
-	// Measures the results' own width, since the layers sidebar can narrow web.
+	// The results' own width, not the window's: the layers sidebar can narrow the
+	// canvas on web.
 	const [stacked, setStacked] = useState(false);
 	return (
 		<FindBody
@@ -316,8 +317,8 @@ function reviewValue({ current }: FindReview): string {
 	return `${kind} ${current.position + 1} of ${current.count}, ${state}`;
 }
 
-// Adjustable control for screen readers; stops arrow/Space keys on web from
-// reaching editor shortcuts.
+// One adjustable control to a screen reader. On web, the keys it uses while
+// focused don't reach the editor's shortcuts.
 function ReviewRow({ review }: { review: FindReview }) {
 	const { current, count, step, toggle, stop } = review;
 	const onAccessibilityAction = ({ nativeEvent }: AccessibilityActionEvent) => {

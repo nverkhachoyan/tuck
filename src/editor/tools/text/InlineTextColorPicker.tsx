@@ -20,8 +20,7 @@ const PADDING = 16;
 const HUE_STEP = 10;
 const TONE_STEP = 0.05;
 
-// Replaces the dock tabs in place so the virtual keyboard stays open while
-// typing text.
+// In the dock rather than an overlay, so the keyboard stays open while typing.
 export function InlineTextColorPicker({
 	layer,
 	colorKey,

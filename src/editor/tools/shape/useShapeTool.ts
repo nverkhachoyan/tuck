@@ -22,8 +22,8 @@ const EARLIER_KEY = "brushSettings";
 const parseSavedShapeSettings = (saved: unknown) =>
 	parseShapeSettings(saved === undefined ? readPreference(EARLIER_KEY) : saved);
 
-// Picking a new shape kind while open deselects the shape just drawn so the
-// next drag uses it; color and size continue to restyle it.
+// While the tool is open, a new kind lets go of the shape just drawn and waits
+// for the next drag. Color and size still restyle it.
 export function useShapeTool({
 	open,
 	documentSize,

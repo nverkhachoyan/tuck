@@ -34,6 +34,8 @@ export function useRedactTool({
 	const { setRedactionEffect, paintRedaction, addRedactionBox } = useStore(
 		(state) => state.actions,
 	);
+	// They show the selected redaction's style, which new ones then share, so a
+	// redaction can be picked to match.
 	const settings = useMemo(() => {
 		const choices: RedactChoices = { ...look, ...chosen };
 		return selectedRedaction
@@ -51,9 +53,8 @@ export function useRedactTool({
 			);
 		}
 	};
-	// For redacting to start with the tool that adds to the selected
-	// redaction, if there is one. Otherwise the last one used, but never the
-	// eraser, so the first drag shows.
+	// Starts with the tool that adds to the selected redaction, or else the last
+	// one used, but never the eraser, so the first drag shows.
 	const chooseTool = () =>
 		setChosen((current) => ({
 			...current,

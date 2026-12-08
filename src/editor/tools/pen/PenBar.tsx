@@ -25,7 +25,8 @@ import {
 } from "./penSettings";
 import type { PenController } from "./usePenTool";
 
-// Interpolates the preview dot between quick-pick sizes on the slider's scale.
+// Places the dot's size between the quick picks' as the width sits between
+// theirs, on the slider's scale.
 function dotSizeFor(tip: PenTipChoice, share: number): number {
 	const along = sizeToSlider(tip, share);
 	const first = sizeToSlider(tip, PEN_SIZES[tip][0]);

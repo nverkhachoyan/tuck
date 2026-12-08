@@ -19,8 +19,8 @@ import {
 import { mapDetectionRects, mapWordRects } from "./mapDetectionRects";
 import { type DetectionScope, useImageDetection } from "./useImageDetection";
 
-// `current` is null before stepping starts.
 export type FindReview = {
+	// The region shown, or null before the first step.
 	current: {
 		sourceIndex: number;
 		position: number;
@@ -157,9 +157,8 @@ export function useFindTool({
 	};
 	useReviewZoom(review, view);
 
-	// A tap on a region chooses it, narrows it, or leaves it out
-	// (`tapChoice`), and moves a review there. On a line chosen whole, the
-	// word tapped is the nearest one to the point.
+	// A tap on a line chosen whole narrows it to the word nearest the point
+	// (`tapChoice`). A review moves to what's tapped.
 	const { tap: tapDetection } = detection;
 	const chosenWhole = found?.selected;
 	const tap = useCallback(
@@ -228,13 +227,8 @@ export function useFindTool({
 	};
 }
 
-/**
- * Reviewing what Find found zooms to each region it steps to, and back to
- * the fit once it stops (finishing or leaving Find included). Keyed on
- * the region, so other renders don't undo a pan. In Find's hook rather
- * than a view, which the tray and the layout mount and unmount: a remount
- * mid-review would forget it zoomed in, and leaving wouldn't fit again.
- */
+// Keyed on the region, so other renders don't undo a pan. A view would forget it
+// had zoomed when the layout remounts it, and leaving wouldn't fit again.
 function useReviewZoom(review: FindReview, view: ToolEnv["view"]) {
 	const reviewedRegion = review.current?.sourceIndex ?? null;
 	const reviewBounds = useRef<Rect | null>(null);

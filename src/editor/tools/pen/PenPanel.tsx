@@ -75,8 +75,8 @@ function dotStyle(settings: PenSettings) {
 	};
 }
 
-// Holds a slider drag until lift so it commits as one undo step; ending where
-// it began changes nothing so a mark's own value isn't rounded.
+// Holds a drag until the finger lifts, so it's one undo step. One that ends where
+// it began changes nothing, so a mark's own value isn't rounded to the slider's.
 function useDraft(at: number, commit: (along: number) => void) {
 	const [draft, setDraft] = useState<number | null>(null);
 	// A tap begins and ends in one go, before the draft renders.

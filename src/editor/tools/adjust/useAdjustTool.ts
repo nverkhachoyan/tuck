@@ -63,7 +63,8 @@ function syncAdjustments(
 	if (!held.value) values.value = next;
 }
 
-// Dial changes run on the UI thread with no React renders, committing on end.
+// A dial changes the values on the UI thread, with no React render, and they reach
+// the document once it ends. Otherwise they follow the document, as on undo.
 export function useAdjustTool({
 	image: layer,
 }: Pick<ToolEnv, "image">): AdjustController {

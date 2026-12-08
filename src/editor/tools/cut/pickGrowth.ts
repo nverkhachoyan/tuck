@@ -1,9 +1,11 @@
-// Share of the image's size: a finger rarely lands twice on the same pixel.
+// How near the last pick a tap must be to grow it, as a share of the image's
+// size: a finger rarely lands twice on the same pixel.
 const SAME_SPOT = 0.02;
 
 export type LastPick = {
 	layerId: string;
 	at: { x: number; y: number };
+	// The mask it left the image with.
 	mask: string;
 };
 
@@ -22,6 +24,7 @@ export function picksAgain(
 	);
 }
 
+// Masks run from smallest to largest, then around again.
 export function nextMask(index: number, count: number): number {
 	return (index + 1) % count;
 }

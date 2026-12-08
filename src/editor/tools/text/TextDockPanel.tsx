@@ -20,8 +20,8 @@ import { InlineTextColorPicker } from "./InlineTextColorPicker";
 import { NEXT_ALIGN, type TextColorKey } from "./textSettings";
 import type { TextController } from "./useTextTool";
 
-// Controls are real 44pt boxes rather than smaller views with `hitSlop`,
-// which can't reach past a parent's bounds.
+// Controls are boxes this big, not smaller views with `hitSlop`, which can't
+// reach past a parent's bounds.
 const TARGET = 44;
 const TAB_HEIGHT = 30;
 const PADDING = 16;
@@ -36,6 +36,7 @@ export const FONT_LABELS: Record<TextFont, string> = {
 
 type Tab = "font" | "color" | "outline" | "background";
 
+// Short, so every tab fits across a phone.
 const TABS: { tab: Tab; label: string }[] = [
 	{ tab: "font", label: "Font" },
 	{ tab: "color", label: "Color" },
@@ -316,11 +317,13 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 		marginLeft: 4,
 	},
+	// Rounded so a browser's focus ring hugs what's drawn inside.
 	target: {
 		height: TARGET,
 		borderRadius: TARGET / 2,
 		justifyContent: "center",
 	},
+	// Grows from its label's width, so "Outline" isn't squeezed to that of "Box".
 	tab: {
 		flexGrow: 1,
 	},

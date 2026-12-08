@@ -30,7 +30,8 @@ const COLOR_TITLES: Record<TextColorKey, string> = {
 	backgroundColor: "Box",
 };
 
-// Restores focus to the hidden input when a chip closes while typing text.
+// While text is typed, a chip that closes puts the caret back in the hidden
+// input.
 export function TextToolBar({
 	controller: text,
 }: {

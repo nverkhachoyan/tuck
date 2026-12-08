@@ -160,7 +160,7 @@ export function CutBar({ controller }: { controller: CutController }) {
 	);
 }
 
-// Plain array of siblings rather than a component so `FadeRow` measures each.
+// An array rather than a component, so `FadeRow` measures each button.
 export function resizeButtons(
 	resize: NonNullable<CutController["resize"]>,
 	Button: typeof ToolButton | typeof BarButton,
@@ -183,8 +183,7 @@ export function resizeButtons(
 	];
 }
 
-// Plain array of siblings rather than a component so `CutOptions` can lay
-// them into columns by count and key.
+// An array rather than a component, so `CutOptions` can lay them in columns.
 export function applyButtons(
 	{ apply, applying, stickerSaved, canAdjust }: CutController,
 	Button: typeof ToolButton | typeof BarButton,

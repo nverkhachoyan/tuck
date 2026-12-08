@@ -49,6 +49,8 @@ export function usePenTool({
 		KEY,
 		parseSavedPenSettings,
 	);
+	// The mark whose actions opened Pen: the settings show and restyle it, and
+	// strokes in its style join it.
 	const mark = on?.type === "drawing" ? on : null;
 	const settings = useMemo(
 		() =>

@@ -5,14 +5,17 @@ import { decodedImages, decodeImage } from "../../render/decodedImages";
 import { combineMasks } from "./cutMask";
 import type { LastPick } from "./pickGrowth";
 
+// The last pick, kept to grow or shrink it: `masks` are the sizes found there.
 export type CutPick = LastPick & {
 	masks: SkImage[];
 	index: number;
+	// The image's mask before the pick.
 	base: string | undefined;
 	add: boolean;
 };
 
-// Cached per session key because the project keeps the files until it closes.
+// Each image's subjects, which Cut and Remove BG share for the session: its
+// project keeps the files until it closes.
 let foundSubjects = {
 	key: null as string | null,
 	masks: new Map<string, string>(),
@@ -61,6 +64,7 @@ export async function withMask<T>(
 	}
 }
 
+// Resolves to a grayscale PNG's bytes.
 export function pickedMask({
 	masks,
 	index,

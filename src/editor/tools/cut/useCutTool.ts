@@ -91,7 +91,8 @@ export function useCutTool({
 	>(null);
 	const applyingNow = useRef(false);
 	const [savedSticker, setSavedSticker] = useState<ImageLayer | null>(null);
-	// Ref so a mask found after Cut closed or moved to another image is ignored.
+	// A ref, so a mask found after Cut closes or moves to another image is
+	// dropped.
 	const layerId = useRef<string | null>(null);
 	layerId.current = layer?.id ?? null;
 	// Saved under Cut out's key, so its settings carry over.
@@ -168,7 +169,7 @@ export function useCutTool({
 			close();
 			return;
 		}
-		// Adjust's session takes the copy in so its Cancel takes both back.
+		// Adjust's session takes the copy in, so its Cancel takes both back.
 		startTool("adjust", copy, { absorbsLastStep: true });
 	};
 	const restorePhoto = () => {
@@ -324,6 +325,8 @@ export function useCutTool({
 					}
 				: undefined,
 		invert: cut ? () => void cutOut.invert(cut) : undefined,
+		// Each is undefined where it can't be done. Only Remove BG needs no
+		// selection.
 		apply: {
 			newLayer: selected ? () => newLayer(selected) : undefined,
 			adjust:
@@ -349,8 +352,8 @@ export function useCutTool({
 		tray,
 		showInTray,
 		reset: selected ? () => void cutOut.clear(selected, true) : undefined,
-		// Runs before `image` is rendered; an uncut image starts selecting
-		// nothing, where Undo stops.
+		// This render doesn't show `image` yet. One that isn't cut starts with
+		// nothing selected, where Undo stops.
 		start: (image: ImageLayer) => {
 			if (isCutOut(image)) return;
 			layerId.current = image.id;

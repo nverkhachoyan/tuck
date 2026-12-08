@@ -25,9 +25,8 @@ import { nextMask, picksAgain } from "./pickGrowth";
 
 type PickSize = { mask: string; index: number; count: number };
 
-// While Cut is open, the selection is stored as the image's mask; an empty
-// selection is a black pixel stretched over the image. Only one operation
-// runs at a time.
+// While Cut is open, the selection is the image's mask. One that selects nothing
+// is a black pixel stretched over the image (`emptyMask`).
 export function useCutOut({
 	key,
 	image,
@@ -40,13 +39,16 @@ export function useCutOut({
 	key: string | null;
 	image: ImageLayer | undefined;
 	picking: boolean;
+	// The image as it is by now, which may have changed while a mask was found.
 	latest: (layerId: string) => ImageLayer | undefined;
+	// Puts a new mask's file where the document can use it.
 	keep: (uri: string) => Promise<string>;
 	onMask: (layerId: string, mask: string, keepStrokes: boolean) => void;
 	onInvert: (layerId: string, mask: string) => void;
 }) {
 	const [finding, setFinding] = useState<"all" | "one" | null>(null);
-	// Narrows `finding` to real on-device detection, excluding instant re-taps.
+	// Like `finding`, but only while detection runs: growing the last pick is
+	// instant.
 	const [detecting, setDetecting] = useState<"all" | "one" | null>(null);
 	const [inverting, setInverting] = useState(false);
 	const [news, setNews] = useState<string | null>(null);
@@ -98,6 +100,7 @@ export function useCutOut({
 		return session.empty;
 	};
 
+	// Resolves whether `task` ran to the end. Only one runs at a time.
 	const exclusive = async (
 		kind: "all" | "one" | null,
 		task: () => Promise<void>,
@@ -160,6 +163,7 @@ export function useCutOut({
 			setNews("Subjects selected");
 		});
 
+	// A pick `grown` from the last one shares its masks, so it never frees them.
 	const applyPick = async (
 		current: ImageLayer,
 		next: CutPick,

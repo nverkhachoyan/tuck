@@ -28,17 +28,18 @@ export type TextController = ReturnType<typeof useTextTool>;
 
 export type TextEditState = {
 	layer: TextLayer;
+	// Not in the document until editing ends.
 	isNew: boolean;
 	selection: TextSelection;
 	focused: boolean;
-	// Caret position applied once the hidden input first focuses.
+	// Where the caret starts, once the input first has focus.
 	initialSelection: TextSelection;
-	// Visible portion of the photo when new text began, used to place it.
+	// New text is placed in the part of the photo in view when it began.
 	area?: Rect;
 };
 
-// Edits stay on the draft until `commit` so typing and styling land as one
-// undo step; closing any other way drops the draft.
+// What's typed and restyled stays on the edit until `commit`, as one undo step.
+// Closing any other way drops it.
 export function useTextTool({
 	document,
 	open,
@@ -99,9 +100,8 @@ export function useTextTool({
 			focused: false,
 		});
 	};
-	// Finishing with no text discards a new layer and deletes an existing one.
 	// New text is left unselected, so Text is still in the dock for the next
-	// caption; a drag still moves it, and a tap selects it.
+	// caption.
 	const commit = () => {
 		if (!edit) return;
 		const { layer, isNew, area } = edit;
@@ -124,9 +124,8 @@ export function useTextTool({
 		commit();
 		close();
 	};
-	// Restyles the text being typed, or else the selected text, and new text
-	// starts in the same style. On web, the panel's buttons take focus from
-	// the text being typed, so it takes the keyboard back.
+	// On web, the panel's buttons take focus from the text being typed, so it
+	// takes the keyboard back.
 	const style = (patch: TextLayerEdit) => {
 		setTextStyle((current) => withTextEdit(current, patch));
 		if (!edit) {
@@ -194,10 +193,8 @@ export function useTextTool({
 	};
 }
 
-/**
- * The index in `layer`'s text at `point`, in its space, or null off its box
- * and `padding`; a null `padding` takes the nearest index anywhere.
- */
+// Null when `point`, in the layer's space, is off its box and `padding`. A null
+// `padding` takes the nearest index anywhere.
 function textIndexIn(
 	layer: TextLayer,
 	point: Point,

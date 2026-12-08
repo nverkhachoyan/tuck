@@ -22,9 +22,10 @@ import type { StickersController } from "./useStickersTool";
 
 const GRID_GAP = 4;
 const GRID_PADDING = 12;
-// Five rows tall so switching categories doesn't resize the sheet.
+// Five rows, so switching categories doesn't resize the sheet. On a short screen
+// it gives way first.
 const GRID_HEIGHT = 5 * (TILE + GRID_GAP) + GRID_PADDING;
-// Classic web scrollbar allowance; the popover width holds six tiles plus it.
+// About what a classic scrollbar takes out of the popover's grid.
 const SCROLLBAR = 16;
 
 type StickerTab = "yours" | StickerCategory;
@@ -140,7 +141,7 @@ function CategoryChip({
 }
 
 const styles = StyleSheet.create({
-	// Six tiles plus grid padding and a scrollbar; a 360pt card only fits five.
+	// Six tiles, the grid's padding, and a scrollbar. A card of 360 fits only five.
 	popoverBody: {
 		width: 6 * TILE + 5 * GRID_GAP + GRID_PADDING * 2 + SCROLLBAR,
 	},

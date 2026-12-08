@@ -21,9 +21,6 @@ import {
 } from "./defineTool";
 import { dropsWork, type ToolId } from "./toolSpec";
 
-// `useToolSession` must run before the tools' hooks, so the session begins
-// before the effect below runs a tool's `started` (otherwise its changes land
-// in the session's starting document, where Cancel can't take them back).
 export function useEditorTools({
 	tools,
 	document,
@@ -54,10 +51,13 @@ export function useEditorTools({
 	);
 	const selectedLayer = useStore(selectSelectedLayer);
 	const tool = mode.type === "tool" ? mode.tool : null;
-	// Counts re-opens of the current tool so its session restarts.
+	// Counts the open tool being started again, as the rail does, which begins a
+	// new session.
 	const [reopened, setReopened] = useState(0);
 
 	const openSpec = tool === null ? null : definitionOf(tools[tool]).spec;
+	// Ahead of the tools' hooks and `started`, so what those change is in the
+	// session, where Cancel can take it back.
 	useToolSession(
 		tool,
 		reopened,
@@ -104,8 +104,8 @@ export function useEditorTools({
 		});
 		controllers[id] = { definition, controller };
 	}
-	// Commit the session at once rather than on unmount, so Back sees the
-	// changes before saving and leaving.
+	// The session ends at once rather than as the tool unmounts, so Back, which
+	// saves before leaving, sees its changes.
 	const finishTool = () => {
 		if (!tool) return;
 		const { definition, controller } = controllers[tool];
@@ -114,14 +114,16 @@ export function useEditorTools({
 		closeTool();
 		if (definition.deselectOnDone && openOnId === null) selectLayer(null);
 	};
-	// Picks were never in the document, so committing keeps unrelated session
-	// changes (such as hiding a layer meanwhile).
+	// What a tool picks was never in the document, so dropping it keeps the
+	// session's other changes, such as a layer hidden meanwhile.
 	const cancelTool = () => {
 		if (!tool) return;
 		if (definitionOf(tools[tool]).spec.picks) commitToolSession();
 		else cancelToolSession();
 		closeTool();
 	};
+	// A preview or a pick isn't an edit until the tool's own Done, so any other
+	// close drops it.
 	const putDownTool = () => {
 		if (!tool) return;
 		if (dropsWork(definitionOf(tools[tool]).spec)) cancelTool();
@@ -141,12 +143,15 @@ export function useEditorTools({
 	const holding =
 		current !== null &&
 		(previewChanged || current.definition.holds?.(current.controller) === true);
+	// A tap away mustn't drop what the tool holds.
 	const tapAway = holding ? undefined : putDownTool;
 	const selectedImage =
 		selectedLayer?.type === "image" && !selectedLayer.hidden
 			? selectedLayer
 			: null;
 	const pendingStart = useRef<{ tool: ToolId; image: ImageLayer } | null>(null);
+	// `started` waits for the effect below, once the tool's session has begun.
+	// `on` is the layer whose actions opened the tool, which stays selected.
 	const startTool = (
 		next: ToolId,
 		image = definitionOf(tools[next]).spec.stickers && selectedImage
@@ -181,7 +186,7 @@ export function useEditorTools({
 		if (next === tool) setReopened((count) => count + 1);
 		dispatchMode({ type: "startTool", start });
 	};
-	// Kept in a ref so a notice from an earlier render calls the latest logic.
+	// A ref, so a notice shown renders ago starts the tool from this render.
 	const latestOpenOn = useRef<
 		(next: ToolId, image: ImageLayer, absorbs: boolean) => void
 	>(() => {});
@@ -211,7 +216,7 @@ export function useEditorTools({
 			start: { tool: id, layerId: targetImage?.id ?? null },
 		});
 	};
-	// Runs after render so `started` sees the tool open and its session active.
+	// After every render, so it runs once the tool is open on its photo.
 	useEffect(() => {
 		const pending = pendingStart.current;
 		if (!pending || pending.tool !== tool) return;
@@ -309,6 +314,8 @@ export function useEditorTools({
 	};
 }
 
+// Closing the tool any way keeps its changes, unless it only `previews` them.
+// `absorbs` takes in the undo step made just before the tool opened.
 function useToolSession(
 	tool: ToolId | null,
 	reopened: number,

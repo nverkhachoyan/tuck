@@ -33,8 +33,8 @@ export const CROP_TABS: { tab: CropTab; label: string; icon: IconName }[] = [
 
 const TAB_IN = FadeIn.duration(160);
 
-// Heights for the phone controls strip, kept constant across tabs so the
-// photo holds still when switching tabs.
+// Room on a phone for the tallest tab's controls (Rotate's, whose dial needs a
+// photo to level), whatever the tab, so the photo holds still.
 const CONTROLS_WITH_DIAL = 120;
 const CONTROLS_WITHOUT_DIAL = 64;
 const DIAL_STRIP = 100;
@@ -44,6 +44,7 @@ type RotateAction = {
 	key: string;
 	icon: IconName;
 	label: string;
+	// Set only for a switch.
 	checked?: boolean;
 	onPress: () => void;
 };
@@ -119,7 +120,6 @@ export function CropDock({ controller }: { controller: CropController }) {
 	);
 }
 
-// Equally tall in every tab on a phone so the photo holds still.
 export function CropControls({ controller }: { controller: CropController }) {
 	const { wide } = useEditorContext();
 	const { bottom } = useSafeAreaInsets();
