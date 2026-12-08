@@ -1,6 +1,7 @@
 import { defineTool } from "../defineTool";
+import { CropBar } from "./CropBar";
 import { CropCanvas } from "./CropCanvas";
-import { CropBar, CropControls, CropDock } from "./CropPanel";
+import { CropControls, CropDock } from "./CropDock";
 import { cropSpec } from "./cropSpec";
 import { type CropController, useCropTool } from "./useCropTool";
 
