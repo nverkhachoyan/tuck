@@ -4,12 +4,7 @@ import type { StrokeOverlayProps } from "./strokeTypes";
 
 const RING_PX = 1.5;
 
-/**
- * On web, a brush's size under the mouse, hidden while it drags:
- * - `width` is the brush's, in document units, scaled with the view.
- * - `corner` rounds its corners, as a share of `width`: half is a circle,
- *   a quarter a highlighter's rounded end, 0 a square one.
- */
+// `width` is in document units; `corner` is a fraction of `width` (0.5 = circle).
 export function BrushRing({
 	ring,
 	scale,

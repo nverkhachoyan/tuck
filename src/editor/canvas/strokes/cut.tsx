@@ -10,7 +10,6 @@ import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
 
 type CutBrushTool = Extract<CanvasTool, { type: "cutBrush" }>;
 
-/** A stroke on an image's cut as it's being painted, in document space. */
 function LiveCutPath({
 	stroke,
 	brush,

@@ -16,46 +16,28 @@ import {
 } from "../../layers/strokes.ts";
 import type { ResizeMode } from "./handleGeometry.ts";
 
-/**
- * What gestures need to know about a visible layer on the UI thread, where
- * text can't be laid out: where it is, its selection box, and where a touch
- * selects it. Built on the JS thread whenever the document or the view's
- * scale changes (see `layerTargets.ts`), and hit-tested on either thread.
- */
-// Minimum comfortable touch padding around a layer, in screen pixels.
 export const HIT_PADDING_PX = 14;
 
-/**
- * A value the UI thread receives once and then reads by reference (a
- * Reanimated mutable, from `shareOnce`), so copying targets to the UI
- * thread doesn't copy every stroke again.
- */
+// Wraps immutable arrays in a Reanimated mutable (`shareOnce`) so the UI thread
+// reads them by reference instead of copying every stroke on each document change.
 export type Shared<T> = { readonly value: T };
 
 export type LayerTarget = {
 	id: string;
 	transform: Transform;
 	box: Box;
-	// The box a touch hits, padded so small layers stay tappable; null when
-	// the layer is locked and can't be selected.
+	// Null when the layer is locked and cannot be selected.
 	hitBox: Box | null;
 	hitPadding: number;
-	// A drawing, a redaction painted with a brush, or a shape is only hit
-	// near what its strokes drew.
+	// Non-null for stroke layers (drawing, brushed redaction, shape) hit by ink.
 	strokes: Shared<MaskStroke[]> | null;
-	// A locked photo is cut off at the canvas's edge.
 	clipped: boolean;
 	resizeMode: ResizeMode;
-	// Moved only by a drag that starts on it, not one from empty space: a
-	// redaction, so a stray drag can't uncover what it hides.
+	// Redactions only move when dragged from on themselves, never from empty space.
 	anchored: boolean;
 };
 
-/**
- * The topmost selectable layer under a document-space point, or null. A
- * layer of strokes is only hit near what it drew, so a tap inside a circle
- * drawn around something reaches what's under it.
- */
+/** Topmost selectable layer under a document-space point, or null. */
 export function findLayerAt(
 	targets: readonly LayerTarget[],
 	point: Point,
@@ -79,11 +61,6 @@ export function findLayerAt(
 	return null;
 }
 
-/**
- * The topmost selectable layer under a document-space point that sits above
- * every layer in `ids`, or null: what a press inside the selection's box
- * reaches over it, leaving what lies beneath to the selection.
- */
 export function findLayerAbove(
 	targets: readonly LayerTarget[],
 	ids: readonly string[],
@@ -98,10 +75,6 @@ export function findLayerAbove(
 	return findLayerAt(targets, point);
 }
 
-/**
- * Whether a document-space point lies inside `box` placed by `transform`,
- * padded by `HIT_PADDING_PX` on screen at the view's `scale`.
- */
 export function insidePaddedBox(
 	transform: Transform,
 	box: Box,
@@ -121,10 +94,6 @@ export function insidePaddedBox(
 	);
 }
 
-/**
- * Whether a document-space point hits the layer `id` itself, whatever lies
- * over it there.
- */
 export function hitsLayer(
 	targets: readonly LayerTarget[],
 	id: string,
@@ -135,7 +104,6 @@ export function hitsLayer(
 	return target !== undefined && findLayerAt([target], point) !== null;
 }
 
-/** Whether a document-space point hits any layer whose id is in `ids`. */
 export function hitsAnyLayer(
 	targets: readonly LayerTarget[],
 	ids: readonly string[],
@@ -148,8 +116,8 @@ export function hitsAnyLayer(
 	return false;
 }
 
-// Marquee hit-testing runs in gestures on the UI thread too, so every helper
-// is a worklet declared above the ones that call it.
+// Marquee hit-testing runs on the UI thread, so worklet helpers stay declared
+// above their callers.
 function cross(origin: Point, a: Point, b: Point): number {
 	"worklet";
 	return (
@@ -339,15 +307,8 @@ function strokesMeetRect(
 	return false;
 }
 
-/**
- * The ids of every unlocked visible layer in `targets` caught by `rect` (in
- * document space), in bottom-to-top order.
- * - A layer with strokes (drawing, brushed redaction, shape) is caught only
- *   where `rect` touches its non-erased ink, padded like a tap.
- * - Any other layer (image, sticker, text, box or masked redaction) is caught
- *   where `rect` meets its rotated bounds, unless those bounds hold all of
- *   `rect` (so a box dragged on top of an unlocked full-canvas photo skips it).
- */
+// Stroke layers match non-erased ink; non-stroke layers match rotated bounds
+// unless those bounds enclose all of `rect` (skipping an unlocked full photo).
 export function layersInRect(
 	targets: readonly LayerTarget[],
 	rect: Rect,
@@ -419,12 +380,7 @@ export function layersInRect(
 	return caught;
 }
 
-/**
- * The region under a document-space point, or null when there's none.
- * - A region the point is inside wins, the smallest where several hold it.
- * - Otherwise each region is padded by `padding`, so a small one stays
- *   tappable, and the nearest padded region wins.
- */
+// Prefers the smallest region containing `point`, then the nearest within `padding`.
 export function regionAt<
 	Region extends { transform: Transform; width: number; height: number },
 >(regions: readonly Region[], point: Point, padding: number): Region | null {

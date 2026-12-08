@@ -7,24 +7,13 @@ import {
 	type ResizeMode,
 } from "./handleGeometry";
 
-// The selection handles' platform-dependent side: their sizes for a mouse or
-// a finger, and whether they show. The math is in `handleGeometry.ts`.
-
-/**
- * How the selected layer's corner (scale), side (resize), and knob (rotate)
- * handles look and respond, shared by the gesture, the renderer, and the pointer cursor.
- * Sizes are in screen pixels, so handles look the same at any zoom.
- */
+// All sizes are in screen pixels so handles stay constant at any zoom.
 type HandleMetrics = {
-	// Drawn size of a corner square; the knob is a circle of similar size.
 	size: number;
-	// How close a press must be to grab a handle.
 	hitRadius: number;
-	// Gap between the top edge and the rotate knob.
 	knobOffset: number;
 };
 
-// A mouse or trackpad: precise, and it can hover to show cursors.
 export const hasFinePointer =
 	Platform.OS === "web" &&
 	typeof window !== "undefined" &&
@@ -32,25 +21,14 @@ export const hasFinePointer =
 
 export const handleMetrics: HandleMetrics = hasFinePointer
 	? { size: 9, hitRadius: 8, knobOffset: 22 }
-	: // Drawn small so they don't smother the text, but grabbable from 22pt
-		// away: half of the 44pt minimum comfortable touch target.
+	: // 22pt hit radius = half of the 44pt minimum touch target.
 		{ size: 10, hitRadius: 22, knobOffset: 30 };
 
 const CORNERS_AND_KNOB: readonly Handle[] = [...CORNERS, "rotate"];
 const ENDS: readonly Handle[] = ["left", "right"];
 
-/**
- * The handles shown (and grabbable), with side handles only on a box that
- * resizes (see `ResizeMode`). They'd cover a small layer, leaving nothing to
- * drag it by, so the corners and knob only appear once the box is at least
- * two handle targets (a touch's or a mouse's) tall on screen; a smaller
- * layer is still scaled and rotated with two fingers, the keyboard, or the
- * selection bar. A pair of side handles appears once the box is four
- * targets long between them, which leaves two to drag it by, so a thin box
- * over a line of text can still be stretched. A line has only its ends, on
- * the same terms as a pair of sides: dragging one turns it, so it has no
- * knob, and its corners would mean nothing.
- */
+// Hides handles on boxes too small to leave room to drag: corners need 1
+// target (2*hitRadius) on each side, and side/endpoint pairs need 2 targets.
 export function shownHandles(
 	box: Box,
 	scaleX: number,
@@ -71,10 +49,6 @@ export function shownHandles(
 	return handles;
 }
 
-/**
- * The shown handle under a document-space point, if any (see
- * `shownHandles`).
- */
 export function handleUnder(
 	transform: Transform,
 	box: Box,

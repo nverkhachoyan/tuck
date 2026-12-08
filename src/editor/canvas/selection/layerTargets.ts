@@ -9,10 +9,7 @@ import type { ResizeMode } from "./handleGeometry";
 import { HIT_PADDING_PX, type LayerTarget, type Shared } from "./hitTest";
 import { layerBounds } from "./layerBounds";
 
-/**
- * The document's visible layers, bottom to top. `viewScale` is screen pixels
- * per document unit, and must be above 0.
- */
+// `viewScale` is screen pixels per document unit and must be > 0.
 export function layerTargets(
 	document: EditorDocument,
 	viewScale: number,
@@ -64,11 +61,6 @@ function isAnchored(layer: Layer): boolean {
 	}
 }
 
-/**
- * How the layer's selection handles resize it, if they should: a
- * redaction's box or a shape's, whose proportions mean nothing, by its
- * sides; a line by its ends; and an image or text by stretching, once set to.
- */
 export function resizeMode(layer: Layer): ResizeMode {
 	switch (layer.type) {
 		case "redaction":
@@ -87,11 +79,8 @@ export function resizeMode(layer: Layer): ResizeMode {
 
 const shared = new WeakMap<object, Shared<unknown>>();
 
-/**
- * `value` behind a reference the UI thread copies only once, however many
- * times targets holding it are sent there. Strokes never change in place, so
- * each array is shared as it's first seen.
- */
+// Wraps immutable stroke arrays once so the UI thread reads them by reference
+// rather than re-copying them on every document update.
 export function shareOnce<T extends object>(value: T): Shared<T> {
 	let handle = shared.get(value);
 	if (!handle) {

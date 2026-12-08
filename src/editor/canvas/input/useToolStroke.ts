@@ -21,17 +21,8 @@ import { strokeIntent } from "./strokeIntent";
 import { useModifierKeys } from "./useModifierKeys";
 import { usePaintGesture } from "./usePaintGesture";
 
-/**
- * A tool's stroke: the points drawn live, the gesture that gathers them, and
- * what a finished stroke asks the editor to do. With a tool, one gesture
- * paints into the selected layer if the tool can add to it, or drags out a
- * shape or a redaction's box. Picking a color, where the finger lifts is the
- * point. The Eraser's UI-thread tracking lives in `useEraseTracking`.
- *
- * The last stroke handed to the document changes in the same render as the
- * document, or the one after, so the scene stops drawing the stroke live
- * only once it draws it from the document.
- */
+// `landedStrokeId` advances in the same render as the document update so the
+// scene stops drawing the live stroke only once the committed layer renders.
 export function useToolStroke({
 	tool,
 	viewport,

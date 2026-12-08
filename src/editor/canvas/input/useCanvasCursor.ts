@@ -7,14 +7,6 @@ import type { ViewZoom } from "../viewport/viewport";
 import { type CanvasCursor, cursorForHandle } from "./canvasCursor";
 import type { CanvasLookups } from "./canvasTool";
 
-/**
- * What a press at the pointer would do: grab a handle, move a layer, move
- * the view, or nothing. The cursor changes only when that does, not on every
- * pointer move. With a mouse, it shows that on the canvas.
- * `movesSelectionAt`, when given, says where a drag moves the selection:
- * where a drag would otherwise draw a box or a stroke, or move the view or
- * another layer.
- */
 export function useCanvasCursor({
 	scale,
 	lookups,
@@ -85,14 +77,8 @@ export function useCanvasCursor({
 	return { cursor, setCursor, handleHover, handleHoverEnd };
 }
 
-/**
- * Where a brush's size ring is drawn on web: the pointer over the canvas, in
- * the canvas view's pixels, while a mouse hovers there (`shown`). It follows
- * the pointer whatever the tool, since a hover begins only as the pointer
- * enters: the Eraser opened from its key, over the canvas, still shows its
- * ring. The canvas draws it only for the Eraser and Pen, and hides it
- * during a drag.
- */
+// Stays enabled regardless of active tool on web because hover only starts on
+// pointer enter, so switching to Pen/Eraser via shortcut still shows the ring.
 export function useBrushRing() {
 	const x = useSharedValue(0);
 	const y = useSharedValue(0);

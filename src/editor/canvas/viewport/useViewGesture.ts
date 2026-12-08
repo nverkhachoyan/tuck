@@ -23,19 +23,8 @@ import {
 	zoomViewportAbout,
 } from "./viewport";
 
-/**
- * Two fingers zoom and pan the view: a pinch scales it about the fingers,
- * and moving them moves it. One finger pans it too where `dragAlone` says
- * so, from where it lands; without it, one finger is left to whatever else
- * the canvas does. Each frame applies only what changed since the last, so
- * a limit reached on the way (see `clampViewport`) gives way as soon as the
- * fingers turn back. Once they lift, `onCommit` gets the viewport they left,
- * if they moved it.
- *
- * Without `twoFingers`, as when two fingers transform the selected layer
- * instead, only one finger moves it, where `dragAlone` allows. While a
- * gesture holds a layer (`live`), it stands still.
- */
+// Applies per-frame deltas so hitting a clamp limit gives way immediately when
+// reversing; stands aside while a gesture holds a layer in `live`.
 export function useViewGesture({
 	shown,
 	frame,

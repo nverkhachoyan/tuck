@@ -5,28 +5,19 @@ import { toTransformList } from "../layers/layerTransform";
 import type { RedactionBoxPlacement } from "../layers/redaction/redaction";
 import { useScreenPixels } from "./selection/SelectionOverlay";
 
-// A region's check mark's radius, in screen pixels: a share of the
-// region's shorter side on screen, within these bounds, so marks on small
-// faces don't cover them or each other. A region narrower than
-// `MARKER_HIDDEN_BELOW_PX` gets none: its fill and outline show its state.
+// Corner check mark radius in screen pixels; hidden on regions narrower than
+// `MARKER_HIDDEN_BELOW_PX` so it does not cover small faces.
 const MARKER_MIN_PX = 4;
 const MARKER_MAX_PX = 8;
 const MARKER_SHARE = 0.2;
 const MARKER_HIDDEN_BELOW_PX = 12;
 
-// A region a `regions` input shows over the canvas, chosen or not, by its
-// index in what the tool found, and by `word` when it's one word of that
-// region shown on its own.
 export type CanvasRegion = RedactionBoxPlacement & {
 	sourceIndex: number;
 	word?: number;
 	selected: boolean;
 };
 
-/**
- * A region a tool proposes, as Find's detections, outlined until the user
- * applies it, with a mark in its corner that's checked while it's chosen.
- */
 export function RegionOutline({
 	region,
 	viewScale,

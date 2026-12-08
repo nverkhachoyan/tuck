@@ -5,12 +5,7 @@ import { shapeBox } from "../../layers/shape/shapeGeometry";
 import { drawingBox } from "../../layers/strokes";
 import { textLayerBounds } from "../../layers/text/textLayerLayout";
 
-/**
- * The box a layer occupies in its own space, centered on its origin. The
- * selection outline, the handles, and hit-testing all use it, so they agree
- * on where the layer is. `minPadding` widens the box's padding, never
- * narrows it (hit-testing uses it to keep small layers tappable).
- */
+/** Layer-space box centered on the origin; `minPadding` only widens it. */
 export function layerBounds(layer: Layer, minPadding = 0): Box {
 	switch (layer.type) {
 		case "text":

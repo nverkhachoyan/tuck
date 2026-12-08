@@ -2,11 +2,8 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
-/**
- * Whether Shift and Alt (Option) are held, for gestures on the UI thread.
- * Gesture Handler does not expose keyboard modifiers on a pan, so gestures
- * read these shared values. Letting go of the window clears them.
- */
+// RNGH pan events do not expose keyboard modifiers, so gestures read these on
+// the UI thread.
 export function useModifierKeys() {
 	const shift = useSharedValue(false);
 	const alt = useSharedValue(false);

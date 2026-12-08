@@ -21,20 +21,13 @@ import {
 	selectionScreenBounds,
 } from "./selectionBarPlacement";
 
-// The selection bar's distance from the selection, above it past the rotate
-// knob or below it past the handles, and from the view's edges.
+// Clearance above the rotate knob, below the handles, and from view edges.
 const SELECTION_BAR_GAPS = {
 	above: handleMetrics.knobOffset + handleMetrics.size / 2 + 10,
 	below: handleMetrics.size / 2 + 12,
 	margin: 8,
 };
 
-/**
- * Places `children` by the selection (see `placeSelectionBar`), within
- * `width` and `height`, as the live values move it, covering as little of
- * the document (`documentSize`, as shown) as it can. It's hidden until it
- * has a size to place, and while a gesture holds the layer.
- */
 export function SelectionBarFrame({
 	live,
 	shown,

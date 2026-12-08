@@ -12,17 +12,7 @@ import {
 } from "../viewport/viewport";
 import { TAP_SLOP_PX } from "./strokeIntent";
 
-/**
- * Text being edited in place on the canvas, as the tool editing it describes
- * it.
- * - `layer`: where it sits (its transform), and what's outlined.
- * - `text`: what's typed so far.
- * - `indexAt`: the index at `point`, in the layer's space, or null for a
- *   press off the text, `padding` beyond its box in the layer's units; a
- *   null `padding` clamps to the nearest index instead.
- * - `onSelect`: a press placed the caret, or selected.
- * - `onDone`: a tap off the text, to finish editing.
- */
+// `indexAt` receives layer-space coordinates; `padding === null` clamps to nearest.
 export type EditText = {
 	layer: Layer;
 	text: string;
@@ -33,11 +23,6 @@ export type EditText = {
 
 const ignore = () => {};
 
-/**
- * Presses on the canvas while text is edited in place (`useCanvasTextGesture`),
- * on the edited layer as the viewport shows it. A press counts as on the text
- * within the canvas's hit padding.
- */
 export function useEditTextGesture({
 	edit,
 	viewport,

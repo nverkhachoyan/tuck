@@ -17,9 +17,8 @@ const CHECKER_SAMPLING = {
 	mipmap: MipmapMode.None,
 } as const;
 
-// A 2×2 tile of the palette's light and dark squares, tiled on the GPU by
-// ImageShader. Built lazily on first draw so module load doesn't touch Skia
-// before CanvasKit is ready on web; the palette never changes while running.
+// Built lazily on first draw so module load does not touch Skia before
+// CanvasKit is ready on web; the palette never changes while running.
 let checkerTile: SkImage | null = null;
 
 function getCheckerTile(): SkImage {
@@ -59,11 +58,7 @@ function getCheckerTile(): SkImage {
 	return image;
 }
 
-/**
- * The checkerboard that stands for transparency, filling `bounds`. `cell` is
- * a square's side in the same units as `bounds`, so a caller drawing in
- * document space passes its on-screen size divided by the view's scale.
- */
+// `cell` is in the same units as `bounds`.
 export function Checkerboard({
 	bounds,
 	cell,
@@ -90,9 +85,6 @@ export function Checkerboard({
 	);
 }
 
-// What the editor's canvas and the crop tool's both draw.
-
-/** The canvas's fill, or a checkerboard where it's transparent. */
 export function CanvasBackground({
 	bounds,
 	background,

@@ -11,18 +11,9 @@ import {
 } from "../../layers/shape/shape.ts";
 import { ROTATION_SNAP, snapAngle } from "./snapping.ts";
 
-// Worklets, so a shape being dragged out, or a line's end being dragged,
-// follows the finger on the UI thread.
-
-/** A line's placement, and whether its angle snapped to a quarter turn. */
 type LinePlacement = ShapePlacement & { snapped: boolean };
 
-/**
- * The line from `tail` to `head` as a shape places it: its middle, its
- * angle, and its length as its width. Near a quarter turn it settles on
- * one, turning about `pivot`, which stays put. It's at least `minLength`
- * long, running on from `pivot` the way it points.
- */
+// Turns about `pivot`, snapping to quarter turns and clamping length to `minLength`.
 export function lineBetween(
 	tail: Point,
 	head: Point,
@@ -52,10 +43,6 @@ export function lineBetween(
 	};
 }
 
-/**
- * The shape dragged from `start` to `end`: a box with them at opposite
- * corners, or a line from one to the other, pointing to `end`.
- */
 export function shapeFromDrag(
 	shape: ShapeKind,
 	start: Point,
@@ -73,12 +60,7 @@ export function shapeFromDrag(
 	};
 }
 
-/**
- * A line `halfLength` either way from where `transform` places it, after
- * its tail (`side` -1) or its head (`side` 1) is dragged by `offset` in
- * document space. The other end stays put. The placement's width is in
- * document units: a scaled layer's own length is that over its scale.
- */
+// `side` is -1 for tail or 1 for head; returned `width` is in document units.
 export function dragLineEnd(
 	transform: Transform,
 	halfLength: number,

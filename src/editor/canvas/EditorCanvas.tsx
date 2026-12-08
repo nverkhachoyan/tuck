@@ -84,117 +84,47 @@ type EditorCanvasProps = {
 	ref?: Ref<EditorCanvasHandle>;
 	document: EditorDocument;
 	selectedLayers?: readonly Layer[];
-	// What input does (see `CanvasInput`). With no tool or text, it selects
-	// and transforms layers.
 	input?: CanvasInput;
-	// A layer the open tool is editing in place, drawn in its place (see
-	// `SceneDraft`). With an `editText` input, presses on it place the caret
-	// or select, and a tap off it finishes.
 	draft?: SceneDraft | null;
-	// Whether a press on the canvas keeps the focus of the input taking the
-	// keyboard, as while text is typed (see `useKeepTextFocus`).
 	keepFocus?: boolean;
-	// The smaller preview for an image layer's URI, when there is one.
 	previewUri?: (uri: string) => string | null;
 	onSelectLayer?: (id: string | null) => void;
 	onSelectLayers?: (ids: readonly string[]) => void;
 	onToggleSelectLayer?: (id: string) => void;
-	// A tap on the layer that's already selected, in document space (the
-	// editor edits it there, when a tool edits it in place).
+	// Point is in document space.
 	onTapSelectedLayer?: (point: Point) => void;
 	onCommitTransform?: (id: string, transform: Transform) => void;
 	onCommitGroupTransform?: (change: GroupTransformChange) => void;
-	// A redaction's box resized by its handles, which moves its center too.
 	onResizeBox?: (
 		id: string,
 		transform: Transform,
 		width: number,
 		height: number,
 	) => void;
-	// Moves the selection by a document-space offset (see `nudgeSelection`).
+	// Offset is in document space.
 	onNudgeSelection?: (dx: number, dy: number) => void;
-	// A finished stroke with a tool, in document space: a brush's points, a
-	// redaction's box, a shape, or where a tap, or a drag's end, picks a color
-	// or the subject to cut out.
 	onToolStroke?: (stroke: ToolStroke) => void;
-	// A canvas-tool gesture has finished. A tool can use this to put away its
-	// options after the same gesture has drawn, rather than blocking the draw.
 	onToolInteractionEnd?: () => void;
-	// A tap away from what the tool works on, while painting, finding, or
-	// adjusting. The editor puts the tool down, and the tap then selects what's
-	// under it, as it would without a tool.
 	onTapAway?: () => void;
-	// Two fingers tapped the canvas: the editor undoes. Without it, the tap
-	// does nothing.
 	onUndo?: () => void;
-	// How much of the view's bottom is covered by panels floating over it,
-	// and by the keyboard they ride on. The document fits above them, and
-	// what's past its edges shows under.
+	// Insets covered by floating chrome; `trayInset` is excluded from the fit so
+	// opening a tray holds the document still while zoom can still rise clear.
 	bottomInset?: number;
-	// The part of `bottomInset` an open tray covers: the document's fit
-	// ignores it and holds still, but a zoom can rise clear of it.
 	trayInset?: number;
-	// How much of each side is covered, as by a wide screen's tool rail and
-	// inspector.
 	leftInset?: number;
 	rightInset?: number;
-	// Actions for the selected layer, floating by it while it can be moved.
 	selectionBar?: ReactNode;
 };
 
 export type EditorCanvasHandle = {
-	// Moves the selected layer by an on-screen distance, in pixels.
+	// Distance is in screen pixels.
 	nudgeSelection: (dx: number, dy: number) => void;
-	// Zooms about the middle of the view, or back to the fit, easing there.
 	zoom: (to: "in" | "out" | "fit") => void;
-	// Zooms to show a document rectangle, with some room around it.
 	zoomToArea: (rect: Rect) => void;
-	// The part of the document in view, in document space, where a new layer
-	// goes, or undefined before the canvas has been measured.
+	// Visible portion of the document in document space, or undefined before layout.
 	visibleArea: () => Rect | undefined;
 };
 
-/**
- * Renders an EditorDocument fitted to the available space. A root group maps
- * the document's logical coordinates onto the container's screen size, so
- * layers live purely in document space and the same layer tree can later be
- * rendered at full resolution for export.
- *
- * The view zooms into the fit (see `ViewZoom`): with two fingers wherever
- * they wouldn't transform the selected layer (see `useViewGesture`), with a
- * trackpad pinch or the wheel on web (`useWheelZoom`), by key through
- * `zoom`, and with a double tap on nothing to select, which zooms in there
- * or back out. While zoomed in, one finger pans it too, unless it lands on
- * the selected layer or its handles, and so does it anywhere while
- * finding. While zoomed, a Fit button returns to the fit. A crop, which
- * changes the document's size, starts afresh at the fit.
- *
- * All touch handling (tap-to-select, drag/pinch/rotate, the selection's
- * scale, resize, and rotate handles) is a single gesture on the canvas;
- * selection is resolved by hit-testing in document space, against
- * `layerTargets`, which the UI thread shares so a drag can pick its layer
- * there. With a mouse, the cursor is `useCanvasCursor`.
- *
- * A tool's stroke is `useToolStroke`, handed to `onToolStroke` once it's
- * finished. The selection then holds still, and
- * only a redaction's, a shape's, or the mark Pen was opened on is outlined,
- * to show what the tool's style changes. Dragging out a box or a shape, a tap picks the one to change, or
- * none, and the one picked, or just drawn, shows its handles: a drag from on
- * it or them moves or resizes it, and one from anywhere else draws another.
- * With a `dial` input, a sideways drag anywhere turns the dial
- * (`input.drag`), and the image it changes is drawn live, outlined when
- * there are other images (`input.adjusting`).
- *
- * A tap away from what a tool works on calls `onTapAway`, then selects
- * what's under it: off the document while painting, off the searched image
- * while finding, and anywhere while adjusting. Without `onTapAway` it does
- * nothing. A drag from off the document still paints.
- *
- * Two fingers tapping together call `onUndo`, whatever input is in use.
- *
- * `selectionBar` floats by a layer that can be moved, following it on the
- * UI thread, and steps aside while a gesture moves it.
- */
 export function EditorCanvas({
 	ref,
 	document,
@@ -321,7 +251,6 @@ export function EditorCanvas({
 		[viewport],
 	);
 
-	// The selection's handle under a point reported by the view.
 	const handleAt = useCallback(
 		(screenX: number, screenY: number) =>
 			selectionFrame.state
@@ -336,7 +265,6 @@ export function EditorCanvas({
 		[selectionFrame.state, toDocument, scale],
 	);
 
-	// Topmost selectable layer under a point reported by the view.
 	const layerAt = useCallback(
 		(screenX: number, screenY: number) =>
 			findLayerAt(targets, toDocument(screenX, screenY))?.id ?? null,
@@ -385,8 +313,6 @@ export function EditorCanvas({
 		onTapSelectedLayer,
 	});
 
-	// Whether a drag from a point reported by the view would move the
-	// selection, inside its box, for the cursor.
 	const movesSelectionAt = useCallback(
 		(screenX: number, screenY: number) =>
 			selectionFrame.state !== undefined &&
@@ -469,8 +395,6 @@ export function EditorCanvas({
 		enabled: isEditText,
 	});
 
-	// On web, the Eraser's and Pen's size follows the pointer, hidden while
-	// it drags, and the Stroke eraser lights up the stroke under it.
 	const ring = useBrushRing();
 	const { paintGesture, liveStroke } = useToolStroke({
 		tool,
@@ -501,8 +425,6 @@ export function EditorCanvas({
 		[lookups, scale],
 	);
 	const idleGesture = useCanvasTap(handleIdleTap, isDial);
-	// With a dial, a sideways drag turns it, and a tap still puts the tool
-	// down.
 	const dialGesture = useDialDrag(
 		isDial ? input.drag : null,
 		idleGesture,
@@ -524,10 +446,8 @@ export function EditorCanvas({
 		onUndo !== undefined,
 	);
 
-	// The canvas's gestures join at the top in a single, stable composition:
-	// in RNGH v3, `useSimultaneousGestures` automatically inlines same-type child compositions.
-	// Keeping the composed gesture structure constant avoids React useMemo dependency array size warnings
-	// in NativeDetector / HostGestureDetector on web, while inactive gestures remain disabled.
+	// Keep the gesture list constant so RNGH v3 does not warn about changing
+	// memo dependency counts on web; inactive gestures stay disabled.
 	const canvasGesture = useSimultaneousGestures(
 		gesture,
 		marqueeGesture,

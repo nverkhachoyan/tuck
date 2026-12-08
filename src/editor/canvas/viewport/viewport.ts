@@ -1,8 +1,6 @@
 import type { Point, Rect, Size } from "../../document/geometry.ts";
 
-// How far inside the canvas's area the photo is fitted, rather than around
-// it, so layers past the photo's edge and their handles still have room to
-// draw.
+// Inner margin inside the canvas area so layers past the edge and handles fit.
 export const PHOTO_INSET = 12;
 
 export type DocumentViewport = {
@@ -11,10 +9,6 @@ export type DocumentViewport = {
 	offsetY: number;
 };
 
-/**
- * Describes how a document is centered and aspect-fitted inside a view,
- * at least `inset` from each edge.
- */
 export function fitDocumentToView(
 	documentSize: Size,
 	viewSize: Size,
@@ -38,7 +32,6 @@ export function fitDocumentToView(
 	};
 }
 
-/** `fitDocumentToView` for a rectangle anywhere, not only at the origin. */
 export function fitRectToView(
 	bounds: Rect,
 	viewSize: Size,
@@ -56,10 +49,6 @@ export function fitRectToView(
 	};
 }
 
-/**
- * Converts a point reported by the view into document-space coordinates.
- * A worklet, so gestures can convert touch points on the UI thread.
- */
 export function viewPointToDocument(
 	viewport: DocumentViewport,
 	point: Point,
@@ -71,7 +60,6 @@ export function viewPointToDocument(
 	};
 }
 
-/** The viewport `progress` (0 to 1) of the way from `from` to `to`. */
 export function blendViewports(
 	from: DocumentViewport,
 	to: DocumentViewport,
@@ -86,7 +74,6 @@ export function blendViewports(
 	};
 }
 
-/** The part of document space visible inside a view, optionally inset. */
 export function viewRectToDocument(
 	viewport: DocumentViewport,
 	viewSize: Size,
@@ -102,17 +89,13 @@ export function viewRectToDocument(
 	};
 }
 
-// However far the document is zoomed, one of its pixels is shown at most
-// this many screen pixels wide, unless that's less than `MIN_MAX_ZOOM` fits.
+// Max zoom: at most MAX_PIXEL_SCALE screen pixels per document pixel, or
+// MIN_MAX_ZOOM times the fit, whichever is larger.
 const MAX_PIXEL_SCALE = 8;
 const MIN_MAX_ZOOM = 4;
 
-/**
- * Where a document is shown.
- * - `area`: the part of the view it's fitted to, the view less whatever covers it.
- * - `inset`: the margin kept inside that part.
- * - `covered`: how much of the area's bottom a phone's tray covers. The fit ignores it, so the photo holds still as a tray opens, but a zoomed view can rise clear of it, and a zoom to an area or the visible area keeps above it.
- */
+// `covered` is the bottom height covered by a phone tray: fit ignores it so the
+// photo holds still, while zoomed views and visible-area checks can clear it.
 export type ViewFrame = {
 	documentSize: Size;
 	area: Rect;
@@ -120,12 +103,7 @@ export type ViewFrame = {
 	covered?: number;
 };
 
-/**
- * How far the view is zoomed into the fitted document: `zoom` times the
- * fit, with the document point `center` in the middle of the frame's area.
- * Kept relative to the fit, so when the area changes (a tray opens, the
- * keyboard rises), the view refits around the same spot.
- */
+// Stored relative to the fit so area changes (tray, keyboard) refit around `center`.
 export type ViewZoom = {
 	zoom: number;
 	center: Point;
@@ -141,9 +119,6 @@ function clamp(value: number, min: number, max: number): number {
 	return Math.min(Math.max(value, min), max);
 }
 
-// The offsets along one axis, lowest and highest, at which a document
-// `extent` long on screen covers the area, less the inset, or sits in its
-// middle where it's shorter.
 function settledOffsets(
 	extent: number,
 	start: number,
@@ -158,8 +133,6 @@ function settledOffsets(
 	return [middle, middle];
 }
 
-// The offsets along y, as `settledOffsets`, letting the document also rise
-// until its bottom clears what covers the area's bottom.
 function settledYOffsets(frame: ViewFrame, extent: number): [number, number] {
 	"worklet";
 	const { area, inset, covered = 0 } = frame;
@@ -168,20 +141,17 @@ function settledYOffsets(frame: ViewFrame, extent: number): [number, number] {
 	return [Math.min(min, clear), max];
 }
 
-// The frame's area less what covers its bottom.
 function shownArea(frame: ViewFrame): Rect {
 	const { area, covered = 0 } = frame;
 	return { ...area, height: Math.max(0, area.height - covered) };
 }
 
-// A scale kept between the fit and the most zooming allows.
 function limitScale(fit: DocumentViewport, scale: number): number {
 	"worklet";
 	const max = Math.max(MAX_PIXEL_SCALE, fit.scale * MIN_MAX_ZOOM);
 	return Math.min(Math.max(scale, fit.scale), max);
 }
 
-/** The document fitted to the frame's area, as `fitDocumentToView`. */
 export function fitToFrame(frame: ViewFrame): DocumentViewport {
 	"worklet";
 	const { area } = frame;
@@ -193,12 +163,6 @@ export function fitToFrame(frame: ViewFrame): DocumentViewport {
 	};
 }
 
-/**
- * Where a view settles: no smaller than the fit or larger than
- * `MAX_PIXEL_SCALE` (scaling about the area's middle), with the document
- * covering the area's width and height, less the inset, or centered in
- * either where it's smaller.
- */
 export function clampViewport(
 	frame: ViewFrame,
 	viewport: DocumentViewport,
@@ -224,13 +188,8 @@ export function clampViewport(
 	};
 }
 
-/**
- * The viewport scaled by `factor` about `point` in the view, which stays
- * over the same spot on the document. Until the view settles (see
- * `clampViewport`), the document only has to span the area's middle, so it
- * can't be lost: zooming in about a spot on it only grows it around that
- * spot, which stays under the fingers.
- */
+// During a zoom, the document only has to span the area's middle so it stays
+// under the fingers without snapping to the settled edges until release.
 export function zoomViewportAbout(
 	frame: ViewFrame,
 	viewport: DocumentViewport,
@@ -259,11 +218,8 @@ export function zoomViewportAbout(
 	};
 }
 
-/**
- * The viewport moved by `dx` and `dy` screen pixels, up to where a settled
- * view could be (see `clampViewport`). A zoom may have left it further out,
- * and then it only moves back toward there, without jumping.
- */
+// Moves by `dx`/`dy` screen pixels without jumping if a prior zoom left the
+// viewport outside the settled bounds.
 export function panViewport(
 	frame: ViewFrame,
 	viewport: DocumentViewport,
@@ -297,17 +253,11 @@ export function panViewport(
 	};
 }
 
-// A zoom to an area shows it with this much of its own size clear on each
-// side, so what's around it stays in view, and a document pixel at most this
-// many screen pixels wide, so a small area isn't blown up into a blur.
+// Extra room around a zoomed-to rect (in multiples of its size) and max pixel
+// scale so small regions are not blown up into a blur.
 const AREA_MARGIN = 1;
 const AREA_MAX_PIXEL_SCALE = 2;
 
-/**
- * The zoom that shows the document rectangle `rect` whole in the frame's
- * area, centered above what covers its bottom, with `AREA_MARGIN` of its size around it, up to
- * `AREA_MAX_PIXEL_SCALE`. Null where the fit shows it as large already.
- */
 export function zoomForArea(frame: ViewFrame, rect: Rect): ViewZoom | null {
 	const fit = fitToFrame(frame);
 	if (fit.scale <= 0 || rect.width <= 0 || rect.height <= 0) return null;
@@ -330,7 +280,6 @@ export function zoomForArea(frame: ViewFrame, rect: Rect): ViewZoom | null {
 	return { zoom, center: { x: middle.x, y: middle.y + covered / 2 / scale } };
 }
 
-/** The viewport a zoom shows in the frame, or the fit without one. */
 export function viewportForZoom(
 	frame: ViewFrame,
 	zoom: ViewZoom | null,
@@ -347,7 +296,7 @@ export function viewportForZoom(
 	});
 }
 
-/** The zoom a viewport shows in the frame, or null at the fit. */
+// Returns null when at (or within 1% of) the fit so a pinch back out settles cleanly.
 export function zoomForViewport(
 	frame: ViewFrame,
 	viewport: DocumentViewport,
@@ -356,7 +305,6 @@ export function zoomForViewport(
 	const fit = fitToFrame(frame);
 	if (fit.scale <= 0) return null;
 	const zoom = viewport.scale / fit.scale;
-	// Near enough, so a pinch back out lands on the fit, and follows it.
 	if (zoom < 1.01) return null;
 	return {
 		zoom,
@@ -364,12 +312,6 @@ export function zoomForViewport(
 	};
 }
 
-/**
- * The part of the document shown in the frame's area, above what covers
- * its bottom, in document space:
- * all of it at the fit, less as the view zooms in, or undefined before the
- * view has been measured or when nothing of the document is visible.
- */
 export function visibleDocumentArea(
 	frame: ViewFrame,
 	viewport: DocumentViewport,

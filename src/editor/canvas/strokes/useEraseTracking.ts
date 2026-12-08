@@ -28,7 +28,6 @@ import {
 import type { HoveredStroke, LiveStroke } from "./strokeTypes";
 import { noted, useFreeReplaced, usePathsBuilt } from "./useFreeReplaced";
 
-/** Where a mouse hovers over the canvas, in view points, while `shown`. */
 export type CanvasHover = {
 	x: SharedValue<number>;
 	y: SharedValue<number>;
@@ -37,18 +36,6 @@ export type CanvasHover = {
 
 const tick = Platform.OS !== "web";
 
-/**
- * The Eraser's UI-thread tracking while a stroke is painted or a mouse
- * hovers over the canvas:
- * - `nearDrawings`: drawings the Eraser's line has come near, so only those
- *   save a layer for the live erase path.
- * - `crossed`: shapes the Eraser has crossed, dimmed until it lifts.
- * - `crossedStrokes`: strokes the Stroke eraser has touched, with a haptic
- *   tick off web.
- * - `hoveredStroke`: on web, the stroke under `hover` before a press.
- * - `erasePath`: the Eraser's line, built once a frame for every drawing it
- *   reaches.
- */
 export function useEraseTracking({
 	tool,
 	viewport,
@@ -75,8 +62,6 @@ export function useEraseTracking({
 	const crossed = useSharedValue<string[]>([]);
 	const crossedStrokes = useSharedValue<Record<string, number[]>>({});
 	const nearDrawings = useSharedValue<Record<string, boolean>>({});
-	// The drawings the Eraser can join, with how far their ink reaches past
-	// their box's middle, in their own units.
 	const eraseTargets = useMemo(
 		() =>
 			tool?.type === "erase" && tool.mode === "eraser"
@@ -103,8 +88,6 @@ export function useEraseTracking({
 				: [],
 		[tool, targets, document],
 	);
-	// Shapes the Eraser removes: unlocked ones (a locked layer's target has
-	// no strokes), and none when it's scoped to one drawing.
 	const crossable = useMemo(
 		() =>
 			tool?.type === "erase" && tool.scope === null
@@ -117,8 +100,6 @@ export function useEraseTracking({
 				: [],
 		[tool, targets, document],
 	);
-	// The drawings whose strokes the Stroke eraser takes (a locked layer's
-	// target has no strokes), with each stroke's box.
 	const strokeTargets = useMemo(
 		() =>
 			tool?.type === "erase" && tool.mode === "stroke"
@@ -139,7 +120,6 @@ export function useEraseTracking({
 				: [],
 		[tool, targets, document],
 	);
-	// How far a touch reaches, in document units, for the Stroke eraser.
 	const touchReach = scale > 0 ? HIT_PADDING_PX / scale : 0;
 	const eraserWidth =
 		tool?.type === "erase"
@@ -147,8 +127,6 @@ export function useEraseTracking({
 				? touchReach * 2
 				: tool.width
 			: 0;
-	// The same tests as `erasesShape` and `eraseWholeStrokes`, on each piece
-	// of line as it's added.
 	const onSegment = useMemo(() => {
 		if (
 			crossable.length === 0 &&
@@ -230,9 +208,7 @@ export function useEraseTracking({
 		eraseTargets,
 		nearDrawings,
 	]);
-	// On web, the topmost stroke a click would take, while nothing's down.
-	// Written only when that stroke changes, not on every mouse move, since
-	// each of the drawing's strokes reads it to dim itself.
+	// Written only when the hovered stroke changes, since every stroke reads it.
 	const hoverX = hover?.x ?? null;
 	const hoverY = hover?.y ?? null;
 	const hoverShown = hover?.shown ?? null;
@@ -281,10 +257,8 @@ export function useEraseTracking({
 			touchReach,
 		],
 	);
-	// Built once a frame for every drawing the Eraser reaches. It stays once
-	// the stroke lands: emptying it would redraw the canvas before the canvas
-	// has the document that erases the same ink, and each drawing drops the
-	// line itself, in a render (`ErasedDrawing`).
+	// Kept non-empty when the stroke lands so the canvas does not blink before
+	// the committed document renders; `ErasedDrawing` detaches it on render.
 	const built = usePathsBuilt();
 	const erasePath = useDerivedValue(
 		() => noted(built, strokePath(erasing ? strokePoints.value : [])),

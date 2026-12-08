@@ -27,7 +27,6 @@ const NOOP_STROKE: StrokeKind = {
 	startsLayer: () => false,
 };
 
-/** Each canvas tool kind's live stroke behavior, keyed by `tool.type`. */
 const STROKE_KINDS: {
 	[K in CanvasTool["type"]]: StrokeKind<Extract<CanvasTool, { type: K }>>;
 } = {
@@ -45,12 +44,6 @@ export function strokeKindOf<T extends CanvasTool>(tool: T): StrokeKind<T> {
 	return STROKE_KINDS[tool.type] as unknown as StrokeKind<T>;
 }
 
-/**
- * One layer in the scene, positioned by its transform (or the gesture's live
- * values while it's moving), showing `draft` while a tool edits it in place,
- * joined by `stroke` when the stroke reaches it, and otherwise drawn from
- * the document.
- */
 export function SceneLayer({
 	layer,
 	uri,
@@ -173,7 +166,6 @@ function renderBaseLayer(
 
 const noop = () => {};
 
-/** A stroke that will start a new layer, over everything as it's painted. */
 export function NewLayerStroke({
 	stroke,
 	viewScale,

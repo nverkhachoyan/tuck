@@ -8,9 +8,6 @@ import {
 } from "../../document/geometry.ts";
 import type { DocumentViewport } from "../viewport/viewport.ts";
 
-// Worklets, so the selection bar follows its layer on the UI thread.
-
-/** The on-screen rectangle around a layer's box, however it's rotated. */
 export function selectionScreenBounds(
 	transform: Transform,
 	box: Box,
@@ -41,7 +38,6 @@ export function selectionScreenBounds(
 	return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-/** How much of `a` lies under `b`, in square points. */
 function overlapArea(a: Rect, b: Rect): number {
 	"worklet";
 	const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
@@ -49,17 +45,8 @@ function overlapArea(a: Rect, b: Rect): number {
 	return width > 0 && height > 0 ? width * height : 0;
 }
 
-/**
- * Where the bar's top-left corner goes, kept `margin` inside `area`:
- * - centered over the selection horizontally;
- * - of the spots that fit, the one covering least of `photo` (the document
- *   on screen): `above` clear of the selection's top (past the rotate knob),
- *   `below` clear of its bottom, or out on the table just past the photo's
- *   top or bottom edge, when that's near;
- * - on a tie, above, then below, then the nearer of the table's spots;
- * - with room nowhere, as for a layer filling the view, it keeps to the top,
- *   and past the view's edge, to that edge.
- */
+// Picks the candidate (above, below, or on the table just outside `photo`) that
+// fits inside `area` and covers the least of `photo`; falls back to clamping.
 export function placeSelectionBar(
 	selection: Rect,
 	bar: Size,
@@ -80,11 +67,8 @@ export function placeSelectionBar(
 	const belowY = selection.y + selection.height + below;
 	const lowest = area.height - margin - bar.height;
 	const fits = (y: number) => y >= margin && y <= lowest;
-	// A table spot counts only past the selection's own spot on that side,
-	// while that spot fits, and within two bar heights of it: the bar never
-	// lands on the selection, jumps across the photo from one dragged out of
-	// view, or strays far enough to seem another layer's. The nearer table
-	// spot wins a tie.
+	// Table spots count only past the selection's own spot on that side and
+	// within two bar heights, so the bar never jumps across or strays too far.
 	const overPhoto = photo.y - below - bar.height;
 	const underPhoto = photo.y + photo.height + below;
 	const candidates = [
@@ -115,7 +99,6 @@ export function placeSelectionBar(
 		}
 	}
 	if (best !== -1) return { x, y: candidates[best].y };
-	// A selection dragged past the view's edge keeps the bar inside it.
 	const y = clamp(
 		aboveY < margin && belowY <= lowest ? belowY : aboveY,
 		margin,
