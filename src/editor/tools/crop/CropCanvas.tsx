@@ -18,6 +18,7 @@ import {
 	SELECTION_HALO_PX,
 	SELECTION_STROKE_PX,
 } from "../../canvas/selection/SelectionOverlay";
+import { noted, useBuilt, useFreeReplaced } from "../../canvas/useFreeReplaced";
 import type { DocumentViewport } from "../../canvas/viewport/viewport";
 import {
 	type PhotoPlacement,
@@ -27,6 +28,7 @@ import {
 import { LayerContent } from "../../layers/LayerContent";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
+import { buildPath } from "../../render/strokePaths";
 import { useEditorContext } from "../editorContext";
 import type { CropHandle } from "./cropDrag";
 import { type CropState, cropAngle } from "./cropGeometry";
@@ -228,10 +230,6 @@ function CropLayer({
 	);
 }
 
-/**
- * The box's outline, its thirds while it's dragged, and bold corners and
- * side marks to grab. Line widths are in screen pixels.
- */
 function CropFrame({
 	crop,
 	viewport,
@@ -242,6 +240,7 @@ function CropFrame({
 	dragging: SharedValue<boolean>;
 }) {
 	const scale = useDerivedValue(() => viewport.value.scale);
+	const built = useBuilt();
 	const paths = useDerivedValue(() => {
 		const { x, y, width, height } = crop.value.box;
 		const right = x + width;
@@ -283,16 +282,18 @@ function CropFrame({
 		handles.lineTo(x, middleY + length / 2);
 		handles.moveTo(right, middleY - length / 2);
 		handles.lineTo(right, middleY + length / 2);
-		return { frame: frame.build(), handles: handles.build() };
+		return {
+			frame: noted(built, buildPath(frame)),
+			handles: noted(built, buildPath(handles)),
+		};
 	});
 	const frame = useDerivedValue(() => paths.value.frame);
 	const handles = useDerivedValue(() => paths.value.handles);
+	useFreeReplaced(built, frame, handles);
 	const frameWidth = useDerivedValue(() => FRAME_STROKE_PX / scale.value);
 	const handleWidth = useDerivedValue(() => HANDLE_STROKE_PX / scale.value);
-	// The outline takes the selection's 3.5-pixel halo. The corners are already
-	// thicker than that stroke, so theirs is wide enough to leave the same dark
-	// margin the selection's halo leaves around its line.
 	const frameHalo = useDerivedValue(() => SELECTION_HALO_PX / scale.value);
+	// Leaves the same dark margin as the selection's halo does around its line.
 	const handleHalo = useDerivedValue(
 		() =>
 			(HANDLE_STROKE_PX + SELECTION_HALO_PX - SELECTION_STROKE_PX) /
