@@ -7,10 +7,6 @@ import {
 } from "../document/geometry.ts";
 import { isFields, isPositive } from "../document/values.ts";
 
-/**
- * A redaction's stroke: a pen covers, and an eraser uncovers what the strokes
- * before it covered. It has no color: the redaction's effect is what shows.
- */
 export type MaskStroke = {
 	type: "pen" | "eraser";
 	width: number;
@@ -29,19 +25,13 @@ export function isMaskStroke(value: unknown): boolean {
 	);
 }
 
-/**
- * A layer made of strokes: a drawing, or a redaction painted with a brush.
- * A drawing's pens also have a color, which nothing here reads.
- */
 type StrokesLayer = { transform: Transform; strokes: MaskStroke[] };
 
-// Finer than a hundredth of a pixel is invisible, and would only make saved
-// projects bigger.
+// Round to 0.01 px to keep saved projects compact.
 const round = (value: number) => Math.round(value * 100) / 100;
 
 export type Extent = { minX: number; minY: number; maxX: number; maxY: number };
 
-/** The box around the line through `points`, padded by `pad` on each side. */
 export function lineBox(points: number[], pad: number): Extent {
 	let minX = Infinity;
 	let minY = Infinity;
@@ -61,17 +51,12 @@ export function lineBox(points: number[], pad: number): Extent {
 	};
 }
 
-/** Whether two boxes share any point, edges included. */
 export function boxesOverlap(a: Extent, b: Extent): boolean {
 	return (
 		a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY
 	);
 }
 
-/**
- * What a layer's pen strokes cover in its own space, or null if it has
- * none. Erasing shrinks it only by removing whole strokes (`pruneErased`).
- */
 function penExtent(strokes: MaskStroke[]): Extent | null {
 	let extent: Extent | null = null;
 	for (const stroke of strokes) {
@@ -89,11 +74,9 @@ function penExtent(strokes: MaskStroke[]): Extent | null {
 	return extent;
 }
 
-// Hit-testing asks for a drawing's box on every pointer move over the
-// canvas, and a layer's strokes never change in place.
+// Strokes never change in place, so bounds are cached by array identity.
 const boxes = new WeakMap<MaskStroke[], Box>();
 
-/** The box around a layer's pen strokes, centered on its origin. */
 export function drawingBox(layer: { strokes: MaskStroke[] }): Box {
 	let box = boxes.get(layer.strokes);
 	if (!box) {
@@ -111,11 +94,7 @@ export function drawingBox(layer: { strokes: MaskStroke[] }): Box {
 
 const strokeExtents = new WeakMap<MaskStroke[], (Extent | null)[]>();
 
-/**
- * What each stroke's ink covers in the layer's own space, by index, or null
- * for an eraser: cheap to test before `strokesHitBy` walks a stroke. Built
- * on the JS thread, since worklets can't read the cache.
- */
+// Built on the JS thread because worklets can't read a WeakMap cache.
 export function strokeBoxes(strokes: MaskStroke[]): (Extent | null)[] {
 	let extents = strokeExtents.get(strokes);
 	if (!extents) {
@@ -125,11 +104,6 @@ export function strokeBoxes(strokes: MaskStroke[]): (Extent | null)[] {
 	return extents;
 }
 
-/**
- * `layer` with its origin moved to the middle of its pen strokes, and its
- * transform moved to match, so it draws in the same place. Its selection
- * box, and scaling and rotating it, then go around what's drawn.
- */
 export function recenterDrawing<T extends StrokesLayer>(layer: T): T {
 	const extent = penExtent(layer.strokes);
 	if (!extent) return layer;
@@ -149,10 +123,6 @@ export function recenterDrawing<T extends StrokesLayer>(layer: T): T {
 	};
 }
 
-/**
- * `layer` with a stroke drawn in document space added on top, taken into the
- * layer's own space, however it's been moved, scaled, or turned since.
- */
 export function addStroke<T extends StrokesLayer>(
 	layer: T,
 	stroke: T["strokes"][number],
@@ -175,8 +145,7 @@ export function addStroke<T extends StrokesLayer>(
 	});
 }
 
-// Hit-testing runs in gestures on the UI thread, so it's made of worklets,
-// each declared above the ones that call it: worklets aren't hoisted.
+// Worklets below aren't hoisted, so each helper is declared above its callers.
 export function segmentDistanceSquared(
 	from: Point,
 	to: Point,
@@ -201,7 +170,6 @@ export function segmentDistanceSquared(
 	return x * x + y * y;
 }
 
-/** Whether `point` is within `reach` of the line through `points`. */
 export function nearLine(
 	points: number[],
 	point: Point,
@@ -209,7 +177,6 @@ export function nearLine(
 ): boolean {
 	"worklet";
 	const reachSquared = reach * reach;
-	// A dot is a line from its point to itself.
 	const last = Math.max(0, points.length - 4);
 	for (let i = 0; i <= last; i += 2) {
 		const end = Math.min(i + 2, points.length - 2);
@@ -223,15 +190,8 @@ export function nearLine(
 	return false;
 }
 
-// How close to level or upright a straightened stroke snaps to it, in
-// radians.
 const AXIS_SNAP = (5 * Math.PI) / 180;
 
-/**
- * A stroke as the straight line from its first point to its last. Within 5°
- * of level it is horizontal, and within 5° of upright vertical, through the
- * first point.
- */
 export function straightStroke(points: number[]): number[] {
 	"worklet";
 	if (points.length < 4) return points;
@@ -239,20 +199,13 @@ export function straightStroke(points: number[]): number[] {
 	const y0 = points[1];
 	const x1 = points[points.length - 2];
 	const y1 = points[points.length - 1];
-	// 0 for level either way, a quarter turn for upright either way.
 	const tilt = Math.abs(Math.atan2(y1 - y0, x1 - x0));
 	if (Math.min(tilt, Math.PI - tilt) <= AXIS_SNAP) return [x0, y0, x1, y0];
 	if (Math.abs(tilt - Math.PI / 2) <= AXIS_SNAP) return [x0, y0, x0, y1];
 	return [x0, y0, x1, y1];
 }
 
-/**
- * Whether a line drawn through `points` (flattened x, y pairs in document
- * space) passes anywhere `test` says, in the layer's own space. It's checked
- * at steps no longer than `reach`, so a quick stroke, whose points land far
- * apart, can't skip over a thin line. It stops at the first point `test`
- * accepts. With `identityTransform`, it walks a line in a layer's own space.
- */
+// Steps stay <= `reach` so fast strokes with wide point gaps can't skip over thin lines.
 export function segmentsNear(
 	points: number[],
 	transform: Transform,
@@ -278,10 +231,6 @@ export function segmentsNear(
 	return false;
 }
 
-/**
- * Whether an eraser from `strokes[from]` on clears the middle of the ink at
- * `point`, in the layer's own space.
- */
 export function erasedAt(
 	strokes: MaskStroke[],
 	from: number,
@@ -300,9 +249,6 @@ export function erasedAt(
 	return false;
 }
 
-// Whether the pen `strokes[index]` drew anything still showing within
-// `padding` of `point`: its line is sampled where it passes that close, and
-// a sample counts unless a later eraser cleared it.
 function hitsPen(
 	strokes: MaskStroke[],
 	index: number,
@@ -334,7 +280,6 @@ function hitsPen(
 			}
 			continue;
 		}
-		// The part of this segment within `reach` of the point.
 		const ux = dx / length;
 		const uy = dy / length;
 		const along = (point.x - fromX) * ux + (point.y - fromY) * uy;
@@ -355,12 +300,6 @@ function hitsPen(
 	return false;
 }
 
-/**
- * Whether a point in a layer's own space is within `padding` of what one
- * of its pens drew and no later eraser cleared. Unlike a box, this lets a
- * tap inside a circle drawn around something, or where its ink was erased,
- * reach the layer under it.
- */
 export function hitTestDrawing(
 	layer: { strokes: MaskStroke[] },
 	point: Point,
@@ -376,15 +315,6 @@ export function hitTestDrawing(
 	return false;
 }
 
-/**
- * The indexes of a layer's pen strokes that a path through `points`
- * (document space) passes within `reach` (document units) of, counting only
- * ink no later eraser cleared. One point is a tap. Checked at steps no
- * longer than `reach`, as `segmentsNear` does, so the canvas and the edit
- * agree on what a swipe takes. A stroke an eraser cut in two is one index.
- * `boxes` (`strokeBoxes`) skips a stroke whose box the point misses, with
- * the same result.
- */
 export function strokesHitBy(
 	strokes: MaskStroke[],
 	transform: Transform,

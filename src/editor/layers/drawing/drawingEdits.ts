@@ -33,11 +33,6 @@ import {
 	visibleReach,
 } from "./drawing.ts";
 
-/**
- * A pen stroke in document space joins the mark `joinId` when it's an
- * unlocked drawing that composites the same way, or starts a new mark on
- * top. Which mark to join is the caller's (`continuesMark`).
- */
 export function drawStroke(
 	document: EditorDocument,
 	joinId: string | null,
@@ -60,8 +55,6 @@ export function drawStroke(
 	return addLayerOnTop(document, createDrawingLayer(stroke));
 }
 
-// Whether a path in document space stays clear of a drawing's box, padded
-// by `reach` in the layer's space.
 function missesBox(
 	layer: DrawingLayer,
 	points: number[],
@@ -84,9 +77,6 @@ function missesBox(
 	});
 }
 
-// Whether an eraser stroke in document space passes over any of a
-// drawing's pens, generously: within its half width plus how far each
-// pen's ink reaches, so nothing cleared live comes back once it lands.
 function erasesDrawing(
 	layer: DrawingLayer,
 	stroke: Stroke & { type: "eraser" },
@@ -102,16 +92,6 @@ function erasesDrawing(
 	);
 }
 
-/**
- * An eraser stroke in document space, through every unlocked, visible
- * drawing it passes over, or only `scope`'s when given:
- * - it joins each, and strokes it leaves pointless are dropped
- *   (`pruneErased`); a drawing left with no ink is removed;
- * - with no `scope`, each unlocked, visible shape it passes over is removed
- *   whole, in the same edit: a shape is one mark, never left in pieces;
- * - photos, text, stickers, and redactions are never touched.
- * The same document when nothing changed.
- */
 export function eraseStroke(
 	document: EditorDocument,
 	stroke: Stroke & { type: "eraser" },
@@ -151,18 +131,6 @@ export function eraseStroke(
 	return changed ? withLayers(document, layers) : document;
 }
 
-/**
- * A Stroke eraser's path in document space, `reach` the touch's in document
- * units, through every unlocked, visible drawing it passes over, or only
- * `scope`'s when given:
- * - each pen stroke whose remaining ink it touches (`strokesHitBy`), and
- *   `removes` allows, goes whole; strokes left pointless are dropped
- *   (`pruneErased`), and a drawing left with no ink is removed;
- * - with no `scope`, each unlocked, visible shape it passes over goes
- *   whole, as with `eraseStroke`;
- * - it writes no eraser stroke, and never touches another layer type.
- * The same document when nothing changed.
- */
 export function eraseWholeStrokes(
 	document: EditorDocument,
 	points: number[],
@@ -208,7 +176,6 @@ export function eraseWholeStrokes(
 	return changed ? withLayers(document, layers) : document;
 }
 
-// The point on the line through `points` nearest `point`.
 function nearestOnLine(points: number[], point: Point): Point {
 	let best = { x: points[0], y: points[1] };
 	let bestDistance = Number.POSITIVE_INFINITY;
@@ -241,9 +208,6 @@ function nearestOnLine(points: number[], point: Point): Point {
 	return best;
 }
 
-// Whether two pen strokes' visible ink meets somewhere no later eraser
-// cleared: sampled along `a` at a quarter of its width, against the nearest
-// point on `b`.
 function inkTouches(strokes: Stroke[], a: number, b: number): boolean {
 	const first = strokes[a];
 	const second = strokes[b];
@@ -264,16 +228,9 @@ function inkTouches(strokes: Stroke[], a: number, b: number): boolean {
 	});
 }
 
-// A drawing's strokes never change in place, so its pieces are worked out
-// once.
+// Strokes never change in place, so connected pieces are cached by array identity.
 const pieces = new WeakMap<Stroke[], number[][]>();
 
-/**
- * The indexes of a drawing's pen strokes, grouped into pieces: strokes
- * whose visible ink meets where no later eraser cleared it are one piece,
- * and so are chains of them. A stroke the Eraser broke in two stays one
- * stroke, so its halves stay in one piece. In the order they were drawn.
- */
 export function drawingPieces(layer: DrawingLayer): number[][] {
 	const cached = pieces.get(layer.strokes);
 	if (cached) return cached;
@@ -306,7 +263,6 @@ export function drawingPieces(layer: DrawingLayer): number[][] {
 	return result;
 }
 
-// Whether an eraser stroke passes over a pen stroke drawn before it.
 function erases(strokes: Stroke[], eraser: number, pen: number): boolean {
 	if (pen > eraser) return false;
 	const { points, width } = strokes[eraser];
@@ -317,15 +273,7 @@ function erases(strokes: Stroke[], eraser: number, pen: number): boolean {
 	);
 }
 
-/**
- * The drawing `id` split into one drawing per piece (`drawingPieces`), in
- * its place in the stack, in the order the pieces were drawn:
- * - each keeps its transform, blend, and visibility, and holds its pen
- *   strokes and every eraser stroke over one of them, in their order, so
- *   it draws as it did;
- * - the first keeps the id, so the selection and its row stay put.
- * The same document for a drawing in one piece, a locked one, or none.
- */
+// First split piece keeps the original layer id so selection and its panel row stay put.
 export function separateDrawing(
 	document: EditorDocument,
 	id: string,
@@ -354,10 +302,6 @@ export function separateDrawing(
 	);
 }
 
-/**
- * What restyling a mark changes: `tip: null` is the round pen, and
- * `opacity: null` the tip's own.
- */
 export type MarkPatch = {
 	color?: string;
 	tip?: PenTip | null;
@@ -366,15 +310,6 @@ export type MarkPatch = {
 	opacity?: number | null;
 };
 
-/**
- * Every pen stroke of the drawing `id` restyled with `patch`:
- * - `width` is in document units, divided by the layer's scale;
- * - a new tip sets the layer's blend (a highlight multiplies);
- * - `ends` and `opacity` keep only where the stroke's tip has them;
- * - eraser strokes stay as they are, so what was erased stays erased;
- * - the drawing recenters, since widths move its box.
- * The same document when nothing changes, or the drawing is locked or gone.
- */
 export function restyleDrawing(
 	document: EditorDocument,
 	id: string,
@@ -431,7 +366,6 @@ export function restyleDrawing(
 	return replaceLayer(document, target, restyled);
 }
 
-/** The layers in `before` that `after` no longer has, bottom to top. */
 export function removedLayers(
 	before: EditorDocument,
 	after: EditorDocument,

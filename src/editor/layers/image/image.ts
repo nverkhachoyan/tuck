@@ -14,14 +14,9 @@ import {
 	isNeutral,
 } from "./adjustments.ts";
 
-/**
- * A stroke on an image's cut: a mask stroke whose edge fades over
- * `feather`, a blur's sigma in the same units as its width, to match a
- * found mask's soft edges. It's hard without one.
- */
 export type CutStroke = MaskStroke & { feather?: number };
 
-export function isCutStroke(value: unknown): boolean {
+function isCutStroke(value: unknown): boolean {
 	return (
 		isMaskStroke(value) &&
 		isFields(value) &&
@@ -29,19 +24,7 @@ export function isCutStroke(value: unknown): boolean {
 	);
 }
 
-// transform.x/y is the image's center in document space. `flipped` mirrors
-// it within its own space, which keeps its transform's scale positive.
-// `opaque` is whether every pixel is: photos are, a PNG may not be.
-// `sticker` marks one added from the sticker sheet, which is only named
-// differently: its file is copied into the project like a photo's.
-// `adjustments` is left out while none are made. `mask`, when the subject
-// has been cut out of the image, is a grayscale image file stretched over it:
-// the image shows where the mask is white, and not where it's black. The
-// image's own file is untouched, so the cut can be undone or taken back.
-// `maskStrokes` refine the cut by hand, painted over the mask (or over the
-// whole image, without one) in the image's own pixels, centered on its
-// middle, before it's flipped: a pen shows the image, an eraser hides it.
-// They're left out while there are none.
+// `flipped` mirrors locally so transform scale stays positive; `maskStrokes` are in unflipped local pixels.
 export type ImageLayer = LayerBase & {
 	type: "image";
 	uri: string;
@@ -55,30 +38,13 @@ export type ImageLayer = LayerBase & {
 	maskStrokes?: CutStroke[];
 };
 
-// How much of the canvas a new image layer may take up, either way.
 const NEW_IMAGE_FIT = 0.8;
-
-// How far a new image layer can be enlarged past covering the canvas before
-// it blurs.
 const NEW_IMAGE_HEADROOM = 1.5;
 
-/**
- * The longest a new image layer's shorter side is worth being, in pixels:
- * enough to cover the canvas turned either way, with `NEW_IMAGE_HEADROOM` to
- * spare. Past that, pixels only cost memory: while the canvas decodes a
- * preview texture capped by PREVIEW_LONG_SIDE, export decodes the stored image
- * in full.
- */
 export function maxNewImageShortSide(canvas: Size): number {
 	return Math.ceil(Math.max(canvas.width, canvas.height) * NEW_IMAGE_HEADROOM);
 }
 
-/**
- * A photo as a new layer, centered and shrunk to sit well inside `area` (the
- * canvas, or the part of it in view), but never enlarged past its own
- * pixels, which would blur it. It starts unlocked, so it moves on the canvas
- * and the crop tool doesn't frame it.
- */
 export function createImageLayer(
 	canvas: Size,
 	uri: string,
@@ -106,14 +72,8 @@ export function createImageLayer(
 	};
 }
 
-// How much of the canvas's shorter side a new sticker spans.
 const NEW_STICKER_FIT = 0.3;
 
-/**
- * A sticker's image as a new layer, centered on `area` (the canvas, or the
- * part of it in view) and sized to it rather than its pixels, so it looks
- * the same on a screenshot as on a large photo.
- */
 export function createStickerLayer(
 	canvas: Size,
 	uri: string,
@@ -132,10 +92,6 @@ export function createStickerLayer(
 	};
 }
 
-/**
- * `layer` with `adjustments`, left out when they change nothing, or `layer`
- * itself when its adjustments are the same already.
- */
 export function withAdjustments(
 	layer: ImageLayer,
 	adjustments: Adjustments,

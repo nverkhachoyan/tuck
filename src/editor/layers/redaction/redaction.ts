@@ -4,12 +4,7 @@ import { createLayerId, identityTransform, type LayerBase } from "../base.ts";
 import type { ImageLayer } from "../image/image.ts";
 import { isMaskStroke, type MaskStroke, recenterDrawing } from "../strokes.ts";
 
-/**
- * How a redaction hides what's under it: covered with a color, blurred, or
- * pixelated. `radius` is the blur's sigma, and `size` a pixel's side, in
- * document pixels, however the layer is scaled, so resizing one never
- * weakens it.
- */
+// `radius` and `size` are in document pixels so scaling a redaction never weakens it.
 export type RedactionEffect =
 	| { type: "solid"; color: string }
 	| { type: "blur"; radius: number }
@@ -34,34 +29,22 @@ type RedactionBase = LayerBase & {
 	effect: RedactionEffect;
 };
 
-/** A redaction over a box `width` by `height`, centered on its origin. */
 export type RedactionBox = RedactionBase & {
 	shape: "box";
 	width: number;
 	height: number;
 };
 
-/** The geometry of a box redaction before it becomes a document layer. */
 export type RedactionBoxPlacement = Pick<
 	RedactionBox,
 	"width" | "height" | "transform"
 >;
 
-/**
- * A redaction over strokes painted across what to hide, in its own space
- * and centered like a drawing's (see `recenterDrawing`).
- */
 export type RedactionStrokes = RedactionBase & {
 	shape: "strokes";
 	strokes: MaskStroke[];
 };
 
-/**
- * A redaction over a selection: inside a box `width` by `height`, centered
- * on its origin, as far as `mask`, an image file stretched over the box,
- * covers it. Opaque in the mask hides what's under it, transparent leaves
- * it, so a soft edge fades. Its proportions hold, so its handles scale it.
- */
 export type RedactionMask = RedactionBase & {
 	shape: "mask";
 	mask: string;
@@ -71,7 +54,6 @@ export type RedactionMask = RedactionBase & {
 
 export type RedactionLayer = RedactionBox | RedactionStrokes | RedactionMask;
 
-/** A redaction covering `rect`, a box in document space. */
 export function createRedactionBox(
 	rect: Rect,
 	effect: RedactionEffect,
@@ -90,7 +72,6 @@ export function createRedactionBox(
 	);
 }
 
-/** A box redaction with its complete oriented placement. */
 export function createPlacedRedactionBox(
 	placement: RedactionBoxPlacement,
 	effect: RedactionEffect,
@@ -106,7 +87,6 @@ export function createPlacedRedactionBox(
 	};
 }
 
-/** A redaction begun by a pen stroke in document space, like a drawing. */
 export function createRedactionStrokes(
 	stroke: MaskStroke & { type: "pen" },
 	effect: RedactionEffect,
@@ -123,11 +103,6 @@ export function createRedactionStrokes(
 	});
 }
 
-/**
- * A redaction over a selection on `image`: `mask`, covering `rect` of the
- * image's pixels as it shows (flipped, if it is), from its top left. It
- * turns and scales with the image, so it lands on what was selected.
- */
 export function createMaskedRedaction(
 	image: ImageLayer,
 	mask: string,
