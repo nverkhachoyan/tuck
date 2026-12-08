@@ -41,7 +41,7 @@ Not yet planned. Weigh each on its own before starting one.
 * **Find and Redact together.** When Find finds nothing, or misses one face or plate, it says "Draw a box over it with Redact instead", and the user has to finish Find and open Redact. Offer Redact from Find's tray instead, and consider opening Find already scanning its last scope. From the UI/UX brainstorm the editor redesign came from (in git history as of `1c2b056`, `docs/brainstorm/`).
 * **Layer row polish**, from the same brainstorm: a Duplicate action in `LayerRow` (it's only in the selection bar and ⌘D now), and the Layers toggle staying reachable on wide windows under 960 points tall while a tool is open.
 * **Publishing `@tuck/skia-text-input`**, once someone asks or Tuck isn't its only user and the API has held still. Remove `"private": true`, create the `tuck` npm organization (or rename), and `pnpm --dir packages/skia-text-input publish --access public`; `prepack` builds `lib/`. Not built until needed: right-to-left text, input method composition on the canvas, grapheme-aware word selection, up and down arrows by wrapped line, touch drag handles and the edit menu, and a screen reader reading the drawn text.
-* **Each layer type's bounds in its own folder**, if `canvas/layerBounds.ts`'s switch grows.
+* **Each layer type's bounds in its own folder**, if `canvas/selection/layerBounds.ts`'s switch grows.
 * More adjustments: highlights, shadows, exposure, vignette, and sharpen, one at a time, only where they feel as good as the four there are.
 * PDF redaction, researched in [docs/pdf-redaction.md](../pdf-redaction.md): flatten each page to an image, redact it in the editor, and write a new PDF.
 * Blurring license plates automatically, as Find does faces.
