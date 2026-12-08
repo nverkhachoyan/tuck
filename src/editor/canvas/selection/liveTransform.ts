@@ -10,9 +10,6 @@ import {
 } from "../../document/geometry";
 import type { ResizeMode } from "./handleGeometry";
 
-const MIN_LAYER_SCALE = 0.2;
-const MAX_LAYER_SCALE = 8;
-
 /** Virtual layer id held in `LiveTransform` while several layers are selected. */
 export const SELECTION_GROUP_ID = "__selection_group__";
 
@@ -267,9 +264,4 @@ export function liveTransformOf(
 export function liveBoxOf(live: LiveTransform, id: string, box: Box): Box {
 	"worklet";
 	return live.activeId.value === id ? readLiveBox(live) : box;
-}
-
-export function clampScale(scale: number) {
-	"worklet";
-	return Math.min(MAX_LAYER_SCALE, Math.max(MIN_LAYER_SCALE, scale));
 }

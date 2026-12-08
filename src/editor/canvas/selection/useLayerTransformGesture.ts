@@ -10,14 +10,12 @@ import {
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
-import {
-	type Box,
-	boundingBox,
-	type GroupTransformChange,
-	type Point,
-	type Size,
-	type Transform,
-	toLayerSpace,
+import type {
+	Box,
+	GroupTransformChange,
+	Point,
+	Size,
+	Transform,
 } from "../../document/geometry";
 import {
 	continueTravel,
@@ -30,10 +28,7 @@ import {
 } from "../viewport/viewport";
 import {
 	type Handle,
-	handleSides,
 	type ResizeHandle,
-	resizeByDrag,
-	resizeLockedByDrag,
 	rotateByDrag,
 	scaleByDrag,
 } from "./handleGeometry";
@@ -45,7 +40,6 @@ import {
 	type LayerTarget,
 } from "./hitTest";
 import {
-	clampScale,
 	holdLayer,
 	type LiveTransform,
 	liveGroupChange,
@@ -53,21 +47,14 @@ import {
 	readLiveTransform,
 	SELECTION_GROUP_ID,
 } from "./liveTransform";
-import { dragLineEnd } from "./shapeDrag";
+import { type AxisLines, snapLinesFor } from "./snapping";
 import {
-	type AxisLines,
-	ROTATION_SNAP,
-	snapAngle,
-	snapLinesFor,
-	snapSides,
-	snapSpan,
-} from "./snapping";
-
-// A dragged layer snaps onto the document's and the other layers' edges and
-// centers from this many screen pixels away.
-const SNAP_PX = 8;
-// How thin a box resizing freely can get, in screen pixels.
-const MIN_BOX_PX = 12;
+	computeLineEndDrag,
+	computeResizedFrame,
+	computeScaledPair,
+	computeSnappedMove,
+	computeSnappedRotation,
+} from "./transformGestureMath";
 
 const NO_LINES: AxisLines = { edges: [], centers: [] };
 
@@ -197,41 +184,32 @@ export function useLayerTransformGesture({
 
 	const moveTo = (x: number, y: number) => {
 		"worklet";
-		const tolerance = SNAP_PX / viewport.scale;
-		const lines = snapLines.value;
-		const extent = boundingBox(readLiveTransform(live), readLiveBox(live));
-		const snapX = snapSpan(
+		const movedTo = computeSnappedMove(
+			readLiveTransform(live),
+			readLiveBox(live),
 			x,
-			extent.halfWidth,
-			lines.x.edges,
-			lines.x.centers,
-			tolerance,
-		);
-		const snapY = snapSpan(
 			y,
-			extent.halfHeight,
-			lines.y.edges,
-			lines.y.centers,
-			tolerance,
+			snapLines.value,
+			viewport.scale,
 		);
-		settle(live.x, x, snapX?.center ?? null);
-		settle(live.y, y, snapY?.center ?? null);
-		live.guideX.value = snapX?.line ?? null;
-		live.guideY.value = snapY?.line ?? null;
+		settle(live.x, x, movedTo.snappedX);
+		settle(live.y, y, movedTo.snappedY);
+		live.guideX.value = movedTo.guideX;
+		live.guideY.value = movedTo.guideY;
 	};
 
 	// Scales the layer to `scale` across, from the scale it had when the
 	// gesture began, keeping its aspect ratio.
 	const scaleTo = (scale: number, fromScaleX: number, fromScaleY: number) => {
 		"worklet";
-		const scaleX = clampScale(scale);
+		const { scaleX, scaleY } = computeScaledPair(scale, fromScaleX, fromScaleY);
 		live.scaleX.value = scaleX;
-		live.scaleY.value = fromScaleY * (scaleX / fromScaleX);
+		live.scaleY.value = scaleY;
 	};
 
 	const rotateTo = (angle: number) => {
 		"worklet";
-		settle(live.rotation, angle, snapAngle(angle, Math.PI / 2, ROTATION_SNAP));
+		settle(live.rotation, angle, computeSnappedRotation(angle));
 	};
 
 	// Resizes the held box by dragging `handle` from `from` to `to`, in the
@@ -239,40 +217,35 @@ export function useLayerTransformGesture({
 	const resizeTo = (handle: ResizeHandle, from: Point, to: Point) => {
 		"worklet";
 		const { transform: start, box } = panStart.value;
-		const minSize =
-			MIN_BOX_PX / (viewport.scale * Math.min(start.scaleX, start.scaleY));
-		const a = toLayerSpace(start, from);
-		const b = toLayerSpace(start, to);
-		const { offset, guideX, guideY } = snapSides(
+		const next = computeResizedFrame(
 			start,
 			box,
-			handleSides(handle),
-			{ x: b.x - a.x, y: b.y - a.y },
+			handle,
+			from,
+			to,
 			snapLines.value,
-			SNAP_PX / viewport.scale,
-			minSize,
+			viewport.scale,
+			aspectLocked.value,
+			live.resizeMode.value,
 		);
 		if (
-			(guideX !== null && guideX !== live.guideX.value) ||
-			(guideY !== null && guideY !== live.guideY.value)
+			(next.guideX !== null && next.guideX !== live.guideX.value) ||
+			(next.guideY !== null && next.guideY !== live.guideY.value)
 		) {
 			scheduleOnRN(hapticTick);
 		}
-		live.guideX.value = guideX;
-		live.guideY.value = guideY;
-		const next = aspectLocked.value
-			? resizeLockedByDrag(start, box, handle, offset, minSize)
-			: resizeByDrag(start, box, handle, offset, minSize);
+		live.guideX.value = next.guideX;
+		live.guideY.value = next.guideY;
 		live.x.value = next.transform.x;
 		live.y.value = next.transform.y;
 		if (live.resizeMode.value === "stretch") {
-			live.scaleX.value = start.scaleX * (next.box.halfWidth / box.halfWidth);
-			live.scaleY.value = start.scaleY * (next.box.halfHeight / box.halfHeight);
+			live.scaleX.value = next.transform.scaleX;
+			live.scaleY.value = next.transform.scaleY;
 		} else {
 			live.halfWidth.value = next.box.halfWidth;
 			live.halfHeight.value = next.box.halfHeight;
 		}
-		resizedBox.value = live.resizeMode.value === "box";
+		resizedBox.value = next.resizedBox;
 	};
 
 	// Drags a line's end, as `handle` grabbed it, from `from` to `to`, in the
@@ -281,17 +254,18 @@ export function useLayerTransformGesture({
 	const dragEndTo = (handle: ResizeHandle, from: Point, to: Point) => {
 		"worklet";
 		const { transform: start, box } = panStart.value;
-		const line = dragLineEnd(
+		const line = computeLineEndDrag(
 			start,
-			box.halfWidth,
-			handleSides(handle).x < 0 ? -1 : 1,
-			{ x: to.x - from.x, y: to.y - from.y },
-			MIN_BOX_PX / viewport.scale,
+			box,
+			handle,
+			from,
+			to,
+			viewport.scale,
 		);
-		settle(live.rotation, line.rotation, line.snapped ? line.rotation : null);
+		settle(live.rotation, line.rotation, line.snappedRotation);
 		live.x.value = line.x;
 		live.y.value = line.y;
-		live.halfWidth.value = line.width / 2 / start.scaleX;
+		live.halfWidth.value = line.halfWidth;
 		resizedBox.value = true;
 	};
 
