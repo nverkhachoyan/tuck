@@ -4,7 +4,7 @@ import { Highlight } from "@/ui/controls/Highlight";
 import { IconButton } from "@/ui/controls/IconButton";
 import { TextButton } from "@/ui/controls/TextButton";
 import { colors, fonts, HEADER_HEIGHT, space } from "@/ui/theme";
-import { HOME_MAX_WIDTH } from "./ProjectList";
+import { HOME_MAX_WIDTH } from "./projectGrid";
 
 export function HomeHeader({
 	editing,

@@ -21,7 +21,8 @@ import {
 	prerendering,
 	StartActions,
 } from "./HomeHero";
-import { HOME_MAX_WIDTH, ProjectList } from "./ProjectList";
+import { ProjectList } from "./ProjectList";
+import { HOME_MAX_WIDTH } from "./projectGrid";
 import { useHomeProjects } from "./useHomeProjects";
 import { useSharedPhotos } from "./useSharedPhotos";
 

@@ -25,8 +25,6 @@ import {
 	HOME_MAX_WIDTH,
 } from "./projectGrid";
 
-export { HOME_MAX_WIDTH } from "./projectGrid";
-
 // Cards after this many appear together, so a long list doesn't trickle in.
 const STAGGERED = 8;
 

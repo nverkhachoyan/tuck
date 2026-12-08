@@ -6,7 +6,7 @@ import { Button } from "@/ui/controls/Button";
 import { compactControls } from "@/ui/density";
 import { colors, radii, space, typography } from "@/ui/theme";
 import { Wordmark } from "./HomeHeader";
-import { HOME_MAX_WIDTH } from "./ProjectList";
+import { HOME_MAX_WIDTH } from "./projectGrid";
 import type { HomeBusyAction } from "./useHomeProjects";
 
 // The web export renders its HTML ahead of time, with no projects to list, so it
