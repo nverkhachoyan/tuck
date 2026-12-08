@@ -33,6 +33,7 @@ export function useCanvasInput({
 		const target = eyedropper;
 		if (!target) return;
 		const color = await sampleColor(document, point).catch(() => null);
+		// Nothing is drawn there, so the eyedropper keeps waiting for a tap.
 		if (!color) return;
 		target.apply(color);
 		if (isCustomColor(color)) onCustomColor(color);
