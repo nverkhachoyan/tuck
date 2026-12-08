@@ -37,7 +37,7 @@ function drawStroke(canvas: SkCanvas, stroke: Stroke, full: boolean) {
 		const glowPaint = Skia.Paint();
 		const tubePaint = Skia.Paint();
 		const corePaint = Skia.Paint();
-		// CanvasKit has no finalizer, so whatever isn't disposed here stays in the
+		// CanvasKit doesn't finalize a paint, so one not disposed here stays in the
 		// web heap for every stroke drawn.
 		const glow = Skia.MaskFilter.MakeBlur(
 			BlurStyle.Normal,

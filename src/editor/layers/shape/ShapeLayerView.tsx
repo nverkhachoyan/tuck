@@ -1,4 +1,5 @@
 import { FillType, Path, Skia, type SkPath } from "react-native-skia";
+import { freeWhenCollected } from "../../render/freeWhenCollected";
 import { buildPath } from "../../render/strokePaths";
 import { isLineShape, type ShapeKind, type ShapeLayer } from "./shape";
 import { arrowHead, outlineThickness, shapeBox } from "./shapeGeometry";
@@ -71,12 +72,13 @@ export function shapePath(
 // export draw the same layer objects.
 const paths = new WeakMap<ShapeLayer, SkPath>();
 
-/** Draws a shape layer in its own space. */
 export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 	let path = paths.get(layer);
 	if (!path) {
 		const { halfWidth, halfHeight } = shapeBox(layer);
-		path = shapePath(layer.shape, halfWidth, halfHeight, layer.strokeWidth);
+		path = freeWhenCollected(
+			shapePath(layer.shape, halfWidth, halfHeight, layer.strokeWidth),
+		);
 		paths.set(layer, path);
 	}
 	return <Path path={path} color={layer.color} />;

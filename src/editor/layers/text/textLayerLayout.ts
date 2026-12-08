@@ -14,6 +14,8 @@ import {
 } from "react-native-skia";
 import type { Box, Point, Rect } from "../../document/geometry";
 import { getFontProvider, TEXT_FONTS } from "../../render/fonts";
+import { freeWhenCollected } from "../../render/freeWhenCollected";
+import { buildPath } from "../../render/strokePaths";
 import type { TextAlign, TextFont, TextLayer } from "./text";
 
 export type TextLayerLayout = {
@@ -44,11 +46,6 @@ const skTextAlign: Record<TextAlign, SkTextAlign> = {
 // tap; the WeakMap lets replaced layers (and their paragraphs) be collected.
 const layouts = new WeakMap<TextLayer, TextLayerLayout>();
 
-/**
- * Wraps, aligns, and measures a TextLayer in document space, ignoring its
- * transform. Shared by the renderer and hit-testing so both agree on the
- * text's bounds.
- */
 export function layoutTextLayer(layer: TextLayer): TextLayerLayout {
 	const cached = layouts.get(layer);
 	if (cached) return cached;
@@ -57,7 +54,7 @@ export function layoutTextLayer(layer: TextLayer): TextLayerLayout {
 	const outline =
 		layer.outlineColor === null
 			? null
-			: buildParagraph(layer, outlinePaint(layer, layer.outlineColor));
+			: buildParagraph(layer, layer.text, layer.outlineColor);
 
 	// Wrap at maxWidth, then shrink the box to the longest line so the block's
 	// center is the text's center (alignment then applies between lines).
@@ -86,11 +83,7 @@ export function textLayerBounds(layer: TextLayer, minPadding = 0): Box {
 	return { halfWidth: width / 2 + padX, halfHeight: height / 2 + padY };
 }
 
-/**
- * One rounded box per line, hugging that line's text, as a single path so
- * the overlap between neighboring lines' boxes fills once. Blank lines get
- * no box. Centered on the origin, like the text.
- */
+// One path, so neighboring lines' boxes fill once where they overlap.
 function lineBoxes(
 	layer: TextLayer,
 	paragraph: SkParagraph,
@@ -111,7 +104,7 @@ function lineBoxes(
 		);
 		builder.addRRect(Skia.RRectXY(rect, radius, radius));
 	}
-	return builder.build();
+	return freeWhenCollected(buildPath(builder));
 }
 
 // Like `layouts`, for editing: built only for the layer being edited.
@@ -125,7 +118,7 @@ function caretLayout(layer: TextLayer): CaretLayout {
 	const layout = createCaretLayout(
 		layer.text,
 		layoutTextLayer(layer).width,
-		(text) => buildParagraph(layer, undefined, text),
+		(text) => buildParagraph(layer, text),
 	);
 	caretLayouts.set(layer, layout);
 	return layout;
@@ -186,38 +179,42 @@ const OUTLINE_WIDTH: Record<TextFont, number> = {
 	typewriter: 0.2,
 };
 
-function outlinePaint(layer: TextLayer, color: string): SkPaint {
-	const paint = Skia.Paint();
-	paint.setAntiAlias(true);
-	paint.setStyle(PaintStyle.Stroke);
-	paint.setStrokeWidth(layer.fontSize * OUTLINE_WIDTH[layer.font]);
-	paint.setStrokeJoin(StrokeJoin.Round);
-	paint.setColor(Skia.Color(color));
-	return paint;
+function outlinePaints(layer: TextLayer, color: string): [SkPaint, SkPaint] {
+	const stroke = Skia.Paint();
+	stroke.setAntiAlias(true);
+	stroke.setStyle(PaintStyle.Stroke);
+	stroke.setStrokeWidth(layer.fontSize * OUTLINE_WIDTH[layer.font]);
+	stroke.setStrokeJoin(StrokeJoin.Round);
+	stroke.setColor(Skia.Color(color));
+	// Without one, `pushStyle` makes its own on web and never frees it.
+	const background = Skia.Paint();
+	background.setColor(Skia.Color("transparent"));
+	return [stroke, background];
 }
 
 function buildParagraph(
 	layer: TextLayer,
-	foreground?: SkPaint,
 	text = layer.text,
+	outlineColor: string | null = null,
 ): SkParagraph {
-	return (
-		Skia.ParagraphBuilder.Make(
-			{ textAlign: skTextAlign[layer.align] },
-			getFontProvider(),
-		)
-			.pushStyle(
-				{
-					color: Skia.Color(layer.color),
-					// Each font is registered in the one weight it's drawn in;
-					// asking for bold would only get a synthesized, smeared copy.
-					fontFamilies: [TEXT_FONTS[layer.font].family],
-					fontSize: layer.fontSize,
-				},
-				foreground,
-			)
-			// An empty layer still needs a line's height to stay selectable.
-			.addText(text || " ")
-			.build()
+	const paints =
+		outlineColor === null ? [] : outlinePaints(layer, outlineColor);
+	const builder = Skia.ParagraphBuilder.Make(
+		{ textAlign: skTextAlign[layer.align] },
+		getFontProvider(),
 	);
+	builder.pushStyle(
+		{
+			color: Skia.Color(layer.color),
+			// Each font is registered in the one weight it's drawn in;
+			// asking for bold would only get a synthesized, smeared copy.
+			fontFamilies: [TEXT_FONTS[layer.font].family],
+			fontSize: layer.fontSize,
+		},
+		...paints,
+	);
+	// An empty layer still needs a line's height to stay selectable.
+	const paragraph = builder.addText(text || " ").build();
+	for (const used of [builder, ...paints]) used.dispose();
+	return freeWhenCollected(paragraph);
 }
