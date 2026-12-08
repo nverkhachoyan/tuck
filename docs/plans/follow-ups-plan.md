@@ -18,11 +18,7 @@ The refactors from October 24 to 29 were checked on web at 390, 1024, and 1440 p
 * **Drawing and erasing:** the Eraser's swath and its announcement, [#84](https://github.com/nverkhachoyan/tuck/issues/84); 200 marks in an iPhone Release build, [#95](https://github.com/nverkhachoyan/tuck/issues/95); tuning how strokes group into marks, [#96](https://github.com/nverkhachoyan/tuck/issues/96); the Stroke eraser's haptic tick and dimming, [#97](https://github.com/nverkhachoyan/tuck/issues/97); Separate's bar, the mark rows' memory, and their names read aloud, [#98](https://github.com/nverkhachoyan/tuck/issues/98). Not in an issue: whether Erase on a mark, which dims everything else to a third, reads as "out of reach" over a busy photo in daylight.
 * **Screen readers.** The iOS Simulator has no VoiceOver, so these wait for a device. With VoiceOver on an iPhone, check Find's Review row as one adjustable control, and swipe through the export sheet to check that it never reaches the editor behind it. Do the same with TalkBack on an Android phone.
 
-## 2. Bugs to look into
-
-Open bugs are in issues (`gh issue list --label bug`): as of November 17, Cut's pills over the dock, [#133](https://github.com/nverkhachoyan/tuck/issues/133); Cut's Undo lit too early, [#126](https://github.com/nverkhachoyan/tuck/issues/126); Find missing white text on dark bubbles on web, [#121](https://github.com/nverkhachoyan/tuck/issues/121); Highlighter's label breaking mid-word, [#118](https://github.com/nverkhachoyan/tuck/issues/118); and the web canvas oversaturated on P3 displays, [#117](https://github.com/nverkhachoyan/tuck/issues/117).
-
-## 3. Smart selection
+## 2. Smart selection
 
 Cut's Subject, Tap (MobileSAM on every platform, by a tap or a box), Paint in and Paint out, Invert, and its Apply actions, Adjust included, are built; a box on a phone is [#131](https://github.com/nverkhachoyan/tuck/issues/131). What's open:
 
@@ -31,17 +27,16 @@ Cut's Subject, Tap (MobileSAM on every platform, by a tap or a box), Paint in an
 * **The first Tap after launch on iOS** takes about 3 seconds while Core ML loads the model, against a quarter of a second after that.
 * **WebAssembly threads.** Where WebGPU isn't available, web encodes on one thread in about 3 seconds. Cross-origin isolation (`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` in `vercel.json`) would allow threads, likely about 1 second. Check the share target and file handlers first.
 * **Tap without Vision or ML Kit.** Segment Anything needs neither, so Tap could show on iOS 16 and on Android without Play services, where Cut offers only the brushes.
-* **Edges.** Crop re-encoding for small boxed objects (pasted into a mask up to 2048 px on its longer side) is built across web, iOS, and Android ([#132](https://github.com/nverkhachoyan/tuck/issues/132)); a guided filter wasn't built (docs/on-device-detection.md, "Sharper edges").
+* **Edges.** A guided filter wasn't built (docs/on-device-detection.md, "Sharper edges").
 * **Memory in browsers.** Not measured with MobileSAM alone in its worker. With all three models loaded, the page held about 130 MB of JavaScript heap.
 * **Remove an object.** Researched in [docs/object-removal.md](../object-removal.md); what it waits on is [#134](https://github.com/nverkhachoyan/tuck/issues/134).
 
-## 4. Later
+## 3. Later
 
 Not yet planned. Weigh each on its own before starting one.
 
 * **Labelled arrows** for marking up screenshots, editing their label in place with `@tuck/skia-text-input` and Text's tool slots (`draft`, `edit.owns`, `views.Input`). The label sits along the arrow, not in a box, so it's the test that `createCaretLayout` and the slots don't assume a text layer; if they don't fit, change them with both tools on them.
 * **Preview photos.** Editing draws a display preview of each photo at up to 4,096 pixels on its long side (`PREVIEW_LONG_SIDE`, [#40](https://github.com/nverkhachoyan/tuck/issues/40)), about 45 MB per 24MP layer, and export decodes the stored file at full size. A 2,048-pixel preview would cut editing by four again, but isn't needed yet. Measured November 2 at `a8e04d5`, with five 6000×4000 photos opened, added to, and exported three times over: a Release build on a 4 GB Android emulator peaked at 1.1 GB, kept at least 1.3 GB free, and saw no low-memory kill; in Chrome, what grew was WebGL contexts left alive after each export and CanvasKit's heap keeping the export's peak, fixed in [#60](https://github.com/nverkhachoyan/tuck/issues/60) and [#74](https://github.com/nverkhachoyan/tuck/issues/74). [#39](https://github.com/nverkhachoyan/tuck/issues/39) found memory levels off on an iPhone 17 Pro Max. Still to do: the same on a 4–6 GB iPhone (the Dev HUD's footprint, docs/development.md). Only if one runs out or comes close, prototype the smaller preview with the full photo swapped in past its zoom, since a soft preview over small text would mislead a redaction. The full table and how it was measured are in git history as of `26e43ef`.
-* **A Select tool** that picks layers and objects by finger or cursor (the name was kept free for it). With several marks selected it's where Merge goes, for marks a pause split apart (today: select the mark and draw into it), and it could select strokes across marks to move or separate them.
 * **Find and Redact together.** When Find finds nothing, or misses one face or plate, it says "Draw a box over it with Redact instead", and the user has to finish Find and open Redact. Offer Redact from Find's tray instead, and consider opening Find already scanning its last scope. From the UI/UX brainstorm the editor redesign came from (in git history as of `1c2b056`, `docs/brainstorm/`).
 * **Layer row polish**, from the same brainstorm: a Duplicate action in `LayerRow` (it's only in the selection bar and ⌘D now), and the Layers toggle staying reachable on wide windows under 960 points tall while a tool is open.
 * **Publishing `@tuck/skia-text-input`**, once someone asks or Tuck isn't its only user and the API has held still. Remove `"private": true`, create the `tuck` npm organization (or rename), and `pnpm --dir packages/skia-text-input publish --access public`; `prepack` builds `lib/`. Not built until needed: right-to-left text, input method composition on the canvas, grapheme-aware word selection, up and down arrows by wrapped line, touch drag handles and the edit menu, and a screen reader reading the drawn text.
