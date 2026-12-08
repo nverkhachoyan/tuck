@@ -71,7 +71,6 @@ export function useCropTool({ document, open }: ToolEnv) {
 	const straightenStart = useSharedValue<CropState>(initial);
 	const [viewSize, setViewSize] = useState<Size>({ width: 0, height: 0 });
 
-	// The document the draft started from, while it's open.
 	const [seeded, setSeeded] = useState<EditorDocument | null>(null);
 	const seedFrom = open ? document : null;
 	if (seeded !== seedFrom) {
@@ -87,7 +86,6 @@ export function useCropTool({ document, open }: ToolEnv) {
 		}
 	}
 
-	// Fits the photo and the box, easing there when the box grows past it.
 	const fit = useMemo(
 		() =>
 			fitRectToView(
@@ -103,7 +101,6 @@ export function useCropTool({ document, open }: ToolEnv) {
 	const viewport = useDerivedValue(() =>
 		blendViewports(fitFrom.value, fitTo.value, fitProgress.value),
 	);
-	// The fit last eased to or jumped to.
 	const shownFit = useRef(fit);
 	useEffect(() => {
 		if (fit === shownFit.current) return;
@@ -132,8 +129,9 @@ export function useCropTool({ document, open }: ToolEnv) {
 		crop.value = initial;
 		straightenStart.value = initial;
 		ratio.value = null;
+		dragging.value = false;
 		jumpToFit();
-	}, [initial, crop, straightenStart, ratio]);
+	}, [initial, crop, straightenStart, ratio, dragging]);
 
 	const visible = useMemo(
 		() =>
@@ -231,7 +229,6 @@ export function useCropTool({ document, open }: ToolEnv) {
 		setBackground,
 		turnLayers,
 		toggleTurnLayers: () => setTurnLayers((turn) => !turn),
-		// What the switch to turn other layers is called; null hides it.
 		turnLabel: turnLayersLabel(document.layers, anchor.layer),
 		tab,
 		setTab,
