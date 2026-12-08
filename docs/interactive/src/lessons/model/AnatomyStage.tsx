@@ -6,14 +6,7 @@ import { DocumentScene, layerBox, Selection } from "./layerViews.tsx";
 
 const MARGIN = 40;
 
-/**
- * Which layer a tap at `point` lands on: the topmost one that's visible and
- * unlocked and whose box holds the point, as the editor's hit test asks.
- */
-export function layerAt(
-	document: EditorDocument,
-	point: Point,
-): Layer | undefined {
+function layerAt(document: EditorDocument, point: Point): Layer | undefined {
 	return document.layers.findLast(
 		(layer) =>
 			!layer.hidden &&
@@ -22,10 +15,6 @@ export function layerAt(
 	);
 }
 
-/**
- * A document drawn bottom to top in SVG. Pressing a layer selects it and
- * drags it; pressing anywhere else clears the selection.
- */
 export function AnatomyStage({
 	document,
 	selected,

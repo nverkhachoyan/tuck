@@ -17,25 +17,12 @@ type Offscreen = {
 let shared: Offscreen | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
-// Drawings run one after another, each once the last has settled, so only
-// one at a time holds the surface. Otherwise one resuming from
-// `drawAsPicture` could grow or free the surface, or let the idle timer free
-// it, in the microtask between another's readback and its
-// `snapshot.dispose()`. At Skia 3.9.0 the readback itself runs synchronously;
-// should an upgrade make it asynchronous, this chain is what keeps drawings
-// apart. A failure reaches its caller and doesn't stop the next drawing. No
-// drawing calls this from inside another, so the chain can't wait on itself.
+// Drawings run one at a time, so only one holds the surface. A drawing that
+// started another and waited for it would wait forever.
 let queue: Promise<unknown> = Promise.resolve();
 
-/**
- * Draws `element` into an image `size` pixels across, offscreen, as Skia's
- * `drawAsImage` does, but into one surface kept between drawings and freed
- * once idle. Skia's offscreen surfaces share a WebGL context that lives as
- * long as the page, and `drawAsImage` never disposes its surface, so an
- * export's render target (a camera photo's is hundreds of megabytes) would
- * wait for garbage collection. The image comes back on the CPU, as
- * `drawAsImage`'s does, so it doesn't depend on the surface.
- */
+// Skia's `drawAsImage` never disposes its surface, hundreds of megabytes for a
+// camera photo. This draws into one it keeps, and frees once idle.
 export function drawOffscreen(
 	element: ReactElement,
 	size: { width: number; height: number },
@@ -57,9 +44,8 @@ async function draw(
 			if (!surface) return null;
 			const canvas = surface.getCanvas();
 			canvas.clear(Skia.Color("transparent"));
-			// Flushing makes the surface's WebGL context current. A photo from
-			// `offscreenPhotos` uploads into the current context as it's drawn,
-			// and since the last drawing here an onscreen canvas may have taken it.
+			// Flushing makes this WebGL context current again, after an onscreen
+			// canvas's, since `offscreenPhotos` upload into whichever one is.
 			surface.flush();
 			canvas.drawPicture(picture);
 			surface.flush();
@@ -67,6 +53,8 @@ async function draw(
 				Skia.XYWHRect(0, 0, size.width, size.height),
 			);
 			try {
+				// At Skia 3.9.0 this readback is synchronous. If an upgrade makes it
+				// async, `queue` is what keeps drawings apart.
 				return await snapshot.makeRasterImage();
 			} finally {
 				snapshot.dispose();
@@ -100,14 +88,8 @@ function surfaceFor(width: number, height: number): JsiSkSurface | null {
 	return shared?.surface ?? null;
 }
 
-/**
- * A GPU surface on a WebGL context of its own, which `free` gives back with
- * every texture drawn into it (the export's photos). Skia's
- * `Skia.Surface.MakeOffscreen` draws on its shared context instead, which
- * is never freed. This frees what Skia's own web canvas frees when it
- * unmounts. See docs/GOTCHAS.md, "An offscreen surface's dispose left its
- * WebGL context alive".
- */
+// Skia's `MakeOffscreen` draws on a shared WebGL context that's never freed. This
+// has its own, which `free` gives back with its textures (docs/GOTCHAS.md).
 function makeOffscreen(width: number, height: number): Offscreen | null {
 	const offscreen = new OffscreenCanvas(width, height);
 	const handle = CanvasKit.GetWebGLContext(offscreen);

@@ -1,6 +1,5 @@
-// What the editor is doing, and what's open over it. Plain TypeScript, so
-// the rules for what can be on together are tested; `useEditorMode` holds
-// the state for the screen.
+// Plain TypeScript so the mode rules are tested directly. `useEditorMode`
+// holds the state for the screen.
 
 import type { Shortcut } from "./shortcuts.ts";
 import type { ToolId, ToolSpecs } from "./tools/toolSpec.ts";
@@ -9,49 +8,31 @@ import type { ToolId, ToolSpecs } from "./tools/toolSpec.ts";
 // `apply` to give to whatever asked for it.
 export type Eyedropper = { apply: (color: string) => void };
 
-/**
- * A tool's mode.
- * - `layerId`: the image it started on, for a tool whose spec's target is
- *   "image", and null for the rest.
- * - `on`: the layer whose actions opened it, or null when the toolbar did.
- * - `optionsOpen`: whether its tray is open; false for a tool without one.
- * - `absorbs`: whether its undo session takes over the step before it (see
- *   `ToolSession`'s `opened`).
- */
-export type ToolMode = {
+type ToolMode = {
 	type: "tool";
 	tool: ToolId;
+	// The image it started on when the spec's target is "image", or null.
 	layerId: string | null;
+	// The layer whose actions opened it, or null when the toolbar did.
 	on: string | null;
+	// Whether its tray is open, always false for a tool without one.
 	optionsOpen: boolean;
+	// Whether its undo session takes over the step before it (see `ToolSession`).
 	absorbs: boolean;
 };
 
-/**
- * What the canvas and the dock are given over to, one at a time: nothing,
- * or a tool (see `ToolMode`).
- */
 export type EditorMode = { type: "idle" } | ToolMode;
 
-/**
- * A tool to start, with the image it would work on, if any, the layer
- * whose actions opened it (`on`), if any, and whether its session takes
- * over the step before it (`absorbs`).
- */
-export type ToolStart = {
+type ToolStart = {
 	tool: ToolId;
 	layerId: string | null;
 	on?: string | null;
 	absorbs?: boolean;
 };
 
-/**
- * The mode, and what sits over it. The eyedropper waits for a tap on the
- * canvas over any mode, and can be open with a tool's tray. The layers
- * sheet, and the list of shortcuts, open over everything.
- */
 export type EditorModeState = {
 	mode: EditorMode;
+	// Waits over any mode and can be open alongside a tool's tray.
 	eyedropper: Eyedropper | null;
 	sheet: "layers" | null;
 	shortcutsOpen: boolean;
@@ -64,7 +45,6 @@ export const initialEditorMode: EditorModeState = {
 	shortcutsOpen: false,
 };
 
-// What `settle` checks the mode against.
 export type ModeTargets = {
 	// Whether an image can still be worked on: it's there, and shown.
 	isAdjustable: (layerId: string) => boolean;
@@ -87,12 +67,8 @@ export type EditorModeAction =
 
 const idle = { type: "idle" } as const;
 
-/**
- * Starting a tool closes the layers sheet, and starts it with its tray
- * closed; an action (see `ToolSpec`) never opens. Starting and ending a tool
- * stop the eyedropper: what it was picking for has moved on.
- * What a tool's mode holds follows its spec in `specs`.
- */
+// Starting or ending a tool stops the eyedropper because what it was picking
+// for has moved on.
 export function editorModeReducer(
 	state: EditorModeState,
 	action: EditorModeAction,
@@ -152,11 +128,8 @@ export function editorModeReducer(
 	}
 }
 
-/**
- * `state` with a tool put away whose image is gone or hidden, or that works
- * in a photo when none is left (see `ToolSpec`'s `target`). The same
- * `state` when nothing is. A tool's target is its spec's in `specs`.
- */
+// Puts away a tool whose image is gone or hidden, or that needs a photo when
+// none is left. It's the same `state` when nothing changes.
 export function settle(
 	state: EditorModeState,
 	targets: ModeTargets,
@@ -167,15 +140,11 @@ export function settle(
 	return { ...state, mode: idle };
 }
 
-/**
- * Whether an open tool whose spec in `specs` says so takes the keyboard,
- * and pasted and dropped photos, for itself.
- */
+// Whether the open tool takes the keyboard and pasted or dropped photos.
 export function takesKeys(mode: EditorMode, specs: ToolSpecs): boolean {
 	return mode.type === "tool" && specs[mode.tool]?.takesKeys !== undefined;
 }
 
-/** What a shortcut does, given what's open (see `shortcutCommand`). */
 export type ShortcutCommand =
 	| Exclude<Shortcut, { type: "help" }>
 	| { type: "openShortcuts" }
@@ -186,21 +155,12 @@ export type ShortcutCommand =
 	| { type: "doneWithTool" }
 	| { type: "nextVariant" };
 
-/**
- * What's selected, as shortcuts see it: a layer a tool edits in place
- * ("editable"), one of the kind the open tool draws and shows selected
- * ("drawn": a shape in Shape, a mark in Pen), any other single layer
- * ("layer"), several layers ("many"), or nothing.
- */
+// "editable" is a layer a tool edits in place, "drawn" one the open tool draws (a
+// shape in Shape, a mark in Pen), "layer" any other one, and "many" several.
 export type ShortcutSelection = "editable" | "drawn" | "layer" | "many" | null;
 
-/**
- * What `shortcut` does with `state` open and `selection` selected: a command
- * for the screen to carry out, "held" for a key used up doing nothing, or
- * null for a key left to the browser. The screen doesn't ask while a tool
- * that takes its own keys is open (see `takesKeys`). Whether the open tool
- * has a brush is its spec's in `specs`.
- */
+// "held" is a key used up doing nothing, and null is one left to the browser.
+// The screen doesn't ask while a tool with `takesKeys` is open.
 export function shortcutCommand(
 	state: EditorModeState,
 	selection: ShortcutSelection,
@@ -219,10 +179,8 @@ export function shortcutCommand(
 	// The view zooms whatever's in use, and Export takes it as it is, as the
 	// header's button does.
 	if (shortcut.type === "zoom" || shortcut.type === "export") return shortcut;
-	// Escape stops picking a color, or puts the tool down, keeping its work
-	// as Back does; the rest pick up another tool or act on a selection,
-	// which holds still while a tool is in use, except that what the tool
-	// draws can be deleted as soon as it's drawn.
+	// Escape stops picking, or puts the tool down, keeping its work as Back does.
+	// The selection holds still while a tool is in use, but for what it draws.
 	if (state.eyedropper) {
 		return shortcut.type === "deselect" ? { type: "stopEyedropper" } : null;
 	}
@@ -255,10 +213,8 @@ export function shortcutCommand(
 			return shortcut;
 		}
 		if (shortcut.type === "delete" && selection === "drawn") return shortcut;
-		// A tool whose work is in the document as it's made gives way to
-		// another tool's key, as to its button; its own key steps to its next
-		// kind. One holding a draft, a preview, or picks (see `cancels`) keeps
-		// the keys until it's done or canceled.
+		// A tool holding a draft or picks (see `cancels`) keeps the keys. Any other
+		// gives way to another tool's key, and its own steps to its next kind.
 		if (shortcut.type === "tool" && !spec?.cancels) {
 			return shortcut.tool === state.mode.tool
 				? { type: "nextVariant" }
@@ -279,7 +235,6 @@ export function shortcutCommand(
 	return shortcut;
 }
 
-// The mode a tool starts in, with its tray closed.
 function toolMode(start: ToolStart, specs: ToolSpecs): ToolMode {
 	const isImageTool = specs[start.tool]?.target === "image";
 	return {
@@ -292,7 +247,6 @@ function toolMode(start: ToolStart, specs: ToolSpecs): ToolMode {
 	};
 }
 
-// Whether what `mode` works on is gone.
 function targetGone(
 	mode: ToolMode,
 	targets: ModeTargets,
@@ -308,7 +262,6 @@ function targetGone(
 	}
 }
 
-/** The tool whose tray is open, or null when none is. */
 export function openTray(mode: EditorMode) {
 	return mode.type === "tool" && mode.optionsOpen ? mode.tool : null;
 }
