@@ -1,5 +1,5 @@
 import type * as Vision from "@mediapipe/tasks-vision";
-import type { Rect, Size } from "./ImageAnalysis.types";
+import type { Rect, Size } from "../ImageAnalysis.types";
 import { ASSETS, decode, lazyTask } from "./mediaPipe";
 
 const faceDetector = lazyTask(

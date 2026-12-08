@@ -3,11 +3,11 @@ import type { ImageBox, Rect, Size } from "./ImageAnalysis.types";
 /** Side length of MobileSAM's square image encoder input, in pixels. */
 export const ENCODER_SIDE = 1024;
 /** Margin added on every side of a box, as a fraction of its longer side. */
-export const CROP_PAD = 0.1;
+const CROP_PAD = 0.1;
 /** Skip crop re-encoding when the padded crop's longer side exceeds this share of the photo's. */
-export const MAX_CROP_SHARE = 0.5;
+const MAX_CROP_SHARE = 0.5;
 /** Minimum crop longer side in source pixels to avoid degenerate upscaling. */
-export const MIN_CROP_PIXELS = 16;
+const MIN_CROP_PIXELS = 16;
 /** Longer-side cap of the full-image mask produced from a crop decode. */
 export const REFINED_MASK_MAX_SIDE = 2048;
 

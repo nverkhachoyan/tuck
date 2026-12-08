@@ -17,7 +17,6 @@ export type {
 	ObjectPrompt,
 	Rect,
 	SubjectMask,
-	TextRegion,
 } from "./src/ImageAnalysis.types";
 export {
 	canSelectObjects,

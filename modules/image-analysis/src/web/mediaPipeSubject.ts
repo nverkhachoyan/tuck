@@ -1,5 +1,5 @@
 import type * as Vision from "@mediapipe/tasks-vision";
-import type { ImagePoint, SubjectMask } from "./ImageAnalysis.types";
+import type { ImagePoint, SubjectMask } from "../ImageAnalysis.types";
 import { ASSETS, decode, lazyTask } from "./mediaPipe";
 
 // MagicTouch looks at the image at 512 pixels, so a larger input only costs

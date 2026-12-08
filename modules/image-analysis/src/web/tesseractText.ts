@@ -1,5 +1,5 @@
 import type { Bbox, Worker } from "tesseract.js";
-import type { Rect, TextRegion } from "./ImageAnalysis.types";
+import type { Rect, TextRegion } from "../ImageAnalysis.types";
 
 // Copied into public/ by scripts/copy-web-assets.mjs, so nothing is fetched
 // from a CDN.

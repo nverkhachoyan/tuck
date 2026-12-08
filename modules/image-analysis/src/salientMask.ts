@@ -1,7 +1,7 @@
 import type { ImageBox } from "./ImageAnalysis.types";
 
 /** How sure a pixel must be to count as foreground. */
-export const SALIENT_CONFIDENCE = 0.5;
+const SALIENT_CONFIDENCE = 0.5;
 
 /**
  * Reject only empty / stray-speck masks (<0.2%) or masks covering virtually
@@ -16,7 +16,7 @@ export const MAX_SALIENT_AREA = 0.98;
  * share of its longer side merge into one box before MobileSAM refines them,
  * so a subject split across a thin bridge (like handlebars) stays whole.
  */
-export const BOX_MERGE_GAP = 0.1;
+const BOX_MERGE_GAP = 0.1;
 
 /** Cap refined boxes so a fragmented mask cannot trigger many SAM runs. */
 export const MAX_REFINED_BOXES = 4;
@@ -27,7 +27,7 @@ export const MAX_REFINED_BOXES = 4;
  */
 export const MIN_REFINEMENT_IOU = 0.7;
 
-export type SalientMaskCheck = {
+type SalientMaskCheck = {
 	hasSubject: boolean;
 	area: number;
 	maxConfidence: number;

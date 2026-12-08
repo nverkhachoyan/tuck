@@ -76,7 +76,10 @@ for (const model of [
 ]) {
 	copy(`modules/image-analysis/models/${model}`, `mobile-sam/${model}`);
 }
-copy("modules/image-analysis/src/mobileSamWorker.js", "mobile-sam-worker.js");
+copy(
+	"modules/image-analysis/src/web/mobileSamWorker.js",
+	"mobile-sam-worker.js",
+);
 
 // One-shot Remove BG and Cut → Subjects on web: U²-Net-p salient-object
 // segmentation in its own ONNX Runtime worker.
@@ -85,6 +88,6 @@ copy(
 	"salient-subject/u2netp.onnx",
 );
 copy(
-	"modules/image-analysis/src/salientSubjectWorker.js",
+	"modules/image-analysis/src/web/salientSubjectWorker.js",
 	"salient-subject-worker.js",
 );

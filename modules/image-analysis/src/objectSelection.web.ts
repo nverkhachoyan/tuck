@@ -4,12 +4,12 @@ import type {
 	ObjectPrompt,
 	SubjectMask,
 } from "./ImageAnalysis.types";
-import { decode } from "./mediaPipe";
 import {
 	ENCODER_SIDE,
 	type ObjectCropPlan,
 	planObjectCrop,
 } from "./objectCrop";
+import { decode } from "./web/mediaPipe";
 
 type Reply = { id: number; error?: string; masks?: Blob[]; likeliest?: number };
 

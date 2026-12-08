@@ -1,12 +1,12 @@
-import type { SubjectMask } from "./ImageAnalysis.types";
-import { decode } from "./mediaPipe";
-import { refineBoxMask } from "./objectSelection.web";
+import type { SubjectMask } from "../ImageAnalysis.types";
+import { refineBoxMask } from "../objectSelection.web";
 import {
 	evaluateSalientMask,
 	MIN_REFINEMENT_IOU,
 	maskAgreementIoU,
 	salientSubjectBoxes,
-} from "./salientMask";
+} from "../salientMask";
+import { decode } from "./mediaPipe";
 
 const INPUT_SIDE = 320;
 // Aspect-preserving fallback mask resolution when MobileSAM is skipped or

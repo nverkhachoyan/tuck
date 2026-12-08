@@ -80,7 +80,9 @@ describe("evaluateSalientMask", () => {
 	});
 
 	test("uses 0.5 as the foreground confidence threshold", () => {
-		const below = evaluateSalientMask(new Float32Array([0.49, 0.49, 0.49, 0.49]));
+		const below = evaluateSalientMask(
+			new Float32Array([0.49, 0.49, 0.49, 0.49]),
+		);
 		assert.equal(below.hasSubject, false);
 		assert.equal(below.area, 0);
 		const at = evaluateSalientMask(new Float32Array([0.5, 0.5, 0.1, 0.1]));

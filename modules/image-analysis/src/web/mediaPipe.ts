@@ -9,7 +9,7 @@ let vision: Promise<typeof Vision> | undefined;
 // Metro can't bundle the library: every build of it calls `import()` with a
 // computed path, which Metro rejects. Its script build defines a global
 // `Vision` instead. Loaded once, on first use, for every task.
-export function loadVision(): Promise<typeof Vision> {
+function loadVision(): Promise<typeof Vision> {
 	if (!vision) {
 		demoteInfoLogs();
 		const loading = new Promise<typeof Vision>((resolve, reject) => {
