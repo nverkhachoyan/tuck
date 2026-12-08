@@ -9,17 +9,12 @@ import {
 	BarChip,
 	BarGroup,
 	BarSections,
-	OptionSegments,
 } from "../../shell/ContextBar";
+import { OptionSegments } from "../../shell/OptionSegments";
+import { SizeChip, SizeChoices } from "../../shell/SizeControls";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import {
-	SizeChip,
-	SizeChoices,
-	ToolChoices,
-	ToolOption,
-	ToolOptions,
-	TrayHeight,
-} from "../../shell/ToolOptions";
+import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
+import { TrayHeight } from "../../shell/Tray";
 import { useEditorContext } from "../editorContext";
 import {
 	type CutTapMode,

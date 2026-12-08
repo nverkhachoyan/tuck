@@ -21,24 +21,15 @@ import type { OpenTool, ToolControllers } from "../tools/defineTool";
 import { CARD_HEIGHT, PANEL_GAP, PANEL_RADIUS, SIDE_CARD_WIDTH } from "./Dock";
 import type { DockPanel } from "./editorChrome";
 
-// The widest a tool's card gets, as wide as a tray.
 const CARD_MAX_WIDTH = 520;
 
-/**
- * What the panels read besides the editor's context (see
- * `editorContext.ts`): the tools' controllers, which their definitions'
- * views are given, and what a selected layer shows.
- */
 export type PanelContext = {
 	controllers: ToolControllers;
 	layerActions: ComponentProps<typeof LayerActionsPanel> | undefined;
 };
 
-/**
- * The selected layer's actions, the one panel that isn't a tool's. Each
- * field renders elements and calls no hooks. `modeChrome` picks `"layer"`
- * only with a selected layer, so its checks below never fail.
- */
+// These are called as functions, so they can't use hooks. `modeChrome` picks
+// `"layer"` only with a layer selected, so `layerActions` is there.
 const LAYER_PANEL: {
 	dock: (context: PanelContext) => ReactNode;
 	bar: (context: PanelContext) => ReactNode;
@@ -48,7 +39,6 @@ const LAYER_PANEL: {
 	bar: ({ layerActions }) => layerActions && <LayerBar {...layerActions} />,
 };
 
-/** `tool`'s view in `slot`, given its controller, or null without one. */
 function toolView(
 	{ definition, controller }: OpenTool,
 	slot: "Dock" | "Bar" | "Tray" | "Results" | "Stage" | "Controls" | "Sheet",
@@ -57,7 +47,6 @@ function toolView(
 	return View ? <View controller={controller} /> : null;
 }
 
-/** The open tool `panel` is, or undefined for the editor's own panels. */
 function openToolIn(
 	panel: DockPanel,
 	controllers: ToolControllers,
@@ -65,10 +54,6 @@ function openToolIn(
 	return controllers[panel] as OpenTool | undefined;
 }
 
-/**
- * What opens over the canvas, above the dock: the tool's tray, or the
- * results of the tool whose panel shows.
- */
 export function ToolTrays({
 	context,
 	modeState,
@@ -90,11 +75,6 @@ export function ToolTrays({
 	);
 }
 
-/**
- * The open tool's `Stage`, opaque over the canvas and clear of what covers
- * it (`inset`: the dock, the rail, the inspector), with its `Controls`
- * under it.
- */
 export function ToolStage({
 	tool,
 	inset,
@@ -119,13 +99,8 @@ export function ToolStage({
 	);
 }
 
-/**
- * A tool's `Sheet` while it's `open`: in a popover beside its rail button
- * (`anchor`) on a wide window, or else in a bottom sheet over a scrim, which
- * stays mounted while closed so the sheet can animate out. A tap outside,
- * a swipe down, or Escape calls `onClose`. Once it has gone, the tool's
- * `sheetDismissed` runs.
- */
+// Stays mounted while closed so the bottom sheet can animate out, and notifies
+// `sheetDismissed` once the popover or sheet has finished closing.
 export function ToolSheet({
 	tool,
 	open,
@@ -196,12 +171,8 @@ export function ToolSheet({
 	);
 }
 
-/**
- * The open tool's `Card` on a wide window, centered between `inset.left` and
- * `inset.right` along the canvas's bottom, or `SIDE_CARD_WIDTH` wide from
- * `left` beside a tall photo (`cardBeside`). Uses `CARD_HEIGHT` as a minimum
- * height to match the space reserved by `useEditorLayout`.
- */
+// Uses `CARD_HEIGHT` as a minimum height to match the space reserved by
+// `useEditorLayout`; `left` is non-null when placed beside a tall photo.
 export function ToolCard({
 	tool,
 	inset,
@@ -240,15 +211,8 @@ export function ToolCard({
 	);
 }
 
-/**
- * What the wide editor's header holds instead of the project's title: the
- * open tool's options, or a selected layer's style or tools, then `after`.
- * Phones have no bar;
- * the dock shows the same tools. With nothing in context, the header keeps
- * the title. One `ContextBar` stays mounted as the panel changes, keeping
- * its scroll and fades. While `keepFocus`, a press in it keeps the focus
- * of the input taking the keyboard.
- */
+// Keeps one `ContextBar` mounted across panel changes so scroll and fade state
+// are preserved.
 export function ContextBarContent({
 	context,
 	panel,
@@ -258,10 +222,8 @@ export function ContextBarContent({
 }: {
 	context: PanelContext;
 	panel: DockPanel;
-	// The bar's title, Cancel, and Done, which `modeChrome` chose.
 	chrome: { title: string } & ModeActionProps;
 	keepFocus: boolean;
-	// The selected layer's shared actions, after the panel's.
 	after?: ReactNode;
 }) {
 	if (panel === "idle") return null;
@@ -273,10 +235,6 @@ export function ContextBarContent({
 	);
 }
 
-/**
- * What the dock holds: the panel of the open tool or of the tool styling
- * the selection, the selected layer's actions, or else `idle`.
- */
 export function DockContent({
 	context,
 	panel,
@@ -323,7 +281,6 @@ const styles = StyleSheet.create({
 		minHeight: CARD_HEIGHT,
 		justifyContent: "center",
 	},
-	// Over the whole screen, dock and all.
 	sheetArea: {
 		...StyleSheet.absoluteFill,
 		justifyContent: "flex-end",
@@ -333,7 +290,6 @@ const styles = StyleSheet.create({
 	scrim: {
 		backgroundColor: colors.sheetScrim,
 	},
-	// A phone's width, and no wider on a large screen.
 	sheetColumn: {
 		width: "100%",
 		maxWidth: 560,

@@ -7,21 +7,11 @@ import { Segmented } from "@/ui/controls/Segmented";
 import { colors, space } from "@/ui/theme";
 import { MIN_OPACITY, type PenEnds } from "../../layers/drawing/drawing";
 import { ColorChip, ColorOptions } from "../../shell/ColorOptions";
-import {
-	BarChip,
-	BarGroup,
-	BarSections,
-	OptionSegments,
-} from "../../shell/ContextBar";
+import { BarChip, BarGroup, BarSections } from "../../shell/ContextBar";
+import { OptionSegments } from "../../shell/OptionSegments";
+import { SIZE_DOTS, SizeDot, ToolSlider } from "../../shell/SizeControls";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import {
-	SIZE_DOTS,
-	SizeDot,
-	ToolChoices,
-	ToolOption,
-	ToolOptions,
-	ToolSlider,
-} from "../../shell/ToolOptions";
+import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import {
 	opacityToSlider,

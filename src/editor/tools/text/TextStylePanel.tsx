@@ -26,12 +26,8 @@ import {
 import { TEXT_FONTS } from "../../render/fonts";
 import { ColorChip } from "../../shell/ColorOptions";
 import { ColorSwatches, customSwatch } from "../../shell/ColorSwatches";
-import {
-	BarChip,
-	BarGroup,
-	BarSections,
-	OptionSegments,
-} from "../../shell/ContextBar";
+import { BarChip, BarGroup, BarSections } from "../../shell/ContextBar";
+import { OptionSegments } from "../../shell/OptionSegments";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import { NEXT_ALIGN, type TextColorKey } from "./textSettings";
 import type { TextController } from "./useTextTool";

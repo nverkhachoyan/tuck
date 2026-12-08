@@ -13,12 +13,9 @@ import {
 	BarButton as HeaderButton,
 } from "../shell/ContextBar";
 
-export type { ArrangeMove };
-
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-/** What the selection bar offers, in either place it shows. */
-export type SelectionActions = {
+type SelectionActions = {
 	canMoveForward: boolean;
 	canMoveBackward: boolean;
 	onEdit?: () => void;
@@ -30,8 +27,7 @@ export type SelectionActions = {
 	onDelete: () => void;
 };
 
-// Arrange's moves, in the order both bars list them. `forward` moves need
-// a layer above.
+// `forward` moves need a layer above.
 const ARRANGE_MOVES: readonly {
 	move: ArrangeMove;
 	label: string;
@@ -67,14 +63,8 @@ const ARRANGE_MOVES: readonly {
 	},
 ];
 
-/**
- * The actions every selected layer shares, in a small bar the canvas floats
- * by it on a phone (see `EditorCanvas`): Edit for text, Free resize for text
- * and images, Separate for a drawing in pieces, Arrange, Duplicate, and
- * Delete. Arrange shows its moves in the bar's place, until Back. What only
- * one kind of layer does stays in the dock. A wide window shows them in the
- * header instead (`SelectionBarItems`).
- */
+// The phone's, which the canvas floats by the selection (`EditorCanvas`). A wide
+// window puts the same actions in the header (`SelectionBarItems`).
 export function SelectionBar({
 	canMoveForward,
 	canMoveBackward,
@@ -153,13 +143,8 @@ export function SelectionBar({
 	);
 }
 
-/**
- * The same actions as one group of the wide header's context bar, after the
- * selected layer's style or tools, so nothing floats over the photo.
- * Duplicate and Delete are icons, so the group fits beside text's options at
- * 1440 points. Arrange opens its moves in a popover, left open so a layer
- * can step several places.
- */
+// Duplicate and Delete are icons, so the group fits beside text's options at
+// 1440 points. Arrange's popover stays open so a layer can step several places.
 export function SelectionBarItems({
 	canMoveForward,
 	canMoveBackward,
@@ -228,7 +213,6 @@ export function SelectionBarItems({
 	);
 }
 
-/** An icon over its label; `selected` highlights a toggle that's on. */
 function BarButton({
 	icon,
 	label,

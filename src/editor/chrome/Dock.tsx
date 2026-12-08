@@ -14,43 +14,29 @@ import { compactControls } from "@/ui/density";
 import { colors, radii, space, typography } from "@/ui/theme";
 import { type ModeActionProps, modeActionButtons } from "../shell/modeActions";
 
-// The dock's one fixed height, shared by every panel, so the canvas, fitted
-// above the dock, never moves when the selection or tool changes. A mode's
-// panel takes the top, and its footer the rest. The main tools, with no
-// footer, take it all for their two rows.
+// Fixed height shared by every dock panel so the fitted canvas never shifts
+// when the selection or open tool changes.
 const CONTENT_HEIGHT = 100;
 const FOOTER_HEIGHT = 44;
 const DOCK_HEIGHT = CONTENT_HEIGHT + FOOTER_HEIGHT;
 // Wide enough for the text panel's tabs and actions side by side.
 const DOCK_MAX_WIDTH = 520;
-// Under the dock's content where nothing's in the way.
 const DOCK_MARGIN = 10;
-// Between the dock and the keyboard, while it's up.
 const KEYBOARD_GAP = 8;
-// A wide screen's inspector card along the right, which holds the layers.
 export const INSPECTOR_WIDTH = 352;
-// Minimum height of a wide screen's bottom tool card, sized for the tallest
-// tool card (Find's scopes and results, or Adjust's choices and dial).
+// The least height of a wide window's bottom tool card, sized for the tallest
+// one's contents (Find's results, or Adjust's choices and dial).
 export const CARD_HEIGHT = 172;
-// A tool card's width where it stands beside a tall photo rather than
-// along the canvas's bottom (`cardBeside`): room for Adjust's four chips in
-// a row.
+// A tool card's width beside a tall photo (`cardBeside`): room for Adjust's
+// four chips in a row.
 export const SIDE_CARD_WIDTH = 360;
-// Between a wide screen's panels, the rail and the inspector, and the edges
-// of the canvas they rest beside, and their corners. Closer and tighter
-// where controls are sized for a mouse.
 export const PANEL_GAP = compactControls ? space.xs : space.sm;
 export const PANEL_RADIUS = compactControls ? radii.medium : radii.large;
 const PANEL_IN = FadeIn.duration(220).easing(Easing.bezier(0.2, 0, 0, 1));
 const PANEL_OUT = FadeOut.duration(120);
 
-/**
- * How far up from the canvas's bottom edge the dock reaches, space under it
- * included. The canvas fits the document above this, and anything placed
- * along the canvas's bottom sits over it. `keyboardOverlap` is how much of
- * the canvas the keyboard covers (see `useKeyboardOverlap`), which the dock
- * rises above.
- */
+// Distance from the canvas bottom to the top of the dock, including any
+// keyboard overlap (`useKeyboardOverlap`).
 export function useDockInset(keyboardOverlap = 0): number {
 	const { bottom } = useSafeAreaInsets();
 	return dockBottom(bottom, keyboardOverlap) + DOCK_HEIGHT;
@@ -62,15 +48,6 @@ function dockBottom(safeAreaBottom: number, keyboardOverlap: number) {
 	return Math.max(DOCK_MARGIN, safeAreaBottom - 8);
 }
 
-/**
- * The bar across the bottom of the canvas, holding the panel for the
- * selection or tool. It's the screen's own color, so the photo is the only
- * thing that stands out. Changing `panel` cross-fades to the new one; the
- * same panel for another layer stays put. Every mode, a tool or a selected
- * layer, puts a `DockFooter` in `footer`, under its panel. It rises above
- * the keyboard by `keyboardOverlap`, taking the footer along. A wide screen
- * has no dock: its tools live in the header, and `Inspector` holds the layers.
- */
 export function Dock({
 	panel,
 	footer,
@@ -83,8 +60,8 @@ export function Dock({
 	footer?: ReactNode;
 	keyboardOverlap?: number;
 	rightInset?: number;
-	// While text is being typed, a press in the dock must not take the caret
-	// from the hidden input. Canceling the press's default leaves it there.
+	// While text is typed, a press in the dock must leave the caret in the
+	// hidden input.
 	keepFocus?: boolean;
 	children: ReactNode;
 }) {
@@ -126,7 +103,6 @@ export function Dock({
 	);
 }
 
-/** The wide editor's right-hand card beside the canvas, holding the layers. */
 export function Inspector({ children }: { children: ReactNode }) {
 	const { bottom } = useSafeAreaInsets();
 	return (
@@ -142,13 +118,8 @@ export function Inspector({ children }: { children: ReactNode }) {
 	);
 }
 
-/**
- * A mode's last row: Cancel (and Reset, when the mode has one) at the left,
- * the mode's name in the middle, and Done at the right, all within reach of
- * the thumb that's using it. Without `onCancel`, the left end stays empty, so
- * the name stays centered. When Done is a filled phrase ("Redact 5
- * chosen") the name gives it the room: the highlighted tool already says where you are.
- */
+// A filled Done ("Redact 5 chosen") takes the title's room, since the
+// highlighted tool already says where you are.
 export function DockFooter({
 	title,
 	...actions

@@ -26,42 +26,24 @@ import { chosenOnWeb, interaction, pressAtOnce } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 
-// A tool's narrowest width, and the space a row of them leaves between them
-// and at its ends while they fit.
 const TOOL_WIDTH = 56;
 const ROW_GAP = 12;
 
-// A grid cell on a phone is about as wide as a long one-word label
-// ("Highlighter"), which would otherwise break mid-word. Web ignores the
-// shrinking and would cut the label off instead.
+// Shrinks long single-word labels to fit phone grid cells on native; web
+// ignores `adjustsFontSizeToFit` and would clip them instead.
 const fitOneLine = {
 	numberOfLines: 1,
 	adjustsFontSizeToFit: true,
 	minimumFontScale: 0.8,
 } as const;
 
-// Whether tools stand in a column, whose tooltips go beside them rather than
-// over the next one down.
+// In a column, tooltips go beside the tools rather than over the next one down.
 const InRail = createContext(false);
 
-// Tools use MaterialCommunityIcons (photo-editor glyphs like format-text, crop,
-// blur); small inline actions use Ionicons via IconButton.
 type ToolIconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-/**
- * An editing tool in the dock: an icon with a label under it, and no tile
- * around it until it's hovered or pressed. The tool in use is highlighted.
- * `busy` swaps the icon for a spinner while the tool's work runs, and blocks
- * a second press meanwhile. With a `shortcut`, web shows it on hover.
- * `selected` marks the tool in use with the highlighter. `marked` is the
- * rail's open tool: the same bold label, without the highlighter, and still
- * selected to a screen reader. `open` is a button whose tray is open, by its
- * label alone, so only one thing is highlighted. `glyph`, when
- * given, is drawn in place of the icon (which still names the tool to the
- * type checker). In a `ToolGrid`, it's drawn a little smaller, to fit two
- * rows in the dock, and in the rail smaller still where controls are sized
- * for a mouse.
- */
+// Only one thing is ever highlighted, by `selected`. `marked` (the rail's open
+// tool) and `open` (a button whose tray is open) show by a bold label alone.
 export function ToolButton({
 	label,
 	icon,
@@ -81,6 +63,7 @@ export function ToolButton({
 }: {
 	label: string;
 	icon: ToolIconName;
+	// Drawn in place of `icon`.
 	glyph?: ReactNode;
 	shortcut?: string;
 	tone?: "default" | "danger";
@@ -90,7 +73,6 @@ export function ToolButton({
 	open?: boolean;
 	busy?: boolean;
 	compact?: boolean;
-	// The pressable, when a popover hangs from this button.
 	buttonRef?: RefObject<ViewInstance | null>;
 	hasFlyout?: boolean;
 	onFlyout?: () => void;
@@ -105,7 +87,6 @@ export function ToolButton({
 	);
 	const inactive = disabled || busy;
 	const danger = tone === "danger";
-	// The highlighter; a marked tool is chosen without it.
 	const highlighted = !!selected && !marked;
 	const chosen = !!selected || !!marked;
 	const ink = danger
@@ -239,11 +220,6 @@ export function ToolButton({
 	);
 }
 
-/**
- * The main tools in two rows, balanced (six over five, five over four, four
- * over three, three over three), so all of them show on a phone at once. Its
- * `ToolButton`s are `compact`.
- */
 export function ToolGrid({ children }: { children: ReactNode }) {
 	const tools = Children.toArray(children);
 	const columns = Math.min(6, Math.ceil(tools.length / 2));
@@ -261,12 +237,6 @@ export function ToolGrid({ children }: { children: ReactNode }) {
 	);
 }
 
-/**
- * A dock panel's row of `ToolButton`s, centered while they fit. On a narrow
- * screen the space between them shrinks to fit them all, and only once
- * there's none left does the row scroll sideways. `vertical` stacks them in
- * a column instead, for a wide screen's tool rail.
- */
 export function ToolRow({
 	vertical = false,
 	children,
@@ -288,8 +258,6 @@ export function ToolRow({
 		);
 	}
 	const count = Children.toArray(children).length;
-	// Gaps between the tools, and one at each end. Until the row is measured,
-	// it's laid out as though they fit.
 	const spacing = ROW_GAP * (count + 1);
 	const fit =
 		width > 0
@@ -315,15 +283,13 @@ const styles = StyleSheet.create({
 	rowScroll: {
 		flex: 1,
 	},
-	// Closer together where controls are sized for a mouse.
 	column: {
 		alignItems: "center",
 		gap: compactControls ? 5 : ROW_GAP,
 		paddingTop: compactControls ? space.xxs : space.xs,
 		paddingBottom: compactControls ? space.xs : space.sm,
 	},
-	// Grows to fill the panel rather than flexing, which would hold it to the
-	// panel's width, so it never scrolls.
+	// `flex` would hold the row to the panel's width, so it would never scroll.
 	row: {
 		flexGrow: 1,
 		justifyContent: "center",

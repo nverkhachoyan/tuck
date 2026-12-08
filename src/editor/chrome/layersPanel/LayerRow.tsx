@@ -1,10 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { type ComponentProps, useEffect, useState } from "react";
+import { useState } from "react";
 import {
 	type AccessibilityActionEvent,
-	Image,
-	PixelRatio,
 	Platform,
 	Pressable,
 	StyleSheet,
@@ -28,13 +25,8 @@ import { hapticTick } from "@/platform/haptics";
 import { IconButton } from "@/ui/controls/IconButton";
 import { chosenOnWeb } from "@/ui/interaction";
 import { colors, radii, typography } from "@/ui/theme";
-import { assertNever } from "../../document/assertNever";
-import type { DrawingLayer } from "../../layers/drawing/drawing";
 import type { Layer } from "../../layers/layer";
-import type { RedactionEffect } from "../../layers/redaction/redaction";
-import { renderMarkThumbnail } from "../../render/markThumbnail";
-import { SHAPE_ICONS, SHAPE_NAMES } from "../../shell/shapeIcons";
-import { markName, markTile } from "./layerListEntries";
+import { LayerThumbnail, layerLabel } from "./LayerThumbnail";
 import { dragRow, layerIndexForSlot, moveItem } from "./layerReorder";
 
 export const ROW_HEIGHT = 52;
@@ -48,10 +40,6 @@ export type LayerRowActions = {
 	onDelete: (id: string) => void;
 };
 
-/**
- * A row in the flat list, absolutely placed in its slot and dragged by its
- * handle to reorder.
- */
 export function LayerRow({
 	layer,
 	slot,
@@ -77,7 +65,6 @@ export function LayerRow({
 	const label = layerLabel(layer);
 	const startSlot = useSharedValue(0);
 	const dragTop = useSharedValue(0);
-	// A mouse over the row, on web.
 	const [hovered, setHovered] = useState(false);
 
 	// The scroll view waits for the handle, so dragging it never scrolls.
@@ -183,10 +170,7 @@ export function LayerRow({
 	);
 }
 
-/**
- * A row in the grouped list, in normal flow, which can't be reordered: no
- * handle, drag state, or move actions.
- */
+// Used in the grouped list where rows stay in normal flow and cannot reorder.
 export function StaticLayerRow({
 	layer,
 	selected,
@@ -197,7 +181,6 @@ export function StaticLayerRow({
 	selected: boolean;
 	compact: boolean;
 } & Omit<LayerRowActions, "onMove">) {
-	// A mouse over the row, on web.
 	const [hovered, setHovered] = useState(false);
 	return (
 		<View
@@ -223,7 +206,6 @@ export function StaticLayerRow({
 	);
 }
 
-// The row's selectable label and its show, lock, and delete buttons.
 function LayerRowBody({
 	layer,
 	label,
@@ -239,7 +221,6 @@ function LayerRowBody({
 	label: string;
 	selected: boolean;
 	compact: boolean;
-	/** Offers "Move up" and "Move down" to assistive technology. */
 	onMove?: (event: AccessibilityActionEvent) => void;
 } & Omit<LayerRowActions, "onMove">) {
 	const { id, hidden, locked } = layer;
@@ -287,105 +268,6 @@ const MOVE_ACTIONS = [
 	{ name: "moveDown", label: "Move down" },
 ];
 
-function LayerThumbnail({ layer }: { layer: Layer }) {
-	switch (layer.type) {
-		case "image":
-			return <Image source={{ uri: layer.uri }} style={styles.thumbnail} />;
-		case "text":
-			return <IconThumbnail icon="format-text" />;
-		case "drawing":
-			return <MarkThumbnail layer={layer} />;
-		case "redaction":
-			return <IconThumbnail icon={REDACTION_ICONS[layer.effect.type]} />;
-		case "shape":
-			return <IconThumbnail icon={SHAPE_ICONS[layer.shape]} />;
-		default:
-			return assertNever(layer);
-	}
-}
-
-type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
-
-const REDACTION_ICONS: Record<RedactionEffect["type"], IconName> = {
-	solid: "square-rounded",
-	blur: "blur",
-	pixelate: "checkerboard",
-};
-
-const REDACTION_LABELS: Record<RedactionEffect["type"], string> = {
-	solid: "Redaction",
-	blur: "Blur",
-	pixelate: "Pixelate",
-};
-
-function IconThumbnail({ icon }: { icon: IconName }) {
-	return (
-		<View style={styles.thumbnail}>
-			<MaterialCommunityIcons
-				name={icon}
-				size={20}
-				color={colors.textPrimary}
-			/>
-		</View>
-	);
-}
-
-// A mark's picture of its ink, with the "draw" icon until it's ready, or if
-// it can't be drawn.
-function MarkThumbnail({ layer }: { layer: DrawingLayer }) {
-	const [picture, setPicture] = useState<string | null>(null);
-	useEffect(() => {
-		let current = true;
-		const pixels = styles.thumbnail.width * PixelRatio.get();
-		renderMarkThumbnail(layer, pixels).then((uri) => {
-			if (current) setPicture(uri);
-		});
-		return () => {
-			current = false;
-		};
-	}, [layer]);
-	return picture ? (
-		<Image
-			source={{ uri: picture }}
-			style={[
-				styles.thumbnail,
-				{
-					backgroundColor: markTile(layer, [
-						colors.surfaceHover,
-						colors.primary,
-					]),
-				},
-			]}
-		/>
-	) : (
-		<IconThumbnail icon="draw" />
-	);
-}
-
-function layerLabel(layer: Layer): string {
-	if (layer.type === "text") return layer.text.replace(/\s+/g, " ");
-	if (layer.type === "drawing") return markName(layer);
-	return layerKindName(layer);
-}
-
-/** What kind of layer `layer` is, as the selection's footer names it. */
-export function layerKindName(layer: Layer): string {
-	switch (layer.type) {
-		case "image":
-			return layer.sticker ? "Sticker" : "Photo";
-		case "text":
-			return "Text";
-		case "drawing":
-			return "Drawing";
-		case "redaction":
-			return REDACTION_LABELS[layer.effect.type];
-		case "shape":
-			return SHAPE_NAMES[layer.shape];
-		default:
-			return assertNever(layer);
-	}
-}
-
 const handleCursor =
 	Platform.OS === "web" ? ({ cursor: "grab" } as unknown as ViewStyle) : null;
 
@@ -424,14 +306,6 @@ const styles = StyleSheet.create({
 	},
 	dimmed: {
 		opacity: 0.4,
-	},
-	thumbnail: {
-		width: 36,
-		height: 36,
-		borderRadius: radii.small,
-		alignItems: "center",
-		justifyContent: "center",
-		backgroundColor: colors.surfaceHover,
 	},
 	label: {
 		...typography.body,

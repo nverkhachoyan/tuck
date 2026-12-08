@@ -1,30 +1,18 @@
-import {
-	createRef,
-	useCallback,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
 import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
-import { BusyBanner } from "@/ui/controls/BusyBanner";
 import { CanvasStage } from "@/ui/controls/CanvasStage";
 import { Announcement } from "@/ui/overlays/Announcement";
-import { DropOverlay } from "@/ui/overlays/DropOverlay";
-import { Toast } from "@/ui/overlays/Toast";
-import { space } from "@/ui/theme";
 import { EditorCanvas, type EditorCanvasHandle } from "./canvas/EditorCanvas";
 import type { SceneDraft } from "./canvas/EditorScene";
 import { restyles } from "./canvas/input/canvasTool";
-import { DevHud } from "./chrome/DevHud";
 import { Dock, DockFooter } from "./chrome/Dock";
 import { EditorHeader } from "./chrome/EditorHeader";
 import { EditorInspector } from "./chrome/EditorInspector";
+import { EditorOverlays } from "./chrome/EditorOverlays";
 import { EditorRail } from "./chrome/EditorRail";
-import { toolbarEntries } from "./chrome/editorChrome";
 import { HeaderActions } from "./chrome/HeaderActions";
 import {
 	LayerSelectionBar,
@@ -40,12 +28,10 @@ import {
 	DockContent,
 	type PanelContext,
 	ToolCard,
-	ToolSheet,
 	ToolStage,
 	ToolTrays,
 } from "./chrome/PanelViews";
 import { SaveErrorBanner } from "./chrome/SaveErrorBanner";
-import { ShortcutsOverlay } from "./chrome/ShortcutsOverlay";
 import { ToolsPanel } from "./chrome/ToolsPanel";
 import { useEditorChrome } from "./chrome/useEditorChrome";
 import { useEditorLayout } from "./chrome/useEditorLayout";
@@ -55,10 +41,8 @@ import type { Point } from "./document/geometry";
 import type { EditorHost } from "./editorHost";
 import { openTray, takesKeys } from "./editorMode";
 import { maxNewImageShortSide } from "./layers/image/image";
-import { decodedImages } from "./render/decodedImages";
 import { EyedropperHint } from "./shell/ColorOptions";
-import { TrayHeight } from "./shell/ToolOptions";
-import { shortcutGroups, toolsByKey } from "./shortcuts";
+import { TrayHeight } from "./shell/Tray";
 import { useStore } from "./store";
 import {
 	selectCanRedo,
@@ -68,7 +52,7 @@ import {
 } from "./store/selectors";
 import { BUILT_IN_TOOLBAR } from "./tools/builtInSpecs";
 import { BUILT_IN_TOOLS } from "./tools/builtInTools";
-import { definitionOf, type ToolList } from "./tools/defineTool";
+import type { ToolList } from "./tools/defineTool";
 import { EditorContext, type EditorContextValue } from "./tools/editorContext";
 import { escapeCancels } from "./tools/toolSpec";
 import { useEditorTools } from "./tools/useEditorTools";
@@ -81,22 +65,12 @@ import {
 	useEditorShortcuts,
 	useToolKeys,
 } from "./useEditorShortcuts";
+import { useEditorToolbox } from "./useEditorToolbox";
 
 const parseCustomColor = (saved: unknown) => (isHexColor(saved) ? saved : null);
 
-/**
- * The editor for the session's document, in the app that `host` gives it.
- * - `document`: the session's document as the app sees it. The editor draws
- *   the store's own, which differs while a tool previews its changes (see
- *   `Session`).
- * - `host`: the app's side; its save problem shows in the header and over
- *   the canvas.
- * - `tools`: the tools it offers, by id, the built-in ones unless given
- *   others (see `editorTools`). Read once: the list must not change while
- *   it's mounted, since each tool's hook runs every render.
- * - `toolbar`: the order of the dock's and the rail's buttons, mixing tool
- *   ids and the editor's own entries.
- */
+// Draws the store's document, which differs from `document` while a tool
+// previews. `tools` can't change while mounted: each one's hook runs every render.
 export function Editor({
 	document: opened,
 	host,
@@ -110,32 +84,7 @@ export function Editor({
 }) {
 	const { focused, saveProblem } = host;
 	const document = useStore((state) => state.document) ?? opened;
-	const [toolbox] = useState(() => {
-		const specs = Object.fromEntries(
-			Object.entries(tools).map(([id, tool]) => [id, tool.spec]),
-		);
-		const isAvailable = (id: string) => {
-			const tool = tools[id];
-			return tool ? (definitionOf(tool).available?.() ?? true) : true;
-		};
-		const entries = toolbarEntries(specs, toolbar, isAvailable);
-		// Where each tool with a sheet opens it on a wide window: beside its
-		// rail button.
-		const sheetAnchors = Object.fromEntries(
-			Object.entries(tools)
-				.filter(([, tool]) => definitionOf(tool).views.Sheet)
-				.map(([id]) => [id, createRef<ViewInstance>()]),
-		);
-		return {
-			tools,
-			specs,
-			toolbar,
-			entries,
-			sheetAnchors,
-			toolsByKey: toolsByKey(entries, specs, isAvailable),
-			shortcutGroups: shortcutGroups(entries, specs, isAvailable),
-		};
-	});
+	const toolbox = useEditorToolbox(tools, toolbar);
 	const { specs } = toolbox;
 	const selectedLayer = useStore(selectSelectedLayer);
 	const selectedLayerIds = useStore((state) => state.selectedLayerIds);
@@ -163,8 +112,6 @@ export function Editor({
 	const canvasRef = useRef<EditorCanvasHandle>(null);
 	const rootRef = useRef<ViewInstance>(null);
 
-	// What the editor is doing, and what's open over it. A tool puts itself
-	// down if its image goes away, or its photo does.
 	const targetImage = targetImageLayer(document, selectedLayer);
 	const [modeState, dispatchMode] = useEditorMode(
 		{
@@ -174,17 +121,9 @@ export function Editor({
 		specs,
 	);
 	const { mode, eyedropper } = modeState;
-	// The tool in the dock. While drawing, strokes on the canvas go into the
-	// selected drawing, or a new one; while redacting, into the selected
-	// brushed redaction, or a new one. While finding, taps on the canvas pick
-	// what's found. While adjusting, the canvas holds still. While cutting
-	// out, taps pick a subject, or strokes paint the cut. A tap away from what
-	// the tool works on puts it down, as Escape does, keeping its work, but
-	// leaves Cut's changed preview or Find's picks open for Done or Cancel.
 	const tool = mode.type === "tool" ? mode.tool : null;
-	// A tool that keeps a draft until Done takes the keys: Export would leave
-	// the draft out, and an edit to the layers would change the document
-	// under it.
+	// A tool that keeps a draft until Done takes the keys: Export would leave the
+	// draft out, and a layer edit would change the document under it.
 	const draftOpen = takesKeys(mode, specs);
 	const layersOpen = modeState.sheet === "layers";
 
@@ -200,8 +139,6 @@ export function Editor({
 		addLayerImage,
 	} = useAddImage({
 		host,
-		// On web, an image pasted or dropped onto the editor joins the canvas,
-		// unless another screen or tool is in front of it.
 		enabled: focused && !draftOpen,
 		maxShortSide: maxNewImageShortSide(document),
 		onImage: async ({ uri, width, height, opaque, preview }, kind) => {
@@ -257,8 +194,6 @@ export function Editor({
 	});
 
 	const openTool = tool ? controllers[tool] : undefined;
-	// The tool that edits the selected layer in place, or styles it while
-	// nothing is open.
 	const selectedStyler = (selectedLayer && stylerOf(selectedLayer)) ?? null;
 	const selectedEditor = (selectedLayer && editorOf(selectedLayer)) ?? null;
 	const ToolInput = openTool?.definition.views.Input;
@@ -271,9 +206,7 @@ export function Editor({
 	});
 	const { wide, layersBeside, dockInset, inspector, inspectorPinned } = layout;
 	const toolOptionsOpen = openTray(mode) !== null;
-	// The last color picked from a color picker, which every custom swatch
-	// keeps while a preset is in use. Null until there's one. Like the tools'
-	// settings, it's kept between sessions.
+	// The last color picked from a picker, shared by every custom swatch.
 	const [customColor, setCustomColor] = usePreference(
 		"customColor",
 		parseCustomColor,
@@ -304,9 +237,8 @@ export function Editor({
 		host.leave();
 	};
 
-	// A shape in Shape, a mark in Pen: what the open tool draws, and keeps
-	// selected, so Delete takes it without putting the tool down. Pen outlines
-	// a mark only when it was opened on it.
+	// What the open tool drew stays selected, so Delete takes it without putting
+	// the tool down.
 	const drawnSelected =
 		canvasInput.input.type === "tool" &&
 		restyles(canvasInput.input.tool, selectedLayer);
@@ -396,7 +328,6 @@ export function Editor({
 		onClose: closeLayers,
 		bottomInset: dockInset,
 	});
-	// The sidebar stops above the dock, which stays usable.
 	const layersPanel = (
 		<LayersPanel
 			{...layerList}
@@ -408,8 +339,6 @@ export function Editor({
 
 	const hasImage = targetImage !== null;
 
-	// What every tool's views read from the editor around them, and what the
-	// dock, the bar, the trays, and the inspector read besides.
 	const rightInset =
 		layersBeside && !wide && layersOpen ? LAYERS_SIDEBAR_INSET : 0;
 	const editorContext: EditorContextValue = {
@@ -431,13 +360,10 @@ export function Editor({
 		layerActions,
 	};
 
-	// A tap on a selected layer a tool edits in place edits it there, from
-	// where the tap landed.
 	const editable = selectedEditor !== null && selectedLayer;
 	const editSelectedAt =
 		editable && ((point: Point) => editLayer(editable, point));
 
-	// The layer the open tool edits in place, drawn by its `Draft` view.
 	const openDraft = openTool?.definition.draft?.(openTool.controller);
 	const DraftView = openTool?.definition.views.Draft;
 	const draft: SceneDraft | null =
@@ -450,9 +376,7 @@ export function Editor({
 				}
 			: null;
 
-	// The actions every selected layer shares, while the canvas selects: in
-	// the header on a wide window, where they cover nothing, or else
-	// floating by the selection.
+	// In the header on a wide window, or else floating by the selection.
 	const selectionActions = selectedLayers.length > 0 &&
 		canvasInput.input.type === "select" && (
 			<LayerSelectionBar
@@ -511,8 +435,6 @@ export function Editor({
 							onExport={draftOpen ? undefined : host.openExport}
 						/>
 					</EditorHeader>
-					{/* The dock covers the stage's bottom, which runs under it. On a
-					    wide screen the rail and inspector rest on it as cards. */}
 					<CanvasStage
 						ref={layout.stageRef}
 						toBottom
@@ -630,53 +552,28 @@ export function Editor({
 						) : null}
 					</CanvasStage>
 					{!layersBeside && layersPanel}
-					{busyNotice && (
-						<BusyBanner
-							message={busyNotice.message}
-							detail={busyNotice.detail}
-							delayMs={busyNotice.delayMs}
-							inset={{
-								left: layout.canvasInset.left,
-								right: layout.coveredRight ?? 0,
-								bottom: layout.coveredBottom + space.md,
-							}}
-						/>
-					)}
-					{!busyNotice && editNotice.message && (
-						<Toast
-							message={editNotice.message}
-							action="Undo"
-							onAction={editNotice.undo}
-							secondAction={editNotice.action}
-							onDismiss={editNotice.dismiss}
-							inset={{
-								left: layout.canvasInset.left,
-								right: layout.coveredRight ?? 0,
-								bottom: layout.coveredBottom + space.md,
-							}}
-						/>
-					)}
-					{Object.entries(toolbox.sheetAnchors).map(([id, anchor]) => (
-						<ToolSheet
-							key={id}
-							tool={controllers[id]}
-							open={tool === id}
-							anchor={wide ? anchor : undefined}
-							onClose={putDownTool}
-						/>
-					))}
-
-					{dragging && <DropOverlay label="Drop to add to the canvas" />}
-					{typing && openTool && ToolInput && (
-						<ToolInput controller={openTool.controller} />
-					)}
-					{modeState.shortcutsOpen && (
-						<ShortcutsOverlay
-							groups={toolbox.shortcutGroups}
-							onClose={() => dispatchMode({ type: "closeShortcuts" })}
-						/>
-					)}
-					{__DEV__ && <DevHud getSnapshot={decodedImages.snapshot} />}
+					<EditorOverlays
+						busyNotice={busyNotice}
+						editNotice={editNotice}
+						bannerInset={{
+							left: layout.canvasInset.left,
+							right: layout.coveredRight ?? 0,
+							bottom: layout.coveredBottom,
+						}}
+						sheetAnchors={toolbox.sheetAnchors}
+						controllers={controllers}
+						tool={tool}
+						wide={wide}
+						putDownTool={putDownTool}
+						dragging={dragging}
+						shortcutsOpen={modeState.shortcutsOpen}
+						shortcutGroups={toolbox.shortcutGroups}
+						onCloseShortcuts={() => dispatchMode({ type: "closeShortcuts" })}
+					>
+						{typing && openTool && ToolInput && (
+							<ToolInput controller={openTool.controller} />
+						)}
+					</EditorOverlays>
 				</View>
 			</EditorContext.Provider>
 		</TrayHeight.Provider>

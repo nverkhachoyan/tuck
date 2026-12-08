@@ -4,7 +4,7 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import type { ImageCacheSnapshot } from "../render/imageCache.ts";
 import { formatBytes } from "./formatBytes.ts";
 
-export type DevHudProps = {
+type DevHudProps = {
 	getSnapshot: () => ImageCacheSnapshot;
 };
 

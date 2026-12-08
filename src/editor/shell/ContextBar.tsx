@@ -20,13 +20,7 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import {
-	FadeGroup,
-	FadeRow,
-	MeasuredItem,
-	Unmeasured,
-} from "@/ui/controls/FadeRow";
-import { Highlight } from "@/ui/controls/Highlight";
+import { FadeGroup, FadeRow, Unmeasured } from "@/ui/controls/FadeRow";
 import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
@@ -34,16 +28,8 @@ import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { type ModeActionProps, ModeActions } from "./modeActions";
 
-// A segment's, an action's, and a chip's height: a touch target, or less
-// where controls are sized for a mouse.
-const ITEM_HEIGHT = compactControls ? 36 : 44;
+export const BAR_ITEM_HEIGHT = compactControls ? 36 : 44;
 
-/**
- * The wide editor's header, between Back and the header's actions: the
- * context's name, its options, then `after` (the selected layer's shared
- * actions) behind a rule, then Cancel and Done. A divider sets those off
- * from undo, redo, and Export.
- */
 export function ContextBar({
 	title,
 	keepFocus = false,
@@ -53,8 +39,8 @@ export function ContextBar({
 }: {
 	title: string;
 	after?: ReactNode;
-	// While text is being typed, a press in the bar must not take the caret
-	// from the hidden input. Canceling the press's default leaves it there.
+	// While text is typed, a press in the bar must leave the caret in the hidden
+	// input.
 	keepFocus?: boolean;
 	children: ReactNode;
 } & ModeActionProps) {
@@ -88,111 +74,13 @@ export function ContextBar({
 	);
 }
 
-type BarIcon = ComponentProps<typeof MaterialCommunityIcons>["name"];
+export type BarIcon = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-type SegmentOption = {
-	title: string;
-	icon?: BarIcon;
-	busy?: boolean;
-};
-
-/**
- * One choice among a tool's modes, as a single control: an icon and its
- * name in each segment, the chosen one marked with the highlighter. The
- * icon is the same glyph the dock uses for that mode. `iconsOnly` drops the
- * name, for alignment. `label` names the group for screen readers.
- */
-export function OptionSegments({
-	label,
-	options,
-	selected,
-	iconsOnly = false,
-	onSelect,
-}: {
-	label: string;
-	options: readonly SegmentOption[];
-	selected: number;
-	// Alignment stays icons, since left, center, and
-	// right mean the same thing without their names.
-	iconsOnly?: boolean;
-	onSelect: (index: number) => void;
-}) {
-	return (
-		<View
-			accessibilityRole="radiogroup"
-			accessibilityLabel={label}
-			style={styles.segments}
-		>
-			{options.map((option, index) => {
-				const chosen = index === selected;
-				const busy = option.busy === true;
-				const ink = chosen ? colors.onHighlight : colors.textPrimary;
-				return (
-					<MeasuredItem key={option.title}>
-						<Pressable
-							accessibilityRole="radio"
-							accessibilityLabel={option.title}
-							accessibilityState={{ checked: chosen, busy, disabled: busy }}
-							aria-checked={chosen}
-							disabled={busy}
-							onPress={() => onSelect(index)}
-							style={(state) => {
-								const { pressed, hovered } = interaction(state);
-								return [
-									styles.segment,
-									iconsOnly && styles.segmentIcon,
-									webTransition,
-									hovered && !busy && !chosen && styles.segmentHovered,
-									pressed && !busy && styles.segmentPressed,
-								];
-							}}
-						>
-							{chosen && <Highlight />}
-							{busy ? (
-								<ActivityIndicator color={colors.textPrimary} />
-							) : (
-								<>
-									{option.icon && (
-										<MaterialCommunityIcons
-											name={option.icon}
-											size={18}
-											color={ink}
-										/>
-									)}
-									{!iconsOnly && (
-										<Text
-											style={[
-												styles.segmentLabel,
-												chosen && styles.segmentLabelChosen,
-											]}
-										>
-											{option.title}
-										</Text>
-									)}
-								</>
-							)}
-						</Pressable>
-					</MeasuredItem>
-				);
-			})}
-		</View>
-	);
-}
-
-/**
- * A row of the bar's options, 2 points apart. `BarSections` draws the rule
- * between one group and the next, so a tool never places a divider itself.
- * Each option is measured, including the segments of an `OptionSegments`,
- * so the fade can stop between them.
- */
+// Each option is measured, so the bar's edge fade can stop between them.
 export function BarGroup({ children }: { children: ReactNode }) {
 	return <FadeGroup style={styles.group}>{children}</FadeGroup>;
 }
 
-/**
- * The bar's groups in a row. A rule separates each one from the next: 1 point
- * of `colors.borderStrong`, 24 tall, with 10 points on either side.
- */
 export function BarSections({ children }: { children: ReactNode }) {
 	const groups = Children.toArray(children);
 	return (
@@ -207,15 +95,6 @@ export function BarSections({ children }: { children: ReactNode }) {
 	);
 }
 
-/**
- * A labeled action in the bar, as tall as a segment, beside the segmented
- * sub-tools.
- * - `busy` swaps its icon for a spinner and ignores presses, as a tool button does.
- * - `checked` makes it a switch. The glyph shows the box; the highlighter
- *   stays on the mode.
- * - `iconOnly` drops the drawn label, for an action whose glyph is familiar
- *   (Duplicate, Delete); the tooltip and screen readers still name it.
- */
 export function BarButton({
 	label,
 	icon,
@@ -231,6 +110,7 @@ export function BarButton({
 	shortcut?: string;
 	busy?: boolean;
 	disabled?: boolean;
+	// Makes it a switch, whose icon shows whether it's on.
 	checked?: boolean;
 	iconOnly?: boolean;
 	onPress: () => void;
@@ -257,11 +137,11 @@ export function BarButton({
 					const { pressed, hovered } = interaction(state);
 					return [
 						styles.action,
-						iconOnly && styles.segmentIcon,
+						iconOnly && barItemStyles.iconOnly,
 						webTransition,
 						inactive && styles.actionInactive,
-						hovered && !inactive && styles.segmentHovered,
-						pressed && !inactive && styles.segmentPressed,
+						hovered && !inactive && barItemStyles.hovered,
+						pressed && !inactive && barItemStyles.pressed,
 					];
 				}}
 			>
@@ -281,13 +161,8 @@ export function BarButton({
 	);
 }
 
-/**
- * An option that shows its current value and opens the choices in a popover.
- * The bar's highlighter is for the mode; a chip is how a value is changed.
- * `label` is for screen readers, `text` is what's drawn beside the glyph.
- * `children` can take `close`, for a choice that's complete once made: the
- * popover is modal, so left open it would take the next press on the canvas.
- */
+// `label` is for screen readers, `text` is drawn. The popover is modal, so a
+// choice that's complete once made calls `close`, freeing the canvas's next press.
 export function BarChip({
 	label,
 	icon,
@@ -303,7 +178,6 @@ export function BarChip({
 	glyph?: ReactNode;
 	text: string;
 	shortcut?: string;
-	// The font chip draws its name in the font it sets.
 	textStyle?: StyleProp<TextStyle>;
 	restoreFocus?: () => void;
 	children: ReactNode | ((close: () => void) => ReactNode);
@@ -328,8 +202,8 @@ export function BarChip({
 					return [
 						styles.action,
 						webTransition,
-						hovered && styles.segmentHovered,
-						pressed && styles.segmentPressed,
+						hovered && barItemStyles.hovered,
+						pressed && barItemStyles.pressed,
 					];
 				}}
 			>
@@ -365,6 +239,20 @@ export function BarChip({
 		</>
 	);
 }
+
+export const barItemStyles = StyleSheet.create({
+	hovered: {
+		backgroundColor: colors.hoverOverlay,
+	},
+	pressed: {
+		backgroundColor: colors.pressedOverlay,
+	},
+	iconOnly: {
+		width: BAR_ITEM_HEIGHT,
+		paddingHorizontal: 0,
+		justifyContent: "center",
+	},
+});
 
 const styles = StyleSheet.create({
 	bar: {
@@ -407,40 +295,8 @@ const styles = StyleSheet.create({
 		marginHorizontal: 10,
 		backgroundColor: colors.borderStrong,
 	},
-	segments: {
-		flexDirection: "row",
-		flexShrink: 0,
-		alignItems: "center",
-		gap: 2,
-	},
-	segment: {
-		height: ITEM_HEIGHT,
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 6,
-		paddingHorizontal: 10,
-		borderRadius: radii.small,
-	},
-	segmentHovered: {
-		backgroundColor: colors.hoverOverlay,
-	},
-	segmentPressed: {
-		backgroundColor: colors.pressedOverlay,
-	},
-	segmentIcon: {
-		width: ITEM_HEIGHT,
-		paddingHorizontal: 0,
-		justifyContent: "center",
-	},
-	segmentLabel: {
-		...typography.labelStrong,
-		color: colors.textPrimary,
-	},
-	segmentLabelChosen: {
-		color: colors.onHighlight,
-	},
 	action: {
-		height: ITEM_HEIGHT,
+		height: BAR_ITEM_HEIGHT,
 		flexDirection: "row",
 		flexShrink: 0,
 		alignItems: "center",

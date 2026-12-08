@@ -3,7 +3,8 @@ import type { ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
 import { colors, space } from "@/ui/theme";
 import { ColorChip, ColorSwatchRow } from "../../shell/ColorOptions";
-import { BarGroup, BarSections, OptionSegments } from "../../shell/ContextBar";
+import { BarGroup, BarSections } from "../../shell/ContextBar";
+import { OptionSegments } from "../../shell/OptionSegments";
 import {
 	EFFECTS,
 	EffectGlyph,
@@ -11,13 +12,9 @@ import {
 	redactLookItems,
 	StrengthChoices,
 } from "../../shell/redactStyle";
+import { SizeChip, SizeChoices } from "../../shell/SizeControls";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import {
-	SizeChip,
-	SizeChoices,
-	ToolOption,
-	ToolOptions,
-} from "../../shell/ToolOptions";
+import { ToolOption, ToolOptions } from "../../shell/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import {
 	type RedactTool,

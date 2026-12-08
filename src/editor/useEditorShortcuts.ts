@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent } from "react";
 import { Platform } from "react-native";
-import type { ArrangeMove } from "./chrome/SelectionBar";
 import { assertNever } from "./document/assertNever";
 import {
 	type EditorModeAction,
@@ -9,32 +8,20 @@ import {
 	type ShortcutSelection,
 	shortcutCommand,
 } from "./editorMode";
+import type { ArrangeMove } from "./layers/layerEdits";
 import type { ToolStarters } from "./shell/toolList";
 import { type Shortcut, shortcutFor } from "./shortcuts";
 import type { ToolSpecs } from "./tools/toolSpec";
 
-/**
- * Whether the editor offers its shortcuts help: on web, when a mouse or
- * trackpad suggests a keyboard. Native apps don't listen for keys, and a
- * phone's browser has no keyboard; ? still opens it on web either way.
- */
+// A mouse or trackpad suggests a keyboard. Native apps don't listen for keys,
+// and ? opens the help on web either way.
 export const offersShortcutsHelp =
 	Platform.OS === "web" &&
 	typeof matchMedia === "function" &&
 	matchMedia("(any-pointer: fine)").matches;
 
-/**
- * The editor's keyboard shortcuts on web (see `shortcutFor`), only while
- * `enabled`: while the editor is focused, so they can't change the document
- * from Export, and not while a text input keeps its own keys. Keys typed into
- * any other field, like an alert's, are that field's too.
- *
- * Which shortcut does what, given what's open, is `shortcutCommand`'s. A
- * key the editor acts on is taken, and one it doesn't use keeps its browser
- * default (arrows scroll, for one), except with ⌘/Ctrl held: those are the
- * editor's either way, rather than bookmarking the page or going back in
- * history.
- */
+// A key the editor doesn't use keeps its browser default, except with ⌘/Ctrl
+// held, which would bookmark the page or go back in history.
 export function useEditorShortcuts({
 	specs,
 	toolsByKey,
@@ -184,11 +171,8 @@ function isEditable(target: EventTarget | null) {
 	);
 }
 
-/**
- * Keys on web for an open tool that takes them (see `takesKeys`), only while
- * `enabled`: Escape calls `cancel`, and Enter from the canvas commits. While
- * `typing`, Enter needs ⌘/Ctrl, as it does in the input.
- */
+// Keys on web for an open tool that takes them (`takesKeys`). While `typing`,
+// Enter needs ⌘/Ctrl, as it does in the input.
 export function useToolKeys({
 	enabled,
 	typing,
@@ -225,7 +209,6 @@ export function useToolKeys({
 	}, [enabled, typing]);
 }
 
-/** Whether a web key event belongs to a control that handles Enter itself. */
 function isInteractiveElement(target: EventTarget | null): boolean {
 	return (
 		target instanceof Element &&

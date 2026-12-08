@@ -14,10 +14,10 @@ import {
 	BarChip,
 	BarGroup,
 	BarSections,
-	OptionSegments,
 } from "../../shell/ContextBar";
 import { Dial } from "../../shell/Dial";
 import type { DialScale } from "../../shell/dialDrag";
+import { OptionSegments } from "../../shell/OptionSegments";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
 import { useEditorContext } from "../editorContext";
 import { MAX_STRAIGHTEN } from "./cropGeometry";
