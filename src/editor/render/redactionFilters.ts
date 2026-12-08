@@ -7,19 +7,24 @@ import {
 import { type Point, type Transform, toLayerSpace } from "../document/geometry";
 import type { RedactionEffect } from "../layers/redaction/redaction";
 
+// In sigmas: past three, a Gaussian's weights round to nothing.
 const BLUR_REACH = 3;
+// As a share of a square's side, which blurs to about the square's average.
 const PIXEL_BLUR = 1 / 3;
+// Where in its square each pass samples. `samplePixels` can't take under a half.
 const PIXEL_SAMPLES = [1 / 2, 11 / 16];
 
 export type FilterEffect = Exclude<RedactionEffect, { type: "solid" }>;
 
-// Skia maps filter sigmas through the canvas transform, so dividing by scale keeps document-pixel strength.
+// Skia maps a sigma through the canvas's transform, so the layer's scale is
+// divided out to leave `radius` in document pixels.
 function layerBlur(radius: number, scale: number): number {
 	"worklet";
 	return radius / scale;
 }
 
-// Gray ramps stay neutral on Display P3 canvases (red/green bleed across channels); alpha 0.5 displaces nothing.
+// The ramps are gray because red and green bleed into each other on a Display P3
+// canvas. Their alpha, a constant half, moves nothing on the other axis.
 function samplePixels(
 	input: SkImageFilter,
 	share: number,
@@ -56,12 +61,13 @@ function samplePixels(
 	);
 }
 
-// Skia's web build lacks runtime/matrix filters, so pixelation blurs then samples via two displacement passes
-// (the second evens out squares split by 8-bit ramp quantization), aligned to the document origin.
+// Built from filters Skia's web build has: a blur averages each square, and two
+// passes sample it, the second evening squares the 8-bit ramps split.
 function pixelateFilter(size: number, transform: Transform): SkImageFilter {
 	"worklet";
 	const width = size / transform.scaleX;
 	const height = size / transform.scaleY;
+	// The document's origin, so the squares hold still as the layer moves.
 	const origin = toLayerSpace(transform, { x: 0, y: 0 });
 	const sigma = size * PIXEL_BLUR;
 	let filter = Skia.ImageFilter.MakeBlur(

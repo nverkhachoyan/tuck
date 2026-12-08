@@ -7,7 +7,8 @@ import {
 	sameLook,
 } from "./drawing.ts";
 
-// Pause/distance thresholds (widths of the new stroke) for grouping strokes into one mark.
+// A stroke joins the last mark after a short pause within `MARK_GAP` of its ink,
+// or a longer one within `MARK_NEAR_GAP`. Gaps are in the new stroke's widths.
 export const MARK_PAUSE_MS = 1000;
 export const MARK_NEAR_PAUSE_MS = 2000;
 export const MARK_GAP = 6;

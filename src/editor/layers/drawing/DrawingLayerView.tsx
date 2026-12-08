@@ -54,6 +54,8 @@ function useSettledOutline(path: SkPath | null, width: number) {
 	return outline;
 }
 
+// `children` is a stroke still being drawn. `liveInside` says it stays within the
+// layer's ink, so the saved layer can be clipped to that.
 export function DrawingLayerView({
 	layer,
 	opacity = 1,
@@ -68,7 +70,8 @@ export function DrawingLayerView({
 	children?: ReactNode;
 }) {
 	const multiply = layerBlend(layer) === "multiply";
-	// Hold the picture object rather than the layer id: thumbnails of older stroke arrays re-record the same id.
+	// Held by the picture, not the layer's id: a thumbnail of older strokes
+	// records the same id again.
 	const recorded = wrapStroke ? null : drawingPicture(layer, multiply);
 	useLayoutEffect(
 		() => (recorded ? holdDrawingPicture(recorded) : undefined),
@@ -120,7 +123,8 @@ export function DrawingLayerView({
 			{children}
 		</Group>
 	);
-	// Clip outside the layer: a Group saves its layer before applying its own clip.
+	// The clip is outside the layer: a Group saves its layer before its own
+	// clip, which wouldn't bound it.
 	return live && !liveInside ? (
 		layered
 	) : (
@@ -130,6 +134,8 @@ export function DrawingLayerView({
 
 type PathProp = ComponentProps<typeof Path>["path"];
 
+// A live stroke's `path` is a shared value, so its `outline` and `bounds` are built
+// beside it: the docs draw this file without Reanimated.
 export function BrushStroke({
 	path,
 	outline,
@@ -170,7 +176,7 @@ export function BrushStroke({
 				/>
 			</>
 		);
-		// Fade as a whole so the glow doesn't show through the tube; clip outside to bound the saved layer.
+		// Faded as a whole, so the glow doesn't show through the tube.
 		return opacity < 1 ? (
 			<Group clip={bounds ?? inkBounds(path as SkPath, visibleReach(brush))}>
 				<Group layer={<Paint opacity={opacity} />}>{tube}</Group>

@@ -77,6 +77,8 @@ function missesBox(
 	});
 }
 
+// Generous, by each pen's full reach, so ink cleared live doesn't come back once
+// the stroke lands.
 function erasesDrawing(
 	layer: DrawingLayer,
 	stroke: Stroke & { type: "eraser" },
@@ -273,7 +275,7 @@ function erases(strokes: Stroke[], eraser: number, pen: number): boolean {
 	);
 }
 
-// First split piece keeps the original layer id so selection and its panel row stay put.
+// The first piece keeps the layer's id, so the selection and its row stay put.
 export function separateDrawing(
 	document: EditorDocument,
 	id: string,
@@ -302,6 +304,7 @@ export function separateDrawing(
 	);
 }
 
+// `tip: null` is the round pen, and `opacity: null` the tip's own.
 export type MarkPatch = {
 	color?: string;
 	tip?: PenTip | null;

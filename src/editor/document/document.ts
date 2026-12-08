@@ -3,7 +3,8 @@ import { isCutOut } from "../layers/image/mask.ts";
 import type { Layer } from "../layers/layer.ts";
 import { hitTestBox, transformsEqual } from "./geometry.ts";
 
-// Groups keep children in the document's flat paint order so rendering and hit-testing stay flat.
+// A group's layers stay in the document's one flat list, so rendering, export,
+// and hit testing ignore groups.
 export type LayerGroup = {
 	id: string;
 	name: string;
@@ -14,6 +15,7 @@ export type EditorDocument = {
 	width: number;
 	height: number;
 	background: string | null;
+	// Bottom to top.
 	layers: Layer[];
 	groups?: LayerGroup[];
 };
@@ -25,7 +27,7 @@ export function createLayerGroup(
 	return { id: createLayerId("group"), name, layerIds: [...layerIds] };
 }
 
-// Photo starts locked so Crop frames it until unlocked.
+// The photo starts locked, so Crop frames it until it's unlocked.
 export function createDocumentFromImage(
 	uri: string,
 	width: number,
@@ -130,10 +132,11 @@ export function hasEdits(document: EditorDocument): boolean {
 	);
 }
 
-// Absorbs floating-point edge gaps when checking if an opaque image covers the canvas.
+// In image pixels: a smaller gap at the canvas's edge is floating-point error.
 const COVER_TOLERANCE = 0.01;
 
-// Conservative: treats multi-image coverage as transparent so export picks PNG over a wrong JPEG.
+// Images that only cover the canvas together count as transparent, which exports
+// a larger file (PNG), never a wrong one.
 export function hasTransparency(document: EditorDocument): boolean {
 	if (document.background !== null) return false;
 	const corners = [

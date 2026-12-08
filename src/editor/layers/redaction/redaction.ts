@@ -47,6 +47,7 @@ export type RedactionStrokes = RedactionBase & {
 
 export type RedactionMask = RedactionBase & {
 	shape: "mask";
+	// An image stretched over the box: opaque hides what's under it.
 	mask: string;
 	width: number;
 	height: number;
@@ -103,6 +104,7 @@ export function createRedactionStrokes(
 	});
 }
 
+// `rect` is in the image's pixels as it shows, flipped if it is, from its top left.
 export function createMaskedRedaction(
 	image: ImageLayer,
 	mask: string,

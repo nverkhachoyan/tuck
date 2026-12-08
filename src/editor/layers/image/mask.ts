@@ -5,10 +5,11 @@ import {
 } from "../../document/geometry.ts";
 import type { CutStroke, ImageLayer } from "./image.ts";
 
-// Round to 0.01 px to keep saved projects compact; `+ 0` normalizes `-0` after flipping.
+// Rounded to keep saved projects small. Adding 0 turns a flipped -0 into 0.
 const roundPixel = (value: number) => Math.round(value * 100) / 100 + 0;
 
-// A cut-out must wait for its decoded mask unless shown as a selection overlay.
+// Drawn without its mask, a cut-out would show what it cut away. A selection
+// hides nothing, so it can draw right away.
 export function canDrawCut(
 	layer: ImageLayer,
 	hasMask: boolean,
@@ -42,6 +43,8 @@ export function removalOf(
 	return { from: isCutOut(before) ? before : null, selection };
 }
 
+// Strokes were painted against the old mask, so they go with it, unless the new
+// one grew or shrank from it (`keepStrokes`).
 export function withMask(
 	layer: ImageLayer,
 	mask: string | null,
@@ -124,6 +127,7 @@ export function imageRectAt(layer: ImageLayer, rect: Rect): Rect | null {
 	return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
+// As fractions of the image's width and height, from its top left.
 function imageFraction(layer: ImageLayer, point: Point): Point {
 	const local = toLayerSpace(layer.transform, point);
 	return {

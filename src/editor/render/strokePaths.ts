@@ -8,7 +8,7 @@ import {
 } from "react-native-skia";
 import type { MaskStroke } from "../layers/strokes";
 
-// PathBuilder.build() copies; on web nothing but dispose() frees the builder.
+// `build` copies the path, and on web nothing but `dispose` frees the builder.
 function built(builder: SkPathBuilder): SkPath {
 	"worklet";
 	const path = builder.build();
@@ -16,6 +16,8 @@ function built(builder: SkPathBuilder): SkPath {
 	return path;
 }
 
+// Curves through the points' midpoints, so a finger's jitter doesn't show as
+// corners.
 export function strokePath(points: number[]): SkPath {
 	"worklet";
 	const builder = Skia.PathBuilder.Make();
@@ -48,7 +50,8 @@ export function pathFor(stroke: MaskStroke): SkPath {
 	return path;
 }
 
-// Square-ended outline filled with a corner effect to round ends (Skia caps lack rounded-square).
+// Filled with a corner effect (`ROUNDED_END`) to round a line's corners, since
+// Skia's strokes end only butt, round, or square.
 export function roundedEndsOutline(path: SkPath, width: number): SkPath | null {
 	"worklet";
 	return Skia.Path.Stroke(path, {
@@ -58,7 +61,8 @@ export function roundedEndsOutline(path: SkPath, width: number): SkPath | null {
 	});
 }
 
-// Bounds a saved layer around one stroke; unbounded, it allocates the whole canvas every frame.
+// Bounds a layer saved around one stroke: unbounded, it costs the whole canvas
+// every frame.
 export function inkBounds(path: SkPath, reach: number): SkRect {
 	"worklet";
 	const box = path.computeTightBounds();

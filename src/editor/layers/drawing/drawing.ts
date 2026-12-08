@@ -10,13 +10,15 @@ import {
 	segmentsNear,
 } from "../strokes.ts";
 
+// `marker` is the highlighter, and `ink` the see-through marker.
 const penTips = ["marker", "ink", "neon"] as const;
 export type PenTip = (typeof penTips)[number];
 
 export const penEnds = ["square", "rounded", "round"] as const;
 export type PenEnds = (typeof penEnds)[number];
 
-// Absent `ends` defaults to square and absent `opacity` to the tip's own, for older saved files.
+// Strokes saved before `ends` and `opacity` existed have neither: their ends
+// are square, and their opacity is the tip's own.
 export type Brush =
 	| {
 			type: "pen";
@@ -74,7 +76,8 @@ export function strokeOpacity(brush: PenBrush): number {
 		: tipOpacity(brush.tip);
 }
 
-// Multiplying highlighters draw at full strength because the layer's blend reveals what's underneath.
+// A highlighter in a layer that multiplies (`full`) draws at full strength,
+// since the blend already shows what's under it.
 export function inkOpacity(brush: PenBrush, full: boolean): number {
 	return full && brush.tip === "marker" ? 1 : strokeOpacity(brush);
 }
@@ -122,10 +125,12 @@ function isStroke(value: unknown): boolean {
 	);
 }
 
+// Strokes are in the layer's own space, centered on its pens' ink
+// (`recenterDrawing`).
 export type DrawingLayer = LayerBase & {
 	type: "drawing";
 	strokes: Stroke[];
-	// Absent draws normally; unknown saved values are ignored for forward compatibility.
+	// Any other saved value draws normally, so a newer blend still opens.
 	blend?: "multiply";
 };
 
@@ -174,7 +179,8 @@ export function visibleReach(stroke: Brush): number {
 	const ends = strokeEnds(stroke);
 	if (ends === "square") return stroke.width * Math.SQRT1_2;
 	if (ends === "rounded") {
-		// Skia's corner effect is a quadratic bevel, so its midpoint sits a quarter corner inside the square corner.
+		// Skia's corner effect is a quadratic, not an arc: its middle lies a
+		// quarter of the corner in from the square's.
 		const corner = stroke.width * ROUNDED_END;
 		return Math.SQRT2 * (stroke.width / 2 - corner / 4);
 	}
@@ -206,6 +212,7 @@ export function needsOwnLayer(layer: DrawingLayer): boolean {
 	);
 }
 
+// Room for antialiasing, in the layer's units.
 const EDGE = 2;
 
 export function inkRect(layer: DrawingLayer): {
@@ -261,13 +268,15 @@ function erasesAnything(strokes: Stroke[], index: number): boolean {
 		if (pen.type !== "pen") return false;
 		const reach = visibleReach(pen);
 		if (!boxesOverlap(eraserBox, lineBox(pen.points, reach))) return false;
+		// Half a step more, since the eraser is sampled at steps of `half`.
 		return segmentsNear(eraser.points, identityTransform, half, (point) =>
 			nearLine(pen.points, point, half * 1.5 + reach),
 		);
 	});
 }
 
-// Errs toward keeping: drops a pen only when wider later erasers clear every sample, then drops idle erasers.
+// Errs toward keeping a stroke: a pen goes only when wider, later erasers clear
+// all of it, and an eraser only when it passes over no pen before it.
 export function pruneErased(strokes: Stroke[]): Stroke[] {
 	const pens = strokes.filter(
 		(stroke, index) => stroke.type !== "pen" || !erasedAway(strokes, index),

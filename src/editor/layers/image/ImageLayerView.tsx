@@ -19,6 +19,8 @@ const MIRRORED = [{ scaleX: -1 }];
 const SELECTION_WASH = 0.35;
 const SELECTION_EDGE = 0.003;
 
+// With a `selectionColor`, the cut hides nothing: the whole image shows, with what
+// the cut keeps washed and outlined in that color.
 export function ImageLayerView({
 	layer,
 	image,
@@ -64,7 +66,8 @@ export function ImageLayerView({
 					)}
 				</>
 			) : cutMask ? (
-				// The mask matches the image bounds, so clip={false} avoids drawing the image twice.
+				// The mask covers the image exactly, so nothing needs clipping to it,
+				// which would draw the image twice.
 				<Mask mode="luminance" clip={false} mask={cutMask}>
 					{content}
 				</Mask>
@@ -75,7 +78,8 @@ export function ImageLayerView({
 	);
 }
 
-// Dilated minus original mask outlines the selection using morphology, which works on web unlike runtime shaders.
+// The outline is where a dilated copy of the mask reaches past the mask:
+// morphology, unlike a runtime shader, works on web.
 function Selection({
 	layer,
 	cutMask,
@@ -120,6 +124,7 @@ function Selection({
 	);
 }
 
+// `srcATop`, so a transparent image isn't tinted as a box.
 function Tint({
 	layer,
 	color,

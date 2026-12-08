@@ -177,6 +177,7 @@ export function nearLine(
 ): boolean {
 	"worklet";
 	const reachSquared = reach * reach;
+	// A dot is a line from its point to itself.
 	const last = Math.max(0, points.length - 4);
 	for (let i = 0; i <= last; i += 2) {
 		const end = Math.min(i + 2, points.length - 2);
@@ -205,7 +206,8 @@ export function straightStroke(points: number[]): number[] {
 	return [x0, y0, x1, y1];
 }
 
-// Steps stay <= `reach` so fast strokes with wide point gaps can't skip over thin lines.
+// Steps are no longer than `reach`, so a quick stroke, whose points land far
+// apart, can't skip over a thin line.
 export function segmentsNear(
 	points: number[],
 	transform: Transform,
@@ -315,6 +317,8 @@ export function hitTestDrawing(
 	return false;
 }
 
+// The canvas and the edit both call this, so they agree on what a swipe takes.
+// `boxes` (`strokeBoxes`) only saves work.
 export function strokesHitBy(
 	strokes: MaskStroke[],
 	transform: Transform,

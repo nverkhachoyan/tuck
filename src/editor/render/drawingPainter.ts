@@ -37,7 +37,8 @@ function drawStroke(canvas: SkCanvas, stroke: Stroke, full: boolean) {
 		const glowPaint = Skia.Paint();
 		const tubePaint = Skia.Paint();
 		const corePaint = Skia.Paint();
-		// CanvasKit has no finalizer; dispose temporaries after drawPath copies them.
+		// CanvasKit has no finalizer, so whatever isn't disposed here stays in the
+		// web heap for every stroke drawn.
 		const glow = Skia.MaskFilter.MakeBlur(
 			BlurStyle.Normal,
 			width * NEON_GLOW_BLUR,
@@ -123,12 +124,13 @@ function drawStroke(canvas: SkCanvas, stroke: Stroke, full: boolean) {
 	}
 }
 
-// Two frames: the canvas can replay the prior recording for a frame after an update.
+// Two frames: after an update, the canvas replays its last recording for one.
 function afterSkiaDraws(free: () => void) {
 	requestAnimationFrame(() => requestAnimationFrame(free));
 }
 
-// Release-counted delayed free on web (docs/GOTCHAS.md, "A delayed free can belong to an earlier release").
+// Only the latest release may free an outline, and only if nothing holds it by
+// then (docs/GOTCHAS.md, "A delayed free can belong to an earlier release").
 const heldOutlines = new Map<SkPath, { holders: number; release: number }>();
 let releases = 0;
 
@@ -154,12 +156,14 @@ export function holdDrawingPicture(picture: SkPicture): () => void {
 	return drawingPictures.hold(picture);
 }
 
+// Pictures an offscreen draw recorded stay alive until the returned function runs,
+// even if a newer recording of the same layer replaces them.
 export function retainDrawingPictures(): () => void {
 	return drawingPictures.beginDraw();
 }
 
-// Erasers clear inside a layer the picture saves itself: Skia drops a paintless saved
-// layer around a single draw, which would let erasers clear what's under the drawing.
+// Erasers clear inside a layer the picture saves itself: Skia drops a paintless
+// layer around a single draw, and they'd clear what's under the drawing.
 export function drawingPicture(
 	layer: DrawingLayer,
 	multiply: boolean,
@@ -186,7 +190,7 @@ export function drawingPicture(
 				if (erases) canvas.restore();
 				return recorder.finishRecordingAsPicture();
 			} finally {
-				// finishRecording copies commands into the picture without deleting the recorder.
+				// Finishing copies the commands out but doesn't delete the recorder.
 				recorder.dispose();
 			}
 		},

@@ -24,23 +24,27 @@ function isCutStroke(value: unknown): boolean {
 	);
 }
 
-// `flipped` mirrors locally so transform scale stays positive; `maskStrokes` are in unflipped local pixels.
 export type ImageLayer = LayerBase & {
 	type: "image";
 	uri: string;
 	width: number;
 	height: number;
+	// Mirrors the image in its own space, so its transform's scale stays positive.
 	flipped: boolean;
 	opaque: boolean;
 	sticker?: boolean;
 	adjustments?: Adjustments;
+	// A grayscale image stretched over this one, which shows where it's white.
 	mask?: string;
+	// Painted over the mask, in the image's own pixels before it's flipped.
 	maskStrokes?: CutStroke[];
 };
 
 const NEW_IMAGE_FIT = 0.8;
 const NEW_IMAGE_HEADROOM = 1.5;
 
+// Pixels past this only cost memory, since export decodes the stored image in
+// full.
 export function maxNewImageShortSide(canvas: Size): number {
 	return Math.ceil(Math.max(canvas.width, canvas.height) * NEW_IMAGE_HEADROOM);
 }

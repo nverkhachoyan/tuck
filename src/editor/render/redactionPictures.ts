@@ -23,6 +23,7 @@ import { drawingBox, type MaskStroke } from "../layers/strokes";
 import { filterReach, redactionFilter } from "./redactionFilters";
 import { pathFor } from "./strokePaths";
 
+// Past anything a canvas shows, for a recording sized by its clip.
 const UNBOUNDED = 1_000_000;
 
 type MaskMark = { path: SkPath; width: number; eraser: boolean };
@@ -37,7 +38,8 @@ function withReach(box: SkRect, reach: number): SkRect {
 	);
 }
 
-// Skia's declarative API can't save a backdrop layer with a DstIn mask, so redactions record an SkPicture.
+// The effect fills a layer, and `drawShape` masks it: what it draws keeps the
+// effect. Skia's declarative API can't draw into a backdrop layer.
 function recordRedaction(
 	effect: RedactionEffect,
 	transform: Transform,
@@ -90,6 +92,8 @@ export function recordRedactionStrokes(
 		if (live) {
 			const t = live.layerTransform;
 			canvas.save();
+			// The live stroke is in document space: `toInverseTransformList`, in the
+			// canvas's own calls.
 			if (t) {
 				canvas.scale(1 / t.scaleX, 1 / t.scaleY);
 				canvas.rotate((-t.rotation * 180) / Math.PI, 0, 0);
@@ -133,7 +137,8 @@ export function recordLayerStrokes(
 	transform: Transform,
 ): SkPicture {
 	"worklet";
-	// Pad bounds by filterReach so filtered edges match unbounded live painting.
+	// A filter reads past the strokes, so tighter bounds would filter their edges
+	// differently than painting does, when nothing bounds it.
 	const { halfWidth, halfHeight } = box;
 	return recordRedactionStrokes(
 		effect,
@@ -162,7 +167,7 @@ export function maskMarks(strokes: MaskStroke[]): MaskMark[] {
 	return result;
 }
 
-// Layers never change in place, so each version is recorded once for editor and export.
+// Layers never change in place, so each version is recorded once.
 const pictures = new WeakMap<RedactionStrokes, SkPicture>();
 
 export function strokesPicture(layer: RedactionStrokes): SkPicture {
@@ -179,7 +184,8 @@ export function strokesPicture(layer: RedactionStrokes): SkPicture {
 	return picture;
 }
 
-// Keyed by decoded mask first so the picture releases with the mask rather than pinning undo history.
+// By decoded mask first: a picture keeps its mask's pixels alive, so it goes with
+// the mask instead of staying with layers in the undo history.
 const maskPictures = new WeakMap<SkImage, WeakMap<RedactionMask, SkPicture>>();
 
 export function maskedRedactionPicture(
