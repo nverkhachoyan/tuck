@@ -1,5 +1,6 @@
 import { defineTool } from "../defineTool";
-import { metaOf, PenBar, PenPanel, PenTray, TIPS } from "./PenPanel";
+import { PenBar } from "./PenBar";
+import { metaOf, PenPanel, PenTray, TIPS } from "./PenPanel";
 import type { PenTipChoice } from "./penSettings";
 import { penSpec } from "./penSpec";
 import { type PenController, usePenTool } from "./usePenTool";
