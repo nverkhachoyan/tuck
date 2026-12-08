@@ -10,7 +10,6 @@ import {
 } from "react";
 import {
 	type LayoutChangeEvent,
-	Platform,
 	StyleSheet,
 	Text,
 	View,
@@ -25,15 +24,11 @@ import { Canvas, Group } from "react-native-skia";
 import { Surface } from "@/ui/Surface";
 import { colors, space, typography } from "@/ui/theme";
 import type { EditorDocument } from "../document/document";
-import {
-	type Box,
-	type GroupTransformChange,
-	groupBounds,
-	normalizeAngle,
-	type Point,
-	type Rect,
-	type Transform,
-	transformAbout,
+import type {
+	GroupTransformChange,
+	Point,
+	Rect,
+	Transform,
 } from "../document/geometry";
 import type { Layer } from "../layers/layer";
 import { EditorScene, type SceneDraft } from "./EditorScene";
@@ -46,6 +41,7 @@ import {
 } from "./input/canvasInput";
 import { cutImageId, type ToolStroke } from "./input/canvasTool";
 import { useBrushRing, useCanvasCursor } from "./input/useCanvasCursor";
+import { useCanvasGestureArbitration } from "./input/useCanvasGestureArbitration";
 import { useCanvasTap, useTwoFingerTap } from "./input/useCanvasTap";
 import { useDialDrag } from "./input/useDialDrag";
 import { useEditTextGesture } from "./input/useEditTextGesture";
@@ -61,25 +57,19 @@ import {
 	insidePaddedBox,
 	type LayerTarget,
 } from "./selection/hitTest";
-import { layerBounds } from "./selection/layerBounds";
-import { layerTargets, resizeMode } from "./selection/layerTargets";
+import { layerTargets } from "./selection/layerTargets";
 import {
-	type LiveLayerState,
-	type LiveTransform,
-	readLiveBox,
-	readLiveTransform,
 	SELECTION_GROUP_ID,
-	syncLiveTransform,
 	useLiveTransform,
 } from "./selection/liveTransform";
 import { SelectionBarFrame } from "./selection/SelectionBarFrame";
 import { MarqueeBox } from "./selection/SelectionOverlay";
 import { useLayerTransformGesture } from "./selection/useLayerTransformGesture";
 import { useMarqueeGesture } from "./selection/useMarqueeGesture";
+import { useSelectionFrame } from "./selection/useSelectionFrame";
 import { useCanvasZoom } from "./viewport/useCanvasZoom";
 import { useViewGesture } from "./viewport/useViewGesture";
 import {
-	type DocumentViewport,
 	PHOTO_INSET,
 	type ViewFrame,
 	viewPointToDocument,
@@ -88,50 +78,6 @@ import {
 const SELECT: CanvasInput = { type: "select" };
 const NO_LAYERS: readonly Layer[] = [];
 const NO_IDS: readonly string[] = [];
-const NO_TRANSFORMS: readonly Transform[] = [];
-const NO_FRAME = {
-	id: null,
-	state: undefined,
-	groupIds: NO_IDS,
-	groupTransforms: NO_TRANSFORMS,
-};
-
-// The selection's live handle under a document point. The drags below share
-// it, and each still decides for itself whether the layer is hit.
-function liveHandleAt(
-	live: LiveTransform,
-	viewport: DocumentViewport,
-	point: Point,
-) {
-	"worklet";
-	return handleUnder(
-		readLiveTransform(live),
-		readLiveBox(live),
-		live.resizeMode.value,
-		point,
-		viewport.scale,
-	);
-}
-
-// Whether a document point lies inside the selection's live box, padded by
-// the touch padding layers get, so a thin line stays easy to grab.
-function insideLiveSelection(
-	live: LiveTransform,
-	viewport: DocumentViewport,
-	point: Point,
-): boolean {
-	"worklet";
-	return (
-		live.activeId.value !== null &&
-		insidePaddedBox(
-			readLiveTransform(live),
-			readLiveBox(live),
-			point,
-			viewport.scale,
-		)
-	);
-}
-
 const NO_REGIONS: readonly CanvasRegion[] = [];
 
 type EditorCanvasProps = {
@@ -355,87 +301,19 @@ export function EditorCanvas({
 		selectedLayers.length > 0,
 	);
 	const tool = input.type === "tool" ? input.tool : null;
-	// What gestures move: nothing while painting, typing, finding, or
-	// adjusting, except the box or shape a tool drags out.
-	const movableLayers =
-		rules.selection === "still"
-			? NO_LAYERS
-			: rules.selection === "drags"
-				? selectedLayer
-					? [selectedLayer]
-					: NO_LAYERS
-				: selectedLayers;
 	const isSelect = input.type === "select";
 	const isMarquee = isSelect && input.marquee === true;
 	const dragsSelection = rules.selection === "drags";
 
-	// The turn rotating a group gave its box, and the rotation each member
-	// came out with: the box stays turned while every member keeps that
-	// rotation (a move or scale after), and stands upright again once one
-	// doesn't (an undo, another edit) or the selection changes. A ref, so the
-	// box is turned in the same render the committed rotation lands in.
-	const groupTurn = useRef<{
-		rotation: number;
-		members: ReadonlyMap<string, number>;
-	} | null>(null);
-
-	const selectionFrame = useMemo((): {
-		id: string | null;
-		state: LiveLayerState | undefined;
-		groupIds: readonly string[];
-		groupTransforms: readonly Transform[];
-	} => {
-		if (movableLayers.length === 0) {
-			return NO_FRAME;
-		}
-		if (movableLayers.length === 1) {
-			const only = movableLayers[0];
-			return {
-				id: only.id,
-				state: {
-					transform: only.transform,
-					box: layerBounds(only),
-					resizeMode: resizeMode(only),
-				},
-				groupIds: NO_IDS,
-				groupTransforms: NO_TRANSFORMS,
-			};
-		}
-		const turn = groupTurn.current;
-		const turned =
-			turn !== null &&
-			turn.members.size === movableLayers.length &&
-			movableLayers.every(
-				(layer) => turn.members.get(layer.id) === layer.transform.rotation,
-			);
-		const bounds = groupBounds(
-			movableLayers.map((layer) => ({
-				transform: layer.transform,
-				box: layerBounds(layer),
-			})),
-			turned ? turn.rotation : 0,
-		);
-		return bounds
-			? {
-					id: SELECTION_GROUP_ID,
-					state: { ...bounds, resizeMode: "none" },
-					groupIds: movableLayers.map((layer) => layer.id),
-					groupTransforms: movableLayers.map((layer) => layer.transform),
-				}
-			: NO_FRAME;
-	}, [movableLayers]);
-
-	// Keep the gesture-driven values in step with the selection: when it
-	// changes, and when any member does (a commit, undo, restyle).
-	useLayoutEffect(() => {
-		syncLiveTransform(
+	const { movableLayers, selectionFrame, handleCommitGroup, handleResize } =
+		useSelectionFrame({
+			selectionRule: rules.selection,
+			selectedLayer,
+			selectedLayers,
 			live,
-			selectionFrame.id,
-			selectionFrame.state,
-			selectionFrame.groupIds,
-			selectionFrame.groupTransforms,
-		);
-	}, [live, selectionFrame]);
+			onCommitGroupTransform,
+			onResizeBox,
+		});
 
 	const toDocument = useCallback(
 		(screenX: number, screenY: number) =>
@@ -478,145 +356,34 @@ export function EditorCanvas({
 		[handleAt, layerAt, toDocument, tapAway],
 	);
 
-	const handleTap = useCallback(
-		(screenX: number, screenY: number) => {
-			// A click on a handle that didn't become a drag does nothing, rather
-			// than deselecting the layer that owns it.
-			if (scale === 0 || lookups.handleAt(screenX, screenY)) return;
-			const id = lookups.layerAt(screenX, screenY);
-			if (isMarquee) {
-				tapOnNothing(id === null ? { x: screenX, y: screenY } : null);
-				if (id !== null) onToggleSelectLayer?.(id);
-				else onSelectLayer?.(null);
-				return;
-			}
-			if (aspectLocked.value && onToggleSelectLayer) {
-				if (id !== null) onToggleSelectLayer(id);
-				return;
-			}
-			tapOnNothing(id === null ? { x: screenX, y: screenY } : null);
-			if (id !== null && id === selectedLayerId) {
-				onTapSelectedLayer?.(lookups.toDocument(screenX, screenY));
-			} else {
-				onSelectLayer?.(id);
-			}
-		},
-		[
-			aspectLocked,
-			isMarquee,
-			lookups,
-			onSelectLayer,
-			onTapSelectedLayer,
-			onToggleSelectLayer,
-			scale,
-			selectedLayerId,
-			tapOnNothing,
-		],
-	);
-
-	// Where one finger moves the view too: anywhere while finding, whose taps
-	// don't drag, and while zoomed in, anywhere outside the selection's box
-	// and handles, so another layer is tapped before it's dragged. At the fit,
-	// where the view can't move, a drag picks up the layer under it, or moves
-	// the selection. Painting, typing, and adjusting keep one finger for
-	// themselves. Both the view's gesture and the layers' ask it, once, where
-	// the finger lands.
-	const oneFingerMode = rules.oneFinger;
-	const dragAlone = useMemo(() => {
-		if (oneFingerMode === null) return null;
-		if (oneFingerMode === "anywhere") {
-			return () => {
-				"worklet";
-				return true;
-			};
-		}
-		return (x: number, y: number) => {
-			"worklet";
-			if (live.activeId.value === null) return true;
-			const point = viewPointToDocument(viewport, { x, y });
-			return (
-				liveHandleAt(live, viewport, point) === null &&
-				!insideLiveSelection(live, viewport, point)
-			);
-		};
-	}, [oneFingerMode, live, viewport]);
-
-	// Where a drag draws a box with no tool open, on web, from where it lands
-	// off the selection's handles: with Alt, anywhere, replacing the
-	// selection; with Shift, on empty canvas outside the selection's box,
-	// adding to it. The view and the layers stand aside there.
-	const drawsBox = useMemo(() => {
-		if (!isSelect || isMarquee || Platform.OS !== "web") return null;
-		return (x: number, y: number) => {
-			"worklet";
-			if (!altHeld.value && !aspectLocked.value) return false;
-			const point = viewPointToDocument(viewport, { x, y });
-			const active = live.activeId.value !== null;
-			if (active && liveHandleAt(live, viewport, point) !== null) return false;
-			if (altHeld.value) return true;
-			return (
-				!insideLiveSelection(live, viewport, point) &&
-				findLayerAt(sharedTargets.value, point) === null
-			);
-		};
-	}, [
+	const {
+		drawsBox,
+		viewDragAlone,
+		layersStandAside,
+		boxStandsAside,
+		selectionDrag,
+		handleTap,
+		handleMarquee,
+	} = useCanvasGestureArbitration({
+		oneFingerMode: rules.oneFinger,
+		isSelect,
+		isMarquee,
+		dragsSelection,
+		live,
+		viewport,
+		scale,
+		sharedTargets,
 		altHeld,
 		aspectLocked,
-		isMarquee,
-		isSelect,
-		live,
-		sharedTargets,
-		viewport,
-	]);
-	const viewDragAlone = useMemo(() => {
-		if (drawsBox === null || dragAlone === null) return dragAlone;
-		return (x: number, y: number) => {
-			"worklet";
-			return !drawsBox(x, y) && dragAlone(x, y);
-		};
-	}, [dragAlone, drawsBox]);
-	const layersStandAside = useMemo(() => {
-		if (drawsBox === null) return viewDragAlone;
-		return (x: number, y: number) => {
-			"worklet";
-			return drawsBox(x, y) || (viewDragAlone?.(x, y) ?? false);
-		};
-	}, [drawsBox, viewDragAlone]);
-	const boxStandsAside = useMemo(() => {
-		if (drawsBox === null) return null;
-		return (x: number, y: number) => {
-			"worklet";
-			return !drawsBox(x, y);
-		};
-	}, [drawsBox]);
-
-	// Where a drag moves the selection rather than drawing a tool stroke or
-	// marquee box: on its handles; for the Select tool, anywhere inside its
-	// box unless Alt is held, which always draws a box; for a tool, on the
-	// selection where it's topmost, so a new shape can start inside it.
-	const selectionDrag = useMemo(() => {
-		if (!dragsSelection && !isMarquee) return null;
-		const onSelection = (x: number, y: number) => {
-			"worklet";
-			const id = live.activeId.value;
-			if (id === null) return false;
-			const point = viewPointToDocument(viewport, { x, y });
-			if (liveHandleAt(live, viewport, point) !== null) return true;
-			if (isMarquee) {
-				return !altHeld.value && insideLiveSelection(live, viewport, point);
-			}
-			const top = findLayerAt(sharedTargets.value, point)?.id;
-			if (top === undefined) return false;
-			return id === SELECTION_GROUP_ID
-				? live.groupIds.value.includes(top)
-				: top === id;
-		};
-		const offSelection = (x: number, y: number) => {
-			"worklet";
-			return !onSelection(x, y);
-		};
-		return { onSelection, offSelection };
-	}, [altHeld, dragsSelection, isMarquee, live, sharedTargets, viewport]);
+		lookups,
+		selectedLayerId,
+		selectedLayerIds,
+		tapOnNothing,
+		onSelectLayer,
+		onSelectLayers,
+		onToggleSelectLayer,
+		onTapSelectedLayer,
+	});
 
 	// Whether a drag from a point reported by the view would move the
 	// selection, inside its box, for the cursor.
@@ -647,42 +414,6 @@ export function EditorCanvas({
 	const handleCommit = useCallback(
 		(id: string, transform: Transform) => onCommitTransform?.(id, transform),
 		[onCommitTransform],
-	);
-	const handleCommitGroup = useCallback(
-		(change: GroupTransformChange) => {
-			if (change.rotation !== 0) {
-				groupTurn.current = {
-					rotation: normalizeAngle(
-						(selectionFrame.state?.transform.rotation ?? 0) + change.rotation,
-					),
-					members: new Map(
-						movableLayers.map((layer) => [
-							layer.id,
-							transformAbout(layer.transform, change).rotation,
-						]),
-					),
-				};
-			}
-			onCommitGroupTransform?.(change);
-		},
-		[movableLayers, onCommitGroupTransform, selectionFrame.state],
-	);
-	const handleResize = useCallback(
-		(id: string, transform: Transform, box: Box) =>
-			onResizeBox?.(id, transform, box.halfWidth * 2, box.halfHeight * 2),
-		[onResizeBox],
-	);
-	// A box adds what it catches to the selection, as taps do in the Select
-	// tool: a touch screen has no Shift to add with. An Alt+drag box, which
-	// can start over the selection, replaces it instead.
-	const handleMarquee = useCallback(
-		(caught: readonly string[], replace: boolean) => {
-			if (replace) onSelectLayers?.(caught);
-			else if (caught.length > 0) {
-				onSelectLayers?.([...selectedLayerIds, ...caught]);
-			}
-		},
-		[onSelectLayers, selectedLayerIds],
 	);
 
 	const isTool = input.type === "tool";
