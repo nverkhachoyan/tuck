@@ -46,7 +46,7 @@ How it was found:
 
 Fixed November 23, 2026, in `canvas/useFreeReplaced.ts` and `strokePath` (`editor/render/strokePaths.ts`).
 
-* **Seen:** on web, reading the code for rounded ends: a live stroke built a new path, and now an outline, in a derived value every frame, and nothing freed them. On web nothing but `dispose` frees a Skia object, and CanvasKit's heap never shrinks.
+* **Seen:** on web, reading the code for rounded ends: a live stroke built a new path, and now an outline, in a derived value every frame, and nothing freed them. On web only `dispose` frees a path, and CanvasKit's heap never shrinks.
 * **Causes:** three, found one after another.
   * `strokePath` built its path with `PathBuilder.build()`, which copies, and never freed the builder: one leaked per call, for every stroke, live or settled.
   * The Eraser's tracking path is rebuilt every frame while any tool draws, not only the Eraser.
@@ -56,7 +56,7 @@ Fixed November 23, 2026, in `canvas/useFreeReplaced.ts` and `strokePath` (`edito
 
 How it was found, which works for any Skia object on web:
 
-1. Wrap `CanvasKit.PathBuilder` in a `Proxy` whose `construct` keeps each new object in a `Map` with a tag taken from `new Error().stack` (`roundedEndsOutline`, `drawTsx`, `useEraseTracking`), and wrap the prototype's `delete` to remove it. The tags left after a stroke say who leaks. Other classes come from factories too: also wrap `Paint` and its `copy`, `PictureRecorder` and its `finishRecordingAsPicture`, and `ImageFilter`'s and `Shader`'s `Make*`.
+1. Before CanvasKit loads (`Page.addScriptToEvaluateOnNewDocument`), wrap `Object.create`. CanvasKit makes each handle with it, passing a prototype that has `isDeleted` and one property whose value holds a `count` object. Keep the `count`, with `prototype.constructor.name` and `new Error().stack`, and never the handle, which would keep it alive. `count.value` reaches 0 when the object is freed, by `delete` or by CanvasKit's own finalizer, which a wrapped `delete` can't see. Start Chrome with `--js-flags=--expose-gc`, and call `gc()` a few times, a timeout apart, before counting. Leave out `Canvas`, which never owns what it wraps.
 2. Draw with synthetic `PointerEvent`s on the canvas element. `setPointerCapture` throws for an untrusted pointer, so wrap it in a `try` first. A hidden Browser pane runs about two frames a second, so count leftovers per stroke, not per frame: the fix left one of each tag however many strokes were drawn.
 
 ## Keys never reached React inside a popover

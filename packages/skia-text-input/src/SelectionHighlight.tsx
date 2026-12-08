@@ -1,11 +1,8 @@
-import { Path, Skia } from "react-native-skia";
+import { Path } from "react-native-skia";
 import type { TextRect } from "./caretLayout.ts";
 
-/**
- * A text selection's boxes, from `CaretLayout.selectionRects`, filled as one
- * path so neighboring lines' boxes don't darken where they meet. Draw it over
- * the text, where an opaque box would hide it, so the default is see-through.
- */
+// One path, so neighboring lines' boxes don't darken where they meet. As a string,
+// Skia builds and frees it as it draws.
 export function SelectionHighlight({
 	rects,
 	color = "rgba(88, 166, 255, 0.4)",
@@ -13,9 +10,10 @@ export function SelectionHighlight({
 	rects: readonly TextRect[];
 	color?: string;
 }) {
-	const builder = Skia.PathBuilder.Make();
-	for (const { x, y, width, height } of rects) {
-		builder.addRect(Skia.XYWHRect(x, y, width, height));
-	}
-	return <Path path={builder.build()} color={color} />;
+	const path = rects
+		.map(
+			({ x, y, width, height }) => `M${x} ${y}h${width}v${height}h${-width}z`,
+		)
+		.join("");
+	return <Path path={path} color={color} />;
 }

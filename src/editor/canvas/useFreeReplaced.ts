@@ -29,7 +29,7 @@ export function useBuilt(): Freeable[] {
 	return built;
 }
 
-// CanvasKit never frees an object on web. Each is `noted` as it's built, since a
+// On web garbage collection is late or never. Each is `noted` as it's built, since a
 // reaction misses the first, and only those are freed: a value may also be cached.
 export function useFreeReplaced(
 	built: Freeable[],

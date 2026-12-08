@@ -7,6 +7,7 @@ import {
 	StrokeJoin,
 } from "react-native-skia";
 import type { MaskStroke } from "../layers/strokes";
+import { freeWhenCollected } from "./freeWhenCollected";
 
 // `build` copies the path, and on web nothing but `dispose` frees the builder.
 export function buildPath(builder: SkPathBuilder): SkPath {
@@ -44,7 +45,7 @@ const paths = new WeakMap<MaskStroke, SkPath>();
 export function pathFor(stroke: MaskStroke): SkPath {
 	let path = paths.get(stroke);
 	if (!path) {
-		path = strokePath(stroke.points);
+		path = freeWhenCollected(strokePath(stroke.points));
 		paths.set(stroke, path);
 	}
 	return path;
