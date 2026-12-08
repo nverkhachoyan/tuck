@@ -6,11 +6,8 @@ import {
 	type EditorDocument,
 	type ImageLayer,
 } from "../../editor/core.ts";
-import {
-	createOpenProjects,
-	type MakePreview,
-	type ProjectStorage,
-} from "../openProjects.ts";
+import { createOpenProjects } from "../openProjects.ts";
+import type { MakePreview, ProjectStorage } from "../projectContract.ts";
 import { parseSavedProject } from "../projectFile.ts";
 import { createProjectLibrary } from "../projectLibrary.ts";
 

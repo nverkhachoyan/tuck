@@ -5,7 +5,7 @@ import { pasteClipboardImage } from "@/photos/clipboardImage";
 import { importPhoto, pickPhoto } from "@/photos/photoImport";
 import { importSharedPhoto } from "@/photos/sharedPhoto";
 import { deleteTemporaryFile } from "@/platform/temporaryFile";
-import { isProjectOpenElsewhere } from "@/projects/openProjects";
+import { isProjectOpenElsewhere } from "@/projects/projectContract";
 import { copyName, type ProjectSummary } from "@/projects/projectFile";
 import { editorHref } from "@/projects/projectRoute";
 import { projects as projectService } from "@/projects/projectService";

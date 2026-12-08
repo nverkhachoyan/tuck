@@ -8,48 +8,20 @@ import {
 } from "../editor/core.ts";
 import { formatCreatedAt } from "./formatCreatedAt.ts";
 
-// Bump when the saved format changes, and teach `parseSavedProject` to read
-// the older one. 2 added the canvas's background, layers' `locked`, and
-// image layers' `flipped`. 3 stopped pinning the photo as the first layer:
-// there may be none. An app that expects it there can't open these.
-// Photos added later, each in a file of its own, kept version 3: builds from
-// before them open only image layers naming `PHOTO_FILE`, and list the rest
-// as unavailable. So did image layers' `opaque`: builds from before it save
-// only JPEGs, so a layer without it is opaque, and they don't open PNGs.
-// Drawings kept it too: builds from before them list a project that has one
-// as unavailable. Names kept it as well: builds from before them list a
-// project by its text, and drop its name when they save it. So did redactions, and shapes, for the same reason. So
-// did pens' `tip`: builds from before it draw every pen as a plain one. So
-// did image layers' `sticker`: builds from before it list a sticker as a
-// photo. So did image layers' `adjustments`: builds from before them show
-// the image unadjusted. 5 added image layers' `mask`, a file of its own: a
-// build from before it would show the whole photo, and remove the mask's
-// file as unused when it closed the project. Image layers' `maskStrokes`
-// kept it: builds from before them show the cut without its refinements.
-// So did masked redactions: builds from before them list a project with one
-// as unavailable, so never remove its mask's file as unused.
+// Bump on breaking schema changes and upgrade older versions in upgradeProject.
+// v2: background/locked/flipped; v3: optional photo; v4: groups; v5: mask files (older builds would prune them).
 export const PROJECT_VERSION = 5;
 
-// The file of the photo a project was made from. Saved image layers name a
-// file in the project as their `uri`: this one, or an added photo's.
 export const PHOTO_FILE = "original.jpg";
 
 const ADDED_PHOTO_FILE = /^image-[a-z0-9-]+\.(jpg|png)$/;
 
-/**
- * A new file name for a photo added to a project: a JPEG's, or a PNG's if
- * it isn't opaque (see `PickedPhoto`).
- */
 export function newImageFile(opaque: boolean): string {
 	const random = Math.random().toString(36).slice(2, 8);
 	return `image-${Date.now().toString(36)}-${random}.${opaque ? "jpg" : "png"}`;
 }
 
-/**
- * Whether a saved image layer's `uri` names a file this version writes.
- * Builds from before transparent images know only the JPEGs, which they take
- * to be opaque (see `hasTransparency`), so they can't open a PNG's project.
- */
+// Older builds only recognize JPEGs; rejecting unknown names marks newer projects unavailable.
 export function isImageFile(uri: string): boolean {
 	return uri === PHOTO_FILE || ADDED_PHOTO_FILE.test(uri);
 }
@@ -58,20 +30,13 @@ export type SavedProject = {
 	version: number;
 	createdAt: number;
 	updatedAt: number;
-	// Image layers' `uri` names a file in the project rather than a URL: where
-	// the project lives can change (on iOS, with every app update).
+	// Image URIs store filenames, not paths, because iOS app updates move the container.
 	document: EditorDocument;
 	thumbnail?: ProjectThumbnail;
-	// Given by renaming; without one, it's listed by its text, or by what it
-	// holds and when it was made (see `projectLabel`).
 	name?: string;
 };
 
-/**
- * A small image of the document as a data URL (a JPEG, or a PNG when some of
- * the canvas is transparent), and the `updatedAt` of the save it shows. Saves
- * carry it over, so it can be older than the document.
- */
+// Saves carry the previous thumbnail over, so updatedAt can lag the document.
 export type ProjectThumbnail = { url: string; updatedAt: number };
 
 export type ProjectSummary =
@@ -79,18 +44,12 @@ export type ProjectSummary =
 			id: string;
 			status: "ready";
 			updatedAt: number;
-			// Its name, or else its text, or what it holds and when.
 			label: string;
 			thumbnail: string | null;
-			// Missing, or older than the latest save; see `updateThumbnail`.
 			thumbnailOutdated: boolean;
 	  }
 	| { id: string; status: "unavailable" };
 
-/**
- * `document` with every image layer's `uri` and `mask`, and every masked
- * redaction's `mask`, passed through `map`.
- */
 export function mapImageUris(
 	document: EditorDocument,
 	map: (uri: string) => string,
@@ -117,13 +76,11 @@ export function imageFiles(document: EditorDocument): Set<string> {
 	return new Set(document.layers.flatMap(layerFiles));
 }
 
-/** A saved project read back from JSON, or null if it isn't one this app can open. */
 export function parseSavedProject(json: string): SavedProject | null {
 	try {
 		const value = upgradeProject(JSON.parse(json));
 		if (!isSavedProject(value)) return null;
-		// A bad thumbnail only costs the thumbnail; the list makes a new one.
-		// A bad name costs only the name.
+		// Drop invalid thumbnail or name rather than failing the whole project.
 		const { thumbnail, name, ...project } = value;
 		const named = typeof name === "string" ? projectName(name) : null;
 		return {
@@ -136,13 +93,8 @@ export function parseSavedProject(json: string): SavedProject | null {
 	}
 }
 
-// Enough for a caption, well past what a card shows.
 export const NAME_MAX_LENGTH = 60;
 
-/**
- * `text` as a project's name, on one line, or null when that leaves nothing,
- * which lists the project by its text again.
- */
 export function projectName(text: string): string | null {
 	const name = text
 		.replace(/\s+/g, " ")
@@ -152,14 +104,8 @@ export function projectName(text: string): string | null {
 	return name || null;
 }
 
-// A copy's name ends in " copy", or " copy 2" and on for later ones.
 const COPY_SUFFIX = / copy(?: \d+)?$/;
 
-/**
- * The name for a copy of a project listed as `label`, as Finder names one:
- * "label copy", or the first of "label copy 2", "label copy 3", ... that no
- * project is listed as yet. A copy of a copy counts on from the original.
- */
 export function copyName(label: string, taken: Iterable<string>): string {
 	const listed = new Set(taken);
 	const base = label
@@ -172,11 +118,6 @@ export function copyName(label: string, taken: Iterable<string>): string {
 	}
 }
 
-/**
- * What a project is listed as. A name it was given, then its top text, since
- * that's what it's remembered by. With neither, a photo at the bottom is
- * "Photo · {when it was made}", and anything else is "Canvas · …".
- */
 export function projectLabel(
 	document: EditorDocument,
 	createdAt: number,
@@ -194,10 +135,8 @@ export function projectLabel(
 	return `${kind} · ${formatCreatedAt(createdAt)}`;
 }
 
-/** An older project as this version would have saved it. */
 function upgradeProject(value: unknown): unknown {
 	const upgraded = upgradeFromVersion1(value);
-	// Every version 2 project is also a version 3 one, with the photo first.
 	const opaque = upgradeImageOpacity(
 		isFields(upgraded) && upgraded.version === 2
 			? { ...upgraded, version: 3 }
@@ -207,16 +146,12 @@ function upgradeProject(value: unknown): unknown {
 		isFields(opaque) && opaque.version === 3 && isFields(opaque.document)
 			? { ...opaque, version: 4, document: { ...opaque.document, groups: [] } }
 			: opaque;
-	// Every version 4 project is also a version 5 one, with nothing cut out.
 	return isFields(grouped) && grouped.version === 4
 		? { ...grouped, version: 5 }
 		: grouped;
 }
 
-/**
- * A project with each image layer saved before transparent images marked
- * opaque, since it's a JPEG. Anything else is returned as is.
- */
+// Pre-transparency image layers were always JPEG, so default missing opaque to true.
 function upgradeImageOpacity(value: unknown): unknown {
 	if (
 		!isFields(value) ||
@@ -239,10 +174,6 @@ function upgradeImageOpacity(value: unknown): unknown {
 	};
 }
 
-/**
- * A version 1 project as version 2 would have saved it: no background, only
- * the photo locked, and nothing flipped. Anything else is returned as is.
- */
 function upgradeFromVersion1(value: unknown): unknown {
 	if (
 		!isFields(value) ||

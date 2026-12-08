@@ -2,10 +2,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { createTextLayer, type EditorDocument } from "../../editor/core.ts";
-import {
-	createOpenProjects,
-	type ProjectStorage,
-} from "../../projects/openProjects.ts";
+import { createOpenProjects } from "../../projects/openProjects.ts";
+import type { ProjectStorage } from "../../projects/projectContract.ts";
 import { parseSavedProject } from "../../projects/projectFile.ts";
 import { createProjectLibrary } from "../../projects/projectLibrary.ts";
 import { UNSAVED_PROJECT } from "../../projects/projectRoute.ts";

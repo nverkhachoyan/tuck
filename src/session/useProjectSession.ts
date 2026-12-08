@@ -5,7 +5,7 @@ import { getOpenDocument, useOpenDocument } from "@/editor/openDocument";
 import {
 	isProjectOpenElsewhere,
 	PROJECT_GONE_MESSAGE,
-} from "@/projects/openProjects";
+} from "@/projects/projectContract";
 import { projectRouteId } from "@/projects/projectRoute";
 import { errorMessage } from "@/ui/errorMessage";
 import { appSession } from "./appSession";

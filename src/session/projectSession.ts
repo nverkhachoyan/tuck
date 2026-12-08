@@ -5,10 +5,8 @@ import {
 	createDocumentFromImage,
 	type EditorDocument,
 } from "../editor/core.ts";
-import {
-	type createOpenProjects,
-	NEWER_VERSION_MESSAGE,
-} from "../projects/openProjects.ts";
+import type { createOpenProjects } from "../projects/openProjects.ts";
+import { NEWER_VERSION_MESSAGE } from "../projects/projectContract.ts";
 import { projectLabel } from "../projects/projectFile.ts";
 import type { createProjectLibrary } from "../projects/projectLibrary.ts";
 import { UNSAVED_PROJECT } from "../projects/projectRoute.ts";
