@@ -12,11 +12,10 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check .",
-    "typecheck": "node_modules/typescript7/bin/tsc --noEmit",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.ts\" \"modules/**/*.test.ts\" \"packages/**/*.test.ts\"",
+    "typecheck": "node_modules/typescript7/bin/tsc --noEmit && pnpm -r --filter '!.' --if-present typecheck",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.ts\" \"modules/**/*.test.ts\" && pnpm -r --filter '!.' --if-present test",
     "postinstall": "node scripts/copy-web-assets.mjs",
     "build:web": "expo export -p web && cp dist/+not-found.html dist/404.html && node scripts/write-service-worker.mjs && node scripts/check-csp.mjs",
-    "deploy": "pnpm build:web && pnpm dlx eas-cli@latest deploy",
     "release": "node scripts/release.mjs"
   },
   "dependencies": {
