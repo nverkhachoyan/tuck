@@ -223,7 +223,7 @@ export default function LayersLesson() {
 		},
 		{
 			label: "pixelateFilter",
-			file: "src/editor/layers/redaction/RedactionLayerView.tsx",
+			file: "src/editor/render/redactionFilters.ts",
 			name: "pixelateFilter",
 		},
 		{
