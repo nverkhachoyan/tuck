@@ -8,16 +8,12 @@ import {
 	ColorOptions,
 	ColorSwatchRow,
 } from "../../shell/ColorOptions";
-import { BarGroup, BarSections, OptionSegments } from "../../shell/ContextBar";
+import { BarGroup, BarSections } from "../../shell/ContextBar";
+import { OptionSegments } from "../../shell/OptionSegments";
+import { SizeChip, SizeChoices } from "../../shell/SizeControls";
 import { SHAPE_ICONS, SHAPE_NAMES } from "../../shell/shapeIcons";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import {
-	SizeChip,
-	SizeChoices,
-	ToolChoices,
-	ToolOption,
-	ToolOptions,
-} from "../../shell/ToolOptions";
+import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import type { ShapeController } from "./useShapeTool";
 

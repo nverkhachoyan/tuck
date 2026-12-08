@@ -6,7 +6,8 @@ import { RingChoice } from "@/ui/controls/RingChoice";
 import { chosenOnWeb } from "@/ui/interaction";
 import { colors, radii, space, typography } from "@/ui/theme";
 import { ColorChip, ColorOptions } from "./ColorOptions";
-import { BarChip, OptionSegments } from "./ContextBar";
+import { BarChip } from "./ContextBar";
+import { OptionSegments } from "./OptionSegments";
 import type { RedactLook } from "./redactLook";
 import { ToolChoices, ToolOption } from "./ToolOptions";
 

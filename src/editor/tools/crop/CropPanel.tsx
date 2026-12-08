@@ -14,8 +14,8 @@ import {
 	BarChip,
 	BarGroup,
 	BarSections,
-	OptionSegments,
 } from "../../shell/ContextBar";
+import { OptionSegments } from "../../shell/OptionSegments";
 import { Dial } from "../../shell/Dial";
 import type { DialScale } from "../../shell/dialDrag";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";

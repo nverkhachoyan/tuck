@@ -1,6 +1,7 @@
-import { BarGroup, BarSections, OptionSegments } from "../../shell/ContextBar";
+import { BarGroup, BarSections } from "../../shell/ContextBar";
+import { OptionSegments } from "../../shell/OptionSegments";
+import { SizeChip, SizeChoices } from "../../shell/SizeControls";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import { SizeChip, SizeChoices } from "../../shell/ToolOptions";
 import type { ToolIcon } from "../../shell/toolList";
 import type { EraserMode } from "./eraserSettings";
 import type { EraserController } from "./useEraserTool";

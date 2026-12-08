@@ -42,7 +42,7 @@ import type { EditorHost } from "./editorHost";
 import { openTray, takesKeys } from "./editorMode";
 import { maxNewImageShortSide } from "./layers/image/image";
 import { EyedropperHint } from "./shell/ColorOptions";
-import { TrayHeight } from "./shell/ToolOptions";
+import { TrayHeight } from "./shell/Tray";
 import { useStore } from "./store";
 import {
 	selectCanRedo,

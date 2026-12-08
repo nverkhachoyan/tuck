@@ -22,7 +22,8 @@ import {
 	redactLookItems,
 } from "../../shell/redactStyle";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import { ToolOptions, Tray } from "../../shell/ToolOptions";
+import { ToolOptions } from "../../shell/ToolOptions";
+import { Tray } from "../../shell/Tray";
 import { useRedactLook } from "../../shell/useRedactLook";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import type { FindController, FindReview } from "./useFindTool";

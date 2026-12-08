@@ -20,13 +20,7 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import {
-	FadeGroup,
-	FadeRow,
-	MeasuredItem,
-	Unmeasured,
-} from "@/ui/controls/FadeRow";
-import { Highlight } from "@/ui/controls/Highlight";
+import { FadeGroup, FadeRow, Unmeasured } from "@/ui/controls/FadeRow";
 import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
@@ -36,7 +30,7 @@ import { type ModeActionProps, ModeActions } from "./modeActions";
 
 // A segment's, an action's, and a chip's height: a touch target, or less
 // where controls are sized for a mouse.
-const ITEM_HEIGHT = compactControls ? 36 : 44;
+export const BAR_ITEM_HEIGHT = compactControls ? 36 : 44;
 
 /**
  * The wide editor's header, between Back and the header's actions: the
@@ -88,96 +82,7 @@ export function ContextBar({
 	);
 }
 
-type BarIcon = ComponentProps<typeof MaterialCommunityIcons>["name"];
-
-type SegmentOption = {
-	title: string;
-	icon?: BarIcon;
-	busy?: boolean;
-};
-
-/**
- * One choice among a tool's modes, as a single control: an icon and its
- * name in each segment, the chosen one marked with the highlighter. The
- * icon is the same glyph the dock uses for that mode. `iconsOnly` drops the
- * name, for alignment. `label` names the group for screen readers.
- */
-export function OptionSegments({
-	label,
-	options,
-	selected,
-	iconsOnly = false,
-	onSelect,
-}: {
-	label: string;
-	options: readonly SegmentOption[];
-	selected: number;
-	// Alignment stays icons, since left, center, and
-	// right mean the same thing without their names.
-	iconsOnly?: boolean;
-	onSelect: (index: number) => void;
-}) {
-	return (
-		<View
-			accessibilityRole="radiogroup"
-			accessibilityLabel={label}
-			style={styles.segments}
-		>
-			{options.map((option, index) => {
-				const chosen = index === selected;
-				const busy = option.busy === true;
-				const ink = chosen ? colors.onHighlight : colors.textPrimary;
-				return (
-					<MeasuredItem key={option.title}>
-						<Pressable
-							accessibilityRole="radio"
-							accessibilityLabel={option.title}
-							accessibilityState={{ checked: chosen, busy, disabled: busy }}
-							aria-checked={chosen}
-							disabled={busy}
-							onPress={() => onSelect(index)}
-							style={(state) => {
-								const { pressed, hovered } = interaction(state);
-								return [
-									styles.segment,
-									iconsOnly && styles.segmentIcon,
-									webTransition,
-									hovered && !busy && !chosen && styles.segmentHovered,
-									pressed && !busy && styles.segmentPressed,
-								];
-							}}
-						>
-							{chosen && <Highlight />}
-							{busy ? (
-								<ActivityIndicator color={colors.textPrimary} />
-							) : (
-								<>
-									{option.icon && (
-										<MaterialCommunityIcons
-											name={option.icon}
-											size={18}
-											color={ink}
-										/>
-									)}
-									{!iconsOnly && (
-										<Text
-											style={[
-												styles.segmentLabel,
-												chosen && styles.segmentLabelChosen,
-											]}
-										>
-											{option.title}
-										</Text>
-									)}
-								</>
-							)}
-						</Pressable>
-					</MeasuredItem>
-				);
-			})}
-		</View>
-	);
-}
+export type BarIcon = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 /**
  * A row of the bar's options, 2 points apart. `BarSections` draws the rule
@@ -257,11 +162,11 @@ export function BarButton({
 					const { pressed, hovered } = interaction(state);
 					return [
 						styles.action,
-						iconOnly && styles.segmentIcon,
+						iconOnly && barItemStyles.iconOnly,
 						webTransition,
 						inactive && styles.actionInactive,
-						hovered && !inactive && styles.segmentHovered,
-						pressed && !inactive && styles.segmentPressed,
+						hovered && !inactive && barItemStyles.hovered,
+						pressed && !inactive && barItemStyles.pressed,
 					];
 				}}
 			>
@@ -328,8 +233,8 @@ export function BarChip({
 					return [
 						styles.action,
 						webTransition,
-						hovered && styles.segmentHovered,
-						pressed && styles.segmentPressed,
+						hovered && barItemStyles.hovered,
+						pressed && barItemStyles.pressed,
 					];
 				}}
 			>
@@ -365,6 +270,20 @@ export function BarChip({
 		</>
 	);
 }
+
+export const barItemStyles = StyleSheet.create({
+	hovered: {
+		backgroundColor: colors.hoverOverlay,
+	},
+	pressed: {
+		backgroundColor: colors.pressedOverlay,
+	},
+	iconOnly: {
+		width: BAR_ITEM_HEIGHT,
+		paddingHorizontal: 0,
+		justifyContent: "center",
+	},
+});
 
 const styles = StyleSheet.create({
 	bar: {
@@ -407,40 +326,8 @@ const styles = StyleSheet.create({
 		marginHorizontal: 10,
 		backgroundColor: colors.borderStrong,
 	},
-	segments: {
-		flexDirection: "row",
-		flexShrink: 0,
-		alignItems: "center",
-		gap: 2,
-	},
-	segment: {
-		height: ITEM_HEIGHT,
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 6,
-		paddingHorizontal: 10,
-		borderRadius: radii.small,
-	},
-	segmentHovered: {
-		backgroundColor: colors.hoverOverlay,
-	},
-	segmentPressed: {
-		backgroundColor: colors.pressedOverlay,
-	},
-	segmentIcon: {
-		width: ITEM_HEIGHT,
-		paddingHorizontal: 0,
-		justifyContent: "center",
-	},
-	segmentLabel: {
-		...typography.labelStrong,
-		color: colors.textPrimary,
-	},
-	segmentLabelChosen: {
-		color: colors.onHighlight,
-	},
 	action: {
-		height: ITEM_HEIGHT,
+		height: BAR_ITEM_HEIGHT,
 		flexDirection: "row",
 		flexShrink: 0,
 		alignItems: "center",
