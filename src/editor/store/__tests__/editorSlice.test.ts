@@ -1255,18 +1255,29 @@ describe("editorSlice", () => {
 
 			actions.selectLayers([c.id, a.id, c.id, "missing"]);
 			assert.deepEqual(store.getState().selectedLayerIds, [a.id, c.id]);
-			assert.deepEqual(selectSelectedLayers(store.getState()), [a, c]);
+			const selectedBefore = selectSelectedLayers(store.getState());
+			assert.deepEqual(selectedBefore, [a, c]);
 			assert.equal(selectSelectedLayerId(store.getState()), null);
 			assert.equal(selectSelectedLayer(store.getState()), undefined);
 			assert.equal(selectSelectedTextLayer(store.getState()), undefined);
-			assert.equal(
-				selectSelectedLayers(store.getState()),
-				selectSelectedLayers(store.getState()),
-			);
+			assert.equal(selectSelectedLayers(store.getState()), selectedBefore);
+
+			const stateBefore = store.getState();
+			actions.selectLayers([c.id, "missing", a.id, a.id]);
+			assert.equal(store.getState(), stateBefore);
+
+			actions.nudgeLayer(a.id, 5, 0);
+			assert.notEqual(selectSelectedLayers(store.getState()), selectedBefore);
 
 			actions.selectLayers([b.id]);
 			assert.equal(selectSelectedLayerId(store.getState()), b.id);
 			assert.equal(selectSelectedLayer(store.getState()), b);
+
+			actions.selectLayers([]);
+			assert.equal(
+				selectSelectedLayers(store.getState()),
+				selectSelectedLayers(store.getState()),
+			);
 		});
 
 		test("toggleLayerSelected adds in document order and removes without duplicates", () => {
