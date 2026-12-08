@@ -14,6 +14,9 @@ import { colorScheme, colors, space, typography } from "@/ui/theme";
 
 const barStyle = colorScheme === "dark" ? "light-content" : "dark-content";
 
+// A screen that fails leaves the Stack, and so the address, in place.
+export const unstable_settings = { screenErrorBoundary: ErrorBoundary };
+
 export default function Layout() {
 	// Only the editor waits for the text fonts (its route suspends on them),
 	// so every other page shows at once, with the system font standing in
@@ -41,12 +44,6 @@ export default function Layout() {
 	);
 }
 
-/**
- * Replaces the whole app when rendering fails, as when CanvasKit or the
- * editor's text fonts can't load. Retrying renders the layout again, loading
- * them afresh if they failed. It stands in for the layout, so it can't use the
- * layout's providers; Expo Router's root provides the safe area.
- */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 	const [copied, setCopied] = useState(false);
 	const handleRetry = () => {
