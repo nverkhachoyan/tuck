@@ -28,22 +28,23 @@ function LiveRedactionStrokes({
 	const marks = layer ? maskMarks(layer.strokes) : [];
 	const picture = useDerivedValue(() => {
 		const points = unlanded(stroke);
-		return recordRedactionStrokes(
+		const path = points.length === 0 ? null : strokePath(points);
+		const recorded = recordRedactionStrokes(
 			effect,
 			transform ?? identityTransform,
 			marks,
-			points.length === 0
-				? null
-				: {
-						mark: {
-							path: strokePath(points),
-							width: brush.width,
-							eraser: brush.type === "eraser",
-						},
-						layerTransform: transform,
-					},
+			path && {
+				mark: {
+					path,
+					width: brush.width,
+					eraser: brush.type === "eraser",
+				},
+				layerTransform: transform,
+			},
 			null,
 		);
+		path?.dispose();
+		return recorded;
 	}, [effect, transform, marks, brush, stroke]);
 	return <Picture picture={picture} />;
 }

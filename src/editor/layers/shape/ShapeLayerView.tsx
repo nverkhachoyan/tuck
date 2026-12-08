@@ -1,4 +1,5 @@
 import { FillType, Path, Skia, type SkPath } from "react-native-skia";
+import { buildPath } from "../../render/strokePaths";
 import { isLineShape, type ShapeKind, type ShapeLayer } from "./shape";
 import { arrowHead, outlineThickness, shapeBox } from "./shapeGeometry";
 
@@ -45,7 +46,7 @@ export function shapePath(
 				reach,
 			),
 		);
-		return builder.build();
+		return buildPath(builder);
 	}
 	const inset = outlineThickness({ halfWidth, halfHeight }, strokeWidth);
 	const outer = Skia.XYWHRect(
@@ -63,7 +64,7 @@ export function shapePath(
 	builder.setFillType(EVEN_ODD);
 	if (shape === "rectangle") builder.addRect(outer).addRect(inner);
 	else builder.addOval(outer).addOval(inner);
-	return builder.build();
+	return buildPath(builder);
 }
 
 // A layer's path never changes in place, and the editor's crop preview and

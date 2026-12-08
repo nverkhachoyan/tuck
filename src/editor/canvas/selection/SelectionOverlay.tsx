@@ -4,6 +4,8 @@ import { colors } from "@/ui/theme";
 import type { EditorDocument } from "../../document/document";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
+import { buildPath } from "../../render/strokePaths";
+import { noted, useFreeReplaced, usePathsBuilt } from "../useFreeReplaced";
 import { handleSides } from "./handleGeometry";
 import { handleMetrics, shownHandles } from "./handleMetrics";
 import { layerBounds } from "./layerBounds";
@@ -128,6 +130,7 @@ export function SnapGuides({
 }) {
 	const outline = useScreenPixels(viewScale, SELECTION_STROKE_PX);
 	const { width, height } = document;
+	const built = usePathsBuilt();
 	const path = useDerivedValue(() => {
 		const builder = Skia.PathBuilder.Make();
 		const x = live.guideX.value;
@@ -140,8 +143,9 @@ export function SnapGuides({
 			builder.moveTo(0, y);
 			builder.lineTo(width, y);
 		}
-		return builder.build();
+		return noted(built, buildPath(builder));
 	}, [width, height]);
+	useFreeReplaced(built, path);
 
 	return (
 		<Path
@@ -176,6 +180,7 @@ export function SelectionHandles({
 		}),
 	);
 
+	const built = usePathsBuilt();
 	const shapes = useDerivedValue(() => {
 		const lines = Skia.PathBuilder.Make();
 		const handles = Skia.PathBuilder.Make();
@@ -225,10 +230,14 @@ export function SelectionHandles({
 				),
 			);
 		}
-		return { lines: lines.build(), handles: handles.build() };
+		return {
+			lines: noted(built, buildPath(lines)),
+			handles: noted(built, buildPath(handles)),
+		};
 	}, [viewScale]);
 	const lines = useDerivedValue(() => shapes.value.lines);
 	const handles = useDerivedValue(() => shapes.value.handles);
+	useFreeReplaced(built, lines, handles);
 
 	return (
 		<Group transform={transform}>

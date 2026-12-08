@@ -30,10 +30,10 @@ export function usePathsBuilt(): SkPath[] {
 export function useFreeReplaced(
 	built: SkPath[],
 	path: DerivedValue<SkPath>,
-	outline: DerivedValue<SkPath> = path,
+	secondPath: DerivedValue<SkPath> = path,
 ) {
 	useAnimatedReaction(
-		() => (web ? [path.value, outline.value] : null),
+		() => (web ? [path.value, secondPath.value] : null),
 		(now) => {
 			if (!now) return;
 			const stale = built.filter((each) => !now.includes(each));
