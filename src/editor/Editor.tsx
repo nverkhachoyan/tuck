@@ -1,30 +1,18 @@
-import {
-	createRef,
-	useCallback,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
 import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
-import { BusyBanner } from "@/ui/controls/BusyBanner";
 import { CanvasStage } from "@/ui/controls/CanvasStage";
 import { Announcement } from "@/ui/overlays/Announcement";
-import { DropOverlay } from "@/ui/overlays/DropOverlay";
-import { Toast } from "@/ui/overlays/Toast";
-import { space } from "@/ui/theme";
 import { EditorCanvas, type EditorCanvasHandle } from "./canvas/EditorCanvas";
 import type { SceneDraft } from "./canvas/EditorScene";
 import { restyles } from "./canvas/input/canvasTool";
-import { DevHud } from "./chrome/DevHud";
 import { Dock, DockFooter } from "./chrome/Dock";
 import { EditorHeader } from "./chrome/EditorHeader";
 import { EditorInspector } from "./chrome/EditorInspector";
+import { EditorOverlays } from "./chrome/EditorOverlays";
 import { EditorRail } from "./chrome/EditorRail";
-import { toolbarEntries } from "./chrome/editorChrome";
 import { HeaderActions } from "./chrome/HeaderActions";
 import {
 	LayerSelectionBar,
@@ -40,12 +28,10 @@ import {
 	DockContent,
 	type PanelContext,
 	ToolCard,
-	ToolSheet,
 	ToolStage,
 	ToolTrays,
 } from "./chrome/PanelViews";
 import { SaveErrorBanner } from "./chrome/SaveErrorBanner";
-import { ShortcutsOverlay } from "./chrome/ShortcutsOverlay";
 import { ToolsPanel } from "./chrome/ToolsPanel";
 import { useEditorChrome } from "./chrome/useEditorChrome";
 import { useEditorLayout } from "./chrome/useEditorLayout";
@@ -55,10 +41,8 @@ import type { Point } from "./document/geometry";
 import type { EditorHost } from "./editorHost";
 import { openTray, takesKeys } from "./editorMode";
 import { maxNewImageShortSide } from "./layers/image/image";
-import { decodedImages } from "./render/decodedImages";
 import { EyedropperHint } from "./shell/ColorOptions";
 import { TrayHeight } from "./shell/ToolOptions";
-import { shortcutGroups, toolsByKey } from "./shortcuts";
 import { useStore } from "./store";
 import {
 	selectCanRedo,
@@ -68,7 +52,7 @@ import {
 } from "./store/selectors";
 import { BUILT_IN_TOOLBAR } from "./tools/builtInSpecs";
 import { BUILT_IN_TOOLS } from "./tools/builtInTools";
-import { definitionOf, type ToolList } from "./tools/defineTool";
+import type { ToolList } from "./tools/defineTool";
 import { EditorContext, type EditorContextValue } from "./tools/editorContext";
 import { escapeCancels } from "./tools/toolSpec";
 import { useEditorTools } from "./tools/useEditorTools";
@@ -81,6 +65,7 @@ import {
 	useEditorShortcuts,
 	useToolKeys,
 } from "./useEditorShortcuts";
+import { useEditorToolbox } from "./useEditorToolbox";
 
 const parseCustomColor = (saved: unknown) => (isHexColor(saved) ? saved : null);
 
@@ -110,32 +95,7 @@ export function Editor({
 }) {
 	const { focused, saveProblem } = host;
 	const document = useStore((state) => state.document) ?? opened;
-	const [toolbox] = useState(() => {
-		const specs = Object.fromEntries(
-			Object.entries(tools).map(([id, tool]) => [id, tool.spec]),
-		);
-		const isAvailable = (id: string) => {
-			const tool = tools[id];
-			return tool ? (definitionOf(tool).available?.() ?? true) : true;
-		};
-		const entries = toolbarEntries(specs, toolbar, isAvailable);
-		// Where each tool with a sheet opens it on a wide window: beside its
-		// rail button.
-		const sheetAnchors = Object.fromEntries(
-			Object.entries(tools)
-				.filter(([, tool]) => definitionOf(tool).views.Sheet)
-				.map(([id]) => [id, createRef<ViewInstance>()]),
-		);
-		return {
-			tools,
-			specs,
-			toolbar,
-			entries,
-			sheetAnchors,
-			toolsByKey: toolsByKey(entries, specs, isAvailable),
-			shortcutGroups: shortcutGroups(entries, specs, isAvailable),
-		};
-	});
+	const toolbox = useEditorToolbox(tools, toolbar);
 	const { specs } = toolbox;
 	const selectedLayer = useStore(selectSelectedLayer);
 	const selectedLayerIds = useStore((state) => state.selectedLayerIds);
@@ -630,53 +590,28 @@ export function Editor({
 						) : null}
 					</CanvasStage>
 					{!layersBeside && layersPanel}
-					{busyNotice && (
-						<BusyBanner
-							message={busyNotice.message}
-							detail={busyNotice.detail}
-							delayMs={busyNotice.delayMs}
-							inset={{
-								left: layout.canvasInset.left,
-								right: layout.coveredRight ?? 0,
-								bottom: layout.coveredBottom + space.md,
-							}}
-						/>
-					)}
-					{!busyNotice && editNotice.message && (
-						<Toast
-							message={editNotice.message}
-							action="Undo"
-							onAction={editNotice.undo}
-							secondAction={editNotice.action}
-							onDismiss={editNotice.dismiss}
-							inset={{
-								left: layout.canvasInset.left,
-								right: layout.coveredRight ?? 0,
-								bottom: layout.coveredBottom + space.md,
-							}}
-						/>
-					)}
-					{Object.entries(toolbox.sheetAnchors).map(([id, anchor]) => (
-						<ToolSheet
-							key={id}
-							tool={controllers[id]}
-							open={tool === id}
-							anchor={wide ? anchor : undefined}
-							onClose={putDownTool}
-						/>
-					))}
-
-					{dragging && <DropOverlay label="Drop to add to the canvas" />}
-					{typing && openTool && ToolInput && (
-						<ToolInput controller={openTool.controller} />
-					)}
-					{modeState.shortcutsOpen && (
-						<ShortcutsOverlay
-							groups={toolbox.shortcutGroups}
-							onClose={() => dispatchMode({ type: "closeShortcuts" })}
-						/>
-					)}
-					{__DEV__ && <DevHud getSnapshot={decodedImages.snapshot} />}
+					<EditorOverlays
+						busyNotice={busyNotice}
+						editNotice={editNotice}
+						bannerInset={{
+							left: layout.canvasInset.left,
+							right: layout.coveredRight ?? 0,
+							bottom: layout.coveredBottom,
+						}}
+						sheetAnchors={toolbox.sheetAnchors}
+						controllers={controllers}
+						tool={tool}
+						wide={wide}
+						putDownTool={putDownTool}
+						dragging={dragging}
+						shortcutsOpen={modeState.shortcutsOpen}
+						shortcutGroups={toolbox.shortcutGroups}
+						onCloseShortcuts={() => dispatchMode({ type: "closeShortcuts" })}
+					>
+						{typing && openTool && ToolInput && (
+							<ToolInput controller={openTool.controller} />
+						)}
+					</EditorOverlays>
 				</View>
 			</EditorContext.Provider>
 		</TrayHeight.Provider>

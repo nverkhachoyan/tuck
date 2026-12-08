@@ -1,0 +1,94 @@
+import type { ReactNode, RefObject } from "react";
+import type { ViewInstance } from "react-native";
+import { BusyBanner } from "@/ui/controls/BusyBanner";
+import { DropOverlay } from "@/ui/overlays/DropOverlay";
+import { Toast } from "@/ui/overlays/Toast";
+import { space } from "@/ui/theme";
+import { decodedImages } from "../render/decodedImages";
+import type { ShortcutGroup } from "../shortcuts";
+import type { ToolBusy, ToolControllers } from "../tools/defineTool";
+import type { ToolId } from "../tools/toolSpec";
+import { DevHud } from "./DevHud";
+import { ToolSheet } from "./PanelViews";
+import { ShortcutsOverlay } from "./ShortcutsOverlay";
+
+type NoticeToast = {
+	message: string | null;
+	undo: () => void;
+	action?: { label: string; onPress: () => void };
+	dismiss: () => void;
+};
+
+export function EditorOverlays({
+	busyNotice,
+	editNotice,
+	bannerInset,
+	sheetAnchors,
+	controllers,
+	tool,
+	wide,
+	putDownTool,
+	dragging,
+	shortcutsOpen,
+	shortcutGroups,
+	onCloseShortcuts,
+	children,
+}: {
+	busyNotice: ToolBusy | null;
+	editNotice: NoticeToast;
+	bannerInset: { left: number; right: number; bottom: number };
+	sheetAnchors: Record<string, RefObject<ViewInstance | null>>;
+	controllers: ToolControllers;
+	tool: ToolId | null;
+	wide: boolean;
+	putDownTool: () => void;
+	dragging: boolean;
+	shortcutsOpen: boolean;
+	shortcutGroups: ShortcutGroup[];
+	onCloseShortcuts: () => void;
+	children?: ReactNode;
+}) {
+	const inset = {
+		left: bannerInset.left,
+		right: bannerInset.right,
+		bottom: bannerInset.bottom + space.md,
+	};
+	return (
+		<>
+			{busyNotice && (
+				<BusyBanner
+					message={busyNotice.message}
+					detail={busyNotice.detail}
+					delayMs={busyNotice.delayMs}
+					inset={inset}
+				/>
+			)}
+			{!busyNotice && editNotice.message && (
+				<Toast
+					message={editNotice.message}
+					action="Undo"
+					onAction={editNotice.undo}
+					secondAction={editNotice.action}
+					onDismiss={editNotice.dismiss}
+					inset={inset}
+				/>
+			)}
+			{Object.entries(sheetAnchors).map(([id, anchor]) => (
+				<ToolSheet
+					key={id}
+					tool={controllers[id]}
+					open={tool === id}
+					anchor={wide ? anchor : undefined}
+					onClose={putDownTool}
+				/>
+			))}
+
+			{dragging && <DropOverlay label="Drop to add to the canvas" />}
+			{children}
+			{shortcutsOpen && (
+				<ShortcutsOverlay groups={shortcutGroups} onClose={onCloseShortcuts} />
+			)}
+			{__DEV__ && <DevHud getSnapshot={decodedImages.snapshot} />}
+		</>
+	);
+}
