@@ -51,12 +51,12 @@ Fixed November 23, 2026, in `canvas/useFreeReplaced.ts` and `strokePath` (`edito
   * `strokePath` built its path with `PathBuilder.build()`, which copies, and never freed the builder: one leaked per call, for every stroke, live or settled.
   * The Eraser's tracking path is rebuilt every frame while any tool draws, not only the Eraser.
   * A first fix freed each path a reaction saw replaced, and two paths per stroke still stayed. A derived value computes its first path before the reaction starts watching, and a view's last path is never replaced. Neither reaches the reaction.
-* **Fix:** `strokePath` frees its builder. A derived value notes each path it builds (`noted`), and `useFreeReplaced` frees all but the current ones as they change, and the rest two frames after the view unmounts, unless it mounted again (strict mode).
+* **Fix:** `strokePath` frees its builder. A derived value notes each object it builds (`noted`), and `useFreeReplaced` frees all but the current ones as they change, and the rest two frames after the view unmounts, unless it mounted again (strict mode).
 * **The rule:** to free what a derived value builds, record it where it's built. Watching the value misses its first result and its last.
 
 How it was found, which works for any Skia object on web:
 
-1. Wrap `CanvasKit.PathBuilder` in a `Proxy` whose `construct` keeps each new object in a `Map` with a tag taken from `new Error().stack` (`roundedEndsOutline`, `drawTsx`, `useEraseTracking`), and wrap the prototype's `delete` to remove it. The tags left after a stroke say who leaks.
+1. Wrap `CanvasKit.PathBuilder` in a `Proxy` whose `construct` keeps each new object in a `Map` with a tag taken from `new Error().stack` (`roundedEndsOutline`, `drawTsx`, `useEraseTracking`), and wrap the prototype's `delete` to remove it. The tags left after a stroke say who leaks. Other classes come from factories too: also wrap `Paint` and its `copy`, `PictureRecorder` and its `finishRecordingAsPicture`, and `ImageFilter`'s and `Shader`'s `Make*`.
 2. Draw with synthetic `PointerEvent`s on the canvas element. `setPointerCapture` throws for an untrusted pointer, so wrap it in a `try` first. A hidden Browser pane runs about two frames a second, so count leftovers per stroke, not per frame: the fix left one of each tag however many strokes were drawn.
 
 ## Keys never reached React inside a popover

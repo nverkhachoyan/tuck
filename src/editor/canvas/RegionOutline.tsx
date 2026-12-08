@@ -5,7 +5,7 @@ import { toTransformList } from "../layers/layerTransform";
 import type { RedactionBoxPlacement } from "../layers/redaction/redaction";
 import { buildPath } from "../render/strokePaths";
 import { useScreenPixels } from "./selection/SelectionOverlay";
-import { noted, useFreeReplaced, usePathsBuilt } from "./useFreeReplaced";
+import { noted, useBuilt, useFreeReplaced } from "./useFreeReplaced";
 
 // Corner check mark radius in screen pixels; hidden on regions narrower than
 // `MARKER_HIDDEN_BELOW_PX` so it does not cover small faces.
@@ -30,7 +30,7 @@ export function RegionOutline({
 }) {
 	const { width, height, transform, selected } = region;
 	const box = rect(-width / 2, -height / 2, width, height);
-	const built = usePathsBuilt();
+	const built = useBuilt();
 	const marker = useDerivedValue(() => {
 		const disc = Skia.PathBuilder.Make();
 		const check = Skia.PathBuilder.Make();

@@ -16,7 +16,7 @@ import {
 	strokePath,
 } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
-import { noted, useFreeReplaced, usePathsBuilt } from "../useFreeReplaced";
+import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { BrushRing } from "./BrushRing";
 import {
 	DIMMED_OPACITY,
@@ -36,7 +36,7 @@ function LivePath({
 	brush: PenBrush;
 	full?: boolean;
 }) {
-	const built = usePathsBuilt();
+	const built = useBuilt();
 	const path = useDerivedValue(() =>
 		noted(built, strokePath(unlanded(stroke))),
 	);

@@ -6,7 +6,7 @@ import { LayerContent } from "../../layers/LayerContent";
 import { toInverseTransformList } from "../../layers/layerTransform";
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
-import { noted, useFreeReplaced, usePathsBuilt } from "../useFreeReplaced";
+import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
 
 type CutBrushTool = Extract<CanvasTool, { type: "cutBrush" }>;
@@ -18,7 +18,7 @@ function LiveCutPath({
 	stroke: LiveStroke;
 	brush: Omit<CutStroke, "points">;
 }) {
-	const built = usePathsBuilt();
+	const built = useBuilt();
 	const path = useDerivedValue(() =>
 		noted(built, strokePath(unlanded(stroke))),
 	);

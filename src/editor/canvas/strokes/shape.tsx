@@ -8,7 +8,7 @@ import { lineReach } from "../../layers/shape/shapeGeometry";
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
 import { shapeFromDrag } from "../selection/shapeDrag";
-import { noted, useFreeReplaced, usePathsBuilt } from "../useFreeReplaced";
+import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import {
 	dragEnds,
 	type LiveStroke,
@@ -36,7 +36,7 @@ function LiveNewShape({
 		const { x = 0, y = 0, rotation = 0 } = placement.value ?? {};
 		return toTransformList({ ...identityTransform, x, y, rotation });
 	});
-	const built = usePathsBuilt();
+	const built = useBuilt();
 	const path = useDerivedValue(() => {
 		const shown = placement.value;
 		if (!shown || shown.width === 0) return noted(built, strokePath([]));

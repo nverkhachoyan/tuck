@@ -21,7 +21,7 @@ import { strokePath } from "../../render/strokePaths";
 import { type CanvasTool, strokeReaches } from "../input/canvasTool";
 import { HIT_PADDING_PX, type LayerTarget } from "../selection/hitTest";
 import { shareOnce } from "../selection/layerTargets";
-import { noted, useFreeReplaced, usePathsBuilt } from "../useFreeReplaced";
+import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import {
 	type DocumentViewport,
 	viewPointToDocument,
@@ -264,7 +264,7 @@ export function useEraseTracking({
 	);
 	// Kept non-empty when the stroke lands so the canvas does not blink before
 	// the committed document renders; `ErasedDrawing` detaches it on render.
-	const built = usePathsBuilt();
+	const built = useBuilt();
 	const erasePath = useDerivedValue(
 		() => noted(built, strokePath(erasing ? strokePoints.value : [])),
 		[erasing],

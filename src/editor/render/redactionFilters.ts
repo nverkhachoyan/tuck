@@ -24,7 +24,7 @@ function layerBlur(radius: number, scale: number): number {
 }
 
 // The ramps are gray because red and green bleed into each other on a Display P3
-// canvas. Their alpha, a constant half, moves nothing on the other axis.
+// canvas. Their alpha, a constant half, moves nothing on the other axis. Frees `input`.
 function samplePixels(
 	input: SkImageFilter,
 	share: number,
@@ -35,30 +35,36 @@ function samplePixels(
 	"worklet";
 	const reach = share * 2;
 	const end = 1 - 1 / reach;
-	const ramp = (from: Point, to: Point) =>
-		Skia.ImageFilter.MakeShader(
-			Skia.Shader.MakeLinearGradient(
-				from,
-				to,
-				[Skia.Color([1, 1, 1, 0.5]), Skia.Color([end, end, end, 0.5])],
-				null,
-				TileMode.Repeat,
-			),
+	const ramp = (from: Point, to: Point) => {
+		const gradient = Skia.Shader.MakeLinearGradient(
+			from,
+			to,
+			[Skia.Color([1, 1, 1, 0.5]), Skia.Color([end, end, end, 0.5])],
+			null,
+			TileMode.Repeat,
 		);
+		const filter = Skia.ImageFilter.MakeShader(gradient);
+		gradient.dispose();
+		return filter;
+	};
+	const rampX = ramp({ x: origin.x, y: 0 }, { x: origin.x + width, y: 0 });
+	const rampY = ramp({ x: 0, y: origin.y }, { x: 0, y: origin.y + height });
 	const across = Skia.ImageFilter.MakeDisplacementMap(
 		ColorChannel.R,
 		ColorChannel.A,
 		width * reach,
-		ramp({ x: origin.x, y: 0 }, { x: origin.x + width, y: 0 }),
+		rampX,
 		input,
 	);
-	return Skia.ImageFilter.MakeDisplacementMap(
+	const sampled = Skia.ImageFilter.MakeDisplacementMap(
 		ColorChannel.A,
 		ColorChannel.R,
 		height * reach,
-		ramp({ x: 0, y: origin.y }, { x: 0, y: origin.y + height }),
+		rampY,
 		across,
 	);
+	for (const part of [input, rampX, across, rampY]) part.dispose();
+	return sampled;
 }
 
 // Built from filters Skia's web build has: a blur averages each square, and two

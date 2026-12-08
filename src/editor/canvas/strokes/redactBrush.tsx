@@ -8,6 +8,7 @@ import {
 } from "../../render/redactionPictures";
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
+import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
 
 type RedactBrushTool = Extract<CanvasTool, { type: "redactBrush" }>;
@@ -26,6 +27,7 @@ function LiveRedactionStrokes({
 	const effect = layer?.effect ?? tool.effect;
 	const transform = layer?.transform ?? null;
 	const marks = layer ? maskMarks(layer.strokes) : [];
+	const built = useBuilt();
 	const picture = useDerivedValue(() => {
 		const points = unlanded(stroke);
 		const path = points.length === 0 ? null : strokePath(points);
@@ -44,8 +46,9 @@ function LiveRedactionStrokes({
 			null,
 		);
 		path?.dispose();
-		return recorded;
+		return noted(built, recorded);
 	}, [effect, transform, marks, brush, stroke]);
+	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }
 
