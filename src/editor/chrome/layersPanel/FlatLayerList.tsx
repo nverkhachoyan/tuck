@@ -19,6 +19,8 @@ import { colors, typography } from "@/ui/theme";
 import type { Layer } from "../../layers/layer";
 import { LayerRow, type LayerRowActions, ROW_HEIGHT } from "./LayerRow";
 
+// Rows sit at absolute positions driven by `order` on the UI thread, so
+// dragging slides sibling rows without React re-rendering until drop.
 export function FlatLayerList({
 	layers,
 	selectedLayerIds,

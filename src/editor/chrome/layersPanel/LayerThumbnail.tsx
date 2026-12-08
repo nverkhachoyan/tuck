@@ -53,8 +53,7 @@ function IconThumbnail({ icon }: { icon: IconName }) {
 	);
 }
 
-// A mark's picture of its ink, with the "draw" icon until it's ready, or if
-// it can't be drawn.
+// Renders a mark's ink offscreen, falling back to the draw icon until ready.
 function MarkThumbnail({ layer }: { layer: DrawingLayer }) {
 	const [picture, setPicture] = useState<string | null>(null);
 	useEffect(() => {
@@ -91,7 +90,6 @@ export function layerLabel(layer: Layer): string {
 	return layerKindName(layer);
 }
 
-/** What kind of layer `layer` is, as the selection's footer names it. */
 export function layerKindName(layer: Layer): string {
 	switch (layer.type) {
 		case "image":

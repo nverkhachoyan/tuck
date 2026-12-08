@@ -3,22 +3,11 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { colors, radii } from "@/ui/theme";
 
-// The dock's widest, so a tray lines up with the dock it rises out of.
 const TRAY_MAX_WIDTH = 520;
 
-/**
- * Told the open tray's height, or 0 once it closes, so the canvas can fit
- * the document above it rather than behind it.
- */
+// Reports the open tray's height (or 0 when closed) so the canvas fits above it.
 export const TrayHeight = createContext<(height: number) => void>(() => {});
 
-/**
- * A panel rising out of the dock, which sits `bottomInset` up from the
- * canvas's bottom. It's opaque, so it reads the same over any photo, and
- * the canvas refits above it (see `TrayHeight`). By default, a tap anywhere
- * else closes it rather than reaching the canvas. Canvas tools can let that
- * tap through, then close the tray after the gesture finishes.
- */
 export function Tray({
 	bottomInset,
 	rightInset = 0,

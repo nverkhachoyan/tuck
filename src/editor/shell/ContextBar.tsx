@@ -28,16 +28,8 @@ import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { type ModeActionProps, ModeActions } from "./modeActions";
 
-// A segment's, an action's, and a chip's height: a touch target, or less
-// where controls are sized for a mouse.
 export const BAR_ITEM_HEIGHT = compactControls ? 36 : 44;
 
-/**
- * The wide editor's header, between Back and the header's actions: the
- * context's name, its options, then `after` (the selected layer's shared
- * actions) behind a rule, then Cancel and Done. A divider sets those off
- * from undo, redo, and Export.
- */
 export function ContextBar({
 	title,
 	keepFocus = false,
@@ -47,8 +39,8 @@ export function ContextBar({
 }: {
 	title: string;
 	after?: ReactNode;
-	// While text is being typed, a press in the bar must not take the caret
-	// from the hidden input. Canceling the press's default leaves it there.
+	// Prevents mousedown default on web so pressing the bar keeps the caret in
+	// the typing tool's hidden input.
 	keepFocus?: boolean;
 	children: ReactNode;
 } & ModeActionProps) {
@@ -84,20 +76,10 @@ export function ContextBar({
 
 export type BarIcon = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-/**
- * A row of the bar's options, 2 points apart. `BarSections` draws the rule
- * between one group and the next, so a tool never places a divider itself.
- * Each option is measured, including the segments of an `OptionSegments`,
- * so the fade can stop between them.
- */
 export function BarGroup({ children }: { children: ReactNode }) {
 	return <FadeGroup style={styles.group}>{children}</FadeGroup>;
 }
 
-/**
- * The bar's groups in a row. A rule separates each one from the next: 1 point
- * of `colors.borderStrong`, 24 tall, with 10 points on either side.
- */
 export function BarSections({ children }: { children: ReactNode }) {
 	const groups = Children.toArray(children);
 	return (
@@ -112,15 +94,6 @@ export function BarSections({ children }: { children: ReactNode }) {
 	);
 }
 
-/**
- * A labeled action in the bar, as tall as a segment, beside the segmented
- * sub-tools.
- * - `busy` swaps its icon for a spinner and ignores presses, as a tool button does.
- * - `checked` makes it a switch. The glyph shows the box; the highlighter
- *   stays on the mode.
- * - `iconOnly` drops the drawn label, for an action whose glyph is familiar
- *   (Duplicate, Delete); the tooltip and screen readers still name it.
- */
 export function BarButton({
 	label,
 	icon,
@@ -186,13 +159,8 @@ export function BarButton({
 	);
 }
 
-/**
- * An option that shows its current value and opens the choices in a popover.
- * The bar's highlighter is for the mode; a chip is how a value is changed.
- * `label` is for screen readers, `text` is what's drawn beside the glyph.
- * `children` can take `close`, for a choice that's complete once made: the
- * popover is modal, so left open it would take the next press on the canvas.
- */
+// Opens choices in a modal popover; `children` may take `close` to dismiss it
+// immediately after a selection so the next press reaches the canvas.
 export function BarChip({
 	label,
 	icon,
@@ -208,7 +176,6 @@ export function BarChip({
 	glyph?: ReactNode;
 	text: string;
 	shortcut?: string;
-	// The font chip draws its name in the font it sets.
 	textStyle?: StyleProp<TextStyle>;
 	restoreFocus?: () => void;
 	children: ReactNode | ((close: () => void) => ReactNode);

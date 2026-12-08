@@ -40,10 +40,6 @@ export type LayerRowActions = {
 	onDelete: (id: string) => void;
 };
 
-/**
- * A row in the flat list, absolutely placed in its slot and dragged by its
- * handle to reorder.
- */
 export function LayerRow({
 	layer,
 	slot,
@@ -69,7 +65,6 @@ export function LayerRow({
 	const label = layerLabel(layer);
 	const startSlot = useSharedValue(0);
 	const dragTop = useSharedValue(0);
-	// A mouse over the row, on web.
 	const [hovered, setHovered] = useState(false);
 
 	// The scroll view waits for the handle, so dragging it never scrolls.
@@ -175,10 +170,7 @@ export function LayerRow({
 	);
 }
 
-/**
- * A row in the grouped list, in normal flow, which can't be reordered: no
- * handle, drag state, or move actions.
- */
+// Used in the grouped list where rows stay in normal flow and cannot reorder.
 export function StaticLayerRow({
 	layer,
 	selected,
@@ -189,7 +181,6 @@ export function StaticLayerRow({
 	selected: boolean;
 	compact: boolean;
 } & Omit<LayerRowActions, "onMove">) {
-	// A mouse over the row, on web.
 	const [hovered, setHovered] = useState(false);
 	return (
 		<View
@@ -215,7 +206,6 @@ export function StaticLayerRow({
 	);
 }
 
-// The row's selectable label and its show, lock, and delete buttons.
 function LayerRowBody({
 	layer,
 	label,
@@ -231,7 +221,6 @@ function LayerRowBody({
 	label: string;
 	selected: boolean;
 	compact: boolean;
-	/** Offers "Move up" and "Move down" to assistive technology. */
 	onMove?: (event: AccessibilityActionEvent) => void;
 } & Omit<LayerRowActions, "onMove">) {
 	const { id, hidden, locked } = layer;

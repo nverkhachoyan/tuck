@@ -5,6 +5,8 @@ import { shortcutGroups, toolsByKey } from "./shortcuts";
 import { definitionOf, type ToolList } from "./tools/defineTool";
 
 export function useEditorToolbox(tools: ToolList, toolbar: readonly string[]) {
+	// Built once per mount so each tool's hook runs in a fixed order and sheet
+	// anchor refs stay stable.
 	const [toolbox] = useState(() => {
 		const specs = Object.fromEntries(
 			Object.entries(tools).map(([id, tool]) => [id, tool.spec]),
@@ -14,8 +16,6 @@ export function useEditorToolbox(tools: ToolList, toolbar: readonly string[]) {
 			return tool ? (definitionOf(tool).available?.() ?? true) : true;
 		};
 		const entries = toolbarEntries(specs, toolbar, isAvailable);
-		// Where each tool with a sheet opens it on a wide window: beside its
-		// rail button.
 		const sheetAnchors = Object.fromEntries(
 			Object.entries(tools)
 				.filter(([, tool]) => definitionOf(tool).views.Sheet)

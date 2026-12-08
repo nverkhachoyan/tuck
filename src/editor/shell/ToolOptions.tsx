@@ -31,10 +31,6 @@ export function ToolOptions({
 	);
 }
 
-/**
- * One of the tray's options: its name, then its choices under it, which
- * leaves a phone room for a row of seven swatches.
- */
 export function ToolOption({
 	label,
 	children,
@@ -50,7 +46,6 @@ export function ToolOption({
 	);
 }
 
-/** A row of `RingChoice`s, lined up with the color swatches. */
 export function ToolChoices({
 	nowrap = false,
 	children,

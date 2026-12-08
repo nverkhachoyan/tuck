@@ -18,12 +18,6 @@ type SegmentOption = {
 	busy?: boolean;
 };
 
-/**
- * One choice among a tool's modes, as a single control: an icon and its
- * name in each segment, the chosen one marked with the highlighter. The
- * icon is the same glyph the dock uses for that mode. `iconsOnly` drops the
- * name, for alignment. `label` names the group for screen readers.
- */
 export function OptionSegments({
 	label,
 	options,
@@ -34,8 +28,6 @@ export function OptionSegments({
 	label: string;
 	options: readonly SegmentOption[];
 	selected: number;
-	// Alignment stays icons, since left, center, and
-	// right mean the same thing without their names.
 	iconsOnly?: boolean;
 	onSelect: (index: number) => void;
 }) {

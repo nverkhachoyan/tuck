@@ -7,11 +7,7 @@ import type { PenEnds, PenTip } from "../layers/drawing/drawing";
 import { BarChip } from "./ContextBar";
 import { ToolChoices } from "./ToolOptions";
 
-/**
- * The five brush sizes, as dots. `color` is null for an eraser, whose dot is
- * an outline, and `tip` squarens a marker's or glows a neon's. `nowrap` keeps
- * them on one line, for a bar that scrolls instead of wrapping.
- */
+// `color` is null for an eraser, drawn as an outline.
 export function SizeChoices({
 	index,
 	color,
@@ -41,15 +37,9 @@ export function SizeChoices({
 	);
 }
 
-// Each brush size's dot, in points: its order, not its true width.
+// Display diameters in points for the five size presets, not true stroke widths.
 export const SIZE_DOTS = [4, 7, 11, 16, 22];
 
-/**
- * The current brush size in the wide editor's bar: a dot in ink, opening the
- * five sizes. `children` is more choices in that popover, such as a brush's
- * edge, and can take `close` (see `BarChip`). `[` and `]` still step the
- * size, and the tooltip says so.
- */
 export function SizeChip({
 	index,
 	color,
@@ -95,12 +85,6 @@ export function SizeChip({
 	);
 }
 
-/**
- * A brush's tip: filled with its color, or an outline for an eraser.
- * - `tip`: a marker's or highlighter's is squarer, and a neon pen's glows.
- * - `ends`: how square a marker's or highlighter's is.
- * - `opacity`: the ink's; a marker's defaults to see-through.
- */
 export function SizeDot({
 	size,
 	color,
@@ -140,15 +124,6 @@ export function SizeDot({
 	);
 }
 
-/**
- * A tool option set by dragging, 0–1 along a bar, with its value written
- * after it. It reports each move (`onMove`) and when the finger lifts
- * (`onEnd`); screen readers and, on web, the arrow keys step it (`onStep`).
- * - `track` is the bar's background, plain unless given.
- * - `thumbColor` fills its thumb.
- * - `showLabel` writes `label` before it, in a tray, where it then takes
- *   one row rather than a label's and its own.
- */
 export function ToolSlider({
 	label,
 	showLabel = false,

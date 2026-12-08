@@ -2,13 +2,8 @@ import type { DerivedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
 
-/**
- * How a dial's ruler measures its value: `step` is one unit of it, which
- * the readout counts and arrow keys move by, drawn `pxPerStep` apart. A
- * tick marks every `tickEvery` steps, and a long one every `majorEvery`.
- * The value settles on 0 within `snap` steps of it, and with `wholeSteps`
- * it only ever takes whole steps.
- */
+// `step` is one readout unit drawn `pxPerStep` apart; values within `snap`
+// steps of 0 settle on 0.
 export type DialScale = {
 	step: number;
 	pxPerStep: number;
@@ -18,11 +13,6 @@ export type DialScale = {
 	wholeSteps?: boolean;
 };
 
-/**
- * A value a drag outside the dial can change too, as dragging over the photo
- * changes Adjust's: the dial's value, its scale and reach, and the worklets
- * that bracket each change.
- */
 export type DialDrag = {
 	value: DerivedValue<number>;
 	scale: DialScale;
@@ -32,12 +22,8 @@ export type DialDrag = {
 	onEnd: () => void;
 };
 
-/**
- * Where a drag `travel` pixels along takes a dial's value from `start`,
- * `current` being where it is now: within ±`max`, in whole steps if the
- * scale takes only those, and settling on 0 near it with a haptic tick as it
- * lands. A worklet.
- */
+// Maps `travel` pixels from `start` into [-max, max], snapping to 0 with a
+// haptic tick when crossing into the snap zone.
 export function draggedDialValue(
 	start: number,
 	travel: number,

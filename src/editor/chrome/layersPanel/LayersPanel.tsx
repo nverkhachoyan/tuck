@@ -44,17 +44,8 @@ type LayerListProps = LayerRowActions & {
 	onDeleteGroup: (id: string) => void;
 };
 
-/**
- * The layers list in a card floating over its parent, so opening it never
- * resizes the canvas, which stays usable around it. A "sidebar" sits at the
- * top right, down to `bottomInset` from the bottom; a "sheet" along the
- * bottom, up to half the parent's height. In the "inspector" of a wide
- * screen, it's the column's resting content, always shown.
- *
- * Stays mounted while closed, so the card can animate out. The area around
- * the card is a plain View because `box-none` needs a class on web, and an
- * animated view's style goes inline there.
- */
+// Stays mounted while closed so the card can animate out. The outer area is a
+// plain View because Reanimated's inline styles drop `box-none` on web.
 export function LayersPanel({
 	layout,
 	bottomInset,
@@ -135,17 +126,6 @@ export function LayersPanel({
 	);
 }
 
-/**
- * The document's layers, top first, with the canvas's background under them.
- * Tapping a row selects its layer, unless it's hidden or locked; dragging its
- * handle reorders it. `compact` rows space their controls for a pointer
- * rather than a finger.
- *
- * Rows sit at absolute positions taken from `order`, the UI thread's copy of
- * the row order. A drag rearranges `order` as it goes, so the other rows
- * slide aside without React rendering, and the document is only reordered
- * once, when the drag ends.
- */
 function LayerList({
 	onSelect,
 	onMove,
@@ -178,7 +158,6 @@ function LayerList({
 	);
 }
 
-// The canvas's background, under the layers.
 function BackgroundRow({
 	value,
 	onPick,
@@ -207,7 +186,6 @@ type LayerListActions = Pick<
 	| "setBackground"
 >;
 
-/** The layers panel's props, from the document, the selection, and the store. */
 export function layerListProps({
 	document,
 	selectedLayerIds,

@@ -70,17 +70,9 @@ import { useEditorToolbox } from "./useEditorToolbox";
 const parseCustomColor = (saved: unknown) => (isHexColor(saved) ? saved : null);
 
 /**
- * The editor for the session's document, in the app that `host` gives it.
- * - `document`: the session's document as the app sees it. The editor draws
- *   the store's own, which differs while a tool previews its changes (see
- *   `Session`).
- * - `host`: the app's side; its save problem shows in the header and over
- *   the canvas.
- * - `tools`: the tools it offers, by id, the built-in ones unless given
- *   others (see `editorTools`). Read once: the list must not change while
- *   it's mounted, since each tool's hook runs every render.
- * - `toolbar`: the order of the dock's and the rail's buttons, mixing tool
- *   ids and the editor's own entries.
+ * Draws the store's document, which can differ from `document` while a tool
+ * previews changes. `tools` is read once at mount because each tool's hook
+ * runs on every render.
  */
 export function Editor({
 	document: opened,
@@ -123,8 +115,6 @@ export function Editor({
 	const canvasRef = useRef<EditorCanvasHandle>(null);
 	const rootRef = useRef<ViewInstance>(null);
 
-	// What the editor is doing, and what's open over it. A tool puts itself
-	// down if its image goes away, or its photo does.
 	const targetImage = targetImageLayer(document, selectedLayer);
 	const [modeState, dispatchMode] = useEditorMode(
 		{
@@ -134,17 +124,7 @@ export function Editor({
 		specs,
 	);
 	const { mode, eyedropper } = modeState;
-	// The tool in the dock. While drawing, strokes on the canvas go into the
-	// selected drawing, or a new one; while redacting, into the selected
-	// brushed redaction, or a new one. While finding, taps on the canvas pick
-	// what's found. While adjusting, the canvas holds still. While cutting
-	// out, taps pick a subject, or strokes paint the cut. A tap away from what
-	// the tool works on puts it down, as Escape does, keeping its work, but
-	// leaves Cut's changed preview or Find's picks open for Done or Cancel.
 	const tool = mode.type === "tool" ? mode.tool : null;
-	// A tool that keeps a draft until Done takes the keys: Export would leave
-	// the draft out, and an edit to the layers would change the document
-	// under it.
 	const draftOpen = takesKeys(mode, specs);
 	const layersOpen = modeState.sheet === "layers";
 
@@ -160,8 +140,6 @@ export function Editor({
 		addLayerImage,
 	} = useAddImage({
 		host,
-		// On web, an image pasted or dropped onto the editor joins the canvas,
-		// unless another screen or tool is in front of it.
 		enabled: focused && !draftOpen,
 		maxShortSide: maxNewImageShortSide(document),
 		onImage: async ({ uri, width, height, opaque, preview }, kind) => {
@@ -217,8 +195,6 @@ export function Editor({
 	});
 
 	const openTool = tool ? controllers[tool] : undefined;
-	// The tool that edits the selected layer in place, or styles it while
-	// nothing is open.
 	const selectedStyler = (selectedLayer && stylerOf(selectedLayer)) ?? null;
 	const selectedEditor = (selectedLayer && editorOf(selectedLayer)) ?? null;
 	const ToolInput = openTool?.definition.views.Input;
@@ -231,9 +207,6 @@ export function Editor({
 	});
 	const { wide, layersBeside, dockInset, inspector, inspectorPinned } = layout;
 	const toolOptionsOpen = openTray(mode) !== null;
-	// The last color picked from a color picker, which every custom swatch
-	// keeps while a preset is in use. Null until there's one. Like the tools'
-	// settings, it's kept between sessions.
 	const [customColor, setCustomColor] = usePreference(
 		"customColor",
 		parseCustomColor,
@@ -264,9 +237,8 @@ export function Editor({
 		host.leave();
 	};
 
-	// A shape in Shape, a mark in Pen: what the open tool draws, and keeps
-	// selected, so Delete takes it without putting the tool down. Pen outlines
-	// a mark only when it was opened on it.
+	// Drawn by the open tool and kept selected so Delete removes it without
+	// putting the tool down.
 	const drawnSelected =
 		canvasInput.input.type === "tool" &&
 		restyles(canvasInput.input.tool, selectedLayer);
@@ -356,7 +328,6 @@ export function Editor({
 		onClose: closeLayers,
 		bottomInset: dockInset,
 	});
-	// The sidebar stops above the dock, which stays usable.
 	const layersPanel = (
 		<LayersPanel
 			{...layerList}
@@ -368,8 +339,6 @@ export function Editor({
 
 	const hasImage = targetImage !== null;
 
-	// What every tool's views read from the editor around them, and what the
-	// dock, the bar, the trays, and the inspector read besides.
 	const rightInset =
 		layersBeside && !wide && layersOpen ? LAYERS_SIDEBAR_INSET : 0;
 	const editorContext: EditorContextValue = {
@@ -391,13 +360,10 @@ export function Editor({
 		layerActions,
 	};
 
-	// A tap on a selected layer a tool edits in place edits it there, from
-	// where the tap landed.
 	const editable = selectedEditor !== null && selectedLayer;
 	const editSelectedAt =
 		editable && ((point: Point) => editLayer(editable, point));
 
-	// The layer the open tool edits in place, drawn by its `Draft` view.
 	const openDraft = openTool?.definition.draft?.(openTool.controller);
 	const DraftView = openTool?.definition.views.Draft;
 	const draft: SceneDraft | null =
@@ -410,9 +376,6 @@ export function Editor({
 				}
 			: null;
 
-	// The actions every selected layer shares, while the canvas selects: in
-	// the header on a wide window, where they cover nothing, or else
-	// floating by the selection.
 	const selectionActions = selectedLayers.length > 0 &&
 		canvasInput.input.type === "select" && (
 			<LayerSelectionBar
@@ -450,7 +413,6 @@ export function Editor({
 						}
 					>
 						<HeaderActions
-							// A tall window's inspector already shows the layers.
 							layers={
 								!inspectorPinned && (!tool || layersBeside)
 									? {
@@ -471,8 +433,6 @@ export function Editor({
 							onExport={draftOpen ? undefined : host.openExport}
 						/>
 					</EditorHeader>
-					{/* The dock covers the stage's bottom, which runs under it. On a
-					    wide screen the rail and inspector rest on it as cards. */}
 					<CanvasStage
 						ref={layout.stageRef}
 						toBottom
