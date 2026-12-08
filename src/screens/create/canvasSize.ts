@@ -9,7 +9,16 @@ const MAX_CANVAS_PIXELS = 25_000_000;
 
 export const DEFAULT_CUSTOM_SIZE: Size = { width: 1200, height: 800 };
 
-export type CanvasSizeCheck =
+export const PRESETS = [
+	{ name: "Square", ratio: "1:1", width: 1080, height: 1080 },
+	{ name: "Portrait", ratio: "4:5", width: 1080, height: 1350 },
+	{ name: "Story", ratio: "9:16", width: 1080, height: 1920 },
+	{ name: "Landscape", ratio: "16:9", width: 1920, height: 1080 },
+] as const;
+
+export type Preset = (typeof PRESETS)[number];
+
+type CanvasSizeCheck =
 	| { size: Size; problem: null }
 	// The problem is null while a field is empty: nothing to fix yet.
 	| { size: null; problem: string | null };
