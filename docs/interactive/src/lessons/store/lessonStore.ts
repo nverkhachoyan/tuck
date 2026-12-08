@@ -6,7 +6,7 @@ import {
 import { devtools } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
 
-/** One call to the store's `set`, named as Redux DevTools would show it. */
+// One call to the store's `set`, named as Redux DevTools would show it.
 export type ActionRecord = {
 	id: number;
 	action: string;
@@ -16,12 +16,8 @@ export type ActionRecord = {
 
 let nextRecord = 0;
 
-/**
- * The app's real editor slice in a store of its own, built as its tests
- * build one, with a photo open. Every `set` the slice makes is reported to
- * `onAction` with the action name it passes, which the app sends to Redux
- * DevTools.
- */
+// Runs the app's real editor slice in a standalone store and reports each
+// `set` with its DevTools action name to `onAction`.
 export function createLessonStore(onAction: (record: ActionRecord) => void) {
 	// Opening the photo isn't the reader's action, and happens while a
 	// component is still rendering, where it mustn't set state.
@@ -56,7 +52,6 @@ export function createLessonStore(onAction: (record: ActionRecord) => void) {
 	return store;
 }
 
-/** What an action did to the history, in words. */
 export function historyEffect({ action, before, after }: ActionRecord): string {
 	if (action === "editor/undo") return "stepped back";
 	if (action === "editor/redo") return "stepped forward";

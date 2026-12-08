@@ -26,10 +26,8 @@ function svgMatrix(transform: Transform): string {
 	return `matrix(${a} ${b} ${c} ${d} ${tx} ${ty})`;
 }
 
-// The app lays text out with a Skia paragraph (`editor/layers/text/textLayerLayout.ts`),
-// which a browser can't run without CanvasKit. This measures with a 2D
-// canvas instead, wrapping and sizing the block the same way: close, but not
-// to the pixel.
+// Approximates `textLayerLayout.ts` with a 2D canvas so the browser doesn't
+// need CanvasKit here.
 const LINE_HEIGHT = 1.2;
 let layouts = new WeakMap<TextLayer, TextLayout>();
 antonLoaded.then(() => {
@@ -73,11 +71,8 @@ function layoutText(layer: TextLayer): TextLayout {
 	return layout;
 }
 
-/**
- * The box a layer covers in its own space, centered on its origin: the same
- * cases as the editor's `layerBounds`, which places the selection outline,
- * the handles, and hit testing.
- */
+// Matches the editor's `layerBounds` in each layer's own space, centered on
+// its origin.
 export function layerBox(layer: Layer): Box {
 	switch (layer.type) {
 		case "text": {
@@ -97,7 +92,6 @@ export function layerBox(layer: Layer): Box {
 	}
 }
 
-/** Where a layer's box comes from, in words, for the inspector. */
 export function boxSource(layer: Layer): string {
 	switch (layer.type) {
 		case "text":
@@ -141,10 +135,8 @@ function StrokeView({ stroke }: { stroke: Stroke }) {
 	);
 }
 
-/**
- * A drawing's strokes in its own space. An eraser clears what the strokes
- * before it drew, not the ones after, so each one masks everything so far.
- */
+// An eraser clears earlier strokes but not later ones, so each eraser masks
+// everything drawn before it.
 export function StrokesView({ strokes }: { strokes: Stroke[] }) {
 	const prefix = useId();
 	let content: ReactNode = null;
@@ -303,11 +295,8 @@ function Sticker({ width, height }: { width: number; height: number }) {
 	);
 }
 
-/**
- * An image, colored by its adjustments through the model's own color matrix.
- * SVG's `feColorMatrix` takes Skia's layout: rows of R, G, B, A, with offsets
- * from 0 to 1 in the last column.
- */
+// SVG's `feColorMatrix` matches Skia's row layout (R, G, B, A with 0–1
+// offsets in the last column).
 function ImageView({ layer }: { layer: ImageLayer }) {
 	const filter = useId();
 	const { adjustments } = layer;
@@ -339,7 +328,7 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 	);
 }
 
-/** A layer's content in its own space. Redactions draw in `PlacedLayer`. */
+// A layer's content in its own space; redactions draw in `PlacedLayer`.
 function LayerContent({ layer }: { layer: Layer }) {
 	switch (layer.type) {
 		case "image":
@@ -355,10 +344,8 @@ function LayerContent({ layer }: { layer: Layer }) {
 	}
 }
 
-/**
- * Draws a layer where its transform puts it. `below` is everything under it,
- * which a blur redaction blurs, as the app's backdrop filter does.
- */
+// `below` is everything under this layer, which a blur redaction blurs like
+// the app's backdrop filter.
 function PlacedLayer({ layer, below }: { layer: Layer; below: ReactNode }) {
 	if (layer.hidden) return null;
 	if (layer.type === "redaction" && layer.shape === "box") {
@@ -421,10 +408,7 @@ function RedactionBoxView({
 	);
 }
 
-/**
- * A document's canvas and layers, bottom to top. Each layer is drawn over
- * everything below it, which a blur redaction needs to blur.
- */
+// Each layer draws over everything below it so blur redactions have a backdrop.
 export function DocumentScene({ document }: { document: EditorDocument }) {
 	const { width, height } = document;
 	const id = useId();
@@ -466,12 +450,8 @@ export function DocumentScene({ document }: { document: EditorDocument }) {
 	);
 }
 
-/**
- * The selection outline around a layer's own box, turned and scaled with
- * it, and its handles at the corners, sized for the screen rather than the
- * layer. A locked layer can't be moved on the canvas, so its outline is
- * dashed and it has no handles.
- */
+// Handles are sized for the screen rather than the layer. Locked layers get
+// a dashed outline and no handles.
 export function Selection({ layer }: { layer: Layer }) {
 	const box = layerBox(layer);
 	const corners = [

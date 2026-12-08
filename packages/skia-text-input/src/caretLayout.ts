@@ -5,27 +5,15 @@ import type { TextSelection } from "./selection.ts";
 export type TextPoint = { x: number; y: number };
 export type TextRect = { x: number; y: number; width: number; height: number };
 
-/**
- * Where a text's caret, selection, and taps fall, measured in a Skia
- * paragraph, in the paragraph's space from its top left.
- * - `caretRect(index)`: a zero-width rect, as tall as its line, where a caret
- *   before `index` stands.
- * - `selectionRects(selection)`: the boxes a selection covers, one or more a
- *   line.
- * - `indexAt(point)`: the index nearest a point.
- */
+// Coordinates are in the paragraph's space, from its top left.
 export type CaretLayout = {
 	caretRect: (index: number) => TextRect;
 	selectionRects: (selection: TextSelection) => TextRect[];
 	indexAt: (point: TextPoint) => number;
 };
 
-/**
- * A caret layout for `text`, wrapped at `width`. `buildParagraph` builds a
- * paragraph for a text in the drawn text's style: it's given `caretText`'s
- * copy, with a filler on each empty line, so its lines fall where the drawn
- * text's do, empty ones included. Indexes in and out are `text`'s.
- */
+// `buildParagraph` is given `caretText`'s copy with empty-line fillers, while
+// all indexes in and out are `text`'s.
 export function createCaretLayout(
 	text: string,
 	width: number,
@@ -39,9 +27,8 @@ export function createCaretLayout(
 	return {
 		caretRect: (index) => {
 			const j = toMeasured(index);
-			// Before the character it's at, unless that ends the line: then
-			// after the one before, which is never a line break (see
-			// `caretText`).
+			// Stand before the character unless it ends the line. Otherwise stand
+			// after the one before, which `caretText` ensures isn't a line break.
 			const before = j < measured.length && measured[j] !== "\n";
 			const rects = before
 				? paragraph.getRectsForRange(j, j + 1)

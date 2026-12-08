@@ -25,18 +25,14 @@ import { offscreenPhotos } from "./offscreenPhotos";
 // at 3x.
 const THUMBNAIL_SIZE = 360;
 
-/**
- * Renders the document at its full logical resolution (1 unit = 1 pixel), or
- * `scale` times that.
- */
+// Renders at 1 unit = 1 pixel when `scale` is 1.
 export async function renderDocument(
 	document: EditorDocument,
 	scale = 1,
 ): Promise<SkImage> {
 	return measurePerfSpan("tuck:render-document", async () => {
-		// Text is laid out as the scene is drawn, and nothing above an
-		// offscreen render waits for the fonts. A document without text
-		// doesn't, so fonts that failed to load don't stop its export.
+		// Only await fonts when the document has text so a font failure doesn't
+		// block exporting text-free documents.
 		if (document.layers.some((layer) => layer.type === "text")) {
 			await loadFonts();
 		}
@@ -71,12 +67,8 @@ export async function renderDocument(
 // photo's noise makes any single pixel a poor sample of what's there.
 const SAMPLE_RADIUS = 2;
 
-/**
- * The color the document shows around `point`, in document space, as
- * `#RRGGBB`: what export would draw there, averaged over a few pixels.
- * Null outside the canvas, or where it's transparent. Only those pixels
- * are drawn, so it's quick whatever the document's size.
- */
+// Averaged `#RRGGBB` color around `point` in document space, or null outside
+// the canvas or where transparent. Only those pixels are drawn.
 export async function sampleColor(
 	document: EditorDocument,
 	point: { x: number; y: number },
@@ -121,11 +113,8 @@ export async function sampleColor(
 	}
 }
 
-/**
- * A small image of the document, as a data URL for a project's thumbnail: a
- * JPEG, or a PNG when some of the canvas is transparent.
- * Decodes preview URIs instead of full camera photos when available.
- */
+// Data URL thumbnail using preview URIs when available: JPEG, or PNG when
+// some of the canvas is see-through.
 export async function renderThumbnail(
 	document: EditorDocument,
 	resolvePreview?: (uri: string) => string | null,
@@ -162,12 +151,8 @@ export async function renderThumbnail(
 // keeps.
 const TRIM_SIZE = 512;
 
-/**
- * What an image layer's cut keeps, trimmed to it, as it looks in the layer
- * (flipped and adjusted, but not turned or scaled), with a transparent
- * background and its longer side `maxSide` pixels at most. Throws when the
- * cut keeps nothing.
- */
+// Trimmed cut-out in the layer's space (flipped and adjusted, not turned or
+// scaled), capped at `maxSide`. Throws when the cut keeps nothing.
 export async function renderCutOut(
 	layer: ImageLayer,
 	maxSide: number,
@@ -180,12 +165,8 @@ export async function renderCutOut(
 	return image;
 }
 
-/**
- * The shape of what an image layer's cut keeps, as white over transparency,
- * trimmed to it, its longer side `maxSide` pixels at most, and the part of
- * the image it covers, in the image's pixels as it shows (flipped, if it
- * is) from its top left. Throws when the cut keeps nothing.
- */
+// White-on-transparent mask of the cut and its trimmed rect in the layer's
+// space (flipped, from top left), capped at `maxSide`. Throws if empty.
 export function renderCutShape(
 	layer: ImageLayer,
 	maxSide: number,
@@ -195,12 +176,6 @@ export function renderCutShape(
 	));
 }
 
-/**
- * What `content` draws of an image layer, in its own space, trimmed to what
- * shows, with its longer side `maxSide` pixels at most, and where that is
- * in the layer (see `renderCutShape`). `content` gets the layer's decoded
- * images and its mask. Throws when nothing shows.
- */
 async function renderKept(
 	layer: ImageLayer,
 	maxSide: number,
