@@ -10,10 +10,7 @@ const MARGIN = 40;
  * Which layer a tap at `point` lands on: the topmost one that's visible and
  * unlocked and whose box holds the point, as the editor's hit test asks.
  */
-export function layerAt(
-	document: EditorDocument,
-	point: Point,
-): Layer | undefined {
+function layerAt(document: EditorDocument, point: Point): Layer | undefined {
 	return document.layers.findLast(
 		(layer) =>
 			!layer.hidden &&

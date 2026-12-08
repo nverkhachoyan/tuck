@@ -18,7 +18,7 @@ type ShapeBase = LayerBase & {
  * A rectangle or an ellipse outlined inside a box `width` by `height`,
  * centered on its origin, so its outer edge is where it was dragged to.
  */
-export type BoxShape = ShapeBase & {
+type BoxShape = ShapeBase & {
 	shape: Exclude<ShapeKind, LineShapeKind>;
 	width: number;
 	height: number;

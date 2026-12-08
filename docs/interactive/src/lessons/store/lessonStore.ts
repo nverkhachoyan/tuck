@@ -56,8 +56,6 @@ export function createLessonStore(onAction: (record: ActionRecord) => void) {
 	return store;
 }
 
-export type LessonStore = ReturnType<typeof createLessonStore>;
-
 /** What an action did to the history, in words. */
 export function historyEffect({ action, before, after }: ActionRecord): string {
 	if (action === "editor/undo") return "stepped back";

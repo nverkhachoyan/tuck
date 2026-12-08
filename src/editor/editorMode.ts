@@ -18,7 +18,7 @@ export type Eyedropper = { apply: (color: string) => void };
  * - `absorbs`: whether its undo session takes over the step before it (see
  *   `ToolSession`'s `opened`).
  */
-export type ToolMode = {
+type ToolMode = {
 	type: "tool";
 	tool: ToolId;
 	layerId: string | null;
@@ -38,7 +38,7 @@ export type EditorMode = { type: "idle" } | ToolMode;
  * whose actions opened it (`on`), if any, and whether its session takes
  * over the step before it (`absorbs`).
  */
-export type ToolStart = {
+type ToolStart = {
 	tool: ToolId;
 	layerId: string | null;
 	on?: string | null;

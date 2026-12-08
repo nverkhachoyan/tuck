@@ -21,7 +21,7 @@ import { type ReactNode, useId } from "react";
 import { antonLoaded } from "../../ui/fonts.ts";
 import { Photo } from "../../ui/Photo.tsx";
 
-export function svgMatrix(transform: Transform): string {
+function svgMatrix(transform: Transform): string {
 	const { a, b, c, d, tx, ty } = transformMatrix(transform);
 	return `matrix(${a} ${b} ${c} ${d} ${tx} ${ty})`;
 }
@@ -40,7 +40,7 @@ type TextLayout = { lines: string[]; width: number; height: number };
 
 let measuring: CanvasRenderingContext2D | null = null;
 
-export function layoutText(layer: TextLayer): TextLayout {
+function layoutText(layer: TextLayer): TextLayout {
 	const cached = layouts.get(layer);
 	if (cached) return cached;
 	measuring ??= document.createElement("canvas").getContext("2d");
@@ -340,7 +340,7 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 }
 
 /** A layer's content in its own space. Redactions draw in `PlacedLayer`. */
-export function LayerContent({ layer }: { layer: Layer }) {
+function LayerContent({ layer }: { layer: Layer }) {
 	switch (layer.type) {
 		case "image":
 			return <ImageView layer={layer} />;
@@ -359,13 +359,7 @@ export function LayerContent({ layer }: { layer: Layer }) {
  * Draws a layer where its transform puts it. `below` is everything under it,
  * which a blur redaction blurs, as the app's backdrop filter does.
  */
-export function PlacedLayer({
-	layer,
-	below,
-}: {
-	layer: Layer;
-	below: ReactNode;
-}) {
+function PlacedLayer({ layer, below }: { layer: Layer; below: ReactNode }) {
 	if (layer.hidden) return null;
 	if (layer.type === "redaction" && layer.shape === "box") {
 		return <RedactionBoxView layer={layer} below={below} />;

@@ -59,13 +59,7 @@ function getCheckerTile(): SkImage {
 }
 
 // `cell` is in the same units as `bounds`.
-export function Checkerboard({
-	bounds,
-	cell,
-}: {
-	bounds: SkRect;
-	cell: number;
-}) {
+function Checkerboard({ bounds, cell }: { bounds: SkRect; cell: number }) {
 	const tile = getCheckerTile();
 	const period = cell * 2;
 	return (

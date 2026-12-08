@@ -9,7 +9,7 @@ let loading: Promise<void> | null = null;
  * it the moment its module is first evaluated, so nothing that imports Skia may
  * load before this resolves.
  */
-export function loadSkia(): Promise<void> {
+function loadSkia(): Promise<void> {
 	// Imported here, so CanvasKit's script loads with the first rendering
 	// lesson rather than the docs.
 	loading ??= import("react-native-skia/lib/module/web").then(

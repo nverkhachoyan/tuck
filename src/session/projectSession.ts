@@ -34,7 +34,7 @@ export type SessionCanvas = {
 	background: string | null;
 };
 
-export type SessionProjects = Pick<
+type SessionProjects = Pick<
 	ReturnType<typeof createOpenProjects>,
 	| "createProject"
 	| "createBlankProject"
@@ -208,5 +208,3 @@ export function createProjectSession({
 		title,
 	};
 }
-
-export type ProjectSessionController = ReturnType<typeof createProjectSession>;
