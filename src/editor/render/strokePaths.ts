@@ -9,7 +9,7 @@ import {
 import type { MaskStroke } from "../layers/strokes";
 
 // `build` copies the path, and on web nothing but `dispose` frees the builder.
-function built(builder: SkPathBuilder): SkPath {
+export function buildPath(builder: SkPathBuilder): SkPath {
 	"worklet";
 	const path = builder.build();
 	builder.dispose();
@@ -22,7 +22,7 @@ export function strokePath(points: number[]): SkPath {
 	"worklet";
 	const builder = Skia.PathBuilder.Make();
 	const count = points.length / 2;
-	if (count === 0) return built(builder);
+	if (count === 0) return buildPath(builder);
 	builder.moveTo(points[0], points[1]);
 	for (let i = 1; i < count - 1; i++) {
 		const x = points[i * 2];
@@ -35,7 +35,7 @@ export function strokePath(points: number[]): SkPath {
 		);
 	}
 	builder.lineTo(points[count * 2 - 2], points[count * 2 - 1]);
-	return built(builder);
+	return buildPath(builder);
 }
 
 // Strokes never change in place, so each stroke's path is built once.

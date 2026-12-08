@@ -16,6 +16,7 @@ import {
 	strokePath,
 } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
+import { noted, useFreeReplaced, usePathsBuilt } from "../useFreeReplaced";
 import { BrushRing } from "./BrushRing";
 import {
 	DIMMED_OPACITY,
@@ -23,7 +24,6 @@ import {
 	type StrokeKind,
 	unlanded,
 } from "./strokeTypes";
-import { noted, useFreeReplaced, usePathsBuilt } from "./useFreeReplaced";
 
 type DrawTool = Extract<CanvasTool, { type: "draw" }>;
 

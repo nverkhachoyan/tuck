@@ -36,6 +36,7 @@ import {
 	liveBoxOf,
 	liveTransformOf,
 } from "./selection/liveTransform";
+import { noted, useFreeReplaced, usePathsBuilt } from "./useFreeReplaced";
 
 export function LiveRedaction({
 	layer,
@@ -119,10 +120,15 @@ export function LiveShape({
 }) {
 	const { id, shape, strokeWidth } = layer;
 	const { halfWidth, halfHeight } = shapeBox(layer);
+	const built = usePathsBuilt();
 	const path = useDerivedValue(() => {
 		const box = liveBoxOf(live, id, { halfWidth, halfHeight });
-		return shapePath(shape, box.halfWidth, box.halfHeight, strokeWidth);
+		return noted(
+			built,
+			shapePath(shape, box.halfWidth, box.halfHeight, strokeWidth),
+		);
 	}, [id, shape, halfWidth, halfHeight, strokeWidth]);
+	useFreeReplaced(built, path);
 	return (
 		<Group opacity={opacity}>
 			<Path path={path} color={layer.color} />

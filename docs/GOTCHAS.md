@@ -44,7 +44,7 @@ How it was found:
 
 ## A live stroke's paths stayed in CanvasKit's heap
 
-Fixed November 23, 2026, in `canvas/strokes/useFreeReplaced.ts` and `strokePath` (`editor/render/strokePaths.ts`).
+Fixed November 23, 2026, in `canvas/useFreeReplaced.ts` and `strokePath` (`editor/render/strokePaths.ts`).
 
 * **Seen:** on web, reading the code for rounded ends: a live stroke built a new path, and now an outline, in a derived value every frame, and nothing freed them. On web nothing but `dispose` frees a Skia object, and CanvasKit's heap never shrinks.
 * **Causes:** three, found one after another.
