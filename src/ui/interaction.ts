@@ -1,6 +1,6 @@
 import { Platform, type PressableStateCallbackType } from "react-native";
 
-export type InteractionState = {
+type InteractionState = {
 	pressed: boolean;
 	// A mouse is over it. Only web reports this.
 	hovered: boolean;

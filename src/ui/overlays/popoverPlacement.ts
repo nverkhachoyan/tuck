@@ -1,6 +1,6 @@
 // Distance from the anchor control and outer window margins.
-export const POPOVER_GAP = 8;
-export const POPOVER_MARGIN = 8;
+const POPOVER_GAP = 8;
+const POPOVER_MARGIN = 8;
 
 export type PopoverRect = {
 	x: number;

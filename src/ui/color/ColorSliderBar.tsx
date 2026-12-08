@@ -15,7 +15,7 @@ import { useNormalizedDrag } from "./useNormalizedDrag";
 const BAR_HEIGHT = 24;
 const THUMB = 24;
 
-export type ColorSliderBarProps = {
+type ColorSliderBarProps = {
 	value: number;
 	thumbColor: string;
 	background: StyleProp<ViewStyle>;

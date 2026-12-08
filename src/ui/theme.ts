@@ -13,7 +13,7 @@ export type ThemeSetting = "system" | "light" | "dark";
 // Also read by `+html.tsx`'s script, as `tuck:theme` in localStorage.
 export const THEME_PREFERENCE = "theme";
 
-export function parseThemeSetting(saved: unknown): ThemeSetting {
+function parseThemeSetting(saved: unknown): ThemeSetting {
 	return saved === "light" || saved === "dark" ? saved : "system";
 }
 
