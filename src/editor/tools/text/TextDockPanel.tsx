@@ -20,12 +20,10 @@ import { InlineTextColorPicker } from "./InlineTextColorPicker";
 import { NEXT_ALIGN, type TextColorKey } from "./textSettings";
 import type { TextController } from "./useTextTool";
 
-// The minimum comfortable touch target. Controls here are boxes this big,
-// not smaller views with `hitSlop`, which can't reach past a parent's bounds.
+// Controls are real 44pt boxes rather than smaller views with `hitSlop`,
+// which can't reach past a parent's bounds.
 const TARGET = 44;
-// A tab's label and underline, inside its target.
 const TAB_HEIGHT = 30;
-// Inside the panel's rounded corners.
 const PADDING = 16;
 
 export const FONT_LABELS: Record<TextFont, string> = {
@@ -38,7 +36,6 @@ export const FONT_LABELS: Record<TextFont, string> = {
 
 type Tab = "font" | "color" | "outline" | "background";
 
-// Short, so every tab fits across a phone.
 const TABS: { tab: Tab; label: string }[] = [
 	{ tab: "font", label: "Font" },
 	{ tab: "color", label: "Color" },
@@ -57,7 +54,6 @@ const ALIGN_ICONS: Record<TextAlign, AlignIcon> = {
 	right: "format-align-right",
 };
 
-/** Text's dock panel: the style of the text being typed or selected. */
 export function TextDock({ controller: text }: { controller: TextController }) {
 	const { styledText, picker } = text;
 	return (
@@ -83,12 +79,6 @@ type TextStylePanelProps = {
 	onClosePicker: () => void;
 };
 
-/**
- * Styling for the selected text layer, or the text being typed: its font,
- * colors, and alignment. The text itself is edited on the canvas and resized
- * there. Tapping a custom color swatch swaps this panel in place to inline
- * hue and tone sliders so the virtual keyboard stays open.
- */
 function TextStylePanel({
 	layer,
 	onChange,
@@ -177,7 +167,6 @@ function TabContent({
 	onChange: (patch: TextLayerEdit) => void;
 	onOpenPicker: (key: TextColorKey) => void;
 }) {
-	// The custom swatch opens the picker inline: swaps the 100pt dock.
 	const custom = (key: TextColorKey) =>
 		customSwatch(
 			layer[key],
@@ -190,7 +179,7 @@ function TabContent({
 			return (
 				<FontPicker value={layer.font} onPick={(font) => onChange({ font })} />
 			);
-		// Text always has a fill; only the outline and background can be off.
+		// Text always has a fill; only outline and background can be off.
 		case "color":
 			return (
 				<SwatchRow>
@@ -226,10 +215,6 @@ function TabContent({
 	}
 }
 
-/**
- * A row of swatches, scrolling edge to edge like the fonts when a phone
- * can't fit them all: with "none" and the custom one, there are eight.
- */
 function SwatchRow({ children }: { children: ReactNode }) {
 	return (
 		<FadeRow style={styles.bleed} contentStyle={styles.swatches}>
@@ -238,7 +223,6 @@ function SwatchRow({ children }: { children: ReactNode }) {
 	);
 }
 
-/** One tab; the active one is underlined with the highlighter. */
 function Tab({
 	label,
 	active,
@@ -269,7 +253,6 @@ function Tab({
 	);
 }
 
-/** Each font's name, drawn in that font. */
 export function FontPicker({
 	value,
 	onPick,
@@ -310,8 +293,6 @@ export function FontPicker({
 }
 
 const styles = StyleSheet.create({
-	// Small, because the rows' touch targets already leave room around what's
-	// drawn in them.
 	container: {
 		flex: 1,
 		justifyContent: "center",
@@ -335,14 +316,11 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 		marginLeft: 4,
 	},
-	// Rounded so a browser's focus ring hugs what's drawn inside.
 	target: {
 		height: TARGET,
 		borderRadius: TARGET / 2,
 		justifyContent: "center",
 	},
-	// Sized by its label, then sharing what's left, so a long label like
-	// "Outline" isn't squeezed to the width of "Box".
 	tab: {
 		flexGrow: 1,
 	},
@@ -352,7 +330,6 @@ const styles = StyleSheet.create({
 	tabPressed: {
 		backgroundColor: colors.pressedOverlay,
 	},
-	// As wide as its label, so the underline is too.
 	segment: {
 		alignSelf: "center",
 		height: TAB_HEIGHT,
@@ -363,12 +340,11 @@ const styles = StyleSheet.create({
 		...typography.labelStrong,
 		color: colors.textPrimary,
 	},
-	// One height for every tab, so switching tabs never shifts the row above.
+	// Fixed height across tabs so switching never shifts the row above.
 	content: {
 		height: TARGET,
 		justifyContent: "center",
 	},
-	// Scrolls edge to edge, past the panel's padding.
 	bleed: {
 		marginHorizontal: -PADDING,
 	},

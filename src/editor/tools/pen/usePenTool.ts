@@ -39,17 +39,6 @@ const EARLIER_KEY = "brushSettings";
 const parseSavedPenSettings = (saved: unknown) =>
 	parsePenSettings(saved === undefined ? readPreference(EARLIER_KEY) : saved);
 
-/**
- * Controller for freehand pen strokes.
- * - Manages pen tip, color, and size settings. Opened from a mark's
- *   actions, they show the mark's style, and changing them restyles it
- *   (one undo step each), as Shape does a selected shape.
- * - Groups finished strokes into marks: opened from a mark's actions
- *   (`on`), strokes join it while they match its style; otherwise each joins
- *   the last stroke's mark when `continuesMark` says so, or starts one.
- *   Leaving Pen ends the mark.
- * - Supports keyboard stepping with [ and ].
- */
 export function usePenTool({
 	documentSize,
 	open,

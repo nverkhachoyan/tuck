@@ -41,44 +41,10 @@ import { useHeldTapMode } from "./useHeldTapMode";
 
 export type CutController = ReturnType<typeof useCutTool>;
 
-/** What the phone's tray shows: the brush's options, or the Apply menu. */
 export type CutTray = "brush" | "apply";
 
-/**
- * Cut, on its `image` while it's open: its settings, kept between sessions,
- * the tool they and the device give, and selecting, inverting, clearing,
- * and redacting the selection, each undefined where it can't be done.
- * - The selection is the image's cut while Cut is open. An image that isn't
- *   cut opens selecting nothing.
- * - Nothing happens to a selection until an action is chosen: closing Cut
- *   any other way (✕, Back, another tool) leaves the image as it was.
- * - A mask found after Cut was put down, or moved to another image, isn't
- *   wanted any more. Masks are kept through the host's `addImage`.
- * - A tap adds what's under it, or subtracts it, as `settings.tapMode`
- *   says; on web, holding Shift adds and holding Alt subtracts.
- * - `resize` steps the last tap's selection a size larger or smaller, while
- *   it's still the selection.
- * - The Apply menu's actions (`apply`), each undefined while nothing is
- *   selected: New layer copies the selection to a new layer above the
- *   image, selected, leaving the image whole; Keep only makes the selection
- *   the image's cut, replacing any it had; Remove hides
- *   the selection, taking it out of the cut the image had (`removalOf`);
- *   Redact adds a redaction in its shape, in the editor's redaction look,
- *   which is selected; and each closes Cut (`close`) as one undo step,
- *   with a notice (`notify`). Adjust copies the selection as New layer
- *   does and opens Adjust on the copy, whose session takes the copy in, so
- *   its ✕ takes both back (`canAdjust` while the editor has Adjust). Save
- *   sticker keeps what's selected as a saved sticker and leaves Cut open
- *   (`stickerSaved` until the selection changes). Remove BG needs no
- *   selection, only a device that finds subjects: it cuts the image down
- *   to its subjects, as the toolbar's Remove BG does, and closes Cut as one
- *   undo step. `applying` names the action running, while one runs.
- * - `tray` is what the phone's tray shows, set by `showInTray`.
- * - `stepSize` steps the brush's size for `[` and `]`, `canvasInput` paints
- *   or taps on a document of `documentSize`, while there's an image shown
- *   to cut, and `finishStroke` paints the selection, or selects what was
- *   tapped.
- */
+// Nothing happens to a selection until an action is chosen, so closing Cut
+// any other way leaves the image as it was.
 export function useCutTool({
 	open,
 	image,
@@ -125,6 +91,7 @@ export function useCutTool({
 	>(null);
 	const applyingNow = useRef(false);
 	const [savedSticker, setSavedSticker] = useState<ImageLayer | null>(null);
+	// Ref so a mask found after Cut closed or moved to another image is ignored.
 	const layerId = useRef<string | null>(null);
 	layerId.current = layer?.id ?? null;
 	// Saved under Cut out's key, so its settings carry over.
@@ -166,8 +133,6 @@ export function useCutTool({
 		before && selected ? removalOf(before, selected, cutOut.emptyMask) : null;
 	const openedOnCut = before !== undefined && isCutOut(before);
 
-	// Runs `task` unless another action is running, with an alert titled
-	// `failed` if it throws.
 	const runAction = async (
 		action: "remove" | "saveSticker" | "removeBg",
 		failed: string,
@@ -203,6 +168,7 @@ export function useCutTool({
 			close();
 			return;
 		}
+		// Adjust's session takes the copy in so its Cancel takes both back.
 		startTool("adjust", copy, { absorbsLastStep: true });
 	};
 	const restorePhoto = () => {
@@ -383,9 +349,8 @@ export function useCutTool({
 		tray,
 		showInTray,
 		reset: selected ? () => void cutOut.clear(selected, true) : undefined,
-		// Opened on `image`, which this render doesn't show yet: one that
-		// isn't cut yet starts selecting nothing, where Undo stops; one that
-		// is starts selecting what its cut keeps.
+		// Runs before `image` is rendered; an uncut image starts selecting
+		// nothing, where Undo stops.
 		start: (image: ImageLayer) => {
 			if (isCutOut(image)) return;
 			layerId.current = image.id;

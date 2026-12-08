@@ -7,10 +7,6 @@ import { useStickerSave } from "./useStickerSave";
 
 export type StickersController = ReturnType<typeof useStickersTool>;
 
-/**
- * Stickers' state and actions: the saved stickers, adding one, and keeping
- * the selected photo as one (`layerAction`, a button among its actions).
- */
 export function useStickersTool({
 	close,
 	addLayerImage,

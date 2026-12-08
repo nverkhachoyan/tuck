@@ -23,33 +23,25 @@ import type { CutController } from "./useCutTool";
 
 type Icon = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-// Cut's sub-tools, in the order the dock and the bar show them.
 const CUT_TOOLS = [
 	{ tool: "tap", title: "Tap", icon: "gesture-tap" },
 	{ tool: "add", title: "Paint in", icon: "brush" },
 	{ tool: "subtract", title: "Paint out", icon: "eraser" },
 ] as const satisfies readonly { tool: CutTool; title: string; icon: Icon }[];
 
-// The sub-tools on offer: Tap only where this device can find subjects.
 const cutTools = (canPick: boolean) =>
 	CUT_TOOLS.filter(({ tool }) => canPick || tool !== "tap");
 
-// Which way a tap goes, in the order the bar shows them; the dock shows
-// the one in use, and a press switches.
 export const TAP_MODES = [
 	{ mode: "add", title: "Adds", icon: "plus-circle-outline" },
 	{ mode: "subtract", title: "Subtracts", icon: "minus-circle-outline" },
 ] as const satisfies readonly { mode: CutTapMode; title: string; icon: Icon }[];
 
-// The brushes' edges, in the order the size chip's popover and the tray
-// show them.
 export const BRUSH_EDGES = [
 	{ soft: true, title: "Soft", icon: "blur-radial" },
 	{ soft: false, title: "Hard", icon: "circle" },
 ] as const satisfies readonly { soft: boolean; title: string; icon: Icon }[];
 
-// The Apply menu's actions, in the order the popover and the tray show them:
-// Remove BG, which needs no selection, then those that act on it.
 const APPLY_ACTIONS = [
 	{ action: "removeBg", title: removeBgSpec.label, icon: removeBgSpec.icon },
 	{ action: "newLayer", title: "New layer", icon: "layers-plus" },
@@ -67,13 +59,6 @@ const APPLY_ACTIONS = [
 	icon: Icon;
 }[];
 
-/**
- * Cut's options in the wide editor's header: Tap, Paint in, and Paint out, then
- * whether taps add or subtract and Smaller and Larger, or the brushes'
- * size, then Subjects, Invert, and the Apply menu, a popover. Soft and Hard
- * sit in the size chip. Choosing the sub-tool already in use leaves it,
- * since the options stay in view.
- */
 export function CutBar({ controller }: { controller: CutController }) {
 	const { settings, tool, finding, findAll, inverting, invert } = controller;
 	const { apply, change: onChange, resize, setTapMode } = controller;
@@ -175,12 +160,7 @@ export function CutBar({ controller }: { controller: CutController }) {
 	);
 }
 
-/**
- * Smaller and Larger, stepping the last tap's selection through the sizes
- * found there, each disabled at its end, as the dock's or the bar's
- * `Button`. Siblings rather than a component, so a row that fades its
- * children (`FadeRow`) counts each.
- */
+// Plain array of siblings rather than a component so `FadeRow` measures each.
 export function resizeButtons(
 	resize: NonNullable<CutController["resize"]>,
 	Button: typeof ToolButton | typeof BarButton,
@@ -203,13 +183,8 @@ export function resizeButtons(
 	];
 }
 
-/**
- * The Apply menu's actions, as the bar's or the tray's `Button`, each
- * spinning while it runs and the others disabled meanwhile, Adjust only
- * where the editor has it, and Remove BG only where this device finds
- * subjects. Save sticker says Saved once the selection is kept
- * as one. Siblings rather than a component, like `resizeButtons`.
- */
+// Plain array of siblings rather than a component so `CutOptions` can lay
+// them into columns by count and key.
 export function applyButtons(
 	{ apply, applying, stickerSaved, canAdjust }: CutController,
 	Button: typeof ToolButton | typeof BarButton,

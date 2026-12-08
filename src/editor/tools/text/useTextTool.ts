@@ -26,29 +26,19 @@ import {
 
 export type TextController = ReturnType<typeof useTextTool>;
 
-/**
- * Text being edited in place: its layer as typed so far, which is drawn in
- * place of the document's (or on top when `isNew`: it's added once editing
- * ends), and its caret or selection. The caret shows while `focused`.
- */
 export type TextEditState = {
 	layer: TextLayer;
 	isNew: boolean;
 	selection: TextSelection;
 	focused: boolean;
-	// Where the caret starts, once the input first has focus.
+	// Caret position applied once the hidden input first focuses.
 	initialSelection: TextSelection;
-	// New text is placed in `area`, the part of the photo in view when it began.
+	// Visible portion of the photo when new text began, used to place it.
 	area?: Rect;
 };
 
-/**
- * Typing on the canvas, and styling text. Text is open exactly while it's
- * typed: `startNew` and `startEditing` ready the edit before it opens, and
- * closing it any way but Done (`commit`) drops what's typed. What's typed
- * and restyled meanwhile stays on the edit, so the whole edit is one undo
- * step. With nothing typed, its panel styles the selected text.
- */
+// Edits stay on the draft until `commit` so typing and styling land as one
+// undo step; closing any other way drops the draft.
 export function useTextTool({
 	document,
 	open,

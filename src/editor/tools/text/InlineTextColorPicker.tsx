@@ -15,16 +15,13 @@ import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
 import { useColorTarget } from "../editorContext";
 import { COLOR_NAMES, type TextColorKey } from "./textSettings";
 
-// Inside the panel's rounded corners.
 const PADDING = 16;
 
 const HUE_STEP = 10;
 const TONE_STEP = 0.05;
 
-/**
- * In-place color picker inside the 100pt dock when a custom swatch is tapped.
- * Keeps the virtual keyboard open while typing text by avoiding overlays.
- */
+// Replaces the dock tabs in place so the virtual keyboard stays open while
+// typing text.
 export function InlineTextColorPicker({
 	layer,
 	colorKey,

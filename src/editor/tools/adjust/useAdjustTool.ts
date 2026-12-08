@@ -63,12 +63,7 @@ function syncAdjustments(
 	if (!held.value) values.value = next;
 }
 
-/**
- * Live adjustments for `image`, which a dial changes on the UI thread and
- * `matrix` follows, with no React render along the way. A change reaches
- * the document once it ends, as one undo step. Otherwise they follow the
- * document, through undo and redo.
- */
+// Dial changes run on the UI thread with no React renders, committing on end.
 export function useAdjustTool({
 	image: layer,
 }: Pick<ToolEnv, "image">): AdjustController {

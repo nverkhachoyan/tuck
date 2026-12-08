@@ -25,8 +25,7 @@ import {
 } from "./penSettings";
 import type { PenController } from "./usePenTool";
 
-// The size dot's own size for a width: placed between the quick picks' dots
-// as the width sits between theirs, on the slider's scale.
+// Interpolates the preview dot between quick-pick sizes on the slider's scale.
 function dotSizeFor(tip: PenTipChoice, share: number): number {
 	const along = sizeToSlider(tip, share);
 	const first = sizeToSlider(tip, PEN_SIZES[tip][0]);
@@ -37,13 +36,6 @@ function dotSizeFor(tip: PenTipChoice, share: number): number {
 	return Math.max(3, Math.min(26, smallest + t * (largest - smallest)));
 }
 
-/**
- * Pen options in the wide editor's header bar:
- * - Tip, Color, and Size (quick picks and a slider; `[` and `]` step it).
- * - Opacity, for every tip but the highlighter.
- * - Ends, for the highlighter and the marker.
- * - Smoothing, how much a stroke evens out the hand's wobble.
- */
 export function PenBar({ controller }: { controller: PenController }) {
 	const { settings, change } = controller;
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>

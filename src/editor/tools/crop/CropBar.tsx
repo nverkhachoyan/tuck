@@ -12,7 +12,6 @@ import { AspectChoice, CROP_TABS, rotateActions } from "./CropDock";
 import { ASPECT_ROWS, ASPECTS, type AspectId } from "./cropOptions";
 import type { CropController } from "./useCropTool";
 
-/** The wide header's modes, then the options for the one that's chosen. */
 export function CropBar({ controller }: { controller: CropController }) {
 	const { aspect, background, tab } = controller;
 	const current = ASPECTS.find((option) => option.id === aspect);
@@ -68,7 +67,6 @@ export function CropBar({ controller }: { controller: CropController }) {
 	);
 }
 
-/** The current ratio, opening the three rows of choices. */
 function AspectMenu({
 	label,
 	selected,
@@ -107,7 +105,6 @@ function AspectMenu({
 	);
 }
 
-/** The canvas fill, as a swatch that opens the three backgrounds. */
 function BackgroundChip({
 	value,
 	onPick,

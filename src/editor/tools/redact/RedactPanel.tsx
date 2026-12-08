@@ -23,7 +23,6 @@ import {
 } from "./redactSettings";
 import type { RedactController } from "./useRedactTool";
 
-// Redact's sub-tools, in the order the dock and the bar show them.
 const REDACT_TOOLS = [
 	{ tool: "box", title: "Box", icon: "rectangle-outline" },
 	{ tool: "brush", title: "Brush", icon: "brush" },
@@ -157,11 +156,6 @@ function ActiveRedactPanel({
 	);
 }
 
-/**
- * The redact tools, in place of the toolbar while redacting: a box to drag
- * out, a brush, the brush's eraser, and their style, which opens over the
- * canvas. When a redaction is selected, directly shows effect and look choices.
- */
 export function RedactPanel({ controller }: { controller: RedactController }) {
 	return controller.isStylingSelected ? (
 		<RedactStyleDock controller={controller} />
@@ -216,9 +210,6 @@ function ActiveRedactBar({
 	);
 }
 
-/**
- * Redact's options in the wide editor's header bar.
- */
 export function RedactBar({ controller }: { controller: RedactController }) {
 	return controller.isStylingSelected ? (
 		<RedactStyleBar controller={controller} />
@@ -227,10 +218,6 @@ export function RedactBar({ controller }: { controller: RedactController }) {
 	);
 }
 
-/**
- * How the redaction looks, and the brush's size, in a tray above the dock
- * (see `ToolOptions`). A box has no size, and an eraser no look.
- */
 export function RedactOptions({
 	controller: { settings, change },
 }: {

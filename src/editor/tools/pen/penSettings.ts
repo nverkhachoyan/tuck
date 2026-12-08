@@ -23,24 +23,18 @@ type OpacityTip = "pen" | "ink" | "neon";
 export const smoothings = ["off", "light", "strong"] as const;
 export type Smoothing = (typeof smoothings)[number];
 
-/**
- * Pen preferences, per tip where tips differ:
- * - `sizes`: each tip's width, as a share of the canvas's shorter side.
- * - `opacity`: the ink's, for every tip but the highlighter.
- * - `ends`: the highlighter's and the marker's line ends.
- * - `smoothing`: how much a stroke evens out the finger's wobble.
- */
 export type PenSettings = {
 	tip: PenTipChoice;
 	color: string;
 	highlightColor: string;
+	// Each tip's width, as a share of the canvas's shorter side.
 	sizes: Record<PenTipChoice, number>;
 	opacity: Record<OpacityTip, number>;
 	ends: Record<EndsTip, PenEnds>;
 	smoothing: Smoothing;
 };
 
-// Quick picks, as shares of the canvas's shorter side.
+// Quick-pick widths as shares of the canvas's shorter side.
 export const PEN_SIZES: Record<PenTipChoice, number[]> = {
 	pen: [0.005, 0.01, 0.02, 0.035, 0.06],
 	marker: [0.015, 0.025, 0.04, 0.06, 0.09],
@@ -48,7 +42,7 @@ export const PEN_SIZES: Record<PenTipChoice, number[]> = {
 	neon: [0.012, 0.022, 0.038, 0.06, 0.09],
 };
 
-// How far the size slider reaches, as shares: past the quick picks both ways.
+// Size slider bounds, as shares of the canvas's shorter side.
 export const PEN_SIZE_RANGE: Record<PenTipChoice, [number, number]> = {
 	pen: [0.0015, 0.12],
 	marker: [0.005, 0.18],
@@ -56,14 +50,14 @@ export const PEN_SIZE_RANGE: Record<PenTipChoice, [number, number]> = {
 	neon: [0.005, 0.18],
 };
 
-// How far behind the finger a smoothed stroke trails, in screen points.
+// Trail distance behind the finger, in screen points.
 export const SMOOTHING_PX: Record<Smoothing, number> = {
 	off: 0,
 	light: 4,
 	strong: 12,
 };
 
-// How much `[` and `]` change the size: a sixth of it either way.
+// Step ratio for `[` and `]` size shortcuts.
 const SIZE_STEP = 1.15;
 
 export const defaultPenSettings: PenSettings = {
@@ -89,7 +83,6 @@ const shortSide = (size: Size) => Math.min(size.width, size.height);
 const roundShare = (share: number) => Math.round(share * 1e5) / 1e5;
 const roundOpacity = (opacity: number) => Math.round(opacity * 100) / 100;
 
-/** `share` kept within `tip`'s slider range. */
 function clampSize(tip: PenTipChoice, share: number): number {
 	const [min, max] = PEN_SIZE_RANGE[tip];
 	return roundShare(Math.min(max, Math.max(min, share)));
@@ -99,47 +92,35 @@ function clampOpacity(opacity: number): number {
 	return roundOpacity(Math.min(1, Math.max(MIN_OPACITY, opacity)));
 }
 
-/** Where `opacity` sits along the opacity slider, 0–1 (from `MIN_OPACITY` to 1). */
 export function opacityToSlider(opacity: number): number {
 	return Math.min(1, Math.max(0, (opacity - MIN_OPACITY) / (1 - MIN_OPACITY)));
 }
 
-/** The opacity at `along` (0–1) on the opacity slider. */
 export function sliderToOpacity(along: number): number {
 	return clampOpacity(
 		MIN_OPACITY + Math.min(1, Math.max(0, along)) * (1 - MIN_OPACITY),
 	);
 }
 
-/**
- * Where `share` sits along `tip`'s size slider, 0–1. The slider is
- * logarithmic, so thin lines get as much of it as thick ones.
- */
+// Logarithmic scale so thin lines get as much slider travel as thick ones.
 export function sizeToSlider(tip: PenTipChoice, share: number): number {
 	const [min, max] = PEN_SIZE_RANGE[tip];
 	return Math.log(share / min) / Math.log(max / min);
 }
 
-/** The share at `along` (0–1) on `tip`'s size slider. */
 export function sliderToSize(tip: PenTipChoice, along: number): number {
 	const [min, max] = PEN_SIZE_RANGE[tip];
 	return clampSize(tip, min * (max / min) ** Math.min(1, Math.max(0, along)));
 }
 
-/** The quick pick `share` is, within 1%, or -1 for a size of its own. */
+// Returns the matching preset index within 1%, or -1 for a custom width.
 export function presetIndex(tip: PenTipChoice, share: number): number {
 	return PEN_SIZES[tip].findIndex(
 		(preset) => Math.abs(preset - share) <= preset * 0.01,
 	);
 }
 
-/**
- * Parses saved pen preferences with migration from legacy brush settings.
- * - Restores tip choice, colors, sizes, opacities, ends, and smoothing.
- * - A size saved as a quick pick's index (before sizes were free) becomes
- *   that pick's width.
- * - Falls back to defaultPenSettings for each value invalid or absent.
- */
+// Migrates legacy brush settings, including integer quick-pick size indexes.
 export function parsePenSettings(saved: unknown): PenSettings {
 	if (typeof saved !== "object" || saved === null) return defaultPenSettings;
 	const {
@@ -223,7 +204,6 @@ export function withPenColor(
 		: { ...settings, color };
 }
 
-/** The current tip's width, as a share, kept within its range. */
 export function withPenSize(settings: PenSettings, share: number): PenSettings {
 	return {
 		...settings,
@@ -244,7 +224,7 @@ export function stepPenSize(settings: PenSettings, step: 1 | -1): PenSettings {
 	return withPenSize(settings, next);
 }
 
-/** The current tip's opacity, or null for the highlighter, which has none. */
+// Null for the highlighter, which has no opacity setting.
 export function penOpacity(settings: PenSettings): number | null {
 	const { tip } = settings;
 	return tip === "marker" ? null : settings.opacity[tip];
@@ -264,7 +244,7 @@ export function withPenOpacity(
 	};
 }
 
-/** The current tip's ends, or null for a tip that always ends round. */
+// Null for tips that always use round ends.
 export function penEndsOf(settings: PenSettings): PenEnds | null {
 	const { tip } = settings;
 	return tip === "marker" || tip === "ink" ? settings.ends[tip] : null;
@@ -287,13 +267,7 @@ export function penBrushFor(settings: PenSettings, size: Size): PenBrush {
 	});
 }
 
-/**
- * `settings` showing the mark `layer`'s style: its tip, its color (kept as
- * the highlight color for a highlight), its width, ends, and opacity.
- * The opacity is the mark's exactly, not rounded as a slider's, so strokes
- * drawn into the mark match it. The same settings for a drawing with no pen
- * strokes.
- */
+// Keeps the mark's exact opacity unrounded so new strokes still join it.
 export function withSelectedMark(
 	settings: PenSettings,
 	layer: DrawingLayer,
@@ -317,11 +291,6 @@ export function withSelectedMark(
 	return next;
 }
 
-/**
- * What changed from `before` to `after`, as a restyle of a mark: the tip,
- * the color, the width (in document units) when the size changed, and the
- * ends and opacity.
- */
 export function markPatch(
 	before: PenSettings,
 	after: PenSettings,

@@ -15,10 +15,6 @@ import { applyButtons, BRUSH_EDGES, resizeButtons, TAP_MODES } from "./CutBar";
 import { cutSizeIndex, isCutBrush, withCutSize } from "./cutSettings";
 import type { CutController, CutTray } from "./useCutTool";
 
-/**
- * Cut's tools, in place of the toolbar while cutting an image out. Stable 6-button row:
- * [Subjects] [Tap] [Paint in ▾] [Paint out ▾] [Invert] [Actions ▾].
- */
 export function CutPanel({ controller }: { controller: CutController }) {
 	const { trayOpen, toggleTray, closeTray } = useEditorContext();
 	const {
@@ -98,11 +94,6 @@ export function CutPanel({ controller }: { controller: CutController }) {
 	);
 }
 
-/**
- * Floating modifier pill shown above the dock when the Tap tool is active.
- * Houses [+ Adds | − Subtracts] and [Smaller | Larger] stepping buttons,
- * under a line saying what to do first until something is chosen.
- */
 export function TapModifierPill({ controller }: { controller: CutController }) {
 	const { wide, bottomInset, rightInset = 0 } = useEditorContext();
 	if (wide || controller.tool !== "tap") return null;
@@ -170,11 +161,6 @@ function TapModifierPillContent({
 	);
 }
 
-/**
- * In a tray above the dock, either the Apply menu's actions, or the size of
- * the brush in use and whether both brushes' edges are soft. Tap has no
- * options, so no brush options show for it.
- */
 export function CutOptions({ controller }: { controller: CutController }) {
 	const { bottomInset, rightInset, closeTray } = useEditorContext();
 	const { settings, tool, change: onChange, tray } = controller;

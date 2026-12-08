@@ -17,12 +17,6 @@ import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import type { ShapeController } from "./useShapeTool";
 
-/**
- * Shape options in the wide editor's header bar:
- * - Shape selector segments (Rectangle, Ellipse, Line, Arrow)
- * - Color swatch popover with custom color and eyedropper
- * - Stroke width selector
- */
 export function ShapeBar({
 	controller: { settings, change },
 }: {
@@ -154,11 +148,6 @@ function ActiveShapePanel({
 	);
 }
 
-/**
- * Dock buttons on phone:
- * - While drawing shapes: 4 shapes + Style button opening the shared tray.
- * - When a shape is selected: direct shape kind, size, and color controls.
- */
 export function ShapePanel({ controller }: { controller: ShapeController }) {
 	return controller.isStylingSelected ? (
 		<ShapeStyleDock controller={controller} />
@@ -167,9 +156,6 @@ export function ShapePanel({ controller }: { controller: ShapeController }) {
 	);
 }
 
-/**
- * Tray rising above the phone dock with shape kind, color, and stroke width.
- */
 export function ShapeTray({
 	controller: { settings, change },
 }: {

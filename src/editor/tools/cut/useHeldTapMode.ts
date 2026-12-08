@@ -2,10 +2,7 @@ import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import type { CutTapMode } from "./cutSettings";
 
-/**
- * Which way a tap goes while a key is held on web: Shift adds, and Alt
- * subtracts. Null otherwise, and once the window loses focus.
- */
+// Web-only modifier state: Shift adds, Alt subtracts, null otherwise or on blur.
 export function useHeldTapMode() {
 	const held = useRef<CutTapMode | null>(null);
 	useEffect(() => {

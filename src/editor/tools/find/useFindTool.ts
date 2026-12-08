@@ -19,12 +19,7 @@ import {
 import { mapDetectionRects, mapWordRects } from "./mapDetectionRects";
 import { type DetectionScope, useImageDetection } from "./useImageDetection";
 
-/**
- * Reviewing what Find found, one region at a time, in reading order:
- * `current` is the region shown, or null before stepping; `step` moves on
- * or back (starting at either end), `toggle` includes or leaves out the
- * region shown, and `stop` ends the review.
- */
+// `current` is null before stepping starts.
 export type FindReview = {
 	current: {
 		sourceIndex: number;
@@ -32,7 +27,6 @@ export type FindReview = {
 		count: number;
 		feature: DetectionFeature;
 		included: boolean;
-		// Where it is in the document, to zoom to.
 		bounds: Rect;
 	} | null;
 	count: number;
@@ -43,15 +37,6 @@ export type FindReview = {
 
 export type FindController = ReturnType<typeof useFindTool>;
 
-/**
- * Find: faces and text found in `image`, placed in the document, to choose
- * from and redact, and to review one at a time. What's found goes stale when
- * the image or the document changes shape, and is let go once Find closes.
- * `canvasInput` chooses a region tapped on the canvas, while there's an
- * image to search; a second tap on a chosen line narrows it to the word
- * under the finger, whose words are then shown and chosen one by one. Reviewing zooms the canvas to each region (`view`).
- * Redacting says how many regions it redacted (`notify`).
- */
 export function useFindTool({
 	document,
 	image,

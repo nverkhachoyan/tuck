@@ -30,10 +30,7 @@ const COLOR_TITLES: Record<TextColorKey, string> = {
 	backgroundColor: "Box",
 };
 
-/**
- * Text's options in the wide header, which put the caret back in the
- * hidden input as a chip closes while text is typed.
- */
+// Restores focus to the hidden input when a chip closes while typing text.
 export function TextToolBar({
 	controller: text,
 }: {
@@ -51,12 +48,6 @@ export function TextToolBar({
 	);
 }
 
-/**
- * A text layer's style in the wide editor's header: alignment, then the
- * font, then Color, Outline, and Box. Alignment stays icons. The phone keeps
- * the tabs. `restoreFocus` puts the caret back in the hidden input when a
- * chip closes, and only while text is being typed.
- */
 function TextBar({
 	layer,
 	onChange,
@@ -119,7 +110,6 @@ function TextBar({
 	);
 }
 
-/** The font in use, opening the previews. */
 function FontChip({
 	font,
 	onPick,

@@ -33,11 +33,10 @@ export const CROP_TABS: { tab: CropTab; label: string; icon: IconName }[] = [
 
 const TAB_IN = FadeIn.duration(160);
 
-// Room for the tallest tab's controls on a phone: Rotate's dial over its
-// actions, or the actions alone when there's no photo to level.
+// Heights for the phone controls strip, kept constant across tabs so the
+// photo holds still when switching tabs.
 const CONTROLS_WITH_DIAL = 120;
 const CONTROLS_WITHOUT_DIAL = 64;
-// The wide layout's strip for the straighten dial.
 const DIAL_STRIP = 100;
 const DIAL_WIDTH = 360;
 
@@ -45,15 +44,10 @@ type RotateAction = {
 	key: string;
 	icon: IconName;
 	label: string;
-	// Set for a switch, which each layout draws its own way.
 	checked?: boolean;
 	onPress: () => void;
 };
 
-/**
- * Rotate's actions, in order: Rotate 90°, Flip, and the switch to turn other
- * layers with the photo, only while `turnLabel` names it.
- */
 export function rotateActions(controller: CropController): RotateAction[] {
 	const { turnLabel } = controller;
 	const actions: RotateAction[] = [
@@ -83,7 +77,6 @@ export function rotateActions(controller: CropController): RotateAction[] {
 	];
 }
 
-/** The dial that levels a tilted photo, a degree a step. */
 function StraightenDial({
 	value,
 	onBegin,
@@ -110,7 +103,6 @@ function StraightenDial({
 	);
 }
 
-/** The phone dock's tabs. */
 export function CropDock({ controller }: { controller: CropController }) {
 	return (
 		<ToolRow>
@@ -127,12 +119,7 @@ export function CropDock({ controller }: { controller: CropController }) {
 	);
 }
 
-/**
- * The strip under the photo, as tall in every tab so the photo holds still
- * as tabs change. A phone keeps the chosen tab's controls in it, over the
- * dock; a wide window keeps the straighten dial there, centered, while
- * Rotate is chosen.
- */
+// Equally tall in every tab on a phone so the photo holds still.
 export function CropControls({ controller }: { controller: CropController }) {
 	const { wide } = useEditorContext();
 	const { bottom } = useSafeAreaInsets();
@@ -171,10 +158,6 @@ export function CropControls({ controller }: { controller: CropController }) {
 	);
 }
 
-/**
- * The phone's controls for the chosen tab, fading in as it changes: the
- * ratios in a row, Rotate's dial over its actions, or the backgrounds.
- */
 function TabControls({ controller }: { controller: CropController }) {
 	const { anchor, aspect, background, tab } = controller;
 	return (
@@ -232,7 +215,6 @@ function TabControls({ controller }: { controller: CropController }) {
 	);
 }
 
-/** One ratio, highlighted while it's the crop's. */
 export function AspectChoice({
 	label,
 	selected,
@@ -260,7 +242,6 @@ export function AspectChoice({
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-/** An icon over a small label; `selected` highlights a toggle that's on. */
 function ActionButton({
 	icon,
 	label,
@@ -312,7 +293,6 @@ function ActionButton({
 }
 
 const styles = StyleSheet.create({
-	// Each tab's controls sit on the dock, over any room they don't need.
 	controls: {
 		justifyContent: "flex-end",
 		paddingBottom: 8,
@@ -378,8 +358,6 @@ const styles = StyleSheet.create({
 		...typography.caption,
 		color: colors.textPrimary,
 	},
-	// Its own row keeps the picker reachable beside all three actions on a
-	// narrow phone.
 	fill: {
 		flexDirection: "row",
 		alignItems: "center",

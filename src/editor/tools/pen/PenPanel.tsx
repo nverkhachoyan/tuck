@@ -65,7 +65,6 @@ export const SMOOTHING_TITLES: Record<Smoothing, string> = {
 	strong: "Strong",
 };
 
-// What a dot previewing the current tip looks like besides its size.
 function dotStyle(settings: PenSettings) {
 	const { tip } = settings;
 	return {
@@ -76,12 +75,8 @@ function dotStyle(settings: PenSettings) {
 	};
 }
 
-/**
- * Where a slider is dragged to, 0–1, kept apart from the settings until the
- * finger lifts, so a drag is one change (one undo step on a mark). A drag
- * that ends where the slider was (`at`) changes nothing, so a mark's own
- * value isn't rounded to a slider's.
- */
+// Holds a slider drag until lift so it commits as one undo step; ending where
+// it began changes nothing so a mark's own value isn't rounded.
 function useDraft(at: number, commit: (along: number) => void) {
 	const [draft, setDraft] = useState<number | null>(null);
 	// A tap begins and ends in one go, before the draft renders.
@@ -103,11 +98,6 @@ function useDraft(at: number, commit: (along: number) => void) {
 	};
 }
 
-/**
- * The current tip's size: its five quick picks, then a slider for any width
- * between and past them, written in the photo's pixels. A quick pick is
- * marked only while the width is one.
- */
 export function PenSizeOptions({
 	controller: { settings, change, shortSide },
 	nowrap = false,
@@ -158,8 +148,6 @@ export function PenSizeOptions({
 	);
 }
 
-// The ink's opacity, over a track fading in the ink's color, named in a
-// tray (`showLabel`). Not for the highlighter.
 export function PenOpacitySlider({
 	controller: { settings, change },
 	showLabel = false,
@@ -195,11 +183,6 @@ export function PenOpacitySlider({
 	);
 }
 
-/**
- * Dock buttons on phone:
- * - 4 tips: 1-tap toggling between Pen, Highlighter, Marker, Neon.
- * - Style button showing current swatch, opening shared tray.
- */
 export function PenPanel({
 	controller: { settings, change },
 }: {
@@ -237,11 +220,6 @@ export function PenPanel({
 	);
 }
 
-/**
- * Tray rising above the phone dock with the current tip's options: color,
- * size, opacity, ends, and smoothing. The tips themselves are the dock's,
- * just under it.
- */
 export function PenTray({ controller }: { controller: PenController }) {
 	const { settings, change } = controller;
 	const { bottomInset, rightInset, closeTray } = useEditorContext();

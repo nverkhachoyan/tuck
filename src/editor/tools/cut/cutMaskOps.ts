@@ -5,11 +5,6 @@ import { decodedImages, decodeImage } from "../../render/decodedImages";
 import { combineMasks } from "./cutMask";
 import type { LastPick } from "./pickGrowth";
 
-/**
- * The last pick, kept to grow or shrink it: the masks found where it was
- * tapped, the one it took, the image's mask before it (`base`), and whether
- * it added to that or took out of it.
- */
 export type CutPick = LastPick & {
 	masks: SkImage[];
 	index: number;
@@ -17,18 +12,12 @@ export type CutPick = LastPick & {
 	add: boolean;
 };
 
-// The mask of every subject found in each image file, for the session whose
-// key found them, since its project keeps the files until it closes.
+// Cached per session key because the project keeps the files until it closes.
 let foundSubjects = {
 	key: null as string | null,
 	masks: new Map<string, string>(),
 };
 
-/**
- * The mask of every subject in the image at `uri`, kept with `keep`, or null
- * when there's none. Cut and Remove BG find each image's once while the
- * session's `key` stays the same.
- */
 export async function subjectMaskOf(
 	key: string | null,
 	uri: string,
@@ -47,7 +36,6 @@ export async function subjectMaskOf(
 	return subject;
 }
 
-/** Decodes found masks' files, deleting each once it's read. */
 export async function decodeMasks(uris: string[]): Promise<SkImage[]> {
 	const masks: SkImage[] = [];
 	try {
@@ -61,7 +49,6 @@ export async function decodeMasks(uris: string[]): Promise<SkImage[]> {
 	}
 }
 
-/** Runs `use` with the mask at `uri`, decoded. */
 export async function withMask<T>(
 	uri: string,
 	use: (mask: SkImage) => Promise<T>,
@@ -74,7 +61,6 @@ export async function withMask<T>(
 	}
 }
 
-/** The mask a pick leaves its image with, as a grayscale PNG's bytes. */
 export function pickedMask({
 	masks,
 	index,

@@ -27,10 +27,6 @@ export type SavedStickerProps = {
 	onDeleteSaved: (sticker: ShownSticker) => void;
 };
 
-/**
- * The Yours tab: a tile that makes a new sticker, then the saved ones, with
- * a word on what they are while there are none.
- */
 export function SavedStickers({
 	savedStickers,
 	savedError,
@@ -104,10 +100,6 @@ export function SavedStickers({
 	);
 }
 
-/**
- * A sticker to add. With `onDelete`, a long press deletes it, as does a
- * button a mouse brings up over its corner on web.
- */
 export function StickerTile({
 	label,
 	source,

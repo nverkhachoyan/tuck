@@ -23,37 +23,11 @@ import {
 } from "./cutMaskOps";
 import { nextMask, picksAgain } from "./pickGrowth";
 
-/** Which of the last pick's masks it took, of how many, and the mask it left. */
 type PickSize = { mask: string; index: number; count: number };
 
-/**
- * Selects what to cut out of `image`, and turns a selection inside out. The
- * selection is the image's mask while Cut is open; one that selects nothing
- * is `emptyMask`, a black pixel stretched over the image.
- * - `findAll` adds every subject to the selection (`subjectMaskOf`).
- * - `pick` adds the subject at a point or in a box, or once Segment Anything
- *   is ready, any object there, or takes it out of the selection. Another
- *   tap on the same spot grows what it took, from a part to the whole and
- *   around again, and `resize` steps it a size larger or smaller
- *   (`pickSize`, while the selection is what it left). A box finds one
- *   mask, so it has neither.
- * - While `picking`, the image is read ahead for that.
- * - `clear` selects nothing, resolving whether it did, and `invert` turns
- *   the selection inside out (`inverting` meanwhile).
- * - `latest` is the image as it is by then, which each of these changes.
- * - A new mask goes to `onMask` once `keep` has put its file where the
- *   document can use it, saying whether to keep the strokes that refined
- *   the selection; `onMask` decides whether the image still wants it.
- *   Inverting goes to `onInvert`.
- * - `finding` says which is being found, while one is; `detecting` narrows
- *   that to calls actually running on-device detection (excluding instant
- *   re-taps or resizes). Only one of these runs at a time: another meanwhile
- *   does nothing.
- * - `news` says what the last one did, for a screen reader, or what was
- *   last given to `announce`.
- * - `canFind` is false while this device can't find subjects, when only the
- *   brushes select.
- */
+// While Cut is open, the selection is stored as the image's mask; an empty
+// selection is a black pixel stretched over the image. Only one operation
+// runs at a time.
 export function useCutOut({
 	key,
 	image,
@@ -72,6 +46,7 @@ export function useCutOut({
 	onInvert: (layerId: string, mask: string) => void;
 }) {
 	const [finding, setFinding] = useState<"all" | "one" | null>(null);
+	// Narrows `finding` to real on-device detection, excluding instant re-taps.
 	const [detecting, setDetecting] = useState<"all" | "one" | null>(null);
 	const [inverting, setInverting] = useState(false);
 	const [news, setNews] = useState<string | null>(null);
@@ -123,8 +98,6 @@ export function useCutOut({
 		return session.empty;
 	};
 
-	// Runs `task` unless another is running, saying which is being found,
-	// and resolves whether it ran to the end.
 	const exclusive = async (
 		kind: "all" | "one" | null,
 		task: () => Promise<void>,
@@ -187,7 +160,6 @@ export function useCutOut({
 			setNews("Subjects selected");
 		});
 
-	// Leaves the image with `next`'s mask, `grown` from the last pick.
 	const applyPick = async (
 		current: ImageLayer,
 		next: CutPick,
@@ -318,10 +290,6 @@ export function useCutOut({
 
 class PickOvertaken extends Error {}
 
-/**
- * A first pick by `prompt` on `image`, as it is now, adding to its mask or
- * taking out of it: the objects found there, or null when nothing was.
- */
 async function newPick(
 	image: ImageLayer,
 	prompt: ObjectPrompt,
