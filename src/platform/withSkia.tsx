@@ -6,17 +6,11 @@ import { loadSkia, onResetFailedSkia } from "./skia";
 // CanvasKit there, so routes that need Skia render their fallback instead.
 const prerendering = Platform.OS === "web" && typeof window === "undefined";
 
-/**
- * Loads a route's screen only once Skia (CanvasKit on web) is ready. Its
- * import must be dynamic so the bundler doesn't evaluate Skia with the page.
- * A failed load stays rejected for the error boundary until `resetFailedSkia`
- * lets the next render try again.
- */
+// `load` must import dynamically, so Skia isn't evaluated before CanvasKit loads.
 export function withSkia(
 	load: () => Promise<{ default: ComponentType }>,
 	Fallback?: ComponentType,
 ): ComponentType {
-	let loaded: ComponentType | null = null;
 	let promise: Promise<ComponentType> | null = null;
 	let failed = false;
 
@@ -29,10 +23,7 @@ export function withSkia(
 	function getScreen(): Promise<ComponentType> {
 		promise ??= loadSkia()
 			.then(load)
-			.then((module) => {
-				loaded = module.default;
-				return module.default;
-			})
+			.then((module) => module.default)
 			.catch((error: unknown) => {
 				failed = true;
 				throw error;
@@ -41,16 +32,12 @@ export function withSkia(
 	}
 
 	function LoadedScreen() {
-		const Screen = loaded ?? use(getScreen());
+		const Screen = use(getScreen());
 		return <Screen />;
 	}
 
 	return function SkiaRoute() {
 		if (prerendering) return Fallback ? <Fallback /> : null;
-		if (loaded) {
-			const Screen = loaded;
-			return <Screen />;
-		}
 		return (
 			<Suspense fallback={Fallback ? <Fallback /> : null}>
 				<LoadedScreen />
