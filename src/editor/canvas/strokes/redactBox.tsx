@@ -1,16 +1,10 @@
 import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
-import {
-	BackdropFilter,
-	Group,
-	ImageFilter,
-	Rect,
-	rect,
-} from "react-native-skia";
+import { Group, Rect, rect } from "react-native-skia";
 import { colors } from "@/ui/theme";
 import { rectFromCorners } from "../../document/geometry";
 import { identityTransform } from "../../layers/base";
+import { FilteredBox } from "../../layers/redaction/RedactionLayerView";
 import type { RedactionEffect } from "../../layers/redaction/redaction";
-import { redactionFilter } from "../../render/redactionFilters";
 import type { CanvasTool } from "../input/canvasTool";
 import {
 	SELECTION_STROKE_PX,
@@ -46,12 +40,7 @@ function LiveBox({
 			{effect.type === "solid" ? (
 				<Rect rect={box} color={effect.color} />
 			) : (
-				<BackdropFilter
-					clip={box}
-					filter={
-						<ImageFilter filter={redactionFilter(effect, identityTransform)} />
-					}
-				/>
+				<FilteredBox box={box} effect={effect} transform={identityTransform} />
 			)}
 			<Rect
 				rect={box}
