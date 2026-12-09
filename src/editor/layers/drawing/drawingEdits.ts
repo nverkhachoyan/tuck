@@ -24,6 +24,7 @@ import {
 	createDrawingLayer,
 	type DrawingLayer,
 	layerBlend,
+	PEN_SIZES,
 	type PenEnds,
 	type PenTip,
 	penBrush,
@@ -304,11 +305,13 @@ export function separateDrawing(
 	);
 }
 
-// `tip: null` is the round pen, and `opacity: null` the tip's own.
+// `tip: null` is the round pen, and `opacity: null` the tip's own. `size` is
+// a quick pick (`PEN_SIZES`), which each stroke takes for its own tip.
 export type MarkPatch = {
 	color?: string;
 	tip?: PenTip | null;
 	width?: number;
+	size?: number;
 	ends?: PenEnds;
 	opacity?: number | null;
 };
@@ -320,17 +323,20 @@ export function restyleDrawing(
 ): EditorDocument {
 	const target = findLayer(document, id);
 	if (target?.type !== "drawing" || target.locked) return document;
-	const width =
-		patch.width === undefined
-			? undefined
-			: patch.width / target.transform.scaleX;
+	const scale = target.transform.scaleX;
+	const unit = Math.min(document.width, document.height) / scale;
 	let changed = false;
 	const strokes = target.strokes.map((stroke): Stroke => {
 		if (stroke.type !== "pen") return stroke;
 		const tip = patch.tip === undefined ? stroke.tip : (patch.tip ?? undefined);
 		const restyled = penBrush({
 			color: patch.color ?? stroke.color,
-			width: width ?? stroke.width,
+			width:
+				patch.size !== undefined
+					? PEN_SIZES[tip ?? "pen"][patch.size] * unit
+					: patch.width !== undefined
+						? patch.width / scale
+						: stroke.width,
 			tip,
 			ends: patch.ends ?? stroke.ends,
 			opacity:

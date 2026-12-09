@@ -1,14 +1,19 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { createBlankDocument } from "../../document/document.ts";
+import { createBlankDocument, withLayers } from "../../document/document.ts";
 import { documentFraming } from "../../document/framing.ts";
-import type { DrawingLayer, Stroke } from "../../layers/drawing/drawing.ts";
+import {
+	createDrawingLayer,
+	type DrawingLayer,
+	PEN_SIZES,
+	type Stroke,
+} from "../../layers/drawing/drawing.ts";
 import { neutralAdjustments } from "../../layers/image/adjustments.ts";
 import type { ImageLayer } from "../../layers/image/image.ts";
 import type { Layer } from "../../layers/layer.ts";
 import type { RedactionLayer } from "../../layers/redaction/redaction.ts";
-import type { ShapeLayer } from "../../layers/shape/shape.ts";
+import { SHAPE_SIZES, type ShapeLayer } from "../../layers/shape/shape.ts";
 import type { MaskStroke } from "../../layers/strokes.ts";
 import {
 	selectSelectedLayer,
@@ -1625,6 +1630,72 @@ describe("editorSlice", () => {
 			});
 			actions.restyleSelectedLayers({});
 			assert.equal(store.getState().past.length, steps);
+		});
+
+		test("width gives each mark's strokes and each shape its own tool's size, as one step", () => {
+			const { store, text } = storeWithText();
+			const actions = store.getState().actions;
+			const mark = createDrawingLayer({
+				type: "pen",
+				color: "#FF3B30",
+				width: 4,
+				points: [0, 0, 100, 100],
+			});
+			const scaled = {
+				...mark,
+				strokes: [
+					...mark.strokes,
+					{
+						type: "pen",
+						color: "#FFD60A",
+						width: 30,
+						tip: "marker",
+						points: [0, 50, 100, 50],
+					},
+					{ type: "eraser", width: 7, points: [50, 0, 50, 100] },
+				],
+				transform: { ...mark.transform, scaleX: 2, scaleY: 2 },
+			} satisfies DrawingLayer;
+			actions.addShape(
+				"arrow",
+				{ x: 500, y: 500, rotation: 0, width: 300, height: 0 },
+				{ color: "#FF3B30", strokeWidth: 12 },
+			);
+			actions.addRedactionBox(
+				{ x: 800, y: 800, width: 100, height: 100 },
+				{ type: "solid", color: "#000000" },
+			);
+			const opened = store.getState().document;
+			assert.ok(opened);
+			actions.openDocument(
+				withLayers(opened, [...opened.layers, scaled]),
+				"project-1",
+			);
+			actions.selectAll();
+			const before = store.getState().document;
+			const steps = store.getState().past.length;
+			actions.restyleSelectedLayers({ width: 3 });
+			const layers = store.getState().document?.layers ?? [];
+			const drawing = layers.find((layer) => layer.id === scaled.id);
+			const shape = layers.find((layer) => layer.type === "shape");
+			const redaction = layers.find((layer) => layer.type === "redaction");
+			assert.deepEqual(
+				drawing?.type === "drawing" &&
+					drawing.strokes.map((stroke) => stroke.width),
+				[(PEN_SIZES.pen[3] * 3000) / 2, (PEN_SIZES.marker[3] * 3000) / 2, 7],
+			);
+			assert.equal(
+				shape?.type === "shape" && shape.strokeWidth,
+				SHAPE_SIZES[3] * 3000,
+			);
+			assert.equal(textLayers(store)[0].fontSize, text.fontSize);
+			assert.equal(
+				redaction,
+				before?.layers.find((layer) => layer.type === "redaction"),
+			);
+			assert.equal(store.getState().past.length, steps + 1);
+			actions.undo();
+			assert.equal(store.getState().document, before);
 		});
 	});
 });

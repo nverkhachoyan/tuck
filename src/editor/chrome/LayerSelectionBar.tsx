@@ -69,7 +69,7 @@ export function LayerSelectionBar({
 	const width = useStore((state) => state.document?.width ?? 1);
 	const height = useStore((state) => state.document?.height ?? 1);
 	const size = { width, height };
-	const style = sharedStyle(layers);
+	const style = sharedStyle(layers, size);
 	const { look } = useRedactLook();
 	const shownLook = style.effect ? withEffect(look, style.effect, size) : null;
 	const colorTarget = useColorTarget((color) =>
@@ -113,6 +113,13 @@ export function LayerSelectionBar({
 									size,
 								),
 							}),
+					},
+		width:
+			toolStyled || style.width === undefined
+				? undefined
+				: {
+						value: style.width,
+						onPick: (width: number) => restyleSelectedLayers({ width }),
 					},
 		canMoveForward,
 		canMoveBackward,

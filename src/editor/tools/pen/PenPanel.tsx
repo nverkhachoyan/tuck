@@ -5,7 +5,11 @@ import { fadeTo } from "@/ui/color/gradient";
 import { RingChoice } from "@/ui/controls/RingChoice";
 import { Segmented } from "@/ui/controls/Segmented";
 import { colors, space } from "@/ui/theme";
-import { MIN_OPACITY, type PenEnds } from "../../layers/drawing/drawing";
+import {
+	MIN_OPACITY,
+	PEN_SIZES,
+	type PenEnds,
+} from "../../layers/drawing/drawing";
 import { ColorOptions } from "../../shell/ColorOptions";
 import { SIZE_DOTS, SizeDot, ToolSlider } from "../../shell/SizeControls";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
@@ -13,7 +17,6 @@ import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import {
 	opacityToSlider,
-	PEN_SIZES,
 	type PenSettings,
 	type PenTipChoice,
 	penColor,

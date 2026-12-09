@@ -1,11 +1,19 @@
 import { isFields, isPositive } from "../../document/values.ts";
-import { createLayerId, identityTransform, type LayerBase } from "../base.ts";
+import {
+	createLayerId,
+	identityTransform,
+	type LayerBase,
+	nearestSize,
+} from "../base.ts";
 
 // Outlines the draw tool drags out. Named for how they look; `ShapeLayerView`
 // draws each.
 export const shapeKinds = ["rectangle", "ellipse", "line", "arrow"] as const;
 export type ShapeKind = (typeof shapeKinds)[number];
 export type LineShapeKind = "line" | "arrow";
+
+// The Shape tool's quick-pick widths, as shares of the canvas's shorter side.
+export const SHAPE_SIZES = [0.004, 0.008, 0.013, 0.02, 0.03];
 
 type ShapeBase = LayerBase & {
 	type: "shape";
@@ -27,6 +35,13 @@ type BoxShape = ShapeBase & {
 export type LineShape = ShapeBase & { shape: LineShapeKind; length: number };
 
 export type ShapeLayer = BoxShape | LineShape;
+
+export function shapeSizeIndex(layer: ShapeLayer, shortSide: number): number {
+	return nearestSize(
+		SHAPE_SIZES,
+		(layer.strokeWidth * layer.transform.scaleX) / shortSide,
+	);
+}
 
 export type ShapeStyle = Pick<ShapeLayer, "color" | "strokeWidth">;
 

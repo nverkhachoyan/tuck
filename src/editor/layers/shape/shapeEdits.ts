@@ -8,6 +8,8 @@ import {
 	convertShape,
 	createShapeLayer,
 	isLineShape,
+	restyleShape,
+	SHAPE_SIZES,
 	type ShapeEdit,
 	type ShapeKind,
 	type ShapePlacement,
@@ -34,4 +36,17 @@ export function setShapeStyle(
 	const target = findLayer(document, id);
 	if (target?.type !== "shape") return document;
 	return replaceLayer(document, target, convertShape(target, edit));
+}
+
+// `size` is a quick pick (`SHAPE_SIZES`).
+export function setShapeSize(
+	document: EditorDocument,
+	id: string,
+	size: number,
+): EditorDocument {
+	const target = findLayer(document, id);
+	if (target?.type !== "shape") return document;
+	const shortSide = Math.min(document.width, document.height);
+	const strokeWidth = (SHAPE_SIZES[size] * shortSide) / target.transform.scaleX;
+	return replaceLayer(document, target, restyleShape(target, { strokeWidth }));
 }

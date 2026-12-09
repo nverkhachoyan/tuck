@@ -4,6 +4,7 @@ import { describe, test } from "node:test";
 import {
 	createDrawingLayer,
 	MIN_OPACITY,
+	PEN_SIZES,
 } from "../../../layers/drawing/drawing.ts";
 import { sameStyle } from "../../../layers/drawing/marks.ts";
 import {
@@ -11,7 +12,6 @@ import {
 	markPatch,
 	opacityToSlider,
 	PEN_SIZE_RANGE,
-	PEN_SIZES,
 	parsePenSettings,
 	penBrushFor,
 	penColor,

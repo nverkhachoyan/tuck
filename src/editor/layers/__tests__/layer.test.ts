@@ -6,6 +6,7 @@ import {
 	type EditorDocument,
 } from "../../document/document.ts";
 import type { GroupTransformChange } from "../../document/geometry.ts";
+import { identityTransform } from "../base.ts";
 import { createDrawingLayer } from "../drawing/drawing.ts";
 import type { ImageLayer } from "../image/image.ts";
 import {
@@ -261,51 +262,87 @@ describe("reorderLayer", () => {
 });
 
 describe("sharedStyle", () => {
-	const mark = (color: string) =>
+	const canvas = { width: 1500, height: 1000 };
+	const mark = (color: string, width = 10) =>
 		createDrawingLayer({
 			type: "pen",
 			color,
-			width: 10,
+			width,
 			points: [0, 0, 50, 50],
 		});
 	const box = (effect: RedactionEffect) =>
 		createRedactionBox({ x: 0, y: 0, width: 10, height: 10 }, effect);
 	const blur: RedactionEffect = { type: "blur", radius: 20 };
 
-	test("gives the color and effect every unlocked layer shares", () => {
+	test("gives the color, effect, and width every unlocked layer shares", () => {
 		const text = { ...createTextLayer(landscape(), "hi"), color: "#FF3B30" };
 		assert.deepEqual(
-			sharedStyle([mark("#FF3B30"), rectangle(), text, box(blur), box(blur)]),
-			{ color: "#FF3B30", effect: blur },
+			sharedStyle(
+				[
+					mark("#FF3B30"),
+					{ ...rectangle(), strokeWidth: 8 },
+					text,
+					box(blur),
+					box(blur),
+				],
+				canvas,
+			),
+			{ color: "#FF3B30", effect: blur, width: 1 },
 		);
 	});
 
 	test("is null where they differ, ignoring locked layers", () => {
 		const locked = { ...mark("#000000"), locked: true };
 		assert.deepEqual(
-			sharedStyle([
-				mark("#FF3B30"),
-				mark("#34C759"),
-				locked,
-				box(blur),
-				box({ type: "solid", color: "#000000" }),
-			]),
-			{ color: null, effect: null },
+			sharedStyle(
+				[
+					mark("#FF3B30"),
+					mark("#34C759", 35),
+					locked,
+					box(blur),
+					box({ type: "solid", color: "#000000" }),
+				],
+				canvas,
+			),
+			{ color: null, effect: null, width: null },
 		);
-		assert.deepEqual(sharedStyle([mark("#FF3B30"), locked]), {
+		assert.deepEqual(sharedStyle([mark("#FF3B30"), locked], canvas), {
 			color: "#FF3B30",
 			effect: undefined,
+			width: 1,
 		});
 	});
 
 	test("is undefined where no layer has one", () => {
-		assert.deepEqual(sharedStyle([box(blur)]), {
-			color: undefined,
+		const text = createTextLayer(landscape(), "hi");
+		assert.deepEqual(sharedStyle([box(blur), text], canvas), {
+			color: text.color,
 			effect: blur,
+			width: undefined,
 		});
-		assert.deepEqual(sharedStyle([rectangle()]), {
-			color: "#FF3B30",
-			effect: undefined,
-		});
+	});
+
+	test("takes each stroke's nearest size for its own tip and the layer's scale", () => {
+		const pen = (width: number) => mark("#FF3B30", width).strokes[0];
+		const highlight = {
+			type: "pen" as const,
+			color: "#FFD60A",
+			width: 20,
+			tip: "marker" as const,
+			points: [0, 0, 50, 50],
+		};
+		const twoTips = {
+			...mark("#FF3B30"),
+			strokes: [pen(10), highlight],
+			transform: { ...identityTransform, scaleX: 2, scaleY: 2 },
+		};
+		const shape = (strokeWidth: number) => ({ ...rectangle(), strokeWidth });
+		assert.equal(sharedStyle([twoTips, shape(13)], canvas).width, 2);
+		assert.equal(sharedStyle([twoTips, mark("#FF3B30", 21)], canvas).width, 2);
+		assert.equal(sharedStyle([twoTips, shape(9)], canvas).width, null);
+		assert.equal(
+			sharedStyle([{ ...twoTips, strokes: [pen(10), pen(30)] }], canvas).width,
+			null,
+		);
 	});
 });

@@ -6,6 +6,7 @@ import {
 	hasOpacity,
 	MIN_OPACITY,
 	markStyle,
+	PEN_SIZES,
 	type PenBrush,
 	type PenEnds,
 	type PenTip,
@@ -32,14 +33,6 @@ export type PenSettings = {
 	opacity: Record<OpacityTip, number>;
 	ends: Record<EndsTip, PenEnds>;
 	smoothing: Smoothing;
-};
-
-// Quick-pick widths as shares of the canvas's shorter side.
-export const PEN_SIZES: Record<PenTipChoice, number[]> = {
-	pen: [0.005, 0.01, 0.02, 0.035, 0.06],
-	marker: [0.015, 0.025, 0.04, 0.06, 0.09],
-	ink: [0.015, 0.025, 0.04, 0.06, 0.09],
-	neon: [0.012, 0.022, 0.038, 0.06, 0.09],
 };
 
 // The size slider's ends, past the quick picks both ways.

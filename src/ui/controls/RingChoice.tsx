@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { chosenOnWeb, interaction } from "../interaction";
+import { useTooltip } from "../overlays/Tooltip";
 import { colors, radii, webTransition } from "../theme";
 import { Highlight } from "./Highlight";
 
@@ -24,34 +25,40 @@ export function RingChoice({
 }) {
 	const highlight = variant === "highlight";
 	const ink = highlight && selected ? colors.onHighlight : colors.textPrimary;
+	const { anchor, tooltip } = useTooltip(label);
 	return (
-		<Pressable
-			onPress={onPress}
-			accessibilityRole="button"
-			accessibilityLabel={label}
-			accessibilityState={{ selected }}
-			{...chosenOnWeb(selected)}
-			style={styles.target}
-		>
-			{(state) => {
-				const { pressed, hovered } = interaction(state);
-				return (
-					<View
-						style={[
-							styles.ring,
-							highlight && styles.plain,
-							webTransition,
-							hovered && (highlight ? styles.plainHovered : styles.ringHovered),
-							selected && !highlight && styles.ringSelected,
-							pressed && styles.ringPressed,
-						]}
-					>
-						{highlight && selected && <Highlight />}
-						{typeof children === "function" ? children(ink) : children}
-					</View>
-				);
-			}}
-		</Pressable>
+		<>
+			<Pressable
+				{...anchor}
+				onPress={onPress}
+				accessibilityRole="button"
+				accessibilityLabel={label}
+				accessibilityState={{ selected }}
+				{...chosenOnWeb(selected)}
+				style={styles.target}
+			>
+				{(state) => {
+					const { pressed, hovered } = interaction(state);
+					return (
+						<View
+							style={[
+								styles.ring,
+								highlight && styles.plain,
+								webTransition,
+								hovered &&
+									(highlight ? styles.plainHovered : styles.ringHovered),
+								selected && !highlight && styles.ringSelected,
+								pressed && styles.ringPressed,
+							]}
+						>
+							{highlight && selected && <Highlight />}
+							{typeof children === "function" ? children(ink) : children}
+						</View>
+					);
+				}}
+			</Pressable>
+			{tooltip}
+		</>
 	);
 }
 

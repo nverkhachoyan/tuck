@@ -1,13 +1,18 @@
 import {
 	type GroupTransformChange,
 	isTransform,
+	type Size,
 	type Transform,
 	transformAbout,
 	transformsEqual,
 } from "../document/geometry.ts";
 import { isFields } from "../document/values.ts";
 import { createLayerId } from "./base.ts";
-import { type DrawingLayer, isDrawingLayer } from "./drawing/drawing.ts";
+import {
+	type DrawingLayer,
+	isDrawingLayer,
+	strokeSizeIndex,
+} from "./drawing/drawing.ts";
 import { type ImageLayer, isImageLayer } from "./image/image.ts";
 import {
 	effectsEqual,
@@ -15,7 +20,12 @@ import {
 	type RedactionEffect,
 	type RedactionLayer,
 } from "./redaction/redaction.ts";
-import { isLine, isShapeLayer, type ShapeLayer } from "./shape/shape.ts";
+import {
+	isLine,
+	isShapeLayer,
+	type ShapeLayer,
+	shapeSizeIndex,
+} from "./shape/shape.ts";
 import { drawingBox, type MaskStroke } from "./strokes.ts";
 import { isTextLayer, type TextLayer } from "./text/text.ts";
 
@@ -130,31 +140,54 @@ export function transformLayerAbout(
 	return { ...layer, transform };
 }
 
-// The color and redaction effect the unlocked layers share, null where they
-// differ, or undefined where none has one.
-export function sharedStyle(layers: readonly Layer[]): {
+// The color, redaction effect, and width (a quick pick's index) the unlocked
+// layers share, null where they differ, or undefined where none has one.
+export function sharedStyle(
+	layers: readonly Layer[],
+	canvas: Size,
+): {
 	color: string | null | undefined;
 	effect: RedactionEffect | null | undefined;
+	width: number | null | undefined;
 } {
 	const unlocked = layers.filter((layer) => !layer.locked);
-	const colors = unlocked.flatMap(layerColors);
-	const effects = unlocked.flatMap((layer) =>
-		layer.type === "redaction" ? [layer.effect] : [],
-	);
+	const shortSide = Math.min(canvas.width, canvas.height);
 	return {
-		color:
-			colors.length === 0
-				? undefined
-				: colors.every((color) => color === colors[0])
-					? colors[0]
-					: null,
-		effect:
-			effects.length === 0
-				? undefined
-				: effects.every((effect) => effectsEqual(effect, effects[0]))
-					? effects[0]
-					: null,
+		color: shared(unlocked.flatMap(layerColors), (a, b) => a === b),
+		effect: shared(
+			unlocked.flatMap((layer) =>
+				layer.type === "redaction" ? [layer.effect] : [],
+			),
+			effectsEqual,
+		),
+		width: shared(
+			unlocked.flatMap((layer) => layerSizes(layer, shortSide)),
+			(a, b) => a === b,
+		),
 	};
+}
+
+function shared<T>(
+	values: readonly T[],
+	equal: (a: T, b: T) => boolean,
+): T | null | undefined {
+	if (values.length === 0) return undefined;
+	return values.every((value) => equal(value, values[0])) ? values[0] : null;
+}
+
+function layerSizes(layer: Layer, shortSide: number): number[] {
+	switch (layer.type) {
+		case "drawing":
+			return layer.strokes.flatMap((stroke) =>
+				stroke.type === "pen"
+					? [strokeSizeIndex(stroke, layer.transform.scaleX, shortSide)]
+					: [],
+			);
+		case "shape":
+			return [shapeSizeIndex(layer, shortSide)];
+		default:
+			return [];
+	}
 }
 
 function layerColors(layer: Layer): string[] {

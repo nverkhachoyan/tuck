@@ -1,11 +1,13 @@
 import { isHexColor } from "../../../ui/color/color.ts";
 import type { Size } from "../../document/geometry.ts";
 import {
+	SHAPE_SIZES,
 	type ShapeEdit,
 	type ShapeKind,
 	type ShapeLayer,
 	type ShapeStyle,
 	shapeKinds,
+	shapeSizeIndex,
 } from "../../layers/shape/shape.ts";
 
 export type ShapeSettings = {
@@ -19,8 +21,6 @@ export const defaultShapeSettings: ShapeSettings = {
 	color: "#FF3B30",
 	sizeIndex: 2,
 };
-
-export const SHAPE_SIZES = [0.004, 0.008, 0.013, 0.02, 0.03];
 
 const shortSide = (size: Size) => Math.min(size.width, size.height);
 
@@ -79,18 +79,11 @@ export function withSelectedShape(
 	layer: ShapeLayer,
 	size: Size,
 ): ShapeSettings {
-	const share = (layer.strokeWidth * layer.transform.scaleX) / shortSide(size);
-	let index = 0;
-	SHAPE_SIZES.forEach((width, candidate) => {
-		if (Math.abs(width - share) < Math.abs(SHAPE_SIZES[index] - share)) {
-			index = candidate;
-		}
-	});
 	return {
 		...settings,
 		shape: layer.shape,
 		color: layer.color,
-		sizeIndex: index,
+		sizeIndex: shapeSizeIndex(layer, shortSide(size)),
 	};
 }
 

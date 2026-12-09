@@ -1,11 +1,10 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { createShapeLayer } from "../../../layers/shape/shape.ts";
+import { createShapeLayer, SHAPE_SIZES } from "../../../layers/shape/shape.ts";
 import {
 	defaultShapeSettings,
 	parseShapeSettings,
-	SHAPE_SIZES,
 	shapePatch,
 	shapeStyleFor,
 	stepShapeSize,

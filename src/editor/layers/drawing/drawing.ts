@@ -1,5 +1,10 @@
 import { isFields } from "../../document/values.ts";
-import { createLayerId, identityTransform, type LayerBase } from "../base.ts";
+import {
+	createLayerId,
+	identityTransform,
+	type LayerBase,
+	nearestSize,
+} from "../base.ts";
 import {
 	boxesOverlap,
 	drawingBox,
@@ -13,6 +18,15 @@ import {
 // `marker` is the highlighter, and `ink` the see-through marker.
 const penTips = ["marker", "ink", "neon"] as const;
 export type PenTip = (typeof penTips)[number];
+
+// Pen's quick-pick widths for each tip (`pen` is the round pen), as shares of
+// the canvas's shorter side.
+export const PEN_SIZES: Record<"pen" | PenTip, number[]> = {
+	pen: [0.005, 0.01, 0.02, 0.035, 0.06],
+	marker: [0.015, 0.025, 0.04, 0.06, 0.09],
+	ink: [0.015, 0.025, 0.04, 0.06, 0.09],
+	neon: [0.012, 0.022, 0.038, 0.06, 0.09],
+};
 
 export const penEnds = ["square", "rounded", "round"] as const;
 export type PenEnds = (typeof penEnds)[number];
@@ -46,6 +60,17 @@ export const NEON_CORE_WHITE = 0.75;
 export const MARKER_OPACITY = 0.45;
 
 export const MIN_OPACITY = 0.1;
+
+export function strokeSizeIndex(
+	stroke: PenBrush,
+	scale: number,
+	shortSide: number,
+): number {
+	return nearestSize(
+		PEN_SIZES[stroke.tip ?? "pen"],
+		(stroke.width * scale) / shortSide,
+	);
+}
 
 export function tipOpacity(tip: PenTip | undefined): number {
 	return tip === "ink" || tip === "marker" ? MARKER_OPACITY : 1;
