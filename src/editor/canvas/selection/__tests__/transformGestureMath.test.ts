@@ -2,7 +2,14 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Box, Transform } from "../../../document/geometry.ts";
+import {
+	type Box,
+	groupBounds,
+	type Transform,
+} from "../../../document/geometry.ts";
+import { transformLayerAbout } from "../../../layers/layer.ts";
+import { createShapeLayer } from "../../../layers/shape/shape.ts";
+import { shapeBox } from "../../../layers/shape/shapeGeometry.ts";
 import type { AxisLines } from "../snapping.ts";
 import {
 	clampScale,
@@ -11,6 +18,8 @@ import {
 	computeScaledPair,
 	computeSnappedMove,
 	computeSnappedRotation,
+	type GroupMember,
+	liveGroupFrame,
 } from "../transformGestureMath.ts";
 
 const UNIT: Transform = { x: 100, y: 100, scaleX: 1, scaleY: 1, rotation: 0 };
@@ -232,5 +241,55 @@ describe("computeLineEndDrag", () => {
 			2,
 		);
 		close(res.halfWidth, 1.5);
+	});
+});
+
+describe("liveGroupFrame", () => {
+	it("measures a half-size group of a box and an arrow as the commit will", () => {
+		const style = { color: "#FF3B30", strokeWidth: 12 };
+		const layers = [
+			createShapeLayer(
+				"rectangle",
+				{ x: 300, y: 200, rotation: 0, width: 200, height: 100 },
+				style,
+			),
+			createShapeLayer(
+				"arrow",
+				{ x: 500, y: 300, rotation: Math.PI / 6, width: 400, height: 0 },
+				style,
+			),
+		];
+		const members = layers.map(
+			(layer): GroupMember => ({
+				transform: layer.transform,
+				box: shapeBox(layer),
+				resizeMode: layer.shape === "arrow" ? "endpoints" : "box",
+			}),
+		);
+		const start = groupBounds(members);
+		assert.ok(start);
+		const change = {
+			pivot: { x: start.transform.x, y: start.transform.y },
+			dx: 0,
+			dy: 0,
+			scale: 0.5,
+			rotation: 0,
+		};
+		const committed = groupBounds(
+			layers.map((layer) => {
+				const moved = transformLayerAbout(layer, change);
+				return {
+					transform: moved.transform,
+					box: moved.type === "shape" ? shapeBox(moved) : BOX,
+				};
+			}),
+		);
+		const live = liveGroupFrame(members, change, 0);
+		assert.ok(live && committed);
+		close(live.transform.x, committed.transform.x);
+		close(live.transform.y, committed.transform.y);
+		close(live.box.halfWidth, committed.box.halfWidth);
+		close(live.box.halfHeight, committed.box.halfHeight);
+		assert.ok(live.box.halfHeight > start.box.halfHeight * 0.5 + 1);
 	});
 });

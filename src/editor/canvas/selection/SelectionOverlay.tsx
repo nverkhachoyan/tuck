@@ -26,6 +26,7 @@ import { layerBounds } from "./layerBounds";
 import {
 	type LiveTransform,
 	liveBoxOf,
+	liveFrame,
 	liveTransformOf,
 } from "./liveTransform";
 import type { LiveMarquee } from "./useMarqueeGesture";
@@ -189,26 +190,18 @@ export function SelectionHandles({
 	const outline = useScreenPixels(viewScale, SELECTION_STROKE_PX);
 	const shadowOffset = useScreenPixels(viewScale, 1);
 	const shadowBlur = useScreenPixels(viewScale, 3);
+	const frame = useDerivedValue(() => liveFrame(live));
 	const transform = useDerivedValue(() =>
-		toTransformList({
-			x: live.x.value,
-			y: live.y.value,
-			rotation: live.rotation.value,
-			scaleX: 1,
-			scaleY: 1,
-		}),
+		toTransformList({ ...frame.value.transform, scaleX: 1, scaleY: 1 }),
 	);
 
 	const built = useBuilt();
 	const shapes = useDerivedValue(() => {
 		const lines = Skia.PathBuilder.Make();
 		const handles = Skia.PathBuilder.Make();
-		const box = {
-			halfWidth: live.halfWidth.value,
-			halfHeight: live.halfHeight.value,
-		};
-		const w = box.halfWidth * live.scaleX.value;
-		const h = box.halfHeight * live.scaleY.value;
+		const { box, transform: current } = frame.value;
+		const w = box.halfWidth * current.scaleX;
+		const h = box.halfHeight * current.scaleY;
 		lines.addRect(Skia.XYWHRect(-w, -h, w * 2, h * 2));
 		const scale = viewScale.value;
 		const radius = (handleMetrics.size / scale) * 0.6;
@@ -216,8 +209,8 @@ export function SelectionHandles({
 		const short = radius * 1.5;
 		const shown = shownHandles(
 			box,
-			live.scaleX.value,
-			live.scaleY.value,
+			current.scaleX,
+			current.scaleY,
 			scale,
 			live.resizeMode.value,
 		);
