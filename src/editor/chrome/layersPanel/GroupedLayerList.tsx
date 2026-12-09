@@ -63,6 +63,7 @@ export function GroupedLayerList({
 						<GroupRow
 							group={group}
 							layers={children}
+							selectedIds={selectedIds}
 							expanded={isExpanded}
 							compact={compact}
 							onToggle={() =>
@@ -73,6 +74,7 @@ export function GroupedLayerList({
 									return next;
 								})
 							}
+							onPress={rowActions.onPress}
 							onSetHidden={onSetGroupHidden}
 							onSetLocked={onSetGroupLocked}
 							onDelete={onDeleteGroup}

@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
 	type AccessibilityActionEvent,
 	type GestureResponderEvent,
@@ -34,7 +34,7 @@ export const ROW_HEIGHT = 52;
 const SETTLE = { duration: 160 };
 
 export type LayerRowActions = {
-	onPress: (id: string, event: GestureResponderEvent) => void;
+	onPress: (ids: readonly string[], event: GestureResponderEvent) => void;
 	onMove: (id: string, toIndex: number) => void;
 	onSetHidden: (id: string, hidden: boolean) => void;
 	onSetLocked: (id: string, locked: boolean) => void;
@@ -50,6 +50,7 @@ export function LayerRow({
 	scrollGesture,
 	selected,
 	compact,
+	onPress,
 	onMove,
 	...actions
 }: {
@@ -62,7 +63,7 @@ export function LayerRow({
 	selected: boolean;
 	compact: boolean;
 } & LayerRowActions) {
-	const { id } = layer;
+	const { id, hidden, locked } = layer;
 	const label = layerLabel(layer);
 	const startSlot = useSharedValue(0);
 	const dragTop = useSharedValue(0);
@@ -143,14 +144,20 @@ export function LayerRow({
 			}}
 			onPointerLeave={() => setHovered(false)}
 		>
-			<LayerRowBody
-				layer={layer}
+			<RowBody
+				id={id}
 				label={label}
+				hidden={hidden}
+				locked={locked}
+				disabled={hidden || locked}
 				selected={selected}
 				compact={compact}
+				onPress={(event) => onPress([id], event)}
 				onMove={move}
 				{...actions}
-			/>
+			>
+				<LayerRowContent layer={layer} label={label} />
+			</RowBody>
 			<GestureDetector gesture={pan}>
 				<View
 					style={[
@@ -176,12 +183,41 @@ export function StaticLayerRow({
 	layer,
 	selected,
 	compact,
+	onPress,
 	...actions
 }: {
 	layer: Layer;
 	selected: boolean;
 	compact: boolean;
 } & Omit<LayerRowActions, "onMove">) {
+	const { id, hidden, locked } = layer;
+	const label = layerLabel(layer);
+	return (
+		<StaticRow selected={selected}>
+			<RowBody
+				id={id}
+				label={label}
+				hidden={hidden}
+				locked={locked}
+				disabled={hidden || locked}
+				selected={selected}
+				compact={compact}
+				onPress={(event) => onPress([id], event)}
+				{...actions}
+			>
+				<LayerRowContent layer={layer} label={label} />
+			</RowBody>
+		</StaticRow>
+	);
+}
+
+export function StaticRow({
+	selected,
+	children,
+}: {
+	selected: boolean;
+	children: ReactNode;
+}) {
 	const [hovered, setHovered] = useState(false);
 	return (
 		<View
@@ -196,20 +232,28 @@ export function StaticLayerRow({
 			}}
 			onPointerLeave={() => setHovered(false)}
 		>
-			<LayerRowBody
-				layer={layer}
-				label={layerLabel(layer)}
-				selected={selected}
-				compact={compact}
-				{...actions}
-			/>
+			{children}
 		</View>
 	);
 }
 
-function LayerRowBody({
-	layer,
+function LayerRowContent({ layer, label }: { layer: Layer; label: string }) {
+	return (
+		<>
+			<LayerThumbnail layer={layer} />
+			<Text style={styles.label} numberOfLines={1}>
+				{label}
+			</Text>
+		</>
+	);
+}
+
+export function RowBody({
+	id,
 	label,
+	hidden,
+	locked,
+	disabled,
 	selected,
 	compact,
 	onPress,
@@ -217,31 +261,33 @@ function LayerRowBody({
 	onSetLocked,
 	onDelete,
 	onMove,
+	children,
 }: {
-	layer: Layer;
+	id: string;
 	label: string;
+	hidden: boolean;
+	locked: boolean;
+	disabled: boolean;
 	selected: boolean;
 	compact: boolean;
+	onPress: (event: GestureResponderEvent) => void;
 	onMove?: (event: AccessibilityActionEvent) => void;
-} & Omit<LayerRowActions, "onMove">) {
-	const { id, hidden, locked } = layer;
+	children: ReactNode;
+} & Omit<LayerRowActions, "onPress" | "onMove">) {
 	return (
 		<>
 			<Pressable
 				style={[styles.main, hidden && styles.dimmed]}
-				disabled={hidden || locked}
-				onPress={(event) => onPress(id, event)}
+				disabled={disabled}
+				onPress={onPress}
 				accessibilityRole="button"
 				accessibilityLabel={label}
-				accessibilityState={{ selected, disabled: hidden || locked }}
+				accessibilityState={{ selected, disabled }}
 				{...chosenOnWeb(selected)}
 				accessibilityActions={onMove ? MOVE_ACTIONS : undefined}
 				onAccessibilityAction={onMove}
 			>
-				<LayerThumbnail layer={layer} />
-				<Text style={styles.label} numberOfLines={1}>
-					{label}
-				</Text>
+				{children}
 			</Pressable>
 			<View style={[styles.actions, compact && styles.compactActions]}>
 				<IconButton

@@ -42,7 +42,6 @@ type LayerListProps = Omit<LayerRowActions, "onPress"> & {
 	background: string | null;
 	selectedLayerIds: readonly string[];
 	onSelect: (ids: readonly string[]) => void;
-	onToggleSelected: (id: string) => void;
 	onSetBackground: (background: string | null) => void;
 	onSetGroupHidden: (id: string, hidden: boolean) => void;
 	onSetGroupLocked: (id: string, locked: boolean) => void;
@@ -133,7 +132,6 @@ export function LayersPanel({
 
 function LayerList({
 	onSelect,
-	onToggleSelected,
 	onMove,
 	onSetHidden,
 	onSetLocked,
@@ -142,28 +140,36 @@ function LayerList({
 	onSetBackground,
 	...props
 }: LayerListProps & { compact: boolean }) {
-	const anchorId = useRef<string | null>(null);
-	const onPress = (id: string, { nativeEvent }: GestureResponderEvent) => {
+	const { selectedLayerIds } = props;
+	const anchorIds = useRef<readonly string[]>([]);
+	const onPress = (
+		ids: readonly string[],
+		{ nativeEvent }: GestureResponderEvent,
+	) => {
 		const { shiftKey, metaKey, ctrlKey } =
 			nativeEvent as unknown as Partial<MouseEvent>;
 		// A Mac's Ctrl-click opens the context menu.
 		if (isMac && ctrlKey) return;
 		if (metaKey || ctrlKey) {
-			anchorId.current = id;
-			onToggleSelected(id);
+			anchorIds.current = ids;
+			onSelect(
+				ids.every((id) => selectedLayerIds.includes(id))
+					? selectedLayerIds.filter((id) => !ids.includes(id))
+					: [...selectedLayerIds, ...ids],
+			);
 		} else if (shiftKey) {
 			const range = layerRange(
 				props.layers,
 				props.groups,
-				props.selectedLayerIds,
-				anchorId.current,
-				id,
+				selectedLayerIds,
+				anchorIds.current,
+				ids,
 			);
-			anchorId.current = range.anchorId;
+			anchorIds.current = range.anchorIds;
 			onSelect(range.layerIds);
 		} else {
-			anchorId.current = id;
-			onSelect([id]);
+			anchorIds.current = ids;
+			onSelect(ids);
 		}
 	};
 	const rowActions = { onPress, onMove, onSetHidden, onSetLocked, onDelete };
@@ -206,7 +212,6 @@ function BackgroundRow({
 type LayerListActions = Pick<
 	EditorStoreActions,
 	| "selectLayers"
-	| "toggleLayerSelected"
 	| "moveLayer"
 	| "setLayerHidden"
 	| "setLayerLocked"
@@ -236,7 +241,6 @@ export function layerListProps({
 		background: document.background,
 		selectedLayerIds,
 		onSelect: actions.selectLayers,
-		onToggleSelected: actions.toggleLayerSelected,
 		onMove: actions.moveLayer,
 		onSetHidden: actions.setLayerHidden,
 		onSetLocked: actions.setLayerLocked,

@@ -21,6 +21,7 @@ export function IconButton({
 	tone = "default",
 	disabled = false,
 	selected,
+	expanded,
 	onPress,
 }: {
 	icon: IconName;
@@ -29,6 +30,7 @@ export function IconButton({
 	tone?: IconButtonTone;
 	disabled?: boolean;
 	selected?: boolean;
+	expanded?: boolean;
 	onPress: () => void;
 }) {
 	const { anchor, tooltip } = useTooltip(label, shortcut);
@@ -48,7 +50,8 @@ export function IconButton({
 				onPress={onPress}
 				accessibilityRole="button"
 				accessibilityLabel={label}
-				accessibilityState={{ disabled, selected }}
+				accessibilityState={{ disabled, selected, expanded }}
+				aria-expanded={expanded}
 				{...chosenOnWeb(selected)}
 				style={(state) => {
 					const { pressed, hovered } = interaction(state);
