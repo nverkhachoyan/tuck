@@ -1,7 +1,13 @@
+import { layerBounds } from "../canvas/selection/layerBounds";
 import type { EditorDocument } from "../document/document";
 import { drawingPieces } from "../layers/drawing/drawingEdits";
 import type { Layer } from "../layers/layer";
-import { type ArrangeMove, canArrangeLayers } from "../layers/layerEdits";
+import {
+	type Alignment,
+	type ArrangeMove,
+	canArrangeLayers,
+	type DistributeAxis,
+} from "../layers/layerEdits";
 import { useStore } from "../store";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";
 
@@ -42,7 +48,12 @@ export function LayerSelectionBar({
 	onDuplicate: () => void;
 	onDelete: () => void;
 }) {
-	const { separateSelectedDrawing } = useStore((state) => state.actions);
+	const {
+		separateSelectedDrawing,
+		alignSelectedLayers,
+		distributeSelectedLayers,
+	} = useStore((state) => state.actions);
+	const movable = layers.filter((layer) => !layer.locked).length;
 	const single = layers.length === 1 ? layers[0] : undefined;
 	const resizable =
 		single !== undefined &&
@@ -62,6 +73,14 @@ export function LayerSelectionBar({
 				: undefined,
 		onSeparate: inPieces ? separateSelectedDrawing : undefined,
 		onArrange,
+		onAlign:
+			movable >= 2
+				? (alignment: Alignment) => alignSelectedLayers(alignment, layerBounds)
+				: undefined,
+		onDistribute:
+			movable >= 3
+				? (axis: DistributeAxis) => distributeSelectedLayers(axis, layerBounds)
+				: undefined,
 		onDuplicate,
 		onDelete,
 	};
