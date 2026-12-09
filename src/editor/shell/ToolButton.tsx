@@ -204,6 +204,7 @@ export function ToolButton({
 								style={[
 									styles.label,
 									compact && styles.compactLabel,
+									inRail && styles.railLabel,
 									small && styles.smallLabel,
 									highlighted && styles.labelSelected,
 									(open || marked) && styles.labelOpen,
@@ -245,6 +246,7 @@ export function ToolRow({
 	children: ReactNode;
 }) {
 	const [width, setWidth] = useState(0);
+	const [tilesWidth, setTilesWidth] = useState(0);
 	if (vertical) {
 		return (
 			<InRail.Provider value={true}>
@@ -258,23 +260,29 @@ export function ToolRow({
 		);
 	}
 	const count = Children.toArray(children).length;
-	const spacing = ROW_GAP * (count + 1);
+	const tiles = tilesWidth || count * TOOL_WIDTH;
 	const fit =
 		width > 0
-			? Math.min(1, Math.max(0, (width - count * TOOL_WIDTH) / spacing))
+			? Math.min(1, Math.max(0, (width - tiles) / (ROW_GAP * (count + 1))))
 			: 1;
+	const gap = ROW_GAP * fit;
 	return (
 		<ScrollView
 			horizontal
 			showsHorizontalScrollIndicator={false}
 			style={styles.rowScroll}
-			contentContainerStyle={[
-				styles.row,
-				{ gap: ROW_GAP * fit, paddingHorizontal: ROW_GAP * fit },
-			]}
+			contentContainerStyle={styles.rowContent}
 			onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
 		>
-			{children}
+			<View
+				style={[styles.row, { gap, paddingHorizontal: gap }]}
+				onLayout={(event) => {
+					const measured = event.nativeEvent.layout.width - gap * (count + 1);
+					if (Math.abs(measured - tiles) >= 1) setTilesWidth(measured);
+				}}
+			>
+				{children}
+			</View>
 		</ScrollView>
 	);
 }
@@ -290,9 +298,12 @@ const styles = StyleSheet.create({
 		paddingBottom: compactControls ? space.xs : space.sm,
 	},
 	// `flex` would hold the row to the panel's width, so it would never scroll.
-	row: {
+	rowContent: {
 		flexGrow: 1,
 		justifyContent: "center",
+	},
+	row: {
+		flexDirection: "row",
 		alignItems: "center",
 	},
 	container: {
@@ -376,6 +387,8 @@ const styles = StyleSheet.create({
 		letterSpacing: 0.1,
 		color: colors.textPrimary,
 		textAlign: "center",
+		// Room past the label for the highlight's rounded, tilted corners.
+		paddingHorizontal: 6,
 	},
 	// Keeps neighbouring labels apart when one fills its cell.
 	compactLabel: {
@@ -384,6 +397,9 @@ const styles = StyleSheet.create({
 	smallLabel: {
 		fontSize: 11,
 		lineHeight: 13,
+	},
+	railLabel: {
+		paddingHorizontal: 0,
 	},
 	labelSelected: {
 		color: colors.onHighlight,
