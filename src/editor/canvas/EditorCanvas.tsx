@@ -42,7 +42,11 @@ import {
 import { cutImageId, type ToolStroke } from "./input/canvasTool";
 import { useBrushRing, useCanvasCursor } from "./input/useCanvasCursor";
 import { useCanvasGestureArbitration } from "./input/useCanvasGestureArbitration";
-import { useCanvasTap, useTwoFingerTap } from "./input/useCanvasTap";
+import {
+	useCanvasTap,
+	useLoneFinger,
+	useTwoFingerTap,
+} from "./input/useCanvasTap";
 import { useDialDrag } from "./input/useDialDrag";
 import { useEditTextGesture } from "./input/useEditTextGesture";
 import { useKeepTextFocus } from "./input/useKeepTextFocus";
@@ -348,12 +352,14 @@ export function EditorCanvas({
 	const isRegions = input.type === "regions";
 	const isDial = input.type === "dial";
 
+	const loneFinger = useLoneFinger();
 	const gesture = useLayerTransformGesture({
 		live,
 		aspectLocked,
 		layers: sharedTargets,
 		viewport,
 		documentSize,
+		alone: loneFinger.alone,
 		onTap: handleTap,
 		onSelect: isMarquee ? undefined : onSelectLayer,
 		onCommit: handleCommit,
@@ -427,7 +433,9 @@ export function EditorCanvas({
 		},
 		[lookups, scale],
 	);
-	const idleGesture = useCanvasTap(handleIdleTap, isDial);
+	const idleGesture = useCanvasTap(handleIdleTap, loneFinger.alone, {
+		enabled: isDial,
+	});
 	const dialGesture = useDialDrag(
 		isDial ? input.drag : null,
 		idleGesture,
@@ -441,6 +449,7 @@ export function EditorCanvas({
 		document,
 		documentSize,
 		tapOnNothing,
+		alone: loneFinger.alone,
 		enabled: isRegions,
 	});
 
@@ -452,6 +461,7 @@ export function EditorCanvas({
 	// Keep the gesture list constant so RNGH v3 does not warn about changing
 	// memo dependency counts on web; inactive gestures stay disabled.
 	const canvasGesture = useSimultaneousGestures(
+		loneFinger.gesture,
 		gesture,
 		marqueeGesture,
 		paintGesture,

@@ -5,7 +5,6 @@ import {
 	usePinchGesture,
 	useRotationGesture,
 	useSimultaneousGestures,
-	useTapGesture,
 } from "react-native-gesture-handler";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -22,7 +21,7 @@ import {
 	type PointerTravel,
 	startTravel,
 } from "../input/pointerTravel";
-import { isMouseWithKeys } from "../input/useModifierKeys";
+import { useCanvasTap } from "../input/useCanvasTap";
 import {
 	type DocumentViewport,
 	viewPointToDocument,
@@ -65,6 +64,7 @@ export function useLayerTransformGesture({
 	layers,
 	viewport,
 	documentSize,
+	alone,
 	onTap,
 	onSelect,
 	onCommit,
@@ -81,6 +81,7 @@ export function useLayerTransformGesture({
 	layers: SharedValue<readonly LayerTarget[]>;
 	viewport: DocumentViewport;
 	documentSize: Size;
+	alone: SharedValue<boolean>;
 	onTap: (screenX: number, screenY: number, byMouse: boolean) => void;
 	// Without `onSelect`, a drag only moves the current selection.
 	onSelect?: (id: string) => void;
@@ -310,14 +311,9 @@ export function useLayerTransformGesture({
 		}
 	};
 
-	const tap = useTapGesture({
-		enabled: enabled && !dragOnly,
+	const tap = useCanvasTap(onTap, alone, {
 		maxDistance: 10,
-		onDeactivate: (event) => {
-			if (event.canceled) return;
-			const byMouse = isMouseWithKeys(event.pointerType);
-			scheduleOnRN(onTap, event.x, event.y, byMouse);
-		},
+		enabled: enabled && !dragOnly,
 	});
 
 	// Starts on activation (not touch-down) so a tap on an unselected layer stays
