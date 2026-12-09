@@ -16,13 +16,13 @@ const previewDirectory = (id: string) =>
 	new Directory(Paths.cache, "previews", id);
 
 // Native has one app instance; web holds a cross-tab lock.
-export async function claimProject(_id: string): Promise<boolean> {
+async function claimProject(_id: string): Promise<boolean> {
 	return true;
 }
 
-export async function releaseProject(_id: string) {}
+async function releaseProject(_id: string) {}
 
-export async function storeImage(
+async function storeImage(
 	id: string,
 	file: string,
 	uri: string,
@@ -34,7 +34,7 @@ export async function storeImage(
 	return image.uri;
 }
 
-export async function storePreview(
+async function storePreview(
 	id: string,
 	file: string,
 	uri: string,
@@ -46,7 +46,7 @@ export async function storePreview(
 	return preview.uri;
 }
 
-export async function copyImage(fromId: string, file: string, toId: string) {
+async function copyImage(fromId: string, file: string, toId: string) {
 	const directory = projectDirectory(toId);
 	directory.create({ intermediates: true, idempotent: true });
 	await new File(projectDirectory(fromId), file).copy(
@@ -65,7 +65,7 @@ export async function copyImage(fromId: string, file: string, toId: string) {
 	}
 }
 
-export async function imageUrl(id: string, file: string): Promise<string> {
+async function imageUrl(id: string, file: string): Promise<string> {
 	const image = new File(projectDirectory(id), file);
 	if (!image.exists) {
 		throw new Error(MISSING_IMAGE_MESSAGE);
@@ -73,18 +73,15 @@ export async function imageUrl(id: string, file: string): Promise<string> {
 	return image.uri;
 }
 
-export async function previewUrl(
-	id: string,
-	file: string,
-): Promise<string | null> {
+async function previewUrl(id: string, file: string): Promise<string | null> {
 	const preview = new File(previewDirectory(id), file);
 	return preview.exists ? preview.uri : null;
 }
 
-export function releaseImage(_url: string) {}
+function releaseImage(_url: string) {}
 
 // Includes orphan cache previews from older builds so close-time cleanup removes them.
-export async function listImages(id: string): Promise<string[]> {
+async function listImages(id: string): Promise<string[]> {
 	const names = (directory: Directory) =>
 		directory.exists
 			? directory
@@ -98,14 +95,14 @@ export async function listImages(id: string): Promise<string[]> {
 	return [...new Set([...images, ...names(previewDirectory(id))])];
 }
 
-export async function removeImage(id: string, file: string) {
+async function removeImage(id: string, file: string) {
 	for (const directory of [projectDirectory(id), previewDirectory(id)]) {
 		const image = new File(directory, file);
 		if (image.exists) image.delete();
 	}
 }
 
-export async function readProjectFile(id: string): Promise<string | null> {
+async function readProjectFile(id: string): Promise<string | null> {
 	const directory = projectDirectory(id);
 	// A draft outlives the saved file only if saving stopped between the two.
 	for (const name of [PROJECT, PROJECT_DRAFT]) {
@@ -116,7 +113,7 @@ export async function readProjectFile(id: string): Promise<string | null> {
 }
 
 // Write to a draft first so an interrupted save can't leave a half-written file.
-export async function writeProjectFile(id: string, json: string) {
+async function writeProjectFile(id: string, json: string) {
 	const directory = projectDirectory(id);
 	directory.create({ intermediates: true, idempotent: true });
 	const draft = new File(directory, PROJECT_DRAFT);
@@ -125,13 +122,13 @@ export async function writeProjectFile(id: string, json: string) {
 	draft.moveSync(new File(directory, PROJECT), { overwrite: true });
 }
 
-export async function removeProject(id: string) {
+async function removeProject(id: string) {
 	for (const directory of [projectDirectory(id), previewDirectory(id)]) {
 		if (directory.exists) directory.delete();
 	}
 }
 
-export async function removeInactiveProject(
+async function removeInactiveProject(
 	id: string,
 	shouldRemove: (json: string | null) => boolean,
 ) {
@@ -139,7 +136,7 @@ export async function removeInactiveProject(
 }
 
 // Includes preview-only folders left by older builds so listProjects cleans them up.
-export async function listProjectIds(): Promise<string[]> {
+async function listProjectIds(): Promise<string[]> {
 	const names = (directory: Directory) =>
 		directory.exists
 			? directory

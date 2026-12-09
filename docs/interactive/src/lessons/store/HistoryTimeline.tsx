@@ -65,7 +65,6 @@ export function HistoryTimeline({ state }: { state: EditorSlice }) {
 					{hidden > 0 && <li className="snapshot more">+{hidden} older</li>}
 					{past.slice(hidden).map((snapshot, index) => (
 						<Thumbnail
-							// biome-ignore lint/suspicious/noArrayIndexKey: positions in the list are what it shows.
 							key={hidden + index}
 							snapshot={snapshot}
 							label={`past[${hidden + index}]`}
@@ -93,7 +92,6 @@ export function HistoryTimeline({ state }: { state: EditorSlice }) {
 				<ol>
 					{future.slice(0, SHOWN).map((snapshot, index) => (
 						<Thumbnail
-							// biome-ignore lint/suspicious/noArrayIndexKey: positions in the list are what it shows.
 							key={index}
 							snapshot={snapshot}
 							label={`future[${index}]`}

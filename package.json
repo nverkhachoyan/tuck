@@ -12,6 +12,7 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check .",
+    "knip": "knip --no-config-hints",
     "typecheck": "node_modules/typescript7/bin/tsc --noEmit && pnpm -r --filter '!.' --if-present typecheck",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"src/**/*.test.ts\" \"modules/**/*.test.ts\" && pnpm -r --filter '!.' --if-present test",
     "postinstall": "node scripts/copy-web-assets.mjs",
@@ -65,6 +66,7 @@
     "@types/node": "^24.13.6",
     "@types/react": "~19.3.0",
     "@types/react-dom": "~19.3.0",
+    "knip": "^6.53.0",
     "typescript": "~6.0.3",
     "typescript7": "npm:typescript@7.0.2"
   }

@@ -129,7 +129,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 
 ## Code Checks
 
-- After code changes, run `pnpm check` (formatting and lint; `pnpm format` fixes), `pnpm typecheck` (covers the root and workspace packages), and `pnpm test` when touching the editor's document or layer files, store slices, or other pure modules (covers `modules/` and workspace packages too). Run `pnpm build:web` after changing `.web` files, the entry files, or imports TypeScript doesn't check (assets, untyped imports): Metro catches an import that won't resolve. CI runs all four.
+- After code changes, run `pnpm check` (formatting and lint; `pnpm format` fixes), `pnpm knip` (dead code and dependencies), `pnpm typecheck` (covers the root and workspace packages), and `pnpm test` when touching the editor's document or layer files, store slices, or other pure modules (covers `modules/` and workspace packages too). Run `pnpm build:web` after changing `.web` files, the entry files, or imports TypeScript doesn't check (assets, untyped imports): Metro catches an import that won't resolve. CI runs all five.
 
 ## Dev Servers and Ports
 
