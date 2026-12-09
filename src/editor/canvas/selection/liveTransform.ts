@@ -30,6 +30,7 @@ export type LiveTransform = {
 	groupMembers: SharedValue<readonly GroupMember[]>;
 	groupStartX: SharedValue<number>;
 	groupStartY: SharedValue<number>;
+	groupStartRotation: SharedValue<number>;
 	x: SharedValue<number>;
 	y: SharedValue<number>;
 	scaleX: SharedValue<number>;
@@ -51,6 +52,7 @@ export function useLiveTransform(): LiveTransform {
 	const groupMembers = useSharedValue<readonly GroupMember[]>(NO_MEMBERS);
 	const groupStartX = useSharedValue(0);
 	const groupStartY = useSharedValue(0);
+	const groupStartRotation = useSharedValue(0);
 	const x = useSharedValue(0);
 	const y = useSharedValue(0);
 	const scaleX = useSharedValue(1);
@@ -69,6 +71,7 @@ export function useLiveTransform(): LiveTransform {
 			groupMembers,
 			groupStartX,
 			groupStartY,
+			groupStartRotation,
 			x,
 			y,
 			scaleX,
@@ -87,6 +90,7 @@ export function useLiveTransform(): LiveTransform {
 			groupMembers,
 			groupStartX,
 			groupStartY,
+			groupStartRotation,
 			x,
 			y,
 			scaleX,
@@ -141,6 +145,7 @@ function applySync(
 			if (id === SELECTION_GROUP_ID) {
 				live.groupStartX.value = layer.transform.x;
 				live.groupStartY.value = layer.transform.y;
+				live.groupStartRotation.value = layer.transform.rotation;
 				live.groupIds.value = groupIds;
 				live.groupMembers.value = groupMembers;
 			} else {
@@ -205,7 +210,7 @@ export function liveGroupChange(live: LiveTransform): GroupTransformChange {
 		dx: live.x.value - startX,
 		dy: live.y.value - startY,
 		scale: live.scaleX.value,
-		rotation: live.rotation.value,
+		rotation: live.rotation.value - live.groupStartRotation.value,
 	};
 }
 
