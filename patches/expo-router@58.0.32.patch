@@ -1,0 +1,50 @@
+diff --git a/build/useScreens.js b/build/useScreens.js
+index fa72675c91054c5f046b9c1aca36f49aab31b859..b75ae340491a25d066d62bc09150db43d7423fe2 100644
+--- a/build/useScreens.js
++++ b/build/useScreens.js
+@@ -251,9 +251,10 @@ function getQualifiedRouteComponent(value) {
+     }
+     let ScreenComponent;
+     let LayoutSuspenseFallback;
++    let load;
+     // TODO: This ensures sync doesn't use React.lazy, but it's not ideal.
+     if (process.env.EXPO_ROUTER_IMPORT_MODE === 'lazy') {
+-        ScreenComponent = /*#__PURE__*/ _react().default.lazy(()=>{
++        load = ()=>{
+             const res = value.loadRoute();
+             // NOTE(@kitten): React.lazy supports promise likes, which we can use to ensure that
+             // the route is synchronously available, if the `loadRoute` method returns a loaded route
+@@ -268,7 +269,8 @@ function getQualifiedRouteComponent(value) {
+             } else {
+                 return res.then(fromImport.bind(null, value));
+             }
+-        });
++        };
++        ScreenComponent = /*#__PURE__*/ _react().default.lazy(load);
+         if (__DEV__) {
+             ScreenComponent.displayName = `AsyncRoute(${value.route})`;
+         }
+@@ -284,6 +286,14 @@ function getQualifiedRouteComponent(value) {
+             ...props
+         });
+     };
++    // React.lazy keeps a failed import for good, so the next render after an error imports afresh.
++    function RouteErrorBoundary(props) {
++        const ScreenErrorBoundary = (0, _react().use)(_Route.ScreenErrorBoundaryContext);
++        (0, _react().useEffect)(()=>{
++            if (load) ScreenComponent = _react().default.lazy(load);
++        }, []);
++        return /*#__PURE__*/ (0, _jsxruntime().jsx)(ScreenErrorBoundary, props);
++    }
+     function BaseRoute({ // Remove these React Navigation props to
+     // enforce usage of expo-router hooks (where the query params are correct).
+     route, navigation, // Pass all other props to the component
+@@ -343,7 +353,7 @@ function getQualifiedRouteComponent(value) {
+             segment: value.route
+         });
+         const screenContent = ScreenErrorBoundary && isRouteType ? /*#__PURE__*/ (0, _jsxruntime().jsx)(_Try.Try, {
+-            catch: ScreenErrorBoundary,
++            catch: RouteErrorBoundary,
+             children: screenComponent
+         }) : screenComponent;
+         return /*#__PURE__*/ (0, _jsxruntime().jsx)(_Route.Route, {
