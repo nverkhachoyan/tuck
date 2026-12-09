@@ -22,6 +22,7 @@ import {
 	type PointerTravel,
 	startTravel,
 } from "../input/pointerTravel";
+import { isMouseWithKeys } from "../input/useModifierKeys";
 import {
 	type DocumentViewport,
 	viewPointToDocument,
@@ -80,7 +81,7 @@ export function useLayerTransformGesture({
 	layers: SharedValue<readonly LayerTarget[]>;
 	viewport: DocumentViewport;
 	documentSize: Size;
-	onTap: (screenX: number, screenY: number) => void;
+	onTap: (screenX: number, screenY: number, byMouse: boolean) => void;
 	// Without `onSelect`, a drag only moves the current selection.
 	onSelect?: (id: string) => void;
 	onCommit: (id: string, transform: Transform) => void;
@@ -313,7 +314,9 @@ export function useLayerTransformGesture({
 		enabled: enabled && !dragOnly,
 		maxDistance: 10,
 		onDeactivate: (event) => {
-			if (!event.canceled) scheduleOnRN(onTap, event.x, event.y);
+			if (event.canceled) return;
+			const byMouse = isMouseWithKeys(event.pointerType);
+			scheduleOnRN(onTap, event.x, event.y, byMouse);
 		},
 	});
 

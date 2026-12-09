@@ -368,7 +368,8 @@ export function EditorCanvas({
 	const { marqueeGesture, marqueeBox } = useMarqueeGesture({
 		viewport,
 		layers: sharedTargets,
-		replaces: altHeld,
+		altHeld,
+		shiftHeld: aspectLocked,
 		standsAside: selectionDrag?.onSelection ?? boxStandsAside,
 		onFinish: handleMarquee,
 		enabled: isMarquee || drawsBox !== null,

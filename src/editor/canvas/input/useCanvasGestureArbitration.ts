@@ -190,22 +190,18 @@ export function useCanvasGestureArbitration({
 	}, [altHeld, dragsSelection, isMarquee, live, sharedTargets, viewport]);
 
 	const handleTap = useCallback(
-		(screenX: number, screenY: number) => {
+		(screenX: number, screenY: number, byMouse: boolean) => {
 			// A click on a handle that did not become a drag keeps the selection.
 			if (scale === 0 || lookups.handleAt(screenX, screenY)) return;
 			const id = lookups.layerAt(screenX, screenY);
-			if (isMarquee) {
-				tapOnNothing(id === null ? { x: screenX, y: screenY } : null);
-				if (id !== null) onToggleSelectLayer?.(id);
-				else onSelectLayer?.(null);
-				return;
-			}
 			if (aspectLocked.value && onToggleSelectLayer) {
 				if (id !== null) onToggleSelectLayer(id);
 				return;
 			}
 			tapOnNothing(id === null ? { x: screenX, y: screenY } : null);
-			if (id !== null && id === selectedLayerId) {
+			if (id !== null && isMarquee && !byMouse) {
+				onToggleSelectLayer?.(id);
+			} else if (id !== null && !isMarquee && id === selectedLayerId) {
 				onTapSelectedLayer?.(lookups.toDocument(screenX, screenY));
 			} else {
 				onSelectLayer?.(id);
@@ -224,7 +220,6 @@ export function useCanvasGestureArbitration({
 		],
 	);
 
-	// Touch screens have no Shift key, so marquee adds by default; Alt+drag replaces.
 	const handleMarquee = useCallback(
 		(caught: readonly string[], replace: boolean) => {
 			if (replace) onSelectLayers?.(caught);
