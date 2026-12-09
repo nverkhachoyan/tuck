@@ -35,7 +35,6 @@ const SETTLE = { duration: 160 };
 
 export type LayerRowActions = {
 	onPress: (ids: readonly string[], event: GestureResponderEvent) => void;
-	onMove: (id: string, toIndex: number) => void;
 	onSetHidden: (id: string, hidden: boolean) => void;
 	onSetLocked: (id: string, locked: boolean) => void;
 	onDelete: (id: string) => void;
@@ -62,6 +61,7 @@ export function LayerRow({
 	scrollGesture: NativeGesture | null;
 	selected: boolean;
 	compact: boolean;
+	onMove: (id: string, toIndex: number) => void;
 } & LayerRowActions) {
 	const { id, hidden, locked } = layer;
 	const label = layerLabel(layer);
@@ -178,7 +178,6 @@ export function LayerRow({
 	);
 }
 
-// Used in the grouped list where rows stay in normal flow and cannot reorder.
 export function StaticLayerRow({
 	layer,
 	selected,
@@ -189,7 +188,7 @@ export function StaticLayerRow({
 	layer: Layer;
 	selected: boolean;
 	compact: boolean;
-} & Omit<LayerRowActions, "onMove">) {
+} & LayerRowActions) {
 	const { id, hidden, locked } = layer;
 	const label = layerLabel(layer);
 	return (
@@ -223,6 +222,7 @@ export function StaticRow({
 		<View
 			style={[
 				styles.row,
+				styles.staticRow,
 				selected
 					? [styles.rowSelected, styles.rowSelectedFill]
 					: hovered && styles.rowHovered,
@@ -273,7 +273,7 @@ export function RowBody({
 	onPress: (event: GestureResponderEvent) => void;
 	onMove?: (event: AccessibilityActionEvent) => void;
 	children: ReactNode;
-} & Omit<LayerRowActions, "onPress" | "onMove">) {
+} & Omit<LayerRowActions, "onPress">) {
 	return (
 		<>
 			<Pressable
@@ -328,6 +328,9 @@ const styles = StyleSheet.create({
 		borderRadius: radii.medium,
 		borderWidth: 1,
 		borderColor: "transparent",
+	},
+	staticRow: {
+		paddingRight: 12,
 	},
 	stackedRow: {
 		position: "absolute",

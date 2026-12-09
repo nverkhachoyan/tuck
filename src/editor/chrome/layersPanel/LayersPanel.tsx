@@ -42,6 +42,7 @@ type LayerListProps = Omit<LayerRowActions, "onPress"> & {
 	background: string | null;
 	selectedLayerIds: readonly string[];
 	onSelect: (ids: readonly string[]) => void;
+	onMove: (id: string, toIndex: number) => void;
 	onSetBackground: (background: string | null) => void;
 	onSetGroupHidden: (id: string, hidden: boolean) => void;
 	onSetGroupLocked: (id: string, locked: boolean) => void;
@@ -172,7 +173,7 @@ function LayerList({
 			onSelect(ids);
 		}
 	};
-	const rowActions = { onPress, onMove, onSetHidden, onSetLocked, onDelete };
+	const rowActions = { onPress, onSetHidden, onSetLocked, onDelete };
 	const contentContainerStyle = [styles.column, styles.content];
 	const footer = <BackgroundRow value={background} onPick={onSetBackground} />;
 	return props.groups.length > 0 ? (
@@ -188,6 +189,7 @@ function LayerList({
 			selectedLayerIds={props.selectedLayerIds}
 			compact={props.compact}
 			rowActions={rowActions}
+			onMove={onMove}
 			contentContainerStyle={contentContainerStyle}
 			footer={footer}
 		/>

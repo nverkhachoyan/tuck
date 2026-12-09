@@ -21,7 +21,7 @@ export function GroupRow({
 	expanded: boolean;
 	compact: boolean;
 	onToggle: () => void;
-} & Omit<LayerRowActions, "onMove">) {
+} & LayerRowActions) {
 	const selectableIds = layers
 		.filter((layer) => !layer.hidden && !layer.locked)
 		.map((layer) => layer.id);

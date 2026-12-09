@@ -26,6 +26,7 @@ export function FlatLayerList({
 	selectedLayerIds,
 	compact,
 	rowActions,
+	onMove,
 	contentContainerStyle,
 	footer,
 }: {
@@ -33,6 +34,7 @@ export function FlatLayerList({
 	selectedLayerIds: readonly string[];
 	compact: boolean;
 	rowActions: LayerRowActions;
+	onMove: (id: string, toIndex: number) => void;
 	contentContainerStyle: StyleProp<ViewStyle>;
 	footer: ReactNode;
 }) {
@@ -76,6 +78,7 @@ export function FlatLayerList({
 						scrollGesture={scrollGesture}
 						selected={selectedIds.has(layer.id)}
 						compact={compact}
+						onMove={onMove}
 						{...rowActions}
 					/>
 				))}
