@@ -9,7 +9,6 @@ import {
 } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
 import type { InputRules } from "../input/canvasInput";
-import type { ResizeMode } from "./handleGeometry";
 import { layerBounds } from "./layerBounds";
 import { resizeMode } from "./layerTargets";
 import {
@@ -18,17 +17,16 @@ import {
 	SELECTION_GROUP_ID,
 	syncLiveTransform,
 } from "./liveTransform";
+import type { GroupMember } from "./transformGestureMath";
 
 const NO_LAYERS: readonly Layer[] = [];
 const NO_IDS: readonly string[] = [];
-const NO_TRANSFORMS: readonly Transform[] = [];
-const NO_RESIZE_MODES: readonly ResizeMode[] = [];
+const NO_MEMBERS: readonly GroupMember[] = [];
 const NO_FRAME = {
 	id: null,
 	state: undefined,
 	groupIds: NO_IDS,
-	groupTransforms: NO_TRANSFORMS,
-	groupResizeModes: NO_RESIZE_MODES,
+	groupMembers: NO_MEMBERS,
 };
 
 export function useSelectionFrame({
@@ -71,8 +69,7 @@ export function useSelectionFrame({
 		id: string | null;
 		state: LiveLayerState | undefined;
 		groupIds: readonly string[];
-		groupTransforms: readonly Transform[];
-		groupResizeModes: readonly ResizeMode[];
+		groupMembers: readonly GroupMember[];
 	} => {
 		if (movableLayers.length === 0) {
 			return NO_FRAME;
@@ -87,8 +84,7 @@ export function useSelectionFrame({
 					resizeMode: resizeMode(only),
 				},
 				groupIds: NO_IDS,
-				groupTransforms: NO_TRANSFORMS,
-				groupResizeModes: NO_RESIZE_MODES,
+				groupMembers: NO_MEMBERS,
 			};
 		}
 		const turn = groupTurn.current;
@@ -98,20 +94,18 @@ export function useSelectionFrame({
 			movableLayers.every(
 				(layer) => turn.members.get(layer.id) === layer.transform.rotation,
 			);
-		const bounds = groupBounds(
-			movableLayers.map((layer) => ({
-				transform: layer.transform,
-				box: layerBounds(layer),
-			})),
-			turned ? turn.rotation : 0,
-		);
+		const groupMembers = movableLayers.map((layer) => ({
+			transform: layer.transform,
+			box: layerBounds(layer),
+			resizeMode: resizeMode(layer),
+		}));
+		const bounds = groupBounds(groupMembers, turned ? turn.rotation : 0);
 		return bounds
 			? {
 					id: SELECTION_GROUP_ID,
 					state: { ...bounds, resizeMode: "none" },
 					groupIds: movableLayers.map((layer) => layer.id),
-					groupTransforms: movableLayers.map((layer) => layer.transform),
-					groupResizeModes: movableLayers.map(resizeMode),
+					groupMembers,
 				}
 			: NO_FRAME;
 	}, [movableLayers]);
@@ -122,8 +116,7 @@ export function useSelectionFrame({
 			selectionFrame.id,
 			selectionFrame.state,
 			selectionFrame.groupIds,
-			selectionFrame.groupTransforms,
-			selectionFrame.groupResizeModes,
+			selectionFrame.groupMembers,
 		);
 	}, [live, selectionFrame]);
 

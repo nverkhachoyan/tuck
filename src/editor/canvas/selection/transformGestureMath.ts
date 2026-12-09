@@ -1,9 +1,12 @@
 import {
 	type Box,
 	boundingBox,
+	type GroupTransformChange,
+	groupBounds,
 	type Point,
 	type Transform,
 	toLayerSpace,
+	transformAbout,
 } from "../../document/geometry.ts";
 import {
 	handleSides,
@@ -173,4 +176,43 @@ export function computeLineEndDrag(
 		rotation: line.rotation,
 		snappedRotation: line.snapped ? line.rotation : null,
 	};
+}
+
+export type GroupMember = {
+	transform: Transform;
+	box: Box;
+	resizeMode: ResizeMode;
+};
+
+// Matches `transformLayerAbout`: a member that resizes its box takes the scale there.
+export function groupMemberPose(
+	{ transform, box, resizeMode }: GroupMember,
+	change: GroupTransformChange,
+): { transform: Transform; box: Box } {
+	"worklet";
+	const moved = transformAbout(transform, change);
+	if (resizeMode !== "box" && resizeMode !== "endpoints") {
+		return { transform: moved, box };
+	}
+	const { scale } = change;
+	return {
+		transform: { ...moved, scaleX: transform.scaleX, scaleY: transform.scaleY },
+		box: {
+			halfWidth: box.halfWidth * scale,
+			halfHeight:
+				resizeMode === "endpoints" ? box.halfHeight : box.halfHeight * scale,
+		},
+	};
+}
+
+export function liveGroupFrame(
+	members: readonly GroupMember[],
+	change: GroupTransformChange,
+	rotation: number,
+): { transform: Transform; box: Box } | null {
+	"worklet";
+	return groupBounds(
+		members.map((member) => groupMemberPose(member, change)),
+		rotation,
+	);
 }
