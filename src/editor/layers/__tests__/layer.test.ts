@@ -12,11 +12,13 @@ import {
 	duplicateLayer,
 	reorderLayer,
 	resizeLayerBox,
+	sharedStyle,
 	transformLayerAbout,
 } from "../layer.ts";
 import {
 	createRedactionBox,
 	type RedactionBox,
+	type RedactionEffect,
 } from "../redaction/redaction.ts";
 import { createShapeLayer, type ShapeLayer } from "../shape/shape.ts";
 import { createTextLayer } from "../text/text.ts";
@@ -255,5 +257,55 @@ describe("reorderLayer", () => {
 		const before = [...layers];
 		reorderLayer(layers, "a", 3);
 		assert.deepEqual(layers, before);
+	});
+});
+
+describe("sharedStyle", () => {
+	const mark = (color: string) =>
+		createDrawingLayer({
+			type: "pen",
+			color,
+			width: 10,
+			points: [0, 0, 50, 50],
+		});
+	const box = (effect: RedactionEffect) =>
+		createRedactionBox({ x: 0, y: 0, width: 10, height: 10 }, effect);
+	const blur: RedactionEffect = { type: "blur", radius: 20 };
+
+	test("gives the color and effect every unlocked layer shares", () => {
+		const text = { ...createTextLayer(landscape(), "hi"), color: "#FF3B30" };
+		assert.deepEqual(
+			sharedStyle([mark("#FF3B30"), rectangle(), text, box(blur), box(blur)]),
+			{ color: "#FF3B30", effect: blur },
+		);
+	});
+
+	test("is null where they differ, ignoring locked layers", () => {
+		const locked = { ...mark("#000000"), locked: true };
+		assert.deepEqual(
+			sharedStyle([
+				mark("#FF3B30"),
+				mark("#34C759"),
+				locked,
+				box(blur),
+				box({ type: "solid", color: "#000000" }),
+			]),
+			{ color: null, effect: null },
+		);
+		assert.deepEqual(sharedStyle([mark("#FF3B30"), locked]), {
+			color: "#FF3B30",
+			effect: undefined,
+		});
+	});
+
+	test("is undefined where no layer has one", () => {
+		assert.deepEqual(sharedStyle([box(blur)]), {
+			color: undefined,
+			effect: blur,
+		});
+		assert.deepEqual(sharedStyle([rectangle()]), {
+			color: "#FF3B30",
+			effect: undefined,
+		});
 	});
 });

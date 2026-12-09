@@ -39,8 +39,8 @@ export function redactLookItems<T extends RedactLook>({
 	onEyedropper,
 }: RedactLookProps<T>): ReactNode[] {
 	const { effect } = settings;
-	const selected = EFFECTS.findIndex((choice) => choice.effect === effect);
-	const current = EFFECTS[selected] ?? EFFECTS[0];
+	const current =
+		EFFECTS.find((choice) => choice.effect === effect) ?? EFFECTS[0];
 	return [
 		<BarChip
 			key="effect"
@@ -49,32 +49,11 @@ export function redactLookItems<T extends RedactLook>({
 			text={current.title}
 		>
 			{(close) => (
-				<View style={styles.effectChoices}>
-					<OptionSegments
-						label="Effect"
-						options={EFFECTS.map(({ title, icon }) => ({ title, icon }))}
-						selected={selected}
-						onSelect={(index) => {
-							const next = EFFECTS[index]?.effect;
-							if (next && next !== effect) {
-								onChange({ ...settings, effect: next });
-							}
-							// Blur and pixelate show their strengths here next.
-							if (next === "solid") close();
-						}}
-					/>
-					{effect !== "solid" && (
-						<StrengthChoices
-							nowrap
-							effect={effect}
-							strength={settings.strength}
-							onPick={(strength) => {
-								onChange({ ...settings, strength });
-								close();
-							}}
-						/>
-					)}
-				</View>
+				<EffectChoices
+					look={settings}
+					onChange={(change) => onChange({ ...settings, ...change })}
+					close={close}
+				/>
 			)}
 		</BarChip>,
 		...(effect === "solid"
@@ -99,6 +78,45 @@ export function redactLookItems<T extends RedactLook>({
 					/>,
 				]),
 	];
+}
+
+// A popover's effects, with the strengths of blur or pixelate under them. A null
+// `look` is a mix of effects, with none chosen.
+export function EffectChoices({
+	look,
+	onChange,
+	close,
+}: {
+	look: RedactLook | null;
+	onChange: (change: Partial<RedactLook>) => void;
+	close: () => void;
+}) {
+	return (
+		<View style={styles.effectChoices}>
+			<OptionSegments
+				label="Effect"
+				options={EFFECTS.map(({ title, icon }) => ({ title, icon }))}
+				selected={EFFECTS.findIndex(({ effect }) => effect === look?.effect)}
+				onSelect={(index) => {
+					const next = EFFECTS[index]?.effect;
+					if (next && next !== look?.effect) onChange({ effect: next });
+					// Blur and pixelate show their strengths here next.
+					if (next === "solid") close();
+				}}
+			/>
+			{look && look.effect !== "solid" && (
+				<StrengthChoices
+					nowrap
+					effect={look.effect}
+					strength={look.strength}
+					onPick={(strength) => {
+						onChange({ strength });
+						close();
+					}}
+				/>
+			)}
+		</View>
+	);
 }
 
 export function RedactLookOptions<T extends RedactLook>({

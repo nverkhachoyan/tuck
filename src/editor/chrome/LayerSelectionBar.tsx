@@ -1,7 +1,7 @@
 import { layerBounds } from "../canvas/selection/layerBounds";
 import type { EditorDocument } from "../document/document";
 import { drawingPieces } from "../layers/drawing/drawingEdits";
-import type { Layer } from "../layers/layer";
+import { type Layer, sharedStyle } from "../layers/layer";
 import {
 	type Alignment,
 	type ArrangeMove,
@@ -9,7 +9,14 @@ import {
 	type DistributeAxis,
 	groupOfLayers,
 } from "../layers/layerEdits";
+import {
+	type RedactLook,
+	redactionEffect,
+	withEffect,
+} from "../shell/redactLook";
+import { useRedactLook } from "../shell/useRedactLook";
 import { useStore } from "../store";
+import { useColorTarget } from "../tools/editorContext";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";
 
 // Locked layers keep their places, so the others move around them.
@@ -55,7 +62,17 @@ export function LayerSelectionBar({
 		distributeSelectedLayers,
 		groupSelectedLayers,
 		ungroupSelection,
+		restyleSelectedLayers,
 	} = useStore((state) => state.actions);
+	const width = useStore((state) => state.document?.width ?? 1);
+	const height = useStore((state) => state.document?.height ?? 1);
+	const size = { width, height };
+	const style = sharedStyle(layers);
+	const { look } = useRedactLook();
+	const shownLook = style.effect ? withEffect(look, style.effect, size) : null;
+	const colorTarget = useColorTarget((color) =>
+		restyleSelectedLayers({ color }),
+	);
 	const grouped = useStore(
 		(state) =>
 			state.document !== null &&
@@ -74,6 +91,27 @@ export function LayerSelectionBar({
 		!single.locked &&
 		drawingPieces(single).length > 1;
 	const actions = {
+		color:
+			style.color === undefined
+				? undefined
+				: {
+						...colorTarget,
+						value: style.color,
+						onPick: (color: string) => restyleSelectedLayers({ color }),
+					},
+		effect:
+			style.effect === undefined
+				? undefined
+				: {
+						value: shownLook,
+						onPick: (change: Partial<RedactLook>) =>
+							restyleSelectedLayers({
+								effect: redactionEffect(
+									{ ...(shownLook ?? look), ...change },
+									size,
+								),
+							}),
+					},
 		canMoveForward,
 		canMoveBackward,
 		onEdit: single ? onEdit : undefined,
