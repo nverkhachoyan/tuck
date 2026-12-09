@@ -264,13 +264,17 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: space.xs,
 	},
+	// The title gives way long before the options do.
 	name: {
 		...typography.bodyStrong,
-		flexShrink: 0,
+		flexShrink: 1000,
+		minWidth: 0,
 		color: colors.textPrimary,
 	},
 	scroll: {
-		flex: 1,
+		flexGrow: 1,
+		flexShrink: 1,
+		flexBasis: "auto",
 	},
 	scrollContent: {
 		flexDirection: "row",

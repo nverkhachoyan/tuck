@@ -9,6 +9,7 @@ import {
 import { compactControls } from "../density";
 import { interaction } from "../interaction";
 import { Popover } from "../overlays/Popover";
+import { useTooltip } from "../overlays/Tooltip";
 import { colors, radii, typography, webTransition } from "../theme";
 import { CheckerFill } from "./CheckerFill";
 
@@ -33,13 +34,16 @@ export function SwatchChip({
 	restoreFocus?: () => void;
 	children: (close: () => void) => ReactNode;
 }) {
-	const anchor = useRef<ViewInstance>(null);
+	const ownRef = useRef<ViewInstance>(null);
 	const [open, setOpen] = useState(false);
 	const close = () => setOpen(false);
+	const { anchor, tooltip } = useTooltip(label);
+	const ref = anchor.ref ?? ownRef;
 	return (
 		<>
 			<Pressable
-				ref={anchor}
+				{...anchor}
+				ref={ref}
 				accessibilityRole="button"
 				accessibilityLabel={label}
 				accessibilityState={{ expanded: open }}
@@ -77,8 +81,9 @@ export function SwatchChip({
 						))}
 				</View>
 			</Pressable>
+			{tooltip}
 			<Popover
-				anchor={anchor}
+				anchor={ref}
 				open={open}
 				onClose={close}
 				label={label}

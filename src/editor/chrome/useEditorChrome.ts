@@ -94,6 +94,7 @@ export function useEditorChrome({
 					? "Escape"
 					: doneKey,
 			doneVariant: chrome.actions.doneVariant,
+			doneIcon: isDeselect ? "close-outline" : undefined,
 			onDelete: deleteDrawn,
 			deleteLabel:
 				deleteDrawn && selectedLayer

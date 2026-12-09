@@ -34,10 +34,11 @@ export function useArrangeSelected(
 }
 
 // `inBar` gives the wide header's group instead of the bar that floats by the
-// selection.
+// selection. A tool's options already restyle a `toolStyled` layer: no Style.
 export function LayerSelectionBar({
 	layers,
 	inBar = false,
+	toolStyled = false,
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
@@ -48,6 +49,7 @@ export function LayerSelectionBar({
 }: {
 	layers: readonly Layer[];
 	inBar?: boolean;
+	toolStyled?: boolean;
 	canMoveForward: boolean;
 	canMoveBackward: boolean;
 	onEdit?: () => void;
@@ -92,7 +94,7 @@ export function LayerSelectionBar({
 		drawingPieces(single).length > 1;
 	const actions = {
 		color:
-			style.color === undefined
+			toolStyled || style.color === undefined
 				? undefined
 				: {
 						...colorTarget,
@@ -100,7 +102,7 @@ export function LayerSelectionBar({
 						onPick: (color: string) => restyleSelectedLayers({ color }),
 					},
 		effect:
-			style.effect === undefined
+			toolStyled || style.effect === undefined
 				? undefined
 				: {
 						value: shownLook,

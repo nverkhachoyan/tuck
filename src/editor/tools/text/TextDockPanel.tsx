@@ -5,6 +5,7 @@ import { Chip } from "@/ui/controls/Chip";
 import { FadeRow, MeasuredItem } from "@/ui/controls/FadeRow";
 import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
+import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, typography, webTransition } from "@/ui/theme";
 import {
 	type TextAlign,
@@ -17,7 +18,12 @@ import { TEXT_FONTS } from "../../render/fonts";
 import { ColorSwatches, customSwatch } from "../../shell/ColorSwatches";
 import { useEditorContext } from "../editorContext";
 import { InlineTextColorPicker } from "./InlineTextColorPicker";
-import { NEXT_ALIGN, type TextColorKey } from "./textSettings";
+import {
+	ALIGN_ICONS,
+	alignLabel,
+	NEXT_ALIGN,
+	type TextColorKey,
+} from "./textSettings";
 import type { TextController } from "./useTextTool";
 
 // Controls are boxes this big, not smaller views with `hitSlop`, which can't
@@ -43,17 +49,6 @@ const TABS: { tab: Tab; label: string }[] = [
 	{ tab: "outline", label: "Outline" },
 	{ tab: "background", label: "Box" },
 ];
-
-type AlignIcon =
-	| "format-align-left"
-	| "format-align-center"
-	| "format-align-right";
-
-const ALIGN_ICONS: Record<TextAlign, AlignIcon> = {
-	left: "format-align-left",
-	center: "format-align-center",
-	right: "format-align-right",
-};
 
 export function TextDock({ controller: text }: { controller: TextController }) {
 	const { styledText, picker } = text;
@@ -116,27 +111,10 @@ function TextStylePanel({
 						/>
 					))}
 				</View>
-				<Pressable
-					accessibilityRole="button"
-					accessibilityLabel={`Align: ${layer.align}. Tap to cycle.`}
-					hitSlop={6}
+				<AlignButton
+					align={layer.align}
 					onPress={() => onChange({ align: NEXT_ALIGN[layer.align] })}
-					style={(state) => {
-						const { pressed, hovered } = interaction(state);
-						return [
-							styles.alignCycleButton,
-							webTransition,
-							hovered && styles.tabHovered,
-							pressed && styles.tabPressed,
-						];
-					}}
-				>
-					<MaterialCommunityIcons
-						name={ALIGN_ICONS[layer.align]}
-						size={20}
-						color={colors.textPrimary}
-					/>
-				</Pressable>
+				/>
 			</View>
 
 			<View style={styles.content}>
@@ -221,6 +199,43 @@ function SwatchRow({ children }: { children: ReactNode }) {
 		<FadeRow style={styles.bleed} contentStyle={styles.swatches}>
 			{children}
 		</FadeRow>
+	);
+}
+
+function AlignButton({
+	align,
+	onPress,
+}: {
+	align: TextAlign;
+	onPress: () => void;
+}) {
+	const { anchor, tooltip } = useTooltip(alignLabel(align));
+	return (
+		<>
+			<Pressable
+				{...anchor}
+				accessibilityRole="button"
+				accessibilityLabel={alignLabel(align)}
+				hitSlop={6}
+				onPress={onPress}
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.alignCycleButton,
+						webTransition,
+						hovered && styles.tabHovered,
+						pressed && styles.tabPressed,
+					];
+				}}
+			>
+				<MaterialCommunityIcons
+					name={ALIGN_ICONS[align]}
+					size={20}
+					color={colors.textPrimary}
+				/>
+			</Pressable>
+			{tooltip}
+		</>
 	);
 }
 

@@ -315,7 +315,6 @@ export function SelectionBar({
 	);
 }
 
-// Only the single-layer actions show text, so the group fits at 1024 points.
 // Arrange's popover stays open so a layer can step several places.
 export function SelectionBarItems({
 	color,
@@ -337,18 +336,29 @@ export function SelectionBarItems({
 	return (
 		<BarGroup>
 			{onEdit && (
-				<HeaderButton icon="cursor-text" label="Edit" onPress={onEdit} />
+				<HeaderButton
+					icon="cursor-text"
+					label="Edit"
+					iconOnly
+					onPress={onEdit}
+				/>
 			)}
 			{onToggleStretch && (
 				<HeaderButton
 					icon="arrow-expand-horizontal"
 					label="Free resize"
 					checked={stretched === true}
+					iconOnly
 					onPress={onToggleStretch}
 				/>
 			)}
 			{onSeparate && (
-				<HeaderButton icon="call-split" label="Separate" onPress={onSeparate} />
+				<HeaderButton
+					icon="call-split"
+					label="Separate"
+					iconOnly
+					onPress={onSeparate}
+				/>
 			)}
 			{(color || effect) && (
 				<BarChip label="Style" icon="palette-outline">

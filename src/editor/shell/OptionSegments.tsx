@@ -9,6 +9,7 @@ import {
 import { MeasuredItem } from "@/ui/controls/FadeRow";
 import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
+import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
 import { BAR_ITEM_HEIGHT, type BarIcon, barItemStyles } from "./ContextBar";
 
@@ -37,59 +38,81 @@ export function OptionSegments({
 			accessibilityLabel={label}
 			style={styles.segments}
 		>
-			{options.map((option, index) => {
-				const chosen = index === selected;
-				const busy = option.busy === true;
-				const ink = chosen ? colors.onHighlight : colors.textPrimary;
-				return (
-					<MeasuredItem key={option.title}>
-						<Pressable
-							accessibilityRole="radio"
-							accessibilityLabel={option.title}
-							accessibilityState={{ checked: chosen, busy, disabled: busy }}
-							aria-checked={chosen}
-							disabled={busy}
-							onPress={() => onSelect(index)}
-							style={(state) => {
-								const { pressed, hovered } = interaction(state);
-								return [
-									styles.segment,
-									iconsOnly && barItemStyles.iconOnly,
-									webTransition,
-									hovered && !busy && !chosen && barItemStyles.hovered,
-									pressed && !busy && barItemStyles.pressed,
-								];
-							}}
-						>
-							{chosen && <Highlight />}
-							{busy ? (
-								<ActivityIndicator color={colors.textPrimary} />
-							) : (
-								<>
-									{option.icon && (
-										<MaterialCommunityIcons
-											name={option.icon}
-											size={18}
-											color={ink}
-										/>
-									)}
-									{!iconsOnly && (
-										<Text
-											style={[
-												styles.segmentLabel,
-												chosen && styles.segmentLabelChosen,
-											]}
-										>
-											{option.title}
-										</Text>
-									)}
-								</>
-							)}
-						</Pressable>
-					</MeasuredItem>
-				);
-			})}
+			{options.map((option, index) => (
+				<Segment
+					key={option.title}
+					option={option}
+					chosen={index === selected}
+					iconOnly={iconsOnly}
+					onPress={() => onSelect(index)}
+				/>
+			))}
 		</View>
+	);
+}
+
+function Segment({
+	option,
+	chosen,
+	iconOnly,
+	onPress,
+}: {
+	option: SegmentOption;
+	chosen: boolean;
+	iconOnly: boolean;
+	onPress: () => void;
+}) {
+	const { anchor, tooltip } = useTooltip(option.title);
+	const busy = option.busy === true;
+	const ink = chosen ? colors.onHighlight : colors.textPrimary;
+	return (
+		<MeasuredItem>
+			<Pressable
+				{...(iconOnly ? anchor : undefined)}
+				accessibilityRole="radio"
+				accessibilityLabel={option.title}
+				accessibilityState={{ checked: chosen, busy, disabled: busy }}
+				aria-checked={chosen}
+				disabled={busy}
+				onPress={onPress}
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.segment,
+						iconOnly && barItemStyles.iconOnly,
+						webTransition,
+						hovered && !busy && !chosen && barItemStyles.hovered,
+						pressed && !busy && barItemStyles.pressed,
+					];
+				}}
+			>
+				{chosen && <Highlight />}
+				{busy ? (
+					<ActivityIndicator color={colors.textPrimary} />
+				) : (
+					<>
+						{option.icon && (
+							<MaterialCommunityIcons
+								name={option.icon}
+								size={18}
+								color={ink}
+							/>
+						)}
+						{!iconOnly && (
+							<Text
+								style={[
+									styles.segmentLabel,
+									chosen && styles.segmentLabelChosen,
+								]}
+							>
+								{option.title}
+							</Text>
+						)}
+					</>
+				)}
+			</Pressable>
+			{iconOnly && tooltip}
+		</MeasuredItem>
 	);
 }
 

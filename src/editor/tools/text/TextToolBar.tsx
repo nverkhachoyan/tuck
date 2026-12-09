@@ -1,34 +1,26 @@
 import type {
-	TextAlign,
 	TextFont,
 	TextLayer,
 	TextLayerEdit,
 } from "../../layers/text/text";
 import { TEXT_FONTS } from "../../render/fonts";
 import { ColorChip } from "../../shell/ColorOptions";
-import { BarChip, BarGroup, BarSections } from "../../shell/ContextBar";
-import { OptionSegments } from "../../shell/OptionSegments";
+import {
+	BarButton,
+	BarChip,
+	BarGroup,
+	BarSections,
+} from "../../shell/ContextBar";
 import { useEditorContext } from "../editorContext";
 import { FONT_LABELS, FontPicker } from "./TextDockPanel";
-import { COLOR_NAMES, type TextColorKey } from "./textSettings";
+import {
+	ALIGN_ICONS,
+	alignLabel,
+	COLOR_NAMES,
+	NEXT_ALIGN,
+	type TextColorKey,
+} from "./textSettings";
 import type { TextController } from "./useTextTool";
-
-type AlignIcon =
-	| "format-align-left"
-	| "format-align-center"
-	| "format-align-right";
-
-const ALIGNS: { align: TextAlign; label: string; icon: AlignIcon }[] = [
-	{ align: "left", label: "Align left", icon: "format-align-left" },
-	{ align: "center", label: "Align center", icon: "format-align-center" },
-	{ align: "right", label: "Align right", icon: "format-align-right" },
-];
-
-const COLOR_TITLES: Record<TextColorKey, string> = {
-	color: "Color",
-	outlineColor: "Outline",
-	backgroundColor: "Box",
-};
 
 // While text is typed, a chip that closes puts the caret back in the hidden
 // input.
@@ -63,7 +55,6 @@ function TextBar({
 		<ColorChip
 			key={key}
 			label={COLOR_NAMES[key]}
-			title={COLOR_TITLES[key]}
 			value={layer[key]}
 			customColor={customColor}
 			noneLabel={noneLabel}
@@ -84,15 +75,11 @@ function TextBar({
 	return (
 		<BarSections>
 			<BarGroup>
-				<OptionSegments
-					label="Alignment"
-					iconsOnly
-					options={ALIGNS.map(({ label, icon }) => ({ title: label, icon }))}
-					selected={ALIGNS.findIndex((choice) => choice.align === layer.align)}
-					onSelect={(index) => {
-						const align = ALIGNS[index]?.align;
-						if (align && align !== layer.align) onChange({ align });
-					}}
+				<BarButton
+					label={alignLabel(layer.align)}
+					icon={ALIGN_ICONS[layer.align]}
+					iconOnly
+					onPress={() => onChange({ align: NEXT_ALIGN[layer.align] })}
 				/>
 			</BarGroup>
 			<BarGroup>
