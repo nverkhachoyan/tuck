@@ -4,6 +4,8 @@ packages:
 
 ignoreWorkspaceRootCheck: true
 
+minimumReleaseAgeStrict: true
+
 allowBuilds:
   protobufjs: false
   tesseract.js: false
