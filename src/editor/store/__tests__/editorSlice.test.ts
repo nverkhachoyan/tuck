@@ -1552,4 +1552,79 @@ describe("editorSlice", () => {
 			assert.equal(afterB.transform.scaleY, 1.5);
 		});
 	});
+	describe("restyling the selection", () => {
+		function mixedSelection() {
+			const { store, text } = storeWithText();
+			const actions = store.getState().actions;
+			actions.drawStroke({
+				type: "pen",
+				color: "#FF3B30",
+				width: 10,
+				points: [0, 0, 100, 100],
+			});
+			actions.addShape(
+				"rectangle",
+				{ x: 500, y: 500, rotation: 0, width: 200, height: 100 },
+				{ color: "#FF3B30", strokeWidth: 12 },
+			);
+			actions.addRedactionBox(
+				{ x: 800, y: 800, width: 100, height: 100 },
+				{ type: "solid", color: "#000000" },
+			);
+			actions.selectAll();
+			return { store, text };
+		}
+
+		test("color goes to marks, shapes, and text, and the effect to redactions, as one step", () => {
+			const { store } = mixedSelection();
+			const before = store.getState().document;
+			const steps = store.getState().past.length;
+			store.getState().actions.restyleSelectedLayers({
+				color: "#34C759",
+				effect: { type: "blur", radius: 40 },
+			});
+			const layers = store.getState().document?.layers ?? [];
+			const [drawing] = layers.filter((layer) => layer.type === "drawing");
+			const [shape] = layers.filter((layer) => layer.type === "shape");
+			const [redaction] = layers.filter((layer) => layer.type === "redaction");
+			assert.equal(
+				drawing.type === "drawing" && drawing.strokes[0].type === "pen"
+					? drawing.strokes[0].color
+					: null,
+				"#34C759",
+			);
+			assert.equal(shape.type === "shape" && shape.color, "#34C759");
+			assert.equal(textLayers(store)[0].color, "#34C759");
+			assert.deepEqual(redaction.type === "redaction" && redaction.effect, {
+				type: "blur",
+				radius: 40,
+			});
+			assert.equal(store.getState().past.length, steps + 1);
+			store.getState().actions.undo();
+			assert.equal(store.getState().document, before);
+		});
+
+		test("locked layers keep their style", () => {
+			const { store, text } = mixedSelection();
+			const actions = store.getState().actions;
+			actions.setLayerLocked(text.id, true);
+			actions.selectLayers(
+				(store.getState().document?.layers ?? []).map((layer) => layer.id),
+			);
+			actions.restyleSelectedLayers({ color: "#34C759" });
+			assert.equal(textLayers(store)[0].color, text.color);
+		});
+
+		test("a restyle that changes nothing adds no undo step", () => {
+			const { store } = mixedSelection();
+			const actions = store.getState().actions;
+			actions.restyleSelectedLayers({ color: "#FF3B30" });
+			const steps = store.getState().past.length;
+			actions.restyleSelectedLayers({
+				effect: { type: "solid", color: "#000000" },
+			});
+			actions.restyleSelectedLayers({});
+			assert.equal(store.getState().past.length, steps);
+		});
+	});
 });

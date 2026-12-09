@@ -176,7 +176,7 @@ export function BarChip({
 	label: string;
 	icon?: BarIcon;
 	glyph?: ReactNode;
-	text: string;
+	text?: string;
 	shortcut?: string;
 	textStyle?: StyleProp<TextStyle>;
 	restoreFocus?: () => void;
@@ -215,7 +215,9 @@ export function BarChip({
 							color={colors.textPrimary}
 						/>
 					))}
-				<Text style={[styles.actionLabel, textStyle]}>{text}</Text>
+				{text !== undefined && (
+					<Text style={[styles.actionLabel, textStyle]}>{text}</Text>
+				)}
 				<MaterialCommunityIcons
 					name="chevron-down"
 					size={18}

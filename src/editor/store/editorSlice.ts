@@ -85,6 +85,31 @@ import {
 } from "./selectors.ts";
 import { createSessionActions } from "./sessionActions.ts";
 
+type LayerRestyle = { color?: string; effect?: RedactionEffect };
+
+function restyleLayer(
+	document: EditorDocument,
+	id: string,
+	{ color, effect }: LayerRestyle,
+): EditorDocument {
+	const layer = findLayer(document, id);
+	if (!layer || layer.locked) return document;
+	if (layer.type === "redaction") {
+		return effect ? setRedactionEffect(document, id, effect) : document;
+	}
+	if (color === undefined) return document;
+	switch (layer.type) {
+		case "drawing":
+			return restyleDrawing(document, id, { color });
+		case "shape":
+			return setShapeStyle(document, id, { color });
+		case "text":
+			return editTextLayer(document, id, { color });
+		default:
+			return document;
+	}
+}
+
 export type EditorState = {
 	document: EditorDocument | null;
 	// Session key from the app (e.g. project id), used only to key editor caches.
@@ -377,6 +402,16 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			const { selectedLayerIds } = get();
 			setDocument("editor/distributeSelectedLayers", (document) =>
 				distributeLayers(document, selectedLayerIds, axis, boxOf),
+			);
+		},
+
+		restyleSelectedLayers: (patch: LayerRestyle) => {
+			const { selectedLayerIds } = get();
+			setDocument("editor/restyleSelectedLayers", (document) =>
+				selectedLayerIds.reduce(
+					(next, id) => restyleLayer(next, id, patch),
+					document,
+				),
 			);
 		},
 

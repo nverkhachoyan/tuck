@@ -75,8 +75,9 @@ export function ColorOptions({
 }
 
 /**
- * A single row of swatches for a compact dock panel, where the custom swatch
- * opens `ColorPicker` in a popover above the dock rather than expanding inline.
+ * A single row of swatches for a compact dock panel or bar, where the custom
+ * swatch opens `ColorPicker` in a popover rather than expanding inline. A null
+ * `value` shows no swatch chosen.
  */
 export function ColorSwatchRow({
 	value,
@@ -85,7 +86,7 @@ export function ColorSwatchRow({
 	onPickCustom,
 	onEyedropper,
 }: {
-	value: string;
+	value: string | null;
 	customColor: string | null;
 	onPick: (color: string) => void;
 	onPickCustom: (color: string) => void;
@@ -118,7 +119,7 @@ export function ColorSwatchRow({
 				label="Custom color"
 			>
 				<ColorPicker
-					value={shown}
+					value={shown ?? customColor ?? "#FFFFFF"}
 					onChange={setDraft}
 					onChangeEnd={(color) => {
 						setDraft(null);

@@ -11,15 +11,35 @@ import type {
 	ArrangeMove,
 	DistributeAxis,
 } from "../layers/layerEdits";
+import { ColorOptions, ColorSwatchRow } from "../shell/ColorOptions";
 import {
 	BarChip,
 	BarGroup,
 	BarButton as HeaderButton,
 } from "../shell/ContextBar";
+import type { RedactLook } from "../shell/redactLook";
+import { EFFECTS, EffectChoices, StrengthChoices } from "../shell/redactStyle";
+import { ToolOption } from "../shell/ToolOptions";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
+// A null `value` is a mix, with none chosen.
+type ColorControl = {
+	value: string | null;
+	customColor: string | null;
+	onPick: (color: string) => void;
+	onPickCustom: (color: string) => void;
+	onEyedropper: () => void;
+};
+
+type EffectControl = {
+	value: RedactLook | null;
+	onPick: (change: Partial<RedactLook>) => void;
+};
+
 type SelectionActions = {
+	color?: ColorControl;
+	effect?: EffectControl;
 	canMoveForward: boolean;
 	canMoveBackward: boolean;
 	onEdit?: () => void;
@@ -117,6 +137,8 @@ function alignPress(
 // The phone's, which the canvas floats by the selection (`EditorCanvas`). A wide
 // window puts the same actions in the header (`SelectionBarItems`).
 export function SelectionBar({
+	color,
+	effect,
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
@@ -131,17 +153,65 @@ export function SelectionBar({
 	onDuplicate,
 	onDelete,
 }: SelectionActions) {
-	const [view, setView] = useState<"actions" | "arrange" | "align">("actions");
+	const [view, setView] = useState<"actions" | "arrange" | "align" | "style">(
+		"actions",
+	);
+	const back = (
+		<>
+			<BarButton
+				icon="chevron-left"
+				label="Back"
+				onPress={() => setView("actions")}
+			/>
+			<View style={styles.divider} />
+		</>
+	);
 	return (
 		<Surface style={styles.bar} contentStyle={styles.content}>
-			{view === "align" && onAlign ? (
+			{view === "style" && (color || effect) ? (
 				<>
-					<BarButton
-						icon="chevron-left"
-						label="Back"
-						onPress={() => setView("actions")}
-					/>
-					<View style={styles.divider} />
+					{back}
+					<View style={styles.styleRows}>
+						{color && (
+							<View style={styles.swatches}>
+								<ColorSwatchRow
+									value={color.value}
+									customColor={color.customColor}
+									onPick={color.onPick}
+									onPickCustom={color.onPickCustom}
+									onEyedropper={color.onEyedropper}
+								/>
+							</View>
+						)}
+						{effect && (
+							<View style={styles.effects}>
+								{EFFECTS.map(({ effect: choice, title, icon }) => (
+									<BarButton
+										key={choice}
+										icon={icon}
+										label={title}
+										selected={effect.value?.effect === choice}
+										onPress={() => effect.onPick({ effect: choice })}
+									/>
+								))}
+								{effect.value && effect.value.effect !== "solid" && (
+									<>
+										<View style={styles.divider} />
+										<StrengthChoices
+											nowrap
+											effect={effect.value.effect}
+											strength={effect.value.strength}
+											onPick={(strength) => effect.onPick({ strength })}
+										/>
+									</>
+								)}
+							</View>
+						)}
+					</View>
+				</>
+			) : view === "align" && onAlign ? (
+				<>
+					{back}
 					{ALIGN_COLUMNS.map((column) => (
 						<View key={column[0].label} style={styles.column}>
 							{column.map((item) => (
@@ -158,12 +228,7 @@ export function SelectionBar({
 				</>
 			) : view === "arrange" ? (
 				<>
-					<BarButton
-						icon="chevron-left"
-						label="Back"
-						onPress={() => setView("actions")}
-					/>
-					<View style={styles.divider} />
+					{back}
 					{ARRANGE_MOVES.map(({ move, label, icon, shortcut, forward }) => (
 						<BarButton
 							key={move}
@@ -193,6 +258,13 @@ export function SelectionBar({
 							icon="call-split"
 							label="Separate"
 							onPress={onSeparate}
+						/>
+					)}
+					{(color || effect) && (
+						<BarButton
+							icon="palette-outline"
+							label="Style"
+							onPress={() => setView("style")}
 						/>
 					)}
 					<BarButton
@@ -246,6 +318,8 @@ export function SelectionBar({
 // Duplicate and Delete are icons, so the group fits beside text's options at
 // 1440 points. Arrange's popover stays open so a layer can step several places.
 export function SelectionBarItems({
+	color,
+	effect,
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
@@ -275,6 +349,38 @@ export function SelectionBarItems({
 			)}
 			{onSeparate && (
 				<HeaderButton icon="call-split" label="Separate" onPress={onSeparate} />
+			)}
+			{(color || effect) && (
+				<BarChip label="Style" icon="palette-outline">
+					{(close) => (
+						<View style={styles.stylePopover}>
+							{color && (
+								<ToolOption label="Color">
+									<ColorOptions
+										value={color.value}
+										customColor={color.customColor}
+										onPick={(picked) => picked && color.onPick(picked)}
+										onSwatch={close}
+										onPickCustom={color.onPickCustom}
+										onEyedropper={() => {
+											close();
+											color.onEyedropper();
+										}}
+									/>
+								</ToolOption>
+							)}
+							{effect && (
+								<ToolOption label="Effect">
+									<EffectChoices
+										look={effect.value}
+										onChange={effect.onPick}
+										close={close}
+									/>
+								</ToolOption>
+							)}
+						</View>
+					)}
+				</BarChip>
 			)}
 			{canMoveForward || canMoveBackward ? (
 				<BarChip label="Arrange" icon="arrange-bring-forward" text="Arrange">
@@ -458,6 +564,20 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		gap: 2,
 		padding: space.xs,
+	},
+	stylePopover: {
+		gap: space.sm,
+	},
+	styleRows: {
+		gap: 2,
+	},
+	swatches: {
+		paddingHorizontal: space.xs,
+	},
+	effects: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 2,
 	},
 	divider: {
 		width: StyleSheet.hairlineWidth,

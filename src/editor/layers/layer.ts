@@ -10,7 +10,9 @@ import { createLayerId } from "./base.ts";
 import { type DrawingLayer, isDrawingLayer } from "./drawing/drawing.ts";
 import { type ImageLayer, isImageLayer } from "./image/image.ts";
 import {
+	effectsEqual,
 	isRedactionLayer,
+	type RedactionEffect,
 	type RedactionLayer,
 } from "./redaction/redaction.ts";
 import { isLine, isShapeLayer, type ShapeLayer } from "./shape/shape.ts";
@@ -126,6 +128,47 @@ export function transformLayerAbout(
 		};
 	}
 	return { ...layer, transform };
+}
+
+// The color and redaction effect the unlocked layers share, null where they
+// differ, or undefined where none has one.
+export function sharedStyle(layers: readonly Layer[]): {
+	color: string | null | undefined;
+	effect: RedactionEffect | null | undefined;
+} {
+	const unlocked = layers.filter((layer) => !layer.locked);
+	const colors = unlocked.flatMap(layerColors);
+	const effects = unlocked.flatMap((layer) =>
+		layer.type === "redaction" ? [layer.effect] : [],
+	);
+	return {
+		color:
+			colors.length === 0
+				? undefined
+				: colors.every((color) => color === colors[0])
+					? colors[0]
+					: null,
+		effect:
+			effects.length === 0
+				? undefined
+				: effects.every((effect) => effectsEqual(effect, effects[0]))
+					? effects[0]
+					: null,
+	};
+}
+
+function layerColors(layer: Layer): string[] {
+	switch (layer.type) {
+		case "drawing":
+			return layer.strokes.flatMap((stroke) =>
+				stroke.type === "pen" ? [stroke.color] : [],
+			);
+		case "shape":
+		case "text":
+			return [layer.color];
+		default:
+			return [];
+	}
 }
 
 /**
