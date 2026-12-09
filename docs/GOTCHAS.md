@@ -87,3 +87,15 @@ Fixed December 8, 2026, in `editor/canvas/input/useCanvasTap.ts` ([#271](https:/
 * **The rule:** a gesture that finishes is reset at once, mid-touch, and forgets the fingers still down. Ask a gesture that's still running how many there are.
 
 How it was found: reading `TapGestureHandler.ts` (it begins only on `EventTypes.DOWN`) didn't explain it until `GestureHandlerOrchestrator`'s cleanup showed the reset reached the event manager. Reproduced in headless Chrome at 390 wide with `Input.dispatchTouchEvent` (two touch points, the second added mid-drag), checking the "N selected" status after each case.
+
+## A route chunk that failed once never loaded again
+
+Fixed December 9, 2026, in `patches/expo-router@58.0.32.patch` ([#245](https://github.com/nverkhachoyan/tuck/issues/245)).
+
+* **Seen:** on web, with the project route's own chunk (`index-….js`) blocked, opening a project from Home showed "Loading module … failed". After unblocking it, "Try again" and reopening the project from Home both showed the same error, with no new request for the chunk. Only a page reload recovered. A blocked `EditorScreen` or CanvasKit load did recover.
+* **Cause:** Expo Router's `getQualifiedRouteComponent` (`useScreens.js`) makes one `React.lazy` per route and caches it in a `WeakMap` keyed by the route node for the life of the page. `React.lazy` keeps a rejected import forever and rethrows it on every render, so its loader never runs again.
+* **Why not the obvious places:** Expo's chunk loader (`loadBundleAsync` in `expo/src/async-require/`) already forgets a failed chunk: `EditorScreen` recovers because `withSkia` drops its own failed promise on "Try again" and calls `import()` again, which requests the chunk afresh. The error boundary (`_layout.tsx`'s `ErrorBoundary`, Expo Router's `Try`) does reset and re-render its children; the rejection sits a level below, in the lazy component it re-renders.
+* **Fix:** the patch names the route's loader and wraps the route's error boundary so that, when it mounts, it swaps in a fresh `React.lazy` with that loader. Retrying, or remounting the route, imports again. Swapping when the import rejects instead would retry in a loop, since React re-renders a suspended component as soon as its promise settles.
+* **The rule:** a `React.lazy` that lives longer than the tree rendering it needs replacing after a failure; resetting the boundary above it isn't enough.
+
+How it was found: the network log showed no request on retry, so the rejection was cached above the chunk loader. Of the places that hold a route's import, only the lazy component in `useScreens.js` is never rebuilt.
