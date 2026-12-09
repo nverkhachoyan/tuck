@@ -63,7 +63,7 @@ import {
 	useLiveTransform,
 } from "./selection/liveTransform";
 import { SelectionBarFrame } from "./selection/SelectionBarFrame";
-import { MarqueeBox } from "./selection/SelectionOverlay";
+import { CaughtOutlines, MarqueeBox } from "./selection/SelectionOverlay";
 import { useLayerTransformGesture } from "./selection/useLayerTransformGesture";
 import { useMarqueeGesture } from "./selection/useMarqueeGesture";
 import { useSelectionFrame } from "./selection/useSelectionFrame";
@@ -365,6 +365,7 @@ export function EditorCanvas({
 		dragOnly: dragsSelection,
 		enabled: isSelect || dragsSelection,
 	});
+	const showsBox = isMarquee || drawsBox !== null;
 	const { marqueeGesture, marqueeBox } = useMarqueeGesture({
 		viewport,
 		layers: sharedTargets,
@@ -372,7 +373,7 @@ export function EditorCanvas({
 		shiftHeld: aspectLocked,
 		standsAside: selectionDrag?.onSelection ?? boxStandsAside,
 		onFinish: handleMarquee,
-		enabled: isMarquee || drawsBox !== null,
+		enabled: showsBox,
 	});
 	const viewGesture = useViewGesture({
 		shown,
@@ -498,6 +499,7 @@ export function EditorCanvas({
 											? movableLayers
 											: NO_LAYERS
 									}
+									marquee={marqueeBox}
 									adjusting={input.type === "dial" ? input.adjusting : null}
 									cuttingOutId={cuttingOutId}
 									dimExcept={tool?.type === "erase" ? tool.scope : null}
@@ -507,6 +509,13 @@ export function EditorCanvas({
 									onImageError={handleImageError}
 									previewUri={previewUri}
 								/>
+								{showsBox && (
+									<CaughtOutlines
+										box={marqueeBox}
+										layers={sharedTargets}
+										viewScale={shown.scale}
+									/>
+								)}
 							</Group>
 						)}
 						{tool &&
@@ -517,9 +526,7 @@ export function EditorCanvas({
 								stroke: liveStroke,
 								selectionColor: colors.selection,
 							})}
-						{(isMarquee || drawsBox !== null) && (
-							<MarqueeBox box={marqueeBox} />
-						)}
+						{showsBox && <MarqueeBox box={marqueeBox} />}
 					</Canvas>
 					{/* At the bottom, clear of new text at the center and the editor's
 					    save banner at the top. Touches pass through to the canvas. */}
