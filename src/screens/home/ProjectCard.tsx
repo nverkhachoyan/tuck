@@ -12,7 +12,12 @@ import {
 	type ViewInstance,
 } from "react-native";
 import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
-import type { ProjectSummary } from "@/projects/projectFile";
+import {
+	NAME_MAX_LENGTH,
+	type ProjectSummary,
+	projectName,
+} from "@/projects/projectFile";
+import { NameField } from "@/ui/controls/NameField";
 import { interaction } from "@/ui/interaction";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { useTooltip } from "@/ui/overlays/Tooltip";
@@ -23,7 +28,6 @@ import {
 	typography,
 	webTransition,
 } from "@/ui/theme";
-import { NameField } from "./NameField";
 import { ProjectThumbnail } from "./ProjectThumbnail";
 import { displayLabel, formatDate } from "./projectGrid";
 
@@ -265,6 +269,9 @@ export function ProjectCard({
 						<NameField
 							inputRef={nameInputRef}
 							label={label}
+							accessibilityLabel={`Project name, ${label}`}
+							maxLength={NAME_MAX_LENGTH}
+							normalize={projectName}
 							disabled={disabled}
 							autoFocus={renaming}
 							onRename={(name) => onRename(project.id, name)}

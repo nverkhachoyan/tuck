@@ -23,6 +23,7 @@ import {
 	moveLayer,
 	nudgeLayer,
 	nudgeLayers,
+	renameLayerGroup,
 	resizeBox,
 	setLayerFlag,
 	setLayerGroupFlag,
@@ -113,6 +114,27 @@ describe("deleteLayerGroup", () => {
 		assert.equal(next.layers.length, 2);
 		assert.deepEqual(next.groups, []);
 		assert.equal(deleteLayerGroup(start, "gone"), start);
+	});
+});
+
+describe("renameLayerGroup", () => {
+	test("trims the name and caps its length", () => {
+		const start = found();
+		const id = groupOf(start);
+		const next = renameLayerGroup(start, id, "  Faces  ");
+		assert.equal(next.groups?.[0].name, "Faces");
+		assert.equal(next.layers, start.layers);
+		const long = renameLayerGroup(start, id, "x".repeat(50));
+		assert.equal(long.groups?.[0].name, "x".repeat(40));
+	});
+
+	test("leaves the document be for a blank, unchanged, or missing group", () => {
+		const start = found();
+		const id = groupOf(start);
+		const name = start.groups?.[0].name ?? "";
+		assert.equal(renameLayerGroup(start, id, "   "), start);
+		assert.equal(renameLayerGroup(start, id, ` ${name} `), start);
+		assert.equal(renameLayerGroup(start, "gone", "Faces"), start);
 	});
 });
 

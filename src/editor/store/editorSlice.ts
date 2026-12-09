@@ -46,6 +46,7 @@ import {
 	moveLayer,
 	nudgeLayer,
 	nudgeLayers,
+	renameLayerGroup,
 	resizeBox,
 	setLayerFlag,
 	setLayerGroupFlag,
@@ -248,6 +249,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		deleteLayer: edit("editor/deleteLayer", deleteLayer),
 		deleteLayers: edit("editor/deleteLayers", deleteLayers),
 		deleteLayerGroup: edit("editor/deleteLayerGroup", deleteLayerGroup),
+		renameLayerGroup: edit("editor/renameLayerGroup", renameLayerGroup),
 		setLayerHidden: toggleFlag(
 			"editor/hideLayer",
 			"editor/showLayer",

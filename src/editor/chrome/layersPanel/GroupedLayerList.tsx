@@ -16,6 +16,7 @@ export function GroupedLayerList({
 	onSetGroupHidden,
 	onSetGroupLocked,
 	onDeleteGroup,
+	onRenameGroup,
 	contentContainerStyle,
 	footer,
 }: {
@@ -27,6 +28,7 @@ export function GroupedLayerList({
 	onSetGroupHidden: (id: string, hidden: boolean) => void;
 	onSetGroupLocked: (id: string, locked: boolean) => void;
 	onDeleteGroup: (id: string) => void;
+	onRenameGroup: (id: string, name: string) => void;
 	contentContainerStyle: StyleProp<ViewStyle>;
 	footer: ReactNode;
 }) {
@@ -78,6 +80,7 @@ export function GroupedLayerList({
 							onSetHidden={onSetGroupHidden}
 							onSetLocked={onSetGroupLocked}
 							onDelete={onDeleteGroup}
+							onRename={onRenameGroup}
 						/>
 						{isExpanded &&
 							children.map((child) => (

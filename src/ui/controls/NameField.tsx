@@ -2,41 +2,44 @@ import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
 	Platform,
+	type StyleProp,
 	StyleSheet,
 	TextInput,
 	type TextInputInstance,
 	type TextStyle,
 } from "react-native";
-import { NAME_MAX_LENGTH, projectName } from "@/projects/projectFile";
 import { colors, radii, typography } from "@/ui/theme";
 
-// Browsers ring a focused field in their own blue; the field's own border
-// shows focus instead.
+// The field's own border shows focus instead of the browser's blue ring.
 const fieldFocusStyle =
 	Platform.OS === "web"
 		? ({ outlineStyle: "none" } as unknown as TextStyle)
 		: null;
 
-/**
- * Leaving the field, or Return, renames it, and Escape puts the name back.
- * A blank name lists the project by its text again.
- */
+// Leaving the field, or Return, renames it, and Escape puts the name back.
 export function NameField({
 	inputRef,
 	label,
-	disabled,
+	accessibilityLabel,
+	maxLength,
+	normalize,
+	disabled = false,
 	autoFocus = false,
+	style,
 	onRename,
 	onDone,
 }: {
 	inputRef: RefObject<TextInputInstance | null>;
 	label: string;
-	disabled: boolean;
+	accessibilityLabel: string;
+	maxLength: number;
+	normalize: (text: string) => string | null;
+	disabled?: boolean;
 	autoFocus?: boolean;
+	style?: StyleProp<TextStyle>;
 	onRename: (name: string) => void;
 	onDone: () => void;
 }) {
-	// What's typed, while the field has focus.
 	const [draft, setDraft] = useState<string | null>(null);
 	const [focused, setFocused] = useState(false);
 	const draftRef = useRef<string | null>(null);
@@ -45,6 +48,8 @@ export function NameField({
 	labelRef.current = label;
 	const onRenameRef = useRef(onRename);
 	onRenameRef.current = onRename;
+	const normalizeRef = useRef(normalize);
+	normalizeRef.current = normalize;
 
 	useEffect(() => {
 		if (!autoFocus) return;
@@ -62,13 +67,13 @@ export function NameField({
 		return () => cancelAnimationFrame(frame);
 	}, [autoFocus, inputRef]);
 
-	// Commits an unblurred edit if Home's Done unmounts the field directly.
+	// Commits an unblurred edit if the field unmounts without blurring.
 	useEffect(() => {
 		return () => {
 			const typed = draftRef.current;
 			draftRef.current = null;
 			if (cancelled.current) return;
-			if (typed !== null && projectName(typed) !== labelRef.current) {
+			if (typed !== null && normalizeRef.current(typed) !== labelRef.current) {
 				onRenameRef.current(typed);
 			}
 		};
@@ -84,7 +89,7 @@ export function NameField({
 			cancelled.current = false;
 			return;
 		}
-		if (typed !== null && projectName(typed) !== label) onRename(typed);
+		if (typed !== null && normalize(typed) !== label) onRename(typed);
 	};
 
 	return (
@@ -117,13 +122,14 @@ export function NameField({
 				inputRef.current?.blur();
 			}}
 			selectTextOnFocus
-			maxLength={NAME_MAX_LENGTH}
+			maxLength={maxLength}
 			returnKeyType="done"
 			autoCorrect={false}
-			accessibilityLabel={`Project name, ${label}`}
+			accessibilityLabel={accessibilityLabel}
 			style={[
 				styles.label,
 				styles.nameField,
+				style,
 				focused && styles.nameFieldFocused,
 				fieldFocusStyle,
 			]}
