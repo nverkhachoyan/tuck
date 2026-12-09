@@ -41,6 +41,8 @@ export function useEditorShortcuts({
 	deleteSelected,
 	deselect,
 	duplicate,
+	group,
+	ungroup,
 	arrange,
 	nudge,
 	stepBrush,
@@ -64,6 +66,8 @@ export function useEditorShortcuts({
 	deleteSelected: () => void;
 	deselect: () => void;
 	duplicate: () => void;
+	group: () => void;
+	ungroup: () => void;
 	arrange: (move: ArrangeMove) => void;
 	nudge: (dx: number, dy: number) => void;
 	stepBrush: (step: 1 | -1) => void;
@@ -124,6 +128,12 @@ export function useEditorShortcuts({
 				break;
 			case "duplicate":
 				duplicate();
+				break;
+			case "group":
+				group();
+				break;
+			case "ungroup":
+				ungroup();
 				break;
 			case "reorder":
 				arrange(command.step === 1 ? "forward" : "backward");

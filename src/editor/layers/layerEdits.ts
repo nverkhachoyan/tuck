@@ -1,6 +1,8 @@
 import {
+	createLayerGroup,
 	type EditorDocument,
 	findLayer,
+	type LayerGroup,
 	replaceLayer,
 	withLayers,
 } from "../document/document.ts";
@@ -98,6 +100,74 @@ export function deleteLayerGroup(
 		layers: document.layers.filter((layer) => !ids.has(layer.id)),
 		groups: (document.groups ?? []).filter((candidate) => candidate !== group),
 	};
+}
+
+function unlockedIds(document: EditorDocument, ids: readonly string[]) {
+	const wanted = new Set(ids);
+	return document.layers
+		.filter((layer) => !layer.locked && wanted.has(layer.id))
+		.map((layer) => layer.id);
+}
+
+/** The group whose unlocked layers are exactly the unlocked layers in `ids`. */
+export function groupOfLayers(
+	document: EditorDocument,
+	ids: readonly string[],
+): LayerGroup | undefined {
+	const unlocked = unlockedIds(document, ids);
+	if (unlocked.length === 0) return undefined;
+	const key = unlocked.join(" ");
+	return document.groups?.find(
+		(group) => unlockedIds(document, group.layerIds).join(" ") === key,
+	);
+}
+
+function nextGroupName(groups: readonly LayerGroup[]): string {
+	const names = new Set(groups.map((group) => group.name));
+	let n = 1;
+	while (names.has(`Group ${n}`)) n++;
+	return `Group ${n}`;
+}
+
+/**
+ * Groups the unlocked layers in `ids`, if two or more not already grouped, taking them out of other
+ * groups and gathering them at the topmost one's place in the stack.
+ */
+export function groupLayers(
+	document: EditorDocument,
+	ids: readonly string[],
+): { document: EditorDocument; groupId: string | null } {
+	const members = new Set(unlockedIds(document, ids));
+	if (members.size < 2 || groupOfLayers(document, ids)) {
+		return { document, groupId: null };
+	}
+	const gathered = document.layers.filter((layer) => members.has(layer.id));
+	const top = gathered[gathered.length - 1];
+	const layers = document.layers.flatMap((layer) =>
+		layer === top ? gathered : members.has(layer.id) ? [] : [layer],
+	);
+	const others = (document.groups ?? []).flatMap((group) => {
+		const layerIds = group.layerIds.filter((id) => !members.has(id));
+		return layerIds.length >= 2 ? [{ ...group, layerIds }] : [];
+	});
+	const group = createLayerGroup(
+		nextGroupName(others),
+		gathered.map((layer) => layer.id),
+	);
+	return {
+		document: { ...document, layers, groups: [...others, group] },
+		groupId: group.id,
+	};
+}
+
+/** Dissolves the group, leaving its layers where they are. */
+export function ungroupLayers(
+	document: EditorDocument,
+	id: string,
+): EditorDocument {
+	const groups = document.groups ?? [];
+	if (!groups.some((group) => group.id === id)) return document;
+	return { ...document, groups: groups.filter((group) => group.id !== id) };
 }
 
 export function moveLayer(

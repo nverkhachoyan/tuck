@@ -1394,6 +1394,52 @@ describe("editorSlice", () => {
 			assert.deepEqual(store.getState().selectedLayerIds, [a.id, b.id]);
 		});
 
+		test("groupSelectedLayers and ungroupSelection each take one step and keep the selection", () => {
+			const { store, text: a } = storeWithText();
+			const actions = store.getState().actions;
+			actions.addTextLayer("B");
+			actions.addTextLayer("C");
+			const [, b, c] = textLayers(store);
+			actions.selectLayers([a.id, c.id]);
+			const steps = store.getState().past.length;
+
+			actions.groupSelectedLayers();
+			const [group] = store.getState().document?.groups ?? [];
+			assert.deepEqual(group?.layerIds, [a.id, c.id]);
+			assert.deepEqual(
+				textLayers(store).map((layer) => layer.id),
+				[b.id, a.id, c.id],
+			);
+			assert.deepEqual(store.getState().selectedLayerIds, [a.id, c.id]);
+			assert.equal(store.getState().past.length, steps + 1);
+
+			actions.groupSelectedLayers();
+			assert.equal(store.getState().past.length, steps + 1);
+
+			actions.selectLayers([a.id]);
+			actions.ungroupSelection();
+			assert.equal(store.getState().document?.groups?.length, 1);
+
+			actions.selectLayers([a.id, c.id, "photo"]);
+			actions.ungroupSelection();
+			assert.deepEqual(store.getState().document?.groups, []);
+			assert.deepEqual(store.getState().selectedLayerIds, [
+				"photo",
+				a.id,
+				c.id,
+			]);
+			assert.equal(store.getState().past.length, steps + 2);
+
+			actions.undo();
+			assert.equal(store.getState().document?.groups?.length, 1);
+			actions.undo();
+			assert.deepEqual(store.getState().document?.groups, []);
+			assert.deepEqual(
+				textLayers(store).map((layer) => layer.id),
+				[a.id, b.id, c.id],
+			);
+		});
+
 		test("arrangeSelectedLayers reorders the group in one step", () => {
 			const { store, text: a } = storeWithText();
 			const actions = store.getState().actions;

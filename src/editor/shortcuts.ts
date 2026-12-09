@@ -42,6 +42,8 @@ export type Shortcut =
 	| { type: "deselect" }
 	| { type: "edit" }
 	| { type: "duplicate" }
+	| { type: "group" }
+	| { type: "ungroup" }
 	| { type: "reorder"; step: 1 | -1 }
 	| { type: "nudge"; dx: number; dy: number }
 	| { type: "zoom"; to: "in" | "out" | "fit" }
@@ -118,6 +120,8 @@ function modifiedShortcut(press: KeyPress): Shortcut | null {
 			return { type: "redo" };
 		case "d":
 			return { type: "duplicate" };
+		case "g":
+			return press.shiftKey ? { type: "ungroup" } : { type: "group" };
 		case "e":
 			return { type: "export" };
 		case "]":
@@ -201,6 +205,8 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "Enter", action: "Download, in Export" },
 			{ keys: "mod+A", action: "Select all" },
 			{ keys: "mod+D", action: "Duplicate" },
+			{ keys: "mod+G", action: "Group" },
+			{ keys: "mod+shift+G", action: "Ungroup" },
 			{ keys: "mod+]", action: "Bring forward" },
 			{ keys: "mod+[", action: "Send backward" },
 			{ keys: "Delete", action: "Delete" },

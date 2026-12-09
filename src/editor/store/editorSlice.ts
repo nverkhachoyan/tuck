@@ -41,6 +41,8 @@ import {
 	deleteLayers,
 	distributeLayers,
 	duplicateLayers,
+	groupLayers,
+	groupOfLayers,
 	moveLayer,
 	nudgeLayer,
 	nudgeLayers,
@@ -50,6 +52,7 @@ import {
 	setLayerResizable,
 	transformLayer,
 	transformLayers,
+	ungroupLayers,
 } from "../layers/layerEdits.ts";
 import type { RedactionEffect } from "../layers/redaction/redaction.ts";
 import {
@@ -323,6 +326,28 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			);
 			if (next === document) return;
 			setDocument("editor/duplicateSelectedLayers", () => next, copyIds);
+		},
+
+		groupSelectedLayers: () => {
+			const { document, selectedLayerIds } = get();
+			if (!document) return;
+			const { document: next } = groupLayers(document, selectedLayerIds);
+			setDocument(
+				"editor/groupSelectedLayers",
+				() => next,
+				normalizeSelection(next, selectedLayerIds),
+			);
+		},
+
+		ungroupSelection: () => {
+			const { document, selectedLayerIds } = get();
+			const group = document && groupOfLayers(document, selectedLayerIds);
+			if (!group) return;
+			setDocument(
+				"editor/ungroupSelection",
+				(document) => ungroupLayers(document, group.id),
+				selectedLayerIds,
+			);
 		},
 
 		arrangeSelectedLayers: (move: ArrangeMove) => {

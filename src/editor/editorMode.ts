@@ -207,6 +207,8 @@ export function shortcutCommand(
 			selection !== null &&
 			(shortcut.type === "delete" ||
 				shortcut.type === "duplicate" ||
+				shortcut.type === "group" ||
+				shortcut.type === "ungroup" ||
 				shortcut.type === "reorder" ||
 				shortcut.type === "nudge")
 		) {

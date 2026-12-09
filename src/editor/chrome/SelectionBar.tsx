@@ -29,6 +29,8 @@ type SelectionActions = {
 	onArrange: (move: ArrangeMove) => void;
 	onAlign?: (alignment: Alignment) => void;
 	onDistribute?: (axis: DistributeAxis) => void;
+	onGroup?: () => void;
+	onUngroup?: () => void;
 	onDuplicate: () => void;
 	onDelete: () => void;
 };
@@ -124,6 +126,8 @@ export function SelectionBar({
 	onArrange,
 	onAlign,
 	onDistribute,
+	onGroup,
+	onUngroup,
 	onDuplicate,
 	onDelete,
 }: SelectionActions) {
@@ -204,6 +208,22 @@ export function SelectionBar({
 							onPress={() => setView("align")}
 						/>
 					)}
+					{onGroup && (
+						<BarButton
+							icon="group"
+							label="Group"
+							shortcut="mod+G"
+							onPress={onGroup}
+						/>
+					)}
+					{onUngroup && (
+						<BarButton
+							icon="ungroup"
+							label="Ungroup"
+							shortcut="mod+shift+G"
+							onPress={onUngroup}
+						/>
+					)}
 					<BarButton
 						icon="content-copy"
 						label="Duplicate"
@@ -235,6 +255,8 @@ export function SelectionBarItems({
 	onArrange,
 	onAlign,
 	onDistribute,
+	onGroup,
+	onUngroup,
 	onDuplicate,
 	onDelete,
 }: SelectionActions) {
@@ -295,6 +317,22 @@ export function SelectionBarItems({
 						))}
 					</View>
 				</BarChip>
+			)}
+			{onGroup && (
+				<HeaderButton
+					icon="group"
+					label="Group"
+					shortcut="mod+G"
+					onPress={onGroup}
+				/>
+			)}
+			{onUngroup && (
+				<HeaderButton
+					icon="ungroup"
+					label="Ungroup"
+					shortcut="mod+shift+G"
+					onPress={onUngroup}
+				/>
 			)}
 			<HeaderButton
 				icon="content-copy"
