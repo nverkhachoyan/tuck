@@ -77,6 +77,16 @@ describe("shortcutFor", () => {
 		});
 	});
 
+	test("groups with the modifier, and ungroups with Shift too", () => {
+		assert.deepEqual(shortcutFor(press("g", { metaKey: true })), {
+			type: "group",
+		});
+		assert.deepEqual(
+			shortcutFor(press("G", { ctrlKey: true, shiftKey: true })),
+			{ type: "ungroup" },
+		);
+	});
+
 	test("steps a brush with plain brackets, and leaves a shifted one", () => {
 		assert.deepEqual(shortcutFor(press("[")), { type: "brushSize", step: -1 });
 		assert.deepEqual(shortcutFor(press("]")), { type: "brushSize", step: 1 });

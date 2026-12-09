@@ -18,6 +18,8 @@ import {
 	deleteLayers,
 	distributeLayers,
 	duplicateLayers,
+	groupLayers,
+	groupOfLayers,
 	moveLayer,
 	nudgeLayer,
 	nudgeLayers,
@@ -27,6 +29,7 @@ import {
 	setLayerResizable,
 	transformLayer,
 	transformLayers,
+	ungroupLayers,
 } from "../layerEdits.ts";
 import { addRedactionBoxes } from "../redaction/redactionEdits.ts";
 import type { TextLayer } from "../text/text.ts";
@@ -208,6 +211,101 @@ function stack() {
 	];
 	return { document: d, a, b, c, d: dLayer };
 }
+
+describe("groupLayers", () => {
+	const idsOf = (d: EditorDocument) => d.layers.map((layer) => layer.id);
+
+	test("groups two or three layers under the next free name", () => {
+		const { document: start, a, b, c, d } = stack();
+		const two = groupLayers(start, [a.id, b.id]);
+		assert.equal(two.document.groups?.length, 1);
+		assert.deepEqual(two.document.groups?.[0], {
+			id: two.groupId,
+			name: "Group 1",
+			layerIds: [a.id, b.id],
+		});
+		const three = groupLayers(two.document, [c.id, d.id, "photo"]);
+		assert.deepEqual(
+			three.document.groups?.map((group) => group.name),
+			["Group 1", "Group 2"],
+		);
+		assert.deepEqual(three.document.groups?.[1]?.layerIds, [c.id, d.id]);
+		const all = groupLayers(start, [a.id, b.id, c.id]);
+		assert.deepEqual(all.document.groups?.[0]?.layerIds, [a.id, b.id, c.id]);
+	});
+
+	test("skips a name another group has", () => {
+		const { document: start, a, b, c, d } = stack();
+		const first = groupLayers(start, [a.id, b.id]).document;
+		const renamed = {
+			...first,
+			groups: first.groups?.map((group) => ({ ...group, name: "Group 2" })),
+		};
+		const next = groupLayers(renamed, [c.id, d.id]).document;
+		assert.equal(next.groups?.[1]?.name, "Group 1");
+	});
+
+	test("leaves out locked layers and needs two unlocked ones", () => {
+		const { document: start, a, b } = stack();
+		const locked = setLayerFlag(start, b.id, "locked", true);
+		const result = groupLayers(locked, [a.id, b.id, "photo"]);
+		assert.equal(result.document, locked);
+		assert.equal(result.groupId, null);
+		assert.equal(groupLayers(start, [a.id]).document, start);
+		assert.equal(groupLayers(start, []).document, start);
+		const grouped = groupLayers(start, [a.id, b.id]).document;
+		assert.equal(groupLayers(grouped, [b.id, a.id]).document, grouped);
+	});
+
+	test("gathers the layers at the topmost one's place, in order", () => {
+		const { document: start, a, b, c, d } = stack();
+		const next = groupLayers(start, [a.id, c.id]).document;
+		assert.deepEqual(idsOf(next), ["photo", b.id, a.id, c.id, d.id]);
+		const spread = groupLayers(start, [d.id, a.id]).document;
+		assert.deepEqual(idsOf(spread), ["photo", b.id, c.id, a.id, d.id]);
+	});
+
+	test("takes layers out of another group, which goes when left with one", () => {
+		const { document: start, a, b, c, d } = stack();
+		const first = groupLayers(start, [a.id, b.id, c.id]).document;
+		const kept = groupLayers(first, [c.id, d.id]).document;
+		assert.deepEqual(
+			kept.groups?.map((group) => group.layerIds),
+			[
+				[a.id, b.id],
+				[c.id, d.id],
+			],
+		);
+		const dissolved = groupLayers(kept, [b.id, c.id]).document;
+		assert.deepEqual(
+			dissolved.groups?.map((group) => group.layerIds),
+			[[b.id, c.id]],
+		);
+	});
+});
+
+describe("groupOfLayers", () => {
+	test("finds the group whose unlocked layers are exactly the selection's", () => {
+		const { document: start, a, b, c } = stack();
+		const { document: grouped, groupId } = groupLayers(start, [a.id, b.id]);
+		assert.equal(groupOfLayers(grouped, [a.id, b.id])?.id, groupId);
+		assert.equal(groupOfLayers(grouped, [b.id, a.id, "photo"])?.id, groupId);
+		assert.equal(groupOfLayers(grouped, [a.id]), undefined);
+		assert.equal(groupOfLayers(grouped, [a.id, b.id, c.id]), undefined);
+		assert.equal(groupOfLayers(grouped, ["photo"]), undefined);
+	});
+});
+
+describe("ungroupLayers", () => {
+	test("dissolves the group and leaves its layers where they are", () => {
+		const { document: start, a, c } = stack();
+		const { document: grouped, groupId } = groupLayers(start, [a.id, c.id]);
+		const next = ungroupLayers(grouped, groupId ?? "");
+		assert.deepEqual(next.groups, []);
+		assert.equal(next.layers, grouped.layers);
+		assert.equal(ungroupLayers(grouped, "gone"), grouped);
+	});
+});
 
 describe("deleteLayers", () => {
 	test("removes every listed layer and updates groups", () => {

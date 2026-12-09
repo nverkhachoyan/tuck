@@ -7,6 +7,7 @@ import {
 	type ArrangeMove,
 	canArrangeLayers,
 	type DistributeAxis,
+	groupOfLayers,
 } from "../layers/layerEdits";
 import { useStore } from "../store";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";
@@ -52,7 +53,17 @@ export function LayerSelectionBar({
 		separateSelectedDrawing,
 		alignSelectedLayers,
 		distributeSelectedLayers,
+		groupSelectedLayers,
+		ungroupSelection,
 	} = useStore((state) => state.actions);
+	const grouped = useStore(
+		(state) =>
+			state.document !== null &&
+			groupOfLayers(
+				state.document,
+				layers.map((layer) => layer.id),
+			) !== undefined,
+	);
 	const movable = layers.filter((layer) => !layer.locked).length;
 	const single = layers.length === 1 ? layers[0] : undefined;
 	const resizable =
@@ -81,6 +92,8 @@ export function LayerSelectionBar({
 			movable >= 3
 				? (axis: DistributeAxis) => distributeSelectedLayers(axis, layerBounds)
 				: undefined,
+		onGroup: movable >= 2 && !grouped ? groupSelectedLayers : undefined,
+		onUngroup: grouped ? ungroupSelection : undefined,
 		onDuplicate,
 		onDelete,
 	};
