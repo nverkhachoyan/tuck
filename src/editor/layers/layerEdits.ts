@@ -102,6 +102,28 @@ export function deleteLayerGroup(
 	};
 }
 
+export const GROUP_NAME_MAX_LENGTH = 40;
+
+export function groupName(text: string): string | null {
+	return text.trim().slice(0, GROUP_NAME_MAX_LENGTH).trim() || null;
+}
+
+export function renameLayerGroup(
+	document: EditorDocument,
+	id: string,
+	text: string,
+): EditorDocument {
+	const name = groupName(text);
+	const group = document.groups?.find((candidate) => candidate.id === id);
+	if (!group || !name || name === group.name) return document;
+	return {
+		...document,
+		groups: (document.groups ?? []).map((candidate) =>
+			candidate === group ? { ...group, name } : candidate,
+		),
+	};
+}
+
 function unlockedIds(document: EditorDocument, ids: readonly string[]) {
 	const wanted = new Set(ids);
 	return document.layers

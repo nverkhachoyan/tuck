@@ -261,6 +261,8 @@ export function RowBody({
 	onSetLocked,
 	onDelete,
 	onMove,
+	onRename,
+	field,
 	children,
 }: {
 	id: string;
@@ -272,23 +274,40 @@ export function RowBody({
 	compact: boolean;
 	onPress: (event: GestureResponderEvent) => void;
 	onMove?: (event: AccessibilityActionEvent) => void;
+	onRename?: () => void;
+	// Shown in place of the row's button, which a click inside would press.
+	field?: ReactNode;
 	children: ReactNode;
 } & Omit<LayerRowActions, "onPress">) {
 	return (
 		<>
-			<Pressable
-				style={[styles.main, hidden && styles.dimmed]}
-				disabled={disabled}
-				onPress={onPress}
-				accessibilityRole="button"
-				accessibilityLabel={label}
-				accessibilityState={{ selected, disabled }}
-				{...chosenOnWeb(selected)}
-				accessibilityActions={onMove ? MOVE_ACTIONS : undefined}
-				onAccessibilityAction={onMove}
-			>
-				{children}
-			</Pressable>
+			{field ? (
+				<View style={styles.field}>{field}</View>
+			) : (
+				<Pressable
+					style={[styles.main, hidden && styles.dimmed]}
+					disabled={disabled}
+					onPress={(event) => {
+						const { detail } = event.nativeEvent as unknown as MouseEvent;
+						if (onRename && detail === 2) onRename();
+						else onPress(event);
+					}}
+					onLongPress={onRename}
+					accessibilityRole="button"
+					accessibilityLabel={label}
+					accessibilityState={{ selected, disabled }}
+					{...chosenOnWeb(selected)}
+					accessibilityActions={
+						onMove ? MOVE_ACTIONS : onRename ? RENAME_ACTIONS : undefined
+					}
+					onAccessibilityAction={(event) => {
+						if (event.nativeEvent.actionName === "rename") onRename?.();
+						else onMove?.(event);
+					}}
+				>
+					{children}
+				</Pressable>
+			)}
 			<View style={[styles.actions, compact && styles.compactActions]}>
 				<IconButton
 					icon={hidden ? "eye-off-outline" : "eye-outline"}
@@ -314,6 +333,8 @@ const MOVE_ACTIONS = [
 	{ name: "moveUp", label: "Move up" },
 	{ name: "moveDown", label: "Move down" },
 ];
+
+const RENAME_ACTIONS = [{ name: "rename", label: "Rename" }];
 
 const handleCursor =
 	Platform.OS === "web" ? ({ cursor: "grab" } as unknown as ViewStyle) : null;
@@ -354,6 +375,11 @@ const styles = StyleSheet.create({
 		gap: 12,
 		alignSelf: "stretch",
 		userSelect: "none",
+	},
+	field: {
+		flex: 1,
+		alignSelf: "stretch",
+		justifyContent: "center",
 	},
 	dimmed: {
 		opacity: 0.4,

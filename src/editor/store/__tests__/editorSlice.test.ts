@@ -812,6 +812,25 @@ describe("editorSlice", () => {
 			assert.equal(selectSelectedLayerId(store.getState()), text.id);
 		});
 
+		test("renaming a group is one undo step that keeps the selection", () => {
+			const { store, group, boxes } = storeWithGroup();
+			const actions = store.getState().actions;
+			actions.selectLayer(boxes[0].id);
+			const steps = store.getState().past.length;
+			actions.renameLayerGroup(group.id, " Faces ");
+			assert.equal(store.getState().document?.groups?.[0].name, "Faces");
+			assert.equal(selectSelectedLayerId(store.getState()), boxes[0].id);
+			assert.equal(store.getState().past.length, steps + 1);
+
+			const before = store.getState();
+			actions.renameLayerGroup(group.id, "Faces");
+			actions.renameLayerGroup(group.id, "");
+			assert.equal(store.getState(), before);
+
+			actions.undo();
+			assert.equal(store.getState().document?.groups?.[0].name, group.name);
+		});
+
 		test("resizing a box is one undo step, by id", () => {
 			const { store, text } = storeWithText();
 			const actions = store.getState().actions;

@@ -1,8 +1,11 @@
-import { StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { StyleSheet, Text, type TextInputInstance, View } from "react-native";
 import { IconButton } from "@/ui/controls/IconButton";
+import { NameField } from "@/ui/controls/NameField";
 import { colors, typography } from "@/ui/theme";
 import type { LayerGroup } from "../../document/document";
 import type { Layer } from "../../layers/layer";
+import { GROUP_NAME_MAX_LENGTH, groupName } from "../../layers/layerEdits";
 import { type LayerRowActions, RowBody, StaticRow } from "./LayerRow";
 
 export function GroupRow({
@@ -13,6 +16,7 @@ export function GroupRow({
 	compact,
 	onToggle,
 	onPress,
+	onRename,
 	...actions
 }: {
 	group: LayerGroup;
@@ -21,7 +25,10 @@ export function GroupRow({
 	expanded: boolean;
 	compact: boolean;
 	onToggle: () => void;
+	onRename: (id: string, name: string) => void;
 } & LayerRowActions) {
+	const [renaming, setRenaming] = useState(false);
+	const inputRef = useRef<TextInputInstance>(null);
 	const selectableIds = layers
 		.filter((layer) => !layer.hidden && !layer.locked)
 		.map((layer) => layer.id);
@@ -47,6 +54,22 @@ export function GroupRow({
 				selected={selected}
 				compact={compact}
 				onPress={(event) => onPress(selectableIds, event)}
+				onRename={() => setRenaming(true)}
+				field={
+					renaming && (
+						<NameField
+							inputRef={inputRef}
+							label={group.name}
+							accessibilityLabel={`Group name, ${group.name}`}
+							maxLength={GROUP_NAME_MAX_LENGTH}
+							normalize={groupName}
+							autoFocus
+							style={styles.field}
+							onRename={(name) => onRename(group.id, name)}
+							onDone={() => setRenaming(false)}
+						/>
+					)
+				}
 				{...actions}
 			>
 				<Text style={styles.label} numberOfLines={1}>
@@ -67,4 +90,5 @@ const styles = StyleSheet.create({
 		paddingRight: 11,
 	},
 	label: { ...typography.bodyStrong, flex: 1, color: colors.textPrimary },
+	field: { ...typography.bodyStrong, height: 34 },
 });

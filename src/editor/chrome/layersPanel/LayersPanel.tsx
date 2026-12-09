@@ -47,6 +47,7 @@ type LayerListProps = Omit<LayerRowActions, "onPress"> & {
 	onSetGroupHidden: (id: string, hidden: boolean) => void;
 	onSetGroupLocked: (id: string, locked: boolean) => void;
 	onDeleteGroup: (id: string) => void;
+	onRenameGroup: (id: string, name: string) => void;
 };
 
 // Stays mounted while closed so the card can animate out. The outer area is a
@@ -221,6 +222,7 @@ type LayerListActions = Pick<
 	| "setLayerGroupHidden"
 	| "setLayerGroupLocked"
 	| "deleteLayerGroup"
+	| "renameLayerGroup"
 	| "setBackground"
 >;
 
@@ -250,6 +252,7 @@ export function layerListProps({
 		onSetGroupHidden: actions.setLayerGroupHidden,
 		onSetGroupLocked: actions.setLayerGroupLocked,
 		onDeleteGroup: actions.deleteLayerGroup,
+		onRenameGroup: actions.renameLayerGroup,
 		onSetBackground: actions.setBackground,
 		onClose,
 		bottomInset,
