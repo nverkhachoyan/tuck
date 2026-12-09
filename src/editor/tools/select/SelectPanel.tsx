@@ -24,14 +24,8 @@ function CountAnnouncement({ count }: { count: number }) {
 	return <Announcement message={message} />;
 }
 
-/**
- * Select options in the wide editor's header bar:
- * - Select all button (⌘A)
- * - Count of selected layers, or a short prompt when none are selected,
- *   read out as it changes
- */
 export function SelectBar({
-	controller: { count, canSelectAll, selectAll },
+	controller: { count, canSelectAll, selectAll, selectNone },
 }: {
 	controller: SelectController;
 }) {
@@ -45,6 +39,13 @@ export function SelectBar({
 					disabled={!canSelectAll}
 					onPress={selectAll}
 				/>
+				<BarButton
+					label="Select none"
+					icon="select-off"
+					shortcut="Escape"
+					disabled={count === 0}
+					onPress={selectNone}
+				/>
 			</BarGroup>
 			<BarGroup>
 				<Text style={styles.barStatus} numberOfLines={1}>
@@ -56,12 +57,8 @@ export function SelectBar({
 	);
 }
 
-/**
- * Select controls in the phone dock: Select all beside the selection count
- * or prompt.
- */
 export function SelectPanel({
-	controller: { count, canSelectAll, selectAll },
+	controller: { count, canSelectAll, selectAll, selectNone },
 }: {
 	controller: SelectController;
 }) {
@@ -72,6 +69,12 @@ export function SelectPanel({
 				icon="select-all"
 				disabled={!canSelectAll}
 				onPress={selectAll}
+			/>
+			<ToolButton
+				label="Select none"
+				icon="select-off"
+				disabled={count === 0}
+				onPress={selectNone}
 			/>
 			<Text style={styles.dockStatus} numberOfLines={2}>
 				{statusLabel(count)}
@@ -96,10 +99,12 @@ const styles = StyleSheet.create({
 		gap: space.md,
 		paddingHorizontal: space.md,
 	},
+	// Fits the prompt, so the buttons hold still as the count replaces it.
 	dockStatus: {
 		...typography.label,
 		color: colors.textSecondary,
 		fontVariant: ["tabular-nums"],
+		width: 160,
 		flexShrink: 1,
 	},
 });
