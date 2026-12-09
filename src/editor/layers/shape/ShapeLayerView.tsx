@@ -1,21 +1,9 @@
-import { FillType, Path, Skia, type SkPath } from "react-native-skia";
+import { Path, Skia, type SkPath } from "react-native-skia";
 import { freeWhenCollected } from "../../render/freeWhenCollected";
 import { buildPath } from "../../render/strokePaths";
 import { isLineShape, type ShapeKind, type ShapeLayer } from "./shape";
-import { arrowHead, outlineThickness, shapeBox } from "./shapeGeometry";
+import { arrowHead, shapeBox } from "./shapeGeometry";
 
-// Captured by the worklet below as a plain number.
-const EVEN_ODD = FillType.EvenOdd;
-
-/**
- * A shape as one path to fill, in its own space, in a box `halfWidth` by
- * `halfHeight` either way from its origin. A rectangle or an ellipse is a
- * ring whose outer edge is the box's, so it covers exactly where it was
- * dragged out. A line is a capsule `halfWidth` either way along x, and an
- * arrow adds its head there; `halfHeight` means nothing to either. A
- * worklet, so a shape being dragged out or resized can be built on the UI
- * thread.
- */
 export function shapePath(
 	shape: ShapeKind,
 	halfWidth: number,
@@ -49,7 +37,7 @@ export function shapePath(
 		);
 		return buildPath(builder);
 	}
-	const inset = outlineThickness({ halfWidth, halfHeight }, strokeWidth);
+	const inset = Math.min(strokeWidth, halfWidth, halfHeight);
 	const outer = Skia.XYWHRect(
 		-halfWidth,
 		-halfHeight,
@@ -62,9 +50,9 @@ export function shapePath(
 		(halfWidth - inset) * 2,
 		(halfHeight - inset) * 2,
 	);
-	builder.setFillType(EVEN_ODD);
-	if (shape === "rectangle") builder.addRect(outer).addRect(inner);
-	else builder.addOval(outer).addOval(inner);
+	// The inner outline is wound the other way, which leaves the hole.
+	if (shape === "rectangle") builder.addRect(outer).addRect(inner, true);
+	else builder.addOval(outer).addOval(inner, true);
 	return buildPath(builder);
 }
 
