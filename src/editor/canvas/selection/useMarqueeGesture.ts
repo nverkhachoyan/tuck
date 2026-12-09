@@ -15,6 +15,8 @@ const MIN_DRAG_DISTANCE = 11;
 
 export type LiveMarquee = {
 	active: SharedValue<boolean>;
+	replaces: SharedValue<boolean>;
+	caught: SharedValue<readonly string[]>;
 	x: SharedValue<number>;
 	y: SharedValue<number>;
 	width: SharedValue<number>;
@@ -46,8 +48,33 @@ export function useMarqueeGesture({
 	const startX = useSharedValue(0);
 	const startY = useSharedValue(0);
 	const replaces = useSharedValue(false);
+	const caught = useSharedValue<readonly string[]>([]);
 	const aside = useSharedValue(false);
 	const canceled = useSharedValue(false);
+
+	// Keeps the same array for the same layers, so their outlines aren't rebuilt.
+	const setCaught = (ids: readonly string[]) => {
+		"worklet";
+		const last = caught.value;
+		if (
+			ids.length !== last.length ||
+			ids.some((id, index) => id !== last[index])
+		) {
+			caught.value = ids;
+		}
+	};
+
+	const endBox = () => {
+		"worklet";
+		active.value = false;
+		setCaught([]);
+	};
+
+	// Ends the box with the new selection, or the old one it hid shows for a frame.
+	const finish = (ids: readonly string[], replace: boolean) => {
+		onFinish(ids, replace);
+		endBox();
+	};
 
 	const updateBox = (currentX: number, currentY: number) => {
 		"worklet";
@@ -55,6 +82,12 @@ export function useMarqueeGesture({
 		y.value = Math.min(startY.value, currentY);
 		width.value = Math.abs(currentX - startX.value);
 		height.value = Math.abs(currentY - startY.value);
+		const start = viewPointToDocument(viewport, {
+			x: startX.value,
+			y: startY.value,
+		});
+		const current = viewPointToDocument(viewport, { x: currentX, y: currentY });
+		setCaught(layersInRect(layers.value, rectFromCorners(start, current)));
 	};
 
 	const marqueeGesture = usePanGesture({
@@ -63,7 +96,7 @@ export function useMarqueeGesture({
 		onTouchesDown: (event) => {
 			if (event.numberOfTouches > 1) {
 				canceled.value = true;
-				active.value = false;
+				endBox();
 			}
 		},
 		onBegin: (event) => {
@@ -78,7 +111,7 @@ export function useMarqueeGesture({
 		onActivate: (event) => {
 			if (aside.value || canceled.value || event.numberOfPointers > 1) {
 				canceled.value = true;
-				active.value = false;
+				endBox();
 				return;
 			}
 			updateBox(event.x, event.y);
@@ -88,36 +121,32 @@ export function useMarqueeGesture({
 			if (aside.value || canceled.value) return;
 			if (event.numberOfPointers > 1) {
 				canceled.value = true;
-				active.value = false;
+				endBox();
 				return;
 			}
 			updateBox(event.x, event.y);
 		},
 		onDeactivate: (event) => {
 			if (active.value && !canceled.value && !aside.value && !event.canceled) {
-				const topLeft = viewPointToDocument(viewport, {
-					x: x.value,
-					y: y.value,
-				});
-				const bottomRight = viewPointToDocument(viewport, {
-					x: x.value + width.value,
-					y: y.value + height.value,
-				});
-				const caught = layersInRect(
-					layers.value,
-					rectFromCorners(topLeft, bottomRight),
-				);
-				scheduleOnRN(onFinish, caught, replaces.value);
+				scheduleOnRN(finish, caught.value, replaces.value);
+			} else {
+				endBox();
 			}
-			active.value = false;
 		},
 		onFinalize: () => {
-			active.value = false;
 			aside.value = false;
 			canceled.value = false;
 		},
 	});
 
-	const marqueeBox: LiveMarquee = { active, x, y, width, height };
+	const marqueeBox: LiveMarquee = {
+		active,
+		replaces,
+		caught,
+		x,
+		y,
+		width,
+		height,
+	};
 	return { marqueeGesture, marqueeBox };
 }

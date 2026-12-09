@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { DerivedValue } from "react-native-reanimated";
+import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import { BlurMask, Fill, Group, Rect, rect } from "react-native-skia";
 import { colorScheme, colors } from "@/ui/theme";
 import { assertNever } from "../document/assertNever";
@@ -19,6 +19,7 @@ import {
 	SnapGuides,
 	useScreenPixels,
 } from "./selection/SelectionOverlay";
+import type { LiveMarquee } from "./selection/useMarqueeGesture";
 import type { LiveStroke } from "./strokes/strokeTypes";
 
 // Canvas drop shadows in screen pixels; dark mode adds a hairline edge so a
@@ -48,6 +49,7 @@ type EditorSceneProps = {
 	stroke: LiveStroke | null;
 	outlinedLayer: Layer | null;
 	groupMembers: readonly Layer[];
+	marquee: LiveMarquee;
 	adjusting: LiveAdjustment | null;
 	cuttingOutId: string | null;
 	// Dims every other drawing and shape, on screen only.
@@ -68,6 +70,7 @@ export function EditorScene({
 	stroke,
 	outlinedLayer,
 	groupMembers,
+	marquee,
 	adjusting,
 	cuttingOutId,
 	dimExcept,
@@ -83,6 +86,9 @@ export function EditorScene({
 	const liftBlur = useScreenPixels(viewScale, LIFT_BLUR_PX);
 	// Doubled, as the canvas clips away its inner half.
 	const edge = useScreenPixels(viewScale, EDGE_PX * 2);
+	const selectionOpacity = useDerivedValue(() =>
+		marquee.active.value && marquee.replaces.value ? 0 : 1,
+	);
 	return (
 		<Group>
 			<CanvasBackground
@@ -182,16 +188,18 @@ export function EditorScene({
 			{outlinedLayer && (
 				<SelectionOutline layer={outlinedLayer} viewScale={viewScale} />
 			)}
-			{groupMembers.length > 0 && (
-				<GroupMemberOutlines
-					layers={groupMembers}
-					live={live}
-					viewScale={viewScale}
-				/>
-			)}
-			{selectedLayerId !== null && (
-				<SelectionHandles live={live} viewScale={viewScale} />
-			)}
+			<Group opacity={selectionOpacity}>
+				{groupMembers.length > 0 && (
+					<GroupMemberOutlines
+						layers={groupMembers}
+						live={live}
+						viewScale={viewScale}
+					/>
+				)}
+				{selectedLayerId !== null && (
+					<SelectionHandles live={live} viewScale={viewScale} />
+				)}
+			</Group>
 		</Group>
 	);
 }

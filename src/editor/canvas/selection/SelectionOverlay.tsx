@@ -1,13 +1,27 @@
-import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
-import { Group, Path, Rect, rect, Shadow, Skia } from "react-native-skia";
+import {
+	type DerivedValue,
+	type SharedValue,
+	useDerivedValue,
+} from "react-native-reanimated";
+import {
+	Group,
+	Path,
+	Points,
+	Rect,
+	rect,
+	Shadow,
+	Skia,
+} from "react-native-skia";
 import { colors } from "@/ui/theme";
 import type { EditorDocument } from "../../document/document";
+import { toDocumentSpace } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
 import { buildPath } from "../../render/strokePaths";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { handleSides } from "./handleGeometry";
 import { handleMetrics, shownHandles } from "./handleMetrics";
+import type { LayerTarget } from "./hitTest";
 import { layerBounds } from "./layerBounds";
 import { type LiveTransform, liveTransformOf } from "./liveTransform";
 import type { LiveMarquee } from "./useMarqueeGesture";
@@ -268,6 +282,51 @@ export function SelectionHandles({
 				strokeWidth={outline}
 			/>
 		</Group>
+	);
+}
+
+// Lines, not one path: Skia batches them, but retessellates a path of 200 boxes every frame.
+export function CaughtOutlines({
+	box,
+	layers,
+	viewScale,
+}: {
+	box: LiveMarquee;
+	layers: SharedValue<readonly LayerTarget[]>;
+	viewScale: DerivedValue<number>;
+}) {
+	const { caught } = box;
+	const halo = useScreenPixels(viewScale, MEMBER_HALO_PX);
+	const outline = useScreenPixels(viewScale, MEMBER_STROKE_PX);
+	const edges = useDerivedValue(() => {
+		const ids = new Set(caught.value);
+		return layers.value.flatMap(({ id, transform, box }) => {
+			if (!ids.has(id)) return [];
+			const { halfWidth: w, halfHeight: h } = box;
+			const a = toDocumentSpace(transform, { x: -w, y: -h });
+			const b = toDocumentSpace(transform, { x: w, y: -h });
+			const c = toDocumentSpace(transform, { x: w, y: h });
+			const d = toDocumentSpace(transform, { x: -w, y: h });
+			return [a, b, b, c, c, d, d, a];
+		});
+	});
+	return (
+		<>
+			<Points
+				points={edges}
+				mode="lines"
+				color={SELECTION_HALO}
+				style="stroke"
+				strokeWidth={halo}
+			/>
+			<Points
+				points={edges}
+				mode="lines"
+				color={colors.selection}
+				style="stroke"
+				strokeWidth={outline}
+			/>
+		</>
 	);
 }
 
