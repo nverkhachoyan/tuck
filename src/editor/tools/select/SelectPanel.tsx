@@ -24,6 +24,8 @@ function CountAnnouncement({ count }: { count: number }) {
 	return <Announcement message={message} />;
 }
 
+// Icons, and no count once something's selected, so the selection's actions
+// fit beside them at 1024 points.
 export function SelectBar({
 	controller: { count, canSelectAll, selectAll, selectNone },
 }: {
@@ -36,6 +38,7 @@ export function SelectBar({
 					label="Select all"
 					icon="select-all"
 					shortcut="mod+A"
+					iconOnly
 					disabled={!canSelectAll}
 					onPress={selectAll}
 				/>
@@ -43,16 +46,19 @@ export function SelectBar({
 					label="Select none"
 					icon="select-off"
 					shortcut="Escape"
+					iconOnly
 					disabled={count === 0}
 					onPress={selectNone}
 				/>
-			</BarGroup>
-			<BarGroup>
-				<Text style={styles.barStatus} numberOfLines={1}>
-					{statusLabel(count)}
-				</Text>
 				<CountAnnouncement count={count} />
 			</BarGroup>
+			{count === 0 && (
+				<BarGroup>
+					<Text style={styles.barStatus} numberOfLines={1}>
+						{statusLabel(count)}
+					</Text>
+				</BarGroup>
+			)}
 		</BarSections>
 	);
 }
