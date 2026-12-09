@@ -1,6 +1,16 @@
 import { useEffect } from "react";
 import { Platform } from "react-native";
+import { PointerType } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
+
+const onWeb = Platform.OS === "web";
+
+// Web only: with no Shift key tracked on native, a mouse there couldn't add to
+// the selection.
+export function isMouseWithKeys(pointerType: PointerType): boolean {
+	"worklet";
+	return onWeb && pointerType === PointerType.MOUSE;
+}
 
 // RNGH pan events do not expose keyboard modifiers, so gestures read these on
 // the UI thread.
@@ -9,7 +19,7 @@ export function useModifierKeys() {
 	const alt = useSharedValue(false);
 	useEffect(() => {
 		// Native has a `window`, but no events on it.
-		if (Platform.OS !== "web") return;
+		if (!onWeb) return;
 		const setKeys = (event: KeyboardEvent) => {
 			shift.value = event.shiftKey;
 			alt.value = event.altKey;

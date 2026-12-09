@@ -2,6 +2,7 @@ import { usePanGesture } from "react-native-gesture-handler";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { rectFromCorners } from "../../document/geometry";
+import { isMouseWithKeys } from "../input/useModifierKeys";
 import {
 	type DocumentViewport,
 	viewPointToDocument,
@@ -23,14 +24,16 @@ export type LiveMarquee = {
 export function useMarqueeGesture({
 	viewport,
 	layers,
-	replaces,
+	altHeld,
+	shiftHeld,
 	standsAside = null,
 	onFinish,
 	enabled = false,
 }: {
 	viewport: DocumentViewport;
 	layers: SharedValue<readonly LayerTarget[]>;
-	replaces: SharedValue<boolean>;
+	altHeld: SharedValue<boolean>;
+	shiftHeld: SharedValue<boolean>;
 	standsAside?: ((screenX: number, screenY: number) => boolean) | null;
 	onFinish: (ids: readonly string[], replace: boolean) => void;
 	enabled?: boolean;
@@ -42,6 +45,7 @@ export function useMarqueeGesture({
 	const height = useSharedValue(0);
 	const startX = useSharedValue(0);
 	const startY = useSharedValue(0);
+	const replaces = useSharedValue(false);
 	const aside = useSharedValue(false);
 	const canceled = useSharedValue(false);
 
@@ -65,6 +69,9 @@ export function useMarqueeGesture({
 		onBegin: (event) => {
 			canceled.value = event.numberOfPointers > 1;
 			aside.value = standsAside?.(event.x, event.y) ?? false;
+			replaces.value =
+				altHeld.value ||
+				(isMouseWithKeys(event.pointerType) && !shiftHeld.value);
 			startX.value = event.x;
 			startY.value = event.y;
 		},
