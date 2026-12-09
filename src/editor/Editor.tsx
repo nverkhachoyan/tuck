@@ -386,6 +386,7 @@ export function Editor({
 			<LayerSelectionBar
 				layers={selectedLayers}
 				inBar={wide}
+				toolStyled={selectedStyler !== null}
 				canMoveForward={selectedPlace.canMoveForward}
 				canMoveBackward={selectedPlace.canMoveBackward}
 				onEdit={editable ? () => editLayer(editable) : undefined}

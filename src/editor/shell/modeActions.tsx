@@ -22,6 +22,8 @@ export type ModeActionProps = {
 	doneLabel?: string;
 	doneShortcut?: string;
 	doneVariant?: "primary" | "secondary";
+	// Drawn in the header's bar in place of a `doneLabel` word.
+	doneIcon?: DockIconName;
 	// Deletes the layer the open tool just drew, named by `deleteLabel`.
 	onDelete?: () => void;
 	deleteLabel?: string;
@@ -53,12 +55,18 @@ export function modeActionButtons(
 		doneLabel = "Done",
 		doneShortcut,
 		doneVariant,
+		doneIcon,
 		onDelete,
 		deleteLabel = "Delete",
 	}: ModeActionProps,
 	place: "dock" | "bar",
 ) {
 	const isDoneWord = !doneLabel || doneLabel === "Done";
+	const doneGlyph: DockIconName | undefined = isDoneWord
+		? "checkmark-outline"
+		: place === "bar"
+			? doneIcon
+			: undefined;
 	return {
 		remove: onDelete ? (
 			<DockButton
@@ -90,9 +98,9 @@ export function modeActionButtons(
 					shortcut={doneShortcut}
 					onPress={onDone}
 				/>
-			) : isDoneWord ? (
+			) : doneGlyph ? (
 				<DockButton
-					icon="checkmark-outline"
+					icon={doneGlyph}
 					label={doneLabel}
 					shortcut={doneShortcut}
 					place={place}

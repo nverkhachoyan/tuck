@@ -143,13 +143,10 @@ export function ColorSwatchRow({
  * The current color, as a swatch that opens `ColorOptions` in a popover: the
  * swatches, the custom color, and the eyedropper. A swatch closes it (see
  * `BarChip`), while the custom color's picker keeps it open to drag. Starting
- * the eyedropper closes it too, as a tray does, so the canvas is in view. `title` is
- * the word beside the swatch when several chips sit together. `label` is
- * what a screen reader hears.
+ * the eyedropper closes it too, as a tray does, so the canvas is in view.
  */
 export function ColorChip({
 	label,
-	title,
 	value,
 	customColor,
 	noneLabel,
@@ -159,10 +156,6 @@ export function ColorChip({
 	restoreFocus,
 }: {
 	label: string;
-	// A word beside the swatch, when several chips sit together and the
-	// swatch alone doesn't say which color it is. `label` stays the name a
-	// screen reader hears.
-	title?: string;
 	value: string | null;
 	customColor: string | null;
 	noneLabel?: string;
@@ -175,7 +168,6 @@ export function ColorChip({
 	return (
 		<SwatchChip
 			label={label}
-			title={title}
 			value={value}
 			empty="none"
 			restoreFocus={restoreFocus}

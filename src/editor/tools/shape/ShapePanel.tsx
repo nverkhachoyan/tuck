@@ -31,6 +31,7 @@ export function ShapeBar({
 			<BarGroup>
 				<OptionSegments
 					label="Shape"
+					iconsOnly
 					options={shapeKinds.map((kind) => ({
 						title: SHAPE_NAMES[kind],
 						icon: SHAPE_ICONS[kind],

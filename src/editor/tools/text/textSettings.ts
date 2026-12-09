@@ -23,6 +23,22 @@ export const NEXT_ALIGN: Record<TextAlign, TextAlign> = {
 	right: "left",
 };
 
+export const ALIGN_ICONS = {
+	left: "format-align-left",
+	center: "format-align-center",
+	right: "format-align-right",
+} as const satisfies Record<TextAlign, string>;
+
+const ALIGN_NAMES: Record<TextAlign, string> = {
+	left: "Left",
+	center: "Center",
+	right: "Right",
+};
+
+export function alignLabel(align: TextAlign) {
+	return `Alignment: ${ALIGN_NAMES[align]}`;
+}
+
 // Each part an older build or a damaged save got wrong is the default's. An
 // outline or box saved as off stays off.
 export function parseTextStyle(saved: unknown): TextLayerStyle {
