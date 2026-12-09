@@ -315,8 +315,8 @@ export function SelectionBar({
 	);
 }
 
-// Duplicate and Delete are icons, so the group fits beside text's options at
-// 1440 points. Arrange's popover stays open so a layer can step several places.
+// Only the single-layer actions show text, so the group fits at 1024 points.
+// Arrange's popover stays open so a layer can step several places.
 export function SelectionBarItems({
 	color,
 	effect,
@@ -383,7 +383,7 @@ export function SelectionBarItems({
 				</BarChip>
 			)}
 			{canMoveForward || canMoveBackward ? (
-				<BarChip label="Arrange" icon="arrange-bring-forward" text="Arrange">
+				<BarChip label="Arrange" icon="arrange-bring-forward">
 					<View style={styles.moves}>
 						{ARRANGE_MOVES.map(({ move, label, icon, shortcut, forward }) => (
 							<HeaderButton
@@ -402,11 +402,12 @@ export function SelectionBarItems({
 					icon="arrange-bring-forward"
 					label="Arrange"
 					disabled
+					iconOnly
 					onPress={() => {}}
 				/>
 			)}
 			{onAlign && (
-				<BarChip label="Align" icon="align-horizontal-left" text="Align">
+				<BarChip label="Align" icon="align-horizontal-left">
 					<View style={styles.alignGrid}>
 						{ALIGN_COLUMNS.map((column) => (
 							<View key={column[0].label} style={styles.column}>
@@ -429,6 +430,7 @@ export function SelectionBarItems({
 					icon="group"
 					label="Group"
 					shortcut="mod+G"
+					iconOnly
 					onPress={onGroup}
 				/>
 			)}
@@ -437,6 +439,7 @@ export function SelectionBarItems({
 					icon="ungroup"
 					label="Ungroup"
 					shortcut="mod+shift+G"
+					iconOnly
 					onPress={onUngroup}
 				/>
 			)}
