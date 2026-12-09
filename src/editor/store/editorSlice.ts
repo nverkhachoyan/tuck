@@ -7,7 +7,7 @@ import {
 	findLayer,
 } from "../document/document.ts";
 import { reframe, setBackground } from "../document/documentEdits.ts";
-import type { GroupTransformChange, Rect } from "../document/geometry.ts";
+import type { Box, GroupTransformChange, Rect } from "../document/geometry.ts";
 import { createLayerId } from "../layers/base.ts";
 import type { Stroke } from "../layers/drawing/drawing.ts";
 import {
@@ -31,11 +31,15 @@ import {
 } from "../layers/image/imageEdits.ts";
 import { duplicateLayer, type Layer } from "../layers/layer.ts";
 import {
+	type Alignment,
 	type ArrangeMove,
+	alignLayers,
 	arrangeLayers,
+	type DistributeAxis,
 	deleteLayer,
 	deleteLayerGroup,
 	deleteLayers,
+	distributeLayers,
 	duplicateLayers,
 	moveLayer,
 	nudgeLayer,
@@ -326,6 +330,26 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			if (selectedLayerIds.length === 0) return;
 			setDocument("editor/arrangeSelectedLayers", (document) =>
 				arrangeLayers(document, selectedLayerIds, move),
+			);
+		},
+
+		alignSelectedLayers: (
+			alignment: Alignment,
+			boxOf: (layer: Layer) => Box,
+		) => {
+			const { selectedLayerIds } = get();
+			setDocument("editor/alignSelectedLayers", (document) =>
+				alignLayers(document, selectedLayerIds, alignment, boxOf),
+			);
+		},
+
+		distributeSelectedLayers: (
+			axis: DistributeAxis,
+			boxOf: (layer: Layer) => Box,
+		) => {
+			const { selectedLayerIds } = get();
+			setDocument("editor/distributeSelectedLayers", (document) =>
+				distributeLayers(document, selectedLayerIds, axis, boxOf),
 			);
 		},
 

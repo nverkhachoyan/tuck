@@ -6,6 +6,7 @@ import { documentFraming } from "../../document/framing.ts";
 import type { DrawingLayer, Stroke } from "../../layers/drawing/drawing.ts";
 import { neutralAdjustments } from "../../layers/image/adjustments.ts";
 import type { ImageLayer } from "../../layers/image/image.ts";
+import type { Layer } from "../../layers/layer.ts";
 import type { RedactionLayer } from "../../layers/redaction/redaction.ts";
 import type { ShapeLayer } from "../../layers/shape/shape.ts";
 import type { MaskStroke } from "../../layers/strokes.ts";
@@ -1409,6 +1410,39 @@ describe("editorSlice", () => {
 			);
 			assert.deepEqual(store.getState().selectedLayerIds, [a.id, b.id]);
 			assert.equal(store.getState().past.length, steps + 1);
+		});
+
+		test("alignSelectedLayers and distributeSelectedLayers each take one step", () => {
+			const { store, text: a } = storeWithText();
+			const actions = store.getState().actions;
+			actions.addTextLayer("B");
+			actions.addTextLayer("C");
+			const [, b, c] = textLayers(store);
+			const widths: Record<string, number> = {
+				[a.id]: 10,
+				[b.id]: 20,
+				[c.id]: 30,
+			};
+			const boxOf = (layer: Layer) => ({
+				halfWidth: widths[layer.id] ?? 0,
+				halfHeight: 5,
+			});
+			const xs = () => textLayers(store).map((layer) => layer.transform.x);
+			const start = xs();
+			actions.selectLayers([a.id, b.id, c.id]);
+			const steps = store.getState().past.length;
+
+			actions.alignSelectedLayers("left", boxOf);
+			assert.deepEqual(xs(), [start[0] - 20, start[1] - 10, start[2]]);
+			assert.equal(store.getState().past.length, steps + 1);
+			assert.deepEqual(store.getState().selectedLayerIds, [a.id, b.id, c.id]);
+
+			actions.distributeSelectedLayers("horizontal", boxOf);
+			assert.equal(store.getState().past.length, steps + 2);
+			actions.undo();
+			assert.deepEqual(xs(), [start[0] - 20, start[1] - 10, start[2]]);
+			actions.undo();
+			assert.deepEqual(xs(), start);
 		});
 
 		test("nudgeSelectedLayers coalesces a run of nudges into one undo step", () => {

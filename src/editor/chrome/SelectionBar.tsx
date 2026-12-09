@@ -6,7 +6,11 @@ import { Surface } from "@/ui/controls/Surface";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
-import type { ArrangeMove } from "../layers/layerEdits";
+import type {
+	Alignment,
+	ArrangeMove,
+	DistributeAxis,
+} from "../layers/layerEdits";
 import {
 	BarChip,
 	BarGroup,
@@ -23,6 +27,8 @@ type SelectionActions = {
 	onToggleStretch?: () => void;
 	onSeparate?: () => void;
 	onArrange: (move: ArrangeMove) => void;
+	onAlign?: (alignment: Alignment) => void;
+	onDistribute?: (axis: DistributeAxis) => void;
 	onDuplicate: () => void;
 	onDelete: () => void;
 };
@@ -63,6 +69,49 @@ const ARRANGE_MOVES: readonly {
 	},
 ];
 
+type AlignItem = { label: string; icon: IconName } & (
+	| { alignment: Alignment }
+	| { axis: DistributeAxis }
+);
+
+// Columns of two, so the horizontal and vertical rows line up.
+const ALIGN_COLUMNS: readonly (readonly [AlignItem, AlignItem])[] = [
+	[
+		{ alignment: "left", label: "Left", icon: "align-horizontal-left" },
+		{ alignment: "top", label: "Top", icon: "align-vertical-top" },
+	],
+	[
+		{ alignment: "center", label: "Center", icon: "align-horizontal-center" },
+		{ alignment: "middle", label: "Middle", icon: "align-vertical-center" },
+	],
+	[
+		{ alignment: "right", label: "Right", icon: "align-horizontal-right" },
+		{ alignment: "bottom", label: "Bottom", icon: "align-vertical-bottom" },
+	],
+	[
+		{
+			axis: "horizontal",
+			label: "Distribute horizontally",
+			icon: "distribute-horizontal-center",
+		},
+		{
+			axis: "vertical",
+			label: "Distribute vertically",
+			icon: "distribute-vertical-center",
+		},
+	],
+];
+
+function alignPress(
+	item: AlignItem,
+	onAlign: (alignment: Alignment) => void,
+	onDistribute: ((axis: DistributeAxis) => void) | undefined,
+) {
+	return "axis" in item
+		? { disabled: !onDistribute, onPress: () => onDistribute?.(item.axis) }
+		: { disabled: false, onPress: () => onAlign(item.alignment) };
+}
+
 // The phone's, which the canvas floats by the selection (`EditorCanvas`). A wide
 // window puts the same actions in the header (`SelectionBarItems`).
 export function SelectionBar({
@@ -73,18 +122,42 @@ export function SelectionBar({
 	onToggleStretch,
 	onSeparate,
 	onArrange,
+	onAlign,
+	onDistribute,
 	onDuplicate,
 	onDelete,
 }: SelectionActions) {
-	const [arranging, setArranging] = useState(false);
+	const [view, setView] = useState<"actions" | "arrange" | "align">("actions");
 	return (
 		<Surface style={styles.bar} contentStyle={styles.content}>
-			{arranging ? (
+			{view === "align" && onAlign ? (
 				<>
 					<BarButton
 						icon="chevron-left"
 						label="Back"
-						onPress={() => setArranging(false)}
+						onPress={() => setView("actions")}
+					/>
+					<View style={styles.divider} />
+					{ALIGN_COLUMNS.map((column) => (
+						<View key={column[0].label} style={styles.column}>
+							{column.map((item) => (
+								<BarButton
+									key={item.label}
+									icon={item.icon}
+									label={item.label}
+									text={"axis" in item ? "Distribute" : item.label}
+									{...alignPress(item, onAlign, onDistribute)}
+								/>
+							))}
+						</View>
+					))}
+				</>
+			) : view === "arrange" ? (
+				<>
+					<BarButton
+						icon="chevron-left"
+						label="Back"
+						onPress={() => setView("actions")}
 					/>
 					<View style={styles.divider} />
 					{ARRANGE_MOVES.map(({ move, label, icon, shortcut, forward }) => (
@@ -122,8 +195,15 @@ export function SelectionBar({
 						icon="arrange-bring-forward"
 						label="Arrange"
 						disabled={!canMoveForward && !canMoveBackward}
-						onPress={() => setArranging(true)}
+						onPress={() => setView("arrange")}
 					/>
+					{onAlign && (
+						<BarButton
+							icon="align-horizontal-left"
+							label="Align"
+							onPress={() => setView("align")}
+						/>
+					)}
 					<BarButton
 						icon="content-copy"
 						label="Duplicate"
@@ -153,6 +233,8 @@ export function SelectionBarItems({
 	onToggleStretch,
 	onSeparate,
 	onArrange,
+	onAlign,
+	onDistribute,
 	onDuplicate,
 	onDelete,
 }: SelectionActions) {
@@ -195,6 +277,25 @@ export function SelectionBarItems({
 					onPress={() => {}}
 				/>
 			)}
+			{onAlign && (
+				<BarChip label="Align" icon="align-horizontal-left" text="Align">
+					<View style={styles.alignGrid}>
+						{ALIGN_COLUMNS.map((column) => (
+							<View key={column[0].label} style={styles.column}>
+								{column.map((item) => (
+									<HeaderButton
+										key={item.label}
+										icon={item.icon}
+										label={item.label}
+										iconOnly
+										{...alignPress(item, onAlign, onDistribute)}
+									/>
+								))}
+							</View>
+						))}
+					</View>
+				</BarChip>
+			)}
 			<HeaderButton
 				icon="content-copy"
 				label="Duplicate"
@@ -216,6 +317,7 @@ export function SelectionBarItems({
 function BarButton({
 	icon,
 	label,
+	text = label,
 	shortcut,
 	selected,
 	danger = false,
@@ -224,6 +326,7 @@ function BarButton({
 }: {
 	icon: IconName;
 	label: string;
+	text?: string;
 	shortcut?: string;
 	selected?: boolean;
 	danger?: boolean;
@@ -265,7 +368,7 @@ function BarButton({
 				{selected && <Highlight />}
 				<MaterialCommunityIcons name={icon} size={20} color={color} />
 				<Text style={[styles.label, { color }]} numberOfLines={1}>
-					{label}
+					{text}
 				</Text>
 			</Pressable>
 			{tooltip}
@@ -304,6 +407,14 @@ const styles = StyleSheet.create({
 	},
 	label: {
 		...typography.caption,
+	},
+	column: {
+		gap: 2,
+	},
+	alignGrid: {
+		flexDirection: "row",
+		gap: 2,
+		padding: space.xs,
 	},
 	moves: {
 		flexDirection: "row",
