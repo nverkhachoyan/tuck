@@ -27,7 +27,7 @@ const FOCUSABLE = [
 	"textarea:not([disabled])",
 	'[role="button"]:not([aria-disabled="true"])',
 	'[role="radio"]:not([aria-disabled="true"])',
-	'[role="slider"]',
+	'[role="slider"]:not([tabindex="-1"])',
 	'[role="switch"]',
 ].join(", ");
 

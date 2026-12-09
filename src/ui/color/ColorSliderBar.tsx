@@ -32,13 +32,16 @@ type ColorSliderBarProps = {
 	style?: StyleProp<ViewStyle>;
 };
 
-type WebKeyDownEvent = {
+export type WebKeyDownEvent = {
 	nativeEvent: { key: string };
 	preventDefault: () => void;
 	stopPropagation: () => void;
 };
 
-const STEP_ACTIONS = [{ name: "increment" }, { name: "decrement" }] as const;
+export const STEP_ACTIONS = [
+	{ name: "increment" },
+	{ name: "decrement" },
+] as const;
 
 // Distance in pixels from the thumb's center that grabs it instead of jumping.
 const THUMB_GRAB = THUMB / 2 + 8;
@@ -120,7 +123,7 @@ export function ColorSliderBar({
 	);
 }
 
-function stepOf(event: AccessibilityActionEvent): 1 | -1 {
+export function stepOf(event: AccessibilityActionEvent): 1 | -1 {
 	return event.nativeEvent.actionName === "increment" ? 1 : -1;
 }
 
