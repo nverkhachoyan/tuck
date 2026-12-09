@@ -15,6 +15,7 @@ export const SELECTION_GROUP_ID = "__selection_group__";
 
 const NO_GROUP_IDS: readonly string[] = [];
 const NO_TRANSFORMS: readonly Transform[] = [];
+const NO_RESIZE_MODES: readonly ResizeMode[] = [];
 
 // What gestures write each frame and the active layer, or group, draws from; the
 // document gets only the result. A sync leaves whatever `heldId` holds alone.
@@ -24,6 +25,8 @@ export type LiveTransform = {
 	groupIds: SharedValue<readonly string[]>;
 	// The members' document transforms, in `groupIds`' order.
 	groupTransforms: SharedValue<readonly Transform[]>;
+	// A member that resizes its box takes the group's scale into its box instead.
+	groupResizeModes: SharedValue<readonly ResizeMode[]>;
 	groupStartX: SharedValue<number>;
 	groupStartY: SharedValue<number>;
 	x: SharedValue<number>;
@@ -45,6 +48,8 @@ export function useLiveTransform(): LiveTransform {
 	const heldId = useSharedValue<string | null>(null);
 	const groupIds = useSharedValue<readonly string[]>(NO_GROUP_IDS);
 	const groupTransforms = useSharedValue<readonly Transform[]>(NO_TRANSFORMS);
+	const groupResizeModes =
+		useSharedValue<readonly ResizeMode[]>(NO_RESIZE_MODES);
 	const groupStartX = useSharedValue(0);
 	const groupStartY = useSharedValue(0);
 	const x = useSharedValue(0);
@@ -63,6 +68,7 @@ export function useLiveTransform(): LiveTransform {
 			heldId,
 			groupIds,
 			groupTransforms,
+			groupResizeModes,
 			groupStartX,
 			groupStartY,
 			x,
@@ -81,6 +87,7 @@ export function useLiveTransform(): LiveTransform {
 			heldId,
 			groupIds,
 			groupTransforms,
+			groupResizeModes,
 			groupStartX,
 			groupStartY,
 			x,
@@ -119,6 +126,7 @@ function clearGroup(live: LiveTransform) {
 	"worklet";
 	live.groupIds.value = NO_GROUP_IDS;
 	live.groupTransforms.value = NO_TRANSFORMS;
+	live.groupResizeModes.value = NO_RESIZE_MODES;
 }
 
 function applySync(
@@ -127,6 +135,7 @@ function applySync(
 	layer: LiveLayerState | undefined,
 	groupIds: readonly string[],
 	groupTransforms: readonly Transform[],
+	groupResizeModes: readonly ResizeMode[],
 ) {
 	"worklet";
 	const held =
@@ -139,6 +148,7 @@ function applySync(
 				live.groupStartY.value = layer.transform.y;
 				live.groupIds.value = groupIds;
 				live.groupTransforms.value = groupTransforms;
+				live.groupResizeModes.value = groupResizeModes;
 			} else {
 				clearGroup(live);
 			}
@@ -149,7 +159,7 @@ function applySync(
 	live.activeId.value = id;
 }
 
-// Syncs live values atomically on the UI thread, writing `groupTransforms` with
+// Syncs live values atomically on the UI thread, writing the members' state with
 // the group reset so member derived values do not flash their pre-commit pose.
 export function syncLiveTransform(
 	live: LiveTransform,
@@ -157,11 +167,21 @@ export function syncLiveTransform(
 	layer: LiveLayerState | undefined,
 	groupIds: readonly string[] = NO_GROUP_IDS,
 	groupTransforms: readonly Transform[] = NO_TRANSFORMS,
+	groupResizeModes: readonly ResizeMode[] = NO_RESIZE_MODES,
 ) {
 	// On web, scheduleOnUI waits a frame while direct calls land immediately.
 	if (Platform.OS === "web")
-		applySync(live, id, layer, groupIds, groupTransforms);
-	else scheduleOnUI(applySync, live, id, layer, groupIds, groupTransforms);
+		applySync(live, id, layer, groupIds, groupTransforms, groupResizeModes);
+	else
+		scheduleOnUI(
+			applySync,
+			live,
+			id,
+			layer,
+			groupIds,
+			groupTransforms,
+			groupResizeModes,
+		);
 }
 
 // Claims a layer picked on the UI thread before the selection reaches React.
@@ -206,6 +226,12 @@ export function liveGroupChange(live: LiveTransform): GroupTransformChange {
 	};
 }
 
+function groupResizesBox(live: LiveTransform, index: number): boolean {
+	"worklet";
+	const mode = live.groupResizeModes.value[index];
+	return mode === "box" || mode === "endpoints";
+}
+
 // Group members derive from `groupTransforms` rather than their closure's
 // `transform`, which lags behind a layout-effect sync by one passive effect.
 export function liveTransformOf(
@@ -220,7 +246,10 @@ export function liveTransformOf(
 		const index = live.groupIds.value.indexOf(id);
 		if (index >= 0) {
 			const base = live.groupTransforms.value[index] ?? transform;
-			return transformAbout(base, liveGroupChange(live));
+			const moved = transformAbout(base, liveGroupChange(live));
+			return groupResizesBox(live, index)
+				? { ...moved, scaleX: base.scaleX, scaleY: base.scaleY }
+				: moved;
 		}
 	}
 	return transform;
@@ -228,5 +257,19 @@ export function liveTransformOf(
 
 export function liveBoxOf(live: LiveTransform, id: string, box: Box): Box {
 	"worklet";
-	return live.activeId.value === id ? readLiveBox(live) : box;
+	const active = live.activeId.value;
+	if (active === id) return readLiveBox(live);
+	if (active === SELECTION_GROUP_ID) {
+		const index = live.groupIds.value.indexOf(id);
+		if (index >= 0 && groupResizesBox(live, index)) {
+			const scale = live.scaleX.value;
+			return live.groupResizeModes.value[index] === "endpoints"
+				? { halfWidth: box.halfWidth * scale, halfHeight: box.halfHeight }
+				: {
+						halfWidth: box.halfWidth * scale,
+						halfHeight: box.halfHeight * scale,
+					};
+		}
+	}
+	return box;
 }
