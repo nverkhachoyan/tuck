@@ -1,0 +1,19 @@
+{
+	"$schema": "./node_modules/knip/schema.json",
+	"exclude": ["binaries"],
+	"ignoreDependencies": [
+		"@expo/plist",
+		"canvaskit-wasm",
+		"expo-updates",
+		"typescript7"
+	],
+	"workspaces": {
+		".": {
+			"entry": ["index{,.web}.ts", "modules/**/*.web.ts", "scripts/*"],
+			"project": ["*.ts", "{modules,scripts,src}/**", "!modules/**/*Worker.js"]
+		},
+		"docs/interactive": {
+			"entry": ["src/platform/*"]
+		}
+	}
+}

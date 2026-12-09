@@ -30,7 +30,7 @@ const heldLocks = new Map<
 >();
 const lockName = (id: string) => `tuck-project-${id}`;
 
-export async function claimProject(id: string): Promise<boolean> {
+async function claimProject(id: string): Promise<boolean> {
 	if (!navigator.locks) return true;
 	if (heldLocks.has(id)) return false;
 	return new Promise<boolean>((resolve, reject) => {
@@ -58,7 +58,7 @@ export async function claimProject(id: string): Promise<boolean> {
 	});
 }
 
-export async function releaseProject(id: string) {
+async function releaseProject(id: string) {
 	const held = heldLocks.get(id);
 	if (!held) return;
 	heldLocks.delete(id);
@@ -111,7 +111,7 @@ async function run<T>(
 	});
 }
 
-export async function storeImage(
+async function storeImage(
 	id: string,
 	file: string,
 	uri: string,
@@ -125,7 +125,7 @@ export async function storeImage(
 	return URL.createObjectURL(blob);
 }
 
-export async function storePreview(
+async function storePreview(
 	id: string,
 	file: string,
 	uri: string,
@@ -138,7 +138,7 @@ export async function storePreview(
 	return URL.createObjectURL(blob);
 }
 
-export async function copyImage(fromId: string, file: string, toId: string) {
+async function copyImage(fromId: string, file: string, toId: string) {
 	const [blob, preview] = await Promise.all(
 		[imageKey(fromId, file), previewKey(fromId, file)].map(
 			(key) =>
@@ -155,7 +155,7 @@ export async function copyImage(fromId: string, file: string, toId: string) {
 	});
 }
 
-export async function imageUrl(id: string, file: string): Promise<string> {
+async function imageUrl(id: string, file: string): Promise<string> {
 	const blob: Blob | undefined = await run([PHOTOS], "readonly", (t) =>
 		t.objectStore(PHOTOS).get(imageKey(id, file)),
 	);
@@ -163,21 +163,18 @@ export async function imageUrl(id: string, file: string): Promise<string> {
 	return URL.createObjectURL(blob);
 }
 
-export async function previewUrl(
-	id: string,
-	file: string,
-): Promise<string | null> {
+async function previewUrl(id: string, file: string): Promise<string | null> {
 	const blob: Blob | undefined = await run([PHOTOS], "readonly", (t) =>
 		t.objectStore(PHOTOS).get(previewKey(id, file)),
 	);
 	return blob ? URL.createObjectURL(blob) : null;
 }
 
-export function releaseImage(url: string) {
+function releaseImage(url: string) {
 	URL.revokeObjectURL(url);
 }
 
-export async function listImages(id: string): Promise<string[]> {
+async function listImages(id: string): Promise<string[]> {
 	const [photos, added] = await Promise.all([
 		run([PHOTOS], "readonly", (t) => t.objectStore(PHOTOS).count(id)),
 		run([PHOTOS], "readonly", (t) =>
@@ -192,21 +189,21 @@ export async function listImages(id: string): Promise<string[]> {
 	];
 }
 
-export async function removeImage(id: string, file: string) {
+async function removeImage(id: string, file: string) {
 	await run([PHOTOS], "readwrite", (t) => {
 		t.objectStore(PHOTOS).delete(previewKey(id, file));
 		return t.objectStore(PHOTOS).delete(imageKey(id, file));
 	});
 }
 
-export async function readProjectFile(id: string): Promise<string | null> {
+async function readProjectFile(id: string): Promise<string | null> {
 	const json: string | undefined = await run([PROJECTS], "readonly", (t) =>
 		t.objectStore(PROJECTS).get(id),
 	);
 	return json ?? null;
 }
 
-export async function writeProjectFile(id: string, json: string) {
+async function writeProjectFile(id: string, json: string) {
 	// Ask for persistent storage once a project is worth keeping.
 	if (!askedToPersist) {
 		askedToPersist = true;
@@ -217,7 +214,7 @@ export async function writeProjectFile(id: string, json: string) {
 	);
 }
 
-export async function removeProject(id: string) {
+async function removeProject(id: string) {
 	await run([PROJECTS, PHOTOS], "readwrite", (t) => {
 		t.objectStore(PROJECTS).delete(id);
 		t.objectStore(PHOTOS).delete(id);
@@ -225,7 +222,7 @@ export async function removeProject(id: string) {
 	});
 }
 
-export async function removeInactiveProject(
+async function removeInactiveProject(
 	id: string,
 	shouldRemove: (json: string | null) => boolean,
 ) {
@@ -242,7 +239,7 @@ export async function removeInactiveProject(
 	);
 }
 
-export async function listProjectIds(): Promise<string[]> {
+async function listProjectIds(): Promise<string[]> {
 	const keys = await Promise.all(
 		[PROJECTS, PHOTOS].map((store) =>
 			run([store], "readonly", (t) => t.objectStore(store).getAllKeys()),

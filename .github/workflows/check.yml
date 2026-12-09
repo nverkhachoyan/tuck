@@ -35,6 +35,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: pnpm knip
       - run: pnpm typecheck
       - run: pnpm --dir packages/skia-text-input build
       # The interactive docs import the app's model, so a change there that a

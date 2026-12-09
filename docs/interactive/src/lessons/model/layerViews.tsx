@@ -206,7 +206,6 @@ function TextView({ layer }: { layer: TextLayer }) {
 		>
 			{lines.map((line, index) => (
 				<tspan
-					// biome-ignore lint/suspicious/noArrayIndexKey: lines are positional.
 					key={index}
 					x={x}
 					y={-height / 2 + (index + 0.5) * lineHeight}
