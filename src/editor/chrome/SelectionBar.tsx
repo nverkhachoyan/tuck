@@ -19,6 +19,7 @@ import {
 } from "../shell/ContextBar";
 import type { RedactLook } from "../shell/redactLook";
 import { EFFECTS, EffectChoices, StrengthChoices } from "../shell/redactStyle";
+import { SizeChoices } from "../shell/SizeControls";
 import { ToolOption } from "../shell/ToolOptions";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -37,9 +38,16 @@ type EffectControl = {
 	onPick: (change: Partial<RedactLook>) => void;
 };
 
+// `value` is a quick pick's index.
+type WidthControl = {
+	value: number | null;
+	onPick: (index: number) => void;
+};
+
 type SelectionActions = {
 	color?: ColorControl;
 	effect?: EffectControl;
+	width?: WidthControl;
 	canMoveForward: boolean;
 	canMoveBackward: boolean;
 	onEdit?: () => void;
@@ -139,6 +147,7 @@ function alignPress(
 export function SelectionBar({
 	color,
 	effect,
+	width,
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
@@ -168,7 +177,7 @@ export function SelectionBar({
 	);
 	return (
 		<Surface style={styles.bar} contentStyle={styles.content}>
-			{view === "style" && (color || effect) ? (
+			{view === "style" && (color || effect || width) ? (
 				<>
 					{back}
 					<View style={styles.styleRows}>
@@ -205,6 +214,16 @@ export function SelectionBar({
 										/>
 									</>
 								)}
+							</View>
+						)}
+						{width && (
+							<View style={styles.swatches}>
+								<SizeChoices
+									nowrap
+									index={width.value ?? -1}
+									color={color?.value ?? colors.textPrimary}
+									onPick={width.onPick}
+								/>
 							</View>
 						)}
 					</View>
@@ -260,7 +279,7 @@ export function SelectionBar({
 							onPress={onSeparate}
 						/>
 					)}
-					{(color || effect) && (
+					{(color || effect || width) && (
 						<BarButton
 							icon="palette-outline"
 							label="Style"
@@ -319,6 +338,7 @@ export function SelectionBar({
 export function SelectionBarItems({
 	color,
 	effect,
+	width,
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
@@ -360,7 +380,7 @@ export function SelectionBarItems({
 					onPress={onSeparate}
 				/>
 			)}
-			{(color || effect) && (
+			{(color || effect || width) && (
 				<BarChip label="Style" icon="palette-outline">
 					{(close) => (
 						<View style={styles.stylePopover}>
@@ -385,6 +405,18 @@ export function SelectionBarItems({
 										look={effect.value}
 										onChange={effect.onPick}
 										close={close}
+									/>
+								</ToolOption>
+							)}
+							{width && (
+								<ToolOption label="Width">
+									<SizeChoices
+										index={width.value ?? -1}
+										color={color?.value ?? colors.textPrimary}
+										onPick={(index) => {
+											width.onPick(index);
+											close();
+										}}
 									/>
 								</ToolOption>
 							)}

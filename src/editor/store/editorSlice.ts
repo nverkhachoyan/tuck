@@ -63,7 +63,11 @@ import {
 	paintRedaction,
 	setRedactionEffect,
 } from "../layers/redaction/redactionEdits.ts";
-import { addShape, setShapeStyle } from "../layers/shape/shapeEdits.ts";
+import {
+	addShape,
+	setShapeSize,
+	setShapeStyle,
+} from "../layers/shape/shapeEdits.ts";
 import type { MaskStroke } from "../layers/strokes.ts";
 import type { TextLayerEdit } from "../layers/text/text.ts";
 import {
@@ -85,26 +89,34 @@ import {
 } from "./selectors.ts";
 import { createSessionActions } from "./sessionActions.ts";
 
-type LayerRestyle = { color?: string; effect?: RedactionEffect };
+// `width` is a quick pick's index, which marks and shapes take from their own
+// tool's sizes.
+type LayerRestyle = {
+	color?: string;
+	effect?: RedactionEffect;
+	width?: number;
+};
 
 function restyleLayer(
 	document: EditorDocument,
 	id: string,
-	{ color, effect }: LayerRestyle,
+	{ color, effect, width }: LayerRestyle,
 ): EditorDocument {
 	const layer = findLayer(document, id);
 	if (!layer || layer.locked) return document;
-	if (layer.type === "redaction") {
-		return effect ? setRedactionEffect(document, id, effect) : document;
-	}
-	if (color === undefined) return document;
 	switch (layer.type) {
+		case "redaction":
+			return effect ? setRedactionEffect(document, id, effect) : document;
 		case "drawing":
-			return restyleDrawing(document, id, { color });
-		case "shape":
-			return setShapeStyle(document, id, { color });
+			return restyleDrawing(document, id, { color, size: width });
+		case "shape": {
+			const styled = setShapeStyle(document, id, { color });
+			return width === undefined ? styled : setShapeSize(styled, id, width);
+		}
 		case "text":
-			return editTextLayer(document, id, { color });
+			return color === undefined
+				? document
+				: editTextLayer(document, id, { color });
 		default:
 			return document;
 	}

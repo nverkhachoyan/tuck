@@ -1,4 +1,5 @@
 import { colors } from "@/ui/theme";
+import { PEN_SIZES } from "../../layers/drawing/drawing";
 import { ColorChip } from "../../shell/ColorOptions";
 import { BarChip, BarGroup, BarSections } from "../../shell/ContextBar";
 import { OptionSegments } from "../../shell/OptionSegments";
@@ -13,7 +14,6 @@ import {
 	TIPS,
 } from "./PenPanel";
 import {
-	PEN_SIZES,
 	type PenTipChoice,
 	penColor,
 	penEndsOf,

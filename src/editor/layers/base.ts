@@ -20,6 +20,18 @@ export const identityTransform: Transform = {
 	rotation: 0,
 };
 
+// A width's quick pick: the index of the preset nearest `share`, a share of
+// the canvas's shorter side.
+export function nearestSize(sizes: readonly number[], share: number): number {
+	let index = 0;
+	sizes.forEach((size, candidate) => {
+		if (Math.abs(size - share) < Math.abs(sizes[index] - share)) {
+			index = candidate;
+		}
+	});
+	return index;
+}
+
 let nextLayerId = 0;
 
 export function createLayerId(prefix: string): string {
