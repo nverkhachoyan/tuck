@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import type { SharedValue } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
 import { hitTestBox, type Point, type Size } from "../../document/geometry";
 import type { CanvasRegion } from "../RegionOutline";
@@ -16,6 +17,7 @@ export function useRegionTap({
 	document,
 	documentSize,
 	tapOnNothing,
+	alone,
 	enabled = true,
 }: {
 	input: {
@@ -29,6 +31,7 @@ export function useRegionTap({
 	document: EditorDocument;
 	documentSize: Size;
 	tapOnNothing: (point: Point | null) => void;
+	alone: SharedValue<boolean>;
 	enabled?: boolean;
 }) {
 	const handleRegionTap = useCallback(
@@ -55,5 +58,7 @@ export function useRegionTap({
 		},
 		[input, scale, lookups, targets, document, documentSize, tapOnNothing],
 	);
-	return useCanvasTap(handleRegionTap, enabled && Boolean(input));
+	return useCanvasTap(handleRegionTap, alone, {
+		enabled: enabled && Boolean(input),
+	});
 }
