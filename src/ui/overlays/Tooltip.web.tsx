@@ -15,6 +15,7 @@ import {
 	type ViewInstance,
 	type ViewStyle,
 } from "react-native";
+import { isMac } from "../isMac";
 import { colors, floatingShadow, radii, space, typography } from "../theme";
 import type { TooltipAnchorProps, TooltipSide } from "./Tooltip";
 
@@ -26,10 +27,6 @@ const GAP = 8;
 const MARGIN = 8;
 
 let warmUntil = 0;
-
-const isMac =
-	typeof navigator !== "undefined" &&
-	/Mac|iPhone|iPad/.test(navigator.userAgent);
 
 // Portaled to the body, so a scroll view or transformed parent can't clip it.
 export function useTooltip(

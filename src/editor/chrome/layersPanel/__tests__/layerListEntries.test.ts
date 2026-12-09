@@ -10,7 +10,12 @@ import {
 import type { Layer } from "../../../layers/layer.ts";
 import { createTextLayer } from "../../../layers/text/text.ts";
 import { swatchName } from "../../../shell/swatches.ts";
-import { layerListEntries, markName, markTile } from "../layerListEntries.ts";
+import {
+	layerListEntries,
+	layerRange,
+	markName,
+	markTile,
+} from "../layerListEntries.ts";
 
 // Bottom first, as the document holds them.
 const layers: Layer[] = ["a", "b", "c", "d"].map((id) => ({
@@ -53,6 +58,70 @@ describe("layerListEntries", () => {
 			"a",
 		]);
 		assert.deepEqual(rows([group("empty", ["gone"])]), ["d", "c", "b", "a"]);
+	});
+});
+
+describe("layerRange", () => {
+	const range = (
+		anchorId: string | null,
+		targetId: string,
+		{
+			selected = anchorId ? [anchorId] : [],
+			groups = [],
+			among = layers,
+		}: { selected?: string[]; groups?: LayerGroup[]; among?: Layer[] } = {},
+	) => layerRange(among, groups, selected, anchorId, targetId);
+
+	test("runs either way from the anchor, top first", () => {
+		const expected = ["d", "c", "b"];
+		assert.deepEqual(range("d", "b"), { anchorId: "d", layerIds: expected });
+		assert.deepEqual(range("b", "d"), { anchorId: "b", layerIds: expected });
+	});
+
+	test("keeps the anchor as the far end moves", () => {
+		assert.deepEqual(range("c", "d", { selected: ["a", "b", "c"] }), {
+			anchorId: "c",
+			layerIds: ["d", "c"],
+		});
+	});
+
+	test("skips locked and hidden layers", () => {
+		const among = layers.map((layer) => ({
+			...layer,
+			locked: layer.id === "b",
+			hidden: layer.id === "c",
+		}));
+		assert.deepEqual(range("d", "a", { among }).layerIds, ["d", "a"]);
+	});
+
+	test("takes in a whole group it passes, wherever its layers are stacked", () => {
+		const groups = [group("g", ["a", "c"])];
+		assert.deepEqual(range("d", "b", { groups }).layerIds, [
+			"d",
+			"c",
+			"a",
+			"b",
+		]);
+	});
+
+	test("starts or ends partway through an expanded group", () => {
+		const groups = [group("g", ["a", "c"])];
+		assert.deepEqual(range("d", "c", { groups }).layerIds, ["d", "c"]);
+		assert.deepEqual(range("b", "a", { groups }).layerIds, ["a", "b"]);
+	});
+
+	test("starts from the topmost selected layer without a selected anchor", () => {
+		const expected = { anchorId: "c", layerIds: ["c", "b", "a"] };
+		const selected = ["b", "c"];
+		assert.deepEqual(range(null, "a", { selected }), expected);
+		assert.deepEqual(range("d", "a", { selected }), expected);
+		assert.deepEqual(range("gone", "a", { selected }), expected);
+	});
+
+	test("selects only the target with nothing selected", () => {
+		const expected = { anchorId: "b", layerIds: ["b"] };
+		assert.deepEqual(range(null, "b"), expected);
+		assert.deepEqual(range("d", "b", { selected: [] }), expected);
 	});
 });
 
