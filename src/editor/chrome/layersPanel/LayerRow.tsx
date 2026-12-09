@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import {
 	type AccessibilityActionEvent,
+	type GestureResponderEvent,
 	Platform,
 	Pressable,
 	StyleSheet,
@@ -33,7 +34,7 @@ export const ROW_HEIGHT = 52;
 const SETTLE = { duration: 160 };
 
 export type LayerRowActions = {
-	onSelect: (id: string) => void;
+	onPress: (id: string, event: GestureResponderEvent) => void;
 	onMove: (id: string, toIndex: number) => void;
 	onSetHidden: (id: string, hidden: boolean) => void;
 	onSetLocked: (id: string, locked: boolean) => void;
@@ -211,7 +212,7 @@ function LayerRowBody({
 	label,
 	selected,
 	compact,
-	onSelect,
+	onPress,
 	onSetHidden,
 	onSetLocked,
 	onDelete,
@@ -229,7 +230,7 @@ function LayerRowBody({
 			<Pressable
 				style={[styles.main, hidden && styles.dimmed]}
 				disabled={hidden || locked}
-				onPress={() => onSelect(id)}
+				onPress={(event) => onPress(id, event)}
 				accessibilityRole="button"
 				accessibilityLabel={label}
 				accessibilityState={{ selected, disabled: hidden || locked }}
@@ -303,6 +304,7 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: 12,
 		alignSelf: "stretch",
+		userSelect: "none",
 	},
 	dimmed: {
 		opacity: 0.4,

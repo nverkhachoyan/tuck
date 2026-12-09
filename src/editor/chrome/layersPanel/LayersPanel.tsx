@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import {
+	type GestureResponderEvent,
 	Platform,
 	StyleSheet,
 	Text,
@@ -13,6 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { Surface } from "@/ui/controls/Surface";
+import { isMac } from "@/ui/isMac";
 import { BottomSheet, PanelHeader } from "@/ui/overlays/BottomSheet";
 import { colors, radii, typography } from "@/ui/theme";
 import type { EditorDocument, LayerGroup } from "../../document/document";
@@ -21,6 +23,7 @@ import type { EditorStoreActions } from "../../store/editorSlice";
 import { FlatLayerList } from "./FlatLayerList";
 import { GroupedLayerList } from "./GroupedLayerList";
 import { type LayerRowActions, ROW_HEIGHT } from "./LayerRow";
+import { layerRange } from "./layerListEntries";
 
 const SIDEBAR_WIDTH = 340;
 const SIDEBAR_MARGIN = 12;
@@ -33,11 +36,13 @@ const SIDEBAR_OUT = FadeOutRight.duration(150).easing(ACCELERATE);
 // How far from the right an overlay beside the open sidebar should stop.
 export const LAYERS_SIDEBAR_INSET = SIDEBAR_WIDTH + SIDEBAR_MARGIN * 2;
 
-type LayerListProps = LayerRowActions & {
+type LayerListProps = Omit<LayerRowActions, "onPress"> & {
 	layers: Layer[];
 	groups: LayerGroup[];
 	background: string | null;
 	selectedLayerIds: readonly string[];
+	onSelect: (ids: readonly string[]) => void;
+	onToggleSelected: (id: string) => void;
 	onSetBackground: (background: string | null) => void;
 	onSetGroupHidden: (id: string, hidden: boolean) => void;
 	onSetGroupLocked: (id: string, locked: boolean) => void;
@@ -128,6 +133,7 @@ export function LayersPanel({
 
 function LayerList({
 	onSelect,
+	onToggleSelected,
 	onMove,
 	onSetHidden,
 	onSetLocked,
@@ -136,7 +142,31 @@ function LayerList({
 	onSetBackground,
 	...props
 }: LayerListProps & { compact: boolean }) {
-	const rowActions = { onSelect, onMove, onSetHidden, onSetLocked, onDelete };
+	const anchorId = useRef<string | null>(null);
+	const onPress = (id: string, { nativeEvent }: GestureResponderEvent) => {
+		const { shiftKey, metaKey, ctrlKey } =
+			nativeEvent as unknown as Partial<MouseEvent>;
+		// A Mac's Ctrl-click opens the context menu.
+		if (isMac && ctrlKey) return;
+		if (metaKey || ctrlKey) {
+			anchorId.current = id;
+			onToggleSelected(id);
+		} else if (shiftKey) {
+			const range = layerRange(
+				props.layers,
+				props.groups,
+				props.selectedLayerIds,
+				anchorId.current,
+				id,
+			);
+			anchorId.current = range.anchorId;
+			onSelect(range.layerIds);
+		} else {
+			anchorId.current = id;
+			onSelect([id]);
+		}
+	};
+	const rowActions = { onPress, onMove, onSetHidden, onSetLocked, onDelete };
 	const contentContainerStyle = [styles.column, styles.content];
 	const footer = <BackgroundRow value={background} onPick={onSetBackground} />;
 	return props.groups.length > 0 ? (
@@ -175,7 +205,8 @@ function BackgroundRow({
 
 type LayerListActions = Pick<
 	EditorStoreActions,
-	| "selectLayer"
+	| "selectLayers"
+	| "toggleLayerSelected"
 	| "moveLayer"
 	| "setLayerHidden"
 	| "setLayerLocked"
@@ -204,7 +235,8 @@ export function layerListProps({
 		groups: document.groups ?? [],
 		background: document.background,
 		selectedLayerIds,
-		onSelect: actions.selectLayer,
+		onSelect: actions.selectLayers,
+		onToggleSelected: actions.toggleLayerSelected,
 		onMove: actions.moveLayer,
 		onSetHidden: actions.setLayerHidden,
 		onSetLocked: actions.setLayerLocked,

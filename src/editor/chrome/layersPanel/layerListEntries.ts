@@ -94,3 +94,32 @@ export function layerListEntries(
 	}
 	return entries;
 }
+
+// The layers Shift-clicking `targetId` selects, from the anchor to it. An anchor
+// no longer selected gives way to the topmost selected layer.
+export function layerRange(
+	layers: readonly Layer[],
+	groups: readonly LayerGroup[],
+	selectedIds: readonly string[],
+	anchorId: string | null,
+	targetId: string,
+): { anchorId: string; layerIds: string[] } {
+	const rows = layerListEntries(layers, groups).flatMap((entry) =>
+		entry.type === "layer" ? [entry.layer] : entry.layers,
+	);
+	const selected = rows.filter((layer) => selectedIds.includes(layer.id));
+	const anchor =
+		selected.find((layer) => layer.id === anchorId)?.id ??
+		selected[0]?.id ??
+		targetId;
+	const ends = [anchor, targetId].map((id) =>
+		rows.findIndex((layer) => layer.id === id),
+	);
+	return {
+		anchorId: anchor,
+		layerIds: rows
+			.slice(Math.min(...ends), Math.max(...ends) + 1)
+			.filter((layer) => !layer.hidden && !layer.locked)
+			.map((layer) => layer.id),
+	};
+}
