@@ -95,28 +95,32 @@ export function layerListEntries(
 	return entries;
 }
 
-// The layers Shift-clicking `targetId` selects, from the anchor to it. An anchor
-// no longer selected gives way to the topmost selected layer.
+// The layers Shift-clicking a row selects, from the anchor row to it, where a
+// group's row stands for several layers. An anchor no longer selected gives way
+// to the topmost selected layer.
 export function layerRange(
 	layers: readonly Layer[],
 	groups: readonly LayerGroup[],
 	selectedIds: readonly string[],
-	anchorId: string | null,
-	targetId: string,
-): { anchorId: string; layerIds: string[] } {
+	anchorIds: readonly string[],
+	targetIds: readonly string[],
+): { anchorIds: readonly string[]; layerIds: string[] } {
 	const rows = layerListEntries(layers, groups).flatMap((entry) =>
 		entry.type === "layer" ? [entry.layer] : entry.layers,
 	);
-	const selected = rows.filter((layer) => selectedIds.includes(layer.id));
-	const anchor =
-		selected.find((layer) => layer.id === anchorId)?.id ??
-		selected[0]?.id ??
-		targetId;
-	const ends = [anchor, targetId].map((id) =>
+	const selected = rows
+		.map((layer) => layer.id)
+		.filter((id) => selectedIds.includes(id));
+	let anchor: readonly string[] = selected.filter((id) =>
+		anchorIds.includes(id),
+	);
+	if (anchor.length === 0) anchor = selected.slice(0, 1);
+	if (anchor.length === 0) anchor = targetIds;
+	const ends = [...anchor, ...targetIds].map((id) =>
 		rows.findIndex((layer) => layer.id === id),
 	);
 	return {
-		anchorId: anchor,
+		anchorIds: anchor,
 		layerIds: rows
 			.slice(Math.min(...ends), Math.max(...ends) + 1)
 			.filter((layer) => !layer.hidden && !layer.locked)
