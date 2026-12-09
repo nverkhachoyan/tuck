@@ -1,9 +1,21 @@
 import { useRef, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import {
+	Platform,
+	StyleSheet,
+	View,
+	type ViewInstance,
+	type ViewProps,
+} from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import { IconButton } from "../controls/IconButton";
 import { radii } from "../theme";
-import { ColorSliderBar, colorThumbStyles } from "./ColorSliderBar";
+import {
+	ColorSliderBar,
+	colorThumbStyles,
+	STEP_ACTIONS,
+	stepOf,
+	type WebKeyDownEvent,
+} from "./ColorSliderBar";
 import { gradientBackground, HUE_GRADIENT } from "./gradient";
 import { HexField } from "./HexField";
 import { type Hsv, hexToHsv, hsvToHex } from "./hsv";
@@ -12,6 +24,16 @@ import { useNormalizedDrag } from "./useNormalizedDrag";
 const MIN_WIDTH = 290;
 const FIELD_HEIGHT = 120;
 const HUE_STEP = 10;
+const FIELD_STEP = 0.05;
+
+type FieldChannel = "saturation" | "value";
+
+const FIELD_ARROWS: Record<string, [FieldChannel, 1 | -1]> = {
+	ArrowRight: ["saturation", 1],
+	ArrowLeft: ["saturation", -1],
+	ArrowUp: ["value", 1],
+	ArrowDown: ["value", -1],
+};
 
 export function ColorPicker({
 	value,
@@ -36,6 +58,14 @@ export function ColorPicker({
 
 	const adjustHue = (step: 1 | -1) =>
 		nudge({ ...hsv, hue: clampHue(hsv.hue + step * HUE_STEP) });
+	const stepField = (channel: FieldChannel, step: 1 | -1) =>
+		nudge({
+			...latest.current,
+			[channel]: Math.min(
+				1,
+				Math.max(0, latest.current[channel] + step * FIELD_STEP),
+			),
+		});
 	const pickTyped = (hex: string) => {
 		const next = hexToHsv(hex, hsv.hue);
 		if (!next) return;
@@ -50,9 +80,6 @@ export function ColorPicker({
 			<GestureDetector gesture={field.gesture}>
 				<View
 					onLayout={field.onLayout}
-					accessible
-					accessibilityLabel="Saturation and brightness"
-					accessibilityValue={{ text: color }}
 					style={[styles.field, { backgroundColor: pure }]}
 				>
 					<View style={[styles.fill, styles.whiteAcross]} />
@@ -67,6 +94,7 @@ export function ColorPicker({
 							},
 						]}
 					/>
+					<FieldSliders hsv={hsv} onStep={stepField} />
 				</View>
 			</GestureDetector>
 			<View style={styles.row}>
@@ -91,6 +119,66 @@ export function ColorPicker({
 				{Platform.OS === "web" && <HexField color={color} onPick={pickTyped} />}
 			</View>
 		</View>
+	);
+}
+
+function FieldSliders({
+	hsv,
+	onStep,
+}: {
+	hsv: Hsv;
+	onStep: (channel: FieldChannel, step: 1 | -1) => void;
+}) {
+	const [tabStop, setTabStop] = useState<FieldChannel>("saturation");
+	const saturation = useRef<ViewInstance>(null);
+	const brightness = useRef<ViewInstance>(null);
+	const sliders = { saturation, value: brightness };
+
+	const handleKeyDown = (event: WebKeyDownEvent) => {
+		const arrow = FIELD_ARROWS[event.nativeEvent.key];
+		if (!arrow) return;
+		event.preventDefault();
+		event.stopPropagation();
+		const [channel, step] = arrow;
+		sliders[channel].current?.focus();
+		onStep(channel, step);
+	};
+	const sliderProps = (channel: FieldChannel): ViewProps => {
+		const percent = Math.round(hsv[channel] * 100);
+		return {
+			accessible: true,
+			accessibilityRole: "adjustable",
+			"aria-valuemin": 0,
+			"aria-valuemax": 100,
+			"aria-valuenow": percent,
+			"aria-valuetext": `${percent}%`,
+			accessibilityActions: STEP_ACTIONS,
+			onAccessibilityAction: (event) => onStep(channel, stepOf(event)),
+			...(Platform.OS === "web" &&
+				({
+					// The arrows a screen reader sends to step a slider follow this.
+					"aria-orientation": channel === "value" ? "vertical" : "horizontal",
+					tabIndex: channel === tabStop ? 0 : -1,
+					onFocus: () => setTabStop(channel),
+					onKeyDown: handleKeyDown,
+				} as ViewProps)),
+		};
+	};
+	return (
+		<>
+			<View
+				ref={saturation}
+				accessibilityLabel="Saturation"
+				{...sliderProps("saturation")}
+				style={[styles.fill, styles.saturation]}
+			/>
+			<View
+				ref={brightness}
+				accessibilityLabel="Brightness"
+				{...sliderProps("value")}
+				style={[styles.fill, styles.brightness]}
+			/>
+		</>
 	);
 }
 
@@ -152,6 +240,12 @@ const styles = StyleSheet.create({
 	blackDown: gradientBackground(
 		"linear-gradient(to bottom, rgba(0, 0, 0, 0), #000000)",
 	),
+	// On web both fill the field, so either's focus ring goes around it, and a
+	// drag doesn't take focus. Native screen readers need each in its own place.
+	saturation:
+		Platform.OS === "web" ? { pointerEvents: "none" } : { right: "50%" },
+	brightness:
+		Platform.OS === "web" ? { pointerEvents: "none" } : { left: "50%" },
 	row: {
 		flexDirection: "row",
 		alignItems: "center",
