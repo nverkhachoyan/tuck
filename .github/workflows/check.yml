@@ -36,6 +36,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm typecheck
+      - run: pnpm --dir packages/skia-text-input build
       # The interactive docs import the app's model, so a change there that a
       # lesson depends on fails here.
       - run: pnpm --dir docs/interactive build
