@@ -207,6 +207,8 @@ export function shortcutCommand(
 			selection !== null &&
 			(shortcut.type === "delete" ||
 				shortcut.type === "duplicate" ||
+				shortcut.type === "copy" ||
+				shortcut.type === "cut" ||
 				shortcut.type === "group" ||
 				shortcut.type === "ungroup" ||
 				shortcut.type === "reorder" ||
@@ -214,6 +216,7 @@ export function shortcutCommand(
 		) {
 			return shortcut;
 		}
+		if (shortcut.type === "paste" && spec?.keepsSelectionKeys) return shortcut;
 		if (shortcut.type === "delete" && selection === "drawn") return shortcut;
 		// A tool holding a draft or picks (see `cancels`) keeps the keys. Any other
 		// gives way to another tool's key, and its own steps to its next kind.
@@ -228,7 +231,8 @@ export function shortcutCommand(
 	if (
 		shortcut.type === "tool" ||
 		shortcut.type === "layers" ||
-		shortcut.type === "selectAll"
+		shortcut.type === "selectAll" ||
+		shortcut.type === "paste"
 	) {
 		return shortcut;
 	}

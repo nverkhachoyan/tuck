@@ -13,6 +13,7 @@ import {
 	type Transform,
 	transformsEqual,
 } from "../document/geometry.ts";
+import { createLayerId } from "./base.ts";
 import {
 	duplicateLayer,
 	type Layer,
@@ -291,6 +292,108 @@ export function duplicateLayers(
 	return {
 		document: withLayers(document, [...document.layers, ...copies]),
 		copyIds: copies.map((copy) => copy.id),
+	};
+}
+
+/** Unlocked layers bottom to top, with each group whose unlocked layers all came along. */
+export type CopiedLayers = { layers: Layer[]; groups: LayerGroup[] };
+
+export function copyLayers(
+	document: EditorDocument,
+	ids: readonly string[],
+): CopiedLayers | null {
+	const copied = new Set(unlockedIds(document, ids));
+	if (copied.size === 0) return null;
+	const groups = (document.groups ?? []).flatMap((group) => {
+		const whole = unlockedIds(document, group.layerIds);
+		return whole.length > 0 && whole.every((id) => copied.has(id))
+			? [{ ...group, layerIds: whole }]
+			: [];
+	});
+	return {
+		layers: document.layers.filter((layer) => copied.has(layer.id)),
+		groups,
+	};
+}
+
+/**
+ * Adds copies of `copied` with new ids above the topmost layer in `aboveIds`,
+ * or on top. They keep their place if their bounds together fit on the
+ * canvas, and are otherwise centered on it together.
+ */
+export function pasteLayers(
+	document: EditorDocument,
+	copied: CopiedLayers,
+	aboveIds: readonly string[],
+	boxOf: (layer: Layer) => Box,
+): { document: EditorDocument; pastedIds: string[] } {
+	const { dx, dy } = pasteOffset(document, copied.layers, boxOf);
+	const newIds = new Map(
+		copied.layers.map((layer) => [layer.id, createLayerId(layer.type)]),
+	);
+	const pasted = copied.layers.map((layer) => ({
+		...layer,
+		id: newIds.get(layer.id) ?? layer.id,
+		transform: {
+			...layer.transform,
+			x: layer.transform.x + dx,
+			y: layer.transform.y + dy,
+		},
+	}));
+	const groups = copied.groups.map((group) =>
+		createLayerGroup(
+			group.name,
+			group.layerIds.flatMap((id) => newIds.get(id) ?? []),
+		),
+	);
+	const above = new Set(aboveIds);
+	const topmost = document.layers.reduce(
+		(top, layer, i) => (above.has(layer.id) ? i : top),
+		-1,
+	);
+	const index = topmost === -1 ? document.layers.length : topmost + 1;
+	return {
+		document: {
+			...document,
+			layers: [
+				...document.layers.slice(0, index),
+				...pasted,
+				...document.layers.slice(index),
+			],
+			groups: [...(document.groups ?? []), ...groups],
+		},
+		pastedIds: pasted.map((layer) => layer.id),
+	};
+}
+
+function pasteOffset(
+	canvas: Pick<EditorDocument, "width" | "height">,
+	layers: readonly Layer[],
+	boxOf: (layer: Layer) => Box,
+): { dx: number; dy: number } {
+	const bounds = layers.map((layer) => {
+		const { halfWidth, halfHeight } = boundingBox(
+			layer.transform,
+			boxOf(layer),
+		);
+		const { x, y } = layer.transform;
+		return [x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight];
+	});
+	const left = Math.min(...bounds.map((box) => box[0]));
+	const top = Math.min(...bounds.map((box) => box[1]));
+	const right = Math.max(...bounds.map((box) => box[2]));
+	const bottom = Math.max(...bounds.map((box) => box[3]));
+	if (
+		left >= 0 &&
+		top >= 0 &&
+		right <= canvas.width &&
+		bottom <= canvas.height
+	) {
+		return { dx: 0, dy: 0 };
+	}
+	return {
+		dx: (canvas.width - left - right) / 2,
+		dy: (canvas.height - top - bottom) / 2,
 	};
 }
 

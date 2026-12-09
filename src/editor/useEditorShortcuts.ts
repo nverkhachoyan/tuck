@@ -41,6 +41,9 @@ export function useEditorShortcuts({
 	deleteSelected,
 	deselect,
 	duplicate,
+	copy,
+	cut,
+	paste,
 	group,
 	ungroup,
 	arrange,
@@ -66,6 +69,9 @@ export function useEditorShortcuts({
 	deleteSelected: () => void;
 	deselect: () => void;
 	duplicate: () => void;
+	copy: () => void;
+	cut: () => void;
+	paste: () => void;
 	group: () => void;
 	ungroup: () => void;
 	arrange: (move: ArrangeMove) => void;
@@ -129,6 +135,15 @@ export function useEditorShortcuts({
 			case "duplicate":
 				duplicate();
 				break;
+			case "copy":
+				copy();
+				break;
+			case "cut":
+				cut();
+				break;
+			case "paste":
+				paste();
+				break;
 			case "group":
 				group();
 				break;
@@ -157,7 +172,9 @@ export function useEditorShortcuts({
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.isComposing || isEditable(event.target)) return;
 			const shortcut = shortcutFor(event, toolsByKey);
-			if (!shortcut) return;
+			// Pasted from the paste event, which an image on the system
+			// clipboard takes instead (`useAddImage`).
+			if (!shortcut || shortcut.type === "paste") return;
 			// Enter on a focused button presses it.
 			if (shortcut.type === "edit" && event.target !== window.document.body) {
 				return;
@@ -166,9 +183,25 @@ export function useEditorShortcuts({
 				event.preventDefault();
 			}
 		};
+		const handlePaste = (event: ClipboardEvent) => {
+			if (isEditable(event.target) || carriesImage(event.clipboardData)) {
+				return;
+			}
+			if (onShortcut({ type: "paste" })) event.preventDefault();
+		};
 		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
+		window.addEventListener("paste", handlePaste);
+		return () => {
+			window.removeEventListener("keydown", handleKeyDown);
+			window.removeEventListener("paste", handlePaste);
+		};
 	}, [enabled, toolsByKey]);
+}
+
+function carriesImage(data: DataTransfer | null) {
+	return Array.from(data?.files ?? []).some((file) =>
+		file.type.startsWith("image/"),
+	);
 }
 
 function isEditable(target: EventTarget | null) {

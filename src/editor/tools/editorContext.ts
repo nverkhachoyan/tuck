@@ -13,6 +13,7 @@ import { createContext, useContext } from "react";
  * - `cancel`: the open tool's Cancel.
  * - `previewUri`: the smaller preview for an image layer's URI, when there
  *   is one, for a tool's `Stage` (such as Crop's).
+ * - `paste`: pastes the copied layers, or null while none are copied.
  */
 export type EditorContextValue = {
 	customColor: string | null;
@@ -26,6 +27,7 @@ export type EditorContextValue = {
 	wide: boolean;
 	cancel: () => void;
 	previewUri?: (uri: string) => string | null;
+	paste: (() => Promise<void>) | null;
 };
 
 export const EditorContext = createContext<EditorContextValue | null>(null);

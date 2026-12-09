@@ -40,6 +40,7 @@ import { targetImageLayer, visibleImageLayer } from "./document/framing";
 import type { Point } from "./document/geometry";
 import type { EditorHost } from "./editorHost";
 import { openTray, takesKeys } from "./editorMode";
+import { useLayerClipboard } from "./layerClipboard";
 import { maxNewImageShortSide } from "./layers/image/image";
 import { EyedropperHint } from "./shell/ColorOptions";
 import { TrayHeight } from "./shell/Tray";
@@ -152,6 +153,11 @@ export function Editor({
 	});
 
 	const editNotice = useEditNotice(document);
+	const clipboard = useLayerClipboard({
+		addImage: host.addImage,
+		notify: editNotice.inform,
+		deleteLayers: editNotice.deleteLayers,
+	});
 
 	// Stable, so the sheets' swipes aren't rebuilt on every render.
 	const closeLayers = useCallback(
@@ -307,6 +313,9 @@ export function Editor({
 		},
 		deselect: () => selectLayer(null),
 		duplicate: duplicateSelectedLayers,
+		copy: clipboard.copy,
+		cut: clipboard.cut,
+		paste: () => void clipboard.paste?.(),
 		group: groupSelectedLayers,
 		ungroup: ungroupSelection,
 		arrange: selectedPlace.arrange,
@@ -358,6 +367,7 @@ export function Editor({
 		wide,
 		cancel,
 		previewUri: host.previewUri,
+		paste: clipboard.paste,
 	};
 	const panels: PanelContext = {
 		controllers,
@@ -393,6 +403,7 @@ export function Editor({
 				onSetResizable={setLayerResizable}
 				onArrange={selectedPlace.arrange}
 				onDuplicate={duplicateSelectedLayers}
+				onCopy={clipboard.copy}
 				onDelete={() => editNotice.deleteLayers(selectedLayerIds)}
 			/>
 		);

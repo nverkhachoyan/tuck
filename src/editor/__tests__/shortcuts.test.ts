@@ -136,7 +136,15 @@ describe("shortcutFor", () => {
 		assert.equal(shortcutFor(press("T", { shiftKey: true })), null);
 		assert.equal(shortcutFor(press("t", { altKey: true })), null);
 		// ⌘C copies rather than cropping.
-		assert.equal(shortcutFor(press("c", { metaKey: true })), null);
+		assert.deepEqual(shortcutFor(press("c", { metaKey: true })), {
+			type: "copy",
+		});
+		assert.deepEqual(shortcutFor(press("x", { ctrlKey: true })), {
+			type: "cut",
+		});
+		assert.deepEqual(shortcutFor(press("v", { metaKey: true })), {
+			type: "paste",
+		});
 	});
 
 	test("shows the shortcuts with ?, Shift or not", () => {

@@ -160,8 +160,9 @@ export function SelectionBar({
 	onGroup,
 	onUngroup,
 	onDuplicate,
+	onCopy,
 	onDelete,
-}: SelectionActions) {
+}: SelectionActions & { onCopy: () => void }) {
 	const [view, setView] = useState<"actions" | "arrange" | "align" | "style">(
 		"actions",
 	);
@@ -317,6 +318,12 @@ export function SelectionBar({
 					)}
 					<BarButton
 						icon="content-copy"
+						label="Copy"
+						shortcut="mod+C"
+						onPress={onCopy}
+					/>
+					<BarButton
+						icon="content-duplicate"
 						label="Duplicate"
 						shortcut="mod+D"
 						onPress={onDuplicate}
@@ -486,7 +493,7 @@ export function SelectionBarItems({
 				/>
 			)}
 			<HeaderButton
-				icon="content-copy"
+				icon="content-duplicate"
 				label="Duplicate"
 				shortcut="mod+D"
 				iconOnly
@@ -575,10 +582,11 @@ const styles = StyleSheet.create({
 		padding: 4,
 		gap: 2,
 	},
+	// Narrow enough for seven actions, with labels, across a 375pt phone.
 	button: {
-		minWidth: 52,
+		minWidth: 46,
 		height: 48,
-		paddingHorizontal: 6,
+		paddingHorizontal: 4,
 		borderRadius: radii.small,
 		alignItems: "center",
 		justifyContent: "center",

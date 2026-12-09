@@ -45,6 +45,7 @@ export function LayerSelectionBar({
 	onSetResizable,
 	onArrange,
 	onDuplicate,
+	onCopy,
 	onDelete,
 }: {
 	layers: readonly Layer[];
@@ -56,6 +57,7 @@ export function LayerSelectionBar({
 	onSetResizable: (id: string, resizable: boolean) => void;
 	onArrange: (move: ArrangeMove) => void;
 	onDuplicate: () => void;
+	onCopy: () => void;
 	onDelete: () => void;
 }) {
 	const {
@@ -147,6 +149,6 @@ export function LayerSelectionBar({
 	return inBar ? (
 		<SelectionBarItems {...actions} />
 	) : (
-		<SelectionBar {...actions} />
+		<SelectionBar {...actions} onCopy={onCopy} />
 	);
 }

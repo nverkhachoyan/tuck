@@ -14,6 +14,8 @@ type Notice = {
 	before?: EditorDocument | null;
 	after: EditorDocument | null;
 	action?: NoticeAction;
+	// Says what happened without changing the document, so there's nothing to undo.
+	plain?: boolean;
 };
 
 // The note goes once anything else changes the document or drops its undo step,
@@ -88,21 +90,25 @@ export function useEditNotice(document: EditorDocument) {
 			if (!group) return;
 			deleted(`${group.name} deleted`, () => deleteLayerGroup(id));
 		},
+		inform: (message: string) =>
+			setNotice({ message, after: useStore.getState().document, plain: true }),
 		// Call it once the tool has changed the document.
 		notify: (message: string, action?: NoticeAction) =>
 			setNotice({ message, after: useStore.getState().document, action }),
 		// A change made just before a tool opened sits before its session, where
 		// Undo can't reach, so the unchanged session closes for it and reopens.
-		undo: () => {
-			const { toolSession, document: current } = useStore.getState();
-			if (toolSession && toolSession.document === current) {
-				commitToolSession();
-				undo();
-				beginToolSession(toolSession.previews, toolSession.steps);
-			} else {
-				undo();
-			}
-			setNotice(null);
-		},
+		undo: notice?.plain
+			? undefined
+			: () => {
+					const { toolSession, document: current } = useStore.getState();
+					if (toolSession && toolSession.document === current) {
+						commitToolSession();
+						undo();
+						beginToolSession(toolSession.previews, toolSession.steps);
+					} else {
+						undo();
+					}
+					setNotice(null);
+				},
 	};
 }
