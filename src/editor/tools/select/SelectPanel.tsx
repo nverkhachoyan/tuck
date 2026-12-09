@@ -1,5 +1,13 @@
-import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { type RefObject, useRef, useState } from "react";
+import {
+	Platform,
+	type StyleProp,
+	StyleSheet,
+	Text,
+	View,
+	type ViewInstance,
+	type ViewStyle,
+} from "react-native";
 import { Announcement } from "@/ui/overlays/Announcement";
 import { colors, space, typography } from "@/ui/theme";
 import { BarButton, BarGroup, BarSections } from "../../shell/ContextBar";
@@ -24,17 +32,44 @@ function CountAnnouncement({ count }: { count: number }) {
 	return <Announcement message={message} />;
 }
 
-/**
- * Select options in the wide editor's header bar:
- * - Select all button (⌘A)
- * - Count of selected layers, or a short prompt when none are selected,
- *   read out as it changes
- */
+function SelectionCount({
+	ref,
+	count,
+	lines,
+	style,
+}: {
+	ref: RefObject<ViewInstance | null>;
+	count: number;
+	lines: number;
+	style?: StyleProp<ViewStyle>;
+}) {
+	return (
+		<View ref={ref} tabIndex={-1} style={[styles.count, style]}>
+			<Text style={styles.status} numberOfLines={lines}>
+				{statusLabel(count)}
+			</Text>
+			<CountAnnouncement count={count} />
+		</View>
+	);
+}
+
+// Select none disables itself, which on web drops its focus to the page's body
+// unless the focus moves first.
+function useSelectNone(selectNone: () => void) {
+	const countRef = useRef<ViewInstance>(null);
+	const clear = () => {
+		if (Platform.OS === "web") countRef.current?.focus();
+		selectNone();
+	};
+	return { countRef, clear };
+}
+
 export function SelectBar({
-	controller: { count, canSelectAll, selectAll },
+	controller: { count, canSelectAll, selectAll, selectNone },
 }: {
 	controller: SelectController;
 }) {
+	const { countRef, clear } = useSelectNone(selectNone);
 	return (
 		<BarSections>
 			<BarGroup>
@@ -45,26 +80,27 @@ export function SelectBar({
 					disabled={!canSelectAll}
 					onPress={selectAll}
 				/>
+				<BarButton
+					label="Select none"
+					icon="select-off"
+					shortcut="Escape"
+					disabled={count === 0}
+					onPress={clear}
+				/>
 			</BarGroup>
 			<BarGroup>
-				<Text style={styles.barStatus} numberOfLines={1}>
-					{statusLabel(count)}
-				</Text>
-				<CountAnnouncement count={count} />
+				<SelectionCount ref={countRef} count={count} lines={1} />
 			</BarGroup>
 		</BarSections>
 	);
 }
 
-/**
- * Select controls in the phone dock: Select all beside the selection count
- * or prompt.
- */
 export function SelectPanel({
-	controller: { count, canSelectAll, selectAll },
+	controller: { count, canSelectAll, selectAll, selectNone },
 }: {
 	controller: SelectController;
 }) {
+	const { countRef, clear } = useSelectNone(selectNone);
 	return (
 		<View style={styles.dock}>
 			<ToolButton
@@ -73,20 +109,35 @@ export function SelectPanel({
 				disabled={!canSelectAll}
 				onPress={selectAll}
 			/>
-			<Text style={styles.dockStatus} numberOfLines={2}>
-				{statusLabel(count)}
-			</Text>
-			<CountAnnouncement count={count} />
+			<ToolButton
+				label="Select none"
+				icon="select-off"
+				disabled={count === 0}
+				onPress={clear}
+			/>
+			<SelectionCount
+				ref={countRef}
+				count={count}
+				lines={2}
+				style={styles.dockCount}
+			/>
 		</View>
 	);
 }
 
 const styles = StyleSheet.create({
-	barStatus: {
+	count: {
+		flexShrink: 1,
+		paddingHorizontal: space.xs,
+	},
+	// Fits the prompt, so the buttons hold still as the count replaces it.
+	dockCount: {
+		width: 160,
+	},
+	status: {
 		...typography.label,
 		color: colors.textSecondary,
 		fontVariant: ["tabular-nums"],
-		paddingHorizontal: space.xs,
 	},
 	dock: {
 		flex: 1,
@@ -95,11 +146,5 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 		gap: space.md,
 		paddingHorizontal: space.md,
-	},
-	dockStatus: {
-		...typography.label,
-		color: colors.textSecondary,
-		fontVariant: ["tabular-nums"],
-		flexShrink: 1,
 	},
 });

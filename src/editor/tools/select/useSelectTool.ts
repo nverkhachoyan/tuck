@@ -8,12 +8,14 @@ export type SelectController = {
 	count: number;
 	canSelectAll: boolean;
 	selectAll: () => void;
+	selectNone: () => void;
 	canvasInput: CanvasInput;
 };
 
 export function useSelectTool({ document }: ToolEnv): SelectController {
 	const count = useStore((state) => state.selectedLayerIds.length);
 	const selectAll = useStore((state) => state.actions.selectAll);
+	const selectLayer = useStore((state) => state.actions.selectLayer);
 	const canSelectAll = document.layers.some(
 		(layer) => !layer.hidden && !layer.locked,
 	);
@@ -21,6 +23,7 @@ export function useSelectTool({ document }: ToolEnv): SelectController {
 		count,
 		canSelectAll,
 		selectAll,
+		selectNone: () => selectLayer(null),
 		canvasInput: MARQUEE,
 	};
 }
