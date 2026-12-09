@@ -5,9 +5,19 @@ import {
 	createDocumentFromImage,
 	type EditorDocument,
 } from "../../document/document.ts";
+import type { GroupTransformChange } from "../../document/geometry.ts";
+import { createDrawingLayer } from "../drawing/drawing.ts";
 import type { ImageLayer } from "../image/image.ts";
-import { duplicateLayer, reorderLayer, resizeLayerBox } from "../layer.ts";
-import { createRedactionBox } from "../redaction/redaction.ts";
+import {
+	duplicateLayer,
+	reorderLayer,
+	resizeLayerBox,
+	transformLayerAbout,
+} from "../layer.ts";
+import {
+	createRedactionBox,
+	type RedactionBox,
+} from "../redaction/redaction.ts";
 import { createShapeLayer, type ShapeLayer } from "../shape/shape.ts";
 import { createTextLayer } from "../text/text.ts";
 
@@ -104,6 +114,73 @@ describe("resizeLayerBox", () => {
 		assert.equal(resizeLayerBox(shape, moved, 0, 100), null);
 		const text = createTextLayer(landscape(), "text");
 		assert.equal(resizeLayerBox(text, moved, 200, 100), null);
+	});
+});
+
+describe("transformLayerAbout", () => {
+	const half: GroupTransformChange = {
+		pivot: { x: 0, y: 0 },
+		dx: 10,
+		dy: 0,
+		scale: 0.5,
+		rotation: 0,
+	};
+
+	test("resizes a shape's or a box redaction's box, keeping its stroke and scale", () => {
+		const shape = transformLayerAbout(rectangle(), half) as ShapeLayer;
+		assert.deepEqual(shape.transform, {
+			x: 260,
+			y: 150,
+			scaleX: 1,
+			scaleY: 1,
+			rotation: 0,
+		});
+		assert.equal(shape.shape === "rectangle" && shape.width, 100);
+		assert.equal(shape.shape === "rectangle" && shape.height, 50);
+		assert.equal(shape.strokeWidth, 12);
+
+		const line = transformLayerAbout(arrow(), half) as ShapeLayer;
+		assert.equal(line.shape === "arrow" && line.length, 200);
+		assert.equal(line.strokeWidth, 12);
+		assert.equal(line.transform.scaleX, 1);
+		assert.equal(line.transform.rotation, Math.PI / 4);
+
+		const redaction = transformLayerAbout(
+			createRedactionBox(
+				{ x: 0, y: 0, width: 40, height: 20 },
+				{ type: "solid", color: "#000000" },
+			),
+			half,
+		) as RedactionBox;
+		assert.equal(redaction.width, 20);
+		assert.equal(redaction.height, 10);
+		assert.equal(redaction.transform.scaleY, 1);
+	});
+
+	test("scales a drawing or text", () => {
+		const drawing = transformLayerAbout(
+			createDrawingLayer({
+				type: "pen",
+				color: "#FF3B30",
+				width: 10,
+				points: [0, 0, 100, 0],
+			}),
+			half,
+		);
+		assert.equal(drawing.transform.scaleX, 0.5);
+		const text = transformLayerAbout(
+			createTextLayer(landscape(), "text"),
+			half,
+		);
+		assert.equal(text.transform.scaleY, 0.5);
+	});
+
+	test("returns the same layer when nothing changes", () => {
+		const shape = rectangle();
+		assert.equal(
+			transformLayerAbout(shape, { ...half, dx: 0, scale: 1 }),
+			shape,
+		);
 	});
 });
 

@@ -465,6 +465,26 @@ describe("transformLayers", () => {
 		assert.equal(next.layers[2].transform.rotation, Math.PI / 2);
 	});
 
+	test("resizes a box redaction's box but leaves a locked one alone", () => {
+		const start = found();
+		const [open, shut] = start.layers.slice(-2).map((layer) => layer.id);
+		const locked = setLayerFlag(start, shut, "locked", true);
+		const next = transformLayers(locked, [open, shut], {
+			pivot: { x: 0, y: 0 },
+			dx: 0,
+			dy: 0,
+			scale: 2,
+			rotation: 0,
+		});
+		const [grown, kept] = next.layers.slice(-2);
+		assert.equal(
+			grown.type === "redaction" && grown.shape === "box" && grown.width,
+			80,
+		);
+		assert.equal(grown.transform.scaleX, 1);
+		assert.equal(kept, locked.layers.at(-1));
+	});
+
 	test("returns the same document on a no-op change or locked layers", () => {
 		const { document: start, a } = stack();
 		assert.equal(

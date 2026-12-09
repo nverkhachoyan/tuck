@@ -1,6 +1,8 @@
 import {
+	type GroupTransformChange,
 	isTransform,
 	type Transform,
+	transformAbout,
 	transformsEqual,
 } from "../document/geometry.ts";
 import { isFields } from "../document/values.ts";
@@ -91,6 +93,39 @@ export function resizeLayerBox(
 			: null;
 	}
 	return null;
+}
+
+/**
+ * A layer moved by a group's change. A shape or box redaction takes the scale
+ * into its box, as its handles would resize it, so its stroke keeps its width.
+ */
+export function transformLayerAbout(
+	layer: Layer,
+	change: GroupTransformChange,
+): Layer {
+	const transform = transformAbout(layer.transform, change);
+	if (transformsEqual(layer.transform, transform)) return layer;
+	const { scale } = change;
+	const kept = {
+		...transform,
+		scaleX: layer.transform.scaleX,
+		scaleY: layer.transform.scaleY,
+	};
+	if (layer.type === "shape" && isLine(layer)) {
+		return { ...layer, transform: kept, length: layer.length * scale };
+	}
+	if (
+		layer.type === "shape" ||
+		(layer.type === "redaction" && layer.shape === "box")
+	) {
+		return {
+			...layer,
+			transform: kept,
+			width: layer.width * scale,
+			height: layer.height * scale,
+		};
+	}
+	return { ...layer, transform };
 }
 
 /**

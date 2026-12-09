@@ -9,6 +9,7 @@ import {
 } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
 import type { InputRules } from "../input/canvasInput";
+import type { ResizeMode } from "./handleGeometry";
 import { layerBounds } from "./layerBounds";
 import { resizeMode } from "./layerTargets";
 import {
@@ -21,11 +22,13 @@ import {
 const NO_LAYERS: readonly Layer[] = [];
 const NO_IDS: readonly string[] = [];
 const NO_TRANSFORMS: readonly Transform[] = [];
+const NO_RESIZE_MODES: readonly ResizeMode[] = [];
 const NO_FRAME = {
 	id: null,
 	state: undefined,
 	groupIds: NO_IDS,
 	groupTransforms: NO_TRANSFORMS,
+	groupResizeModes: NO_RESIZE_MODES,
 };
 
 export function useSelectionFrame({
@@ -69,6 +72,7 @@ export function useSelectionFrame({
 		state: LiveLayerState | undefined;
 		groupIds: readonly string[];
 		groupTransforms: readonly Transform[];
+		groupResizeModes: readonly ResizeMode[];
 	} => {
 		if (movableLayers.length === 0) {
 			return NO_FRAME;
@@ -84,6 +88,7 @@ export function useSelectionFrame({
 				},
 				groupIds: NO_IDS,
 				groupTransforms: NO_TRANSFORMS,
+				groupResizeModes: NO_RESIZE_MODES,
 			};
 		}
 		const turn = groupTurn.current;
@@ -106,6 +111,7 @@ export function useSelectionFrame({
 					state: { ...bounds, resizeMode: "none" },
 					groupIds: movableLayers.map((layer) => layer.id),
 					groupTransforms: movableLayers.map((layer) => layer.transform),
+					groupResizeModes: movableLayers.map(resizeMode),
 				}
 			: NO_FRAME;
 	}, [movableLayers]);
@@ -117,6 +123,7 @@ export function useSelectionFrame({
 			selectionFrame.state,
 			selectionFrame.groupIds,
 			selectionFrame.groupTransforms,
+			selectionFrame.groupResizeModes,
 		);
 	}, [live, selectionFrame]);
 

@@ -11,7 +11,6 @@ import {
 	boundingBox,
 	type GroupTransformChange,
 	type Transform,
-	transformAbout,
 	transformsEqual,
 } from "../document/geometry.ts";
 import {
@@ -19,6 +18,7 @@ import {
 	type Layer,
 	reorderLayer,
 	resizeLayerBox,
+	transformLayerAbout,
 } from "./layer.ts";
 
 /** Where Arrange moves one or more layers in the stack. */
@@ -499,10 +499,9 @@ export function transformLayers(
 	let changed = false;
 	const nextLayers = document.layers.map((layer) => {
 		if (layer.locked || !selected.has(layer.id)) return layer;
-		const transform = transformAbout(layer.transform, change);
-		if (transformsEqual(layer.transform, transform)) return layer;
-		changed = true;
-		return { ...layer, transform };
+		const next = transformLayerAbout(layer, change);
+		if (next !== layer) changed = true;
+		return next;
 	});
 	return changed ? withLayers(document, nextLayers) : document;
 }

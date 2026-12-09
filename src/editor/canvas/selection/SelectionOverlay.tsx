@@ -23,7 +23,11 @@ import { handleSides } from "./handleGeometry";
 import { handleMetrics, shownHandles } from "./handleMetrics";
 import type { LayerTarget } from "./hitTest";
 import { layerBounds } from "./layerBounds";
-import { type LiveTransform, liveTransformOf } from "./liveTransform";
+import {
+	type LiveTransform,
+	liveBoxOf,
+	liveTransformOf,
+} from "./liveTransform";
 import type { LiveMarquee } from "./useMarqueeGesture";
 
 export const SELECTION_STROKE_PX = 1.5;
@@ -111,10 +115,11 @@ function MemberOutline({
 		toTransformList({ ...current.value, scaleX: 1, scaleY: 1 }),
 	);
 	const box = useDerivedValue(() => {
-		const w = halfWidth * current.value.scaleX;
-		const h = halfHeight * current.value.scaleY;
+		const sized = liveBoxOf(live, layer.id, { halfWidth, halfHeight });
+		const w = sized.halfWidth * current.value.scaleX;
+		const h = sized.halfHeight * current.value.scaleY;
 		return Skia.XYWHRect(-w, -h, w * 2, h * 2);
-	}, [halfWidth, halfHeight]);
+	}, [layer.id, halfWidth, halfHeight]);
 	return (
 		<Group transform={transform}>
 			<Rect
