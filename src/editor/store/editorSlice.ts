@@ -35,6 +35,7 @@ import {
 	type ArrangeMove,
 	alignLayers,
 	arrangeLayers,
+	type CopiedLayers,
 	type DistributeAxis,
 	deleteLayer,
 	deleteLayerGroup,
@@ -43,6 +44,7 @@ import {
 	duplicateLayers,
 	groupLayers,
 	groupOfLayers,
+	pasteLayers as insertCopiedLayers,
 	moveLayer,
 	nudgeLayer,
 	nudgeLayers,
@@ -365,6 +367,18 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			);
 			if (next === document) return;
 			setDocument("editor/duplicateSelectedLayers", () => next, copyIds);
+		},
+
+		pasteLayers: (copied: CopiedLayers, boxOf: (layer: Layer) => Box) => {
+			const { document, selectedLayerIds } = get();
+			if (!document) return;
+			const { document: next, pastedIds } = insertCopiedLayers(
+				document,
+				copied,
+				selectedLayerIds,
+				boxOf,
+			);
+			setDocument("editor/pasteLayers", () => next, pastedIds);
 		},
 
 		groupSelectedLayers: () => {

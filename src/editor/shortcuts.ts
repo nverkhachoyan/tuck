@@ -42,6 +42,9 @@ export type Shortcut =
 	| { type: "deselect" }
 	| { type: "edit" }
 	| { type: "duplicate" }
+	| { type: "copy" }
+	| { type: "cut" }
+	| { type: "paste" }
 	| { type: "group" }
 	| { type: "ungroup" }
 	| { type: "reorder"; step: 1 | -1 }
@@ -120,6 +123,12 @@ function modifiedShortcut(press: KeyPress): Shortcut | null {
 			return { type: "redo" };
 		case "d":
 			return { type: "duplicate" };
+		case "c":
+			return press.shiftKey ? null : { type: "copy" };
+		case "x":
+			return press.shiftKey ? null : { type: "cut" };
+		case "v":
+			return press.shiftKey ? null : { type: "paste" };
 		case "g":
 			return press.shiftKey ? { type: "ungroup" } : { type: "group" };
 		case "e":
@@ -205,6 +214,9 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "Enter", action: "Download, in Export" },
 			{ keys: "mod+A", action: "Select all" },
 			{ keys: "mod+D", action: "Duplicate" },
+			{ keys: "mod+C", action: "Copy layers" },
+			{ keys: "mod+X", action: "Cut layers" },
+			{ keys: "mod+V", action: "Paste layers" },
 			{ keys: "mod+G", action: "Group" },
 			{ keys: "mod+shift+G", action: "Ungroup" },
 			{ keys: "mod+]", action: "Bring forward" },

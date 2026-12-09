@@ -17,14 +17,12 @@ const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };
 export function Toast({
 	message,
 	action,
-	onAction,
 	secondAction,
 	onDismiss,
 	inset,
 }: {
 	message: string;
-	action: string;
-	onAction: () => void;
+	action?: { label: string; onPress: () => void };
 	secondAction?: { label: string; onPress: () => void };
 	onDismiss?: () => void;
 	inset: Pick<ViewStyle, "left" | "right" | "bottom">;
@@ -51,7 +49,13 @@ export function Toast({
 						onPress={secondAction.onPress}
 					/>
 				)}
-				<TextButton label={action} tone="strong" onPress={onAction} />
+				{action && (
+					<TextButton
+						label={action.label}
+						tone="strong"
+						onPress={action.onPress}
+					/>
+				)}
 				{onDismiss && (
 					<IconButton icon="close" label="Dismiss" onPress={onDismiss} />
 				)}

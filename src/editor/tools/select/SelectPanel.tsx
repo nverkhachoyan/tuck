@@ -4,6 +4,7 @@ import { Announcement } from "@/ui/overlays/Announcement";
 import { colors, space, typography } from "@/ui/theme";
 import { BarButton, BarGroup, BarSections } from "../../shell/ContextBar";
 import { ToolButton } from "../../shell/ToolButton";
+import { useEditorContext } from "../editorContext";
 import type { SelectController } from "./useSelectTool";
 
 const statusLabel = (count: number) =>
@@ -50,6 +51,7 @@ export function SelectBar({
 					disabled={count === 0}
 					onPress={selectNone}
 				/>
+				<PasteButton />
 				<CountAnnouncement count={count} />
 			</BarGroup>
 			{count === 0 && (
@@ -60,6 +62,23 @@ export function SelectBar({
 				</BarGroup>
 			)}
 		</BarSections>
+	);
+}
+
+function PasteButton() {
+	const { paste, wide } = useEditorContext();
+	if (!paste) return null;
+	const onPress = () => void paste();
+	return wide ? (
+		<BarButton
+			label="Paste"
+			icon="content-paste"
+			shortcut="mod+V"
+			iconOnly
+			onPress={onPress}
+		/>
+	) : (
+		<ToolButton label="Paste" icon="content-paste" onPress={onPress} />
 	);
 }
 
@@ -82,6 +101,7 @@ export function SelectPanel({
 				disabled={count === 0}
 				onPress={selectNone}
 			/>
+			<PasteButton />
 			<Text style={styles.dockStatus} numberOfLines={2}>
 				{statusLabel(count)}
 			</Text>

@@ -14,7 +14,7 @@ import { ShortcutsOverlay } from "./ShortcutsOverlay";
 
 type NoticeToast = {
 	message: string | null;
-	undo: () => void;
+	undo?: () => void;
 	action?: { label: string; onPress: () => void };
 	dismiss: () => void;
 };
@@ -66,8 +66,9 @@ export function EditorOverlays({
 			{!busyNotice && editNotice.message && (
 				<Toast
 					message={editNotice.message}
-					action="Undo"
-					onAction={editNotice.undo}
+					action={
+						editNotice.undo && { label: "Undo", onPress: editNotice.undo }
+					}
 					secondAction={editNotice.action}
 					onDismiss={editNotice.dismiss}
 					inset={inset}

@@ -642,7 +642,11 @@ describe("shortcutCommand", () => {
 	test("the selection keys act on a selection, and Enter only on one a tool edits", () => {
 		const duplicate: Shortcut = { type: "duplicate" };
 		const reorder: Shortcut = { type: "reorder", step: 1 };
-		for (const key of [esc, remove, duplicate, reorder, nudge]) {
+		const copy: Shortcut = { type: "copy" };
+		const cut: Shortcut = { type: "cut" };
+		assert.equal(command(initialEditorMode, null, copy), null);
+		assert.equal(command(initialEditorMode, null, cut), null);
+		for (const key of [esc, remove, duplicate, copy, cut, reorder, nudge]) {
 			assert.equal(command(initialEditorMode, "layer", key), key);
 			assert.equal(command(initialEditorMode, "editable", key), key);
 			assert.equal(command(initialEditorMode, "many", key), key);
@@ -706,7 +710,22 @@ describe("shortcutCommand", () => {
 			shortcutCommand(open, "many", selectAll, withSelect),
 			selectAll,
 		);
-		for (const key of [remove, duplicate, reorder, nudge]) {
+		const paste: Shortcut = { type: "paste" };
+		assert.equal(command(initialEditorMode, null, paste), paste);
+		assert.equal(shortcutCommand(open, null, paste, withSelect), paste);
+		const pen = run(initialEditorMode, {
+			type: "startTool",
+			start: { tool: "pen", layerId: null },
+		});
+		assert.equal(command(pen, "layer", paste), null);
+		for (const key of [
+			remove,
+			duplicate,
+			{ type: "copy" } as const,
+			{ type: "cut" } as const,
+			reorder,
+			nudge,
+		]) {
 			assert.equal(shortcutCommand(open, "layer", key, withSelect), key);
 			assert.equal(shortcutCommand(open, "many", key, withSelect), key);
 			assert.equal(shortcutCommand(open, null, key, withSelect), null);

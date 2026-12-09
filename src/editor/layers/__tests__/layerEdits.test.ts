@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+	createBlankDocument,
 	createDocumentFromImage,
 	type EditorDocument,
 } from "../../document/document.ts";
@@ -13,6 +14,7 @@ import {
 	alignLayers,
 	arrangeLayers,
 	canArrangeLayers,
+	copyLayers,
 	deleteLayer,
 	deleteLayerGroup,
 	deleteLayers,
@@ -23,6 +25,7 @@ import {
 	moveLayer,
 	nudgeLayer,
 	nudgeLayers,
+	pasteLayers,
 	renameLayerGroup,
 	resizeBox,
 	setLayerFlag,
@@ -664,6 +667,125 @@ describe("alignLayers and distributeLayers", () => {
 		assert.equal(
 			distributeLayers(start, [a.id, b.id], "vertical", boxOf),
 			start,
+		);
+	});
+});
+
+describe("copyLayers and pasteLayers", () => {
+	const boxOf = (_layer: Layer): Box => ({ halfWidth: 10, halfHeight: 5 });
+	const at = (layer: Layer, x: number, y: number): Layer => ({
+		...layer,
+		transform: { ...layer.transform, x, y },
+	});
+	// The locked photo, text A, then B and C grouped with the photo.
+	const grouped = () => {
+		const { document: start, a, b, c } = stack();
+		const { document: withGroup } = groupLayers(start, [b.id, c.id]);
+		const group = withGroup.groups?.[0];
+		assert.ok(group);
+		return {
+			document: {
+				...withGroup,
+				groups: [{ ...group, layerIds: ["photo", ...group.layerIds] }],
+			},
+			a,
+			b,
+			c,
+		};
+	};
+
+	test("copies unlocked layers in stacking order, with whole groups", () => {
+		const { document: start, a, b, c } = grouped();
+		const copied = copyLayers(start, [c.id, "photo", a.id, b.id]);
+		assert.deepEqual(
+			copied?.layers.map((layer) => layer.id),
+			[a.id, b.id, c.id],
+		);
+		assert.deepEqual(copied?.groups, [
+			{ ...start.groups?.[0], layerIds: [b.id, c.id] },
+		]);
+	});
+
+	test("leaves out a group missing one of its unlocked layers", () => {
+		const { document: start, a, b } = grouped();
+		assert.deepEqual(copyLayers(start, [a.id, b.id])?.groups, []);
+	});
+
+	test("copies nothing when every layer is locked", () => {
+		assert.equal(copyLayers(document(), ["photo"]), null);
+	});
+
+	test("pastes with new ids and new groups of the same name", () => {
+		const { document: start, a, b, c } = grouped();
+		const copied = copyLayers(start, [a.id, b.id, c.id]);
+		assert.ok(copied);
+		const { document: next, pastedIds } = pasteLayers(start, copied, [], boxOf);
+		assert.equal(
+			new Set([...start.layers.map((l) => l.id), ...pastedIds]).size,
+			start.layers.length + 3,
+		);
+		assert.equal(next.groups?.length, 2);
+		const pastedGroup = next.groups?.[1];
+		assert.equal(pastedGroup?.name, start.groups?.[0]?.name);
+		assert.notEqual(pastedGroup?.id, start.groups?.[0]?.id);
+		assert.deepEqual(pastedGroup?.layerIds, pastedIds.slice(1));
+	});
+
+	test("pastes on top with nothing selected, or above the topmost selected", () => {
+		const { document: start, a, b, c, d } = stack();
+		const copied = copyLayers(start, [d.id]);
+		assert.ok(copied);
+		const onTop = pasteLayers(start, copied, [], boxOf);
+		assert.deepEqual(onTop.document.layers.slice(0, -1), start.layers);
+		assert.equal(onTop.document.layers.at(-1)?.id, onTop.pastedIds[0]);
+		const above = pasteLayers(start, copied, [a.id, b.id], boxOf);
+		assert.deepEqual(
+			above.document.layers.map((layer) => layer.id),
+			["photo", a.id, b.id, above.pastedIds[0], c.id, d.id],
+		);
+	});
+
+	test("keeps the layers' place when their bounds fit the canvas", () => {
+		const { a, b } = stack();
+		const copied = { layers: [at(a, 100, 100), at(b, 300, 200)], groups: [] };
+		const { document: next, pastedIds } = pasteLayers(
+			createBlankDocument(400, 300, null),
+			copied,
+			[],
+			boxOf,
+		);
+		assert.deepEqual(
+			next.layers.map((layer) => [
+				layer.id,
+				layer.transform.x,
+				layer.transform.y,
+			]),
+			[
+				[pastedIds[0], 100, 100],
+				[pastedIds[1], 300, 200],
+			],
+		);
+	});
+
+	test("centers the layers together when they don't fit", () => {
+		const { a, b } = stack();
+		const copied = {
+			layers: [at(a, 1000, 1000), at(b, 1200, 1150)],
+			groups: [],
+		};
+		const { document: next } = pasteLayers(
+			createBlankDocument(400, 300, null),
+			copied,
+			[],
+			boxOf,
+		);
+		// Together they span 990..1210 by 995..1155, now centered on 200, 150.
+		assert.deepEqual(
+			next.layers.map((layer) => [layer.transform.x, layer.transform.y]),
+			[
+				[100, 75],
+				[300, 225],
+			],
 		);
 	});
 });
