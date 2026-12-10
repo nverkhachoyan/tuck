@@ -96,7 +96,9 @@ export function ToolButton({
 		? colors.danger
 		: highlighted
 			? colors.onHighlight
-			: colors.textPrimary;
+			: iconOnly
+				? colors.textSecondary
+				: colors.textPrimary;
 
 	const markerInk = highlighted
 		? colors.onHighlight
@@ -398,10 +400,10 @@ const styles = StyleSheet.create({
 	},
 	// Inside the tile, so the swipe stays within the rail's narrow strip.
 	railHighlight: {
-		top: 3,
-		right: 2,
-		bottom: 2,
-		left: 3,
+		top: 4,
+		right: 3,
+		bottom: 3,
+		left: 4,
 	},
 	railKey: {
 		...typography.numeralSmall,

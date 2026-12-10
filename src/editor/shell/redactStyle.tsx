@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Highlight } from "@/ui/controls/Highlight";
@@ -11,11 +10,81 @@ import { OptionSegments } from "./OptionSegments";
 import type { RedactLook } from "./redactLook";
 import { ToolChoices, ToolOption } from "./ToolOptions";
 
+const FILL_SIZE = 16;
+const HATCH_STRIPES = 5;
+const DOT_ROWS = 3;
+const GLYPH_SIZE = 22;
+
+/** Each effect shown by the fill it leaves: solid, hatched for blur, dotted for pixelate. */
+function EffectFill({
+	effect,
+	color,
+	ink,
+	size = FILL_SIZE,
+}: {
+	effect: RedactLook["effect"];
+	color: string;
+	ink: string;
+	size?: number;
+}) {
+	const frame = [styles.fill, { width: size, height: size, borderColor: ink }];
+	if (effect === "solid") {
+		return <View style={[frame, { backgroundColor: color }]} />;
+	}
+	if (effect === "blur") {
+		const span = size * Math.SQRT2;
+		return (
+			<View style={frame}>
+				<View
+					style={[
+						styles.hatch,
+						{
+							width: span,
+							height: span,
+							left: (size - span) / 2,
+							top: (size - span) / 2,
+						},
+					]}
+				>
+					{Array.from({ length: HATCH_STRIPES }, (_, index) => (
+						<View
+							// biome-ignore lint/suspicious/noArrayIndexKey: fixed stripes
+							key={index}
+							style={[styles.stripe, { backgroundColor: ink }]}
+						/>
+					))}
+				</View>
+			</View>
+		);
+	}
+	return (
+		<View style={[frame, styles.dots]}>
+			{Array.from({ length: DOT_ROWS * DOT_ROWS }, (_, index) => (
+				<View
+					// biome-ignore lint/suspicious/noArrayIndexKey: fixed dots
+					key={index}
+					style={[styles.dot, { backgroundColor: ink }]}
+				/>
+			))}
+		</View>
+	);
+}
+
 export const EFFECTS = [
 	{ title: "Solid", effect: "solid", icon: "format-color-fill" },
 	{ title: "Blur", effect: "blur", icon: "blur" },
 	{ title: "Pixelate", effect: "pixelate", icon: "checkerboard" },
 ] as const;
+
+/** The effects as segments, each shown by its fill; a null color fills Solid with ink. */
+export function effectSegments(solidColor: string | null) {
+	return EFFECTS.map(({ title, effect }) => ({
+		title,
+		glyph: (ink: string) => (
+			<EffectFill effect={effect} color={solidColor ?? ink} ink={ink} />
+		),
+	}));
+}
 
 const STRENGTH_NAMES = {
 	blur: ["Light blur", "Medium blur", "Strong blur"],
@@ -45,7 +114,13 @@ export function redactLookItems<T extends RedactLook>({
 		<BarChip
 			key="effect"
 			label={current.title}
-			icon={current.icon}
+			glyph={
+				<EffectFill
+					effect={effect}
+					color={settings.color}
+					ink={colors.textPrimary}
+				/>
+			}
 			text={current.title}
 		>
 			{(close) => (
@@ -95,7 +170,7 @@ export function EffectChoices({
 		<View style={styles.effectChoices}>
 			<OptionSegments
 				label="Effect"
-				options={EFFECTS.map(({ title, icon }) => ({ title, icon }))}
+				options={effectSegments(look?.effect === "solid" ? look.color : null)}
 				selected={EFFECTS.findIndex(({ effect }) => effect === look?.effect)}
 				onSelect={(index) => {
 					const next = EFFECTS[index]?.effect;
@@ -236,17 +311,13 @@ export function EffectGlyph({
 	effect: RedactLook["effect"];
 	color?: string;
 }) {
-	if (effect !== "solid") {
-		return (
-			<MaterialCommunityIcons
-				name={effect === "blur" ? "blur" : "checkerboard"}
-				size={24}
-				color={color}
-			/>
-		);
-	}
 	return (
-		<View style={[styles.solidTile, { backgroundColor: settings.color }]} />
+		<EffectFill
+			effect={effect}
+			color={settings.color}
+			ink={color}
+			size={GLYPH_SIZE}
+		/>
 	);
 }
 
@@ -282,12 +353,29 @@ function EffectChoice({
 }
 
 const styles = StyleSheet.create({
-	solidTile: {
-		width: 22,
-		height: 22,
-		borderRadius: 6,
-		borderWidth: 1,
-		borderColor: colors.swatchRing,
+	fill: {
+		borderRadius: 4,
+		borderWidth: 1.5,
+		overflow: "hidden",
+	},
+	hatch: {
+		position: "absolute",
+		justifyContent: "space-evenly",
+		transform: [{ rotate: "-45deg" }],
+	},
+	stripe: {
+		height: 1.5,
+	},
+	dots: {
+		flexDirection: "row",
+		flexWrap: "wrap",
+		alignContent: "space-evenly",
+		justifyContent: "space-evenly",
+	},
+	dot: {
+		width: "22%",
+		aspectRatio: 1,
+		borderRadius: 1,
 	},
 	effectChoices: {
 		gap: space.sm,
