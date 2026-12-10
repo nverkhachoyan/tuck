@@ -39,14 +39,18 @@ export const BUILT_IN_TOOLBAR: readonly (
 )[] = [
 	"select",
 	"crop",
-	"cut",
-	"adjust",
-	"text",
 	"pen",
 	"shape",
+	"text",
 	"eraser",
-	"find",
 	"redact",
+	"find",
+	"cut",
+	"adjust",
 	"sticker",
 	"photo",
 ];
+
+/** The first tool of each of the rail's groups, which a hairline sets apart. */
+export const BUILT_IN_TOOL_GROUPS: readonly (typeof BUILT_IN_TOOLBAR)[number][] =
+	["select", "pen", "redact", "cut", "sticker"];

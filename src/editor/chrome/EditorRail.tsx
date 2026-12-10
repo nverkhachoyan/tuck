@@ -1,16 +1,14 @@
 import type { RefObject } from "react";
 import { StyleSheet, View, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Surface } from "@/ui/controls/Surface";
-import { space } from "@/ui/theme";
+import { colors } from "@/ui/theme";
 import type { ToolEntry, ToolStarters } from "../shell/toolList";
 import type { ToolId } from "../tools/toolSpec";
-import { PANEL_GAP, PANEL_RADIUS } from "./Dock";
 import { mapStarters, ToolsPanel } from "./ToolsPanel";
 import { RAIL_WIDTH } from "./useEditorLayout";
 
 /**
- * The editing tools on a wide screen, in a card floating along the left.
+ * The editing tools on a wide screen, in a strip docked to the left edge.
  * Picking a tool while another is open finishes the earlier one first.
  */
 export function EditorRail({
@@ -22,6 +20,7 @@ export function EditorRail({
 	tool,
 	putDownTool,
 	sheetAnchors,
+	groups,
 }: {
 	tools: readonly ToolEntry[];
 	chosen: string | null;
@@ -31,6 +30,7 @@ export function EditorRail({
 	tool: ToolId | null;
 	putDownTool: () => void;
 	sheetAnchors?: Readonly<Record<string, RefObject<ViewInstance | null>>>;
+	groups?: readonly string[];
 }) {
 	// A tool picked from the rail while another is open puts that one down.
 	const fromRail = (start: () => void) => () => {
@@ -39,38 +39,31 @@ export function EditorRail({
 	};
 	const { bottom } = useSafeAreaInsets();
 	return (
-		<View style={[styles.railArea, { bottom: bottom + PANEL_GAP }]}>
-			<Surface resting style={styles.rail} contentStyle={styles.railContent}>
-				<ToolsPanel
-					tools={tools}
-					vertical
-					tool={chosen}
-					busy={busy}
-					hasImage={hasImage}
-					startTool={mapStarters(startTool, fromRail)}
-					anchors={sheetAnchors}
-				/>
-			</Surface>
+		<View style={[styles.rail, { paddingBottom: bottom }]}>
+			<ToolsPanel
+				tools={tools}
+				vertical
+				tool={chosen}
+				busy={busy}
+				hasImage={hasImage}
+				startTool={mapStarters(startTool, fromRail)}
+				anchors={sheetAnchors}
+				groups={groups}
+			/>
 		</View>
 	);
 }
 
 const styles = StyleSheet.create({
-	// The rail's card is as tall as its tools, and scrolls them only when the
-	// window is shorter.
-	railArea: {
-		position: "absolute",
-		top: PANEL_GAP,
-		left: PANEL_GAP,
-		width: RAIL_WIDTH,
-		pointerEvents: "box-none",
-	},
+	// It scrolls its tools only when the window is shorter than they are.
 	rail: {
-		flexShrink: 1,
-		borderRadius: PANEL_RADIUS,
-	},
-	railContent: {
-		flexShrink: 1,
-		paddingVertical: space.xxs,
+		position: "absolute",
+		top: 0,
+		bottom: 0,
+		left: 0,
+		width: RAIL_WIDTH,
+		backgroundColor: colors.background,
+		borderRightWidth: StyleSheet.hairlineWidth,
+		borderRightColor: colors.border,
 	},
 });

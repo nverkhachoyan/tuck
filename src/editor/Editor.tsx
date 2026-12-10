@@ -52,7 +52,7 @@ import {
 	selectSelectedLayer,
 	selectSelectedLayers,
 } from "./store/selectors";
-import { BUILT_IN_TOOLBAR } from "./tools/builtInSpecs";
+import { BUILT_IN_TOOL_GROUPS, BUILT_IN_TOOLBAR } from "./tools/builtInSpecs";
 import { BUILT_IN_TOOLS } from "./tools/builtInTools";
 import type { ToolList } from "./tools/defineTool";
 import { EditorContext, type EditorContextValue } from "./tools/editorContext";
@@ -78,11 +78,14 @@ export function Editor({
 	host,
 	tools = BUILT_IN_TOOLS,
 	toolbar = BUILT_IN_TOOLBAR,
+	toolGroups = toolbar === BUILT_IN_TOOLBAR ? BUILT_IN_TOOL_GROUPS : undefined,
 }: {
 	document: EditorDocument;
 	host: EditorHost;
 	tools?: ToolList;
 	toolbar?: readonly string[];
+	// The first tool of each of the rail's groups.
+	toolGroups?: readonly string[];
 }) {
 	const { focused, saveProblem } = host;
 	const document = useStore((state) => state.document) ?? opened;
@@ -543,6 +546,7 @@ export function Editor({
 								tool={tool}
 								putDownTool={putDownTool}
 								sheetAnchors={toolbox.sheetAnchors}
+								groups={toolGroups}
 							/>
 						)}
 

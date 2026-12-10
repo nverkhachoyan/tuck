@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ScreenHeader } from "@/ui/controls/ScreenHeader";
-import { RAIL_INSET } from "./useEditorLayout";
+import { RAIL_WIDTH } from "./useEditorLayout";
 
 /**
  * The editor's header. Back and Export stay through every tool and while
@@ -26,7 +26,7 @@ export function EditorHeader({
 		<ScreenHeader
 			backLabel="Back to projects"
 			// Over the rail's tools.
-			backColumn={wide ? RAIL_INSET : undefined}
+			backColumn={wide ? RAIL_WIDTH : undefined}
 			onBack={onBack}
 			title={wide ? title : undefined}
 			subtitle={

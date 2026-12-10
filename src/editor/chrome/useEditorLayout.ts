@@ -14,13 +14,11 @@ import {
 import { cardBeside, editorFrame } from "./editorFrame";
 import { LAYERS_SIDEBAR_INSET } from "./layersPanel/LayersPanel";
 
-// Room for the chosen tool's highlight inside the rail's card, and for its
-// longest label ("Remove BG", in bold) on one line. Its tools are smaller
-// where controls are sized for a mouse.
-export const RAIL_WIDTH = compactControls ? 70 : 84;
-// How much of the canvas's sides the rail and the inspector cover, with the
-// gaps around their cards.
-export const RAIL_INSET = RAIL_WIDTH + 2 * PANEL_GAP;
+// Icon tiles with room around them; smaller where controls are sized for a
+// mouse.
+export const RAIL_WIDTH = compactControls ? 48 : 56;
+// How much of the canvas's right side the inspector covers, with the gaps
+// around its card.
 const INSPECTOR_INSET = INSPECTOR_WIDTH + 2 * PANEL_GAP;
 // How much of the canvas's bottom a tool's card covers, with its gaps.
 // Constant, so opening a tool changes the frame once (docs/GOTCHAS.md,
@@ -81,7 +79,7 @@ export function useEditorLayout({
 			? cardBeside({
 					documentSize,
 					stage,
-					inset: { left: RAIL_INSET, right: rightInset, bottom: safeBottom },
+					inset: { left: RAIL_WIDTH, right: rightInset, bottom: safeBottom },
 					cardWidth: SIDE_CARD_WIDTH,
 					gap: PANEL_GAP,
 				})
@@ -106,7 +104,7 @@ export function useEditorLayout({
 		// The part of `canvasInset.bottom` that the photo's fit ignores.
 		trayInset: wide ? 0 : trayHeight,
 		canvasInset: {
-			left: wide ? RAIL_INSET : 0,
+			left: wide ? RAIL_WIDTH : 0,
 			// Clear of the inspector while it's open, and of the screen edge
 			// while the rail's side is the only card on the table.
 			right: rightInset,
