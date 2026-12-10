@@ -3,6 +3,8 @@ import { useStore } from "../../store";
 import type { ToolEnv } from "../defineTool";
 
 const MARQUEE: CanvasInput = { type: "select", marquee: true };
+// At rest a drag moves what it starts on, and draws a box only from empty canvas.
+const BOX: CanvasInput = { type: "select", box: true };
 
 export type SelectController = {
 	count: number;
@@ -12,7 +14,10 @@ export type SelectController = {
 	canvasInput: CanvasInput;
 };
 
-export function useSelectTool({ document }: ToolEnv): SelectController {
+export function useSelectTool({
+	document,
+	resting,
+}: ToolEnv): SelectController {
 	const count = useStore((state) => state.selectedLayerIds.length);
 	const selectAll = useStore((state) => state.actions.selectAll);
 	const selectLayer = useStore((state) => state.actions.selectLayer);
@@ -24,6 +29,6 @@ export function useSelectTool({ document }: ToolEnv): SelectController {
 		canSelectAll,
 		selectAll,
 		selectNone: () => selectLayer(null),
-		canvasInput: MARQUEE,
+		canvasInput: resting ? BOX : MARQUEE,
 	};
 }

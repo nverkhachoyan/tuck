@@ -57,6 +57,7 @@ export function useCanvasGestureArbitration({
 	oneFingerMode,
 	isSelect,
 	isMarquee,
+	isBox,
 	dragsSelection,
 	live,
 	viewport,
@@ -76,6 +77,7 @@ export function useCanvasGestureArbitration({
 	oneFingerMode: InputRules["oneFinger"];
 	isSelect: boolean;
 	isMarquee: boolean;
+	isBox: boolean;
 	dragsSelection: boolean;
 	live: LiveTransform;
 	viewport: DocumentViewport;
@@ -114,12 +116,15 @@ export function useCanvasGestureArbitration({
 	}, [oneFingerMode, live, viewport]);
 
 	// On web with no tool open, Alt+drag draws a replacement marquee anywhere off
-	// handles and Shift+drag on empty canvas draws an additive marquee.
+	// handles and Shift+drag on empty canvas draws an additive marquee. With
+	// `isBox`, any drag on empty canvas draws one, on every platform.
 	const drawsBox = useMemo(() => {
-		if (!isSelect || isMarquee || Platform.OS !== "web") return null;
+		if (!isSelect || isMarquee || (!isBox && Platform.OS !== "web")) {
+			return null;
+		}
 		return (x: number, y: number) => {
 			"worklet";
-			if (!altHeld.value && !aspectLocked.value) return false;
+			if (!isBox && !altHeld.value && !aspectLocked.value) return false;
 			const point = viewPointToDocument(viewport, { x, y });
 			const active = live.activeId.value !== null;
 			if (active && liveHandleAt(live, viewport, point) !== null) return false;
@@ -132,6 +137,7 @@ export function useCanvasGestureArbitration({
 	}, [
 		altHeld,
 		aspectLocked,
+		isBox,
 		isMarquee,
 		isSelect,
 		live,

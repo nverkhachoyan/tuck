@@ -34,6 +34,8 @@ export type ToolEnv = {
 	document: EditorDocument;
 	documentSize: Size;
 	open: boolean;
+	// Open as the editor's resting tool, armed whenever nothing else is.
+	resting: boolean;
 	// Target photo for "photo", started image while open for "image", else null.
 	image: ImageLayer | null;
 	// Layer whose actions opened this tool (null when opened from the toolbar).

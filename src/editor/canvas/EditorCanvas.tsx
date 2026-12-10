@@ -38,6 +38,7 @@ import {
 	type CanvasInput,
 	inputRules,
 	outlinedLayerFor,
+	spacePanRules,
 } from "./input/canvasInput";
 import { cutImageId, type ToolStroke } from "./input/canvasTool";
 import { useBrushRing, useCanvasCursor } from "./input/useCanvasCursor";
@@ -72,6 +73,7 @@ import { useLayerTransformGesture } from "./selection/useLayerTransformGesture";
 import { useMarqueeGesture } from "./selection/useMarqueeGesture";
 import { useSelectionFrame } from "./selection/useSelectionFrame";
 import { useCanvasZoom } from "./viewport/useCanvasZoom";
+import { useSpacePan } from "./viewport/useSpacePan";
 import { useViewGesture } from "./viewport/useViewGesture";
 import {
 	PHOTO_INSET,
@@ -91,6 +93,8 @@ type EditorCanvasProps = {
 	input?: CanvasInput;
 	draft?: SceneDraft | null;
 	keepFocus?: boolean;
+	// On web, holding Space makes a drag pan the view.
+	spacePans?: boolean;
 	previewUri?: (uri: string) => string | null;
 	onSelectLayer?: (id: string | null) => void;
 	onSelectLayers?: (ids: readonly string[]) => void;
@@ -137,6 +141,7 @@ export function EditorCanvas({
 	input = SELECT,
 	draft = null,
 	keepFocus = false,
+	spacePans = false,
 	previewUri,
 	onSelectLayer,
 	onSelectLayers,
@@ -229,16 +234,19 @@ export function EditorCanvas({
 				: selectedLayers.map((layer) => layer.id),
 		[selectedLayers],
 	);
-	const rules = inputRules(
+	const panning = useSpacePan(spacePans);
+	const inputRulesNow = inputRules(
 		input,
 		zoom !== null,
 		selectedLayer,
 		selectedLayers.length > 0,
 	);
+	const rules = panning ? spacePanRules(inputRulesNow) : inputRulesNow;
 	const tool = input.type === "tool" ? input.tool : null;
-	const isSelect = input.type === "select";
+	const isSelect = input.type === "select" && !panning;
 	const isMarquee = isSelect && input.marquee === true;
-	const dragsSelection = rules.selection === "drags";
+	const isBox = isSelect && input.box === true;
+	const dragsSelection = rules.selection === "drags" && !panning;
 
 	const { movableLayers, selectionFrame, handleCommitGroup, handleResize } =
 		useSelectionFrame({
@@ -301,6 +309,7 @@ export function EditorCanvas({
 		oneFingerMode: rules.oneFinger,
 		isSelect,
 		isMarquee,
+		isBox,
 		dragsSelection,
 		live,
 		viewport,
@@ -347,10 +356,10 @@ export function EditorCanvas({
 		[onCommitTransform],
 	);
 
-	const isTool = input.type === "tool";
-	const isEditText = input.type === "editText";
-	const isRegions = input.type === "regions";
-	const isDial = input.type === "dial";
+	const isTool = input.type === "tool" && !panning;
+	const isEditText = input.type === "editText" && !panning;
+	const isRegions = input.type === "regions" && !panning;
+	const isDial = input.type === "dial" && !panning;
 
 	const loneFinger = useLoneFinger();
 	const gesture = useLayerTransformGesture({
@@ -377,6 +386,7 @@ export function EditorCanvas({
 		layers: sharedTargets,
 		altHeld,
 		shiftHeld: aspectLocked,
+		touchReplaces: isBox,
 		standsAside: selectionDrag?.onSelection ?? boxStandsAside,
 		onFinish: handleMarquee,
 		enabled: showsBox,

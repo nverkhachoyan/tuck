@@ -27,6 +27,12 @@ const INSPECTOR_INSET = INSPECTOR_WIDTH + 2 * PANEL_GAP;
 // "No handler for tag 1").
 const CARD_INSET = CARD_HEIGHT + 2 * PANEL_GAP;
 
+/** Whether the window takes the wide editor's layout. */
+export function useWideWindow(): boolean {
+	const { width, height } = useWindowDimensions();
+	return editorFrame(width, height).wide;
+}
+
 /**
  * Where the editor's parts go for the window, and how much of the canvas
  * they cover.

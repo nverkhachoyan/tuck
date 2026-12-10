@@ -51,6 +51,7 @@ export function useEditorTools({
 	);
 	const selectedLayer = useStore(selectSelectedLayer);
 	const tool = mode.type === "tool" ? mode.tool : null;
+	const resting = mode.type === "tool" && mode.resting;
 	// Counts the open tool being started again, as the rail does, which begins a
 	// new session.
 	const [reopened, setReopened] = useState(0);
@@ -59,7 +60,7 @@ export function useEditorTools({
 	// Ahead of the tools' hooks and `started`, so what those change is in the
 	// session, where Cancel can take it back.
 	useToolSession(
-		tool,
+		resting ? null : tool,
 		reopened,
 		openSpec?.previews === true,
 		openSpec?.undoSteps ?? "one",
@@ -89,6 +90,7 @@ export function useEditorTools({
 			document,
 			documentSize,
 			open,
+			resting: open && resting,
 			image,
 			on: open ? openOn : null,
 			close: closeTool,

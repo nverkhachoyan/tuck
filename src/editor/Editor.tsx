@@ -23,6 +23,7 @@ import {
 	LayersPanel,
 	layerListProps,
 } from "./chrome/layersPanel/LayersPanel";
+import { OptionsBar } from "./chrome/OptionsBar";
 import {
 	ContextBarContent,
 	DockContent,
@@ -34,7 +35,7 @@ import {
 import { SaveErrorBanner } from "./chrome/SaveErrorBanner";
 import { ToolsPanel } from "./chrome/ToolsPanel";
 import { useEditorChrome } from "./chrome/useEditorChrome";
-import { useEditorLayout } from "./chrome/useEditorLayout";
+import { useEditorLayout, useWideWindow } from "./chrome/useEditorLayout";
 import type { EditorDocument } from "./document/document";
 import { targetImageLayer, visibleImageLayer } from "./document/framing";
 import type { Point } from "./document/geometry";
@@ -116,15 +117,18 @@ export function Editor({
 	const rootRef = useRef<ViewInstance>(null);
 
 	const targetImage = targetImageLayer(document, selectedLayer);
+	const wideWindow = useWideWindow();
 	const [modeState, dispatchMode] = useEditorMode(
 		{
 			isAdjustable: (id) => visibleImageLayer(document, id) !== undefined,
 			hasPhoto: targetImage !== null,
 		},
 		specs,
+		wideWindow && "select" in specs ? "select" : null,
 	);
 	const { mode, eyedropper } = modeState;
 	const tool = mode.type === "tool" ? mode.tool : null;
+	const resting = mode.type === "tool" && mode.resting;
 	// A tool that keeps a draft until Done takes the keys: Export would leave the
 	// draft out, and a layer edit would change the document under it.
 	const draftOpen = takesKeys(mode, specs);
@@ -261,6 +265,7 @@ export function Editor({
 	} = useEditorChrome({
 		specs,
 		tool,
+		resting,
 		controllers,
 		selectedLayer,
 		selectedCount: selectedLayers.length,
@@ -417,22 +422,11 @@ export function Editor({
 						title={host.title}
 						saved={!saveProblem}
 						onBack={leave}
-						bar={
-							inBar && modeActions ? (
-								<ContextBarContent
-									context={panels}
-									panel={panel}
-									chrome={modeActions}
-									keepFocus={typing}
-									after={wide ? selectionActions : undefined}
-								/>
-							) : undefined
-						}
 					>
 						<HeaderActions
 							// A tall window's inspector already shows the layers.
 							layers={
-								!inspectorPinned && (!tool || layersBeside)
+								!inspectorPinned && (!tool || resting || layersBeside)
 									? {
 											open: layersOpen,
 											onToggle: () => dispatchMode({ type: "toggleLayers" }),
@@ -451,6 +445,19 @@ export function Editor({
 							onExport={draftOpen ? undefined : host.openExport}
 						/>
 					</EditorHeader>
+					{wide && (
+						<OptionsBar>
+							{inBar && modeActions && (
+								<ContextBarContent
+									context={panels}
+									panel={panel}
+									chrome={modeActions}
+									keepFocus={typing}
+									after={selectionActions}
+								/>
+							)}
+						</OptionsBar>
+					)}
 					<CanvasStage
 						ref={layout.stageRef}
 						toBottom
@@ -466,6 +473,7 @@ export function Editor({
 							selectedLayers={selectedLayers}
 							draft={draft}
 							keepFocus={typing}
+							spacePans={!draftOpen}
 							previewUri={host.previewUri}
 							onSelectLayer={selectLayer}
 							onSelectLayers={selectLayers}

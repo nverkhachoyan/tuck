@@ -8,7 +8,9 @@ import { type CanvasTool, cutImageId, drags, restyles } from "./canvasTool.ts";
 import type { EditText } from "./useEditTextGesture.ts";
 
 export type CanvasInput =
-	| { type: "select"; marquee?: true }
+	// `marquee` draws a box from anywhere off the selection, and `box` only from
+	// empty canvas, leaving a drag on a layer to move it.
+	| { type: "select"; marquee?: true; box?: true }
 	| { type: "tool"; tool: CanvasTool }
 	| ({ type: "editText" } & EditText)
 	| {
@@ -36,6 +38,11 @@ export type InputRules = {
 	cursor: "pointer" | "crosshair" | "grab" | "ew-resize" | "default" | "hover";
 };
 
+// While Space is held on web, one finger pans anywhere and nothing else takes it.
+export function spacePanRules(rules: InputRules): InputRules {
+	return { ...rules, oneFinger: "anywhere", cursor: "grab" };
+}
+
 export function inputRules(
 	input: CanvasInput,
 	zoomed: boolean,
@@ -47,7 +54,8 @@ export function inputRules(
 			return {
 				selection: "transforms",
 				twoFingers: hasSelection ? "selection" : "view",
-				oneFinger: input.marquee ? null : zoomed ? "offSelection" : null,
+				oneFinger:
+					input.marquee || input.box ? null : zoomed ? "offSelection" : null,
 				cursor: "hover",
 			};
 		case "tool":

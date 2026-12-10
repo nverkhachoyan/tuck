@@ -14,8 +14,7 @@ import {
 
 const BACK_SIZE = compactControls ? 36 : 44;
 
-// `bar` takes the title's place and fills the room beside Back. `backColumn` is
-// the width of a rail at the left to center Back over.
+// `backColumn` is the width of a rail at the left to center Back over.
 export function ScreenHeader({
 	title,
 	subtitle,
@@ -23,7 +22,6 @@ export function ScreenHeader({
 	backColumn,
 	onBack,
 	action,
-	bar,
 }: {
 	title?: string;
 	subtitle?: string;
@@ -31,7 +29,6 @@ export function ScreenHeader({
 	backColumn?: number;
 	onBack?: () => void;
 	action?: ReactNode;
-	bar?: ReactNode;
 }) {
 	const heading = title ? (
 		<View style={styles.heading}>
@@ -50,13 +47,10 @@ export function ScreenHeader({
 			{onBack ? (
 				<BackButton label={backLabel} column={backColumn} onPress={onBack} />
 			) : (
-				!bar && (heading ?? <View />)
+				(heading ?? <View />)
 			)}
-			{bar ? (
-				<View style={styles.barSlot}>{bar}</View>
-			) : (
-				onBack &&
-				heading && <View style={styles.titleContainer}>{heading}</View>
+			{onBack && heading && (
+				<View style={styles.titleContainer}>{heading}</View>
 			)}
 			{action}
 		</View>
@@ -107,13 +101,6 @@ const styles = StyleSheet.create({
 		justifyContent: "space-between",
 		alignItems: "center",
 		paddingHorizontal: space.md,
-	},
-	barSlot: {
-		flex: 1,
-		minWidth: 0,
-		flexDirection: "row",
-		alignItems: "center",
-		marginLeft: space.sm,
 	},
 	// Centered across the full bar rather than the space beside Back.
 	titleContainer: {

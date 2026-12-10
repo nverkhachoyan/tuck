@@ -56,6 +56,8 @@ type ModeChrome = {
 export type ModeChromeInput = {
 	specs: ToolSpecs;
 	tool: ToolId | null;
+	// Whether `tool` is the resting tool, armed whenever nothing else is.
+	resting?: boolean;
 	// Edits the selected layer in place, so its panel shows with no tool open.
 	stylingTool: ToolId | null;
 	layerName: string | null;
@@ -66,10 +68,13 @@ export type ModeChromeInput = {
 };
 
 // Resolves panel, title, and Cancel/Done once for both the dock and wide bar;
-// an open tool takes precedence over a styling tool or bare layer selection.
+// an open tool takes precedence over a styling tool or bare layer selection,
+// and the resting tool gives way to them. On a wide window only a tool that
+// cancels has Done: any other's work is already in the document.
 export function modeChrome({
 	specs,
 	tool,
+	resting = false,
 	stylingTool,
 	layerName,
 	toolDoneLabel,
@@ -81,11 +86,12 @@ export function modeChrome({
 		actions: ChromeActions | null,
 	): ModeChrome => ({ panel, actions, inBar: wide && panel !== "idle" });
 
-	if (tool) {
-		const hasDone = toolDoneLabel !== null;
+	if (tool && !resting) {
+		const cancels = specs[tool]?.cancels === true;
+		const hasDone = toolDoneLabel !== null && (cancels || !wide);
 		return chrome(tool, {
 			title: specs[tool]?.label ?? tool,
-			...(specs[tool]?.cancels ? { cancel: "tool" as const } : {}),
+			...(cancels ? { cancel: "tool" as const } : {}),
 			done: hasDone ? "tool" : undefined,
 			doneLabel: toolDoneLabel ?? undefined,
 			...(toolDoneVariant ? { doneVariant: toolDoneVariant } : {}),
@@ -99,6 +105,9 @@ export function modeChrome({
 	}
 	if (layerName !== null) {
 		return chrome("layer", { title: layerName, done: "deselect" });
+	}
+	if (tool) {
+		return chrome(tool, { title: specs[tool]?.label ?? tool });
 	}
 	return chrome("idle", null);
 }

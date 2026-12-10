@@ -173,9 +173,50 @@ describe("modeChrome", () => {
 			assert.equal(wide.panel, panel);
 			assert.equal(wide.inBar, panel !== "idle", panel);
 			assert.equal(phone.inBar, false, panel);
-			// The layouts differ only in where the panel goes.
-			assert.deepEqual({ ...wide, inBar: false }, phone, panel);
+			assert.equal(phone.panel, panel);
 		}
+	});
+
+	test("on a wide window only a tool that cancels keeps Done", () => {
+		const pen = modeChrome({ ...nothing, tool: "pen", wide: true });
+		assert.equal(pen.actions?.done, undefined);
+		assert.equal(pen.actions?.cancel, undefined);
+		const crop = modeChrome({ ...nothing, tool: "crop", wide: true });
+		assert.equal(crop.actions?.cancel, "tool");
+		assert.equal(crop.actions?.done, "tool");
+	});
+
+	test("on a phone every tool keeps its Done", () => {
+		for (const [tool] of TOOLS) {
+			assert.equal(modeChrome({ ...nothing, tool }).actions?.done, "tool");
+		}
+	});
+
+	test("the resting tool shows its panel with neither Cancel nor Done", () => {
+		assert.deepEqual(
+			modeChrome({ ...nothing, tool: "select", resting: true, wide: true }),
+			{ panel: "select", actions: { title: "Select" }, inBar: true },
+		);
+	});
+
+	test("the resting tool gives way to the selection", () => {
+		const styled = modeChrome({
+			...nothing,
+			tool: "select",
+			resting: true,
+			stylingTool: "text",
+			layerName: "Text",
+			wide: true,
+		});
+		assert.equal(styled.panel, "text");
+		const layer = modeChrome({
+			...nothing,
+			tool: "select",
+			resting: true,
+			layerName: "Sticker",
+			wide: true,
+		});
+		assert.equal(layer.panel, "layer");
 	});
 });
 
