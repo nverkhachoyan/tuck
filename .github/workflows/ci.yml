@@ -1,4 +1,4 @@
-name: Check & Deploy
+name: CI
 
 on:
   push:
@@ -24,37 +24,32 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      # Takes pnpm's version from package.json's `packageManager`.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: pnpm knip
-      - run: pnpm typecheck
-      - run: pnpm --dir packages/skia-text-input build
-      # The interactive docs import the app's model, so a change there that a
-      # lesson depends on fails here.
-      - run: pnpm --dir docs/interactive build
-      - run: pnpm test
-      # Bundles the web app with Metro, which the checks above never run, so an
-      # import only Metro resolves (a `.web.ts` file's, an asset, the entry's
-      # untyped `import()`) fails here instead of at deploy.
-      - run: pnpm build:web
+    uses: ./.github/workflows/checks.yml
 
-  deploy:
+  # `main` goes to staging.tuck.tools, the production domain of a Vercel
+  # project of its own, so it's public without opening up pull request
+  # previews. Production deploys from a release tag (release.yml).
+  staging:
     needs: check
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
+    concurrency:
+      group: staging
+      cancel-in-progress: true
+    environment:
+      name: staging
+      url: https://staging.tuck.tools
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_STAGING_PROJECT_ID }}
     steps:
+      # Without a project ID, `vercel pull --yes` links whichever project
+      # matches the folder's name: production's.
+      - run: |
+          if [[ -z "$VERCEL_PROJECT_ID" ]]; then
+            echo "The VERCEL_STAGING_PROJECT_ID secret isn't set." >&2
+            exit 1
+          fi
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7

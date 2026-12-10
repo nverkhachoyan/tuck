@@ -4,9 +4,16 @@ on:
   push:
     tags:
       - "v*.*.*"
+  # Deploys an earlier release again, to roll production back to it.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to deploy (e.g. v0.1.0)
+        required: true
+        type: string
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -17,19 +24,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      ref: ${{ steps.meta.outputs.ref }}
       tag: ${{ steps.meta.outputs.tag }}
       version: ${{ steps.meta.outputs.version }}
       is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
           fetch-depth: 0
 
       - id: meta
         name: Validate tag and manifest versions
         shell: bash
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
             echo "Invalid release tag: $TAG" >&2
@@ -59,35 +68,62 @@ jobs:
           if [[ "$VERSION" == *-* ]]; then
             IS_PRERELEASE="true"
           fi
+          if [[ "$IS_PRERELEASE" == "true" && "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "$TAG is a prerelease, which doesn't deploy." >&2
+            exit 1
+          fi
 
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "is_prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
+          {
+            echo "ref=refs/tags/$TAG"
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "is_prerelease=$IS_PRERELEASE"
+          } >> "$GITHUB_OUTPUT"
 
   check:
     needs: verify
+    uses: ./.github/workflows/checks.yml
+    with:
+      ref: ${{ needs.verify.outputs.ref }}
+
+  # A prerelease is for store testing; tuck.tools stays on the last release.
+  deploy:
+    needs: [verify, check]
+    if: needs.verify.outputs.is_prerelease == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://www.tuck.tools
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v7
-
-      # Takes pnpm's version from package.json's `packageManager`.
+        with:
+          ref: ${{ needs.verify.outputs.ref }}
       - uses: pnpm/action-setup@v6
-
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
-
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: pnpm typecheck
-      - run: pnpm --dir docs/interactive build
-      - run: pnpm test
-      - run: pnpm build:web
+      - run: npm install --global vercel@latest
+      - run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+      - run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+      - run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
 
   publish:
-    needs: [verify, check]
+    needs: [verify, check, deploy]
+    # Runs after a deploy, or in its place for a prerelease, but not when
+    # deploying an earlier release again.
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      needs.check.result == 'success' &&
+      (needs.deploy.result == 'success' || needs.deploy.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

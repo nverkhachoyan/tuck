@@ -1,0 +1,40 @@
+name: Checks
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The ref to check out; the triggering commit when empty.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      # Takes pnpm's version from package.json's `packageManager`.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm knip
+      - run: pnpm typecheck
+      - run: pnpm --dir packages/skia-text-input build
+      # The interactive docs import the app's model, so a change there that a
+      # lesson depends on fails here.
+      - run: pnpm --dir docs/interactive build
+      - run: pnpm test
+      # Bundles the web app with Metro, which the checks above never run, so an
+      # import only Metro resolves (a `.web.ts` file's, an asset, the entry's
+      # untyped `import()`) fails here instead of at deploy.
+      - run: pnpm build:web
