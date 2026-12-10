@@ -7,7 +7,11 @@ import { createRedactionBox } from "../../layers/redaction/redaction.ts";
 import { createShapeLayer } from "../../layers/shape/shape.ts";
 import { createTextLayer } from "../../layers/text/text.ts";
 import type { ToolEntry } from "../../shell/toolList.ts";
-import { BUILT_IN_SPECS, BUILT_IN_TOOLBAR } from "../../tools/builtInSpecs.ts";
+import {
+	BUILT_IN_SPECS,
+	BUILT_IN_TOOL_GROUPS,
+	BUILT_IN_TOOLBAR,
+} from "../../tools/builtInSpecs.ts";
 import {
 	escapeCancels,
 	type ToolSpec,
@@ -173,9 +177,50 @@ describe("modeChrome", () => {
 			assert.equal(wide.panel, panel);
 			assert.equal(wide.inBar, panel !== "idle", panel);
 			assert.equal(phone.inBar, false, panel);
-			// The layouts differ only in where the panel goes.
-			assert.deepEqual({ ...wide, inBar: false }, phone, panel);
+			assert.equal(phone.panel, panel);
 		}
+	});
+
+	test("on a wide window only a tool that cancels keeps Done", () => {
+		const pen = modeChrome({ ...nothing, tool: "pen", wide: true });
+		assert.equal(pen.actions?.done, undefined);
+		assert.equal(pen.actions?.cancel, undefined);
+		const crop = modeChrome({ ...nothing, tool: "crop", wide: true });
+		assert.equal(crop.actions?.cancel, "tool");
+		assert.equal(crop.actions?.done, "tool");
+	});
+
+	test("on a phone every tool keeps its Done", () => {
+		for (const [tool] of TOOLS) {
+			assert.equal(modeChrome({ ...nothing, tool }).actions?.done, "tool");
+		}
+	});
+
+	test("the resting tool shows its panel with neither Cancel nor Done", () => {
+		assert.deepEqual(
+			modeChrome({ ...nothing, tool: "select", resting: true, wide: true }),
+			{ panel: "select", actions: { title: "Select" }, inBar: true },
+		);
+	});
+
+	test("the resting tool gives way to the selection", () => {
+		const styled = modeChrome({
+			...nothing,
+			tool: "select",
+			resting: true,
+			stylingTool: "text",
+			layerName: "Text",
+			wide: true,
+		});
+		assert.equal(styled.panel, "text");
+		const layer = modeChrome({
+			...nothing,
+			tool: "select",
+			resting: true,
+			layerName: "Sticker",
+			wide: true,
+		});
+		assert.equal(layer.panel, "layer");
 	});
 });
 
@@ -187,14 +232,14 @@ describe("toolbarEntries", () => {
 			[
 				["select", "Select", "V"],
 				["crop", "Crop", "C"],
-				["cut", "Cut", "B"],
-				["adjust", "Adjust", "E"],
-				["text", "Text", "T"],
 				["pen", "Pen", "D"],
 				["shape", "Shape", "S"],
+				["text", "Text", "T"],
 				["eraser", "Eraser", "X"],
-				["find", "Find", "F"],
 				["redact", "Redact", "R"],
+				["find", "Find", "F"],
+				["cut", "Cut", "B"],
+				["adjust", "Adjust", "E"],
 				["sticker", "Sticker", "A"],
 				["photo", "Add photo", "P"],
 			],
@@ -205,7 +250,14 @@ describe("toolbarEntries", () => {
 		const waiting = toolbarEntries(specs, BUILT_IN_TOOLBAR)
 			.filter((entry) => entry.needsImage)
 			.map((entry) => entry.id);
-		assert.deepEqual(waiting, ["cut", "adjust", "find"]);
+		assert.deepEqual(waiting, ["find", "cut", "adjust"]);
+	});
+
+	test("every group's first tool is in the toolbar", () => {
+		for (const id of BUILT_IN_TOOL_GROUPS) {
+			assert.ok(BUILT_IN_TOOLBAR.includes(id), id);
+		}
+		assert.equal(BUILT_IN_TOOL_GROUPS[0], BUILT_IN_TOOLBAR[0]);
 	});
 
 	test("takes a made-up tool's button from its spec", () => {
@@ -286,14 +338,14 @@ describe("layerActionsFor", () => {
 	const actions = (layer: Parameters<typeof layerActionsFor>[0]) =>
 		layerActionsFor(layer, specs, BUILT_IN_TOOLBAR);
 
-	test("a photo can be cut, have its background removed, adjusted, found, and redacted", () => {
+	test("a photo can be redacted, found in, cut, have its background removed, and adjusted", () => {
 		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
 		assert.deepEqual(actions(photo), [
+			"redact",
+			"find",
 			"cut",
 			"removeBg",
 			"adjust",
-			"find",
-			"redact",
 		]);
 		assert.deepEqual(actions({ ...photo, hidden: true }), ["adjust"]);
 	});
@@ -307,7 +359,7 @@ describe("layerActionsFor", () => {
 				BUILT_IN_TOOLBAR,
 				(id) => id !== "removeBg",
 			),
-			["cut", "adjust", "find", "redact"],
+			["redact", "find", "cut", "adjust"],
 		);
 	});
 

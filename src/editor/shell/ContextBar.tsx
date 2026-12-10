@@ -69,7 +69,6 @@ export function ContextBar({
 				{after}
 			</FadeRow>
 			<ModeActions {...actions} />
-			<View style={styles.divider} />
 		</View>
 	);
 }
@@ -279,14 +278,6 @@ const styles = StyleSheet.create({
 	scrollContent: {
 		flexDirection: "row",
 		alignItems: "center",
-	},
-	divider: {
-		width: StyleSheet.hairlineWidth,
-		height: 24,
-		alignSelf: "center",
-		flexShrink: 0,
-		marginHorizontal: 12,
-		backgroundColor: colors.borderStrong,
 	},
 	group: {
 		flexDirection: "row",

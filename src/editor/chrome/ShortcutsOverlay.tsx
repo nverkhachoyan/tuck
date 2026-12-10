@@ -3,7 +3,7 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { Surface } from "@/ui/controls/Surface";
 import { PanelHeader } from "@/ui/overlays/BottomSheet";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
-import { colors, radii, space, typography } from "@/ui/theme";
+import { colors, numerals, radii, space, typography } from "@/ui/theme";
 import type { ShortcutGroup } from "../shortcuts";
 
 /**
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
 	},
 	keys: {
 		...typography.labelStrong,
-		fontVariant: ["tabular-nums"],
+		...numerals,
 		color: colors.textSecondary,
 	},
 });

@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
 		overflow: "hidden",
 	},
 	chipEmpty: {
-		backgroundColor: colors.surface,
+		backgroundColor: colors.field,
 	},
 	chipSlash: {
 		width: 28,

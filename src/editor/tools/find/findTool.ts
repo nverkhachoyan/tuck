@@ -1,9 +1,9 @@
 import { defineTool } from "../defineTool";
 import {
 	FindBar,
-	FindCard,
 	FindOptions,
 	FindPanel,
+	FindPanelView,
 	FindTray,
 } from "./FindPanel";
 import { findDoneLabel } from "./findResults";
@@ -19,7 +19,7 @@ export const findTool = defineTool<FindController>({
 		Bar: FindBar,
 		Tray: FindOptions,
 		Results: FindTray,
-		Card: FindCard,
+		Panel: FindPanelView,
 	},
 	canvasInput: (find) => find.canvasInput,
 	doneLabel: (find) => findDoneLabel(find.selectedCount),

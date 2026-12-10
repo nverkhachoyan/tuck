@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import {
 	type AccessibilityActionEvent,
 	type GestureResponderEvent,
@@ -25,13 +25,22 @@ import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
 import { IconButton } from "@/ui/controls/IconButton";
 import { chosenOnWeb } from "@/ui/interaction";
-import { colors, radii, typography } from "@/ui/theme";
+import { colors, radii, typography, webTransition } from "@/ui/theme";
 import type { Layer } from "../../layers/layer";
 import { LayerThumbnail, layerLabel } from "./LayerThumbnail";
 import { dragRow, layerIndexForSlot, moveItem } from "./layerReorder";
 
 export const ROW_HEIGHT = 52;
 const SETTLE = { duration: 160 };
+
+// Where a mouse can hover, a row's eye and lock wait for it; a touch screen
+// always shows them.
+const REVEAL_ON_HOVER =
+	Platform.OS === "web" &&
+	typeof matchMedia === "function" &&
+	matchMedia("(hover: hover)").matches;
+
+const RowHovered = createContext(false);
 
 export type LayerRowActions = {
 	onPress: (ids: readonly string[], event: GestureResponderEvent) => void;
@@ -115,7 +124,7 @@ export function LayerRow({
 			backgroundColor: dragging
 				? colors.surfacePressed
 				: selected
-					? colors.selectionSoft
+					? colors.rowSelected
 					: hovered
 						? colors.hoverOverlay
 						: "transparent",
@@ -133,31 +142,28 @@ export function LayerRow({
 
 	return (
 		<Animated.View
-			style={[
-				styles.row,
-				styles.stackedRow,
-				selected && styles.rowSelected,
-				position,
-			]}
+			style={[styles.row, styles.stackedRow, position]}
 			onPointerEnter={(event) => {
 				if (event.nativeEvent.pointerType === "mouse") setHovered(true);
 			}}
 			onPointerLeave={() => setHovered(false)}
 		>
-			<RowBody
-				id={id}
-				label={label}
-				hidden={hidden}
-				locked={locked}
-				disabled={hidden || locked}
-				selected={selected}
-				compact={compact}
-				onPress={(event) => onPress([id], event)}
-				onMove={move}
-				{...actions}
-			>
-				<LayerRowContent layer={layer} label={label} />
-			</RowBody>
+			<RowHovered.Provider value={hovered}>
+				<RowBody
+					id={id}
+					label={label}
+					hidden={hidden}
+					locked={locked}
+					disabled={hidden || locked}
+					selected={selected}
+					compact={compact}
+					onPress={(event) => onPress([id], event)}
+					onMove={move}
+					{...actions}
+				>
+					<LayerRowContent layer={layer} label={label} selected={selected} />
+				</RowBody>
+			</RowHovered.Provider>
 			<GestureDetector gesture={pan}>
 				<View
 					style={[
@@ -204,7 +210,7 @@ export function StaticLayerRow({
 				onPress={(event) => onPress([id], event)}
 				{...actions}
 			>
-				<LayerRowContent layer={layer} label={label} />
+				<LayerRowContent layer={layer} label={label} selected={selected} />
 			</RowBody>
 		</StaticRow>
 	);
@@ -223,24 +229,33 @@ export function StaticRow({
 			style={[
 				styles.row,
 				styles.staticRow,
-				selected
-					? [styles.rowSelected, styles.rowSelectedFill]
-					: hovered && styles.rowHovered,
+				selected ? styles.rowSelected : hovered && styles.rowHovered,
 			]}
 			onPointerEnter={(event) => {
 				if (event.nativeEvent.pointerType === "mouse") setHovered(true);
 			}}
 			onPointerLeave={() => setHovered(false)}
 		>
-			{children}
+			<RowHovered.Provider value={hovered}>{children}</RowHovered.Provider>
 		</View>
 	);
 }
 
-function LayerRowContent({ layer, label }: { layer: Layer; label: string }) {
+function LayerRowContent({
+	layer,
+	label,
+	selected,
+}: {
+	layer: Layer;
+	label: string;
+	selected: boolean;
+}) {
 	return (
 		<>
-			<LayerThumbnail layer={layer} />
+			<View>
+				<LayerThumbnail layer={layer} />
+				{selected && <View style={styles.thumbnailRing} />}
+			</View>
 			<Text style={styles.label} numberOfLines={1}>
 				{label}
 			</Text>
@@ -279,6 +294,14 @@ export function RowBody({
 	field?: ReactNode;
 	children: ReactNode;
 } & Omit<LayerRowActions, "onPress">) {
+	const hovered = useContext(RowHovered);
+	const [focused, setFocused] = useState(false);
+	const focus = {
+		onFocus: () => setFocused(true),
+		onBlur: () => setFocused(false),
+	};
+	const quiet =
+		REVEAL_ON_HOVER && !hovered && !focused && !selected && !hidden && !locked;
 	return (
 		<>
 			{field ? (
@@ -293,6 +316,7 @@ export function RowBody({
 						else onPress(event);
 					}}
 					onLongPress={onRename}
+					{...focus}
 					accessibilityRole="button"
 					accessibilityLabel={label}
 					accessibilityState={{ selected, disabled }}
@@ -308,17 +332,31 @@ export function RowBody({
 					{children}
 				</Pressable>
 			)}
-			<View style={[styles.actions, compact && styles.compactActions]}>
-				<IconButton
-					icon={hidden ? "eye-off-outline" : "eye-outline"}
-					label={hidden ? `Show ${label}` : `Hide ${label}`}
-					onPress={() => onSetHidden(id, !hidden)}
-				/>
-				<IconButton
-					icon={locked ? "lock-closed-outline" : "lock-open-outline"}
-					label={locked ? `Unlock ${label}` : `Lock ${label}`}
-					onPress={() => onSetLocked(id, !locked)}
-				/>
+			<View
+				style={[styles.actions, compact && styles.compactActions]}
+				// React Native Web passes focus events through; native has no focus.
+				{...(focus as object)}
+			>
+				<View
+					style={[
+						styles.actions,
+						styles.toggles,
+						compact && styles.compactActions,
+						webTransition,
+						quiet && styles.quiet,
+					]}
+				>
+					<IconButton
+						icon={hidden ? "eye-off-outline" : "eye-outline"}
+						label={hidden ? `Show ${label}` : `Hide ${label}`}
+						onPress={() => onSetHidden(id, !hidden)}
+					/>
+					<IconButton
+						icon={locked ? "lock-closed-outline" : "lock-open-outline"}
+						label={locked ? `Unlock ${label}` : `Lock ${label}`}
+						onPress={() => onSetLocked(id, !locked)}
+					/>
+				</View>
 				<IconButton
 					icon="trash-outline"
 					label={`Delete ${label}`}
@@ -358,12 +396,9 @@ const styles = StyleSheet.create({
 		left: 0,
 		right: 0,
 	},
+	// The draggable row animates its fills in its `position` style.
 	rowSelected: {
-		borderColor: colors.selectionBorder,
-	},
-	// The draggable row animates these fills in its `position` style.
-	rowSelectedFill: {
-		backgroundColor: colors.selectionSoft,
+		backgroundColor: colors.rowSelected,
 	},
 	rowHovered: {
 		backgroundColor: colors.hoverOverlay,
@@ -396,6 +431,22 @@ const styles = StyleSheet.create({
 	},
 	compactActions: {
 		gap: 14,
+	},
+	toggles: {
+		paddingLeft: 0,
+	},
+	quiet: {
+		opacity: 0,
+	},
+	thumbnailRing: {
+		position: "absolute",
+		top: -2,
+		right: -2,
+		bottom: -2,
+		left: -2,
+		borderRadius: radii.small + 2,
+		borderWidth: 2,
+		borderColor: colors.highlight,
 	},
 	trailing: {
 		width: 60,

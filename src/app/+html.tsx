@@ -8,10 +8,10 @@ import { SITE_URL, SUPPORT_EMAIL } from "@/site/site";
 // The day and night palettes' `background` and `textPrimary` (`ui/theme.ts`):
 // this page is rendered ahead of time, before the browser says which the app
 // will use.
-const dayBackground = "#FFFFFF";
-const nightBackground = "#17181B";
-const dayInk = "#000000";
-const nightInk = "#F3F3F1";
+const dayBackground = "#F7F7F5";
+const nightBackground = "#1E1F20";
+const dayInk = "#18191A";
+const nightInk = "#EDEEEB";
 
 // The picture a link to any page shows in a chat or a post. Each page's
 // description comes from `PageHead`; its title updates the shell's `<title>`

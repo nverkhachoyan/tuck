@@ -28,6 +28,7 @@ export function useMarqueeGesture({
 	layers,
 	altHeld,
 	shiftHeld,
+	touchReplaces = false,
 	standsAside = null,
 	onFinish,
 	enabled = false,
@@ -36,6 +37,8 @@ export function useMarqueeGesture({
 	layers: SharedValue<readonly LayerTarget[]>;
 	altHeld: SharedValue<boolean>;
 	shiftHeld: SharedValue<boolean>;
+	// A box drawn by touch replaces the selection rather than adding to it.
+	touchReplaces?: boolean;
 	standsAside?: ((screenX: number, screenY: number) => boolean) | null;
 	onFinish: (ids: readonly string[], replace: boolean) => void;
 	enabled?: boolean;
@@ -104,7 +107,7 @@ export function useMarqueeGesture({
 			aside.value = standsAside?.(event.x, event.y) ?? false;
 			replaces.value =
 				altHeld.value ||
-				(isMouseWithKeys(event.pointerType) && !shiftHeld.value);
+				(isMouseWithKeys(event.pointerType) ? !shiftHeld.value : touchReplaces);
 			startX.value = event.x;
 			startY.value = event.y;
 		},

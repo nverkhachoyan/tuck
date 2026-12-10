@@ -11,6 +11,7 @@ import {
 	CHECKER_CELL,
 	colorScheme,
 	colors,
+	numerals,
 	space,
 	typography,
 	webTransition,
@@ -165,7 +166,7 @@ const styles = StyleSheet.create({
 	},
 	presetMeta: {
 		...typography.caption,
-		fontVariant: ["tabular-nums"],
-		color: colors.textSecondary,
+		...numerals,
+		color: colors.textOnMat,
 	},
 });

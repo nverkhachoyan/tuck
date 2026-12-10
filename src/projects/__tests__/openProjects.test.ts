@@ -578,6 +578,40 @@ describe("closing and reopening", () => {
 	});
 });
 
+describe("renaming the open project", () => {
+	test("a saved project takes the name now and keeps its place in the list", async () => {
+		const harness = createHarness();
+		const id = await createSavedProject(harness);
+		const { updatedAt } = savedProject(harness, id);
+		await harness.projects.openProject(id);
+		await harness.projects.renameOpenProject(id, "  Trip\n to   Rome ");
+		assert.equal(harness.projects.openProjectName(id), "Trip to Rome");
+		assert.equal(savedProject(harness, id).name, "Trip to Rome");
+		assert.equal(savedProject(harness, id).updatedAt, updatedAt);
+	});
+
+	test("an unsaved project keeps the name for its first save", async () => {
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createProject(photo);
+		await harness.projects.renameOpenProject(id, "Keeper");
+		assert.equal(harness.files.has(id), false);
+		harness.projects.queueAutosave(id, addText(document, "FIRST"));
+		harness.projects.flushAutosave();
+		await tick();
+		assert.equal(savedProject(harness, id).name, "Keeper");
+	});
+
+	test("a blank name clears it", async () => {
+		const harness = createHarness();
+		const id = await createSavedProject(harness);
+		await harness.projects.openProject(id);
+		await harness.projects.renameOpenProject(id, "Named");
+		await harness.projects.renameOpenProject(id, "  ");
+		assert.equal(harness.projects.openProjectName(id), null);
+		assert.equal(savedProject(harness, id).name, undefined);
+	});
+});
+
 describe("added photos", () => {
 	test("each is saved as a file of its own, and reopens", async () => {
 		const harness = createHarness();

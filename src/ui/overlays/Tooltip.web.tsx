@@ -16,7 +16,14 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { isMac } from "../isMac";
-import { colors, floatingShadow, radii, space, typography } from "../theme";
+import {
+	colors,
+	floatingShadow,
+	numerals,
+	radii,
+	space,
+	typography,
+} from "../theme";
 import type { TooltipAnchorProps, TooltipSide } from "./Tooltip";
 
 const SHOW_DELAY_MS = 500;
@@ -208,7 +215,7 @@ const styles = StyleSheet.create({
 	},
 	shortcut: {
 		...typography.caption,
-		fontVariant: ["tabular-nums"],
+		...numerals,
 		color: colors.textSecondary,
 	},
 });

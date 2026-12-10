@@ -29,91 +29,115 @@ export const colorScheme: "light" | "dark" =
 if (Platform.OS !== "web") Appearance.setColorScheme(colorScheme);
 
 const day = {
-	// Bars, dock, and screen backgrounds.
-	background: "#FFFFFF",
-	// Table surround behind the canvas.
-	canvasWell: "#E2E3E6",
+	// Bars, panels, and screen backgrounds: the chrome.
+	background: "#F7F7F5",
+	// Second-tier chrome, such as a bar under the header.
+	chrome2: "#F1F1EE",
+	// The mat: the table behind the canvas and home's prints.
+	canvasWell: "#C8CBC7",
 	// Trays, sheets, and cards floating over the canvas.
-	surface: "#FFFFFF",
-	surfaceHover: "#F2F3F5",
-	surfacePressed: "#E7E8EB",
+	surface: "#F7F7F5",
+	surfaceHover: "#EDEEEA",
+	surfacePressed: "#E3E4E0",
+	// Text fields, and what stands for an empty color or canvas.
+	field: "#FFFFFF",
 	// Translucent overlay for borderless controls over any background.
-	hoverOverlay: "rgba(0, 0, 0, 0.05)",
-	pressedOverlay: "rgba(0, 0, 0, 0.1)",
-	border: "#E1E2E6",
-	borderStrong: "#C8CACF",
-	textPrimary: "#000000",
-	textSecondary: "#5D5F66",
+	hoverOverlay: "rgba(24, 25, 26, 0.06)",
+	pressedOverlay: "rgba(24, 25, 26, 0.11)",
+	border: "#DFE0DC",
+	borderStrong: "#C9CBC6",
+	textPrimary: "#18191A",
+	textSecondary: "#5A5E5B",
 	// Disabled controls and decoration only; too faint for readable text.
-	textTertiary: "#9A9CA3",
+	textTertiary: "#8C908C",
+	// Secondary text set straight on the mat, where `textSecondary` falls
+	// under 4.5:1.
+	textOnMat: "#4A4E4B",
 	// Solid fill for primary actions.
-	primary: "#000000",
-	primaryHover: "#26272B",
-	primaryPressed: "#3A3B40",
-	onPrimary: "#FFFFFF",
+	primary: "#18191A",
+	primaryHover: "#2E3031",
+	primaryPressed: "#424446",
+	onPrimary: "#F7F7F5",
 	// Highlighter swipe behind chosen items and the wordmark.
-	highlight: "#FFE433",
-	onHighlight: "#000000",
+	highlight: "#FFD21F",
+	onHighlight: "#18191A",
 	// Drop target and confirmation tint.
-	highlightSoft: "rgba(255, 228, 51, 0.28)",
-	highlightBorder: "#E8C800",
+	highlightSoft: "rgba(255, 210, 31, 0.28)",
+	highlightBorder: "#E5BA00",
+	// The selected layer's row.
+	rowSelected: "rgba(255, 210, 31, 0.34)",
 	// The selected layer, and anything else drawn over the photo.
 	selection: "#2F6BFF",
 	selectionSoft: "rgba(47, 107, 255, 0.16)",
 	selectionBorder: "rgba(47, 107, 255, 0.55)",
 	onSelection: "#FFFFFF",
 	// A chosen color's ring (`RingChoice`). Other choices are highlighted.
-	chosen: "#000000",
+	chosen: "#18191A",
 	// Hairline border around swatches so white and black both stay visible.
 	swatchRing: "rgba(0, 0, 0, 0.2)",
 	danger: "#D92D20",
 	dangerHover: "#C2261A",
 	dangerPressed: "#A82016",
 	dangerSoft: "rgba(217, 45, 32, 0.1)",
+	// The rulers along the mat, and lines on it: the document-pixel grid, and section rules (a seam matches the mat).
+	ruler: "#BBBEBA",
+	rulerInk: "#2F3230",
+	grid: "rgba(24, 26, 25, 0.12)",
+	gridMinor: "rgba(24, 26, 25, 0.05)",
 	// Dims the canvas behind modal overlays.
 	scrim: "rgba(0, 0, 0, 0.45)",
 	// Lighter scrim behind sheets where the canvas stays visible.
 	sheetScrim: "rgba(0, 0, 0, 0.22)",
-	checkerDark: "#D3D5D9",
-	checkerLight: "#EDEEF0",
+	// Both lighter than the mat, so a transparent canvas reads as one.
+	checkerDark: "#D5D7D3",
+	checkerLight: "#EEEFEC",
 	shadow: "rgba(0, 0, 0, 0.16)",
 };
 
 const night: typeof day = {
-	background: "#17181B",
-	canvasWell: "#2B2C30",
-	surface: "#202125",
-	surfaceHover: "#2A2B30",
-	surfacePressed: "#34353A",
+	background: "#1E1F20",
+	chrome2: "#1A1B1C",
+	canvasWell: "#2B2D2C",
+	surface: "#1E1F20",
+	surfaceHover: "#28292A",
+	surfacePressed: "#323335",
+	field: "#262728",
 	hoverOverlay: "rgba(255, 255, 255, 0.07)",
 	pressedOverlay: "rgba(255, 255, 255, 0.13)",
-	border: "#2E3035",
-	borderStrong: "#45474D",
-	textPrimary: "#F3F3F1",
-	textSecondary: "#9A9CA3",
-	textTertiary: "#64666D",
-	primary: "#F3F3F1",
+	border: "#2F3032",
+	borderStrong: "#444648",
+	textPrimary: "#EDEEEB",
+	textSecondary: "#A6A9A6",
+	textTertiary: "#737673",
+	textOnMat: "#A6A9A6",
+	primary: "#EDEEEB",
 	primaryHover: "#FFFFFF",
-	primaryPressed: "#D9D9D7",
-	onPrimary: "#000000",
-	highlight: "#FFE433",
-	onHighlight: "#000000",
-	highlightSoft: "rgba(255, 228, 51, 0.16)",
-	highlightBorder: "rgba(255, 228, 51, 0.6)",
+	primaryPressed: "#D6D7D4",
+	onPrimary: "#18191A",
+	highlight: "#FFD21F",
+	onHighlight: "#18191A",
+	highlightSoft: "rgba(255, 210, 31, 0.16)",
+	highlightBorder: "rgba(255, 210, 31, 0.6)",
+	// A yellow row reads as olive at night.
+	rowSelected: "rgba(255, 255, 255, 0.08)",
 	selection: "#5B8CFF",
 	selectionSoft: "rgba(91, 140, 255, 0.18)",
 	selectionBorder: "rgba(91, 140, 255, 0.6)",
 	onSelection: "#FFFFFF",
-	chosen: "#F3F3F1",
+	chosen: "#EDEEEB",
 	swatchRing: "rgba(255, 255, 255, 0.3)",
-	danger: "#FF5A4F",
-	dangerHover: "#FF766D",
-	dangerPressed: "#E6463B",
-	dangerSoft: "rgba(255, 90, 79, 0.16)",
+	danger: "#FF6B5E",
+	dangerHover: "#FF857A",
+	dangerPressed: "#E85A4E",
+	dangerSoft: "rgba(255, 107, 94, 0.16)",
+	ruler: "#232524",
+	rulerInk: "#C4C8C3",
+	grid: "rgba(237, 238, 235, 0.1)",
+	gridMinor: "rgba(237, 238, 235, 0.04)",
 	scrim: "rgba(0, 0, 0, 0.65)",
 	sheetScrim: "rgba(0, 0, 0, 0.35)",
-	checkerDark: "#36373C",
-	checkerLight: "#48494F",
+	checkerDark: "#363837",
+	checkerLight: "#474948",
 	shadow: "rgba(0, 0, 0, 0.5)",
 };
 
@@ -134,6 +158,22 @@ export const space = {
 	xl: 32,
 };
 
+// `display` is the name `TEXT_FONTS.classic` is registered under, and
+// `NUMERAL_FAMILY` the one `_layout.tsx` loads Archivo Narrow's 500 and 600
+// faces as. The system font stands in until each loads: React Native Web
+// expands `System` to its font stack.
+export const NUMERAL_FAMILY = "ArchivoNarrow";
+export const fonts = {
+	display: "Anton",
+	numeral: Platform.OS === "web" ? `${NUMERAL_FAMILY}, System` : NUMERAL_FAMILY,
+};
+
+// Narrow tabular figures, for a readout at its own size.
+export const numerals = {
+	fontFamily: fonts.numeral,
+	fontVariant: ["tabular-nums"],
+} satisfies TextStyle;
+
 export const typography = {
 	caption: { fontSize: 12, fontWeight: "500" },
 	label: { fontSize: 13, fontWeight: "400" },
@@ -141,8 +181,12 @@ export const typography = {
 	body: { fontSize: 15, fontWeight: "400" },
 	bodyStrong: { fontSize: 15, fontWeight: "600" },
 	title: { fontSize: 17, fontWeight: "600" },
-	// Tabular figures for live-updating readouts like adjustment values.
-	figure: { fontSize: 28, fontWeight: "600", fontVariant: ["tabular-nums"] },
+	// A value read at a glance while it changes, like an adjustment's.
+	figure: { fontSize: 28, fontWeight: "600", ...numerals },
+	// Field values.
+	numeral: { fontSize: 13, fontWeight: "500", ...numerals },
+	// Ruler marks.
+	numeralSmall: { fontSize: 10, fontWeight: "600", ...numerals },
 } satisfies Record<string, TextStyle>;
 
 export const floatingShadow = `0 10px 28px ${colors.shadow}`;
@@ -151,12 +195,6 @@ export const restingShadow =
 	colorScheme === "dark"
 		? "0 8px 24px rgba(0, 0, 0, 0.35)"
 		: "0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.06)";
-
-// The name `TEXT_FONTS.classic` is registered under. The system font stands in
-// until it loads.
-export const fonts = {
-	display: "Anton",
-};
 
 // Fixed across screens so switching routes or tools never shifts content below.
 export const HEADER_HEIGHT = compactControls ? 48 : 56;

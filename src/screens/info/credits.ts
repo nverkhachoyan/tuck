@@ -25,6 +25,12 @@ export const creditGroups: { title: string; credits: Credit[] }[] = [
 				license: "OFL-1.1",
 			},
 			{
+				name: "Archivo Narrow",
+				notice:
+					"Copyright 2019 The Archivo Narrow Project Authors (https://github.com/Omnibus-Type/ArchivoNarrow)",
+				license: "OFL-1.1",
+			},
+			{
 				name: "Courier Prime",
 				notice:
 					"Copyright 2015 The Courier Prime Project Authors (https://github.com/quoteunquoteapps/CourierPrime)",

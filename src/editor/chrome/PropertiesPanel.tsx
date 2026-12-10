@@ -1,0 +1,333 @@
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useLayoutEffect, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useAnimatedReaction } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import { IconButton } from "@/ui/controls/IconButton";
+import { NumberField } from "@/ui/controls/NumberField";
+import { colors, space, typography } from "@/ui/theme";
+import { layerBounds } from "../canvas/selection/layerBounds";
+import { resizeMode } from "../canvas/selection/layerTargets";
+import {
+	type LiveTransform,
+	liveGroupChange,
+	readLiveBox,
+	readLiveTransform,
+	SELECTION_GROUP_ID,
+} from "../canvas/selection/liveTransform";
+import { groupMemberPose } from "../canvas/selection/transformGestureMath";
+import type { Size } from "../document/geometry";
+import type { Layer } from "../layers/layer";
+import { useStore } from "../store";
+import { PanelSection } from "./Dock";
+import { layerKindName } from "./layersPanel/LayerThumbnail";
+import {
+	groupPropertiesOf,
+	movedTo,
+	type Properties,
+	propertiesOf,
+	resizedCenter,
+	sizeFor,
+	turnedTo,
+} from "./properties";
+
+// Smaller than this, a box has nothing left to grab.
+const MIN_SIZE = 1;
+
+type LiveFields = Properties & { id: string };
+
+function sameFields(left: LiveFields | null, right: LiveFields | null) {
+	"worklet";
+	if (left === null || right === null) return left === right;
+	const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
+	return (
+		left.id === right.id &&
+		near(left.x, right.x) &&
+		near(left.y, right.y) &&
+		near(left.width, right.width) &&
+		near(left.height, right.height) &&
+		near(left.rotation, right.rotation)
+	);
+}
+
+// What a drag of the selection shows as it moves: the active layer's box, or
+// the upright box around a group's members.
+function useLiveFields(live: LiveTransform, layers: readonly Layer[]) {
+	const [fields, setFields] = useState<LiveFields | null>(null);
+	// A commit reaches React before the live values sync to it; until they
+	// move again, the document has the newer numbers.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reset on each new selection or commit.
+	useLayoutEffect(() => setFields(null), [layers]);
+	useAnimatedReaction(
+		(): LiveFields | null => {
+			const id = live.activeId.value;
+			if (id === null) return null;
+			if (id !== SELECTION_GROUP_ID) {
+				const box = readLiveBox(live);
+				return { id, ...propertiesOf(readLiveTransform(live), box) };
+			}
+			const change = liveGroupChange(live);
+			const group = groupPropertiesOf(
+				live.groupMembers.value.map((member) =>
+					groupMemberPose(member, change),
+				),
+			);
+			return group && { id, ...group };
+		},
+		(next, previous) => {
+			if (!sameFields(next, previous ?? null)) scheduleOnRN(setFields, next);
+		},
+	);
+	return fields;
+}
+
+/**
+ * The selection's box in document pixels, in the wide editor's right panel:
+ * X and Y of its top-left before it's turned, W and H, and its turn. Typing
+ * one moves, resizes, or turns it in one undo step, as a drag would.
+ */
+export function PropertiesPanel({
+	layers,
+	live,
+}: {
+	layers: readonly Layer[];
+	live: LiveTransform;
+}) {
+	const liveFields = useLiveFields(live, layers);
+	if (layers.length === 0) {
+		return (
+			<PanelSection title="Properties">
+				<Text style={styles.empty}>No selection</Text>
+			</PanelSection>
+		);
+	}
+	const single = layers.length === 1 ? layers[0] : null;
+	const liveId = single ? single.id : SELECTION_GROUP_ID;
+	return (
+		<PanelSection
+			title={single ? layerKindName(single) : `${layers.length} layers`}
+		>
+			<PropertyFields
+				// A fresh lock for each selection.
+				key={single?.id ?? "group"}
+				layers={layers}
+				single={single}
+				liveFields={liveFields?.id === liveId ? liveFields : null}
+			/>
+		</PanelSection>
+	);
+}
+
+function PropertyFields({
+	layers,
+	single,
+	liveFields,
+}: {
+	layers: readonly Layer[];
+	single: Layer | null;
+	liveFields: Properties | null;
+}) {
+	const {
+		transformLayer,
+		resizeBox,
+		transformSelectedLayers,
+		setLayersOpacity,
+	} = useStore((state) => state.actions);
+	const [ratioFree, setRatioFree] = useState(false);
+	const items = layers.map((layer) => ({
+		transform: layer.transform,
+		box: layerBounds(layer),
+	}));
+	const fields =
+		liveFields ??
+		(single
+			? propertiesOf(single.transform, items[0].box)
+			: groupPropertiesOf(items));
+	if (!fields) return null;
+
+	const mode = single ? resizeMode(single) : "none";
+	const canFreeRatio = mode === "box" || mode === "stretch";
+	const readOnly = layers.every((layer) => layer.locked);
+	const fades = layers.every((layer) => layer.type !== "redaction");
+	const opacities = new Set(layers.map((layer) => layer.opacity ?? 1));
+	const opacity = opacities.size === 1 ? [...opacities][0] : null;
+
+	const move = (to: { x?: number; y?: number }) => {
+		if (single) {
+			transformLayer(single.id, movedTo(single.transform, items[0].box, to));
+			return;
+		}
+		transformSelectedLayers({
+			pivot: { x: 0, y: 0 },
+			dx: to.x === undefined ? 0 : to.x - fields.x,
+			dy: to.y === undefined ? 0 : to.y - fields.y,
+			scale: 1,
+			rotation: 0,
+		});
+	};
+
+	const resize = (typed: Partial<Size>) => {
+		const current = { width: fields.width, height: fields.height };
+		if (!single) {
+			// A group only scales evenly, about its top-left corner.
+			const scale =
+				typed.width !== undefined
+					? typed.width / current.width
+					: (typed.height ?? current.height) / current.height;
+			if (!(scale > 0) || current.width * scale < MIN_SIZE) return;
+			transformSelectedLayers({
+				pivot: { x: fields.x, y: fields.y },
+				dx: 0,
+				dy: 0,
+				scale,
+				rotation: 0,
+			});
+			return;
+		}
+		const keepRatio = mode !== "endpoints" && !(canFreeRatio && ratioFree);
+		const size = sizeFor(current, typed, keepRatio);
+		if (size.width < MIN_SIZE || size.height < MIN_SIZE) return;
+		const { transform } = single;
+		const box = items[0].box;
+		const moved = { ...transform, ...resizedCenter(transform, box, size) };
+		if (mode === "box" || mode === "endpoints") {
+			// Into the box, as its handles would resize it, so a stroke keeps its
+			// width. A line's height is its stroke's reach, which stays.
+			resizeBox(
+				single.id,
+				moved,
+				size.width / Math.abs(transform.scaleX),
+				mode === "endpoints"
+					? box.halfHeight * 2
+					: size.height / Math.abs(transform.scaleY),
+			);
+			return;
+		}
+		transformLayer(single.id, {
+			...moved,
+			scaleX: transform.scaleX * (size.width / current.width),
+			scaleY: transform.scaleY * (size.height / current.height),
+		});
+	};
+
+	return (
+		<View style={styles.fields}>
+			<View style={styles.row}>
+				<NumberField
+					label="X"
+					accessibilityLabel="X"
+					value={fields.x}
+					readOnly={readOnly}
+					onCommit={(x) => move({ x })}
+				/>
+				<View style={styles.between} />
+				<NumberField
+					label="Y"
+					accessibilityLabel="Y"
+					value={fields.y}
+					readOnly={readOnly}
+					onCommit={(y) => move({ y })}
+				/>
+			</View>
+			<View style={styles.row}>
+				<NumberField
+					label="W"
+					accessibilityLabel="Width"
+					value={fields.width}
+					readOnly={readOnly}
+					onCommit={(width) => resize({ width })}
+				/>
+				<View style={styles.between}>
+					<IconButton
+						icon={
+							canFreeRatio && ratioFree
+								? "lock-open-outline"
+								: "lock-closed-outline"
+						}
+						label={
+							canFreeRatio && ratioFree
+								? "Keep proportions"
+								: "Free proportions"
+						}
+						disabled={!canFreeRatio || readOnly}
+						onPress={() => setRatioFree((free) => !free)}
+					/>
+				</View>
+				<NumberField
+					label="H"
+					accessibilityLabel="Height"
+					value={fields.height}
+					readOnly={readOnly || mode === "endpoints"}
+					onCommit={(height) => resize({ height })}
+				/>
+			</View>
+			<View style={styles.row}>
+				<NumberField
+					label={
+						<MaterialCommunityIcons
+							name="rotate-right"
+							size={13}
+							color={colors.textTertiary}
+						/>
+					}
+					accessibilityLabel="Rotation"
+					value={single ? fields.rotation : null}
+					unit="°"
+					readOnly={readOnly || !single}
+					onCommit={(degrees) => {
+						if (single) {
+							transformLayer(single.id, turnedTo(single.transform, degrees));
+						}
+					}}
+				/>
+				<View style={styles.between} />
+				{fades ? (
+					<NumberField
+						label={
+							<MaterialCommunityIcons
+								name="circle-half-full"
+								size={13}
+								color={colors.textTertiary}
+							/>
+						}
+						accessibilityLabel="Opacity"
+						value={opacity === null ? null : opacity * 100}
+						unit="%"
+						readOnly={readOnly}
+						onCommit={(percent) =>
+							setLayersOpacity(
+								layers.map((layer) => layer.id),
+								Math.min(100, Math.max(0, percent)) / 100,
+							)
+						}
+					/>
+				) : (
+					<View style={styles.spacer} />
+				)}
+			</View>
+		</View>
+	);
+}
+
+const styles = StyleSheet.create({
+	empty: {
+		...typography.label,
+		color: colors.textSecondary,
+		paddingHorizontal: 20,
+	},
+	fields: {
+		paddingHorizontal: 20,
+		gap: space.xs,
+	},
+	row: {
+		flexDirection: "row",
+		alignItems: "center",
+	},
+	between: {
+		width: 28,
+		alignItems: "center",
+	},
+	spacer: {
+		flex: 1,
+	},
+});

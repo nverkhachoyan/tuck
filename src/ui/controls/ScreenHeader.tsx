@@ -14,24 +14,19 @@ import {
 
 const BACK_SIZE = compactControls ? 36 : 44;
 
-// `bar` takes the title's place and fills the room beside Back. `backColumn` is
-// the width of a rail at the left to center Back over.
+// `backColumn` is the width of a rail at the left to center Back over.
 export function ScreenHeader({
 	title,
 	subtitle,
 	backLabel = "Back",
-	backColumn,
 	onBack,
 	action,
-	bar,
 }: {
 	title?: string;
 	subtitle?: string;
 	backLabel?: string;
-	backColumn?: number;
 	onBack?: () => void;
 	action?: ReactNode;
-	bar?: ReactNode;
 }) {
 	const heading = title ? (
 		<View style={styles.heading}>
@@ -48,15 +43,12 @@ export function ScreenHeader({
 	return (
 		<View style={styles.container}>
 			{onBack ? (
-				<BackButton label={backLabel} column={backColumn} onPress={onBack} />
+				<BackButton label={backLabel} onPress={onBack} />
 			) : (
-				!bar && (heading ?? <View />)
+				(heading ?? <View />)
 			)}
-			{bar ? (
-				<View style={styles.barSlot}>{bar}</View>
-			) : (
-				onBack &&
-				heading && <View style={styles.titleContainer}>{heading}</View>
+			{onBack && heading && (
+				<View style={styles.titleContainer}>{heading}</View>
 			)}
 			{action}
 		</View>
@@ -65,11 +57,9 @@ export function ScreenHeader({
 
 function BackButton({
 	label,
-	column,
 	onPress,
 }: {
 	label: string;
-	column?: number;
 	onPress: () => void;
 }) {
 	const { anchor, tooltip } = useTooltip(label);
@@ -84,9 +74,6 @@ function BackButton({
 					const { pressed, hovered } = interaction(state);
 					return [
 						styles.back,
-						column !== undefined && {
-							marginLeft: (column - BACK_SIZE) / 2 - space.md,
-						},
 						webTransition,
 						hovered && styles.backHovered,
 						pressed && styles.backPressed,
@@ -107,13 +94,6 @@ const styles = StyleSheet.create({
 		justifyContent: "space-between",
 		alignItems: "center",
 		paddingHorizontal: space.md,
-	},
-	barSlot: {
-		flex: 1,
-		minWidth: 0,
-		flexDirection: "row",
-		alignItems: "center",
-		marginLeft: space.sm,
 	},
 	// Centered across the full bar rather than the space beside Back.
 	titleContainer: {

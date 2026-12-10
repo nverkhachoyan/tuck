@@ -13,6 +13,7 @@ import { layerKindName } from "./layersPanel/LayerThumbnail";
 export function useEditorChrome({
 	specs,
 	tool,
+	resting = false,
 	controllers,
 	selectedLayer,
 	selectedCount = selectedLayer ? 1 : 0,
@@ -32,6 +33,7 @@ export function useEditorChrome({
 }: {
 	specs: ToolSpecs;
 	tool: ToolId | null;
+	resting?: boolean;
 	controllers: ToolControllers;
 	selectedLayer: Layer | undefined;
 	selectedCount?: number;
@@ -62,6 +64,7 @@ export function useEditorChrome({
 	const chrome = modeChrome({
 		specs,
 		tool,
+		resting,
 		stylingTool,
 		layerName:
 			selectedCount > 1

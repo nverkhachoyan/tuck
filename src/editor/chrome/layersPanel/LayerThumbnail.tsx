@@ -13,7 +13,12 @@ import { markName, markTile } from "./layerListEntries";
 export function LayerThumbnail({ layer }: { layer: Layer }) {
 	switch (layer.type) {
 		case "image":
-			return <Image source={{ uri: layer.uri }} style={styles.thumbnail} />;
+			return (
+				<Image
+					source={{ uri: layer.uri }}
+					style={[styles.thumbnail, { opacity: layer.opacity ?? 1 }]}
+				/>
+			);
 		case "text":
 			return <IconThumbnail icon="format-text" />;
 		case "drawing":

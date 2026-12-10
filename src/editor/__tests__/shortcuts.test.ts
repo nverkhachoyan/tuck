@@ -7,6 +7,7 @@ import {
 	shortcutFor as shortcutForTools,
 	shortcutGroups,
 	toolsByKey,
+	withoutLayersKey,
 } from "../shortcuts.ts";
 import { BUILT_IN_SPECS, BUILT_IN_TOOLBAR } from "../tools/builtInSpecs.ts";
 import type { ToolSpecs } from "../tools/toolSpec.ts";
@@ -103,6 +104,34 @@ describe("shortcutFor", () => {
 		assert.deepEqual(shortcutFor(press("-", { metaKey: true })), zoom("out"));
 		assert.deepEqual(shortcutFor(press("0", { ctrlKey: true })), zoom("fit"));
 		assert.equal(shortcutFor(press("0")), null);
+	});
+
+	test("zooms to 100% with Shift and 0, matched by the key's code", () => {
+		assert.deepEqual(
+			shortcutFor(press(")", { shiftKey: true, code: "Digit0" })),
+			{ type: "zoom", to: "actual" },
+		);
+		assert.deepEqual(
+			shortcutFor(press("0", { ctrlKey: true, code: "Digit0" })),
+			{
+				type: "zoom",
+				to: "fit",
+			},
+		);
+		assert.equal(shortcutFor(press(")", { shiftKey: true })), null);
+	});
+
+	test("shows or hides the rulers with Shift and R", () => {
+		assert.deepEqual(shortcutFor(press("R", { shiftKey: true })), {
+			type: "rulers",
+		});
+		assert.notDeepEqual(shortcutFor(press("r")), { type: "rulers" });
+		assert.notDeepEqual(
+			shortcutFor(press("R", { metaKey: true, shiftKey: true })),
+			{
+				type: "rulers",
+			},
+		);
 	});
 
 	test("picks up a tool, or shows the layers, with a plain letter", () => {
@@ -210,10 +239,21 @@ describe("shortcutGroups", () => {
 		const [toolGroup] = shortcutGroups(entries, BUILT_IN_SPECS);
 		assert.deepEqual(
 			toolGroup.items.map((item) => item.keys),
-			["V", "C", "B", "G", "E", "T", "D", "S", "X", "F", "R", "A", "P", "L"],
+			["V", "C", "D", "S", "T", "X", "R", "F", "B", "G", "E", "A", "P", "L"],
 		);
-		assert.equal(toolGroup.items[3].action, "Remove the background");
-		assert.equal(toolGroup.items[9].action, "Find faces or text to redact");
+		assert.equal(toolGroup.items[9].action, "Remove the background");
+		assert.equal(toolGroup.items[7].action, "Find faces or text to redact");
+	});
+
+	test("a window whose layers always show lists no layers key", () => {
+		const [toolGroup] = withoutLayersKey(
+			shortcutGroups(entries, BUILT_IN_SPECS),
+		);
+		assert.equal(
+			toolGroup.items.some((item) => item.keys === "L"),
+			false,
+		);
+		assert.equal(toolGroup.items.length, 13);
 	});
 
 	test("leaves out grouped tools that are unavailable", () => {
@@ -224,7 +264,7 @@ describe("shortcutGroups", () => {
 		);
 		assert.deepEqual(
 			toolGroup.items.map((item) => item.keys),
-			["V", "C", "B", "E", "T", "D", "S", "X", "F", "R", "A", "P", "L"],
+			["V", "C", "D", "S", "T", "X", "R", "F", "B", "E", "A", "P", "L"],
 		);
 	});
 

@@ -8,8 +8,6 @@ import {
 } from "react";
 import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Surface } from "@/ui/controls/Surface";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Popover } from "@/ui/overlays/Popover";
 import { colors } from "@/ui/theme";
@@ -18,10 +16,8 @@ import { ContextBar } from "../shell/ContextBar";
 import { LayerActionsPanel, LayerBar } from "../shell/LayerActionsPanel";
 import type { ModeActionProps } from "../shell/modeActions";
 import type { OpenTool, ToolControllers } from "../tools/defineTool";
-import { CARD_HEIGHT, PANEL_GAP, PANEL_RADIUS, SIDE_CARD_WIDTH } from "./Dock";
+import { PanelSection } from "./Dock";
 import type { DockPanel } from "./editorChrome";
-
-const CARD_MAX_WIDTH = 520;
 
 export type PanelContext = {
 	controllers: ToolControllers;
@@ -171,43 +167,15 @@ export function ToolSheet({
 	);
 }
 
-// Uses `CARD_HEIGHT` as a minimum height to match the space reserved by
-// `useEditorLayout`; `left` is non-null when placed beside a tall photo.
-export function ToolCard({
-	tool,
-	inset,
-	left,
-}: {
-	tool: OpenTool;
-	inset: { left: number; right: number };
-	left: number | null;
-}) {
+/** The open tool's `Panel`, at the top of the wide editor's right panel. */
+export function ToolPanel({ tool }: { tool: OpenTool }) {
 	const { definition, controller } = tool;
-	const { bottom } = useSafeAreaInsets();
-	const Card = definition.views.Card;
-	if (!Card) return null;
+	const Panel = definition.views.Panel;
+	if (!Panel) return null;
 	return (
-		<View
-			style={[
-				styles.cardArea,
-				{
-					bottom: bottom + PANEL_GAP,
-					paddingLeft: left ?? inset.left,
-					paddingRight: left === null ? inset.right : 0,
-				},
-				left !== null && styles.cardAreaBeside,
-			]}
-		>
-			<Animated.View
-				entering={FadeIn.duration(160)}
-				exiting={FadeOut.duration(100)}
-				style={left === null ? styles.cardColumn : styles.cardColumnBeside}
-			>
-				<Surface style={styles.card} contentStyle={styles.cardContent}>
-					<Card controller={controller} />
-				</Surface>
-			</Animated.View>
-		</View>
+		<PanelSection title={definition.spec.label}>
+			<Panel controller={controller} />
+		</PanelSection>
 	);
 }
 
@@ -256,30 +224,6 @@ const styles = StyleSheet.create({
 	},
 	canvas: {
 		flex: 1,
-	},
-	cardArea: {
-		position: "absolute",
-		left: 0,
-		right: 0,
-		alignItems: "center",
-		pointerEvents: "box-none",
-	},
-	cardAreaBeside: {
-		alignItems: "flex-start",
-	},
-	cardColumn: {
-		width: "100%",
-		maxWidth: CARD_MAX_WIDTH,
-	},
-	cardColumnBeside: {
-		width: SIDE_CARD_WIDTH,
-	},
-	card: {
-		borderRadius: PANEL_RADIUS,
-	},
-	cardContent: {
-		minHeight: CARD_HEIGHT,
-		justifyContent: "center",
 	},
 	sheetArea: {
 		...StyleSheet.absoluteFill,

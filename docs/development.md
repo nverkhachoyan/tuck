@@ -56,7 +56,8 @@ Everything but iOS can run on Linux: Metro, the checks, the web app, and Android
 
 - While the Browser pane is hidden, its page runs about two animation frames a second. Anything timed against drawing can fail there and nowhere else, and WebGPU work can stall entirely. Check timing-sensitive behavior and time GPU inference in headless Chrome over CDP, which runs at 60 frames a second and finds the Mac's Metal adapter.
 - In headless Chrome, `--window-size` without a display leaves the viewport 1 pixel tall unless `Target.createTarget` is called with `newWindow: true` and explicit dimensions.
-- **Dragging a gesture.** Use the `computer` tool's `left_click_drag`: synthetic `PointerEvent`s throw from RNGH's `setPointerCapture`. It sends a single move, and a Pan counts translation from where it activates, so a Pan with an `activeOffset` sees none; drive those with several `Input.dispatchMouseEvent` moves over CDP.
+- **Dragging a gesture.** Use the `computer` tool's `left_click_drag`: synthetic `PointerEvent`s throw from RNGH's `setPointerCapture`. It sends a single move, and a Pan counts translation from where it activates, so a Pan with an `activeOffset` sees none; drive those with several `Input.dispatchMouseEvent` moves over CDP. To drive a drag frame by frame from the page (to count frames while it runs), wrap `Element.prototype.setPointerCapture` and `releasePointerCapture` in a `try` first; then synthetic `pointerdown`, `pointermove`, and `pointerup` on the element under the point reach the gesture. Synthetic `wheel` events on the canvas pan, and zoom with `ctrlKey`.
+- **Reading the canvas's pixels.** Screenshots of the pane are scaled down. `drawImage` the Skia canvas onto a 2D canvas from a `setTimeout` inside a `requestAnimationFrame`, before the frame is presented, and read or show the copy at full resolution.
 - **The photo picker.** `expo-image-picker` appends its `<input type=file>` and clicks it in one synchronous step, so patching `input.click()` or a `MutationObserver` is too late. Listen on `window` in the capture phase: on the input's `click`, `preventDefault`, set `files`, and dispatch `change` from a `setTimeout`. Stop the input's `cancel` from propagating, or the picker's handler runs twice and throws a `removeChild` error.
 
 ## Checking a web export
@@ -66,6 +67,14 @@ The `web-export` launch configuration serves `dist/` with `serve` (clean URLs, l
 The service worker it installs stays registered for that origin, so a dev server later started on the same port (the `web` configuration moves to 8083 when 8082 is taken) is served the old export. If the page shows code you've changed, check `navigator.serviceWorker.controller`, then unregister it and delete its caches.
 
 Vercel previews sit behind a login, so check routing locally: `pnpm dlx vercel build`, with a `.vercel/project.json` giving `"framework": null`, `"outputDirectory": "dist"`, and `"buildCommand": "pnpm build:web"`, writes the routes Vercel will follow to `.vercel/output/config.json`, with each page's served path under `overrides`.
+
+## The numeral font
+
+`assets/fonts/ArchivoNarrow-Medium.ttf` and `ArchivoNarrow-SemiBold.ttf` are Archivo Narrow's 500 and 600 cuts cut down to the characters readouts use, about 16 KB each where the full fonts are 64 KB. A character outside the set falls back to the system font. To change the set, take the full fonts from `@expo-google-fonts/archivo-narrow` (the app doesn't depend on it) and subset each with fonttools:
+
+```bash
+pyftsubset ArchivoNarrow_600SemiBold.ttf --unicodes="U+0020-007E,U+00A0,U+00B0,U+00B7,U+00D7,U+2009,U+2013,U+2014,U+2026,U+2190-2193,U+2212" --layout-features+=tnum,pnum,lnum,zero,case --output-file=assets/fonts/ArchivoNarrow-SemiBold.ttf
+```
 
 ## Testing shared photos
 

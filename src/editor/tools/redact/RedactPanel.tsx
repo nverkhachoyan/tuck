@@ -8,6 +8,7 @@ import { OptionSegments } from "../../shell/OptionSegments";
 import {
 	EFFECTS,
 	EffectGlyph,
+	effectSegments,
 	RedactLookOptions,
 	redactLookItems,
 	StrengthChoices,
@@ -48,7 +49,7 @@ function RedactStyleDock({
 			<View style={styles.dockRow1}>
 				<OptionSegments
 					label="Effect"
-					options={EFFECTS.map(({ title, icon }) => ({ title, icon }))}
+					options={effectSegments(settings.color)}
 					selected={selectedEffect}
 					onSelect={(index) => {
 						const next = EFFECTS[index]?.effect;
@@ -93,7 +94,7 @@ function RedactStyleBar({
 			<BarGroup>
 				<OptionSegments
 					label="Effect"
-					options={EFFECTS.map(({ title, icon }) => ({ title, icon }))}
+					options={effectSegments(settings.color)}
 					selected={selectedEffect}
 					onSelect={(index) => {
 						const next = EFFECTS[index]?.effect;

@@ -1,4 +1,5 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import type { ReactNode } from "react";
 import {
 	ActivityIndicator,
 	Pressable,
@@ -16,6 +17,8 @@ import { BAR_ITEM_HEIGHT, type BarIcon, barItemStyles } from "./ContextBar";
 type SegmentOption = {
 	title: string;
 	icon?: BarIcon;
+	// Drawn in place of the icon, in the ink it's given.
+	glyph?: (ink: string) => ReactNode;
 	busy?: boolean;
 };
 
@@ -91,7 +94,8 @@ function Segment({
 					<ActivityIndicator color={colors.textPrimary} />
 				) : (
 					<>
-						{option.icon && (
+						{option.glyph?.(ink)}
+						{!option.glyph && option.icon && (
 							<MaterialCommunityIcons
 								name={option.icon}
 								size={18}

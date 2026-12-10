@@ -38,6 +38,7 @@ import {
 	type CanvasInput,
 	inputRules,
 	outlinedLayerFor,
+	spacePanRules,
 } from "./input/canvasInput";
 import { cutImageId, type ToolStroke } from "./input/canvasTool";
 import { useBrushRing, useCanvasCursor } from "./input/useCanvasCursor";
@@ -53,6 +54,7 @@ import { useKeepTextFocus } from "./input/useKeepTextFocus";
 import { useModifierKeys } from "./input/useModifierKeys";
 import { useRegionTap } from "./input/useRegionTap";
 import { useToolStroke } from "./input/useToolStroke";
+import { MatGrid } from "./MatGrid";
 import type { CanvasRegion } from "./RegionOutline";
 import { strokeKindOf } from "./SceneLayer";
 import { handleUnder } from "./selection/handleMetrics";
@@ -63,21 +65,26 @@ import {
 } from "./selection/hitTest";
 import { layerTargets } from "./selection/layerTargets";
 import {
+	type LiveTransform,
 	SELECTION_GROUP_ID,
-	useLiveTransform,
 } from "./selection/liveTransform";
 import { SelectionBarFrame } from "./selection/SelectionBarFrame";
 import { CaughtOutlines, MarqueeBox } from "./selection/SelectionOverlay";
 import { useLayerTransformGesture } from "./selection/useLayerTransformGesture";
 import { useMarqueeGesture } from "./selection/useMarqueeGesture";
 import { useSelectionFrame } from "./selection/useSelectionFrame";
+import { Rulers } from "./viewport/Rulers";
+import { RULER_DEPTH } from "./viewport/rulerTicks";
 import { useCanvasZoom } from "./viewport/useCanvasZoom";
+import { useSpacePan } from "./viewport/useSpacePan";
 import { useViewGesture } from "./viewport/useViewGesture";
 import {
 	PHOTO_INSET,
 	type ViewFrame,
 	viewPointToDocument,
+	type ZoomTarget,
 } from "./viewport/viewport";
+import { ZoomPill } from "./viewport/ZoomPill";
 
 const SELECT: CanvasInput = { type: "select" };
 const NO_LAYERS: readonly Layer[] = [];
@@ -87,10 +94,15 @@ const NO_REGIONS: readonly CanvasRegion[] = [];
 type EditorCanvasProps = {
 	ref?: Ref<EditorCanvasHandle>;
 	document: EditorDocument;
+	// What a drag of the selection writes each frame (`useLiveTransform`),
+	// which the panel's Properties read too.
+	live: LiveTransform;
 	selectedLayers?: readonly Layer[];
 	input?: CanvasInput;
 	draft?: SceneDraft | null;
 	keepFocus?: boolean;
+	// On web, holding Space makes a drag pan the view.
+	spacePans?: boolean;
 	previewUri?: (uri: string) => string | null;
 	onSelectLayer?: (id: string | null) => void;
 	onSelectLayers?: (ids: readonly string[]) => void;
@@ -119,12 +131,16 @@ type EditorCanvasProps = {
 	leftInset?: number;
 	rightInset?: number;
 	selectionBar?: ReactNode;
+	// The wide window's zoom pill, at every zoom, in place of the phone's Fit.
+	zoomPill?: boolean;
+	// Rulers along the top and left, and the grid on the mat.
+	rulers?: boolean;
 };
 
 export type EditorCanvasHandle = {
 	// Distance is in screen pixels.
 	nudgeSelection: (dx: number, dy: number) => void;
-	zoom: (to: "in" | "out" | "fit") => void;
+	zoom: (to: ZoomTarget) => void;
 	zoomToArea: (rect: Rect) => void;
 	// Visible portion of the document in document space, or undefined before layout.
 	visibleArea: () => Rect | undefined;
@@ -133,10 +149,12 @@ export type EditorCanvasHandle = {
 export function EditorCanvas({
 	ref,
 	document,
+	live,
 	selectedLayers = NO_LAYERS,
 	input = SELECT,
 	draft = null,
 	keepFocus = false,
+	spacePans = false,
 	previewUri,
 	onSelectLayer,
 	onSelectLayers,
@@ -155,11 +173,12 @@ export function EditorCanvas({
 	leftInset = 0,
 	rightInset = 0,
 	selectionBar,
+	zoomPill = false,
+	rulers = false,
 }: EditorCanvasProps) {
 	const [size, setSize] = useState({ width: 0, height: 0 });
 	const [imageFailed, setImageFailed] = useState(false);
 	const containerRef = useRef<ViewInstance>(null);
-	const live = useLiveTransform();
 	const { shift: aspectLocked, alt: altHeld } = useModifierKeys();
 	useKeepTextFocus(containerRef, keepFocus);
 
@@ -173,6 +192,7 @@ export function EditorCanvas({
 		setSize({ width, height });
 	};
 
+	const rulerDepth = rulers ? RULER_DEPTH : 0;
 	// Stable between renders: the gesture captures these, and rebuilds when
 	// they change.
 	const documentSize = useMemo(
@@ -183,15 +203,23 @@ export function EditorCanvas({
 		() => ({
 			documentSize,
 			area: {
-				x: leftInset,
-				y: 0,
-				width: size.width - leftInset - rightInset,
-				height: size.height - bottomInset + trayInset,
+				x: leftInset + rulerDepth,
+				y: rulerDepth,
+				width: size.width - leftInset - rightInset - rulerDepth,
+				height: size.height - bottomInset + trayInset - rulerDepth,
 			},
 			inset: PHOTO_INSET,
 			covered: trayInset,
 		}),
-		[documentSize, size, bottomInset, trayInset, leftInset, rightInset],
+		[
+			documentSize,
+			size,
+			bottomInset,
+			trayInset,
+			leftInset,
+			rightInset,
+			rulerDepth,
+		],
 	);
 	const {
 		zoom,
@@ -229,16 +257,19 @@ export function EditorCanvas({
 				: selectedLayers.map((layer) => layer.id),
 		[selectedLayers],
 	);
-	const rules = inputRules(
+	const panning = useSpacePan(spacePans);
+	const inputRulesNow = inputRules(
 		input,
 		zoom !== null,
 		selectedLayer,
 		selectedLayers.length > 0,
 	);
+	const rules = panning ? spacePanRules(inputRulesNow) : inputRulesNow;
 	const tool = input.type === "tool" ? input.tool : null;
-	const isSelect = input.type === "select";
+	const isSelect = input.type === "select" && !panning;
 	const isMarquee = isSelect && input.marquee === true;
-	const dragsSelection = rules.selection === "drags";
+	const isBox = isSelect && input.box === true;
+	const dragsSelection = rules.selection === "drags" && !panning;
 
 	const { movableLayers, selectionFrame, handleCommitGroup, handleResize } =
 		useSelectionFrame({
@@ -301,6 +332,7 @@ export function EditorCanvas({
 		oneFingerMode: rules.oneFinger,
 		isSelect,
 		isMarquee,
+		isBox,
 		dragsSelection,
 		live,
 		viewport,
@@ -347,10 +379,10 @@ export function EditorCanvas({
 		[onCommitTransform],
 	);
 
-	const isTool = input.type === "tool";
-	const isEditText = input.type === "editText";
-	const isRegions = input.type === "regions";
-	const isDial = input.type === "dial";
+	const isTool = input.type === "tool" && !panning;
+	const isEditText = input.type === "editText" && !panning;
+	const isRegions = input.type === "regions" && !panning;
+	const isDial = input.type === "dial" && !panning;
 
 	const loneFinger = useLoneFinger();
 	const gesture = useLayerTransformGesture({
@@ -377,6 +409,7 @@ export function EditorCanvas({
 		layers: sharedTargets,
 		altHeld,
 		shiftHeld: aspectLocked,
+		touchReplaces: isBox,
 		standsAside: selectionDrag?.onSelection ?? boxStandsAside,
 		onFinish: handleMarquee,
 		enabled: showsBox,
@@ -493,6 +526,9 @@ export function EditorCanvas({
 					{/* sRGB, like export's offscreen surface: filters and adjustments
 				    work in the canvas's color space, so a P3 one would look stronger. */}
 					<Canvas style={styles.canvas} colorSpace="srgb">
+						{rulers && scale > 0 && (
+							<MatGrid shown={shown} view={size} documentSize={documentSize} />
+						)}
 						{scale > 0 && (
 							<Group transform={shownTransform}>
 								<EditorScene
@@ -537,6 +573,16 @@ export function EditorCanvas({
 								selectionColor: colors.selection,
 							})}
 						{showsBox && <MarqueeBox box={marqueeBox} />}
+						{rulers && scale > 0 && (
+							<Rulers
+								shown={shown}
+								view={size}
+								documentSize={documentSize}
+								live={live}
+								selected={selectedLayers.length > 0}
+								zoomed={zoom !== null}
+							/>
+						)}
 					</Canvas>
 					{/* At the bottom, clear of new text at the center and the editor's
 					    save banner at the top. Touches pass through to the canvas. */}
@@ -576,15 +622,26 @@ export function EditorCanvas({
 						{selectionBar}
 					</SelectionBarFrame>
 				)}
-			{zoom && (
+			{zoomPill ? (
 				<View
 					style={[
 						styles.fit,
-						{ left: leftInset + space.sm, bottom: bottomInset + space.sm },
+						{ right: rightInset + space.sm, bottom: bottomInset + space.sm },
 					]}
 				>
-					<FitButton onPress={() => zoomView("fit")} />
+					<ZoomPill scale={scale} zoomed={zoom !== null} onZoom={zoomView} />
 				</View>
+			) : (
+				zoom && (
+					<View
+						style={[
+							styles.fit,
+							{ left: leftInset + space.sm, bottom: bottomInset + space.sm },
+						]}
+					>
+						<FitButton onPress={() => zoomView("fit")} />
+					</View>
+				)
 			)}
 		</View>
 	);

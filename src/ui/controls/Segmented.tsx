@@ -1,12 +1,20 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { interaction } from "../interaction";
-import { colors, radii, space, typography, webTransition } from "../theme";
+import {
+	colors,
+	numerals,
+	radii,
+	space,
+	typography,
+	webTransition,
+} from "../theme";
 import { Highlight } from "./Highlight";
 
 export function Segmented({
 	label,
 	accessibilityLabel,
 	options,
+	numericDetails = false,
 	selected,
 	disabled = false,
 	onSelect,
@@ -14,6 +22,7 @@ export function Segmented({
 	label?: string;
 	accessibilityLabel?: string;
 	options: { title: string; detail?: string; accessibilityLabel?: string }[];
+	numericDetails?: boolean;
 	selected: number;
 	disabled?: boolean;
 	onSelect: (index: number) => void;
@@ -57,7 +66,13 @@ export function Segmented({
 								{title}
 							</Text>
 							{detail && (
-								<Text style={[styles.detail, chosen && styles.detailChosen]}>
+								<Text
+									style={[
+										styles.detail,
+										numericDetails && numerals,
+										chosen && styles.detailChosen,
+									]}
+								>
 									{detail}
 								</Text>
 							)}

@@ -31,6 +31,7 @@ import {
 	setLayerFlag,
 	setLayerGroupFlag,
 	setLayerResizable,
+	setLayersOpacity,
 	transformLayer,
 	transformLayers,
 	ungroupLayers,
@@ -787,5 +788,30 @@ describe("copyLayers and pasteLayers", () => {
 				[300, 225],
 			],
 		);
+	});
+});
+
+describe("setLayersOpacity", () => {
+	test("fades the chosen layers but skips a redaction and a locked layer", () => {
+		const start = found();
+		const ids = start.layers.map((layer) => layer.id);
+		const faded = setLayersOpacity(start, ids, 0.4);
+		for (const layer of faded.layers) {
+			const expected = layer.type === "text" ? 0.4 : undefined;
+			assert.equal(layer.opacity, expected, layer.type);
+		}
+	});
+
+	test("drops the field at opaque, so the layer is as it was", () => {
+		const start = document();
+		const id = textId(start);
+		const back = setLayersOpacity(setLayersOpacity(start, [id], 0.5), [id], 1);
+		assert.equal("opacity" in text(back), false);
+		assert.deepEqual(text(back), text(start));
+	});
+
+	test("changes nothing when every layer already has that fade", () => {
+		const start = document();
+		assert.equal(setLayersOpacity(start, [textId(start)], 1), start);
 	});
 });

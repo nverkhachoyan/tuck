@@ -28,6 +28,7 @@ export function ToolsPanel({
 	hasImage,
 	startTool,
 	anchors,
+	groups,
 }: {
 	tools: readonly ToolEntry[];
 	vertical?: boolean;
@@ -36,6 +37,8 @@ export function ToolsPanel({
 	hasImage: boolean;
 	startTool: ToolStarters;
 	anchors?: Readonly<Record<string, RefObject<ViewInstance | null>>>;
+	// The first tool of each group, which the rail sets apart with a hairline.
+	groups?: readonly string[];
 }) {
 	const compact = !vertical;
 	const [flyoutOpenId, setFlyoutOpenId] = useState<string | null>(null);
@@ -49,29 +52,43 @@ export function ToolsPanel({
 		return localRefs.current[id];
 	};
 
-	const tools = entries
-		.filter((entry) => !entry.needsImage || hasImage)
-		.map((entry) => {
-			const open = entry.id === tool;
-			const hasFlyout = Boolean(entry.variants && entry.variants.length > 0);
-			return (
-				<ToolButton
-					key={entry.id}
-					label={entry.label}
-					icon={entry.icon}
-					shortcut={entry.key}
-					compact={compact}
-					selected={vertical ? undefined : open}
-					marked={vertical ? open : undefined}
-					open={hasFlyout ? flyoutOpenId === entry.id : undefined}
-					busy={busy.includes(entry.id)}
-					buttonRef={getRef(entry.id)}
-					hasFlyout={hasFlyout}
-					onFlyout={hasFlyout ? () => setFlyoutOpenId(entry.id) : undefined}
-					onPress={startTool[entry.id]}
-				/>
-			);
-		});
+	let group = 0;
+	const groupOf = new Map(
+		entries.map((entry) => {
+			if (groups?.includes(entry.id)) group += 1;
+			return [entry.id, group] as const;
+		}),
+	);
+	const shown = entries.filter((entry) => !entry.needsImage || hasImage);
+	const tools = shown.flatMap((entry, index) => {
+		const previous = shown[index - 1];
+		const rule =
+			vertical &&
+			previous !== undefined &&
+			groupOf.get(previous.id) !== groupOf.get(entry.id) ? (
+				<View key={`rule-${entry.id}`} style={styles.groupRule} />
+			) : null;
+		const open = entry.id === tool;
+		const hasFlyout = Boolean(entry.variants && entry.variants.length > 0);
+		const button = (
+			<ToolButton
+				key={entry.id}
+				label={entry.label}
+				icon={entry.icon}
+				shortcut={entry.key}
+				compact={compact}
+				selected={vertical ? undefined : open}
+				marked={vertical ? open : undefined}
+				open={hasFlyout ? flyoutOpenId === entry.id : undefined}
+				busy={busy.includes(entry.id)}
+				buttonRef={getRef(entry.id)}
+				hasFlyout={hasFlyout}
+				onFlyout={hasFlyout ? () => setFlyoutOpenId(entry.id) : undefined}
+				onPress={startTool[entry.id]}
+			/>
+		);
+		return rule ? [rule, button] : [button];
+	});
 
 	const activeFlyoutEntry = entries.find((e) => e.id === flyoutOpenId);
 
@@ -158,6 +175,13 @@ export function mapStarters(
 }
 
 const styles = StyleSheet.create({
+	groupRule: {
+		alignSelf: "stretch",
+		height: StyleSheet.hairlineWidth,
+		marginHorizontal: space.xs,
+		marginVertical: space.xxs,
+		backgroundColor: colors.border,
+	},
 	flyoutList: {
 		paddingVertical: 4,
 		minWidth: 140,

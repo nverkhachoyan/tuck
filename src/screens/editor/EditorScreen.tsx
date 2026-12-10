@@ -1,13 +1,16 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
-import { Suspense, useMemo } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Editor, type EditorHost, LoadFonts } from "@/editor";
 import type { EditorDocument } from "@/editor/core";
 import { importPhoto, pickPhoto } from "@/photos/photoImport";
+import { NAME_MAX_LENGTH, projectName } from "@/projects/projectFile";
 import { exportHref } from "@/projects/projectRoute";
 import {
 	addImage,
+	end,
 	previewUri,
+	rename,
 	title as sessionTitle,
 } from "@/session/appSession";
 import { useAutosave } from "@/session/useAutosave";
@@ -79,9 +82,12 @@ function OpenProject({ document }: { document: EditorDocument }) {
 		document,
 		latestSessionDocument,
 	);
+	// Bumped by a rename, which changes the title without changing the document.
+	const [named, setNamed] = useState(0);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `named` stands for the project's name, which the session holds.
 	const title = useMemo(
 		() => sessionTitle(projectId, document),
-		[projectId, document],
+		[projectId, document, named],
 	);
 	const host: EditorHost = {
 		pickPhoto,
@@ -89,6 +95,19 @@ function OpenProject({ document }: { document: EditorDocument }) {
 		addImage: (uri, opaque, preview) =>
 			addImage(projectId, uri, opaque, preview),
 		title,
+		rename:
+			projectId !== null
+				? {
+						apply: (text) => {
+							rename(projectId, text).catch((error) =>
+								console.warn("Couldn't rename the project", error),
+							);
+							setNamed((count) => count + 1);
+						},
+						normalize: projectName,
+						maxLength: NAME_MAX_LENGTH,
+					}
+				: undefined,
 		saveProblem:
 			projectId === null
 				? "This project couldn't be saved, so your edits won't be kept."
@@ -97,6 +116,15 @@ function OpenProject({ document }: { document: EditorDocument }) {
 		focused,
 		leave: () => leaveEditor(router),
 		openExport: () => router.push(exportHref(projectId)),
+		// Create starts nothing while a session is open, and Home, under it,
+		// ends one only once it's in view.
+		newProject: () => {
+			leaveEditor(router);
+			end()
+				.then(() => router.push("/create"))
+				.catch((error) => console.warn("Couldn't close the project", error));
+		},
+		openSettings: () => router.push("/settings"),
 		previewUri:
 			projectId !== null
 				? (uri: string) => previewUri(projectId, uri)

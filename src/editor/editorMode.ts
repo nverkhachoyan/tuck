@@ -19,6 +19,9 @@ type ToolMode = {
 	optionsOpen: boolean;
 	// Whether its undo session takes over the step before it (see `ToolSession`).
 	absorbs: boolean;
+	// Whether it's the editor's resting tool, armed whenever nothing else is.
+	// It keeps no undo session, so Undo reaches the steps before it.
+	resting: boolean;
 };
 
 export type EditorMode = { type: "idle" } | ToolMode;
@@ -32,6 +35,8 @@ type ToolStart = {
 
 export type EditorModeState = {
 	mode: EditorMode;
+	// Armed in place of idle when set; a wide window rests on Select.
+	resting: ToolId | null;
 	// Waits over any mode and can be open alongside a tool's tray.
 	eyedropper: Eyedropper | null;
 	sheet: "layers" | null;
@@ -40,6 +45,7 @@ export type EditorModeState = {
 
 export const initialEditorMode: EditorModeState = {
 	mode: { type: "idle" },
+	resting: null,
 	eyedropper: null,
 	sheet: null,
 	shortcutsOpen: false,
@@ -55,6 +61,7 @@ export type ModeTargets = {
 export type EditorModeAction =
 	| { type: "startTool"; start: ToolStart }
 	| { type: "endTool" }
+	| { type: "setResting"; tool: ToolId | null }
 	| { type: "toggleToolOptions" }
 	| { type: "closeToolOptions" }
 	| { type: "startEyedropper"; eyedropper: Eyedropper }
@@ -80,16 +87,18 @@ export function editorModeReducer(
 			if (specs[action.start.tool]?.action) return state;
 			return {
 				...state,
-				mode: toolMode(action.start, specs),
+				mode: toolMode(action.start, specs, state.resting),
 				eyedropper: null,
 				sheet: null,
 			};
 		case "endTool":
 			return {
 				...state,
-				mode: mode.type === "tool" ? idle : mode,
+				mode: mode.type === "tool" ? atRest(state.resting, specs) : mode,
 				eyedropper: null,
 			};
+		case "setResting":
+			return setResting(state, action.tool, specs);
 		case "toggleToolOptions":
 			return mode.type === "tool" && specs[mode.tool]?.tray
 				? { ...state, mode: { ...mode, optionsOpen: !mode.optionsOpen } }
@@ -137,7 +146,31 @@ export function settle(
 ): EditorModeState {
 	const { mode } = state;
 	if (mode.type !== "tool" || !targetGone(mode, targets, specs)) return state;
-	return { ...state, mode: idle };
+	return { ...state, mode: atRest(state.resting, specs) };
+}
+
+// Arms `tool` when nothing else is open, and puts the old resting tool down
+// when it was armed. A tool already open as `tool` becomes the resting one.
+function setResting(
+	state: EditorModeState,
+	tool: ToolId | null,
+	specs: ToolSpecs,
+): EditorModeState {
+	if (state.resting === tool) return state;
+	const { mode } = state;
+	const next = { ...state, resting: tool };
+	if (mode.type === "idle" || mode.resting) {
+		return { ...next, mode: atRest(tool, specs) };
+	}
+	return mode.tool === tool
+		? { ...next, mode: { ...mode, resting: true } }
+		: next;
+}
+
+function atRest(resting: ToolId | null, specs: ToolSpecs): EditorMode {
+	return resting === null
+		? idle
+		: toolMode({ tool: resting, layerId: null }, specs, resting);
 }
 
 // Whether the open tool takes the keyboard and pasted or dropped photos.
@@ -166,6 +199,9 @@ export function shortcutCommand(
 	selection: ShortcutSelection,
 	shortcut: Shortcut,
 	specs: ToolSpecs,
+	// Whether the layers can be shown and hidden, which a wide window's
+	// panel always shows.
+	layersToggle = true,
 ): ShortcutCommand | "held" | null {
 	// The list of shortcuts closes with its own key or Escape, and holds the
 	// rest back.
@@ -176,15 +212,29 @@ export function shortcutCommand(
 	}
 	if (shortcut.type === "help") return { type: "openShortcuts" };
 	if (shortcut.type === "undo" || shortcut.type === "redo") return shortcut;
-	// The view zooms whatever's in use, and Export takes it as it is, as the
-	// header's button does.
-	if (shortcut.type === "zoom" || shortcut.type === "export") return shortcut;
+	// The view zooms and shows its rulers whatever's in use, and Export takes it
+	// as it is, as the header's button does.
+	if (
+		shortcut.type === "zoom" ||
+		shortcut.type === "rulers" ||
+		shortcut.type === "export"
+	) {
+		return shortcut;
+	}
 	// Escape stops picking, or puts the tool down, keeping its work as Back does.
 	// The selection holds still while a tool is in use, but for what it draws.
 	if (state.eyedropper) {
 		return shortcut.type === "deselect" ? { type: "stopEyedropper" } : null;
 	}
-	if (state.mode.type === "tool") {
+	// The resting tool answers as idle does, but its own key and an Escape with
+	// nothing to let go of are used up rather than putting it down.
+	if (state.mode.type === "tool" && state.mode.resting) {
+		if (shortcut.type === "deselect" && selection === null) return "held";
+		if (shortcut.type === "tool" && shortcut.tool === state.mode.tool) {
+			return "held";
+		}
+	}
+	if (state.mode.type === "tool" && !state.mode.resting) {
 		const spec = specs[state.mode.tool];
 		// Escape lets go of a selection the tool keeps before putting it down.
 		if (shortcut.type === "deselect") {
@@ -228,6 +278,7 @@ export function shortcutCommand(
 		return null;
 	}
 	if (shortcut.type === "brushSize") return null;
+	if (shortcut.type === "layers" && !layersToggle) return null;
 	if (
 		shortcut.type === "tool" ||
 		shortcut.type === "layers" ||
@@ -241,7 +292,11 @@ export function shortcutCommand(
 	return shortcut;
 }
 
-function toolMode(start: ToolStart, specs: ToolSpecs): ToolMode {
+function toolMode(
+	start: ToolStart,
+	specs: ToolSpecs,
+	resting: ToolId | null,
+): ToolMode {
 	const isImageTool = specs[start.tool]?.target === "image";
 	return {
 		type: "tool",
@@ -250,6 +305,7 @@ function toolMode(start: ToolStart, specs: ToolSpecs): ToolMode {
 		on: start.on ?? null,
 		optionsOpen: false,
 		absorbs: start.absorbs ?? false,
+		resting: start.tool === resting,
 	};
 }
 

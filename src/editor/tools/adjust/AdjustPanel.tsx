@@ -7,6 +7,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Chip } from "@/ui/controls/Chip";
+import { Slider } from "@/ui/controls/Slider";
 import { Surface } from "@/ui/controls/Surface";
 import { colors, radii, space, typography } from "@/ui/theme";
 import {
@@ -28,6 +29,8 @@ const LABELS: Record<AdjustmentKey, string> = {
 };
 
 const CHIP_HEIGHT = 30;
+const SLIDER_THUMB = 16;
+const SLIDER_LINE = 4;
 
 const signed = (steps: number) => (steps > 0 ? `+${steps}` : `${steps}`);
 
@@ -90,12 +93,104 @@ function AdjustDial({ controller }: { controller: AdjustController }) {
 	);
 }
 
-/** Adjust's choices and dial in the wide editor's bottom card. */
-export function AdjustCard({ controller }: { controller: AdjustController }) {
+/**
+ * Adjust's adjustments as rows in the wide editor's right panel. Moving one's
+ * slider makes it the one a sideways drag over the photo turns.
+ */
+export function AdjustPanelView({
+	controller,
+}: {
+	controller: AdjustController;
+}) {
 	return (
-		<View style={styles.card}>
-			<AdjustChoices controller={controller} />
-			<AdjustDial controller={controller} />
+		<View style={styles.rows}>
+			{adjustmentKeys.map((key) => (
+				<AdjustRow key={key} adjustment={key} controller={controller} />
+			))}
+		</View>
+	);
+}
+
+const toFraction = (percent: number) =>
+	(percent + ADJUST_DIAL_MAX) / (2 * ADJUST_DIAL_MAX);
+
+function toPercent(fraction: number): number {
+	const percent = Math.round((fraction * 2 - 1) * ADJUST_DIAL_MAX);
+	return Math.abs(percent) <= ADJUST_DIAL_SCALE.snap ? 0 : percent;
+}
+
+function AdjustRow({
+	adjustment,
+	controller,
+}: {
+	adjustment: AdjustmentKey;
+	controller: AdjustController;
+}) {
+	const { values, chosen, choose, begin, set, end } = controller;
+	const label = LABELS[adjustment];
+	const [percent, setPercent] = useState(() =>
+		Math.round((controller.adjustments?.[adjustment] ?? 0) * ADJUST_DIAL_MAX),
+	);
+	// Follows the dial's drags over the photo, and undo, as well as the slider.
+	useAnimatedReaction(
+		() => Math.round(values.value[adjustment] * ADJUST_DIAL_MAX),
+		(shown, previous) => {
+			if (shown !== previous) scheduleOnRN(setPercent, shown);
+		},
+		[adjustment],
+	);
+	const step = (direction: 1 | -1) => {
+		const next = percent + direction * ADJUST_DIAL_SCALE.tickEvery;
+		choose(adjustment);
+		begin();
+		set(
+			adjustment,
+			Math.max(-ADJUST_DIAL_MAX, Math.min(ADJUST_DIAL_MAX, next)),
+		);
+		end();
+	};
+	const fraction = toFraction(percent);
+	const chosenRow = adjustment === chosen;
+	return (
+		<View style={styles.row}>
+			<View style={styles.rowHead}>
+				<Text style={[styles.rowLabel, chosenRow && styles.rowLabelChosen]}>
+					{label}
+				</Text>
+				<Text style={styles.rowValue}>{signed(percent)}</Text>
+			</View>
+			<Slider
+				value={fraction}
+				onBegin={() => {
+					choose(adjustment);
+					begin();
+				}}
+				onMove={(next) => set(adjustment, toPercent(next))}
+				onEnd={end}
+				onStep={step}
+				accessibilityLabel={label}
+				accessibilityValue={{
+					min: -ADJUST_DIAL_MAX,
+					max: ADJUST_DIAL_MAX,
+					now: percent,
+					text: signed(percent),
+				}}
+				trackStyle={styles.track}
+				thumbStyle={styles.thumb}
+				thumbSize={SLIDER_THUMB}
+			>
+				<View style={styles.line} />
+				<View
+					style={[
+						styles.fill,
+						{
+							left: `${Math.min(fraction, 0.5) * 100}%`,
+							width: `${Math.abs(fraction - 0.5) * 100}%`,
+						},
+					]}
+				/>
+				<View style={styles.zero} />
+			</Slider>
 		</View>
 	);
 }
@@ -232,11 +327,66 @@ const styles = StyleSheet.create({
 	changedSelected: {
 		backgroundColor: colors.onHighlight,
 	},
-	// Sized by its content, where a flexing child would collapse on native.
-	card: {
-		paddingHorizontal: 12,
-		paddingTop: space.xs,
-		paddingBottom: space.xs,
-		gap: 8,
+	rows: {
+		paddingHorizontal: 20,
+		gap: space.sm,
+	},
+	row: {
+		gap: space.xxs,
+	},
+	rowHead: {
+		flexDirection: "row",
+		justifyContent: "space-between",
+		alignItems: "baseline",
+	},
+	rowLabel: {
+		...typography.label,
+		color: colors.textSecondary,
+	},
+	// The same weight as the rest, so choosing one doesn't shift the row.
+	rowLabelChosen: {
+		color: colors.textPrimary,
+	},
+	rowValue: {
+		...typography.numeral,
+		color: colors.textPrimary,
+	},
+	// A finger's height to grab, around a thin line.
+	track: {
+		height: 24,
+		justifyContent: "center",
+	},
+	line: {
+		height: SLIDER_LINE,
+		borderRadius: SLIDER_LINE / 2,
+		backgroundColor: colors.border,
+	},
+	fill: {
+		position: "absolute",
+		top: (24 - SLIDER_LINE) / 2,
+		height: SLIDER_LINE,
+		backgroundColor: colors.textPrimary,
+	},
+	zero: {
+		position: "absolute",
+		left: "50%",
+		top: 6,
+		width: 2,
+		height: 12,
+		marginLeft: -1,
+		borderRadius: 1,
+		backgroundColor: colors.borderStrong,
+	},
+	thumb: {
+		position: "absolute",
+		width: SLIDER_THUMB,
+		height: SLIDER_THUMB,
+		marginLeft: -SLIDER_THUMB / 2,
+		marginTop: -SLIDER_THUMB / 2,
+		borderRadius: SLIDER_THUMB / 2,
+		backgroundColor: colors.textPrimary,
+		borderWidth: 2,
+		borderColor: colors.background,
+		boxShadow: "0 1px 3px rgba(0, 0, 0, 0.3)",
 	},
 });

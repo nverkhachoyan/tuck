@@ -80,6 +80,9 @@ export function ToolButton({
 }) {
 	const inRail = useContext(InRail);
 	const small = inRail && compactControls;
+	// The rail shows icons alone, each with its key letter in a corner; the
+	// label is for the tooltip and a screen reader.
+	const iconOnly = inRail;
 	const { anchor, tooltip } = useTooltip(
 		label,
 		shortcut,
@@ -87,13 +90,21 @@ export function ToolButton({
 	);
 	const inactive = disabled || busy;
 	const danger = tone === "danger";
-	const highlighted = !!selected && !marked;
+	const highlighted = (!!selected && !marked) || (iconOnly && !!marked);
 	const chosen = !!selected || !!marked;
 	const ink = danger
 		? colors.danger
 		: highlighted
 			? colors.onHighlight
-			: colors.textPrimary;
+			: iconOnly
+				? colors.textSecondary
+				: colors.textPrimary;
+
+	const markerInk = highlighted
+		? colors.onHighlight
+		: chosen
+			? colors.textPrimary
+			: colors.textTertiary;
 
 	const handlePress = () => {
 		if (hasFlyout && onFlyout && chosen) {
@@ -153,6 +164,7 @@ export function ToolButton({
 					styles.container,
 					compact && styles.compact,
 					small && styles.small,
+					iconOnly && styles.iconOnly,
 					disabled && styles.disabled,
 				]}
 			>
@@ -161,11 +173,16 @@ export function ToolButton({
 					const lit = !inactive && (hovered || pressed);
 					return (
 						<>
-							{highlighted && <Highlight style={styles.highlight} />}
+							{highlighted && (
+								<Highlight
+									style={iconOnly ? styles.railHighlight : styles.highlight}
+								/>
+							)}
 							<View
 								style={[
 									styles.tile,
 									compact && styles.compactTile,
+									iconOnly && styles.railTile,
 									small && styles.smallTile,
 									webTransition,
 									lit && (danger ? styles.tileDanger : styles.tileHovered),
@@ -178,40 +195,55 @@ export function ToolButton({
 									(glyph ?? (
 										<MaterialCommunityIcons
 											name={icon}
-											size={small ? 19 : 24}
+											size={small ? 19 : iconOnly ? 22 : 24}
 											color={ink}
 										/>
 									))
 								)}
+								{iconOnly && shortcut && (
+									<Text
+										style={[
+											styles.railKey,
+											{ color: highlighted ? ink : colors.textTertiary },
+										]}
+										accessible={false}
+									>
+										{shortcut}
+									</Text>
+								)}
 								{hasFlyout && !busy && (
 									<View
 										style={[
-											styles.flyoutMarker,
-											small && styles.smallFlyoutMarker,
-											{
-												borderBottomColor: highlighted
-													? colors.onHighlight
-													: chosen
-														? colors.textPrimary
-														: colors.textTertiary,
-											},
+											iconOnly
+												? styles.railFlyoutMarker
+												: [
+														styles.flyoutMarker,
+														small && styles.smallFlyoutMarker,
+													],
+											iconOnly
+												? { borderTopColor: markerInk }
+												: { borderBottomColor: markerInk },
 										]}
 									/>
 								)}
 							</View>
-							<Text
-								{...(compact && Platform.OS !== "web" ? fitOneLine : undefined)}
-								style={[
-									styles.label,
-									compact && styles.compactLabel,
-									inRail && styles.railLabel,
-									small && styles.smallLabel,
-									highlighted && styles.labelSelected,
-									(open || marked) && styles.labelOpen,
-								]}
-							>
-								{label}
-							</Text>
+							{!iconOnly && (
+								<Text
+									{...(compact && Platform.OS !== "web"
+										? fitOneLine
+										: undefined)}
+									style={[
+										styles.label,
+										compact && styles.compactLabel,
+										inRail && styles.railLabel,
+										small && styles.smallLabel,
+										highlighted && styles.labelSelected,
+										(open || marked) && styles.labelOpen,
+									]}
+								>
+									{label}
+								</Text>
+							)}
 						</>
 					);
 				}}
@@ -293,9 +325,8 @@ const styles = StyleSheet.create({
 	},
 	column: {
 		alignItems: "center",
-		gap: compactControls ? 5 : ROW_GAP,
-		paddingTop: compactControls ? space.xxs : space.xs,
-		paddingBottom: compactControls ? space.xs : space.sm,
+		gap: 2,
+		paddingVertical: space.xs,
 	},
 	// `flex` would hold the row to the panel's width, so it would never scroll.
 	rowContent: {
@@ -317,6 +348,10 @@ const styles = StyleSheet.create({
 	small: {
 		minWidth: 52,
 		gap: 2,
+	},
+	iconOnly: {
+		minWidth: 0,
+		gap: 0,
 	},
 	grid: {
 		flex: 1,
@@ -355,9 +390,28 @@ const styles = StyleSheet.create({
 		width: 44,
 		height: 44,
 	},
+	railTile: {
+		width: 40,
+		height: 40,
+	},
 	smallTile: {
 		width: 32,
 		height: 32,
+	},
+	// Inside the tile, so the swipe stays within the rail's narrow strip.
+	railHighlight: {
+		top: 4,
+		right: 3,
+		bottom: 3,
+		left: 4,
+	},
+	railKey: {
+		...typography.numeralSmall,
+		fontSize: 9,
+		lineHeight: 10,
+		position: "absolute",
+		right: 3,
+		bottom: 2,
 	},
 	tilePressed: {
 		backgroundColor: colors.pressedOverlay,
@@ -381,6 +435,20 @@ const styles = StyleSheet.create({
 		bottom: 2,
 		borderLeftWidth: 4,
 		borderBottomWidth: 4,
+	},
+	// At the top, clear of the key letter, pointing out of the rail.
+	railFlyoutMarker: {
+		position: "absolute",
+		right: 2,
+		top: 2,
+		width: 0,
+		height: 0,
+		borderStyle: "solid",
+		borderLeftWidth: 4,
+		borderLeftColor: "transparent",
+		borderTopWidth: 4,
+		borderRightWidth: 0,
+		borderBottomWidth: 0,
 	},
 	label: {
 		...typography.caption,

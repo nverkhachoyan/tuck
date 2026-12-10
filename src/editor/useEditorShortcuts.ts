@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
 import { Platform } from "react-native";
+import type { ZoomTarget } from "./canvas/viewport/viewport";
 import { assertNever } from "./document/assertNever";
 import {
 	type EditorModeAction,
@@ -27,12 +28,14 @@ export function useEditorShortcuts({
 	toolsByKey,
 	enabled,
 	modeState,
+	layersToggle,
 	selection,
 	dispatchMode,
 	undo,
 	redo,
 	openExport,
 	zoom,
+	toggleRulers,
 	done,
 	putDown,
 	startTool,
@@ -55,12 +58,14 @@ export function useEditorShortcuts({
 	toolsByKey: ReadonlyMap<string, string>;
 	enabled: boolean;
 	modeState: EditorModeState;
+	layersToggle: boolean;
 	selection: ShortcutSelection;
 	dispatchMode: (action: EditorModeAction) => void;
 	undo: () => void;
 	redo: () => void;
 	openExport: () => void;
-	zoom: (to: "in" | "out" | "fit") => void;
+	zoom: (to: ZoomTarget) => void;
+	toggleRulers: () => void;
 	done: () => void;
 	putDown: () => void;
 	startTool: ToolStarters;
@@ -80,7 +85,13 @@ export function useEditorShortcuts({
 	nextVariant: () => void;
 }) {
 	const handleShortcut = (shortcut: Shortcut): boolean => {
-		const command = shortcutCommand(modeState, selection, shortcut, specs);
+		const command = shortcutCommand(
+			modeState,
+			selection,
+			shortcut,
+			specs,
+			layersToggle,
+		);
 		if (command === null) return false;
 		if (command !== "held") runShortcut(command);
 		return true;
@@ -103,6 +114,9 @@ export function useEditorShortcuts({
 				break;
 			case "zoom":
 				zoom(command.to);
+				break;
+			case "rulers":
+				toggleRulers();
 				break;
 			case "putDownTool":
 				putDown();

@@ -19,8 +19,8 @@ type ToolViews<C> = {
 	Tray?: ToolView<C>;
 	// Shown over the canvas while the panel is visible and neither tray nor eyedropper is active.
 	Results?: ToolView<C>;
-	// Floating bottom card on wide screens; leaves canvas gestures active.
-	Card?: ToolView<C>;
+	// The top of the wide editor's right panel, under the tool's name.
+	Panel?: ToolView<C>;
 	Controls?: ToolView<C>;
 	Sheet?: ToolView<C>;
 	// Hidden keyboard input behind the header; used only when spec.takesKeys is "typing".
@@ -34,6 +34,8 @@ export type ToolEnv = {
 	document: EditorDocument;
 	documentSize: Size;
 	open: boolean;
+	// Open as the editor's resting tool, armed whenever nothing else is.
+	resting: boolean;
 	// Target photo for "photo", started image while open for "image", else null.
 	image: ImageLayer | null;
 	// Layer whose actions opened this tool (null when opened from the toolbar).

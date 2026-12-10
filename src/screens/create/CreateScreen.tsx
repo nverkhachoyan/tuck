@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
 		justifyContent: "space-between",
 		paddingBottom: space.sm,
 		borderBottomWidth: StyleSheet.hairlineWidth,
-		borderBottomColor: colors.borderStrong,
+		borderBottomColor: colors.grid,
 	},
 	bandText: {
 		gap: 2,
@@ -152,8 +152,7 @@ const styles = StyleSheet.create({
 	},
 	metaText: {
 		...typography.caption,
-		fontVariant: ["tabular-nums"],
-		color: colors.textSecondary,
+		color: colors.textOnMat,
 	},
 	grid: {
 		flexDirection: "row",

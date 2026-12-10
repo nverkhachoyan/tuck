@@ -8,6 +8,8 @@ import { Announcement } from "@/ui/overlays/Announcement";
 import { EditorCanvas, type EditorCanvasHandle } from "./canvas/EditorCanvas";
 import type { SceneDraft } from "./canvas/EditorScene";
 import { restyles } from "./canvas/input/canvasTool";
+import { useLiveTransform } from "./canvas/selection/liveTransform";
+import { parseRulers, RULERS_KEY } from "./canvas/viewport/rulerSettings";
 import { Dock, DockFooter } from "./chrome/Dock";
 import { EditorHeader } from "./chrome/EditorHeader";
 import { EditorInspector } from "./chrome/EditorInspector";
@@ -23,18 +25,20 @@ import {
 	LayersPanel,
 	layerListProps,
 } from "./chrome/layersPanel/LayersPanel";
+import { OptionsBar } from "./chrome/OptionsBar";
 import {
 	ContextBarContent,
 	DockContent,
 	type PanelContext,
-	ToolCard,
+	ToolPanel,
 	ToolStage,
 	ToolTrays,
 } from "./chrome/PanelViews";
+import { PropertiesPanel } from "./chrome/PropertiesPanel";
 import { SaveErrorBanner } from "./chrome/SaveErrorBanner";
 import { ToolsPanel } from "./chrome/ToolsPanel";
 import { useEditorChrome } from "./chrome/useEditorChrome";
-import { useEditorLayout } from "./chrome/useEditorLayout";
+import { useEditorLayout, useWideWindow } from "./chrome/useEditorLayout";
 import type { EditorDocument } from "./document/document";
 import { targetImageLayer, visibleImageLayer } from "./document/framing";
 import type { Point } from "./document/geometry";
@@ -44,6 +48,7 @@ import { useLayerClipboard } from "./layerClipboard";
 import { maxNewImageShortSide } from "./layers/image/image";
 import { EyedropperHint } from "./shell/ColorOptions";
 import { TrayHeight } from "./shell/Tray";
+import { withoutLayersKey } from "./shortcuts";
 import { useStore } from "./store";
 import {
 	selectCanRedo,
@@ -51,7 +56,7 @@ import {
 	selectSelectedLayer,
 	selectSelectedLayers,
 } from "./store/selectors";
-import { BUILT_IN_TOOLBAR } from "./tools/builtInSpecs";
+import { BUILT_IN_TOOL_GROUPS, BUILT_IN_TOOLBAR } from "./tools/builtInSpecs";
 import { BUILT_IN_TOOLS } from "./tools/builtInTools";
 import type { ToolList } from "./tools/defineTool";
 import { EditorContext, type EditorContextValue } from "./tools/editorContext";
@@ -77,11 +82,14 @@ export function Editor({
 	host,
 	tools = BUILT_IN_TOOLS,
 	toolbar = BUILT_IN_TOOLBAR,
+	toolGroups = toolbar === BUILT_IN_TOOLBAR ? BUILT_IN_TOOL_GROUPS : undefined,
 }: {
 	document: EditorDocument;
 	host: EditorHost;
 	tools?: ToolList;
 	toolbar?: readonly string[];
+	// The first tool of each of the rail's groups.
+	toolGroups?: readonly string[];
 }) {
 	const { focused, saveProblem } = host;
 	const document = useStore((state) => state.document) ?? opened;
@@ -113,18 +121,22 @@ export function Editor({
 	} = actions;
 
 	const canvasRef = useRef<EditorCanvasHandle>(null);
+	const live = useLiveTransform();
 	const rootRef = useRef<ViewInstance>(null);
 
 	const targetImage = targetImageLayer(document, selectedLayer);
+	const wideWindow = useWideWindow();
 	const [modeState, dispatchMode] = useEditorMode(
 		{
 			isAdjustable: (id) => visibleImageLayer(document, id) !== undefined,
 			hasPhoto: targetImage !== null,
 		},
 		specs,
+		wideWindow && "select" in specs ? "select" : null,
 	);
 	const { mode, eyedropper } = modeState;
 	const tool = mode.type === "tool" ? mode.tool : null;
+	const resting = mode.type === "tool" && mode.resting;
 	// A tool that keeps a draft until Done takes the keys: Export would leave the
 	// draft out, and a layer edit would change the document under it.
 	const draftOpen = takesKeys(mode, specs);
@@ -209,16 +221,16 @@ export function Editor({
 	const layout = useEditorLayout({
 		typing,
 		layersOpen,
-		cardOpen: openTool?.definition.views.Card !== undefined,
-		documentSize,
 	});
-	const { wide, layersBeside, dockInset, inspector, inspectorPinned } = layout;
+	const { wide, layersBeside, dockInset } = layout;
 	const toolOptionsOpen = openTray(mode) !== null;
 	// The last color picked from a picker, shared by every custom swatch.
 	const [customColor, setCustomColor] = usePreference(
 		"customColor",
 		parseCustomColor,
 	);
+	const [rulersShown, setRulersShown] = usePreference(RULERS_KEY, parseRulers);
+	const toggleRulers = () => setRulersShown((shown) => !shown);
 
 	const canvasInput = useCanvasInput({
 		document,
@@ -261,6 +273,7 @@ export function Editor({
 	} = useEditorChrome({
 		specs,
 		tool,
+		resting,
 		controllers,
 		selectedLayer,
 		selectedCount: selectedLayers.length,
@@ -285,6 +298,8 @@ export function Editor({
 		toolsByKey: toolbox.toolsByKey,
 		enabled: focused && !draftOpen,
 		modeState,
+		// A wide window's panel always shows the layers.
+		layersToggle: !wide,
 		selection: drawnSelected
 			? "drawn"
 			: selectedLayers.length > 1
@@ -299,6 +314,7 @@ export function Editor({
 		redo,
 		openExport: host.openExport,
 		zoom: (to) => canvasRef.current?.zoom(to),
+		toggleRulers,
 		done,
 		putDown: putDownTool,
 		startTool,
@@ -416,23 +432,28 @@ export function Editor({
 						wide={wide}
 						title={host.title}
 						saved={!saveProblem}
+						rename={host.rename}
 						onBack={leave}
-						bar={
-							inBar && modeActions ? (
-								<ContextBarContent
-									context={panels}
-									panel={panel}
-									chrome={modeActions}
-									keepFocus={typing}
-									after={wide ? selectionActions : undefined}
-								/>
-							) : undefined
+						onNewProject={
+							host.newProject &&
+							(() => {
+								leaveTool();
+								host.newProject?.();
+							})
 						}
+						onShortcuts={
+							offersShortcutsHelp
+								? () => dispatchMode({ type: "openShortcuts" })
+								: undefined
+						}
+						onSettings={host.openSettings}
+						rulers={{ shown: rulersShown, toggle: toggleRulers }}
 					>
 						<HeaderActions
-							// A tall window's inspector already shows the layers.
+							wide={wide}
 							layers={
-								!inspectorPinned && (!tool || layersBeside)
+								// A wide window's panel always shows them.
+								!wide && (!tool || layersBeside)
 									? {
 											open: layersOpen,
 											onToggle: () => dispatchMode({ type: "toggleLayers" }),
@@ -451,80 +472,20 @@ export function Editor({
 							onExport={draftOpen ? undefined : host.openExport}
 						/>
 					</EditorHeader>
-					<CanvasStage
-						ref={layout.stageRef}
-						toBottom
-						frameless={wide}
-						onLayout={(event) => {
-							const { width, height } = event.nativeEvent.layout;
-							layout.setStage({ width, height });
-						}}
-					>
-						<EditorCanvas
-							ref={canvasRef}
-							document={document}
-							selectedLayers={selectedLayers}
-							draft={draft}
-							keepFocus={typing}
-							previewUri={host.previewUri}
-							onSelectLayer={selectLayer}
-							onSelectLayers={selectLayers}
-							onToggleSelectLayer={toggleLayerSelected}
-							onTapSelectedLayer={editSelectedAt || undefined}
-							onCommitTransform={transformLayer}
-							onCommitGroupTransform={transformSelectedLayers}
-							onResizeBox={resizeBox}
-							onNudgeSelection={nudgeSelectedLayers}
-							{...canvasInput}
-							onToolInteractionEnd={() =>
-								dispatchMode({ type: "closeToolOptions" })
-							}
-							onTapAway={tapAway}
-							// Typing in place, text takes the undo, as it takes the keys.
-							onUndo={
-								draftOpen
-									? undefined
-									: () => {
-											if (!canUndo) return;
-											undo();
-											hapticTick();
-										}
-							}
-							bottomInset={layout.canvasInset.bottom}
-							trayInset={layout.trayInset}
-							leftInset={layout.canvasInset.left}
-							rightInset={layout.canvasInset.right}
-							selectionBar={wide ? undefined : selectionActions}
-						/>
-						{openTool?.definition.views.Stage && (
-							<ToolStage tool={openTool} inset={layout.canvasInset} />
-						)}
-						{!wide && (
-							<ToolTrays context={panels} modeState={modeState} panel={panel} />
-						)}
-						{wide && openTool?.definition.views.Card && (
-							<ToolCard
-								tool={openTool}
-								inset={layout.canvasInset}
-								left={layout.cardLeft}
-							/>
-						)}
-						{eyedropper && (
-							<EyedropperHint
-								onCancel={() => dispatchMode({ type: "stopEyedropper" })}
-							/>
-						)}
-						{announcements.map(([id, message]) => (
-							<Announcement key={id} message={message} />
-						))}
-						{saveProblem && (
-							<SaveErrorBanner
-								message={saveProblem}
-								onRetry={host.retrySave}
-								rightInset={layout.coveredRight}
-							/>
-						)}
-						{layersBeside && !wide && layersPanel}
+					{wide && (
+						<OptionsBar>
+							{inBar && modeActions && (
+								<ContextBarContent
+									context={panels}
+									panel={panel}
+									chrome={modeActions}
+									keepFocus={typing}
+									after={selectionActions}
+								/>
+							)}
+						</OptionsBar>
+					)}
+					<View style={wide ? styles.row : styles.column}>
 						{wide && (
 							<EditorRail
 								tools={toolEntries}
@@ -535,47 +496,124 @@ export function Editor({
 								tool={tool}
 								putDownTool={putDownTool}
 								sheetAnchors={toolbox.sheetAnchors}
+								groups={toolGroups}
 							/>
 						)}
-
-						{/* Rendered after ToolTrays so taps on the dock reach it rather
-						    than dismissing an open tray. */}
-						{inspector ? (
-							<EditorInspector layerList={layerList} layersInert={draftOpen} />
-						) : !wide ? (
-							<Dock
-								panel={panel}
-								footer={
-									modeActions ? <DockFooter {...modeActions} /> : undefined
-								}
-								keyboardOverlap={layout.keyboardOverlap}
-								rightInset={rightInset}
+						<CanvasStage ref={layout.stageRef} toBottom frameless={wide}>
+							<EditorCanvas
+								ref={canvasRef}
+								document={document}
+								live={live}
+								selectedLayers={selectedLayers}
+								draft={draft}
 								keepFocus={typing}
-							>
-								<DockContent
+								spacePans={!draftOpen}
+								previewUri={host.previewUri}
+								onSelectLayer={selectLayer}
+								onSelectLayers={selectLayers}
+								onToggleSelectLayer={toggleLayerSelected}
+								onTapSelectedLayer={editSelectedAt || undefined}
+								onCommitTransform={transformLayer}
+								onCommitGroupTransform={transformSelectedLayers}
+								onResizeBox={resizeBox}
+								onNudgeSelection={nudgeSelectedLayers}
+								{...canvasInput}
+								onToolInteractionEnd={() =>
+									dispatchMode({ type: "closeToolOptions" })
+								}
+								onTapAway={tapAway}
+								// Typing in place, text takes the undo, as it takes the keys.
+								onUndo={
+									draftOpen
+										? undefined
+										: () => {
+												if (!canUndo) return;
+												undo();
+												hapticTick();
+											}
+								}
+								bottomInset={layout.canvasInset.bottom}
+								trayInset={layout.trayInset}
+								leftInset={layout.canvasInset.left}
+								rightInset={layout.canvasInset.right}
+								selectionBar={wide ? undefined : selectionActions}
+								zoomPill={wide}
+								rulers={wide && rulersShown}
+							/>
+							{openTool?.definition.views.Stage && (
+								<ToolStage tool={openTool} inset={layout.canvasInset} />
+							)}
+							{!wide && (
+								<ToolTrays
 									context={panels}
+									modeState={modeState}
 									panel={panel}
-									idle={
-										<ToolsPanel
-											tools={toolEntries}
-											busy={busy}
-											hasImage={hasImage}
-											startTool={toolStarters}
-										/>
-									}
 								/>
-							</Dock>
-						) : null}
-					</CanvasStage>
+							)}
+							{eyedropper && (
+								<EyedropperHint
+									onCancel={() => dispatchMode({ type: "stopEyedropper" })}
+								/>
+							)}
+							{announcements.map(([id, message]) => (
+								<Announcement key={id} message={message} />
+							))}
+							{saveProblem && (
+								<SaveErrorBanner
+									message={saveProblem}
+									onRetry={host.retrySave}
+									rightInset={layout.coveredRight}
+								/>
+							)}
+							{layersBeside && !wide && layersPanel}
+
+							{/* Rendered after ToolTrays so taps on the dock reach it rather
+						    than dismissing an open tray. */}
+							{!wide && (
+								<Dock
+									panel={panel}
+									footer={
+										modeActions ? <DockFooter {...modeActions} /> : undefined
+									}
+									keyboardOverlap={layout.keyboardOverlap}
+									rightInset={rightInset}
+									keepFocus={typing}
+								>
+									<DockContent
+										context={panels}
+										panel={panel}
+										idle={
+											<ToolsPanel
+												tools={toolEntries}
+												busy={busy}
+												hasImage={hasImage}
+												startTool={toolStarters}
+											/>
+										}
+									/>
+								</Dock>
+							)}
+						</CanvasStage>
+						{wide && (
+							<EditorInspector
+								top={
+									openTool?.definition.views.Panel ? (
+										<ToolPanel tool={openTool} />
+									) : (
+										<PropertiesPanel layers={selectedLayers} live={live} />
+									)
+								}
+								layerList={layerList}
+								documentSize={documentSize}
+								layersInert={draftOpen}
+							/>
+						)}
+					</View>
 					{!layersBeside && layersPanel}
 					<EditorOverlays
 						busyNotice={busyNotice}
 						editNotice={editNotice}
-						bannerInset={{
-							left: layout.canvasInset.left,
-							right: layout.coveredRight ?? 0,
-							bottom: layout.coveredBottom,
-						}}
+						bannerInset={layout.windowInset}
 						sheetAnchors={toolbox.sheetAnchors}
 						controllers={controllers}
 						tool={tool}
@@ -583,7 +621,11 @@ export function Editor({
 						putDownTool={putDownTool}
 						dragging={dragging}
 						shortcutsOpen={modeState.shortcutsOpen}
-						shortcutGroups={toolbox.shortcutGroups}
+						shortcutGroups={
+							wide
+								? withoutLayersKey(toolbox.shortcutGroups)
+								: toolbox.shortcutGroups
+						}
 						onCloseShortcuts={() => dispatchMode({ type: "closeShortcuts" })}
 					>
 						{typing && openTool && ToolInput && (
@@ -599,5 +641,12 @@ export function Editor({
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
+	},
+	column: {
+		flex: 1,
+	},
+	row: {
+		flex: 1,
+		flexDirection: "row",
 	},
 });

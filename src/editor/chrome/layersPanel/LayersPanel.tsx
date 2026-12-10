@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
 		pointerEvents: "box-none",
 	},
 	inspector: {
-		flexShrink: 1,
+		flex: 1,
 		paddingTop: 12,
 	},
 	inspectorTitle: {

@@ -1,3 +1,4 @@
+import type { ZoomTarget } from "./canvas/viewport/viewport.ts";
 import type { OwnTool, ToolEntry } from "./shell/toolList.ts";
 import {
 	escapeCancels,
@@ -49,15 +50,17 @@ export type Shortcut =
 	| { type: "ungroup" }
 	| { type: "reorder"; step: 1 | -1 }
 	| { type: "nudge"; dx: number; dy: number }
-	| { type: "zoom"; to: "in" | "out" | "fit" }
+	| { type: "zoom"; to: ZoomTarget }
 	| { type: "brushSize"; step: 1 | -1 }
 	| { type: "tool"; tool: string }
 	| { type: "layers" }
+	| { type: "rulers" }
 	| { type: "export" }
 	| { type: "help" };
 
 export type KeyPress = {
 	key: string;
+	code?: string;
 	metaKey: boolean;
 	ctrlKey: boolean;
 	shiftKey: boolean;
@@ -100,6 +103,13 @@ export function shortcutFor(
 		// Types into the selected text, as tapping it again does.
 		case "Enter":
 			return press.shiftKey ? null : { type: "edit" };
+	}
+	// By `code`, since Shift turns 0 into ) on most layouts.
+	if (press.shiftKey && press.code === "Digit0") {
+		return { type: "zoom", to: "actual" };
+	}
+	if (press.shiftKey && press.key.toLowerCase() === "r") {
+		return { type: "rulers" };
 	}
 	// Shift is left alone, so a capital typed by mistake does nothing.
 	if (press.shiftKey) return null;
@@ -148,6 +158,14 @@ function modifiedShortcut(press: KeyPress): Shortcut | null {
 		default:
 			return null;
 	}
+}
+
+/** `groups` without the layers' key, for a window whose layers always show. */
+export function withoutLayersKey(groups: ShortcutGroup[]): ShortcutGroup[] {
+	return groups.map((group) => ({
+		...group,
+		items: group.items.filter((item) => item.keys !== LAYERS_KEY),
+	}));
 }
 
 /**
@@ -235,6 +253,8 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "mod+=", action: "Zoom in" },
 			{ keys: "mod+-", action: "Zoom out" },
 			{ keys: "mod+0", action: "Zoom to fit" },
+			{ keys: "shift+0", action: "Zoom to 100%" },
+			{ keys: "shift+R", action: "Show or hide rulers" },
 		],
 	},
 ];

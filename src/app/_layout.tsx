@@ -1,5 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
+import * as Font from "expo-font";
 import {
 	type ErrorBoundaryProps,
 	Stack,
@@ -16,12 +17,32 @@ import { PageHead } from "@/site/PageHead";
 import { SUPPORT_EMAIL } from "@/site/site";
 import { Button } from "@/ui/controls/Button";
 import { errorMessage } from "@/ui/errorMessage";
-import { colorScheme, colors, space, typography } from "@/ui/theme";
+import {
+	colorScheme,
+	colors,
+	NUMERAL_FAMILY,
+	space,
+	typography,
+} from "@/ui/theme";
 
 const barStyle = colorScheme === "dark" ? "light-content" : "dark-content";
 
 // A screen that fails leaves the Stack, and so the address, in place.
 export const unstable_settings = { screenErrorBoundary: ScreenErrorBoundary };
+
+// Basic Latin subsets, made as docs/development.md describes.
+const numeralFaces: Font.FontFaceDefinition[] = [
+	{
+		path: require("../../assets/fonts/ArchivoNarrow-Medium.ttf"),
+		weight: 500,
+		display: Font.FontDisplay.SWAP,
+	},
+	{
+		path: require("../../assets/fonts/ArchivoNarrow-SemiBold.ttf"),
+		weight: 600,
+		display: Font.FontDisplay.SWAP,
+	},
+];
 
 export default function Layout() {
 	// Only the editor waits for the text fonts (its route suspends on them),
@@ -29,6 +50,9 @@ export default function Layout() {
 	// for Home's wordmark until Anton loads. On web this waits for CanvasKit
 	// so pages that draw nothing never evaluate Skia statically.
 	useEffect(() => {
+		void Font.loadAsync([
+			{ fontFamily: NUMERAL_FAMILY, fontDefinitions: numeralFaces },
+		]).catch(() => {});
 		void loadSkia()
 			.then(() => import("@/editor"))
 			.then(({ preloadFonts }) => preloadFonts())
