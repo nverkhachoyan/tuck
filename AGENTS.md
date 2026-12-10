@@ -95,7 +95,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 
 ### Tooling
 
-- Type-checks run TypeScript 7, but the root keeps `typescript` on 6, because TypeScript 7's package has no JavaScript API and Expo's CLI imports one. The root's `typecheck` runs `typescript7` (an alias for 7) and then each workspace package's `typecheck`; `docs/interactive` and `packages/skia-text-input` depend on 7 as `typescript`. Bump all three, and the version pinned for Zed's tsgo extension in `.zed/settings.json`, together. Drop the alias once Expo works with 7.
+- Type-checks run TypeScript 7, but the root keeps `typescript` on 6, because TypeScript 7's package has no JavaScript API and Expo's CLI imports one. The root's `typecheck` runs `typescript7` (an alias for 7) and then each workspace package's `typecheck`; `docs/interactive` and `packages/skia-text-input` depend on 7 as `typescript`. Bump all three, and the version pinned for Zed's tsgo extension in `.zed/settings.json`, together; VS Code's TypeScript 7 extension runs the alias's copy (`js/ts.tsdk.path` in `.vscode/settings.json`). Drop the alias once Expo works with 7, and point that path at `typescript`.
 - Projects in the simulators, the emulator, and the local web app are test data: edit them freely while checking a change, and don't restore or report them.
 
 ## Conventions
