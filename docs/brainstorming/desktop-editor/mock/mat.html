@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Measured Mat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Narrow:wght@500;600;700&display=block" rel="stylesheet">
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<style>
+:root {
+  --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --num: "Archivo Narrow", var(--ui);
+  --chrome: #F7F7F5; --chrome-2: #F1F1EE; --seam: #DFE0DC; --ink: #18191A; --ink-2: #5A5E5B; --ink-3: #8C908C;
+  --table: #C8CBC7; --ruler: #BBBEBA; --ruler-ink: #2F3230; --grid: rgba(24, 26, 25, 0.12); --grid-minor: rgba(24, 26, 25, 0.05); --guide: rgba(24, 26, 25, 0.12);
+  --armed: #FFD21F; --armed-ink: #18191A; --primary: #18191A; --primary-ink: #F7F7F5; --hover: rgba(24, 25, 26, 0.06);
+  --field: #FFFFFF; --row-on: rgba(255, 210, 31, 0.34); --select: #2F6BFF; --danger: #D92D20;
+  --float: 0 10px 28px rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.08);
+  --print: 0 1px 1.5px rgba(0, 0, 0, 0.2), 0 8px 18px rgba(0, 0, 0, 0.16);
+  color-scheme: light;
+}
+:root[data-scheme="dark"] {
+  --chrome: #1E1F20; --chrome-2: #1A1B1C; --seam: #2F3032; --ink: #EDEEEB; --ink-2: #A6A9A6; --ink-3: #737673;
+  --table: #2B2D2C; --ruler: #232524; --ruler-ink: #C4C8C3; --grid: rgba(237, 238, 235, 0.10); --grid-minor: rgba(237, 238, 235, 0.04); --guide: rgba(237, 238, 235, 0.10);
+  --primary: #EDEEEB; --primary-ink: #18191A; --hover: rgba(255, 255, 255, 0.07);
+  --field: #262728; --row-on: rgba(255, 255, 255, 0.08); --select: #5B8CFF; --danger: #FF6B5E;
+  --float: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 0 1px #2F3032;
+  --print: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 18px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { font: 13px/1.3 var(--ui); color: var(--ink); background: var(--chrome); -webkit-font-smoothing: antialiased; overflow: hidden; }
+::selection { background: var(--row-on); }
+svg.lucide { width: 18px; height: 18px; stroke-width: 1.75; flex: none; }
+.app { display: grid; grid-template-columns: 52px 1fr 288px; grid-template-rows: 48px 44px 1fr; height: 100vh; }
+
+.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; padding: 0 10px 0 8px; background: var(--chrome); border-bottom: 1px solid var(--seam); }
+.brand { display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 6px 0 4px; border-radius: 8px; }
+.mark { position: relative; width: 26px; height: 26px; display: grid; place-items: center; }
+.mark::before { content: ""; position: absolute; inset: 3px 1px 2px 2px; background: #FFE433; border-radius: 4px 9px 5px 10px; transform: rotate(-3deg); }
+.mark b { position: relative; font: 18px/1 Anton, sans-serif; color: #000; transform: translateY(1px); }
+.brand svg { width: 14px; height: 14px; color: var(--ink-2); }
+.doc { display: flex; align-items: baseline; gap: 8px; margin-left: 6px; padding: 5px 8px; border-radius: 6px; }
+.doc .name { font-weight: 600; font-size: 14px; }
+.doc .meta { color: var(--ink-2); font-size: 12px; }
+.vsep { width: 1px; height: 22px; background: var(--seam); margin: 0 8px; }
+.icon-btn { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--ink); }
+.icon-btn.dim { color: var(--ink-3); }
+.spacer { flex: 1; }
+.btn { height: 34px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; border-radius: 9px; font: 600 13px var(--ui); color: var(--ink); background: transparent; border: 1px solid var(--seam); }
+.btn svg { width: 16px; height: 16px; }
+.btn.primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; padding: 0 16px; }
+.kbd { font: 600 11px var(--num); color: var(--ink-3); margin-left: 2px; letter-spacing: 0.02em; }
+.btn.primary .kbd { color: inherit; opacity: 0.6; }
+
+.options { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; padding: 0 10px 0 12px; background: var(--chrome-2); border-bottom: 1px solid var(--seam); }
+.opt-title { font-weight: 600; font-size: 13px; padding-right: 8px; }
+.chip { position: relative; height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 9px; border-radius: 7px; color: var(--ink); }
+.chip svg.caret { width: 14px; height: 14px; color: var(--ink-2); }
+.chip .font-preview { font: 15px/1 Anton, sans-serif; letter-spacing: 0.02em; }
+.swatch { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
+.swatch.none { background: linear-gradient(135deg, transparent 46%, #D92D20 46%, #D92D20 54%, transparent 54%), var(--field); }
+.swatch.rainbow { background: conic-gradient(#FF3B30, #FFD60A, #34C759, #0A84FF, #BF5AF2, #FF3B30); }
+.swatch-wrap { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; }
+.swatch-wrap.on .swatch { box-shadow: 0 0 0 2px var(--chrome-2), 0 0 0 4px var(--ink); }
+.opt-label { font-size: 12px; color: var(--ink-2); margin: 0 2px 0 6px; }
+.bar-gap { width: 1px; height: 22px; background: var(--seam); margin: 0 10px; }
+.danger { color: var(--danger); }
+.sizes { display: flex; align-items: center; gap: 2px; }
+.size { position: relative; width: 30px; height: 30px; display: grid; place-items: center; }
+.size i { position: relative; display: block; border-radius: 50%; background: var(--ink); }
+.size.on::before, .chip.on::before { content: ""; position: absolute; inset: 3px 2px 2px 3px; background: var(--armed); border-radius: 4px 10px 5px 11px; transform: rotate(-2deg); }
+.size.on i { background: var(--armed-ink); }
+.chip.on > * { position: relative; color: var(--armed-ink); }
+.hint { color: var(--ink-2); font-size: 12px; margin-right: 4px; }
+
+.palette { grid-row: 3; display: flex; flex-direction: column; align-items: center; padding: 8px 0; gap: 2px; background: var(--chrome); border-right: 1px solid var(--seam); }
+.tool { position: relative; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: var(--ink-2); }
+.tool svg.lucide { width: 19px; height: 19px; }
+.tool .key { position: absolute; right: 3px; bottom: 2px; font: 600 9px/1 var(--num); color: var(--ink-3); }
+.tool .flyout { position: absolute; right: 2px; top: 3px; width: 0; height: 0; border-left: 4px solid transparent; border-top: 4px solid var(--ink-3); transform: rotate(90deg); }
+.tool.armed { color: var(--armed-ink); }
+.tool.armed::before { content: ""; position: absolute; inset: 4px 3px 3px 4px; background: var(--armed); border-radius: 4px 10px 5px 11px; transform: rotate(-2deg); }
+.tool.armed > * { position: relative; }
+.tool.armed .key { color: var(--armed-ink); opacity: 0.7; }
+.tool.armed .flyout { border-top-color: var(--armed-ink); }
+.tgroup { display: flex; flex-direction: column; gap: 2px; }
+.tsep { width: 22px; height: 1px; background: var(--seam); margin: 5px 0; }
+
+.stage { grid-row: 3; position: relative; background: var(--table); overflow: hidden; }
+.grid, .rulers { position: absolute; inset: 0; pointer-events: none; }
+.print { position: absolute; box-shadow: var(--print); }
+.print img, .print svg.doc-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.zoom { position: absolute; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--chrome); border-radius: 10px; box-shadow: var(--float); color: var(--ink); }
+.zoom .icon-btn { width: 30px; height: 30px; }
+.zoom .fit { font: 600 12px var(--ui); padding: 0 10px; height: 30px; display: grid; place-items: center; border-radius: 7px; }
+.zoom .z100 { font: 600 12px var(--num); padding: 0 8px; height: 30px; display: grid; place-items: center; letter-spacing: 0.02em; }
+.corner { position: absolute; left: 0; top: 0; width: 22px; height: 22px; display: grid; place-items: center; background: var(--ruler); color: var(--ruler-ink); font: 700 9px/1 var(--num); letter-spacing: 0.02em; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); }
+.cursor { position: absolute; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.35); background: rgba(255, 59, 48, 0.9); pointer-events: none; }
+
+.panel { grid-row: 3; background: var(--chrome); border-left: 1px solid var(--seam); display: flex; flex-direction: column; overflow: hidden; }
+.section { padding: 14px 14px 16px; border-bottom: 1px solid var(--seam); }
+.section h3 { font: 600 12px var(--ui); color: var(--ink); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+.section h3 small { font: 600 12px var(--num); color: var(--ink-2); letter-spacing: 0.02em; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.field { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 9px; border-radius: 7px; background: var(--field); border: 1px solid var(--seam); font: 600 13px var(--num); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.field b { font: 500 11px var(--ui); color: var(--ink-3); width: 12px; }
+.field svg { width: 13px; height: 13px; color: var(--ink-3); }
+.field u { text-decoration: none; margin-left: auto; color: var(--ink-3); font: 500 11px var(--ui); }
+.prop-row { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+.prop-row span { color: var(--ink-2); font-size: 12px; }
+.layers { flex: 1; display: flex; flex-direction: column; }
+.layers-head { padding: 14px 14px 8px 18px; font: 600 12px var(--ui); display: flex; align-items: center; justify-content: space-between; }
+.layers-head .icon-btn { width: 28px; height: 28px; color: var(--ink-2); }
+.layer { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 10px 0 12px; border-radius: 8px; margin: 0 6px; }
+.layer.on { background: var(--row-on); }
+.layer.on .thumb { box-shadow: 0 0 0 2px #FFD21F; }
+.thumb { width: 32px; height: 32px; border-radius: 4px; flex: none; display: grid; place-items: center; overflow: hidden; background: var(--field); box-shadow: inset 0 0 0 1px var(--seam); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb .t { font: 13px/1 Anton, sans-serif; color: #fff; -webkit-text-stroke: 2.5px #000; paint-order: stroke fill; }
+.layer .lname { flex: 1; min-width: 0; }
+.layer .lname div:first-child { font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer .lname div + div { font-size: 11.5px; color: var(--ink-2); margin-top: 1px; }
+.layer .lact { display: flex; color: var(--ink-2); }
+.layer .lact .icon-btn { width: 26px; height: 26px; color: var(--ink-2); }
+.layer .lact svg { width: 15px; height: 15px; }
+.bg-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; margin-top: 4px; border-top: 1px solid var(--seam); }
+.rings { display: flex; gap: 8px; }
+.ring { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+.ring.on { box-shadow: 0 0 0 2px var(--chrome), 0 0 0 4px var(--ink); }
+.checker { background: conic-gradient(#D3D5D9 25%, #EDEEF0 0 50%, #D3D5D9 0 75%, #EDEEF0 0) 0 0 / 8px 8px; }
+[data-state="pen"] .only-select, [data-state="select"] .only-pen { display: none; }
+.app { position: relative; }
+[data-layout="floating"] .app, [data-layout="dock"] .app { grid-template-rows: 48px 1fr; }
+[data-layout="floating"] .palette, [data-layout="floating"] .stage, [data-layout="floating"] .panel { grid-row: 2; }
+.options.floaty { grid-area: auto; position: absolute; z-index: 6; height: 46px; padding: 0 8px 0 12px; border: 1px solid var(--seam); border-radius: 12px; box-shadow: var(--float); background: var(--chrome); transform: translateX(-50%); white-space: nowrap; }
+.floaty .spacer { flex: 0 0 14px; }
+.floaty .hint { display: none; }
+[data-layout="dock"] .app { grid-template-columns: 1fr; }
+[data-layout="dock"] .stage { grid-row: 2; grid-column: 1; }
+[data-layout="dock"] .palette { grid-area: auto; position: absolute; z-index: 6; flex-direction: row; padding: 6px 8px; border: 1px solid var(--seam); border-radius: 14px; box-shadow: var(--float); bottom: 16px; transform: translateX(-50%); }
+[data-layout="dock"] .tgroup { flex-direction: row; }
+[data-layout="dock"] .tsep { width: 1px; height: 22px; margin: 0 6px; }
+[data-layout="dock"] .tool .flyout { transform: none; }
+[data-layout="dock"] .panel { grid-area: auto; position: absolute; z-index: 6; right: 12px; top: 82px; width: 288px; border: 1px solid var(--seam); border-radius: 14px; box-shadow: var(--float); }
+[data-layout="dock"] .panel .layers { flex: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="mark"><b>T</b></span><i data-lucide="chevron-down"></i></div>
+    <div class="doc"><span class="name">Sunset at the lake</span><span class="meta">Saved</span></div>
+    <div class="vsep"></div>
+    <div class="icon-btn" title="Undo"><i data-lucide="undo-2"></i></div>
+    <div class="icon-btn dim" title="Redo"><i data-lucide="redo-2"></i></div>
+    <div class="spacer"></div>
+    <div class="icon-btn" title="Keyboard shortcuts" style="margin-right:6px"><i data-lucide="keyboard"></i></div>
+    <button type="button" class="btn primary"><i data-lucide="share"></i>Export<span class="kbd">⌘E</span></button>
+  </header>
+
+  <div class="options only-select">
+    <span class="opt-title">Text</span>
+    <div class="chip"><span class="font-preview">Anton</span><i data-lucide="chevron-down" class="caret"></i></div>
+    <div class="bar-gap"></div>
+    <span class="opt-label">Fill</span><div class="swatch-wrap"><div class="swatch" style="background:#FFFFFF"></div></div>
+    <span class="opt-label">Outline</span><div class="swatch-wrap"><div class="swatch" style="background:#000000"></div></div>
+    <div class="chip" style="padding-left:4px">Thick<i data-lucide="chevron-down" class="caret"></i></div>
+    <span class="opt-label">Box</span><div class="swatch-wrap"><div class="swatch none"></div></div>
+    <div class="bar-gap"></div>
+    <div class="icon-btn" title="Alignment: Center"><i data-lucide="align-center"></i></div>
+    <div class="spacer"></div>
+    <div class="chip"><i data-lucide="layers-2"></i>Arrange<i data-lucide="chevron-down" class="caret"></i></div>
+    <div class="chip"><i data-lucide="copy-plus"></i>Duplicate</div>
+    <div class="bar-gap"></div>
+    <div class="chip danger"><i data-lucide="trash-2"></i>Delete</div>
+  </div>
+  <div class="options only-pen">
+    <span class="opt-title">Pen</span>
+    <div class="chip on"><i data-lucide="pen-line"></i><span>Pen</span></div>
+    <div class="chip"><i data-lucide="highlighter"></i>Highlighter</div>
+    <div class="chip"><i data-lucide="pencil"></i>Marker</div>
+    <div class="chip"><i data-lucide="sparkles"></i>Neon</div>
+    <div class="bar-gap"></div>
+    <div class="swatch-wrap"><div class="swatch" style="background:#FFFFFF"></div></div>
+    <div class="swatch-wrap"><div class="swatch" style="background:#000000"></div></div>
+    <div class="swatch-wrap on"><div class="swatch" style="background:#FF3B30"></div></div>
+    <div class="swatch-wrap"><div class="swatch" style="background:#FFD60A"></div></div>
+    <div class="swatch-wrap"><div class="swatch" style="background:#34C759"></div></div>
+    <div class="swatch-wrap"><div class="swatch" style="background:#0A84FF"></div></div>
+    <div class="swatch-wrap"><div class="swatch rainbow"></div></div>
+    <div class="bar-gap"></div>
+    <div class="sizes">
+      <div class="size"><i style="width:4px;height:4px"></i></div>
+      <div class="size on"><i style="width:7px;height:7px"></i></div>
+      <div class="size"><i style="width:10px;height:10px"></i></div>
+      <div class="size"><i style="width:13px;height:13px"></i></div>
+      <div class="size"><i style="width:16px;height:16px"></i></div>
+    </div>
+    <div class="spacer"></div>
+    <span class="hint">Drag on the photo to draw · <span style="font-family:var(--num);font-weight:600">[ ]</span> size</span>
+  </div>
+
+  <nav class="palette">
+    <div class="tgroup">
+      <div class="tool" data-tool="select" title="Select (V)"><i data-lucide="mouse-pointer-2"></i><span class="key">V</span></div>
+      <div class="tool" title="Crop (C)"><i data-lucide="crop"></i><span class="key">C</span></div>
+    </div>
+    <div class="tsep"></div>
+    <div class="tgroup">
+      <div class="tool" data-tool="pen" title="Pen (D)"><i data-lucide="brush"></i><span class="key">D</span><span class="flyout"></span></div>
+      <div class="tool" title="Shape (S)"><i data-lucide="square"></i><span class="key">S</span><span class="flyout"></span></div>
+      <div class="tool" title="Text (T)"><i data-lucide="type"></i><span class="key">T</span></div>
+      <div class="tool" title="Eraser (X)"><i data-lucide="eraser"></i><span class="key">X</span></div>
+    </div>
+    <div class="tsep"></div>
+    <div class="tgroup">
+      <div class="tool" title="Redact (R)"><i data-lucide="eye-off"></i><span class="key">R</span></div>
+      <div class="tool" title="Find faces and text (F)"><i data-lucide="scan-face"></i><span class="key">F</span></div>
+    </div>
+    <div class="tsep"></div>
+    <div class="tgroup">
+      <div class="tool" title="Cut (B)"><i data-lucide="scissors"></i><span class="key">B</span><span class="flyout"></span></div>
+      <div class="tool" title="Adjust (E)"><i data-lucide="sliders-horizontal"></i><span class="key">E</span></div>
+      <div class="tool" title="Remove background (G)"><i data-lucide="wand-sparkles"></i><span class="key">G</span></div>
+    </div>
+    <div class="tsep"></div>
+    <div class="tgroup">
+      <div class="tool" title="Sticker (A)"><i data-lucide="sticker"></i><span class="key">A</span></div>
+      <div class="tool" title="Add photo (P)"><i data-lucide="image-plus"></i><span class="key">P</span></div>
+    </div>
+  </nav>
+
+  <main class="stage" id="stage">
+    <svg class="grid" id="grid" aria-hidden="true"></svg>
+    <div class="print" id="print">
+      <img src="scene.png" alt="A sunset over mountains and a lake">
+      <svg class="doc-svg" viewBox="0 0 1080 1350" aria-hidden="true">
+        <path d="M455 690 C 470 610, 600 585, 680 640 C 745 688, 730 790, 650 838 C 560 890, 430 860, 405 780 C 392 735, 420 700, 470 676" fill="none" stroke="#FF3B30" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="540" y="292" text-anchor="middle" font-family="Anton" font-size="132" fill="#FFFFFF" stroke="#000" stroke-width="22" stroke-linejoin="round" paint-order="stroke" letter-spacing="2">GOLDEN HOUR</text>
+      </svg>
+      <svg class="doc-svg" viewBox="0 0 1080 1350" aria-hidden="true" id="selsvg" style="overflow:visible"></svg>
+    </div>
+    <svg class="rulers" id="rulers" aria-hidden="true"></svg>
+    <div class="zoom"><div class="icon-btn"><i data-lucide="minus"></i></div><div class="icon-btn"><i data-lucide="plus"></i></div><div class="z100">100%</div><div class="fit">Fit</div></div>
+  </main>
+
+  <aside class="panel">
+    <div class="section only-select">
+      <h3>Text layer <small>784 × 148</small></h3>
+      <div class="fields">
+        <div class="field"><b>X</b>148</div>
+        <div class="field"><b>Y</b>168</div>
+        <div class="field"><b>W</b>784</div>
+        <div class="field"><b>H</b>148</div>
+        <div class="field"><i data-lucide="rotate-cw"></i>0°</div>
+        <div class="field"><i data-lucide="blend"></i>100<u>%</u></div>
+      </div>
+    </div>
+    <div class="section only-pen">
+      <h3>Document <small>JPEG</small></h3>
+      <div class="fields">
+        <div class="field"><b>W</b>1080<u>px</u></div>
+        <div class="field"><b>H</b>1350<u>px</u></div>
+      </div>
+      <div class="prop-row"><span>Background</span><div class="rings"><span class="ring checker on"></span><span class="ring" style="background:#fff"></span><span class="ring" style="background:#000"></span></div></div>
+    </div>
+    <div class="layers">
+      <div class="layers-head">Layers<div class="icon-btn"><i data-lucide="plus"></i></div></div>
+      <div class="layer" data-sel><div class="thumb" style="background:#3a3570"><span class="t">GH</span></div><div class="lname"><div>GOLDEN HOUR</div><div>Text · Anton</div></div><div class="lact only-select"><div class="icon-btn"><i data-lucide="eye"></i></div><div class="icon-btn"><i data-lucide="lock-open"></i></div></div></div>
+      <div class="layer"><div class="thumb"><svg aria-hidden="true" viewBox="0 0 32 32" width="26" height="26"><path d="M12 13 C13 9 19 8 22 11 C25 14 24 19 20 21 C16 23 11 22 10 18 C9.5 16 11 14 13 13" fill="none" stroke="#FF3B30" stroke-width="2.4" stroke-linecap="round"/></svg></div><div class="lname"><div>Red pen</div><div>Drawing</div></div></div>
+      <div class="layer"><div class="thumb"><img src="scene.png" alt=""></div><div class="lname"><div>Photo</div><div>1080 × 1350</div></div><div class="lact"><div class="icon-btn"><i data-lucide="lock"></i></div></div></div>
+      <div class="bg-row only-select"><span style="font-weight:500">Background</span><div class="rings"><span class="ring checker on"></span><span class="ring" style="background:#fff"></span><span class="ring" style="background:#000"></span></div></div>
+    </div>
+    <div class="section only-select" style="border-top:1px solid var(--seam);border-bottom:0">
+      <h3>Document <small>JPEG</small></h3>
+      <div class="fields">
+        <div class="field"><b>W</b>1080<u>px</u></div>
+        <div class="field"><b>H</b>1350<u>px</u></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const scheme = params.get("scheme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+const state = params.get("state") || "select";
+const layout = params.get("layout") || "docked";
+document.documentElement.dataset.layout = layout;
+if (layout !== "docked") for (const o of document.querySelectorAll(".options")) o.classList.add("floaty");
+document.documentElement.dataset.scheme = scheme;
+document.body.dataset.state = state;
+document.querySelector(`[data-tool="${state}"]`).classList.add("armed");
+if (state === "select") document.querySelector("[data-sel]").classList.add("on");
+lucide.createIcons();
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const DOC = { w: 1080, h: 1350 };
+const SEL = state === "select" ? { x: 148, y: 168, w: 784, h: 148 } : null;
+const stage = document.getElementById("stage");
+const print = document.getElementById("print");
+const S = stage.getBoundingClientRect();
+const ns = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+
+const R0 = 22, pad = 40;
+const rTop = layout === "floating" ? 56 : 0, rRight = layout === "dock" ? 312 : 0, rBottom = layout === "dock" ? 76 : 0;
+const scale = Math.floor(Math.min((S.width - R0 - rRight - pad * 2) / DOC.w, (S.height - R0 - rTop - rBottom - pad * 2) / DOC.h) * 100) / 100;
+const pw = Math.round(DOC.w * scale), ph = Math.round(DOC.h * scale);
+const px = Math.round(R0 + (S.width - R0 - rRight - pw) / 2), py = Math.round(R0 + rTop + (S.height - R0 - rTop - rBottom - ph) / 2);
+Object.assign(print.style, { left: `${px}px`, top: `${py}px`, width: `${pw}px`, height: `${ph}px` });
+const centerX = S.left + px + pw / 2;
+const bar = document.querySelector(state === "select" ? ".options.only-select" : ".options.only-pen");
+if (layout === "floating") Object.assign(bar.style, { left: `${centerX}px`, top: `${S.top + R0 + 10}px` });
+if (layout === "dock") {
+  const dock = document.querySelector(".palette");
+  dock.style.left = `${centerX}px`;
+  if (state === "select") {
+    const selCenter = S.left + px + (148 - 10 + (784 + 20) / 2) * scale;
+    Object.assign(bar.style, { left: `${selCenter}px`, top: `${S.top + py + (168 - 4) * scale - 34 - 8 - 46}px` });
+  } else Object.assign(bar.style, { left: `${centerX}px`, bottom: `${16 + 52 + 10}px` });
+}
+
+if (SEL) {
+  const sel = document.getElementById("selsvg"), k = 1 / scale, c = css("--select");
+  const sx = SEL.x - 10, sy = SEL.y - 4, sw = SEL.w + 20, sh = SEL.h + 14;
+  el("rect", { x: sx, y: sy, width: sw, height: sh, fill: "none", stroke: "rgba(0,0,0,.22)", "stroke-width": 3.5 * k }, sel);
+  el("rect", { x: sx, y: sy, width: sw, height: sh, fill: "none", stroke: c, "stroke-width": 1.5 * k }, sel);
+  const hs = 8 * k;
+  for (const [hx, hy] of [[sx, sy], [sx + sw, sy], [sx, sy + sh], [sx + sw, sy + sh], [sx + sw / 2, sy], [sx + sw / 2, sy + sh], [sx, sy + sh / 2], [sx + sw, sy + sh / 2]])
+    el("rect", { x: hx - hs / 2, y: hy - hs / 2, width: hs, height: hs, rx: 1.5 * k, fill: "#fff", stroke: c, "stroke-width": 1.5 * k }, sel);
+  el("line", { x1: sx + sw / 2, y1: sy, x2: sx + sw / 2, y2: sy - 22 * k, stroke: c, "stroke-width": 1.5 * k }, sel);
+  el("circle", { cx: sx + sw / 2, cy: sy - 26 * k, r: 4.5 * k, fill: "#fff", stroke: c, "stroke-width": 1.5 * k }, sel);
+} else {
+  const cur = document.createElement("div");
+  cur.className = "cursor";
+  Object.assign(cur.style, { left: `${px + 300 * scale - 7}px`, top: `${py + 1060 * scale - 7}px` });
+  stage.appendChild(cur);
+}
+
+// The mat: a grid in document pixels, rulers, and the zoom where they meet.
+const g = document.getElementById("grid");
+g.setAttribute("width", S.width); g.setAttribute("height", S.height);
+for (let d = -2000; d <= 3000; d += 50) {
+  const x = px + d * scale, y = py + d * scale, major = d % 100 === 0;
+  if (x > R0 && x < S.width) el("line", { x1: x, y1: R0, x2: x, y2: S.height, stroke: css(major ? "--grid" : "--grid-minor"), "stroke-width": 1 }, g);
+  if (y > R0 && y < S.height) el("line", { x1: R0, y1: y, x2: S.width, y2: y, stroke: css(major ? "--grid" : "--grid-minor"), "stroke-width": 1 }, g);
+}
+for (const deg of [45, 60]) {
+  const r = (deg * Math.PI) / 180, L = 3000, ox = px, oy = py + ph;
+  el("line", { x1: ox - Math.cos(r) * L, y1: oy + Math.sin(r) * L, x2: ox + Math.cos(r) * L, y2: oy - Math.sin(r) * L, stroke: css("--guide"), "stroke-width": 1, "stroke-dasharray": deg === 60 ? "6 6" : "none" }, g);
+}
+const R = document.getElementById("rulers");
+R.setAttribute("width", S.width); R.setAttribute("height", S.height);
+const ri = css("--ruler-ink");
+el("rect", { x: 0, y: 0, width: S.width, height: R0, fill: css("--ruler") }, R);
+el("rect", { x: 0, y: 0, width: R0, height: S.height, fill: css("--ruler") }, R);
+el("line", { x1: R0, y1: R0 - 0.5, x2: S.width, y2: R0 - 0.5, stroke: css("--grid"), "stroke-width": 1 }, R);
+el("line", { x1: R0 - 0.5, y1: R0, x2: R0 - 0.5, y2: S.height, stroke: css("--grid"), "stroke-width": 1 }, R);
+// The document's extent, lightly; the selection's, in yellow.
+el("rect", { x: px, y: 0, width: pw, height: R0, fill: css("--hover") }, R);
+el("rect", { x: 0, y: py, width: R0, height: ph, fill: css("--hover") }, R);
+if (SEL) {
+  el("rect", { x: px + SEL.x * scale, y: 0, width: SEL.w * scale, height: R0, fill: "#FFD21F" }, R);
+  el("rect", { x: 0, y: py + SEL.y * scale, width: R0, height: SEL.h * scale, fill: "#FFD21F" }, R);
+}
+const inSel = (d, a, b) => SEL && d >= a && d <= b;
+for (let d = -1000; d <= 3000; d += 10) {
+  const major = d % 100 === 0, len = major ? 10 : d % 50 === 0 ? 6 : 3;
+  const outside = d < 0 || d > DOC.w;
+  const x = px + d * scale;
+  if (x >= R0 && x <= S.width) {
+    const on = inSel(d, SEL?.x, SEL?.x + SEL?.w), col = on ? "#18191A" : ri;
+    el("line", { x1: x, y1: R0 - len, x2: x, y2: R0, stroke: col, "stroke-opacity": major ? 0.9 : 0.5, "stroke-width": 1 }, R);
+    if (major) { const t = el("text", { x: x + 3, y: 10, fill: col, "fill-opacity": outside && !on ? 0.55 : 1, "font-family": "Archivo Narrow", "font-size": 10, "font-weight": 600 }, R); t.textContent = d; }
+  }
+  const y = py + d * scale, outY = d < 0 || d > DOC.h;
+  if (y >= R0 && y <= S.height) {
+    const on = inSel(d, SEL?.y, SEL?.y + SEL?.h), col = on ? "#18191A" : ri;
+    el("line", { x1: R0 - len, y1: y, x2: R0, y2: y, stroke: col, "stroke-opacity": major ? 0.9 : 0.5, "stroke-width": 1 }, R);
+    if (major) { const t = el("text", { x: 10, y: y + 3, fill: col, "fill-opacity": outY && !on ? 0.55 : 1, "font-family": "Archivo Narrow", "font-size": 10, "font-weight": 600, transform: `rotate(-90 10 ${y + 3})` }, R); t.textContent = d; }
+  }
+}
+const corner = document.createElement("div");
+corner.className = "corner"; corner.textContent = `${Math.round(scale * 100)}%`;
+stage.appendChild(corner);
+document.body.dataset.ready = "1";
+</script>
+</body>
+</html>
