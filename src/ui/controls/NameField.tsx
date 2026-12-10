@@ -121,6 +121,9 @@ export function NameField({
 				cancelled.current = true;
 				inputRef.current?.blur();
 			}}
+			// On iOS a focus from the mount effect can come before the field can
+			// take it; web focuses only from the effect (its `onFocus` would be lost).
+			autoFocus={Platform.OS !== "web" && autoFocus}
 			selectTextOnFocus
 			maxLength={maxLength}
 			returnKeyType="done"

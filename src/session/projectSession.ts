@@ -43,6 +43,7 @@ type SessionProjects = Pick<
 	| "addImage"
 	| "openProjectName"
 	| "openProjectCreatedAt"
+	| "renameOpenProject"
 > &
 	Pick<
 		ReturnType<typeof createProjectLibrary>,
@@ -195,6 +196,10 @@ export function createProjectSession({
 		);
 	}
 
+	function rename(projectId: string, text: string): Promise<void> {
+		return projects.renameOpenProject(projectId, text);
+	}
+
 	return {
 		hasOpenSession,
 		hasSavedSession,
@@ -206,5 +211,6 @@ export function createProjectSession({
 		updateThumbnail,
 		addImage,
 		title,
+		rename,
 	};
 }

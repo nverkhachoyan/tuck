@@ -427,9 +427,24 @@ export function Editor({
 						wide={wide}
 						title={host.title}
 						saved={!saveProblem}
+						rename={host.rename}
 						onBack={leave}
+						onNewProject={
+							host.newProject &&
+							(() => {
+								leaveTool();
+								host.newProject?.();
+							})
+						}
+						onShortcuts={
+							offersShortcutsHelp
+								? () => dispatchMode({ type: "openShortcuts" })
+								: undefined
+						}
+						onSettings={host.openSettings}
 					>
 						<HeaderActions
+							wide={wide}
 							layers={
 								// A wide window's panel always shows them.
 								!wide && (!tool || layersBeside)

@@ -252,6 +252,18 @@ describe("projectSession", () => {
 		);
 	});
 
+	test("the title follows a rename of the open project, and a blank name gives the date back", async () => {
+		const { session } = createHarness();
+		const started = await session.startBlank(canvas);
+		assert.ok(started?.id);
+		const { id, document } = started;
+		const dated = session.title(id, document);
+		await session.rename(id, "  Trip  to Rome ");
+		assert.equal(session.title(id, document), "Trip to Rome");
+		await session.rename(id, "   ");
+		assert.equal(session.title(id, document), dated);
+	});
+
 	test("falls back to an unsaved session when storage cannot create a project", async (t) => {
 		t.mock.method(console, "warn", () => {});
 		const { session, editor, deletedTemps } = createHarness({

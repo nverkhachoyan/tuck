@@ -47,4 +47,5 @@ export const {
 	updateThumbnail,
 	addImage,
 	title,
+	rename,
 } = appSession;

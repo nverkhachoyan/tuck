@@ -17,12 +17,21 @@ type ImageSizeLimits = {
 	maxLongSide?: number;
 };
 
+/** How the host names the document: `normalize` gives the name `apply` would keep, or null for none. */
+export type EditorRename = {
+	apply: (text: string) => void;
+	normalize: (text: string) => string | null;
+	maxLength: number;
+};
+
 export type EditorHost = {
 	pickPhoto: (limits: ImageSizeLimits) => Promise<PickedImageResult>;
 	importPhoto: (uri: string, limits: ImageSizeLimits) => Promise<PickedImage>;
 	// Stores a new image (and optional canvas preview), returning the document URI.
 	addImage: (uri: string, opaque: boolean, preview?: string) => Promise<string>;
 	title: string;
+	// Renames the document; without it, a wide header shows the title read-only.
+	rename?: EditorRename;
 	// Non-null when edits aren't persisting.
 	saveProblem: string | null;
 	retrySave?: () => void;
@@ -31,6 +40,9 @@ export type EditorHost = {
 	// Both are called after any active text edit commits.
 	leave: () => void;
 	openExport: () => void;
+	// The wide header's menu offers each one the host gives.
+	newProject?: () => void;
+	openSettings?: () => void;
 	// Downscaled URI for canvas decoding while export uses the full file.
 	previewUri?: (uri: string) => string | null;
 };

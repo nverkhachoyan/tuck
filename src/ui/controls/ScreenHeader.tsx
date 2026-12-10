@@ -19,14 +19,12 @@ export function ScreenHeader({
 	title,
 	subtitle,
 	backLabel = "Back",
-	backColumn,
 	onBack,
 	action,
 }: {
 	title?: string;
 	subtitle?: string;
 	backLabel?: string;
-	backColumn?: number;
 	onBack?: () => void;
 	action?: ReactNode;
 }) {
@@ -45,7 +43,7 @@ export function ScreenHeader({
 	return (
 		<View style={styles.container}>
 			{onBack ? (
-				<BackButton label={backLabel} column={backColumn} onPress={onBack} />
+				<BackButton label={backLabel} onPress={onBack} />
 			) : (
 				(heading ?? <View />)
 			)}
@@ -59,11 +57,9 @@ export function ScreenHeader({
 
 function BackButton({
 	label,
-	column,
 	onPress,
 }: {
 	label: string;
-	column?: number;
 	onPress: () => void;
 }) {
 	const { anchor, tooltip } = useTooltip(label);
@@ -78,9 +74,6 @@ function BackButton({
 					const { pressed, hovered } = interaction(state);
 					return [
 						styles.back,
-						column !== undefined && {
-							marginLeft: (column - BACK_SIZE) / 2 - space.md,
-						},
 						webTransition,
 						hovered && styles.backHovered,
 						pressed && styles.backPressed,

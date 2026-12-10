@@ -1,21 +1,18 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ComponentProps, ReactNode, RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
 	type LayoutChangeEvent,
 	Platform,
-	Pressable,
 	ScrollView,
 	type ScrollViewInstance,
 	StyleSheet,
-	Text,
 	View,
 	type ViewInstance,
 } from "react-native";
 import type { ProjectSummary } from "@/projects/projectFile";
-import { interaction } from "@/ui/interaction";
+import { MenuList, MenuRow } from "@/ui/controls/Menu";
 import { Popover } from "@/ui/overlays/Popover";
-import { colors, radii, space, typography, webTransition } from "@/ui/theme";
+import { space } from "@/ui/theme";
 import { ProjectCard } from "./ProjectCard";
 import {
 	displayLabel,
@@ -176,7 +173,7 @@ export function ProjectList({
 						(menu.returnTo.current as unknown as HTMLElement | null)?.focus();
 					}}
 				>
-					<View style={styles.menuList}>
+					<MenuList>
 						{menu.project.status !== "unavailable" && (
 							<>
 								<MenuRow
@@ -214,46 +211,10 @@ export function ProjectList({
 								onDelete(id);
 							}}
 						/>
-					</View>
+					</MenuList>
 				</Popover>
 			)}
 		</>
-	);
-}
-
-function MenuRow({
-	icon,
-	label,
-	danger = false,
-	onPress,
-}: {
-	icon: ComponentProps<typeof Ionicons>["name"];
-	label: string;
-	danger?: boolean;
-	onPress: () => void;
-}) {
-	const ink = danger ? colors.danger : colors.textPrimary;
-	return (
-		<Pressable
-			accessibilityRole="button"
-			accessibilityLabel={label}
-			onPress={onPress}
-			style={(state) => {
-				const { pressed, hovered } = interaction(state);
-				return [
-					styles.menuRow,
-					webTransition,
-					hovered &&
-						(danger ? styles.menuRowDangerHovered : styles.menuRowHovered),
-					pressed && styles.menuRowPressed,
-				];
-			}}
-		>
-			<Ionicons name={icon} size={17} color={ink} />
-			<Text style={[styles.menuLabel, danger && styles.menuLabelDanger]}>
-				{label}
-			</Text>
-		</Pressable>
 	);
 }
 
@@ -274,34 +235,5 @@ const styles = StyleSheet.create({
 	footer: {
 		width: "100%",
 		paddingTop: space.sm,
-	},
-	menuList: {
-		minWidth: 152,
-		gap: 2,
-	},
-	menuRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: space.xs,
-		minHeight: 36,
-		paddingHorizontal: space.sm,
-		paddingVertical: 6,
-		borderRadius: radii.small,
-	},
-	menuRowHovered: {
-		backgroundColor: colors.hoverOverlay,
-	},
-	menuRowDangerHovered: {
-		backgroundColor: colors.dangerSoft,
-	},
-	menuRowPressed: {
-		backgroundColor: colors.pressedOverlay,
-	},
-	menuLabel: {
-		...typography.labelStrong,
-		color: colors.textPrimary,
-	},
-	menuLabelDanger: {
-		color: colors.danger,
 	},
 });

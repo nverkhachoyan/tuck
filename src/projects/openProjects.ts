@@ -23,6 +23,7 @@ import {
 	PHOTO_FILE,
 	PROJECT_VERSION,
 	type ProjectThumbnail,
+	projectName,
 } from "./projectFile.ts";
 
 type OpenProject = {
@@ -290,6 +291,27 @@ export function createOpenProjects(
 		});
 	}
 
+	/**
+	 * Names the open project from `text` (a blank one goes back to its
+	 * date), written now if it's saved, or else with its first save. Keeps
+	 * `updatedAt`, so the list's order holds.
+	 */
+	function renameOpenProject(id: string, text: string): Promise<void> {
+		const project = openProjects.get(id);
+		if (!project) return Promise.reject(new Error("This project isn't open."));
+		project.name = projectName(text);
+		return queueWrite(project, async () => {
+			if (project.savedJson === null) return;
+			const json = serializeOpenProject(
+				project,
+				project.updatedAt,
+				project.savedJson,
+				project.thumbnail,
+			);
+			await storage.writeProjectFile(id, json);
+		});
+	}
+
 	async function refreshThumbnail(
 		id: string,
 		document: EditorDocument,
@@ -395,6 +417,7 @@ export function createOpenProjects(
 		getAutosaveError: autosave.getAutosaveError,
 		openProjectName,
 		openProjectCreatedAt,
+		renameOpenProject,
 		previewUri,
 		hasUnsavedChanges,
 		queueAutosave: autosave.queueAutosave,
