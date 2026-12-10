@@ -189,10 +189,12 @@ Tuck treats every photo as a print laid on a pale light table, and the app as th
 
 The system is quick and decisive. People use Tuck one-handed, for jobs that take seconds, so the main action is always a solid black bar, the shape of a redaction. Targets are generous, every tool shows at once in two rows, and a press answers immediately. Expression lives in a few precise details: the swipe's slight tilt, the print's two shadows, and the Anton wordmark, which uses the same typeface as the meme captions people make with Tuck.
 
+On a computer or an iPad, from 1024pt wide, the same print lies on a measured mat. The chrome docks around it like a desk's: the tools in a strip on the left, the armed tool's options in a bar across the top, and Properties and Layers in a panel on the right, so nothing floats over the photo's sides. Rulers in document pixels run along the mat's top and left, the mat beyond the photo is faintly ruled, and the selection's extent shows on both rulers in highlighter. The phone keeps its dock, trays, and floating selection bar.
+
 Night is the same system on a graphite table, not a darkroom. The paper turns charcoal and the ink turns off-white, but the highlighter stays the same yellow with black ink on it, so the mark and every chosen state look identical in both palettes. The palette is picked once at launch from Settings or the system setting and kept until the next launch.
 
 **Key Characteristics:**
-- The photo is a print: it sits on a gray table with a contact shadow and a soft lift.
+- The photo is a print: it sits on a gray table with a contact shadow and a soft lift. On a wide window the table is measured, with rulers and a faint grid that stop at the photo's edge.
 - The UI is paper and ink: white bars, black labels, hairline edges.
 - The only color of the app's own is highlighter yellow, and it means "chosen".
 - Blue is reserved for anything drawn over the photo (selection, snap guides, detection picks), and red for destructive actions.
@@ -345,11 +347,13 @@ A 2px ink outline, 2px out from the control (`night-ink` at night), set in `src/
 - **Do** give every tappable control at least a 44pt target, with `hitSlop` where the visible shape is smaller. The exception is the controls sized for a mouse, which can be 36pt.
 - **Do** pad each bar and sheet's bottom content by the safe-area inset, and let its paper run to the screen's edge.
 - **Do** check every change in both palettes. The highlighter must look the same in each.
+- **Do** keep measurement on the mat: rulers and grid lines are hairlines in `grid` and `grid-minor`, drawn from the shown viewport so they never lag the photo.
 
 ### Don't:
 - **Don't** build a darkroom: no mostly black editor, and no gray controls that look disabled. Night is a graphite table, never pure black.
 - **Don't** mark a chosen option with an outline, an underline alone, or a filled chip. Chosen means highlighted. Only color swatches get a ring.
-- **Don't** add a second accent. No coral, no brand gradients, and no yellow outside a chosen state or the wordmark.
+- **Don't** add a second accent. No coral, no brand gradients, and no yellow outside a chosen state, the selection's band on the rulers, or the wordmark.
+- **Don't** rule the photo. The grid and guides belong to the mat; the print and its checkerboard carry no lines.
 - **Don't** put frosted or translucent glass over the photo. Panels are opaque paper.
 - **Don't** give bars, rows, or buttons a shadow. Only prints and floating panels lift.
 - **Don't** set controls in Anton or a caption font. The poster face belongs to the wordmark and home's headings.
