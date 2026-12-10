@@ -215,6 +215,8 @@ function buildParagraph(
 	);
 	// An empty layer still needs a line's height to stay selectable.
 	const paragraph = builder.addText(text || " ").build();
-	for (const used of [builder, ...paints]) used.dispose();
+	// Skia 3.9's native ParagraphBuilder has no `dispose`; only web's does.
+	builder.dispose?.();
+	for (const paint of paints) paint.dispose();
 	return freeWhenCollected(paragraph);
 }
