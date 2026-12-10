@@ -532,6 +532,7 @@ export function Editor({
 								leftInset={layout.canvasInset.left}
 								rightInset={layout.canvasInset.right}
 								selectionBar={wide ? undefined : selectionActions}
+								zoomPill={wide}
 							/>
 							{openTool?.definition.views.Stage && (
 								<ToolStage tool={openTool} inset={layout.canvasInset} />

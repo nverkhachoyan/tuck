@@ -106,6 +106,21 @@ describe("shortcutFor", () => {
 		assert.equal(shortcutFor(press("0")), null);
 	});
 
+	test("zooms to 100% with Shift and 0, matched by the key's code", () => {
+		assert.deepEqual(
+			shortcutFor(press(")", { shiftKey: true, code: "Digit0" })),
+			{ type: "zoom", to: "actual" },
+		);
+		assert.deepEqual(
+			shortcutFor(press("0", { ctrlKey: true, code: "Digit0" })),
+			{
+				type: "zoom",
+				to: "fit",
+			},
+		);
+		assert.equal(shortcutFor(press(")", { shiftKey: true })), null);
+	});
+
 	test("picks up a tool, or shows the layers, with a plain letter", () => {
 		assert.deepEqual(shortcutFor(press("v")), { type: "tool", tool: "select" });
 		assert.deepEqual(shortcutFor(press("t")), { type: "tool", tool: "text" });

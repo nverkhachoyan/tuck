@@ -3,6 +3,7 @@ import { useWindowDimensions, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { compactControls } from "@/ui/density";
 import { useKeyboardOverlap } from "@/ui/useKeyboardOverlap";
+import { ZOOM_PILL_CLEARANCE } from "../canvas/viewport/ZoomPill";
 import { INSPECTOR_WIDTH, PANEL_GAP, useDockInset } from "./Dock";
 import { editorFrame } from "./editorFrame";
 import { LAYERS_SIDEBAR_INSET } from "./layersPanel/LayersPanel";
@@ -64,11 +65,11 @@ export function useEditorLayout({
 		coveredRight: wide ? 0 : sidebarRight,
 		// Where the canvas sits in the window, for notices drawn over the
 		// whole editor: between the palette and the panel on a wide window,
-		// above the dock and its open tray.
+		// above the dock and its open tray, or the wide canvas's zoom pill.
 		windowInset: {
 			left: wide ? RAIL_WIDTH : 0,
 			right: wide ? INSPECTOR_WIDTH : sidebarRight,
-			bottom: coveredBottom,
+			bottom: coveredBottom + (wide ? ZOOM_PILL_CLEARANCE : 0),
 		},
 	};
 }

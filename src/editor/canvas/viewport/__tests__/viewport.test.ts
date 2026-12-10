@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+	actualSizeViewport,
 	blendViewports,
 	clampViewport,
 	fitDocumentToView,
@@ -182,6 +183,32 @@ describe("zoomViewportAbout", () => {
 			y: 500,
 		});
 		assert.equal(zoomed.scale, 40);
+	});
+});
+
+describe("actualSizeViewport", () => {
+	test("shows a document larger than the view at one pixel per point", () => {
+		const actual = actualSizeViewport(frame, fitToFrame(frame));
+		assert.equal(actual.scale, 1);
+		const middle = viewPointToDocument(actual, { x: 216, y: 500 });
+		assertClose(middle.x, 2000);
+		assertClose(middle.y, 1500);
+	});
+
+	test("stays at the fit for a document smaller than the view", () => {
+		const small = { ...frame, documentSize: { width: 300, height: 200 } };
+		assert.deepEqual(
+			actualSizeViewport(small, fitToFrame(small)),
+			fitToFrame(small),
+		);
+	});
+
+	test("comes back to one pixel per point from further in", () => {
+		const zoomed = zoomViewportAbout(frame, fitToFrame(frame), 40, {
+			x: 216,
+			y: 500,
+		});
+		assert.equal(actualSizeViewport(frame, zoomed).scale, 1);
 	});
 });
 

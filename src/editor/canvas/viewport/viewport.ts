@@ -103,6 +103,8 @@ export type ViewFrame = {
 	covered?: number;
 };
 
+export type ZoomTarget = "in" | "out" | "fit" | "actual";
+
 // Stored relative to the fit so area changes (tray, keyboard) refit around `center`.
 export type ViewZoom = {
 	zoom: number;
@@ -218,6 +220,20 @@ export function zoomViewportAbout(
 			middle.y,
 		),
 	};
+}
+
+// One document pixel per point about the area's middle, or as near as zoom limits allow.
+export function actualSizeViewport(
+	frame: ViewFrame,
+	viewport: DocumentViewport,
+): DocumentViewport {
+	if (viewport.scale <= 0) return fitToFrame(frame);
+	return zoomViewportAbout(
+		frame,
+		viewport,
+		1 / viewport.scale,
+		areaMiddle(frame.area),
+	);
 }
 
 // Moves by `dx`/`dy` screen pixels without jumping if a prior zoom left the

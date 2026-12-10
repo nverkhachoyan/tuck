@@ -79,7 +79,9 @@ import {
 	PHOTO_INSET,
 	type ViewFrame,
 	viewPointToDocument,
+	type ZoomTarget,
 } from "./viewport/viewport";
+import { ZoomPill } from "./viewport/ZoomPill";
 
 const SELECT: CanvasInput = { type: "select" };
 const NO_LAYERS: readonly Layer[] = [];
@@ -126,12 +128,14 @@ type EditorCanvasProps = {
 	leftInset?: number;
 	rightInset?: number;
 	selectionBar?: ReactNode;
+	// The wide window's zoom pill, at every zoom, in place of the phone's Fit.
+	zoomPill?: boolean;
 };
 
 export type EditorCanvasHandle = {
 	// Distance is in screen pixels.
 	nudgeSelection: (dx: number, dy: number) => void;
-	zoom: (to: "in" | "out" | "fit") => void;
+	zoom: (to: ZoomTarget) => void;
 	zoomToArea: (rect: Rect) => void;
 	// Visible portion of the document in document space, or undefined before layout.
 	visibleArea: () => Rect | undefined;
@@ -164,6 +168,7 @@ export function EditorCanvas({
 	leftInset = 0,
 	rightInset = 0,
 	selectionBar,
+	zoomPill = false,
 }: EditorCanvasProps) {
 	const [size, setSize] = useState({ width: 0, height: 0 });
 	const [imageFailed, setImageFailed] = useState(false);
@@ -589,15 +594,26 @@ export function EditorCanvas({
 						{selectionBar}
 					</SelectionBarFrame>
 				)}
-			{zoom && (
+			{zoomPill ? (
 				<View
 					style={[
 						styles.fit,
-						{ left: leftInset + space.sm, bottom: bottomInset + space.sm },
+						{ right: rightInset + space.sm, bottom: bottomInset + space.sm },
 					]}
 				>
-					<FitButton onPress={() => zoomView("fit")} />
+					<ZoomPill scale={scale} zoomed={zoom !== null} onZoom={zoomView} />
 				</View>
+			) : (
+				zoom && (
+					<View
+						style={[
+							styles.fit,
+							{ left: leftInset + space.sm, bottom: bottomInset + space.sm },
+						]}
+					>
+						<FitButton onPress={() => zoomView("fit")} />
+					</View>
+				)
 			)}
 		</View>
 	);

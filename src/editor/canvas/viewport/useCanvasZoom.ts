@@ -12,12 +12,14 @@ import { createDoubleTap } from "./doubleTap";
 import { useShownViewport } from "./shownViewport";
 import { useWheelZoom } from "./useWheelZoom";
 import {
+	actualSizeViewport,
 	areaMiddle,
 	type DocumentViewport,
 	type ViewFrame,
 	type ViewZoom,
 	viewportForZoom,
 	visibleDocumentArea,
+	type ZoomTarget,
 	zoomForArea,
 	zoomForViewport,
 	zoomViewportAbout,
@@ -87,12 +89,22 @@ export function useCanvasZoom(
 		[emptyTaps, zoom, zoomTo],
 	);
 	const zoomView = useCallback(
-		(to: "in" | "out" | "fit") => {
+		(to: ZoomTarget) => {
+			if (to === "actual") {
+				flushWheel();
+				setZoom(
+					zoomForViewport(
+						frame,
+						actualSizeViewport(frame, latestViewport.current),
+					),
+				);
+				return;
+			}
 			const factor =
 				to === "fit" ? null : to === "in" ? ZOOM_STEP : 1 / ZOOM_STEP;
 			zoomTo(factor, areaMiddle(frame.area));
 		},
-		[zoomTo, frame],
+		[zoomTo, flushWheel, setZoom, frame],
 	);
 	const zoomToArea = useCallback(
 		(rect: Rect) => {

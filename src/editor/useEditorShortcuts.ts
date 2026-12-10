@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
 import { Platform } from "react-native";
+import type { ZoomTarget } from "./canvas/viewport/viewport";
 import { assertNever } from "./document/assertNever";
 import {
 	type EditorModeAction,
@@ -62,7 +63,7 @@ export function useEditorShortcuts({
 	undo: () => void;
 	redo: () => void;
 	openExport: () => void;
-	zoom: (to: "in" | "out" | "fit") => void;
+	zoom: (to: ZoomTarget) => void;
 	done: () => void;
 	putDown: () => void;
 	startTool: ToolStarters;
