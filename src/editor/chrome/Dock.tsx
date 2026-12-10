@@ -131,7 +131,8 @@ export function DockFooter({
 		actions.doneLabel !== "Done";
 	return (
 		<View style={styles.footer}>
-			<View style={styles.footerEnd}>
+			{/* Equal ends center the title; without one, the phrase needs the room. */}
+			<View style={doneIsPhrase ? styles.footerStart : styles.footerEnd}>
 				{cancel}
 				{remove}
 				{actions.onReset && (
@@ -192,6 +193,11 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		paddingHorizontal: 8,
+	},
+	footerStart: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xxs,
 	},
 	footerEnd: {
 		flex: 1,
