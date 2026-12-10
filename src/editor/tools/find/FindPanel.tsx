@@ -103,7 +103,8 @@ export function FindTray({ controller }: { controller: FindController }) {
 	);
 }
 
-export function FindCard({ controller }: { controller: FindController }) {
+/** Find's scopes over its results, in the wide editor's right panel. */
+export function FindPanelView({ controller }: { controller: FindController }) {
 	const { state, find } = controller;
 	const scanned = state.status === "idle" ? null : state.scope;
 	return (
@@ -383,10 +384,10 @@ function ReviewRow({ review }: { review: FindReview }) {
 				onPress={() => step(1)}
 			/>
 			{current && (
-				<>
+				<View style={styles.reviewCurrent}>
 					<IncludeSwitch included={current.included} onPress={toggle} />
 					<IconButton icon="close" label="Stop reviewing" onPress={stop} />
-				</>
+				</View>
 			)}
 		</View>
 	);
@@ -521,12 +522,20 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: 8,
 	},
+	// Include and Stop go under the steps where there's no room beside them.
 	review: {
 		flexDirection: "row",
+		flexWrap: "wrap",
+		maxWidth: "100%",
 		alignItems: "center",
 		gap: space.sm,
 		paddingHorizontal: space.xs,
 		borderRadius: radii.medium,
+	},
+	reviewCurrent: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.sm,
 	},
 	reviewPlace: {
 		...typography.bodyStrong,

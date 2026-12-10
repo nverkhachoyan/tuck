@@ -41,10 +41,13 @@ export type AdjustController = {
 	choose: (key: AdjustmentKey) => void;
 	// The chosen adjustment, in the dial's percent.
 	dialValue: DerivedValue<number>;
-	// Worklets bracketing a change to the chosen adjustment, which `changing`
-	// is true between.
+	// Every adjustment as drawn, with a change under way.
+	values: SharedValue<Adjustments>;
+	// Worklets bracketing a change, which `changing` is true between: to the
+	// chosen adjustment, or to the one named.
 	begin: () => void;
 	change: (percent: number) => void;
+	set: (key: AdjustmentKey, percent: number) => void;
 	end: () => void;
 	changing: SharedValue<boolean>;
 	// A sideways drag over the photo turns the dial, as the dial does, and
@@ -98,12 +101,19 @@ export function useAdjustTool({
 		"worklet";
 		held.value = true;
 	}, [held]);
+	const set = useCallback(
+		(key: AdjustmentKey, percent: number) => {
+			"worklet";
+			values.value = { ...values.value, [key]: percent / ADJUST_DIAL_MAX };
+		},
+		[values],
+	);
 	const change = useCallback(
 		(percent: number) => {
 			"worklet";
-			values.value = { ...values.value, [chosen]: percent / ADJUST_DIAL_MAX };
+			set(chosen, percent);
 		},
-		[values, chosen],
+		[set, chosen],
 	);
 	const end = useCallback(() => {
 		"worklet";
@@ -133,8 +143,10 @@ export function useAdjustTool({
 		chosen,
 		choose,
 		dialValue,
+		values,
 		begin,
 		change,
+		set,
 		end,
 		changing: held,
 		canvasInput,

@@ -8,18 +8,13 @@ import {
 } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import { IconButton } from "../controls/IconButton";
+import { STEP_ACTIONS, stepOf, type WebKeyDownEvent } from "../controls/Slider";
 import { radii } from "../theme";
-import {
-	ColorSliderBar,
-	colorThumbStyles,
-	STEP_ACTIONS,
-	stepOf,
-	type WebKeyDownEvent,
-} from "./ColorSliderBar";
+import { useNormalizedDrag } from "../useNormalizedDrag";
+import { ColorSliderBar, colorThumbStyles } from "./ColorSliderBar";
 import { gradientBackground, HUE_GRADIENT } from "./gradient";
 import { HexField } from "./HexField";
 import { type Hsv, hexToHsv, hsvToHex } from "./hsv";
-import { useNormalizedDrag } from "./useNormalizedDrag";
 
 const MIN_WIDTH = 290;
 const FIELD_HEIGHT = 120;

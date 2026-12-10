@@ -10,7 +10,7 @@ import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TextButton } from "@/ui/controls/TextButton";
 import { compactControls } from "@/ui/density";
-import { colors, radii, space, typography } from "@/ui/theme";
+import { colors, space, typography } from "@/ui/theme";
 import { type ModeActionProps, modeActionButtons } from "../shell/modeActions";
 
 // Fixed height shared by every dock panel so the fitted canvas never shifts
@@ -23,14 +23,9 @@ const DOCK_MAX_WIDTH = 520;
 const DOCK_MARGIN = 10;
 const KEYBOARD_GAP = 8;
 export const INSPECTOR_WIDTH = 288;
-// The least height of a wide window's bottom tool card, sized for the tallest
-// one's contents (Find's results, or Adjust's choices and dial).
-export const CARD_HEIGHT = 172;
-// A tool card's width beside a tall photo (`cardBeside`): room for Adjust's
-// four chips in a row.
-export const SIDE_CARD_WIDTH = 360;
+// In line with the layers' rows.
+const INSPECTOR_PADDING = 20;
 export const PANEL_GAP = compactControls ? space.xs : space.sm;
-export const PANEL_RADIUS = compactControls ? radii.medium : radii.large;
 const PANEL_IN = FadeIn.duration(220).easing(Easing.bezier(0.2, 0, 0, 1));
 const PANEL_OUT = FadeOut.duration(120);
 
@@ -125,6 +120,24 @@ export function Inspector({
 	);
 }
 
+/** A titled part of the wide editor's right panel, with a seam under it. */
+export function PanelSection({
+	title,
+	children,
+}: {
+	title: string;
+	children: ReactNode;
+}) {
+	return (
+		<View style={styles.section}>
+			<Text style={styles.sectionTitle} accessibilityRole="header">
+				{title}
+			</Text>
+			{children}
+		</View>
+	);
+}
+
 // A filled Done ("Redact 5 chosen") takes the title's room, since the
 // highlighted tool already says where you are.
 export function DockFooter({
@@ -184,6 +197,18 @@ const styles = StyleSheet.create({
 		borderLeftWidth: StyleSheet.hairlineWidth,
 		borderLeftColor: colors.border,
 	},
+	section: {
+		paddingTop: space.md,
+		paddingBottom: space.md,
+		gap: space.sm,
+		borderBottomWidth: StyleSheet.hairlineWidth,
+		borderBottomColor: colors.border,
+	},
+	sectionTitle: {
+		...typography.bodyStrong,
+		color: colors.textPrimary,
+		paddingHorizontal: INSPECTOR_PADDING,
+	},
 	inspectorMiddle: {
 		flex: 1,
 		minHeight: 0,
@@ -191,8 +216,7 @@ const styles = StyleSheet.create({
 	inspectorFooter: {
 		minHeight: compactControls ? 32 : 40,
 		justifyContent: "center",
-		// In line with the layers' rows.
-		paddingHorizontal: 20,
+		paddingHorizontal: INSPECTOR_PADDING,
 		borderTopWidth: StyleSheet.hairlineWidth,
 		borderTopColor: colors.border,
 	},

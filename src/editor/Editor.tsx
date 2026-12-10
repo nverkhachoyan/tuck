@@ -28,7 +28,7 @@ import {
 	ContextBarContent,
 	DockContent,
 	type PanelContext,
-	ToolCard,
+	ToolPanel,
 	ToolStage,
 	ToolTrays,
 } from "./chrome/PanelViews";
@@ -217,8 +217,6 @@ export function Editor({
 	const layout = useEditorLayout({
 		typing,
 		layersOpen,
-		cardOpen: openTool?.definition.views.Card !== undefined,
-		documentSize,
 	});
 	const { wide, layersBeside, dockInset } = layout;
 	const toolOptionsOpen = openTray(mode) !== null;
@@ -493,15 +491,7 @@ export function Editor({
 								groups={toolGroups}
 							/>
 						)}
-						<CanvasStage
-							ref={layout.stageRef}
-							toBottom
-							frameless={wide}
-							onLayout={(event) => {
-								const { width, height } = event.nativeEvent.layout;
-								layout.setStage({ width, height });
-							}}
-						>
+						<CanvasStage ref={layout.stageRef} toBottom frameless={wide}>
 							<EditorCanvas
 								ref={canvasRef}
 								document={document}
@@ -547,13 +537,6 @@ export function Editor({
 									context={panels}
 									modeState={modeState}
 									panel={panel}
-								/>
-							)}
-							{wide && openTool?.definition.views.Card && (
-								<ToolCard
-									tool={openTool}
-									inset={layout.canvasInset}
-									left={layout.cardLeft}
 								/>
 							)}
 							{eyedropper && (
@@ -602,6 +585,7 @@ export function Editor({
 						</CanvasStage>
 						{wide && (
 							<EditorInspector
+								top={openTool && <ToolPanel tool={openTool} />}
 								layerList={layerList}
 								documentSize={documentSize}
 								layersInert={draftOpen}
