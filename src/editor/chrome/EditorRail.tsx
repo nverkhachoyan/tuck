@@ -55,7 +55,6 @@ export function EditorRail({
 }
 
 const styles = StyleSheet.create({
-	// It scrolls its tools only when the window is shorter than they are.
 	rail: {
 		width: RAIL_WIDTH,
 		backgroundColor: colors.background,

@@ -26,7 +26,7 @@ const LABEL_BASELINE = 10;
 const LABEL_INSET = 3;
 const CORNER_SCALE = 0.9;
 const TICK_LENGTH = { label: 10, half: 6, tick: 3 };
-// Labels past the document's edges, as the mock dims them.
+// Labels past the document's edges.
 const OUTSIDE_ALPHA = 0.55;
 
 type Span = { from: number; to: number };
