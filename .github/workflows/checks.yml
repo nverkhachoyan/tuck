@@ -2,11 +2,6 @@ name: Checks
 
 on:
   workflow_call:
-    inputs:
-      ref:
-        description: The ref to check out; the triggering commit when empty.
-        type: string
-        default: ""
 
 permissions:
   contents: read
@@ -17,8 +12,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref }}
       # Takes pnpm's version from package.json's `packageManager`.
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7

@@ -80,16 +80,19 @@ jobs:
             echo "is_prerelease=$IS_PRERELEASE"
           } >> "$GITHUB_OUTPUT"
 
+  # An earlier release deployed again already passed these when it was tagged.
   check:
     needs: verify
+    if: github.event_name == 'push'
     uses: ./.github/workflows/checks.yml
-    with:
-      ref: ${{ needs.verify.outputs.ref }}
 
   # A prerelease is for store testing; tuck.tools stays on the last release.
   deploy:
     needs: [verify, check]
-    if: needs.verify.outputs.is_prerelease == 'false'
+    if: >-
+      !cancelled() && needs.verify.result == 'success' &&
+      needs.verify.outputs.is_prerelease == 'false' &&
+      (needs.check.result == 'success' || needs.check.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -106,10 +109,11 @@ jobs:
         with:
           ref: ${{ needs.verify.outputs.ref }}
       - uses: pnpm/action-setup@v6
+      # No dependency cache: another run could have written it, and this job
+      # holds the production token.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: npm install --global vercel@latest
       - run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
