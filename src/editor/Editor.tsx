@@ -9,6 +9,7 @@ import { EditorCanvas, type EditorCanvasHandle } from "./canvas/EditorCanvas";
 import type { SceneDraft } from "./canvas/EditorScene";
 import { restyles } from "./canvas/input/canvasTool";
 import { useLiveTransform } from "./canvas/selection/liveTransform";
+import { parseRulers, RULERS_KEY } from "./canvas/viewport/rulerSettings";
 import { Dock, DockFooter } from "./chrome/Dock";
 import { EditorHeader } from "./chrome/EditorHeader";
 import { EditorInspector } from "./chrome/EditorInspector";
@@ -228,6 +229,8 @@ export function Editor({
 		"customColor",
 		parseCustomColor,
 	);
+	const [rulersShown, setRulersShown] = usePreference(RULERS_KEY, parseRulers);
+	const toggleRulers = () => setRulersShown((shown) => !shown);
 
 	const canvasInput = useCanvasInput({
 		document,
@@ -311,6 +314,7 @@ export function Editor({
 		redo,
 		openExport: host.openExport,
 		zoom: (to) => canvasRef.current?.zoom(to),
+		toggleRulers,
 		done,
 		putDown: putDownTool,
 		startTool,
@@ -443,6 +447,7 @@ export function Editor({
 								: undefined
 						}
 						onSettings={host.openSettings}
+						rulers={{ shown: rulersShown, toggle: toggleRulers }}
 					>
 						<HeaderActions
 							wide={wide}
@@ -533,6 +538,7 @@ export function Editor({
 								rightInset={layout.canvasInset.right}
 								selectionBar={wide ? undefined : selectionActions}
 								zoomPill={wide}
+								rulers={wide && rulersShown}
 							/>
 							{openTool?.definition.views.Stage && (
 								<ToolStage tool={openTool} inset={layout.canvasInset} />

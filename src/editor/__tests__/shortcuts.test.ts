@@ -121,6 +121,19 @@ describe("shortcutFor", () => {
 		assert.equal(shortcutFor(press(")", { shiftKey: true })), null);
 	});
 
+	test("shows or hides the rulers with Shift and R", () => {
+		assert.deepEqual(shortcutFor(press("R", { shiftKey: true })), {
+			type: "rulers",
+		});
+		assert.notDeepEqual(shortcutFor(press("r")), { type: "rulers" });
+		assert.notDeepEqual(
+			shortcutFor(press("R", { metaKey: true, shiftKey: true })),
+			{
+				type: "rulers",
+			},
+		);
+	});
+
 	test("picks up a tool, or shows the layers, with a plain letter", () => {
 		assert.deepEqual(shortcutFor(press("v")), { type: "tool", tool: "select" });
 		assert.deepEqual(shortcutFor(press("t")), { type: "tool", tool: "text" });

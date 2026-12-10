@@ -212,9 +212,15 @@ export function shortcutCommand(
 	}
 	if (shortcut.type === "help") return { type: "openShortcuts" };
 	if (shortcut.type === "undo" || shortcut.type === "redo") return shortcut;
-	// The view zooms whatever's in use, and Export takes it as it is, as the
-	// header's button does.
-	if (shortcut.type === "zoom" || shortcut.type === "export") return shortcut;
+	// The view zooms and shows its rulers whatever's in use, and Export takes it
+	// as it is, as the header's button does.
+	if (
+		shortcut.type === "zoom" ||
+		shortcut.type === "rulers" ||
+		shortcut.type === "export"
+	) {
+		return shortcut;
+	}
 	// Escape stops picking, or puts the tool down, keeping its work as Back does.
 	// The selection holds still while a tool is in use, but for what it draws.
 	if (state.eyedropper) {

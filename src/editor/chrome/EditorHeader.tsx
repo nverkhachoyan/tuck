@@ -14,7 +14,7 @@ import { NameField } from "@/ui/controls/NameField";
 import { ScreenHeader } from "@/ui/controls/ScreenHeader";
 import { interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
-import { useTooltip } from "@/ui/overlays/Tooltip";
+import { formatShortcut, useTooltip } from "@/ui/overlays/Tooltip";
 import {
 	colors,
 	fonts,
@@ -44,6 +44,7 @@ export function EditorHeader({
 	onNewProject,
 	onShortcuts,
 	onSettings,
+	rulers,
 	children,
 }: {
 	wide: boolean;
@@ -54,6 +55,7 @@ export function EditorHeader({
 	onNewProject?: () => void;
 	onShortcuts?: () => void;
 	onSettings?: () => void;
+	rulers?: { shown: boolean; toggle: () => void };
 	children: ReactNode;
 }) {
 	if (!wide) {
@@ -72,6 +74,7 @@ export function EditorHeader({
 				onNewProject={onNewProject}
 				onShortcuts={onShortcuts}
 				onSettings={onSettings}
+				rulers={rulers}
 			/>
 			<View style={styles.document}>
 				<DocumentName title={title} rename={rename} />
@@ -90,11 +93,13 @@ function MarkMenu({
 	onNewProject,
 	onShortcuts,
 	onSettings,
+	rulers,
 }: {
 	onBack: () => void;
 	onNewProject?: () => void;
 	onShortcuts?: () => void;
 	onSettings?: () => void;
+	rulers?: { shown: boolean; toggle: () => void };
 }) {
 	const anchorRef = useRef<ViewInstance>(null);
 	const [open, setOpen] = useState(false);
@@ -143,6 +148,14 @@ function MarkMenu({
 							icon="add"
 							label="New project"
 							onPress={choose(onNewProject)}
+						/>
+					)}
+					{rulers && (
+						<MenuRow
+							icon="resize-outline"
+							label={rulers.shown ? "Hide rulers" : "Show rulers"}
+							shortcut={formatShortcut("shift+R")}
+							onPress={choose(rulers.toggle)}
 						/>
 					)}
 					{onShortcuts && (

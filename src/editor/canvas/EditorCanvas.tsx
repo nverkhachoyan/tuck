@@ -54,6 +54,7 @@ import { useKeepTextFocus } from "./input/useKeepTextFocus";
 import { useModifierKeys } from "./input/useModifierKeys";
 import { useRegionTap } from "./input/useRegionTap";
 import { useToolStroke } from "./input/useToolStroke";
+import { MatGrid } from "./MatGrid";
 import type { CanvasRegion } from "./RegionOutline";
 import { strokeKindOf } from "./SceneLayer";
 import { handleUnder } from "./selection/handleMetrics";
@@ -72,6 +73,8 @@ import { CaughtOutlines, MarqueeBox } from "./selection/SelectionOverlay";
 import { useLayerTransformGesture } from "./selection/useLayerTransformGesture";
 import { useMarqueeGesture } from "./selection/useMarqueeGesture";
 import { useSelectionFrame } from "./selection/useSelectionFrame";
+import { Rulers } from "./viewport/Rulers";
+import { RULER_DEPTH } from "./viewport/rulerTicks";
 import { useCanvasZoom } from "./viewport/useCanvasZoom";
 import { useSpacePan } from "./viewport/useSpacePan";
 import { useViewGesture } from "./viewport/useViewGesture";
@@ -130,6 +133,8 @@ type EditorCanvasProps = {
 	selectionBar?: ReactNode;
 	// The wide window's zoom pill, at every zoom, in place of the phone's Fit.
 	zoomPill?: boolean;
+	// Rulers along the top and left, and the grid on the mat.
+	rulers?: boolean;
 };
 
 export type EditorCanvasHandle = {
@@ -169,6 +174,7 @@ export function EditorCanvas({
 	rightInset = 0,
 	selectionBar,
 	zoomPill = false,
+	rulers = false,
 }: EditorCanvasProps) {
 	const [size, setSize] = useState({ width: 0, height: 0 });
 	const [imageFailed, setImageFailed] = useState(false);
@@ -186,6 +192,7 @@ export function EditorCanvas({
 		setSize({ width, height });
 	};
 
+	const rulerDepth = rulers ? RULER_DEPTH : 0;
 	// Stable between renders: the gesture captures these, and rebuilds when
 	// they change.
 	const documentSize = useMemo(
@@ -196,15 +203,23 @@ export function EditorCanvas({
 		() => ({
 			documentSize,
 			area: {
-				x: leftInset,
-				y: 0,
-				width: size.width - leftInset - rightInset,
-				height: size.height - bottomInset + trayInset,
+				x: leftInset + rulerDepth,
+				y: rulerDepth,
+				width: size.width - leftInset - rightInset - rulerDepth,
+				height: size.height - bottomInset + trayInset - rulerDepth,
 			},
 			inset: PHOTO_INSET,
 			covered: trayInset,
 		}),
-		[documentSize, size, bottomInset, trayInset, leftInset, rightInset],
+		[
+			documentSize,
+			size,
+			bottomInset,
+			trayInset,
+			leftInset,
+			rightInset,
+			rulerDepth,
+		],
 	);
 	const {
 		zoom,
@@ -511,6 +526,9 @@ export function EditorCanvas({
 					{/* sRGB, like export's offscreen surface: filters and adjustments
 				    work in the canvas's color space, so a P3 one would look stronger. */}
 					<Canvas style={styles.canvas} colorSpace="srgb">
+						{rulers && scale > 0 && (
+							<MatGrid shown={shown} view={size} documentSize={documentSize} />
+						)}
 						{scale > 0 && (
 							<Group transform={shownTransform}>
 								<EditorScene
@@ -555,6 +573,16 @@ export function EditorCanvas({
 								selectionColor: colors.selection,
 							})}
 						{showsBox && <MarqueeBox box={marqueeBox} />}
+						{rulers && scale > 0 && (
+							<Rulers
+								shown={shown}
+								view={size}
+								documentSize={documentSize}
+								live={live}
+								selected={selectedLayers.length > 0}
+								zoomed={zoom !== null}
+							/>
+						)}
 					</Canvas>
 					{/* At the bottom, clear of new text at the center and the editor's
 					    save banner at the top. Touches pass through to the canvas. */}

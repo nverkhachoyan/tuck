@@ -35,6 +35,7 @@ export function useEditorShortcuts({
 	redo,
 	openExport,
 	zoom,
+	toggleRulers,
 	done,
 	putDown,
 	startTool,
@@ -64,6 +65,7 @@ export function useEditorShortcuts({
 	redo: () => void;
 	openExport: () => void;
 	zoom: (to: ZoomTarget) => void;
+	toggleRulers: () => void;
 	done: () => void;
 	putDown: () => void;
 	startTool: ToolStarters;
@@ -112,6 +114,9 @@ export function useEditorShortcuts({
 				break;
 			case "zoom":
 				zoom(command.to);
+				break;
+			case "rulers":
+				toggleRulers();
 				break;
 			case "putDownTool":
 				putDown();

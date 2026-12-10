@@ -54,6 +54,7 @@ export type Shortcut =
 	| { type: "brushSize"; step: 1 | -1 }
 	| { type: "tool"; tool: string }
 	| { type: "layers" }
+	| { type: "rulers" }
 	| { type: "export" }
 	| { type: "help" };
 
@@ -106,6 +107,9 @@ export function shortcutFor(
 	// By `code`, since Shift turns 0 into ) on most layouts.
 	if (press.shiftKey && press.code === "Digit0") {
 		return { type: "zoom", to: "actual" };
+	}
+	if (press.shiftKey && press.key.toLowerCase() === "r") {
+		return { type: "rulers" };
 	}
 	// Shift is left alone, so a capital typed by mistake does nothing.
 	if (press.shiftKey) return null;
@@ -250,6 +254,7 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "mod+-", action: "Zoom out" },
 			{ keys: "mod+0", action: "Zoom to fit" },
 			{ keys: "shift+0", action: "Zoom to 100%" },
+			{ keys: "shift+R", action: "Show or hide rulers" },
 		],
 	},
 ];
