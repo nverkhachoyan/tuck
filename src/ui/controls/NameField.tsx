@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
 		borderRadius: radii.small,
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.borderStrong,
-		backgroundColor: colors.surface,
+		backgroundColor: colors.field,
 	},
 	nameFieldFocused: {
 		borderWidth: 2,

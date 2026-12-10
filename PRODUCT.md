@@ -10,7 +10,7 @@ iOS, Android, and web count equally. Tuck has one identity across all three, and
 
 ## Users
 
-Anyone with a phone who needs to finish a photo or screenshot quickly, in the moment before sending it: a caption, a meme, a sticker, or hiding a name, an address, a face, or a license plate. No narrower core audience. Memes, captions, and redaction count equally. People reach for it mid-conversation, so they won't learn it, set it up, or read about it first.
+Anyone with a phone who needs to finish a photo or screenshot quickly, in the moment before sending it: a caption, a meme, a sticker, or hiding a name, an address, a face, or a license plate. No narrower core audience. Memes, captions, and redaction count equally. People reach for it mid-conversation: they're at home with apps and keyboard shortcuts, but won't set anything up or read about it first, and the common edit should take seconds.
 
 ## Product Purpose
 

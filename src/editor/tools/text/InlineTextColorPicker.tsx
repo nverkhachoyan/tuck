@@ -10,7 +10,7 @@ import {
 import { hsvToHex, hsvToTone, toneToHsv } from "@/ui/color/hsv";
 import { IconButton } from "@/ui/controls/IconButton";
 import { interaction } from "@/ui/interaction";
-import { colors, radii, typography, webTransition } from "@/ui/theme";
+import { colors, numerals, radii, typography, webTransition } from "@/ui/theme";
 import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
 import { useColorTarget } from "../editorContext";
 import { COLOR_NAMES, type TextColorKey } from "./textSettings";
@@ -180,8 +180,8 @@ const styles = StyleSheet.create({
 	},
 	inlineHexText: {
 		...typography.caption,
+		...numerals,
 		color: colors.textPrimary,
-		fontVariant: ["tabular-nums"],
 	},
 	inlineSliders: {
 		gap: 6,

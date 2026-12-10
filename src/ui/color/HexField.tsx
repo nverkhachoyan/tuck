@@ -36,14 +36,13 @@ export function HexField({
 
 const styles = StyleSheet.create({
 	hex: {
-		...typography.label,
+		...typography.numeral,
 		width: 84,
 		height: 30,
 		paddingHorizontal: 8,
 		borderRadius: radii.small,
 		backgroundColor: colors.surfaceHover,
 		color: colors.textPrimary,
-		fontVariant: ["tabular-nums"],
 		textAlign: "center",
 	},
 });

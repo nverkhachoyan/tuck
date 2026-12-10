@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { ColorSliderBar } from "@/ui/color/ColorSliderBar";
 import { RingChoice } from "@/ui/controls/RingChoice";
-import { colors, space, typography } from "@/ui/theme";
+import { colors, numerals, space, typography } from "@/ui/theme";
 import type { PenEnds, PenTip } from "../layers/drawing/drawing";
 import { BarChip } from "./ContextBar";
 import { ToolChoices } from "./ToolOptions";
@@ -215,6 +215,6 @@ const styles = StyleSheet.create({
 		minWidth: 44,
 		textAlign: "right",
 		color: colors.textSecondary,
-		fontVariant: ["tabular-nums"],
+		...numerals,
 	},
 });

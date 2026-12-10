@@ -21,7 +21,7 @@ import Animated, {
 	useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
-import { colors, typography } from "@/ui/theme";
+import { colors, numerals, typography } from "@/ui/theme";
 import { type DialScale, draggedDialValue } from "./dialDrag";
 
 const TRACK = 28;
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
 	},
 	readout: {
 		...typography.labelStrong,
-		fontVariant: ["tabular-nums"],
+		...numerals,
 		color: colors.textPrimary,
 	},
 	// Slim, as the dial is only one way to change the value: Adjust takes a

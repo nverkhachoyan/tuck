@@ -67,6 +67,14 @@ The service worker it installs stays registered for that origin, so a dev server
 
 Vercel previews sit behind a login, so check routing locally: `pnpm dlx vercel build`, with a `.vercel/project.json` giving `"framework": null`, `"outputDirectory": "dist"`, and `"buildCommand": "pnpm build:web"`, writes the routes Vercel will follow to `.vercel/output/config.json`, with each page's served path under `overrides`.
 
+## The numeral font
+
+`assets/fonts/ArchivoNarrow-Medium.ttf` and `ArchivoNarrow-SemiBold.ttf` are Archivo Narrow's 500 and 600 cuts cut down to the characters readouts use, about 16 KB each where the full fonts are 64 KB. A character outside the set falls back to the system font. To change the set, take the full fonts from `@expo-google-fonts/archivo-narrow` (the app doesn't depend on it) and subset each with fonttools:
+
+```bash
+pyftsubset ArchivoNarrow_600SemiBold.ttf --unicodes="U+0020-007E,U+00A0,U+00B0,U+00B7,U+00D7,U+2009,U+2013,U+2014,U+2026,U+2190-2193,U+2212" --layout-features+=tnum,pnum,lnum,zero,case --output-file=assets/fonts/ArchivoNarrow-SemiBold.ttf
+```
+
 ## Testing shared photos
 
 - **Web share target.** Neither a share nor a file launch can be set off from a page. Test a share by submitting a multipart form to `/share-target` from `about:blank` in headless Chrome over CDP (the app's CSP has `form-action 'none'`, and a `fetch` POST follows the redirect, hiding it). Test a launch by wrapping `LaunchQueue.prototype.setConsumer` with `Page.addScriptToEvaluateOnNewDocument` to hand the consumer a real file handle from `navigator.storage.getDirectory()`. CDP's `Page.getAppManifest` leaves `file_handlers` out even of a valid manifest; only its `errors` mention them.

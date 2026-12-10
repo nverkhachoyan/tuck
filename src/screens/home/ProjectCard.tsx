@@ -412,7 +412,7 @@ const styles = StyleSheet.create({
 	},
 	date: {
 		...typography.caption,
-		color: colors.textSecondary,
+		color: colors.textOnMat,
 	},
 	// Where the caption sits in the card, with room for the field's padding.
 	editingCaption: {

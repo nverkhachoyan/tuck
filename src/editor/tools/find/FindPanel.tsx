@@ -14,7 +14,14 @@ import { Button } from "@/ui/controls/Button";
 import { IconButton } from "@/ui/controls/IconButton";
 import { interaction } from "@/ui/interaction";
 import { Announcement } from "@/ui/overlays/Announcement";
-import { colors, radii, space, typography, webTransition } from "@/ui/theme";
+import {
+	colors,
+	numerals,
+	radii,
+	space,
+	typography,
+	webTransition,
+} from "@/ui/theme";
 import { BarGroup, BarSections } from "../../shell/ContextBar";
 import {
 	EffectGlyph,
@@ -366,7 +373,7 @@ function ReviewRow({ review }: { review: FindReview }) {
 				disabled={current?.position === 0}
 				onPress={() => step(-1)}
 			/>
-			<Text style={styles.reviewPlace}>
+			<Text style={[styles.reviewPlace, current && numerals]}>
 				{current ? `${current.position + 1} of ${count}` : "Review"}
 			</Text>
 			<IconButton

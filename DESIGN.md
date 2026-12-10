@@ -2,40 +2,56 @@
 name: Tuck
 description: The last touch for photos and screenshots. A print on a light table, marked up in ink and highlighter.
 colors:
-  highlighter: "#FFE433"
-  on-highlighter: "#000000"
-  highlighter-soft: "rgba(255, 228, 51, 0.28)"
-  highlighter-edge: "#E8C800"
-  ink: "#000000"
-  ink-hover: "#26272B"
-  ink-pressed: "#3A3B40"
-  on-ink: "#FFFFFF"
-  paper: "#FFFFFF"
-  paper-hover: "#F2F3F5"
-  paper-pressed: "#E7E8EB"
-  light-table: "#E2E3E6"
-  hairline: "#E1E2E6"
-  hairline-strong: "#C8CACF"
-  text-secondary: "#5D5F66"
-  text-tertiary: "#9A9CA3"
+  highlighter: "#FFD21F"
+  on-highlighter: "#18191A"
+  highlighter-soft: "rgba(255, 210, 31, 0.28)"
+  highlighter-edge: "#E5BA00"
+  row-selected: "rgba(255, 210, 31, 0.34)"
+  ink: "#18191A"
+  ink-hover: "#2E3031"
+  ink-pressed: "#424446"
+  on-ink: "#F7F7F5"
+  ink-2: "#5A5E5B"
+  ink-2-on-mat: "#4A4E4B"
+  ink-3: "#8C908C"
+  chrome: "#F7F7F5"
+  chrome-hover: "#EDEEEA"
+  chrome-pressed: "#E3E4E0"
+  chrome-2: "#F1F1EE"
+  field: "#FFFFFF"
+  mat: "#C8CBC7"
+  seam: "#DFE0DC"
+  seam-strong: "#C9CBC6"
+  ruler: "#BBBEBA"
+  ruler-ink: "#2F3230"
+  grid: "rgba(24, 26, 25, 0.12)"
+  grid-minor: "rgba(24, 26, 25, 0.05)"
   selection-blue: "#2F6BFF"
   danger: "#D92D20"
   danger-soft: "rgba(217, 45, 32, 0.1)"
   shadow: "rgba(0, 0, 0, 0.16)"
-  checker-dark: "#D3D5D9"
-  checker-light: "#EDEEF0"
+  checker-dark: "#D5D7D3"
+  checker-light: "#EEEFEC"
   swatch-red: "#FF3B30"
   swatch-yellow: "#FFD60A"
   swatch-green: "#34C759"
   swatch-blue: "#0A84FF"
   swatch-purple: "#BF5AF2"
-  graphite-paper: "#17181B"
-  graphite-surface: "#202125"
-  graphite-table: "#2B2C30"
-  graphite-hairline: "#2E3035"
-  graphite-ink: "#F3F3F1"
-  graphite-selection-blue: "#5B8CFF"
-  graphite-danger: "#FF5A4F"
+  night-chrome: "#1E1F20"
+  night-chrome-2: "#1A1B1C"
+  night-field: "#262728"
+  night-mat: "#2B2D2C"
+  night-seam: "#2F3032"
+  night-ink: "#EDEEEB"
+  night-ink-2: "#A6A9A6"
+  night-ink-3: "#737673"
+  night-ruler: "#232524"
+  night-ruler-ink: "#C4C8C3"
+  night-grid: "rgba(237, 238, 235, 0.1)"
+  night-grid-minor: "rgba(237, 238, 235, 0.04)"
+  night-row-selected: "rgba(255, 255, 255, 0.08)"
+  night-selection-blue: "#5B8CFF"
+  night-danger: "#FF6B5E"
 typography:
   display:
     fontFamily: "Anton, system-ui, sans-serif"
@@ -67,8 +83,18 @@ typography:
     fontSize: "12px"
     fontWeight: 500
   figure:
-    fontFamily: "system-ui, -apple-system, Roboto, sans-serif"
+    fontFamily: "Archivo Narrow, system-ui, sans-serif"
     fontSize: "28px"
+    fontWeight: 600
+    fontFeature: "tnum"
+  numeral:
+    fontFamily: "Archivo Narrow, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 500
+    fontFeature: "tnum"
+  numeral-small:
+    fontFamily: "Archivo Narrow, system-ui, sans-serif"
+    fontSize: "10px"
     fontWeight: 600
     fontFeature: "tnum"
 rounded:
@@ -104,18 +130,18 @@ components:
     padding: "0 20px"
     height: "56px"
   button-secondary:
-    backgroundColor: "{colors.paper}"
+    backgroundColor: "{colors.chrome}"
     textColor: "{colors.ink}"
     typography: "{typography.body-strong}"
     rounded: "{rounded.medium}"
     padding: "0 18px"
     height: "44px"
   button-secondary-hover:
-    backgroundColor: "{colors.paper-hover}"
+    backgroundColor: "{colors.chrome-hover}"
   button-secondary-pressed:
-    backgroundColor: "{colors.paper-pressed}"
+    backgroundColor: "{colors.chrome-pressed}"
   button-small:
-    backgroundColor: "{colors.paper}"
+    backgroundColor: "{colors.chrome}"
     textColor: "{colors.ink}"
     typography: "{typography.body-strong}"
     rounded: "{rounded.pill}"
@@ -140,13 +166,13 @@ components:
     rounded: "18px"
     size: "36px"
   sheet:
-    backgroundColor: "{colors.paper}"
+    backgroundColor: "{colors.chrome}"
     rounded: "{rounded.large}"
   project-print:
-    backgroundColor: "{colors.paper}"
+    backgroundColor: "{colors.chrome}"
     rounded: "{rounded.print}"
   tooltip:
-    backgroundColor: "{colors.paper-hover}"
+    backgroundColor: "{colors.chrome-hover}"
     textColor: "{colors.ink}"
     typography: "{typography.caption}"
     rounded: "{rounded.small}"
@@ -174,28 +200,30 @@ Night is the same system on a graphite table, not a darkroom. The paper turns ch
 
 ## Colors
 
-Neutral paper and ink around a gray table, with one highlighter yellow and two functional hues kept to their jobs.
+Warm off-white chrome and ink around a gray mat, with one highlighter yellow and two functional hues kept to their jobs. Each token is a key of `colors` in `ui/theme.ts`, given beside it.
 
 ### Primary
-- **Highlighter** (`highlighter`): the swipe behind a chosen thing (`ui/controls/Highlight.tsx`), and the band behind the wordmark and app icon. Whatever sits on it is drawn in `on-highlighter` black, in both palettes. **Highlighter Soft** and **Highlighter Edge** tint a drop target or a confirmation.
-- **Ink** (`ink`): the main action's fill, every label, and every icon. Ink Hover and Ink Pressed lighten it slightly for interaction. **On Ink** is the white label on a black bar.
+- **Highlighter** (`highlighter`, `highlight`): the swipe behind a chosen thing (`ui/controls/Highlight.tsx`), and the band behind the wordmark. Whatever sits on it is drawn in `on-highlighter` ink, in both palettes. **Highlighter Soft** and **Highlighter Edge** tint a drop target or a confirmation. **Row Selected** (`rowSelected`) is the selected layer's row: the highlighter at 34% by day, and white at 8% at night, where a yellow row reads as olive.
+- **Ink** (`ink`, `textPrimary` and `primary`): the main action's fill, every label, and every icon. Ink Hover and Ink Pressed lighten it for interaction. **On Ink** (`onPrimary`) is the chrome-colored label on an ink bar.
 
 ### Secondary
-- **Selection Blue** (`selection-blue`): the selected layer's outline and handles, snap guides, and detection candidates, which means anything the app draws over the photo. It's cool so it stands apart from most photos' warm tones. Over the photo its lines get a 3.5px dark halo (`rgba(0, 0, 0, 0.22)`) so they read on light images too. A text selection inside a caption uses `rgba(88, 166, 255, 0.4)`.
+- **Selection Blue** (`selection-blue`, `selection`): the selected layer's outline and handles, snap guides, and detection candidates, which means anything the app draws over the photo. It's cool so it stands apart from most photos' warm tones. Over the photo its lines get a 3.5px dark halo (`rgba(0, 0, 0, 0.22)`) so they read on light images too. A text selection inside a caption uses `rgba(88, 166, 255, 0.4)`.
 
 ### Tertiary
-- **Danger Red** (`danger`): Delete and other destructive actions only. **Danger Soft** is its hover tint behind a tool.
+- **Danger Red** (`danger`): Delete and other destructive actions only. **Danger Soft** is its hover tint behind a tool. By day red text on the mat reads under 3:1, so a problem stated there is ink beside a red icon.
 
 ### Neutral
-- **Paper** (`paper`): every bar, the dock, sheets, cards, and screens. **Paper Hover** and **Paper Pressed** are the interaction tints of a paper button.
-- **Light Table** (`light-table`): the surface behind the canvas and behind home's project prints. Neutral gray, so it never tints the photo.
-- **Hairline** and **Hairline Strong**: the edges between bars and the table, the edges of sheets and secondary buttons, and the grabber.
-- **Text Secondary**: dates, the tagline, and hints. Never for a control's label, since gray labels look disabled. **Text Tertiary** is for disabled controls and decoration only.
-- **Checker Dark / Checker Light**: the 8px checkerboard that stands for transparency.
+- **Chrome** (`chrome`, `background` and `surface`): every bar, the dock, sheets, cards, and screens. **Chrome Hover** and **Chrome Pressed** (`surfaceHover`, `surfacePressed`) are the interaction tints of a chrome button. **Chrome 2** (`chrome2`) is a second tier, for a bar under the header.
+- **Field** (`field`): a text field's fill, and what stands for an empty color.
+- **Mat** (`mat`, `canvasWell`): the table behind the canvas, Export's preview strip, and the table Home and Create lay their prints on. Neutral gray, so it never tints the photo.
+- **Seam** and **Seam Strong** (`border`, `borderStrong`): the edges between bars and the mat, the edges of sheets and secondary buttons, and the grabber.
+- **Ink 2** (`ink-2`, `textSecondary`): dates, the tagline, and hints. Never for a control's label, since gray labels look disabled. **Ink 2 on Mat** (`textOnMat`) is the same role for text set straight on the mat, darker by day, where Ink 2 reads at 4:1. **Ink 3** (`ink-3`, `textTertiary`) is for disabled controls and decoration only.
+- **Ruler**, **Ruler Ink**, **Grid**, and **Grid Minor** (`ruler`, `rulerInk`, `grid`, `gridMinor`): the rulers along the mat and the lines ruled on it in document pixels. Grid also rules between sections on the mat, where a seam is the mat's own gray.
+- **Checker Dark / Checker Light**: the 8px checkerboard that stands for transparency, both lighter than the mat so a transparent canvas reads as one.
 - **Shadow** (`shadow`): every shadow in the system, at 16% black by day and 50% at night.
-- **Graphite** (`graphite-*`): the night palette. The paper is `graphite-paper`, floating surfaces are `graphite-surface`, the table is `graphite-table`, and ink is `graphite-ink`. The highlighter and its black ink don't change. Selection blue and danger red lighten for contrast. The full night set is in `ui/theme.ts`.
+- **Night** (`night-*`): the same tokens in dark, on a charcoal mat. The highlighter and its ink don't change. Selection blue and danger red lighten for contrast. The full night set is in `ui/theme.ts`.
 
-Interaction tints on borderless controls are overlays rather than colors: black at 5% on hover and 10% when pressed by day, and white at 7% and 13% at night. One pair of values works over any background.
+Interaction tints on borderless controls are overlays rather than colors: ink at 6% on hover and 11% when pressed by day, and white at 7% and 13% at night. One pair of values works over any background.
 
 ### Document
 The drawing swatches are document content, like the caption fonts. A stroke, a shape, a caption, or a redaction can be red (`swatch-red`), yellow (`swatch-yellow`), green (`swatch-green`), or blue (`swatch-blue`), and white or black, which are paper and ink. The custom picker's rainbow also carries purple (`swatch-purple`). They belong to the photo, and they don't change with the palette.
@@ -211,8 +239,9 @@ The drawing swatches are document content, like the caption fonts. A stroke, a s
 
 **Display Font:** Anton (bundled, falls back to the system font until it loads)
 **Body Font:** the platform's system font (San Francisco on iOS, Roboto on Android, system-ui on web)
+**Numeral Font:** Archivo Narrow 500 and 600, subset to Basic Latin and bundled (`assets/fonts/`), with the system font standing in until it loads
 
-**Character:** a poster face against a utility face. Anton is the classic meme caption's typeface, so the wordmark sounds like the thing people make. Every control stays in the platform's own font, which suits each OS and keeps the chrome quiet.
+**Character:** a poster face against a utility face. Anton is the classic meme caption's typeface, so the wordmark sounds like the thing people make. Every control stays in the platform's own font, which suits each OS and keeps the chrome quiet. Readouts (sizes, counts, values, and shortcut keys) are in Archivo Narrow's tabular figures, so they hold still as they change and fit a narrow field.
 
 ### Hierarchy
 - **Display** (Anton 400, 72px wordmark on the empty home, line height 1.2): the wordmark and home's headings only.
@@ -220,7 +249,9 @@ The drawing swatches are document content, like the caption fonts. A stroke, a s
 - **Body** (400, 15px) and **Body Strong** (600, 15px): running text in sheets and dialogs, the tagline (22px line height), and the labels of medium buttons.
 - **Label** (400, 13px) and **Label Strong** (600, 13px): chips, tabs, rows, small buttons, and project names.
 - **Caption** (500, 12px): tool labels (letter spacing 0.1), dates, hints, and tooltips.
-- **Figure** (600, 28px, tabular numerals): a value read at a glance while it changes, such as an adjustment dial's.
+- **Figure** (Archivo Narrow 600, 28px, tabular): a value read at a glance while it changes, such as an adjustment dial's.
+- **Numeral** (Archivo Narrow 500, 13px, tabular): field values. **Numeral Small** (Archivo Narrow 600, 10px) is for ruler marks.
+- A readout at another size keeps it and takes the numeral face (`numerals` in `ui/theme.ts`): Export's sizes, Create's presets, a brush's size, the dial's readout, a hex field, Select's count, Find's place in its review, and the shortcut keys in tooltips and the shortcuts list.
 
 The fonts available for captions (Anton, Montserrat ExtraBold, Playfair Display Bold, Permanent Marker, Courier Prime Bold) are document content, not UI. They're bundled so exports match on every platform. Font previews in the text panel may use them. The rest of the UI may not.
 
@@ -228,6 +259,8 @@ The fonts available for captions (Anton, Montserrat ExtraBold, Playfair Display 
 **The Poster Only Rule.** Anton appears in the wordmark and home's headings, never on a button, label, or title. Literal font sizes are allowed only for Anton, font previews, and the text editor's hidden 16px input.
 
 **The No Gray Label Rule.** A control's label is ink. Gray is for metadata, never for something you can press.
+
+**The Figures Only Rule.** Archivo Narrow sets figures. A word or a sentence stays in the system font, even in a style a readout shares, like a segment's detail or Select's prompt.
 
 ## Layout
 
@@ -259,7 +292,7 @@ Corners are soft but tight: 8px for controls, chips, and tool tiles, 12px for bu
 
 The highlighter swipe is deliberately imperfect, the one irregular shape in the system. It's tilted −2°, with uneven corners (4, 10, 5, and 12px clockwise from top left), and it extends 4px below a tool's label to clear the descenders. Under a tab it becomes a 4px stroke along the label's foot.
 
-Edges are hairlines (the platform's thinnest line) in `hairline` or `hairline-strong`. Secondary buttons have a 1px border.
+Edges are hairlines (the platform's thinnest line) in `seam` or `seam-strong`. Secondary buttons have a 1px border.
 
 ## Components
 
@@ -267,7 +300,7 @@ Edges are hairlines (the platform's thinnest line) in `hairline` or `hairline-st
 Decisive bars. The main action is unmistakable, and everything else stays out of its way.
 - **Shape:** gently rounded (12px). The small header size is a pill.
 - **Primary:** a solid ink bar with a white label, 44pt tall (56pt for the large size that opens a photo on home). There's one per screen.
-- **Secondary:** paper with a 1px hairline border and an ink label. On hover its border darkens to `hairline-strong` and its fill to Paper Hover.
+- **Secondary:** paper with a 1px hairline border and an ink label. On hover its border darkens to `seam-strong` and its fill to Paper Hover.
 - **Danger:** a solid danger-red bar, only for confirming a destructive action.
 - **Press:** scales to 0.98 and darkens one step. On web, hover and press ease over 160ms (`cubic-bezier(0.2, 0, 0, 1)`). On native, a press responds instantly. Disabled is 40% opacity.
 - **Icon buttons:** a 22px Ionicons glyph with a 36px round halo that appears on hover or press. A toggle that's on gets the highlighter behind it.
@@ -279,10 +312,10 @@ The dock's tools are an icon (24px MaterialCommunityIcons) in a borderless 48px 
 ### Chosen State (signature)
 Every chosen option uses `ui/controls/Highlight.tsx`: tools, fonts, alignments, brushes, shapes, crop ratios, redaction effects, export sizes and formats, and header and selection-bar toggles. It swipes in from the left over 160ms (ease-out cubic, opacity and scaleX from 0.5), or appears instantly when Reduce Motion is on. Whatever it highlights is drawn in black ink. A chosen tab gets the 4px stroke under its label, so the label keeps its own color at night. Color swatches are the one exception: a chosen swatch gets a 2px ink ring (`RingChoice`), since a yellow swipe would fight the color being chosen.
 
-In the wide editor's context bar, the highlighter marks segmented mode choices (`OptionSegments`), while value pickers are chips: a glyph, the current value in words, and a caret, opening a popover whose choices are highlighted as they are anywhere else. A color is a bare swatch, even where several sit together (Text's color, outline, and box), named by its tooltip and accessibility label. Shape's types are icon-only segments, and Text's alignment is one button showing the current alignment that cycles left, center, right on each press ("Alignment: Center"), as in the phone's dock; each is named by its tooltip. The mode's title gives way first: it truncates before any option is squeezed. The bar's options come in groups: items in a group sit 2pt apart, and groups are split by a 1pt `hairline-strong` rule, 24pt tall, with 10pt on each side. The row scrolls, and a fade covers from the first option that doesn't fit whole, on the left as well as the right, settling once scrolling stops. The phone's trays keep their rows.
+In the wide editor's context bar, the highlighter marks segmented mode choices (`OptionSegments`), while value pickers are chips: a glyph, the current value in words, and a caret, opening a popover whose choices are highlighted as they are anywhere else. A color is a bare swatch, even where several sit together (Text's color, outline, and box), named by its tooltip and accessibility label. Shape's types are icon-only segments, and Text's alignment is one button showing the current alignment that cycles left, center, right on each press ("Alignment: Center"), as in the phone's dock; each is named by its tooltip. The mode's title gives way first: it truncates before any option is squeezed. The bar's options come in groups: items in a group sit 2pt apart, and groups are split by a 1pt `seam-strong` rule, 24pt tall, with 10pt on each side. The row scrolls, and a fade covers from the first option that doesn't fit whole, on the left as well as the right, settling once scrolling stops. The phone's trays keep their rows.
 
 ### Sheets and Floating Surfaces
-Opaque paper with a hairline edge in `hairline-strong` and the floating shadow, so it reads the same over any photo. A toast (`ui/overlays/Toast.tsx`), such as "Redaction deleted · Undo", is the same paper with 12px corners, floats centered above the dock, rises 6px over 160ms, and leaves after five seconds or once anything else changes. A busy banner (`ui/controls/BusyBanner.tsx`), such as "Removing background…" or "Finding subjects…", shares that bottom toast slot with an ink spinner (rising 6px over 160ms without intercepting touches), revealing a secondary note if the work takes more than a moment. A bottom sheet has 20px top corners, a 52pt header with a centered 36×5 grabber, a semibold title, and a close button. It slides up over 280ms (decelerating) and down over 200ms (accelerating), and can be swiped away. Behind a sheet the canvas stays in view under a 22% black scrim. The export sheet opens with a preview strip under its header: the image being exported, fitted 16pt inside a strip of the table color (180pt tall on a phone, 220pt from 1024pt wide) with the print's two shadows, on black when JPEG fills a transparent canvas and on the checkerboard when PNG keeps it. On a short window the strip gives way first, down to 120pt. While the image renders, the strip says "Preparing the image…" over the last render. Dialogs, overlays, and the photo outside the crop box get a 45% scrim.
+Opaque paper with a hairline edge in `seam-strong` and the floating shadow, so it reads the same over any photo. A toast (`ui/overlays/Toast.tsx`), such as "Redaction deleted · Undo", is the same paper with 12px corners, floats centered above the dock, rises 6px over 160ms, and leaves after five seconds or once anything else changes. A busy banner (`ui/controls/BusyBanner.tsx`), such as "Removing background…" or "Finding subjects…", shares that bottom toast slot with an ink spinner (rising 6px over 160ms without intercepting touches), revealing a secondary note if the work takes more than a moment. A bottom sheet has 20px top corners, a 52pt header with a centered 36×5 grabber, a semibold title, and a close button. It slides up over 280ms (decelerating) and down over 200ms (accelerating), and can be swiped away. Behind a sheet the canvas stays in view under a 22% black scrim. The export sheet opens with a preview strip under its header: the image being exported, fitted 16pt inside a strip of the table color (180pt tall on a phone, 220pt from 1024pt wide) with the print's two shadows, on black when JPEG fills a transparent canvas and on the checkerboard when PNG keeps it. On a short window the strip gives way first, down to 120pt. While the image renders, the strip says "Preparing the image…" over the last render. Dialogs, overlays, and the photo outside the crop box get a 45% scrim.
 
 ### Project Prints
 Home lays saved projects on the light table as prints: a 3px-cornered thumbnail with both print shadows (and a 1px edge at night), with its name (Label Strong) and last-changed date (Caption, secondary) underneath. Long-pressing (or right-clicking on web) offers Rename, Duplicate, and Delete, with Rename editing that card's name in place. With a mouse or keyboard focus, Rename, Duplicate, and Delete appear as 30px round paper buttons in the print's corner; hovering lifts the print slightly, and Delete fills red on hover. New Canvas lays its size presets on the same table as proportional prints, with Fill above and Custom below separated by hairlines rather than cards.
@@ -296,10 +329,10 @@ While the Eraser is open on web, a 1.5px selection-blue ring the size of the era
 "Tuck" in Anton, in black on a full highlighter swipe, identical in both palettes. The app icon and favicon are a black T on the same swipe, on white.
 
 ### Tooltips (web)
-A small paper bubble (Paper Hover fill, a `hairline-strong` hairline, 8px corners, the floating shadow) with a caption label and its keyboard shortcut in secondary tabular numerals. It fades and rises 2px over 120ms. It shows below a control, or beside one in the rail, where below would cover the next tool.
+A small paper bubble (Paper Hover fill, a `seam-strong` hairline, 8px corners, the floating shadow) with a caption label and its keyboard shortcut in secondary narrow numerals. It fades and rises 2px over 120ms. It shows below a control, or beside one in the rail, where below would cover the next tool.
 
 ### Keyboard Focus (web)
-A 2px ink outline, 2px out from the control (`graphite-ink` at night), set in `src/app/+html.tsx`. Never the browser's blue, which belongs to marks over the photo.
+A 2px ink outline, 2px out from the control (`night-ink` at night), set in `src/app/+html.tsx`. Never the browser's blue, which belongs to marks over the photo.
 
 ## Do's and Don'ts
 

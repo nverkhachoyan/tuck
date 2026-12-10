@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Announcement } from "@/ui/overlays/Announcement";
-import { colors, space, typography } from "@/ui/theme";
+import { colors, numerals, space, typography } from "@/ui/theme";
 import { BarButton, BarGroup, BarSections } from "../../shell/ContextBar";
 import { ToolButton } from "../../shell/ToolButton";
 import { useEditorContext } from "../editorContext";
@@ -102,7 +102,10 @@ export function SelectPanel({
 				onPress={selectNone}
 			/>
 			<PasteButton />
-			<Text style={styles.dockStatus} numberOfLines={2}>
+			<Text
+				style={[styles.dockStatus, count > 0 && numerals]}
+				numberOfLines={2}
+			>
 				{statusLabel(count)}
 			</Text>
 			<CountAnnouncement count={count} />

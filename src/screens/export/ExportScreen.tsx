@@ -128,6 +128,7 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 							{sizes.length > 1 && (
 								<Segmented
 									label="Size"
+									numericDetails
 									disabled={busy !== null}
 									options={sizes.map(({ width, height }, index) => ({
 										title: sizeName(index, sizes),

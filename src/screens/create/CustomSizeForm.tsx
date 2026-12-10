@@ -14,7 +14,7 @@ import { usePreference } from "@/platform/usePreference";
 import { Button } from "@/ui/controls/Button";
 import { IconButton } from "@/ui/controls/IconButton";
 import { Announcement } from "@/ui/overlays/Announcement";
-import { colors, radii, space, typography } from "@/ui/theme";
+import { colors, numerals, radii, space, typography } from "@/ui/theme";
 import {
 	checkCanvasSize,
 	MAX_CANVAS_SIDE,
@@ -237,14 +237,13 @@ const styles = StyleSheet.create({
 	},
 	metaText: {
 		...typography.caption,
-		fontVariant: ["tabular-nums"],
-		color: colors.textSecondary,
+		color: colors.textOnMat,
 	},
 	customBand: {
 		gap: space.sm,
 		paddingTop: space.md,
 		borderTopWidth: StyleSheet.hairlineWidth,
-		borderTopColor: colors.borderStrong,
+		borderTopColor: colors.grid,
 	},
 	customBandSpread: {
 		flexDirection: "row",
@@ -280,7 +279,7 @@ const styles = StyleSheet.create({
 	},
 	sideLabel: {
 		...typography.caption,
-		color: colors.textSecondary,
+		color: colors.textOnMat,
 	},
 	sideInput: {
 		...typography.body,
@@ -290,9 +289,9 @@ const styles = StyleSheet.create({
 		borderRadius: radii.small,
 		borderWidth: 1,
 		borderColor: colors.borderStrong,
-		backgroundColor: colors.surface,
+		backgroundColor: colors.field,
 		color: colors.textPrimary,
-		fontVariant: ["tabular-nums"],
+		...numerals,
 		textAlign: "center",
 	},
 	sideInputInvalid: {
@@ -310,6 +309,6 @@ const styles = StyleSheet.create({
 		gap: 4,
 	},
 	problem: {
-		color: colors.danger,
+		color: colors.textPrimary,
 	},
 });
