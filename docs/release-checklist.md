@@ -110,8 +110,10 @@ doesn't require terms.
   - The headers and Content Security Policy Vercel sends
     (`curl -sI https://www.tuck.tools/`), which `vercel.json` sets.
   - Chrome's install prompt, and the home screen icon on iPhone.
-  - An update arriving through the service worker: home's "A new version
-    of Tuck is ready", then Reload.
+  - An update arriving through the service worker: a tab opened after a
+    deploy shows no notice and loads `canvaskit.wasm` from the network
+    (a 304); a tab left open across one shows home's "A new version of
+    Tuck is ready", then Reload.
   - Sharing a photo to the installed app on Android, and opening one with
     it on the desktop ("Open with").
 
