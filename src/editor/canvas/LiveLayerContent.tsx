@@ -137,7 +137,7 @@ export function LiveShape({
 	useFreeReplaced(built, path);
 	return (
 		<Group opacity={opacity}>
-			<Path path={path} color={layer.color} />
+			<Path path={path} color={layer.color} opacity={layer.opacity} />
 		</Group>
 	);
 }

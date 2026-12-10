@@ -69,5 +69,5 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 		);
 		paths.set(layer, path);
 	}
-	return <Path path={path} color={layer.color} />;
+	return <Path path={path} color={layer.color} opacity={layer.opacity} />;
 }

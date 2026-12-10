@@ -336,6 +336,21 @@ describe("parseSavedProject", () => {
 		assert.deepEqual(project?.document, document);
 	});
 
+	test("reads a version 5 file from before layer opacity as it was", () => {
+		const document = mapImageUris(documentWithText("A"), () => PHOTO_FILE);
+		const project = parseSavedProject(savedJson({ version: 5, document }));
+		assert.deepEqual(project?.document, document);
+		assert.ok(project?.document.layers.every((layer) => !("opacity" in layer)));
+	});
+
+	test("keeps a faded layer through a save and reopen", () => {
+		const document = documentWithText("A");
+		document.layers.push({ ...shapeLayer("rectangle"), opacity: 0.35 });
+		const saved = mapImageUris(document, () => PHOTO_FILE);
+		const project = parseSavedProject(savedJson({ document: saved }));
+		assert.equal(project?.document.layers.at(-1)?.opacity, 0.35);
+	});
+
 	test("reads a drawing, with pen and eraser strokes", () => {
 		const document = documentWithText();
 		const drawing = drawingLayer();

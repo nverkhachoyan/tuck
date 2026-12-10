@@ -127,9 +127,12 @@ function PropertyFields({
 	single: Layer | null;
 	liveFields: Properties | null;
 }) {
-	const { transformLayer, resizeBox, transformSelectedLayers } = useStore(
-		(state) => state.actions,
-	);
+	const {
+		transformLayer,
+		resizeBox,
+		transformSelectedLayers,
+		setLayersOpacity,
+	} = useStore((state) => state.actions);
 	const [ratioFree, setRatioFree] = useState(false);
 	const items = layers.map((layer) => ({
 		transform: layer.transform,
@@ -145,6 +148,9 @@ function PropertyFields({
 	const mode = single ? resizeMode(single) : "none";
 	const canFreeRatio = mode === "box" || mode === "stretch";
 	const readOnly = layers.every((layer) => layer.locked);
+	const fades = layers.every((layer) => layer.type !== "redaction");
+	const opacities = new Set(layers.map((layer) => layer.opacity ?? 1));
+	const opacity = opacities.size === 1 ? [...opacities][0] : null;
 
 	const move = (to: { x?: number; y?: number }) => {
 		if (single) {
@@ -275,7 +281,29 @@ function PropertyFields({
 					}}
 				/>
 				<View style={styles.between} />
-				<View style={styles.spacer} />
+				{fades ? (
+					<NumberField
+						label={
+							<MaterialCommunityIcons
+								name="circle-half-full"
+								size={13}
+								color={colors.textTertiary}
+							/>
+						}
+						accessibilityLabel="Opacity"
+						value={opacity === null ? null : opacity * 100}
+						unit="%"
+						readOnly={readOnly}
+						onCommit={(percent) =>
+							setLayersOpacity(
+								layers.map((layer) => layer.id),
+								Math.min(100, Math.max(0, percent)) / 100,
+							)
+						}
+					/>
+				) : (
+					<View style={styles.spacer} />
+				)}
 			</View>
 		</View>
 	);

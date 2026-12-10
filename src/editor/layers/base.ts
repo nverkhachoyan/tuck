@@ -10,6 +10,8 @@ export type LayerBase = {
 	// When true, selection sides and corners stretch this layer instead of
 	// uniformly scaling it. Only images and text expose this in the UI.
 	resizable?: boolean;
+	// 0 to 1; absent means opaque. A redaction never fades.
+	opacity?: number;
 };
 
 export const identityTransform: Transform = {

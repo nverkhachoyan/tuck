@@ -44,7 +44,7 @@ export function ImageLayerView({
 	const filter = matrix ?? saved;
 	const box = imageBox(layer);
 	const content = (
-		<SkiaImage image={image} {...box} fit="fill">
+		<SkiaImage image={image} {...box} fit="fill" opacity={layer.opacity}>
 			{filter && <SkiaColorMatrix matrix={filter} />}
 		</SkiaImage>
 	);

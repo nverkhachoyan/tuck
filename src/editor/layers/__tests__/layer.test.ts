@@ -11,6 +11,7 @@ import { createDrawingLayer } from "../drawing/drawing.ts";
 import type { ImageLayer } from "../image/image.ts";
 import {
 	duplicateLayer,
+	isLayer,
 	reorderLayer,
 	resizeLayerBox,
 	sharedStyle,
@@ -344,5 +345,29 @@ describe("sharedStyle", () => {
 			sharedStyle([{ ...twoTips, strokes: [pen(10), pen(30)] }], canvas).width,
 			null,
 		);
+	});
+});
+
+describe("isLayer's opacity", () => {
+	const box = createRedactionBox(
+		{ x: 0, y: 0, width: 40, height: 20 },
+		{ type: "solid", color: "#000000" },
+	);
+
+	test("accepts a fade from 0 to 1, or none", () => {
+		for (const opacity of [0, 0.5, 1, undefined]) {
+			assert.equal(isLayer({ ...rectangle(), opacity }), true, `${opacity}`);
+		}
+	});
+
+	test("rejects a fade out of range or not a number", () => {
+		for (const opacity of [-0.1, 1.1, Number.NaN, "0.5"]) {
+			assert.equal(isLayer({ ...rectangle(), opacity }), false, `${opacity}`);
+		}
+	});
+
+	test("rejects any fade on a redaction", () => {
+		assert.equal(isLayer(box), true);
+		assert.equal(isLayer({ ...box, opacity: 1 }), false);
 	});
 });

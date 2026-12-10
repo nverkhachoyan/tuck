@@ -58,18 +58,20 @@ function useSettledOutline(path: SkPath | null, width: number) {
 // layer's ink, so the saved layer can be clipped to that.
 export function DrawingLayerView({
 	layer,
-	opacity = 1,
+	opacity: dimming = 1,
 	wrapStroke,
 	liveInside = false,
 	children,
 }: {
 	layer: DrawingLayer;
+	// Dims it while another layer is chosen, on top of its own opacity.
 	opacity?: number;
 	wrapStroke?: (index: number, stroke: ReactNode) => ReactNode;
 	liveInside?: boolean;
 	children?: ReactNode;
 }) {
 	const multiply = layerBlend(layer) === "multiply";
+	const opacity = dimming * (layer.opacity ?? 1);
 	// Held by the picture, not the layer's id: a thumbnail of older strokes
 	// records the same id again.
 	const recorded = wrapStroke ? null : drawingPicture(layer, multiply);

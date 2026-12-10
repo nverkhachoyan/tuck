@@ -246,6 +246,34 @@ export function setLayerResizable(
 	return replaceLayer(document, target, { ...target, resizable });
 }
 
+/**
+ * Fades each unlocked layer in `ids` but a redaction to `opacity`, 0 to 1.
+ * Opaque drops the field, so an unfaded layer saves as it always has.
+ */
+export function setLayersOpacity(
+	document: EditorDocument,
+	ids: readonly string[],
+	opacity: number,
+): EditorDocument {
+	const chosen = new Set(ids);
+	const clamped = Math.min(1, Math.max(0, opacity));
+	let changed = false;
+	const layers = document.layers.map((layer) => {
+		if (
+			!chosen.has(layer.id) ||
+			layer.locked ||
+			layer.type === "redaction" ||
+			(layer.opacity ?? 1) === clamped
+		) {
+			return layer;
+		}
+		changed = true;
+		const { opacity: _, ...rest } = layer;
+		return (clamped === 1 ? rest : { ...rest, opacity: clamped }) as Layer;
+	});
+	return changed ? withLayers(document, layers) : document;
+}
+
 /** Moves a layer by a document-space offset. */
 export function nudgeLayer(
 	document: EditorDocument,

@@ -44,6 +44,10 @@ export function isLayer(value: unknown): value is Layer {
 		typeof value.hidden !== "boolean" ||
 		typeof value.locked !== "boolean" ||
 		(value.resizable !== undefined && typeof value.resizable !== "boolean") ||
+		(value.opacity !== undefined &&
+			(value.type === "redaction" ||
+				typeof value.opacity !== "number" ||
+				!(value.opacity >= 0 && value.opacity <= 1))) ||
 		!isTransform(value.transform)
 	) {
 		return false;
