@@ -8,6 +8,7 @@ import { Announcement } from "@/ui/overlays/Announcement";
 import { EditorCanvas, type EditorCanvasHandle } from "./canvas/EditorCanvas";
 import type { SceneDraft } from "./canvas/EditorScene";
 import { restyles } from "./canvas/input/canvasTool";
+import { useLiveTransform } from "./canvas/selection/liveTransform";
 import { Dock, DockFooter } from "./chrome/Dock";
 import { EditorHeader } from "./chrome/EditorHeader";
 import { EditorInspector } from "./chrome/EditorInspector";
@@ -32,6 +33,7 @@ import {
 	ToolStage,
 	ToolTrays,
 } from "./chrome/PanelViews";
+import { PropertiesPanel } from "./chrome/PropertiesPanel";
 import { SaveErrorBanner } from "./chrome/SaveErrorBanner";
 import { ToolsPanel } from "./chrome/ToolsPanel";
 import { useEditorChrome } from "./chrome/useEditorChrome";
@@ -118,6 +120,7 @@ export function Editor({
 	} = actions;
 
 	const canvasRef = useRef<EditorCanvasHandle>(null);
+	const live = useLiveTransform();
 	const rootRef = useRef<ViewInstance>(null);
 
 	const targetImage = targetImageLayer(document, selectedLayer);
@@ -495,6 +498,7 @@ export function Editor({
 							<EditorCanvas
 								ref={canvasRef}
 								document={document}
+								live={live}
 								selectedLayers={selectedLayers}
 								draft={draft}
 								keepFocus={typing}
@@ -585,7 +589,13 @@ export function Editor({
 						</CanvasStage>
 						{wide && (
 							<EditorInspector
-								top={openTool && <ToolPanel tool={openTool} />}
+								top={
+									openTool?.definition.views.Panel ? (
+										<ToolPanel tool={openTool} />
+									) : (
+										<PropertiesPanel layers={selectedLayers} live={live} />
+									)
+								}
 								layerList={layerList}
 								documentSize={documentSize}
 								layersInert={draftOpen}

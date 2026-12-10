@@ -64,8 +64,8 @@ import {
 } from "./selection/hitTest";
 import { layerTargets } from "./selection/layerTargets";
 import {
+	type LiveTransform,
 	SELECTION_GROUP_ID,
-	useLiveTransform,
 } from "./selection/liveTransform";
 import { SelectionBarFrame } from "./selection/SelectionBarFrame";
 import { CaughtOutlines, MarqueeBox } from "./selection/SelectionOverlay";
@@ -89,6 +89,9 @@ const NO_REGIONS: readonly CanvasRegion[] = [];
 type EditorCanvasProps = {
 	ref?: Ref<EditorCanvasHandle>;
 	document: EditorDocument;
+	// What a drag of the selection writes each frame (`useLiveTransform`),
+	// which the panel's Properties read too.
+	live: LiveTransform;
 	selectedLayers?: readonly Layer[];
 	input?: CanvasInput;
 	draft?: SceneDraft | null;
@@ -137,6 +140,7 @@ export type EditorCanvasHandle = {
 export function EditorCanvas({
 	ref,
 	document,
+	live,
 	selectedLayers = NO_LAYERS,
 	input = SELECT,
 	draft = null,
@@ -164,7 +168,6 @@ export function EditorCanvas({
 	const [size, setSize] = useState({ width: 0, height: 0 });
 	const [imageFailed, setImageFailed] = useState(false);
 	const containerRef = useRef<ViewInstance>(null);
-	const live = useLiveTransform();
 	const { shift: aspectLocked, alt: altHeld } = useModifierKeys();
 	useKeepTextFocus(containerRef, keepFocus);
 
