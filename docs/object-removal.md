@@ -6,12 +6,23 @@ Research into filling the hole Cut's Remove leaves, done in November 2026. Remov
 
 Leave it for now. Build it with MI-GAN once two things are settled:
 
-1. **Whether its weights may ship in a commercial app.** MI-GAN's code and weights are MIT, but it was trained on Places2, and nobody here could read Places2's terms (the site refused the connection). Another model card notes they don't say whether trained weights may be redistributed commercially. LaMa has the same question, since it was trained on Places2 too.
+1. **Whether its weights may ship in a commercial app.** The published sources can't settle it (see [Training data terms](#training-data-terms)): Places2's terms limit the images to non-commercial research and say nothing about models trained on them, while MI-GAN's weights are published under MIT. Settling it takes a lawyer's opinion or a written answer from the Places team. LaMa has the same question.
 2. **How it runs on a phone.** Every number below is from a Mac. The iOS simulator can't run Core ML models (MobileSAM's encoder fails there as well), and the Android emulator on the Mac was too slow to measure anything.
 
 MI-GAN rather than LaMa: it's 29.5 MB to LaMa's 208 MB (37 MB quantized), it's plain convolutions that ONNX Runtime already runs on all three platforms, and it filled a 6-megapixel photo in about half a second on WebGPU. LaMa's FFT layers failed on ONNX Runtime Web's WebGPU in two versions, and its quantized file (opset 21) needs a session option set and was tested by its publisher only on ONNX Runtime 1.30's CPU and web builds, not on Core ML or a phone. LaMa was not downloaded: MI-GAN's pictures answered the question of where a fill works.
 
 A fill is a generated guess, so it would need a line in PRODUCT.md, which says "Not planned: generative fill". The line to draw: Tuck fills a hole from the photo's own pixels with no prompt, only after Remove, as a layer that can be deleted, and never as a way to hide something.
+
+## Training data terms
+
+Read in December 2026. Both models were trained on Places2's images: MI-GAN's `migan_512_places2` on Places365, and LaMa's Big-LaMa on Places365-Challenge.
+
+- **Places2's terms** ([download page](http://places2.csail.mit.edu/download-private.html); the same text was on [the public download page in 2021](http://web.archive.org/web/20211204034704/http://places2.csail.mit.edu/download.html), when LaMa was trained): "by downloading the image data you agree to the following terms: You will use the data only for non-commercial research and educational purposes. You will NOT distribute the above images." MIT makes no warranty of non-infringement, and the downloader indemnifies it against claims "arising from your use of the data". Models trained on the data aren't mentioned. Today's [public download page](http://places2.csail.mit.edu/download.html) offers the legacy data only through a form, "for research purposes", while a version 2 is prepared.
+- **Places365's own models** ([CSAILVision/places365](https://github.com/CSAILVision/places365)): "The pretrained places-CNN models can be used under the Creative Common License (Attribution CC BY)" and "The copyright of all the images belongs to the image owners." The dataset's authors release models trained on it under a license that allows commercial use. That's the strongest sign they don't treat trained weights as bound by the image terms, though it speaks only for their own models.
+- **MI-GAN** ([Picsart-AI-Research/MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN)): code under `LICENSE` and weights under `LICENSE-WEIGHTS`, both MIT, "Copyright (c) 2024 Picsart AI Research (PAIR)". Nothing about the training data's terms. The [Hugging Face file](https://huggingface.co/andraniksargsyan/migan) the app would use is tagged MIT, with an empty model card.
+- **LaMa** ([advimman/lama](https://github.com/advimman/lama)): code under Apache 2.0 (Samsung Research). The README's "best model (Places2, Places Challenge)" links to a Hugging Face copy with no license statement of its own, and Apache's section 7 leaves "determining the appropriateness of using or redistributing the Work" to the user.
+
+What's open: the non-commercial terms bind whoever downloaded the images (Picsart, Samsung), not a later user of the weights, and the weights' publishers grant MIT and Apache 2.0. Whether those publishers could grant that for weights from data they agreed to use only non-commercially, and whether trained weights carry the image owners' copyright at all, isn't answered by any source here. That's a legal question. The terms name a contact for questions (Bolei Zhou), so a written answer from the Places team would settle the dataset side.
 
 ## What was measured
 
@@ -51,7 +62,7 @@ A fill works where what's behind the object is sky, water, grass, snow, or anoth
 
 ## What building would take
 
-1. Settle the Places2 question, and add the PRODUCT.md line.
+1. Settle the Places2 question with a lawyer or the Places team, and add the PRODUCT.md line.
 2. Measure on an iPhone and an Android phone: load, one fill, peak memory.
 3. Run MI-GAN in the module on each platform (the web worker beside Segment Anything's; Core ML on iOS, the CPU on Android), behind a function that takes the photo and a mask.
 4. A Fill action in Remove's notice that adds the patch layer as one undo step.
