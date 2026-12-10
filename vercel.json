@@ -28,11 +28,6 @@
 			]
 		},
 		{
-			"source": "/(.*)",
-			"has": [{ "type": "host", "value": "staging.tuck.tools" }],
-			"headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
-		},
-		{
 			"source": "/(_expo/static|assets)/(.*)",
 			"headers": [
 				{
