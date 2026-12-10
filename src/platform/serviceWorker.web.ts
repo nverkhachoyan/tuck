@@ -12,10 +12,24 @@ function setWaiting(worker: ServiceWorker) {
 	for (const listener of listeners) listener();
 }
 
+function whenInstalled(worker: ServiceWorker, then: () => void) {
+	if (worker.state === "installed") {
+		then();
+		return;
+	}
+	const onChange = () => {
+		if (worker.state !== "installed") return;
+		worker.removeEventListener("statechange", onChange);
+		then();
+	};
+	worker.addEventListener("statechange", onChange);
+}
+
 /**
  * Installs the service worker once the page has loaded, so it doesn't
- * compete with the app for the connection. A new version installs behind
- * the running one and waits; `useUpdateReady` offers to switch.
+ * compete with the app for the connection. A version found as the page
+ * loads takes over at once; one found later installs behind the running one
+ * and waits, and `useUpdateReady` offers to switch.
  */
 export function registerServiceWorker() {
 	if (
@@ -27,17 +41,20 @@ export function registerServiceWorker() {
 	const register = async () => {
 		const registration = await navigator.serviceWorker.register("/sw.js");
 		// The first install has nothing to replace.
-		const offer = (worker: ServiceWorker | null) => {
-			if (!worker || !navigator.serviceWorker.controller) return;
-			if (worker.state === "installed") setWaiting(worker);
-			worker.addEventListener("statechange", () => {
-				if (worker.state === "installed") setWaiting(worker);
-			});
-		};
-		offer(registration.waiting ?? registration.installing);
-		registration.addEventListener("updatefound", () =>
-			offer(registration.installing),
-		);
+		if (!navigator.serviceWorker.controller) return;
+		// Pages come from the network, so this one is already the version a
+		// check finds now.
+		await registration.update().catch(() => {});
+		const current = registration.installing ?? registration.waiting;
+		if (current) {
+			whenInstalled(current, () => current.postMessage("skipWaiting"));
+		}
+		registration.addEventListener("updatefound", () => {
+			const worker = registration.installing;
+			if (worker && worker !== current) {
+				whenInstalled(worker, () => setWaiting(worker));
+			}
+		});
 		// A tab can stay open for days without navigating, which is when
 		// browsers look for a new version themselves.
 		document.addEventListener("visibilitychange", () => {
@@ -72,6 +89,11 @@ export function useUpdateReady(): (() => void) | null {
 	);
 	if (!worker) return null;
 	return () => {
+		// Another tab, opened since, may have switched to it already.
+		if (worker.state !== "installed") {
+			window.location.reload();
+			return;
+		}
 		navigator.serviceWorker.addEventListener(
 			"controllerchange",
 			() => window.location.reload(),

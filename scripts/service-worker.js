@@ -74,12 +74,18 @@ self.addEventListener("fetch", (event) => {
 	if (request.mode === "navigate") {
 		event.respondWith(page(request, path));
 	} else if (ENGINES.test(path)) {
-		event.respondWith(keptOnUse(CURRENT, path));
+		event.respondWith(keptOnUse(CURRENT, path, { check: true }));
 	} else if (STICKERS.test(path)) {
 		event.respondWith(keptOnUse(STICKERS_CACHE, path));
-	} else {
+	} else if (HASHED.test(path)) {
 		event.respondWith(
 			fromCache(path).then((cached) => cached ?? fetch(request)),
+		);
+	} else {
+		event.respondWith(
+			fromCache(path).then((cached) =>
+				cached ? checked(request.url, cached) : fetch(request),
+			),
 		);
 	}
 });
@@ -116,10 +122,27 @@ function pageFor(path) {
 	return "/404";
 }
 
-async function keptOnUse(cacheName, path) {
+// A file without a hash in its name must match the page, which comes from
+// the network while online, even when this worker is a version behind it.
+// Vercel's ETags hash the content, so an unchanged file costs a 304.
+async function checked(url, cached) {
+	const etag = cached.headers.get("ETag");
+	if (!etag) return cached;
+	try {
+		const response = await fetch(url, {
+			cache: "no-store",
+			headers: { "If-None-Match": etag },
+		});
+		return response.ok ? response : cached;
+	} catch {
+		return cached;
+	}
+}
+
+async function keptOnUse(cacheName, path, { check = false } = {}) {
 	const cache = await caches.open(cacheName);
 	const cached = await cache.match(path, { ignoreVary: true });
-	if (cached) return cached;
+	if (cached) return check ? checked(path, cached) : cached;
 	const response = await fetchFresh(path);
 	if (response.ok) await cache.put(path, response.clone());
 	return response;
