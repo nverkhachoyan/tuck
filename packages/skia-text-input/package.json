@@ -42,14 +42,14 @@
     "react-native-worklets": ">=0.13"
   },
   "devDependencies": {
-    "@types/react": "~19.3.0",
+    "@types/react": "link:../../node_modules/@types/react",
     "react": "link:../../node_modules/react",
     "react-native": "link:../../node_modules/react-native",
     "react-native-gesture-handler": "link:../../node_modules/react-native-gesture-handler",
     "react-native-reanimated": "link:../../node_modules/react-native-reanimated",
     "react-native-skia": "link:../../node_modules/react-native-skia",
     "react-native-worklets": "link:../../node_modules/react-native-worklets",
-    "typescript": "7.0.2"
+    "typescript": "link:../../node_modules/typescript7"
   },
   "peerDependenciesMeta": {
     "react-native-gesture-handler": {
