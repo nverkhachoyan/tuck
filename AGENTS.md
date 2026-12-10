@@ -129,7 +129,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 ## Git Commits
 
 - Use Conventional Commits format for commit messages, such as `feat: add text editing` or `fix: handle invalid image input`.
-- Cut releases from a clean `main` with `pnpm release <version>` (use `--dry-run` to preview). Pushing the `v*.*.*` tag triggers `.github/workflows/release.yml`.
+- Cut releases from a clean `main` with `pnpm release <version>` (use `--dry-run` to preview). Pushing the `v*.*.*` tag triggers `.github/workflows/release.yml`, which deploys tuck.tools: merging to `main` updates only staging.tuck.tools.
 
 ## Issues
 
