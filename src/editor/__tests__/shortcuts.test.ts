@@ -7,6 +7,7 @@ import {
 	shortcutFor as shortcutForTools,
 	shortcutGroups,
 	toolsByKey,
+	withoutLayersKey,
 } from "../shortcuts.ts";
 import { BUILT_IN_SPECS, BUILT_IN_TOOLBAR } from "../tools/builtInSpecs.ts";
 import type { ToolSpecs } from "../tools/toolSpec.ts";
@@ -214,6 +215,17 @@ describe("shortcutGroups", () => {
 		);
 		assert.equal(toolGroup.items[9].action, "Remove the background");
 		assert.equal(toolGroup.items[7].action, "Find faces or text to redact");
+	});
+
+	test("a window whose layers always show lists no layers key", () => {
+		const [toolGroup] = withoutLayersKey(
+			shortcutGroups(entries, BUILT_IN_SPECS),
+		);
+		assert.equal(
+			toolGroup.items.some((item) => item.keys === "L"),
+			false,
+		);
+		assert.equal(toolGroup.items.length, 13);
 	});
 
 	test("leaves out grouped tools that are unavailable", () => {

@@ -652,6 +652,17 @@ describe("shortcutCommand", () => {
 		}
 	});
 
+	test("L is left to the browser where the layers always show", () => {
+		assert.equal(
+			shortcutCommand(initialEditorMode, null, layers, specs, false),
+			null,
+		);
+		assert.equal(
+			shortcutCommand(initialEditorMode, "layer", layers, specs, false),
+			null,
+		);
+	});
+
 	test("the selection keys act on a selection, and Enter only on one a tool edits", () => {
 		const duplicate: Shortcut = { type: "duplicate" };
 		const reorder: Shortcut = { type: "reorder", step: 1 };

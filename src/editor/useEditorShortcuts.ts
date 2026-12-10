@@ -27,6 +27,7 @@ export function useEditorShortcuts({
 	toolsByKey,
 	enabled,
 	modeState,
+	layersToggle,
 	selection,
 	dispatchMode,
 	undo,
@@ -55,6 +56,7 @@ export function useEditorShortcuts({
 	toolsByKey: ReadonlyMap<string, string>;
 	enabled: boolean;
 	modeState: EditorModeState;
+	layersToggle: boolean;
 	selection: ShortcutSelection;
 	dispatchMode: (action: EditorModeAction) => void;
 	undo: () => void;
@@ -80,7 +82,13 @@ export function useEditorShortcuts({
 	nextVariant: () => void;
 }) {
 	const handleShortcut = (shortcut: Shortcut): boolean => {
-		const command = shortcutCommand(modeState, selection, shortcut, specs);
+		const command = shortcutCommand(
+			modeState,
+			selection,
+			shortcut,
+			specs,
+			layersToggle,
+		);
 		if (command === null) return false;
 		if (command !== "held") runShortcut(command);
 		return true;

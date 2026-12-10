@@ -199,6 +199,9 @@ export function shortcutCommand(
 	selection: ShortcutSelection,
 	shortcut: Shortcut,
 	specs: ToolSpecs,
+	// Whether the layers can be shown and hidden, which a wide window's
+	// panel always shows.
+	layersToggle = true,
 ): ShortcutCommand | "held" | null {
 	// The list of shortcuts closes with its own key or Escape, and holds the
 	// rest back.
@@ -269,6 +272,7 @@ export function shortcutCommand(
 		return null;
 	}
 	if (shortcut.type === "brushSize") return null;
+	if (shortcut.type === "layers" && !layersToggle) return null;
 	if (
 		shortcut.type === "tool" ||
 		shortcut.type === "layers" ||

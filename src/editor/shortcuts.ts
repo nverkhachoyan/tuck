@@ -150,6 +150,14 @@ function modifiedShortcut(press: KeyPress): Shortcut | null {
 	}
 }
 
+/** `groups` without the layers' key, for a window whose layers always show. */
+export function withoutLayersKey(groups: ShortcutGroup[]): ShortcutGroup[] {
+	return groups.map((group) => ({
+		...group,
+		items: group.items.filter((item) => item.keys !== LAYERS_KEY),
+	}));
+}
+
 /**
  * Every shortcut, as the help overlay lists them, in the notation tooltips
  * take ("mod+shift+Z"), with a line for each of `tools` (and any grouped

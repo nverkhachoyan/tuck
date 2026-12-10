@@ -3,18 +3,14 @@ import type { Size } from "../document/geometry.ts";
 
 // Layers sit in a sidebar instead of a bottom sheet at this width.
 const SIDEBAR_MIN_WIDTH = 900;
-// Tool rail and header context bar replace the bottom dock at this width.
+// The palette, options bar, and docked panel replace the bottom dock at
+// this width.
 const WIDE_MIN_WIDTH = 1024;
-// Keeps the inspector pinned on tall screens (such as landscape iPad) while
-// leaving 13-inch laptop browsers full width for the photo.
-const INSPECTOR_PIN_MIN_HEIGHT = 960;
 
-export function editorFrame(windowWidth: number, windowHeight: number) {
-	const wide = windowWidth >= WIDE_MIN_WIDTH;
+export function editorFrame(windowWidth: number) {
 	return {
 		layersBeside: windowWidth >= SIDEBAR_MIN_WIDTH,
-		wide,
-		inspectorPinned: wide && windowHeight >= INSPECTOR_PIN_MIN_HEIGHT,
+		wide: windowWidth >= WIDE_MIN_WIDTH,
 	};
 }
 
@@ -28,7 +24,6 @@ export function cardBeside({
 	gap,
 }: {
 	documentSize: Size;
-	// The whole canvas, under the rail and inspector too.
 	stage: Size;
 	// What covers the stage with no card open.
 	inset: { left: number; right: number; bottom: number };

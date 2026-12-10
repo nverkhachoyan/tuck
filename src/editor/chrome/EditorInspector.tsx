@@ -1,18 +1,30 @@
-import { useEffect, useRef } from "react";
-import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
+import { type ReactNode, useEffect, useRef } from "react";
+import {
+	Platform,
+	StyleSheet,
+	Text,
+	View,
+	type ViewInstance,
+} from "react-native";
+import { colors, typography } from "@/ui/theme";
+import type { Size } from "../document/geometry";
 import { Inspector } from "./Dock";
 import { LayersPanel, type layerListProps } from "./layersPanel/LayersPanel";
 
 /**
- * What the wide editor shows on the right when the window is tall enough, or
- * when Layers has it open: the layers list. While `layersInert`, the layers
- * can't be changed or reached.
+ * The wide editor's right panel: `top` over the layers list, and the
+ * document's size at its foot. While `layersInert`, the layers can't be
+ * changed or reached.
  */
 export function EditorInspector({
+	top,
 	layerList,
+	documentSize,
 	layersInert = false,
 }: {
+	top?: ReactNode;
 	layerList: ReturnType<typeof layerListProps>;
+	documentSize: Size;
 	layersInert?: boolean;
 }) {
 	const layersRef = useRef<ViewInstance>(null);
@@ -23,7 +35,18 @@ export function EditorInspector({
 		element?.toggleAttribute("inert", layersInert);
 	}, [layersInert]);
 	return (
-		<Inspector>
+		<Inspector
+			top={top}
+			footer={
+				<Text
+					style={styles.size}
+					accessibilityLabel={`Canvas ${Math.round(documentSize.width)} by ${Math.round(documentSize.height)} pixels`}
+				>
+					{Math.round(documentSize.width)} × {Math.round(documentSize.height)}{" "}
+					px
+				</Text>
+			}
+		>
 			<View
 				ref={layersRef}
 				style={[styles.layers, layersInert && styles.inert]}
@@ -38,7 +61,11 @@ export function EditorInspector({
 
 const styles = StyleSheet.create({
 	layers: {
-		flexShrink: 1,
+		flex: 1,
+	},
+	size: {
+		...typography.numeral,
+		color: colors.textSecondary,
 	},
 	inert: {
 		opacity: 0.4,

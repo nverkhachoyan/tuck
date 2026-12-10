@@ -8,7 +8,6 @@ import {
 } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Surface } from "@/ui/controls/Surface";
 import { TextButton } from "@/ui/controls/TextButton";
 import { compactControls } from "@/ui/density";
 import { colors, radii, space, typography } from "@/ui/theme";
@@ -23,7 +22,7 @@ const DOCK_HEIGHT = CONTENT_HEIGHT + FOOTER_HEIGHT;
 const DOCK_MAX_WIDTH = 520;
 const DOCK_MARGIN = 10;
 const KEYBOARD_GAP = 8;
-export const INSPECTOR_WIDTH = 352;
+export const INSPECTOR_WIDTH = 288;
 // The least height of a wide window's bottom tool card, sized for the tallest
 // one's contents (Find's results, or Adjust's choices and dial).
 export const CARD_HEIGHT = 172;
@@ -103,17 +102,25 @@ export function Dock({
 	);
 }
 
-export function Inspector({ children }: { children: ReactNode }) {
+/**
+ * The wide editor's right panel, docked to the window's edge: `top` over
+ * what fills the middle, and `footer` at the foot.
+ */
+export function Inspector({
+	top,
+	footer,
+	children,
+}: {
+	top?: ReactNode;
+	footer?: ReactNode;
+	children: ReactNode;
+}) {
 	const { bottom } = useSafeAreaInsets();
 	return (
-		<View style={[styles.inspectorArea, { bottom: bottom + PANEL_GAP }]}>
-			<Surface
-				resting
-				style={styles.inspectorCard}
-				contentStyle={styles.inspectorFill}
-			>
-				{children}
-			</Surface>
+		<View style={[styles.inspector, { paddingBottom: bottom }]}>
+			{top}
+			<View style={styles.inspectorMiddle}>{children}</View>
+			{footer && <View style={styles.inspectorFooter}>{footer}</View>}
 		</View>
 	);
 }
@@ -171,19 +178,23 @@ const styles = StyleSheet.create({
 	fullContent: {
 		height: DOCK_HEIGHT,
 	},
-	inspectorArea: {
-		position: "absolute",
-		top: PANEL_GAP,
-		right: PANEL_GAP,
+	inspector: {
 		width: INSPECTOR_WIDTH,
-		pointerEvents: "box-none",
+		backgroundColor: colors.background,
+		borderLeftWidth: StyleSheet.hairlineWidth,
+		borderLeftColor: colors.border,
 	},
-	inspectorCard: {
-		maxHeight: "100%",
-		borderRadius: PANEL_RADIUS,
+	inspectorMiddle: {
+		flex: 1,
+		minHeight: 0,
 	},
-	inspectorFill: {
-		flexShrink: 1,
+	inspectorFooter: {
+		minHeight: compactControls ? 32 : 40,
+		justifyContent: "center",
+		// In line with the layers' rows.
+		paddingHorizontal: 20,
+		borderTopWidth: StyleSheet.hairlineWidth,
+		borderTopColor: colors.border,
 	},
 	panel: {
 		flexDirection: "row",
