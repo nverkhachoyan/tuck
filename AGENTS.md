@@ -22,7 +22,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 - A dependency's install scripts run only once `allowBuilds` in `pnpm-workspace.yaml` allows them; set one to `false` to stop pnpm asking.
 - After upgrading a dependency, start Metro with `--clear`: its file map keeps the old version's path, and it goes on bundling that version until then.
 - The repo is a pnpm workspace: one `pnpm install` at the root installs the app, `docs/interactive`, and `packages/*`. Run a package's script with `pnpm --dir <path> <script>`.
-- The workspace packages link React, React Native, and the native libraries they share with the app to the root's copies (`link:../../node_modules/…`), so upgrade those in the root only. Don't replace a link with a version: a second `react-native` in `pnpm-lock.yaml` bundles two copies, and iOS crashes at launch ("property is not writable", "Cannot read property 'ErrorBoundary' of undefined").
+- A dependency a workspace package shares with the app links to the root's copy (`link:../../node_modules/…`), so the root's `package.json` holds every shared version and upgrades happen there (docs/development.md). Don't replace a link with a version or a `catalog:`: a second copy of `react-native` or a native library in `pnpm-lock.yaml` crashes iOS at launch ("property is not writable", "Cannot read property 'ErrorBoundary' of undefined").
 
 ### Layout
 
@@ -95,7 +95,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 
 ### Tooling
 
-- Type-checks run TypeScript 7, but the root keeps `typescript` on 6, because TypeScript 7's package has no JavaScript API and Expo's CLI imports one. The root's `typecheck` runs `typescript7` (an alias for 7) and then each workspace package's `typecheck`; `docs/interactive` and `packages/skia-text-input` depend on 7 as `typescript`. Bump all three, and the version pinned for Zed's tsgo extension in `.zed/settings.json`, together; VS Code's TypeScript 7 extension runs the alias's copy (`js/ts.tsdk.path` in `.vscode/settings.json`). Drop the alias once Expo works with 7, and point that path at `typescript`.
+- Type-checks run TypeScript 7, but the root keeps `typescript` on 6, because TypeScript 7's package has no JavaScript API and Expo's CLI imports one. The root's `typecheck` runs `typescript7` (an alias for 7) and then each workspace package's `typecheck`; `docs/interactive` and `packages/skia-text-input` link `typescript` to the alias's copy. Bump the alias and the version pinned for Zed's tsgo extension in `.zed/settings.json` together; VS Code's TypeScript 7 extension runs the alias's copy (`js/ts.tsdk.path` in `.vscode/settings.json`). Drop the alias once Expo works with 7, and point that path at `typescript`.
 - Projects in the simulators, the emulator, and the local web app are test data: edit them freely while checking a change, and don't restore or report them.
 
 ## Conventions

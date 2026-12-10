@@ -18,6 +18,31 @@ lacks the local `image-analysis` module and fails at startup. `ios/` and
 - **Android SDK** is at `~/Library/Android/sdk` but isn't on `PATH`: export `ANDROID_HOME` to it and add its `platform-tools` and `emulator` to `PATH`. The `Tuck_Release_API_36.1` AVD runs an arm64 Google Play image, which ML Kit's Play services models need. `avdmanager` keeps it in `~/.config/.android/avd`, where `emulator` looks only with `ANDROID_AVD_HOME` set to that. Play services downloads those models itself, so the emulator needs a network connection once (`adb shell cmd connectivity airplane-mode disable` if it was left in airplane mode); until then, detection rejects with "still being downloaded", and Cut's Subjects with "Cut is still downloading" for about a minute on a fresh image.
 - **Android Release builds** shrink with R8, which can break native libraries that look classes up by name (`modules/image-analysis/android/consumer-rules.pro`). To check one without Metro: `pnpm expo prebuild --platform android --clean`, then `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a` in `android/` with `ANDROID_HOME=~/Library/Android/sdk` (about 8 minutes on the M1), `adb install -r android/app/build/outputs/apk/release/app-release.apk`, and run Find, Cut, and Remove BG while watching `adb logcat` for `ClassNotFoundException`, `NoSuchMethodError`, or a native crash. ONNX Runtime's telemetry provider is removed from the manifest (`modules/image-analysis/android/src/main/AndroidManifest.xml`), so the first selection logs ORT's native "Android telemetry is unavailable because the 1DS Java HttpClient was not initialized", which is expected; an `ORTTelemetry` line at launch means an ORT upgrade renamed it: check `TelemetryInitializer` is absent from `android/app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml`. ML Kit's usage logging is cut off the same way (`TransportBackendDiscovery` removed), so Find and Cut log "Transport backend 'cct' is not registered", which is expected; if that line stops appearing and `TransportRuntime.JobInfoScheduler` schedules uploads after detection, a library brought the backend back.
 
+## Shared dependencies
+
+`packages/skia-text-input` and `docs/interactive` link each dependency they
+share with the app to the root's installed copy
+(`"zustand": "link:../../node_modules/zustand"`). The root's `package.json` holds
+every shared version, so `pnpm expo install <name>` (or `--fix`) or `pnpm add`
+at the root upgrades the app and the packages together. TypeScript 7 links to
+the root's `typescript7` alias (`"typescript": "link:../../node_modules/typescript7"`),
+since the root's own `typescript` stays on 6 for Expo's CLI.
+
+Pinning a shared dependency any other way risks a second copy, and two copies
+of React Native or a native library crash iOS at launch. A plain version, or a
+pnpm catalog, drifts the first time `expo install` writes the version it wants
+into the root's `package.json`, which it does without updating a catalog. And
+pnpm resolves a package's peers through the links, so a library that
+peer-depends on a linked one (Skia on Reanimated, Zustand on React) gets its
+own copy unless it's linked too.
+
+A link gives a package only that one dependency, and only once the root has
+installed it. To share a new dependency, add it to the root's `package.json`
+first, then link it. Then check `pnpm-lock.yaml`: it should appear once under
+`snapshots:`, with no `node_modules+` in its key. A fresh install with no
+`node_modules` warns "Installing a dependency from a non-existent directory"
+for each link; that's harmless.
+
 ## Loading a bundle
 
 To load a fresh bundle in the development build, `xcrun simctl terminate <udid> com.nverk.tuck`, then open `exp+tuck://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A<port>`. On Android, `adb reverse tcp:<port> tcp:<port>` first, then `adb shell am start -a android.intent.action.VIEW -d <url>`.
