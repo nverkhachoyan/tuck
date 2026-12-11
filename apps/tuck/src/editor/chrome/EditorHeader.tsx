@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { type ReactNode, useRef, useState } from "react";
 import {
 	Pressable,
@@ -6,17 +5,14 @@ import {
 	Text,
 	type TextInputInstance,
 	View,
-	type ViewInstance,
 } from "react-native";
-import { MenuList, MenuRow } from "@/ui/controls/Menu";
+import { MarkMenu, type MarkMenuRow } from "@/ui/controls/MarkMenu";
 import { NameField } from "@/ui/controls/NameField";
 import { ScreenHeader } from "@/ui/controls/ScreenHeader";
 import { interaction } from "@/ui/interaction";
-import { Popover } from "@/ui/overlays/Popover";
-import { formatShortcut, useTooltip } from "@/ui/overlays/Tooltip";
+import { formatShortcut } from "@/ui/overlays/Tooltip";
 import {
 	colors,
-	fonts,
 	HEADER_HEIGHT,
 	radii,
 	space,
@@ -24,8 +20,6 @@ import {
 	webTransition,
 } from "@/ui/theme";
 import type { EditorRename } from "../editorHost";
-
-const MARK_SIZE = 26;
 
 /**
  * The editor's header. Back and Export stay through every tool and while
@@ -66,15 +60,38 @@ export function EditorHeader({
 			/>
 		);
 	}
+	const rows: MarkMenuRow[] = [
+		{ icon: "grid-outline", label: "All projects", onPress: onBack },
+	];
+	if (onNewProject) {
+		rows.push({ icon: "add", label: "New project", onPress: onNewProject });
+	}
+	if (rulers) {
+		rows.push({
+			icon: "resize-outline",
+			label: rulers.shown ? "Hide rulers" : "Show rulers",
+			shortcut: formatShortcut("shift+R"),
+			onPress: rulers.toggle,
+		});
+	}
+	if (onShortcuts) {
+		rows.push({
+			icon: "help-circle-outline",
+			label: "Keyboard shortcuts",
+			shortcut: "?",
+			onPress: onShortcuts,
+		});
+	}
+	if (onSettings) {
+		rows.push({
+			icon: "settings-outline",
+			label: "Settings",
+			onPress: onSettings,
+		});
+	}
 	return (
 		<View style={styles.row}>
-			<MarkMenu
-				onBack={onBack}
-				onNewProject={onNewProject}
-				onShortcuts={onShortcuts}
-				onSettings={onSettings}
-				rulers={rulers}
-			/>
+			<MarkMenu rows={rows} />
 			<View style={styles.document}>
 				<DocumentName title={title} rename={rename} />
 				<Text style={styles.saved} numberOfLines={1}>
@@ -84,96 +101,6 @@ export function EditorHeader({
 			<View style={styles.spacer} />
 			{children}
 		</View>
-	);
-}
-
-function MarkMenu({
-	onBack,
-	onNewProject,
-	onShortcuts,
-	onSettings,
-	rulers,
-}: {
-	onBack: () => void;
-	onNewProject?: () => void;
-	onShortcuts?: () => void;
-	onSettings?: () => void;
-	rulers?: { shown: boolean; toggle: () => void };
-}) {
-	const anchorRef = useRef<ViewInstance>(null);
-	const [open, setOpen] = useState(false);
-	const { anchor, tooltip } = useTooltip("Menu");
-	const close = () => setOpen(false);
-	const choose = (action: () => void) => () => {
-		close();
-		action();
-	};
-	return (
-		<>
-			<Pressable
-				{...anchor}
-				ref={anchorRef}
-				onPress={() => setOpen((current) => !current)}
-				accessibilityRole="button"
-				accessibilityLabel="Tuck menu"
-				aria-expanded={open}
-				accessibilityState={{ expanded: open }}
-				style={(state) => {
-					const { pressed, hovered } = interaction(state);
-					return [
-						styles.brand,
-						webTransition,
-						(hovered || open) && styles.hovered,
-						pressed && styles.pressed,
-					];
-				}}
-			>
-				<View style={styles.mark}>
-					<Text style={styles.markLetter}>T</Text>
-				</View>
-				<Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
-			</Pressable>
-			{!open && tooltip}
-			<Popover anchor={anchorRef} open={open} onClose={close} label="Menu">
-				<MenuList>
-					<MenuRow
-						icon="grid-outline"
-						label="All projects"
-						onPress={choose(onBack)}
-					/>
-					{onNewProject && (
-						<MenuRow
-							icon="add"
-							label="New project"
-							onPress={choose(onNewProject)}
-						/>
-					)}
-					{rulers && (
-						<MenuRow
-							icon="resize-outline"
-							label={rulers.shown ? "Hide rulers" : "Show rulers"}
-							shortcut={formatShortcut("shift+R")}
-							onPress={choose(rulers.toggle)}
-						/>
-					)}
-					{onShortcuts && (
-						<MenuRow
-							icon="help-circle-outline"
-							label="Keyboard shortcuts"
-							shortcut="?"
-							onPress={choose(onShortcuts)}
-						/>
-					)}
-					{onSettings && (
-						<MenuRow
-							icon="settings-outline"
-							label="Settings"
-							onPress={choose(onSettings)}
-						/>
-					)}
-				</MenuList>
-			</Popover>
-		</>
 	);
 }
 
@@ -242,35 +169,11 @@ const styles = StyleSheet.create({
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: colors.border,
 	},
-	brand: {
-		height: 34,
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 2,
-		paddingLeft: space.xxs,
-		paddingRight: 6,
-		borderRadius: radii.small,
-	},
 	hovered: {
 		backgroundColor: colors.hoverOverlay,
 	},
 	pressed: {
 		backgroundColor: colors.pressedOverlay,
-	},
-	mark: {
-		width: MARK_SIZE,
-		height: MARK_SIZE,
-		alignItems: "center",
-		justifyContent: "center",
-		borderRadius: 6,
-		borderCurve: "continuous",
-		backgroundColor: colors.highlight,
-	},
-	markLetter: {
-		fontFamily: fonts.display,
-		fontSize: 18,
-		lineHeight: 22,
-		color: colors.onHighlight,
 	},
 	document: {
 		flexShrink: 1,

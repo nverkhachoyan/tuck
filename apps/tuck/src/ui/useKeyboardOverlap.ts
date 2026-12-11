@@ -43,3 +43,27 @@ export function useKeyboardOverlap(
 	}, [ref, enabled]);
 	return overlap;
 }
+
+// Always false on web, where the page isn't told about the keyboard.
+export function useKeyboardShown(): boolean {
+	const [shown, setShown] = useState(
+		() => Platform.OS !== "web" && Keyboard.isVisible(),
+	);
+	useEffect(() => {
+		if (Platform.OS === "web") return;
+		const ios = Platform.OS === "ios";
+		const show = Keyboard.addListener(
+			ios ? "keyboardWillShow" : "keyboardDidShow",
+			() => setShown(true),
+		);
+		const hide = Keyboard.addListener(
+			ios ? "keyboardWillHide" : "keyboardDidHide",
+			() => setShown(false),
+		);
+		return () => {
+			show.remove();
+			hide.remove();
+		};
+	}, []);
+	return shown;
+}

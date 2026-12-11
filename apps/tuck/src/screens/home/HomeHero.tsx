@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Button } from "@/ui/controls/Button";
-import { compactControls } from "@/ui/density";
+import { formatShortcut } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography } from "@/ui/theme";
 import { Wordmark } from "./HomeHeader";
 import { HOME_MAX_WIDTH } from "./projectGrid";
@@ -14,103 +14,96 @@ import type { HomeBusyAction } from "./useHomeProjects";
 export const prerendering =
 	Platform.OS === "web" && typeof window === "undefined";
 
-export function StartActions({
+/** Empty Home under 768 pt: what Tuck is and the ways to start, mid-mat. */
+export function HomeHero({
 	busyAction,
 	blocked,
-	row,
-	inHeader,
+	pasteHint,
 	onChoosePhoto,
 	onPaste,
-	onBlankCanvas,
+	onNewCanvas,
 }: {
 	busyAction: HomeBusyAction;
 	blocked: boolean;
-	row: boolean;
-	inHeader: boolean;
+	pasteHint: boolean;
 	onChoosePhoto: () => void;
 	onPaste: () => void;
-	onBlankCanvas: () => void;
+	onNewCanvas: () => void;
 }) {
-	const slot = row ? undefined : styles.flex;
-	const secondarySize = inHeader && compactControls ? "small" : "medium";
-	const primarySize = inHeader ? secondarySize : row ? "medium" : "large";
 	return (
-		<View
-			style={[
-				styles.start,
-				row && styles.startRow,
-				inHeader && styles.startInHeader,
-			]}
-		>
-			<Button
-				label="Open a photo"
-				icon="images-outline"
-				variant="primary"
-				size={primarySize}
-				busy={busyAction === "choose"}
-				disabled={blocked}
-				onPress={onChoosePhoto}
-			/>
-			<View style={styles.startSecondary}>
-				<View style={slot}>
-					<Button
-						label="Paste"
-						icon="clipboard-outline"
-						size={secondarySize}
-						shortcut="mod+V"
-						busy={busyAction === "paste"}
-						disabled={blocked}
-						onPress={onPaste}
-					/>
+		<View style={styles.hero}>
+			<View style={styles.heroColumn}>
+				<View style={styles.heroTitle}>
+					<Wordmark size={60} />
+					<Tagline onMat />
 				</View>
-				<View style={slot}>
+				<View style={styles.start}>
 					<Button
-						label="Blank canvas"
-						icon="add"
-						size={secondarySize}
+						label="Open a photo"
+						icon="images-outline"
+						variant="primary"
+						size="large"
+						busy={busyAction === "choose"}
 						disabled={blocked}
-						onPress={onBlankCanvas}
+						onPress={onChoosePhoto}
 					/>
+					<View style={styles.startSecondary}>
+						<View style={styles.flex}>
+							<Button
+								label="Paste"
+								icon="clipboard-outline"
+								shortcut="mod+V"
+								busy={busyAction === "paste"}
+								disabled={blocked}
+								onPress={onPaste}
+							/>
+						</View>
+						<View style={styles.flex}>
+							<Button
+								label="New canvas"
+								icon="add"
+								disabled={blocked}
+								onPress={onNewCanvas}
+							/>
+						</View>
+					</View>
 				</View>
+				{pasteHint && (
+					<Text style={styles.hint}>
+						Or paste a screenshot, or drop an image anywhere.
+					</Text>
+				)}
 			</View>
 		</View>
 	);
 }
 
-export function HomeHero({
-	showWordmark,
-	children,
-}: {
-	showWordmark: boolean;
-	children: ReactNode;
-}) {
+/** Empty Home on a wide screen: what Tuck is, on the mat where prints go. */
+export function DropSlot() {
 	return (
-		<View style={styles.hero}>
-			{showWordmark && (
-				<>
-					<Wordmark size={72} />
-					<Animated.Text
-						// Reanimated hides a view until it enters.
-						entering={
-							prerendering ? undefined : FadeIn.delay(160).duration(400)
-						}
-						style={styles.tagline}
-					>
-						The last touch for photos and screenshots.{"\n"}No account, no
-						waiting.
-					</Animated.Text>
-				</>
-			)}
-			{children}
+		<View style={styles.slotArea}>
+			<View style={styles.slot}>
+				<Wordmark size={48} />
+				<Tagline onMat />
+				<Text style={styles.slotHint}>
+					{Platform.OS === "web"
+						? `Drop an image here, or paste one with ${formatShortcut("mod+V")}`
+						: "Open a photo or start a blank canvas."}
+				</Text>
+			</View>
 		</View>
 	);
 }
 
-export function PasteHint() {
+function Tagline({ onMat = false }: { onMat?: boolean }) {
 	return (
-		<Text style={styles.hint}>
-			Or paste a screenshot, or drop an image anywhere.
-		</Text>
+		<Animated.Text
+			// Reanimated hides a view until it enters.
+			entering={prerendering ? undefined : FadeIn.delay(160).duration(400)}
+			style={[styles.tagline, onMat && styles.taglineOnMat]}
+		>
+			The last touch for photos and screenshots.{"\n"}No account, no waiting.
+		</Animated.Text>
 	);
 }
 
@@ -156,10 +149,18 @@ const styles = StyleSheet.create({
 	},
 	hero: {
 		flex: 1,
-		alignItems: "center",
 		justifyContent: "center",
+		padding: space.lg,
+	},
+	heroColumn: {
+		width: "100%",
+		maxWidth: 400,
+		alignSelf: "center",
+		gap: space.lg,
+	},
+	heroTitle: {
+		alignItems: "center",
 		gap: space.sm,
-		paddingHorizontal: space.lg,
 	},
 	tagline: {
 		...typography.body,
@@ -170,22 +171,40 @@ const styles = StyleSheet.create({
 	start: {
 		gap: space.xs,
 	},
-	startRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		maxWidth: 640,
-		alignSelf: "center",
-	},
-	startInHeader: {
-		alignSelf: "auto",
-	},
 	startSecondary: {
 		flexDirection: "row",
 		gap: space.xs,
 	},
+	taglineOnMat: {
+		color: colors.textOnMat,
+	},
+	slotArea: {
+		flex: 1,
+		justifyContent: "center",
+		padding: space.lg,
+	},
+	slot: {
+		width: "100%",
+		maxWidth: 560,
+		alignSelf: "center",
+		alignItems: "center",
+		gap: space.sm,
+		paddingVertical: 56,
+		paddingHorizontal: space.lg,
+		borderRadius: radii.medium,
+		borderWidth: 1.5,
+		borderStyle: "dashed",
+		borderColor: colors.textTertiary,
+	},
+	slotHint: {
+		...typography.label,
+		marginTop: space.xs,
+		color: colors.textPrimary,
+		textAlign: "center",
+	},
 	hint: {
 		...typography.label,
-		color: colors.textSecondary,
+		color: colors.textOnMat,
 		textAlign: "center",
 	},
 	noticeArea: {

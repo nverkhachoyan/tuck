@@ -1,47 +1,92 @@
-import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Highlight } from "@/ui/controls/Highlight";
 import { IconButton } from "@/ui/controls/IconButton";
-import { TextButton } from "@/ui/controls/TextButton";
-import { colors, fonts, HEADER_HEIGHT, space } from "@/ui/theme";
-import { HOME_MAX_WIDTH } from "./projectGrid";
+import { MarkMenu, type MarkMenuRow } from "@/ui/controls/MarkMenu";
+import { colors, fonts, HEADER_HEIGHT, space, typography } from "@/ui/theme";
+import { useFontReady } from "@/ui/useFontReady";
+import { SearchField } from "./ProjectsBar";
 
-export function HomeHeader({
-	editing,
-	onToggleEditing,
-	onSettings,
-	children,
-}: {
-	editing: boolean;
-	onToggleEditing: () => void;
-	onSettings: () => void;
-	children: ReactNode;
-}) {
+type HeaderSearch = {
+	open: boolean;
+	value: string;
+	onChange: (value: string) => void;
+	onOpen: () => void;
+	onCancel: () => void;
+};
+
+/** With `search`, a Search button takes Settings' place and swaps the title for a field. */
+export function HomeHeader({ search }: { search?: HeaderSearch }) {
+	const router = useRouter();
+	const rows: MarkMenuRow[] = [
+		{
+			icon: "settings-outline",
+			label: "Settings",
+			onPress: () => router.push("/settings"),
+		},
+		{
+			icon: "help-buoy-outline",
+			label: "Support",
+			onPress: () => router.push("/support"),
+		},
+		{
+			icon: "shield-checkmark-outline",
+			label: "Privacy",
+			onPress: () => router.push("/privacy"),
+		},
+		{
+			icon: "document-text-outline",
+			label: "Licenses",
+			onPress: () => router.push("/licenses"),
+		},
+	];
 	return (
 		<View style={styles.header}>
-			<View style={[styles.column, styles.headerRow]}>
-				<View style={styles.headerStart}>
-					<Wordmark size={34} />
-					{children}
-				</View>
-				<View style={styles.headerActions}>
-					<TextButton
-						label={editing ? "Done" : "Edit"}
-						tone={editing ? "strong" : "default"}
-						onPress={onToggleEditing}
+			<MarkMenu rows={rows} />
+			{search?.open ? (
+				<>
+					<SearchField
+						value={search.value}
+						onChange={search.onChange}
+						autoFocus
+						style={styles.search}
 					/>
-					<IconButton
-						icon="settings-outline"
-						label="Settings"
-						onPress={onSettings}
-					/>
-				</View>
-			</View>
+					<Pressable
+						hitSlop={8}
+						onPress={search.onCancel}
+						accessibilityRole="button"
+						style={styles.cancel}
+					>
+						<Text style={styles.cancelLabel}>Cancel</Text>
+					</Pressable>
+				</>
+			) : (
+				<>
+					<Text style={styles.title} accessibilityRole="header">
+						Projects
+					</Text>
+					<View style={styles.spacer} />
+					{search ? (
+						<IconButton
+							icon="search"
+							label="Search projects"
+							onPress={search.onOpen}
+						/>
+					) : (
+						<IconButton
+							icon="settings-outline"
+							label="Settings"
+							onPress={() => router.push("/settings")}
+						/>
+					)}
+				</>
+			)}
 		</View>
 	);
 }
 
 export function Wordmark({ size }: { size: number }) {
+	const anton = useFontReady(fonts.display);
 	return (
 		<View accessibilityRole="header">
 			<Highlight
@@ -53,6 +98,7 @@ export function Wordmark({ size }: { size: number }) {
 				}}
 			/>
 			<Text
+				key={String(anton)}
 				style={[
 					styles.wordmarkText,
 					{ fontSize: size, lineHeight: size * 1.2 },
@@ -65,34 +111,38 @@ export function Wordmark({ size }: { size: number }) {
 }
 
 const styles = StyleSheet.create({
-	column: {
-		width: "100%",
-		maxWidth: HOME_MAX_WIDTH,
-		alignSelf: "center",
-		paddingHorizontal: space.md,
-	},
 	header: {
+		height: HEADER_HEIGHT,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xxs,
+		paddingLeft: space.xs,
+		paddingRight: space.md,
 		backgroundColor: colors.background,
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: colors.border,
 	},
-	headerRow: {
-		minHeight: HEADER_HEIGHT,
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "space-between",
-		gap: space.md,
+	title: {
+		...typography.bodyStrong,
+		color: colors.textPrimary,
+		marginLeft: 6,
+	},
+	spacer: {
+		flex: 1,
+	},
+	search: {
+		flex: 1,
+		width: "auto",
+		height: 36,
+		marginLeft: space.xxs,
+	},
+	cancel: {
+		paddingHorizontal: space.xs,
 		paddingVertical: space.xs,
 	},
-	headerStart: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: space.lg,
-	},
-	headerActions: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: space.md,
+	cancelLabel: {
+		...typography.labelStrong,
+		color: colors.textPrimary,
 	},
 	wordmarkText: {
 		fontFamily: fonts.display,

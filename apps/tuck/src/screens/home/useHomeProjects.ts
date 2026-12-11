@@ -1,10 +1,16 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import type { EditorDocument } from "@/editor/core";
+import type { EditorDocument, Size } from "@/editor/core";
 import { pasteClipboardImage } from "@/photos/clipboardImage";
 import { importPhoto, pickPhoto } from "@/photos/photoImport";
 import { importSharedPhoto } from "@/photos/sharedPhoto";
 import { deleteTemporaryFile } from "@/platform/temporaryFile";
+import { usePreference } from "@/platform/usePreference";
+import {
+	CANVAS_FILL_PREFERENCE,
+	type CanvasFill,
+	parseCanvasFill,
+} from "@/projects/canvasSize";
 import { isProjectOpenElsewhere } from "@/projects/projectContract";
 import { copyName, type ProjectSummary } from "@/projects/projectFile";
 import { editorHref } from "@/projects/projectRoute";
@@ -15,6 +21,7 @@ import {
 	hasSavedSession,
 	open as openSession,
 	openCopy as openSessionCopy,
+	startBlank,
 	startFromPhoto,
 	updateThumbnail,
 } from "@/session/appSession";
@@ -32,7 +39,13 @@ export type HomeStatus =
 	| "opening"
 	| "idle";
 
-export type HomeBusyAction = "choose" | "paste" | "project" | null;
+// A blank canvas's action names the preset, or "custom", that started it.
+export type HomeBusyAction =
+	| "choose"
+	| "paste"
+	| "project"
+	| `canvas:${string}`
+	| null;
 
 export function useHomeProjects() {
 	const router = useRouter();
@@ -42,6 +55,7 @@ export function useHomeProjects() {
 	const [announcement, setAnnouncement] = useState<string | null>(null);
 	const [projects, setProjects] = useState<ProjectSummary[]>([]);
 	const [listed, setListed] = useState(false);
+	const [canvasFill] = usePreference(CANVAS_FILL_PREFERENCE, parseCanvasFill);
 	// Set synchronously so a second tap can't start work before status re-renders.
 	const busy = useRef(false);
 	const thumbnailPass = useRef(0);
@@ -185,6 +199,17 @@ export function useHomeProjects() {
 			{ action: "paste" },
 		);
 
+	const startBlankCanvas = (
+		size: Size,
+		key: string,
+		fill: CanvasFill = canvasFill,
+	) =>
+		open(
+			"Couldn't start the canvas",
+			() => startBlank({ ...size, background: fill }),
+			{ action: `canvas:${key}` },
+		);
+
 	// After the alert closes, so it isn't nested inside the open that failed.
 	const openCopy = (id: string) =>
 		open("Couldn't open a copy", () => openSessionCopy(id), {
@@ -284,6 +309,7 @@ export function useHomeProjects() {
 		openImage,
 		openSharedPhoto,
 		pasteImage,
+		startBlankCanvas,
 		openProject: openSavedProject,
 		renameProject: renameSavedProject,
 		duplicateProject: duplicateSavedProject,

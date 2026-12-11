@@ -2,13 +2,15 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { ProjectSummary } from "../../../projects/projectFile.ts";
 import {
 	displayLabel,
 	formatDate,
 	GRID_GAP,
 	GRID_PADDING,
 	gridLayout,
-	HOME_MAX_WIDTH,
+	queryProjects,
+	START_PANEL_WIDTH,
 } from "../projectGrid.ts";
 
 describe("gridLayout", () => {
@@ -17,21 +19,92 @@ describe("gridLayout", () => {
 			240, 320, 375, 390, 560, 742.4, 820, 1009, 1065, 1080, 1440,
 		]) {
 			const { columns, cardWidth } = gridLayout(width);
-			const inner = Math.min(width, HOME_MAX_WIDTH) - GRID_PADDING * 2;
+			const inner = width - GRID_PADDING * 2;
 			const rowWidth = columns * cardWidth + GRID_GAP * (columns - 1);
 			assert.ok(
 				rowWidth <= inner,
 				`rowWidth ${rowWidth} exceeded inner ${inner} at width ${width}`,
 			);
-			assert.ok(columns >= 1 && columns <= 5);
+			assert.ok(columns >= 1 && columns <= 8);
 		}
 	});
 
-	it("scales from 2 columns on phones to 5 columns on wide screens", () => {
+	it("six columns in the wide main column at 1280", () => {
+		assert.equal(gridLayout(1280 - START_PANEL_WIDTH).columns, 6);
+	});
+
+	it("two columns at 390", () => {
 		assert.equal(gridLayout(390).columns, 2);
-		assert.equal(gridLayout(768).columns, 4);
-		assert.equal(gridLayout(1080).columns, 5);
-		assert.equal(gridLayout(1600).columns, 5);
+	});
+
+	it("keeps to four columns under 768", () => {
+		assert.equal(gridLayout(767).columns, 4);
+	});
+});
+
+describe("queryProjects", () => {
+	const ready = (
+		id: string,
+		label: string,
+		createdAt: number,
+		updatedAt: number,
+	): ProjectSummary => ({
+		id,
+		status: "ready",
+		label,
+		createdAt,
+		updatedAt,
+		width: 1080,
+		height: 1080,
+		thumbnail: null,
+		thumbnailOutdated: false,
+	});
+	const projects: ProjectSummary[] = [
+		{ id: "old", status: "unavailable" },
+		ready("cafe", "Café menu", 1, 50),
+		ready("trip", "TRIP TO ROME", 3, 10),
+		ready("beach", "beach day 10", 2, 30),
+		ready("beach2", "Beach day 9", 4, 20),
+	];
+	const ids = (search: string, sort: "edited" | "created" | "name") =>
+		queryProjects(projects, { search, sort }).map((project) => project.id);
+
+	it("search ignores case and accents", () => {
+		assert.deepEqual(ids("CAFE", "edited"), ["cafe"]);
+		assert.deepEqual(ids("  café ", "edited"), ["cafe"]);
+		assert.deepEqual(ids("trip to", "edited"), ["trip"]);
+		assert.deepEqual(ids("nothing", "edited"), []);
+	});
+
+	it("sorts by last edited, created, or name", () => {
+		assert.deepEqual(ids("", "edited"), [
+			"cafe",
+			"beach",
+			"beach2",
+			"trip",
+			"old",
+		]);
+		assert.deepEqual(ids("", "created"), [
+			"beach2",
+			"trip",
+			"beach",
+			"cafe",
+			"old",
+		]);
+		assert.deepEqual(ids("", "name"), [
+			"beach2",
+			"beach",
+			"cafe",
+			"trip",
+			"old",
+		]);
+	});
+
+	it("unavailable projects sort last", () => {
+		for (const sort of ["edited", "created", "name"] as const) {
+			assert.equal(ids("", sort).at(-1), "old");
+		}
+		assert.ok(!ids("day", "edited").includes("old"));
 	});
 });
 

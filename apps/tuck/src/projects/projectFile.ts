@@ -43,7 +43,11 @@ export type ProjectSummary =
 	| {
 			id: string;
 			status: "ready";
+			createdAt: number;
 			updatedAt: number;
+			// The canvas's size in pixels.
+			width: number;
+			height: number;
 			label: string;
 			thumbnail: string | null;
 			thumbnailOutdated: boolean;

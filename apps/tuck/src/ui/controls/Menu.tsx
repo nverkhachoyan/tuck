@@ -46,6 +46,7 @@ export function MenuRow({
 	icon,
 	label,
 	shortcut,
+	checked,
 	danger = false,
 	onPress,
 }: {
@@ -53,6 +54,8 @@ export function MenuRow({
 	label: string;
 	// Shown at the row's end, in the notation tooltips take ("⇧R").
 	shortcut?: string;
+	// One of a set of choices, marked at the end while it's the one chosen.
+	checked?: boolean;
 	danger?: boolean;
 	onPress: () => void;
 }) {
@@ -61,6 +64,8 @@ export function MenuRow({
 		<Pressable
 			accessibilityRole="menuitem"
 			accessibilityLabel={label}
+			accessibilityState={checked === undefined ? undefined : { checked }}
+			aria-checked={checked}
 			onPress={onPress}
 			style={(state) => {
 				const { pressed, hovered } = interaction(state);
@@ -75,6 +80,7 @@ export function MenuRow({
 			<Ionicons name={icon} size={17} color={ink} />
 			<Text style={[styles.label, danger && styles.labelDanger]}>{label}</Text>
 			{shortcut && <Text style={styles.shortcut}>{shortcut}</Text>}
+			{checked && <Ionicons name="checkmark" size={17} color={ink} />}
 		</Pressable>
 	);
 }

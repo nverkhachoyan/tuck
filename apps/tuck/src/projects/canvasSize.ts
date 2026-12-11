@@ -1,4 +1,4 @@
-import type { Size } from "../../editor/core.ts";
+import type { Size } from "../editor/core.ts";
 
 export const MIN_CANVAS_SIDE = 16;
 // Export's limit: a longer side would be shrunk on the way out.
@@ -8,6 +8,7 @@ export const MAX_CANVAS_SIDE = 8192;
 const MAX_CANVAS_PIXELS = 25_000_000;
 
 export const DEFAULT_CUSTOM_SIZE: Size = { width: 1200, height: 800 };
+export const CUSTOM_SIZE_PREFERENCE = "customCanvasSize";
 
 export const PRESETS = [
 	{ name: "Square", ratio: "1:1", width: 1080, height: 1080 },
@@ -15,8 +16,6 @@ export const PRESETS = [
 	{ name: "Story", ratio: "9:16", width: 1080, height: 1920 },
 	{ name: "Landscape", ratio: "16:9", width: 1920, height: 1080 },
 ] as const;
-
-export type Preset = (typeof PRESETS)[number];
 
 type CanvasSizeCheck =
 	| { size: Size; problem: null }
@@ -59,4 +58,35 @@ function isSide(value: number) {
 		value >= MIN_CANVAS_SIDE &&
 		value <= MAX_CANVAS_SIDE
 	);
+}
+
+// A blank canvas's background: a color, or null for transparent.
+export type CanvasFill = "#FFFFFF" | "#000000" | null;
+
+export const CANVAS_FILL_PREFERENCE = "canvasFill";
+
+export function parseCanvasFill(saved: unknown): CanvasFill {
+	return saved === null || saved === "#000000" ? saved : "#FFFFFF";
+}
+
+/**
+ * What the New canvas settings open with: the size and fill last created, if
+ * they were saved and are still valid, or else the preset that opened them
+ * (Square if none) on white.
+ */
+export function newCanvasStart(
+	saved: { size: unknown; fill: unknown },
+	chosen: Size | null,
+): { size: Size; fill: CanvasFill } {
+	const { width, height } = (saved.size ?? {}) as Partial<Size>;
+	const size = checkCanvasSize(String(width), String(height)).size ??
+		(chosen ? { width: chosen.width, height: chosen.height } : null) ?? {
+			width: PRESETS[0].width,
+			height: PRESETS[0].height,
+		};
+	const fill =
+		saved.fill === null || saved.fill === "#FFFFFF" || saved.fill === "#000000"
+			? saved.fill
+			: "#FFFFFF";
+	return { size, fill };
 }

@@ -116,13 +116,11 @@ function OpenProject({ document }: { document: EditorDocument }) {
 		focused,
 		leave: () => leaveEditor(router),
 		openExport: () => router.push(exportHref(projectId)),
-		// Create starts nothing while a session is open, and Home, under it,
-		// ends one only once it's in view.
+		// Home, under the editor, opens the settings once it has ended this
+		// session; their Create starts nothing while one is open.
 		newProject: () => {
-			leaveEditor(router);
-			end()
-				.then(() => router.push("/create"))
-				.catch((error) => console.warn("Couldn't close the project", error));
+			router.dismissTo("/?new=canvas");
+			end().catch((error) => console.warn("Couldn't close the project", error));
 		},
 		openSettings: () => router.push("/settings"),
 		previewUri:

@@ -186,6 +186,22 @@ describe("listing and deleting", () => {
 		assert.equal(harness.images.has("abandoned"), false);
 	});
 
+	test("lists each project's size and creation time", async (t) => {
+		let now = 0;
+		t.mock.method(Date, "now", () => (now += 1000));
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createProject(photo);
+		await harness.projects.closeProject(id, addText(document, "CAPTION"));
+		const { createdAt } = savedProject(harness, id);
+		const [listed] = await harness.projects.listProjects();
+		assert.ok(listed.status === "ready");
+		assert.deepEqual(
+			[listed.width, listed.height, listed.createdAt],
+			[photo.width, photo.height, createdAt],
+		);
+		assert.ok(listed.updatedAt > createdAt);
+	});
+
 	test("deleting removes a saved project", async () => {
 		const harness = createHarness();
 		const id = await createSavedProject(harness);
