@@ -2,6 +2,8 @@
 
 Read [docs/architecture.md](docs/architecture.md) before changing how the code is laid out, and [docs/development.md](docs/development.md) before building native code, running on a simulator, emulator, or device, or testing in the browser pane or headless Chrome. Detection (`modules/image-analysis`) has its own notes in [docs/on-device-detection.md](docs/on-device-detection.md); the design system is [DESIGN.md](DESIGN.md). [docs/GOTCHAS.md](docs/GOTCHAS.md) records bugs in the app's own code that took more than reading to find, with how each was found: read it when debugging a race or a freed Skia image, and add to it when such a bug is fixed.
 
+The app is `apps/tuck/` and the interactive docs are `apps/docs/`. Paths below are relative to `apps/tuck/` (`src/`, `modules/`, `app.json`), except the repository's own files: `docs/`, `packages/`, `patches/`, `vercel.json`, and root configuration.
+
 ## Learnings
 
 ### Expo and native APIs
@@ -21,8 +23,8 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 - pnpm refuses packages published less than a day ago (`minimumReleaseAge`), lockfile entries included: it picks an older match or fails. `pnpm <script>` reinstalls first when the install is stale. If the lockfile has a same-day release, wait a day or set `pnpm_config_minimum_release_age=0` in your shell; don't commit an exclusion.
 - A dependency's install scripts run only once `allowBuilds` in `pnpm-workspace.yaml` allows them; set one to `false` to stop pnpm asking.
 - After upgrading a dependency, start Metro with `--clear`: its file map keeps the old version's path, and it goes on bundling that version until then.
-- The repo is a pnpm workspace: one `pnpm install` at the root installs the app, `docs/interactive`, and `packages/*`. Run a package's script with `pnpm --dir <path> <script>`.
-- A dependency a workspace package shares with the app links to the root's copy (`link:../../node_modules/…`), so the root's `package.json` holds every shared version and upgrades happen there (docs/development.md). Don't replace a link with a version or a `catalog:`: a second copy of `react-native` or a native library in `pnpm-lock.yaml` crashes iOS at launch ("property is not writable", "Cannot read property 'ErrorBoundary' of undefined").
+- The repo is a pnpm workspace: one `pnpm install` at the root installs `apps/*` and `packages/*`. The root holds only tooling, and forwards `start`, `web`, `ios`, `android`, `build:web`, and `expo` (`pnpm expo install …`) to the app. Run another package's script with `pnpm --dir <path> <script>`.
+- A dependency a workspace package shares with the app links to the app's copy (`link:../tuck/node_modules/…` from `apps/docs`, `link:../../apps/tuck/node_modules/…` from `packages/`), so the app's `package.json` holds every shared version and upgrades happen there (docs/development.md). Don't replace a link with a version or a `catalog:`: a second copy of `react-native` or a native library in `pnpm-lock.yaml` crashes iOS at launch ("property is not writable", "Cannot read property 'ErrorBoundary' of undefined").
 
 ### Layout
 
@@ -95,7 +97,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 
 ### Tooling
 
-- Type-checks run TypeScript 7, but the root keeps `typescript` on 6, because TypeScript 7's package has no JavaScript API and Expo's CLI imports one. The root's `typecheck` runs `typescript7` (an alias for 7) and then each workspace package's `typecheck`; `docs/interactive` and `packages/skia-text-input` link `typescript` to the alias's copy. Bump the alias and the version pinned for Zed's tsgo extension in `.zed/settings.json` together; VS Code's TypeScript 7 extension runs the alias's copy (`js/ts.tsdk.path` in `.vscode/settings.json`). Drop the alias once Expo works with 7, and point that path at `typescript`.
+- Type-checks run TypeScript 7, the root's `typescript`, but the app keeps its own `typescript` on 6, because TypeScript 7's package has no JavaScript API and Expo's CLI imports one. The root's `typecheck` runs 7 on `apps/tuck` and then each workspace package's `typecheck`; `apps/docs` and `packages/skia-text-input` link `typescript` to the root's copy. Bump it and the version pinned for Zed's tsgo extension in `.zed/settings.json` together; VS Code's TypeScript 7 extension runs the root's copy (`js/ts.tsdk.path` in `.vscode/settings.json`). Drop the app's 6 once Expo works with 7.
 - Projects in the simulators, the emulator, and the local web app are test data: edit them freely while checking a change, and don't restore or report them.
 
 ## Conventions
@@ -112,7 +114,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 - Tests live in `__tests__/` beside what they test, in a file named for the source file it tests, start with `/// <reference types="node" />` (TypeScript 6 no longer includes `@types` packages by default), and import with an explicit `.ts` extension (Node's type stripping needs it). A tested module imports its dependencies by relative `.ts` path and nothing React-based (store slices import only types from `zustand`; tests use `createStore` from `zustand/vanilla`).
 - A tool's hook (`useController`) takes what it works on through `ToolEnv`, the store, or a shared preference; its views read the frame around them (`wide`, the tray, the insets) from `tools/editorContext.ts`. The hook runs in `Editor`'s body, above the `EditorContext` provider, so it can't read the context.
 - Outside `src/editor/`, import the editor only from `@/editor`, `@/editor/openDocument` (the store without Skia, for `session/` and screens that don't draw), or `@/editor/core` for plain TypeScript (`projects/`, `photos/`, and Node tests, by relative `.ts` path). `core.ts` re-exports only what code outside uses: add a name there when outside code needs it. Inside it, nothing but `tools/builtInSpecs.ts` and `tools/builtInTools.ts` imports a tool, and tools don't import each other.
-- Renaming or retyping something a `docs/interactive` lesson covers, or changing the imports of `editor/render/` or the layer views, can break that build: update the lesson in the same change.
+- Renaming or retyping something an `apps/docs` lesson covers, or changing the imports of `editor/render/` or the layer views, can break that build: update the lesson in the same change.
 
 ## Code Comments
 
@@ -141,7 +143,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing how the code i
 
 ## Code Checks
 
-- After code changes, run `pnpm check` (formatting and lint; `pnpm format` fixes), `pnpm knip` (dead code and dependencies), `pnpm typecheck` (covers the root and workspace packages), and `pnpm test` when touching the editor's document or layer files, store slices, or other pure modules (covers `modules/` and workspace packages too). Run `pnpm build:web` after changing `.web` files, the entry files, or imports TypeScript doesn't check (assets, untyped imports): Metro catches an import that won't resolve. CI runs all five.
+- After code changes, run `pnpm check` (formatting and lint; `pnpm format` fixes), `pnpm knip` (dead code and dependencies), `pnpm typecheck` (covers the app and workspace packages), and `pnpm test` when touching the editor's document or layer files, store slices, or other pure modules (covers `modules/` and workspace packages too). Run `pnpm build:web` after changing `.web` files, the entry files, or imports TypeScript doesn't check (assets, untyped imports): Metro catches an import that won't resolve. CI runs all five.
 
 ## Dev Servers and Ports
 

@@ -4,6 +4,11 @@ How to build, run, and test the app on each platform, and the quirks of the
 tools used to check a change. [README.md](../README.md) has the short version;
 [architecture.md](./architecture.md) describes the code.
 
+The app is `apps/tuck/`, and paths below are relative to it. Run its commands
+there, or from the repository's root, which forwards `start`, `web`, `ios`,
+`android`, `build:web`, and `expo` to it (`pnpm expo install …`,
+`pnpm start --port 8090`).
+
 ## Native builds
 
 The app runs in a development build (`expo-dev-client`), not Expo Go, which
@@ -20,28 +25,30 @@ lacks the local `image-analysis` module and fails at startup. `ios/` and
 
 ## Shared dependencies
 
-`packages/skia-text-input` and `docs/interactive` link each dependency they
-share with the app to the root's installed copy
-(`"zustand": "link:../../node_modules/zustand"`). The root's `package.json` holds
-every shared version, so `pnpm expo install <name>` (or `--fix`) or `pnpm add`
-at the root upgrades the app and the packages together. TypeScript 7 links to
-the root's `typescript7` alias (`"typescript": "link:../../node_modules/typescript7"`),
-since the root's own `typescript` stays on 6 for Expo's CLI.
+`apps/docs` and `packages/skia-text-input` link each dependency they share with
+the app to the app's installed copy (`"zustand": "link:../tuck/node_modules/zustand"`
+from `apps/docs`, `link:../../apps/tuck/node_modules/…` from `packages/`). The
+app's `package.json` holds every shared version, so `pnpm expo install <name>`
+(or `--fix`) or `pnpm add` in the app upgrades the app and the packages
+together. TypeScript 7 is the exception: it's the root's `typescript`, which the
+packages link (`"typescript": "link:../../node_modules/typescript"`), since the
+app's own `typescript` stays on 6 for Expo's CLI.
 
 Pinning a shared dependency any other way risks a second copy, and two copies
 of React Native or a native library crash iOS at launch. A plain version, or a
 pnpm catalog, drifts the first time `expo install` writes the version it wants
-into the root's `package.json`, which it does without updating a catalog. And
+into the app's `package.json`, which it does without updating a catalog. And
 pnpm resolves a package's peers through the links, so a library that
 peer-depends on a linked one (Skia on Reanimated, Zustand on React) gets its
 own copy unless it's linked too.
 
-A link gives a package only that one dependency, and only once the root has
-installed it. To share a new dependency, add it to the root's `package.json`
+A link gives a package only that one dependency, and only once the app has
+installed it. To share a new dependency, add it to the app's `package.json`
 first, then link it. Then check `pnpm-lock.yaml`: it should appear once under
 `snapshots:`, with no `node_modules+` in its key. A fresh install with no
 `node_modules` warns "Installing a dependency from a non-existent directory"
-for each link; that's harmless.
+for each link, and the first install after adding a link can warn about peer
+dependencies; both are harmless when `pnpm peers check` finds nothing.
 
 ## Loading a bundle
 
@@ -91,7 +98,7 @@ The `web-export` launch configuration serves `dist/` with `serve` (clean URLs, l
 
 The service worker it installs stays registered for that origin, so a dev server later started on the same port (the `web` configuration moves to 8083 when 8082 is taken) is served the old export. If the page shows code you've changed, check `navigator.serviceWorker.controller`, then unregister it and delete its caches.
 
-Vercel previews sit behind a login, so check routing locally: `pnpm dlx vercel build`, with a `.vercel/project.json` giving `"framework": null`, `"outputDirectory": "dist"`, and `"buildCommand": "pnpm build:web"`, writes the routes Vercel will follow to `.vercel/output/config.json`, with each page's served path under `overrides`.
+Vercel previews sit behind a login, so check routing locally: `pnpm dlx vercel build`, with a `.vercel/project.json` giving `"framework": null`, `"outputDirectory": "apps/tuck/dist"`, and `"buildCommand": "pnpm build:web"`, writes the routes Vercel will follow to `.vercel/output/config.json`, with each page's served path under `overrides`.
 
 ## The numeral font
 

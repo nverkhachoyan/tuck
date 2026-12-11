@@ -18,7 +18,7 @@ rsync -az --delete --rsync-path=/opt/homebrew/bin/rsync \
 	--filter=':- .gitignore' --exclude=.git/ --exclude=mise.local.toml \
 	./ "$mac:$dir/"
 
-ssh -t "$mac" "zsh -lc 'cd $dir && pnpm install --frozen-lockfile && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pnpm expo run:ios --no-bundler $*'"
+ssh -t "$mac" "zsh -lc 'cd $dir && pnpm install --frozen-lockfile && cd apps/tuck && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pnpm expo run:ios --no-bundler $*'"
 
 # `run:ios --no-bundler` opens the app against the Mac's own port 8081.
 url="exp+tuck://expo-development-client/?url=$(printf %s "$metro" | sed 's/:/%3A/g; s|/|%2F|g')"

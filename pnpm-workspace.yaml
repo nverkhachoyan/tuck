@@ -1,8 +1,6 @@
 packages:
-  - docs/interactive
+  - apps/*
   - packages/*
-
-ignoreWorkspaceRootCheck: true
 
 minimumReleaseAgeStrict: true
 

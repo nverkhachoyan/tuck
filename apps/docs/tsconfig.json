@@ -14,9 +14,9 @@
 		"allowImportingTsExtensions": true,
 		"types": ["vite/client", "node"],
 		"paths": {
-			"@src/*": ["../../src/*"],
+			"@src/*": ["../tuck/src/*"],
 			// The app's own alias, which its rendering code imports through.
-			"@/*": ["../../src/*"],
+			"@/*": ["../tuck/src/*"],
 			// One React's types for the docs and the app's code alike.
 			"react": ["./node_modules/@types/react"],
 			"react/*": ["./node_modules/@types/react/*"]

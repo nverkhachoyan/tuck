@@ -6,7 +6,9 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const { headers } = JSON.parse(readFileSync("vercel.json", "utf8"));
+const { headers } = JSON.parse(
+	readFileSync(new URL("../../../vercel.json", import.meta.url), "utf8"),
+);
 const policy = headers
 	.flatMap((rule) => rule.headers)
 	.find(({ key }) => key === "Content-Security-Policy")?.value;

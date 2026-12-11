@@ -5,9 +5,11 @@ import { fileURLToPath } from "node:url";
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const ROOT_DIR = fileURLToPath(new URL("..", import.meta.url));
 const PACKAGE_JSON_PATH = fileURLToPath(
-	new URL("../package.json", import.meta.url),
+	new URL("../apps/tuck/package.json", import.meta.url),
 );
-const APP_JSON_PATH = fileURLToPath(new URL("../app.json", import.meta.url));
+const APP_JSON_PATH = fileURLToPath(
+	new URL("../apps/tuck/app.json", import.meta.url),
+);
 
 function git(args) {
 	return execFileSync("git", args, { cwd: ROOT_DIR, encoding: "utf8" }).trim();
@@ -163,7 +165,7 @@ function main() {
 
 	writeFileSync(PACKAGE_JSON_PATH, updatedPackageJson, "utf8");
 	writeFileSync(APP_JSON_PATH, updatedAppJson, "utf8");
-	gitRun(["add", "package.json", "app.json"]);
+	gitRun(["add", PACKAGE_JSON_PATH, APP_JSON_PATH]);
 	gitRun(["commit", "-m", `chore(release): ${tag}`]);
 	gitRun(["tag", "-a", tag, "-m", `Tuck ${tag}`]);
 	gitRun(["push", "origin", "main", tag]);

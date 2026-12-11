@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { BackHandler } from "react-native";
+import { BackHandler, Platform } from "react-native";
 import type { EditorDocument } from "../document/document";
 import { visibleImageLayer } from "../document/framing";
 import { type Point, type Size, toLayerSpace } from "../document/geometry";
@@ -230,7 +230,7 @@ export function useEditorTools({
 
 	const onBack = useEffectEvent(putDownTool);
 	useEffect(() => {
-		if (!tool) return;
+		if (!tool || Platform.OS !== "android") return;
 		const subscription = BackHandler.addEventListener(
 			"hardwareBackPress",
 			() => {

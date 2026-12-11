@@ -42,14 +42,14 @@
     "react-native-worklets": ">=0.13"
   },
   "devDependencies": {
-    "@types/react": "link:../../node_modules/@types/react",
-    "react": "link:../../node_modules/react",
-    "react-native": "link:../../node_modules/react-native",
-    "react-native-gesture-handler": "link:../../node_modules/react-native-gesture-handler",
-    "react-native-reanimated": "link:../../node_modules/react-native-reanimated",
-    "react-native-skia": "link:../../node_modules/react-native-skia",
-    "react-native-worklets": "link:../../node_modules/react-native-worklets",
-    "typescript": "link:../../node_modules/typescript7"
+    "@types/react": "link:../../apps/tuck/node_modules/@types/react",
+    "react": "link:../../apps/tuck/node_modules/react",
+    "react-native": "link:../../apps/tuck/node_modules/react-native",
+    "react-native-gesture-handler": "link:../../apps/tuck/node_modules/react-native-gesture-handler",
+    "react-native-reanimated": "link:../../apps/tuck/node_modules/react-native-reanimated",
+    "react-native-skia": "link:../../apps/tuck/node_modules/react-native-skia",
+    "react-native-worklets": "link:../../apps/tuck/node_modules/react-native-worklets",
+    "typescript": "link:../../node_modules/typescript"
   },
   "peerDependenciesMeta": {
     "react-native-gesture-handler": {

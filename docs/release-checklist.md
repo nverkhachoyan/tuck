@@ -2,7 +2,7 @@
 
 What's left to ship Tuck to the App Store, Google Play, and tuck.tools.
 The code side is set up: the app is `com.nverk.tuck` on both platforms, with
-the URL scheme `tuck`, EAS build profiles in `eas.json`, and versions kept by
+the URL scheme `tuck`, EAS build profiles in `apps/tuck/eas.json`, and versions kept by
 EAS (`appVersionSource: "remote"`, so each production build gets the next
 build number). Everything below happens in an account or a store console.
 
@@ -10,7 +10,7 @@ Store name: **Tuck: Photo Markup**. Home screen name: **Tuck**.
 
 ## 1. Pages the stores ask for
 
-These are routes in the app (`src/screens/info/`), so they're on the web
+These are routes in the app (`apps/tuck/src/screens/info/`), so they're on the web
 and inside the app, linked from the bottom of the home screen. Each store
 listing points to the web copies once they're deployed:
 
@@ -21,7 +21,7 @@ listing points to the web copies once they're deployed:
 Keep the privacy policy true when the app changes: a new SDK, analytics, or
 anything that sends data off the device needs a new paragraph and date, and
 new answers in App Privacy and Data safety. Add a new font, sticker set, or
-library to `src/screens/info/credits.ts`. Terms of use are optional:
+library to `apps/tuck/src/screens/info/credits.ts`. Terms of use are optional:
 Apple's standard license agreement applies by default, and Google Play
 doesn't require terms.
 
@@ -35,7 +35,7 @@ doesn't require terms.
 - [x] Set up support@tuck.tools.
 - [x] Expo account: `pnpm dlx eas-cli@latest login`, then `pnpm dlx eas-cli@latest init`
       in the repo. It writes `extra.eas.projectId` and `owner` into
-      `app.json`; commit that.
+      `apps/tuck/app.json`; commit that.
 
 ## 3. Apple
 
@@ -87,14 +87,14 @@ doesn't require terms.
   - Target audience: 13 and up, so the Families policy doesn't apply.
   - Data safety: photos never leave the device, so they aren't "collected".
     ML Kit's in-app usage logging is switched off (#159,
-    `modules/image-analysis/android/src/main/AndroidManifest.xml`), but
+    `apps/tuck/modules/image-analysis/android/src/main/AndroidManifest.xml`), but
     Google Play services may still log on its own. Declaring "App info and
     performance: diagnostics" and "Device or other IDs", collected for
     analytics, not shared, encrypted in transit, is the cautious answer.
     How to answer is your call; Google's disclosure is at
     https://developers.google.com/ml-kit/android-data-disclosure.
   - No photo and video permissions declaration: the app doesn't ask to read
-    the library (`READ_MEDIA_IMAGES` is blocked in `app.json`). It picks
+    the library (`READ_MEDIA_IMAGES` is blocked in `apps/tuck/app.json`). It picks
     photos with the system picker and saves without reading.
 - [ ] Store listing: the text in `docs/store-listing/listing.md`, and the icon,
       feature graphic, and phone screenshots in `docs/store-listing/screenshots/`.
@@ -103,7 +103,7 @@ doesn't require terms.
 
 - [ ] Once the App Store listing is live, point the site to it: add
       `<meta name="apple-itunes-app" content="app-id=…">` to
-      `src/app/+html.tsx`, so Safari on iPhone shows the Smart App Banner,
+      `apps/tuck/src/app/+html.tsx`, so Safari on iPhone shows the Smart App Banner,
       and a store badge to the Support page. The same for Google Play once
       its listing is live.
 - [ ] Check what only the deployed site can show:

@@ -15,6 +15,55 @@ patchedDependencies:
 importers:
 
   .:
+    devDependencies:
+      '@biomejs/biome':
+        specifier: ^2.6.3
+        version: 2.6.3
+      knip:
+        specifier: ^6.53.0
+        version: 6.53.0
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
+  apps/docs:
+    dependencies:
+      '@expo-google-fonts/anton':
+        specifier: link:../tuck/node_modules/@expo-google-fonts/anton
+        version: link:../tuck/node_modules/@expo-google-fonts/anton
+      react:
+        specifier: link:../tuck/node_modules/react
+        version: link:../tuck/node_modules/react
+      react-dom:
+        specifier: link:../tuck/node_modules/react-dom
+        version: link:../tuck/node_modules/react-dom
+      react-native-skia:
+        specifier: link:../tuck/node_modules/react-native-skia
+        version: link:../tuck/node_modules/react-native-skia
+      zustand:
+        specifier: link:../tuck/node_modules/zustand
+        version: link:../tuck/node_modules/zustand
+    devDependencies:
+      '@types/node':
+        specifier: link:../tuck/node_modules/@types/node
+        version: link:../tuck/node_modules/@types/node
+      '@types/react':
+        specifier: link:../tuck/node_modules/@types/react
+        version: link:../tuck/node_modules/@types/react
+      '@types/react-dom':
+        specifier: link:../tuck/node_modules/@types/react-dom
+        version: link:../tuck/node_modules/@types/react-dom
+      '@vitejs/plugin-react':
+        specifier: ^6.1.2
+        version: 6.1.2(babel-plugin-react-compiler@1.0.0)(vite@8.3.5(@types/node@apps+tuck+node_modules+@types+node)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      typescript:
+        specifier: link:../../node_modules/typescript
+        version: link:../../node_modules/typescript
+      vite:
+        specifier: ^8.3.5
+        version: 8.3.5(@types/node@apps+tuck+node_modules+@types+node)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+
+  apps/tuck:
     dependencies:
       '@expo-google-fonts/anton':
         specifier: ^0.4.2
@@ -42,7 +91,7 @@ importers:
         version: 1.0.0
       '@tuck/skia-text-input':
         specifier: workspace:*
-        version: link:packages/skia-text-input
+        version: link:../../packages/skia-text-input
       expo:
         specifier: ~58.0.26
         version: 58.0.26(@babel/core@7.29.7(supports-color@8.1.1))(@expo/metro-runtime@58.0.17)(expo-router@58.0.32)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-worklets@0.13.0(patch_hash=00bd29b646bbb5c650d728bd88fbf1b7cf252554bac6f4f0a55027a24a3f9b1f)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)
@@ -131,9 +180,6 @@ importers:
         specifier: ^5.0.16
         version: 5.0.16(@types/react@19.3.0)(react@19.3.0)
     devDependencies:
-      '@biomejs/biome':
-        specifier: ^2.6.3
-        version: 2.6.3
       '@types/node':
         specifier: ^24.13.6
         version: 24.19.2
@@ -143,76 +189,36 @@ importers:
       '@types/react-dom':
         specifier: ~19.3.0
         version: 19.3.0(@types/react@19.3.0)
-      knip:
-        specifier: ^6.53.0
-        version: 6.53.0
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
-      typescript7:
-        specifier: npm:typescript@7.0.2
-        version: typescript@7.0.2
-
-  docs/interactive:
-    dependencies:
-      '@expo-google-fonts/anton':
-        specifier: link:../../node_modules/@expo-google-fonts/anton
-        version: link:../../node_modules/@expo-google-fonts/anton
-      react:
-        specifier: link:../../node_modules/react
-        version: link:../../node_modules/react
-      react-dom:
-        specifier: link:../../node_modules/react-dom
-        version: link:../../node_modules/react-dom
-      zustand:
-        specifier: link:../../node_modules/zustand
-        version: link:../../node_modules/zustand
-    devDependencies:
-      '@types/node':
-        specifier: link:../../node_modules/@types/node
-        version: link:../../node_modules/@types/node
-      '@types/react':
-        specifier: link:../../node_modules/@types/react
-        version: link:../../node_modules/@types/react
-      '@types/react-dom':
-        specifier: link:../../node_modules/@types/react-dom
-        version: link:../../node_modules/@types/react-dom
-      '@vitejs/plugin-react':
-        specifier: ^6.1.2
-        version: 6.1.2(babel-plugin-react-compiler@1.0.0)(vite@8.3.5(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      typescript:
-        specifier: link:../../node_modules/typescript7
-        version: link:../../node_modules/typescript7
-      vite:
-        specifier: ^8.3.5
-        version: 8.3.5(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
 
   packages/skia-text-input:
     devDependencies:
       '@types/react':
-        specifier: link:../../node_modules/@types/react
-        version: link:../../node_modules/@types/react
+        specifier: link:../../apps/tuck/node_modules/@types/react
+        version: link:../../apps/tuck/node_modules/@types/react
       react:
-        specifier: link:../../node_modules/react
-        version: link:../../node_modules/react
+        specifier: link:../../apps/tuck/node_modules/react
+        version: link:../../apps/tuck/node_modules/react
       react-native:
-        specifier: link:../../node_modules/react-native
-        version: link:../../node_modules/react-native
+        specifier: link:../../apps/tuck/node_modules/react-native
+        version: link:../../apps/tuck/node_modules/react-native
       react-native-gesture-handler:
-        specifier: link:../../node_modules/react-native-gesture-handler
-        version: link:../../node_modules/react-native-gesture-handler
+        specifier: link:../../apps/tuck/node_modules/react-native-gesture-handler
+        version: link:../../apps/tuck/node_modules/react-native-gesture-handler
       react-native-reanimated:
-        specifier: link:../../node_modules/react-native-reanimated
-        version: link:../../node_modules/react-native-reanimated
+        specifier: link:../../apps/tuck/node_modules/react-native-reanimated
+        version: link:../../apps/tuck/node_modules/react-native-reanimated
       react-native-skia:
-        specifier: link:../../node_modules/react-native-skia
-        version: link:../../node_modules/react-native-skia
+        specifier: link:../../apps/tuck/node_modules/react-native-skia
+        version: link:../../apps/tuck/node_modules/react-native-skia
       react-native-worklets:
-        specifier: link:../../node_modules/react-native-worklets
-        version: link:../../node_modules/react-native-worklets
+        specifier: link:../../apps/tuck/node_modules/react-native-worklets
+        version: link:../../apps/tuck/node_modules/react-native-worklets
       typescript:
-        specifier: link:../../node_modules/typescript7
-        version: link:../../node_modules/typescript7
+        specifier: link:../../node_modules/typescript
+        version: link:../../node_modules/typescript
 
 packages:
 
@@ -5313,10 +5319,10 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@vitejs/plugin-react@6.1.2(babel-plugin-react-compiler@1.0.0)(vite@8.3.5(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
+  '@vitejs/plugin-react@6.1.2(babel-plugin-react-compiler@1.0.0)(vite@8.3.5(@types/node@apps+tuck+node_modules+@types+node)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@rolldown/pluginutils': 1.0.1
-      vite: 8.3.5(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
+      vite: 8.3.5(@types/node@apps+tuck+node_modules+@types+node)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
     optionalDependencies:
       babel-plugin-react-compiler: 1.0.0
 
@@ -7364,7 +7370,7 @@ snapshots:
 
   vary@1.1.2: {}
 
-  vite@8.3.5(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1):
+  vite@8.3.5(@types/node@apps+tuck+node_modules+@types+node)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -7372,7 +7378,7 @@ snapshots:
       rolldown: 1.2.15
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@types/node': 24.19.2
+      '@types/node': link:apps/tuck/node_modules/@types/node
       fsevents: 2.3.3
       jiti: 2.7.0
       terser: 5.51.4
