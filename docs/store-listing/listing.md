@@ -1,9 +1,8 @@
 # Store listing
 
-The text for the App Store and Google Play, in the voice of `PRODUCT.md`:
-plain, short, and with no hype. Every claim here is something the app does
-today; check this file when a feature changes. Screenshots are in
-`docs/store-listing/screenshots/` (see the end of this file).
+Store copy for the App Store and Google Play — plain, short, and without hype.
+Every claim reflects current app behavior; update this file when features change.
+Screenshots live in `docs/store-listing/screenshots/`.
 
 ## App Store
 
@@ -151,43 +150,29 @@ The scenes use pictures made for them (an invented chat, an invented
 settings screen, and an illustration), so no one's photo or personal details
 appear.
 
-### Making them again
+### Regenerating screenshots
 
-`docs/store-listing/source/` holds what makes them; its `out/` folder is ignored.
+Source templates and scripts live in `docs/store-listing/source/` (`out/` is gitignored).
 
-1. `docs/store-listing/source/compose.sh content` renders the pictures, and
-   `node docs/store-listing/source/seed.mjs` writes the five projects to
-   `docs/store-listing/source/out/projects/`.
-2. Install a Release build (`pnpm expo run:ios --configuration Release`, or
-   `pnpm expo run:android --variant release`): a development build covers the
-   app with its Tools button. Copy the projects into the app's
-   `Documents/projects/` (iOS: `xcrun simctl get_app_container <udid>
-   com.nverk.tuck data`). A release Android build can't be written into, so
-   install the debug build, copy them into `files/projects/` with
-   `adb shell run-as com.nverk.tuck`, and install the release build over it
-   with `adb install -r`: they're signed alike, so the data stays.
-3. Give the devices a clean status bar (`xcrun simctl status_bar <udid>
-   override --time 9:41 --batteryState discharging --batteryLevel 100`), open
-   each scene, and save captures as `docs/store-listing/source/out/raw/<iphone|ipad|android>-<n>-<scene>.png`
-   (names in `compose.sh`). Find runs on the "Chat" project, which has nothing
-   hidden yet; delete it before capturing home.
-4. Compose each set:
-
-   ```bash
+1. **Generate scenes and seed projects:**
+   ```sh
+   docs/store-listing/source/compose.sh content
+   node docs/store-listing/source/seed.mjs
+   ```
+   This writes five projects to `docs/store-listing/source/out/projects/`.
+2. **Install a Release build** (`pnpm expo run:ios --configuration Release` or `pnpm expo run:android --variant release`; dev builds overlay the floating Tools button) and copy the seeded projects into app storage:
+   - **iOS:** copy into `Documents/projects/` inside `xcrun simctl get_app_container <udid> com.nverk.tuck data`.
+   - **Android:** release builds disallow `run-as`, so install debug first, copy into `files/projects/` via `adb shell run-as com.nverk.tuck`, then install release over it with `adb install -r` (same signing preserves data).
+3. **Capture raw screens:** Set a clean iOS status bar (`xcrun simctl status_bar <udid> override --time 9:41 --batteryState discharging --batteryLevel 100`), open each scene, and save captures as `docs/store-listing/source/out/raw/<iphone|ipad|android>-<n>-<scene>.png` (filenames in `compose.sh`). Run Find on the `"Chat"` project, then delete `"Chat"` before capturing Home.
+4. **Compose store sets:**
+   ```sh
    docs/store-listing/source/compose.sh docs/store-listing/screenshots/iphone-6.9 1320 2868 0.11 150 128 iphone
-   ```
-
-   ```bash
    docs/store-listing/source/compose.sh docs/store-listing/screenshots/ipad-13 2064 2752 0.03 120 96 ipad 0.86
-   ```
-
-   ```bash
    docs/store-listing/source/compose.sh docs/store-listing/screenshots/play-phone 1080 1920 0.06 110 104 android 0.84 63
    ```
+   (The trailing `63` trims Android's status bar.)
 
-   The last number trims Android's 63-pixel status bar. The feature graphic
-   is `feature.html`, rendered at 1024 × 500 with headless Chrome. The web
-   app's link preview, `apps/tuck/public/og.jpg`, is `og.html` rendered the same way
-   at 1200 × 630. Rendered at 1280 × 640, it's the GitHub repository's
-   social preview, `screenshots/github-social-preview.png`, uploaded in the
-   repository's Settings → General → Social preview.
+Additional graphics rendered via headless Chrome:
+- Play feature graphic (`1024 × 500`): `feature.html`
+- Web OG image (`apps/tuck/public/og.jpg`, `1200 × 630`): `og.html`
+- GitHub social preview (`screenshots/github-social-preview.png`, `1280 × 640`): `og.html`

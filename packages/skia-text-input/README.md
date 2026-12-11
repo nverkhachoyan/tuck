@@ -23,7 +23,7 @@ There are two entry points:
 * **`@tuck/skia-text-input/core`:** plain TypeScript, plus Skia's types: `createCaretLayout`, `caretText`, `wordRange`, `clampSelection`. It needs only `react-native-skia`.
 * **`@tuck/skia-text-input`:** everything in `/core`, plus the React Native parts: `HiddenTextInput`, `Caret`, `SelectionHighlight`, and `useCanvasTextGesture`. They need Reanimated, Worklets, and Gesture Handler as well, which is why those are optional peers.
 
-The package ships compiled JavaScript with `"worklet"` directives left in place, so your app's Babel config (Expo's preset includes it) must run the Worklets plugin on it, as it does for any Reanimated library.
+The package ships compiled JS with `"worklet"` directives preserved, so your Babel config (including Expo's preset) must run the Worklets plugin on it, just like any Reanimated library.
 
 ## Example
 
@@ -119,7 +119,7 @@ The selection flows one way: a press calls `select` on the input, and the input 
 
 ### `createCaretLayout(text, width, buildParagraph)`
 
-Lays out `text` at `width` with a paragraph from `buildParagraph`, which it calls with its filler copy of the text, so build it with the same style you draw. Returns, in the paragraph's space from its top left:
+Lays out `text` at `width` using a paragraph from `buildParagraph` (called with an empty-line filler copy of `text`, so build it with the exact style you render). Returns coordinates in paragraph space from top-left:
 
 * `caretRect(index)`: where a caret stands before `index`, as a zero-width rect.
 * `selectionRects(selection)`: a box per line, with a narrow one on a selected empty line.
@@ -134,10 +134,10 @@ It builds a new paragraph each time it's called: cache it by your text and style
 * `onSelectionChange`, `onFocusChange`: what the input reports, for you to draw.
 * `onDone`: Escape, ⌘/Ctrl+Enter, or Android's back button.
 * `ref`: `focus()`, and `select(selection)` to move the caret or select.
-* `style`: where it sits, by default the top 44 points. Focusing an input scrolls to it, so keep it where nothing scrolls, out of sight behind a header.
+* `style`: positioning style (default: top 44 pt). Keep it outside scrollable containers (e.g. behind a header) so focusing doesn't scroll the page.
 * `keyboardAppearance`, `accessibilityLabel`: passed through.
 
-Its selection isn't a controlled prop: setting a `TextInput`'s selection on every change fights the platform's own, so it's placed once and moved with `select`.
+Selection is uncontrolled: pushing selection props on every keystroke fights native editing, so set `initialSelection` once and move programmatically via `ref.select()`.
 
 ### `Caret`
 
@@ -152,7 +152,7 @@ Its selection isn't a controlled prop: setting a `TextInput`'s selection on ever
 Returns a gesture for a `GestureDetector` over the canvas. A press on the text places the caret, a drag from it selects, a double tap selects a word, and a tap off the text calls `onDone`. A second finger cancels the press, leaving the fingers to your zoom or pan gestures.
 
 * `text`: the text being edited.
-* `toIndex(x, y, clamp)`: the index under a point in the view, or null off the text. With `clamp`, the nearest index anyway, for a drag that leaves the text. This is where your canvas's zoom, pan, and rotation go.
+* `toIndex(x, y, clamp)`: maps a view point to a character index, or `null` if outside the text (when `clamp` is true, return the nearest index anyway for drags that leave the text). Apply your canvas zoom, pan, and rotation here.
 * `onSelect`, `onDone`.
 * `onCursor`: `"text"` or `"default"`, for a mouse over the text on the web.
 * `tapSlop`: how far a tap may travel, in view points (default 6).

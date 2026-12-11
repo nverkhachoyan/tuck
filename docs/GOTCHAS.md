@@ -1,101 +1,81 @@
 # Gotchas
 
-Bugs in Tuck's own code that looked right and broke under timing or state nobody planned for, each with how it was found. How the platforms behave goes in AGENTS.md's learnings. Write one up here when the cause took more than reading the code to find, so the next search starts from it.
+Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) and how to trace them. General platform quirks live in [AGENTS.md](../AGENTS.md). Add an entry here when finding the root cause took more than reading the code.
 
 ## A delayed free can belong to an earlier release
 
-Fixed October 29, 2026, in `editor/render/imageCache.ts`.
+*In `editor/render/imageCache.ts`.*
 
-* **Seen:** on web, Cut with Tap and Adds. A first tap selected an object; a second tap elsewhere threw "Cannot pass deleted object as a pointer of type Image const*" from CanvasKit, with a stack of only CanvasKit and Metro frames. It happened every time on a freshly loaded page and rarely on one that had been open a while.
-* **Cause:** `decodedImages` frees an image two animation frames after its last user lets go (`afterSkiaDraws`), since a Skia canvas keeps drawing its previous recording for about a frame. Each release started its own wait, and the wait only checked that no one held the image when it ended. On the second tap Cut read the old mask to merge the new pick into it (`withMask`), and its release started a wait while the canvas still drew the mask. About 25 ms later the canvas moved to the new mask and let go. The first wait ended about 5 ms after that, found no users, and freed the mask before the canvas had redrawn.
-* **Fix:** each entry counts its releases, and a wait frees the image only if no release came after the one that started it. The wait that frees always starts from the last user's release (the test "waits from the last release, not an earlier one that ends after it").
-* **The rule:** a callback that runs later must check that it's still the latest, not only that the state looks right when it runs. A count of users can't say which release a wait belongs to.
+- **Symptom:** On web, a second Cut tap threw `"Cannot pass deleted object as a pointer of type Image const*"` from CanvasKit with no app frames on the stack.
+- **Cause:** `decodedImages` waits two animation frames after release (`afterSkiaDraws`) before freeing, since Skia can still replay the previous recording. Each release scheduled its own timer that only checked `refCount === 0`. When Cut read and released the old mask while the canvas still drew it, then the canvas switched to the new mask 25 ms later, the *first* release's timer fired 5 ms later, saw `refCount === 0`, and freed the mask before Skia redrew.
+- **Fix:** Track a release counter per entry; a delayed free runs only if no newer release happened after it was scheduled.
+- **Rule:** A deferred callback must verify it still belongs to the latest generation, not just inspect current state.
 
-How it was found, which works for any freed Skia image on web:
-
-1. Reproduce in headless Chrome over CDP (see docs/development.md): the browser pane, hidden, runs about two frames a second, which changes every frame-timed race. Make the photo with an `OffscreenCanvas` and paste it on `window`, and load the page fresh before each run.
-2. Find who freed the image and who drew it. Wrap `CanvasKit.Image.prototype.delete` to keep a stack and a time on the object, and `width` (any method the failing draw calls) to record, when `isDeleted()`, both stacks and both times. The draw came from the canvas's replay (`Player`'s `play`, from `drainUIQueue` and the Reanimated mapper) 0.4 ms after the cache's `dispose`, in the same frame.
-3. Log the cache's `acquire` and `release` with the URI, the user count, a stack, and `performance.now()` on `globalThis`, temporarily. The timeline showed two releases and a free 5 ms after the second.
-
-## "No handler for tag 1" after a tool's card opens on a wide window
-
-Seen October 30, 2026, in the wide editor's tool card (`PanelViews.tsx`, `useEditorLayout.ts`). Not root-caused, and the constant reserve below did not remove it. Not checked again since the canvas moved to Gesture Handler 3's hooks. The card has since gone: Find and Adjust open in the right panel, whose width is fixed, so no tool changes the canvas's frame as it opens and this layout no longer reaches the path below.
-
-* **Seen:** on web, in the Browser pane while it was hidden, opening Find or Adjust with the card left the canvas blank and raised "No handler for tag 1" from Gesture Handler's `setGestureHandlerConfig` (three frames, none of them React's), as soon as a screenshot made the pane draw again. A card that measured itself (`onLayout`, then `TrayHeight`, as the phone's tray does) failed nearly every time; one that reserves a constant height in the commit that opens the tool failed in about half the runs. Never seen with the pane drawing at full rate when Find opened, on the phone layout, or six open-and-close cycles in one session. The baseline without the card was clean in two runs.
-* **Where to look:** the stack was the microtask `updateHandlers` queued in the legacy `GestureDetector`, which set config for each attached gesture's tag. `EditorCanvas` rebuilds its composed gesture whenever the frame or a tool's canvas input changes, and opening a tool changes both. The canvas now builds its gestures with Gesture Handler 3's hooks (`usePanGesture`, `useSimultaneousGestures`), so that microtask is no longer on this path; first check whether the error still happens.
-* **Kept, until the card went:** a constant reserve under the canvas, so opening the tool made one frame change in its opening commit rather than a second one after the card measured itself.
-* **To dig further:** log `createGestureHandler`, `dropGestureHandler`, and `setGestureHandlerConfig` with `performance.now()` and a stack in the package's `src` (a temporary edit; Metro loads `src`, its `react-native` field, not `lib/module`), open Find with the pane hidden, then draw it, and compare tag 1's order of calls. Re-check with the pane drawing, since a hidden one batches frames.
+**How to trace freed Skia images on web:**
+1. Reproduce in headless Chrome over CDP ([development.md](./development.md)) — hidden browser panes throttle to ~2 fps and distort frame-timed races.
+2. Wrap `CanvasKit.Image.prototype.delete` to stamp a stack + timestamp on the object, and wrap a failing getter (e.g. `width`) to log both stacks when `isDeleted()` is true.
+3. Log `acquire`/`release` with URI, ref count, stack, and `performance.now()`.
 
 ## An offscreen surface's dispose left its WebGL context alive
 
-Fixed November 3, 2026, in `editor/render/drawOffscreen.web.ts` ([#60](https://github.com/nverkhachoyan/tuck/issues/60)).
+*In `editor/render/drawOffscreen.web.ts` ([#60](https://github.com/nverkhachoyan/tuck/issues/60)).*
 
-* **Seen:** in Chrome, GPU memory back at the projects grew with each project opened, edited with five 24MP photos, and exported (1.0 GB, then 1.7 GB), and didn't fall while the tab stayed open.
-* **Cause:** `drawOffscreen` made its shared surface with `Skia.Surface.MakeOffscreen`, which on web makes a WebGL context and a Skia GPU context for each surface. The surface's `dispose` deletes only the surface. The context stays registered with CanvasKit, so it's never collected, and keeps its drawing buffer (183 MB for a 6000×4000 export) and every texture drawn into it, including the export's photos. A new surface came after each 10-second idle and each growth, so each export and thumbnail left one behind, until Chrome dropped the oldest past 16.
-* **Fix:** `drawOffscreen.web.ts` makes its own surface on an `OffscreenCanvas` and frees it as Skia's web canvas does when it unmounts: abandon and delete the GPU context, lose the WebGL context, and unregister it from CanvasKit.
-* **The rule:** on web, a Skia object that wraps a WebGL context needs that context freed too. Check what a library's `dispose` actually frees before keeping one around.
+- **Symptom:** In Chrome, GPU memory grew by ~0.7 GB per multi-photo project export and stayed high back on Home.
+- **Cause:** `Skia.Surface.MakeOffscreen` creates a WebGL + Skia GPU context per surface on web, and `surface.dispose()` only deletes the surface. The context stayed registered with CanvasKit, retaining its drawing buffer (183 MB at 6000×4000) and all drawn textures.
+- **Fix:** Create the offscreen surface on an `OffscreenCanvas` and tear down like Skia's web `<Canvas>` on unmount: abandon and delete the GPU context, lose the WebGL context, and unregister it from CanvasKit.
+- **Rule:** On web, check whether a library's `dispose()` releases underlying WebGL contexts.
 
-How it was found:
-
-1. The kernel's numbers (the GPU process's VRAM and GTT in `/proc/<pid>/fdinfo`) are no good for this. The driver keeps memory it has freed and gives it back late, so they stayed high after a reload and even on `about:blank`.
-2. Chrome's memory-infra dump is reliable: over CDP on the browser target, `Tracing.start` with `disabled-by-default-memory-infra` and no triggers, then `Tracing.requestMemoryDump` with `levelOfDetail: "detailed"`, then `Tracing.end`. The renderer's `webgl/offscreen_context_*` entries list each live context and its drawing buffer, and the GPU process's `gpu/shared_images` shows what they share with it.
-3. Load photos without the file picker with `DOM.setFileInputFiles` on the app's `input[type=file]` (it exists once "Open a photo" or "Add photo" has been clicked). Then click through with `element.click()`.
-4. What stays after the fix and isn't a leak: CanvasKit's WASM heap (`CanvasKit.HEAPU8.buffer.byteLength`), which WebAssembly can grow but never shrink, held the export's peak until the tab reloads (lowered in [#74](https://github.com/nverkhachoyan/tuck/issues/74)), and Chrome's transfer memory for uploads (`gpu/transfer_memory`) stays as a pool. Neither grows after the first pass.
+**How to trace WebGL/GPU leaks in Chrome:**
+- Ignore OS GPU VRAM/GTT counters (drivers reclaim lazily). Use CDP `Tracing.start` with `disabled-by-default-memory-infra` → `Tracing.requestMemoryDump` (`levelOfDetail: "detailed"`) → `Tracing.end`. Inspect `webgl/offscreen_context_*` and `gpu/shared_images`.
+- Note: CanvasKit's WASM heap (`HEAPU8.buffer.byteLength`) grows but never shrinks, and `gpu/transfer_memory` stays pooled — neither is a leak if it plateaus after the first pass.
 
 ## A live stroke's paths stayed in CanvasKit's heap
 
-Fixed November 23, 2026, in `canvas/useFreeReplaced.ts` and `strokePath` (`editor/render/strokePaths.ts`).
+*In `editor/canvas/useFreeReplaced.ts` and `editor/render/strokePaths.ts`.*
 
-* **Seen:** on web, reading the code for rounded ends: a live stroke built a new path, and now an outline, in a derived value every frame, and nothing freed them. On web only `dispose` frees a path, and CanvasKit's heap never shrinks.
-* **Causes:** three, found one after another.
-  * `strokePath` built its path with `PathBuilder.build()`, which copies, and never freed the builder: one leaked per call, for every stroke, live or settled.
-  * The Eraser's tracking path is rebuilt every frame while any tool draws, not only the Eraser.
-  * A first fix freed each path a reaction saw replaced, and two paths per stroke still stayed. A derived value computes its first path before the reaction starts watching, and a view's last path is never replaced. Neither reaches the reaction.
-* **Fix:** `strokePath` frees its builder. A derived value notes each object it builds (`noted`), and `useFreeReplaced` frees all but the current ones as they change, and the rest two frames after the view unmounts, unless it mounted again (strict mode).
-* **The rule:** to free what a derived value builds, record it where it's built. Watching the value misses its first result and its last.
+- **Symptom:** Live strokes built new Skia paths/outlines every frame in a derived value, leaking CanvasKit WASM memory on web (where GC does not free `Path` or `PathBuilder`).
+- **Cause:** Three separate leaks:
+  1. `strokePath` called `PathBuilder.build()` (which copies) without disposing the builder.
+  2. The Eraser's tracking path rebuilt every frame while *any* tool drew.
+  3. Freeing paths from a reaction watching the derived value missed both the initial value (computed before the reaction subscribed) and the final value on unmount.
+- **Fix:** Dispose the `PathBuilder` in `strokePath`, and record every object at creation time (`noted`) so `useFreeReplaced` frees all previous values on change and the remainder two frames after unmount (safe under Strict Mode remounts).
+- **Rule:** Track disposable derived-value objects where they are created, not by watching changes from a reaction.
 
-How it was found, which works for any Skia object on web:
-
-1. Before CanvasKit loads (`Page.addScriptToEvaluateOnNewDocument`), wrap `Object.create`. CanvasKit makes each handle with it, passing a prototype that has `isDeleted` and one property whose value holds a `count` object. Keep the `count`, with `prototype.constructor.name` and `new Error().stack`, and never the handle, which would keep it alive. `count.value` reaches 0 when the object is freed, by `delete` or by CanvasKit's own finalizer, which a wrapped `delete` can't see. Start Chrome with `--js-flags=--expose-gc`, and call `gc()` a few times, a timeout apart, before counting. Leave out `Canvas`, which never owns what it wraps.
-2. Draw with synthetic `PointerEvent`s on the canvas element. `setPointerCapture` throws for an untrusted pointer, so wrap it in a `try` first. A hidden Browser pane runs about two frames a second, so count leftovers per stroke, not per frame: the fix left one of each tag however many strokes were drawn.
+**How to trace leaked CanvasKit handles on web:**
+- Inject via CDP `Page.addScriptToEvaluateOnNewDocument`: wrap `Object.create` to record each CanvasKit handle's internal `count` object (never retain the handle itself), constructor name, and stack trace (skip `Canvas`). Launch Chrome with `--js-flags=--expose-gc`, call `gc()` a few times, and inspect entries where `count.value > 0`.
 
 ## Keys never reached React inside a popover
 
-Fixed November 23, 2026, in `ui/overlays/Popover.web.tsx`.
+*In `ui/overlays/Popover.web.tsx`.*
 
-* **Seen:** on web, the pen's Opacity slider, in a popover, didn't step with the arrow keys, though its `onKeyDown` was on the element. Calling the handler from the element's React props worked.
-* **Cause:** the popover is portaled into `document.body`, and React listens for its events there. To keep keys from the window's shortcuts, the popover stopped `keydown` on its own layer, which sits between the control and the body, so React's listener never ran: no React key handler inside a popover saw a key.
-* **Fix:** the stop moved to `document.body`, added after React's listener there, and stops only keys from inside the layer.
-* **The rule:** a native listener that stops an event must sit at or above the element React listens on (the root, or a portal's container), never between it and the target.
+- **Symptom:** Arrow keys stopped working on sliders inside a web popover even though `onKeyDown` was attached.
+- **Cause:** Popovers portal into `document.body`, which is where React attaches its delegated event listener. Calling `stopPropagation()` on the popover's own container blocked `keydown` before it reached `document.body`.
+- **Fix:** Move the `keydown` blocker to `document.body` (registered after React's listener) and stop only events originating inside the popover layer.
+- **Rule:** A native listener that stops propagation must sit at or above React's root/portal container, never between the target and React's root.
 
 ## A moved group snapped back for a frame on release
 
-Fixed November 24, 2026, in `editor/canvas/selection/liveTransform.ts`.
+*In `editor/canvas/selection/liveTransform.ts`.*
 
-* **Seen:** on web, dragging a selection of several drawings with the mouse and letting go: the drawings jumped back to where the drag started, then to where it ended. One selected layer didn't do it.
-* **Cause:** a group member draws as its document transform moved by the live group change (`liveTransformOf`), in a `useDerivedValue` whose closure holds the document transform. On release the commit lands, and `EditorCanvas`'s layout effect syncs the live values, resetting the change to nothing. That write re-ran each member's old mapper, which still held the transform from before the commit, so it drew the old place. Reanimated restarts a derived value's mapper with new dependencies only in a passive `useEffect` (`useDerivedValueCommon.ts`), after the layout effect, and that restart drew the new place. A single layer reads the live values whole and never uses its closure's transform, so it didn't jump.
-* **Fix:** the sync writes the members' document transforms to `live.groupMembers` in the same step that resets the change, and `liveTransformOf` moves a member from those, not from its closure.
-* **The rule:** a `useDerivedValue` that mixes a value from React (through its closure) with shared values that a layout effect writes sees the new shared values before the new closure. Put both halves on the UI thread and write them together.
+- **Symptom:** On web, releasing a multi-layer drag snapped the layers back to their start position for one frame before jumping to the end. Single-layer drags did not.
+- **Cause:** Group members drew in a `useDerivedValue` that combined React's document transform (from closure) with a shared live delta. On commit, `useLayoutEffect` reset the live delta to zero *before* Reanimated's passive `useEffect` refreshed the derived value's closure with the new document transforms.
+- **Fix:** Write each member's updated document transform to `live.groupMembers` in the same layout-effect sync that resets the delta, and read both from shared values.
+- **Rule:** Never mix React-closure values with shared values written in `useLayoutEffect` inside a `useDerivedValue`; move both halves to shared values and update them together.
 
 ## A second finger counted as a tap
 
-Fixed December 8, 2026, in `editor/canvas/input/useCanvasTap.ts` ([#271](https://github.com/nverkhachoyan/tuck/issues/271)).
+*In `editor/canvas/input/useCanvasTap.ts` ([#271](https://github.com/nverkhachoyan/tuck/issues/271)).*
 
-* **Seen:** on web with touch, dragging a Select box and tapping a second finger canceled the box, but the second finger also counted as a tap: it cleared the selection on empty canvas and added or removed a layer under it. The same tap put Adjust down, and a plain two-finger tap undid and also cleared the selection. A second finger held past half a second or dragged didn't do it.
-* **Cause:** the first finger's drag failed the tap, and Gesture Handler's web orchestrator then reset it (`cleanupFinishedHandlers` → `reset` → `resetManager`), zeroing the tap's count of fingers down while one still was. The second finger reached it as a first touch-down (`DOWN`, not `ADDITIONAL_POINTER_DOWN`), so the tap began again and fired when it lifted. A second finger that lands before the tap fails is counted, and the tap fires anyway once all fingers lift.
-* **Fix:** a pan that never activates (`useLoneFinger`) runs beside the canvas's gestures and notes whether each finger landed alone. Being unfinished, it isn't reset until the last finger lifts. `useCanvasTap`, which every canvas tap goes through, drops a tap whose fingers didn't land alone.
-* **The rule:** a gesture that finishes is reset at once, mid-touch, and forgets the fingers still down. Ask a gesture that's still running how many there are.
-
-How it was found: reading `TapGestureHandler.ts` (it begins only on `EventTypes.DOWN`) didn't explain it until `GestureHandlerOrchestrator`'s cleanup showed the reset reached the event manager. Reproduced in headless Chrome at 390 wide with `Input.dispatchTouchEvent` (two touch points, the second added mid-drag), checking the "N selected" status after each case.
+- **Symptom:** On web touch, adding a second finger mid-drag canceled the Select box as expected, but lifting that second finger also fired a canvas tap (clearing selection or toggling a layer).
+- **Cause:** The first finger's drag failed the tap handler, which Gesture Handler's web orchestrator immediately reset mid-touch — zeroing its active-pointer count while finger 1 was still down. Finger 2 therefore arrived as `DOWN` (a fresh tap).
+- **Fix:** Run a never-activating pan (`useLoneFinger`) alongside canvas gestures to record whether each pointer landed alone; `useCanvasTap` ignores taps from pointers that didn't land alone.
+- **Rule:** A failed gesture resets mid-touch and loses track of pointers still down; track pointer counts in a gesture that stays alive until all fingers lift.
 
 ## A route chunk that failed once never loaded again
 
-Fixed December 9, 2026, in `patches/expo-router@58.0.32.patch` ([#245](https://github.com/nverkhachoyan/tuck/issues/245)).
+*In `patches/expo-router@58.0.32.patch` ([#245](https://github.com/nverkhachoyan/tuck/issues/245)).*
 
-* **Seen:** on web, with the project route's own chunk (`index-….js`) blocked, opening a project from Home showed "Loading module … failed". After unblocking it, "Try again" and reopening the project from Home both showed the same error, with no new request for the chunk. Only a page reload recovered. A blocked `EditorScreen` or CanvasKit load did recover.
-* **Cause:** Expo Router's `getQualifiedRouteComponent` (`useScreens.js`) makes one `React.lazy` per route and caches it in a `WeakMap` keyed by the route node for the life of the page. `React.lazy` keeps a rejected import forever and rethrows it on every render, so its loader never runs again.
-* **Why not the obvious places:** Expo's chunk loader (`loadBundleAsync` in `expo/src/async-require/`) already forgets a failed chunk: `EditorScreen` recovers because `withSkia` drops its own failed promise on "Try again" and calls `import()` again, which requests the chunk afresh. The error boundary (`_layout.tsx`'s `ErrorBoundary`, Expo Router's `Try`) does reset and re-render its children; the rejection sits a level below, in the lazy component it re-renders.
-* **Fix:** the patch names the route's loader and wraps the route's error boundary so that, when it mounts, it swaps in a fresh `React.lazy` with that loader. Retrying, or remounting the route, imports again. Swapping when the import rejects instead would retry in a loop, since React re-renders a suspended component as soon as its promise settles.
-* **The rule:** a `React.lazy` that lives longer than the tree rendering it needs replacing after a failure; resetting the boundary above it isn't enough.
-
-How it was found: the network log showed no request on retry, so the rejection was cached above the chunk loader. Of the places that hold a route's import, only the lazy component in `useScreens.js` is never rebuilt.
+- **Symptom:** On web, if a project route's JS chunk failed to load, neither "Try again" nor reopening the project requested the chunk again until a full page reload.
+- **Cause:** Expo Router's `getQualifiedRouteComponent` (`useScreens.js`) caches one `React.lazy` per route in a `WeakMap` for the life of the page, and `React.lazy` caches a rejected import forever. Resetting the error boundary re-rendered the same rejected lazy wrapper.
+- **Fix:** Patch `useScreens.js` so mounting the route's error boundary replaces the cached entry with a fresh `React.lazy` (replacing inside `.catch` instead would infinite-loop as React retries on settlement).
+- **Rule:** A `React.lazy` that outlives its error boundary must be replaced after failure; resetting the boundary alone does not retry the import.
