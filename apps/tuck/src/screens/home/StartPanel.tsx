@@ -25,9 +25,9 @@ import {
 } from "@/ui/theme";
 import { useFontReady } from "@/ui/useFontReady";
 import { AboutLinks } from "./AboutLinks";
+import { START_PANEL_WIDTH } from "./projectGrid";
 import type { HomeBusyAction } from "./useHomeProjects";
 
-const START_PANEL_WIDTH = 264;
 const GLYPH = 16;
 
 const FOOT_NOTE =

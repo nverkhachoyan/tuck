@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ComponentProps, RefObject } from "react";
+import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
 	ActivityIndicator,
@@ -24,20 +24,24 @@ import { useTooltip } from "@/ui/overlays/Tooltip";
 import {
 	colorScheme,
 	colors,
+	NUMERAL_FAMILY,
+	numerals,
+	radii,
 	space,
 	typography,
 	webTransition,
 } from "@/ui/theme";
+import { useFontReady } from "@/ui/useFontReady";
 import { ProjectThumbnail } from "./ProjectThumbnail";
 import { displayLabel, formatDate } from "./projectGrid";
 
 const nightPrint = colorScheme === "dark";
 // How long a click on the name waits for a second click, which renames.
 const DOUBLE_CLICK_MS = 300;
+const ROW_PRINT = 40;
 
-type ProjectCardProps = {
+type ProjectItemProps = {
 	project: ProjectSummary;
-	width: number;
 	order: number;
 	renaming: boolean;
 	opening: boolean;
@@ -58,9 +62,169 @@ type ProjectCardProps = {
 };
 
 export function ProjectCard({
-	project,
 	width,
-	order,
+	...props
+}: ProjectItemProps & { width: number }) {
+	const item = useProjectItem(props);
+	const { project, order, opening, renaming } = props;
+	return (
+		<Animated.View
+			{...item.rootProps}
+			entering={FadeInDown.delay(order * 45).duration(420)}
+			style={{ width }}
+		>
+			<Pressable {...item.pressProps} style={styles.card}>
+				{(state) => {
+					const { pressed } = interaction(state);
+					return (
+						<>
+							<View
+								style={[
+									styles.print,
+									{ height: width },
+									nightPrint && styles.printNight,
+									webTransition,
+									item.lifted && styles.printLifted,
+									(pressed || opening) && !item.isNaming && styles.printPressed,
+								]}
+							>
+								<ProjectThumbnail
+									url={project.status === "ready" ? project.thumbnail : null}
+									unavailable={item.unavailable}
+									size={width}
+								/>
+								{opening && (
+									<View style={styles.openingOverlay}>
+										<View style={styles.openingBadge}>
+											<ActivityIndicator
+												size="small"
+												color={colors.textPrimary}
+											/>
+										</View>
+									</View>
+								)}
+							</View>
+							{!renaming && (
+								<View style={styles.caption}>
+									<Text
+										ref={item.nameRef}
+										style={styles.label}
+										numberOfLines={1}
+									>
+										{item.label}
+									</Text>
+									<Detail item={item} />
+								</View>
+							)}
+						</>
+					);
+				}}
+			</Pressable>
+			{/* Beside the card rather than in it, so a press on the field is the
+			    field's alone. */}
+			{renaming && (
+				<View style={[styles.caption, styles.editingCaption]}>
+					{item.nameField}
+					<Detail item={item} />
+				</View>
+			)}
+			{item.showMore && (
+				<Animated.View entering={ZoomIn.duration(160)} style={styles.badges}>
+					<MoreButton item={item} />
+				</Animated.View>
+			)}
+		</Animated.View>
+	);
+}
+
+export function ProjectRow(props: ProjectItemProps) {
+	const item = useProjectItem(props);
+	const { project, order, opening, disabled, renaming } = props;
+	const numeralsReady = useFontReady(NUMERAL_FAMILY);
+	const size = item.size && (
+		<Text key={String(numeralsReady)} style={styles.rowSize} numberOfLines={1}>
+			{item.size}
+		</Text>
+	);
+	return (
+		<Animated.View
+			{...item.rootProps}
+			entering={FadeInDown.delay(order * 30).duration(320)}
+			style={[styles.row, webTransition, item.lifted && styles.rowHovered]}
+		>
+			<Pressable
+				{...item.pressProps}
+				style={[styles.rowButton, renaming && styles.rowButtonNaming]}
+			>
+				{(state) => {
+					const { pressed } = interaction(state);
+					return (
+						<>
+							<View
+								style={[
+									styles.print,
+									styles.rowPrint,
+									nightPrint && styles.printNight,
+									(pressed || opening) && !item.isNaming && styles.printPressed,
+								]}
+							>
+								<ProjectThumbnail
+									url={project.status === "ready" ? project.thumbnail : null}
+									unavailable={item.unavailable}
+									size={ROW_PRINT}
+								/>
+								{opening && (
+									<View style={styles.openingOverlay}>
+										<ActivityIndicator
+											size="small"
+											color={colors.textPrimary}
+										/>
+									</View>
+								)}
+							</View>
+							{!renaming && (
+								<>
+									<View style={styles.rowCaption}>
+										<Text
+											ref={item.nameRef}
+											style={styles.label}
+											numberOfLines={1}
+										>
+											{item.label}
+										</Text>
+										<Text style={styles.date} numberOfLines={1}>
+											{item.date}
+										</Text>
+									</View>
+									{size}
+								</>
+							)}
+						</>
+					);
+				}}
+			</Pressable>
+			{renaming && (
+				<>
+					<View style={[styles.rowCaption, styles.rowNaming]}>
+						{item.nameField}
+						<Text style={styles.date} numberOfLines={1}>
+							{item.date}
+						</Text>
+					</View>
+					{size}
+				</>
+			)}
+			<View style={styles.rowMore}>
+				{!disabled && !item.isNaming && <MoreButton item={item} />}
+			</View>
+		</Animated.View>
+	);
+}
+
+type ProjectItem = ReturnType<typeof useProjectItem>;
+
+function useProjectItem({
+	project,
 	renaming,
 	opening,
 	disabled,
@@ -72,13 +236,13 @@ export function ProjectCard({
 	onFinishRename,
 	onFocusChange,
 	onContextMenu,
-}: ProjectCardProps) {
-	// Tracked around the card and its buttons together, so moving onto them
+}: ProjectItemProps) {
+	// Tracked around the item and its buttons together, so moving onto them
 	// doesn't hide them.
 	const [pointerOver, setPointerOver] = useState(false);
 	const [keyboardFocused, setKeyboardFocused] = useState(false);
-	const cardRootRef = useRef<ViewInstance>(null);
-	const cardButtonRef = useRef<ViewInstance>(null);
+	const rootRef = useRef<ViewInstance>(null);
+	const buttonRef = useRef<ViewInstance>(null);
 	const nameInputRef = useRef<TextInputInstance>(null);
 	const nameRef = useRef<ViewInstance>(null);
 	const moreRef = useRef<ViewInstance>(null);
@@ -90,9 +254,13 @@ export function ProjectCard({
 	const label = unavailable
 		? "Unavailable project"
 		: displayLabel(project.label);
-	const detail = unavailable
+	const date = unavailable
 		? "Needs a newer version of the app"
 		: formatDate(project.updatedAt);
+	const size = unavailable ? null : `${project.width} × ${project.height}`;
+	const spokenSize = unavailable
+		? ""
+		: `, ${project.width} by ${project.height}`;
 
 	const webFocusProps = (
 		Platform.OS === "web"
@@ -108,7 +276,7 @@ export function ProjectCard({
 						}
 					},
 					onBlur: (event: { nativeEvent: { relatedTarget?: unknown } }) => {
-						const root = cardRootRef.current as unknown as HTMLElement | null;
+						const root = rootRef.current as unknown as HTMLElement | null;
 						const next = event.nativeEvent.relatedTarget;
 						if (!(next instanceof Node) || !root?.contains(next)) {
 							setKeyboardFocused(false);
@@ -128,7 +296,7 @@ export function ProjectCard({
 						clientY?: number;
 					}) => {
 						event.preventDefault?.();
-						const node = cardButtonRef.current as unknown as HTMLElement | null;
+						const node = buttonRef.current as unknown as HTMLElement | null;
 						const rect = node?.getBoundingClientRect();
 						const x =
 							event.clientX && event.clientX > 0
@@ -138,20 +306,18 @@ export function ProjectCard({
 							event.clientY && event.clientY > 0
 								? event.clientY
 								: (rect?.top ?? 0) + 32;
-						onContextMenu(project, x, y, cardButtonRef);
+						onContextMenu(project, x, y, buttonRef);
 					},
 				}
 			: {}
 	) as object;
-
-	const lifted = pointerOver && !isNaming && !unavailable && !disabled;
 
 	const showActions = () => {
 		// Android shows only the first three buttons, so Cancel is
 		// dropped there. Back or a tap outside closes the menu instead.
 		showAlert(
 			label,
-			detail,
+			date,
 			[
 				...(unavailable
 					? []
@@ -183,12 +349,7 @@ export function ProjectCard({
 		}
 		const node = moreRef.current as unknown as HTMLElement | null;
 		const rect = node?.getBoundingClientRect();
-		onContextMenu(
-			project,
-			rect?.left ?? 0,
-			(rect?.bottom ?? 0) + 4,
-			cardButtonRef,
-		);
+		onContextMenu(project, rect?.left ?? 0, (rect?.bottom ?? 0) + 4, buttonRef);
 	};
 
 	// On the web a double-click on the name renames, so a single click there
@@ -214,172 +375,124 @@ export function ProjectCard({
 		return true;
 	};
 
+	const rootProps = {
+		ref: rootRef,
+		onPointerEnter: (event: { nativeEvent: { pointerType?: string } }) => {
+			if (event.nativeEvent.pointerType === "mouse") setPointerOver(true);
+		},
+		onPointerLeave: () => setPointerOver(false),
+		...webFocusProps,
+	};
+
+	const pressProps = {
+		ref: buttonRef,
+		disabled: disabled || unavailable,
+		onPress: (event: { nativeEvent: unknown }) => {
+			if (isNaming) {
+				nameInputRef.current?.focus();
+				return;
+			}
+			if (!pressName(event)) onOpen(project.id);
+		},
+		onLongPress: () => {
+			if (Platform.OS === "web") {
+				if (pointerOver) return;
+				const node = buttonRef.current as unknown as HTMLElement | null;
+				const rect = node?.getBoundingClientRect();
+				onContextMenu(
+					project,
+					(rect?.left ?? 0) + (rect?.width ?? 0) / 2,
+					(rect?.bottom ?? 0) - 8,
+					buttonRef,
+				);
+				return;
+			}
+			showActions();
+		},
+		...webContextMenuProps,
+		accessibilityRole: "button" as const,
+		accessibilityLabel: `${label}, ${date}${spokenSize}`,
+		accessibilityState: { disabled: disabled || unavailable, busy: opening },
+		accessibilityHint: isNaming
+			? "Edits the project name"
+			: "Opens the project",
+	};
+
+	const nameField = unavailable ? (
+		<Text style={styles.label} numberOfLines={1}>
+			{label}
+		</Text>
+	) : (
+		<NameField
+			inputRef={nameInputRef}
+			label={label}
+			accessibilityLabel={`Project name, ${label}`}
+			maxLength={NAME_MAX_LENGTH}
+			normalize={projectName}
+			disabled={disabled}
+			autoFocus={renaming}
+			onRename={(name) => onRename(project.id, name)}
+			onDone={onFinishRename}
+		/>
+	);
+
+	return {
+		rootProps,
+		pressProps,
+		nameRef,
+		moreRef,
+		nameField,
+		label,
+		date,
+		size,
+		unavailable,
+		isNaming,
+		lifted: pointerOver && !isNaming && !unavailable && !disabled,
+		showMore: (pointerOver || keyboardFocused) && !disabled && !isNaming,
+		openMore,
+	};
+}
+
+function Detail({ item }: { item: ProjectItem }) {
+	const numeralsReady = useFontReady(NUMERAL_FAMILY);
 	return (
-		<Animated.View
-			ref={cardRootRef}
-			entering={FadeInDown.delay(order * 45).duration(420)}
-			style={{ width }}
-			onPointerEnter={(event) => {
-				if (event.nativeEvent.pointerType === "mouse") setPointerOver(true);
-			}}
-			onPointerLeave={() => setPointerOver(false)}
-			{...webFocusProps}
-		>
-			<Pressable
-				ref={cardButtonRef}
-				disabled={disabled || unavailable}
-				onPress={(event) => {
-					if (isNaming) {
-						nameInputRef.current?.focus();
-						return;
-					}
-					if (!pressName(event)) onOpen(project.id);
-				}}
-				onLongPress={() => {
-					if (Platform.OS === "web") {
-						if (pointerOver) return;
-						const node = cardButtonRef.current as unknown as HTMLElement | null;
-						const rect = node?.getBoundingClientRect();
-						onContextMenu(
-							project,
-							(rect?.left ?? 0) + (rect?.width ?? 0) / 2,
-							(rect?.bottom ?? 0) - 8,
-							cardButtonRef,
-						);
-						return;
-					}
-					showActions();
-				}}
-				{...webContextMenuProps}
-				accessibilityRole="button"
-				accessibilityLabel={`${label}, ${detail}`}
-				accessibilityState={{
-					disabled: disabled || unavailable,
-					busy: opening,
-				}}
-				accessibilityHint={
-					isNaming ? "Edits the project name" : "Opens the project"
-				}
-				style={styles.card}
-			>
-				{(state) => {
-					const { pressed } = interaction(state);
-					return (
-						<>
-							<View
-								style={[
-									styles.print,
-									{ height: width },
-									nightPrint && styles.printNight,
-									webTransition,
-									lifted && styles.printLifted,
-									(pressed || opening) && !isNaming && styles.printPressed,
-								]}
-							>
-								<ProjectThumbnail
-									url={unavailable ? null : project.thumbnail}
-									unavailable={unavailable}
-									size={width}
-								/>
-								{opening && (
-									<View style={styles.openingOverlay}>
-										<View style={styles.openingBadge}>
-											<ActivityIndicator
-												size="small"
-												color={colors.textPrimary}
-											/>
-										</View>
-									</View>
-								)}
-							</View>
-							{!renaming && (
-								<View style={styles.caption}>
-									<Text ref={nameRef} style={styles.label} numberOfLines={1}>
-										{label}
-									</Text>
-									<Text style={styles.date} numberOfLines={1}>
-										{detail}
-									</Text>
-								</View>
-							)}
-						</>
-					);
-				}}
-			</Pressable>
-			{/* Beside the card rather than in it, so a press on the field is the
-			    field's alone. */}
-			{renaming && (
-				<View style={[styles.caption, styles.editingCaption]}>
-					{unavailable ? (
-						<Text style={styles.label} numberOfLines={1}>
-							{label}
-						</Text>
-					) : (
-						<NameField
-							inputRef={nameInputRef}
-							label={label}
-							accessibilityLabel={`Project name, ${label}`}
-							maxLength={NAME_MAX_LENGTH}
-							normalize={projectName}
-							disabled={disabled}
-							autoFocus={renaming}
-							onRename={(name) => onRename(project.id, name)}
-							onDone={onFinishRename}
-						/>
-					)}
-					<Text style={styles.date} numberOfLines={1}>
-						{detail}
-					</Text>
-				</View>
+		<Text key={String(numeralsReady)} style={styles.date} numberOfLines={1}>
+			{item.date}
+			{item.size && (
+				<>
+					{" · "}
+					<Text style={numerals}>{item.size}</Text>
+				</>
 			)}
-			{(pointerOver || keyboardFocused) && !disabled && !isNaming && (
-				<Animated.View entering={ZoomIn.duration(160)} style={styles.badges}>
-					<CardButton
-						buttonRef={moreRef}
-						icon="ellipsis-horizontal"
-						tooltipLabel="More"
-						label={`${label} actions`}
-						onPress={openMore}
-					/>
-				</Animated.View>
-			)}
-		</Animated.View>
+		</Text>
 	);
 }
 
-function CardButton({
-	buttonRef,
-	icon,
-	tooltipLabel,
-	label,
-	onPress,
-}: {
-	buttonRef: RefObject<ViewInstance | null>;
-	icon: ComponentProps<typeof Ionicons>["name"];
-	tooltipLabel: string;
-	label: string;
-	onPress: () => void;
-}) {
-	const { anchor, tooltip } = useTooltip(tooltipLabel);
+function MoreButton({ item }: { item: ProjectItem }) {
+	const { anchor, tooltip } = useTooltip("More");
 	return (
 		<>
-			<View ref={buttonRef}>
+			<View ref={item.moreRef}>
 				<Pressable
 					{...anchor}
 					hitSlop={6}
-					onPress={onPress}
+					onPress={item.openMore}
 					accessibilityRole="button"
-					accessibilityLabel={label}
+					accessibilityLabel={`${item.label} actions`}
 					style={(state) => {
 						const { pressed, hovered } = interaction(state);
 						return [
-							styles.cardButton,
+							styles.moreButton,
 							webTransition,
-							(hovered || pressed) && styles.cardButtonHovered,
+							(hovered || pressed) && styles.moreButtonHovered,
 						];
 					}}
 				>
-					<Ionicons name={icon} size={15} color={colors.textPrimary} />
+					<Ionicons
+						name="ellipsis-horizontal"
+						size={15}
+						color={colors.textPrimary}
+					/>
 				</Pressable>
 			</View>
 			{tooltip}
@@ -446,10 +559,8 @@ const styles = StyleSheet.create({
 		position: "absolute",
 		top: 8,
 		right: 8,
-		flexDirection: "row",
-		gap: 6,
 	},
-	cardButton: {
+	moreButton: {
 		width: 30,
 		height: 30,
 		borderRadius: 15,
@@ -459,7 +570,53 @@ const styles = StyleSheet.create({
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.borderStrong,
 	},
-	cardButtonHovered: {
+	moreButtonHovered: {
 		backgroundColor: colors.surfacePressed,
+	},
+	row: {
+		width: "100%",
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.sm,
+		paddingHorizontal: space.xs,
+		borderRadius: radii.small,
+	},
+	rowHovered: {
+		backgroundColor: colors.hoverOverlay,
+	},
+	rowButton: {
+		flexGrow: 1,
+		flexShrink: 1,
+		flexBasis: 0,
+		minWidth: 0,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.sm,
+		paddingVertical: space.xs,
+	},
+	rowButtonNaming: {
+		flexGrow: 0,
+		flexBasis: "auto",
+	},
+	rowPrint: {
+		width: ROW_PRINT,
+		height: ROW_PRINT,
+		boxShadow: `0 1px 1.5px ${colors.shadow}`,
+	},
+	rowCaption: {
+		flex: 1,
+		minWidth: 0,
+		gap: 2,
+	},
+	rowNaming: {
+		paddingVertical: space.xs,
+	},
+	rowSize: {
+		...typography.numeral,
+		color: colors.textOnMat,
+		textAlign: "right",
+	},
+	rowMore: {
+		width: 30,
 	},
 });

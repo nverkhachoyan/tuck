@@ -14,13 +14,13 @@ import { MenuList, MenuRow } from "@/ui/controls/Menu";
 import { Popover } from "@/ui/overlays/Popover";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
 import { space } from "@/ui/theme";
-import { ProjectCard } from "./ProjectCard";
+import { ProjectCard, ProjectRow } from "./ProjectCard";
 import {
 	displayLabel,
 	GRID_GAP,
 	GRID_PADDING,
 	gridLayout,
-	HOME_MAX_WIDTH,
+	type HomeView,
 } from "./projectGrid";
 import { useHomeShortcuts } from "./useHomeShortcuts";
 
@@ -42,8 +42,7 @@ type ProjectListProps = {
 	openingProjectId: string | null;
 	scrollTopKey: number;
 	bottomInset?: number;
-	// Fills the main column beside the start panel rather than a centered one.
-	spanColumn?: boolean;
+	view: HomeView;
 	onOpen: (id: string) => void;
 	onRename: (id: string, name: string) => void;
 	onDuplicate: (id: string) => void;
@@ -67,7 +66,7 @@ export function ProjectList({
 	openingProjectId,
 	scrollTopKey,
 	bottomInset = 0,
-	spanColumn = false,
+	view,
 	onOpen,
 	onRename,
 	onDuplicate,
@@ -142,39 +141,40 @@ export function ProjectList({
 			>
 				{/* Measured inside ScrollView so web scrollbar width never wraps a row. */}
 				<View
-					style={[styles.grid, !spanColumn && styles.gridCentered]}
+					style={view === "list" ? styles.list : styles.grid}
 					onLayout={(event: LayoutChangeEvent) =>
 						setWidth(event.nativeEvent.layout.width)
 					}
 				>
 					{width > 0 &&
-						projects.map((project, index) => (
-							<ProjectCard
-								key={project.id}
-								project={project}
-								width={cardWidth}
-								order={Math.min(index, STAGGERED)}
-								renaming={renamingId === project.id}
-								opening={openingProjectId === project.id}
-								disabled={disabled}
-								onOpen={onOpen}
-								onRename={onRename}
-								onDuplicate={onDuplicate}
-								onDelete={onDelete}
-								onStartRename={() => setRenamingId(project.id)}
-								onFinishRename={() =>
+						projects.map((project, index) => {
+							const item = {
+								project,
+								order: Math.min(index, STAGGERED),
+								renaming: renamingId === project.id,
+								opening: openingProjectId === project.id,
+								disabled,
+								onOpen,
+								onRename,
+								onDuplicate,
+								onDelete,
+								onStartRename: () => setRenamingId(project.id),
+								onFinishRename: () =>
 									setRenamingId((current) =>
 										current === project.id ? null : current,
-									)
-								}
-								onFocusChange={(on) =>
+									),
+								onFocusChange: (on: boolean) =>
 									setFocusedId((current) =>
 										on ? project.id : current === project.id ? null : current,
-									)
-								}
-								onContextMenu={openContextMenu}
-							/>
-						))}
+									),
+								onContextMenu: openContextMenu,
+							};
+							return view === "list" ? (
+								<ProjectRow key={project.id} {...item} />
+							) : (
+								<ProjectCard key={project.id} width={cardWidth} {...item} />
+							);
+						})}
 					{width > 0 && footer && <View style={styles.footer}>{footer}</View>}
 				</View>
 			</ScrollView>
@@ -256,9 +256,9 @@ const styles = StyleSheet.create({
 		rowGap: 20,
 		padding: GRID_PADDING,
 	},
-	gridCentered: {
-		maxWidth: HOME_MAX_WIDTH,
-		alignSelf: "center",
+	list: {
+		width: "100%",
+		padding: GRID_PADDING - space.xs,
 	},
 	footer: {
 		width: "100%",

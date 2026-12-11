@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import {
 	Platform,
 	StyleSheet,
+	Text,
 	useWindowDimensions,
 	View,
 	type ViewStyle,
@@ -10,13 +11,14 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUpdateReady } from "@/platform/serviceWorker";
 import { usePhotoDrop } from "@/platform/usePhotoDrop";
+import { usePreference } from "@/platform/usePreference";
 import { editorHref } from "@/projects/projectRoute";
 import { openSessionKey } from "@/session/useProjectSession";
 import { PageHead } from "@/site/PageHead";
 import { Button } from "@/ui/controls/Button";
 import { Announcement } from "@/ui/overlays/Announcement";
 import { DropOverlay } from "@/ui/overlays/DropOverlay";
-import { colors, space } from "@/ui/theme";
+import { colors, space, typography } from "@/ui/theme";
 import { AboutLinks } from "./AboutLinks";
 import { HomeHeader } from "./HomeHeader";
 import {
@@ -28,6 +30,14 @@ import {
 	StartActions,
 } from "./HomeHero";
 import { ProjectList } from "./ProjectList";
+import { ProjectsBar } from "./ProjectsBar";
+import {
+	HOME_SORT_PREFERENCE,
+	HOME_VIEW_PREFERENCE,
+	parseHomeSort,
+	parseHomeView,
+	queryProjects,
+} from "./projectGrid";
 import { StartPanel } from "./StartPanel";
 import { useHomeProjects } from "./useHomeProjects";
 import { useHomeShortcuts } from "./useHomeShortcuts";
@@ -66,6 +76,10 @@ export default function HomeScreen() {
 	const roomForHint = width >= 560;
 	const panel = width >= PANEL_MIN_WIDTH;
 	const { bottom } = useSafeAreaInsets();
+	const [sort, setSort] = usePreference(HOME_SORT_PREFERENCE, parseHomeSort);
+	const [view, setView] = usePreference(HOME_VIEW_PREFERENCE, parseHomeView);
+	const [search, setSearch] = useState("");
+	const shown = queryProjects(projects, { search: panel ? search : "", sort });
 
 	// On web, an image pasted or dropped here opens like a chosen one. Only
 	// while this screen is in front: it stays mounted under the editor.
@@ -124,13 +138,13 @@ export default function HomeScreen() {
 
 	const projectList = (footer?: ReactNode) => (
 		<ProjectList
-			projects={projects}
+			projects={shown}
 			disabled={blocked}
 			keysEnabled={focused && !blocked}
 			openingProjectId={openingProjectId}
 			scrollTopKey={scrollTopKey}
 			bottomInset={panel ? bottom : 0}
-			spanColumn={panel}
+			view={view}
 			onOpen={openProject}
 			onRename={renameProject}
 			onDuplicate={handleDuplicate}
@@ -164,7 +178,28 @@ export default function HomeScreen() {
 					/>
 					<View style={[styles.mat, matGrid]}>
 						{notices}
-						{hasProjects ? projectList() : showEmpty && <DropSlot />}
+						{hasProjects && (
+							<ProjectsBar
+								count={projects.length}
+								search={search}
+								onSearch={setSearch}
+								sort={sort}
+								onSort={setSort}
+								view={view}
+								onView={setView}
+							/>
+						)}
+						{hasProjects ? (
+							shown.length > 0 ? (
+								projectList()
+							) : (
+								<Text style={styles.noMatch}>
+									No projects match “{search.trim()}”.
+								</Text>
+							)
+						) : (
+							showEmpty && <DropSlot />
+						)}
 					</View>
 				</View>
 			) : (
@@ -227,6 +262,13 @@ const styles = StyleSheet.create({
 	mat: {
 		flex: 1,
 		backgroundColor: colors.canvasWell,
+	},
+	noMatch: {
+		...typography.body,
+		color: colors.textOnMat,
+		textAlign: "center",
+		marginTop: space.xl,
+		paddingHorizontal: space.md,
 	},
 	bottomBar: {
 		backgroundColor: colors.background,

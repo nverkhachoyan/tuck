@@ -1,9 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { compactControls } from "@/ui/density";
-import { colors, space } from "@/ui/theme";
-
-const OPTIONS_BAR_HEIGHT = compactControls ? 36 : 44;
+import { colors, OPTIONS_BAR_HEIGHT, space } from "@/ui/theme";
 
 /**
  * The row under a wide window's header that holds the armed tool's options or

@@ -198,6 +198,8 @@ export const restingShadow =
 
 // Fixed across screens so switching routes or tools never shifts content below.
 export const HEADER_HEIGHT = compactControls ? 48 : 56;
+// The row under a wide header: the editor's tool options, Home's sort and view.
+export const OPTIONS_BAR_HEIGHT = compactControls ? 36 : 44;
 
 // Transparency checkerboard cell size in screen pixels.
 export const CHECKER_CELL = 8;

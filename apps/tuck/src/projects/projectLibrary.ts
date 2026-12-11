@@ -158,7 +158,10 @@ export function createProjectLibrary(
 					return {
 						id,
 						status: "ready",
+						createdAt: saved.createdAt,
 						updatedAt: saved.updatedAt,
+						width: saved.document.width,
+						height: saved.document.height,
 						label: saved.name ?? projectLabel(saved.document, saved.createdAt),
 						thumbnail: saved.thumbnail?.url ?? null,
 						thumbnailOutdated: saved.thumbnail?.updatedAt !== saved.updatedAt,
