@@ -1,5 +1,5 @@
-import { useIsFocused, useRouter } from "expo-router";
-import { type ReactNode, useState } from "react";
+import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { type ReactNode, useEffect, useState } from "react";
 import {
 	Platform,
 	StyleSheet,
@@ -9,9 +9,17 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { Size } from "@/editor/core";
 import { useUpdateReady } from "@/platform/serviceWorker";
 import { usePhotoDrop } from "@/platform/usePhotoDrop";
 import { usePreference } from "@/platform/usePreference";
+import {
+	CANVAS_FILL_PREFERENCE,
+	type CanvasFill,
+	CUSTOM_SIZE_PREFERENCE,
+	parseCanvasFill,
+	parseCustomSize,
+} from "@/projects/canvasSize";
 import { editorHref } from "@/projects/projectRoute";
 import { openSessionKey } from "@/session/useProjectSession";
 import { PageHead } from "@/site/PageHead";
@@ -29,6 +37,7 @@ import {
 	prerendering,
 	StartActions,
 } from "./HomeHero";
+import { NewCanvas } from "./NewCanvas";
 import { ProjectList } from "./ProjectList";
 import { ProjectsBar } from "./ProjectsBar";
 import {
@@ -80,17 +89,37 @@ export default function HomeScreen() {
 	const [view, setView] = usePreference(HOME_VIEW_PREFERENCE, parseHomeView);
 	const [search, setSearch] = useState("");
 	const shown = queryProjects(projects, { search: panel ? search : "", sort });
+	const [newCanvas, setNewCanvas] = useState<{ chosen: Size | null } | null>(
+		null,
+	);
+	const [, setCustomSize] = usePreference(
+		CUSTOM_SIZE_PREFERENCE,
+		parseCustomSize,
+	);
+	const [, setCanvasFill] = usePreference(
+		CANVAS_FILL_PREFERENCE,
+		parseCanvasFill,
+	);
 
 	// On web, an image pasted or dropped here opens like a chosen one. Only
 	// while this screen is in front: it stays mounted under the editor.
 	const focused = useIsFocused();
+	const active = focused && status === "idle" && newCanvas === null;
 	const { dragging } = usePhotoDrop({
-		enabled: focused && status === "idle",
+		enabled: active,
 		onPhoto: async (uri) => {
 			await openImage(uri);
 		},
 	});
-	useHomeShortcuts(focused && status === "idle", { openPhoto: choosePhoto });
+	useHomeShortcuts(active, { openPhoto: choosePhoto });
+
+	// `/?new=canvas`, from the editor's New project or an old /create link.
+	const { new: openNew } = useLocalSearchParams<{ new?: string }>();
+	useEffect(() => {
+		if (openNew !== "canvas" || !focused || status !== "idle") return;
+		setNewCanvas({ chosen: null });
+		router.setParams({ new: undefined });
+	}, [openNew, focused, status, router]);
 
 	useSharedPhotos({ focused, status, openSharedPhoto });
 
@@ -106,7 +135,13 @@ export default function HomeScreen() {
 			setScrollTopKey((count) => count + 1);
 		}
 	};
-	const openCustomSize = () => router.push("/create");
+	const openCustomSize = () => setNewCanvas({ chosen: null });
+	const createCanvas = (size: Size, fill: CanvasFill) => {
+		setNewCanvas(null);
+		setCustomSize(size);
+		setCanvasFill(fill);
+		void startBlankCanvas(size, "custom", fill);
+	};
 
 	const notices = (
 		<>
@@ -140,7 +175,7 @@ export default function HomeScreen() {
 		<ProjectList
 			projects={shown}
 			disabled={blocked}
-			keysEnabled={focused && !blocked}
+			keysEnabled={active}
 			openingProjectId={openingProjectId}
 			scrollTopKey={scrollTopKey}
 			bottomInset={panel ? bottom : 0}
@@ -174,6 +209,7 @@ export default function HomeScreen() {
 						onChoosePhoto={choosePhoto}
 						onPaste={pasteImage}
 						onPreset={startBlankCanvas}
+						onPresetSettings={(size) => setNewCanvas({ chosen: size })}
 						onCustomSize={openCustomSize}
 					/>
 					<View style={[styles.mat, matGrid]}>
@@ -233,6 +269,13 @@ export default function HomeScreen() {
 					</View>
 				</>
 			)}
+			<NewCanvas
+				open={newCanvas !== null}
+				wide={panel}
+				chosen={newCanvas?.chosen ?? null}
+				onClose={() => setNewCanvas(null)}
+				onCreate={createCanvas}
+			/>
 			{dragging && <DropOverlay label="Drop to open" />}
 		</View>
 	);

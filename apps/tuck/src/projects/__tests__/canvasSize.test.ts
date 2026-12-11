@@ -4,6 +4,7 @@ import { describe, test } from "node:test";
 import {
 	checkCanvasSize,
 	DEFAULT_CUSTOM_SIZE,
+	newCanvasStart,
 	parseCustomSize,
 } from "../canvasSize.ts";
 
@@ -64,6 +65,53 @@ describe("parseCustomSize", () => {
 			{ width: 9000, height: 9000 },
 		]) {
 			assert.deepEqual(parseCustomSize(saved), DEFAULT_CUSTOM_SIZE);
+		}
+	});
+});
+
+describe("newCanvasStart", () => {
+	const portrait = { width: 1080, height: 1350 };
+
+	test("opens with the remembered size and fill", () => {
+		assert.deepEqual(
+			newCanvasStart(
+				{ size: { width: 640, height: 480 }, fill: null },
+				portrait,
+			),
+			{ size: { width: 640, height: 480 }, fill: null },
+		);
+		assert.deepEqual(
+			newCanvasStart(
+				{ size: { width: 640, height: 480 }, fill: "#000000" },
+				null,
+			).fill,
+			"#000000",
+		);
+	});
+
+	test("falls back to the chosen preset, then Square", () => {
+		assert.deepEqual(
+			newCanvasStart({ size: undefined, fill: undefined }, portrait),
+			{
+				size: portrait,
+				fill: "#FFFFFF",
+			},
+		);
+		assert.deepEqual(
+			newCanvasStart({ size: undefined, fill: undefined }, null),
+			{
+				size: { width: 1080, height: 1080 },
+				fill: "#FFFFFF",
+			},
+		);
+	});
+
+	test("ignores invalid stored values", () => {
+		for (const size of [{ width: 9, height: 480 }, "640x480", [640, 480], 0]) {
+			assert.deepEqual(newCanvasStart({ size, fill: "red" }, portrait), {
+				size: portrait,
+				fill: "#FFFFFF",
+			});
 		}
 	});
 });

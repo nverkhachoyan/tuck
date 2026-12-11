@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
 	ActivityIndicator,
 	Platform,
@@ -15,6 +15,7 @@ import { PRESETS } from "@/projects/canvasSize";
 import { Button } from "@/ui/controls/Button";
 import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
+import { useTooltip } from "@/ui/overlays/Tooltip";
 import {
 	colors,
 	NUMERAL_FAMILY,
@@ -42,6 +43,7 @@ export function StartPanel({
 	onChoosePhoto,
 	onPaste,
 	onPreset,
+	onPresetSettings,
 	onCustomSize,
 }: {
 	busyAction: HomeBusyAction;
@@ -49,6 +51,7 @@ export function StartPanel({
 	onChoosePhoto: () => void;
 	onPaste: () => void;
 	onPreset: (size: Size, key: string) => void;
+	onPresetSettings: (size: Size) => void;
 	onCustomSize: () => void;
 }) {
 	const { bottom } = useSafeAreaInsets();
@@ -97,6 +100,7 @@ export function StartPanel({
 							busy={busyAction === `canvas:${preset.name}`}
 							disabled={blocked}
 							onPress={() => onPreset(preset, preset.name)}
+							onMore={() => onPresetSettings(preset)}
 						/>
 					))}
 					<StartRow
@@ -129,6 +133,7 @@ function StartRow({
 	busy = false,
 	disabled,
 	onPress,
+	onMore,
 }: {
 	glyph: ReactNode;
 	label: string;
@@ -137,40 +142,92 @@ function StartRow({
 	busy?: boolean;
 	disabled: boolean;
 	onPress: () => void;
+	// Shown as ⋯ in place of the detail while a mouse is over the row.
+	onMore?: () => void;
 }) {
 	const numeralsReady = useFontReady(NUMERAL_FAMILY);
+	const [pointerOver, setPointerOver] = useState(false);
+	const more = pointerOver && onMore && !disabled && !busy;
 	return (
-		<Pressable
-			disabled={disabled || busy}
-			onPress={onPress}
-			accessibilityRole="button"
-			accessibilityLabel={accessibilityLabel ?? label}
-			accessibilityState={{ disabled: disabled || busy, busy }}
-			style={(state) => {
-				const { pressed, hovered } = interaction(state);
-				return [
-					styles.row,
-					webTransition,
-					hovered && !disabled && styles.rowHovered,
-					pressed && styles.rowPressed,
-					disabled && !busy && styles.rowDisabled,
-				];
+		<View
+			style={styles.rowSlot}
+			onPointerEnter={(event) => {
+				if (event.nativeEvent.pointerType === "mouse") setPointerOver(true);
 			}}
+			onPointerLeave={() => setPointerOver(false)}
 		>
-			<View style={styles.glyph}>{glyph}</View>
-			<Text style={styles.rowLabel} numberOfLines={1}>
-				{label}
-			</Text>
-			{busy ? (
-				<ActivityIndicator size="small" color={colors.textPrimary} />
-			) : (
-				detail && (
-					<Text key={String(numeralsReady)} style={styles.rowDetail}>
-						{detail}
-					</Text>
-				)
-			)}
-		</Pressable>
+			<Pressable
+				disabled={disabled || busy}
+				onPress={onPress}
+				accessibilityRole="button"
+				accessibilityLabel={accessibilityLabel ?? label}
+				accessibilityState={{ disabled: disabled || busy, busy }}
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.row,
+						webTransition,
+						hovered && !disabled && styles.rowHovered,
+						pressed && styles.rowPressed,
+						disabled && !busy && styles.rowDisabled,
+					];
+				}}
+			>
+				<View style={styles.glyph}>{glyph}</View>
+				<Text style={styles.rowLabel} numberOfLines={1}>
+					{label}
+				</Text>
+				{busy ? (
+					<ActivityIndicator size="small" color={colors.textPrimary} />
+				) : (
+					detail && (
+						<Text
+							key={String(numeralsReady)}
+							style={[styles.rowDetail, more && styles.hidden]}
+						>
+							{detail}
+						</Text>
+					)
+				)}
+			</Pressable>
+			{more && <MoreButton label={label} onPress={onMore} />}
+		</View>
+	);
+}
+
+function MoreButton({
+	label,
+	onPress,
+}: {
+	label: string;
+	onPress: () => void;
+}) {
+	const { anchor, tooltip } = useTooltip("Size and fill");
+	return (
+		<>
+			<Pressable
+				{...anchor}
+				onPress={onPress}
+				accessibilityRole="button"
+				accessibilityLabel={`${label} size and fill`}
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.more,
+						webTransition,
+						hovered && styles.rowHovered,
+						pressed && styles.rowPressed,
+					];
+				}}
+			>
+				<Ionicons
+					name="ellipsis-horizontal"
+					size={16}
+					color={colors.textPrimary}
+				/>
+			</Pressable>
+			{tooltip}
+		</>
 	);
 }
 
@@ -215,14 +272,29 @@ const styles = StyleSheet.create({
 		marginTop: space.lg,
 		marginBottom: space.xxs,
 	},
+	rowSlot: {
+		marginHorizontal: -space.xs,
+		justifyContent: "center",
+	},
 	row: {
 		minHeight: compactControls ? 36 : 44,
 		flexDirection: "row",
 		alignItems: "center",
 		gap: space.sm,
-		marginHorizontal: -space.xs,
 		paddingHorizontal: space.xs,
 		borderRadius: radii.small,
+	},
+	more: {
+		position: "absolute",
+		right: 2,
+		width: 32,
+		height: compactControls ? 28 : 36,
+		alignItems: "center",
+		justifyContent: "center",
+		borderRadius: radii.small,
+	},
+	hidden: {
+		opacity: 0,
 	},
 	rowHovered: {
 		backgroundColor: colors.hoverOverlay,

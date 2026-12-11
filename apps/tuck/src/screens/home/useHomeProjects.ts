@@ -6,7 +6,11 @@ import { importPhoto, pickPhoto } from "@/photos/photoImport";
 import { importSharedPhoto } from "@/photos/sharedPhoto";
 import { deleteTemporaryFile } from "@/platform/temporaryFile";
 import { usePreference } from "@/platform/usePreference";
-import { CANVAS_FILL_PREFERENCE, parseCanvasFill } from "@/projects/canvasSize";
+import {
+	CANVAS_FILL_PREFERENCE,
+	type CanvasFill,
+	parseCanvasFill,
+} from "@/projects/canvasSize";
 import { isProjectOpenElsewhere } from "@/projects/projectContract";
 import { copyName, type ProjectSummary } from "@/projects/projectFile";
 import { editorHref } from "@/projects/projectRoute";
@@ -195,10 +199,14 @@ export function useHomeProjects() {
 			{ action: "paste" },
 		);
 
-	const startBlankCanvas = (size: Size, key: string) =>
+	const startBlankCanvas = (
+		size: Size,
+		key: string,
+		fill: CanvasFill = canvasFill,
+	) =>
 		open(
 			"Couldn't start the canvas",
-			() => startBlank({ ...size, background: canvasFill }),
+			() => startBlank({ ...size, background: fill }),
 			{ action: `canvas:${key}` },
 		);
 
