@@ -1,6 +1,8 @@
 import { reloadAppAsync } from "expo";
 import { useState } from "react";
+import { DEBUG_INFO_PREFERENCE, parseDebugInfo } from "@/platform/perf";
 import { writePreference } from "@/platform/preferenceStore";
+import { usePreference } from "@/platform/usePreference";
 import { useHasOpenSession } from "@/session/useProjectSession";
 import { Segmented } from "@/ui/controls/Segmented";
 import { THEME_PREFERENCE, type ThemeSetting, themeSetting } from "@/ui/theme";
@@ -43,6 +45,30 @@ export default function SettingsScreen() {
 					System follows your device's light or dark setting.
 				</Paragraph>
 			</Section>
+			{__DEV__ && <DebugInfoSection />}
 		</InfoPage>
+	);
+}
+
+const DEBUG_INFO = [{ title: "Hidden" }, { title: "Shown" }];
+
+function DebugInfoSection() {
+	const [shown, setShown] = usePreference(
+		DEBUG_INFO_PREFERENCE,
+		parseDebugInfo,
+	);
+	return (
+		<Section title="Debug info">
+			<Segmented
+				accessibilityLabel="Show debug info"
+				options={DEBUG_INFO}
+				selected={shown ? 1 : 0}
+				onSelect={(index) => setShown(index === 1)}
+			/>
+			<Paragraph muted>
+				Frame time, decoded images, and memory over the editor. Development
+				builds only.
+			</Paragraph>
+		</Section>
 	);
 }
