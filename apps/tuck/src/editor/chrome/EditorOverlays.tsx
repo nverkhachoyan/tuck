@@ -1,5 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 import type { ViewInstance } from "react-native";
+import { DEBUG_INFO_PREFERENCE, parseDebugInfo } from "@/platform/perf";
+import { usePreference } from "@/platform/usePreference";
 import { BusyBanner } from "@/ui/controls/BusyBanner";
 import { DropOverlay } from "@/ui/overlays/DropOverlay";
 import { Toast } from "@/ui/overlays/Toast";
@@ -48,6 +50,7 @@ export function EditorOverlays({
 	onCloseShortcuts: () => void;
 	children?: ReactNode;
 }) {
+	const [debugInfo] = usePreference(DEBUG_INFO_PREFERENCE, parseDebugInfo);
 	const inset = {
 		left: bannerInset.left,
 		right: bannerInset.right,
@@ -89,7 +92,7 @@ export function EditorOverlays({
 			{shortcutsOpen && (
 				<ShortcutsOverlay groups={shortcutGroups} onClose={onCloseShortcuts} />
 			)}
-			{__DEV__ && <DevHud getSnapshot={decodedImages.snapshot} />}
+			{__DEV__ && debugInfo && <DevHud getSnapshot={decodedImages.snapshot} />}
 		</>
 	);
 }

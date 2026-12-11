@@ -1,7 +1,5 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
 	Children,
-	type ComponentProps,
 	createContext,
 	isValidElement,
 	type ReactNode,
@@ -25,6 +23,8 @@ import { compactControls } from "@/ui/density";
 import { chosenOnWeb, interaction, pressAtOnce } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
+import { ToolGlyph } from "./ToolGlyph";
+import type { ToolIcon } from "./toolList";
 
 const TOOL_WIDTH = 56;
 const ROW_GAP = 12;
@@ -40,10 +40,9 @@ const fitOneLine = {
 // In a column, tooltips go beside the tools rather than over the next one down.
 const InRail = createContext(false);
 
-type ToolIconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
-
 // Only one thing is ever highlighted, by `selected`. `marked` (the rail's open
 // tool) and `open` (a button whose tray is open) show by a bold label alone.
+// `chosenFill="ink"` fills a chosen tile with ink instead of the highlighter.
 export function ToolButton({
 	label,
 	icon,
@@ -58,11 +57,12 @@ export function ToolButton({
 	compact = false,
 	buttonRef,
 	hasFlyout = false,
+	chosenFill = "highlight",
 	onFlyout,
 	onPress,
 }: {
 	label: string;
-	icon: ToolIconName;
+	icon: ToolIcon;
 	// Drawn in place of `icon`.
 	glyph?: ReactNode;
 	shortcut?: string;
@@ -75,6 +75,7 @@ export function ToolButton({
 	compact?: boolean;
 	buttonRef?: RefObject<ViewInstance | null>;
 	hasFlyout?: boolean;
+	chosenFill?: "highlight" | "ink";
 	onFlyout?: () => void;
 	onPress: () => void;
 }) {
@@ -91,20 +92,26 @@ export function ToolButton({
 	const inactive = disabled || busy;
 	const danger = tone === "danger";
 	const highlighted = (!!selected && !marked) || (iconOnly && !!marked);
+	const inked = highlighted && chosenFill === "ink";
+	const swiped = highlighted && !inked;
 	const chosen = !!selected || !!marked;
 	const ink = danger
 		? colors.danger
-		: highlighted
-			? colors.onHighlight
-			: iconOnly
-				? colors.textSecondary
-				: colors.textPrimary;
+		: inked
+			? colors.onPrimary
+			: swiped
+				? colors.onHighlight
+				: iconOnly
+					? colors.textSecondary
+					: colors.textPrimary;
 
-	const markerInk = highlighted
-		? colors.onHighlight
-		: chosen
-			? colors.textPrimary
-			: colors.textTertiary;
+	const markerInk = inked
+		? colors.onPrimary
+		: swiped
+			? colors.onHighlight
+			: chosen
+				? colors.textPrimary
+				: colors.textTertiary;
 
 	const handlePress = () => {
 		if (hasFlyout && onFlyout && chosen) {
@@ -173,7 +180,7 @@ export function ToolButton({
 					const lit = !inactive && (hovered || pressed);
 					return (
 						<>
-							{highlighted && (
+							{swiped && (
 								<Highlight
 									style={iconOnly ? styles.railHighlight : styles.highlight}
 								/>
@@ -185,16 +192,25 @@ export function ToolButton({
 									iconOnly && styles.railTile,
 									small && styles.smallTile,
 									webTransition,
-									lit && (danger ? styles.tileDanger : styles.tileHovered),
-									!inactive && pressed && styles.tilePressed,
+									inked
+										? [
+												styles.tileInk,
+												lit && styles.tileInkHovered,
+												!inactive && pressed && styles.tileInkPressed,
+											]
+										: [
+												lit &&
+													(danger ? styles.tileDanger : styles.tileHovered),
+												!inactive && pressed && styles.tilePressed,
+											],
 								]}
 							>
 								{busy ? (
 									<ActivityIndicator color={ink} />
 								) : (
 									(glyph ?? (
-										<MaterialCommunityIcons
-											name={icon}
+										<ToolGlyph
+											icon={icon}
 											size={small ? 19 : iconOnly ? 22 : 24}
 											color={ink}
 										/>
@@ -237,7 +253,7 @@ export function ToolButton({
 										compact && styles.compactLabel,
 										inRail && styles.railLabel,
 										small && styles.smallLabel,
-										highlighted && styles.labelSelected,
+										swiped && styles.labelSelected,
 										(open || marked) && styles.labelOpen,
 									]}
 								>
@@ -415,6 +431,16 @@ const styles = StyleSheet.create({
 	},
 	tilePressed: {
 		backgroundColor: colors.pressedOverlay,
+		transform: [{ scale: 0.92 }],
+	},
+	tileInk: {
+		backgroundColor: colors.primary,
+	},
+	tileInkHovered: {
+		backgroundColor: colors.primaryHover,
+	},
+	tileInkPressed: {
+		backgroundColor: colors.primaryPressed,
 		transform: [{ scale: 0.92 }],
 	},
 	flyoutMarker: {

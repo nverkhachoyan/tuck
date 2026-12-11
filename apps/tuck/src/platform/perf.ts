@@ -66,3 +66,10 @@ export function measurePerfSpan<T>(
 		throw error;
 	}
 }
+
+/** The preference behind Settings' "Debug info", read only in development. */
+export const DEBUG_INFO_PREFERENCE = "debugInfo";
+
+export function parseDebugInfo(saved: unknown): boolean {
+	return saved === true;
+}

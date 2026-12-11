@@ -1,7 +1,6 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
 	Children,
-	type ComponentProps,
 	Fragment,
 	isValidElement,
 	type ReactNode,
@@ -27,8 +26,13 @@ import { Popover } from "@/ui/overlays/Popover";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { type ModeActionProps, ModeActions } from "./modeActions";
+import { ToolGlyph } from "./ToolGlyph";
+import type { ToolIcon } from "./toolList";
 
-export const BAR_ITEM_HEIGHT = compactControls ? 36 : 44;
+// Shorter than the options bar (36 or 44), so a hover or chosen fill clears
+// its edges; the slop takes a press out to them.
+export const BAR_ITEM_HEIGHT = compactControls ? 28 : 32;
+export const BAR_ITEM_SLOP = compactControls ? 4 : 6;
 
 export function ContextBar({
 	title,
@@ -73,8 +77,6 @@ export function ContextBar({
 	);
 }
 
-export type BarIcon = ComponentProps<typeof MaterialCommunityIcons>["name"];
-
 // Each option is measured, so the bar's edge fade can stop between them.
 export function BarGroup({ children }: { children: ReactNode }) {
 	return <FadeGroup style={styles.group}>{children}</FadeGroup>;
@@ -105,7 +107,7 @@ export function BarButton({
 	onPress,
 }: {
 	label: string;
-	icon: BarIcon;
+	icon: ToolIcon;
 	shortcut?: string;
 	busy?: boolean;
 	disabled?: boolean;
@@ -130,6 +132,7 @@ export function BarButton({
 				}}
 				// React Native Web ignores `accessibilityState.checked`.
 				aria-checked={toggle ? checked : undefined}
+				hitSlop={{ top: BAR_ITEM_SLOP, bottom: BAR_ITEM_SLOP }}
 				disabled={inactive}
 				onPress={onPress}
 				style={(state) => {
@@ -147,11 +150,7 @@ export function BarButton({
 				{busy ? (
 					<ActivityIndicator color={colors.textPrimary} />
 				) : (
-					<MaterialCommunityIcons
-						name={icon}
-						size={18}
-						color={colors.textPrimary}
-					/>
+					<ToolGlyph icon={icon} size={18} color={colors.textPrimary} />
 				)}
 				{!iconOnly && <Text style={styles.actionLabel}>{label}</Text>}
 			</Pressable>
@@ -173,7 +172,7 @@ export function BarChip({
 	children,
 }: {
 	label: string;
-	icon?: BarIcon;
+	icon?: ToolIcon;
 	glyph?: ReactNode;
 	text?: string;
 	shortcut?: string;
@@ -195,6 +194,7 @@ export function BarChip({
 				accessibilityLabel={label}
 				accessibilityState={{ expanded: open }}
 				aria-expanded={open}
+				hitSlop={{ top: BAR_ITEM_SLOP, bottom: BAR_ITEM_SLOP }}
 				onPress={() => setOpen((shown) => !shown)}
 				style={(state) => {
 					const { pressed, hovered } = interaction(state);
@@ -208,11 +208,7 @@ export function BarChip({
 			>
 				{glyph ??
 					(icon && (
-						<MaterialCommunityIcons
-							name={icon}
-							size={18}
-							color={colors.textPrimary}
-						/>
+						<ToolGlyph icon={icon} size={18} color={colors.textPrimary} />
 					))}
 				{text !== undefined && (
 					<Text style={[styles.actionLabel, textStyle]}>{text}</Text>

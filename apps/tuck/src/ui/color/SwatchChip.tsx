@@ -13,7 +13,10 @@ import { useTooltip } from "../overlays/Tooltip";
 import { colors, radii, typography, webTransition } from "../theme";
 import { CheckerFill } from "./CheckerFill";
 
-const CHIP = compactControls ? 36 : 44;
+// The context bar's item height and slop (`BAR_ITEM_HEIGHT` in
+// `editor/shell/ContextBar.tsx`).
+const CHIP = compactControls ? 28 : 32;
+const CHIP_SLOP = compactControls ? 4 : 6;
 const CHIP_SWATCH = 20;
 
 // A null `value` draws as a slash when `empty` is "none", or as the checkerboard
@@ -48,6 +51,7 @@ export function SwatchChip({
 				accessibilityLabel={label}
 				accessibilityState={{ expanded: open }}
 				aria-expanded={open}
+				hitSlop={{ top: CHIP_SLOP, bottom: CHIP_SLOP }}
 				onPress={() => setOpen((shown) => !shown)}
 				style={(state) => {
 					const { pressed, hovered } = interaction(state);

@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ReactNode } from "react";
 import {
 	ActivityIndicator,
@@ -8,15 +7,16 @@ import {
 	View,
 } from "react-native";
 import { MeasuredItem } from "@/ui/controls/FadeRow";
-import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
-import { BAR_ITEM_HEIGHT, type BarIcon, barItemStyles } from "./ContextBar";
+import { BAR_ITEM_HEIGHT, BAR_ITEM_SLOP, barItemStyles } from "./ContextBar";
+import { ToolGlyph } from "./ToolGlyph";
+import type { ToolIcon } from "./toolList";
 
 type SegmentOption = {
 	title: string;
-	icon?: BarIcon;
+	icon?: ToolIcon;
 	// Drawn in place of the icon, in the ink it's given.
 	glyph?: (ink: string) => ReactNode;
 	busy?: boolean;
@@ -67,7 +67,7 @@ function Segment({
 }) {
 	const { anchor, tooltip } = useTooltip(option.title);
 	const busy = option.busy === true;
-	const ink = chosen ? colors.onHighlight : colors.textPrimary;
+	const ink = chosen ? colors.onPrimary : colors.textPrimary;
 	return (
 		<MeasuredItem>
 			<Pressable
@@ -76,6 +76,7 @@ function Segment({
 				accessibilityLabel={option.title}
 				accessibilityState={{ checked: chosen, busy, disabled: busy }}
 				aria-checked={chosen}
+				hitSlop={{ top: BAR_ITEM_SLOP, bottom: BAR_ITEM_SLOP }}
 				disabled={busy}
 				onPress={onPress}
 				style={(state) => {
@@ -84,23 +85,26 @@ function Segment({
 						styles.segment,
 						iconOnly && barItemStyles.iconOnly,
 						webTransition,
-						hovered && !busy && !chosen && barItemStyles.hovered,
-						pressed && !busy && barItemStyles.pressed,
+						chosen
+							? [
+									styles.segmentChosen,
+									hovered && !busy && styles.segmentChosenHovered,
+									pressed && !busy && styles.segmentChosenPressed,
+								]
+							: [
+									hovered && !busy && barItemStyles.hovered,
+									pressed && !busy && barItemStyles.pressed,
+								],
 					];
 				}}
 			>
-				{chosen && <Highlight />}
 				{busy ? (
-					<ActivityIndicator color={colors.textPrimary} />
+					<ActivityIndicator color={ink} />
 				) : (
 					<>
 						{option.glyph?.(ink)}
 						{!option.glyph && option.icon && (
-							<MaterialCommunityIcons
-								name={option.icon}
-								size={18}
-								color={ink}
-							/>
+							<ToolGlyph icon={option.icon} size={18} color={ink} />
 						)}
 						{!iconOnly && (
 							<Text
@@ -139,7 +143,16 @@ const styles = StyleSheet.create({
 		...typography.labelStrong,
 		color: colors.textPrimary,
 	},
+	segmentChosen: {
+		backgroundColor: colors.primary,
+	},
+	segmentChosenHovered: {
+		backgroundColor: colors.primaryHover,
+	},
+	segmentChosenPressed: {
+		backgroundColor: colors.primaryPressed,
+	},
 	segmentLabelChosen: {
-		color: colors.onHighlight,
+		color: colors.onPrimary,
 	},
 });
