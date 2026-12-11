@@ -10,7 +10,7 @@ import { MeasuredItem } from "@/ui/controls/FadeRow";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
-import { BAR_ITEM_HEIGHT, barItemStyles } from "./ContextBar";
+import { BAR_ITEM_HEIGHT, BAR_ITEM_SLOP, barItemStyles } from "./ContextBar";
 import { ToolGlyph } from "./ToolGlyph";
 import type { ToolIcon } from "./toolList";
 
@@ -76,6 +76,7 @@ function Segment({
 				accessibilityLabel={option.title}
 				accessibilityState={{ checked: chosen, busy, disabled: busy }}
 				aria-checked={chosen}
+				hitSlop={{ top: BAR_ITEM_SLOP, bottom: BAR_ITEM_SLOP }}
 				disabled={busy}
 				onPress={onPress}
 				style={(state) => {
