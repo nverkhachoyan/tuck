@@ -1,5 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import {
+	type ReactNode,
+	type RefObject,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import {
 	Modal,
 	Platform,
@@ -50,44 +56,76 @@ const SIDE_HEIGHT = 44;
 const nightPrint = colorScheme === "dark";
 const SIDES = `${MIN_CANVAS_SIDE} to ${MAX_CANVAS_SIDE.toLocaleString("en-US")} pixels a side`;
 
-/**
- * A blank canvas's size and fill, in a dialog on a wide screen and a sheet on
- * a phone. It opens with the last size and fill created, or `chosen`.
- */
-export function NewCanvas({
+export function NewCanvasDialog({
 	open,
-	wide,
 	chosen,
 	onClose,
 	onCreate,
 }: {
 	open: boolean;
-	wide: boolean;
 	chosen: Size | null;
 	onClose: () => void;
 	onCreate: (size: Size, fill: CanvasFill) => void;
 }) {
-	const form = open && (
-		<NewCanvasForm
-			wide={wide}
-			chosen={chosen}
-			onCancel={onClose}
-			onCreate={onCreate}
-		/>
+	return (
+		<Dialog open={open} title="New canvas" onClose={onClose}>
+			{open && (
+				<NewCanvasForm
+					wide
+					chosen={chosen}
+					onCancel={onClose}
+					onCreate={onCreate}
+				/>
+			)}
+		</Dialog>
 	);
-	if (wide) {
-		return (
-			<Dialog open={open} title="New canvas" onClose={onClose}>
-				{form}
-			</Dialog>
-		);
-	}
+}
+
+/** The same settings stacked in a bottom sheet, for `HomeSheet`. */
+export function NewCanvasSheet({
+	chosen,
+	onClose,
+	onCreate,
+}: {
+	chosen: Size | null;
+	onClose: () => void;
+	onCreate: (size: Size, fill: CanvasFill) => void;
+}) {
+	return (
+		<BottomSheet title="New canvas" closeLabel="Close" onClose={onClose}>
+			<NewCanvasForm
+				wide={false}
+				chosen={chosen}
+				onCancel={onClose}
+				onCreate={onCreate}
+			/>
+		</BottomSheet>
+	);
+}
+
+/**
+ * Hosts Home's bottom sheets over a scrim. Swapping the sheet inside keeps one
+ * modal up, so iOS never presents one while dismissing another.
+ * `onDismiss` runs once it's gone, on iOS only.
+ */
+export function HomeSheet({
+	open,
+	onClose,
+	onDismiss,
+	children,
+}: {
+	open: boolean;
+	onClose: () => void;
+	onDismiss?: () => void;
+	children: ReactNode;
+}) {
 	return (
 		<Modal
 			transparent
 			visible={open}
 			animationType="none"
 			onRequestClose={onClose}
+			onDismiss={onDismiss}
 			statusBarTranslucent
 		>
 			<View style={styles.sheetHost}>
@@ -101,13 +139,7 @@ export function NewCanvas({
 				/>
 				{open && (
 					<View accessibilityViewIsModal style={styles.sheetColumn}>
-						<BottomSheet
-							title="New canvas"
-							closeLabel="Close"
-							onClose={onClose}
-						>
-							{form}
-						</BottomSheet>
+						{children}
 					</View>
 				)}
 			</View>

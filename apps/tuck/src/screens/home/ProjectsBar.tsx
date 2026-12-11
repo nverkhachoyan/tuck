@@ -1,14 +1,17 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { type ComponentProps, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 import {
 	Platform,
 	Pressable,
+	type StyleProp,
 	StyleSheet,
 	Text,
 	TextInput,
+	type TextInputInstance,
 	type TextStyle,
 	View,
 	type ViewInstance,
+	type ViewStyle,
 } from "react-native";
 import { MenuList, MenuRow } from "@/ui/controls/Menu";
 import { compactControls } from "@/ui/density";
@@ -104,18 +107,28 @@ export function ProjectsBar({
 	);
 }
 
-function SearchField({
+export function SearchField({
 	value,
 	onChange,
+	autoFocus = false,
+	style,
 }: {
 	value: string;
 	onChange: (value: string) => void;
+	autoFocus?: boolean;
+	style?: StyleProp<ViewStyle>;
 }) {
 	const [focused, setFocused] = useState(false);
+	const inputRef = useRef<TextInputInstance>(null);
+	// Focused here rather than with `autoFocus`, which skips `onFocus` on web.
+	useEffect(() => {
+		if (autoFocus) inputRef.current?.focus();
+	}, [autoFocus]);
 	return (
-		<View style={[styles.field, focused && styles.fieldFocused]}>
+		<View style={[styles.field, focused && styles.fieldFocused, style]}>
 			<Ionicons name="search" size={15} color={colors.textTertiary} />
 			<TextInput
+				ref={inputRef}
 				value={value}
 				onChangeText={onChange}
 				onFocus={() => setFocused(true)}

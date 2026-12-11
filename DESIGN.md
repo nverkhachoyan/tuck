@@ -216,7 +216,7 @@ Document drawing swatches (`swatch-*` plus white/black) are photo content and ne
 
 | Role | `ui/theme.ts` | Spec | Usage |
 |---|---|---|---|
-| Display | `fonts.display` | Anton 400 (72 px on empty phone Home, 48 px in the wide drop slot) | Wordmark and Home headings only. |
+| Display | `fonts.display` | Anton 400 (60 px on empty phone Home, 48 px in the wide drop slot) | Wordmark and Home headings only. |
 | Title | `typography.title` | System 600, 17 px | Large buttons, screen/mode titles. |
 | Body / Body Strong | `typography.body`, `bodyStrong` | System 400 / 600, 15 px | Running copy, medium buttons, project header title. |
 | Label / Label Strong | `typography.label`, `labelStrong` | System 400 / 600, 13 px | Chips, tabs, rows, small buttons, project names. |
@@ -236,7 +236,7 @@ Caption fonts (Anton, Montserrat ExtraBold, Playfair Display Bold, Permanent Mar
 - **Phone (< 1024 pt):** 56 pt paper header, light-table canvas (12 pt inset), and a centered bottom dock (max 520 pt wide, 100 pt content + 44 pt footer while a tool is open) with trays and a floating selection bar. Only tools with a cancellable draft/preview (Crop, Cut, Find, Adjust) show `✕`. Between 900 and 1023 pt, Layers opens as a sidebar overlay.
 - **Wide (≥ 1024 pt, web & iPad):** Persistent 44 pt options bar under the header over a docked 3-column body — 56 pt left tool rail (icon tiles with shortcut key letters in five grouped sections), center canvas stage (nothing floats over its sides, bottom-right zoom pill, 22 pt top/left rulers and faint mat grid toggleable via `⇧R`), and 288 pt right inspector (Properties or Find/Adjust tool panel on top, Layers below, canvas dimensions at foot). Select is the resting tool so the options bar is always useful.
 - **Fine pointer density (`compactControls`):** Desktop browsers with a mouse/trackpad tighten chrome to 48 pt header, 36 pt options bar, 48 pt rail (32 pt tiles), and 28 pt option chips. iPad keeps touch sizes.
-- **Home:** From 768 pt, a 264 pt paper start panel (Open a photo, Paste, blank canvas presets) docks left of the mat, which holds the prints, or a dashed drop slot when empty. Over the prints, a strip like the editor's options bar holds the count, search, sort (Last edited, Created, Name), and grid or list. Prints tile ≥ 136 pt wide (6 across beside the panel at 1280 pt, up to 8; 2 on phone). Under 768 pt, the ways to start sit in a bottom bar.
+- **Home:** From 768 pt, a 264 pt paper start panel (Open a photo, Paste, blank canvas presets) docks left of the mat, which holds the prints, or a dashed drop slot when empty. Over the prints, a strip like the editor's options bar holds the count, search, sort (Last edited, Created, Name), and grid or list. Prints tile ≥ 136 pt wide (6 across beside the panel at 1280 pt, up to 8; 2 on phone). Under 768 pt, the prints fill the mat under the same strip (without search; the header's Search swaps the title for a field and Cancel), and a floating + at the bottom right opens a start sheet: Open a photo, Paste, four preset tiles that create at once, and Custom size and fill…. Empty, the wordmark, tagline, and Open a photo over Paste and New canvas sit together mid-mat, with no +.
 - **Safe areas & spacing:** Bars and sheets run edge-to-edge and pad bottom content with `useSafeAreaInsets().bottom`. Gaps come from `space` (`4, 8, 12, 16, 24, 32`); one-off values may stay literal.
 
 ## Elevation & Shapes
@@ -244,13 +244,13 @@ Caption fonts (Anton, Montserrat ExtraBold, Playfair Display Bold, Permanent Mar
 - **Print Rule:** Only prints and floating panels cast shadows. Flat bars, docks, rows, and buttons separate with `seam` / `seam-strong` hairlines, never shadows.
 - **Shadows:**
   - *Print contact* (`0 1px 1.5px`) + *Print lift* (`0 8px 14–18px`): drawn in Skia screen pixels on the canvas print and CSS/RN on project cards (plus a 1 px border at night).
-  - *Floating* (`0 10px 28px`): sheets, popovers, selection bar, toasts, tooltips.
+  - *Floating* (`0 10px 28px`): sheets, popovers, selection bar, toasts, tooltips, Home's floating +.
 - **Radii:** `3px` prints, `8px` controls/chips/tool tiles, `12px` buttons/cards/toasts, `17px` small header pill, `20px` bottom-sheet top corners. Continuous curves on iOS.
 - **Highlighter swipe:** The one irregular shape — tilted `-2°` with uneven corners (`4, 10, 5, 12px`) behind chosen items, or a `4px` underline under chosen tabs.
 
 ## Components
 
-- **Buttons:** One primary solid-ink bar per screen (`44pt`, or `56pt` in Home's bottom bar). Secondary uses `chrome` fill + `1px` `seam` border (`chrome-hover` / `seam-strong` on hover). Danger uses solid `danger` red for destructive confirmations only. Press scales to `0.98`; disabled is 40% opacity.
+- **Buttons:** One primary solid-ink bar per screen (`44pt`, or `56pt` for Home's Open a photo). Home's floating + is the one round ink action: `60pt` with `18pt` corners. Secondary uses `chrome` fill + `1px` `seam` border (`chrome-hover` / `seam-strong` on hover). Danger uses solid `danger` red for destructive confirmations only. Press scales to `0.98`; disabled is 40% opacity.
 - **Tools & subtools:** Dock uses 48 pt borderless tiles (icon + caption); rail uses icon-only tiles with shortcut letters. Armed tools fill with `ink` / `on-ink` (not highlighter, avoiding clash with the wordmark). Tools with subtool variants show a `◢` corner indicator and open a flyout popover on right-click, long-press, or re-tap.
 - **Chosen state:** Options use `<Highlight />` (160 ms left-to-right swipe, instant under Reduce Motion) with `on-highlighter` ink. Exceptions: armed tools and wide context-bar segments use solid `ink` fill; color swatches use a 2 px ink ring (`RingChoice`).
 - **Sheets, toasts & banners:** Opaque `chrome` paper with `seam-strong` edge and floating shadow. Bottom sheets use a `22%` canvas scrim; dialogs (alerts, the wide New canvas card) and crop outside areas use `45%`. Toasts and non-blocking `BusyBanner`s share the bottom-center slot above the dock.

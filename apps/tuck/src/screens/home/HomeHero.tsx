@@ -14,63 +14,66 @@ import type { HomeBusyAction } from "./useHomeProjects";
 export const prerendering =
 	Platform.OS === "web" && typeof window === "undefined";
 
-export function StartActions({
+/** Empty Home under 768 pt: what Tuck is and the ways to start, mid-mat. */
+export function HomeHero({
 	busyAction,
 	blocked,
+	pasteHint,
 	onChoosePhoto,
 	onPaste,
-	onBlankCanvas,
+	onNewCanvas,
 }: {
 	busyAction: HomeBusyAction;
 	blocked: boolean;
+	pasteHint: boolean;
 	onChoosePhoto: () => void;
 	onPaste: () => void;
-	onBlankCanvas: () => void;
+	onNewCanvas: () => void;
 }) {
 	return (
-		<View style={styles.start}>
-			<Button
-				label="Open a photo"
-				icon="images-outline"
-				variant="primary"
-				size="large"
-				busy={busyAction === "choose"}
-				disabled={blocked}
-				onPress={onChoosePhoto}
-			/>
-			<View style={styles.startSecondary}>
-				<View style={styles.flex}>
-					<Button
-						label="Paste"
-						icon="clipboard-outline"
-						shortcut="mod+V"
-						busy={busyAction === "paste"}
-						disabled={blocked}
-						onPress={onPaste}
-					/>
-				</View>
-				<View style={styles.flex}>
-					<Button
-						label="Blank canvas"
-						icon="add"
-						disabled={blocked}
-						onPress={onBlankCanvas}
-					/>
-				</View>
-			</View>
-		</View>
-	);
-}
-
-export function HomeHero({ showWordmark }: { showWordmark: boolean }) {
-	return (
 		<View style={styles.hero}>
-			{showWordmark && (
-				<>
-					<Wordmark size={72} />
-					<Tagline />
-				</>
-			)}
+			<View style={styles.heroColumn}>
+				<View style={styles.heroTitle}>
+					<Wordmark size={60} />
+					<Tagline onMat />
+				</View>
+				<View style={styles.start}>
+					<Button
+						label="Open a photo"
+						icon="images-outline"
+						variant="primary"
+						size="large"
+						busy={busyAction === "choose"}
+						disabled={blocked}
+						onPress={onChoosePhoto}
+					/>
+					<View style={styles.startSecondary}>
+						<View style={styles.flex}>
+							<Button
+								label="Paste"
+								icon="clipboard-outline"
+								shortcut="mod+V"
+								busy={busyAction === "paste"}
+								disabled={blocked}
+								onPress={onPaste}
+							/>
+						</View>
+						<View style={styles.flex}>
+							<Button
+								label="New canvas"
+								icon="add"
+								disabled={blocked}
+								onPress={onNewCanvas}
+							/>
+						</View>
+					</View>
+				</View>
+				{pasteHint && (
+					<Text style={styles.hint}>
+						Or paste a screenshot, or drop an image anywhere.
+					</Text>
+				)}
+			</View>
 		</View>
 	);
 }
@@ -101,14 +104,6 @@ function Tagline({ onMat = false }: { onMat?: boolean }) {
 		>
 			The last touch for photos and screenshots.{"\n"}No account, no waiting.
 		</Animated.Text>
-	);
-}
-
-export function PasteHint() {
-	return (
-		<Text style={styles.hint}>
-			Or paste a screenshot, or drop an image anywhere.
-		</Text>
 	);
 }
 
@@ -154,10 +149,18 @@ const styles = StyleSheet.create({
 	},
 	hero: {
 		flex: 1,
-		alignItems: "center",
 		justifyContent: "center",
+		padding: space.lg,
+	},
+	heroColumn: {
+		width: "100%",
+		maxWidth: 400,
+		alignSelf: "center",
+		gap: space.lg,
+	},
+	heroTitle: {
+		alignItems: "center",
 		gap: space.sm,
-		paddingHorizontal: space.lg,
 	},
 	tagline: {
 		...typography.body,
@@ -201,7 +204,7 @@ const styles = StyleSheet.create({
 	},
 	hint: {
 		...typography.label,
-		color: colors.textSecondary,
+		color: colors.textOnMat,
 		textAlign: "center",
 	},
 	noticeArea: {

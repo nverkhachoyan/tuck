@@ -47,6 +47,7 @@ type ProjectListProps = {
 	onRename: (id: string, name: string) => void;
 	onDuplicate: (id: string) => void;
 	onDelete: (id: string) => void;
+	onRenamingChange?: (renaming: boolean) => void;
 	// Under the last row, the width of the grid.
 	footer?: ReactNode;
 };
@@ -71,6 +72,7 @@ export function ProjectList({
 	onRename,
 	onDuplicate,
 	onDelete,
+	onRenamingChange,
 	footer,
 }: ProjectListProps) {
 	const scrollRef = useRef<ScrollViewInstance>(null);
@@ -86,6 +88,12 @@ export function ProjectList({
 			scrollRef.current?.scrollTo({ y: 0, animated: true });
 		}
 	}, [scrollTopKey]);
+
+	useEffect(() => {
+		if (renamingId === null) return;
+		onRenamingChange?.(true);
+		return () => onRenamingChange?.(false);
+	}, [renamingId, onRenamingChange]);
 
 	useEffect(() => {
 		if (disabled) {

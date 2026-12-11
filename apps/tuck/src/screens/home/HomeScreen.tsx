@@ -1,5 +1,5 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
 	Platform,
 	StyleSheet,
@@ -27,17 +27,11 @@ import { Button } from "@/ui/controls/Button";
 import { Announcement } from "@/ui/overlays/Announcement";
 import { DropOverlay } from "@/ui/overlays/DropOverlay";
 import { colors, space, typography } from "@/ui/theme";
+import { useKeyboardShown } from "@/ui/useKeyboardOverlap";
 import { AboutLinks } from "./AboutLinks";
 import { HomeHeader } from "./HomeHeader";
-import {
-	DropSlot,
-	HomeHero,
-	Notice,
-	PasteHint,
-	prerendering,
-	StartActions,
-} from "./HomeHero";
-import { NewCanvas } from "./NewCanvas";
+import { DropSlot, HomeHero, Notice, prerendering } from "./HomeHero";
+import { HomeSheet, NewCanvasDialog, NewCanvasSheet } from "./NewCanvas";
 import { ProjectList } from "./ProjectList";
 import { ProjectsBar } from "./ProjectsBar";
 import {
@@ -47,17 +41,19 @@ import {
 	parseHomeView,
 	queryProjects,
 } from "./projectGrid";
-import { StartPanel } from "./StartPanel";
+import {
+	NEW_PROJECT_CLEARANCE,
+	NewProjectButton,
+	StartPanel,
+	StartSheet,
+} from "./StartPanel";
 import { useHomeProjects } from "./useHomeProjects";
 import { useHomeShortcuts } from "./useHomeShortcuts";
 import { useSharedPhotos } from "./useSharedPhotos";
 
 // From here the ways to start sit in a panel beside the projects, so iPad
-// portrait and mid-size windows get it too. Narrower, they sit under the thumb.
+// portrait and mid-size windows get it too. Narrower, a floating + opens them.
 const PANEL_MIN_WIDTH = 768;
-// Matches the editor dock's max width so bottom-bar buttons don't stretch
-// across a medium window.
-const BOTTOM_BAR_MAX_WIDTH = 520;
 
 export default function HomeScreen() {
 	const router = useRouter();
@@ -88,10 +84,18 @@ export default function HomeScreen() {
 	const [sort, setSort] = usePreference(HOME_SORT_PREFERENCE, parseHomeSort);
 	const [view, setView] = usePreference(HOME_VIEW_PREFERENCE, parseHomeView);
 	const [search, setSearch] = useState("");
-	const shown = queryProjects(projects, { search: panel ? search : "", sort });
+	const [searching, setSearching] = useState(false);
+	const shown = queryProjects(projects, {
+		search: panel || searching ? search : "",
+		sort,
+	});
 	const [newCanvas, setNewCanvas] = useState<{ chosen: Size | null } | null>(
 		null,
 	);
+	const [startOpen, setStartOpen] = useState(false);
+	const [renaming, setRenaming] = useState(false);
+	const keyboardShown = useKeyboardShown();
+	const afterSheet = useRef<(() => void) | null>(null);
 	const [, setCustomSize] = usePreference(
 		CUSTOM_SIZE_PREFERENCE,
 		parseCustomSize,
@@ -104,7 +108,8 @@ export default function HomeScreen() {
 	// On web, an image pasted or dropped here opens like a chosen one. Only
 	// while this screen is in front: it stays mounted under the editor.
 	const focused = useIsFocused();
-	const active = focused && status === "idle" && newCanvas === null;
+	const active =
+		focused && status === "idle" && newCanvas === null && !startOpen;
 	const { dragging } = usePhotoDrop({
 		enabled: active,
 		onPhoto: async (uri) => {
@@ -135,7 +140,25 @@ export default function HomeScreen() {
 			setScrollTopKey((count) => count + 1);
 		}
 	};
-	const openCustomSize = () => setNewCanvas({ chosen: null });
+	const openCustomSize = () => {
+		setStartOpen(false);
+		setNewCanvas({ chosen: null });
+	};
+	const closeSheets = () => {
+		setStartOpen(false);
+		setNewCanvas(null);
+	};
+	const fromStartSheet = (action: () => void) => {
+		setStartOpen(false);
+		// iOS presents the photo picker and alerts from the topmost view
+		// controller, which is the sheet's until it's dismissed.
+		if (Platform.OS === "ios") afterSheet.current = action;
+		else action();
+	};
+	const cancelSearch = () => {
+		setSearching(false);
+		setSearch("");
+	};
 	const createCanvas = (size: Size, fill: CanvasFill) => {
 		setNewCanvas(null);
 		setCustomSize(size);
@@ -178,28 +201,52 @@ export default function HomeScreen() {
 			keysEnabled={active}
 			openingProjectId={openingProjectId}
 			scrollTopKey={scrollTopKey}
-			bottomInset={panel ? bottom : 0}
+			bottomInset={bottom + (panel ? 0 : NEW_PROJECT_CLEARANCE)}
 			view={view}
 			onOpen={openProject}
 			onRename={renameProject}
 			onDuplicate={handleDuplicate}
 			onDelete={deleteProject}
+			onRenamingChange={setRenaming}
 			footer={footer}
 		/>
 	);
+	const bar = (searchField: boolean) => (
+		<ProjectsBar
+			count={projects.length}
+			search={search}
+			onSearch={searchField ? setSearch : undefined}
+			sort={sort}
+			onSort={setSort}
+			view={view}
+			onView={setView}
+		/>
+	);
+	const matches = (footer?: ReactNode) =>
+		shown.length > 0 ? (
+			projectList(footer)
+		) : (
+			<Text style={styles.noMatch}>No projects match “{search.trim()}”.</Text>
+		);
 
 	return (
-		<View
-			role="main"
-			style={[
-				styles.screen,
-				(panel || (hasProjects && listed)) && styles.screenOnMat,
-			]}
-		>
+		<View role="main" style={styles.screen}>
 			<PageHead path="/" />
 			<Announcement message={announcement} />
 
-			<HomeHeader />
+			<HomeHeader
+				search={
+					!panel && hasProjects
+						? {
+								open: searching,
+								value: search,
+								onChange: setSearch,
+								onOpen: () => setSearching(true),
+								onCancel: cancelSearch,
+							}
+						: undefined
+				}
+			/>
 
 			{panel ? (
 				<View style={styles.body}>
@@ -214,68 +261,79 @@ export default function HomeScreen() {
 					/>
 					<View style={[styles.mat, matGrid]}>
 						{notices}
-						{hasProjects && (
-							<ProjectsBar
-								count={projects.length}
-								search={search}
-								onSearch={setSearch}
-								sort={sort}
-								onSort={setSort}
-								view={view}
-								onView={setView}
-							/>
-						)}
-						{hasProjects ? (
-							shown.length > 0 ? (
-								projectList()
-							) : (
-								<Text style={styles.noMatch}>
-									No projects match “{search.trim()}”.
-								</Text>
-							)
-						) : (
-							showEmpty && <DropSlot />
-						)}
+						{hasProjects && bar(true)}
+						{hasProjects ? matches() : showEmpty && <DropSlot />}
 					</View>
 				</View>
 			) : (
-				<>
+				<View style={[styles.mat, matGrid]}>
 					{notices}
-					{hasProjects ? (
-						projectList(<AboutLinks />)
-					) : (
-						<HomeHero showWordmark={showEmpty} />
-					)}
-					<View
-						style={[
-							styles.bottomBar,
-							hasProjects && styles.bottomBarOverProjects,
-							{ paddingBottom: space.md + bottom },
-						]}
-					>
-						<View style={styles.bottomColumn}>
-							<StartActions
-								busyAction={busyAction}
-								blocked={blocked}
-								onChoosePhoto={choosePhoto}
-								onPaste={pasteImage}
-								onBlankCanvas={openCustomSize}
-							/>
-							{showEmpty && Platform.OS === "web" && roomForHint && (
-								<PasteHint />
+					{hasProjects && bar(false)}
+					{hasProjects
+						? matches(<AboutLinks />)
+						: showEmpty && (
+								<>
+									<HomeHero
+										busyAction={busyAction}
+										blocked={blocked}
+										pasteHint={Platform.OS === "web" && roomForHint}
+										onChoosePhoto={choosePhoto}
+										onPaste={pasteImage}
+										onNewCanvas={openCustomSize}
+									/>
+									<View style={{ paddingBottom: space.md + bottom }}>
+										<AboutLinks />
+									</View>
+								</>
 							)}
-							{showEmpty && <AboutLinks />}
-						</View>
-					</View>
-				</>
+					{hasProjects && !renaming && !searching && !keyboardShown && (
+						<NewProjectButton
+							disabled={blocked}
+							onPress={() => setStartOpen(true)}
+						/>
+					)}
+				</View>
 			)}
-			<NewCanvas
-				open={newCanvas !== null}
-				wide={panel}
-				chosen={newCanvas?.chosen ?? null}
-				onClose={() => setNewCanvas(null)}
-				onCreate={createCanvas}
-			/>
+			{panel ? (
+				<NewCanvasDialog
+					open={newCanvas !== null}
+					chosen={newCanvas?.chosen ?? null}
+					onClose={() => setNewCanvas(null)}
+					onCreate={createCanvas}
+				/>
+			) : (
+				<HomeSheet
+					open={startOpen || newCanvas !== null}
+					onClose={closeSheets}
+					onDismiss={() => {
+						const action = afterSheet.current;
+						afterSheet.current = null;
+						action?.();
+					}}
+				>
+					{newCanvas ? (
+						<NewCanvasSheet
+							key="canvas"
+							chosen={newCanvas.chosen}
+							onClose={closeSheets}
+							onCreate={createCanvas}
+						/>
+					) : (
+						<StartSheet
+							key="start"
+							busyAction={busyAction}
+							blocked={blocked}
+							onClose={closeSheets}
+							onChoosePhoto={() => fromStartSheet(choosePhoto)}
+							onPaste={() => fromStartSheet(pasteImage)}
+							onPreset={(size, key) =>
+								fromStartSheet(() => startBlankCanvas(size, key))
+							}
+							onCustomSize={openCustomSize}
+						/>
+					)}
+				</HomeSheet>
+			)}
 			{dragging && <DropOverlay label="Drop to open" />}
 		</View>
 	);
@@ -293,9 +351,6 @@ const matGrid =
 const styles = StyleSheet.create({
 	screen: {
 		flex: 1,
-		backgroundColor: colors.background,
-	},
-	screenOnMat: {
 		backgroundColor: colors.canvasWell,
 	},
 	body: {
@@ -312,20 +367,5 @@ const styles = StyleSheet.create({
 		textAlign: "center",
 		marginTop: space.xl,
 		paddingHorizontal: space.md,
-	},
-	bottomBar: {
-		backgroundColor: colors.background,
-		paddingTop: space.md,
-	},
-	bottomBarOverProjects: {
-		borderTopWidth: StyleSheet.hairlineWidth,
-		borderTopColor: colors.border,
-	},
-	bottomColumn: {
-		width: "100%",
-		maxWidth: BOTTOM_BAR_MAX_WIDTH,
-		alignSelf: "center",
-		paddingHorizontal: space.md,
-		gap: space.sm,
 	},
 });

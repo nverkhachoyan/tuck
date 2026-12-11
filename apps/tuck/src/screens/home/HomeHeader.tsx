@@ -1,12 +1,22 @@
 import { useRouter } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Highlight } from "@/ui/controls/Highlight";
 import { IconButton } from "@/ui/controls/IconButton";
 import { MarkMenu, type MarkMenuRow } from "@/ui/controls/MarkMenu";
 import { colors, fonts, HEADER_HEIGHT, space, typography } from "@/ui/theme";
 import { useFontReady } from "@/ui/useFontReady";
+import { SearchField } from "./ProjectsBar";
 
-export function HomeHeader() {
+type HeaderSearch = {
+	open: boolean;
+	value: string;
+	onChange: (value: string) => void;
+	onOpen: () => void;
+	onCancel: () => void;
+};
+
+/** With `search`, a Search button takes Settings' place and swaps the title for a field. */
+export function HomeHeader({ search }: { search?: HeaderSearch }) {
 	const router = useRouter();
 	const rows: MarkMenuRow[] = [
 		{
@@ -33,15 +43,44 @@ export function HomeHeader() {
 	return (
 		<View style={styles.header}>
 			<MarkMenu rows={rows} />
-			<Text style={styles.title} accessibilityRole="header">
-				Projects
-			</Text>
-			<View style={styles.spacer} />
-			<IconButton
-				icon="settings-outline"
-				label="Settings"
-				onPress={() => router.push("/settings")}
-			/>
+			{search?.open ? (
+				<>
+					<SearchField
+						value={search.value}
+						onChange={search.onChange}
+						autoFocus
+						style={styles.search}
+					/>
+					<Pressable
+						hitSlop={8}
+						onPress={search.onCancel}
+						accessibilityRole="button"
+						style={styles.cancel}
+					>
+						<Text style={styles.cancelLabel}>Cancel</Text>
+					</Pressable>
+				</>
+			) : (
+				<>
+					<Text style={styles.title} accessibilityRole="header">
+						Projects
+					</Text>
+					<View style={styles.spacer} />
+					{search ? (
+						<IconButton
+							icon="search"
+							label="Search projects"
+							onPress={search.onOpen}
+						/>
+					) : (
+						<IconButton
+							icon="settings-outline"
+							label="Settings"
+							onPress={() => router.push("/settings")}
+						/>
+					)}
+				</>
+			)}
 		</View>
 	);
 }
@@ -90,6 +129,20 @@ const styles = StyleSheet.create({
 	},
 	spacer: {
 		flex: 1,
+	},
+	search: {
+		flex: 1,
+		width: "auto",
+		height: 36,
+		marginLeft: space.xxs,
+	},
+	cancel: {
+		paddingHorizontal: space.xs,
+		paddingVertical: space.xs,
+	},
+	cancelLabel: {
+		...typography.labelStrong,
+		color: colors.textPrimary,
 	},
 	wordmarkText: {
 		fontFamily: fonts.display,
