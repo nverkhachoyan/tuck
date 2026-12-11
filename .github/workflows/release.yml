@@ -52,15 +52,15 @@ jobs:
           fi
 
           VERSION="${TAG#v}"
-          PKG_VERSION="$(node -p "require('./package.json').version")"
+          PKG_VERSION="$(node -p "require('./apps/tuck/package.json').version")"
           if [[ "$PKG_VERSION" != "$VERSION" ]]; then
-            echo "Tag $TAG does not match package.json version $PKG_VERSION." >&2
+            echo "Tag $TAG does not match apps/tuck/package.json version $PKG_VERSION." >&2
             exit 1
           fi
 
-          APP_VERSION="$(node -p "require('./app.json').expo.version")"
+          APP_VERSION="$(node -p "require('./apps/tuck/app.json').expo.version")"
           if [[ "$APP_VERSION" != "$VERSION" ]]; then
-            echo "Tag $TAG does not match app.json expo.version $APP_VERSION." >&2
+            echo "Tag $TAG does not match apps/tuck/app.json expo.version $APP_VERSION." >&2
             exit 1
           fi
 

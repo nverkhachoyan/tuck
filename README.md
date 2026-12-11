@@ -18,7 +18,7 @@ subjects.
 
 ## Getting started
 
-The app includes local native modules (`modules/`), so it runs in a development
+The app, in `apps/tuck/`, includes local native modules (`modules/`), so it runs in a development
 build rather than Expo Go. Install dependencies, then build and launch on the
 iOS simulator or an Android emulator (this generates the ignored `ios/` and
 `android/` folders and starts Metro):
@@ -38,24 +38,29 @@ Imports flow down this list; [docs/architecture.md](./docs/architecture.md)
 has the rules, which `biome.json` enforces.
 
 ```text
-src/
-  app/        routes only (Expo Router)
-  screens/    home, create, export, info, and the editor's route
-  editor/     the editor, entered through index.ts (core.ts for plain TypeScript);
-              document/ holds the document, layers/ one folder per layer type,
-              render/ draws a document with Skia, and tools/ one folder per tool
-  photos/     picking and importing photos
-  projects/   saving projects on the device
-  site/       the web site's pages and metadata
-  ui/         shared controls and the theme
-  platform/   preferences, haptics, files, and other OS ports
-modules/
-  image-analysis/   on-device detection (native)
-  share-target/     receiving shared photos (native)
+apps/
+  tuck/             the app (Expo)
+    src/
+      app/        routes only (Expo Router)
+      screens/    home, create, export, info, and the editor's route
+      editor/     the editor, entered through index.ts (core.ts for plain TypeScript);
+                  document/ holds the document, layers/ one folder per layer type,
+                  render/ draws a document with Skia, and tools/ one folder per tool
+      photos/     picking and importing photos
+      projects/   saving projects on the device
+      site/       the web site's pages and metadata
+      ui/         shared controls and the theme
+      platform/   preferences, haptics, files, and other OS ports
+    modules/
+      image-analysis/   on-device detection (native)
+      share-target/     receiving shared photos (native)
+  docs/             "Inside Tuck", the interactive lessons (Vite)
+packages/
+  skia-text-input/  editing text in place on a Skia canvas
 ```
 
 New to the code? The interactive lessons in
-[docs/interactive](./docs/interactive/README.md) ("Inside Tuck") run the real
+[apps/docs](./apps/docs/README.md) ("Inside Tuck") run the real
 document and renderer, from the bottom up.
 
 ## Checks
@@ -71,5 +76,5 @@ pnpm build:web   # Static web export, service worker, and CSP check
 
 ## License
 
-[MIT](./LICENSE). The stickers in `assets/stickers/` and the fonts keep their
+[MIT](./LICENSE). The stickers in `apps/tuck/assets/stickers/` and the fonts keep their
 own licenses, listed in the app's Licenses page.

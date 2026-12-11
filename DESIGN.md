@@ -241,7 +241,7 @@ The drawing swatches are document content, like the caption fonts. A stroke, a s
 
 **Display Font:** Anton (bundled, falls back to the system font until it loads)
 **Body Font:** the platform's system font (San Francisco on iOS, Roboto on Android, system-ui on web)
-**Numeral Font:** Archivo Narrow 500 and 600, subset to Basic Latin and bundled (`assets/fonts/`), with the system font standing in until it loads
+**Numeral Font:** Archivo Narrow 500 and 600, subset to Basic Latin and bundled (`apps/tuck/assets/fonts/`), with the system font standing in until it loads
 
 **Character:** a poster face against a utility face. Anton is the classic meme caption's typeface, so the wordmark sounds like the thing people make. Every control stays in the platform's own font, which suits each OS and keeps the chrome quiet. Readouts (sizes, counts, values, and shortcut keys) are in Archivo Narrow's tabular figures, so they hold still as they change and fit a narrow field.
 
@@ -334,7 +334,7 @@ While the Eraser is open on web, a 1.5px selection-blue ring the size of the era
 A small paper bubble (Paper Hover fill, a `seam-strong` hairline, 8px corners, the floating shadow) with a caption label and its keyboard shortcut in secondary narrow numerals. It fades and rises 2px over 120ms. It shows below a control, or beside one in the rail, where below would cover the next tool.
 
 ### Keyboard Focus (web)
-A 2px ink outline, 2px out from the control (`night-ink` at night), set in `src/app/+html.tsx`. Never the browser's blue, which belongs to marks over the photo.
+A 2px ink outline, 2px out from the control (`night-ink` at night), set in `apps/tuck/src/app/+html.tsx`. Never the browser's blue, which belongs to marks over the photo.
 
 ## Do's and Don'ts
 

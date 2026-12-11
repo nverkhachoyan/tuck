@@ -1,0 +1,26 @@
+{
+  "name": "tuck-interactive-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@expo-google-fonts/anton": "link:../tuck/node_modules/@expo-google-fonts/anton",
+    "react": "link:../tuck/node_modules/react",
+    "react-dom": "link:../tuck/node_modules/react-dom",
+    "react-native-skia": "link:../tuck/node_modules/react-native-skia",
+    "zustand": "link:../tuck/node_modules/zustand"
+  },
+  "devDependencies": {
+    "@types/node": "link:../tuck/node_modules/@types/node",
+    "@types/react": "link:../tuck/node_modules/@types/react",
+    "@types/react-dom": "link:../tuck/node_modules/@types/react-dom",
+    "@vitejs/plugin-react": "^6.1.2",
+    "typescript": "link:../../node_modules/typescript",
+    "vite": "^8.3.5"
+  }
+}

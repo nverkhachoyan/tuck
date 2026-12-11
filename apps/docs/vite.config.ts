@@ -5,14 +5,15 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
+const appRoot = fileURLToPath(new URL("../tuck/", import.meta.url));
 const platform = fileURLToPath(new URL("src/platform/", import.meta.url));
 // CanvasKit is React Native Skia's dependency, not the app's, so it's found
-// from Skia's folder, as `scripts/copy-web-assets.mjs` finds it.
+// from Skia's folder, as the app's `scripts/copy-web-assets.mjs` finds it.
 const require = createRequire(import.meta.url);
 const canvasKitWasm = require.resolve(
 	"canvaskit-wasm/bin/full/canvaskit.wasm",
 	{
-		paths: [require.resolve("react-native-skia", { paths: [repoRoot] })],
+		paths: [require.resolve("react-native-skia", { paths: [appRoot] })],
 	},
 );
 
@@ -29,7 +30,7 @@ function expoGoogleFonts(): Plugin {
 		resolveId(source) {
 			const match = /^@expo-google-fonts\/([^/]+)\/([^/]+)$/.exec(source);
 			return match
-				? `${prefix}${repoRoot}node_modules/@expo-google-fonts/${match[1]}/${match[2]}`
+				? `${prefix}${appRoot}node_modules/@expo-google-fonts/${match[1]}/${match[2]}`
 				: null;
 		},
 		load(id) {
@@ -64,9 +65,9 @@ export default defineConfig({
 		alias: [
 			// Lessons import the app's real modules, so the docs break when they
 			// change instead of quietly going stale.
-			{ find: /^@src\//, replacement: `${repoRoot}src/` },
+			{ find: /^@src\//, replacement: `${appRoot}src/` },
 			// The app's own alias, which its rendering code imports through.
-			{ find: /^@\//, replacement: `${repoRoot}src/` },
+			{ find: /^@\//, replacement: `${appRoot}src/` },
 			// React Native Skia's web build runs on CanvasKit and React Native
 			// Web, as the app's web build does. It looks for Reanimated, and for
 			// React Native's asset registry, only to use them if they're there.
@@ -87,7 +88,7 @@ export default defineConfig({
 			},
 		],
 		extensions: webFirst,
-		// The app's dependencies come from the repo's own `node_modules`, at the
+		// The app's dependencies come from the app's own `node_modules`, at the
 		// versions the app runs; they must share the docs' one React.
 		dedupe: ["react", "react-dom"],
 	},

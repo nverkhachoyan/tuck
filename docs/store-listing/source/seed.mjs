@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const here = new URL(".", import.meta.url).pathname;
-const repo = join(here, "../../..");
+const app = join(here, "../../../apps/tuck");
 const out = join(here, "out/projects");
 rmSync(out, { recursive: true, force: true });
 
@@ -91,7 +91,7 @@ function project(id, document, files, name) {
 
 // Rendered from content/*.html by `compose.sh content`.
 const content = join(here, "out/content");
-const emoji = (code) => join(repo, `assets/stickers/emoji_u${code}.png`);
+const emoji = (code) => join(app, `assets/stickers/emoji_u${code}.png`);
 const shortSide = 1179;
 
 project(

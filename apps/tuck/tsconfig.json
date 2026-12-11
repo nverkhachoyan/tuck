@@ -10,10 +10,9 @@
 		}
 	},
 	"extends": "expo/tsconfig.base",
-	// Expo's base excludes; `docs/interactive` is its own project with its own
-	// tsconfig. `dist` and `public` hold built and vendored JS (~29 MB), which
-	// with `allowJs` passes tsserver's 20 MB limit and turns off project-wide
-	// features in editors.
+	// Expo's base excludes. `dist` and `public` hold built and vendored JS
+	// (~29 MB), which with `allowJs` passes tsserver's 20 MB limit and turns off
+	// project-wide features in editors.
 	"exclude": [
 		"node_modules",
 		"babel.config.js",
@@ -21,9 +20,7 @@
 		"jest.config.js",
 		"android",
 		"ios",
-		"docs/interactive",
 		"dist",
-		"public",
-		".claude/worktrees"
+		"public"
 	]
 }

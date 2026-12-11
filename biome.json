@@ -52,7 +52,7 @@
 			}
 		},
 		{
-			"includes": ["src/app/+html.tsx", "docs/interactive/**"],
+			"includes": ["apps/tuck/src/app/+html.tsx", "apps/docs/**"],
 			"linter": {
 				"rules": { "correctness": { "noReactNativeRawText": "off" } }
 			}

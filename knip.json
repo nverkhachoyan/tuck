@@ -1,18 +1,17 @@
 {
 	"$schema": "./node_modules/knip/schema.json",
 	"exclude": ["binaries"],
-	"ignoreDependencies": [
-		"@expo/plist",
-		"canvaskit-wasm",
-		"expo-updates",
-		"typescript7"
-	],
+	"ignoreDependencies": ["@expo/plist", "canvaskit-wasm", "expo-updates"],
 	"workspaces": {
 		".": {
+			"entry": ["scripts/*"],
+			"project": ["scripts/**"]
+		},
+		"apps/tuck": {
 			"entry": ["index{,.web}.ts", "modules/**/*.web.ts", "scripts/*"],
 			"project": ["*.ts", "{modules,scripts,src}/**", "!modules/**/*Worker.js"]
 		},
-		"docs/interactive": {
+		"apps/docs": {
 			"entry": ["src/platform/*"]
 		}
 	}

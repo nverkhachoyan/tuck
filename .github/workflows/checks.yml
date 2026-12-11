@@ -25,9 +25,9 @@ jobs:
       - run: pnpm --dir packages/skia-text-input build
       # The interactive docs import the app's model, so a change there that a
       # lesson depends on fails here.
-      - run: pnpm --dir docs/interactive build
+      - run: pnpm --dir apps/docs build
       - run: pnpm test
       # Bundles the web app with Metro, which the checks above never run, so an
       # import only Metro resolves (a `.web.ts` file's, an asset, the entry's
       # untyped `import()`) fails here instead of at deploy.
-      - run: pnpm build:web
+      - run: pnpm --dir apps/tuck build:web
