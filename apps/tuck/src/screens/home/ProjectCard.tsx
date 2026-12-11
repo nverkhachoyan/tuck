@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps, RefObject } from "react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	ActivityIndicator,
 	Platform,
@@ -32,12 +32,13 @@ import { ProjectThumbnail } from "./ProjectThumbnail";
 import { displayLabel, formatDate } from "./projectGrid";
 
 const nightPrint = colorScheme === "dark";
+// How long a click on the name waits for a second click, which renames.
+const DOUBLE_CLICK_MS = 300;
 
 type ProjectCardProps = {
 	project: ProjectSummary;
 	width: number;
 	order: number;
-	editing: boolean;
 	renaming: boolean;
 	opening: boolean;
 	disabled: boolean;
@@ -47,6 +48,7 @@ type ProjectCardProps = {
 	onDelete: (id: string) => void;
 	onStartRename: () => void;
 	onFinishRename: () => void;
+	onFocusChange: (focused: boolean) => void;
 	onContextMenu: (
 		project: ProjectSummary,
 		x: number,
@@ -59,7 +61,6 @@ export function ProjectCard({
 	project,
 	width,
 	order,
-	editing,
 	renaming,
 	opening,
 	disabled,
@@ -69,6 +70,7 @@ export function ProjectCard({
 	onDelete,
 	onStartRename,
 	onFinishRename,
+	onFocusChange,
 	onContextMenu,
 }: ProjectCardProps) {
 	// Tracked around the card and its buttons together, so moving onto them
@@ -78,10 +80,13 @@ export function ProjectCard({
 	const cardRootRef = useRef<ViewInstance>(null);
 	const cardButtonRef = useRef<ViewInstance>(null);
 	const nameInputRef = useRef<TextInputInstance>(null);
+	const nameRef = useRef<ViewInstance>(null);
+	const moreRef = useRef<ViewInstance>(null);
+	const pendingOpen = useRef<ReturnType<typeof setTimeout>>(undefined);
+	useEffect(() => () => clearTimeout(pendingOpen.current), []);
 
 	const unavailable = project.status === "unavailable";
-	const isNaming = (editing || renaming) && !unavailable;
-	const showCaptionField = editing || renaming;
+	const isNaming = renaming && !unavailable;
 	const label = unavailable
 		? "Unavailable project"
 		: displayLabel(project.label);
@@ -93,6 +98,7 @@ export function ProjectCard({
 		Platform.OS === "web"
 			? {
 					onFocus: (event: { nativeEvent: { target?: unknown } }) => {
+						onFocusChange(true);
 						const target = event.nativeEvent.target;
 						if (
 							target instanceof HTMLElement &&
@@ -106,6 +112,7 @@ export function ProjectCard({
 						const next = event.nativeEvent.relatedTarget;
 						if (!(next instanceof Node) || !root?.contains(next)) {
 							setKeyboardFocused(false);
+							onFocusChange(false);
 						}
 					},
 				}
@@ -139,6 +146,74 @@ export function ProjectCard({
 
 	const lifted = pointerOver && !isNaming && !unavailable && !disabled;
 
+	const showActions = () => {
+		// Android shows only the first three buttons, so Cancel is
+		// dropped there. Back or a tap outside closes the menu instead.
+		showAlert(
+			label,
+			detail,
+			[
+				...(unavailable
+					? []
+					: [
+							{
+								text: "Rename",
+								onPress: onStartRename,
+							},
+							{
+								text: "Duplicate",
+								onPress: () => onDuplicate(project.id),
+							},
+						]),
+				{
+					text: "Delete",
+					style: "destructive",
+					onPress: () => onDelete(project.id),
+				},
+				{ text: "Cancel", style: "cancel" },
+			],
+			{ cancelable: true },
+		);
+	};
+
+	const openMore = () => {
+		if (Platform.OS !== "web") {
+			showActions();
+			return;
+		}
+		const node = moreRef.current as unknown as HTMLElement | null;
+		const rect = node?.getBoundingClientRect();
+		onContextMenu(
+			project,
+			rect?.left ?? 0,
+			(rect?.bottom ?? 0) + 4,
+			cardButtonRef,
+		);
+	};
+
+	// On the web a double-click on the name renames, so a single click there
+	// waits to see whether a second follows.
+	const pressName = (event: { nativeEvent: unknown }) => {
+		if (Platform.OS !== "web" || unavailable) return false;
+		const click = event.nativeEvent as MouseEvent;
+		const name = nameRef.current as unknown as HTMLElement | null;
+		if (!(click.target instanceof Node) || !name?.contains(click.target)) {
+			return false;
+		}
+		clearTimeout(pendingOpen.current);
+		if (click.detail >= 2) {
+			onStartRename();
+		} else if (click.detail === 1) {
+			pendingOpen.current = setTimeout(
+				() => onOpen(project.id),
+				DOUBLE_CLICK_MS,
+			);
+		} else {
+			return false;
+		}
+		return true;
+	};
+
 	return (
 		<Animated.View
 			ref={cardRootRef}
@@ -153,12 +228,12 @@ export function ProjectCard({
 			<Pressable
 				ref={cardButtonRef}
 				disabled={disabled || unavailable}
-				onPress={() => {
+				onPress={(event) => {
 					if (isNaming) {
 						nameInputRef.current?.focus();
 						return;
 					}
-					if (!editing) onOpen(project.id);
+					if (!pressName(event)) onOpen(project.id);
 				}}
 				onLongPress={() => {
 					if (Platform.OS === "web") {
@@ -173,33 +248,7 @@ export function ProjectCard({
 						);
 						return;
 					}
-					// Android shows only the first three buttons, so Cancel is
-					// dropped there. Back or a tap outside closes the menu instead.
-					showAlert(
-						label,
-						detail,
-						[
-							...(unavailable
-								? []
-								: [
-										{
-											text: "Rename",
-											onPress: onStartRename,
-										},
-										{
-											text: "Duplicate",
-											onPress: () => onDuplicate(project.id),
-										},
-									]),
-							{
-								text: "Delete",
-								style: "destructive",
-								onPress: () => onDelete(project.id),
-							},
-							{ text: "Cancel", style: "cancel" },
-						],
-						{ cancelable: true },
-					);
+					showActions();
 				}}
 				{...webContextMenuProps}
 				accessibilityRole="button"
@@ -243,9 +292,9 @@ export function ProjectCard({
 									</View>
 								)}
 							</View>
-							{!showCaptionField && (
+							{!renaming && (
 								<View style={styles.caption}>
-									<Text style={styles.label} numberOfLines={1}>
+									<Text ref={nameRef} style={styles.label} numberOfLines={1}>
 										{label}
 									</Text>
 									<Text style={styles.date} numberOfLines={1}>
@@ -259,7 +308,7 @@ export function ProjectCard({
 			</Pressable>
 			{/* Beside the card rather than in it, so a press on the field is the
 			    field's alone. */}
-			{showCaptionField && (
+			{renaming && (
 				<View style={[styles.caption, styles.editingCaption]}>
 					{unavailable ? (
 						<Text style={styles.label} numberOfLines={1}>
@@ -283,30 +332,14 @@ export function ProjectCard({
 					</Text>
 				</View>
 			)}
-			{(editing || pointerOver || keyboardFocused) && !disabled && (
+			{(pointerOver || keyboardFocused) && !disabled && !isNaming && (
 				<Animated.View entering={ZoomIn.duration(160)} style={styles.badges}>
-					{!unavailable && !isNaming && (
-						<CardButton
-							icon="create-outline"
-							tooltipLabel="Rename"
-							label={`Rename ${label}`}
-							onPress={onStartRename}
-						/>
-					)}
-					{!unavailable && (
-						<CardButton
-							icon="copy-outline"
-							tooltipLabel="Duplicate"
-							label={`Duplicate ${label}`}
-							onPress={() => onDuplicate(project.id)}
-						/>
-					)}
 					<CardButton
-						icon="trash-outline"
-						tooltipLabel="Delete"
-						label={`Delete ${label}`}
-						danger
-						onPress={() => onDelete(project.id)}
+						buttonRef={moreRef}
+						icon="ellipsis-horizontal"
+						tooltipLabel="More"
+						label={`${label} actions`}
+						onPress={openMore}
 					/>
 				</Animated.View>
 			)}
@@ -315,49 +348,40 @@ export function ProjectCard({
 }
 
 function CardButton({
+	buttonRef,
 	icon,
 	tooltipLabel,
 	label,
-	danger = false,
 	onPress,
 }: {
+	buttonRef: RefObject<ViewInstance | null>;
 	icon: ComponentProps<typeof Ionicons>["name"];
 	tooltipLabel: string;
 	label: string;
-	danger?: boolean;
 	onPress: () => void;
 }) {
 	const { anchor, tooltip } = useTooltip(tooltipLabel);
 	return (
 		<>
-			<Pressable
-				{...anchor}
-				hitSlop={6}
-				onPress={onPress}
-				accessibilityRole="button"
-				accessibilityLabel={label}
-				style={(state) => {
-					const { pressed, hovered } = interaction(state);
-					return [
-						styles.cardButton,
-						webTransition,
-						(hovered || pressed) &&
-							(danger ? styles.cardButtonDanger : styles.cardButtonHovered),
-					];
-				}}
-			>
-				{(state) => {
-					const { pressed, hovered } = interaction(state);
-					const activeDanger = danger && (hovered || pressed);
-					return (
-						<Ionicons
-							name={icon}
-							size={15}
-							color={activeDanger ? colors.onPrimary : colors.textPrimary}
-						/>
-					);
-				}}
-			</Pressable>
+			<View ref={buttonRef}>
+				<Pressable
+					{...anchor}
+					hitSlop={6}
+					onPress={onPress}
+					accessibilityRole="button"
+					accessibilityLabel={label}
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.cardButton,
+							webTransition,
+							(hovered || pressed) && styles.cardButtonHovered,
+						];
+					}}
+				>
+					<Ionicons name={icon} size={15} color={colors.textPrimary} />
+				</Pressable>
+			</View>
 			{tooltip}
 		</>
 	);
@@ -437,9 +461,5 @@ const styles = StyleSheet.create({
 	},
 	cardButtonHovered: {
 		backgroundColor: colors.surfacePressed,
-	},
-	cardButtonDanger: {
-		backgroundColor: colors.danger,
-		borderColor: colors.danger,
 	},
 });

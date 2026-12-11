@@ -1,5 +1,5 @@
-import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
-import { type ReactNode, useCallback, useState } from "react";
+import { useIsFocused, useRouter } from "expo-router";
+import { type ReactNode, useState } from "react";
 import {
 	Platform,
 	StyleSheet,
@@ -76,10 +76,7 @@ export default function HomeScreen() {
 			await openImage(uri);
 		},
 	});
-	useHomeShortcuts({
-		enabled: focused && status === "idle",
-		onChoosePhoto: choosePhoto,
-	});
+	useHomeShortcuts(focused && status === "idle", { openPhoto: choosePhoto });
 
 	useSharedPhotos({ focused, status, openSharedPhoto });
 
@@ -88,10 +85,7 @@ export default function HomeScreen() {
 	// flash of hero actions or footer links before their projects mount.
 	const showEmpty = !hasProjects && (listed || prerendering);
 	const blocked = status !== "idle";
-	// Editing names, which leaving the screen ends.
-	const [editing, setEditing] = useState(false);
 	const [scrollTopKey, setScrollTopKey] = useState(0);
-	useFocusEffect(useCallback(() => () => setEditing(false), []));
 
 	const handleDuplicate = async (id: string) => {
 		if (await duplicateProject(id)) {
@@ -131,8 +125,8 @@ export default function HomeScreen() {
 	const projectList = (footer?: ReactNode) => (
 		<ProjectList
 			projects={projects}
-			editing={editing}
 			disabled={blocked}
+			keysEnabled={focused && !blocked}
 			openingProjectId={openingProjectId}
 			scrollTopKey={scrollTopKey}
 			bottomInset={panel ? bottom : 0}
@@ -156,12 +150,7 @@ export default function HomeScreen() {
 			<PageHead path="/" />
 			<Announcement message={announcement} />
 
-			<HomeHeader
-				editing={editing}
-				onToggleEditing={
-					hasProjects ? () => setEditing((on) => !on) : undefined
-				}
-			/>
+			<HomeHeader />
 
 			{panel ? (
 				<View style={styles.body}>

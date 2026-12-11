@@ -12,6 +12,7 @@ import {
 import type { ProjectSummary } from "@/projects/projectFile";
 import { MenuList, MenuRow } from "@/ui/controls/Menu";
 import { Popover } from "@/ui/overlays/Popover";
+import { formatShortcut } from "@/ui/overlays/Tooltip";
 import { space } from "@/ui/theme";
 import { ProjectCard } from "./ProjectCard";
 import {
@@ -21,6 +22,7 @@ import {
 	gridLayout,
 	HOME_MAX_WIDTH,
 } from "./projectGrid";
+import { useHomeShortcuts } from "./useHomeShortcuts";
 
 // Cards after this many appear together, so a long list doesn't trickle in.
 const STAGGERED = 8;
@@ -34,8 +36,9 @@ type ContextMenuState = {
 
 type ProjectListProps = {
 	projects: ProjectSummary[];
-	editing: boolean;
 	disabled: boolean;
+	// Off whenever Home isn't in front: a card can keep DOM focus under the editor.
+	keysEnabled: boolean;
 	openingProjectId: string | null;
 	scrollTopKey: number;
 	bottomInset?: number;
@@ -53,13 +56,14 @@ type ProjectListProps = {
  * The saved projects as prints on the table, each with its name and when it
  * was last changed, which open them.
  * - Long-pressing (or right-clicking on web) offers Rename, Duplicate, and Delete.
- * - Hovering with a mouse or tabbing with a keyboard reveals corner buttons on the print.
- * - Choosing Rename focuses that card's name inline; `editing` (Home's Edit) opens every card's name field.
+ * - On the web, hovering or tabbing to a card reveals a ⋯ button with the same menu,
+ *   and F2, ⌘D, and ⌫ act on the focused card.
+ * - Rename edits that card's name inline; on the web a double-click on the name does too.
  */
 export function ProjectList({
 	projects,
-	editing,
 	disabled,
+	keysEnabled,
 	openingProjectId,
 	scrollTopKey,
 	bottomInset = 0,
@@ -73,6 +77,7 @@ export function ProjectList({
 	const scrollRef = useRef<ScrollViewInstance>(null);
 	const [width, setWidth] = useState(0);
 	const [renamingId, setRenamingId] = useState<string | null>(null);
+	const [focusedId, setFocusedId] = useState<string | null>(null);
 	const [menu, setMenu] = useState<ContextMenuState | null>(null);
 	const menuAnchorRef = useRef<ViewInstance | null>(null);
 	const skipMenuRestoreRef = useRef(false);
@@ -84,9 +89,20 @@ export function ProjectList({
 	}, [scrollTopKey]);
 
 	useEffect(() => {
-		if (editing || disabled) setRenamingId(null);
-		if (disabled) setMenu(null);
-	}, [editing, disabled]);
+		if (disabled) {
+			setRenamingId(null);
+			setMenu(null);
+		}
+	}, [disabled]);
+
+	// Looked up each time, since a deleted card never reports its blur.
+	const focused = projects.find((project) => project.id === focusedId);
+	const focusedAvailable = focused && focused.status !== "unavailable";
+	useHomeShortcuts(keysEnabled && !!focused && !renamingId && !menu, {
+		rename: focusedAvailable ? () => setRenamingId(focused.id) : undefined,
+		duplicate: focusedAvailable ? () => onDuplicate(focused.id) : undefined,
+		delete: focused ? () => onDelete(focused.id) : undefined,
+	});
 
 	const { cardWidth } = gridLayout(width);
 
@@ -138,7 +154,6 @@ export function ProjectList({
 								project={project}
 								width={cardWidth}
 								order={Math.min(index, STAGGERED)}
-								editing={editing}
 								renaming={renamingId === project.id}
 								opening={openingProjectId === project.id}
 								disabled={disabled}
@@ -150,6 +165,11 @@ export function ProjectList({
 								onFinishRename={() =>
 									setRenamingId((current) =>
 										current === project.id ? null : current,
+									)
+								}
+								onFocusChange={(on) =>
+									setFocusedId((current) =>
+										on ? project.id : current === project.id ? null : current,
 									)
 								}
 								onContextMenu={openContextMenu}
@@ -182,6 +202,7 @@ export function ProjectList({
 								<MenuRow
 									icon="create-outline"
 									label="Rename"
+									shortcut="F2"
 									onPress={() => {
 										const id = menu.project.id;
 										skipMenuRestoreRef.current = true;
@@ -192,6 +213,7 @@ export function ProjectList({
 								<MenuRow
 									icon="copy-outline"
 									label="Duplicate"
+									shortcut={formatShortcut("mod+D")}
 									onPress={() => {
 										const id = menu.project.id;
 										closeContextMenu();
@@ -203,6 +225,7 @@ export function ProjectList({
 						<MenuRow
 							icon="trash-outline"
 							label="Delete"
+							shortcut={formatShortcut("Delete")}
 							danger
 							onPress={() => {
 								const id = menu.project.id;
