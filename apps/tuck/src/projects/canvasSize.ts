@@ -1,4 +1,4 @@
-import type { Size } from "../../editor/core.ts";
+import type { Size } from "../editor/core.ts";
 
 export const MIN_CANVAS_SIDE = 16;
 // Export's limit: a longer side would be shrunk on the way out.
@@ -59,4 +59,13 @@ function isSide(value: number) {
 		value >= MIN_CANVAS_SIDE &&
 		value <= MAX_CANVAS_SIDE
 	);
+}
+
+// A blank canvas's background: a color, or null for transparent.
+export type CanvasFill = "#FFFFFF" | "#000000" | null;
+
+export const CANVAS_FILL_PREFERENCE = "canvasFill";
+
+export function parseCanvasFill(saved: unknown): CanvasFill {
+	return saved === null || saved === "#000000" ? saved : "#FFFFFF";
 }

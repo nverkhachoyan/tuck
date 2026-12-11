@@ -5,6 +5,7 @@ import {
 	Text,
 	View,
 } from "react-native";
+import type { Preset } from "@/projects/canvasSize";
 import { CheckerFill } from "@/ui/color/CheckerFill";
 import { interaction } from "@/ui/interaction";
 import {
@@ -16,7 +17,6 @@ import {
 	typography,
 	webTransition,
 } from "@/ui/theme";
-import type { Preset } from "./canvasSize";
 
 const PREVIEW_PHONE = 120;
 const PREVIEW_SPREAD = 136;

@@ -216,7 +216,7 @@ Document drawing swatches (`swatch-*` plus white/black) are photo content and ne
 
 | Role | `ui/theme.ts` | Spec | Usage |
 |---|---|---|---|
-| Display | `fonts.display` | Anton 400 (72 px empty home) | Wordmark and Home headings only. |
+| Display | `fonts.display` | Anton 400 (72 px on empty phone Home, 48 px in the wide drop slot) | Wordmark and Home headings only. |
 | Title | `typography.title` | System 600, 17 px | Large buttons, screen/mode titles. |
 | Body / Body Strong | `typography.body`, `bodyStrong` | System 400 / 600, 15 px | Running copy, medium buttons, project header title. |
 | Label / Label Strong | `typography.label`, `labelStrong` | System 400 / 600, 13 px | Chips, tabs, rows, small buttons, project names. |
@@ -236,7 +236,7 @@ Caption fonts (Anton, Montserrat ExtraBold, Playfair Display Bold, Permanent Mar
 - **Phone (< 1024 pt):** 56 pt paper header, light-table canvas (12 pt inset), and a centered bottom dock (max 520 pt wide, 100 pt content + 44 pt footer while a tool is open) with trays and a floating selection bar. Only tools with a cancellable draft/preview (Crop, Cut, Find, Adjust) show `✕`. Between 900 and 1023 pt, Layers opens as a sidebar overlay.
 - **Wide (≥ 1024 pt, web & iPad):** Persistent 44 pt options bar under the header over a docked 3-column body — 56 pt left tool rail (icon tiles with shortcut key letters in five grouped sections), center canvas stage (nothing floats over its sides, bottom-right zoom pill, 22 pt top/left rulers and faint mat grid toggleable via `⇧R`), and 288 pt right inspector (Properties or Find/Adjust tool panel on top, Layers below, canvas dimensions at foot). Select is the resting tool so the options bar is always useful.
 - **Fine pointer density (`compactControls`):** Desktop browsers with a mouse/trackpad tighten chrome to 48 pt header, 36 pt options bar, 48 pt rail (32 pt tiles), and 28 pt option chips. iPad keeps touch sizes.
-- **Home:** Max 1080 pt content width, prints tiled ≥ 150 pt wide (up to 5 across, 2 on phone). At ≥ 1024 pt, primary start actions move into the header beside the wordmark.
+- **Home:** From 768 pt, a 264 pt paper start panel (Open a photo, Paste, blank canvas presets) docks left of the mat, which holds the prints, or a dashed drop slot when empty. Prints tile ≥ 150 pt wide (up to 5 across, 2 on phone). Under 768 pt, the ways to start sit in a bottom bar.
 - **Safe areas & spacing:** Bars and sheets run edge-to-edge and pad bottom content with `useSafeAreaInsets().bottom`. Gaps come from `space` (`4, 8, 12, 16, 24, 32`); one-off values may stay literal.
 
 ## Elevation & Shapes
@@ -250,7 +250,7 @@ Caption fonts (Anton, Montserrat ExtraBold, Playfair Display Bold, Permanent Mar
 
 ## Components
 
-- **Buttons:** One primary solid-ink bar per screen (`44pt`, or `56pt` on Home). Secondary uses `chrome` fill + `1px` `seam` border (`chrome-hover` / `seam-strong` on hover). Danger uses solid `danger` red for destructive confirmations only. Press scales to `0.98`; disabled is 40% opacity.
+- **Buttons:** One primary solid-ink bar per screen (`44pt`, or `56pt` in Home's bottom bar). Secondary uses `chrome` fill + `1px` `seam` border (`chrome-hover` / `seam-strong` on hover). Danger uses solid `danger` red for destructive confirmations only. Press scales to `0.98`; disabled is 40% opacity.
 - **Tools & subtools:** Dock uses 48 pt borderless tiles (icon + caption); rail uses icon-only tiles with shortcut letters. Armed tools fill with `ink` / `on-ink` (not highlighter, avoiding clash with the wordmark). Tools with subtool variants show a `◢` corner indicator and open a flyout popover on right-click, long-press, or re-tap.
 - **Chosen state:** Options use `<Highlight />` (160 ms left-to-right swipe, instant under Reduce Motion) with `on-highlighter` ink. Exceptions: armed tools and wide context-bar segments use solid `ink` fill; color swatches use a 2 px ink ring (`RingChoice`).
 - **Sheets, toasts & banners:** Opaque `chrome` paper with `seam-strong` edge and floating shadow. Bottom sheets use a `22%` canvas scrim; dialogs and crop outside areas use `45%`. Toasts and non-blocking `BusyBanner`s share the bottom-center slot above the dock.

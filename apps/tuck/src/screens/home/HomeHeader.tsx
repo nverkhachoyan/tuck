@@ -1,5 +1,4 @@
 import { useRouter } from "expo-router";
-import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Highlight } from "@/ui/controls/Highlight";
 import { IconButton } from "@/ui/controls/IconButton";
@@ -11,11 +10,9 @@ import { useFontReady } from "@/ui/useFontReady";
 export function HomeHeader({
 	editing,
 	onToggleEditing,
-	children,
 }: {
 	editing: boolean;
 	onToggleEditing?: () => void;
-	children?: ReactNode;
 }) {
 	const router = useRouter();
 	const rows: MarkMenuRow[] = [
@@ -46,7 +43,6 @@ export function HomeHeader({
 			<Text style={styles.title} accessibilityRole="header">
 				Projects
 			</Text>
-			{children}
 			<View style={styles.spacer} />
 			{onToggleEditing && (
 				<TextButton
@@ -107,7 +103,6 @@ const styles = StyleSheet.create({
 		...typography.bodyStrong,
 		color: colors.textPrimary,
 		marginLeft: 6,
-		marginRight: space.md,
 	},
 	spacer: {
 		flex: 1,

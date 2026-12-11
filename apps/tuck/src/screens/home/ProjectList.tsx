@@ -39,6 +39,8 @@ type ProjectListProps = {
 	openingProjectId: string | null;
 	scrollTopKey: number;
 	bottomInset?: number;
+	// Fills the main column beside the start panel rather than a centered one.
+	spanColumn?: boolean;
 	onOpen: (id: string) => void;
 	onRename: (id: string, name: string) => void;
 	onDuplicate: (id: string) => void;
@@ -61,6 +63,7 @@ export function ProjectList({
 	openingProjectId,
 	scrollTopKey,
 	bottomInset = 0,
+	spanColumn = false,
 	onOpen,
 	onRename,
 	onDuplicate,
@@ -123,7 +126,7 @@ export function ProjectList({
 			>
 				{/* Measured inside ScrollView so web scrollbar width never wraps a row. */}
 				<View
-					style={styles.grid}
+					style={[styles.grid, !spanColumn && styles.gridCentered]}
 					onLayout={(event: LayoutChangeEvent) =>
 						setWidth(event.nativeEvent.layout.width)
 					}
@@ -224,13 +227,15 @@ const styles = StyleSheet.create({
 	},
 	grid: {
 		width: "100%",
-		maxWidth: HOME_MAX_WIDTH,
-		alignSelf: "center",
 		flexDirection: "row",
 		flexWrap: "wrap",
 		columnGap: GRID_GAP,
 		rowGap: 20,
 		padding: GRID_PADDING,
+	},
+	gridCentered: {
+		maxWidth: HOME_MAX_WIDTH,
+		alignSelf: "center",
 	},
 	footer: {
 		width: "100%",

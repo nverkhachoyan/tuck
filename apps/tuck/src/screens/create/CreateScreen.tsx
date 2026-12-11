@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Size } from "@/editor/core";
+import { PRESETS } from "@/projects/canvasSize";
 import { editorHref } from "@/projects/projectRoute";
 import { hasOpenSession, startBlank } from "@/session/appSession";
 import { PageHead } from "@/site/PageHead";
@@ -16,7 +17,6 @@ import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { ScreenHeader } from "@/ui/controls/ScreenHeader";
 import { colors, space, typography } from "@/ui/theme";
 import { CustomSize } from "./CustomSizeForm";
-import { PRESETS } from "./canvasSize";
 import { PresetPrint } from "./PresetPrint";
 
 const SPREAD_MIN_WIDTH = 760;

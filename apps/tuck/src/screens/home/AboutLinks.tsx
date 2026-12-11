@@ -10,12 +10,16 @@ const ABOUT_PAGES = [
 	{ label: "Licenses", href: "/licenses" },
 ] as const;
 
-export function AboutLinks() {
+export function AboutLinks({
+	align = "center",
+}: {
+	align?: "center" | "start";
+}) {
 	return (
 		<View
 			role="navigation"
 			accessibilityLabel="About Tuck"
-			style={styles.aboutLinks}
+			style={[styles.aboutLinks, align === "start" && styles.aboutLinksStart]}
 		>
 			{ABOUT_PAGES.map(({ label, href }) => (
 				// `Link asChild` merges styles onto its child, so hover and press styles
@@ -49,6 +53,11 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		justifyContent: "center",
 		gap: space.xs,
+	},
+	// Lines the first label up with the text above it.
+	aboutLinksStart: {
+		justifyContent: "flex-start",
+		marginLeft: -space.xs,
 	},
 	aboutLink: {
 		minHeight: compactControls ? 28 : 36,

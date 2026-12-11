@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Button } from "@/ui/controls/Button";
-import { compactControls } from "@/ui/density";
+import { formatShortcut } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography } from "@/ui/theme";
 import { Wordmark } from "./HomeHeader";
 import { HOME_MAX_WIDTH } from "./projectGrid";
@@ -17,57 +17,42 @@ export const prerendering =
 export function StartActions({
 	busyAction,
 	blocked,
-	row,
-	inHeader,
 	onChoosePhoto,
 	onPaste,
 	onBlankCanvas,
 }: {
 	busyAction: HomeBusyAction;
 	blocked: boolean;
-	row: boolean;
-	inHeader: boolean;
 	onChoosePhoto: () => void;
 	onPaste: () => void;
 	onBlankCanvas: () => void;
 }) {
-	const slot = row ? undefined : styles.flex;
-	const secondarySize = inHeader && compactControls ? "small" : "medium";
-	const primarySize = inHeader ? secondarySize : row ? "medium" : "large";
 	return (
-		<View
-			style={[
-				styles.start,
-				row && styles.startRow,
-				inHeader && styles.startInHeader,
-			]}
-		>
+		<View style={styles.start}>
 			<Button
 				label="Open a photo"
 				icon="images-outline"
 				variant="primary"
-				size={primarySize}
+				size="large"
 				busy={busyAction === "choose"}
 				disabled={blocked}
 				onPress={onChoosePhoto}
 			/>
 			<View style={styles.startSecondary}>
-				<View style={slot}>
+				<View style={styles.flex}>
 					<Button
 						label="Paste"
 						icon="clipboard-outline"
-						size={secondarySize}
 						shortcut="mod+V"
 						busy={busyAction === "paste"}
 						disabled={blocked}
 						onPress={onPaste}
 					/>
 				</View>
-				<View style={slot}>
+				<View style={styles.flex}>
 					<Button
 						label="Blank canvas"
 						icon="add"
-						size={secondarySize}
 						disabled={blocked}
 						onPress={onBlankCanvas}
 					/>
@@ -77,32 +62,45 @@ export function StartActions({
 	);
 }
 
-export function HomeHero({
-	showWordmark,
-	children,
-}: {
-	showWordmark: boolean;
-	children: ReactNode;
-}) {
+export function HomeHero({ showWordmark }: { showWordmark: boolean }) {
 	return (
 		<View style={styles.hero}>
 			{showWordmark && (
 				<>
 					<Wordmark size={72} />
-					<Animated.Text
-						// Reanimated hides a view until it enters.
-						entering={
-							prerendering ? undefined : FadeIn.delay(160).duration(400)
-						}
-						style={styles.tagline}
-					>
-						The last touch for photos and screenshots.{"\n"}No account, no
-						waiting.
-					</Animated.Text>
+					<Tagline />
 				</>
 			)}
-			{children}
 		</View>
+	);
+}
+
+/** Empty Home on a wide screen: what Tuck is, on the mat where prints go. */
+export function DropSlot() {
+	return (
+		<View style={styles.slotArea}>
+			<View style={styles.slot}>
+				<Wordmark size={48} />
+				<Tagline onMat />
+				<Text style={styles.slotHint}>
+					{Platform.OS === "web"
+						? `Drop an image here, or paste one with ${formatShortcut("mod+V")}`
+						: "Open a photo or start a blank canvas."}
+				</Text>
+			</View>
+		</View>
+	);
+}
+
+function Tagline({ onMat = false }: { onMat?: boolean }) {
+	return (
+		<Animated.Text
+			// Reanimated hides a view until it enters.
+			entering={prerendering ? undefined : FadeIn.delay(160).duration(400)}
+			style={[styles.tagline, onMat && styles.taglineOnMat]}
+		>
+			The last touch for photos and screenshots.{"\n"}No account, no waiting.
+		</Animated.Text>
 	);
 }
 
@@ -170,18 +168,36 @@ const styles = StyleSheet.create({
 	start: {
 		gap: space.xs,
 	},
-	startRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		maxWidth: 640,
-		alignSelf: "center",
-	},
-	startInHeader: {
-		alignSelf: "auto",
-	},
 	startSecondary: {
 		flexDirection: "row",
 		gap: space.xs,
+	},
+	taglineOnMat: {
+		color: colors.textOnMat,
+	},
+	slotArea: {
+		flex: 1,
+		justifyContent: "center",
+		padding: space.lg,
+	},
+	slot: {
+		width: "100%",
+		maxWidth: 560,
+		alignSelf: "center",
+		alignItems: "center",
+		gap: space.sm,
+		paddingVertical: 56,
+		paddingHorizontal: space.lg,
+		borderRadius: radii.medium,
+		borderWidth: 1.5,
+		borderStyle: "dashed",
+		borderColor: colors.textTertiary,
+	},
+	slotHint: {
+		...typography.label,
+		marginTop: space.xs,
+		color: colors.textPrimary,
+		textAlign: "center",
 	},
 	hint: {
 		...typography.label,

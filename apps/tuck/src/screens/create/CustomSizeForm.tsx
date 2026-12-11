@@ -11,16 +11,16 @@ import {
 } from "react-native";
 import type { Size } from "@/editor/core";
 import { usePreference } from "@/platform/usePreference";
-import { Button } from "@/ui/controls/Button";
-import { IconButton } from "@/ui/controls/IconButton";
-import { Announcement } from "@/ui/overlays/Announcement";
-import { colors, numerals, radii, space, typography } from "@/ui/theme";
 import {
 	checkCanvasSize,
 	MAX_CANVAS_SIDE,
 	MIN_CANVAS_SIDE,
 	parseCustomSize,
-} from "./canvasSize";
+} from "@/projects/canvasSize";
+import { Button } from "@/ui/controls/Button";
+import { IconButton } from "@/ui/controls/IconButton";
+import { Announcement } from "@/ui/overlays/Announcement";
+import { colors, numerals, radii, space, typography } from "@/ui/theme";
 
 const SIDE_HEIGHT = 44;
 
