@@ -1,7 +1,5 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
 	Children,
-	type ComponentProps,
 	createContext,
 	isValidElement,
 	type ReactNode,
@@ -25,6 +23,8 @@ import { compactControls } from "@/ui/density";
 import { chosenOnWeb, interaction, pressAtOnce } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
+import { ToolGlyph } from "./ToolGlyph";
+import type { ToolIcon } from "./toolList";
 
 const TOOL_WIDTH = 56;
 const ROW_GAP = 12;
@@ -39,8 +39,6 @@ const fitOneLine = {
 
 // In a column, tooltips go beside the tools rather than over the next one down.
 const InRail = createContext(false);
-
-type ToolIconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 // Only one thing is ever highlighted, by `selected`. `marked` (the rail's open
 // tool) and `open` (a button whose tray is open) show by a bold label alone.
@@ -64,7 +62,7 @@ export function ToolButton({
 	onPress,
 }: {
 	label: string;
-	icon: ToolIconName;
+	icon: ToolIcon;
 	// Drawn in place of `icon`.
 	glyph?: ReactNode;
 	shortcut?: string;
@@ -211,8 +209,8 @@ export function ToolButton({
 									<ActivityIndicator color={ink} />
 								) : (
 									(glyph ?? (
-										<MaterialCommunityIcons
-											name={icon}
+										<ToolGlyph
+											icon={icon}
 											size={small ? 19 : iconOnly ? 22 : 24}
 											color={ink}
 										/>

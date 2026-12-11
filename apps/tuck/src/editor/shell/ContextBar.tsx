@@ -1,7 +1,6 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
 	Children,
-	type ComponentProps,
 	Fragment,
 	isValidElement,
 	type ReactNode,
@@ -27,6 +26,8 @@ import { Popover } from "@/ui/overlays/Popover";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { type ModeActionProps, ModeActions } from "./modeActions";
+import { ToolGlyph } from "./ToolGlyph";
+import type { ToolIcon } from "./toolList";
 
 export const BAR_ITEM_HEIGHT = compactControls ? 36 : 44;
 
@@ -73,8 +74,6 @@ export function ContextBar({
 	);
 }
 
-export type BarIcon = ComponentProps<typeof MaterialCommunityIcons>["name"];
-
 // Each option is measured, so the bar's edge fade can stop between them.
 export function BarGroup({ children }: { children: ReactNode }) {
 	return <FadeGroup style={styles.group}>{children}</FadeGroup>;
@@ -105,7 +104,7 @@ export function BarButton({
 	onPress,
 }: {
 	label: string;
-	icon: BarIcon;
+	icon: ToolIcon;
 	shortcut?: string;
 	busy?: boolean;
 	disabled?: boolean;
@@ -147,11 +146,7 @@ export function BarButton({
 				{busy ? (
 					<ActivityIndicator color={colors.textPrimary} />
 				) : (
-					<MaterialCommunityIcons
-						name={icon}
-						size={18}
-						color={colors.textPrimary}
-					/>
+					<ToolGlyph icon={icon} size={18} color={colors.textPrimary} />
 				)}
 				{!iconOnly && <Text style={styles.actionLabel}>{label}</Text>}
 			</Pressable>
@@ -173,7 +168,7 @@ export function BarChip({
 	children,
 }: {
 	label: string;
-	icon?: BarIcon;
+	icon?: ToolIcon;
 	glyph?: ReactNode;
 	text?: string;
 	shortcut?: string;
@@ -208,11 +203,7 @@ export function BarChip({
 			>
 				{glyph ??
 					(icon && (
-						<MaterialCommunityIcons
-							name={icon}
-							size={18}
-							color={colors.textPrimary}
-						/>
+						<ToolGlyph icon={icon} size={18} color={colors.textPrimary} />
 					))}
 				{text !== undefined && (
 					<Text style={[styles.actionLabel, textStyle]}>{text}</Text>

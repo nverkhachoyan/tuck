@@ -7,7 +7,7 @@ export const selectSpec = {
 	undoSteps: "each",
 	keepsSelectionKeys: true,
 	label: "Select",
-	icon: "selection-drag",
+	icon: "entypo:mouse-pointer",
 	key: "V",
 	shortcut: "Select layers",
 	actsOn: () => false,

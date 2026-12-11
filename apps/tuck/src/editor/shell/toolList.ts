@@ -1,9 +1,13 @@
 // Plain TypeScript, so the chrome's tests can read the labels.
 
+import type Entypo from "@expo/vector-icons/Entypo";
 import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ComponentProps } from "react";
 
-export type ToolIcon = ComponentProps<typeof MaterialCommunityIcons>["name"];
+// A Material Community Icons name, or an Entypo one behind `entypo:`.
+export type ToolIcon =
+	| ComponentProps<typeof MaterialCommunityIcons>["name"]
+	| `entypo:${ComponentProps<typeof Entypo>["name"]}`;
 
 // When `tool` is set, choosing this variant runs that tool instead of the
 // parent entry's own tool.

@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ReactNode } from "react";
 import {
 	ActivityIndicator,
@@ -12,11 +11,13 @@ import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
-import { BAR_ITEM_HEIGHT, type BarIcon, barItemStyles } from "./ContextBar";
+import { BAR_ITEM_HEIGHT, barItemStyles } from "./ContextBar";
+import { ToolGlyph } from "./ToolGlyph";
+import type { ToolIcon } from "./toolList";
 
 type SegmentOption = {
 	title: string;
-	icon?: BarIcon;
+	icon?: ToolIcon;
 	// Drawn in place of the icon, in the ink it's given.
 	glyph?: (ink: string) => ReactNode;
 	busy?: boolean;
@@ -96,11 +97,7 @@ function Segment({
 					<>
 						{option.glyph?.(ink)}
 						{!option.glyph && option.icon && (
-							<MaterialCommunityIcons
-								name={option.icon}
-								size={18}
-								color={ink}
-							/>
+							<ToolGlyph icon={option.icon} size={18} color={ink} />
 						)}
 						{!iconOnly && (
 							<Text

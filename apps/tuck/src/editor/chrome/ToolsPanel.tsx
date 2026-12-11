@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type RefObject, useRef, useState } from "react";
 import {
 	Pressable,
@@ -11,6 +10,7 @@ import { chosenOnWeb, interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { ToolButton, ToolGrid, ToolRow } from "../shell/ToolButton";
+import { ToolGlyph } from "../shell/ToolGlyph";
 import type { ToolEntry, ToolStarters } from "../shell/toolList";
 
 /**
@@ -136,8 +136,8 @@ export function ToolsPanel({
 											isSelected && styles.flyoutIconSelected,
 										]}
 									>
-										<MaterialCommunityIcons
-											name={variant.icon}
+										<ToolGlyph
+											icon={variant.icon}
 											size={18}
 											color={isSelected ? colors.onPrimary : colors.textPrimary}
 										/>
