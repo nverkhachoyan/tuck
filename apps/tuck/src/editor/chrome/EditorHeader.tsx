@@ -8,7 +8,6 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import { Highlight } from "@/ui/controls/Highlight";
 import { MenuList, MenuRow } from "@/ui/controls/Menu";
 import { NameField } from "@/ui/controls/NameField";
 import { ScreenHeader } from "@/ui/controls/ScreenHeader";
@@ -130,7 +129,6 @@ function MarkMenu({
 				}}
 			>
 				<View style={styles.mark}>
-					<Highlight style={styles.markSwipe} />
 					<Text style={styles.markLetter}>T</Text>
 				</View>
 				<Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
@@ -264,12 +262,9 @@ const styles = StyleSheet.create({
 		height: MARK_SIZE,
 		alignItems: "center",
 		justifyContent: "center",
-	},
-	markSwipe: {
-		top: 3,
-		bottom: 2,
-		left: 2,
-		right: 1,
+		borderRadius: 6,
+		borderCurve: "continuous",
+		backgroundColor: colors.highlight,
 	},
 	markLetter: {
 		fontFamily: fonts.display,
