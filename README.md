@@ -1,27 +1,19 @@
-<img src="./assets/icon.svg" alt="" width="96" height="96">
+<img src="./apps/tuck/assets/icon.svg" alt="" width="96" height="96">
 
 # Tuck
 
-**The last touch for photos and screenshots.** Private, on your device. No
-account. Try it at [tuck.tools](https://www.tuck.tools).
+**The last touch for photos and screenshots.** Private, on your device. No account. Try it at [tuck.tools](https://www.tuck.tools).
 
-A local-first Expo photo editor for quick edits such as adding captions, making
-memes, blurring or redacting sensitive details, cropping, and cutting out
-subjects.
+A local-first Expo photo editor for quick edits: captions, memes, blurring or redacting sensitive details, cropping, and cutting out subjects.
 
-- Product vision, positioning, and principles: [PRODUCT.md](./PRODUCT.md)
 - Design system: [DESIGN.md](./DESIGN.md)
-- Codebase architecture: [docs/architecture.md](./docs/architecture.md)
+- Architecture: [docs/architecture.md](./docs/architecture.md)
 - Building, running, and testing: [docs/development.md](./docs/development.md)
 - Contributing: [CONTRIBUTING.md](./CONTRIBUTING.md)
-- What's left to do: [docs/plans/follow-ups-plan.md](./docs/plans/follow-ups-plan.md)
 
 ## Getting started
 
-The app, in `apps/tuck/`, includes local native modules (`modules/`), so it runs in a development
-build rather than Expo Go. Install dependencies, then build and launch on the
-iOS simulator or an Android emulator (this generates the ignored `ios/` and
-`android/` folders and starts Metro):
+The app (`apps/tuck/`) includes local native modules (`modules/`), so it runs in a development build rather than Expo Go. Install dependencies, then build and launch on an iOS simulator or Android emulator (this generates the gitignored `ios/` and `android/` folders and starts Metro):
 
 ```sh
 pnpm install
@@ -29,52 +21,50 @@ pnpm ios
 pnpm android
 ```
 
-Once a build is installed, `pnpm start` serves JavaScript changes to it, and
-`pnpm web` runs the web version.
+Once a build is installed, `pnpm start` serves JS updates to it and `pnpm web` runs the web app.
 
-## The code
+## Project layout
 
-Imports flow down this list; [docs/architecture.md](./docs/architecture.md)
-has the rules, which `biome.json` enforces.
+Imports flow downward; see [docs/architecture.md](./docs/architecture.md) for boundary rules (`src/__tests__/imports.test.ts` enforces the critical ones).
 
 ```text
 apps/
-  tuck/             the app (Expo)
+  tuck/                   Expo app
     src/
-      app/        routes only (Expo Router)
-      screens/    home, create, export, info, and the editor's route
-      editor/     the editor, entered through index.ts (core.ts for plain TypeScript);
-                  document/ holds the document, layers/ one folder per layer type,
-                  render/ draws a document with Skia, and tools/ one folder per tool
-      photos/     picking and importing photos
-      projects/   saving projects on the device
-      site/       the web site's pages and metadata
-      ui/         shared controls and the theme
-      platform/   preferences, haptics, files, and other OS ports
+      app/                routes only (Expo Router)
+      screens/            home, create, export, info, and editor route
+      session/            active project session lifecycle and autosave
+      editor/             self-contained editor (document/, layers/, render/, canvas/, tools/)
+      photos/             picking and importing photos
+      projects/           local project storage
+      site/               web pages and metadata
+      ui/                 shared controls and theme
+      platform/           OS ports (preferences, haptics, files, Skia loader)
     modules/
-      image-analysis/   on-device detection (native)
-      share-target/     receiving shared photos (native)
-  docs/             "Inside Tuck", the interactive lessons (Vite)
+      image-analysis/     on-device face, text, subject, and object detection
+      share-target/       native share extension / activity
+      process-memory/     iOS process memory footprint for the Dev HUD
+  docs/                   "Inside Tuck" interactive codebase lessons (Vite)
 packages/
-  skia-text-input/  editing text in place on a Skia canvas
+  skia-text-input/        in-place text editing on a Skia canvas
 ```
 
-New to the code? The interactive lessons in
-[apps/docs](./apps/docs/README.md) ("Inside Tuck") run the real
-document and renderer, from the bottom up.
+New to the codebase? The interactive lessons in [apps/docs](./apps/docs/README.md) run the real document model and Skia renderer from the bottom up.
 
 ## Checks
 
-CI runs all four checks on every push to `main` and on pull requests:
+CI (`.github/workflows/checks.yml`) runs these on every push and pull request:
 
 ```sh
-pnpm check       # Biome formatting and lint rules (pnpm format to fix)
-pnpm typecheck   # TypeScript
-pnpm test        # Node unit tests across src/, modules/, and packages/
-pnpm build:web   # Static web export, service worker, and CSP check
+pnpm check                                # Biome format and lint (pnpm format to fix)
+pnpm knip                                 # dead code and unused dependencies
+pnpm typecheck                            # TypeScript across app and workspace packages
+pnpm --dir packages/skia-text-input build # package build
+pnpm --dir apps/docs build                # interactive docs build
+pnpm test                                 # Node unit tests across src/, modules/, packages/
+pnpm build:web                            # static web export, service worker, and CSP check
 ```
 
 ## License
 
-[MIT](./LICENSE). The stickers in `apps/tuck/assets/stickers/` and the fonts keep their
-own licenses, listed in the app's Licenses page.
+[MIT](./LICENSE). Bundled stickers (`apps/tuck/assets/stickers/`) and fonts keep their own licenses, listed on the app's Licenses page.
