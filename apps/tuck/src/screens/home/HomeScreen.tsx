@@ -8,10 +8,9 @@ import { editorHref } from "@/projects/projectRoute";
 import { openSessionKey } from "@/session/useProjectSession";
 import { PageHead } from "@/site/PageHead";
 import { Button } from "@/ui/controls/Button";
-import { IconButton } from "@/ui/controls/IconButton";
 import { Announcement } from "@/ui/overlays/Announcement";
 import { DropOverlay } from "@/ui/overlays/DropOverlay";
-import { colors, HEADER_HEIGHT, space } from "@/ui/theme";
+import { colors, space } from "@/ui/theme";
 import { AboutLinks } from "./AboutLinks";
 import { HomeHeader } from "./HomeHeader";
 import {
@@ -110,27 +109,14 @@ export default function HomeScreen() {
 			<PageHead path="/" />
 			<Announcement message={announcement} />
 
-			{hasProjects ? (
-				<HomeHeader
-					editing={editing}
-					onToggleEditing={() => setEditing((on) => !on)}
-					onSettings={() => router.push("/settings")}
-				>
-					{startOnTop && start}
-				</HomeHeader>
-			) : (
-				showEmpty && (
-					<View style={styles.emptyHeader}>
-						<View style={[styles.column, styles.emptyHeaderRow]}>
-							<IconButton
-								icon="settings-outline"
-								label="Settings"
-								onPress={() => router.push("/settings")}
-							/>
-						</View>
-					</View>
-				)
-			)}
+			<HomeHeader
+				editing={editing}
+				onToggleEditing={
+					hasProjects ? () => setEditing((on) => !on) : undefined
+				}
+			>
+				{startOnTop && hasProjects && start}
+			</HomeHeader>
 
 			{status === "saveFailed" && (
 				<Notice
@@ -216,16 +202,6 @@ const styles = StyleSheet.create({
 		maxWidth: HOME_MAX_WIDTH,
 		alignSelf: "center",
 		paddingHorizontal: space.md,
-	},
-	emptyHeader: {
-		backgroundColor: colors.background,
-	},
-	emptyHeaderRow: {
-		minHeight: HEADER_HEIGHT,
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "flex-end",
-		paddingVertical: space.xs,
 	},
 	bottomBar: {
 		backgroundColor: colors.background,
