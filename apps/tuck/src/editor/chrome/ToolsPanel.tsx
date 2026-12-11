@@ -7,7 +7,6 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import { Highlight } from "@/ui/controls/Highlight";
 import { chosenOnWeb, interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
@@ -83,6 +82,7 @@ export function ToolsPanel({
 				busy={busy.includes(entry.id)}
 				buttonRef={getRef(entry.id)}
 				hasFlyout={hasFlyout}
+				chosenFill="ink"
 				onFlyout={hasFlyout ? () => setFlyoutOpenId(entry.id) : undefined}
 				onPress={startTool[entry.id]}
 			/>
@@ -130,12 +130,18 @@ export function ToolsPanel({
 									accessibilityState={{ selected: isSelected }}
 									{...chosenOnWeb(isSelected)}
 								>
-									{isSelected && <Highlight style={styles.flyoutHighlight} />}
-									<MaterialCommunityIcons
-										name={variant.icon}
-										size={18}
-										color={isSelected ? colors.onHighlight : colors.textPrimary}
-									/>
+									<View
+										style={[
+											styles.flyoutIcon,
+											isSelected && styles.flyoutIconSelected,
+										]}
+									>
+										<MaterialCommunityIcons
+											name={variant.icon}
+											size={18}
+											color={isSelected ? colors.onPrimary : colors.textPrimary}
+										/>
+									</View>
 									<Text
 										style={[
 											styles.flyoutLabel,
@@ -145,12 +151,7 @@ export function ToolsPanel({
 										{variant.label}
 									</Text>
 									{variant.shortcut && (
-										<Text
-											style={[
-												styles.flyoutShortcut,
-												isSelected && styles.flyoutShortcutSelected,
-											]}
-										>
+										<Text style={styles.flyoutShortcut}>
 											{variant.shortcut}
 										</Text>
 									)}
@@ -185,14 +186,17 @@ const styles = StyleSheet.create({
 	flyoutList: {
 		paddingVertical: 4,
 		minWidth: 140,
+		gap: 2,
 	},
 	flyoutItem: {
 		flexDirection: "row",
 		alignItems: "center",
-		paddingHorizontal: space.sm,
-		paddingVertical: 8,
+		paddingLeft: space.xs,
+		paddingRight: space.sm,
+		paddingVertical: 4,
 		gap: space.xs,
-		position: "relative",
+		borderRadius: radii.small,
+		borderCurve: "continuous",
 	},
 	flyoutItemHovered: {
 		backgroundColor: colors.hoverOverlay,
@@ -200,8 +204,17 @@ const styles = StyleSheet.create({
 	flyoutItemPressed: {
 		backgroundColor: colors.pressedOverlay,
 	},
-	flyoutHighlight: {
+	// Every row's icon sits in the tile's box, so the labels line up.
+	flyoutIcon: {
+		width: 28,
+		height: 28,
 		borderRadius: radii.small,
+		borderCurve: "continuous",
+		alignItems: "center",
+		justifyContent: "center",
+	},
+	flyoutIconSelected: {
+		backgroundColor: colors.primary,
 	},
 	flyoutLabel: {
 		...typography.label,
@@ -213,15 +226,10 @@ const styles = StyleSheet.create({
 	},
 	flyoutLabelSelected: {
 		...typography.labelStrong,
-		color: colors.onHighlight,
 	},
 	flyoutShortcut: {
 		...typography.caption,
 		color: colors.textTertiary,
 		marginLeft: space.sm,
-	},
-	flyoutShortcutSelected: {
-		color: colors.onHighlight,
-		opacity: 0.8,
 	},
 });

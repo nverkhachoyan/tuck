@@ -160,8 +160,8 @@ components:
     rounded: "{rounded.small}"
     size: "48px"
   tool-button-chosen:
-    backgroundColor: "{colors.highlighter}"
-    textColor: "{colors.on-highlighter}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-ink}"
   ring-choice:
     rounded: "18px"
     size: "36px"
@@ -235,7 +235,7 @@ The drawing swatches are document content, like the caption fonts. A stroke, a s
 
 **The Off-Limits Photo Rule.** The app's chrome never tints, frosts, or overlaps the photo with color. Only selection blue draws over it, and only to show what's selected or proposed. Cut out's preview is the one exception: while choosing what to keep, what stays is washed green (`rgba(34, 197, 94, 0.35)`) and what goes is dimmed and washed red (`rgba(239, 68, 68, 0.5)`). The tint is only on screen then, and never in the file.
 
-**The Same Mark Rule.** The highlighter and its black ink are identical by day and at night. The wordmark, the icon, and every chosen state must look the same in both palettes.
+**The Same Mark Rule.** The highlighter and its black ink are identical by day and at night. The wordmark, the icon, and every highlighted choice must look the same in both palettes; a chosen tool's ink tile turns off-white at night, like all ink.
 
 ## Typography
 
@@ -309,10 +309,10 @@ Decisive bars. The main action is unmistakable, and everything else stays out of
 - **Text buttons:** a body-size ink label. Strong and danger variants are semibold.
 
 ### Tools
-The dock's tools are an icon (24px MaterialCommunityIcons) in a borderless 48px tile, with a caption label below. A hover or press tints the tile with the overlay, and a press scales it to 0.92. The tool in use gets the highlighter swipe behind both the icon and the label. A tool whose tray is open is marked by a bold label alone, so only one thing is ever highlighted. In the rail, which has no labels, the armed tool takes the swipe behind its icon and its key letter turns ink; every other tool's icon is secondary ink, so the armed one is the only one in full ink. The rail's tool stays selected to a screen reader. A busy tool shows a spinner in place of its icon. A tool with subtool variants (Pen, Shape, Cut, Eraser) carries a small ◢ corner marker in its tile; right-clicking, long-pressing (with a light haptic tick), or tapping an already active tool opens a popover flyout listing its subtools with their icons, labels, and shortcuts. Choosing a variant updates the tool button's icon and label.
+The dock's tools are an icon (24px MaterialCommunityIcons) in a borderless 48px tile, with a caption label below. A hover or press tints the tile with the overlay, and a press scales it to 0.92. The tool in use fills its tile with ink, its icon in On Ink and its label left as it is; hovering it lightens the fill to Ink Hover. Tools are the one choice that isn't highlighted: in the rail the swipe sat right under the yellow wordmark and read as a second logo, and an ink tile stays distinct from the hover tint. A tool whose tray is open is marked by a bold label alone, so only one thing is ever highlighted. In the rail, which has no labels, the armed tool takes the ink tile and its key letter turns On Ink; every other tool's icon is secondary ink, so the armed one is the only one in full ink. The rail's tool stays selected to a screen reader. A busy tool shows a spinner in place of its icon. A tool with subtool variants (Pen, Shape, Cut, Eraser) carries a small ◢ corner marker in its tile; right-clicking, long-pressing (with a light haptic tick), or tapping an already active tool opens a popover flyout listing its subtools with their icons, labels, and shortcuts; the current subtool's icon sits on a 28pt ink tile, as the rail's does, with its label in label strong, and hovering a row tints it. Choosing a variant updates the tool button's icon and label.
 
 ### Chosen State (signature)
-Every chosen option uses `ui/controls/Highlight.tsx`: tools, fonts, alignments, brushes, shapes, crop ratios, redaction effects, export sizes and formats, and header and selection-bar toggles. It swipes in from the left over 160ms (ease-out cubic, opacity and scaleX from 0.5), or appears instantly when Reduce Motion is on. Whatever it highlights is drawn in black ink. A chosen tab gets the 4px stroke under its label, so the label keeps its own color at night. Color swatches are the one exception: a chosen swatch gets a 2px ink ring (`RingChoice`), since a yellow swipe would fight the color being chosen. Redaction effects show the fill each leaves rather than an icon: a tile in the chosen color for Solid, hatched for Blur, dotted for Pixelate, outlined in the ink around them.
+Every chosen option except a tool uses `ui/controls/Highlight.tsx`: fonts, alignments, brushes, shapes, crop ratios, redaction effects, export sizes and formats, and header and selection-bar toggles. It swipes in from the left over 160ms (ease-out cubic, opacity and scaleX from 0.5), or appears instantly when Reduce Motion is on. Whatever it highlights is drawn in black ink. A chosen tab gets the 4px stroke under its label, so the label keeps its own color at night. Tools in the dock and the rail take an ink tile instead (see Tools), and color swatches are the other exception: a chosen swatch gets a 2px ink ring (`RingChoice`), since a yellow swipe would fight the color being chosen. Redaction effects show the fill each leaves rather than an icon: a tile in the chosen color for Solid, hatched for Blur, dotted for Pixelate, outlined in the ink around them.
 
 In the wide editor's context bar, the highlighter marks segmented mode choices (`OptionSegments`), while value pickers are chips: a glyph, the current value in words, and a caret, opening a popover whose choices are highlighted as they are anywhere else. A color is a bare swatch, even where several sit together (Text's color, outline, and box), named by its tooltip and accessibility label. Shape's types are icon-only segments, and Text's alignment is one button showing the current alignment that cycles left, center, right on each press ("Alignment: Center"), as in the phone's dock; each is named by its tooltip. The mode's title gives way first: it truncates before any option is squeezed. The bar's options come in groups: items in a group sit 2pt apart, and groups are split by a 1pt `seam-strong` rule, 24pt tall, with 10pt on each side. The row scrolls, and a fade covers from the first option that doesn't fit whole, on the left as well as the right, settling once scrolling stops. The phone's trays keep their rows.
 
@@ -351,7 +351,7 @@ A 2px ink outline, 2px out from the control (`night-ink` at night), set in `apps
 
 ### Don't:
 - **Don't** build a darkroom: no mostly black editor, and no gray controls that look disabled. Night is a graphite table, never pure black.
-- **Don't** mark a chosen option with an outline, an underline alone, or a filled chip. Chosen means highlighted. Only color swatches get a ring.
+- **Don't** mark a chosen option with an outline, an underline alone, or a filled chip. Chosen means highlighted. Only tools get an ink tile, and only color swatches get a ring.
 - **Don't** add a second accent. No coral, no brand gradients, and no yellow outside a chosen state, the selection's band on the rulers, or the wordmark.
 - **Don't** rule the photo. The grid and guides belong to the mat; the print and its checkerboard carry no lines.
 - **Don't** put frosted or translucent glass over the photo. Panels are opaque paper.
