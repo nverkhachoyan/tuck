@@ -7,7 +7,6 @@ import {
 	View,
 } from "react-native";
 import { MeasuredItem } from "@/ui/controls/FadeRow";
-import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
@@ -68,7 +67,7 @@ function Segment({
 }) {
 	const { anchor, tooltip } = useTooltip(option.title);
 	const busy = option.busy === true;
-	const ink = chosen ? colors.onHighlight : colors.textPrimary;
+	const ink = chosen ? colors.onPrimary : colors.textPrimary;
 	return (
 		<MeasuredItem>
 			<Pressable
@@ -85,14 +84,21 @@ function Segment({
 						styles.segment,
 						iconOnly && barItemStyles.iconOnly,
 						webTransition,
-						hovered && !busy && !chosen && barItemStyles.hovered,
-						pressed && !busy && barItemStyles.pressed,
+						chosen
+							? [
+									styles.segmentChosen,
+									hovered && !busy && styles.segmentChosenHovered,
+									pressed && !busy && styles.segmentChosenPressed,
+								]
+							: [
+									hovered && !busy && barItemStyles.hovered,
+									pressed && !busy && barItemStyles.pressed,
+								],
 					];
 				}}
 			>
-				{chosen && <Highlight />}
 				{busy ? (
-					<ActivityIndicator color={colors.textPrimary} />
+					<ActivityIndicator color={ink} />
 				) : (
 					<>
 						{option.glyph?.(ink)}
@@ -136,7 +142,16 @@ const styles = StyleSheet.create({
 		...typography.labelStrong,
 		color: colors.textPrimary,
 	},
+	segmentChosen: {
+		backgroundColor: colors.primary,
+	},
+	segmentChosenHovered: {
+		backgroundColor: colors.primaryHover,
+	},
+	segmentChosenPressed: {
+		backgroundColor: colors.primaryPressed,
+	},
 	segmentLabelChosen: {
-		color: colors.onHighlight,
+		color: colors.onPrimary,
 	},
 });
