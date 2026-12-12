@@ -146,7 +146,7 @@ export function ToolSheet({
 		);
 	}
 	return (
-		<View style={styles.sheetArea}>
+		<View style={styles.sheetArea} accessibilityViewIsModal={open}>
 			{open && (
 				<Animated.View
 					entering={FadeIn.duration(200)}
