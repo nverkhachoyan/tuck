@@ -46,8 +46,8 @@ export function useAlignSelected(layers: readonly Layer[]) {
 }
 
 // `inBar` gives the wide header's group instead of the bar that floats by the
-// selection, without Style, Align, and Free resize, which are in Properties there. On a phone, a tool's dock
-// already restyles a `toolStyled` layer.
+// selection, without Style, Align, and Free resize, which are in Properties
+// there. On a phone, a tool's dock already restyles a `toolStyled` layer.
 export function LayerSelectionBar({
 	layers,
 	inBar = false,
@@ -76,7 +76,7 @@ export function LayerSelectionBar({
 		groupSelectedLayers,
 		ungroupSelection,
 		setLayerResizable,
-		setLayerLocked,
+		unlockSelectedLayers,
 	} = useStore((state) => state.actions);
 	const style = useSharedStyle(layers);
 	const align = useAlignSelected(layers);
@@ -111,9 +111,7 @@ export function LayerSelectionBar({
 				<BarButton
 					icon="lock-outline"
 					label="Unlock"
-					onPress={() => {
-						for (const { id } of layers) setLayerLocked(id, false);
-					}}
+					onPress={unlockSelectedLayers}
 				/>
 			</BarGroup>
 		);

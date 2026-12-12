@@ -58,6 +58,7 @@ import {
 	setLayerFlag,
 	setLayerGroupFlag,
 	setLayerResizable,
+	setLayersFlag,
 	setLayersOpacity,
 	transformLayer,
 	transformLayers,
@@ -313,6 +314,10 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			"editor/unlockLayer",
 			(document, id, locked) => setLayerFlag(document, id, "locked", locked),
 		),
+		unlockSelectedLayers: () =>
+			setDocument("editor/unlockSelectedLayers", (document) =>
+				setLayersFlag(document, get().selectedLayerIds, "locked", false),
+			),
 		setLayerGroupHidden: toggleFlag(
 			"editor/hideLayerGroup",
 			"editor/showLayerGroup",

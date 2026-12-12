@@ -1418,6 +1418,22 @@ describe("editorSlice", () => {
 			assert.deepEqual(store.getState().selectedLayerIds, [a.id, c.id]);
 		});
 
+		test("unlockSelectedLayers unlocks every selected layer in one step and keeps the selection", () => {
+			const { store, text } = storeWithText();
+			const actions = store.getState().actions;
+			actions.setLayerLocked(text.id, true);
+			actions.selectLayers(["photo", text.id]);
+			const steps = store.getState().past.length;
+			actions.unlockSelectedLayers();
+			const { document, past, selectedLayerIds } = store.getState();
+			assert.deepEqual(
+				document?.layers.map((layer) => layer.locked),
+				[false, false],
+			);
+			assert.deepEqual(selectedLayerIds, ["photo", text.id]);
+			assert.equal(past.length, steps + 1);
+		});
+
 		test("duplicateSelectedLayers copies all selected on top in one step and selects copies", () => {
 			const { store, text: a } = storeWithText();
 			const actions = store.getState().actions;

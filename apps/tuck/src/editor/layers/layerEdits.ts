@@ -65,9 +65,18 @@ export function setLayerGroupFlag(
 	value: boolean,
 ): EditorDocument {
 	const group = document.groups?.find((candidate) => candidate.id === id);
-	if (!group) return document;
-	const ids = new Set(group.layerIds);
-	const changes = (layer: Layer) => ids.has(layer.id) && layer[flag] !== value;
+	return setLayersFlag(document, group?.layerIds ?? [], flag, value);
+}
+
+export function setLayersFlag(
+	document: EditorDocument,
+	ids: readonly string[],
+	flag: LayerFlag,
+	value: boolean,
+): EditorDocument {
+	const wanted = new Set(ids);
+	const changes = (layer: Layer) =>
+		wanted.has(layer.id) && layer[flag] !== value;
 	if (!document.layers.some(changes)) return document;
 	return withLayers(
 		document,
@@ -303,9 +312,9 @@ export function deleteLayers(
 }
 
 /**
- * Duplicates each unlocked layer in `ids`, offset as `duplicateLayer` does, all on top
- * in their bottom-to-top document order. Returns the document itself when
- * nothing matches, and the new copies' ids for the store to select.
+ * Duplicates each unlocked layer in `ids`, offset as `duplicateLayer` does, all
+ * on top in their bottom-to-top document order. Returns the document itself
+ * when nothing matches, and the new copies' ids for the store to select.
  */
 export function duplicateLayers(
 	document: EditorDocument,
