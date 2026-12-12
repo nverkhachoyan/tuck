@@ -111,7 +111,6 @@ export function Editor({
 		transformSelectedLayers,
 		resizeBox,
 		nudgeSelectedLayers,
-		setLayerResizable,
 		selectLayer,
 		selectLayers,
 		selectAll,
@@ -418,7 +417,6 @@ export function Editor({
 				canMoveForward={selectedPlace.canMoveForward}
 				canMoveBackward={selectedPlace.canMoveBackward}
 				onEdit={editable ? () => editLayer(editable) : undefined}
-				onSetResizable={setLayerResizable}
 				onArrange={selectedPlace.arrange}
 				onDuplicate={duplicateSelectedLayers}
 				onCopy={clipboard.copy}

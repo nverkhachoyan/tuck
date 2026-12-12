@@ -1,7 +1,7 @@
 import { layerBounds } from "../canvas/selection/layerBounds";
 import type { EditorDocument } from "../document/document";
 import { drawingPieces } from "../layers/drawing/drawingEdits";
-import type { Layer } from "../layers/layer";
+import { canStretch, type Layer } from "../layers/layer";
 import {
 	type Alignment,
 	type ArrangeMove,
@@ -28,7 +28,7 @@ export function useArrangeSelected(
 }
 
 // `inBar` gives the wide header's group instead of the bar that floats by the
-// selection, without Style, which is in Properties there. On a phone, a tool's dock
+// selection, without Style and Free resize, which are in Properties there. On a phone, a tool's dock
 // already restyles a `toolStyled` layer.
 export function LayerSelectionBar({
 	layers,
@@ -37,7 +37,6 @@ export function LayerSelectionBar({
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
-	onSetResizable,
 	onArrange,
 	onDuplicate,
 	onCopy,
@@ -49,7 +48,6 @@ export function LayerSelectionBar({
 	canMoveForward: boolean;
 	canMoveBackward: boolean;
 	onEdit?: () => void;
-	onSetResizable: (id: string, resizable: boolean) => void;
 	onArrange: (move: ArrangeMove) => void;
 	onDuplicate: () => void;
 	onCopy: () => void;
@@ -61,6 +59,7 @@ export function LayerSelectionBar({
 		distributeSelectedLayers,
 		groupSelectedLayers,
 		ungroupSelection,
+		setLayerResizable,
 	} = useStore((state) => state.actions);
 	const style = useSharedStyle(layers);
 	const grouped = useStore(
@@ -73,9 +72,6 @@ export function LayerSelectionBar({
 	);
 	const movable = layers.filter((layer) => !layer.locked).length;
 	const single = layers.length === 1 ? layers[0] : undefined;
-	const resizable =
-		single !== undefined &&
-		(single.type === "text" || (single.type === "image" && !single.sticker));
 	const inPieces =
 		single?.type === "drawing" &&
 		!single.locked &&
@@ -84,11 +80,6 @@ export function LayerSelectionBar({
 		canMoveForward,
 		canMoveBackward,
 		onEdit: single ? onEdit : undefined,
-		stretched: single?.resizable === true,
-		onToggleStretch:
-			single && resizable
-				? () => onSetResizable(single.id, !single.resizable)
-				: undefined,
 		onSeparate: inPieces ? separateSelectedDrawing : undefined,
 		onArrange,
 		onAlign:
@@ -109,6 +100,12 @@ export function LayerSelectionBar({
 	) : (
 		<SelectionBar
 			{...actions}
+			stretched={single?.resizable === true}
+			onToggleStretch={
+				single && canStretch(single)
+					? () => setLayerResizable(single.id, !single.resizable)
+					: undefined
+			}
 			{...(toolStyled ? undefined : style)}
 			onCopy={onCopy}
 		/>

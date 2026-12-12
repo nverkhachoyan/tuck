@@ -111,6 +111,11 @@ export function resizeLayerBox(
 	return null;
 }
 
+/** Whether `resizable` can free a layer's proportions. Boxes always have side handles. */
+export function canStretch(layer: Layer): boolean {
+	return layer.type === "text" || (layer.type === "image" && !layer.sticker);
+}
+
 /** A photo or a redaction mirrored in its own space. Others stay as they are. */
 export function mirrorLayer(layer: Layer): Layer {
 	if (layer.type === "image") return { ...layer, flipped: !layer.flipped };

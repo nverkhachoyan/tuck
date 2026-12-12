@@ -17,7 +17,7 @@ import {
 } from "../canvas/selection/liveTransform";
 import { groupMemberPose } from "../canvas/selection/transformGestureMath";
 import type { Size } from "../document/geometry";
-import type { Layer } from "../layers/layer";
+import { canStretch, type Layer } from "../layers/layer";
 import { ColorChip } from "../shell/ColorOptions";
 import { PropertyRow, PropertyRows } from "../shell/PropertyRow";
 import { EffectChoices } from "../shell/redactStyle";
@@ -183,8 +183,9 @@ function PropertyFields({
 		resizeBox,
 		transformSelectedLayers,
 		setLayersOpacity,
+		setLayerResizable,
 	} = useStore((state) => state.actions);
-	const [ratioFree, setRatioFree] = useState(false);
+	const [boxFree, setBoxFree] = useState(false);
 	const items = layers.map((layer) => ({
 		transform: layer.transform,
 		box: layerBounds(layer),
@@ -197,7 +198,13 @@ function PropertyFields({
 	if (!fields) return null;
 
 	const mode = single ? resizeMode(single) : "none";
-	const canFreeRatio = mode === "box" || mode === "stretch";
+	const stretches = single !== null && canStretch(single);
+	const canFreeRatio = mode === "box" || stretches;
+	const ratioFree = stretches ? single.resizable === true : boxFree;
+	const toggleRatio = () => {
+		if (stretches) setLayerResizable(single.id, !ratioFree);
+		else setBoxFree(!ratioFree);
+	};
 	const readOnly = layers.every((layer) => layer.locked);
 	const fades = layers.every((layer) => layer.type !== "redaction");
 	const opacities = new Set(layers.map((layer) => layer.opacity ?? 1));
@@ -235,7 +242,7 @@ function PropertyFields({
 			});
 			return;
 		}
-		const keepRatio = mode !== "endpoints" && !(canFreeRatio && ratioFree);
+		const keepRatio = mode !== "endpoints" && !ratioFree;
 		const size = sizeFor(current, typed, keepRatio);
 		if (size.width < MIN_SIZE || size.height < MIN_SIZE) return;
 		const { transform } = single;
@@ -290,18 +297,10 @@ function PropertyFields({
 				/>
 				<View style={styles.between}>
 					<IconButton
-						icon={
-							canFreeRatio && ratioFree
-								? "lock-open-outline"
-								: "lock-closed-outline"
-						}
-						label={
-							canFreeRatio && ratioFree
-								? "Keep proportions"
-								: "Free proportions"
-						}
+						icon={ratioFree ? "lock-open-outline" : "lock-closed-outline"}
+						label={ratioFree ? "Keep proportions" : "Free proportions"}
 						disabled={!canFreeRatio || readOnly}
-						onPress={() => setRatioFree((free) => !free)}
+						onPress={toggleRatio}
 					/>
 				</View>
 				<NumberField

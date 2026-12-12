@@ -27,8 +27,6 @@ type SelectionActions = {
 	canMoveForward: boolean;
 	canMoveBackward: boolean;
 	onEdit?: () => void;
-	stretched?: boolean;
-	onToggleStretch?: () => void;
 	onSeparate?: () => void;
 	onArrange: (move: ArrangeMove) => void;
 	onAlign?: (alignment: Alignment) => void;
@@ -138,7 +136,12 @@ export function SelectionBar({
 	onDuplicate,
 	onCopy,
 	onDelete,
-}: SelectionActions & SharedStyle & { onCopy: () => void }) {
+}: SelectionActions &
+	SharedStyle & {
+		stretched: boolean;
+		onToggleStretch?: () => void;
+		onCopy: () => void;
+	}) {
 	const [view, setView] = useState<"actions" | "arrange" | "align" | "style">(
 		"actions",
 	);
@@ -322,8 +325,6 @@ export function SelectionBarItems({
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
-	stretched,
-	onToggleStretch,
 	onSeparate,
 	onArrange,
 	onAlign,
@@ -341,15 +342,6 @@ export function SelectionBarItems({
 					label="Edit"
 					iconOnly
 					onPress={onEdit}
-				/>
-			)}
-			{onToggleStretch && (
-				<HeaderButton
-					icon="arrow-expand-horizontal"
-					label="Free resize"
-					checked={stretched === true}
-					iconOnly
-					onPress={onToggleStretch}
 				/>
 			)}
 			{onSeparate && (
