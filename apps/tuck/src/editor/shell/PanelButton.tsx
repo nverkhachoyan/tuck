@@ -24,6 +24,7 @@ export function PanelButton({
 	text = label,
 	icon,
 	shortcut,
+	checked,
 	busy = false,
 	disabled = false,
 	onPress,
@@ -33,19 +34,24 @@ export function PanelButton({
 	text?: string;
 	icon: ToolIcon;
 	shortcut?: string;
+	// Makes it a switch, whose icon shows whether it's on.
+	checked?: boolean;
 	busy?: boolean;
 	disabled?: boolean;
 	onPress: () => void;
 }) {
 	const { anchor, tooltip } = useTooltip(label, shortcut);
 	const inactive = busy || disabled;
+	const toggle = checked !== undefined;
 	return (
 		<>
 			<Pressable
 				{...(shortcut ? anchor : {})}
-				accessibilityRole="button"
+				accessibilityRole={toggle ? "switch" : "button"}
 				accessibilityLabel={label}
-				accessibilityState={{ disabled: inactive, busy }}
+				accessibilityState={{ disabled: inactive, busy, checked }}
+				// React Native Web ignores `accessibilityState.checked`.
+				aria-checked={checked}
 				disabled={inactive}
 				onPress={onPress}
 				style={(state) => {
@@ -62,7 +68,17 @@ export function PanelButton({
 				{busy ? (
 					<ActivityIndicator size="small" color={colors.textPrimary} />
 				) : (
-					<ToolGlyph icon={icon} size={16} color={colors.textPrimary} />
+					<ToolGlyph
+						icon={
+							!toggle
+								? icon
+								: checked
+									? "checkbox-marked"
+									: "checkbox-blank-outline"
+						}
+						size={16}
+						color={colors.textPrimary}
+					/>
 				)}
 				<Text style={styles.label} numberOfLines={1}>
 					{text}

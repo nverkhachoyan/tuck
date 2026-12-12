@@ -1,3 +1,9 @@
+import {
+	clampCanvasSide,
+	MAX_CANVAS_PIXELS,
+	MAX_CANVAS_SIDE,
+	MIN_CANVAS_SIDE,
+} from "../../document/canvasSize.ts";
 import type { EditorDocument } from "../../document/document.ts";
 import { type Framing, framingAnchor } from "../../document/framing.ts";
 import {
@@ -278,6 +284,63 @@ export function cropPixels(state: CropState, photo: Size, scale: number): Rect {
 	const right = Math.max(left + 1, toPixels(x + width, originX, -1));
 	const bottom = Math.max(top + 1, toPixels(y + height, originY, -1));
 	return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/**
+ * The crop with its canvas at a typed size, about the box's center. `current`
+ * is the canvas's size so far and `ratio` the width over height to keep, or
+ * null. A box on an upright photo stays on it while it fits.
+ */
+export function sizeCrop(
+	state: CropState,
+	typed: Partial<Size>,
+	{
+		photo,
+		scale,
+		current,
+		ratio,
+	}: { photo: Size; scale: number; current: Size; ratio: number | null },
+): CropState {
+	let { width, height } = { ...current, ...typed };
+	if (ratio === null) {
+		width = clampCanvasSide(width, current.width, current.height);
+		height = clampCanvasSide(height, current.height, width);
+	} else {
+		const wanted = typed.width ?? height * ratio;
+		const most = Math.max(
+			current.width,
+			Math.min(
+				MAX_CANVAS_SIDE,
+				MAX_CANVAS_SIDE * ratio,
+				Math.sqrt(MAX_CANVAS_PIXELS * ratio),
+			),
+		);
+		const least = Math.max(MIN_CANVAS_SIDE, MIN_CANVAS_SIDE * ratio);
+		const kept = Math.min(most, Math.max(least, wanted));
+		width = Math.round(kept);
+		height = Math.round(kept / ratio);
+	}
+	const { box } = state;
+	const turned = turnedSize(photo, state.quarterTurns);
+	const upright =
+		isBoxOnPhoto(box, photo, cropAngle(state)) && !state.straighten;
+	// On whole canvas pixels from the photo's corner, as `cropPixels` counts them.
+	const place = (middle: number, side: number, across: number) => {
+		const start = Math.round((middle + across / 2) * scale - side / 2);
+		const room = Math.floor(across * scale + 1e-6) - side;
+		const kept =
+			upright && room >= 0 ? Math.min(room, Math.max(0, start)) : start;
+		return kept / scale - across / 2;
+	};
+	return {
+		...state,
+		box: {
+			x: place(box.x + box.width / 2, width, turned.width),
+			y: place(box.y + box.height / 2, height, turned.height),
+			width: width / scale,
+			height: height / scale,
+		},
+	};
 }
 
 /**

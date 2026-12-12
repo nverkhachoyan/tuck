@@ -407,6 +407,7 @@ export function Editor({
 
 	// In the header on a wide window, or else floating by the selection.
 	const selectionActions = selectedLayers.length > 0 &&
+		!draftOpen &&
 		canvasInput.input.type === "select" && (
 			<LayerSelectionBar
 				layers={selectedLayers}

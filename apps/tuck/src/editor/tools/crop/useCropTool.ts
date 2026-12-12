@@ -30,6 +30,7 @@ import {
 	flipCrop,
 	resetCrop,
 	rotateLeft,
+	sizeCrop,
 	startCrop,
 	straightenTo,
 	turnedSize,
@@ -173,6 +174,16 @@ export function useCropTool({ document, open }: ToolEnv) {
 		}
 	};
 
+	const resize = (typed: Partial<Size>) =>
+		update(
+			sizeCrop(crop.value, typed, {
+				photo: photoSize,
+				scale: anchor.transform.scaleX,
+				current: size.value,
+				ratio: ratio.value,
+			}),
+		);
+
 	const rotate = () => {
 		update(rotateLeft(crop.value));
 		const turned = turnedAspect(aspect);
@@ -236,6 +247,7 @@ export function useCropTool({ document, open }: ToolEnv) {
 		changed: !cropsEqual(settled, resetCrop(photoSize)),
 		aspect,
 		pickAspect,
+		resize,
 		background,
 		setBackground,
 		turnLayers,
