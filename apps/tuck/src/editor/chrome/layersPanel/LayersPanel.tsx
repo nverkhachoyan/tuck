@@ -81,7 +81,7 @@ export function LayersPanel({
 				<Text style={styles.inspectorTitle} accessibilityRole="header">
 					Layers
 				</Text>
-				<LayerList {...list} compact selectsLocked />
+				<LayerList {...list} compact inspector />
 			</View>
 		);
 	}
@@ -140,9 +140,10 @@ function LayerList({
 	onDelete,
 	background,
 	onSetBackground,
-	selectsLocked = false,
+	// Beside Properties, which shows a locked layer and has the background.
+	inspector = false,
 	...props
-}: LayerListProps & { compact: boolean; selectsLocked?: boolean }) {
+}: LayerListProps & { compact: boolean; inspector?: boolean }) {
 	const { selectedLayerIds } = props;
 	const anchorIds = useRef<readonly string[]>([]);
 	const onPress = (
@@ -177,13 +178,15 @@ function LayerList({
 	};
 	const rowActions = {
 		onPress,
-		selectsLocked,
+		selectsLocked: inspector,
 		onSetHidden,
 		onSetLocked,
 		onDelete,
 	};
 	const contentContainerStyle = [styles.column, styles.content];
-	const footer = <BackgroundRow value={background} onPick={onSetBackground} />;
+	const footer = inspector ? null : (
+		<BackgroundRow value={background} onPick={onSetBackground} />
+	);
 	return props.groups.length > 0 ? (
 		<GroupedLayerList
 			{...props}

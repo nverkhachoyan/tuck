@@ -101,16 +101,14 @@ export function Dock({
 }
 
 /**
- * The wide editor's right panel, docked to the window's edge: `top` over
- * what fills the middle, and `footer` at the foot.
+ * The wide editor's right panel, docked to the window's edge: `top`, which
+ * scrolls when it's tall, over what fills the rest.
  */
 export function Inspector({
 	top,
-	footer,
 	children,
 }: {
 	top?: ReactNode;
-	footer?: ReactNode;
 	children: ReactNode;
 }) {
 	const { bottom } = useSafeAreaInsets();
@@ -118,7 +116,6 @@ export function Inspector({
 		<View style={[styles.inspector, { paddingBottom: bottom }]}>
 			<ScrollView style={styles.inspectorTop}>{top}</ScrollView>
 			<View style={styles.inspectorMiddle}>{children}</View>
-			{footer && <View style={styles.inspectorFooter}>{footer}</View>}
 		</View>
 	);
 }
@@ -220,13 +217,6 @@ const styles = StyleSheet.create({
 		flexGrow: 1,
 		flexShrink: 0,
 		flexBasis: LAYERS_MIN_HEIGHT,
-	},
-	inspectorFooter: {
-		minHeight: compactControls ? 32 : 40,
-		justifyContent: "center",
-		paddingHorizontal: INSPECTOR_PADDING,
-		borderTopWidth: StyleSheet.hairlineWidth,
-		borderTopColor: colors.border,
 	},
 	panel: {
 		flexDirection: "row",

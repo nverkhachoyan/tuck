@@ -611,7 +611,6 @@ export function Editor({
 									)
 								}
 								layerList={layerList}
-								documentSize={documentSize}
 								topInert={draftOpen && !openTool?.definition.views.Panel}
 								layersInert={draftOpen}
 							/>

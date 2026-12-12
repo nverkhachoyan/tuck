@@ -19,15 +19,13 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import type { Size } from "@/editor/core";
+import { MAX_CANVAS_SIDE, MIN_CANVAS_SIDE, type Size } from "@/editor/core";
 import { readPreference } from "@/platform/preferenceStore";
 import {
 	CANVAS_FILL_PREFERENCE,
 	type CanvasFill,
 	CUSTOM_SIZE_PREFERENCE,
 	checkCanvasSize,
-	MAX_CANVAS_SIDE,
-	MIN_CANVAS_SIDE,
 	newCanvasStart,
 	PRESETS,
 } from "@/projects/canvasSize";

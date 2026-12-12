@@ -1,11 +1,12 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useLayoutEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useAnimatedReaction } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { IconButton } from "@/ui/controls/IconButton";
 import { NumberField } from "@/ui/controls/NumberField";
-import { colors, space, typography } from "@/ui/theme";
+import { colors, space } from "@/ui/theme";
 import { layerBounds } from "../canvas/selection/layerBounds";
 import { resizeMode } from "../canvas/selection/layerTargets";
 import {
@@ -91,7 +92,7 @@ function useLiveFields(live: LiveTransform, layers: readonly Layer[]) {
 /**
  * What the selection is, in the wide editor's right panel: its box in document
  * pixels, where typing moves, resizes, or turns it in one undo step as a drag
- * would, then the sections tools have for it.
+ * would, then the sections tools have for it. With nothing selected, the canvas.
  */
 export function PropertiesPanel({
 	layers,
@@ -104,11 +105,7 @@ export function PropertiesPanel({
 }) {
 	const liveFields = useLiveFields(live, layers);
 	if (layers.length === 0) {
-		return (
-			<PanelSection title="Properties">
-				<Text style={styles.empty}>No selection</Text>
-			</PanelSection>
-		);
+		return <CanvasSection />;
 	}
 	const single = layers.length === 1 ? layers[0] : null;
 	const liveId = single ? single.id : SELECTION_GROUP_ID;
@@ -128,6 +125,37 @@ export function PropertiesPanel({
 			</PanelSection>
 			{sections.length > 0 ? sections : <SharedStyleSection layers={layers} />}
 		</>
+	);
+}
+
+function CanvasSection() {
+	const width = useStore((state) => state.document?.width ?? 0);
+	const height = useStore((state) => state.document?.height ?? 0);
+	const background = useStore((state) => state.document?.background ?? null);
+	const { resizeCanvas, setBackground } = useStore((state) => state.actions);
+	return (
+		<PanelSection title="Canvas">
+			<View style={[styles.fields, styles.row]}>
+				<NumberField
+					label="W"
+					accessibilityLabel="Canvas width"
+					value={width}
+					onCommit={(typed) => resizeCanvas({ width: typed })}
+				/>
+				<View style={styles.between} />
+				<NumberField
+					label="H"
+					accessibilityLabel="Canvas height"
+					value={height}
+					onCommit={(typed) => resizeCanvas({ height: typed })}
+				/>
+			</View>
+			<PropertyRows>
+				<PropertyRow label="Background">
+					<BackgroundPicker value={background} onPick={setBackground} />
+				</PropertyRow>
+			</PropertyRows>
+		</PanelSection>
 	);
 }
 
@@ -360,11 +388,6 @@ function PropertyFields({
 }
 
 const styles = StyleSheet.create({
-	empty: {
-		...typography.label,
-		color: colors.textSecondary,
-		paddingHorizontal: 20,
-	},
 	fields: {
 		paddingHorizontal: 20,
 		gap: space.xs,

@@ -1,11 +1,9 @@
-import type { Size } from "../editor/core.ts";
-
-export const MIN_CANVAS_SIDE = 16;
-// Export's limit: a longer side would be shrunk on the way out.
-export const MAX_CANVAS_SIDE = 8192;
-// Matches the photo picker's limit: as large as the editor and export
-// already hold.
-const MAX_CANVAS_PIXELS = 25_000_000;
+import {
+	MAX_CANVAS_PIXELS,
+	MAX_CANVAS_SIDE,
+	MIN_CANVAS_SIDE,
+	type Size,
+} from "../editor/core.ts";
 
 export const DEFAULT_CUSTOM_SIZE: Size = { width: 1200, height: 800 };
 export const CUSTOM_SIZE_PREFERENCE = "customCanvasSize";
