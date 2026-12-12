@@ -591,7 +591,10 @@ export function EditorCanvas({
 								view={size}
 								documentSize={documentSize}
 								live={live}
-								selected={selectedLayers.length > 0}
+								selected={
+									selectedLayers.length > 0 &&
+									(input.type === "select" || outlinedLayer !== null)
+								}
 								zoomed={zoom !== null}
 							/>
 						)}
