@@ -290,7 +290,12 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		setLayerResizable: edit("editor/setLayerResizable", setLayerResizable),
 		setLayersOpacity: edit("editor/setLayersOpacity", setLayersOpacity),
 		reframe: edit("editor/reframe", reframe),
-		flipImage: edit("editor/flipImage", flipImage),
+		flipImage: (id: string, boxOf: (layer: Layer) => Box) =>
+			setDocument(
+				"editor/flipImage",
+				(document) => flipImage(document, id, boxOf),
+				get().selectedLayerIds,
+			),
 		resizeCanvas: edit("editor/resizeCanvas", resizeCanvas),
 		setBackground: edit("editor/setBackground", setBackground),
 		moveLayer: edit("editor/moveLayer", moveLayer),

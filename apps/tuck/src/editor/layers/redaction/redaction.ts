@@ -1,8 +1,17 @@
-import { type Rect, toDocumentSpace } from "../../document/geometry.ts";
+import {
+	normalizeAngle,
+	type Rect,
+	toDocumentSpace,
+} from "../../document/geometry.ts";
 import { type Fields, isFields, isPositive } from "../../document/values.ts";
 import { createLayerId, identityTransform, type LayerBase } from "../base.ts";
 import type { ImageLayer } from "../image/image.ts";
-import { isMaskStroke, type MaskStroke, recenterDrawing } from "../strokes.ts";
+import {
+	isMaskStroke,
+	type MaskStroke,
+	mirrorStrokes,
+	recenterDrawing,
+} from "../strokes.ts";
 
 // `radius` and `size` are in document pixels so scaling a redaction never weakens it.
 export type RedactionEffect =
@@ -129,6 +138,60 @@ export function createMaskedRedaction(
 		hidden: false,
 		locked: false,
 	};
+}
+
+/** Mirrored left to right in its own space. A box looks the same. */
+export function mirrorRedaction(layer: RedactionLayer): RedactionLayer {
+	switch (layer.shape) {
+		case "box":
+			return layer;
+		case "mask":
+			return { ...layer, flipped: !layer.flipped };
+		case "strokes":
+			return { ...layer, strokes: mirrorStrokes(layer.strokes) };
+	}
+}
+
+/** Whether two redactions hide the same area the same way, but for floating-point error. */
+export function redactsSame(
+	left: RedactionLayer,
+	right: RedactionLayer,
+): boolean {
+	const turned = normalizeAngle(
+		left.transform.rotation - right.transform.rotation,
+	);
+	return (
+		left.hidden === right.hidden &&
+		effectsEqual(left.effect, right.effect) &&
+		Math.abs(left.transform.x - right.transform.x) < 0.01 &&
+		Math.abs(left.transform.y - right.transform.y) < 0.01 &&
+		Math.abs(turned) < 1e-6 &&
+		left.transform.scaleX === right.transform.scaleX &&
+		left.transform.scaleY === right.transform.scaleY &&
+		sameShape(left, right)
+	);
+}
+
+function sameShape(left: RedactionLayer, right: RedactionLayer): boolean {
+	if (left.shape === "strokes") {
+		return (
+			right.shape === "strokes" &&
+			JSON.stringify(left.strokes) === JSON.stringify(right.strokes)
+		);
+	}
+	if (
+		right.shape === "strokes" ||
+		left.width !== right.width ||
+		left.height !== right.height
+	) {
+		return false;
+	}
+	if (left.shape === "box") return right.shape === "box";
+	return (
+		right.shape === "mask" &&
+		left.mask === right.mask &&
+		(left.flipped ?? false) === (right.flipped ?? false)
+	);
 }
 
 function isRedactionEffect(value: unknown): boolean {

@@ -375,7 +375,7 @@ function PropertyFields({
 							icon="flip-horizontal"
 							iconOnly
 							disabled={readOnly && single.id !== anchorId}
-							onPress={() => flipImage(single.id)}
+							onPress={() => flipImage(single.id, layerBounds)}
 						/>
 					)}
 				</View>
