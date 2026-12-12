@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { BackHandler, Platform } from "react-native";
+import type { LiveAdjustment } from "../canvas/input/canvasInput";
 import type { EditorDocument } from "../document/document";
 import { visibleImageLayer } from "../document/framing";
 import { type Point, type Size, toLayerSpace } from "../document/geometry";
@@ -23,6 +24,7 @@ import { dropsWork, type ToolId } from "./toolSpec";
 
 export function useEditorTools({
 	tools,
+	wide,
 	document,
 	mode,
 	dispatchMode,
@@ -35,6 +37,7 @@ export function useEditorTools({
 	notify,
 }: {
 	tools: ToolList;
+	wide: boolean;
 	document: EditorDocument;
 	mode: EditorMode;
 	dispatchMode: (action: EditorModeAction) => void;
@@ -168,6 +171,12 @@ export function useEditorTools({
 			if (image) definition.run(controller, image);
 			return;
 		}
+		if (wide && definition.properties?.reveal && image) {
+			if (tool && !resting) putDownTool();
+			selectLayer(image.id);
+			definition.properties.reveal(controller);
+			return;
+		}
 		if (
 			(definition.startsUnselected && on === null) ||
 			(!definition.spec.keepsSelectionKeys &&
@@ -295,8 +304,14 @@ export function useEditorTools({
 			[id, definition.announcement?.(controller) ?? null] as const,
 	);
 
+	let adjusting: LiveAdjustment | null = null;
+	for (const { definition, controller } of Object.values(controllers)) {
+		adjusting ??= definition.adjusting?.(controller) ?? null;
+	}
+
 	return {
 		controllers,
+		adjusting,
 		startTool: starters,
 		layerStarters,
 		busy,

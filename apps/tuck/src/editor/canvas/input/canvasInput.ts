@@ -19,7 +19,7 @@ export type CanvasInput =
 			regions: readonly CanvasRegion[];
 			onTap: (region: CanvasRegion, point: Point) => void;
 	  }
-	| { type: "dial"; drag: DialDrag; adjusting: LiveAdjustment | null };
+	| { type: "dial"; drag: DialDrag; imageId: string | null };
 
 export type LiveAdjustment = {
 	layerId: string;
@@ -139,7 +139,9 @@ export function outlinedLayerFor(
 		case "editText":
 			return input.layer;
 		case "dial":
-			return input.adjusting && outlinedImage(layers, input.adjusting.layerId);
+			return input.imageId === null
+				? null
+				: outlinedImage(layers, input.imageId);
 		case "select":
 			return selectedLayer?.locked ? selectedLayer : null;
 		case "regions":

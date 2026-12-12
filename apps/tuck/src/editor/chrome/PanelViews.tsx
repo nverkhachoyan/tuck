@@ -190,9 +190,13 @@ export function propertySections(controllers: ToolControllers, layer: Layer) {
 		([id, { definition, controller }]) => {
 			const { properties } = definition;
 			if (!properties?.owns(layer)) return [];
-			const { title, View: Section } = properties;
+			const { title, View: Section, reset } = properties;
 			return [
-				<PanelSection key={`${id} ${layer.id}`} title={title}>
+				<PanelSection
+					key={`${id} ${layer.id}`}
+					title={title}
+					onReset={reset?.(controller)}
+				>
 					{/* Photos are adjusted and cut while locked, as the base one starts. */}
 					<InertArea inert={layer.locked && layer.type !== "image"}>
 						<Section controller={controller} />

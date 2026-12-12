@@ -1,9 +1,16 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { createImageLayer } from "../../layers/image/image.ts";
+import { createRedactionBox } from "../../layers/redaction/redaction.ts";
 import { createTextLayer } from "../../layers/text/text.ts";
 import { createBlankDocument, createDocumentFromImage } from "../document.ts";
-import { reframe, resizeCanvas, setBackground } from "../documentEdits.ts";
+import {
+	flipImage,
+	reframe,
+	resizeCanvas,
+	setBackground,
+} from "../documentEdits.ts";
 import { documentFraming } from "../framing.ts";
 
 const photo = () =>
@@ -66,5 +73,46 @@ describe("setBackground", () => {
 		assert.equal(filled.background, "#ffffff");
 		assert.equal(setBackground(filled, "#ffffff"), filled);
 		assert.equal(setBackground(document, null), document);
+	});
+});
+
+describe("flipImage", () => {
+	test("takes what's over the canvas's own photo along", () => {
+		const document = photo();
+		const box = createRedactionBox(
+			{ x: 100, y: 200, width: 200, height: 100 },
+			{ type: "solid", color: "#000000" },
+		);
+		const text = createTextLayer(document, "HI");
+		const flipped = flipImage(
+			{ ...document, layers: [...document.layers, box, text] },
+			document.layers[0].id,
+		);
+		const [image, redaction, kept] = flipped.layers;
+		assert.equal(image.type === "image" && image.flipped, true);
+		assert.equal(redaction.transform.x, 3800);
+		assert.equal(redaction.transform.y, 250);
+		assert.equal(kept.transform.rotation, text.transform.rotation);
+	});
+
+	test("mirrors another photo in its place, leaning the other way", () => {
+		const document = photo();
+		const added = createImageLayer(document, "file:///b.jpg", 400, 300, true);
+		const turned = {
+			...added,
+			locked: false,
+			transform: { ...added.transform, x: 900, rotation: 0.3 },
+		};
+		const both = { ...document, layers: [...document.layers, turned] };
+		const [base, flipped] = flipImage(both, turned.id).layers;
+		assert.equal(base, document.layers[0]);
+		assert.deepEqual(flipped, {
+			...turned,
+			flipped: true,
+			transform: { ...turned.transform, rotation: -0.3 },
+		});
+		const locked = { ...turned, locked: true };
+		const held = { ...document, layers: [...document.layers, locked] };
+		assert.equal(flipImage(held, turned.id), held);
 	});
 });

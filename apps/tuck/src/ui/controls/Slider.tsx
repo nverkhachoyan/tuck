@@ -1,9 +1,10 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type Ref, useRef } from "react";
 import {
 	type AccessibilityActionEvent,
 	Platform,
 	type StyleProp,
 	View,
+	type ViewInstance,
 	type ViewProps,
 	type ViewStyle,
 } from "react-native";
@@ -26,6 +27,7 @@ export function stepOf(event: AccessibilityActionEvent): 1 | -1 {
 }
 
 type SliderProps = {
+	ref?: Ref<ViewInstance>;
 	// From 0 to 1 across the track.
 	value: number;
 	onMove: (fraction: number) => void;
@@ -53,6 +55,7 @@ type SliderProps = {
 // A touch on the thumb drags it from where it is, so a tap leaves the value
 // alone; a touch elsewhere on the track jumps there.
 export function Slider({
+	ref,
 	value,
 	onMove,
 	onBegin,
@@ -102,6 +105,7 @@ export function Slider({
 	return (
 		<GestureDetector gesture={drag.gesture}>
 			<View
+				ref={ref}
 				onLayout={drag.onLayout}
 				accessible
 				accessibilityRole="adjustable"

@@ -37,6 +37,7 @@ import { cursorStyle } from "./input/canvasCursor";
 import {
 	type CanvasInput,
 	inputRules,
+	type LiveAdjustment,
 	outlinedLayerFor,
 	spacePanRules,
 } from "./input/canvasInput";
@@ -101,6 +102,7 @@ type EditorCanvasProps = {
 	selectedLayers?: readonly Layer[];
 	input?: CanvasInput;
 	draft?: SceneDraft | null;
+	adjusting?: LiveAdjustment | null;
 	keepFocus?: boolean;
 	// On web, holding Space makes a drag pan the view.
 	spacePans?: boolean;
@@ -154,6 +156,7 @@ export function EditorCanvas({
 	selectedLayers: chosenLayers = NO_LAYERS,
 	input = SELECT,
 	draft = null,
+	adjusting = null,
 	keepFocus = false,
 	spacePans = false,
 	previewUri,
@@ -554,7 +557,7 @@ export function EditorCanvas({
 											: NO_LAYERS
 									}
 									marquee={marqueeBox}
-									adjusting={input.type === "dial" ? input.adjusting : null}
+									adjusting={adjusting}
 									cuttingOutId={cuttingOutId}
 									dimExcept={tool?.type === "erase" ? tool.scope : null}
 									regions={

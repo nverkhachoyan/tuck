@@ -17,9 +17,11 @@ import {
 	SELECTION_GROUP_ID,
 } from "../canvas/selection/liveTransform";
 import { groupMemberPose } from "../canvas/selection/transformGestureMath";
+import { framingAnchor } from "../document/framing";
 import type { Size } from "../document/geometry";
 import { canStretch, type Layer } from "../layers/layer";
 import { ColorChip } from "../shell/ColorOptions";
+import { BarButton } from "../shell/ContextBar";
 import { PropertyRow, PropertyRows } from "../shell/PropertyRow";
 import { EffectChoices } from "../shell/redactStyle";
 import { SizeChoices } from "../shell/SizeControls";
@@ -212,7 +214,11 @@ function PropertyFields({
 		transformSelectedLayers,
 		setLayersOpacity,
 		setLayerResizable,
+		flipImage,
 	} = useStore((state) => state.actions);
+	const anchorId = useStore(
+		({ document }) => document && framingAnchor(document).layer?.id,
+	);
 	const [boxFree, setBoxFree] = useState(false);
 	const items = layers.map((layer) => ({
 		transform: layer.transform,
@@ -358,7 +364,17 @@ function PropertyFields({
 						}
 					}}
 				/>
-				<View style={styles.between} />
+				<View style={styles.between}>
+					{single?.type === "image" && (
+						<BarButton
+							label="Flip horizontal"
+							icon="flip-horizontal"
+							iconOnly
+							disabled={readOnly && single.id !== anchorId}
+							onPress={() => flipImage(single.id)}
+						/>
+					)}
+				</View>
 				{fades ? (
 					<NumberField
 						label={

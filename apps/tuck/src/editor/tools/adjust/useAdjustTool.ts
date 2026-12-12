@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import {
 	type DerivedValue,
@@ -7,7 +7,10 @@ import {
 	useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
-import type { CanvasInput } from "../../canvas/input/canvasInput";
+import type {
+	CanvasInput,
+	LiveAdjustment,
+} from "../../canvas/input/canvasInput";
 import {
 	type AdjustmentKey,
 	type Adjustments,
@@ -17,6 +20,7 @@ import {
 } from "../../layers/image/adjustments";
 import type { DialScale } from "../../shell/dialDrag";
 import { useStore } from "../../store";
+import { selectSelectedLayer } from "../../store/selectors";
 import type { ToolEnv } from "../defineTool";
 
 // The dial counts in percent: -100 to 100 for -1 to 1.
@@ -50,9 +54,14 @@ export type AdjustController = {
 	set: (key: AdjustmentKey, percent: number) => void;
 	end: () => void;
 	changing: SharedValue<boolean>;
-	// A sideways drag over the photo turns the dial, as the dial does, and
-	// the canvas draws the photo with the dial's changes meanwhile.
+	open: boolean;
+	// A sideways drag over the photo turns the dial, as the dial does.
 	canvasInput: CanvasInput;
+	adjusting: LiveAdjustment | null;
+	// Focuses the first slider once the sliders are shown.
+	reveal: () => void;
+	takeReveal: () => boolean;
+	revealed: number;
 	// Takes the image back to neutral, while it has adjustments.
 	reset: (() => void) | undefined;
 };
@@ -69,8 +78,11 @@ function syncAdjustments(
 // A dial changes the values on the UI thread, with no React render, and they reach
 // the document once it ends. Otherwise they follow the document, as on undo.
 export function useAdjustTool({
-	image: layer,
-}: Pick<ToolEnv, "image">): AdjustController {
+	open,
+	image,
+}: Pick<ToolEnv, "open" | "image">): AdjustController {
+	const selected = useStore(selectSelectedLayer);
+	const layer = open ? image : selected?.type === "image" ? selected : null;
 	const { setAdjustments } = useStore((state) => state.actions);
 	const saved = layer?.adjustments ?? neutralAdjustments;
 	const values = useSharedValue(saved);
@@ -97,10 +109,15 @@ export function useAdjustTool({
 		},
 		[layerId, setAdjustments],
 	);
+	// The values sync a frame after another image is selected, so the canvas
+	// draws them only once they're changed.
+	const [touchedId, setTouchedId] = useState<string | null>(null);
+	if (touchedId !== null && touchedId !== layerId) setTouchedId(null);
 	const begin = useCallback(() => {
 		"worklet";
 		held.value = true;
-	}, [held]);
+		if (layerId !== undefined) scheduleOnRN(setTouchedId, layerId);
+	}, [held, layerId]);
 	const set = useCallback(
 		(key: AdjustmentKey, percent: number) => {
 			"worklet";
@@ -132,10 +149,17 @@ export function useAdjustTool({
 				onChange: change,
 				onEnd: end,
 			},
-			adjusting: layerId === undefined ? null : { layerId, matrix },
+			imageId: layerId ?? null,
 		}),
-		[dialValue, begin, change, end, layerId, matrix],
+		[dialValue, begin, change, end, layerId],
 	);
+	const drawn = layerId !== undefined && (open || touchedId === layerId);
+	const adjusting = useMemo(
+		() => (drawn ? { layerId, matrix } : null),
+		[drawn, layerId, matrix],
+	);
+	const [revealed, setRevealed] = useState(0);
+	const revealing = useRef(false);
 
 	return {
 		adjustments: layer?.adjustments,
@@ -149,7 +173,19 @@ export function useAdjustTool({
 		set,
 		end,
 		changing: held,
+		open,
 		canvasInput,
+		adjusting,
+		reveal: () => {
+			revealing.current = true;
+			setRevealed((count) => count + 1);
+		},
+		takeReveal: () => {
+			const taken = revealing.current;
+			revealing.current = false;
+			return taken;
+		},
+		revealed,
 		reset:
 			layer?.adjustments && layerId !== undefined
 				? () => setAdjustments(layerId, neutralAdjustments)

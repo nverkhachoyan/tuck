@@ -1,5 +1,11 @@
-import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { type Ref, useEffect, useRef, useState } from "react";
+import {
+	Platform,
+	StyleSheet,
+	Text,
+	View,
+	type ViewInstance,
+} from "react-native";
 import Animated, {
 	useAnimatedReaction,
 	useAnimatedStyle,
@@ -94,18 +100,31 @@ function AdjustDial({ controller }: { controller: AdjustController }) {
 }
 
 /**
- * Adjust's adjustments as rows in the wide editor's right panel. Moving one's
- * slider makes it the one a sideways drag over the photo turns.
+ * Adjust's adjustments as rows in the wide editor's right panel. With the tool
+ * open, moving one's slider makes it the one a sideways drag over the photo
+ * turns.
  */
-export function AdjustPanelView({
+export function AdjustSliders({
 	controller,
 }: {
 	controller: AdjustController;
 }) {
+	const first = useRef<ViewInstance>(null);
+	const { revealed, takeReveal } = controller;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each reveal focuses once.
+	useEffect(() => {
+		if (!takeReveal() || Platform.OS !== "web") return;
+		(first.current as unknown as HTMLElement | null)?.focus();
+	}, [revealed]);
 	return (
 		<View style={styles.rows}>
-			{adjustmentKeys.map((key) => (
-				<AdjustRow key={key} adjustment={key} controller={controller} />
+			{adjustmentKeys.map((key, index) => (
+				<AdjustRow
+					key={key}
+					sliderRef={index === 0 ? first : undefined}
+					adjustment={key}
+					controller={controller}
+				/>
 			))}
 		</View>
 	);
@@ -120,9 +139,11 @@ function toPercent(fraction: number): number {
 }
 
 function AdjustRow({
+	sliderRef,
 	adjustment,
 	controller,
 }: {
+	sliderRef: Ref<ViewInstance> | undefined;
 	adjustment: AdjustmentKey;
 	controller: AdjustController;
 }) {
@@ -150,7 +171,7 @@ function AdjustRow({
 		end();
 	};
 	const fraction = toFraction(percent);
-	const chosenRow = adjustment === chosen;
+	const chosenRow = controller.open && adjustment === chosen;
 	return (
 		<View style={styles.row}>
 			<View style={styles.rowHead}>
@@ -160,6 +181,7 @@ function AdjustRow({
 				<Text style={styles.rowValue}>{signed(percent)}</Text>
 			</View>
 			<Slider
+				ref={sliderRef}
 				value={fraction}
 				onBegin={() => {
 					choose(adjustment);

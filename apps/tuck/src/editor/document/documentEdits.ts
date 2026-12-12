@@ -1,12 +1,13 @@
 import { clampCanvasSide } from "./canvasSize.ts";
-import type { EditorDocument } from "./document.ts";
+import { type EditorDocument, findLayer, replaceLayer } from "./document.ts";
 import {
 	documentFraming,
 	type Framing,
+	framingAnchor,
 	framingsEqual,
 	reframeDocument,
 } from "./framing.ts";
-import type { Size } from "./geometry.ts";
+import { normalizeAngle, type Size } from "./geometry.ts";
 
 export function reframe(
 	document: EditorDocument,
@@ -48,6 +49,37 @@ export function resizeCanvas(
 		},
 		false,
 	);
+}
+
+/**
+ * Mirrors image `id` left to right. The photo the canvas is framed around takes
+ * the layers over it along, as it does in Crop; any other stays in its place.
+ */
+export function flipImage(
+	document: EditorDocument,
+	id: string,
+): EditorDocument {
+	const target = findLayer(document, id);
+	if (target?.type !== "image") return document;
+	const flipped = !target.flipped;
+	const transform = {
+		...target.transform,
+		rotation: normalizeAngle(0 - target.transform.rotation),
+	};
+	if (framingAnchor(document).layer === target) {
+		const x = document.width - transform.x;
+		return reframeDocument(
+			document,
+			{
+				...documentFraming(document),
+				flipped,
+				transform: { ...transform, x },
+			},
+			false,
+		);
+	}
+	if (target.locked) return document;
+	return replaceLayer(document, target, { ...target, flipped, transform });
 }
 
 export function setBackground(

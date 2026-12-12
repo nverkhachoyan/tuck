@@ -178,6 +178,7 @@ export function Editor({
 
 	const {
 		controllers,
+		adjusting,
 		startTool,
 		layerStarters,
 		busy: busyTools,
@@ -196,6 +197,7 @@ export function Editor({
 		announcements,
 	} = useEditorTools({
 		tools: toolbox.tools,
+		wide: wideWindow,
 		document,
 		mode,
 		dispatchMode,
@@ -509,6 +511,7 @@ export function Editor({
 								live={live}
 								selectedLayers={selectedLayers}
 								draft={draft}
+								adjusting={adjusting}
 								keepFocus={typing}
 								spacePans={!draftOpen}
 								previewUri={host.previewUri}

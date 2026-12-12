@@ -123,16 +123,21 @@ export function Inspector({
 /** A titled part of the wide editor's right panel, with a seam under it. */
 export function PanelSection({
 	title,
+	onReset,
 	children,
 }: {
 	title: string;
+	onReset?: () => void;
 	children: ReactNode;
 }) {
 	return (
 		<View style={styles.section}>
-			<Text style={styles.sectionTitle} accessibilityRole="header">
-				{title}
-			</Text>
+			<View style={styles.sectionHead}>
+				<Text style={styles.sectionTitle} accessibilityRole="header">
+					{title}
+				</Text>
+				{onReset && <TextButton label="Reset" onPress={onReset} />}
+			</View>
 			{children}
 		</View>
 	);
@@ -204,10 +209,15 @@ const styles = StyleSheet.create({
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: colors.border,
 	},
+	sectionHead: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		paddingHorizontal: INSPECTOR_PADDING,
+	},
 	sectionTitle: {
 		...typography.bodyStrong,
 		color: colors.textPrimary,
-		paddingHorizontal: INSPECTOR_PADDING,
 	},
 	inspectorTop: {
 		flexGrow: 0,
