@@ -286,7 +286,7 @@ export function useEditorTools({
 	const stepToolVariant = () => {
 		if (!tool) return;
 		const { definition, controller } = controllers[tool];
-		const kinds = definition.variants?.(controller)?.filter((v) => !v.tool);
+		const kinds = definition.variants?.(controller);
 		if (!kinds || kinds.length <= 1) return;
 		const active = kinds.findIndex(
 			(v) => v.id === definition.activeVariant?.(controller),

@@ -9,14 +9,11 @@ export type ToolIcon =
 	| ComponentProps<typeof MaterialCommunityIcons>["name"]
 	| `entypo:${ComponentProps<typeof Entypo>["name"]}`;
 
-// When `tool` is set, choosing this variant runs that tool instead of the
-// parent entry's own tool.
 export type ToolVariant = {
 	id: string;
 	label: string;
 	icon: ToolIcon;
 	shortcut?: string;
-	tool?: string;
 };
 
 export type OwnTool = "photo";

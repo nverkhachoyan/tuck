@@ -29,7 +29,6 @@ import { removedMask } from "./cutMask";
 import { subjectMaskOf } from "./cutMaskOps";
 import {
 	type CutTapMode,
-	type CutVariant,
 	cutCanvasTool,
 	cutToolInUse,
 	parseCutSettings,
@@ -130,6 +129,11 @@ export function useCutTool({
 	const cut = layer && isCutOut(layer) ? layer : undefined;
 	const selected =
 		layer && !selectsNothing(layer, cutOut.emptyMask) ? layer : undefined;
+	const selectedLayer = useStore(selectSelectedLayer);
+	const shown =
+		selectedLayer?.type === "image" && !selectedLayer.hidden
+			? selectedLayer
+			: undefined;
 	const removal =
 		before && selected ? removalOf(before, selected, cutOut.emptyMask) : null;
 	const openedOnCut = before !== undefined && isCutOut(before);
@@ -302,9 +306,18 @@ export function useCutTool({
 		layer,
 		settings,
 		change,
-		setVariant: (variant: CutVariant) => change({ ...settings, variant }),
 		tool,
 		canvasInput,
+		// For the selected image's Properties, with Cut open or not.
+		selected: {
+			cutOut: selectedLayer?.type === "image" && isCutOut(selectedLayer),
+			edit: shown && (() => startTool("cut", shown)),
+			restore: selectedLayer && (() => setMask(selectedLayer.id, null)),
+			removeBackground:
+				shown && cutOut.canFind && hasTool("removeBg")
+					? () => startTool("removeBg", shown)
+					: undefined,
+		},
 		// A sub-tool with no size, like Tap, leaves the settings alone.
 		stepSize: (step: 1 | -1) => {
 			const next = stepCutSize(settings, tool, step);

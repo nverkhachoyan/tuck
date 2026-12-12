@@ -119,70 +119,39 @@ export function useEditorChrome({
 			const openTool = controllers[entry.id];
 			const toolDef = openTool?.definition;
 			if (!toolDef?.variants) return entry;
-			const variants = toolDef
-				.variants(openTool.controller)
-				?.filter((v) => !v.tool || (specs[v.tool] && isToolAvailable(v.tool)));
+			const variants = toolDef.variants(openTool.controller);
 			if (!variants || variants.length <= 1) return entry;
-			const activeId =
-				variants.find((v) => v.tool && v.tool === tool)?.id ??
-				toolDef.activeVariant?.(openTool.controller);
+			const activeId = toolDef.activeVariant?.(openTool.controller);
 			const active = variants.find((v) => v.id === activeId) ?? variants[0];
 			const custom = toolDef.variantEntry?.(openTool.controller);
-			const targetSpec = active.tool ? specs[active.tool] : undefined;
 			return {
 				...entry,
-				label: custom?.label ?? targetSpec?.label ?? entry.label,
-				icon: custom?.icon ?? targetSpec?.icon ?? entry.icon,
-				key: targetSpec?.key ?? entry.key,
+				label: custom?.label ?? entry.label,
+				icon: custom?.icon ?? entry.icon,
 				activeVariant: active.id,
 				variants,
 				onSelectVariant: (variantId) => {
-					const chosen = variants.find((v) => v.id === variantId);
-					const target = chosen?.tool ?? entry.id;
-					if (tool && tool !== target) putDownTool();
+					if (tool && tool !== entry.id) putDownTool();
 					toolDef.selectVariant?.(openTool.controller, variantId);
-					startTool[target]?.();
+					startTool[entry.id]?.();
 				},
 			};
 		});
-	}, [
-		toolbox.entries,
-		specs,
-		controllers,
-		tool,
-		putDownTool,
-		startTool,
-		isToolAvailable,
-	]);
+	}, [toolbox.entries, controllers, tool, putDownTool, startTool]);
 
-	// A variant's tool spins its parent's button too.
 	const busy = useMemo(() => {
 		const ids = [...busyTools];
 		if (addBusy) ids.push("photo");
 		for (const entry of toolEntries) {
 			if (
 				!ids.includes(entry.id) &&
-				entry.variants?.some((v) => v.tool && busyTools.includes(v.tool))
+				specs[entry.id]?.grouped?.some((id) => busyTools.includes(id))
 			) {
 				ids.push(entry.id);
 			}
 		}
 		return ids;
-	}, [busyTools, addBusy, toolEntries]);
-
-	const toolStarters = useMemo(
-		() =>
-			Object.fromEntries(
-				toolEntries.map((entry) => {
-					const active = entry.variants?.find(
-						(v) => v.id === entry.activeVariant,
-					);
-					const target = active?.tool ?? entry.id;
-					return [entry.id, () => startTool[target]?.()];
-				}),
-			),
-		[toolEntries, startTool],
-	);
+	}, [busyTools, addBusy, toolEntries, specs]);
 
 	const layerTools =
 		selectedLayer &&
@@ -210,7 +179,6 @@ export function useEditorChrome({
 		modeActions,
 		toolEntries,
 		busy,
-		toolStarters,
 		layerActions,
 	};
 }

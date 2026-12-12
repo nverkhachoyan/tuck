@@ -271,36 +271,29 @@ export function Editor({
 	const drawnSelected =
 		canvasInput.input.type === "tool" &&
 		restyles(canvasInput.input.tool, selectedLayer);
-	const {
-		panel,
-		inBar,
-		modeActions,
-		toolEntries,
-		busy,
-		toolStarters,
-		layerActions,
-	} = useEditorChrome({
-		specs,
-		tool,
-		resting,
-		controllers,
-		selectedLayer,
-		selectedCount: selectedLayers.length,
-		stylingTool: selectedStyler,
-		wide,
-		done,
-		cancel,
-		onReset: resetEdit,
-		toolbox,
-		busyTools,
-		addBusy,
-		putDownTool,
-		startTool,
-		layerStarters,
-		deleteDrawn: drawnSelected
-			? () => editNotice.deleteLayer(selectedLayer.id)
-			: undefined,
-	});
+	const { panel, inBar, modeActions, toolEntries, busy, layerActions } =
+		useEditorChrome({
+			specs,
+			tool,
+			resting,
+			controllers,
+			selectedLayer,
+			selectedCount: selectedLayers.length,
+			stylingTool: selectedStyler,
+			wide,
+			done,
+			cancel,
+			onReset: resetEdit,
+			toolbox,
+			busyTools,
+			addBusy,
+			putDownTool,
+			startTool,
+			layerStarters,
+			deleteDrawn: drawnSelected
+				? () => editNotice.deleteLayer(selectedLayer.id)
+				: undefined,
+		});
 
 	useEditorShortcuts({
 		specs,
@@ -497,7 +490,7 @@ export function Editor({
 								chosen={tool}
 								busy={busy}
 								hasImage={hasImage}
-								startTool={toolStarters}
+								startTool={startTool}
 								tool={tool}
 								putDownTool={putDownTool}
 								sheetAnchors={toolbox.sheetAnchors}
@@ -593,7 +586,7 @@ export function Editor({
 												tools={toolEntries}
 												busy={busy}
 												hasImage={hasImage}
-												startTool={toolStarters}
+												startTool={startTool}
 											/>
 										}
 									/>
