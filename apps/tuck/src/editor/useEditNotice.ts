@@ -10,6 +10,8 @@ const SHOWN_MS = 5000;
 const ACTION_SHOWN_MS = 20000;
 
 type Notice = {
+	// Differs from the last notice shown, whose message can be the same.
+	id: number;
 	message: string;
 	before?: EditorDocument | null;
 	after: EditorDocument | null;
@@ -31,6 +33,8 @@ export function useEditNotice(document: EditorDocument) {
 	} = useStore((state) => state.actions);
 	const previous = useStore((state) => state.past.at(-1)?.document ?? null);
 	const [notice, setNotice] = useState<Notice | null>(null);
+	const show = (next: Omit<Notice, "id">) =>
+		setNotice((last) => ({ ...next, id: (last?.id ?? 0) + 1 }));
 
 	useEffect(() => {
 		if (!notice) return;
@@ -56,10 +60,11 @@ export function useEditNotice(document: EditorDocument) {
 		const before = useStore.getState().document;
 		remove();
 		const after = useStore.getState().document;
-		if (after !== before) setNotice({ message, before, after });
+		if (after !== before) show({ message, before, after });
 	};
 
 	return {
+		id: notice?.id ?? 0,
 		message: notice?.message ?? null,
 		dismiss: () => setNotice(null),
 		action: notice?.action && {
@@ -91,10 +96,10 @@ export function useEditNotice(document: EditorDocument) {
 			deleted(`${group.name} deleted`, () => deleteLayerGroup(id));
 		},
 		inform: (message: string) =>
-			setNotice({ message, after: useStore.getState().document, plain: true }),
+			show({ message, after: useStore.getState().document, plain: true }),
 		// Call it once the tool has changed the document.
 		notify: (message: string, action?: NoticeAction) =>
-			setNotice({ message, after: useStore.getState().document, action }),
+			show({ message, after: useStore.getState().document, action }),
 		// A change made just before a tool opened sits before its session, where
 		// Undo can't reach, so the unchanged session closes for it and reopens.
 		undo: notice?.plain

@@ -9,7 +9,9 @@ import {
 	useState,
 } from "react";
 import {
+	type AccessibilityRole,
 	type LayoutChangeEvent,
+	Platform,
 	StyleSheet,
 	Text,
 	View,
@@ -91,6 +93,10 @@ const SELECT: CanvasInput = { type: "select" };
 const NO_LAYERS: readonly Layer[] = [];
 const NO_IDS: readonly string[] = [];
 const NO_REGIONS: readonly CanvasRegion[] = [];
+
+// Hands VoiceOver's touches on the canvas to its gestures. React Native passes
+// this iOS trait through, but its types leave it out.
+const DIRECT_TOUCH = "allowsDirectInteraction" as AccessibilityRole;
 
 type EditorCanvasProps = {
 	ref?: Ref<EditorCanvasHandle>;
@@ -396,6 +402,10 @@ export function EditorCanvas({
 	const isRegions = input.type === "regions" && !panning;
 	const isDial = input.type === "dial" && !panning;
 
+	// Only for tools used on the canvas: while it's on, a VoiceOver swipe that
+	// starts here draws instead of moving to the next control.
+	const directTouch = isTool || isRegions || isMarquee || isBox;
+
 	const loneFinger = useLoneFinger();
 	const gesture = useLayerTransformGesture({
 		live,
@@ -615,6 +625,20 @@ export function EditorCanvas({
 							</Surface>
 						</View>
 					)}
+					{/* What VoiceOver lands on: the canvas's own view runs on under the
+					    dock. A child of it, so touches here still reach its gestures. */}
+					{Platform.OS === "ios" && (
+						<View
+							accessible
+							accessibilityLabel={`Canvas, ${document.width} by ${document.height}`}
+							// "none", since React Native keeps the last role when it's unset.
+							accessibilityRole={directTouch ? DIRECT_TOUCH : "none"}
+							style={[
+								styles.voiceOver,
+								{ left: leftInset, right: rightInset, bottom: bottomInset },
+							]}
+						/>
+					)}
 				</View>
 			</GestureDetector>
 			{/* Outside the gesture's view, so a press on the bar is the bar's. */}
@@ -674,6 +698,10 @@ const styles = StyleSheet.create({
 	},
 	canvas: {
 		flex: 1,
+	},
+	voiceOver: {
+		position: "absolute",
+		top: 0,
 	},
 	failure: {
 		position: "absolute",
