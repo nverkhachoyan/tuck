@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { PixelRatio } from "react-native";
-import { useDerivedValue } from "react-native-reanimated";
+import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import {
 	ClipOp,
 	PaintStyle,
@@ -30,6 +30,12 @@ const TICK_LENGTH = { label: 10, half: 6, tick: 3 };
 const OUTSIDE_ALPHA = 0.55;
 
 type Span = { from: number; to: number };
+
+export type RulerReading = {
+	viewport: DocumentViewport;
+	documentSize: Size;
+	selection: { x: Span; y: Span } | null;
+};
 
 // One ruler, drawn along local x with its depth along local y: the left one
 // is the top one turned a quarter counterclockwise, so `flip` negates
@@ -123,9 +129,7 @@ function drawAxis(
 
 function drawRulers(
 	view: Size,
-	viewport: DocumentViewport,
-	documentSize: Size,
-	selection: { x: Span; y: Span } | null,
+	{ viewport, documentSize, selection }: RulerReading,
 	zoomed: boolean,
 	font: SkFont | null,
 	pixel: number,
@@ -248,14 +252,7 @@ export function Rulers({
 	selected: boolean;
 	zoomed: boolean;
 }) {
-	const font = useFont(
-		require("../../../../assets/fonts/ArchivoNarrow-SemiBold.ttf"),
-		LABEL_SIZE,
-	);
-	useEffect(() => (font ? holdUntilDrawn(font) : undefined), [font]);
-	const pixel = 1 / PixelRatio.get();
-	const built = useBuilt();
-	const picture = useDerivedValue(() => {
+	const reading = useDerivedValue<RulerReading>(() => {
 		const frame = selected ? groupBounds([liveFrame(live)]) : null;
 		const selection = frame && {
 			x: {
@@ -267,19 +264,30 @@ export function Rulers({
 				to: frame.transform.y + frame.box.halfHeight,
 			},
 		};
-		return noted(
-			built,
-			drawRulers(
-				view,
-				readShownViewport(shown),
-				documentSize,
-				selection,
-				zoomed,
-				font,
-				pixel,
-			),
-		);
+		return { viewport: readShownViewport(shown), documentSize, selection };
 	});
+	return <RulerStrips reading={reading} view={view} zoomed={zoomed} />;
+}
+
+export function RulerStrips({
+	reading,
+	view,
+	zoomed = false,
+}: {
+	reading: DerivedValue<RulerReading>;
+	view: Size;
+	zoomed?: boolean;
+}) {
+	const font = useFont(
+		require("../../../../assets/fonts/ArchivoNarrow-SemiBold.ttf"),
+		LABEL_SIZE,
+	);
+	useEffect(() => (font ? holdUntilDrawn(font) : undefined), [font]);
+	const pixel = 1 / PixelRatio.get();
+	const built = useBuilt();
+	const picture = useDerivedValue(() =>
+		noted(built, drawRulers(view, reading.value, zoomed, font, pixel)),
+	);
 	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }

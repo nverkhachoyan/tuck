@@ -8,7 +8,7 @@ import {
 	BarSections,
 } from "../../shell/ContextBar";
 import { OptionSegments } from "../../shell/OptionSegments";
-import { AspectChoice, CROP_TABS, rotateActions } from "./CropDock";
+import { AspectChoice, CROP_TABS, CropSize, rotateActions } from "./CropDock";
 import { ASPECT_ROWS, ASPECTS, type AspectId } from "./cropOptions";
 import type { CropController } from "./useCropTool";
 
@@ -62,6 +62,9 @@ export function CropBar({ controller }: { controller: CropController }) {
 						onPick={controller.setBackground}
 					/>
 				)}
+			</BarGroup>
+			<BarGroup>
+				<CropSize size={controller.size} />
 			</BarGroup>
 		</BarSections>
 	);

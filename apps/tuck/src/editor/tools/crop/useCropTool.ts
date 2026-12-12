@@ -17,13 +17,14 @@ import { scheduleOnRN } from "react-native-worklets";
 import { blendViewports, fitRectToView } from "../../canvas/viewport/viewport";
 import type { EditorDocument } from "../../document/document";
 import { documentFraming, framingAnchor } from "../../document/framing";
-import type { Size } from "../../document/geometry";
+import type { Rect, Size } from "../../document/geometry";
 import { useStore } from "../../store";
 import type { ToolEnv } from "../defineTool";
 import {
 	boxWithRatio,
 	type CropState,
 	cropFraming,
+	cropPixels,
 	cropsEqual,
 	cropViewBounds,
 	flipCrop,
@@ -44,6 +45,8 @@ const REFIT = { duration: 220 };
 // Room around the photo and box when fitting them to the view, in screen
 // pixels. The crop gesture lets the box be dragged out into it.
 const CROP_INSET_PX = 20;
+
+const NO_AREA: Rect = { x: 0, y: 0, width: 0, height: 0 };
 
 export type CropTab = "crop" | "rotate" | "canvas";
 
@@ -69,7 +72,8 @@ export function useCropTool({ document, open }: ToolEnv) {
 	const [tab, setTab] = useState<CropTab>("crop");
 	const dragging = useSharedValue(false);
 	const straightenStart = useSharedValue<CropState>(initial);
-	const [viewSize, setViewSize] = useState<Size>({ width: 0, height: 0 });
+	// The part of the view clear of the rulers.
+	const [area, setArea] = useState<Rect>(NO_AREA);
 
 	const [seeded, setSeeded] = useState<EditorDocument | null>(null);
 	const seedFrom = open ? document : null;
@@ -86,15 +90,14 @@ export function useCropTool({ document, open }: ToolEnv) {
 		}
 	}
 
-	const fit = useMemo(
-		() =>
-			fitRectToView(
-				cropViewBounds(settled, photoSize),
-				viewSize,
-				CROP_INSET_PX,
-			),
-		[settled, photoSize, viewSize],
-	);
+	const fit = useMemo(() => {
+		const { scale, offsetX, offsetY } = fitRectToView(
+			cropViewBounds(settled, photoSize),
+			area,
+			CROP_INSET_PX,
+		);
+		return { scale, offsetX: offsetX + area.x, offsetY: offsetY + area.y };
+	}, [settled, photoSize, area]);
 	const fitFrom = useSharedValue(fit);
 	const fitTo = useSharedValue(fit);
 	const fitProgress = useSharedValue(1);
@@ -140,10 +143,16 @@ export function useCropTool({ document, open }: ToolEnv) {
 				: rect(
 						-fit.offsetX / fit.scale,
 						-fit.offsetY / fit.scale,
-						viewSize.width / fit.scale,
-						viewSize.height / fit.scale,
+						(area.x + area.width) / fit.scale,
+						(area.y + area.height) / fit.scale,
 					),
-		[fit, viewSize],
+		[fit, area],
+	);
+
+	const size = useDerivedValue<Size>(() =>
+		cropsEqual(initial, crop.value)
+			? { width: document.width, height: document.height }
+			: cropPixels(crop.value, photoSize, anchor.transform.scaleX),
 	);
 
 	const settle = useCallback(() => setSettled(crop.value), [crop]);
@@ -220,7 +229,9 @@ export function useCropTool({ document, open }: ToolEnv) {
 		viewport,
 		visible,
 		viewScale: fit.scale,
-		setViewSize,
+		area,
+		setArea,
+		size,
 		settle,
 		changed: !cropsEqual(settled, resetCrop(photoSize)),
 		aspect,

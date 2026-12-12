@@ -29,14 +29,14 @@ const SNAP_PX = 10;
 
 /**
  * Dragging the crop box's corners and sides resizes it, and dragging inside
- * it moves it, in crop space (see `cropGeometry.ts`). The box stays on
- * screen; `onEnd` runs after each drag, so the view can refit to it. With a
+ * it moves it, in crop space (see `cropGeometry.ts`). The box stays in
+ * `area`, on screen; `onEnd` runs after each drag, so the view can refit to it. With a
  * mouse, hovering reports the handle under the pointer, for cursors.
  */
 export function useCropGesture({
 	crop,
 	viewport,
-	viewSize,
+	area,
 	photo,
 	ratio,
 	dragging,
@@ -45,7 +45,7 @@ export function useCropGesture({
 }: {
 	crop: SharedValue<CropState>;
 	viewport: DerivedValue<DocumentViewport>;
-	viewSize: Size;
+	area: Rect;
 	photo: Size;
 	ratio: SharedValue<number | null>;
 	dragging: SharedValue<boolean>;
@@ -92,7 +92,7 @@ export function useCropGesture({
 		onUpdate: (event) => {
 			const grabbed = handle.value;
 			if (grabbed === null) return;
-			const { scale } = viewport.value;
+			const { scale, offsetX, offsetY } = viewport.value;
 			const state = crop.value;
 			const result = dragCrop(
 				startBox.value,
@@ -105,10 +105,16 @@ export function useCropGesture({
 					ratio: ratio.value,
 					minSize: MIN_BOX_PX / scale,
 					// The crop tool fits the content with an inset around it.
-					// Using the whole visible view here leaves that inset as room
-					// to drag an edge outward before the view refits after the
-					// gesture.
-					bounds: viewRectToDocument(viewport.value, viewSize),
+					// Using the whole area here leaves that inset as room to drag
+					// an edge outward before the view refits after the gesture.
+					bounds: viewRectToDocument(
+						{
+							scale,
+							offsetX: offsetX - area.x,
+							offsetY: offsetY - area.y,
+						},
+						area,
+					),
 					tolerance: SNAP_PX / scale,
 				},
 			);

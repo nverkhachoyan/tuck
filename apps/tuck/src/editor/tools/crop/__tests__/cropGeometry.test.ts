@@ -18,6 +18,7 @@ import {
 	type CropState,
 	cropAngle,
 	cropFraming,
+	cropPixels,
 	cropsEqual,
 	cropViewBounds,
 	flipCrop,
@@ -77,6 +78,21 @@ describe("startCrop", () => {
 			startCrop(turned),
 			resetCrop({ width: 1920, height: 1080 }),
 		);
+	});
+});
+
+describe("cropPixels", () => {
+	test("measures the box in canvas pixels on a scaled photo", () => {
+		const state = {
+			...resetCrop(photo),
+			box: { x: -1000, y: -500, width: 2000, height: 1000 },
+		};
+		assert.deepEqual(cropPixels(state, photo, 0.5), {
+			x: 500,
+			y: 500,
+			width: 1000,
+			height: 500,
+		});
 	});
 });
 
