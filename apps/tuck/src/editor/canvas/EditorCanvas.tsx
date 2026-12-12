@@ -134,8 +134,9 @@ type EditorCanvasProps = {
 	leftInset?: number;
 	rightInset?: number;
 	selectionBar?: ReactNode;
-	// The wide window's zoom pill, at every zoom, in place of the phone's Fit.
-	zoomPill?: boolean;
+	// Set on a wide window, whose pill has the zoom and the rulers' toggle in place
+	// of the phone's Fit.
+	onToggleRulers?: () => void;
 	// Rulers along the top and left, and the grid on the mat.
 	rulers?: boolean;
 };
@@ -177,7 +178,7 @@ export function EditorCanvas({
 	leftInset = 0,
 	rightInset = 0,
 	selectionBar,
-	zoomPill = false,
+	onToggleRulers,
 	rulers = false,
 }: EditorCanvasProps) {
 	const [size, setSize] = useState({ width: 0, height: 0 });
@@ -633,14 +634,20 @@ export function EditorCanvas({
 						{selectionBar}
 					</SelectionBarFrame>
 				)}
-			{zoomPill ? (
+			{onToggleRulers ? (
 				<View
 					style={[
 						styles.fit,
 						{ right: rightInset + space.sm, bottom: bottomInset + space.sm },
 					]}
 				>
-					<ZoomPill scale={scale} zoomed={zoom !== null} onZoom={zoomView} />
+					<ZoomPill
+						scale={scale}
+						zoomed={zoom !== null}
+						onZoom={zoomView}
+						rulers={rulers}
+						onToggleRulers={onToggleRulers}
+					/>
 				</View>
 			) : (
 				zoom && (

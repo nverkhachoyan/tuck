@@ -464,7 +464,8 @@ export function Editor({
 							onUndo={undo}
 							onRedo={redo}
 							onShortcuts={
-								offersShortcutsHelp
+								// A wide window's menu has it.
+								!wide && offersShortcutsHelp
 									? () => dispatchMode({ type: "openShortcuts" })
 									: undefined
 							}
@@ -537,7 +538,7 @@ export function Editor({
 								leftInset={layout.canvasInset.left}
 								rightInset={layout.canvasInset.right}
 								selectionBar={wide ? undefined : selectionActions}
-								zoomPill={wide}
+								onToggleRulers={wide ? toggleRulers : undefined}
 								rulers={rulers}
 							/>
 							{openTool?.definition.views.Stage && (

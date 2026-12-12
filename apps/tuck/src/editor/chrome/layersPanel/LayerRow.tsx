@@ -33,8 +33,8 @@ import { dragRow, layerIndexForSlot, moveItem } from "./layerReorder";
 export const ROW_HEIGHT = 52;
 const SETTLE = { duration: 160 };
 
-// Where a mouse can hover, a row's eye and lock wait for it; a touch screen
-// always shows them.
+// Where a mouse can hover, a row's buttons wait for it, leaving their room to the
+// name; a touch screen always shows them.
 const REVEAL_ON_HOVER =
 	Platform.OS === "web" &&
 	typeof matchMedia === "function" &&
@@ -304,8 +304,12 @@ export function RowBody({
 		onFocus: () => setFocused(true),
 		onBlur: () => setFocused(false),
 	};
-	const quiet =
-		REVEAL_ON_HOVER && !hovered && !focused && !selected && !hidden && !locked;
+	const revealed = !REVEAL_ON_HOVER || hovered || focused;
+	const button = (shown: boolean) => [
+		compact ? styles.compactAction : styles.action,
+		webTransition,
+		!shown && styles.quiet,
+	];
 	return (
 		<>
 			{field ? (
@@ -337,35 +341,31 @@ export function RowBody({
 				</Pressable>
 			)}
 			<View
-				style={[styles.actions, compact && styles.compactActions]}
+				style={styles.actions}
 				// React Native Web passes focus events through; native has no focus.
 				{...(focus as object)}
 			>
-				<View
-					style={[
-						styles.actions,
-						styles.toggles,
-						compact && styles.compactActions,
-						webTransition,
-						quiet && styles.quiet,
-					]}
-				>
+				<View style={button(revealed || hidden)}>
 					<IconButton
 						icon={hidden ? "eye-off-outline" : "eye-outline"}
 						label={hidden ? `Show ${label}` : `Hide ${label}`}
 						onPress={() => onSetHidden(id, !hidden)}
 					/>
+				</View>
+				<View style={button(revealed || locked)}>
 					<IconButton
 						icon={locked ? "lock-closed-outline" : "lock-open-outline"}
 						label={locked ? `Unlock ${label}` : `Lock ${label}`}
 						onPress={() => onSetLocked(id, !locked)}
 					/>
 				</View>
-				<IconButton
-					icon="trash-outline"
-					label={`Delete ${label}`}
-					onPress={() => onDelete(id)}
-				/>
+				<View style={button(revealed)}>
+					<IconButton
+						icon="trash-outline"
+						label={`Delete ${label}`}
+						onPress={() => onDelete(id)}
+					/>
+				</View>
 			</View>
 		</>
 	);
@@ -430,17 +430,19 @@ const styles = StyleSheet.create({
 	},
 	actions: {
 		flexDirection: "row",
-		gap: 22,
-		paddingLeft: 12,
 	},
-	compactActions: {
-		gap: 14,
+	action: {
+		marginLeft: 22,
 	},
-	toggles: {
-		paddingLeft: 0,
+	compactAction: {
+		marginLeft: 14,
 	},
+	// Still there for the keyboard to reach, which shows it.
 	quiet: {
+		width: 0,
+		marginLeft: 0,
 		opacity: 0,
+		overflow: "hidden",
 	},
 	thumbnailRing: {
 		position: "absolute",
