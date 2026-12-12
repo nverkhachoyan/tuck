@@ -370,6 +370,14 @@ describe("duplicateLayers", () => {
 		assert.ok(copies[1].transform.y > c.transform.y);
 	});
 
+	test("leaves locked layers out, as copying does", () => {
+		const { document: start, a } = stack();
+		const { document: next, copyIds } = duplicateLayers(start, ["photo", a.id]);
+		assert.equal(copyIds.length, 1);
+		assert.equal(next.layers.at(-1)?.type, "text");
+		assert.equal(duplicateLayers(start, ["photo"]).document, start);
+	});
+
 	test("returns the same document when nothing matches", () => {
 		const start = document();
 		const empty = duplicateLayers(start, []);

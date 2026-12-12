@@ -303,7 +303,7 @@ export function deleteLayers(
 }
 
 /**
- * Duplicates each layer in `ids`, offset as `duplicateLayer` does, all on top
+ * Duplicates each unlocked layer in `ids`, offset as `duplicateLayer` does, all on top
  * in their bottom-to-top document order. Returns the document itself when
  * nothing matches, and the new copies' ids for the store to select.
  */
@@ -311,8 +311,7 @@ export function duplicateLayers(
 	document: EditorDocument,
 	ids: readonly string[],
 ): { document: EditorDocument; copyIds: string[] } {
-	if (ids.length === 0) return { document, copyIds: [] };
-	const wanted = new Set(ids);
+	const wanted = new Set(unlockedIds(document, ids));
 	const copies = document.layers
 		.filter((layer) => wanted.has(layer.id))
 		.map((layer) => duplicateLayer(layer));
