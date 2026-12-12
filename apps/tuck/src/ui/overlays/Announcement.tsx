@@ -9,16 +9,31 @@ import {
 
 // React Native Web's `announceForAccessibility` is a no-op, so web renders a
 // visually hidden polite live region instead.
-export function Announcement({ message }: { message: string | null }) {
+//
+// A new `id` reads the same message out again. `urgent` keeps VoiceOver from
+// cutting it off at the next touch.
+export function Announcement({
+	message,
+	id = 0,
+	urgent = false,
+}: {
+	message: string | null;
+	id?: number;
+	urgent?: boolean;
+}) {
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `id` repeats it.
 	useEffect(() => {
 		if (Platform.OS !== "web" && message) {
-			AccessibilityInfo.announceForAccessibility(message);
+			AccessibilityInfo.announceForAccessibilityWithOptions(message, {
+				priority: urgent ? "high" : "default",
+			});
 		}
-	}, [message]);
+	}, [message, id, urgent]);
 	if (Platform.OS !== "web") return null;
 	return (
 		<View style={styles.hidden} accessibilityLiveRegion="polite">
-			<Text>{message ?? ""}</Text>
+			{/* A live region reads out only text that changed. */}
+			<Text>{message && id % 2 === 1 ? `${message}\u00a0` : message}</Text>
 		</View>
 	);
 }

@@ -10,10 +10,11 @@ import Animated, {
 import { IconButton } from "../controls/IconButton";
 import { TextButton } from "../controls/TextButton";
 import { colors, floatingShadow, radii, space, typography } from "../theme";
-import { Announcement } from "./Announcement";
 
 const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };
 
+// Its caller announces it: web reads out a live region that was there before
+// its text, which one mounted with the toast isn't.
 export function Toast({
 	message,
 	action,
@@ -38,7 +39,6 @@ export function Toast({
 	}));
 	return (
 		<View style={[styles.area, inset]}>
-			<Announcement message={message} />
 			<Animated.View style={[styles.toast, appear]}>
 				<Text style={styles.message} numberOfLines={1}>
 					{message}

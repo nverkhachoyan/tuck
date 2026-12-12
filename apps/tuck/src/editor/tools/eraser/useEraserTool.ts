@@ -15,6 +15,8 @@ import {
 	stepEraserSize,
 } from "./eraserSettings";
 
+const PARTLY_ERASED = "Drawing partly erased";
+
 export type EraserController = ReturnType<typeof useEraserTool>;
 
 const KEY = "eraserSettings";
@@ -85,15 +87,18 @@ export function useEraserTool({
 		const after = useStore.getState().document;
 		const gone = before && after ? removedLayers(before, after) : [];
 		const removed = gone.at(-1);
-		// Cleared by a swipe that removes nothing, so the next removal is
-		// announced even when it's named the same.
 		if (!removed) {
-			setNews(null);
+			// Only changed text is read out, so a repeat gets a trailing space.
+			setNews((last) => {
+				if (after === before) return null;
+				return last === PARTLY_ERASED
+					? `${PARTLY_ERASED}\u00a0`
+					: PARTLY_ERASED;
+			});
 			return;
 		}
-		const name = erasedName(removed);
-		notify(`${name} erased`);
-		setNews(`${name} removed`);
+		setNews(null);
+		notify(`${erasedName(removed)} erased`);
 		// Erased away, the drawing it kept to leaves nothing to erase. The
 		// notice is the editor's, so it outlives the tool.
 		if (stroke.scope !== null && gone.some(({ id }) => id === stroke.scope)) {
