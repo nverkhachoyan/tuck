@@ -23,6 +23,7 @@ import {
 	cropViewBounds,
 	flipCrop,
 	isBoxOnPhoto,
+	pickRatio,
 	resetCrop,
 	rotateLeft,
 	sizeCrop,
@@ -230,6 +231,24 @@ describe("boxWithRatio", () => {
 		const wide = boxWithRatio(resetCrop(photo).box, 16 / 9);
 		assert.equal(wide.width, 4000);
 		near(wide.height, 2250);
+	});
+});
+
+describe("pickRatio", () => {
+	test("fits each ratio in the box the first was picked in", () => {
+		const start = resetCrop(photo);
+		const square = pickRatio(start, 1, null);
+		const tall = pickRatio(square.crop, 9 / 16, square);
+		const original = pickRatio(tall.crop, 4 / 3, tall);
+		assert.deepEqual(original.crop, start);
+	});
+
+	test("starts from the crop again once it's changed", () => {
+		const square = pickRatio(resetCrop(photo), 1, null);
+		const box = { x: 0, y: 0, width: 1000, height: 1000 };
+		const wide = pickRatio({ ...square.crop, box }, 2, square);
+		assert.equal(wide.crop.box.width, 1000);
+		assert.deepEqual(wide.from, box);
 	});
 });
 

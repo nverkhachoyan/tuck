@@ -21,13 +21,14 @@ import type { Rect, Size } from "../../document/geometry";
 import { useStore } from "../../store";
 import type { ToolEnv } from "../defineTool";
 import {
-	boxWithRatio,
 	type CropState,
 	cropFraming,
 	cropPixels,
 	cropsEqual,
 	cropViewBounds,
 	flipCrop,
+	pickRatio,
+	type RatioPick,
 	resetCrop,
 	rotateLeft,
 	sizeCrop,
@@ -68,6 +69,7 @@ export function useCropTool({ document, open }: ToolEnv) {
 	const [settled, setSettled] = useState(initial);
 	const [aspect, setAspect] = useState<AspectId>("free");
 	const ratio = useSharedValue<number | null>(null);
+	const lastPick = useRef<RatioPick | null>(null);
 	const [background, setBackground] = useState(document.background);
 	const [turnLayers, setTurnLayers] = useState(false);
 	const [tab, setTab] = useState<CropTab>("crop");
@@ -133,6 +135,7 @@ export function useCropTool({ document, open }: ToolEnv) {
 		crop.value = initial;
 		straightenStart.value = initial;
 		ratio.value = null;
+		lastPick.current = null;
 		dragging.value = false;
 		jumpToFit();
 	}, [initial, crop, straightenStart, ratio, dragging]);
@@ -170,7 +173,8 @@ export function useCropTool({ document, open }: ToolEnv) {
 		setAspect(id);
 		ratio.value = value;
 		if (value !== null) {
-			update({ ...crop.value, box: boxWithRatio(crop.value.box, value) });
+			lastPick.current = pickRatio(crop.value, value, lastPick.current);
+			update(lastPick.current.crop);
 		}
 	};
 

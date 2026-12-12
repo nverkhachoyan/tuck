@@ -242,6 +242,22 @@ export function boxWithRatio(box: Rect, ratio: number): Rect {
 	};
 }
 
+/** A crop given a ratio, and the box the ratio was fitted in. */
+export type RatioPick = { crop: CropState; from: Rect };
+
+/**
+ * The crop with a ratio picked. Until something else changes the crop, another
+ * pick fits the same box as the `last`, so trying ratios doesn't shrink it.
+ */
+export function pickRatio(
+	crop: CropState,
+	ratio: number,
+	last: RatioPick | null,
+): RatioPick {
+	const from = last && cropsEqual(last.crop, crop) ? last.from : crop.box;
+	return { crop: { ...crop, box: boxWithRatio(from, ratio) }, from };
+}
+
 /** What the crop tool shows: the turned photo and the box around it. */
 export function cropViewBounds(state: CropState, photo: Size): Rect {
 	"worklet";
