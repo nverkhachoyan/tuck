@@ -26,7 +26,7 @@ import {
 	type ShapeLayer,
 	shapeSizeIndex,
 } from "./shape/shape.ts";
-import { drawingBox, type MaskStroke } from "./strokes.ts";
+import { drawingBox, type MaskStroke, mirrorStrokes } from "./strokes.ts";
 import { isTextLayer, type TextLayer } from "./text/text.ts";
 
 export type Layer =
@@ -109,6 +109,15 @@ export function resizeLayerBox(
 			: null;
 	}
 	return null;
+}
+
+/** A photo or a redaction mirrored in its own space. Others stay as they are. */
+export function mirrorLayer(layer: Layer): Layer {
+	if (layer.type === "image") return { ...layer, flipped: !layer.flipped };
+	if (layer.type !== "redaction" || layer.shape === "box") return layer;
+	return layer.shape === "mask"
+		? { ...layer, flipped: !layer.flipped }
+		: { ...layer, strokes: mirrorStrokes(layer.strokes) };
 }
 
 /**

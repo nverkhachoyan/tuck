@@ -1,9 +1,18 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { createImageLayer, type ImageLayer } from "../../layers/image/image.ts";
+import {
+	createImageLayer,
+	createStickerLayer,
+	type ImageLayer,
+} from "../../layers/image/image.ts";
 import type { Layer } from "../../layers/layer.ts";
-import { createRedactionBox } from "../../layers/redaction/redaction.ts";
+import {
+	createMaskedRedaction,
+	createRedactionBox,
+	createRedactionStrokes,
+	type RedactionEffect,
+} from "../../layers/redaction/redaction.ts";
 import { createTextLayer } from "../../layers/text/text.ts";
 import {
 	createBlankDocument,
@@ -141,6 +150,51 @@ describe("reframeDocument", () => {
 			assert.ok(transform.scaleX > 0 && transform.scaleY > 0);
 			near(transform.rotation, turnLayers ? -0.2 : 0.2);
 		}
+	});
+
+	test("flips a redaction's shape with the photo, so it keeps covering", () => {
+		const document = documentWithText();
+		const solid: RedactionEffect = { type: "solid", color: "#000000" };
+		document.layers = [
+			document.layers[0],
+			createRedactionStrokes(
+				{ type: "pen", width: 20, points: [100, 100, 100, 300, 500, 300] },
+				solid,
+			),
+			createMaskedRedaction(
+				photoLayer(document),
+				"file:///mask.png",
+				{ x: 100, y: 100, width: 400, height: 200 },
+				solid,
+			),
+		];
+		const framing = { ...documentFraming(document), flipped: true };
+		const flipped = reframeDocument(document, framing, false);
+		const [, strokes, masked] = flipped.layers;
+		assert.ok(strokes.type === "redaction" && strokes.shape === "strokes");
+		assert.equal(strokes.transform.x, 3700);
+		assert.deepEqual(
+			strokes.strokes[0].points,
+			[200, -100, 200, 100, -200, 100],
+		);
+		assert.ok(masked.type === "redaction" && masked.shape === "mask");
+		assert.equal(masked.transform.x, 3700);
+		assert.equal(masked.flipped, true);
+	});
+
+	test("turns and flips an unlocked photo with the frame, but no sticker", () => {
+		const document = documentWithText();
+		document.layers[0].locked = false;
+		document.layers.push(
+			createStickerLayer(document, "file:///s.png", 40, 30, false),
+		);
+		const turned = reframeDocument(document, turnLeft(document), false);
+		near(turned.layers[0].transform.rotation, -Math.PI / 2);
+		near(turned.layers[2].transform.rotation, 0);
+		const framing = { ...documentFraming(document), flipped: true };
+		const flipped = reframeDocument(document, framing, false);
+		assert.equal((flipped.layers[0] as ImageLayer).flipped, true);
+		assert.equal((flipped.layers[2] as ImageLayer).flipped, false);
 	});
 
 	test("scales text along with the photo", () => {

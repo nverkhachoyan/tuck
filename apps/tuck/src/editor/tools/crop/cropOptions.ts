@@ -1,3 +1,4 @@
+import { followsFrame } from "../../document/framing.ts";
 import type { Size } from "../../document/geometry.ts";
 import type { Layer } from "../../layers/layer.ts";
 
@@ -51,16 +52,11 @@ export function aspectRatio(id: AspectId, turned: Size): number | null {
 
 /**
  * What the choice to turn other layers with the photo is called, or null
- * when no visible layer but the photo could take it. Redactions always turn
- * with the photo (see `turnsWithPhoto`), so they have no say.
+ * when no visible layer could take it. Photos and redactions always turn (see
+ * `followsFrame`), so they have no say.
  */
-export function turnLayersLabel(
-	layers: readonly Layer[],
-	anchorLayer: Layer | null,
-): string | null {
-	const choosable = layers.filter(
-		(layer) => layer !== anchorLayer && layer.type !== "redaction",
-	);
+export function turnLayersLabel(layers: readonly Layer[]): string | null {
+	const choosable = layers.filter((layer) => !followsFrame(layer));
 	if (!choosable.some((layer) => !layer.hidden)) return null;
 	return choosable.every((layer) => layer.type === "text")
 		? "Turn text"

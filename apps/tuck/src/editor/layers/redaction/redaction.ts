@@ -49,6 +49,8 @@ export type RedactionMask = RedactionBase & {
 	shape: "mask";
 	// An image stretched over the box: opaque hides what's under it.
 	mask: string;
+	// Mirrors the mask in the layer's own space.
+	flipped?: boolean;
 	width: number;
 	height: number;
 };
@@ -147,6 +149,7 @@ function isRedactionShape(value: Fields): boolean {
 		case "mask":
 			return (
 				typeof value.mask === "string" &&
+				(value.flipped === undefined || typeof value.flipped === "boolean") &&
 				isPositive(value.width) &&
 				isPositive(value.height)
 			);

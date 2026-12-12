@@ -112,11 +112,12 @@ export function recordRedactionStrokes(
 	});
 }
 
+type MaskShape = Pick<RedactionMask, "width" | "height" | "flipped">;
+
 export function recordMaskedRedaction(
 	effect: RedactionEffect,
 	mask: SkImage,
-	width: number,
-	height: number,
+	{ width, height, flipped }: MaskShape,
 	transform: Transform,
 ): SkPicture {
 	"worklet";
@@ -126,6 +127,7 @@ export function recordMaskedRedaction(
 		transform,
 		withReach(box, filterReach(effect, transform)),
 		(canvas) => {
+			if (flipped) canvas.scale(-1, 1);
 			canvas.drawImageRectOptions(
 				mask,
 				rect(0, 0, mask.width(), mask.height()),
@@ -206,13 +208,7 @@ export function maskedRedactionPicture(
 	}
 	let picture = byLayer.get(layer);
 	if (!picture) {
-		picture = recordMaskedRedaction(
-			layer.effect,
-			mask,
-			layer.width,
-			layer.height,
-			layer.transform,
-		);
+		picture = recordMaskedRedaction(layer.effect, mask, layer, layer.transform);
 		byLayer.set(layer, picture);
 	}
 	return picture;

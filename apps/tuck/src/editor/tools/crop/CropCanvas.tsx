@@ -23,6 +23,7 @@ import { type RulerReading, RulerStrips } from "../../canvas/viewport/Rulers";
 import { RULER_DEPTH } from "../../canvas/viewport/rulerTicks";
 import type { DocumentViewport } from "../../canvas/viewport/viewport";
 import {
+	followsFrame,
 	type PhotoPlacement,
 	rebaseTransform,
 	turnsWithPhoto,
@@ -231,7 +232,9 @@ function CropLayer({
 		() => ({ transform: anchor.transform, flipped: anchor.flipped }),
 		[anchor.transform, anchor.flipped],
 	);
+	const mirrors = followsFrame(layer);
 	const transform = useDerivedValue(() => {
+		const { flipped } = crop.value;
 		const to = {
 			transform: {
 				x: 0,
@@ -240,10 +243,14 @@ function CropLayer({
 				scaleY: 1,
 				rotation: cropAngle(crop.value),
 			},
-			flipped: crop.value.flipped,
+			flipped,
 		};
-		return toTransformList(rebaseTransform(layer.transform, from, to, turn));
-	}, [layer.transform, from, turn]);
+		const mirror = mirrors && flipped !== from.flipped ? -1 : 1;
+		return [
+			...toTransformList(rebaseTransform(layer.transform, from, to, turn)),
+			{ scaleX: mirror },
+		];
+	}, [layer.transform, from, turn, mirrors]);
 
 	return (
 		<Group transform={transform}>

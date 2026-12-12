@@ -194,7 +194,7 @@ function LiveMaskedPicture({
 	mask: SkImage;
 	live: LiveTransform;
 }) {
-	const { id, effect, width, height, transform } = layer;
+	const { id, effect, width, height, flipped, transform } = layer;
 	const committed = maskedRedactionPicture(layer, mask);
 	const built = useBuilt();
 	const picture = useDerivedValue(() => {
@@ -203,7 +203,12 @@ function LiveMaskedPicture({
 			? committed
 			: noted(
 					built,
-					recordMaskedRedaction(effect, mask, width, height, current),
+					recordMaskedRedaction(
+						effect,
+						mask,
+						{ width, height, flipped },
+						current,
+					),
 				);
 	}, [layer, mask]);
 	useFreeReplaced(built, picture);

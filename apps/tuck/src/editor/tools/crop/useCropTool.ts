@@ -240,7 +240,7 @@ export function useCropTool({ document, open }: ToolEnv) {
 		setBackground,
 		turnLayers,
 		toggleTurnLayers: () => setTurnLayers((turn) => !turn),
-		turnLabel: turnLayersLabel(document.layers, anchor.layer),
+		turnLabel: turnLayersLabel(document.layers),
 		tab,
 		setTab,
 		rotate,
