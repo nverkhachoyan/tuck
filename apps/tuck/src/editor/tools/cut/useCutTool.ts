@@ -308,7 +308,6 @@ export function useCutTool({
 		change,
 		tool,
 		canvasInput,
-		// For the selected image's Properties, with Cut open or not.
 		selected: {
 			cutOut: selectedLayer?.type === "image" && isCutOut(selectedLayer),
 			edit: shown && (() => startTool("cut", shown)),

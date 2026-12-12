@@ -14,7 +14,6 @@ import { barItemStyles } from "./ContextBar";
 import { ToolGlyph } from "./ToolGlyph";
 import type { ToolIcon } from "./toolList";
 
-/** `PanelButton`s in the wide editor's right panel, two to a line. */
 export function PanelButtons({ children }: { children: ReactNode }) {
 	return <View style={styles.buttons}>{children}</View>;
 }

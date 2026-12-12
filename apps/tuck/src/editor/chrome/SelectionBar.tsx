@@ -106,7 +106,6 @@ const ALIGN_COLUMNS: readonly (readonly [AlignItem, AlignItem])[] = [
 	],
 ];
 
-/** Aligning and distributing the selection, on one line in Properties. */
 export function AlignRow({
 	onAlign,
 	onDistribute,

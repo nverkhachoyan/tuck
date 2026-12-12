@@ -55,7 +55,6 @@ export type AdjustController = {
 	end: () => void;
 	changing: SharedValue<boolean>;
 	open: boolean;
-	// A sideways drag over the photo turns the dial, as the dial does.
 	canvasInput: CanvasInput;
 	adjusting: LiveAdjustment | null;
 	// Focuses the first slider once the sliders are shown.

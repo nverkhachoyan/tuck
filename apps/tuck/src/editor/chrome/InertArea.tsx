@@ -7,7 +7,6 @@ import {
 	type ViewStyle,
 } from "react-native";
 
-/** Dims what's inside while `inert`, when it can't be pressed or reached. */
 export function InertArea({
 	inert,
 	style,

@@ -12,7 +12,6 @@ import {
 import { ASPECT_ROWS, ASPECTS } from "./cropOptions";
 import type { CropController } from "./useCropTool";
 
-/** Crop's options in the wide editor's right panel, all at once. */
 export function CropPanel({ controller }: { controller: CropController }) {
 	const { anchor, aspect, pickAspect, resize } = controller;
 	const size = useShownSize(controller.size);

@@ -227,6 +227,10 @@ const styles = StyleSheet.create({
 		flexGrow: 1,
 		flexShrink: 0,
 		flexBasis: LAYERS_MIN_HEIGHT,
+		// Over the last section's own seam, so one shows however far it's scrolled.
+		marginTop: -StyleSheet.hairlineWidth,
+		borderTopWidth: StyleSheet.hairlineWidth,
+		borderTopColor: colors.border,
 	},
 	panel: {
 		flexDirection: "row",

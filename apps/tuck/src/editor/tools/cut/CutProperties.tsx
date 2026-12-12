@@ -6,7 +6,6 @@ import { cutSpec } from "./cutSpec";
 import { removeBgSpec } from "./removeBgSpec";
 import type { CutController } from "./useCutTool";
 
-/** What can be done with the selection, in the wide editor's right panel. */
 export function CutResults({ controller }: { controller: CutController }) {
 	return (
 		<>
