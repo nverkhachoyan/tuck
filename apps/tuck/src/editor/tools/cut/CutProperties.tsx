@@ -1,7 +1,24 @@
+import { StyleSheet, Text } from "react-native";
+import { colors, typography } from "@/ui/theme";
 import { PanelButton, PanelButtons } from "../../shell/PanelButton";
+import { applyButtons } from "./CutBar";
 import { cutSpec } from "./cutSpec";
 import { removeBgSpec } from "./removeBgSpec";
 import type { CutController } from "./useCutTool";
+
+/** What can be done with the selection, in the wide editor's right panel. */
+export function CutResults({ controller }: { controller: CutController }) {
+	return (
+		<>
+			{!controller.apply.newLayer && (
+				<Text style={styles.hint}>
+					Select part of the photo, then choose what to do with it.
+				</Text>
+			)}
+			<PanelButtons>{applyButtons(controller, PanelButton)}</PanelButtons>
+		</>
+	);
+}
 
 export function CutProperties({ controller }: { controller: CutController }) {
 	const { cutOut, edit, restore, removeBackground } = controller.selected;
@@ -35,3 +52,11 @@ export function CutProperties({ controller }: { controller: CutController }) {
 		</PanelButtons>
 	);
 }
+
+const styles = StyleSheet.create({
+	hint: {
+		...typography.label,
+		color: colors.textSecondary,
+		paddingHorizontal: 20,
+	},
+});

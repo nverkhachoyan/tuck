@@ -1,7 +1,7 @@
 import { defineTool } from "../defineTool";
 import { CutBar } from "./CutBar";
 import { CutOptions, CutPanel, TapModifierPill } from "./CutPanel";
-import { CutProperties } from "./CutProperties";
+import { CutProperties, CutResults } from "./CutProperties";
 import { cutSpec } from "./cutSpec";
 import { type CutController, useCutTool } from "./useCutTool";
 
@@ -13,6 +13,7 @@ export const cutTool = defineTool<CutController>({
 		Bar: CutBar,
 		Tray: CutOptions,
 		Results: TapModifierPill,
+		Panel: CutResults,
 	},
 	started: (cut, image) => cut.start(image),
 	canvasInput: (cut) => cut.canvasInput,
