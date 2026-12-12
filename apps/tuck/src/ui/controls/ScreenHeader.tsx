@@ -11,6 +11,7 @@ import {
 	typography,
 	webTransition,
 } from "../theme";
+import { useWindowButtonsInset } from "../useWindowButtonsInset";
 
 const BACK_SIZE = compactControls ? 36 : 44;
 
@@ -28,6 +29,7 @@ export function ScreenHeader({
 	onBack?: () => void;
 	action?: ReactNode;
 }) {
+	const windowButtons = useWindowButtonsInset();
 	const heading = title ? (
 		<View style={styles.heading}>
 			<Text style={styles.title} numberOfLines={1} accessibilityRole="header">
@@ -41,7 +43,7 @@ export function ScreenHeader({
 		</View>
 	) : null;
 	return (
-		<View style={styles.container}>
+		<View style={[styles.container, { paddingLeft: space.md + windowButtons }]}>
 			{onBack ? (
 				<BackButton label={backLabel} onPress={onBack} />
 			) : (

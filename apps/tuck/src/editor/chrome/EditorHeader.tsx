@@ -19,6 +19,7 @@ import {
 	typography,
 	webTransition,
 } from "@/ui/theme";
+import { useWindowButtonsInset } from "@/ui/useWindowButtonsInset";
 import type { EditorRename } from "../editorHost";
 
 /**
@@ -51,6 +52,7 @@ export function EditorHeader({
 	rulers?: { shown: boolean; toggle: () => void };
 	children: ReactNode;
 }) {
+	const windowButtons = useWindowButtonsInset();
 	if (!wide) {
 		return (
 			<ScreenHeader
@@ -90,7 +92,7 @@ export function EditorHeader({
 		});
 	}
 	return (
-		<View style={styles.row}>
+		<View style={[styles.row, { paddingLeft: space.xs + windowButtons }]}>
 			<MarkMenu rows={rows} />
 			<View style={styles.document}>
 				<DocumentName title={title} rename={rename} />
@@ -163,7 +165,6 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		gap: space.xxs,
-		paddingLeft: space.xs,
 		paddingRight: space.sm,
 		backgroundColor: colors.background,
 		borderBottomWidth: StyleSheet.hairlineWidth,

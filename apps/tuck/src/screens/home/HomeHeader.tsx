@@ -5,6 +5,7 @@ import { IconButton } from "@/ui/controls/IconButton";
 import { MarkMenu, type MarkMenuRow } from "@/ui/controls/MarkMenu";
 import { colors, fonts, HEADER_HEIGHT, space, typography } from "@/ui/theme";
 import { useFontReady } from "@/ui/useFontReady";
+import { useWindowButtonsInset } from "@/ui/useWindowButtonsInset";
 import { SearchField } from "./ProjectsBar";
 
 type HeaderSearch = {
@@ -18,6 +19,7 @@ type HeaderSearch = {
 /** With `search`, a Search button takes Settings' place and swaps the title for a field. */
 export function HomeHeader({ search }: { search?: HeaderSearch }) {
 	const router = useRouter();
+	const windowButtons = useWindowButtonsInset();
 	const rows: MarkMenuRow[] = [
 		{
 			icon: "settings-outline",
@@ -41,7 +43,7 @@ export function HomeHeader({ search }: { search?: HeaderSearch }) {
 		},
 	];
 	return (
-		<View style={styles.header}>
+		<View style={[styles.header, { paddingLeft: space.xs + windowButtons }]}>
 			<MarkMenu rows={rows} />
 			{search?.open ? (
 				<>
@@ -116,7 +118,6 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		gap: space.xxs,
-		paddingLeft: space.xs,
 		paddingRight: space.md,
 		backgroundColor: colors.background,
 		borderBottomWidth: StyleSheet.hairlineWidth,
