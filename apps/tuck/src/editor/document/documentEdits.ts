@@ -35,7 +35,10 @@ export function reframe(
 	return reframeDocument(document, framing, turnLayers);
 }
 
-/** Resized about its center, so what's on the canvas stays in the middle. */
+/**
+ * Resized about its center, to the whole pixel, so photos stay sharp and what's
+ * on the canvas is back in its place at the size it had.
+ */
 export function resizeCanvas(
 	document: EditorDocument,
 	size: Partial<Size>,
@@ -60,12 +63,16 @@ export function resizeCanvas(
 			height,
 			transform: {
 				...transform,
-				x: transform.x + Math.round((width - document.width) / 2),
-				y: transform.y + Math.round((height - document.height) / 2),
+				x: transform.x + halfwayMove(document.width, width),
+				y: transform.y + halfwayMove(document.height, height),
 			},
 		},
 		false,
 	);
+}
+
+function halfwayMove(from: number, to: number): number {
+	return Math.floor(to / 2) - Math.floor(from / 2);
 }
 
 /**

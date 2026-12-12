@@ -63,6 +63,23 @@ describe("resizeCanvas", () => {
 		assert.equal(resized.layers[0].transform.y, text.transform.y - 250);
 	});
 
+	test("moves by whole pixels that don't add up over odd sizes", () => {
+		const blank = createBlankDocument(1000, 1000, null);
+		const text = createTextLayer(blank, "HI");
+		for (const start of [photo(), { ...blank, layers: [text] }]) {
+			const { x, y } = start.layers[0].transform;
+			let document: EditorDocument = start;
+			for (let step = 1; step <= 10; step++) {
+				document = resizeCanvas(document, { width: start.width + step });
+				const { transform } = document.layers[0];
+				assert.equal(transform.x, x + Math.floor(step / 2));
+				assert.equal(transform.y, y);
+			}
+			document = resizeCanvas(document, { width: start.width });
+			assert.equal(document.layers[0].transform.x, x);
+		}
+	});
+
 	test("rounds, and leaves the document be at the size it has", () => {
 		const document = photo();
 		assert.equal(resizeCanvas(document, { width: 3999.6 }), document);
