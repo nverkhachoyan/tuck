@@ -79,3 +79,14 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** Expo Router's `getQualifiedRouteComponent` (`useScreens.js`) caches one `React.lazy` per route in a `WeakMap` for the life of the page, and `React.lazy` caches a rejected import forever. Resetting the error boundary re-rendered the same rejected lazy wrapper.
 - **Fix:** Patch `useScreens.js` so mounting the route's error boundary replaces the cached entry with a fresh `React.lazy` (replacing inside `.catch` instead would infinite-loop as React retries on settlement).
 - **Rule:** A `React.lazy` that outlives its error boundary must be replaced after failure; resetting the boundary alone does not retry the import.
+
+## Text crashed Crop on iOS
+
+*In `editor/layers/text/textLayerLayout.ts`.*
+
+- **Symptom:** With a text layer, changing the crop's ratio once or twice killed the app on iOS, with no red screen and `malloc: pointer being freed was not allocated` in the log.
+- **Cause:** react-native-skia's native `<Paragraph>` calls `layout()` on the shared paragraph each time it draws, and it draws on a pool of render threads. Two frames in flight, or two canvases showing one layer, laid out the same paragraph at once and freed the same lines twice.
+- **Fix:** Lay the text out once on the JS thread, record it into an `SkPicture`, and draw that.
+- **Rule:** Never give `<Paragraph>` a paragraph. Render threads may only share immutable Skia objects, such as pictures, images, and paths.
+
+**How to trace native Skia crashes:** attach `lldb` to the simulator's process (`lldb -p <pid>`, `continue`), reproduce, then `bt all`: look for a second `RNSkia Render` thread inside the same object.
