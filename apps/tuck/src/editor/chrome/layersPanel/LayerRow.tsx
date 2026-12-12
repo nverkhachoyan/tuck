@@ -44,6 +44,8 @@ const RowHovered = createContext(false);
 
 export type LayerRowActions = {
 	onPress: (ids: readonly string[], event: GestureResponderEvent) => void;
+	// Where Properties can show a locked layer.
+	selectsLocked: boolean;
 	onSetHidden: (id: string, hidden: boolean) => void;
 	onSetLocked: (id: string, locked: boolean) => void;
 	onDelete: (id: string) => void;
@@ -59,6 +61,7 @@ export function LayerRow({
 	selected,
 	compact,
 	onPress,
+	selectsLocked,
 	onMove,
 	...actions
 }: {
@@ -154,7 +157,7 @@ export function LayerRow({
 					label={label}
 					hidden={hidden}
 					locked={locked}
-					disabled={hidden || locked}
+					disabled={hidden || (locked && !selectsLocked)}
 					selected={selected}
 					compact={compact}
 					onPress={(event) => onPress([id], event)}
@@ -189,6 +192,7 @@ export function StaticLayerRow({
 	selected,
 	compact,
 	onPress,
+	selectsLocked,
 	...actions
 }: {
 	layer: Layer;
@@ -204,7 +208,7 @@ export function StaticLayerRow({
 				label={label}
 				hidden={hidden}
 				locked={locked}
-				disabled={hidden || locked}
+				disabled={hidden || (locked && !selectsLocked)}
 				selected={selected}
 				compact={compact}
 				onPress={(event) => onPress([id], event)}
@@ -293,7 +297,7 @@ export function RowBody({
 	// Shown in place of the row's button, which a click inside would press.
 	field?: ReactNode;
 	children: ReactNode;
-} & Omit<LayerRowActions, "onPress">) {
+} & Omit<LayerRowActions, "onPress" | "selectsLocked">) {
 	const hovered = useContext(RowHovered);
 	const [focused, setFocused] = useState(false);
 	const focus = {

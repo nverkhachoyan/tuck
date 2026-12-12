@@ -214,7 +214,14 @@ export function Editor({
 
 	const openTool = tool ? controllers[tool] : undefined;
 	const selectedStyler = (selectedLayer && stylerOf(selectedLayer)) ?? null;
-	const selectedEditor = (selectedLayer && editorOf(selectedLayer)) ?? null;
+	const selectedEditor =
+		selectedLayer && !selectedLayer.locked
+			? (editorOf(selectedLayer) ?? null)
+			: null;
+	const deleteSelected = () => {
+		const ids = selectedLayers.flatMap(({ id, locked }) => (locked ? [] : id));
+		if (ids.length > 0) editNotice.deleteLayers(ids);
+	};
 	const ToolInput = openTool?.definition.views.Input;
 	const typing = tool !== null && specs[tool]?.takesKeys === "typing";
 	const layout = useEditorLayout({
@@ -322,11 +329,7 @@ export function Editor({
 		editSelected: () => {
 			if (selectedLayer) editLayer(selectedLayer);
 		},
-		deleteSelected: () => {
-			if (selectedLayerIds.length > 0) {
-				editNotice.deleteLayers(selectedLayerIds);
-			}
-		},
+		deleteSelected,
 		deselect: () => selectLayer(null),
 		duplicate: duplicateSelectedLayers,
 		copy: clipboard.copy,
@@ -420,7 +423,7 @@ export function Editor({
 				onArrange={selectedPlace.arrange}
 				onDuplicate={duplicateSelectedLayers}
 				onCopy={clipboard.copy}
-				onDelete={() => editNotice.deleteLayers(selectedLayerIds)}
+				onDelete={deleteSelected}
 			/>
 		);
 

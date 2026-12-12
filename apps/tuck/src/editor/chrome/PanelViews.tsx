@@ -19,6 +19,7 @@ import type { ModeActionProps } from "../shell/modeActions";
 import type { OpenTool, ToolControllers } from "../tools/defineTool";
 import { PanelSection } from "./Dock";
 import type { DockPanel } from "./editorChrome";
+import { InertArea } from "./InertArea";
 
 export type PanelContext = {
 	controllers: ToolControllers;
@@ -192,7 +193,10 @@ export function propertySections(controllers: ToolControllers, layer: Layer) {
 			const { title, View: Section } = properties;
 			return [
 				<PanelSection key={`${id} ${layer.id}`} title={title}>
-					<Section controller={controller} />
+					{/* Photos are adjusted and cut while locked, as the base one starts. */}
+					<InertArea inert={layer.locked && layer.type !== "image"}>
+						<Section controller={controller} />
+					</InertArea>
 				</PanelSection>,
 			];
 		},

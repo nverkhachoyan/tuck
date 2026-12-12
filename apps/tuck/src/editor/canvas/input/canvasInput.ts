@@ -141,6 +141,7 @@ export function outlinedLayerFor(
 		case "dial":
 			return input.adjusting && outlinedImage(layers, input.adjusting.layerId);
 		case "select":
+			return selectedLayer?.locked ? selectedLayer : null;
 		case "regions":
 			return null;
 	}

@@ -9,6 +9,7 @@ import {
 	type DistributeAxis,
 	groupOfLayers,
 } from "../layers/layerEdits";
+import { BarButton, BarGroup } from "../shell/ContextBar";
 import { useStore } from "../store";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";
 import { useSharedStyle } from "./useSharedStyle";
@@ -60,6 +61,7 @@ export function LayerSelectionBar({
 		groupSelectedLayers,
 		ungroupSelection,
 		setLayerResizable,
+		setLayerLocked,
 	} = useStore((state) => state.actions);
 	const style = useSharedStyle(layers);
 	const grouped = useStore(
@@ -95,6 +97,19 @@ export function LayerSelectionBar({
 		onDuplicate,
 		onDelete,
 	};
+	if (inBar && movable === 0) {
+		return (
+			<BarGroup>
+				<BarButton
+					icon="lock-outline"
+					label="Unlock"
+					onPress={() => {
+						for (const { id } of layers) setLayerLocked(id, false);
+					}}
+				/>
+			</BarGroup>
+		);
+	}
 	return inBar ? (
 		<SelectionBarItems {...actions} />
 	) : (

@@ -26,7 +26,7 @@ export function GroupRow({
 	compact: boolean;
 	onToggle: () => void;
 	onRename: (id: string, name: string) => void;
-} & LayerRowActions) {
+} & Omit<LayerRowActions, "selectsLocked">) {
 	const [renaming, setRenaming] = useState(false);
 	const inputRef = useRef<TextInputInstance>(null);
 	const selectableIds = layers

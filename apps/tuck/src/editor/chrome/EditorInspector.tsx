@@ -1,15 +1,9 @@
-import { type ReactNode, useEffect, useRef } from "react";
-import {
-	Platform,
-	StyleSheet,
-	Text,
-	View,
-	type ViewInstance,
-	type ViewStyle,
-} from "react-native";
+import type { ReactNode } from "react";
+import { StyleSheet, Text } from "react-native";
 import { colors, typography } from "@/ui/theme";
 import type { Size } from "../document/geometry";
 import { Inspector } from "./Dock";
+import { InertArea } from "./InertArea";
 import { LayersPanel, type layerListProps } from "./layersPanel/LayersPanel";
 
 /**
@@ -49,34 +43,6 @@ export function EditorInspector({
 	);
 }
 
-function InertArea({
-	inert,
-	style,
-	children,
-}: {
-	inert: boolean;
-	style?: ViewStyle;
-	children: ReactNode;
-}) {
-	const ref = useRef<ViewInstance>(null);
-	// React Native Web doesn't pass `inert` through.
-	useEffect(() => {
-		if (Platform.OS !== "web") return;
-		const element = ref.current as unknown as HTMLElement | null;
-		element?.toggleAttribute("inert", inert);
-	}, [inert]);
-	return (
-		<View
-			ref={ref}
-			style={[style, inert && styles.inert]}
-			accessibilityElementsHidden={inert}
-			importantForAccessibility={inert ? "no-hide-descendants" : "auto"}
-		>
-			{children}
-		</View>
-	);
-}
-
 const styles = StyleSheet.create({
 	layers: {
 		flex: 1,
@@ -84,9 +50,5 @@ const styles = StyleSheet.create({
 	size: {
 		...typography.numeral,
 		color: colors.textSecondary,
-	},
-	inert: {
-		opacity: 0.4,
-		pointerEvents: "none",
 	},
 });

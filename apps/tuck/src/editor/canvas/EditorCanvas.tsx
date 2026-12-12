@@ -97,6 +97,7 @@ type EditorCanvasProps = {
 	// What a drag of the selection writes each frame (`useLiveTransform`),
 	// which the panel's Properties read too.
 	live: LiveTransform;
+	// Locked ones are outlined and otherwise left alone.
 	selectedLayers?: readonly Layer[];
 	input?: CanvasInput;
 	draft?: SceneDraft | null;
@@ -150,7 +151,7 @@ export function EditorCanvas({
 	ref,
 	document,
 	live,
-	selectedLayers = NO_LAYERS,
+	selectedLayers: chosenLayers = NO_LAYERS,
 	input = SELECT,
 	draft = null,
 	keepFocus = false,
@@ -247,6 +248,13 @@ export function EditorCanvas({
 		sharedTargets.value = targets;
 	}, [sharedTargets, targets]);
 
+	const selectedLayers = useMemo(
+		() =>
+			chosenLayers.some((layer) => layer.locked)
+				? chosenLayers.filter((layer) => !layer.locked)
+				: chosenLayers,
+		[chosenLayers],
+	);
 	const selectedLayer =
 		selectedLayers.length === 1 ? selectedLayers[0] : undefined;
 	const selectedLayerId = selectedLayer?.id ?? null;
@@ -457,7 +465,7 @@ export function EditorCanvas({
 	const cuttingOutId = cutImageId(tool);
 	const outlinedLayer = outlinedLayerFor(input, {
 		layers: document.layers,
-		selectedLayer,
+		selectedLayer: chosenLayers.length === 1 ? chosenLayers[0] : undefined,
 	});
 	const handleIdleTap = useCallback(
 		(screenX: number, screenY: number) => {
