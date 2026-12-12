@@ -106,6 +106,38 @@ const ALIGN_COLUMNS: readonly (readonly [AlignItem, AlignItem])[] = [
 	],
 ];
 
+/** Aligning and distributing the selection, on one line in Properties. */
+export function AlignRow({
+	onAlign,
+	onDistribute,
+}: {
+	onAlign: (alignment: Alignment) => void;
+	onDistribute: ((axis: DistributeAxis) => void) | undefined;
+}) {
+	return (
+		<View style={styles.alignRow}>
+			{[0, 1].flatMap((row) =>
+				ALIGN_COLUMNS.map((column) => {
+					const item = column[row];
+					return (
+						<HeaderButton
+							key={item.label}
+							icon={item.icon}
+							label={
+								"axis" in item
+									? item.label
+									: `Align ${item.label.toLowerCase()}`
+							}
+							iconOnly
+							{...alignPress(item, onAlign, onDistribute)}
+						/>
+					);
+				}),
+			)}
+		</View>
+	);
+}
+
 function alignPress(
 	item: AlignItem,
 	onAlign: (alignment: Alignment) => void,
@@ -327,13 +359,11 @@ export function SelectionBarItems({
 	onEdit,
 	onSeparate,
 	onArrange,
-	onAlign,
-	onDistribute,
 	onGroup,
 	onUngroup,
 	onDuplicate,
 	onDelete,
-}: SelectionActions) {
+}: Omit<SelectionActions, "onAlign" | "onDistribute">) {
 	return (
 		<BarGroup>
 			{onEdit && (
@@ -375,25 +405,6 @@ export function SelectionBarItems({
 					iconOnly
 					onPress={() => {}}
 				/>
-			)}
-			{onAlign && (
-				<BarChip label="Align" icon="align-horizontal-left">
-					<View style={styles.alignGrid}>
-						{ALIGN_COLUMNS.map((column) => (
-							<View key={column[0].label} style={styles.column}>
-								{column.map((item) => (
-									<HeaderButton
-										key={item.label}
-										icon={item.icon}
-										label={item.label}
-										iconOnly
-										{...alignPress(item, onAlign, onDistribute)}
-									/>
-								))}
-							</View>
-						))}
-					</View>
-				</BarChip>
 			)}
 			{onGroup && (
 				<HeaderButton
@@ -529,10 +540,10 @@ const styles = StyleSheet.create({
 	column: {
 		gap: 2,
 	},
-	alignGrid: {
+	alignRow: {
 		flexDirection: "row",
-		gap: 2,
-		padding: space.xs,
+		justifyContent: "space-between",
+		marginHorizontal: -4,
 	},
 	moves: {
 		flexDirection: "row",

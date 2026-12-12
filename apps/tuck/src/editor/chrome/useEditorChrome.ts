@@ -153,9 +153,18 @@ export function useEditorChrome({
 		return ids;
 	}, [busyTools, addBusy, toolEntries, specs]);
 
+	// The wide rail and Properties have an image's tools. A mark's keep to the mark
+	// they're opened from, which the rail's don't.
 	const layerTools =
 		selectedLayer &&
-		layerActionsFor(selectedLayer, specs, toolbox.toolbar, isToolAvailable);
+		(wide && selectedLayer.type === "image"
+			? []
+			: layerActionsFor(
+					selectedLayer,
+					specs,
+					toolbox.toolbar,
+					isToolAvailable,
+				));
 	const layerActions = layerTools
 		? {
 				tools: toolbarEntries(specs, layerTools, isToolAvailable),

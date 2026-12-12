@@ -28,6 +28,7 @@ import { SizeChoices } from "../shell/SizeControls";
 import { useStore } from "../store";
 import type { ToolControllers } from "../tools/defineTool";
 import { PanelSection } from "./Dock";
+import { useAlignSelected } from "./LayerSelectionBar";
 import { layerKindName } from "./layersPanel/LayerThumbnail";
 import { propertySections } from "./PanelViews";
 import {
@@ -39,6 +40,7 @@ import {
 	sizeFor,
 	turnedTo,
 } from "./properties";
+import { AlignRow } from "./SelectionBar";
 import { useSharedStyle } from "./useSharedStyle";
 
 // Smaller than this, a box has nothing left to grab.
@@ -219,6 +221,7 @@ function PropertyFields({
 	const anchorId = useStore(
 		({ document }) => document && framingAnchor(document).layer?.id,
 	);
+	const { onAlign, onDistribute } = useAlignSelected(layers);
 	const [boxFree, setBoxFree] = useState(false);
 	const items = layers.map((layer) => ({
 		transform: layer.transform,
@@ -240,8 +243,8 @@ function PropertyFields({
 		else setBoxFree(!ratioFree);
 	};
 	const readOnly = layers.every((layer) => layer.locked);
-	const fades = layers.every((layer) => layer.type !== "redaction");
-	const opacities = new Set(layers.map((layer) => layer.opacity ?? 1));
+	const fading = layers.filter((layer) => layer.type !== "redaction");
+	const opacities = new Set(fading.map((layer) => layer.opacity ?? 1));
 	const opacity = opacities.size === 1 ? [...opacities][0] : null;
 
 	const move = (to: { x?: number; y?: number }) => {
@@ -304,6 +307,7 @@ function PropertyFields({
 
 	return (
 		<View style={styles.fields}>
+			{onAlign && <AlignRow onAlign={onAlign} onDistribute={onDistribute} />}
 			<View style={styles.row}>
 				<NumberField
 					label="X"
@@ -375,7 +379,7 @@ function PropertyFields({
 						/>
 					)}
 				</View>
-				{fades ? (
+				{fading.length > 0 ? (
 					<NumberField
 						label={
 							<MaterialCommunityIcons
@@ -390,7 +394,7 @@ function PropertyFields({
 						readOnly={readOnly}
 						onCommit={(percent) =>
 							setLayersOpacity(
-								layers.map((layer) => layer.id),
+								fading.map((layer) => layer.id),
 								Math.min(100, Math.max(0, percent)) / 100,
 							)
 						}

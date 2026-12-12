@@ -28,8 +28,25 @@ export function useArrangeSelected(
 	};
 }
 
+export function useAlignSelected(layers: readonly Layer[]) {
+	const { alignSelectedLayers, distributeSelectedLayers } = useStore(
+		(state) => state.actions,
+	);
+	const movable = layers.filter((layer) => !layer.locked).length;
+	return {
+		onAlign:
+			movable >= 2
+				? (alignment: Alignment) => alignSelectedLayers(alignment, layerBounds)
+				: undefined,
+		onDistribute:
+			movable >= 3
+				? (axis: DistributeAxis) => distributeSelectedLayers(axis, layerBounds)
+				: undefined,
+	};
+}
+
 // `inBar` gives the wide header's group instead of the bar that floats by the
-// selection, without Style and Free resize, which are in Properties there. On a phone, a tool's dock
+// selection, without Style, Align, and Free resize, which are in Properties there. On a phone, a tool's dock
 // already restyles a `toolStyled` layer.
 export function LayerSelectionBar({
 	layers,
@@ -56,14 +73,13 @@ export function LayerSelectionBar({
 }) {
 	const {
 		separateSelectedDrawing,
-		alignSelectedLayers,
-		distributeSelectedLayers,
 		groupSelectedLayers,
 		ungroupSelection,
 		setLayerResizable,
 		setLayerLocked,
 	} = useStore((state) => state.actions);
 	const style = useSharedStyle(layers);
+	const align = useAlignSelected(layers);
 	const grouped = useStore(
 		(state) =>
 			state.document !== null &&
@@ -84,14 +100,6 @@ export function LayerSelectionBar({
 		onEdit: single ? onEdit : undefined,
 		onSeparate: inPieces ? separateSelectedDrawing : undefined,
 		onArrange,
-		onAlign:
-			movable >= 2
-				? (alignment: Alignment) => alignSelectedLayers(alignment, layerBounds)
-				: undefined,
-		onDistribute:
-			movable >= 3
-				? (axis: DistributeAxis) => distributeSelectedLayers(axis, layerBounds)
-				: undefined,
 		onGroup: movable >= 2 && !grouped ? groupSelectedLayers : undefined,
 		onUngroup: grouped ? ungroupSelection : undefined,
 		onDuplicate,
@@ -115,6 +123,7 @@ export function LayerSelectionBar({
 	) : (
 		<SelectionBar
 			{...actions}
+			{...align}
 			stretched={single?.resizable === true}
 			onToggleStretch={
 				single && canStretch(single)
