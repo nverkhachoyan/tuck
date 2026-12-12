@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
+	type GestureResponderEvent,
 	Keyboard,
 	Platform,
 	StyleSheet,
@@ -21,6 +22,23 @@ const STEP_KEYS: Record<string, 1 | -1 | undefined> = {
 	ArrowUp: 1,
 	ArrowDown: -1,
 };
+
+// iOS's decimal pad has neither a minus nor, on iPad, a Return.
+const keyboard =
+	Platform.OS === "ios"
+		? ({ keyboardType: "numbers-and-punctuation" } as const)
+		: ({ inputMode: "decimal" } as const);
+
+let finishFocused: (() => void) | null = null;
+
+/**
+ * Commits the number being typed and leaves its field, for a touch outside it:
+ * unlike a click on web, one on native leaves the focus there, and what it
+ * does can close the field before it blurs.
+ */
+export function finishTypingNumber() {
+	finishFocused?.();
+}
 
 type KeyEvent = {
 	nativeEvent: { key: string; shiftKey?: boolean };
@@ -60,7 +78,7 @@ export function NumberField({
 	const cancelled = useRef(false);
 	const shown = value === null ? "" : formatNumber(value);
 
-	// iPad's number pad has no Return: hiding it is how typing ends.
+	// Hiding the keyboard leaves the focus, but is how typing can end.
 	useEffect(() => {
 		if (!focused || Platform.OS === "web") return;
 		const hidden = Keyboard.addListener("keyboardDidHide", () =>
@@ -79,6 +97,18 @@ export function NumberField({
 		const parsed = Number(typed.replace(",", "."));
 		if (Number.isFinite(parsed)) onCommit(parsed);
 	};
+	useEffect(() => {
+		if (!focused) return;
+		const finish = () => {
+			commit();
+			setTyped(null);
+			inputRef.current?.blur();
+		};
+		finishFocused = finish;
+		return () => {
+			if (finishFocused === finish) finishFocused = null;
+		};
+	});
 	const onKeyPress = (event: KeyEvent) => {
 		const { key, shiftKey } = event.nativeEvent;
 		if (key === "Escape") {
@@ -101,6 +131,10 @@ export function NumberField({
 				focused && styles.focused,
 				readOnly && styles.readOnly,
 			]}
+			// Always set: adding it on focus rebuilds the view, which drops the focus.
+			onTouchStart={(event: GestureResponderEvent) => {
+				if (focused) event.stopPropagation();
+			}}
 		>
 			<Text style={styles.label} importantForAccessibility="no">
 				{label}
@@ -126,8 +160,7 @@ export function NumberField({
 				}}
 				onKeyPress={onKeyPress}
 				selectTextOnFocus
-				inputMode="decimal"
-				keyboardType="numbers-and-punctuation"
+				{...keyboard}
 				returnKeyType="done"
 				autoCorrect={false}
 				accessibilityLabel={accessibilityLabel}

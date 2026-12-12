@@ -4,6 +4,7 @@ import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
 import { CanvasStage } from "@/ui/controls/CanvasStage";
+import { finishTypingNumber } from "@/ui/controls/NumberField";
 import { Announcement } from "@/ui/overlays/Announcement";
 import { EditorCanvas, type EditorCanvasHandle } from "./canvas/EditorCanvas";
 import type { SceneDraft } from "./canvas/EditorScene";
@@ -426,7 +427,11 @@ export function Editor({
 	return (
 		<TrayHeight.Provider value={layout.setTrayHeight}>
 			<EditorContext.Provider value={editorContext}>
-				<View ref={rootRef} style={styles.container}>
+				<View
+					ref={rootRef}
+					style={styles.container}
+					onTouchStart={finishTypingNumber}
+				>
 					<EditorHeader
 						wide={wide}
 						title={host.title}
