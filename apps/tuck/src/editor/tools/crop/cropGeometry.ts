@@ -255,22 +255,16 @@ export function cropViewBounds(state: CropState, photo: Size): Rect {
 }
 
 /**
- * The framing a finished crop gives the document. `scale` is the photo's
- * pixels per canvas pixel, which cropping keeps. The box's edges land on
- * whole canvas pixels, inward while it's on the photo, so a crop never picks
- * up a sliver of transparency.
+ * The canvas a crop makes, in canvas pixels from the photo's turned corner.
+ * The box's edges land on whole pixels, inward while it's on the photo, so a
+ * crop never picks up a sliver of transparency.
  */
-export function cropFraming(
-	state: CropState,
-	photo: Size,
-	scale: number,
-	background: string | null,
-): Framing {
+export function cropPixels(state: CropState, photo: Size, scale: number): Rect {
+	"worklet";
 	const angle = cropAngle(state);
 	const turned = turnedSize(photo, state.quarterTurns);
 	const onPhoto = isBoxOnPhoto(state.box, photo, angle);
-	// Whole canvas pixels from the photo's turned corner. A millionth of a
-	// pixel of rounding error doesn't cost one.
+	// A millionth of a pixel of rounding error doesn't cost one.
 	const toPixels = (value: number, origin: number, inward: -1 | 1) => {
 		const pixels = (value - origin) * scale;
 		if (!onPhoto) return Math.round(pixels);
@@ -283,17 +277,32 @@ export function cropFraming(
 	const top = toPixels(y, originY, 1);
 	const right = Math.max(left + 1, toPixels(x + width, originX, -1));
 	const bottom = Math.max(top + 1, toPixels(y + height, originY, -1));
+	return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/**
+ * The framing a finished crop gives the document. `scale` is the photo's
+ * pixels per canvas pixel, which cropping keeps.
+ */
+export function cropFraming(
+	state: CropState,
+	photo: Size,
+	scale: number,
+	background: string | null,
+): Framing {
+	const { x, y, width, height } = cropPixels(state, photo, scale);
+	const turned = turnedSize(photo, state.quarterTurns);
 	return {
-		width: right - left,
-		height: bottom - top,
+		width,
+		height,
 		background,
 		flipped: state.flipped,
 		transform: {
-			x: -originX * scale - left,
-			y: -originY * scale - top,
+			x: (turned.width / 2) * scale - x,
+			y: (turned.height / 2) * scale - y,
 			scaleX: scale,
 			scaleY: scale,
-			rotation: angle,
+			rotation: cropAngle(state),
 		},
 	};
 }

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import {
@@ -19,12 +19,15 @@ import {
 	SELECTION_STROKE_PX,
 } from "../../canvas/selection/SelectionOverlay";
 import { noted, useBuilt, useFreeReplaced } from "../../canvas/useFreeReplaced";
+import { type RulerReading, RulerStrips } from "../../canvas/viewport/Rulers";
+import { RULER_DEPTH } from "../../canvas/viewport/rulerTicks";
 import type { DocumentViewport } from "../../canvas/viewport/viewport";
 import {
 	type PhotoPlacement,
 	rebaseTransform,
 	turnsWithPhoto,
 } from "../../document/framing";
+import type { Size } from "../../document/geometry";
 import { LayerContent } from "../../layers/LayerContent";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
@@ -58,7 +61,7 @@ const CURSORS: Record<CropHandle, CanvasCursor> = {
  * doesn't reach. With no locked photo, nothing is drawn for the anchor.
  */
 export function CropCanvas({ controller }: { controller: CropController }) {
-	const { previewUri } = useEditorContext();
+	const { previewUri, rulers } = useEditorContext();
 	const {
 		document,
 		anchor,
@@ -72,7 +75,8 @@ export function CropCanvas({ controller }: { controller: CropController }) {
 		viewScale,
 		background,
 		turnLayers,
-		setViewSize: onLayout,
+		area,
+		setArea,
 		settle: onDragEnd,
 	} = controller;
 	const [size, setSize] = useState({ width: 0, height: 0 });
@@ -85,8 +89,18 @@ export function CropCanvas({ controller }: { controller: CropController }) {
 	const handleLayout = (event: LayoutChangeEvent) => {
 		const { width, height } = event.nativeEvent.layout;
 		setSize({ width, height });
-		onLayout({ width, height });
 	};
+
+	useLayoutEffect(() => {
+		if (size.width === 0) return;
+		const depth = rulers ? RULER_DEPTH : 0;
+		setArea({
+			x: depth,
+			y: depth,
+			width: size.width - depth,
+			height: size.height - depth,
+		});
+	}, [size, rulers, setArea]);
 
 	const handleHover = useCallback(
 		(handle: CropHandle | null) =>
@@ -97,7 +111,7 @@ export function CropCanvas({ controller }: { controller: CropController }) {
 	const gesture = useCropGesture({
 		crop,
 		viewport,
-		viewSize: size,
+		area,
 		photo: photoSize,
 		ratio,
 		dragging,
@@ -180,6 +194,14 @@ export function CropCanvas({ controller }: { controller: CropController }) {
 							<CropFrame crop={crop} viewport={viewport} dragging={dragging} />
 						</Group>
 					)}
+					{rulers && viewScale > 0 && (
+						<CropRulers
+							crop={crop}
+							viewport={viewport}
+							photoScale={anchor.transform.scaleX}
+							view={size}
+						/>
+					)}
 				</Canvas>
 			</View>
 		</GestureDetector>
@@ -228,6 +250,36 @@ function CropLayer({
 			<LayerContent layer={layer} uri={uri} onImageError={onImageError} />
 		</Group>
 	);
+}
+
+// Measured in the new canvas's pixels, from the box's top left.
+function CropRulers({
+	crop,
+	viewport,
+	photoScale,
+	view,
+}: {
+	crop: SharedValue<CropState>;
+	viewport: DerivedValue<DocumentViewport>;
+	photoScale: number;
+	view: Size;
+}) {
+	const reading = useDerivedValue<RulerReading>(() => {
+		const { scale, offsetX, offsetY } = viewport.value;
+		const { box } = crop.value;
+		const width = box.width * photoScale;
+		const height = box.height * photoScale;
+		return {
+			viewport: {
+				scale: scale / photoScale,
+				offsetX: offsetX + box.x * scale,
+				offsetY: offsetY + box.y * scale,
+			},
+			documentSize: { width, height },
+			selection: { x: { from: 0, to: width }, y: { from: 0, to: height } },
+		};
+	});
+	return <RulerStrips reading={reading} view={view} />;
 }
 
 function CropFrame({

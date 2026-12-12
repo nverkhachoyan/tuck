@@ -230,6 +230,7 @@ export function Editor({
 		parseCustomColor,
 	);
 	const [rulersShown, setRulersShown] = usePreference(RULERS_KEY, parseRulers);
+	const rulers = wide && rulersShown;
 	const toggleRulers = () => setRulersShown((shown) => !shown);
 
 	const canvasInput = useCanvasInput({
@@ -381,6 +382,7 @@ export function Editor({
 		bottomInset: dockInset,
 		rightInset,
 		wide,
+		rulers,
 		cancel,
 		previewUri: host.previewUri,
 		paste: clipboard.paste,
@@ -538,7 +540,7 @@ export function Editor({
 								rightInset={layout.canvasInset.right}
 								selectionBar={wide ? undefined : selectionActions}
 								zoomPill={wide}
-								rulers={wide && rulersShown}
+								rulers={rulers}
 							/>
 							{openTool?.definition.views.Stage && (
 								<ToolStage tool={openTool} inset={layout.canvasInset} />
