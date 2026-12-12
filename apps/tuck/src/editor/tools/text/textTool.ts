@@ -2,6 +2,7 @@ import { textIndexAt } from "../../layers/text/textLayerLayout";
 import { defineTool } from "../defineTool";
 import { TextDock } from "./TextDockPanel";
 import { TextDraft, TextInput } from "./TextEditing";
+import { TextProperties } from "./TextProperties";
 import { TextToolBar } from "./TextToolBar";
 import { textSpec } from "./textSpec";
 import { type TextController, useTextTool } from "./useTextTool";
@@ -16,6 +17,11 @@ export const textTool = defineTool<TextController>({
 		Draft: TextDraft,
 	},
 	stylesLayer: (layer) => layer.type === "text",
+	properties: {
+		title: "Style",
+		owns: (layer) => layer.type === "text",
+		View: TextProperties,
+	},
 	prepare: (text) => text.startNew(),
 	done: (text) => text.commit(),
 	canvasInput: (text) => text.canvasInput,

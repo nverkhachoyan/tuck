@@ -167,7 +167,6 @@ describe("modeChrome", () => {
 				{ tool },
 			]),
 			["text", { tool: "text" }],
-			["text", { stylingTool: "text", layerName: "Text" }],
 			["layer", { layerName: "Photo" }],
 			["idle", {}],
 		];
@@ -179,6 +178,22 @@ describe("modeChrome", () => {
 			assert.equal(phone.inBar, false, panel);
 			assert.equal(phone.panel, panel);
 		}
+	});
+
+	test("a wide window names the selection, which Properties styles", () => {
+		assert.deepEqual(
+			modeChrome({
+				...nothing,
+				stylingTool: "redact",
+				layerName: "Redaction",
+				wide: true,
+			}),
+			{
+				panel: "layer",
+				actions: { title: "Redaction", done: "deselect" },
+				inBar: true,
+			},
+		);
 	});
 
 	test("on a wide window only a tool that cancels keeps Done", () => {
@@ -210,7 +225,7 @@ describe("modeChrome", () => {
 			resting: true,
 			stylingTool: "text",
 			layerName: "Text",
-			wide: true,
+			wide: false,
 		});
 		assert.equal(styled.panel, "text");
 		const layer = modeChrome({

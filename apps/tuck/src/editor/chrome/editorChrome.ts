@@ -58,7 +58,7 @@ export type ModeChromeInput = {
 	tool: ToolId | null;
 	// Whether `tool` is the resting tool, armed whenever nothing else is.
 	resting?: boolean;
-	// Edits the selected layer in place, so its panel shows with no tool open.
+	// On a phone, edits the selected layer in place: its panel shows with no tool open.
 	stylingTool: ToolId | null;
 	layerName: string | null;
 	// Null leaves Done out; undefined keeps its usual label.
@@ -69,8 +69,9 @@ export type ModeChromeInput = {
 
 // Resolves panel, title, and Cancel/Done once for both the dock and wide bar;
 // an open tool takes precedence over a styling tool or bare layer selection,
-// and the resting tool gives way to them. On a wide window only a tool that
-// cancels has Done: any other's work is already in the document.
+// and the resting tool gives way to them. On a wide window Properties styles the
+// selection, and only a tool that cancels has Done: any other's work is already
+// in the document.
 export function modeChrome({
 	specs,
 	tool,
@@ -97,7 +98,7 @@ export function modeChrome({
 			...(toolDoneVariant ? { doneVariant: toolDoneVariant } : {}),
 		});
 	}
-	if (stylingTool) {
+	if (stylingTool && !wide) {
 		return chrome(stylingTool, {
 			title: specs[stylingTool]?.label ?? stylingTool,
 			done: "deselect",

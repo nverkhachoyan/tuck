@@ -11,43 +11,19 @@ import type {
 	ArrangeMove,
 	DistributeAxis,
 } from "../layers/layerEdits";
-import { ColorOptions, ColorSwatchRow } from "../shell/ColorOptions";
+import { ColorSwatchRow } from "../shell/ColorOptions";
 import {
 	BarChip,
 	BarGroup,
 	BarButton as HeaderButton,
 } from "../shell/ContextBar";
-import type { RedactLook } from "../shell/redactLook";
-import { EFFECTS, EffectChoices, StrengthChoices } from "../shell/redactStyle";
+import { EFFECTS, StrengthChoices } from "../shell/redactStyle";
 import { SizeChoices } from "../shell/SizeControls";
-import { ToolOption } from "../shell/ToolOptions";
+import type { SharedStyle } from "./useSharedStyle";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-// A null `value` is a mix, with none chosen.
-type ColorControl = {
-	value: string | null;
-	customColor: string | null;
-	onPick: (color: string) => void;
-	onPickCustom: (color: string) => void;
-	onEyedropper: () => void;
-};
-
-type EffectControl = {
-	value: RedactLook | null;
-	onPick: (change: Partial<RedactLook>) => void;
-};
-
-// `value` is a quick pick's index.
-type WidthControl = {
-	value: number | null;
-	onPick: (index: number) => void;
-};
-
 type SelectionActions = {
-	color?: ColorControl;
-	effect?: EffectControl;
-	width?: WidthControl;
 	canMoveForward: boolean;
 	canMoveBackward: boolean;
 	onEdit?: () => void;
@@ -162,7 +138,7 @@ export function SelectionBar({
 	onDuplicate,
 	onCopy,
 	onDelete,
-}: SelectionActions & { onCopy: () => void }) {
+}: SelectionActions & SharedStyle & { onCopy: () => void }) {
 	const [view, setView] = useState<"actions" | "arrange" | "align" | "style">(
 		"actions",
 	);
@@ -343,9 +319,6 @@ export function SelectionBar({
 
 // Arrange's popover stays open so a layer can step several places.
 export function SelectionBarItems({
-	color,
-	effect,
-	width,
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
@@ -386,50 +359,6 @@ export function SelectionBarItems({
 					iconOnly
 					onPress={onSeparate}
 				/>
-			)}
-			{(color || effect || width) && (
-				<BarChip label="Style" icon="palette-outline">
-					{(close) => (
-						<View style={styles.stylePopover}>
-							{color && (
-								<ToolOption label="Color">
-									<ColorOptions
-										value={color.value}
-										customColor={color.customColor}
-										onPick={(picked) => picked && color.onPick(picked)}
-										onSwatch={close}
-										onPickCustom={color.onPickCustom}
-										onEyedropper={() => {
-											close();
-											color.onEyedropper();
-										}}
-									/>
-								</ToolOption>
-							)}
-							{effect && (
-								<ToolOption label="Effect">
-									<EffectChoices
-										look={effect.value}
-										onChange={effect.onPick}
-										close={close}
-									/>
-								</ToolOption>
-							)}
-							{width && (
-								<ToolOption label="Width">
-									<SizeChoices
-										index={width.value ?? -1}
-										color={color?.value ?? colors.textPrimary}
-										onPick={(index) => {
-											width.onPick(index);
-											close();
-										}}
-									/>
-								</ToolOption>
-							)}
-						</View>
-					)}
-				</BarChip>
 			)}
 			{canMoveForward || canMoveBackward ? (
 				<BarChip label="Arrange" icon="arrange-bring-forward">
@@ -617,9 +546,6 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		gap: 2,
 		padding: space.xs,
-	},
-	stylePopover: {
-		gap: space.sm,
 	},
 	styleRows: {
 		gap: 2,

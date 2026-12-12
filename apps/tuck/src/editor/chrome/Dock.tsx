@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import {
 	Platform,
+	ScrollView,
 	StyleSheet,
 	Text,
 	View,
@@ -25,6 +26,8 @@ const KEYBOARD_GAP = 8;
 export const INSPECTOR_WIDTH = 288;
 // In line with the layers' rows.
 const INSPECTOR_PADDING = 20;
+// Two rows and the heading, however tall Properties is.
+const LAYERS_MIN_HEIGHT = 200;
 export const PANEL_GAP = compactControls ? space.xs : space.sm;
 const PANEL_IN = FadeIn.duration(220).easing(Easing.bezier(0.2, 0, 0, 1));
 const PANEL_OUT = FadeOut.duration(120);
@@ -113,7 +116,7 @@ export function Inspector({
 	const { bottom } = useSafeAreaInsets();
 	return (
 		<View style={[styles.inspector, { paddingBottom: bottom }]}>
-			{top}
+			<ScrollView style={styles.inspectorTop}>{top}</ScrollView>
 			<View style={styles.inspectorMiddle}>{children}</View>
 			{footer && <View style={styles.inspectorFooter}>{footer}</View>}
 		</View>
@@ -209,9 +212,14 @@ const styles = StyleSheet.create({
 		color: colors.textPrimary,
 		paddingHorizontal: INSPECTOR_PADDING,
 	},
+	inspectorTop: {
+		flexGrow: 0,
+		flexShrink: 1,
+	},
 	inspectorMiddle: {
-		flex: 1,
-		minHeight: 0,
+		flexGrow: 1,
+		flexShrink: 0,
+		flexBasis: LAYERS_MIN_HEIGHT,
 	},
 	inspectorFooter: {
 		minHeight: compactControls ? 32 : 40,

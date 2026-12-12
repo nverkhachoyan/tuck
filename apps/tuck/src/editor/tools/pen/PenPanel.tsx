@@ -101,12 +101,14 @@ function useDraft(at: number, commit: (along: number) => void) {
 	};
 }
 
+type PenStyle = Pick<PenController, "settings" | "change" | "shortSide">;
+
 export function PenSizeOptions({
 	controller: { settings, change, shortSide },
 	nowrap = false,
 	onPickPreset,
 }: {
-	controller: PenController;
+	controller: PenStyle;
 	nowrap?: boolean;
 	onPickPreset?: () => void;
 }) {
@@ -155,7 +157,7 @@ export function PenOpacitySlider({
 	controller: { settings, change },
 	showLabel = false,
 }: {
-	controller: PenController;
+	controller: PenStyle;
 	showLabel?: boolean;
 }) {
 	const saved = penOpacity(settings);

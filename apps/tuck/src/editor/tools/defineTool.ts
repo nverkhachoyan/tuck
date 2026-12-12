@@ -99,8 +99,15 @@ export type ToolDefinition<C> = {
 	sheetTitle?: string;
 	sheetDismissed?: (controller: C) => void;
 	layerAction?: (controller: C, layer: Layer) => LayerAction | null;
-	// Shows this tool's panel to style layer when selected with no tool open.
+	// On a phone, shows this tool's dock to style layer when selected with no tool open.
 	stylesLayer?: (layer: Layer) => boolean;
+	// A section of the wide editor's Properties for a selected layer it owns,
+	// shown whether or not the tool is open.
+	properties?: {
+		title: string;
+		owns: (layer: Layer) => boolean;
+		View: ToolView<C>;
+	};
 	// Layer edited in place while open; rendered by views.Draft.
 	draft?: (controller: C) => { layer: Layer; isNew: boolean } | null;
 	variants?: (controller: C) => readonly ToolVariant[] | undefined;

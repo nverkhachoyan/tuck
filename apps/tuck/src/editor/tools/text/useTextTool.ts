@@ -21,6 +21,7 @@ import type { ToolEnv } from "../defineTool";
 import {
 	parseTextStyle,
 	type TextColorKey,
+	textSize,
 	withTextEdit,
 } from "./textSettings";
 
@@ -38,6 +39,8 @@ export type TextEditState = {
 	area?: Rect;
 };
 
+const MIN_TEXT_SIZE = 1;
+
 // What's typed and restyled stays on the edit until `commit`, as one undo step.
 // Closing any other way drops it.
 export function useTextTool({
@@ -53,6 +56,7 @@ export function useTextTool({
 		updateSelectedText,
 		deleteLayer,
 		selectLayer,
+		transformLayer,
 	} = useStore((state) => state.actions);
 	// New text starts in the style text was last given.
 	const [textStyle, setTextStyle] = usePreference("textStyle", parseTextStyle);
@@ -135,6 +139,16 @@ export function useTextTool({
 		changeLayer(patch);
 		if (Platform.OS === "web") inputRef.current?.focus();
 	};
+	const setSize = (size: number) => {
+		if (!selectedTextLayer || size < MIN_TEXT_SIZE) return;
+		const { id, transform } = selectedTextLayer;
+		const scale = size / textSize(selectedTextLayer);
+		transformLayer(id, {
+			...transform,
+			scaleX: transform.scaleX * scale,
+			scaleY: transform.scaleY * scale,
+		});
+	};
 	// Reported back through `changeSelection`.
 	const select = (selection: TextSelection) =>
 		inputRef.current?.select(selection);
@@ -176,6 +190,7 @@ export function useTextTool({
 		commit,
 		finish,
 		style,
+		setSize,
 		preview: edit ? changeLayer : undefined,
 		select,
 		canvasInput,

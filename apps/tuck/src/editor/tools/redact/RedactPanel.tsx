@@ -5,6 +5,7 @@ import { colors, space } from "@/ui/theme";
 import { ColorChip, ColorSwatchRow } from "../../shell/ColorOptions";
 import { BarGroup, BarSections } from "../../shell/ContextBar";
 import { OptionSegments } from "../../shell/OptionSegments";
+import { PropertyRow, PropertyRows } from "../../shell/PropertyRow";
 import {
 	EFFECTS,
 	EffectGlyph,
@@ -79,7 +80,7 @@ function RedactStyleDock({
 	);
 }
 
-function RedactStyleBar({
+export function RedactProperties({
 	controller: { settings, change },
 }: {
 	controller: RedactController;
@@ -88,40 +89,39 @@ function RedactStyleBar({
 		change({ ...settings, color }),
 	);
 	const { effect } = settings;
-	const selectedEffect = EFFECTS.findIndex((e) => e.effect === effect);
 	return (
-		<BarSections>
-			<BarGroup>
-				<OptionSegments
-					label="Effect"
-					options={effectSegments(settings.color)}
-					selected={selectedEffect}
-					onSelect={(index) => {
-						const next = EFFECTS[index]?.effect;
-						if (next && next !== effect) change({ ...settings, effect: next });
-					}}
-				/>
-			</BarGroup>
-			<BarGroup>
-				{effect === "solid" ? (
+		<PropertyRows>
+			<OptionSegments
+				label="Effect"
+				options={effectSegments(settings.color)}
+				selected={EFFECTS.findIndex((choice) => choice.effect === effect)}
+				onSelect={(index) => {
+					const next = EFFECTS[index]?.effect;
+					if (next && next !== effect) change({ ...settings, effect: next });
+				}}
+			/>
+			{effect === "solid" ? (
+				<PropertyRow label="Color">
 					<ColorChip
 						label="Color"
 						value={settings.color}
 						customColor={customColor}
-						onPick={(c) => c && change({ ...settings, color: c })}
+						onPick={(color) => color && change({ ...settings, color })}
 						onPickCustom={onPickCustom}
 						onEyedropper={onEyedropper}
 					/>
-				) : (
+				</PropertyRow>
+			) : (
+				<PropertyRow label="Strength">
 					<StrengthChoices
 						nowrap
 						effect={effect}
 						strength={settings.strength}
 						onPick={(strength) => change({ ...settings, strength })}
 					/>
-				)}
-			</BarGroup>
-		</BarSections>
+				</PropertyRow>
+			)}
+		</PropertyRows>
 	);
 }
 
@@ -165,7 +165,7 @@ export function RedactPanel({ controller }: { controller: RedactController }) {
 	);
 }
 
-function ActiveRedactBar({
+export function RedactBar({
 	controller: { settings, change },
 }: {
 	controller: RedactController;
@@ -208,14 +208,6 @@ function ActiveRedactBar({
 				)}
 			</BarGroup>
 		</BarSections>
-	);
-}
-
-export function RedactBar({ controller }: { controller: RedactController }) {
-	return controller.isStylingSelected ? (
-		<RedactStyleBar controller={controller} />
-	) : (
-		<ActiveRedactBar controller={controller} />
 	);
 }
 

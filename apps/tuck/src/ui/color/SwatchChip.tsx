@@ -19,8 +19,8 @@ const CHIP = compactControls ? 28 : 32;
 const CHIP_SLOP = compactControls ? 4 : 6;
 const CHIP_SWATCH = 20;
 
-// A null `value` draws as a slash when `empty` is "none", or as the checkerboard
-// when it's "transparent".
+// A null `value` draws as a slash when `empty` is "none", a dash when it's "mixed",
+// or the checkerboard when it's "transparent".
 export function SwatchChip({
 	label,
 	title,
@@ -32,7 +32,7 @@ export function SwatchChip({
 	label: string;
 	title?: string;
 	value: string | null;
-	empty: "none" | "transparent";
+	empty: "none" | "mixed" | "transparent";
 	// Overrides where focus returns when the popover closes instead of this chip.
 	restoreFocus?: () => void;
 	children: (close: () => void) => ReactNode;
@@ -70,12 +70,14 @@ export function SwatchChip({
 						styles.chipSwatch,
 						value !== null
 							? { backgroundColor: value }
-							: empty === "none" && styles.chipEmpty,
+							: empty !== "transparent" && styles.chipEmpty,
 					]}
 				>
 					{value === null &&
-						(empty === "none" ? (
-							<View style={styles.chipSlash} />
+						(empty !== "transparent" ? (
+							<View
+								style={empty === "none" ? styles.chipSlash : styles.chipDash}
+							/>
 						) : (
 							<CheckerFill
 								width={CHIP_SWATCH}
@@ -138,6 +140,11 @@ const styles = StyleSheet.create({
 	},
 	chipEmpty: {
 		backgroundColor: colors.field,
+	},
+	chipDash: {
+		width: 8,
+		height: 2,
+		backgroundColor: colors.textSecondary,
 	},
 	chipSlash: {
 		width: 28,

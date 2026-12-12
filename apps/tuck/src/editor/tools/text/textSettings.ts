@@ -2,6 +2,7 @@ import { isHexColor } from "../../../ui/color/color.ts";
 import {
 	defaultTextStyle,
 	type TextAlign,
+	type TextLayer,
 	type TextLayerEdit,
 	type TextLayerStyle,
 	textFonts,
@@ -15,7 +16,12 @@ export const COLOR_NAMES: Record<TextColorKey, string> = {
 	backgroundColor: "Box",
 };
 
-const ALIGNS: TextAlign[] = ["left", "center", "right"];
+// In document pixels, as the layer is scaled.
+export function textSize(layer: Pick<TextLayer, "fontSize" | "transform">) {
+	return layer.fontSize * Math.abs(layer.transform.scaleY);
+}
+
+export const ALIGNS: TextAlign[] = ["left", "center", "right"];
 
 export const NEXT_ALIGN: Record<TextAlign, TextAlign> = {
 	left: "center",
@@ -29,7 +35,7 @@ export const ALIGN_ICONS = {
 	right: "format-align-right",
 } as const satisfies Record<TextAlign, string>;
 
-const ALIGN_NAMES: Record<TextAlign, string> = {
+export const ALIGN_NAMES: Record<TextAlign, string> = {
 	left: "Left",
 	center: "Center",
 	right: "Right",

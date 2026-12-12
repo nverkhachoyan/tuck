@@ -1,4 +1,5 @@
 import type { EditorDocument } from "../document/document.ts";
+import type { DrawingLayer } from "../layers/drawing/drawing.ts";
 import type { Layer } from "../layers/layer.ts";
 import type { RedactionLayer } from "../layers/redaction/redaction.ts";
 import type { ShapeLayer } from "../layers/shape/shape.ts";
@@ -67,6 +68,13 @@ export const selectSelectedRedaction = (
 ): RedactionLayer | undefined => {
 	const layer = selectSelectedLayer(state);
 	return layer?.type === "redaction" ? layer : undefined;
+};
+
+export const selectSelectedDrawing = (
+	state: EditorState,
+): DrawingLayer | undefined => {
+	const layer = selectSelectedLayer(state);
+	return layer?.type === "drawing" ? layer : undefined;
 };
 
 export const selectSelectedShape = (

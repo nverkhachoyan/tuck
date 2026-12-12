@@ -10,6 +10,7 @@ import {
 } from "../../shell/ColorOptions";
 import { BarGroup, BarSections } from "../../shell/ContextBar";
 import { OptionSegments } from "../../shell/OptionSegments";
+import { PropertyRow, PropertyRows } from "../../shell/PropertyRow";
 import { SizeChip, SizeChoices } from "../../shell/SizeControls";
 import { SHAPE_ICONS, SHAPE_NAMES } from "../../shell/shapeIcons";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
@@ -59,6 +60,52 @@ export function ShapeBar({
 				/>
 			</BarGroup>
 		</BarSections>
+	);
+}
+
+export function ShapeProperties({
+	controller: { settings, restyle },
+}: {
+	controller: ShapeController;
+}) {
+	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
+		restyle({ ...settings, color }),
+	);
+	return (
+		<PropertyRows>
+			<PropertyRow label="Shape">
+				<OptionSegments
+					label="Shape"
+					iconsOnly
+					options={shapeKinds.map((kind) => ({
+						title: SHAPE_NAMES[kind],
+						icon: SHAPE_ICONS[kind],
+					}))}
+					selected={shapeKinds.indexOf(settings.shape)}
+					onSelect={(index) => {
+						const shape = shapeKinds[index];
+						if (shape) restyle({ ...settings, shape });
+					}}
+				/>
+			</PropertyRow>
+			<PropertyRow label="Color">
+				<ColorChip
+					label="Color"
+					value={settings.color}
+					customColor={customColor}
+					onPick={(color) => color && restyle({ ...settings, color })}
+					onPickCustom={onPickCustom}
+					onEyedropper={onEyedropper}
+				/>
+			</PropertyRow>
+			<PropertyRow label="Stroke width" stacked>
+				<SizeChoices
+					index={settings.sizeIndex}
+					color={settings.color}
+					onPick={(sizeIndex) => restyle({ ...settings, sizeIndex })}
+				/>
+			</PropertyRow>
+		</PropertyRows>
 	);
 }
 

@@ -18,9 +18,15 @@ import {
 import { groupMemberPose } from "../canvas/selection/transformGestureMath";
 import type { Size } from "../document/geometry";
 import type { Layer } from "../layers/layer";
+import { ColorChip } from "../shell/ColorOptions";
+import { PropertyRow, PropertyRows } from "../shell/PropertyRow";
+import { EffectChoices } from "../shell/redactStyle";
+import { SizeChoices } from "../shell/SizeControls";
 import { useStore } from "../store";
+import type { ToolControllers } from "../tools/defineTool";
 import { PanelSection } from "./Dock";
 import { layerKindName } from "./layersPanel/LayerThumbnail";
+import { propertySections } from "./PanelViews";
 import {
 	groupPropertiesOf,
 	movedTo,
@@ -30,6 +36,7 @@ import {
 	sizeFor,
 	turnedTo,
 } from "./properties";
+import { useSharedStyle } from "./useSharedStyle";
 
 // Smaller than this, a box has nothing left to grab.
 const MIN_SIZE = 1;
@@ -82,16 +89,18 @@ function useLiveFields(live: LiveTransform, layers: readonly Layer[]) {
 }
 
 /**
- * The selection's box in document pixels, in the wide editor's right panel:
- * X and Y of its top-left before it's turned, W and H, and its turn. Typing
- * one moves, resizes, or turns it in one undo step, as a drag would.
+ * What the selection is, in the wide editor's right panel: its box in document
+ * pixels, where typing moves, resizes, or turns it in one undo step as a drag
+ * would, then the sections tools have for it.
  */
 export function PropertiesPanel({
 	layers,
 	live,
+	controllers,
 }: {
 	layers: readonly Layer[];
 	live: LiveTransform;
+	controllers: ToolControllers;
 }) {
 	const liveFields = useLiveFields(live, layers);
 	if (layers.length === 0) {
@@ -103,17 +112,59 @@ export function PropertiesPanel({
 	}
 	const single = layers.length === 1 ? layers[0] : null;
 	const liveId = single ? single.id : SELECTION_GROUP_ID;
+	const sections = single ? propertySections(controllers, single) : [];
 	return (
-		<PanelSection
-			title={single ? layerKindName(single) : `${layers.length} layers`}
-		>
-			<PropertyFields
-				// A fresh lock for each selection.
-				key={single?.id ?? "group"}
-				layers={layers}
-				single={single}
-				liveFields={liveFields?.id === liveId ? liveFields : null}
-			/>
+		<>
+			<PanelSection
+				title={single ? layerKindName(single) : `${layers.length} layers`}
+			>
+				<PropertyFields
+					// A fresh lock for each selection.
+					key={single?.id ?? "group"}
+					layers={layers}
+					single={single}
+					liveFields={liveFields?.id === liveId ? liveFields : null}
+				/>
+			</PanelSection>
+			{sections.length > 0 ? sections : <SharedStyleSection layers={layers} />}
+		</>
+	);
+}
+
+function SharedStyleSection({ layers }: { layers: readonly Layer[] }) {
+	const { color, effect, width } = useSharedStyle(layers);
+	if (!color && !effect && !width) return null;
+	return (
+		<PanelSection title="Style">
+			<PropertyRows>
+				{color && (
+					<PropertyRow label="Color">
+						<ColorChip
+							label="Color"
+							value={color.value}
+							mixed
+							customColor={color.customColor}
+							onPick={(picked) => picked && color.onPick(picked)}
+							onPickCustom={color.onPickCustom}
+							onEyedropper={color.onEyedropper}
+						/>
+					</PropertyRow>
+				)}
+				{effect && (
+					<PropertyRow label="Redaction effect" stacked>
+						<EffectChoices look={effect.value} onChange={effect.onPick} />
+					</PropertyRow>
+				)}
+				{width && (
+					<PropertyRow label="Stroke width" stacked>
+						<SizeChoices
+							index={width.value ?? -1}
+							color={color?.value ?? colors.textPrimary}
+							onPick={width.onPick}
+						/>
+					</PropertyRow>
+				)}
+			</PropertyRows>
 		</PanelSection>
 	);
 }
@@ -290,7 +341,7 @@ function PropertyFields({
 								color={colors.textTertiary}
 							/>
 						}
-						accessibilityLabel="Opacity"
+						accessibilityLabel="Layer opacity"
 						value={opacity === null ? null : opacity * 100}
 						unit="%"
 						readOnly={readOnly}

@@ -602,11 +602,16 @@ export function Editor({
 									openTool?.definition.views.Panel ? (
 										<ToolPanel tool={openTool} />
 									) : (
-										<PropertiesPanel layers={selectedLayers} live={live} />
+										<PropertiesPanel
+											layers={selectedLayers}
+											live={live}
+											controllers={controllers}
+										/>
 									)
 								}
 								layerList={layerList}
 								documentSize={documentSize}
+								topInert={draftOpen && !openTool?.definition.views.Panel}
 								layersInert={draftOpen}
 							/>
 						)}

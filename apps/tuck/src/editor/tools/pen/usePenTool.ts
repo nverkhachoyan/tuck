@@ -11,7 +11,10 @@ import {
 	sameStyle,
 } from "../../layers/drawing/marks";
 import { useStore } from "../../store";
-import { selectSelectedLayerId } from "../../store/selectors";
+import {
+	selectSelectedDrawing,
+	selectSelectedLayerId,
+} from "../../store/selectors";
 import type { ToolEnv } from "../defineTool";
 import {
 	markPatch,
@@ -60,6 +63,19 @@ export function usePenTool({
 	const setSettings = (next: PenSettings) => {
 		setPenSettings(next);
 		if (mark) restyleDrawing(mark.id, markPatch(settings, next, documentSize));
+	};
+	const selected = useStore(selectSelectedDrawing);
+	const selectedSettings = useMemo(
+		() => selected && withSelectedMark(penSettings, selected, documentSize),
+		[penSettings, selected, documentSize],
+	);
+	const restyleSelected = (next: PenSettings) => {
+		setPenSettings(next);
+		if (!selected || !selectedSettings) return;
+		restyleDrawing(
+			selected.id,
+			markPatch(selectedSettings, next, documentSize),
+		);
 	};
 	useEffect(() => {
 		if (
@@ -130,6 +146,8 @@ export function usePenTool({
 	return {
 		settings,
 		change: setSettings,
+		selectedSettings,
+		restyleSelected,
 		shortSide: Math.min(documentSize.width, documentSize.height),
 		stepSize,
 		canvasInput,

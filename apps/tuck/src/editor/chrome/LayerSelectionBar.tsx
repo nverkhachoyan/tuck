@@ -1,7 +1,7 @@
 import { layerBounds } from "../canvas/selection/layerBounds";
 import type { EditorDocument } from "../document/document";
 import { drawingPieces } from "../layers/drawing/drawingEdits";
-import { type Layer, sharedStyle } from "../layers/layer";
+import type { Layer } from "../layers/layer";
 import {
 	type Alignment,
 	type ArrangeMove,
@@ -9,15 +9,9 @@ import {
 	type DistributeAxis,
 	groupOfLayers,
 } from "../layers/layerEdits";
-import {
-	type RedactLook,
-	redactionEffect,
-	withEffect,
-} from "../shell/redactLook";
-import { useRedactLook } from "../shell/useRedactLook";
 import { useStore } from "../store";
-import { useColorTarget } from "../tools/editorContext";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";
+import { useSharedStyle } from "./useSharedStyle";
 
 // Locked layers keep their places, so the others move around them.
 export function useArrangeSelected(
@@ -34,7 +28,8 @@ export function useArrangeSelected(
 }
 
 // `inBar` gives the wide header's group instead of the bar that floats by the
-// selection. A tool's options already restyle a `toolStyled` layer: no Style.
+// selection, without Style, which is in Properties there. On a phone, a tool's dock
+// already restyles a `toolStyled` layer.
 export function LayerSelectionBar({
 	layers,
 	inBar = false,
@@ -66,17 +61,8 @@ export function LayerSelectionBar({
 		distributeSelectedLayers,
 		groupSelectedLayers,
 		ungroupSelection,
-		restyleSelectedLayers,
 	} = useStore((state) => state.actions);
-	const width = useStore((state) => state.document?.width ?? 1);
-	const height = useStore((state) => state.document?.height ?? 1);
-	const size = { width, height };
-	const style = sharedStyle(layers, size);
-	const { look } = useRedactLook();
-	const shownLook = style.effect ? withEffect(look, style.effect, size) : null;
-	const colorTarget = useColorTarget((color) =>
-		restyleSelectedLayers({ color }),
-	);
+	const style = useSharedStyle(layers);
 	const grouped = useStore(
 		(state) =>
 			state.document !== null &&
@@ -95,34 +81,6 @@ export function LayerSelectionBar({
 		!single.locked &&
 		drawingPieces(single).length > 1;
 	const actions = {
-		color:
-			toolStyled || style.color === undefined
-				? undefined
-				: {
-						...colorTarget,
-						value: style.color,
-						onPick: (color: string) => restyleSelectedLayers({ color }),
-					},
-		effect:
-			toolStyled || style.effect === undefined
-				? undefined
-				: {
-						value: shownLook,
-						onPick: (change: Partial<RedactLook>) =>
-							restyleSelectedLayers({
-								effect: redactionEffect(
-									{ ...(shownLook ?? look), ...change },
-									size,
-								),
-							}),
-					},
-		width:
-			toolStyled || style.width === undefined
-				? undefined
-				: {
-						value: style.width,
-						onPick: (width: number) => restyleSelectedLayers({ width }),
-					},
 		canMoveForward,
 		canMoveBackward,
 		onEdit: single ? onEdit : undefined,
@@ -149,6 +107,10 @@ export function LayerSelectionBar({
 	return inBar ? (
 		<SelectionBarItems {...actions} />
 	) : (
-		<SelectionBar {...actions} onCopy={onCopy} />
+		<SelectionBar
+			{...actions}
+			{...(toolStyled ? undefined : style)}
+			onCopy={onCopy}
+		/>
 	);
 }
