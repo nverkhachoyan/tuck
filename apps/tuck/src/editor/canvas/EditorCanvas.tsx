@@ -37,6 +37,7 @@ import { cursorStyle } from "./input/canvasCursor";
 import {
 	type CanvasInput,
 	inputRules,
+	type LiveAdjustment,
 	outlinedLayerFor,
 	spacePanRules,
 } from "./input/canvasInput";
@@ -97,9 +98,11 @@ type EditorCanvasProps = {
 	// What a drag of the selection writes each frame (`useLiveTransform`),
 	// which the panel's Properties read too.
 	live: LiveTransform;
+	// Locked ones are outlined and otherwise left alone.
 	selectedLayers?: readonly Layer[];
 	input?: CanvasInput;
 	draft?: SceneDraft | null;
+	adjusting?: LiveAdjustment | null;
 	keepFocus?: boolean;
 	// On web, holding Space makes a drag pan the view.
 	spacePans?: boolean;
@@ -131,8 +134,9 @@ type EditorCanvasProps = {
 	leftInset?: number;
 	rightInset?: number;
 	selectionBar?: ReactNode;
-	// The wide window's zoom pill, at every zoom, in place of the phone's Fit.
-	zoomPill?: boolean;
+	// Set on a wide window, whose pill has the zoom and the rulers' toggle in place
+	// of the phone's Fit.
+	onToggleRulers?: () => void;
 	// Rulers along the top and left, and the grid on the mat.
 	rulers?: boolean;
 };
@@ -150,9 +154,10 @@ export function EditorCanvas({
 	ref,
 	document,
 	live,
-	selectedLayers = NO_LAYERS,
+	selectedLayers: chosenLayers = NO_LAYERS,
 	input = SELECT,
 	draft = null,
+	adjusting = null,
 	keepFocus = false,
 	spacePans = false,
 	previewUri,
@@ -173,7 +178,7 @@ export function EditorCanvas({
 	leftInset = 0,
 	rightInset = 0,
 	selectionBar,
-	zoomPill = false,
+	onToggleRulers,
 	rulers = false,
 }: EditorCanvasProps) {
 	const [size, setSize] = useState({ width: 0, height: 0 });
@@ -247,6 +252,13 @@ export function EditorCanvas({
 		sharedTargets.value = targets;
 	}, [sharedTargets, targets]);
 
+	const selectedLayers = useMemo(
+		() =>
+			chosenLayers.some((layer) => layer.locked)
+				? chosenLayers.filter((layer) => !layer.locked)
+				: chosenLayers,
+		[chosenLayers],
+	);
 	const selectedLayer =
 		selectedLayers.length === 1 ? selectedLayers[0] : undefined;
 	const selectedLayerId = selectedLayer?.id ?? null;
@@ -457,7 +469,7 @@ export function EditorCanvas({
 	const cuttingOutId = cutImageId(tool);
 	const outlinedLayer = outlinedLayerFor(input, {
 		layers: document.layers,
-		selectedLayer,
+		selectedLayer: chosenLayers.length === 1 ? chosenLayers[0] : undefined,
 	});
 	const handleIdleTap = useCallback(
 		(screenX: number, screenY: number) => {
@@ -546,7 +558,7 @@ export function EditorCanvas({
 											: NO_LAYERS
 									}
 									marquee={marqueeBox}
-									adjusting={input.type === "dial" ? input.adjusting : null}
+									adjusting={adjusting}
 									cuttingOutId={cuttingOutId}
 									dimExcept={tool?.type === "erase" ? tool.scope : null}
 									regions={
@@ -579,7 +591,10 @@ export function EditorCanvas({
 								view={size}
 								documentSize={documentSize}
 								live={live}
-								selected={selectedLayers.length > 0}
+								selected={
+									selectedLayers.length > 0 &&
+									(input.type === "select" || outlinedLayer !== null)
+								}
 								zoomed={zoom !== null}
 							/>
 						)}
@@ -622,14 +637,20 @@ export function EditorCanvas({
 						{selectionBar}
 					</SelectionBarFrame>
 				)}
-			{zoomPill ? (
+			{onToggleRulers ? (
 				<View
 					style={[
 						styles.fit,
 						{ right: rightInset + space.sm, bottom: bottomInset + space.sm },
 					]}
 				>
-					<ZoomPill scale={scale} zoomed={zoom !== null} onZoom={zoomView} />
+					<ZoomPill
+						scale={scale}
+						zoomed={zoom !== null}
+						onZoom={zoomView}
+						rulers={rulers}
+						onToggleRulers={onToggleRulers}
+					/>
 				</View>
 			) : (
 				zoom && (

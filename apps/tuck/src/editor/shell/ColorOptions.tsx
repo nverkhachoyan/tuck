@@ -150,6 +150,7 @@ export function ColorChip({
 	value,
 	customColor,
 	noneLabel,
+	mixed = false,
 	onPick,
 	onPickCustom,
 	onEyedropper,
@@ -157,6 +158,8 @@ export function ColorChip({
 }: {
 	label: string;
 	value: string | null;
+	// A null `value` is several colors rather than none.
+	mixed?: boolean;
 	customColor: string | null;
 	noneLabel?: string;
 	onPick: (color: string | null) => void;
@@ -169,7 +172,7 @@ export function ColorChip({
 		<SwatchChip
 			label={label}
 			value={value}
-			empty="none"
+			empty={mixed ? "mixed" : "none"}
 			restoreFocus={restoreFocus}
 		>
 			{(close) => (

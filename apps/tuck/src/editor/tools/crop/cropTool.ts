@@ -1,7 +1,7 @@
 import { defineTool } from "../defineTool";
-import { CropBar } from "./CropBar";
 import { CropCanvas } from "./CropCanvas";
 import { CropControls, CropDock } from "./CropDock";
+import { CropPanel } from "./CropPanel";
 import { cropSpec } from "./cropSpec";
 import { type CropController, useCropTool } from "./useCropTool";
 
@@ -10,7 +10,7 @@ export const cropTool = defineTool<CropController>({
 	useController: useCropTool,
 	views: {
 		Dock: CropDock,
-		Bar: CropBar,
+		Panel: CropPanel,
 		Stage: CropCanvas,
 		Controls: CropControls,
 	},

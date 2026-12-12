@@ -36,7 +36,7 @@ const SIDEBAR_OUT = FadeOutRight.duration(150).easing(ACCELERATE);
 // How far from the right an overlay beside the open sidebar should stop.
 export const LAYERS_SIDEBAR_INSET = SIDEBAR_WIDTH + SIDEBAR_MARGIN * 2;
 
-type LayerListProps = Omit<LayerRowActions, "onPress"> & {
+type LayerListProps = Omit<LayerRowActions, "onPress" | "selectsLocked"> & {
 	layers: Layer[];
 	groups: LayerGroup[];
 	background: string | null;
@@ -81,7 +81,7 @@ export function LayersPanel({
 				<Text style={styles.inspectorTitle} accessibilityRole="header">
 					Layers
 				</Text>
-				<LayerList {...list} compact />
+				<LayerList {...list} compact inspector />
 			</View>
 		);
 	}
@@ -140,8 +140,10 @@ function LayerList({
 	onDelete,
 	background,
 	onSetBackground,
+	// Beside Properties, which shows a locked layer and has the background.
+	inspector = false,
 	...props
-}: LayerListProps & { compact: boolean }) {
+}: LayerListProps & { compact: boolean; inspector?: boolean }) {
 	const { selectedLayerIds } = props;
 	const anchorIds = useRef<readonly string[]>([]);
 	const onPress = (
@@ -174,9 +176,17 @@ function LayerList({
 			onSelect(ids);
 		}
 	};
-	const rowActions = { onPress, onSetHidden, onSetLocked, onDelete };
+	const rowActions = {
+		onPress,
+		selectsLocked: inspector,
+		onSetHidden,
+		onSetLocked,
+		onDelete,
+	};
 	const contentContainerStyle = [styles.column, styles.content];
-	const footer = <BackgroundRow value={background} onPick={onSetBackground} />;
+	const footer = inspector ? null : (
+		<BackgroundRow value={background} onPick={onSetBackground} />
+	);
 	return props.groups.length > 0 ? (
 		<GroupedLayerList
 			{...props}

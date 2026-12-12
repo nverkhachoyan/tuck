@@ -98,7 +98,7 @@ function TextBar({
 	);
 }
 
-function FontChip({
+export function FontChip({
 	font,
 	onPick,
 	restoreFocus,

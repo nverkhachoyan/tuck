@@ -11,48 +11,22 @@ import type {
 	ArrangeMove,
 	DistributeAxis,
 } from "../layers/layerEdits";
-import { ColorOptions, ColorSwatchRow } from "../shell/ColorOptions";
+import { ColorSwatchRow } from "../shell/ColorOptions";
 import {
 	BarChip,
 	BarGroup,
 	BarButton as HeaderButton,
 } from "../shell/ContextBar";
-import type { RedactLook } from "../shell/redactLook";
-import { EFFECTS, EffectChoices, StrengthChoices } from "../shell/redactStyle";
+import { EFFECTS, StrengthChoices } from "../shell/redactStyle";
 import { SizeChoices } from "../shell/SizeControls";
-import { ToolOption } from "../shell/ToolOptions";
+import type { SharedStyle } from "./useSharedStyle";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-// A null `value` is a mix, with none chosen.
-type ColorControl = {
-	value: string | null;
-	customColor: string | null;
-	onPick: (color: string) => void;
-	onPickCustom: (color: string) => void;
-	onEyedropper: () => void;
-};
-
-type EffectControl = {
-	value: RedactLook | null;
-	onPick: (change: Partial<RedactLook>) => void;
-};
-
-// `value` is a quick pick's index.
-type WidthControl = {
-	value: number | null;
-	onPick: (index: number) => void;
-};
-
 type SelectionActions = {
-	color?: ColorControl;
-	effect?: EffectControl;
-	width?: WidthControl;
 	canMoveForward: boolean;
 	canMoveBackward: boolean;
 	onEdit?: () => void;
-	stretched?: boolean;
-	onToggleStretch?: () => void;
 	onSeparate?: () => void;
 	onArrange: (move: ArrangeMove) => void;
 	onAlign?: (alignment: Alignment) => void;
@@ -132,6 +106,37 @@ const ALIGN_COLUMNS: readonly (readonly [AlignItem, AlignItem])[] = [
 	],
 ];
 
+export function AlignRow({
+	onAlign,
+	onDistribute,
+}: {
+	onAlign: (alignment: Alignment) => void;
+	onDistribute: ((axis: DistributeAxis) => void) | undefined;
+}) {
+	return (
+		<View style={styles.alignRow}>
+			{[0, 1].flatMap((row) =>
+				ALIGN_COLUMNS.map((column) => {
+					const item = column[row];
+					return (
+						<HeaderButton
+							key={item.label}
+							icon={item.icon}
+							label={
+								"axis" in item
+									? item.label
+									: `Align ${item.label.toLowerCase()}`
+							}
+							iconOnly
+							{...alignPress(item, onAlign, onDistribute)}
+						/>
+					);
+				}),
+			)}
+		</View>
+	);
+}
+
 function alignPress(
 	item: AlignItem,
 	onAlign: (alignment: Alignment) => void,
@@ -162,7 +167,12 @@ export function SelectionBar({
 	onDuplicate,
 	onCopy,
 	onDelete,
-}: SelectionActions & { onCopy: () => void }) {
+}: SelectionActions &
+	SharedStyle & {
+		stretched: boolean;
+		onToggleStretch?: () => void;
+		onCopy: () => void;
+	}) {
 	const [view, setView] = useState<"actions" | "arrange" | "align" | "style">(
 		"actions",
 	);
@@ -343,23 +353,16 @@ export function SelectionBar({
 
 // Arrange's popover stays open so a layer can step several places.
 export function SelectionBarItems({
-	color,
-	effect,
-	width,
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
-	stretched,
-	onToggleStretch,
 	onSeparate,
 	onArrange,
-	onAlign,
-	onDistribute,
 	onGroup,
 	onUngroup,
 	onDuplicate,
 	onDelete,
-}: SelectionActions) {
+}: Omit<SelectionActions, "onAlign" | "onDistribute">) {
 	return (
 		<BarGroup>
 			{onEdit && (
@@ -370,15 +373,6 @@ export function SelectionBarItems({
 					onPress={onEdit}
 				/>
 			)}
-			{onToggleStretch && (
-				<HeaderButton
-					icon="arrow-expand-horizontal"
-					label="Free resize"
-					checked={stretched === true}
-					iconOnly
-					onPress={onToggleStretch}
-				/>
-			)}
 			{onSeparate && (
 				<HeaderButton
 					icon="call-split"
@@ -386,50 +380,6 @@ export function SelectionBarItems({
 					iconOnly
 					onPress={onSeparate}
 				/>
-			)}
-			{(color || effect || width) && (
-				<BarChip label="Style" icon="palette-outline">
-					{(close) => (
-						<View style={styles.stylePopover}>
-							{color && (
-								<ToolOption label="Color">
-									<ColorOptions
-										value={color.value}
-										customColor={color.customColor}
-										onPick={(picked) => picked && color.onPick(picked)}
-										onSwatch={close}
-										onPickCustom={color.onPickCustom}
-										onEyedropper={() => {
-											close();
-											color.onEyedropper();
-										}}
-									/>
-								</ToolOption>
-							)}
-							{effect && (
-								<ToolOption label="Effect">
-									<EffectChoices
-										look={effect.value}
-										onChange={effect.onPick}
-										close={close}
-									/>
-								</ToolOption>
-							)}
-							{width && (
-								<ToolOption label="Width">
-									<SizeChoices
-										index={width.value ?? -1}
-										color={color?.value ?? colors.textPrimary}
-										onPick={(index) => {
-											width.onPick(index);
-											close();
-										}}
-									/>
-								</ToolOption>
-							)}
-						</View>
-					)}
-				</BarChip>
 			)}
 			{canMoveForward || canMoveBackward ? (
 				<BarChip label="Arrange" icon="arrange-bring-forward">
@@ -454,25 +404,6 @@ export function SelectionBarItems({
 					iconOnly
 					onPress={() => {}}
 				/>
-			)}
-			{onAlign && (
-				<BarChip label="Align" icon="align-horizontal-left">
-					<View style={styles.alignGrid}>
-						{ALIGN_COLUMNS.map((column) => (
-							<View key={column[0].label} style={styles.column}>
-								{column.map((item) => (
-									<HeaderButton
-										key={item.label}
-										icon={item.icon}
-										label={item.label}
-										iconOnly
-										{...alignPress(item, onAlign, onDistribute)}
-									/>
-								))}
-							</View>
-						))}
-					</View>
-				</BarChip>
 			)}
 			{onGroup && (
 				<HeaderButton
@@ -608,18 +539,15 @@ const styles = StyleSheet.create({
 	column: {
 		gap: 2,
 	},
-	alignGrid: {
+	alignRow: {
 		flexDirection: "row",
-		gap: 2,
-		padding: space.xs,
+		justifyContent: "space-between",
+		marginHorizontal: -4,
 	},
 	moves: {
 		flexDirection: "row",
 		gap: 2,
 		padding: space.xs,
-	},
-	stylePopover: {
-		gap: space.sm,
 	},
 	styleRows: {
 		gap: 2,

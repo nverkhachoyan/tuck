@@ -4,6 +4,7 @@ import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
 import { CanvasStage } from "@/ui/controls/CanvasStage";
+import { finishTypingNumber } from "@/ui/controls/NumberField";
 import { Announcement } from "@/ui/overlays/Announcement";
 import { EditorCanvas, type EditorCanvasHandle } from "./canvas/EditorCanvas";
 import type { SceneDraft } from "./canvas/EditorScene";
@@ -111,7 +112,6 @@ export function Editor({
 		transformSelectedLayers,
 		resizeBox,
 		nudgeSelectedLayers,
-		setLayerResizable,
 		selectLayer,
 		selectLayers,
 		selectAll,
@@ -179,6 +179,7 @@ export function Editor({
 
 	const {
 		controllers,
+		adjusting,
 		startTool,
 		layerStarters,
 		busy: busyTools,
@@ -197,6 +198,7 @@ export function Editor({
 		announcements,
 	} = useEditorTools({
 		tools: toolbox.tools,
+		wide: wideWindow,
 		document,
 		mode,
 		dispatchMode,
@@ -215,7 +217,14 @@ export function Editor({
 
 	const openTool = tool ? controllers[tool] : undefined;
 	const selectedStyler = (selectedLayer && stylerOf(selectedLayer)) ?? null;
-	const selectedEditor = (selectedLayer && editorOf(selectedLayer)) ?? null;
+	const selectedEditor =
+		selectedLayer && !selectedLayer.locked
+			? (editorOf(selectedLayer) ?? null)
+			: null;
+	const deleteSelected = () => {
+		const ids = selectedLayers.flatMap(({ id, locked }) => (locked ? [] : id));
+		if (ids.length > 0) editNotice.deleteLayers(ids);
+	};
 	const ToolInput = openTool?.definition.views.Input;
 	const typing = tool !== null && specs[tool]?.takesKeys === "typing";
 	const layout = useEditorLayout({
@@ -263,36 +272,29 @@ export function Editor({
 	const drawnSelected =
 		canvasInput.input.type === "tool" &&
 		restyles(canvasInput.input.tool, selectedLayer);
-	const {
-		panel,
-		inBar,
-		modeActions,
-		toolEntries,
-		busy,
-		toolStarters,
-		layerActions,
-	} = useEditorChrome({
-		specs,
-		tool,
-		resting,
-		controllers,
-		selectedLayer,
-		selectedCount: selectedLayers.length,
-		stylingTool: selectedStyler,
-		wide,
-		done,
-		cancel,
-		onReset: resetEdit,
-		toolbox,
-		busyTools,
-		addBusy,
-		putDownTool,
-		startTool,
-		layerStarters,
-		deleteDrawn: drawnSelected
-			? () => editNotice.deleteLayer(selectedLayer.id)
-			: undefined,
-	});
+	const { panel, inBar, modeActions, toolEntries, busy, layerActions } =
+		useEditorChrome({
+			specs,
+			tool,
+			resting,
+			controllers,
+			selectedLayer,
+			selectedCount: selectedLayers.length,
+			stylingTool: selectedStyler,
+			wide,
+			done,
+			cancel,
+			onReset: resetEdit,
+			toolbox,
+			busyTools,
+			addBusy,
+			putDownTool,
+			startTool,
+			layerStarters,
+			deleteDrawn: drawnSelected
+				? () => editNotice.deleteLayer(selectedLayer.id)
+				: undefined,
+		});
 
 	useEditorShortcuts({
 		specs,
@@ -323,11 +325,7 @@ export function Editor({
 		editSelected: () => {
 			if (selectedLayer) editLayer(selectedLayer);
 		},
-		deleteSelected: () => {
-			if (selectedLayerIds.length > 0) {
-				editNotice.deleteLayers(selectedLayerIds);
-			}
-		},
+		deleteSelected,
 		deselect: () => selectLayer(null),
 		duplicate: duplicateSelectedLayers,
 		copy: clipboard.copy,
@@ -410,6 +408,7 @@ export function Editor({
 
 	// In the header on a wide window, or else floating by the selection.
 	const selectionActions = selectedLayers.length > 0 &&
+		!draftOpen &&
 		canvasInput.input.type === "select" && (
 			<LayerSelectionBar
 				layers={selectedLayers}
@@ -418,18 +417,21 @@ export function Editor({
 				canMoveForward={selectedPlace.canMoveForward}
 				canMoveBackward={selectedPlace.canMoveBackward}
 				onEdit={editable ? () => editLayer(editable) : undefined}
-				onSetResizable={setLayerResizable}
 				onArrange={selectedPlace.arrange}
 				onDuplicate={duplicateSelectedLayers}
 				onCopy={clipboard.copy}
-				onDelete={() => editNotice.deleteLayers(selectedLayerIds)}
+				onDelete={deleteSelected}
 			/>
 		);
 
 	return (
 		<TrayHeight.Provider value={layout.setTrayHeight}>
 			<EditorContext.Provider value={editorContext}>
-				<View ref={rootRef} style={styles.container}>
+				<View
+					ref={rootRef}
+					style={styles.container}
+					onTouchStart={finishTypingNumber}
+				>
 					<EditorHeader
 						wide={wide}
 						title={host.title}
@@ -467,7 +469,8 @@ export function Editor({
 							onUndo={undo}
 							onRedo={redo}
 							onShortcuts={
-								offersShortcutsHelp
+								// A wide window's menu has it.
+								!wide && offersShortcutsHelp
 									? () => dispatchMode({ type: "openShortcuts" })
 									: undefined
 							}
@@ -494,7 +497,7 @@ export function Editor({
 								chosen={tool}
 								busy={busy}
 								hasImage={hasImage}
-								startTool={toolStarters}
+								startTool={startTool}
 								tool={tool}
 								putDownTool={putDownTool}
 								sheetAnchors={toolbox.sheetAnchors}
@@ -508,6 +511,7 @@ export function Editor({
 								live={live}
 								selectedLayers={selectedLayers}
 								draft={draft}
+								adjusting={adjusting}
 								keepFocus={typing}
 								spacePans={!draftOpen}
 								previewUri={host.previewUri}
@@ -539,7 +543,7 @@ export function Editor({
 								leftInset={layout.canvasInset.left}
 								rightInset={layout.canvasInset.right}
 								selectionBar={wide ? undefined : selectionActions}
-								zoomPill={wide}
+								onToggleRulers={wide ? toggleRulers : undefined}
 								rulers={rulers}
 							/>
 							{openTool?.definition.views.Stage && (
@@ -589,7 +593,7 @@ export function Editor({
 												tools={toolEntries}
 												busy={busy}
 												hasImage={hasImage}
-												startTool={toolStarters}
+												startTool={startTool}
 											/>
 										}
 									/>
@@ -602,11 +606,15 @@ export function Editor({
 									openTool?.definition.views.Panel ? (
 										<ToolPanel tool={openTool} />
 									) : (
-										<PropertiesPanel layers={selectedLayers} live={live} />
+										<PropertiesPanel
+											layers={selectedLayers}
+											live={live}
+											controllers={controllers}
+										/>
 									)
 								}
 								layerList={layerList}
-								documentSize={documentSize}
+								topInert={draftOpen && !openTool?.definition.views.Panel}
 								layersInert={draftOpen}
 							/>
 						)}

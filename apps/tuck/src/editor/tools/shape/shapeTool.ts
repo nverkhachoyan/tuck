@@ -1,7 +1,7 @@
 import { type ShapeKind, shapeKinds } from "../../layers/shape/shape";
 import { SHAPE_ICONS, SHAPE_NAMES } from "../../shell/shapeIcons";
 import { defineTool } from "../defineTool";
-import { ShapeBar, ShapePanel, ShapeTray } from "./ShapePanel";
+import { ShapeBar, ShapePanel, ShapeProperties, ShapeTray } from "./ShapePanel";
 import { shapeSpec } from "./shapeSpec";
 import { type ShapeController, useShapeTool } from "./useShapeTool";
 
@@ -10,6 +10,11 @@ export const shapeTool = defineTool<ShapeController>({
 	useController: useShapeTool,
 	views: { Dock: ShapePanel, Bar: ShapeBar, Tray: ShapeTray },
 	stylesLayer: (layer) => layer.type === "shape",
+	properties: {
+		title: "Style",
+		owns: (layer) => layer.type === "shape",
+		View: ShapeProperties,
+	},
 	canvasInput: (shape) => shape.canvasInput,
 	finishStroke: (shape, stroke) => shape.finishStroke(stroke),
 	deselectOnDone: true,

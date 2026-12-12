@@ -1,6 +1,7 @@
 import { defineTool } from "../defineTool";
 import { PenBar } from "./PenBar";
 import { metaOf, PenPanel, PenTray, TIPS } from "./PenPanel";
+import { PenProperties } from "./PenProperties";
 import type { PenTipChoice } from "./penSettings";
 import { penSpec } from "./penSpec";
 import { type PenController, usePenTool } from "./usePenTool";
@@ -9,6 +10,11 @@ export const penTool = defineTool<PenController>({
 	spec: penSpec,
 	useController: usePenTool,
 	views: { Dock: PenPanel, Bar: PenBar, Tray: PenTray },
+	properties: {
+		title: "Style",
+		owns: (layer) => layer.type === "drawing",
+		View: PenProperties,
+	},
 	canvasInput: (pen) => pen.canvasInput,
 	finishStroke: (pen, stroke) => pen.finishStroke(stroke),
 	deselectOnDone: true,

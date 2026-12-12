@@ -11,13 +11,6 @@ const BACKGROUNDS = [
 	{ color: "#000000", label: "Black background" },
 ];
 
-export function backgroundLabel(value: string | null): string {
-	return (
-		BACKGROUNDS.find(({ color }) => color === value)?.label ??
-		"Transparent background"
-	);
-}
-
 export function BackgroundPicker({
 	value,
 	onPick,

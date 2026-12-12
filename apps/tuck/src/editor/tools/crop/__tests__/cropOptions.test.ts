@@ -5,8 +5,11 @@ import {
 	createBlankDocument,
 	createDocumentFromImage,
 } from "../../../document/document.ts";
-import { framingAnchor } from "../../../document/framing.ts";
 import { createDrawingLayer } from "../../../layers/drawing/drawing.ts";
+import {
+	createImageLayer,
+	createStickerLayer,
+} from "../../../layers/image/image.ts";
 import type { Layer } from "../../../layers/layer.ts";
 import { createRedactionBox } from "../../../layers/redaction/redaction.ts";
 import { createTextLayer } from "../../../layers/text/text.ts";
@@ -73,7 +76,7 @@ describe("turnLayersLabel", () => {
 			true,
 		);
 		document.layers.push(...layers);
-		return { layers: document.layers, anchor: framingAnchor(document).layer };
+		return document.layers;
 	};
 	const text = () => createTextLayer(photo, "HI");
 	const drawing = () =>
@@ -91,28 +94,34 @@ describe("turnLayersLabel", () => {
 
 	test("is null with no other layers, hidden ones, or only redactions", () => {
 		const none = withLayers();
-		assert.equal(turnLayersLabel(none.layers, none.anchor), null);
+		assert.equal(turnLayersLabel(none), null);
 		const hidden = withLayers({ ...text(), hidden: true });
-		assert.equal(turnLayersLabel(hidden.layers, hidden.anchor), null);
+		assert.equal(turnLayersLabel(hidden), null);
 		const redacted = withLayers(redaction());
-		assert.equal(turnLayersLabel(redacted.layers, redacted.anchor), null);
+		assert.equal(turnLayersLabel(redacted), null);
 	});
 
 	test("says text with only text, layers with any other kind", () => {
 		const onlyText = withLayers(text(), redaction());
-		assert.equal(
-			turnLayersLabel(onlyText.layers, onlyText.anchor),
-			"Turn text",
-		);
+		assert.equal(turnLayersLabel(onlyText), "Turn text");
 		const mixed = withLayers(text(), drawing());
-		assert.equal(turnLayersLabel(mixed.layers, mixed.anchor), "Turn layers");
+		assert.equal(turnLayersLabel(mixed), "Turn layers");
+	});
+
+	test("leaves photos out, which always turn, but not stickers", () => {
+		const photos = withLayers(
+			createImageLayer(photo, "file:///b.jpg", 40, 30, true),
+		);
+		assert.equal(turnLayersLabel(photos), null);
+		const stickers = withLayers(
+			createStickerLayer(photo, "file:///s.png", 40, 30, false),
+		);
+		assert.equal(turnLayersLabel(stickers), "Turn layers");
 	});
 
 	test("counts every layer on a blank canvas", () => {
 		const document = createBlankDocument(1000, 1000, "#FFFFFF");
 		document.layers.push(text());
-		const { layer } = framingAnchor(document);
-		assert.equal(layer, null);
-		assert.equal(turnLayersLabel(document.layers, layer), "Turn text");
+		assert.equal(turnLayersLabel(document.layers), "Turn text");
 	});
 });

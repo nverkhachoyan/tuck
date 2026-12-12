@@ -155,7 +155,7 @@ export function redactLookItems<T extends RedactLook>({
 	];
 }
 
-// A popover's effects, with the strengths of blur or pixelate under them. A null
+// The effects, in a popover or Properties, with the strengths of blur or pixelate under them. A null
 // `look` is a mix of effects, with none chosen.
 export function EffectChoices({
 	look,
@@ -164,7 +164,7 @@ export function EffectChoices({
 }: {
 	look: RedactLook | null;
 	onChange: (change: Partial<RedactLook>) => void;
-	close: () => void;
+	close?: () => void;
 }) {
 	return (
 		<View style={styles.effectChoices}>
@@ -176,7 +176,7 @@ export function EffectChoices({
 					const next = EFFECTS[index]?.effect;
 					if (next && next !== look?.effect) onChange({ effect: next });
 					// Blur and pixelate show their strengths here next.
-					if (next === "solid") close();
+					if (next === "solid") close?.();
 				}}
 			/>
 			{look && look.effect !== "solid" && (
@@ -186,7 +186,7 @@ export function EffectChoices({
 					strength={look.strength}
 					onPick={(strength) => {
 						onChange({ strength });
-						close();
+						close?.();
 					}}
 				/>
 			)}

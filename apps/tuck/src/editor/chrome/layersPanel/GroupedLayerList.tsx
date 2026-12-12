@@ -77,6 +77,7 @@ export function GroupedLayerList({
 								})
 							}
 							onPress={rowActions.onPress}
+							selectsLocked={rowActions.selectsLocked}
 							onSetHidden={onSetGroupHidden}
 							onSetLocked={onSetGroupLocked}
 							onDelete={onDeleteGroup}

@@ -55,13 +55,9 @@ export function useShapeTool({
 		[shapeSettings, restyledShape, documentSize],
 	);
 
-	const change = (next: typeof settings) => {
+	const restyle = (next: typeof settings) => {
 		setShapeSettings(next);
 		if (!restyledShape) return;
-		if (open && next.shape !== settings.shape) {
-			selectLayer(null);
-			return;
-		}
 		const edit = shapePatch(
 			settings,
 			next,
@@ -69,6 +65,14 @@ export function useShapeTool({
 			restyledShape.transform.scaleX,
 		);
 		setShapeStyle(restyledShape.id, edit);
+	};
+	const change = (next: typeof settings) => {
+		if (open && restyledShape && next.shape !== settings.shape) {
+			setShapeSettings(next);
+			selectLayer(null);
+			return;
+		}
+		restyle(next);
 	};
 
 	const stepSize = (step: 1 | -1) => {
@@ -97,6 +101,7 @@ export function useShapeTool({
 	return {
 		settings,
 		change,
+		restyle,
 		stepSize,
 		canvasInput,
 		finishStroke,

@@ -10,9 +10,12 @@ import {
 	type Stroke,
 } from "../../layers/drawing/drawing.ts";
 import { neutralAdjustments } from "../../layers/image/adjustments.ts";
-import type { ImageLayer } from "../../layers/image/image.ts";
+import { createImageLayer, type ImageLayer } from "../../layers/image/image.ts";
 import type { Layer } from "../../layers/layer.ts";
-import type { RedactionLayer } from "../../layers/redaction/redaction.ts";
+import {
+	createRedactionBox,
+	type RedactionLayer,
+} from "../../layers/redaction/redaction.ts";
 import { SHAPE_SIZES, type ShapeLayer } from "../../layers/shape/shape.ts";
 import type { MaskStroke } from "../../layers/strokes.ts";
 import {
@@ -103,6 +106,25 @@ describe("editorSlice", () => {
 		assert.equal(selectSelectedLayerId(store.getState()), second.id);
 		actions.nudgeLayer(first.id, 10, 0);
 		assert.equal(store.getState().document?.layers[0].transform.x, 550);
+	});
+
+	test("flipping a photo that leaves a redaction's copy on top keeps it selected", () => {
+		const store = createTestStore();
+		const actions = store.getState().actions;
+		const image = createImageLayer(photo(), "b", 1000, 1000, true);
+		const box = createRedactionBox(
+			{ x: 1400, y: 1400, width: 400, height: 100 },
+			{ type: "solid", color: "#000000" },
+		);
+		actions.openDocument(
+			{ ...photo(), layers: [...photo().layers, image, box] },
+			"project-1",
+		);
+		actions.selectLayer(image.id);
+		actions.flipImage(image.id, () => ({ halfWidth: 500, halfHeight: 500 }));
+		assert.equal(store.getState().document?.layers.length, 4);
+		assert.equal(selectSelectedLayerId(store.getState()), image.id);
+		assert.equal(store.getState().past.length, 1);
 	});
 
 	test("selecting a layer updates the selected text layer", () => {
@@ -1394,6 +1416,22 @@ describe("editorSlice", () => {
 				[a.id, b.id, c.id],
 			);
 			assert.deepEqual(store.getState().selectedLayerIds, [a.id, c.id]);
+		});
+
+		test("unlockSelectedLayers unlocks every selected layer in one step and keeps the selection", () => {
+			const { store, text } = storeWithText();
+			const actions = store.getState().actions;
+			actions.setLayerLocked(text.id, true);
+			actions.selectLayers(["photo", text.id]);
+			const steps = store.getState().past.length;
+			actions.unlockSelectedLayers();
+			const { document, past, selectedLayerIds } = store.getState();
+			assert.deepEqual(
+				document?.layers.map((layer) => layer.locked),
+				[false, false],
+			);
+			assert.deepEqual(selectedLayerIds, ["photo", text.id]);
+			assert.equal(past.length, steps + 1);
 		});
 
 		test("duplicateSelectedLayers copies all selected on top in one step and selects copies", () => {

@@ -1,7 +1,7 @@
 import { layerBounds } from "../canvas/selection/layerBounds";
 import type { EditorDocument } from "../document/document";
 import { drawingPieces } from "../layers/drawing/drawingEdits";
-import { type Layer, sharedStyle } from "../layers/layer";
+import { canStretch, type Layer } from "../layers/layer";
 import {
 	type Alignment,
 	type ArrangeMove,
@@ -9,15 +9,10 @@ import {
 	type DistributeAxis,
 	groupOfLayers,
 } from "../layers/layerEdits";
-import {
-	type RedactLook,
-	redactionEffect,
-	withEffect,
-} from "../shell/redactLook";
-import { useRedactLook } from "../shell/useRedactLook";
+import { BarButton, BarGroup } from "../shell/ContextBar";
 import { useStore } from "../store";
-import { useColorTarget } from "../tools/editorContext";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";
+import { useSharedStyle } from "./useSharedStyle";
 
 // Locked layers keep their places, so the others move around them.
 export function useArrangeSelected(
@@ -33,8 +28,26 @@ export function useArrangeSelected(
 	};
 }
 
+export function useAlignSelected(layers: readonly Layer[]) {
+	const { alignSelectedLayers, distributeSelectedLayers } = useStore(
+		(state) => state.actions,
+	);
+	const movable = layers.filter((layer) => !layer.locked).length;
+	return {
+		onAlign:
+			movable >= 2
+				? (alignment: Alignment) => alignSelectedLayers(alignment, layerBounds)
+				: undefined,
+		onDistribute:
+			movable >= 3
+				? (axis: DistributeAxis) => distributeSelectedLayers(axis, layerBounds)
+				: undefined,
+	};
+}
+
 // `inBar` gives the wide header's group instead of the bar that floats by the
-// selection. A tool's options already restyle a `toolStyled` layer: no Style.
+// selection, without Style, Align, and Free resize, which are in Properties
+// there. On a phone, a tool's dock already restyles a `toolStyled` layer.
 export function LayerSelectionBar({
 	layers,
 	inBar = false,
@@ -42,7 +55,6 @@ export function LayerSelectionBar({
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
-	onSetResizable,
 	onArrange,
 	onDuplicate,
 	onCopy,
@@ -54,7 +66,6 @@ export function LayerSelectionBar({
 	canMoveForward: boolean;
 	canMoveBackward: boolean;
 	onEdit?: () => void;
-	onSetResizable: (id: string, resizable: boolean) => void;
 	onArrange: (move: ArrangeMove) => void;
 	onDuplicate: () => void;
 	onCopy: () => void;
@@ -62,21 +73,13 @@ export function LayerSelectionBar({
 }) {
 	const {
 		separateSelectedDrawing,
-		alignSelectedLayers,
-		distributeSelectedLayers,
 		groupSelectedLayers,
 		ungroupSelection,
-		restyleSelectedLayers,
+		setLayerResizable,
+		unlockSelectedLayers,
 	} = useStore((state) => state.actions);
-	const width = useStore((state) => state.document?.width ?? 1);
-	const height = useStore((state) => state.document?.height ?? 1);
-	const size = { width, height };
-	const style = sharedStyle(layers, size);
-	const { look } = useRedactLook();
-	const shownLook = style.effect ? withEffect(look, style.effect, size) : null;
-	const colorTarget = useColorTarget((color) =>
-		restyleSelectedLayers({ color }),
-	);
+	const style = useSharedStyle(layers);
+	const align = useAlignSelected(layers);
 	const grouped = useStore(
 		(state) =>
 			state.document !== null &&
@@ -87,68 +90,46 @@ export function LayerSelectionBar({
 	);
 	const movable = layers.filter((layer) => !layer.locked).length;
 	const single = layers.length === 1 ? layers[0] : undefined;
-	const resizable =
-		single !== undefined &&
-		(single.type === "text" || (single.type === "image" && !single.sticker));
 	const inPieces =
 		single?.type === "drawing" &&
 		!single.locked &&
 		drawingPieces(single).length > 1;
 	const actions = {
-		color:
-			toolStyled || style.color === undefined
-				? undefined
-				: {
-						...colorTarget,
-						value: style.color,
-						onPick: (color: string) => restyleSelectedLayers({ color }),
-					},
-		effect:
-			toolStyled || style.effect === undefined
-				? undefined
-				: {
-						value: shownLook,
-						onPick: (change: Partial<RedactLook>) =>
-							restyleSelectedLayers({
-								effect: redactionEffect(
-									{ ...(shownLook ?? look), ...change },
-									size,
-								),
-							}),
-					},
-		width:
-			toolStyled || style.width === undefined
-				? undefined
-				: {
-						value: style.width,
-						onPick: (width: number) => restyleSelectedLayers({ width }),
-					},
 		canMoveForward,
 		canMoveBackward,
 		onEdit: single ? onEdit : undefined,
-		stretched: single?.resizable === true,
-		onToggleStretch:
-			single && resizable
-				? () => onSetResizable(single.id, !single.resizable)
-				: undefined,
 		onSeparate: inPieces ? separateSelectedDrawing : undefined,
 		onArrange,
-		onAlign:
-			movable >= 2
-				? (alignment: Alignment) => alignSelectedLayers(alignment, layerBounds)
-				: undefined,
-		onDistribute:
-			movable >= 3
-				? (axis: DistributeAxis) => distributeSelectedLayers(axis, layerBounds)
-				: undefined,
 		onGroup: movable >= 2 && !grouped ? groupSelectedLayers : undefined,
 		onUngroup: grouped ? ungroupSelection : undefined,
 		onDuplicate,
 		onDelete,
 	};
+	if (inBar && movable === 0) {
+		return (
+			<BarGroup>
+				<BarButton
+					icon="lock-outline"
+					label="Unlock"
+					onPress={unlockSelectedLayers}
+				/>
+			</BarGroup>
+		);
+	}
 	return inBar ? (
 		<SelectionBarItems {...actions} />
 	) : (
-		<SelectionBar {...actions} onCopy={onCopy} />
+		<SelectionBar
+			{...actions}
+			{...align}
+			stretched={single?.resizable === true}
+			onToggleStretch={
+				single && canStretch(single)
+					? () => setLayerResizable(single.id, !single.resizable)
+					: undefined
+			}
+			{...(toolStyled ? undefined : style)}
+			onCopy={onCopy}
+		/>
 	);
 }

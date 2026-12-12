@@ -12,12 +12,14 @@ import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Popover } from "@/ui/overlays/Popover";
 import { colors } from "@/ui/theme";
 import { type EditorModeState, openTray } from "../editorMode";
+import type { Layer } from "../layers/layer";
 import { ContextBar } from "../shell/ContextBar";
 import { LayerActionsPanel, LayerBar } from "../shell/LayerActionsPanel";
 import type { ModeActionProps } from "../shell/modeActions";
 import type { OpenTool, ToolControllers } from "../tools/defineTool";
 import { PanelSection } from "./Dock";
 import type { DockPanel } from "./editorChrome";
+import { InertArea } from "./InertArea";
 
 export type PanelContext = {
 	controllers: ToolControllers;
@@ -32,7 +34,11 @@ const LAYER_PANEL: {
 } = {
 	dock: ({ layerActions }) =>
 		layerActions && <LayerActionsPanel {...layerActions} />,
-	bar: ({ layerActions }) => layerActions && <LayerBar {...layerActions} />,
+	bar: ({ layerActions }) =>
+		layerActions &&
+		layerActions.tools.length + layerActions.actions.length > 0 && (
+			<LayerBar {...layerActions} />
+		),
 };
 
 function toolView(
@@ -176,6 +182,28 @@ export function ToolPanel({ tool }: { tool: OpenTool }) {
 		<PanelSection title={definition.spec.label}>
 			<Panel controller={controller} />
 		</PanelSection>
+	);
+}
+
+export function propertySections(controllers: ToolControllers, layer: Layer) {
+	return Object.entries(controllers).flatMap(
+		([id, { definition, controller }]) => {
+			const { properties } = definition;
+			if (!properties?.owns(layer)) return [];
+			const { title, View: Section, reset } = properties;
+			return [
+				<PanelSection
+					key={`${id} ${layer.id}`}
+					title={title}
+					onReset={reset?.(controller)}
+				>
+					{/* Photos are adjusted and cut while locked, as the base one starts. */}
+					<InertArea inert={layer.locked && layer.type !== "image"}>
+						<Section controller={controller} />
+					</InertArea>
+				</PanelSection>,
+			];
+		},
 	);
 }
 

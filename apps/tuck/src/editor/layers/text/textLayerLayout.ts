@@ -9,10 +9,11 @@ import {
 	type SkPaint,
 	type SkParagraph,
 	type SkPath,
+	type SkPicture,
 	TextAlign as SkTextAlign,
 	StrokeJoin,
 } from "react-native-skia";
-import type { Box, Point, Rect } from "../../document/geometry";
+import type { Box, Point, Rect, Size } from "../../document/geometry";
 import { getFontProvider, TEXT_FONTS } from "../../render/fonts";
 import { freeWhenCollected } from "../../render/freeWhenCollected";
 import { buildPath } from "../../render/strokePaths";
@@ -21,9 +22,9 @@ import type { TextAlign, TextFont, TextLayer } from "./text";
 export type TextLayerLayout = {
 	// Drawn first, behind the text: a box around each line; null when disabled.
 	background: SkPath | null;
-	// Drawn next, so the outline sits behind the fill; null when disabled.
-	outline: SkParagraph | null;
-	fill: SkParagraph;
+	// The outline, if any, behind the fill. Never the paragraphs themselves: Skia's
+	// `Paragraph` lays one out again as it draws, and render threads share it.
+	text: SkPicture;
 	// The laid-out text block in the layer's local space, centered on the origin.
 	width: number;
 	height: number;
@@ -69,9 +70,39 @@ export function layoutTextLayer(layer: TextLayer): TextLayerLayout {
 			? null
 			: lineBoxes(layer, fill, width, height);
 
-	const layout = { background, outline, fill, width, height };
+	const text = recordText(outline ? [outline, fill] : [fill], layer, {
+		width,
+		height,
+	});
+	outline?.dispose();
+	fill.dispose();
+	const layout = { background, text, width, height };
 	layouts.set(layer, layout);
 	return layout;
+}
+
+function recordText(
+	paragraphs: SkParagraph[],
+	layer: TextLayer,
+	{ width, height }: Size,
+): SkPicture {
+	const recorder = Skia.PictureRecorder();
+	// Glyphs and their outline can reach past the lines' box.
+	const reach = layer.fontSize * 2;
+	const canvas = recorder.beginRecording(
+		Skia.XYWHRect(
+			-width / 2 - reach,
+			-height / 2 - reach,
+			width + reach * 2,
+			height + reach * 2,
+		),
+	);
+	for (const paragraph of paragraphs) {
+		paragraph.paint(canvas, -width / 2, -height / 2);
+	}
+	const picture = recorder.finishRecordingAsPicture();
+	recorder.dispose();
+	return picture;
 }
 
 /** A text layer's laid-out text, and box if any, plus padding; see `layerBounds`. */

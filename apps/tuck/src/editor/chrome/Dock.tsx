@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import {
 	Platform,
+	ScrollView,
 	StyleSheet,
 	Text,
 	View,
@@ -25,6 +26,8 @@ const KEYBOARD_GAP = 8;
 export const INSPECTOR_WIDTH = 288;
 // In line with the layers' rows.
 const INSPECTOR_PADDING = 20;
+// Two rows and the heading, however tall Properties is.
+const LAYERS_MIN_HEIGHT = 200;
 export const PANEL_GAP = compactControls ? space.xs : space.sm;
 const PANEL_IN = FadeIn.duration(220).easing(Easing.bezier(0.2, 0, 0, 1));
 const PANEL_OUT = FadeOut.duration(120);
@@ -98,24 +101,21 @@ export function Dock({
 }
 
 /**
- * The wide editor's right panel, docked to the window's edge: `top` over
- * what fills the middle, and `footer` at the foot.
+ * The wide editor's right panel, docked to the window's edge: `top`, which
+ * scrolls when it's tall, over what fills the rest.
  */
 export function Inspector({
 	top,
-	footer,
 	children,
 }: {
 	top?: ReactNode;
-	footer?: ReactNode;
 	children: ReactNode;
 }) {
 	const { bottom } = useSafeAreaInsets();
 	return (
 		<View style={[styles.inspector, { paddingBottom: bottom }]}>
-			{top}
+			<ScrollView style={styles.inspectorTop}>{top}</ScrollView>
 			<View style={styles.inspectorMiddle}>{children}</View>
-			{footer && <View style={styles.inspectorFooter}>{footer}</View>}
 		</View>
 	);
 }
@@ -123,16 +123,21 @@ export function Inspector({
 /** A titled part of the wide editor's right panel, with a seam under it. */
 export function PanelSection({
 	title,
+	onReset,
 	children,
 }: {
 	title: string;
+	onReset?: () => void;
 	children: ReactNode;
 }) {
 	return (
 		<View style={styles.section}>
-			<Text style={styles.sectionTitle} accessibilityRole="header">
-				{title}
-			</Text>
+			<View style={styles.sectionHead}>
+				<Text style={styles.sectionTitle} accessibilityRole="header">
+					{title}
+				</Text>
+				{onReset && <TextButton label="Reset" onPress={onReset} />}
+			</View>
 			{children}
 		</View>
 	);
@@ -204,19 +209,26 @@ const styles = StyleSheet.create({
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: colors.border,
 	},
+	sectionHead: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		paddingHorizontal: INSPECTOR_PADDING,
+	},
 	sectionTitle: {
 		...typography.bodyStrong,
 		color: colors.textPrimary,
-		paddingHorizontal: INSPECTOR_PADDING,
+	},
+	inspectorTop: {
+		flexGrow: 0,
+		flexShrink: 1,
 	},
 	inspectorMiddle: {
-		flex: 1,
-		minHeight: 0,
-	},
-	inspectorFooter: {
-		minHeight: compactControls ? 32 : 40,
-		justifyContent: "center",
-		paddingHorizontal: INSPECTOR_PADDING,
+		flexGrow: 1,
+		flexShrink: 0,
+		flexBasis: LAYERS_MIN_HEIGHT,
+		// Over the last section's own seam, so one shows however far it's scrolled.
+		marginTop: -StyleSheet.hairlineWidth,
 		borderTopWidth: StyleSheet.hairlineWidth,
 		borderTopColor: colors.border,
 	},

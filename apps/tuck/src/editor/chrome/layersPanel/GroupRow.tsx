@@ -16,6 +16,7 @@ export function GroupRow({
 	compact,
 	onToggle,
 	onPress,
+	selectsLocked,
 	onRename,
 	...actions
 }: {
@@ -29,9 +30,10 @@ export function GroupRow({
 } & LayerRowActions) {
 	const [renaming, setRenaming] = useState(false);
 	const inputRef = useRef<TextInputInstance>(null);
-	const selectableIds = layers
-		.filter((layer) => !layer.hidden && !layer.locked)
-		.map((layer) => layer.id);
+	const shown = layers.filter((layer) => !layer.hidden);
+	const unlocked = shown.filter((layer) => !layer.locked);
+	const selectable = unlocked.length === 0 && selectsLocked ? shown : unlocked;
+	const selectableIds = selectable.map((layer) => layer.id);
 	const disabled = selectableIds.length === 0;
 	const selected =
 		!disabled && selectableIds.every((id) => selectedIds.has(id));

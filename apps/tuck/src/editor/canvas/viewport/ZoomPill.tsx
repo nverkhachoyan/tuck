@@ -13,15 +13,19 @@ const BUTTON_HEIGHT = 30;
 /** How far the pill rises from the canvas's bottom, with its margin, so notices sit above it. */
 export const ZOOM_PILL_CLEARANCE = BUTTON_HEIGHT + space.xxs * 2 + space.sm;
 
-/** The wide canvas's zoom: out, the percentage (to 100%), in, and Fit. */
+/** The wide canvas's view: zoom out, the percentage (to 100%), in, Fit, and rulers. */
 export function ZoomPill({
 	scale,
 	zoomed,
 	onZoom,
+	rulers,
+	onToggleRulers,
 }: {
 	scale: number;
 	zoomed: boolean;
 	onZoom: (to: ZoomTarget) => void;
+	rulers: boolean;
+	onToggleRulers: () => void;
 }) {
 	const percent = `${Math.round(scale * 100)}%`;
 	return (
@@ -58,6 +62,15 @@ export function ZoomPill({
 						Fit
 					</Text>
 				</PillButton>
+				<View style={styles.divider} />
+				<PillButton
+					tip="Rulers"
+					shortcut="shift+R"
+					checked={rulers}
+					onPress={onToggleRulers}
+				>
+					<PillIcon name="ruler-square" />
+				</PillButton>
 			</View>
 		</Surface>
 	);
@@ -68,6 +81,7 @@ function PillButton({
 	shortcut,
 	label = tip,
 	disabled = false,
+	checked,
 	onPress,
 	children,
 }: {
@@ -75,6 +89,7 @@ function PillButton({
 	shortcut: string;
 	label?: string;
 	disabled?: boolean;
+	checked?: boolean;
 	onPress: () => void;
 	children: ReactNode;
 }) {
@@ -86,14 +101,16 @@ function PillButton({
 				hitSlop={4}
 				disabled={disabled}
 				onPress={onPress}
-				accessibilityRole="button"
+				accessibilityRole={checked === undefined ? "button" : "switch"}
 				accessibilityLabel={label}
-				accessibilityState={{ disabled }}
+				accessibilityState={{ disabled, checked }}
+				aria-checked={checked}
 				style={(state) => {
 					const { pressed, hovered } = interaction(state);
 					return [
 						styles.button,
 						webTransition,
+						checked && styles.checked,
 						hovered && !disabled && styles.hovered,
 						pressed && styles.pressed,
 					];
@@ -135,6 +152,9 @@ const styles = StyleSheet.create({
 		height: BUTTON_HEIGHT,
 		paddingHorizontal: space.xs,
 		borderRadius: radii.small,
+	},
+	checked: {
+		backgroundColor: colors.surfacePressed,
 	},
 	hovered: {
 		backgroundColor: colors.hoverOverlay,

@@ -22,12 +22,11 @@ export function useStickersTool({
 		close,
 	});
 
-	// Saved, once kept this session, or Sticker.
 	const layerAction = (layer: Layer): LayerAction | null => {
 		const { save, status } = stickerSave;
 		if (!save || layer.type !== "image") return null;
 		return {
-			label: status === "saved" ? "Saved" : "Sticker",
+			label: status === "saved" ? "Saved" : "Save sticker",
 			icon:
 				status === "saved" ? "sticker-check-outline" : "sticker-plus-outline",
 			busy: status === "saving",

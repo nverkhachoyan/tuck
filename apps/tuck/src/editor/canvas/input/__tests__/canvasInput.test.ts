@@ -11,7 +11,6 @@ import {
 	type CanvasInput,
 	canvasInputFor,
 	inputRules,
-	type LiveAdjustment,
 	outlinedLayerFor,
 } from "../canvasInput.ts";
 import type { CanvasTool } from "../canvasTool.ts";
@@ -20,7 +19,7 @@ describe("canvasInputFor", () => {
 	const toolInput: CanvasInput = {
 		type: "dial",
 		drag: {} as DialDrag,
-		adjusting: null,
+		imageId: null,
 	};
 	const inputs = { eyedropper: false, toolInput: null };
 
@@ -83,12 +82,9 @@ const drawing = createDrawingLayer({
 const dial: CanvasInput = {
 	type: "dial",
 	drag: {} as DialDrag,
-	adjusting: null,
+	imageId: null,
 };
-const adjusting = (layerId: string): CanvasInput => ({
-	...dial,
-	adjusting: { layerId, matrix: {} as LiveAdjustment["matrix"] },
-});
+const adjusting = (imageId: string): CanvasInput => ({ ...dial, imageId });
 const regions: CanvasInput = {
 	type: "regions",
 	imageId: "photo",
@@ -244,6 +240,19 @@ describe("outlinedLayerFor", () => {
 			null,
 		);
 		assert.equal(outlinedLayerFor(dial, none), null);
+	});
+
+	test("selecting outlines a locked layer, which has no handles", () => {
+		const locked = { ...photo, locked: true };
+		const select: CanvasInput = { type: "select" };
+		assert.equal(
+			outlinedLayerFor(select, { ...none, selectedLayer: locked }),
+			locked,
+		);
+		assert.equal(
+			outlinedLayerFor(select, { ...none, selectedLayer: photo }),
+			null,
+		);
 	});
 
 	test("a tool outlines the layer whose style it changes, unless that layer drags", () => {

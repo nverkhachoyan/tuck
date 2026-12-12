@@ -6,7 +6,12 @@ import {
 	type EditorDocument,
 	findLayer,
 } from "../document/document.ts";
-import { reframe, setBackground } from "../document/documentEdits.ts";
+import {
+	flipImage,
+	reframe,
+	resizeCanvas,
+	setBackground,
+} from "../document/documentEdits.ts";
 import type { Box, GroupTransformChange, Rect } from "../document/geometry.ts";
 import { createLayerId } from "../layers/base.ts";
 import type { Stroke } from "../layers/drawing/drawing.ts";
@@ -53,6 +58,7 @@ import {
 	setLayerFlag,
 	setLayerGroupFlag,
 	setLayerResizable,
+	setLayersFlag,
 	setLayersOpacity,
 	transformLayer,
 	transformLayers,
@@ -285,6 +291,13 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		setLayerResizable: edit("editor/setLayerResizable", setLayerResizable),
 		setLayersOpacity: edit("editor/setLayersOpacity", setLayersOpacity),
 		reframe: edit("editor/reframe", reframe),
+		flipImage: (id: string, boxOf: (layer: Layer) => Box) =>
+			setDocument(
+				"editor/flipImage",
+				(document) => flipImage(document, id, boxOf),
+				get().selectedLayerIds,
+			),
+		resizeCanvas: edit("editor/resizeCanvas", resizeCanvas),
 		setBackground: edit("editor/setBackground", setBackground),
 		moveLayer: edit("editor/moveLayer", moveLayer),
 		deleteLayer: edit("editor/deleteLayer", deleteLayer),
@@ -301,6 +314,10 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			"editor/unlockLayer",
 			(document, id, locked) => setLayerFlag(document, id, "locked", locked),
 		),
+		unlockSelectedLayers: () =>
+			setDocument("editor/unlockSelectedLayers", (document) =>
+				setLayersFlag(document, get().selectedLayerIds, "locked", false),
+			),
 		setLayerGroupHidden: toggleFlag(
 			"editor/hideLayerGroup",
 			"editor/showLayerGroup",

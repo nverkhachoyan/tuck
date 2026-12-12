@@ -1,12 +1,19 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ComponentProps, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+	Pressable,
+	ScrollView,
+	type StyleProp,
+	StyleSheet,
+	Text,
+	View,
+	type ViewStyle,
+} from "react-native";
 import Animated, {
 	type DerivedValue,
 	FadeIn,
 	useAnimatedReaction,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { Chip } from "@/ui/controls/Chip";
@@ -31,7 +38,7 @@ const DEGREES: DialScale = {
 	snap: 1,
 };
 
-export const CROP_TABS: { tab: CropTab; label: string; icon: IconName }[] = [
+const CROP_TABS: { tab: CropTab; label: string; icon: IconName }[] = [
 	{ tab: "crop", label: "Crop", icon: "crop" },
 	{ tab: "rotate", label: "Rotate", icon: "format-rotate-90" },
 	{ tab: "canvas", label: "Fill", icon: "checkerboard" },
@@ -43,8 +50,6 @@ const TAB_IN = FadeIn.duration(160);
 // photo to level), whatever the tab, so the photo holds still.
 const CONTROLS_WITH_DIAL = 120;
 const CONTROLS_WITHOUT_DIAL = 80;
-const DIAL_STRIP = 100;
-const DIAL_WIDTH = 360;
 
 type RotateAction = {
 	key: string;
@@ -84,7 +89,7 @@ export function rotateActions(controller: CropController): RotateAction[] {
 	];
 }
 
-export function CropSize({ size }: { size: DerivedValue<Size> }) {
+export function useShownSize(size: DerivedValue<Size>): Size | null {
 	const [shown, setShown] = useState<Size | null>(null);
 	useAnimatedReaction(
 		() => size.value,
@@ -94,32 +99,34 @@ export function CropSize({ size }: { size: DerivedValue<Size> }) {
 			}
 		},
 	);
-	const width = shown && Math.round(shown.width);
-	const height = shown && Math.round(shown.height);
+	return (
+		shown && {
+			width: Math.round(shown.width),
+			height: Math.round(shown.height),
+		}
+	);
+}
+
+function CropSize({ size }: { size: DerivedValue<Size> }) {
+	const shown = useShownSize(size);
 	return (
 		<Text
 			style={styles.size}
 			accessibilityLabel={
-				shown ? `Cropped size ${width} by ${height} pixels` : undefined
+				shown
+					? `Cropped size ${shown.width} by ${shown.height} pixels`
+					: undefined
 			}
 		>
-			{shown && `${width} × ${height} px`}
+			{shown && `${shown.width} × ${shown.height} px`}
 		</Text>
 	);
 }
 
-function StraightenDial({
-	value,
-	onBegin,
-	onChange,
-	onEnd,
-}: Pick<
-	ComponentProps<typeof Dial>,
-	"value" | "onBegin" | "onChange" | "onEnd"
->) {
+export function StraightenDial({ controller }: { controller: CropController }) {
 	return (
 		<Dial
-			value={value}
+			value={controller.straighten}
 			max={MAX_STRAIGHTEN}
 			scale={DEGREES}
 			label="Straighten"
@@ -127,9 +134,9 @@ function StraightenDial({
 			decreaseLabel="Decrease angle"
 			readout={(degrees) => `${degrees}°`}
 			valueText={(degrees) => `${degrees} degrees`}
-			onBegin={onBegin}
-			onChange={onChange}
-			onEnd={onEnd}
+			onBegin={controller.straightenBegin}
+			onChange={controller.straightenChange}
+			onEnd={controller.straightenEnd}
 		/>
 	);
 }
@@ -152,30 +159,8 @@ export function CropDock({ controller }: { controller: CropController }) {
 
 export function CropControls({ controller }: { controller: CropController }) {
 	const { wide } = useEditorContext();
-	const { bottom } = useSafeAreaInsets();
 	const { anchor } = controller;
-	if (wide) {
-		if (controller.tab !== "rotate" || !anchor.layer) {
-			return null;
-		}
-		return (
-			<View
-				style={[
-					styles.dialStrip,
-					{ height: DIAL_STRIP + bottom, paddingBottom: bottom },
-				]}
-			>
-				<View style={styles.dial}>
-					<StraightenDial
-						value={controller.straighten}
-						onBegin={controller.straightenBegin}
-						onChange={controller.straightenChange}
-						onEnd={controller.straightenEnd}
-					/>
-				</View>
-			</View>
-		);
-	}
+	if (wide) return null;
 	return (
 		<View
 			style={[
@@ -213,14 +198,7 @@ function TabControls({ controller }: { controller: CropController }) {
 			) : tab === "rotate" ? (
 				<>
 					{/* Levels a tilted photo; a canvas alone has nothing to level. */}
-					{anchor.layer && (
-						<StraightenDial
-							value={controller.straighten}
-							onBegin={controller.straightenBegin}
-							onChange={controller.straightenChange}
-							onEnd={controller.straightenEnd}
-						/>
-					)}
+					{anchor.layer && <StraightenDial controller={controller} />}
 					<View style={styles.actions}>
 						{rotateActions(controller).map(
 							({ key, icon, label, checked, onPress }) => (
@@ -252,10 +230,12 @@ export function AspectChoice({
 	label,
 	selected,
 	onPress,
+	style,
 }: {
 	label: string;
 	selected: boolean;
 	onPress: () => void;
+	style?: StyleProp<ViewStyle>;
 }) {
 	return (
 		<Chip
@@ -263,7 +243,7 @@ export function AspectChoice({
 			onPress={onPress}
 			accessibilityLabel={`Aspect ratio ${label}`}
 			hitSlop={4}
-			style={styles.target}
+			style={[styles.target, style]}
 			frameStyle={styles.chip}
 		>
 			<Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>
@@ -330,13 +310,6 @@ const styles = StyleSheet.create({
 		justifyContent: "flex-end",
 		paddingBottom: 8,
 	},
-	dialStrip: {
-		alignItems: "center",
-		justifyContent: "center",
-	},
-	dial: {
-		width: DIAL_WIDTH,
-	},
 	size: {
 		...typography.numeral,
 		minWidth: 96,
@@ -360,6 +333,7 @@ const styles = StyleSheet.create({
 	chipLabel: {
 		...typography.label,
 		fontVariant: ["tabular-nums"],
+		textAlign: "center",
 		color: colors.textPrimary,
 	},
 	chipLabelSelected: {

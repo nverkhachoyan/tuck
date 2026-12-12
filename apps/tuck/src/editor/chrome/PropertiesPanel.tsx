@@ -1,11 +1,12 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useLayoutEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useAnimatedReaction } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { IconButton } from "@/ui/controls/IconButton";
 import { NumberField } from "@/ui/controls/NumberField";
-import { colors, space, typography } from "@/ui/theme";
+import { colors, space } from "@/ui/theme";
 import { layerBounds } from "../canvas/selection/layerBounds";
 import { resizeMode } from "../canvas/selection/layerTargets";
 import {
@@ -16,11 +17,20 @@ import {
 	SELECTION_GROUP_ID,
 } from "../canvas/selection/liveTransform";
 import { groupMemberPose } from "../canvas/selection/transformGestureMath";
+import { framingAnchor } from "../document/framing";
 import type { Size } from "../document/geometry";
-import type { Layer } from "../layers/layer";
+import { canStretch, type Layer } from "../layers/layer";
+import { ColorChip } from "../shell/ColorOptions";
+import { BarButton } from "../shell/ContextBar";
+import { PropertyRow, PropertyRows } from "../shell/PropertyRow";
+import { EffectChoices } from "../shell/redactStyle";
+import { SizeChoices } from "../shell/SizeControls";
 import { useStore } from "../store";
+import type { ToolControllers } from "../tools/defineTool";
 import { PanelSection } from "./Dock";
+import { useAlignSelected } from "./LayerSelectionBar";
 import { layerKindName } from "./layersPanel/LayerThumbnail";
+import { propertySections } from "./PanelViews";
 import {
 	groupPropertiesOf,
 	movedTo,
@@ -30,6 +40,8 @@ import {
 	sizeFor,
 	turnedTo,
 } from "./properties";
+import { AlignRow } from "./SelectionBar";
+import { useSharedStyle } from "./useSharedStyle";
 
 // Smaller than this, a box has nothing left to grab.
 const MIN_SIZE = 1;
@@ -82,38 +94,109 @@ function useLiveFields(live: LiveTransform, layers: readonly Layer[]) {
 }
 
 /**
- * The selection's box in document pixels, in the wide editor's right panel:
- * X and Y of its top-left before it's turned, W and H, and its turn. Typing
- * one moves, resizes, or turns it in one undo step, as a drag would.
+ * What the selection is, in the wide editor's right panel: its box in document
+ * pixels, where typing moves, resizes, or turns it in one undo step as a drag
+ * would, then the sections tools have for it. With nothing selected, the canvas.
  */
 export function PropertiesPanel({
 	layers,
 	live,
+	controllers,
 }: {
 	layers: readonly Layer[];
 	live: LiveTransform;
+	controllers: ToolControllers;
 }) {
 	const liveFields = useLiveFields(live, layers);
 	if (layers.length === 0) {
-		return (
-			<PanelSection title="Properties">
-				<Text style={styles.empty}>No selection</Text>
-			</PanelSection>
-		);
+		return <CanvasSection />;
 	}
 	const single = layers.length === 1 ? layers[0] : null;
 	const liveId = single ? single.id : SELECTION_GROUP_ID;
+	const sections = single ? propertySections(controllers, single) : [];
 	return (
-		<PanelSection
-			title={single ? layerKindName(single) : `${layers.length} layers`}
-		>
-			<PropertyFields
-				// A fresh lock for each selection.
-				key={single?.id ?? "group"}
-				layers={layers}
-				single={single}
-				liveFields={liveFields?.id === liveId ? liveFields : null}
-			/>
+		<>
+			<PanelSection
+				title={single ? layerKindName(single) : `${layers.length} layers`}
+			>
+				<PropertyFields
+					// A fresh lock for each selection.
+					key={single?.id ?? "group"}
+					layers={layers}
+					single={single}
+					liveFields={liveFields?.id === liveId ? liveFields : null}
+				/>
+			</PanelSection>
+			{sections.length > 0 ? sections : <SharedStyleSection layers={layers} />}
+		</>
+	);
+}
+
+function CanvasSection() {
+	const width = useStore((state) => state.document?.width ?? 0);
+	const height = useStore((state) => state.document?.height ?? 0);
+	const background = useStore((state) => state.document?.background ?? null);
+	const { resizeCanvas, setBackground } = useStore((state) => state.actions);
+	return (
+		<PanelSection title="Canvas">
+			<View style={[styles.fields, styles.row]}>
+				<NumberField
+					label="W"
+					accessibilityLabel="Canvas width"
+					value={width}
+					onCommit={(typed) => resizeCanvas({ width: typed })}
+				/>
+				<View style={styles.between} />
+				<NumberField
+					label="H"
+					accessibilityLabel="Canvas height"
+					value={height}
+					onCommit={(typed) => resizeCanvas({ height: typed })}
+				/>
+			</View>
+			<PropertyRows>
+				<PropertyRow label="Background">
+					<BackgroundPicker value={background} onPick={setBackground} />
+				</PropertyRow>
+			</PropertyRows>
+		</PanelSection>
+	);
+}
+
+function SharedStyleSection({ layers }: { layers: readonly Layer[] }) {
+	const { color, effect, width } = useSharedStyle(layers);
+	if (!color && !effect && !width) return null;
+	return (
+		<PanelSection title="Style">
+			<PropertyRows>
+				{color && (
+					<PropertyRow label="Color">
+						<ColorChip
+							label="Color"
+							value={color.value}
+							mixed
+							customColor={color.customColor}
+							onPick={(picked) => picked && color.onPick(picked)}
+							onPickCustom={color.onPickCustom}
+							onEyedropper={color.onEyedropper}
+						/>
+					</PropertyRow>
+				)}
+				{effect && (
+					<PropertyRow label="Redaction effect" stacked>
+						<EffectChoices look={effect.value} onChange={effect.onPick} />
+					</PropertyRow>
+				)}
+				{width && (
+					<PropertyRow label="Stroke width" stacked>
+						<SizeChoices
+							index={width.value ?? -1}
+							color={color?.value ?? colors.textPrimary}
+							onPick={width.onPick}
+						/>
+					</PropertyRow>
+				)}
+			</PropertyRows>
 		</PanelSection>
 	);
 }
@@ -132,8 +215,14 @@ function PropertyFields({
 		resizeBox,
 		transformSelectedLayers,
 		setLayersOpacity,
+		setLayerResizable,
+		flipImage,
 	} = useStore((state) => state.actions);
-	const [ratioFree, setRatioFree] = useState(false);
+	const anchorId = useStore(
+		({ document }) => document && framingAnchor(document).layer?.id,
+	);
+	const { onAlign, onDistribute } = useAlignSelected(layers);
+	const [boxFree, setBoxFree] = useState(false);
 	const items = layers.map((layer) => ({
 		transform: layer.transform,
 		box: layerBounds(layer),
@@ -146,10 +235,16 @@ function PropertyFields({
 	if (!fields) return null;
 
 	const mode = single ? resizeMode(single) : "none";
-	const canFreeRatio = mode === "box" || mode === "stretch";
+	const stretches = single !== null && canStretch(single);
+	const canFreeRatio = mode === "box" || stretches;
+	const ratioFree = stretches ? single.resizable === true : boxFree;
+	const toggleRatio = () => {
+		if (stretches) setLayerResizable(single.id, !ratioFree);
+		else setBoxFree(!ratioFree);
+	};
 	const readOnly = layers.every((layer) => layer.locked);
-	const fades = layers.every((layer) => layer.type !== "redaction");
-	const opacities = new Set(layers.map((layer) => layer.opacity ?? 1));
+	const fading = layers.filter((layer) => layer.type !== "redaction");
+	const opacities = new Set(fading.map((layer) => layer.opacity ?? 1));
 	const opacity = opacities.size === 1 ? [...opacities][0] : null;
 
 	const move = (to: { x?: number; y?: number }) => {
@@ -184,7 +279,7 @@ function PropertyFields({
 			});
 			return;
 		}
-		const keepRatio = mode !== "endpoints" && !(canFreeRatio && ratioFree);
+		const keepRatio = mode !== "endpoints" && !ratioFree;
 		const size = sizeFor(current, typed, keepRatio);
 		if (size.width < MIN_SIZE || size.height < MIN_SIZE) return;
 		const { transform } = single;
@@ -212,6 +307,7 @@ function PropertyFields({
 
 	return (
 		<View style={styles.fields}>
+			{onAlign && <AlignRow onAlign={onAlign} onDistribute={onDistribute} />}
 			<View style={styles.row}>
 				<NumberField
 					label="X"
@@ -239,18 +335,10 @@ function PropertyFields({
 				/>
 				<View style={styles.between}>
 					<IconButton
-						icon={
-							canFreeRatio && ratioFree
-								? "lock-open-outline"
-								: "lock-closed-outline"
-						}
-						label={
-							canFreeRatio && ratioFree
-								? "Keep proportions"
-								: "Free proportions"
-						}
+						icon={ratioFree ? "lock-open-outline" : "lock-closed-outline"}
+						label={ratioFree ? "Keep proportions" : "Free proportions"}
 						disabled={!canFreeRatio || readOnly}
-						onPress={() => setRatioFree((free) => !free)}
+						onPress={toggleRatio}
 					/>
 				</View>
 				<NumberField
@@ -280,8 +368,18 @@ function PropertyFields({
 						}
 					}}
 				/>
-				<View style={styles.between} />
-				{fades ? (
+				<View style={styles.between}>
+					{single?.type === "image" && (
+						<BarButton
+							label="Flip horizontal"
+							icon="flip-horizontal"
+							iconOnly
+							disabled={readOnly && single.id !== anchorId}
+							onPress={() => flipImage(single.id, layerBounds)}
+						/>
+					)}
+				</View>
+				{fading.length > 0 ? (
 					<NumberField
 						label={
 							<MaterialCommunityIcons
@@ -290,13 +388,13 @@ function PropertyFields({
 								color={colors.textTertiary}
 							/>
 						}
-						accessibilityLabel="Opacity"
+						accessibilityLabel="Layer opacity"
 						value={opacity === null ? null : opacity * 100}
 						unit="%"
 						readOnly={readOnly}
 						onCommit={(percent) =>
 							setLayersOpacity(
-								layers.map((layer) => layer.id),
+								fading.map((layer) => layer.id),
 								Math.min(100, Math.max(0, percent)) / 100,
 							)
 						}
@@ -310,11 +408,6 @@ function PropertyFields({
 }
 
 const styles = StyleSheet.create({
-	empty: {
-		...typography.label,
-		color: colors.textSecondary,
-		paddingHorizontal: 20,
-	},
 	fields: {
 		paddingHorizontal: 20,
 		gap: space.xs,

@@ -112,11 +112,18 @@ export function recordRedactionStrokes(
 	});
 }
 
+// A mask is as soft as the cut it came from, which would let the photo through
+// a redaction. Past a fifth covered is hidden whole, with a smooth edge below it.
+const HARDEN_ALPHA = [
+	1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 6, -0.2,
+];
+
+type MaskShape = Pick<RedactionMask, "width" | "height" | "flipped">;
+
 export function recordMaskedRedaction(
 	effect: RedactionEffect,
 	mask: SkImage,
-	width: number,
-	height: number,
+	{ width, height, flipped }: MaskShape,
 	transform: Transform,
 ): SkPicture {
 	"worklet";
@@ -126,13 +133,20 @@ export function recordMaskedRedaction(
 		transform,
 		withReach(box, filterReach(effect, transform)),
 		(canvas) => {
+			if (flipped) canvas.scale(-1, 1);
+			const paint = Skia.Paint();
+			const harden = Skia.ColorFilter.MakeMatrix(HARDEN_ALPHA);
+			paint.setColorFilter(harden);
 			canvas.drawImageRectOptions(
 				mask,
 				rect(0, 0, mask.width(), mask.height()),
 				box,
 				FilterMode.Linear,
 				MipmapMode.None,
+				paint,
 			);
+			harden.dispose();
+			paint.dispose();
 		},
 	);
 }
@@ -206,13 +220,7 @@ export function maskedRedactionPicture(
 	}
 	let picture = byLayer.get(layer);
 	if (!picture) {
-		picture = recordMaskedRedaction(
-			layer.effect,
-			mask,
-			layer.width,
-			layer.height,
-			layer.transform,
-		);
+		picture = recordMaskedRedaction(layer.effect, mask, layer, layer.transform);
 		byLayer.set(layer, picture);
 	}
 	return picture;

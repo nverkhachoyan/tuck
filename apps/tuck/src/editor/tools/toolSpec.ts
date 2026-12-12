@@ -25,7 +25,8 @@ export type ToolSpec = {
 	keepsSelectionKeys?: true;
 	// Runs immediately via definition.run on target without opening a mode.
 	action?: true;
-	// Tools folded into this toolbar button's flyout (still reachable via shortcut and layer actions).
+	// Tools with no toolbar button of their own, whose work spins this one's; their
+	// shortcuts and layer actions follow its own.
 	grouped?: readonly ToolId[];
 	label: string;
 	icon: ToolIcon;

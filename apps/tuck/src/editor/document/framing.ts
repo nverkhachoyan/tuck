@@ -1,6 +1,6 @@
 import { centeredTransform } from "../layers/base.ts";
 import type { ImageLayer } from "../layers/image/image.ts";
-import type { Layer } from "../layers/layer.ts";
+import { type Layer, mirrorLayer } from "../layers/layer.ts";
 import type { EditorDocument } from "./document.ts";
 import {
 	applyMatrix,
@@ -120,8 +120,8 @@ const MIRROR: Matrix = { a: -1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
 /**
  * A layer's transform after the photo moves from one placement to another,
  * keeping it over the same spot of the photo. It keeps its angle on the canvas
- * unless `turn` is set, when it turns with the photo instead. Either way a
- * mirrored photo never mirrors the layer: text stays readable.
+ * unless `turn` is set, when it turns with the photo instead. Mirroring what
+ * the layer draws, for one that isn't text, is left to `mirrorLayer`.
  */
 export function rebaseTransform(
 	transform: Transform,
@@ -149,12 +149,21 @@ export function rebaseTransform(
 }
 
 /**
+ * Whether a layer always turns and mirrors with the frame. A photo is part of
+ * the picture, and a redaction that didn't follow would show what it hides.
+ */
+export function followsFrame(layer: Layer): boolean {
+	return (
+		layer.type === "redaction" || (layer.type === "image" && !layer.sticker)
+	);
+}
+
+/**
  * Whether a layer turns with the photo when it's reframed. `turnLayers` is
- * the crop tool's choice, but a redaction always turns: upright over text
- * that turned, its corners would show what it hides.
+ * the crop tool's choice for the layers that don't always follow.
  */
 export function turnsWithPhoto(layer: Layer, turnLayers: boolean): boolean {
-	return turnLayers || layer.type === "redaction";
+	return turnLayers || followsFrame(layer);
 }
 
 /**
@@ -169,9 +178,8 @@ export function reframeDocument(
 ): EditorDocument {
 	const anchor = framingAnchor(document);
 	const { width, height, background, ...to } = framing;
-	const moved =
-		anchor.flipped !== to.flipped ||
-		!transformsEqual(anchor.transform, to.transform);
+	const mirrored = anchor.flipped !== to.flipped;
+	const moved = mirrored || !transformsEqual(anchor.transform, to.transform);
 	return {
 		...document,
 		width,
@@ -183,7 +191,9 @@ export function reframeDocument(
 					layer === anchor.layer
 						? { ...layer, ...to }
 						: {
-								...layer,
+								...(mirrored && followsFrame(layer)
+									? mirrorLayer(layer)
+									: layer),
 								transform: rebaseTransform(
 									layer.transform,
 									anchor,

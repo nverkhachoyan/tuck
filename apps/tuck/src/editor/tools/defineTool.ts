@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import type { DerivedValue } from "react-native-reanimated";
-import type { CanvasInput } from "../canvas/input/canvasInput";
+import type { CanvasInput, LiveAdjustment } from "../canvas/input/canvasInput";
 import type { ToolStroke } from "../canvas/input/canvasTool";
 import type { EditorDocument } from "../document/document";
 import type { Point, Rect, Size } from "../document/geometry";
@@ -99,8 +99,21 @@ export type ToolDefinition<C> = {
 	sheetTitle?: string;
 	sheetDismissed?: (controller: C) => void;
 	layerAction?: (controller: C, layer: Layer) => LayerAction | null;
-	// Shows this tool's panel to style layer when selected with no tool open.
+	// On a phone, shows this tool's dock to style layer when selected with no tool open.
 	stylesLayer?: (layer: Layer) => boolean;
+	// A section of the wide editor's Properties for a selected layer it owns,
+	// shown whether or not the tool is open.
+	properties?: {
+		title: string;
+		owns: (layer: Layer) => boolean;
+		View: ToolView<C>;
+		reset?: (controller: C) => (() => void) | undefined;
+		// On a wide window, picking the tool selects its image and shows this
+		// section instead of opening the tool.
+		reveal?: (controller: C) => void;
+	};
+	// Drawn over an image's saved adjustments while they change.
+	adjusting?: (controller: C) => LiveAdjustment | null;
 	// Layer edited in place while open; rendered by views.Draft.
 	draft?: (controller: C) => { layer: Layer; isNew: boolean } | null;
 	variants?: (controller: C) => readonly ToolVariant[] | undefined;

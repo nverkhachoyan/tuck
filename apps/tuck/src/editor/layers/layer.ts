@@ -17,6 +17,7 @@ import { type ImageLayer, isImageLayer } from "./image/image.ts";
 import {
 	effectsEqual,
 	isRedactionLayer,
+	mirrorRedaction,
 	type RedactionEffect,
 	type RedactionLayer,
 } from "./redaction/redaction.ts";
@@ -109,6 +110,17 @@ export function resizeLayerBox(
 			: null;
 	}
 	return null;
+}
+
+/** Whether `resizable` can free a layer's proportions. Boxes always have side handles. */
+export function canStretch(layer: Layer): boolean {
+	return layer.type === "text" || (layer.type === "image" && !layer.sticker);
+}
+
+/** A photo or a redaction mirrored in its own space. Others stay as they are. */
+export function mirrorLayer(layer: Layer): Layer {
+	if (layer.type === "image") return { ...layer, flipped: !layer.flipped };
+	return layer.type === "redaction" ? mirrorRedaction(layer) : layer;
 }
 
 /**

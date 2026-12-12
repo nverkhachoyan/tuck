@@ -1,14 +1,9 @@
 import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ComponentProps } from "react";
-import { StyleSheet, View } from "react-native";
-import { colors, space } from "@/ui/theme";
-import {
-	BarButton,
-	BarChip,
-	BarGroup,
-	BarSections,
-} from "../../shell/ContextBar";
+import { colors } from "@/ui/theme";
+import { BarButton, BarGroup, BarSections } from "../../shell/ContextBar";
 import { OptionSegments } from "../../shell/OptionSegments";
+import type { PanelButton } from "../../shell/PanelButton";
 import { SizeChip } from "../../shell/SizeControls";
 import type { ToolButton } from "../../shell/ToolButton";
 import {
@@ -61,7 +56,7 @@ const APPLY_ACTIONS = [
 
 export function CutBar({ controller }: { controller: CutController }) {
 	const { settings, tool, finding, findAll, inverting, invert } = controller;
-	const { apply, change: onChange, resize, setTapMode } = controller;
+	const { change: onChange, resize, setTapMode } = controller;
 	const options = cutTools(findAll !== undefined).map((option) => ({
 		...option,
 		busy: option.tool === "tap" && finding === "one",
@@ -129,7 +124,7 @@ export function CutBar({ controller }: { controller: CutController }) {
 					</SizeChip>
 				</BarGroup>
 			)}
-			{(findAll || invert || apply.newLayer || apply.removeBg) && (
+			{(findAll || invert) && (
 				<BarGroup>
 					{findAll && (
 						<BarButton
@@ -146,13 +141,6 @@ export function CutBar({ controller }: { controller: CutController }) {
 							busy={inverting}
 							onPress={invert}
 						/>
-					)}
-					{(apply.newLayer || apply.removeBg) && (
-						<BarChip label="Actions" icon="dots-horizontal" text="Actions">
-							<View style={styles.menu}>
-								{applyButtons(controller, BarButton)}
-							</View>
-						</BarChip>
 					)}
 				</BarGroup>
 			)}
@@ -186,7 +174,7 @@ export function resizeButtons(
 // An array rather than a component, so `CutOptions` can lay them in columns.
 export function applyButtons(
 	{ apply, applying, stickerSaved, canAdjust }: CutController,
-	Button: typeof ToolButton | typeof BarButton,
+	Button: typeof ToolButton | typeof PanelButton,
 ) {
 	const actions = APPLY_ACTIONS.filter(
 		({ action }) =>
@@ -209,10 +197,3 @@ export function applyButtons(
 		);
 	});
 }
-
-const styles = StyleSheet.create({
-	menu: {
-		gap: space.xs,
-		padding: space.xs,
-	},
-});

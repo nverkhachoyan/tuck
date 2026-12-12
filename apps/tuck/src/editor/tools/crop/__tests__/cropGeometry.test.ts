@@ -23,8 +23,10 @@ import {
 	cropViewBounds,
 	flipCrop,
 	isBoxOnPhoto,
+	pickRatio,
 	resetCrop,
 	rotateLeft,
+	sizeCrop,
 	startCrop,
 	straightenTo,
 } from "../cropGeometry.ts";
@@ -232,6 +234,24 @@ describe("boxWithRatio", () => {
 	});
 });
 
+describe("pickRatio", () => {
+	test("fits each ratio in the box the first was picked in", () => {
+		const start = resetCrop(photo);
+		const square = pickRatio(start, 1, null);
+		const tall = pickRatio(square.crop, 9 / 16, square);
+		const original = pickRatio(tall.crop, 4 / 3, tall);
+		assert.deepEqual(original.crop, start);
+	});
+
+	test("starts from the crop again once it's changed", () => {
+		const square = pickRatio(resetCrop(photo), 1, null);
+		const box = { x: 0, y: 0, width: 1000, height: 1000 };
+		const wide = pickRatio({ ...square.crop, box }, 2, square);
+		assert.equal(wide.crop.box.width, 1000);
+		assert.deepEqual(wide.from, box);
+	});
+});
+
 describe("cropViewBounds", () => {
 	test("covers the turned photo and the box", () => {
 		const turned = rotateLeft(resetCrop(photo));
@@ -256,5 +276,61 @@ describe("cropViewBounds", () => {
 		near(bounds.y, -side / 2);
 		near(bounds.width, side);
 		near(bounds.height, side);
+	});
+});
+
+describe("sizeCrop", () => {
+	const whole = { width: 4000, height: 3000 };
+	const typed = (
+		state: CropState,
+		size: { width?: number; height?: number },
+		{ scale = 1, current = whole, ratio = null as number | null } = {},
+	) => {
+		const next = sizeCrop(state, size, { photo, scale, current, ratio });
+		const { x, y, width, height } = cropPixels(next, photo, scale);
+		return { x: x + 0, y: y + 0, width, height };
+	};
+
+	test("sizes the canvas to exactly what's typed, about the middle", () => {
+		assert.deepEqual(typed(resetCrop(photo), { width: 1000 }), {
+			x: 1500,
+			y: 0,
+			width: 1000,
+			height: 3000,
+		});
+		const scaled = { scale: 0.37, current: { width: 1480, height: 1110 } };
+		const { width, height } = typed(resetCrop(photo), { width: 333 }, scaled);
+		assert.deepEqual([width, height], [333, 1110]);
+	});
+
+	test("keeps a chosen ratio", () => {
+		const { width, height } = typed(
+			resetCrop(photo),
+			{ height: 900 },
+			{ ratio: 4 / 3 },
+		);
+		assert.deepEqual([width, height], [1200, 900]);
+	});
+
+	test("stays on the photo while it fits, and grows past it evenly", () => {
+		const corner: CropState = {
+			...resetCrop(photo),
+			box: { x: -2000, y: -1500, width: 500, height: 500 },
+		};
+		const current = { width: 500, height: 500 };
+		assert.equal(typed(corner, { width: 1000 }, { current }).x, 0);
+		assert.deepEqual(typed(resetCrop(photo), { width: 5000 }), {
+			x: -500,
+			y: 0,
+			width: 5000,
+			height: 3000,
+		});
+	});
+
+	test("keeps to the canvas's limits", () => {
+		assert.equal(typed(resetCrop(photo), { width: 1 }).width, 16);
+		assert.equal(typed(resetCrop(photo), { width: 99999 }).width, 8192);
+		const square = typed(resetCrop(photo), { width: 9000 }, { ratio: 1 });
+		assert.deepEqual([square.width, square.height], [5000, 5000]);
 	});
 });
