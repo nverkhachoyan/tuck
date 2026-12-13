@@ -49,7 +49,7 @@ export function strokeIntent(
 			: { type: "none" };
 	}
 	if (tool.type === "draw") {
-		return { type: "finish", stroke: { ...tool, points, ...times } };
+		return { type: "finish", stroke: { ...tool, points, ...times, scale } };
 	}
 	if (tool.type === "erase") {
 		const reach = HIT_PADDING_PX / scale;

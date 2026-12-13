@@ -11,7 +11,6 @@ import {
 import {
 	continuesMark,
 	type LastStroke,
-	markGap,
 	sameStyle,
 } from "../../layers/drawing/marks";
 import { useStore } from "../../store";
@@ -147,20 +146,9 @@ export function usePenTool({
 			joinId = mark.id;
 		} else if (
 			lastMark?.type === "drawing" &&
-			continuesMark(lastMark, last.current, pen, stroke.startedAt)
+			continuesMark(lastMark, last.current, pen, stroke.startedAt, stroke.scale)
 		) {
 			joinId = lastMark.id;
-		}
-		if (__DEV__ && lastMark?.type === "drawing" && last.current) {
-			const { pause, gap } = markGap(
-				lastMark,
-				last.current,
-				pen,
-				stroke.startedAt,
-			);
-			console.log(
-				`[marks] pause ${Math.round(pause)} ms, gap ${gap} widths: ${joinId ? "joins" : "new mark"}`,
-			);
 		}
 		drawStroke(pen, joinId);
 		const markId = selectSelectedLayerId(useStore.getState());

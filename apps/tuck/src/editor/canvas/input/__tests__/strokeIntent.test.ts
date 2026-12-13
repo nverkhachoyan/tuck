@@ -97,7 +97,7 @@ describe("strokeIntent", () => {
 
 	test("paints a brush's strokes, even from off the document", () => {
 		assert.deepEqual(
-			strokeIntent(pen, [10, 10, 100, 100], 1, size, {
+			strokeIntent(pen, [10, 10, 100, 100], 2, size, {
 				startedAt: 1000,
 				endedAt: 1400,
 			}),
@@ -108,6 +108,7 @@ describe("strokeIntent", () => {
 					points: [10, 10, 100, 100],
 					startedAt: 1000,
 					endedAt: 1400,
+					scale: 2,
 				},
 			},
 		);

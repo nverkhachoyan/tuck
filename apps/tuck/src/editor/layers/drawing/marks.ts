@@ -7,12 +7,14 @@ import {
 	sameLook,
 } from "./drawing.ts";
 
-// A stroke joins the last mark after a short pause within `MARK_GAP` of its ink,
-// or a longer one within `MARK_NEAR_GAP`. Gaps are in the new stroke's widths.
+// A stroke joins the last mark right after it, as a word's letters do, or a
+// little later from closer by. Letters keep their size on screen whatever the
+// pen's width or the zoom, so that reach is in screen points.
+export const MARK_QUICK_MS = 600;
+export const MARK_QUICK_PX = 70;
 export const MARK_PAUSE_MS = 1000;
-export const MARK_NEAR_PAUSE_MS = 2000;
+// In the new stroke's widths.
 export const MARK_GAP = 6;
-export const MARK_NEAR_GAP = 1.5;
 
 export type LastStroke = { markId: string; endedAt: number };
 
@@ -28,37 +30,25 @@ function lastPen(mark: DrawingLayer): Stroke | undefined {
 	return undefined;
 }
 
-export function markGap(
-	mark: DrawingLayer,
-	last: LastStroke,
-	stroke: Stroke & { type: "pen" },
-	startedAt: number,
-): { pause: number; gap: number } {
-	const pause = startedAt - last.endedAt;
-	const point = toLayerSpace(mark.transform, {
-		x: stroke.points[0],
-		y: stroke.points[1],
-	});
-	const width = stroke.width / mark.transform.scaleX;
-	for (const gap of [0, MARK_NEAR_GAP, 3, MARK_GAP]) {
-		if (hitTestDrawing(mark, point, gap * width)) return { pause, gap };
-	}
-	return { pause, gap: Number.POSITIVE_INFINITY };
-}
-
+// `scale` is screen points per canvas pixel.
 export function continuesMark(
 	mark: DrawingLayer,
 	last: LastStroke | null,
 	stroke: Stroke & { type: "pen" },
 	startedAt: number,
+	scale: number,
 ): boolean {
 	if (!last || last.markId !== mark.id || mark.locked) return false;
 	const pen = lastPen(mark);
 	if (!pen || !sameStyle(pen, stroke)) return false;
-	const { pause, gap } = markGap(mark, last, stroke, startedAt);
-	if (pause < 0) return false;
-	return (
-		(pause <= MARK_PAUSE_MS && gap <= MARK_GAP) ||
-		(pause <= MARK_NEAR_PAUSE_MS && gap <= MARK_NEAR_GAP)
-	);
+	const pause = startedAt - last.endedAt;
+	if (pause < 0 || pause > MARK_PAUSE_MS) return false;
+	const near = MARK_GAP * stroke.width;
+	const reach =
+		pause <= MARK_QUICK_MS ? Math.max(near, MARK_QUICK_PX / scale) : near;
+	const start = toLayerSpace(mark.transform, {
+		x: stroke.points[0],
+		y: stroke.points[1],
+	});
+	return hitTestDrawing(mark, start, reach / mark.transform.scaleX);
 }
