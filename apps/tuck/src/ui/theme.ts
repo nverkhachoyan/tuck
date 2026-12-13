@@ -29,7 +29,8 @@ export const colorScheme: "light" | "dark" =
 if (Platform.OS !== "web") Appearance.setColorScheme(colorScheme);
 
 const day = {
-	// Bars, panels, and screen backgrounds: the chrome.
+	// Bars, panels, and screen backgrounds: the chrome. The launch screen in
+	// `app.json` repeats it, and night's.
 	background: "#F7F7F5",
 	// Second-tier chrome, such as a bar under the header.
 	chrome2: "#F1F1EE",

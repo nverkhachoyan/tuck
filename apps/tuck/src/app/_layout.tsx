@@ -2,11 +2,14 @@ import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
 import * as Font from "expo-font";
 import {
+	DefaultTheme,
 	type ErrorBoundaryProps,
 	Stack,
+	ThemeProvider,
 	usePathname,
 	useRouter,
 } from "expo-router";
+import * as SystemUI from "expo-system-ui";
 import { useEffect, useState } from "react";
 import { Platform, StatusBar, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -26,6 +29,17 @@ import {
 } from "@/ui/theme";
 
 const barStyle = colorScheme === "dark" ? "light-content" : "dark-content";
+
+// Its background shows beside a screen as it slides.
+const navigationTheme = {
+	...DefaultTheme,
+	dark: colorScheme === "dark",
+	colors: { ...DefaultTheme.colors, background: colors.background },
+};
+
+// The native root shows while a theme change reloads the app.
+if (Platform.OS !== "web")
+	void SystemUI.setBackgroundColorAsync(colors.background);
 
 // A screen that fails leaves the Stack, and so the address, in place.
 export const unstable_settings = { screenErrorBoundary: ScreenErrorBoundary };
@@ -67,7 +81,9 @@ export default function Layout() {
 				{/* Screens pad their own bottom, so a bar or sheet there can reach
 				    under the home indicator. */}
 				<SafeAreaView edges={["top", "left", "right"]} style={styles.container}>
-					<Routes />
+					<ThemeProvider value={navigationTheme}>
+						<Routes />
+					</ThemeProvider>
 				</SafeAreaView>
 			</SafeAreaProvider>
 		</GestureHandlerRootView>
