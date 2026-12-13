@@ -5,6 +5,7 @@ import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
+import { layerBounds } from "../../canvas/selection/layerBounds";
 import {
 	canFillHoles,
 	type ImageBox,
@@ -23,7 +24,7 @@ import {
 	removalOf,
 	selectsNothing,
 } from "../../layers/image/mask";
-import { cutOutSticker, saveSticker } from "../../savedStickers/saveSticker";
+import { drawSticker, saveSticker } from "../../savedStickers/saveSticker";
 import { useRedactLook } from "../../shell/useRedactLook";
 import { useStore } from "../../store";
 import { selectSelectedLayer } from "../../store/selectors";
@@ -259,10 +260,10 @@ export function useCutTool({
 		close();
 	};
 	const saveAsSticker = (selection: ImageLayer) =>
-		runAction("saveSticker", "Couldn't save sticker", async () => {
-			await saveSticker(await cutOutSticker(selection));
+		runAction("saveSticker", "Couldn't add to stickers", async () => {
+			await saveSticker(await drawSticker([selection], layerBounds));
 			setSavedSticker(selection);
-			cutOut.announce("Saved as a sticker");
+			cutOut.announce("Added to your stickers");
 		});
 	const removeBackground = (image: ImageLayer) =>
 		runAction("removeBg", "Couldn't remove the background", async () => {

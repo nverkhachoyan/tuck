@@ -2,7 +2,15 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+	createImageLayer,
+	createStickerLayer,
+} from "../../layers/image/image.ts";
+import type { Layer } from "../../layers/layer.ts";
+import {
+	fullSizeLayer,
 	isSavedSticker,
+	layersForSticker,
+	looksLikeItsFile,
 	newStickerId,
 	parseStickerIndex,
 	type SavedSticker,
@@ -80,5 +88,80 @@ describe("saved stickers", () => {
 			withStickerUsed([a, b], "sticker-b", 4).map(({ id }) => id),
 			["sticker-b", "sticker-a"],
 		);
+	});
+});
+
+const canvas = { width: 1000, height: 800 };
+const photo = () => createImageLayer(canvas, "file:///a.jpg", 400, 300, true);
+const placed = () =>
+	createStickerLayer(canvas, "file:///s.png", 512, 512, false);
+const redaction = { type: "redaction", hidden: false } as Layer;
+
+describe("layers for a sticker", () => {
+	test("a photo, or text, makes one", () => {
+		const layer = photo();
+		assert.deepEqual(layersForSticker([layer]), [layer]);
+		const text = { type: "text", hidden: false } as Layer;
+		assert.deepEqual(layersForSticker([text]), [text]);
+	});
+
+	test("a sticker alone doesn't, though it does with something else", () => {
+		const layers = [placed(), photo()];
+		assert.deepEqual(layersForSticker([layers[0]]), []);
+		assert.deepEqual(layersForSticker(layers), layers);
+	});
+
+	test("redactions need something to cover", () => {
+		assert.deepEqual(layersForSticker([redaction]), []);
+		assert.deepEqual(layersForSticker([redaction, redaction]), []);
+		const covered = [photo(), redaction];
+		assert.deepEqual(layersForSticker(covered), covered);
+	});
+
+	test("leaves hidden layers out", () => {
+		const hidden = { ...photo(), hidden: true };
+		assert.deepEqual(layersForSticker([]), []);
+		assert.deepEqual(layersForSticker([hidden]), []);
+		assert.deepEqual(layersForSticker([hidden, placed()]), []);
+	});
+});
+
+describe("a layer alone as a sticker", () => {
+	test("is at full size, keeping its turn and stretch", () => {
+		const layer = photo();
+		const turned = {
+			...layer,
+			transform: { x: 90, y: 40, scaleX: 0.5, scaleY: 0.25, rotation: 1 },
+		};
+		assert.deepEqual(fullSizeLayer(turned).transform, {
+			x: 0,
+			y: 0,
+			scaleX: 1,
+			scaleY: 0.5,
+			rotation: 1,
+		});
+	});
+
+	test("is its file only when nothing changes how it looks", () => {
+		const layer = photo();
+		assert.ok(looksLikeItsFile(layer));
+		const moved = { ...layer.transform, x: 5 };
+		assert.ok(looksLikeItsFile({ ...layer, transform: moved }));
+		const stretched = { ...layer.transform, scaleX: 3 };
+		const turned = { ...layer.transform, rotation: 1 };
+		for (const change of [
+			{ flipped: true },
+			{ opacity: 0.5 },
+			{ mask: "file:///m.png" },
+			{ fills: [{ uri: "f", x: 0, y: 0, width: 1, height: 1 }] },
+			{ adjustments: { brightness: 0.5 } },
+			{ transform: stretched },
+			{ transform: turned },
+		]) {
+			assert.equal(
+				looksLikeItsFile({ ...layer, ...change } as typeof layer),
+				false,
+			);
+		}
 	});
 });

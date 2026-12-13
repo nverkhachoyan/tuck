@@ -3,6 +3,10 @@
 // sticker's, so removing it later never breaks a project.
 // `stickerStorage.ts` (or `.web.ts`) keeps them; this is the pure part.
 
+import type { ImageLayer } from "../layers/image/image.ts";
+import { isCutOut } from "../layers/image/mask.ts";
+import type { Layer } from "../layers/layer.ts";
+
 /** An image ready to become a sticker or a layer, as a URI it may take. */
 export type StickerImage = {
 	uri: string;
@@ -54,6 +58,54 @@ export function isSavedSticker(value: unknown): value is SavedSticker {
 		typeof opaque === "boolean" &&
 		typeof usedAt === "number" &&
 		Number.isFinite(usedAt)
+	);
+}
+
+/**
+ * The selected layers that would make a sticker: the visible ones, or none when
+ * there's nothing to make. A sticker alone already is one, and a redaction alone
+ * has nothing under it to hide.
+ */
+export function layersForSticker(layers: readonly Layer[]): Layer[] {
+	const shown = layers.filter((layer) => !layer.hidden);
+	const makesOne =
+		shown.length === 1
+			? shown[0].type !== "redaction" &&
+				!(shown[0].type === "image" && shown[0].sticker)
+			: shown.some((layer) => layer.type !== "redaction");
+	return makesOne ? shown : [];
+}
+
+/**
+ * A layer at its full size, however small it's shown, still turned and
+ * stretched as it is.
+ */
+export function fullSizeLayer(layer: Layer): Layer {
+	const { scaleX, scaleY, rotation } = layer.transform;
+	const longest = Math.max(scaleX, scaleY);
+	return {
+		...layer,
+		transform: {
+			x: 0,
+			y: 0,
+			rotation,
+			scaleX: scaleX / longest,
+			scaleY: scaleY / longest,
+		},
+	};
+}
+
+/** Whether an image looks just like its file, so the file can be the sticker. */
+export function looksLikeItsFile(layer: ImageLayer): boolean {
+	const { transform, opacity = 1 } = layer;
+	return (
+		!isCutOut(layer) &&
+		!layer.fills &&
+		!layer.adjustments &&
+		!layer.flipped &&
+		opacity === 1 &&
+		transform.rotation === 0 &&
+		transform.scaleX === transform.scaleY
 	);
 }
 

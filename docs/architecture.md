@@ -58,10 +58,10 @@ Subfolders inside `src/editor/`:
 | `eraser/` | Erases ink across unlocked drawings/shapes (or scoped to one drawing); `Eraser` and `Stroke eraser` variants. |
 | `redact/` | Box/brush redaction; shares editor-wide `RedactLook` preference (`shell/redactLook.ts`) with Find and Cut. |
 | `find/` | Face/text detection via `detection/`; `railOnly`, so on a phone it's in the Tools sheet but not the dock's rows; opens in wide right `Panel`; `useReviewZoom` lives in the hook (survives view swaps). |
-| `cut/` | Subject/object masking (`cutMaskOps.ts`), refinement brushes, and Apply actions (copy, adjust copy via `absorbs`, keep, remove, fill via `fillSelection.tsx`, redact, save sticker), in a tray on phone and the wide right `Panel`. Its Properties section edits or restores a cutout and removes fills. Shares `cut/` with one-tap `removeBgTool.ts`, whose work spins Cut's button (`grouped`), and with Fill (`fillTool.ts`), a brush that fills on each lift: `useFillTool.ts` queues the strokes, `fillBrush.ts` joins those that touch, and `brushedObject.tsx` finds the object they're over. |
+| `cut/` | Subject/object masking (`cutMaskOps.ts`), refinement brushes, and Apply actions (copy, adjust copy via `absorbs`, keep, remove, fill via `fillSelection.tsx`, redact, add to stickers), in a tray on phone and the wide right `Panel`. Its Properties section edits or restores a cutout and removes fills. Shares `cut/` with one-tap `removeBgTool.ts`, whose work spins Cut's button (`grouped`), and with Fill (`fillTool.ts`), a brush that fills on each lift: `useFillTool.ts` queues the strokes, `fillBrush.ts` joins those that touch, and `brushedObject.tsx` finds the object they're over. |
 | `adjust/` | Live color adjustments: a tool with a `dial` canvas input on phone, and a Properties section on wide, where picking it selects the image and focuses the section (`properties.reveal`). |
 | `crop/` | Replaces canvas with opaque `Stage` (`CropCanvas`), with tabbed `Controls` on phone and every option in the wide right `Panel`; keeps a draft committed in one step on Done (`takesKeys`). |
-| `stickers/` | Bottom sheet on phone / rail-anchored popover on wide (`Sheet`); reads bundled and `savedStickers/`. |
+| `stickers/` | Bottom sheet on phone / rail-anchored popover on wide (`Sheet`); reads bundled and `savedStickers/`. Its `selectionAction`, Add to stickers, draws any selection as one saved sticker (`useAddToStickers.ts`). |
 | `text/` | In-place Skia editing via `@tuck/skia-text-input` (`Draft` + `Input`, `takesKeys: "typing"`); styles selected text when closed (`stylesLayer`). |
 
 - `chrome/` — layout shell (`useEditorLayout`, `editorFrame`, `editorChrome`, `useEditorChrome`, `OptionsBar`, `PanelViews`, `EditorOverlays`, `SelectionBar`, `PropertiesPanel`, `EditorInspector`, `layersPanel/`).
@@ -88,7 +88,7 @@ Key rules:
   - `canvas/` imports only `shell/`, `layers/`, and `render/` — never `editorMode` or `tools/`.
   - Tools and `chrome/layersPanel/` never import each other; tools never import other tools (only `builtInSpecs.ts` and `builtInTools.ts` import tools).
   - A tool's `useController` runs above `EditorContext` (reads `ToolEnv`, store, preferences); only its views read `tools/editorContext.ts`.
-  - `shell/` imports nothing else from `editor/` (except `shortcuts.ts`); `detection/` imports nothing from `editor/`; `savedStickers/` imports only `render/` and `layers/`.
+  - `shell/` imports nothing else from `editor/` (except `shortcuts.ts`); `detection/` imports nothing from `editor/`; `savedStickers/` imports only `render/`, `layers/`, and `document/`.
   - `ui/` never imports app code except `platform/preferenceStore` in `theme.ts`. `platform/` and `site/` import only themselves.
 
 `biome.json` has no import rules; `src/__tests__/imports.test.ts` enforces the high-risk boundaries (plain-TS `document/` & `layers/`, no static Skia from `index.web.ts` or `src/app/`, no `editorMode` or `tools/` in `canvas/`).
@@ -111,7 +111,7 @@ Platform differences use `.web.ts` / `.web.tsx` files beside their native counte
 
 ## Editor Layouts
 
-- **Phone (< 1024 pt):** header + stage + bottom dock/trays + floating selection bar; with no tool or layer, `ToolsDock` takes the dock's place and pulls up to every tool (`sheet: "tools"`), raising the canvas's bottom inset so the photo refits above it; 900–1023 pt opens Layers as a sidebar overlay.
+- **Phone (< 1024 pt):** header + stage + bottom dock/trays + floating selection bar; the dock's footer holds the selection's own button (`selectionAction`), which the options bar has on wide; with no tool or layer, `ToolsDock` takes the dock's place and pulls up to every tool (`sheet: "tools"`), raising the canvas's bottom inset so the photo refits above it; 900–1023 pt opens Layers as a sidebar overlay.
 - **Wide (≥ 1024 pt, web & iPad):** header + persistent `OptionsBar` (`ContextBar`) over a 3-column body: left tool rail, center stage (zero horizontal chrome overlap), and right `EditorInspector` (top slot for active tool `Panel` or `PropertiesPanel`, which scrolls, over the Layers list).
 - **Where a control goes (wide):** the rail holds what you do next; the options bar, the armed tool's settings or actions on the selection; the right panel, what the selection is (its box, then each owning tool's `properties` section, or the canvas's size and background with nothing selected). Properties is inert while a `takesKeys` tool without its own `Panel` holds a draft.
 - **Resting tool:** On wide layouts, `Editor` rests on `"select"` (`resting: true`, no undo session) whenever a phone would go idle, so the options bar stays populated and canvas dragging works immediately.

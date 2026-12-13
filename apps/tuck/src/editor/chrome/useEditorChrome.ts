@@ -16,7 +16,7 @@ export function useEditorChrome({
 	resting = false,
 	controllers,
 	selectedLayer,
-	selectedCount = selectedLayer ? 1 : 0,
+	selectedLayers,
 	stylingTool,
 	wide,
 	done,
@@ -36,7 +36,7 @@ export function useEditorChrome({
 	resting?: boolean;
 	controllers: ToolControllers;
 	selectedLayer: Layer | undefined;
-	selectedCount?: number;
+	selectedLayers: readonly Layer[];
 	stylingTool: ToolId | null;
 	wide: boolean;
 	done: () => void;
@@ -67,8 +67,8 @@ export function useEditorChrome({
 		resting,
 		stylingTool,
 		layerName:
-			selectedCount > 1
-				? `${selectedCount} layers`
+			selectedLayers.length > 1
+				? `${selectedLayers.length} layers`
 				: selectedLayer
 					? layerKindName(selectedLayer)
 					: null,
@@ -171,15 +171,18 @@ export function useEditorChrome({
 				busy: busyTools,
 				// Opened from the layer, a tool keeps to it and keeps it selected.
 				startTool: layerStarters,
-				actions: toolbox.toolbar.flatMap((id) => {
-					const listed = controllers[id];
-					const action = listed?.definition.layerAction?.(
-						listed.controller,
-						selectedLayer,
-					);
-					return action ? [action] : [];
-				}),
 			}
+		: undefined;
+	const selectionAction = isDeselect
+		? toolbox.toolbar
+				.map((id) => controllers[id])
+				.map((listed) =>
+					listed?.definition.selectionAction?.(
+						listed.controller,
+						selectedLayers,
+					),
+				)
+				.find((action) => action)
 		: undefined;
 
 	return {
@@ -189,5 +192,6 @@ export function useEditorChrome({
 		toolEntries,
 		busy,
 		layerActions,
+		selectionAction: selectionAction ?? undefined,
 	};
 }

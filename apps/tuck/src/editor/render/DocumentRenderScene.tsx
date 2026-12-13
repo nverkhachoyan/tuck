@@ -1,5 +1,6 @@
 import { Fill, Group, Rect, type SkImage } from "react-native-skia";
 import type { EditorDocument } from "../document/document";
+import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
 import { LayerView } from "./LayerView";
 
@@ -24,26 +25,37 @@ export function DocumentRenderScene({
 			{background !== null && (
 				<Rect x={0} y={0} width={width} height={height} color={background} />
 			)}
-			{document.layers.map((layer) =>
-				layer.hidden ? null : (
-					<Group key={layer.id} transform={toTransformList(layer.transform)}>
-						<LayerView
-							layer={layer}
-							image={layer.type === "image" ? images.get(layer.uri) : undefined}
-							mask={
-								layer.type === "image"
-									? layer.mask === undefined
-										? undefined
-										: images.get(layer.mask)
-									: layer.type === "redaction" && layer.shape === "mask"
-										? images.get(layer.mask)
-										: undefined
-							}
-							fillImages={images}
-						/>
-					</Group>
-				),
-			)}
+			<LayersRenderScene layers={document.layers} images={images} />
 		</Group>
+	);
+}
+
+/** The visible `layers` in document space, over whatever is already drawn. */
+export function LayersRenderScene({
+	layers,
+	images,
+}: {
+	layers: readonly Layer[];
+	images: Map<string, SkImage>;
+}) {
+	return layers.map((layer) =>
+		layer.hidden ? null : (
+			<Group key={layer.id} transform={toTransformList(layer.transform)}>
+				<LayerView
+					layer={layer}
+					image={layer.type === "image" ? images.get(layer.uri) : undefined}
+					mask={
+						layer.type === "image"
+							? layer.mask === undefined
+								? undefined
+								: images.get(layer.mask)
+							: layer.type === "redaction" && layer.shape === "mask"
+								? images.get(layer.mask)
+								: undefined
+					}
+					fillImages={images}
+				/>
+			</Group>
+		),
 	);
 }

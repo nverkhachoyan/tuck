@@ -14,7 +14,11 @@ import { colors } from "@/ui/theme";
 import { type EditorModeState, openTray } from "../editorMode";
 import type { Layer } from "../layers/layer";
 import { ContextBar } from "../shell/ContextBar";
-import { LayerActionsPanel, LayerBar } from "../shell/LayerActionsPanel";
+import {
+	type LayerAction,
+	LayerActionsPanel,
+	LayerBar,
+} from "../shell/LayerActionsPanel";
 import type { ModeActionProps } from "../shell/modeActions";
 import type { OpenTool, ToolControllers } from "../tools/defineTool";
 import { PanelSection } from "./Dock";
@@ -24,20 +28,20 @@ import { InertArea } from "./InertArea";
 export type PanelContext = {
 	controllers: ToolControllers;
 	layerActions: ComponentProps<typeof LayerActionsPanel> | undefined;
+	selectionAction: LayerAction | undefined;
 };
 
 // These are called as functions, so they can't use hooks. `modeChrome` picks
-// `"layer"` only with a layer selected, so `layerActions` is there.
+// `"layer"` only with something selected; several layers have no `layerActions`.
 const LAYER_PANEL: {
 	dock: (context: PanelContext) => ReactNode;
 	bar: (context: PanelContext) => ReactNode;
 } = {
 	dock: ({ layerActions }) =>
 		layerActions && <LayerActionsPanel {...layerActions} />,
-	bar: ({ layerActions }) =>
-		layerActions &&
-		layerActions.tools.length + layerActions.actions.length > 0 && (
-			<LayerBar {...layerActions} />
+	bar: ({ layerActions, selectionAction }) =>
+		(layerActions?.tools.length || selectionAction) && (
+			<LayerBar {...layerActions} action={selectionAction} />
 		),
 };
 

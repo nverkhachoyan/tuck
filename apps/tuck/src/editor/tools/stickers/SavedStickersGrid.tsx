@@ -93,7 +93,7 @@ export function SavedStickers({
 				<Text style={styles.hint}>
 					{savedError
 						? `Couldn't load your stickers. ${savedError}`
-						: "Keep an image you use often as a sticker: add one here, or select a photo on the canvas and tap Sticker."}
+						: "Keep what you use often as a sticker: add an image here, or select a photo, text, or drawing on the canvas and choose Add to stickers."}
 				</Text>
 			)}
 		</>

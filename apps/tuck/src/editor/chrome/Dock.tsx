@@ -3,6 +3,7 @@ import {
 	Platform,
 	ScrollView,
 	StyleSheet,
+	useWindowDimensions,
 	View,
 	type ViewInstance,
 } from "react-native";
@@ -10,8 +11,10 @@ import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TextButton } from "@/ui/controls/TextButton";
 import { compactControls } from "@/ui/density";
-import { Text } from "@/ui/Text";
+import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
+import { BarButton } from "../shell/ContextBar";
+import type { LayerAction } from "../shell/LayerActionsPanel";
 import { type ModeActionProps, modeActionButtons } from "../shell/modeActions";
 
 // Fixed height shared by every dock panel so the fitted canvas never shifts
@@ -28,6 +31,9 @@ export const INSPECTOR_WIDTH = 288;
 const INSPECTOR_PADDING = 20;
 // Two rows and the heading, however tall Properties is.
 const LAYERS_MIN_HEIGHT = 200;
+// The narrowest phone, at the default text size, whose footer fits a selection's
+// action beside its title.
+const ACTION_AND_TITLE_WIDTH = 370;
 export const PANEL_GAP = compactControls ? space.xs : space.sm;
 export const PANEL_IN = FadeIn.duration(220).easing(
 	Easing.bezier(0.2, 0, 0, 1),
@@ -149,13 +155,18 @@ export function PanelSection({
 // highlighted tool already says where you are.
 export function DockFooter({
 	title,
+	selectionAction,
 	...actions
-}: { title: string } & ModeActionProps) {
+}: { title: string; selectionAction?: LayerAction } & ModeActionProps) {
 	const { cancel, done, remove } = modeActionButtons(actions, "dock");
+	const { width, fontScale } = useWindowDimensions();
 	const doneIsPhrase =
 		actions.doneVariant === "primary" &&
 		actions.doneLabel !== undefined &&
 		actions.doneLabel !== "Done";
+	const titleFits =
+		!selectionAction ||
+		width >= ACTION_AND_TITLE_WIDTH * Math.min(fontScale, MAX_TEXT_SCALE);
 	return (
 		<View style={styles.footer}>
 			{/* Equal ends center the title; without one, the phrase needs the room. */}
@@ -165,8 +176,9 @@ export function DockFooter({
 				{actions.onReset && (
 					<TextButton label="Reset" onPress={actions.onReset} />
 				)}
+				{selectionAction && <BarButton {...selectionAction} />}
 			</View>
-			{!doneIsPhrase && (
+			{!doneIsPhrase && titleFits && (
 				<Text style={styles.title} numberOfLines={1} accessibilityRole="header">
 					{title}
 				</Text>

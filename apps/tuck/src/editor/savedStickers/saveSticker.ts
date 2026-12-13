@@ -1,8 +1,10 @@
 import { ImageFormat } from "react-native-skia";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
-import type { ImageLayer } from "../layers/image/image";
-import { renderCutOut } from "../render/renderDocument";
+import { type Box, groupBounds } from "../document/geometry";
+import type { Layer } from "../layers/layer";
+import { renderLayers } from "../render/renderDocument";
 import {
+	fullSizeLayer,
 	newStickerId,
 	SAVED_STICKER_MAX_SIDE,
 	type SavedSticker,
@@ -41,11 +43,38 @@ export function onStickerSaved(listener: Listener): () => void {
 }
 
 /**
- * What a cut-out image layer keeps, trimmed to it, on a transparent
- * background, shrunk the way a saved sticker is.
+ * The layers as one sticker's image, just as they're shown, trimmed to what they
+ * draw on a transparent background.
  */
-export async function cutOutSticker(layer: ImageLayer): Promise<StickerImage> {
-	const image = await renderCutOut(layer, SAVED_STICKER_MAX_SIDE);
+export async function drawSticker(
+	layers: readonly Layer[],
+	boundsOf: (layer: Layer) => Box,
+): Promise<StickerImage> {
+	const alone = layers.length === 1;
+	const drawn = alone ? layers.map(fullSizeLayer) : [...layers];
+	const bounds = groupBounds(
+		drawn.map((layer) => ({
+			transform: layer.transform,
+			box: boundsOf(layer),
+		})),
+	);
+	if (!bounds) throw new Error("Nothing is selected.");
+	const { transform, box } = bounds;
+	const image = await renderLayers(
+		drawn,
+		{
+			x: transform.x - box.halfWidth,
+			y: transform.y - box.halfHeight,
+			width: box.halfWidth * 2,
+			height: box.halfHeight * 2,
+		},
+		{
+			maxSide: SAVED_STICKER_MAX_SIDE,
+			// A photo has no more detail than its own pixels. The rest draws sharp
+			// at any size, so a small one still makes a sticker to use large.
+			maxScale: alone && drawn[0].type === "image" ? 1 : Infinity,
+		},
+	);
 	try {
 		return {
 			uri: writeTemporaryPng(await image.encodeToBytes(ImageFormat.PNG)),
