@@ -22,14 +22,17 @@ export function useWideWindow(): boolean {
  * they cover. A wide window's palette and panel sit beside the stage, so
  * they cover none of it, and no tool changes the canvas's frame there.
  * - `layersOpen`: whether the layers sidebar covers the canvas's right side (900–1023 points).
+ * - `toolsOpen`: whether the phone's dock is pulled up, which the document fits above.
  * - `typing`: fits the document above the keyboard (`stageRef`), floating the phone's dock above it too.
  */
 export function useEditorLayout({
 	typing,
 	layersOpen,
+	toolsOpen,
 }: {
 	typing: boolean;
 	layersOpen: boolean;
+	toolsOpen: boolean;
 }) {
 	const { width: windowWidth } = useWindowDimensions();
 	const { bottom: safeBottom } = useSafeAreaInsets();
@@ -43,12 +46,14 @@ export function useEditorLayout({
 	// refitting (`trayInset`), while notices and the canvas's own controls
 	// sit above it. The keyboard covers the bottom while typing.
 	const [trayHeight, setTrayHeight] = useState(0);
+	// How far the pulled-up dock rises over its usual height.
+	const [toolsRise, setToolsRise] = useState(0);
 	const coveredBottom = wide
 		? Math.max(
 				safeBottom,
 				keyboardOverlap > 0 ? keyboardOverlap + PANEL_GAP : 0,
 			)
-		: dockInset + trayHeight;
+		: dockInset + trayHeight + (toolsOpen ? toolsRise : 0);
 	const sidebarRight = layersBeside && layersOpen ? LAYERS_SIDEBAR_INSET : 0;
 	return {
 		wide,
@@ -57,6 +62,7 @@ export function useEditorLayout({
 		keyboardOverlap,
 		dockInset,
 		setTrayHeight,
+		setToolsRise,
 		// The part of `canvasInset.bottom` that the photo's fit ignores.
 		trayInset: wide ? 0 : trayHeight,
 		canvasInset: { left: 0, right: 0, bottom: coveredBottom },

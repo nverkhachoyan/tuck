@@ -109,6 +109,20 @@ describe("editorModeReducer", () => {
 		assert.equal(cutting.sheet, null);
 	});
 
+	test("the pulled-up tools close for a tool, the layers, or Escape", () => {
+		const open = run(initialEditorMode, { type: "openTools" });
+		assert.equal(open.sheet, "tools");
+		assert.equal(run(open, { type: "closeTools" }).sheet, null);
+		assert.equal(run(open, { type: "toggleLayers" }).sheet, "layers");
+		const start = { tool: "pen", layerId: null };
+		assert.equal(run(open, { type: "startTool", start }).sheet, null);
+		assert.deepEqual(command(open, null, { type: "deselect" }), {
+			type: "closeTools",
+		});
+		const layers = run(initialEditorMode, { type: "toggleLayers" });
+		assert.equal(run(layers, { type: "closeTools" }), layers);
+	});
+
 	test("a tool keeps the layer whose actions opened it", () => {
 		const state = run(initialEditorMode, {
 			type: "startTool",

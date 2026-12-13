@@ -18,9 +18,9 @@ import { type ModeActionProps, modeActionButtons } from "../shell/modeActions";
 // when the selection or open tool changes.
 const CONTENT_HEIGHT = 100;
 const FOOTER_HEIGHT = 44;
-const DOCK_HEIGHT = CONTENT_HEIGHT + FOOTER_HEIGHT;
+export const DOCK_HEIGHT = CONTENT_HEIGHT + FOOTER_HEIGHT;
 // Wide enough for the text panel's tabs and actions side by side.
-const DOCK_MAX_WIDTH = 520;
+export const DOCK_MAX_WIDTH = 520;
 const DOCK_MARGIN = 10;
 const KEYBOARD_GAP = 8;
 export const INSPECTOR_WIDTH = 288;
@@ -29,8 +29,10 @@ const INSPECTOR_PADDING = 20;
 // Two rows and the heading, however tall Properties is.
 const LAYERS_MIN_HEIGHT = 200;
 export const PANEL_GAP = compactControls ? space.xs : space.sm;
-const PANEL_IN = FadeIn.duration(220).easing(Easing.bezier(0.2, 0, 0, 1));
-const PANEL_OUT = FadeOut.duration(120);
+export const PANEL_IN = FadeIn.duration(220).easing(
+	Easing.bezier(0.2, 0, 0, 1),
+);
+export const PANEL_OUT = FadeOut.duration(120);
 
 // Distance from the canvas bottom to the top of the dock, including any
 // keyboard overlap (`useKeyboardOverlap`).
@@ -40,7 +42,7 @@ export function useDockInset(keyboardOverlap = 0): number {
 }
 
 // Over the home indicator's area, though clear of the indicator itself.
-function dockBottom(safeAreaBottom: number, keyboardOverlap: number) {
+export function dockBottom(safeAreaBottom: number, keyboardOverlap = 0) {
 	if (keyboardOverlap > 0) return keyboardOverlap + KEYBOARD_GAP;
 	return Math.max(DOCK_MARGIN, safeAreaBottom - 8);
 }

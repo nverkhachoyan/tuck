@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
+import {
+	Platform,
+	Pressable,
+	StyleSheet,
+	View,
+	type ViewInstance,
+} from "react-native";
 import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
@@ -37,6 +43,8 @@ import {
 } from "./chrome/PanelViews";
 import { PropertiesPanel } from "./chrome/PropertiesPanel";
 import { SaveErrorBanner } from "./chrome/SaveErrorBanner";
+import { ToolSections } from "./chrome/ToolSections";
+import { ToolsDock } from "./chrome/ToolsDock";
 import { ToolsPanel } from "./chrome/ToolsPanel";
 import { useEditorChrome } from "./chrome/useEditorChrome";
 import { useEditorLayout, useWideWindow } from "./chrome/useEditorLayout";
@@ -57,7 +65,11 @@ import {
 	selectSelectedLayer,
 	selectSelectedLayers,
 } from "./store/selectors";
-import { BUILT_IN_TOOL_GROUPS, BUILT_IN_TOOLBAR } from "./tools/builtInSpecs";
+import {
+	BUILT_IN_TOOL_GROUPS,
+	BUILT_IN_TOOL_SECTIONS,
+	BUILT_IN_TOOLBAR,
+} from "./tools/builtInSpecs";
 import { BUILT_IN_TOOLS } from "./tools/builtInTools";
 import type { ToolList } from "./tools/defineTool";
 import { EditorContext, type EditorContextValue } from "./tools/editorContext";
@@ -84,6 +96,9 @@ export function Editor({
 	tools = BUILT_IN_TOOLS,
 	toolbar = BUILT_IN_TOOLBAR,
 	toolGroups = toolbar === BUILT_IN_TOOLBAR ? BUILT_IN_TOOL_GROUPS : undefined,
+	toolSections = toolbar === BUILT_IN_TOOLBAR
+		? BUILT_IN_TOOL_SECTIONS
+		: undefined,
 }: {
 	document: EditorDocument;
 	host: EditorHost;
@@ -91,10 +106,13 @@ export function Editor({
 	toolbar?: readonly string[];
 	// The first tool of each of the rail's groups.
 	toolGroups?: readonly string[];
+	// Every tool under headings, behind the dock's Tools handle and the rail's
+	// All tools. Neither shows without it.
+	toolSections?: readonly { title: string; tools: readonly string[] }[];
 }) {
 	const { focused, saveProblem } = host;
 	const document = useStore((state) => state.document) ?? opened;
-	const toolbox = useEditorToolbox(tools, toolbar);
+	const toolbox = useEditorToolbox(tools, toolbar, toolSections);
 	const { specs } = toolbox;
 	const selectedLayer = useStore(selectSelectedLayer);
 	const selectedLayerIds = useStore((state) => state.selectedLayerIds);
@@ -141,6 +159,12 @@ export function Editor({
 	// draft out, and a layer edit would change the document under it.
 	const draftOpen = takesKeys(mode, specs);
 	const layersOpen = modeState.sheet === "layers";
+	// The dock's own panel gives way to a tool's or a selected layer's.
+	const atRest = tool === null && selectedLayers.length === 0;
+	const toolsOpen = modeState.sheet === "tools" && atRest;
+	if (modeState.sheet === "tools" && !atRest) {
+		dispatchMode({ type: "closeTools" });
+	}
 
 	const documentSize = useMemo(
 		() => ({ width: document.width, height: document.height }),
@@ -174,6 +198,11 @@ export function Editor({
 	// Stable, so the sheets' swipes aren't rebuilt on every render.
 	const closeLayers = useCallback(
 		() => dispatchMode({ type: "closeLayers" }),
+		[dispatchMode],
+	);
+	const setToolsOpen = useCallback(
+		(open: boolean) =>
+			dispatchMode({ type: open ? "openTools" : "closeTools" }),
 		[dispatchMode],
 	);
 
@@ -239,6 +268,7 @@ export function Editor({
 	const layout = useEditorLayout({
 		typing,
 		layersOpen,
+		toolsOpen,
 	});
 	const { wide, layersBeside, dockInset } = layout;
 	const toolOptionsOpen = openTray(mode) !== null;
@@ -376,6 +406,15 @@ export function Editor({
 
 	const hasImage = targetImage !== null;
 
+	const dockTools = (
+		<ToolsPanel
+			tools={toolEntries}
+			busy={busy}
+			hasImage={hasImage}
+			startTool={startTool}
+		/>
+	);
+
 	const rightInset =
 		layersBeside && !wide && layersOpen ? LAYERS_SIDEBAR_INSET : 0;
 	const editorContext: EditorContextValue = {
@@ -503,6 +542,7 @@ export function Editor({
 						{wide && (
 							<EditorRail
 								tools={toolEntries}
+								sections={toolbox.sections}
 								chosen={tool}
 								busy={busy}
 								hasImage={hasImage}
@@ -552,7 +592,7 @@ export function Editor({
 								leftInset={layout.canvasInset.left}
 								rightInset={layout.canvasInset.right}
 								selectionBar={wide ? undefined : selectionActions}
-								behindPanel={!wide && layersOpen}
+								behindPanel={!wide && (layersOpen || toolsOpen)}
 								onToggleRulers={wide ? toggleRulers : undefined}
 								rulers={rulers}
 							/>
@@ -598,16 +638,37 @@ export function Editor({
 									<DockContent
 										context={panels}
 										panel={panel}
-										idle={
-											<ToolsPanel
-												tools={toolEntries}
-												busy={busy}
-												hasImage={hasImage}
-												startTool={startTool}
-											/>
-										}
+										idle={toolbox.sections.length === 0 && dockTools}
 									/>
 								</Dock>
+							)}
+							{toolsOpen && (
+								<Pressable
+									style={StyleSheet.absoluteFill}
+									onPress={() => setToolsOpen(false)}
+									accessible={false}
+								/>
+							)}
+							{!wide && atRest && toolbox.sections.length > 0 && (
+								<ToolsDock
+									open={toolsOpen}
+									onOpenChange={setToolsOpen}
+									onRise={layout.setToolsRise}
+									rightInset={rightInset}
+									sections={
+										<ToolSections
+											sections={toolbox.sections}
+											busy={busy}
+											hasImage={hasImage}
+											onPick={(id) => {
+												setToolsOpen(false);
+												startTool[id]?.();
+											}}
+										/>
+									}
+								>
+									{dockTools}
+								</ToolsDock>
 							)}
 						</CanvasStage>
 						{wide && (

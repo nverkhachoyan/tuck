@@ -31,6 +31,8 @@ export type ToolEntry = {
 	onSelectVariant?: (variantId: string) => void;
 };
 
+export type ToolSection = { title: string; tools: readonly ToolEntry[] };
+
 export type ToolStarters = Record<string, () => void>;
 
 // Their keys are in `TOOL_KEYS`.

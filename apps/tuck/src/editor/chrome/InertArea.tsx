@@ -9,10 +9,12 @@ import {
 
 export function InertArea({
 	inert,
+	dimmed = true,
 	style,
 	children,
 }: {
 	inert: boolean;
+	dimmed?: boolean;
 	style?: ViewStyle;
 	children: ReactNode;
 }) {
@@ -26,7 +28,7 @@ export function InertArea({
 	return (
 		<View
 			ref={ref}
-			style={[style, inert && styles.inert]}
+			style={[style, inert && styles.inert, inert && dimmed && styles.dimmed]}
 			accessibilityElementsHidden={inert}
 			importantForAccessibility={inert ? "no-hide-descendants" : "auto"}
 		>
@@ -37,7 +39,9 @@ export function InertArea({
 
 const styles = StyleSheet.create({
 	inert: {
-		opacity: 0.4,
 		pointerEvents: "none",
+	},
+	dimmed: {
+		opacity: 0.4,
 	},
 });

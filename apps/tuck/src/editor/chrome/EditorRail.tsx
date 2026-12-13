@@ -1,9 +1,12 @@
-import type { RefObject } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { StyleSheet, View, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Popover } from "@/ui/overlays/Popover";
 import { colors } from "@/ui/theme";
-import type { ToolEntry, ToolStarters } from "../shell/toolList";
+import { ToolButton } from "../shell/ToolButton";
+import type { ToolEntry, ToolSection, ToolStarters } from "../shell/toolList";
 import type { ToolId } from "../tools/toolSpec";
+import { ToolSections } from "./ToolSections";
 import { mapStarters, ToolsPanel } from "./ToolsPanel";
 import { RAIL_WIDTH } from "./useEditorLayout";
 
@@ -13,6 +16,7 @@ import { RAIL_WIDTH } from "./useEditorLayout";
  */
 export function EditorRail({
 	tools,
+	sections,
 	chosen,
 	busy,
 	hasImage,
@@ -23,6 +27,7 @@ export function EditorRail({
 	groups,
 }: {
 	tools: readonly ToolEntry[];
+	sections: readonly ToolSection[];
 	chosen: string | null;
 	busy: readonly string[];
 	hasImage: boolean;
@@ -37,7 +42,17 @@ export function EditorRail({
 		if (tool) putDownTool();
 		start();
 	};
+	const railStarters = mapStarters(startTool, fromRail);
 	const { bottom } = useSafeAreaInsets();
+	const allRef = useRef<ViewInstance>(null);
+	const [allOpen, setAllOpen] = useState(false);
+	// Waits for the card to be gone: iOS won't open a picker over a closing one.
+	const picked = useRef<string | null>(null);
+	const startPicked = () => {
+		const id = picked.current;
+		picked.current = null;
+		if (id) railStarters[id]?.();
+	};
 	return (
 		<View style={[styles.rail, { paddingBottom: bottom }]}>
 			<ToolsPanel
@@ -46,10 +61,42 @@ export function EditorRail({
 				tool={chosen}
 				busy={busy}
 				hasImage={hasImage}
-				startTool={mapStarters(startTool, fromRail)}
+				startTool={railStarters}
 				anchors={sheetAnchors}
 				groups={groups}
+				after={
+					sections.length > 0 && (
+						<ToolButton
+							label="All tools"
+							icon="view-grid-outline"
+							open={allOpen}
+							buttonRef={allRef}
+							onPress={() => setAllOpen(true)}
+						/>
+					)
+				}
 			/>
+			<Popover
+				anchor={allRef}
+				label="All tools"
+				open={allOpen}
+				placement="beside"
+				onClose={() => setAllOpen(false)}
+				onDismiss={startPicked}
+			>
+				<View style={styles.allTools}>
+					<ToolSections
+						sections={sections}
+						chosen={chosen}
+						busy={busy}
+						hasImage={hasImage}
+						onPick={(id) => {
+							picked.current = id;
+							setAllOpen(false);
+						}}
+					/>
+				</View>
+			</Popover>
 		</View>
 	);
 }
@@ -60,5 +107,9 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background,
 		borderRightWidth: StyleSheet.hairlineWidth,
 		borderRightColor: colors.border,
+	},
+	allTools: {
+		width: 340,
+		maxWidth: "100%",
 	},
 });

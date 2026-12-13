@@ -99,7 +99,7 @@ Platform differences use `.web.ts` / `.web.tsx` files beside their native counte
 
 - **Add a tool:**
   1. Create `editor/tools/<name>/<name>Spec.ts` (`ToolSpec`) and `<name>Tool.ts` (`defineTool`).
-  2. Register in `tools/builtInSpecs.ts` (`BUILT_IN_TOOLBAR`, plus `BUILT_IN_TOOL_GROUPS` or parent tool's `grouped`/`variants`) and `tools/builtInTools.ts`.
+  2. Register in `tools/builtInSpecs.ts` (`BUILT_IN_TOOLBAR` and `BUILT_IN_TOOL_SECTIONS`, plus `BUILT_IN_TOOL_GROUPS` or parent tool's `grouped`/`variants`) and `tools/builtInTools.ts`.
   3. Provide `views` (`Dock`, `Tray`, `Sheet`, `Bar`, `Panel`, `Stage`) as needed, and `properties` (title, `owns`, `View`) for a section of the wide editor's Properties on layers it owns, shown whether or not the tool is open. Several tools may add a section to one layer, in registry order. No edits required in `Editor.tsx`, `useEditorTools.ts`, `editorMode.ts`, or `editorChrome.ts`.
 - **Add a canvas stroke kind:**
   1. Add union members, `CANVAS_TOOLS` row, and `canAddTo` / `strokeReaches` rules in `editor/canvas/input/canvasTool.ts`.
@@ -111,7 +111,7 @@ Platform differences use `.web.ts` / `.web.tsx` files beside their native counte
 
 ## Editor Layouts
 
-- **Phone (< 1024 pt):** header + stage + bottom dock/trays + floating selection bar; 900–1023 pt opens Layers as a sidebar overlay.
+- **Phone (< 1024 pt):** header + stage + bottom dock/trays + floating selection bar; with no tool or layer, `ToolsDock` takes the dock's place and pulls up to every tool (`sheet: "tools"`), raising the canvas's bottom inset so the photo refits above it; 900–1023 pt opens Layers as a sidebar overlay.
 - **Wide (≥ 1024 pt, web & iPad):** header + persistent `OptionsBar` (`ContextBar`) over a 3-column body: left tool rail, center stage (zero horizontal chrome overlap), and right `EditorInspector` (top slot for active tool `Panel` or `PropertiesPanel`, which scrolls, over the Layers list).
 - **Where a control goes (wide):** the rail holds what you do next; the options bar, the armed tool's settings or actions on the selection; the right panel, what the selection is (its box, then each owning tool's `properties` section, or the canvas's size and background with nothing selected). Properties is inert while a `takesKeys` tool without its own `Panel` holds a draft.
 - **Resting tool:** On wide layouts, `Editor` rests on `"select"` (`resting: true`, no undo session) whenever a phone would go idle, so the options bar stays populated and canvas dragging works immediately.
