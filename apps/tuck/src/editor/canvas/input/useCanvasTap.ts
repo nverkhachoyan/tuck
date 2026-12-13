@@ -1,6 +1,7 @@
 import { usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { anyFingerMoved, type Finger, landFingers } from "./pointerTravel";
 import { TAP_SLOP_PX } from "./strokeIntent";
 import { isMouseWithKeys } from "./useModifierKeys";
 
@@ -36,13 +37,27 @@ export function useCanvasTap(
 }
 
 export function useTwoFingerTap(onTap: () => void, enabled: boolean) {
+	// `maxDistance` follows the fingers' midpoint, which a quick pinch or twist
+	// leaves in place.
+	const landed = useSharedValue<Finger[]>([]);
+	const moved = useSharedValue(false);
 	return useTapGesture({
 		enabled,
 		minPointers: 2,
 		maxDistance: TAP_SLOP_PX,
 		maxDuration: TWO_FINGER_TAP_MS,
+		onTouchesDown: ({ changedTouches, allTouches }) => {
+			const kept = landFingers(landed.value, changedTouches, allTouches);
+			if (kept.length === changedTouches.length) moved.value = false;
+			landed.value = kept;
+		},
+		onTouchesMove: ({ allTouches }) => {
+			if (anyFingerMoved(landed.value, allTouches, TAP_SLOP_PX)) {
+				moved.value = true;
+			}
+		},
 		onDeactivate: (event) => {
-			if (!event.canceled) scheduleOnRN(onTap);
+			if (!event.canceled && !moved.value) scheduleOnRN(onTap);
 		},
 	});
 }

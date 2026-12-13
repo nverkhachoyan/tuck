@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+	anyFingerMoved,
 	continueTravel,
+	landFingers,
 	type PointerSample,
 	startTravel,
 } from "../pointerTravel.ts";
@@ -49,5 +51,59 @@ describe("pointer travel", () => {
 			]),
 			{ dx: 10, dy: 5 },
 		);
+	});
+});
+
+describe("fingers of a two-finger tap", () => {
+	const left = { id: 0, x: 100, y: 100 };
+	const right = { id: 1, x: 200, y: 100 };
+	const landed = landFingers(
+		landFingers([], [left], [left]),
+		[right],
+		[left, right],
+	);
+
+	test("a little drift is still a tap", () => {
+		assert.equal(
+			anyFingerMoved(
+				landed,
+				[
+					{ ...left, x: 104 },
+					{ ...right, y: 97 },
+				],
+				6,
+			),
+			false,
+		);
+	});
+
+	test("a pinch or twist about a still midpoint isn't", () => {
+		assert.equal(
+			anyFingerMoved(
+				landed,
+				[
+					{ ...left, x: 80 },
+					{ ...right, x: 220 },
+				],
+				6,
+			),
+			true,
+		);
+		assert.equal(
+			anyFingerMoved(
+				landed,
+				[
+					{ ...left, y: 80 },
+					{ ...right, y: 120 },
+				],
+				6,
+			),
+			true,
+		);
+	});
+
+	test("forgets fingers that lifted, and measures a reused id afresh", () => {
+		const again = { id: 0, x: 300, y: 300 };
+		assert.deepEqual(landFingers(landed, [again], [again]), [again]);
 	});
 });

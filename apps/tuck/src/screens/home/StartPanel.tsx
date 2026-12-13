@@ -35,7 +35,9 @@ import type { HomeBusyAction } from "./useHomeProjects";
 
 const GLYPH = 16;
 const TILE_GLYPH = 24;
-const TILE_MIN_WIDTH = 76;
+// "Landscape" and its tile's padding.
+const TILE_MIN_WIDTH = 72;
+const SHEET_MAX_WIDTH = 560;
 const PLUS_SIZE = 60;
 // Room under the last project so the floating + doesn't cover it.
 export const NEW_PROJECT_CLEARANCE = PLUS_SIZE + space.md * 2;
@@ -152,10 +154,12 @@ export function StartSheet({
 	onPreset: (size: Size, key: string) => void;
 	onCustomSize: () => void;
 }) {
-	// Larger text needs wider tiles, which then wrap two by two.
-	const tileWidth = {
-		minWidth: TILE_MIN_WIDTH * useWindowDimensions().fontScale,
-	};
+	const { width, fontScale } = useWindowDimensions();
+	const fourAcross =
+		Math.min(width, SHEET_MAX_WIDTH) - space.md * 2 >=
+		TILE_MIN_WIDTH * fontScale * 4 + space.xs * 3;
+	// Two by two when larger text leaves no room, never three and one.
+	const tileWidth: ViewStyle = { flexBasis: fourAcross ? "20%" : "40%" };
 	return (
 		<BottomSheet title="New project" closeLabel="Close" onClose={onClose}>
 			<ScrollView
@@ -524,7 +528,7 @@ const styles = StyleSheet.create({
 	},
 	sheetContent: {
 		width: "100%",
-		maxWidth: 560,
+		maxWidth: SHEET_MAX_WIDTH,
 		alignSelf: "center",
 		padding: space.md,
 	},
@@ -535,7 +539,6 @@ const styles = StyleSheet.create({
 	},
 	tile: {
 		flexGrow: 1,
-		flexBasis: "22%",
 		alignItems: "center",
 		gap: 2,
 		paddingVertical: space.sm,
