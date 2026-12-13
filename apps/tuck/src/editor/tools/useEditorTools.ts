@@ -239,7 +239,7 @@ export function useEditorTools({
 
 	const onBack = useEffectEvent(putDownTool);
 	useEffect(() => {
-		if (!tool || Platform.OS !== "android") return;
+		if (!tool || resting || Platform.OS !== "android") return;
 		const subscription = BackHandler.addEventListener(
 			"hardwareBackPress",
 			() => {
@@ -248,7 +248,7 @@ export function useEditorTools({
 			},
 		);
 		return () => subscription.remove();
-	}, [tool]);
+	}, [tool, resting]);
 
 	const starters: ToolStarters = {
 		...Object.fromEntries(
