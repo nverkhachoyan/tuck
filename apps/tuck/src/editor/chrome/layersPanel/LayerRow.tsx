@@ -34,7 +34,7 @@ export const ROW_HEIGHT = 52;
 const SETTLE = { duration: 160 };
 
 // Where a mouse can hover, a row's buttons wait for it, leaving their room to the
-// name; a touch screen always shows them.
+// name. On a touch screen, a narrow panel's wait for the row to be selected.
 const REVEAL_ON_HOVER =
 	Platform.OS === "web" &&
 	typeof matchMedia === "function" &&
@@ -304,7 +304,8 @@ export function RowBody({
 		onFocus: () => setFocused(true),
 		onBlur: () => setFocused(false),
 	};
-	const revealed = !REVEAL_ON_HOVER || hovered || focused;
+	const revealed =
+		focused || (REVEAL_ON_HOVER ? hovered : selected || !compact);
 	const button = (shown: boolean) => [
 		compact ? styles.compactAction : styles.action,
 		webTransition,
