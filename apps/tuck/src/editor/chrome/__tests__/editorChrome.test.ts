@@ -10,6 +10,7 @@ import type { ToolEntry } from "../../shell/toolList.ts";
 import {
 	BUILT_IN_SPECS,
 	BUILT_IN_TOOL_GROUPS,
+	BUILT_IN_TOOL_SECTIONS,
 	BUILT_IN_TOOLBAR,
 } from "../../tools/builtInSpecs.ts";
 import {
@@ -273,6 +274,14 @@ describe("toolbarEntries", () => {
 			assert.ok(BUILT_IN_TOOLBAR.includes(id), id);
 		}
 		assert.equal(BUILT_IN_TOOL_GROUPS[0], BUILT_IN_TOOLBAR[0]);
+	});
+
+	test("the sections hold every tool once", () => {
+		const ids = BUILT_IN_TOOL_SECTIONS.flatMap(({ tools }) => tools);
+		assert.deepEqual(
+			[...ids].sort(),
+			[...Object.keys(BUILT_IN_SPECS), "photo"].sort(),
+		);
 	});
 
 	test("takes a made-up tool's button from its spec", () => {

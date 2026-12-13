@@ -1,4 +1,4 @@
-import { type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import {
 	Pressable,
 	StyleSheet,
@@ -28,6 +28,7 @@ export function ToolsPanel({
 	startTool,
 	anchors,
 	groups,
+	after,
 }: {
 	tools: readonly ToolEntry[];
 	vertical?: boolean;
@@ -38,6 +39,8 @@ export function ToolsPanel({
 	anchors?: Readonly<Record<string, RefObject<ViewInstance | null>>>;
 	// The first tool of each group, which the rail sets apart with a hairline.
 	groups?: readonly string[];
+	// Below the rail's last tool, behind a hairline.
+	after?: ReactNode;
 }) {
 	const compact = !vertical;
 	const [flyoutOpenId, setFlyoutOpenId] = useState<string | null>(null);
@@ -95,7 +98,11 @@ export function ToolsPanel({
 	return (
 		<>
 			{vertical ? (
-				<ToolRow vertical>{tools}</ToolRow>
+				<ToolRow vertical>
+					{tools}
+					{after && <View style={styles.groupRule} />}
+					{after}
+				</ToolRow>
 			) : (
 				<ToolGrid>{tools}</ToolGrid>
 			)}

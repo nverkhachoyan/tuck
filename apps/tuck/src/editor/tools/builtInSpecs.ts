@@ -28,15 +28,14 @@ export const BUILT_IN_SPECS = {
 	adjust: adjustSpec,
 };
 
+type BuiltInTool = keyof typeof BUILT_IN_SPECS | OwnTool;
+
 /**
  * The order the dock and the rail show their buttons in, the built-in tools
  * among the editor's own entries. A selected layer's actions, and the list
  * of shortcuts, follow it too.
  */
-export const BUILT_IN_TOOLBAR: readonly (
-	| keyof typeof BUILT_IN_SPECS
-	| OwnTool
-)[] = [
+export const BUILT_IN_TOOLBAR: readonly BuiltInTool[] = [
 	"select",
 	"crop",
 	"pen",
@@ -52,5 +51,24 @@ export const BUILT_IN_TOOLBAR: readonly (
 ];
 
 /** The first tool of each of the rail's groups, which a hairline sets apart. */
-export const BUILT_IN_TOOL_GROUPS: readonly (typeof BUILT_IN_TOOLBAR)[number][] =
-	["select", "pen", "redact", "cut", "sticker"];
+export const BUILT_IN_TOOL_GROUPS: readonly BuiltInTool[] = [
+	"select",
+	"pen",
+	"redact",
+	"cut",
+	"sticker",
+];
+
+/**
+ * Every tool by what it's for, in the phone's pulled-up dock and the rail's All
+ * tools card. It has the toolbar's tools and those with no button there.
+ */
+export const BUILT_IN_TOOL_SECTIONS: readonly {
+	title: string;
+	tools: readonly BuiltInTool[];
+}[] = [
+	{ title: "Mark up", tools: ["pen", "shape", "text", "eraser", "sticker"] },
+	{ title: "Remove and cut out", tools: ["removeBg", "cut"] },
+	{ title: "Hide", tools: ["redact", "find"] },
+	{ title: "Photo and layers", tools: ["select", "crop", "adjust", "photo"] },
+];

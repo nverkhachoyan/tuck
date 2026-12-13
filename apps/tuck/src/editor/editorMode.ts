@@ -39,7 +39,8 @@ export type EditorModeState = {
 	resting: ToolId | null;
 	// Waits over any mode and can be open alongside a tool's tray.
 	eyedropper: Eyedropper | null;
-	sheet: "layers" | null;
+	// "tools" is a phone's dock pulled up to show every tool.
+	sheet: "layers" | "tools" | null;
 	shortcutsOpen: boolean;
 };
 
@@ -68,6 +69,8 @@ export type EditorModeAction =
 	| { type: "stopEyedropper"; eyedropper?: Eyedropper }
 	| { type: "toggleLayers" }
 	| { type: "closeLayers" }
+	| { type: "openTools" }
+	| { type: "closeTools" }
 	| { type: "openShortcuts" }
 	| { type: "closeShortcuts" }
 	| { type: "settle"; targets: ModeTargets };
@@ -128,6 +131,10 @@ export function editorModeReducer(
 			return { ...state, sheet: state.sheet === "layers" ? null : "layers" };
 		case "closeLayers":
 			return state.sheet === "layers" ? { ...state, sheet: null } : state;
+		case "openTools":
+			return { ...state, sheet: "tools" };
+		case "closeTools":
+			return state.sheet === "tools" ? { ...state, sheet: null } : state;
 		case "openShortcuts":
 			return { ...state, shortcutsOpen: true };
 		case "closeShortcuts":
@@ -183,6 +190,7 @@ export type ShortcutCommand =
 	| { type: "openShortcuts" }
 	| { type: "closeShortcuts" }
 	| { type: "stopEyedropper" }
+	| { type: "closeTools" }
 	| { type: "putDownTool" }
 	| { type: "putDownAndSelectAll" }
 	| { type: "doneWithTool" }
@@ -220,6 +228,9 @@ export function shortcutCommand(
 		shortcut.type === "export"
 	) {
 		return shortcut;
+	}
+	if (state.sheet === "tools" && shortcut.type === "deselect") {
+		return { type: "closeTools" };
 	}
 	// Escape stops picking, or puts the tool down, keeping its work as Back does.
 	// The selection holds still while a tool is in use, but for what it draws.

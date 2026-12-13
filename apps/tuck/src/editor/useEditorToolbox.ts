@@ -4,7 +4,11 @@ import { toolbarEntries } from "./chrome/editorChrome";
 import { shortcutGroups, toolsByKey } from "./shortcuts";
 import { definitionOf, type ToolList } from "./tools/defineTool";
 
-export function useEditorToolbox(tools: ToolList, toolbar: readonly string[]) {
+export function useEditorToolbox(
+	tools: ToolList,
+	toolbar: readonly string[],
+	toolSections: readonly { title: string; tools: readonly string[] }[] = [],
+) {
 	// Built once, so the tools' hooks keep their order and the anchors their refs.
 	const [toolbox] = useState(() => {
 		const specs = Object.fromEntries(
@@ -26,6 +30,10 @@ export function useEditorToolbox(tools: ToolList, toolbar: readonly string[]) {
 			specs,
 			toolbar,
 			entries,
+			sections: toolSections.map((section) => ({
+				title: section.title,
+				tools: toolbarEntries(specs, section.tools, isAvailable),
+			})),
 			sheetAnchors,
 			toolsByKey: toolsByKey(entries, specs, isAvailable),
 			shortcutGroups: shortcutGroups(entries, specs, isAvailable),

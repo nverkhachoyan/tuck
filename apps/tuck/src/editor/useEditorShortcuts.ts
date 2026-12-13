@@ -101,6 +101,7 @@ export function useEditorShortcuts({
 			case "openShortcuts":
 			case "closeShortcuts":
 			case "stopEyedropper":
+			case "closeTools":
 				dispatchMode({ type: command.type });
 				break;
 			case "undo":

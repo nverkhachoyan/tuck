@@ -14,6 +14,7 @@ import {
 	ScrollView,
 	StyleSheet,
 	Text,
+	type TextStyle,
 	View,
 	type ViewInstance,
 } from "react-native";
@@ -29,13 +30,20 @@ import type { ToolIcon } from "./toolList";
 const TOOL_WIDTH = 56;
 const ROW_GAP = 12;
 
-// Shrinks long single-word labels to fit phone grid cells on native; web
-// ignores `adjustsFontSizeToFit` and would clip them instead.
-const fitOneLine = {
-	numberOfLines: 1,
-	adjustsFontSizeToFit: true,
-	minimumFontScale: 0.8,
-} as const;
+// Shrinks long labels to fit phone grid cells on native. Web ignores
+// `adjustsFontSizeToFit` and would clip them, so there they run past the cell.
+const oneLine =
+	Platform.OS === "web"
+		? undefined
+		: ({
+				numberOfLines: 1,
+				adjustsFontSizeToFit: true,
+				minimumFontScale: 0.8,
+			} as const);
+const unwrapped =
+	Platform.OS === "web"
+		? ({ whiteSpace: "nowrap" } as unknown as TextStyle)
+		: null;
 
 // In a column, tooltips go beside the tools rather than over the next one down.
 const InRail = createContext(false);
@@ -245,11 +253,10 @@ export function ToolButton({
 							</View>
 							{!iconOnly && (
 								<Text
-									{...(compact && Platform.OS !== "web"
-										? fitOneLine
-										: undefined)}
+									{...(compact && oneLine)}
 									style={[
 										styles.label,
+										compact && unwrapped,
 										compact && styles.compactLabel,
 										inRail && styles.railLabel,
 										small && styles.smallLabel,
@@ -359,7 +366,7 @@ const styles = StyleSheet.create({
 		gap: 6,
 	},
 	compact: {
-		gap: 2,
+		gap: 1,
 	},
 	small: {
 		minWidth: 52,
@@ -375,7 +382,7 @@ const styles = StyleSheet.create({
 		flexWrap: "wrap",
 		justifyContent: "center",
 		alignContent: "center",
-		rowGap: 6,
+		rowGap: 2,
 		paddingHorizontal: 8,
 	},
 	cell: {
@@ -402,9 +409,10 @@ const styles = StyleSheet.create({
 	tileDanger: {
 		backgroundColor: colors.dangerSoft,
 	},
+	// Two rows of these and the Tools handle fill the dock.
 	compactTile: {
 		width: 44,
-		height: 44,
+		height: 38,
 	},
 	railTile: {
 		width: 40,
