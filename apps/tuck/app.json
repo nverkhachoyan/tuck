@@ -66,6 +66,15 @@
 				}
 			],
 			"expo-sharing",
+			[
+				"expo-splash-screen",
+				{
+					"image": "./assets/adaptive-icon.png",
+					"imageWidth": 240,
+					"backgroundColor": "#F7F7F5",
+					"dark": { "backgroundColor": "#1E1F20" }
+				}
+			],
 			"expo-asset",
 			"expo-font",
 			"./modules/image-analysis/app.plugin.js",
