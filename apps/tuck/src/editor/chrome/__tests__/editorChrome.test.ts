@@ -46,6 +46,7 @@ const TOOLS: [string, string, boolean][] = [
 	["sticker", "Sticker", false],
 	["text", "Text", false],
 	["find", "Find", true],
+	["fill", "Fill", false],
 	["adjust", "Adjust", true],
 	["cut", "Cut", true],
 	["crop", "Crop", true],
@@ -254,6 +255,7 @@ describe("toolbarEntries", () => {
 				["eraser", "Eraser", "X"],
 				["redact", "Redact", "R"],
 				["find", "Find", "F"],
+				["fill", "Fill", "J"],
 				["cut", "Cut", "B"],
 				["adjust", "Adjust", "E"],
 				["sticker", "Sticker", "A"],
@@ -266,7 +268,14 @@ describe("toolbarEntries", () => {
 		const waiting = toolbarEntries(specs, BUILT_IN_TOOLBAR)
 			.filter((entry) => entry.needsImage)
 			.map((entry) => entry.id);
-		assert.deepEqual(waiting, ["find", "cut", "adjust"]);
+		assert.deepEqual(waiting, ["find", "fill", "cut", "adjust"]);
+	});
+
+	test("the phone's rows have twelve tools, and the sections have the rest", () => {
+		const rows = BUILT_IN_TOOLBAR.filter((id) => !specs[id]?.railOnly);
+		assert.equal(rows.length, 12);
+		assert.equal(rows.includes("find"), false);
+		assert.equal(rows.includes("fill"), true);
 	});
 
 	test("every group's first tool is in the toolbar", () => {
@@ -362,16 +371,18 @@ describe("layerActionsFor", () => {
 	const actions = (layer: Parameters<typeof layerActionsFor>[0]) =>
 		layerActionsFor(layer, specs, BUILT_IN_TOOLBAR);
 
-	test("a photo can be redacted, found in, cut, have its background removed, and adjusted", () => {
+	test("a photo can be redacted, found in, filled, cut, have its background removed, and adjusted", () => {
 		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
 		assert.deepEqual(actions(photo), [
 			"redact",
 			"find",
+			"fill",
 			"cut",
 			"removeBg",
 			"adjust",
 		]);
 		assert.deepEqual(actions({ ...photo, hidden: true }), ["adjust"]);
+		assert.equal(actions({ ...photo, opaque: false }).includes("fill"), false);
 	});
 
 	test("filters out tools that are unavailable on this device", () => {
@@ -383,7 +394,7 @@ describe("layerActionsFor", () => {
 				BUILT_IN_TOOLBAR,
 				(id) => id !== "removeBg",
 			),
-			["redact", "find", "cut", "adjust"],
+			["redact", "find", "fill", "cut", "adjust"],
 		);
 	});
 
@@ -443,6 +454,7 @@ describe("undo steps", () => {
 			eraser: "each",
 			shape: "marks",
 			redact: "marks",
+			fill: "each",
 		});
 	});
 

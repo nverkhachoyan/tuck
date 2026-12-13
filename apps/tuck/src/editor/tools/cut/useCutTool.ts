@@ -37,7 +37,7 @@ import {
 	parseCutSettings,
 	stepCutSize,
 } from "./cutSettings";
-import { fillSelection, NothingToFillFrom } from "./fillSelection";
+import { fillFiles, NothingToFillFrom } from "./fillSelection";
 import { useCutOut } from "./useCutOut";
 import { useCutRedaction } from "./useCutRedaction";
 import { useHeldTapMode } from "./useHeldTapMode";
@@ -232,14 +232,12 @@ export function useCutTool({
 	const fill = (from: ImageLayer | null, selection: ImageLayer) =>
 		runAction("fill", "Couldn't fill the selection", async () => {
 			try {
-				const { patch, box, mask } = await withHoleFiller((paint) =>
-					fillSelection(from, selection, paint),
+				const { fill, mask } = await withHoleFiller((paint) =>
+					fillFiles(from, selection, paint, keep),
 				);
-				const uri = await keep(writeTemporaryPng(patch));
-				const shown = mask && (await keep(writeTemporaryPng(mask)));
 				if (layerId.current !== selection.id) return;
 				cancelToolSession();
-				addFill(selection.id, { uri, ...box }, shown);
+				addFill(selection.id, fill, mask);
 				notify("Selection filled");
 				close();
 			} catch (error) {

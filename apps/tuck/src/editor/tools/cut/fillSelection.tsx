@@ -11,9 +11,10 @@ import {
 	Skia,
 	Image as SkiaImage,
 } from "react-native-skia";
+import { writeTemporaryPng } from "@/platform/temporaryFile";
 import type { Rect } from "../../document/geometry";
 import { FilledImage } from "../../layers/image/ImageLayerView";
-import type { ImageLayer } from "../../layers/image/image";
+import type { ImageFill, ImageLayer } from "../../layers/image/image";
 import { decodedImages } from "../../render/decodedImages";
 import { decodeImageLayers } from "../../render/decodeImageLayers";
 import { drawOffscreen } from "../../render/drawOffscreen";
@@ -37,7 +38,9 @@ const SMOOTH = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
 // The photo left around the selection is too little to fill it from.
 export class NothingToFillFrom extends Error {}
 
-export type SelectionFill = {
+type PaintHole = (pixels: Uint8Array) => Promise<Uint8Array>;
+
+type SelectionFill = {
 	// A PNG's bytes, and where it goes in the image's own pixels.
 	patch: Uint8Array;
 	box: Rect;
@@ -46,15 +49,32 @@ export type SelectionFill = {
 	mask: Uint8Array | null | undefined;
 };
 
+export type FillFiles = { fill: ImageFill; mask: string | null | undefined };
+
+// `fillSelection`'s result in files the document can use, as `addFill` takes it.
+export async function fillFiles(
+	from: ImageLayer | null,
+	selection: ImageLayer,
+	paint: PaintHole,
+	keep: (uri: string) => Promise<string>,
+): Promise<FillFiles> {
+	const { patch, box, mask } = await fillSelection(from, selection, paint);
+	const uri = await keep(writeTemporaryPng(patch));
+	return {
+		fill: { uri, ...box },
+		mask: mask && (await keep(writeTemporaryPng(mask))),
+	};
+}
+
 /**
  * What was probably behind `selection`'s cut, painted by `paint` (see
  * `fillHole`). `from` is the image as it's cut without the selection, or null
  * when it's whole, as in `removedMask`.
  */
-export async function fillSelection(
+async function fillSelection(
 	from: ImageLayer | null,
 	selection: ImageLayer,
-	paint: (pixels: Uint8Array) => Promise<Uint8Array>,
+	paint: PaintHole,
 ): Promise<SelectionFill> {
 	const size = { width: selection.width, height: selection.height };
 	const selected = await flattenedCut(selection);
@@ -108,7 +128,10 @@ export async function fillSelection(
 	}
 }
 
-function stretched(image: SkImage, size: { width: number; height: number }) {
+export function stretched(
+	image: SkImage,
+	size: { width: number; height: number },
+) {
 	return (
 		<SkiaImage
 			image={image}
@@ -171,7 +194,7 @@ function drawCrop(content: ReactNode, crop: Rect): Promise<Uint8Array> {
 	);
 }
 
-async function drawPixels(
+export async function drawPixels(
 	content: ReactNode,
 	width: number,
 	height: number,

@@ -2,6 +2,7 @@ import { adjustTool } from "./adjust/adjustTool";
 import type { BUILT_IN_SPECS } from "./builtInSpecs";
 import { cropTool } from "./crop/cropTool";
 import { cutTool } from "./cut/cutTool";
+import { fillTool } from "./cut/fillTool";
 import { removeBgTool } from "./cut/removeBgTool";
 import type { Tool } from "./defineTool";
 import { eraserTool } from "./eraser/eraserTool";
@@ -23,6 +24,7 @@ export const BUILT_IN_TOOLS = {
 	redact: redactTool,
 	find: findTool,
 	sticker: stickersTool,
+	fill: fillTool,
 	cut: cutTool,
 	removeBg: removeBgTool,
 	crop: cropTool,

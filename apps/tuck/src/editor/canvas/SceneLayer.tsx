@@ -12,6 +12,7 @@ import { type LiveTransform, liveTransformOf } from "./selection/liveTransform";
 import { cutStrokeKind } from "./strokes/cut";
 import { drawStrokeKind } from "./strokes/draw";
 import { eraseStrokeKind } from "./strokes/erase";
+import { fillStrokeKind } from "./strokes/fill";
 import { pickSubjectStrokeKind } from "./strokes/pickSubject";
 import { redactBoxStrokeKind } from "./strokes/redactBox";
 import { redactBrushStrokeKind } from "./strokes/redactBrush";
@@ -38,6 +39,7 @@ const STROKE_KINDS: {
 	cutBrush: cutStrokeKind,
 	pickColor: NOOP_STROKE,
 	pickSubject: pickSubjectStrokeKind,
+	fillBrush: fillStrokeKind,
 };
 
 export function strokeKindOf<T extends CanvasTool>(tool: T): StrokeKind<T> {
