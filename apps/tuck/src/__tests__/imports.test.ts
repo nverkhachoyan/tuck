@@ -218,6 +218,22 @@ describe("import boundaries", () => {
 		assert.deepEqual(violations, []);
 	});
 
+	test("the editor, Home, Export, and shared controls use the capped Text", () => {
+		const files = ["editor", "ui", "screens/home", "screens/export"].flatMap(
+			(root) =>
+				findFiles(join(SRC_ROOT, root), (name) => name.endsWith(".tsx")),
+		);
+		const violations = files.filter(
+			(file) =>
+				file !== join(SRC_ROOT, "ui/Text.tsx") &&
+				/import \{[^}]*\bText,?\s[^}]*\} from "react-native";/.test(
+					readFileSync(file, "utf8"),
+				),
+		);
+
+		assert.deepEqual(violations, []);
+	});
+
 	test("static value specifier scan catches re-exports and ignores type-only or dynamic imports", () => {
 		const source = [
 			'import type { SkImage } from "react-native-skia";',

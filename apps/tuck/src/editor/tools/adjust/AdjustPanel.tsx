@@ -1,11 +1,5 @@
 import { type Ref, useEffect, useRef, useState } from "react";
-import {
-	Platform,
-	StyleSheet,
-	Text,
-	View,
-	type ViewInstance,
-} from "react-native";
+import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
 import Animated, {
 	useAnimatedReaction,
 	useAnimatedStyle,
@@ -15,6 +9,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { Chip } from "@/ui/controls/Chip";
 import { Slider } from "@/ui/controls/Slider";
 import { Surface } from "@/ui/controls/Surface";
+import { Text } from "@/ui/Text";
 import { colors, radii, space, typography } from "@/ui/theme";
 import {
 	type AdjustmentKey,

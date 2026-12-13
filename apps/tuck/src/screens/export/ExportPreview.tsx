@@ -1,8 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
-import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 import { CheckerFill } from "@/ui/color/CheckerFill";
 import { Button } from "@/ui/controls/Button";
+import { Text } from "@/ui/Text";
 import {
 	CHECKER_CELL,
 	colors,

@@ -229,6 +229,7 @@ Caption fonts (Anton, Montserrat ExtraBold, Playfair Display Bold, Permanent Mar
 ### Typography Rules
 - **Poster Only Rule:** Anton is for the wordmark and Home headings only. Literal font sizes are allowed only for Anton, font previews, and the hidden 16 px text input.
 - **No Gray Label Rule:** Interactive labels use ink, never secondary gray (which reads disabled).
+- **Capped Text Rule:** Controls have fixed sizes, so the editor, Home, and Export use `Text` from `ui/Text.tsx`, which stops growing at 1.35× (iOS's largest size before the accessibility ones). Reading pages (Support, Privacy, Licenses) use React Native's, which grows to any size.
 - **Figures Only Rule:** Archivo Narrow sets numeric/shortcut readouts; words and sentences stay in the system font.
 
 ## Layout & Density

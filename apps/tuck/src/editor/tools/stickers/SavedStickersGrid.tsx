@@ -7,12 +7,12 @@ import {
 	type ImageSourcePropType,
 	Pressable,
 	StyleSheet,
-	Text,
 	View,
 } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
 import { interaction } from "@/ui/interaction";
 import { showAlert } from "@/ui/overlays/showAlert";
+import { Text } from "@/ui/Text";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
 import type { ShownSticker } from "./useSavedStickers";
 

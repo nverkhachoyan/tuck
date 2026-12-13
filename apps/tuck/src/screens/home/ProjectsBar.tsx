@@ -5,7 +5,6 @@ import {
 	Pressable,
 	type StyleProp,
 	StyleSheet,
-	Text,
 	TextInput,
 	type TextInputInstance,
 	type TextStyle,
@@ -18,6 +17,7 @@ import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
 import { useTooltip } from "@/ui/overlays/Tooltip";
+import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import {
 	colors,
 	NUMERAL_FAMILY,
@@ -129,6 +129,7 @@ export function SearchField({
 		<View style={[styles.field, focused && styles.fieldFocused, style]}>
 			<Ionicons name="search" size={15} color={colors.textTertiary} />
 			<TextInput
+				maxFontSizeMultiplier={MAX_TEXT_SCALE}
 				ref={inputRef}
 				autoFocus={Platform.OS !== "web" && autoFocus}
 				value={value}

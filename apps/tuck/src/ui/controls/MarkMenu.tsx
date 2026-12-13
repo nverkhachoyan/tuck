@@ -1,15 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { type ComponentProps, useRef, useState } from "react";
-import {
-	Pressable,
-	StyleSheet,
-	Text,
-	View,
-	type ViewInstance,
-} from "react-native";
+import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import { interaction } from "../interaction";
 import { Popover } from "../overlays/Popover";
 import { useTooltip } from "../overlays/Tooltip";
+import { Text } from "../Text";
 import { colors, fonts, radii, space, webTransition } from "../theme";
 import { useFontReady } from "../useFontReady";
 import { MenuList, MenuRow } from "./Menu";
@@ -52,7 +47,11 @@ export function MarkMenu({ rows }: { rows: MarkMenuRow[] }) {
 				}}
 			>
 				<View style={styles.mark}>
-					<Text key={String(anton)} style={styles.markLetter}>
+					<Text
+						key={String(anton)}
+						allowFontScaling={false}
+						style={styles.markLetter}
+					>
 						T
 					</Text>
 				</View>

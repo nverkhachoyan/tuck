@@ -2,7 +2,6 @@ import { type ReactNode, useRef, useState } from "react";
 import {
 	Pressable,
 	StyleSheet,
-	Text,
 	type TextInputInstance,
 	View,
 } from "react-native";
@@ -11,6 +10,7 @@ import { NameField } from "@/ui/controls/NameField";
 import { ScreenHeader } from "@/ui/controls/ScreenHeader";
 import { interaction } from "@/ui/interaction";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
+import { Text } from "@/ui/Text";
 import {
 	colors,
 	HEADER_HEIGHT,

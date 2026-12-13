@@ -1,13 +1,8 @@
 import { type ReactNode, type RefObject, useRef, useState } from "react";
-import {
-	Pressable,
-	StyleSheet,
-	Text,
-	View,
-	type ViewInstance,
-} from "react-native";
+import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import { chosenOnWeb, interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
+import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { ToolButton, ToolGrid, ToolRow } from "../shell/ToolButton";
 import { ToolGlyph } from "../shell/ToolGlyph";

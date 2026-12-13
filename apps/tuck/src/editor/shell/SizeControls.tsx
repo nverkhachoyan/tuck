@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { StyleSheet, View, type ViewStyle } from "react-native";
 import { ColorSliderBar } from "@/ui/color/ColorSliderBar";
 import { RingChoice } from "@/ui/controls/RingChoice";
+import { Text } from "@/ui/Text";
 import { colors, numerals, space, typography } from "@/ui/theme";
 import type { PenEnds, PenTip } from "../layers/drawing/drawing";
 import { BarChip } from "./ContextBar";

@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { clampHue, useHsvColor } from "@/ui/color/ColorPicker";
 import { ColorSliderBar } from "@/ui/color/ColorSliderBar";
 import {
@@ -10,6 +10,7 @@ import {
 import { hsvToHex, hsvToTone, toneToHsv } from "@/ui/color/hsv";
 import { IconButton } from "@/ui/controls/IconButton";
 import { interaction } from "@/ui/interaction";
+import { Text } from "@/ui/Text";
 import { colors, numerals, radii, typography, webTransition } from "@/ui/theme";
 import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
 import { useColorTarget } from "../editorContext";

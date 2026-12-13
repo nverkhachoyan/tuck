@@ -6,7 +6,6 @@ import {
 	Platform,
 	Pressable,
 	StyleSheet,
-	Text,
 	type TextInputInstance,
 	View,
 	type ViewInstance,
@@ -21,6 +20,7 @@ import { NameField } from "@/ui/controls/NameField";
 import { interaction } from "@/ui/interaction";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { useTooltip } from "@/ui/overlays/Tooltip";
+import { Text } from "@/ui/Text";
 import {
 	colorScheme,
 	colors,

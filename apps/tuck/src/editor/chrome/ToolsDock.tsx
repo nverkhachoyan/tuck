@@ -5,7 +5,6 @@ import {
 	Pressable,
 	ScrollView,
 	StyleSheet,
-	Text,
 	useWindowDimensions,
 	View,
 	type ViewInstance,
@@ -22,6 +21,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { interaction } from "@/ui/interaction";
+import { Text } from "@/ui/Text";
 import { colors, space, typography, webTransition } from "@/ui/theme";
 import { ToolGlyph } from "../shell/ToolGlyph";
 import {

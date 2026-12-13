@@ -12,7 +12,6 @@ import {
 	Pressable,
 	ScrollView,
 	StyleSheet,
-	Text,
 	TextInput,
 	type TextInputInstance,
 	type TextStyle,
@@ -38,6 +37,7 @@ import { Announcement } from "@/ui/overlays/Announcement";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Dialog } from "@/ui/overlays/Dialog";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
+import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import {
 	CHECKER_CELL,
 	colorScheme,
@@ -406,6 +406,7 @@ function SideField({
 		<View style={styles.side}>
 			<Text style={styles.sideLabel}>{label}</Text>
 			<TextInput
+				maxFontSizeMultiplier={MAX_TEXT_SCALE}
 				ref={inputRef}
 				value={value}
 				// Digits only, so a pasted "1080px" still reads as a size.

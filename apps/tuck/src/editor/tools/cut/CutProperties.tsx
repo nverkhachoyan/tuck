@@ -1,4 +1,5 @@
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet } from "react-native";
+import { Text } from "@/ui/Text";
 import { colors, typography } from "@/ui/theme";
 import { PanelButton, PanelButtons } from "../../shell/PanelButton";
 import { applyButtons } from "./CutBar";

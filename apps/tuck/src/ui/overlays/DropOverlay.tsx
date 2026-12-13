@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { Text } from "../Text";
 import { colors, radii, space, typography } from "../theme";
 
 // Pointer events pass through, so the drop reaches the page.

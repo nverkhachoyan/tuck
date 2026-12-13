@@ -14,7 +14,6 @@ import {
 	Pressable,
 	type StyleProp,
 	StyleSheet,
-	Text,
 	type TextStyle,
 	View,
 	type ViewInstance,
@@ -24,6 +23,7 @@ import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
 import { useTooltip } from "@/ui/overlays/Tooltip";
+import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { type ModeActionProps, ModeActions } from "./modeActions";
 import { ToolGlyph } from "./ToolGlyph";

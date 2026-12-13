@@ -1,8 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Button } from "@/ui/controls/Button";
 import { Surface } from "@/ui/controls/Surface";
 import { Announcement } from "@/ui/overlays/Announcement";
+import { Text } from "@/ui/Text";
 import { colors, radii, typography } from "@/ui/theme";
 
 /**

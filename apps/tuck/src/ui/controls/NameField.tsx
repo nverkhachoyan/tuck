@@ -10,6 +10,7 @@ import {
 	type TextStyle,
 } from "react-native";
 import { colors, radii, typography } from "@/ui/theme";
+import { MAX_TEXT_SCALE } from "../Text";
 
 // The field's own border shows focus instead of the browser's blue ring.
 const fieldFocusStyle =
@@ -105,6 +106,7 @@ export function NameField({
 	return (
 		<TextInput
 			ref={inputRef}
+			maxFontSizeMultiplier={MAX_TEXT_SCALE}
 			value={draft ?? label}
 			editable={!disabled}
 			hitSlop={8}

@@ -5,11 +5,11 @@ import {
 	Pressable,
 	type PressableProps,
 	StyleSheet,
-	Text,
 	View,
 } from "react-native";
 import { interaction } from "../interaction";
 import { useTooltip } from "../overlays/Tooltip";
+import { Text } from "../Text";
 import { colors, radii, space, typography, webTransition } from "../theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];

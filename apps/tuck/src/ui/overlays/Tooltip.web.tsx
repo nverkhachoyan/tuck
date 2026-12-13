@@ -10,12 +10,12 @@ import {
 import { createPortal } from "react-dom";
 import {
 	StyleSheet,
-	Text,
 	View,
 	type ViewInstance,
 	type ViewStyle,
 } from "react-native";
 import { isMac } from "../isMac";
+import { Text } from "../Text";
 import {
 	colors,
 	floatingShadow,

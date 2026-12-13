@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, {
 	Easing,
 	useAnimatedStyle,
@@ -9,6 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { IconButton } from "../controls/IconButton";
 import { TextButton } from "../controls/TextButton";
+import { Text } from "../Text";
 import { colors, floatingShadow, radii, space, typography } from "../theme";
 
 const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };

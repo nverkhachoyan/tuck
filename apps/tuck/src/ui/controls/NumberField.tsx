@@ -4,13 +4,13 @@ import {
 	Keyboard,
 	Platform,
 	StyleSheet,
-	Text,
 	TextInput,
 	type TextInputInstance,
 	type TextStyle,
 	View,
 } from "react-native";
 import { colors, radii, typography } from "@/ui/theme";
+import { MAX_TEXT_SCALE, Text } from "../Text";
 
 // The field's own border shows focus instead of the browser's blue ring.
 const fieldFocusStyle =
@@ -141,6 +141,7 @@ export function NumberField({
 			</Text>
 			<TextInput
 				ref={inputRef}
+				maxFontSizeMultiplier={MAX_TEXT_SCALE}
 				value={draft ?? shown}
 				editable={!readOnly}
 				onFocus={() => {

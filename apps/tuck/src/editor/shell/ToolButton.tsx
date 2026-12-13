@@ -13,7 +13,6 @@ import {
 	Pressable,
 	ScrollView,
 	StyleSheet,
-	Text,
 	type TextStyle,
 	View,
 	type ViewInstance,
@@ -23,6 +22,7 @@ import { Highlight } from "@/ui/controls/Highlight";
 import { compactControls } from "@/ui/density";
 import { chosenOnWeb, interaction, pressAtOnce } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
+import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { ToolGlyph } from "./ToolGlyph";
 import type { ToolIcon } from "./toolList";

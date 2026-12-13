@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 import { interaction } from "../interaction";
 import { useTooltip } from "../overlays/Tooltip";
+import { Text } from "../Text";
 import { colors, radii, typography, webTransition } from "../theme";
 
 type TextButtonTone = "default" | "strong" | "danger";

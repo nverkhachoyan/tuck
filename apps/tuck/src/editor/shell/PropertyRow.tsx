@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
 import { BAR_ITEM_HEIGHT } from "./ContextBar";
 
@@ -45,7 +46,9 @@ const styles = StyleSheet.create({
 		color: colors.textSecondary,
 	},
 	labelBeside: {
-		width: 88,
+		// "Background" is wider than this at larger text sizes.
+		minWidth: 88,
+		paddingRight: space.xs,
 	},
 	control: {
 		flex: 1,

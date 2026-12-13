@@ -1,9 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps, ReactNode } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Button } from "@/ui/controls/Button";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
+import { Text } from "@/ui/Text";
 import { colors, radii, space, typography } from "@/ui/theme";
 import { Wordmark } from "./HomeHeader";
 import { HOME_MAX_WIDTH } from "./projectGrid";

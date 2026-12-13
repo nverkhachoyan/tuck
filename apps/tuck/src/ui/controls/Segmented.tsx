@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { interaction } from "../interaction";
+import { Text } from "../Text";
 import {
 	colors,
 	numerals,

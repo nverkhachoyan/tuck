@@ -1,11 +1,12 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ReactNode, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Chip } from "@/ui/controls/Chip";
 import { FadeRow, MeasuredItem } from "@/ui/controls/FadeRow";
 import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
+import { Text } from "@/ui/Text";
 import { colors, typography, webTransition } from "@/ui/theme";
 import {
 	type TextAlign,

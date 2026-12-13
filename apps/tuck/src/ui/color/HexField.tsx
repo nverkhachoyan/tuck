@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, TextInput } from "react-native";
+import { MAX_TEXT_SCALE } from "../Text";
 import { colors, radii, typography } from "../theme";
 import { parseTypedHex } from "./hsv";
 
@@ -19,6 +20,7 @@ export function HexField({
 	};
 	return (
 		<TextInput
+			maxFontSizeMultiplier={MAX_TEXT_SCALE}
 			value={typed ?? color}
 			onChangeText={setTyped}
 			onSubmitEditing={pick}

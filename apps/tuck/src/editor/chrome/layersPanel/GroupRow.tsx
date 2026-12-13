@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { StyleSheet, Text, type TextInputInstance, View } from "react-native";
+import { StyleSheet, type TextInputInstance, View } from "react-native";
 import { IconButton } from "@/ui/controls/IconButton";
 import { NameField } from "@/ui/controls/NameField";
+import { Text } from "@/ui/Text";
 import { colors, typography } from "@/ui/theme";
 import type { LayerGroup } from "../../document/document";
 import type { Layer } from "../../layers/layer";

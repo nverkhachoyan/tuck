@@ -1,11 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRef, useState } from "react";
-import { StyleSheet, Text, View, type ViewInstance } from "react-native";
+import { StyleSheet, View, type ViewInstance } from "react-native";
 import { ColorPicker } from "@/ui/color/ColorPicker";
 import { SwatchChip } from "@/ui/color/SwatchChip";
 import { Button } from "@/ui/controls/Button";
 import { Surface } from "@/ui/controls/Surface";
 import { Popover } from "@/ui/overlays/Popover";
+import { Text } from "@/ui/Text";
 import { colors, radii, typography } from "@/ui/theme";
 import { ColorSwatches, customSwatch } from "./ColorSwatches";
 

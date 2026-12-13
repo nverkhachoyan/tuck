@@ -4,11 +4,11 @@ import {
 	Platform,
 	Pressable,
 	StyleSheet,
-	Text,
 	View,
 	type ViewInstance,
 } from "react-native";
 import { interaction } from "../interaction";
+import { Text } from "../Text";
 import { colors, radii, space, typography, webTransition } from "../theme";
 
 /** A popover's list of commands. On web, the arrow keys move between them. */

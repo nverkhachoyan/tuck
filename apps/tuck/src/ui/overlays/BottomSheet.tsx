@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import {
 	GestureDetector,
 	type PanGesture,
@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { IconButton } from "../controls/IconButton";
 import { Surface } from "../controls/Surface";
+import { Text } from "../Text";
 import { colors, radii, typography } from "../theme";
 
 const DECELERATE = Easing.bezier(0.2, 0, 0, 1);
