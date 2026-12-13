@@ -372,7 +372,11 @@ function StartRow({
 					detail && (
 						<Text
 							key={String(numeralsReady)}
-							style={[styles.rowDetail, more && styles.hidden]}
+							style={[
+								styles.rowDetail,
+								!numeralsReady && styles.standIn,
+								more && styles.hidden,
+							]}
 						>
 							{detail}
 						</Text>
@@ -510,11 +514,13 @@ const styles = StyleSheet.create({
 		flex: 1,
 		color: colors.textPrimary,
 	},
-	// iOS can keep the box measured in the stand-in font, wider than these.
 	rowDetail: {
 		...typography.numeral,
 		color: colors.textSecondary,
-		textAlign: "right",
+	},
+	// iOS would keep the stand-in font's wider box and cut the label short.
+	standIn: {
+		fontFamily: undefined,
 	},
 	foot: {
 		marginTop: "auto",
