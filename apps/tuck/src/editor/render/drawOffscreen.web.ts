@@ -1,7 +1,16 @@
 import type { ReactElement } from "react";
 import { drawAsPicture, type SkImage, Skia } from "react-native-skia";
 import { JsiSkSurface } from "react-native-skia/lib/module/skia/web/JsiSkSurface";
+import { peekSharedWebGLContext } from "react-native-skia/lib/module/skia/web/SharedWebGLContext";
 import { retainDrawingPictures } from "./drawingPainter";
+
+// Restores `<Canvas>`'s shared WebGL context as Emscripten's current context
+// so lazy `canvasPhotos` textures never upload onto the offscreen (or deleted) one.
+function restoreSharedContext() {
+	peekSharedWebGLContext(CanvasKit)
+		?.getGrContext()
+		?.getResourceCacheUsageBytes();
+}
 
 // How long the shared surface outlives its last drawing, so its GPU memory
 // (a camera photo's is hundreds of megabytes) goes once export is done.
@@ -61,6 +70,7 @@ async function draw(
 			}
 		} finally {
 			picture.dispose();
+			restoreSharedContext();
 			clearTimeout(idleTimer);
 			idleTimer = setTimeout(() => {
 				shared?.free();
@@ -108,6 +118,7 @@ function makeOffscreen(width: number, height: number): Offscreen | null {
 		// Making the deleted handle current clears CanvasKit's references to
 		// the context, as Skia's web canvas does when it unmounts.
 		CanvasKit.MakeWebGLContext(handle);
+		restoreSharedContext();
 	};
 	if (!surface) {
 		free();

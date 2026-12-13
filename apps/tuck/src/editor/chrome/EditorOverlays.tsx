@@ -7,7 +7,7 @@ import { Announcement } from "@/ui/overlays/Announcement";
 import { DropOverlay } from "@/ui/overlays/DropOverlay";
 import { Toast } from "@/ui/overlays/Toast";
 import { space } from "@/ui/theme";
-import { decodedImages } from "../render/decodedImages";
+import { imageMemorySnapshot } from "../render/canvasPhotos";
 import type { ShortcutGroup } from "../shortcuts";
 import type { ToolBusy, ToolControllers } from "../tools/defineTool";
 import type { ToolId } from "../tools/toolSpec";
@@ -99,7 +99,7 @@ export function EditorOverlays({
 			{shortcutsOpen && (
 				<ShortcutsOverlay groups={shortcutGroups} onClose={onCloseShortcuts} />
 			)}
-			{__DEV__ && debugInfo && <DevHud getSnapshot={decodedImages.snapshot} />}
+			{__DEV__ && debugInfo && <DevHud getSnapshot={imageMemorySnapshot} />}
 		</>
 	);
 }

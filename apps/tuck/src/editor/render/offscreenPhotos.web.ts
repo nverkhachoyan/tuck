@@ -10,7 +10,7 @@ import { createImageCache } from "./imageCache";
  * tab reloaded. Only a GPU surface can draw this image, and nothing can
  * read its pixels back.
  */
-async function decodePhoto(uri: string): Promise<SkImage> {
+export async function decodePhoto(uri: string): Promise<SkImage> {
 	return measurePerfSpan("tuck:image-decode", async () => {
 		const response = await fetch(uri);
 		if (!response.ok) throw new Error("Couldn't read the image.");

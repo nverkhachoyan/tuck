@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { canvasPhotos } from "../render/canvasPhotos";
 import { LayerView } from "../render/LayerView";
 import { useDecodedFills, useDecodedImage } from "../render/useDecodedImage";
 import type { ColorMatrix } from "./image/adjustments";
@@ -83,7 +84,7 @@ function AsyncImage({
 	selectionColor?: string;
 	onError: (error: unknown) => void;
 }) {
-	const image = useDecodedImage(uri, onError);
+	const image = useDecodedImage(uri, onError, canvasPhotos);
 	const mask = useDecodedImage(layer.mask ?? null, onError);
 	const fillImages = useDecodedFills(layer.fills, onError);
 	if (!image || !fillImages || (mask === undefined && !selectionColor)) {

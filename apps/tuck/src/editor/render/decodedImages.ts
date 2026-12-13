@@ -23,7 +23,7 @@ export async function decodeImage(uri: string): Promise<SkImage> {
  * sooner (a timer can fire before the frame) has Skia draw a deleted image.
  * While a page is hidden, frames wait, and so does freeing.
  */
-function afterSkiaDraws(free: () => void) {
+export function afterSkiaDraws(free: () => void) {
 	requestAnimationFrame(() => requestAnimationFrame(free));
 }
 
