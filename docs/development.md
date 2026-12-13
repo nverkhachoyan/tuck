@@ -112,7 +112,7 @@ Re-verify or carry forward when upgrading these packages:
 - **`patches/react-native-skia@3.9.0.patch`** (`src/` for Metro, `lib/module/` for `apps/docs` Vite):
   1. Web `colorSpace="srgb"`: check that canvas `getImageData(…, { colorSpace: "srgb" })` matches exported pixels on a P3 display.
   2. `LoadSkiaWeb` retry: block `/canvaskit.wasm`, open a project, unblock, and press "Try again" — it should recover.
-- **`patches/expo-router@58.0.32.patch`** (`build/useScreens.js`):
+- **`patches/expo-router@58.1.0.patch`** (`build/useScreens.js`):
   - In a web export, block the project route's chunk (`index-….js`), open a project from Home, unblock, and press "Try again"; repeat by reopening from Home — both must re-request the chunk and open.
 - **`patches/react-native-worklets@0.13.0.patch`**:
   - Open and close a project repeatedly on iOS/Hermes while measuring the JS heap after `gc()` — closed editor fibers/worklets must not accumulate.

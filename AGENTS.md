@@ -77,7 +77,7 @@ Paths below are relative to `apps/tuck/` (`src/`, `modules/`, `app.json`) unless
 ### Active Patches
 Check whether upstream fixed these on upgrades (verification steps in [docs/development.md](docs/development.md)):
 - `patches/react-native-skia@3.9.0.patch` — honors `colorSpace="srgb"` on web; forgets failed `LoadSkiaWeb` loads.
-- `patches/expo-router@58.0.32.patch` — replaces cached `React.lazy` on route error boundary mount so failed web chunks can retry.
+- `patches/expo-router@58.1.0.patch` — replaces cached `React.lazy` on route error boundary mount so failed web chunks can retry.
 - `patches/react-native-worklets@0.13.0.patch` — weakly caches serialized worklet clones so closed editors don't leak memory.
 
 ## Dev Servers & Ports
