@@ -36,12 +36,14 @@ export type CanvasTool =
 	| { type: "cutBrush"; layerId: string; brush: Omit<CutStroke, "points"> }
 	| { type: "pickSubject"; layerId: string };
 
-// All in document space. A pen's times decide which mark its stroke joins.
+// All in document space. A pen's times, and its scale in screen points per
+// canvas pixel, decide which mark its stroke joins.
 export type ToolStroke =
 	| (Extract<CanvasTool, { type: "draw" }> & {
 			points: number[];
 			startedAt: number;
 			endedAt: number;
+			scale: number;
 	  })
 	| (Extract<CanvasTool, { type: "redactBrush" | "cutBrush" }> & {
 			points: number[];
