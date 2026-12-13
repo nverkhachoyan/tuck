@@ -47,6 +47,9 @@ final class ObjectSelector {
 	private var encoded: (uri: URL, embeddings: ORTValue, width: Int, height: Int, sourceWidth: Int, sourceHeight: Int)?
 
 	init() throws {
+		// ONNX Runtime's iOS builds send Microsoft telemetry unless this is set
+		// before the environment is made.
+		setenv("ORT_DISABLE_TELEMETRY", "1", 1)
 		env = try ORTEnv(loggingLevel: .warning)
 	}
 
