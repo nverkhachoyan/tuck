@@ -36,7 +36,8 @@ export function useStickerSave(
 		setSaving({ layerId, status: "saving" });
 		try {
 			await keep(
-				isCutOut(image)
+				// The file alone would bring back what the fills cover.
+				isCutOut(image) || image.fills
 					? await cutOutSticker(image)
 					: await importPhoto(image.uri, {
 							maxLongSide: SAVED_STICKER_MAX_SIDE,

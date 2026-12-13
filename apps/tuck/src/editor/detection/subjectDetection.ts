@@ -1,5 +1,7 @@
 import {
+	canFillHoles,
 	canSelectObjects,
+	fillHole,
 	type ImageBox,
 	type ImagePoint,
 	isAvailable,
@@ -7,12 +9,14 @@ import {
 	type ObjectPrompt,
 	objectMasks,
 	prepareObjects,
+	releaseHoleFiller,
 	releaseObjects,
 	type SubjectMask,
 	subjectMask,
 } from "image-analysis";
 
 export type { ImageBox, ImagePoint, ObjectPrompt };
+export { canFillHoles };
 
 export function isCutOutAvailable(): boolean {
 	return isAvailable("background");
@@ -38,6 +42,22 @@ export function prepareObjectSelection(uri: string) {
 
 export function releaseObjectSelection() {
 	releaseObjects();
+}
+
+/**
+ * Runs `task` with the model that paints in holes, and lets go of it after.
+ * The one that selects objects goes first: a phone may not have the memory for
+ * both.
+ */
+export async function withHoleFiller<T>(
+	task: (paint: typeof fillHole) => Promise<T>,
+): Promise<T> {
+	releaseObjects();
+	try {
+		return await task(fillHole);
+	} finally {
+		releaseHoleFiller();
+	}
 }
 
 // Until the image is ready a point gets the one subject there. A box waits, and

@@ -42,11 +42,17 @@ const APPLY_ACTIONS = [
 	{ action: "newLayer", title: "New layer", icon: "layers-plus" },
 	{ action: "adjust", title: "Adjust", icon: "tune-variant" },
 	{ action: "remove", title: "Remove", icon: "selection-remove" },
+	{ action: "fill", title: "Fill", icon: "bandage" },
 	{ action: "redact", title: "Redact", icon: "blur" },
 	{
 		action: "saveSticker",
 		title: "Save sticker",
 		icon: "sticker-plus-outline",
+	},
+	{
+		action: "removeFills",
+		title: "Remove fills",
+		icon: "image-refresh-outline",
 	},
 ] as const satisfies readonly {
 	action: keyof CutController["apply"];
@@ -173,13 +179,15 @@ export function resizeButtons(
 
 // An array rather than a component, so `CutOptions` can lay them in columns.
 export function applyButtons(
-	{ apply, applying, stickerSaved, canAdjust }: CutController,
+	{ apply, applying, stickerSaved, canAdjust, canFill }: CutController,
 	Button: typeof ToolButton | typeof PanelButton,
 ) {
 	const actions = APPLY_ACTIONS.filter(
 		({ action }) =>
 			(action !== "adjust" || canAdjust) &&
-			(action !== "removeBg" || apply.removeBg !== undefined),
+			(action !== "fill" || canFill) &&
+			((action !== "removeBg" && action !== "removeFills") ||
+				apply[action] !== undefined),
 	);
 	return actions.map(({ action, title, icon }) => {
 		const saved = action === "saveSticker" && stickerSaved;

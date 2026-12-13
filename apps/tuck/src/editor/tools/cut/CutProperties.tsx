@@ -20,7 +20,8 @@ export function CutResults({ controller }: { controller: CutController }) {
 }
 
 export function CutProperties({ controller }: { controller: CutController }) {
-	const { cutOut, edit, restore, removeBackground } = controller.selected;
+	const { cutOut, edit, restore, removeFills, removeBackground } =
+		controller.selected;
 	return (
 		<PanelButtons>
 			<PanelButton
@@ -47,6 +48,13 @@ export function CutProperties({ controller }: { controller: CutController }) {
 						onPress={removeBackground}
 					/>
 				)
+			)}
+			{removeFills && (
+				<PanelButton
+					label="Remove fills"
+					icon="image-refresh-outline"
+					onPress={removeFills}
+				/>
 			)}
 		</PanelButtons>
 	);

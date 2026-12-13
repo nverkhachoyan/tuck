@@ -10,6 +10,7 @@ import { layerBounds } from "./canvas/selection/layerBounds";
 import { layerKindName } from "./chrome/layersPanel/LayerThumbnail";
 import type { EditorDocument } from "./document/document";
 import type { EditorHost } from "./editorHost";
+import { withImageFiles } from "./layers/image/image";
 import type { Layer } from "./layers/layer";
 import { type CopiedLayers, copyLayers } from "./layers/layerEdits";
 import { useStore } from "./store";
@@ -40,6 +41,7 @@ function imageFiles(layers: readonly Layer[]): Map<string, boolean> {
 		if (layer.type === "image") {
 			files.set(layer.uri, layer.opaque);
 			if (layer.mask !== undefined) files.set(layer.mask, false);
+			for (const fill of layer.fills ?? []) files.set(fill.uri, false);
 		} else if (layer.type === "redaction" && layer.shape === "mask") {
 			files.set(layer.mask, false);
 		}
@@ -48,13 +50,7 @@ function imageFiles(layers: readonly Layer[]): Map<string, boolean> {
 }
 
 function withImageUris(layer: Layer, map: (uri: string) => string): Layer {
-	if (layer.type === "image") {
-		return {
-			...layer,
-			uri: map(layer.uri),
-			...(layer.mask !== undefined && { mask: map(layer.mask) }),
-		};
-	}
+	if (layer.type === "image") return withImageFiles(layer, map);
 	if (layer.type === "redaction" && layer.shape === "mask") {
 		return { ...layer, mask: map(layer.mask) };
 	}

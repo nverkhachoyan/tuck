@@ -160,7 +160,14 @@ export async function renderCutOut(
 	const { image } = await renderKept(layer, maxSide, (images, mask) => {
 		const image = images.get(layer.uri);
 		if (!image) throw new Error("Couldn't read the image");
-		return <ImageLayerView layer={layer} image={image} mask={mask} />;
+		return (
+			<ImageLayerView
+				layer={layer}
+				image={image}
+				mask={mask}
+				fillImages={images}
+			/>
+		);
 	});
 	return image;
 }

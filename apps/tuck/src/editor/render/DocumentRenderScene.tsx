@@ -39,6 +39,7 @@ export function DocumentRenderScene({
 										? images.get(layer.mask)
 										: undefined
 							}
+							fillImages={images}
 						/>
 					</Group>
 				),

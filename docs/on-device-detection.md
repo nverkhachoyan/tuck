@@ -10,8 +10,9 @@ Technical reference for `apps/tuck/modules/image-analysis/` (imported as `image-
 | **Text** (`detectText`) | `VNRecognizeTextRequest` (lines + words) | ML Kit Text Recognition v2 (Latin) | `tesseract.js` (WASM + English traineddata) |
 | **Subjects / Remove BG** (`subjectMask`) | `VNGenerateForegroundInstanceMaskRequest` (iOS 17+, device only) | ML Kit Subject Segmentation (API 24+, Play services) | Two-stage `onnxruntime-web`: U²-Net-p (`u2netp.onnx`, 4.6 MB) → MobileSAM refinement (`IoU >= 0.70`, else U²-Net-p); MediaPipe MagicTouch (`magic_touch.tflite`) for early point fallback |
 | **Object selection** (`objectSelection`) | MobileSAM via ONNX Runtime (Core ML encoder, CPU decoder) | MobileSAM via ONNX Runtime (CPU) | MobileSAM via `onnxruntime-web` module worker (WebGPU or WASM) |
+| **Fill** (`fillHole`) | MI-GAN via ONNX Runtime (Core ML on the GPU) | MI-GAN via ONNX Runtime (CPU) | MI-GAN via `onnxruntime-web` module worker (WebGPU or WASM) |
 
-All functions return document-space rectangles or grayscale masks (never pre-cut PNGs), so Skia applies masks non-destructively and detections become ordinary undoable layers. Native implementations normalize EXIF orientation so coordinates are always in upright image pixels.
+Except for Fill, all functions return document-space rectangles or grayscale masks (never pre-cut PNGs), so Skia applies masks non-destructively and detections become ordinary undoable layers. Native implementations normalize EXIF orientation so coordinates are always in upright image pixels.
 
 ## Per-Feature Notes
 
@@ -22,6 +23,13 @@ All functions return document-space rectangles or grayscale masks (never pre-cut
   - **Logit steepening:** Mask coverage uses `sigmoid(8 * logits)` rather than plain `sigmoid(logits)`. Without ×8 scaling, interior logits around `2.7` leave cutouts semi-transparent (~84%) and leave ghosts after subtraction.
   - **Small-object crop re-encode (`objectCrop.ts`):** When a dragged box's padded crop (10% of the box's longer side on all sides) is ≤ 50% of the photo's longer side, all three platforms crop the full-resolution photo, encode the crop into a temporary 1024×1024 tensor without evicting whole-image embeddings, decode straight into the crop inside a mask capped at 2048 px on its long side, and composite it back (falling back to the whole-image pass if empty). Tap/point picks stay on the whole-image pass to avoid clipping thin features or mixing resolutions across Smaller/Larger steps.
   - A guided filter for edge sharpening was tested and rejected (made low-contrast fur/hair semi-transparent and pulled blotches from bokeh).
+- **Fill (MI-GAN):** Cut's Fill paints in what was probably behind the selection.
+  - **What's stored:** a PNG patch in the photo layer's `fills`, drawn over the photo and under its cut. Nothing but `fillSelection` needs the model, so projects with fills keep opening and exporting without it. The original photo is still in the project and the layer thumbnail, and Find, Tap, and Subjects still read it: a fill hides nothing, so use Redact for anything private.
+  - **Steps:** `fillMath.ts` crops twice the selection's longer side (at least 512 px), grows the hole by 4%, and stretches the crop to the model's 512×512. A selection over 15% of the photo has its middle filled a second time. `fillHole` takes and returns raw RGBA, with alpha 0 marking the hole.
+  - **Tint limit:** the model can paint a blue streak into a sepia photo, so each filled pixel's tint is held to the range found in the crop.
+  - **Limits:** patches are 512×512 over the whole crop, so large fills in large photos are soft. Shadows and reflections stay unless they're selected, and busy scenes such as crowds fill poorly.
+  - **Cost:** on a Pixel 3a with a 12 MP photo, a fill takes 4.7 s (2.6 s in the model) and the app peaks near 880 MB. Hermes has no JIT, so a loop over all 512×512 pixels costs about 0.1 s there: time changes to `fillMath.ts` on an old phone.
+  - **Model:** `migan_fill.onnx` (14 MB) was converted from Picsart's MI-GAN 512 Places2 weights, published under MIT; the recipe is in [#134](https://github.com/nverkhachoyan/tuck/issues/134). Change `COREML_CACHE_KEY` in its metadata whenever the model changes.
 
 ## iOS Simulator Limitations
 
@@ -33,6 +41,7 @@ ML Kit has no arm64 iOS simulator slice (ruling out ML Kit on iOS altogether). A
 | `VNDetectFaceRectanglesRequest` | Fails on simulator GPU; works when pinned to CPU (below) |
 | `VNGenerateForegroundInstanceMaskRequest` | Fails (simulator GPU only) — test on a real iPhone |
 | MobileSAM Core ML encoder | Fails ("Unable to compute the prediction…") — test on a real iPhone |
+| MI-GAN | Works, pinned to ONNX Runtime's CPU provider |
 
 Pin Vision face requests to CPU on the simulator:
 
@@ -60,5 +69,5 @@ if let devices = try? request.supportedComputeStageDevices {
 - **MediaPipe on web:** Metro rejects dynamic `import()` with computed paths (present in all `@mediapipe/tasks-vision` builds). The web adapter loads `public/mediapipe/vision_bundle.js` via `<script>` (global `Vision`), importing only TypeScript types. MagicTouch v1 runs via `InteractiveSegmenterLegacy`. Give each face tile its own canvas (`detect` fails on a resized canvas with `"ROI width and height must be > 0"`).
 - **Unbundled web workers:** `src/web/mobileSamWorker.js` and `src/web/salientSubjectWorker.js` are plain JS module workers copied to `public/` by `copy-web-assets.mjs` — re-run the copy script after editing them. `onnxruntime-web`'s `.bundle` build includes its WASM glue, so pass `env.wasm.wasmPaths = { wasm }`. Create WebGPU sessions sequentially (concurrent creation throws), and warm the decoder once after encoding.
 - **MobileSAM on Core ML (iOS):** Core ML partitions dynamic shapes into dozens of slow subgraphs and supports at most 5D tensors. The encoder ONNX is fixed at `1024×1024` (`make_dynamic_shape_fixed` + `onnxsim`) with TinyViT's 6D window reshapes rewritten to 5D; all platforms pad images to 1024×1024 with ImageNet mean. `ModelCacheDirectory` keys the compiled Core ML model by `COREML_CACHE_KEY` metadata so recompilation doesn't happen on every install — bump `COREML_CACHE_KEY` whenever the encoder model changes. The decoder stays on CPU (dynamic `orig_im_size`).
-- **ONNX Runtime on Android:** Disable the CPU memory arena (otherwise it retains ~500 MB after encoding). Disable telemetry in `ObjectSelector` *and* strip `ai.onnxruntime.TelemetryInitializer` in `modules/image-analysis/android/src/main/AndroidManifest.xml` (it starts an HTTP client before JS runs).
+- **ONNX Runtime on Android:** Disable the CPU memory arena (otherwise it retains ~500 MB after encoding). `withHoleFiller` releases MobileSAM before loading MI-GAN, so the two are never in memory together. Disable telemetry in `ObjectSelector` and `HoleFiller` *and* strip `ai.onnxruntime.TelemetryInitializer` in `modules/image-analysis/android/src/main/AndroidManifest.xml` (it starts an HTTP client before JS runs).
 - **ML Kit usage logging on Android:** ML Kit logs feature usage to Google Clearcut via `com.google.android.datatransport` with no opt-out API. `modules/image-analysis/android/src/main/AndroidManifest.xml` strips `TransportBackendDiscovery`, causing `DefaultScheduler` to drop events locally (`"Transport backend 'cct' is not registered"`). See [development.md](./development.md) for verifying both manifest strips in Release builds.

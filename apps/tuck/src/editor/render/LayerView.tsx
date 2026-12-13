@@ -20,6 +20,7 @@ export function LayerView({
 	layer,
 	image,
 	mask,
+	fillImages,
 	stroke,
 	matrix,
 	selectionColor,
@@ -30,6 +31,8 @@ export function LayerView({
 	layer: Layer;
 	image?: SkImage;
 	mask?: SkImage;
+	// An image layer's fills' images, by file.
+	fillImages?: ReadonlyMap<string, SkImage>;
 	stroke?: ReactNode;
 	opacity?: number;
 	wrapStroke?: (index: number, stroke: ReactNode) => ReactNode;
@@ -47,6 +50,7 @@ export function LayerView({
 					layer={layer}
 					image={image}
 					mask={mask}
+					fillImages={fillImages}
 					matrix={matrix}
 					liveMask={stroke}
 					selectionColor={selectionColor}

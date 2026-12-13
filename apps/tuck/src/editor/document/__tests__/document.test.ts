@@ -69,7 +69,7 @@ describe("hasEdits", () => {
 		assert.equal(hasEdits(document), true);
 	});
 
-	test("counts a crop, a move, a flip, or a background", () => {
+	test("counts each edit to the photo or its canvas", () => {
 		const photo = (document: EditorDocument) =>
 			document.layers[0] as ImageLayer;
 		const edits: ((document: EditorDocument) => void)[] = [
@@ -93,6 +93,11 @@ describe("hasEdits", () => {
 			},
 			(document) => {
 				document.layers[0] = withMask(photo(document), "file:///mask.png");
+			},
+			(document) => {
+				photo(document).fills = [
+					{ uri: "file:///fill.png", x: 0, y: 0, width: 10, height: 10 },
+				];
 			},
 		];
 		for (const edit of edits) {

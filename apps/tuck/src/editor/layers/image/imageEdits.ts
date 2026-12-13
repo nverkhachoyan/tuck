@@ -5,7 +5,12 @@ import {
 	withLayers,
 } from "../../document/document.ts";
 import type { Adjustments } from "./adjustments.ts";
-import { type CutStroke, type ImageLayer, withAdjustments } from "./image.ts";
+import {
+	type CutStroke,
+	type ImageFill,
+	type ImageLayer,
+	withAdjustments,
+} from "./image.ts";
 import { addMaskStroke, isCutOut, withInvertedCut, withMask } from "./mask.ts";
 
 export function setAdjustments(
@@ -27,6 +32,32 @@ export function setMask(
 	const target = findLayer(document, id);
 	if (target?.type !== "image") return document;
 	return replaceLayer(document, target, withMask(target, mask, options));
+}
+
+// `mask` is the image's mask once the fill shows, where something hid it.
+export function addFill(
+	document: EditorDocument,
+	id: string,
+	fill: ImageFill,
+	mask?: string | null,
+): EditorDocument {
+	const target = findLayer(document, id);
+	if (target?.type !== "image") return document;
+	const shown = mask === undefined ? target : withMask(target, mask);
+	return replaceLayer(document, target, {
+		...shown,
+		fills: [...(shown.fills ?? []), fill],
+	});
+}
+
+export function removeFills(
+	document: EditorDocument,
+	id: string,
+): EditorDocument {
+	const target = findLayer(document, id);
+	if (target?.type !== "image" || !target.fills) return document;
+	const { fills: _, ...rest } = target;
+	return replaceLayer(document, target, rest);
 }
 
 /**
