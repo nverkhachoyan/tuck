@@ -98,7 +98,11 @@ export type ToolDefinition<C> = {
 	busyNotice?: (controller: C) => ToolBusy | null;
 	sheetTitle?: string;
 	sheetDismissed?: (controller: C) => void;
-	layerAction?: (controller: C, layer: Layer) => LayerAction | null;
+	// A button for the selected layers, whatever their types.
+	selectionAction?: (
+		controller: C,
+		layers: readonly Layer[],
+	) => LayerAction | null;
 	// On a phone, shows this tool's dock to style layer when selected with no tool open.
 	stylesLayer?: (layer: Layer) => boolean;
 	// A section of the wide editor's Properties for a selected layer it owns,

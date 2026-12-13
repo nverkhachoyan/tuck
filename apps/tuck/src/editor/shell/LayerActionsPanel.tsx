@@ -5,8 +5,8 @@ import { ToolButton, ToolRow } from "./ToolButton";
 import type { ToolEntry, ToolIcon, ToolStarters } from "./toolList";
 
 /**
- * A button a tool adds to the selected layer's actions, like keeping a
- * photo as a sticker. `busy` spins while its work runs.
+ * A button a tool adds for the selected layers, like adding them to the
+ * stickers. `busy` spins while its work runs.
  */
 export type LayerAction = {
 	label: string;
@@ -20,7 +20,6 @@ type LayerActionsProps = {
 	tools: readonly ToolEntry[];
 	busy: readonly string[];
 	startTool: ToolStarters;
-	actions: readonly LayerAction[];
 };
 
 /**
@@ -28,14 +27,12 @@ type LayerActionsProps = {
  * place of the tools, as the text panel is for text; the actions every
  * layer shares float by it (see `SelectionBar`). It's moved and sized on
  * the canvas, and tapping the canvas off it deselects it. `tools` are the
- * tools the layer offers (see `layerActionsFor`), spinning while in `busy`,
- * then the buttons tools add for it (`actions`).
+ * tools the layer offers (see `layerActionsFor`), spinning while in `busy`.
  */
 export function LayerActionsPanel({
 	tools,
 	busy,
 	startTool,
-	actions,
 }: LayerActionsProps) {
 	return (
 		<ToolRow>
@@ -48,31 +45,21 @@ export function LayerActionsPanel({
 					onPress={startTool[entry.id]}
 				/>
 			))}
-			{actions.map((action) => (
-				<ToolButton
-					key={action.label}
-					label={action.label}
-					icon={action.icon}
-					busy={action.busy}
-					disabled={action.disabled}
-					onPress={action.onPress}
-				/>
-			))}
 		</ToolRow>
 	);
 }
 
 /**
  * The same actions in the wide editor's header, each a 44-point button, with
- * the layer's kind as the bar's name and ✓ to deselect it. `SelectionBar`,
- * floating by the layer, is unchanged.
+ * the layer's kind as the bar's name and ✓ to deselect it, then `action`, which
+ * a phone has in the dock's footer.
  */
 export function LayerBar({
-	tools,
-	busy,
-	startTool,
-	actions,
-}: LayerActionsProps) {
+	tools = [],
+	busy = [],
+	startTool = {},
+	action,
+}: Partial<LayerActionsProps> & { action: LayerAction | undefined }) {
 	return (
 		<View style={styles.actions}>
 			{tools.map((entry) => (
@@ -85,16 +72,7 @@ export function LayerBar({
 					onPress={startTool[entry.id]}
 				/>
 			))}
-			{actions.map((action) => (
-				<BarButton
-					key={action.label}
-					label={action.label}
-					icon={action.icon}
-					busy={action.busy}
-					disabled={action.disabled}
-					onPress={action.onPress}
-				/>
-			))}
+			{action && <BarButton {...action} />}
 		</View>
 	);
 }

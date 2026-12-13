@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { usePreference } from "@/platform/usePreference";
 import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
@@ -10,8 +9,6 @@ import {
 	STICKER_CATEGORY_LABELS,
 	STICKERS,
 	type Sticker,
-	type StickerCategory,
-	stickerCategories,
 } from "./bundledStickers";
 import {
 	type SavedStickerProps,
@@ -19,7 +16,11 @@ import {
 	StickerTile,
 	TILE,
 } from "./SavedStickersGrid";
-import type { StickersController } from "./useStickersTool";
+import {
+	type StickersController,
+	type StickerTab,
+	stickerTabs,
+} from "./useStickersTool";
 
 const GRID_GAP = 4;
 const GRID_PADDING = 12;
@@ -29,18 +30,15 @@ const GRID_HEIGHT = 5 * (TILE + GRID_GAP) + GRID_PADDING;
 // About what a classic scrollbar takes out of the popover's grid.
 const SCROLLBAR = 16;
 
-type StickerTab = "yours" | StickerCategory;
-const stickerTabs: StickerTab[] = ["yours", ...stickerCategories];
 const TAB_LABELS: Record<StickerTab, string> = {
 	yours: "Yours",
 	...STICKER_CATEGORY_LABELS,
 };
 
-const parseTab = (saved: unknown): StickerTab =>
-	stickerTabs.find((tab) => tab === saved) ?? "faces";
-
 type StickerContentProps = SavedStickerProps & {
 	onAddSticker: (sticker: Sticker) => void;
+	tab: StickerTab;
+	setTab: (tab: StickerTab) => void;
 };
 
 export function StickerSheet({
@@ -53,8 +51,12 @@ export function StickerSheet({
 	return wide ? <View style={styles.popoverBody}>{content}</View> : content;
 }
 
-function StickerContent({ onAddSticker, ...saved }: StickerContentProps) {
-	const [tab, setTab] = usePreference("stickerCategory", parseTab);
+function StickerContent({
+	onAddSticker,
+	tab,
+	setTab,
+	...saved
+}: StickerContentProps) {
 	// Measured inside the scroll view, clear of a web scrollbar.
 	const [gridWidth, setGridWidth] = useState(0);
 	const columns = Math.max(

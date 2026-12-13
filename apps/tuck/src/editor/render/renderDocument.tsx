@@ -11,9 +11,10 @@ import { measurePerfSpan } from "@/platform/perf";
 import { averageColor } from "@/ui/color/color";
 import { type EditorDocument, hasTransparency } from "../document/document";
 import type { Rect } from "../document/geometry";
-import { CutCoverage, ImageLayerView } from "../layers/image/ImageLayerView";
+import { CutCoverage } from "../layers/image/ImageLayerView";
 import type { ImageLayer } from "../layers/image/image";
-import { DocumentRenderScene } from "./DocumentRenderScene";
+import type { Layer } from "../layers/layer";
+import { DocumentRenderScene, LayersRenderScene } from "./DocumentRenderScene";
 import { decodedImages } from "./decodedImages";
 import { decodeImageLayers } from "./decodeImageLayers";
 import { drawOffscreen } from "./drawOffscreen";
@@ -147,83 +148,84 @@ export async function renderThumbnail(
 	}
 }
 
-// The longer side, in pixels, of the quick render that finds what a cut-out
-// keeps.
+// The longer side, in pixels, of the quick render that finds what to keep.
 const TRIM_SIZE = 512;
 
-// What the cut keeps, trimmed, as it looks in the layer: flipped and adjusted,
-// but not turned or scaled. Throws when the cut keeps nothing.
-export async function renderCutOut(
-	layer: ImageLayer,
-	maxSide: number,
+// The visible layers alone on a transparent background, trimmed to what they
+// draw inside `area`, in document space. At most `maxSide` pixels long, and at
+// most `maxScale` pixels to a document unit. Throws when they draw nothing.
+export async function renderLayers(
+	layers: Layer[],
+	area: Rect,
+	limits: { maxSide: number; maxScale: number },
 ): Promise<SkImage> {
-	const { image } = await renderKept(layer, maxSide, (images, mask) => {
-		const image = images.get(layer.uri);
-		if (!image) throw new Error("Couldn't read the image");
-		return (
-			<ImageLayerView
-				layer={layer}
-				image={image}
-				mask={mask}
-				fillImages={images}
-			/>
-		);
-	});
+	if (layers.some((layer) => layer.type === "text")) await loadFonts();
+	const { image } = await renderTrimmed(layers, area, limits, (images) => (
+		<LayersRenderScene layers={layers} images={images} />
+	));
 	return image;
 }
 
 // The cut's shape in white, and where it is in the image's pixels, from its top
 // left as it shows (flipped, if it is). Throws when the cut keeps nothing.
-export function renderCutShape(
+export async function renderCutShape(
 	layer: ImageLayer,
 	maxSide: number,
 ): Promise<{ image: SkImage; rect: Rect }> {
-	return renderKept(layer, maxSide, (_, mask) => (
-		<CutCoverage layer={layer} mask={mask} />
-	));
+	const { width, height } = layer;
+	const { image, rect } = await renderTrimmed(
+		[layer],
+		{ x: -width / 2, y: -height / 2, width, height },
+		{ maxSide, maxScale: 1 },
+		(images) => (
+			<CutCoverage
+				layer={layer}
+				mask={layer.mask === undefined ? undefined : images.get(layer.mask)}
+			/>
+		),
+	);
+	return {
+		image,
+		rect: { ...rect, x: rect.x + width / 2, y: rect.y + height / 2 },
+	};
 }
 
-async function renderKept(
-	layer: ImageLayer,
-	maxSide: number,
-	content: (images: Map<string, SkImage>, mask?: SkImage) => ReactNode,
+async function renderTrimmed(
+	layers: Layer[],
+	area: Rect,
+	{ maxSide, maxScale }: { maxSide: number; maxScale: number },
+	content: (images: Map<string, SkImage>) => ReactNode,
 ): Promise<{ image: SkImage; rect: Rect }> {
 	const decoded = await decodeImageLayers(
-		[layer],
+		layers,
 		decodedImages,
 		offscreenPhotos,
 	);
-	const mask =
-		layer.mask === undefined ? undefined : decoded.images.get(layer.mask);
-	// The layer's pixels from `left`, `top`, at `scale`.
-	const draw = (
-		left: number,
-		top: number,
-		scale: number,
-		width: number,
-		height: number,
-	) =>
+	const draw = (rect: Rect, scale: number, width: number, height: number) =>
 		drawOffscreen(
 			<Group>
 				<Fill blendMode="clear" />
 				<Group
 					transform={[
 						{ scale },
-						{ translateX: layer.width / 2 - left },
-						{ translateY: layer.height / 2 - top },
+						{ translateX: -rect.x },
+						{ translateY: -rect.y },
 					]}
 				>
-					{content(decoded.images, mask)}
+					{content(decoded.images)}
 				</Group>
 			</Group>,
 			{ width, height },
 		);
 	try {
-		const quick = Math.min(1, TRIM_SIZE / Math.max(layer.width, layer.height));
-		const width = Math.max(1, Math.round(layer.width * quick));
-		const height = Math.max(1, Math.round(layer.height * quick));
-		const preview = await draw(0, 0, quick, width, height);
-		if (!preview) throw new Error("Couldn't draw the cut-out");
+		const quick = Math.min(
+			maxScale,
+			TRIM_SIZE / Math.max(area.width, area.height),
+		);
+		const width = Math.max(1, Math.round(area.width * quick));
+		const height = Math.max(1, Math.round(area.height * quick));
+		const preview = await draw(area, quick, width, height);
+		if (!preview) throw new Error("Couldn't draw the selection");
 		let pixels: Float32Array | Uint8Array | null;
 		try {
 			pixels = await preview.readPixels(0, 0, {
@@ -237,32 +239,37 @@ async function renderKept(
 		}
 		const kept =
 			pixels instanceof Uint8Array && keptBounds(pixels, width, height);
-		if (!kept) throw new Error("This cut-out keeps nothing of the image.");
+		if (!kept) throw new Error("There's nothing to see in the selection.");
 		// A pixel's margin around what the quick render found, which may
 		// round a soft edge away.
 		const left = Math.max(0, Math.floor((kept.x - 1) / quick));
 		const top = Math.max(0, Math.floor((kept.y - 1) / quick));
 		const right = Math.min(
-			layer.width,
+			area.width,
 			Math.ceil((kept.x + kept.width + 1) / quick),
 		);
 		const bottom = Math.min(
-			layer.height,
+			area.height,
 			Math.ceil((kept.y + kept.height + 1) / quick),
 		);
-		const scale = Math.min(1, maxSide / Math.max(right - left, bottom - top));
-		const result = await draw(
-			left,
-			top,
-			scale,
-			Math.max(1, Math.round((right - left) * scale)),
-			Math.max(1, Math.round((bottom - top) * scale)),
-		);
-		if (!result) throw new Error("Couldn't draw the cut-out");
-		return {
-			image: result,
-			rect: { x: left, y: top, width: right - left, height: bottom - top },
+		const rect = {
+			x: area.x + left,
+			y: area.y + top,
+			width: right - left,
+			height: bottom - top,
 		};
+		const scale = Math.min(
+			maxScale,
+			maxSide / Math.max(rect.width, rect.height),
+		);
+		const image = await draw(
+			rect,
+			scale,
+			Math.max(1, Math.round(rect.width * scale)),
+			Math.max(1, Math.round(rect.height * scale)),
+		);
+		if (!image) throw new Error("Couldn't draw the selection");
+		return { image, rect };
 	} finally {
 		decoded.release();
 	}

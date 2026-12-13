@@ -46,7 +46,7 @@ const APPLY_ACTIONS = [
 	{ action: "redact", title: "Redact", icon: "blur" },
 	{
 		action: "saveSticker",
-		title: "Save sticker",
+		title: "Add to stickers",
 		icon: "sticker-plus-outline",
 	},
 	{
@@ -196,7 +196,8 @@ export function applyButtons(
 		return (
 			<Button
 				key={action}
-				label={saved ? "Saved" : title}
+				// On two lines in the tray, as before, so it keeps its height.
+				label={saved ? "Added to stickers" : title}
 				icon={saved ? "sticker-check-outline" : icon}
 				busy={busy}
 				disabled={!onPress || saved || (applying !== null && !busy)}

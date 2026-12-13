@@ -9,5 +9,5 @@ export const stickersTool = defineTool<StickersController>({
 	views: { Sheet: StickerSheet },
 	sheetTitle: "Stickers",
 	sheetDismissed: (stickers) => stickers.onDismiss(),
-	layerAction: (stickers, layer) => stickers.layerAction(layer),
+	selectionAction: (stickers, layers) => stickers.selectionAction(layers),
 });

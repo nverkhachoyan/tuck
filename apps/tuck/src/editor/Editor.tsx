@@ -311,29 +311,36 @@ export function Editor({
 	const drawnSelected =
 		canvasInput.input.type === "tool" &&
 		restyles(canvasInput.input.tool, selectedLayer);
-	const { panel, inBar, modeActions, toolEntries, busy, layerActions } =
-		useEditorChrome({
-			specs,
-			tool,
-			resting,
-			controllers,
-			selectedLayer,
-			selectedCount: selectedLayers.length,
-			stylingTool: selectedStyler,
-			wide,
-			done,
-			cancel,
-			onReset: resetEdit,
-			toolbox,
-			busyTools,
-			addBusy,
-			putDownTool,
-			startTool,
-			layerStarters,
-			deleteDrawn: drawnSelected
-				? () => editNotice.deleteLayer(selectedLayer.id)
-				: undefined,
-		});
+	const {
+		panel,
+		inBar,
+		modeActions,
+		toolEntries,
+		busy,
+		layerActions,
+		selectionAction,
+	} = useEditorChrome({
+		specs,
+		tool,
+		resting,
+		controllers,
+		selectedLayer,
+		selectedLayers,
+		stylingTool: selectedStyler,
+		wide,
+		done,
+		cancel,
+		onReset: resetEdit,
+		toolbox,
+		busyTools,
+		addBusy,
+		putDownTool,
+		startTool,
+		layerStarters,
+		deleteDrawn: drawnSelected
+			? () => editNotice.deleteLayer(selectedLayer.id)
+			: undefined,
+	});
 
 	useEditorShortcuts({
 		specs,
@@ -441,6 +448,7 @@ export function Editor({
 	const panels: PanelContext = {
 		controllers,
 		layerActions,
+		selectionAction,
 	};
 
 	const editable = selectedEditor !== null && selectedLayer;
@@ -635,7 +643,12 @@ export function Editor({
 								<Dock
 									panel={panel}
 									footer={
-										modeActions ? <DockFooter {...modeActions} /> : undefined
+										modeActions ? (
+											<DockFooter
+												{...modeActions}
+												selectionAction={selectionAction}
+											/>
+										) : undefined
 									}
 									keyboardOverlap={layout.keyboardOverlap}
 									rightInset={rightInset}
