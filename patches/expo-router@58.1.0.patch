@@ -1,8 +1,8 @@
 diff --git a/build/useScreens.js b/build/useScreens.js
-index fa72675c91054c5f046b9c1aca36f49aab31b859..b75ae340491a25d066d62bc09150db43d7423fe2 100644
+index e85973c..86f93e4 100644
 --- a/build/useScreens.js
 +++ b/build/useScreens.js
-@@ -251,9 +251,10 @@ function getQualifiedRouteComponent(value) {
+@@ -242,9 +242,10 @@ function getQualifiedRouteComponent(value) {
      }
      let ScreenComponent;
      let LayoutSuspenseFallback;
@@ -14,7 +14,7 @@ index fa72675c91054c5f046b9c1aca36f49aab31b859..b75ae340491a25d066d62bc09150db43
              const res = value.loadRoute();
              // NOTE(@kitten): React.lazy supports promise likes, which we can use to ensure that
              // the route is synchronously available, if the `loadRoute` method returns a loaded route
-@@ -268,7 +269,8 @@ function getQualifiedRouteComponent(value) {
+@@ -259,7 +260,8 @@ function getQualifiedRouteComponent(value) {
              } else {
                  return res.then(fromImport.bind(null, value));
              }
@@ -24,7 +24,7 @@ index fa72675c91054c5f046b9c1aca36f49aab31b859..b75ae340491a25d066d62bc09150db43
          if (__DEV__) {
              ScreenComponent.displayName = `AsyncRoute(${value.route})`;
          }
-@@ -284,6 +286,14 @@ function getQualifiedRouteComponent(value) {
+@@ -275,6 +277,14 @@ function getQualifiedRouteComponent(value) {
              ...props
          });
      };
@@ -39,7 +39,7 @@ index fa72675c91054c5f046b9c1aca36f49aab31b859..b75ae340491a25d066d62bc09150db43
      function BaseRoute({ // Remove these React Navigation props to
      // enforce usage of expo-router hooks (where the query params are correct).
      route, navigation, // Pass all other props to the component
-@@ -343,7 +353,7 @@ function getQualifiedRouteComponent(value) {
+@@ -333,7 +343,7 @@ function getQualifiedRouteComponent(value) {
              segment: value.route
          });
          const screenContent = ScreenErrorBoundary && isRouteType ? /*#__PURE__*/ (0, _jsxruntime().jsx)(_Try.Try, {
