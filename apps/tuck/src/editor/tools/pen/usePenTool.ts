@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readPreference, writePreference } from "@/platform/preferenceStore";
 import { usePreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
 import type { DrawingLayer } from "../../layers/drawing/drawing";
+import {
+	type MarkPatch,
+	restyleDrawing as restyledDocument,
+} from "../../layers/drawing/drawingEdits";
 import {
 	continuesMark,
 	type LastStroke,
@@ -43,10 +47,11 @@ const parseSavedPenSettings = (saved: unknown) =>
 	parsePenSettings(saved === undefined ? readPreference(EARLIER_KEY) : saved);
 
 export function usePenTool({
+	document,
 	documentSize,
 	open,
 	on,
-}: Pick<ToolEnv, "documentSize" | "open" | "on">) {
+}: Pick<ToolEnv, "document" | "documentSize" | "open" | "on">) {
 	const { drawStroke, restyleDrawing } = useStore((state) => state.actions);
 	const [penSettings, setPenSettings] = usePreference(
 		KEY,
@@ -77,6 +82,26 @@ export function usePenTool({
 			markPatch(selectedSettings, next, documentSize),
 		);
 	};
+	// Drawn but not saved until a slider's drag ends, so a drag is one undo step.
+	const [unsaved, setUnsaved] = useState<{
+		markId: string;
+		patch: MarkPatch;
+	} | null>(null);
+	const restyling = useMemo(
+		() => unsaved && restyledDocument(document, unsaved.markId, unsaved.patch),
+		[document, unsaved],
+	);
+	const preview = (next: PenSettings) => {
+		if (!mark) return;
+		const patch = markPatch(settings, next, documentSize);
+		setUnsaved({ markId: mark.id, patch });
+	};
+	const previewSelected = (next: PenSettings) => {
+		if (!selected || !selectedSettings) return;
+		const patch = markPatch(selectedSettings, next, documentSize);
+		setUnsaved({ markId: selected.id, patch });
+	};
+	const endPreview = useCallback(() => setUnsaved(null), []);
 	useEffect(() => {
 		if (
 			readPreference(KEY) === undefined &&
@@ -113,10 +138,9 @@ export function usePenTool({
 	const finishStroke = (stroke: ToolStroke) => {
 		if (stroke.type !== "draw") return;
 		const pen = { ...stroke.brush, points: stroke.points };
-		const document = useStore.getState().document;
-		const lastMark = document?.layers.find(
-			(layer) => layer.id === last.current?.markId,
-		);
+		const lastMark = useStore
+			.getState()
+			.document?.layers.find((layer) => layer.id === last.current?.markId);
 		const openedPen = mark && lastPenOf(mark);
 		let joinId: string | null = null;
 		if (mark && openedPen && sameStyle(openedPen, pen)) {
@@ -148,6 +172,10 @@ export function usePenTool({
 		change: setSettings,
 		selectedSettings,
 		restyleSelected,
+		restyling,
+		preview,
+		previewSelected,
+		endPreview,
 		shortSide: Math.min(documentSize.width, documentSize.height),
 		stepSize,
 		canvasInput,

@@ -114,6 +114,8 @@ export type ToolDefinition<C> = {
 	};
 	// Drawn over an image's saved adjustments while they change.
 	adjusting?: (controller: C) => LiveAdjustment | null;
+	// The document with a style still being dragged, drawn in place of the saved one.
+	restyling?: (controller: C) => EditorDocument | null;
 	// Layer edited in place while open; rendered by views.Draft.
 	draft?: (controller: C) => { layer: Layer; isNew: boolean } | null;
 	variants?: (controller: C) => readonly ToolVariant[] | undefined;

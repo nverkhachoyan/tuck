@@ -15,6 +15,7 @@ export const penTool = defineTool<PenController>({
 		owns: (layer) => layer.type === "drawing",
 		View: PenProperties,
 	},
+	restyling: (pen) => pen.restyling,
 	canvasInput: (pen) => pen.canvasInput,
 	finishStroke: (pen, stroke) => pen.finishStroke(stroke),
 	deselectOnDone: true,

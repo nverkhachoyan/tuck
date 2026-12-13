@@ -305,13 +305,16 @@ export function useEditorTools({
 	);
 
 	let adjusting: LiveAdjustment | null = null;
+	let restyling: EditorDocument | null = null;
 	for (const { definition, controller } of Object.values(controllers)) {
 		adjusting ??= definition.adjusting?.(controller) ?? null;
+		restyling ??= definition.restyling?.(controller) ?? null;
 	}
 
 	return {
 		controllers,
 		adjusting,
+		restyling,
 		startTool: starters,
 		layerStarters,
 		busy,
