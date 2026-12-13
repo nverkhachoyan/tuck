@@ -21,11 +21,12 @@ export {
 export type { Size } from "./document/geometry.ts";
 export { isColorOrNull, isFields, isPositive } from "./document/values.ts";
 export { createDrawingLayer } from "./layers/drawing/drawing.ts";
-export type { ImageLayer } from "./layers/image/image.ts";
 export {
 	createImageLayer,
 	createStickerLayer,
+	type ImageLayer,
 	withAdjustments,
+	withImageFiles,
 } from "./layers/image/image.ts";
 export { withMask } from "./layers/image/mask.ts";
 export { isLayer, layerFiles } from "./layers/layer.ts";

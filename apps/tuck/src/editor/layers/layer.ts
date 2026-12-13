@@ -70,12 +70,16 @@ export function isLayer(value: unknown): value is Layer {
 }
 
 /**
- * The image files a layer draws: an image layer's image and mask, or a
- * masked redaction's mask.
+ * The image files a layer draws: an image layer's image, mask, and fills, or
+ * a masked redaction's mask.
  */
 export function layerFiles(layer: Layer): string[] {
 	if (layer.type === "image") {
-		return layer.mask === undefined ? [layer.uri] : [layer.uri, layer.mask];
+		return [
+			layer.uri,
+			...(layer.mask === undefined ? [] : [layer.mask]),
+			...(layer.fills ?? []).map((fill) => fill.uri),
+		];
 	}
 	return layer.type === "redaction" && layer.shape === "mask"
 		? [layer.mask]

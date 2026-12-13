@@ -25,6 +25,7 @@ export function ImageLayerView({
 	layer,
 	image,
 	mask,
+	fillImages,
 	matrix,
 	liveMask,
 	selectionColor,
@@ -32,6 +33,8 @@ export function ImageLayerView({
 	layer: ImageLayer;
 	image: SkImage;
 	mask?: SkImage;
+	// The layer's fills' images, by file.
+	fillImages?: ReadonlyMap<string, SkImage>;
 	matrix?: { value: ColorMatrix };
 	liveMask?: ReactNode;
 	selectionColor?: string;
@@ -43,10 +46,30 @@ export function ImageLayerView({
 	);
 	const filter = matrix ?? saved;
 	const box = imageBox(layer);
-	const content = (
+	const color = filter && <SkiaColorMatrix matrix={filter} />;
+	const content = !layer.fills ? (
 		<SkiaImage image={image} {...box} fit="fill" opacity={layer.opacity}>
-			{filter && <SkiaColorMatrix matrix={filter} />}
+			{color}
 		</SkiaImage>
+	) : layer.opacity === undefined || layer.opacity === 1 ? (
+		<FilledImage
+			layer={layer}
+			image={image}
+			fillImages={fillImages}
+			color={color}
+		/>
+	) : (
+		// Faded one by one, the fills would let what they cover show through.
+		<Group clip={box}>
+			<Group layer={<Paint opacity={layer.opacity} />}>
+				<FilledImage
+					layer={layer}
+					image={image}
+					fillImages={fillImages}
+					color={color}
+				/>
+			</Group>
+		</Group>
 	);
 	const cut = mask || maskStrokes || liveMask;
 	const cutMask = cut && (
@@ -75,6 +98,48 @@ export function ImageLayerView({
 				content
 			)}
 		</Group>
+	);
+}
+
+export function FilledImage({
+	layer,
+	image,
+	fillImages,
+	color,
+	sampling,
+}: {
+	layer: ImageLayer;
+	image: SkImage;
+	fillImages?: ReadonlyMap<string, SkImage>;
+	color?: ReactNode;
+	sampling?: ComponentProps<typeof SkiaImage>["sampling"];
+}) {
+	const box = imageBox(layer);
+	return (
+		<>
+			<SkiaImage image={image} {...box} fit="fill" sampling={sampling}>
+				{color}
+			</SkiaImage>
+			{layer.fills?.map(({ uri, x, y, width, height }) => {
+				const fill = fillImages?.get(uri);
+				return (
+					fill && (
+						<SkiaImage
+							key={uri}
+							image={fill}
+							x={box.x + x}
+							y={box.y + y}
+							width={width}
+							height={height}
+							fit="fill"
+							sampling={sampling}
+						>
+							{color}
+						</SkiaImage>
+					)
+				);
+			})}
+		</>
 	);
 }
 

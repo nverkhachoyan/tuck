@@ -3,8 +3,8 @@ import { type Layer, layerFiles } from "../layers/layer.ts";
 import type { HeldImage, ImageCache } from "./imageCache.ts";
 
 export type DecodedImageLayers = {
-	// By file: an image layer's `uri` or `mask`, or a masked redaction's
-	// `mask`.
+	// By file: an image layer's `uri`, `mask`, or fills', or a masked
+	// redaction's `mask`.
 	images: Map<string, SkImage>;
 	release: () => void;
 };
@@ -13,7 +13,7 @@ export type DecodedImageLayers = {
  * Holds every file the visible layers draw (see `layerFiles`) decoded, decoding
  * only those nobody else holds. If any decode fails, the images already held
  * are released before the error is returned.
- * - `cache`: masks, and photos too unless `photos` is given.
+ * - `cache`: masks and fills, and photos too unless `photos` is given.
  * - `photos`: image layers' photos (`uri`).
  */
 export async function decodeImageLayers(

@@ -58,7 +58,7 @@ Subfolders inside `src/editor/`:
 | `eraser/` | Erases ink across unlocked drawings/shapes (or scoped to one drawing); `Eraser` and `Stroke eraser` variants. |
 | `redact/` | Box/brush redaction; shares editor-wide `RedactLook` preference (`shell/redactLook.ts`) with Find and Cut. |
 | `find/` | Face/text detection via `detection/`; opens in wide right `Panel`; `useReviewZoom` lives in the hook (survives view swaps). |
-| `cut/` | Subject/object masking (`cutMaskOps.ts`), refinement brushes, and Apply actions (copy, adjust copy via `absorbs`, keep, remove, redact, save sticker), in a tray on phone and the wide right `Panel`. Its Properties section edits or restores a cutout. Shares `cut/` with one-tap `removeBgTool.ts`, whose work spins Cut's button (`grouped`). |
+| `cut/` | Subject/object masking (`cutMaskOps.ts`), refinement brushes, and Apply actions (copy, adjust copy via `absorbs`, keep, remove, fill via `fillSelection.tsx`, redact, save sticker), in a tray on phone and the wide right `Panel`. Its Properties section edits or restores a cutout and removes fills. Shares `cut/` with one-tap `removeBgTool.ts`, whose work spins Cut's button (`grouped`). |
 | `adjust/` | Live color adjustments: a tool with a `dial` canvas input on phone, and a Properties section on wide, where picking it selects the image and focuses the section (`properties.reveal`). |
 | `crop/` | Replaces canvas with opaque `Stage` (`CropCanvas`), with tabbed `Controls` on phone and every option in the wide right `Panel`; keeps a draft committed in one step on Done (`takesKeys`). |
 | `stickers/` | Bottom sheet on phone / rail-anchored popover on wide (`Sheet`); reads bundled and `savedStickers/`. |

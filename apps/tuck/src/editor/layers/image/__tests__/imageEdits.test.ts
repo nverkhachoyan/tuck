@@ -11,8 +11,10 @@ import { neutralAdjustments } from "../adjustments.ts";
 import type { CutStroke, ImageLayer } from "../image.ts";
 import {
 	addCutCopy,
+	addFill,
 	invertMask,
 	paintMask,
+	removeFills,
 	setAdjustments,
 	setMask,
 } from "../imageEdits.ts";
@@ -167,5 +169,58 @@ describe("addCutCopy", () => {
 		const selection = { mask: "file:///a.png" };
 		assert.equal(addCutCopy(document, textId, selection, "copy"), document);
 		assert.equal(addCutCopy(document, "gone", selection, "copy"), document);
+	});
+});
+
+describe("addFill", () => {
+	const fill = {
+		uri: "file:///fill.png",
+		x: 10,
+		y: 20,
+		width: 512,
+		height: 512,
+	};
+	const second = { ...fill, uri: "file:///second.png" };
+
+	test("puts the latest fill last", () => {
+		const filled = addFill(photo(), "photo", fill);
+		assert.deepEqual(image(addFill(filled, "photo", second)).fills, [
+			fill,
+			second,
+		]);
+	});
+
+	test("leaves the cut be, replaces it, or takes it off", () => {
+		const cut = paintMask(
+			setMask(photo(), "photo", "file:///a.png"),
+			"photo",
+			eraser,
+		);
+		const kept = image(addFill(cut, "photo", fill));
+		assert.equal(kept.mask, "file:///a.png");
+		assert.equal(kept.maskStrokes?.length, 1);
+		const replaced = image(addFill(cut, "photo", fill, "file:///b.png"));
+		assert.equal(replaced.mask, "file:///b.png");
+		assert.equal(replaced.maskStrokes, undefined);
+		const whole = image(addFill(cut, "photo", fill, null));
+		assert.ok(!("mask" in whole) && !("maskStrokes" in whole));
+	});
+
+	test("goes along with a cut copied to a new layer", () => {
+		const filled = addFill(photo(), "photo", fill);
+		const copied = addCutCopy(
+			filled,
+			"photo",
+			{ mask: "file:///a.png" },
+			"copy",
+		);
+		assert.deepEqual((copied.layers[1] as ImageLayer).fills, [fill]);
+	});
+
+	test("removeFills takes them all off", () => {
+		const filled = addFill(addFill(photo(), "photo", fill), "photo", second);
+		assert.deepEqual(removeFills(filled, "photo"), photo());
+		const bare = photo();
+		assert.equal(removeFills(bare, "photo"), bare);
 	});
 });

@@ -343,6 +343,31 @@ describe("parseSavedProject", () => {
 		assert.ok(project?.document.layers.every((layer) => !("opacity" in layer)));
 	});
 
+	test("keeps a filled photo through a save and reopen", () => {
+		const document = documentWithText();
+		const photo = document.layers[0] as ImageLayer;
+		const fill = {
+			uri: "file:///fill.png",
+			x: 0,
+			y: 10,
+			width: 512,
+			height: 512,
+		};
+		const filled = { ...document, layers: [{ ...photo, fills: [fill] }] };
+		const files = new Map([[fill.uri, "image-a-b.png"]]);
+		const saved = mapImageUris(filled, (uri) => files.get(uri) ?? PHOTO_FILE);
+		assert.deepEqual([...imageFiles(saved)], [PHOTO_FILE, "image-a-b.png"]);
+		const project = parseSavedProject(savedJson({ document: saved }));
+		assert.deepEqual(project?.document, saved);
+		for (const fills of [[], [{ ...fill, width: 0 }], [{ ...fill, uri: 1 }]]) {
+			const damaged = { ...saved, layers: [{ ...saved.layers[0], fills }] };
+			assert.equal(
+				parseSavedProject(savedJson({ document: damaged as never })),
+				null,
+			);
+		}
+	});
+
 	test("keeps a faded layer through a save and reopen", () => {
 		const document = documentWithText("A");
 		document.layers.push({ ...shapeLayer("rectangle"), opacity: 0.35 });
@@ -407,7 +432,7 @@ describe("parseSavedProject", () => {
 			document: saved,
 		});
 		const project = parseSavedProject(json);
-		assert.equal(PROJECT_VERSION, 5);
+		assert.equal(project?.version, PROJECT_VERSION);
 		assert.deepEqual(project?.document, saved);
 	});
 

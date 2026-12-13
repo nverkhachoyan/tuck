@@ -29,8 +29,10 @@ import {
 } from "../layers/image/image.ts";
 import {
 	addCutCopy,
+	addFill,
 	invertMask,
 	paintMask,
+	removeFills,
 	setAdjustments,
 	setMask,
 } from "../layers/image/imageEdits.ts";
@@ -285,6 +287,8 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		setMask: edit("editor/setMask", setMask),
 		invertMask: edit("editor/invertMask", invertMask),
 		paintMask: edit("editor/paintMask", paintMask),
+		addFill: edit("editor/addFill", addFill),
+		removeFills: edit("editor/removeFills", removeFills),
 		updateTextLayer,
 		transformLayer: edit("editor/transformLayer", transformLayer),
 		resizeBox: edit("editor/resizeBox", resizeBox),

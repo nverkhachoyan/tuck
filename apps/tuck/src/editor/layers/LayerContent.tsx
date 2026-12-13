@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { LayerView } from "../render/LayerView";
-import { useDecodedImage } from "../render/useDecodedImage";
+import { useDecodedFills, useDecodedImage } from "../render/useDecodedImage";
 import type { ColorMatrix } from "./image/adjustments";
 import type { ImageLayer } from "./image/image";
 import type { Layer } from "./layer";
@@ -62,8 +62,9 @@ export function LayerContent({
 }
 
 /**
- * Draws nothing until the image, and its mask if it has one, have decoded,
- * or if either can't be: a cut-out never shows its background meanwhile.
+ * Draws nothing until the image, and its mask and fills if it has any, have
+ * decoded, or if one can't be: a cut-out never shows its background meanwhile,
+ * nor a filled photo what its fills cover.
  * A new mask shows once it has decoded, and the one before it until then.
  * A cut shown as a selection hides nothing, so the image shows meanwhile.
  */
@@ -84,12 +85,16 @@ function AsyncImage({
 }) {
 	const image = useDecodedImage(uri, onError);
 	const mask = useDecodedImage(layer.mask ?? null, onError);
-	if (!image || (mask === undefined && !selectionColor)) return null;
+	const fillImages = useDecodedFills(layer.fills, onError);
+	if (!image || !fillImages || (mask === undefined && !selectionColor)) {
+		return null;
+	}
 	return (
 		<LayerView
 			layer={layer}
 			image={image}
 			mask={mask ?? undefined}
+			fillImages={fillImages}
 			matrix={matrix}
 			stroke={stroke}
 			selectionColor={selectionColor}

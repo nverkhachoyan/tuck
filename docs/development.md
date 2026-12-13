@@ -34,7 +34,7 @@ Tuck uses local native modules (`modules/`), so it runs in a development build (
 
 ### Telemetry check (iOS)
 
-ONNX Runtime's iOS builds post to `events.data.microsoft.com` by default; `ObjectSelector.swift` sets `ORT_DISABLE_TELEMETRY` before creating the `ORTEnv`. After an ONNX Runtime upgrade, open Cut on a photo in the simulator, wait 30 seconds, and check that this prints nothing:
+ONNX Runtime's iOS builds post to `events.data.microsoft.com` by default; `OnnxRuntime.swift` sets `ORT_DISABLE_TELEMETRY` before creating the `ORTEnv`. After an ONNX Runtime upgrade, open Cut on a photo in the simulator, wait 30 seconds, and check that this prints nothing:
 
 ```sh
 xcrun simctl spawn booted log show --last 2m --predicate 'process == "Tuck"' | grep -i microsoft

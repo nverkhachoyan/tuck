@@ -9,10 +9,12 @@ import {
 	ColorMatrix as SkiaColorMatrix,
 	Image as SkiaImage,
 } from "react-native-skia";
+import type { Rect, Size } from "../../document/geometry";
 import { CutMask } from "../../layers/image/ImageLayerView";
 import type { ImageLayer } from "../../layers/image/image";
 import { decodedImages } from "../../render/decodedImages";
 import { drawOffscreen } from "../../render/drawOffscreen";
+import { FILL_SIDE, type Hole } from "./fillMath";
 
 // A flattened cut's longer side, at most, when strokes refine it: soft
 // edges hide the difference on a larger photo.
@@ -114,13 +116,78 @@ export async function removedMask(
 	}
 }
 
+// Out of 255: a mask that shows this much everywhere hides nothing.
+const WHOLE = 250;
+
+/**
+ * `shown`, the gray image of a cut, with `hole` (see `fillMath`) shown too, as
+ * a grayscale PNG's bytes, or null when that leaves nothing hidden. The hole
+ * is a square stretched over `crop` of an image of `size`.
+ */
+export async function revealedMask(
+	shown: SkImage,
+	hole: Hole,
+	crop: Rect,
+	size: Size,
+): Promise<Uint8Array | null> {
+	const pixels = new Uint8Array(hole.length * 4);
+	for (let i = 0; i < hole.length; i++) {
+		pixels.fill(hole[i] * 255, i * 4, i * 4 + 3);
+		pixels[i * 4 + 3] = 255;
+	}
+	const patch = Skia.Image.MakeRaster(
+		{
+			width: FILL_SIDE,
+			height: FILL_SIDE,
+			colorType: ColorType.RGBA_8888,
+			alphaType: AlphaType.Opaque,
+		},
+		Skia.Data.fromBytes(pixels),
+		FILL_SIDE * 4,
+	);
+	if (!patch) throw new Error("Couldn't read the mask");
+	const width = shown.width();
+	const height = shown.height();
+	try {
+		const revealed = await drawOffscreen(
+			<Group>
+				<SkiaImage
+					image={shown}
+					x={0}
+					y={0}
+					width={width}
+					height={height}
+					fit="fill"
+				/>
+				<SkiaImage
+					image={patch}
+					x={(crop.x * width) / size.width}
+					y={(crop.y * height) / size.height}
+					width={(crop.width * width) / size.width}
+					height={(crop.height * height) / size.height}
+					fit="fill"
+					blendMode="lighten"
+				/>
+			</Group>,
+			{ width, height },
+		);
+		if (!revealed) throw new Error("Couldn't read the mask");
+		const gray = await grayPixels(revealed);
+		return gray.every((value) => value >= WHOLE)
+			? null
+			: await encodeGray(gray, width, height);
+	} finally {
+		patch.dispose();
+	}
+}
+
 /**
  * What `layer`'s cut shows, its mask with its strokes painted over it, as
  * one gray image stretched over the image like any mask. Without strokes it
  * has its mask's pixels; with them, the image's, up to `FLAT_MAX_SIDE`, so
  * a stroke on a small mask keeps its edge.
  */
-async function flattenedCut(layer: ImageLayer): Promise<SkImage> {
+export async function flattenedCut(layer: ImageLayer): Promise<SkImage> {
 	const held =
 		layer.mask === undefined ? null : decodedImages.acquire(layer.mask);
 	try {
@@ -158,12 +225,18 @@ async function flattenedCut(layer: ImageLayer): Promise<SkImage> {
 	}
 }
 
-/**
- * A gray `image` as a grayscale PNG's bytes, disposing of it. CanvasKit
- * can't read a GPU surface back as gray, so it's read in color and keeps a
- * channel.
- */
+/** A gray `image` as a grayscale PNG's bytes, disposing of it. */
 async function encodeGrayPng(image: SkImage): Promise<Uint8Array> {
+	const width = image.width();
+	const height = image.height();
+	return encodeGray(await grayPixels(image), width, height);
+}
+
+/**
+ * A gray `image`'s pixels, a byte each, disposing of it. CanvasKit can't read a
+ * GPU surface back as gray, so it's read in color and keeps a channel.
+ */
+async function grayPixels(image: SkImage): Promise<Uint8Array> {
 	const width = image.width();
 	const height = image.height();
 	let pixels: Float32Array | Uint8Array | null;
@@ -182,6 +255,14 @@ async function encodeGrayPng(image: SkImage): Promise<Uint8Array> {
 	}
 	const gray = new Uint8Array(width * height);
 	for (let i = 0; i < gray.length; i++) gray[i] = pixels[i * 4];
+	return gray;
+}
+
+async function encodeGray(
+	gray: Uint8Array,
+	width: number,
+	height: number,
+): Promise<Uint8Array> {
 	const grayImage = Skia.Image.MakeRaster(
 		{ width, height, colorType: ColorType.Gray_8, alphaType: AlphaType.Opaque },
 		Skia.Data.fromBytes(gray),

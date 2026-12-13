@@ -57,6 +57,7 @@ class ImageAnalysisModule : Module() {
 	// off the queue the other functions share.
 	private val objectQueue = CoroutineScope(Executors.newSingleThreadExecutor().asCoroutineDispatcher() + SupervisorJob())
 	private val objectSelector by lazy { ObjectSelector(context) }
+	private val holeFiller by lazy { HoleFiller(context) }
 
 	override fun definition() = ModuleDefinition {
 		Name("ImageAnalysis")
@@ -142,6 +143,14 @@ class ImageAnalysisModule : Module() {
 
 		AsyncFunction("releaseObjects") {
 			objectSelector.release()
+		}.runOnQueue(objectQueue)
+
+		AsyncFunction("fillHole") { pixels: ByteArray ->
+			holeFiller.fill(pixels)
+		}.runOnQueue(objectQueue)
+
+		AsyncFunction("releaseHoleFiller") {
+			holeFiller.release()
 		}.runOnQueue(objectQueue)
 
 		OnDestroy {

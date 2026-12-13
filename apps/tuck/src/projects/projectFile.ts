@@ -5,12 +5,13 @@ import {
 	isLayer,
 	isPositive,
 	layerFiles,
+	withImageFiles,
 } from "../editor/core.ts";
 import { formatCreatedAt } from "./formatCreatedAt.ts";
 
 // Bump, and extend `upgradeProject`, only when older builds would lose data, as v5's mask
-// files they'd remove as unused. They already list unknown layers and files as unavailable.
-export const PROJECT_VERSION = 5;
+// files and v6's fills they'd remove as unused. They already list unknown layers and files as unavailable.
+export const PROJECT_VERSION = 6;
 
 export const PHOTO_FILE = "original.jpg";
 
@@ -62,11 +63,7 @@ export function mapImageUris(
 		...document,
 		layers: document.layers.map((layer) => {
 			if (layer.type === "image") {
-				return {
-					...layer,
-					uri: map(layer.uri),
-					...(layer.mask !== undefined && { mask: map(layer.mask) }),
-				};
+				return withImageFiles(layer, map);
 			}
 			if (layer.type === "redaction" && layer.shape === "mask") {
 				return { ...layer, mask: map(layer.mask) };
@@ -150,8 +147,8 @@ function upgradeProject(value: unknown): unknown {
 		isFields(opaque) && opaque.version === 3 && isFields(opaque.document)
 			? { ...opaque, version: 4, document: { ...opaque.document, groups: [] } }
 			: opaque;
-	return isFields(grouped) && grouped.version === 4
-		? { ...grouped, version: 5 }
+	return isFields(grouped) && (grouped.version === 4 || grouped.version === 5)
+		? { ...grouped, version: 6 }
 		: grouped;
 }
 

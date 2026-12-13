@@ -6,9 +6,12 @@ import { showAlert } from "@/ui/overlays/showAlert";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
 import {
+	canFillHoles,
 	type ImageBox,
 	type ImagePoint,
 	isSubjectModelDownloading,
+	prepareObjectSelection,
+	withHoleFiller,
 } from "../../detection/subjectDetection";
 import { findLayer } from "../../document/document";
 import { visibleImageLayer } from "../../document/framing";
@@ -34,6 +37,7 @@ import {
 	parseCutSettings,
 	stepCutSize,
 } from "./cutSettings";
+import { fillSelection, NothingToFillFrom } from "./fillSelection";
 import { useCutOut } from "./useCutOut";
 import { useCutRedaction } from "./useCutRedaction";
 import { useHeldTapMode } from "./useHeldTapMode";
@@ -82,11 +86,13 @@ export function useCutTool({
 		startToolSessionHere,
 		addMaskedRedaction,
 		addCutCopy,
+		addFill,
+		removeFills,
 		paintMask,
 	} = useStore((state) => state.actions);
 	const [tray, showInTray] = useState<CutTray>("brush");
 	const [applying, setApplying] = useState<
-		"remove" | "saveSticker" | "removeBg" | null
+		"remove" | "fill" | "saveSticker" | "removeBg" | null
 	>(null);
 	const applyingNow = useRef(false);
 	const [savedSticker, setSavedSticker] = useState<ImageLayer | null>(null);
@@ -139,7 +145,7 @@ export function useCutTool({
 	const openedOnCut = before !== undefined && isCutOut(before);
 
 	const runAction = async (
-		action: "remove" | "saveSticker" | "removeBg",
+		action: "remove" | "fill" | "saveSticker" | "removeBg",
 		failed: string,
 		task: () => Promise<void>,
 	) => {
@@ -176,6 +182,8 @@ export function useCutTool({
 		// Adjust's session takes the copy in, so its Cancel takes both back.
 		startTool("adjust", copy, { absorbsLastStep: true });
 	};
+	// What's behind a sticker or a cut-out is the canvas, not more of it.
+	const canFill = layer?.opaque === true && canFillHoles();
 	const restorePhoto = () => {
 		if (layer) setMask(layer.id, null);
 		commitToolSession();
@@ -221,6 +229,37 @@ export function useCutTool({
 			notify("Selection removed");
 			close();
 		});
+	const fill = (from: ImageLayer | null, selection: ImageLayer) =>
+		runAction("fill", "Couldn't fill the selection", async () => {
+			try {
+				const { patch, box, mask } = await withHoleFiller((paint) =>
+					fillSelection(from, selection, paint),
+				);
+				const uri = await keep(writeTemporaryPng(patch));
+				const shown = mask && (await keep(writeTemporaryPng(mask)));
+				if (layerId.current !== selection.id) return;
+				cancelToolSession();
+				addFill(selection.id, { uri, ...box }, shown);
+				notify("Selection filled");
+				close();
+			} catch (error) {
+				// Filling let go of what Tap read.
+				if (layerId.current === selection.id && settings.tool === "tap") {
+					prepareObjectSelection(selection.uri);
+				}
+				if (!(error instanceof NothingToFillFrom)) throw error;
+				showAlert(
+					"Nothing to fill from",
+					"Leave more of the photo unselected, so there's something to fill from.",
+				);
+			}
+		});
+	const removeLayerFills = (id: string) => {
+		cancelToolSession();
+		removeFills(id);
+		notify("Fills removed");
+		close();
+	};
 	const saveAsSticker = (selection: ImageLayer) =>
 		runAction("saveSticker", "Couldn't save sticker", async () => {
 			await saveSticker(await cutOutSticker(selection));
@@ -283,11 +322,17 @@ export function useCutTool({
 						}
 					: activeApply === "remove"
 						? { message: "Removing selection…", delayMs: 200 }
-						: activeApply === "redact"
-							? { message: "Redacting selection…", delayMs: 200 }
-							: activeApply === "saveSticker"
-								? { message: "Saving sticker…", delayMs: 200 }
-								: null;
+						: activeApply === "fill"
+							? {
+									message: "Filling selection…",
+									detail: "This can take a moment the first time.",
+									delayMs: 200,
+								}
+							: activeApply === "redact"
+								? { message: "Redacting selection…", delayMs: 200 }
+								: activeApply === "saveSticker"
+									? { message: "Saving sticker…", delayMs: 200 }
+									: null;
 	const tool = cutToolInUse(settings, cutOut.canFind);
 	const cutLayerId = layer?.id;
 	const canvasInput = useMemo(
@@ -312,6 +357,7 @@ export function useCutTool({
 			cutOut: selectedLayer?.type === "image" && isCutOut(selectedLayer),
 			edit: shown && (() => startTool("cut", shown)),
 			restore: selectedLayer && (() => setMask(selectedLayer.id, null)),
+			removeFills: shown?.fills && (() => removeFills(shown.id)),
 			removeBackground:
 				shown && cutOut.canFind && hasTool("removeBg")
 					? () => startTool("removeBg", shown)
@@ -337,8 +383,8 @@ export function useCutTool({
 					}
 				: undefined,
 		invert: cut ? () => void cutOut.invert(cut) : undefined,
-		// Each is undefined where it can't be done. Only Remove BG needs no
-		// selection.
+		// Each is undefined where it can't be done. Only Remove BG and Remove fills
+		// need no selection.
 		apply: {
 			newLayer: selected ? () => newLayer(selected) : undefined,
 			adjust:
@@ -346,14 +392,20 @@ export function useCutTool({
 			remove: removal
 				? () => void remove(removal.from, removal.selection)
 				: undefined,
+			fill:
+				removal && canFill
+					? () => void fill(removal.from, removal.selection)
+					: undefined,
 			redact: selected ? () => void redaction.redact(selected) : undefined,
 			saveSticker: selected ? () => void saveAsSticker(selected) : undefined,
 			removeBg:
 				layer && cutOut.canFind
 					? () => void removeBackground(layer)
 					: undefined,
+			removeFills: layer?.fills ? () => removeLayerFills(layer.id) : undefined,
 		},
 		canAdjust,
+		canFill,
 		applying: activeApply,
 		busyNotice,
 		stickerSaved:

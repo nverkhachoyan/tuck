@@ -101,6 +101,11 @@ export const creditGroups: { title: string; credits: Credit[] }[] = [
 				license: "Apache-2.0",
 			},
 			{
+				name: "MI-GAN",
+				notice: "Copyright (c) 2024 Picsart AI Research (PAIR)",
+				license: "MIT",
+			},
+			{
 				name: "U²-Net (U2Net-p)",
 				notice: "Copyright (c) 2020 Xuebin Qin",
 				license: "Apache-2.0",

@@ -21,6 +21,8 @@ declare class ImageAnalysisModule extends NativeModule {
 	prepareObjects(uri: string): Promise<void>;
 	objectMasks(uri: string, prompt: ObjectPrompt): Promise<ObjectMasks | null>;
 	releaseObjects(): Promise<void>;
+	fillHole(pixels: Uint8Array): Promise<Uint8Array>;
+	releaseHoleFiller(): Promise<void>;
 }
 
 export default requireNativeModule<ImageAnalysisModule>("ImageAnalysis");

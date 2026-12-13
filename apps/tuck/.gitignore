@@ -19,5 +19,7 @@ public/mediapipe/
 public/onnxruntime/
 public/mobile-sam/
 public/mobile-sam-worker.js
+public/migan/
+public/hole-fill-worker.js
 public/salient-subject/
 public/salient-subject-worker.js

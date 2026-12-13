@@ -24,6 +24,22 @@ function isCutStroke(value: unknown): boolean {
 	);
 }
 
+// Painted over part of the image to cover what was there. The patch's alpha
+// fades at its edges. Its box is in the image's own pixels, from its top left,
+// before it's flipped.
+export type ImageFill = Rect & { uri: string };
+
+function isImageFill(value: unknown): boolean {
+	return (
+		isFields(value) &&
+		typeof value.uri === "string" &&
+		typeof value.x === "number" &&
+		typeof value.y === "number" &&
+		isPositive(value.width) &&
+		isPositive(value.height)
+	);
+}
+
 export type ImageLayer = LayerBase & {
 	type: "image";
 	uri: string;
@@ -38,6 +54,8 @@ export type ImageLayer = LayerBase & {
 	mask?: string;
 	// Painted over the mask, in the image's own pixels before it's flipped.
 	maskStrokes?: CutStroke[];
+	// The latest last, drawn over those before it.
+	fills?: ImageFill[];
 };
 
 const NEW_IMAGE_FIT = 0.8;
@@ -111,6 +129,21 @@ export function withAdjustments(
 		: { ...layer, adjustments };
 }
 
+// `layer` drawing other files in place of its own.
+export function withImageFiles(
+	layer: ImageLayer,
+	map: (uri: string) => string,
+): ImageLayer {
+	return {
+		...layer,
+		uri: map(layer.uri),
+		...(layer.mask !== undefined && { mask: map(layer.mask) }),
+		...(layer.fills && {
+			fills: layer.fills.map((fill) => ({ ...fill, uri: map(fill.uri) })),
+		}),
+	};
+}
+
 export function isImageLayer(value: unknown): boolean {
 	return (
 		isFields(value) &&
@@ -126,6 +159,10 @@ export function isImageLayer(value: unknown): boolean {
 		(value.maskStrokes === undefined ||
 			(Array.isArray(value.maskStrokes) &&
 				value.maskStrokes.length > 0 &&
-				value.maskStrokes.every(isCutStroke)))
+				value.maskStrokes.every(isCutStroke))) &&
+		(value.fills === undefined ||
+			(Array.isArray(value.fills) &&
+				value.fills.length > 0 &&
+				value.fills.every(isImageFill)))
 	);
 }

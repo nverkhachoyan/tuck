@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SkImage } from "react-native-skia";
+import type { ImageFill } from "../layers/image/image";
 import { decodedImages } from "./decodedImages";
 import type { HeldImage } from "./imageCache";
 
@@ -71,4 +72,69 @@ export function useDecodedImage(
 	);
 
 	return uri === null ? null : shown?.image;
+}
+
+const NO_IMAGES: ReadonlyMap<string, SkImage> = new Map();
+
+/**
+ * An image layer's fills' images, by file. While new ones decode, it's still
+ * those before. Undefined until every fill has decoded, or once one couldn't
+ * be. `onError` must be stable.
+ */
+export function useDecodedFills(
+	fills: readonly ImageFill[] | undefined,
+	onError: (error: unknown) => void,
+): ReadonlyMap<string, SkImage> | undefined {
+	const [shown, setShown] = useState<ReadonlyMap<string, SkImage> | undefined>(
+		() => (fills ? undefined : NO_IMAGES),
+	);
+	const held = useRef<HeldImage[]>([]);
+
+	useEffect(() => {
+		const show = (
+			next: ReadonlyMap<string, SkImage> | undefined,
+			holds: HeldImage[],
+		) => {
+			for (const hold of held.current) hold.release();
+			held.current = holds;
+			setShown(next);
+		};
+		if (!fills) {
+			show(NO_IMAGES, []);
+			return;
+		}
+		let pending = true;
+		const holds = fills.map(({ uri }) => decodedImages.acquire(uri));
+		const release = () => {
+			pending = false;
+			for (const hold of holds) hold.release();
+		};
+		Promise.all(holds.map(({ decoded }) => decoded)).then(
+			(images) => {
+				if (!pending) return;
+				pending = false;
+				show(new Map(fills.map(({ uri }, i) => [uri, images[i]])), holds);
+			},
+			(error: unknown) => {
+				if (!pending) return;
+				release();
+				show(undefined, []);
+				onError(error);
+			},
+		);
+		return () => {
+			if (pending) release();
+		};
+	}, [fills, onError]);
+
+	useEffect(
+		() => () => {
+			for (const hold of held.current) hold.release();
+			held.current = [];
+			setShown(undefined);
+		},
+		[],
+	);
+
+	return shown;
 }

@@ -68,6 +68,11 @@ export default function PrivacyScreen() {
 					sent anywhere to be analyzed.
 				</Paragraph>
 				<Paragraph>
+					Fill, in Cut, also runs on your device. It paints over what you select
+					with a guess at what was behind it. The original photo stays in your
+					project, so to hide something private, use Redact.
+				</Paragraph>
+				<Paragraph>
 					On Android, ML Kit is part of Google Play services. ML Kit is built to
 					send Google diagnostic information about how it runs: the device model
 					and system version, Tuck's name and version, how long detection took,

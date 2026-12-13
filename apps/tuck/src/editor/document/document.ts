@@ -124,6 +124,7 @@ export function hasEdits(document: EditorDocument): boolean {
 		document.height !== first.height ||
 		first.flipped ||
 		first.adjustments !== undefined ||
+		first.fills !== undefined ||
 		isCutOut(first) ||
 		!transformsEqual(
 			first.transform,
