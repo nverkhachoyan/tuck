@@ -169,7 +169,7 @@ project(
 				font: "marker",
 				fontSize: 92,
 				color: "#000000",
-				backgroundColor: "#FFE433",
+				backgroundColor: "#FFD21F",
 				maxWidth: 900,
 			}),
 		],
@@ -182,7 +182,7 @@ project(
 	{
 		width: 1080,
 		height: 1920,
-		background: "#FFE433",
+		background: "#FFD21F",
 		layers: [
 			text("title", 540, 760, {
 				text: "PARTY\nAT 7",
