@@ -2,6 +2,7 @@ import type { OwnTool } from "../shell/toolList.ts";
 import { adjustSpec } from "./adjust/adjustSpec.ts";
 import { cropSpec } from "./crop/cropSpec.ts";
 import { cutSpec } from "./cut/cutSpec.ts";
+import { fillSpec } from "./cut/fillSpec.ts";
 import { removeBgSpec } from "./cut/removeBgSpec.ts";
 import { eraserSpec } from "./eraser/eraserSpec.ts";
 import { findSpec } from "./find/findSpec.ts";
@@ -22,6 +23,7 @@ export const BUILT_IN_SPECS = {
 	redact: redactSpec,
 	find: findSpec,
 	sticker: stickersSpec,
+	fill: fillSpec,
 	cut: cutSpec,
 	removeBg: removeBgSpec,
 	crop: cropSpec,
@@ -44,6 +46,7 @@ export const BUILT_IN_TOOLBAR: readonly BuiltInTool[] = [
 	"eraser",
 	"redact",
 	"find",
+	"fill",
 	"cut",
 	"adjust",
 	"sticker",
@@ -55,7 +58,7 @@ export const BUILT_IN_TOOL_GROUPS: readonly BuiltInTool[] = [
 	"select",
 	"pen",
 	"redact",
-	"cut",
+	"fill",
 	"sticker",
 ];
 
@@ -68,7 +71,7 @@ export const BUILT_IN_TOOL_SECTIONS: readonly {
 	tools: readonly BuiltInTool[];
 }[] = [
 	{ title: "Mark up", tools: ["pen", "shape", "text", "eraser", "sticker"] },
-	{ title: "Remove and cut out", tools: ["removeBg", "cut"] },
+	{ title: "Remove and cut out", tools: ["fill", "removeBg", "cut"] },
 	{ title: "Hide", tools: ["redact", "find"] },
 	{ title: "Photo and layers", tools: ["select", "crop", "adjust", "photo"] },
 ];

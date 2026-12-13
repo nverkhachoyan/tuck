@@ -239,9 +239,25 @@ describe("shortcutGroups", () => {
 		const [toolGroup] = shortcutGroups(entries, BUILT_IN_SPECS);
 		assert.deepEqual(
 			toolGroup.items.map((item) => item.keys),
-			["V", "C", "D", "S", "T", "X", "R", "F", "B", "G", "E", "A", "P", "L"],
+			[
+				"V",
+				"C",
+				"D",
+				"S",
+				"T",
+				"X",
+				"R",
+				"F",
+				"J",
+				"B",
+				"G",
+				"E",
+				"A",
+				"P",
+				"L",
+			],
 		);
-		assert.equal(toolGroup.items[9].action, "Remove the background");
+		assert.equal(toolGroup.items[10].action, "Remove the background");
 		assert.equal(toolGroup.items[7].action, "Find faces or text to redact");
 	});
 
@@ -253,7 +269,7 @@ describe("shortcutGroups", () => {
 			toolGroup.items.some((item) => item.keys === "L"),
 			false,
 		);
-		assert.equal(toolGroup.items.length, 13);
+		assert.equal(toolGroup.items.length, 14);
 	});
 
 	test("leaves out grouped tools that are unavailable", () => {
@@ -264,7 +280,7 @@ describe("shortcutGroups", () => {
 		);
 		assert.deepEqual(
 			toolGroup.items.map((item) => item.keys),
-			["V", "C", "D", "S", "T", "X", "R", "F", "B", "E", "A", "P", "L"],
+			["V", "C", "D", "S", "T", "X", "R", "F", "J", "B", "E", "A", "P", "L"],
 		);
 	});
 

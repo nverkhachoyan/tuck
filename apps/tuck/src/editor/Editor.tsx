@@ -408,7 +408,12 @@ export function Editor({
 
 	const dockTools = (
 		<ToolsPanel
-			tools={toolEntries}
+			// Without sections there's nowhere else to find it.
+			tools={
+				toolbox.sections.length === 0
+					? toolEntries
+					: toolEntries.filter(({ id }) => !specs[id]?.railOnly)
+			}
 			busy={busy}
 			hasImage={hasImage}
 			startTool={startTool}

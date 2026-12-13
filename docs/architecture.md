@@ -47,7 +47,7 @@ Subfolders inside `src/editor/`:
   - `viewport/`: zoom/pan (`ZoomPill`, Fit, 100% actual size), Space-to-pan on web, wide-window `Rulers` and `MatGrid` driven by the live viewport shared value.
   - `selection/`: UI-thread `LiveTransform` (single layer or virtual `SELECTION_GROUP_ID`), transform/marquee gestures (`useLayerTransformGesture`, `useMarqueeGesture`), handles, snapping, hit-testing.
   - `input/`: abstract `CanvasInput` kinds (`canvasInput.ts`), gesture arbitration (`useCanvasGestureArbitration`), shared stroke pipeline (`useToolStroke`, `strokeIntent`), region tap, dial drag, `useLoneFinger`.
-  - `strokes/`: one renderer per stroke kind (`draw`, `erase`, `redactBrush`, `redactBox`, `shape`, `cut`, `pickSubject`) plus `useEraseTracking`.
+  - `strokes/`: one renderer per stroke kind (`draw`, `erase`, `redactBrush`, `redactBox`, `shape`, `cut`, `pickSubject`, `fill`) plus `useEraseTracking`.
 - `tools/` — self-contained tool folders (`builtInSpecs.ts` + `builtInTools.ts` are the only registry):
 
 | Tool | Structural notes |
@@ -57,8 +57,8 @@ Subfolders inside `src/editor/`:
 | `shape/` | Vector shapes; variants flyout; keeps stroke width on box resize. |
 | `eraser/` | Erases ink across unlocked drawings/shapes (or scoped to one drawing); `Eraser` and `Stroke eraser` variants. |
 | `redact/` | Box/brush redaction; shares editor-wide `RedactLook` preference (`shell/redactLook.ts`) with Find and Cut. |
-| `find/` | Face/text detection via `detection/`; opens in wide right `Panel`; `useReviewZoom` lives in the hook (survives view swaps). |
-| `cut/` | Subject/object masking (`cutMaskOps.ts`), refinement brushes, and Apply actions (copy, adjust copy via `absorbs`, keep, remove, fill via `fillSelection.tsx`, redact, save sticker), in a tray on phone and the wide right `Panel`. Its Properties section edits or restores a cutout and removes fills. Shares `cut/` with one-tap `removeBgTool.ts`, whose work spins Cut's button (`grouped`). |
+| `find/` | Face/text detection via `detection/`; `railOnly`, so on a phone it's in the Tools sheet but not the dock's rows; opens in wide right `Panel`; `useReviewZoom` lives in the hook (survives view swaps). |
+| `cut/` | Subject/object masking (`cutMaskOps.ts`), refinement brushes, and Apply actions (copy, adjust copy via `absorbs`, keep, remove, fill via `fillSelection.tsx`, redact, save sticker), in a tray on phone and the wide right `Panel`. Its Properties section edits or restores a cutout and removes fills. Shares `cut/` with one-tap `removeBgTool.ts`, whose work spins Cut's button (`grouped`), and with Fill (`fillTool.ts`), a brush that fills on each lift: `useFillTool.ts` queues the strokes, `fillBrush.ts` joins those that touch, and `brushedObject.tsx` finds the object they're over. |
 | `adjust/` | Live color adjustments: a tool with a `dial` canvas input on phone, and a Properties section on wide, where picking it selects the image and focuses the section (`properties.reveal`). |
 | `crop/` | Replaces canvas with opaque `Stage` (`CropCanvas`), with tabbed `Controls` on phone and every option in the wide right `Panel`; keeps a draft committed in one step on Done (`takesKeys`). |
 | `stickers/` | Bottom sheet on phone / rail-anchored popover on wide (`Sheet`); reads bundled and `savedStickers/`. |

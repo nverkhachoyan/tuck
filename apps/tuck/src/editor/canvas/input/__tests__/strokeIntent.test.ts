@@ -73,6 +73,14 @@ describe("strokeIntent", () => {
 		});
 	});
 
+	test("finishes Fill's tap with the dot it painted", () => {
+		const fill: CanvasTool = { type: "fillBrush", width: 60, filling: [] };
+		assert.deepEqual(strokeIntent(fill, [100, 200], 1, size), {
+			type: "finish",
+			stroke: { ...fill, points: [100, 200] },
+		});
+	});
+
 	test("finishes a Stroke eraser's tap with its one point and a touch's reach", () => {
 		const erase: CanvasTool = {
 			type: "erase",

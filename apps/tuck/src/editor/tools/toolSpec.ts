@@ -28,6 +28,8 @@ export type ToolSpec = {
 	// Tools with no toolbar button of their own, whose work spins this one's; their
 	// shortcuts and layer actions follow its own.
 	grouped?: readonly ToolId[];
+	// Its button is on the wide rail, but not in the phone's two rows, which are full.
+	railOnly?: true;
 	label: string;
 	icon: ToolIcon;
 	key: string;

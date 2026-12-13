@@ -7,6 +7,7 @@ export const findSpec = {
 	picks: true,
 	tray: true,
 	sized: false,
+	railOnly: true,
 	label: "Find",
 	icon: "image-search-outline",
 	key: "F",

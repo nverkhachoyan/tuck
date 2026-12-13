@@ -34,7 +34,9 @@ export type CanvasTool =
 			effect: RedactionEffect;
 	  }
 	| { type: "cutBrush"; layerId: string; brush: Omit<CutStroke, "points"> }
-	| { type: "pickSubject"; layerId: string };
+	| { type: "pickSubject"; layerId: string }
+	// `filling` are its strokes still being filled.
+	| { type: "fillBrush"; width: number; filling: readonly MaskStroke[] };
 
 // All in document space. A pen's times, and its scale in screen points per
 // canvas pixel, decide which mark its stroke joins.
@@ -45,7 +47,7 @@ export type ToolStroke =
 			endedAt: number;
 			scale: number;
 	  })
-	| (Extract<CanvasTool, { type: "redactBrush" | "cutBrush" }> & {
+	| (Extract<CanvasTool, { type: "redactBrush" | "cutBrush" | "fillBrush" }> & {
 			points: number[];
 	  })
 	| (Extract<CanvasTool, { type: "erase" }> & {
@@ -80,6 +82,7 @@ const CANVAS_TOOLS: Record<
 	redactBrush: { dragsOut: false, restyles: "redaction" },
 	cutBrush: { dragsOut: false, restyles: null },
 	pickSubject: { dragsOut: false, restyles: null },
+	fillBrush: { dragsOut: false, restyles: null },
 };
 
 // Whether a drag on the selected `layer` moves it rather than drawing another.
@@ -113,6 +116,7 @@ export function canAddTo(tool: CanvasTool, layer: Layer): boolean {
 		case "pickColor":
 		case "cutBrush":
 		case "pickSubject":
+		case "fillBrush":
 			return false;
 	}
 }
