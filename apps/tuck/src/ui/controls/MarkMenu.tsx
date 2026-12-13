@@ -4,9 +4,7 @@ import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import { interaction } from "../interaction";
 import { Popover } from "../overlays/Popover";
 import { useTooltip } from "../overlays/Tooltip";
-import { Text } from "../Text";
-import { colors, fonts, radii, space, webTransition } from "../theme";
-import { useFontReady } from "../useFontReady";
+import { colors, radii, space, webTransition } from "../theme";
 import { MenuList, MenuRow } from "./Menu";
 
 const MARK_SIZE = 26;
@@ -24,7 +22,6 @@ export function MarkMenu({ rows }: { rows: MarkMenuRow[] }) {
 	const anchorRef = useRef<ViewInstance>(null);
 	const [open, setOpen] = useState(false);
 	const { anchor, tooltip } = useTooltip("Menu");
-	const anton = useFontReady(fonts.display);
 	const close = () => setOpen(false);
 	return (
 		<>
@@ -47,13 +44,8 @@ export function MarkMenu({ rows }: { rows: MarkMenuRow[] }) {
 				}}
 			>
 				<View style={styles.mark}>
-					<Text
-						key={String(anton)}
-						allowFontScaling={false}
-						style={styles.markLetter}
-					>
-						T
-					</Text>
+					<View style={styles.letterBar} />
+					<View style={styles.letterStem} />
 				</View>
 				<Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
 			</Pressable>
@@ -103,10 +95,15 @@ const styles = StyleSheet.create({
 		borderCurve: "continuous",
 		backgroundColor: colors.highlight,
 	},
-	markLetter: {
-		fontFamily: fonts.display,
-		fontSize: 18,
-		lineHeight: 22,
-		color: colors.onHighlight,
+	// The T is two bars, as in assets/icon.svg: a font can't center it exactly.
+	letterBar: {
+		width: 12,
+		height: 4,
+		backgroundColor: colors.onHighlight,
+	},
+	letterStem: {
+		width: 4,
+		height: 12,
+		backgroundColor: colors.onHighlight,
 	},
 });
