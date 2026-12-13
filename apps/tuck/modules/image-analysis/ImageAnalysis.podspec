@@ -19,5 +19,6 @@ Pod::Spec.new do |s|
   # At the module's root, not in ios/, so it can reach the models web shares.
   s.resource_bundles = {
     'MobileSAM' => ['models/mobile_sam_image_encoder.onnx', 'models/sam_mask_decoder_multi.onnx'],
+    'MIGAN' => ['models/migan_fill.onnx'],
   }
 end

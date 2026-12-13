@@ -42,16 +42,8 @@ final class ObjectSelector {
 		let promptBox: (left: Float, top: Float, right: Float, bottom: Float)
 	}
 
-	private let env: ORTEnv
 	private var sessions: (encoder: ORTSession, decoder: ORTSession)?
 	private var encoded: (uri: URL, embeddings: ORTValue, width: Int, height: Int, sourceWidth: Int, sourceHeight: Int)?
-
-	init() throws {
-		// ONNX Runtime's iOS builds send Microsoft telemetry unless this is set
-		// before the environment is made.
-		setenv("ORT_DISABLE_TELEMETRY", "1", 1)
-		env = try ORTEnv(loggingLevel: .warning)
-	}
 
 	/// Reads the image at `uri` for taps, replacing the one read before.
 	func prepare(_ uri: URL) throws {
@@ -338,30 +330,14 @@ final class ObjectSelector {
 
 	private func loadSessions() throws -> (encoder: ORTSession, decoder: ORTSession) {
 		if let sessions { return sessions }
-		guard let models = Bundle(for: ObjectSelector.self).url(forResource: "MobileSAM", withExtension: "bundle")
-			.flatMap(Bundle.init(url:))
-		else {
-			throw ObjectSelectionException("The models aren't in the app")
-		}
 		func path(_ name: String) throws -> String {
-			guard let path = models.path(forResource: name, ofType: "onnx") else {
+			guard let path = OnnxRuntime.modelPath(name, in: "MobileSAM") else {
 				throw ObjectSelectionException("\(name) isn't in the app")
 			}
 			return path
 		}
-		// Core ML compiles the model the first time, which takes seconds, and
-		// keeps it under the model's COREML_CACHE_KEY for the next. The GPU
-		// ran it fastest: the Neural Engine took a second more to load it and
-		// ran it at a third of the speed.
-		let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-			.appendingPathComponent("mobile-sam", isDirectory: true)
-		try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
-		let encoderOptions = try ORTSessionOptions()
-		try encoderOptions.appendCoreMLExecutionProvider(withOptionsV2: [
-			"ModelFormat": "MLProgram",
-			"MLComputeUnits": "CPUAndGPU",
-			"ModelCacheDirectory": cache.path,
-		])
+		let env = try OnnxRuntime.env()
+		let encoderOptions = try OnnxRuntime.coreMLOptions(cache: "mobile-sam")
 		// The decoder's sizes change with each image, which Core ML can't take.
 		let decoderOptions = try ORTSessionOptions()
 		let loaded = (

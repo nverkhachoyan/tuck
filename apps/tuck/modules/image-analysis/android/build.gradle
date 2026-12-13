@@ -23,13 +23,18 @@ android {
   }
 }
 
-// The Segment Anything models web shares, from the module's models folder,
-// without the ones only web uses.
+// The Segment Anything and MI-GAN models web shares, from the module's models
+// folder, without the ones only web uses.
 def copyModels = tasks.register("copyModels", Copy) {
   from("../models") {
     include "mobile_sam_image_encoder.onnx", "sam_mask_decoder_multi.onnx"
+    into "mobile-sam"
   }
-  into(layout.buildDirectory.dir("generated/models/mobile-sam"))
+  from("../models") {
+    include "migan_fill.onnx"
+    into "migan"
+  }
+  into(layout.buildDirectory.dir("generated/models"))
 }
 preBuild.dependsOn(copyModels)
 

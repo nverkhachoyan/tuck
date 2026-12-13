@@ -9,6 +9,7 @@ import type {
 } from "./src/ImageAnalysis.types";
 import ImageAnalysisModule from "./src/ImageAnalysisModule";
 
+export { canFillHoles, fillHole, releaseHoleFiller } from "./src/holeFill";
 export type {
 	Feature,
 	ImageBox,

@@ -6,7 +6,8 @@ import Vision
 public class ImageAnalysisModule: Module {
 	// Selecting objects reads one image at a time, and a tap waits for it.
 	private let objectQueue = DispatchQueue(label: "expo.modules.imageanalysis.objects", qos: .userInitiated)
-	private var objectSelector: ObjectSelector?
+	private let objectSelector = ObjectSelector()
+	private let holeFiller = HoleFiller()
 
 	public func definition() -> ModuleDefinition {
 		Name("ImageAnalysis")
@@ -16,18 +17,23 @@ public class ImageAnalysisModule: Module {
 		}
 
 		AsyncFunction("prepareObjects") { (uri: URL) in
-			if self.objectSelector == nil {
-				self.objectSelector = try ObjectSelector()
-			}
-			try self.objectSelector?.prepare(uri)
+			try self.objectSelector.prepare(uri)
 		}.runOnQueue(objectQueue)
 
 		AsyncFunction("objectMasks") { (uri: URL, prompt: ObjectPromptRecord) -> ObjectMasksRecord? in
-			try self.objectSelector?.masks(uri, for: prompt)
+			try self.objectSelector.masks(uri, for: prompt)
 		}.runOnQueue(objectQueue)
 
 		AsyncFunction("releaseObjects") {
-			self.objectSelector?.release()
+			self.objectSelector.release()
+		}.runOnQueue(objectQueue)
+
+		AsyncFunction("fillHole") { (pixels: Data) -> Data in
+			try self.holeFiller.fill(pixels)
+		}.runOnQueue(objectQueue)
+
+		AsyncFunction("releaseHoleFiller") {
+			self.holeFiller.release()
 		}.runOnQueue(objectQueue)
 
 		Function("isAvailable") { (feature: String) -> Bool in

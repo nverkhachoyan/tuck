@@ -10,7 +10,7 @@ const HASHED = /^\/(_expo\/static|assets)\//;
 // Their names stay the same across library versions, so they're kept with
 // the version of the app that fetched them.
 const ENGINES =
-	/^\/(mediapipe|tesseract|onnxruntime|mobile-sam|salient-subject)\//;
+	/^\/(mediapipe|tesseract|onnxruntime|mobile-sam|migan|salient-subject)\//;
 // Stickers, which only the sheet loads: kept from their first use, across
 // versions, under names with content hashes.
 const STICKERS_CACHE = "tuck-stickers";
