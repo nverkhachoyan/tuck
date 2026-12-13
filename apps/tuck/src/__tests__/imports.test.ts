@@ -223,13 +223,17 @@ describe("import boundaries", () => {
 			(root) =>
 				findFiles(join(SRC_ROOT, root), (name) => name.endsWith(".tsx")),
 		);
-		const violations = files.filter(
-			(file) =>
-				file !== join(SRC_ROOT, "ui/Text.tsx") &&
-				/import \{[^}]*\bText,?\s[^}]*\} from "react-native";/.test(
-					readFileSync(file, "utf8"),
-				),
-		);
+		const violations = files.filter((file) => {
+			if (file === join(SRC_ROOT, "ui/Text.tsx")) return false;
+			const source = readFileSync(file, "utf8");
+			// These can't be the capped Text, so each sets the cap itself.
+			const others = source.match(/<(Animated\.Text|TextInput)\b/g) ?? [];
+			const caps = source.match(/\bmaxFontSizeMultiplier=/g) ?? [];
+			return (
+				caps.length < others.length ||
+				/import \{[^}]*\bText,?\s[^}]*\} from "react-native";/.test(source)
+			);
+		});
 
 		assert.deepEqual(violations, []);
 	});

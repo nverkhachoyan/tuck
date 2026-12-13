@@ -104,7 +104,13 @@ export function Wordmark({ size }: { size: number }) {
 				key={String(anton)}
 				style={[
 					styles.wordmarkText,
-					{ fontSize: size, lineHeight: size * 1.2 },
+					{
+						fontSize: size,
+						// iOS sets text too high when its line is shorter than the font's
+						// own, 1.51 for Anton. The margin takes the extra height back.
+						lineHeight: size * 1.6,
+						marginVertical: -size * 0.2,
+					},
 				]}
 			>
 				Tuck
