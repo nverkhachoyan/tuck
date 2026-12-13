@@ -2,9 +2,14 @@ import { ColorChip } from "../../shell/ColorOptions";
 import { OptionSegments } from "../../shell/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../shell/PropertyRow";
 import { useColorTarget } from "../editorContext";
-import { ENDS, PenOpacitySlider, PenSizeOptions, TIPS } from "./PenPanel";
 import {
-	type PenSettings,
+	ENDS,
+	PenOpacitySlider,
+	PenSizeOptions,
+	type PenStyle,
+	TIPS,
+} from "./PenPanel";
+import {
 	penColor,
 	penEndsOf,
 	penOpacity,
@@ -14,7 +19,13 @@ import {
 import type { PenController } from "./usePenTool";
 
 export function PenProperties({
-	controller: { selectedSettings, restyleSelected, shortSide },
+	controller: {
+		selectedSettings,
+		restyleSelected,
+		previewSelected,
+		endPreview,
+		shortSide,
+	},
 }: {
 	controller: PenController;
 }) {
@@ -23,17 +34,15 @@ export function PenProperties({
 			<MarkProperties
 				settings={selectedSettings}
 				change={restyleSelected}
+				preview={previewSelected}
+				endPreview={endPreview}
 				shortSide={shortSide}
 			/>
 		)
 	);
 }
 
-function MarkProperties(style: {
-	settings: PenSettings;
-	change: (next: PenSettings) => void;
-	shortSide: number;
-}) {
+function MarkProperties(style: PenStyle) {
 	const { settings, change } = style;
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
 		change(withPenColor(settings, color)),

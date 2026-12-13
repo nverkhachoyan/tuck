@@ -40,7 +40,7 @@ import { SaveErrorBanner } from "./chrome/SaveErrorBanner";
 import { ToolsPanel } from "./chrome/ToolsPanel";
 import { useEditorChrome } from "./chrome/useEditorChrome";
 import { useEditorLayout, useWideWindow } from "./chrome/useEditorLayout";
-import type { EditorDocument } from "./document/document";
+import { type EditorDocument, findLayer } from "./document/document";
 import { targetImageLayer, visibleImageLayer } from "./document/framing";
 import type { Point } from "./document/geometry";
 import type { EditorHost } from "./editorHost";
@@ -180,6 +180,7 @@ export function Editor({
 	const {
 		controllers,
 		adjusting,
+		restyling,
 		startTool,
 		layerStarters,
 		busy: busyTools,
@@ -214,6 +215,14 @@ export function Editor({
 		},
 		notify: editNotice.notify,
 	});
+
+	const drawnSelection = useMemo(
+		() =>
+			restyling
+				? selectedLayers.map((layer) => findLayer(restyling, layer.id) ?? layer)
+				: selectedLayers,
+		[restyling, selectedLayers],
+	);
 
 	const openTool = tool ? controllers[tool] : undefined;
 	const selectedStyler = (selectedLayer && stylerOf(selectedLayer)) ?? null;
@@ -507,9 +516,9 @@ export function Editor({
 						<CanvasStage ref={layout.stageRef} toBottom frameless={wide}>
 							<EditorCanvas
 								ref={canvasRef}
-								document={document}
+								document={restyling ?? document}
 								live={live}
-								selectedLayers={selectedLayers}
+								selectedLayers={drawnSelection}
 								draft={draft}
 								adjusting={adjusting}
 								keepFocus={typing}

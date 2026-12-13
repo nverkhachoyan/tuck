@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { type ComponentProps, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { fadeTo } from "@/ui/color/gradient";
 import { RingChoice } from "@/ui/controls/RingChoice";
@@ -80,31 +80,43 @@ function dotStyle(settings: PenSettings) {
 
 // Holds a drag until the finger lifts, so it's one undo step. One that ends where
 // it began changes nothing, so a mark's own value isn't rounded to the slider's.
-function useDraft(at: number, commit: (along: number) => void) {
+function useDraft(
+	at: number,
+	preview: (along: number) => void,
+	endPreview: () => void,
+	commit: (along: number) => void,
+) {
 	const [draft, setDraft] = useState<number | null>(null);
 	// A tap begins and ends in one go, before the draft renders.
 	const latest = useRef<number | null>(null);
 	const start = useRef(at);
+	// A slider taken away mid-drag never ends it.
+	useEffect(() => endPreview, [endPreview]);
 	return {
 		draft,
 		move: (along: number) => {
 			if (latest.current === null) start.current = at;
 			latest.current = along;
 			setDraft(along);
+			preview(along);
 		},
 		end: () => {
 			const along = latest.current;
 			latest.current = null;
 			setDraft(null);
 			if (along !== null && along !== start.current) commit(along);
+			endPreview();
 		},
 	};
 }
 
-type PenStyle = Pick<PenController, "settings" | "change" | "shortSide">;
+export type PenStyle = Pick<
+	PenController,
+	"settings" | "change" | "preview" | "endPreview" | "shortSide"
+>;
 
 export function PenSizeOptions({
-	controller: { settings, change, shortSide },
+	controller: { settings, change, preview, endPreview, shortSide },
 	nowrap = false,
 	onPickPreset,
 }: {
@@ -114,8 +126,13 @@ export function PenSizeOptions({
 }) {
 	const { tip } = settings;
 	const saved = settings.sizes[tip];
-	const { draft, move, end } = useDraft(sizeToSlider(tip, saved), (along) =>
-		change(withPenSize(settings, sliderToSize(tip, along))),
+	const sized = (along: number) =>
+		withPenSize(settings, sliderToSize(tip, along));
+	const { draft, move, end } = useDraft(
+		sizeToSlider(tip, saved),
+		(along) => preview(sized(along)),
+		endPreview,
+		(along) => change(sized(along)),
 	);
 	const share = draft === null ? saved : sliderToSize(tip, draft);
 	const chosen = presetIndex(tip, share);
@@ -154,15 +171,20 @@ export function PenSizeOptions({
 }
 
 export function PenOpacitySlider({
-	controller: { settings, change },
+	controller: { settings, change, preview, endPreview },
 	showLabel = false,
 }: {
 	controller: PenStyle;
 	showLabel?: boolean;
 }) {
 	const saved = penOpacity(settings);
-	const { draft, move, end } = useDraft(opacityToSlider(saved ?? 1), (along) =>
-		change(withPenOpacity(settings, sliderToOpacity(along))),
+	const faded = (along: number) =>
+		withPenOpacity(settings, sliderToOpacity(along));
+	const { draft, move, end } = useDraft(
+		opacityToSlider(saved ?? 1),
+		(along) => preview(faded(along)),
+		endPreview,
+		(along) => change(faded(along)),
 	);
 	if (saved === null) return null;
 	const opacity = draft === null ? saved : sliderToOpacity(draft);
