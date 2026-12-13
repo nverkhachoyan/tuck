@@ -104,6 +104,55 @@ export function strokeBoxes(strokes: MaskStroke[]): (Extent | null)[] {
 	return extents;
 }
 
+type StrokeShift = { from: number[]; dx: number; dy: number };
+
+const strokeShifts = new WeakMap<number[], StrokeShift>();
+
+function recordShift(points: number[], from: number[], dx: number, dy: number) {
+	// Collapse unconsumed shifts onto the original array so unrendered edits
+	// neither break cache lookups nor form retention chains.
+	const prior = strokeShifts.get(from);
+	strokeShifts.set(
+		points,
+		prior
+			? {
+					from: prior.from,
+					dx: round(prior.dx + dx) + 0,
+					dy: round(prior.dy + dy) + 0,
+				}
+			: { from, dx, dy },
+	);
+}
+
+// Keyed by `points` (immutable once created) so restyles and cut inversions
+// that wrap the same array hit directly, and recentered strokes translate
+// cached paths instead of rebuilding from points.
+export function createStrokePathCache<P>(
+	build: (points: number[]) => P,
+	offset: (path: P, dx: number, dy: number) => P,
+): (stroke: MaskStroke) => P {
+	const paths = new WeakMap<number[], P>();
+	return (stroke) => {
+		const { points } = stroke;
+		let path = paths.get(points);
+		if (!path) {
+			const shift = strokeShifts.get(points);
+			if (shift) strokeShifts.delete(points);
+			const previous = shift ? paths.get(shift.from) : undefined;
+			if (shift && previous) {
+				path =
+					shift.dx === 0 && shift.dy === 0
+						? previous
+						: offset(previous, shift.dx, shift.dy);
+			} else {
+				path = build(points);
+			}
+			paths.set(points, path);
+		}
+		return path;
+	};
+}
+
 export function recenterDrawing<T extends StrokesLayer>(layer: T): T {
 	const extent = penExtent(layer.strokes);
 	if (!extent) return layer;
@@ -111,15 +160,18 @@ export function recenterDrawing<T extends StrokesLayer>(layer: T): T {
 	const centerY = round((extent.minY + extent.maxY) / 2);
 	if (centerX === 0 && centerY === 0) return layer;
 	const { x, y } = toDocumentSpace(layer.transform, { x: centerX, y: centerY });
+	const dx = 0 - centerX;
+	const dy = 0 - centerY;
 	return {
 		...layer,
 		transform: { ...layer.transform, x, y },
-		strokes: layer.strokes.map((stroke) => ({
-			...stroke,
-			points: stroke.points.map((value, index) =>
+		strokes: layer.strokes.map((stroke) => {
+			const points = stroke.points.map((value, index) =>
 				round(value - (index % 2 === 0 ? centerX : centerY)),
-			),
-		})),
+			);
+			recordShift(points, stroke.points, dx, dy);
+			return { ...stroke, points };
+		}),
 	};
 }
 

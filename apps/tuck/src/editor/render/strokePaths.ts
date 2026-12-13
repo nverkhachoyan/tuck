@@ -6,7 +6,7 @@ import {
 	StrokeCap,
 	StrokeJoin,
 } from "react-native-skia";
-import type { MaskStroke } from "../layers/strokes";
+import { createStrokePathCache } from "../layers/strokes";
 import { freeWhenCollected } from "./freeWhenCollected";
 
 // `build` copies the path, and on web nothing but `dispose` frees the builder.
@@ -44,17 +44,15 @@ export function strokePath(points: number[]): SkPath {
 	return buildPath(builder);
 }
 
-// Strokes never change in place, so each stroke's path is built once.
-const paths = new WeakMap<MaskStroke, SkPath>();
-
-export function pathFor(stroke: MaskStroke): SkPath {
-	let path = paths.get(stroke);
-	if (!path) {
-		path = freeWhenCollected(strokePath(stroke.points));
-		paths.set(stroke, path);
-	}
-	return path;
-}
+// Cached paths are shared across undo snapshots and render threads, so shifts
+// copy via a builder rather than mutating in place.
+export const pathFor = createStrokePathCache<SkPath>(
+	(points) => freeWhenCollected(strokePath(points)),
+	(path, dx, dy) =>
+		freeWhenCollected(
+			buildPath(Skia.PathBuilder.MakeFromPath(path).offset(dx, dy)),
+		),
+);
 
 // Filled with a corner effect (`ROUNDED_END`) to round a line's corners, since
 // Skia's strokes end only butt, round, or square.
