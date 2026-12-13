@@ -45,4 +45,7 @@ export type EditorHost = {
 	openSettings?: () => void;
 	// Downscaled URI for canvas decoding while export uses the full file.
 	previewUri?: (uri: string) => string | null;
+	// Long-side pixel cap of `previewUri`'s copies, so the canvas swaps to the
+	// full file once zoomed past the preview's resolution.
+	previewLongSide?: number;
 };

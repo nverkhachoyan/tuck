@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SkImage } from "react-native-skia";
 import type { ImageFill } from "../layers/image/image";
 import { decodedImages } from "./decodedImages";
-import type { HeldImage } from "./imageCache";
+import type { HeldImage, ImageCache } from "./imageCache";
 
 type Shown = { uri: string | null; image: SkImage | null };
 
@@ -16,6 +16,7 @@ type Shown = { uri: string | null; image: SkImage | null };
 export function useDecodedImage(
 	uri: string | null,
 	onError: (error: unknown) => void,
+	cache: ImageCache = decodedImages,
 ): SkImage | null | undefined {
 	const [shown, setShown] = useState<Shown | undefined>(() =>
 		uri === null ? { uri, image: null } : undefined,
@@ -39,7 +40,7 @@ export function useDecodedImage(
 			return;
 		}
 		let pending = true;
-		const hold = decodedImages.acquire(uri);
+		const hold = cache.acquire(uri);
 		hold.decoded.then(
 			(image) => {
 				if (!pending) return;
@@ -60,7 +61,7 @@ export function useDecodedImage(
 			pending = false;
 			hold.release();
 		};
-	}, [uri, onError]);
+	}, [uri, onError, cache]);
 
 	useEffect(
 		() => () => {

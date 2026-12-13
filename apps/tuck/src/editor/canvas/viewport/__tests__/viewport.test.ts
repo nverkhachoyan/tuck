@@ -14,6 +14,7 @@ import {
 	viewportForZoom,
 	viewRectToDocument,
 	visibleDocumentArea,
+	visibleFrameArea,
 	zoomForArea,
 	zoomForViewport,
 	zoomViewportAbout,
@@ -376,6 +377,26 @@ describe("visibleDocumentArea", () => {
 	test("is undefined when scale is zero", () => {
 		assert.equal(
 			visibleDocumentArea(frame, { scale: 0, offsetX: 0, offsetY: 0 }),
+			undefined,
+		);
+	});
+});
+
+describe("visibleFrameArea", () => {
+	test("maps the view area into document space without clamping to the document", () => {
+		const fit = fitToFrame(frame);
+		// Fit has 16 pt horizontal inset and 250 pt vertical mat above/below the 400 × 300 photo.
+		assert.deepEqual(visibleFrameArea(frame, fit), {
+			x: -160,
+			y: -2500,
+			width: 4320,
+			height: 8000,
+		});
+	});
+
+	test("is undefined when scale is zero", () => {
+		assert.equal(
+			visibleFrameArea(frame, { scale: 0, offsetX: 0, offsetY: 0 }),
 			undefined,
 		);
 	});

@@ -11,6 +11,7 @@ import {
 import {
 	type AccessibilityRole,
 	type LayoutChangeEvent,
+	PixelRatio,
 	Platform,
 	StyleSheet,
 	View,
@@ -33,8 +34,10 @@ import type {
 	Transform,
 } from "../document/geometry";
 import type { Layer } from "../layers/layer";
+import { maxCanvasTextureSize } from "../render/canvasPhotos";
 import { EditorScene, type SceneDraft } from "./EditorScene";
 import { FitButton } from "./FitButton";
+import { fullImageLayerIds } from "./imageResolution";
 import { cursorStyle } from "./input/canvasCursor";
 import {
 	type CanvasInput,
@@ -85,6 +88,8 @@ import {
 	PHOTO_INSET,
 	type ViewFrame,
 	viewPointToDocument,
+	visibleDocumentArea,
+	visibleFrameArea,
 	type ZoomTarget,
 } from "./viewport/viewport";
 import { ZoomPill } from "./viewport/ZoomPill";
@@ -93,6 +98,7 @@ const SELECT: CanvasInput = { type: "select" };
 const NO_LAYERS: readonly Layer[] = [];
 const NO_IDS: readonly string[] = [];
 const NO_REGIONS: readonly CanvasRegion[] = [];
+const NO_FULL_IMAGES: ReadonlySet<string> = new Set();
 
 // Hands VoiceOver's touches on the canvas to its gestures. React Native passes
 // this iOS trait through, but its types leave it out.
@@ -113,6 +119,7 @@ type EditorCanvasProps = {
 	// On web, holding Space makes a drag pan the view.
 	spacePans?: boolean;
 	previewUri?: (uri: string) => string | null;
+	previewLongSide?: number;
 	onSelectLayer?: (id: string | null) => void;
 	onSelectLayers?: (ids: readonly string[]) => void;
 	onToggleSelectLayer?: (id: string) => void;
@@ -170,6 +177,7 @@ export function EditorCanvas({
 	keepFocus = false,
 	spacePans = false,
 	previewUri,
+	previewLongSide,
 	onSelectLayer,
 	onSelectLayers,
 	onToggleSelectLayer,
@@ -247,6 +255,24 @@ export function EditorCanvas({
 		visibleArea,
 	} = useCanvasZoom(frame, containerRef);
 	const { scale } = viewport;
+	const [fullImageIds, setFullImageIds] =
+		useState<ReadonlySet<string>>(NO_FULL_IMAGES);
+	const pixelRatio =
+		Platform.OS === "web" ? window.devicePixelRatio || 1 : PixelRatio.get();
+	const nextFullImageIds =
+		previewUri && previewLongSide && scale > 0
+			? fullImageLayerIds(document.layers, fullImageIds, {
+					viewScale: scale,
+					pixelRatio,
+					visibleDocument: visibleDocumentArea(frame, viewport),
+					visibleFrame: visibleFrameArea(frame, viewport),
+					previewLongSide,
+					maxTextureSize: maxCanvasTextureSize(),
+				})
+			: NO_FULL_IMAGES;
+	if (nextFullImageIds !== fullImageIds) {
+		setFullImageIds(nextFullImageIds);
+	}
 	const shownTransform = useDerivedValue(() => [
 		{ translateX: shown.offsetX.value },
 		{ translateY: shown.offsetY.value },
@@ -580,6 +606,7 @@ export function EditorCanvas({
 									}
 									onImageError={handleImageError}
 									previewUri={previewUri}
+									fullImageIds={nextFullImageIds}
 								/>
 								{showsBox && (
 									<CaughtOutlines

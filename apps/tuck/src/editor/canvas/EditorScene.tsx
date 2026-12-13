@@ -58,6 +58,7 @@ type EditorSceneProps = {
 	// Must be stable so image layers do not re-decode on every render.
 	onImageError: (error: unknown) => void;
 	previewUri?: (uri: string) => string | null;
+	fullImageIds?: ReadonlySet<string>;
 };
 
 export function EditorScene({
@@ -77,6 +78,7 @@ export function EditorScene({
 	regions,
 	onImageError,
 	previewUri,
+	fullImageIds,
 }: EditorSceneProps) {
 	const draftId = draft && !draft.isNew ? draft.layer.id : null;
 	const canvas = rect(0, 0, document.width, document.height);
@@ -106,7 +108,9 @@ export function EditorScene({
 							layer={layer}
 							uri={
 								layer.type === "image"
-									? (previewUri?.(layer.uri) ?? layer.uri)
+									? fullImageIds?.has(layer.id)
+										? layer.uri
+										: (previewUri?.(layer.uri) ?? layer.uri)
 									: undefined
 							}
 							draft={

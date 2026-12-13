@@ -569,6 +569,7 @@ export function Editor({
 								keepFocus={typing}
 								spacePans={!draftOpen}
 								previewUri={host.previewUri}
+								previewLongSide={host.previewLongSide}
 								onSelectLayer={selectLayer}
 								onSelectLayers={selectLayers}
 								onToggleSelectLayer={toggleLayerSelected}

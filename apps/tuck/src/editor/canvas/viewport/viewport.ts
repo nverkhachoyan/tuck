@@ -330,6 +330,25 @@ export function zoomForViewport(
 	};
 }
 
+// What `frame.area` shows in document space without clamping to the document,
+// or undefined before layout.
+export function visibleFrameArea(
+	frame: ViewFrame,
+	viewport: DocumentViewport,
+): Rect | undefined {
+	const { area } = frame;
+	const { scale, offsetX, offsetY } = viewport;
+	if (scale <= 0 || area.width <= 0 || area.height <= 0) {
+		return undefined;
+	}
+	return {
+		x: (area.x - offsetX) / scale,
+		y: (area.y - offsetY) / scale,
+		width: area.width / scale,
+		height: area.height / scale,
+	};
+}
+
 export function visibleDocumentArea(
 	frame: ViewFrame,
 	viewport: DocumentViewport,

@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Editor, type EditorHost, LoadFonts } from "@/editor";
 import type { EditorDocument } from "@/editor/core";
 import { importPhoto, pickPhoto } from "@/photos/photoImport";
+import { PREVIEW_LONG_SIDE } from "@/photos/photoScale";
 import { NAME_MAX_LENGTH, projectName } from "@/projects/projectFile";
 import { exportHref } from "@/projects/projectRoute";
 import {
@@ -127,6 +128,7 @@ function OpenProject({ document }: { document: EditorDocument }) {
 			projectId !== null
 				? (uri: string) => previewUri(projectId, uri)
 				: undefined,
+		previewLongSide: PREVIEW_LONG_SIDE,
 	};
 	return <Editor document={document} host={host} />;
 }
