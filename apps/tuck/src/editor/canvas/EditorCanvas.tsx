@@ -140,6 +140,9 @@ type EditorCanvasProps = {
 	leftInset?: number;
 	rightInset?: number;
 	selectionBar?: ReactNode;
+	// VoiceOver goes by position, so a canvas left under a panel comes up between
+	// the panel's rows.
+	behindPanel?: boolean;
 	// Set on a wide window, whose pill has the zoom and the rulers' toggle in place
 	// of the phone's Fit.
 	onToggleRulers?: () => void;
@@ -184,6 +187,7 @@ export function EditorCanvas({
 	leftInset = 0,
 	rightInset = 0,
 	selectionBar,
+	behindPanel = false,
 	onToggleRulers,
 	rulers = false,
 }: EditorCanvasProps) {
@@ -627,7 +631,7 @@ export function EditorCanvas({
 					)}
 					{/* What VoiceOver lands on: the canvas's own view runs on under the
 					    dock. A child of it, so touches here still reach its gestures. */}
-					{Platform.OS === "ios" && (
+					{Platform.OS === "ios" && !behindPanel && (
 						<View
 							accessible
 							accessibilityLabel={`Canvas, ${document.width} by ${document.height}`}

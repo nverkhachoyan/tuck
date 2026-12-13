@@ -543,6 +543,7 @@ export function Editor({
 								leftInset={layout.canvasInset.left}
 								rightInset={layout.canvasInset.right}
 								selectionBar={wide ? undefined : selectionActions}
+								behindPanel={!wide && layersOpen}
 								onToggleRulers={wide ? toggleRulers : undefined}
 								rulers={rulers}
 							/>
