@@ -4,7 +4,7 @@ import { Platform, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Button } from "@/ui/controls/Button";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
-import { Text } from "@/ui/Text";
+import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import { colors, radii, space, typography } from "@/ui/theme";
 import { Wordmark } from "./HomeHeader";
 import { HOME_MAX_WIDTH } from "./projectGrid";
@@ -101,6 +101,7 @@ function Tagline({ onMat = false }: { onMat?: boolean }) {
 		<Animated.Text
 			// Reanimated hides a view until it enters.
 			entering={prerendering ? undefined : FadeIn.delay(160).duration(400)}
+			maxFontSizeMultiplier={MAX_TEXT_SCALE}
 			style={[styles.tagline, onMat && styles.taglineOnMat]}
 		>
 			The last touch for photos and screenshots.{"\n"}No account, no waiting.
