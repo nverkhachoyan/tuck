@@ -8,6 +8,9 @@ const POLL_MS = 200;
  * Whether `family` has loaded. Key text on it: iOS and Android never redraw
  * text set in a font that loads later, while web swaps it in by CSS.
  * `expo-font` has no load event, so this checks until it's there.
+ *
+ * iOS remembers a text's size by its font's name, so keyed text keeps the
+ * stand-in's box. Where that width matters, also leave the family out till then.
  */
 export function useFontReady(family: string) {
 	const [ready, setReady] = useState(
