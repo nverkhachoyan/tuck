@@ -326,6 +326,11 @@ describe("layersInRect", () => {
 			layersInRect([circleTarget], { x: 170, y: 170, width: 60, height: 60 }),
 			[],
 		);
+		// 5 short of the right arc's ink, within a tap's reach of it.
+		assert.deepEqual(
+			layersInRect([circleTarget], { x: 170, y: 190, width: 117, height: 20 }),
+			[],
+		);
 		// Touching the right arc of the circle.
 		assert.deepEqual(
 			layersInRect([circleTarget], { x: 280, y: 190, width: 40, height: 20 }),
