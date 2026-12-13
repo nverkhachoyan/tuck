@@ -216,7 +216,6 @@ function strokesMeetRect(
 	qMaxX: number,
 	qMinY: number,
 	qMaxY: number,
-	padding: number,
 ): boolean {
 	"worklet";
 	for (let index = 0; index < strokes.length; index++) {
@@ -224,7 +223,7 @@ function strokesMeetRect(
 		if (stroke.type !== "pen") continue;
 		const { points, width } = stroke;
 		if (points.length < 2) continue;
-		const reach = width / 2 + padding;
+		const reach = width / 2;
 		const reachSquared = reach * reach;
 		const bxMin = qMinX - reach;
 		const bxMax = qMaxX + reach;
@@ -234,7 +233,7 @@ function strokesMeetRect(
 		for (let i = index + 1; i < strokes.length && !hasEraser; i++) {
 			hasEraser = strokes[i].type === "eraser";
 		}
-		const gap = Math.max(width / 4, reach / 8);
+		const gap = width / 4;
 		const last = Math.max(0, points.length - 4);
 		for (let i = 0; i <= last; i += 2) {
 			const end = Math.min(i + 2, points.length - 2);
@@ -309,6 +308,7 @@ function strokesMeetRect(
 
 // Stroke layers match non-erased ink; non-stroke layers match rotated bounds
 // unless those bounds enclose all of `rect` (skipping an unlocked full photo).
+// No `hitPadding`: a drawn box shows what it touches, unlike a fingertip.
 export function layersInRect(
 	targets: readonly LayerTarget[],
 	rect: Rect,
@@ -319,8 +319,7 @@ export function layersInRect(
 	const bottom = rect.y + rect.height;
 	for (const target of targets) {
 		if (!target.hitBox) continue;
-		const { transform } = target;
-		const checkBox = target.strokes ? target.hitBox : target.box;
+		const { transform, box: checkBox } = target;
 		const extent = boundingBox(transform, checkBox);
 		if (
 			transform.x + extent.halfWidth < rect.x ||
@@ -371,7 +370,6 @@ export function layersInRect(
 				maxX,
 				minY,
 				maxY,
-				target.hitPadding,
 			)
 		) {
 			caught.push(target.id);
