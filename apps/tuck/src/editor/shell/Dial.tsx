@@ -4,7 +4,6 @@ import {
 	type LayoutChangeEvent,
 	Platform,
 	StyleSheet,
-	Text,
 	View,
 	type ViewProps,
 } from "react-native";
@@ -21,6 +20,7 @@ import Animated, {
 	useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
+import { Text } from "@/ui/Text";
 import { colors, numerals, typography } from "@/ui/theme";
 import { type DialScale, draggedDialValue } from "./dialDrag";
 

@@ -6,7 +6,6 @@ import {
 	Platform,
 	Pressable,
 	StyleSheet,
-	Text,
 	View,
 	type ViewStyle,
 } from "react-native";
@@ -25,6 +24,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
 import { IconButton } from "@/ui/controls/IconButton";
 import { chosenOnWeb } from "@/ui/interaction";
+import { Text } from "@/ui/Text";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
 import type { Layer } from "../../layers/layer";
 import { LayerThumbnail, layerLabel } from "./LayerThumbnail";

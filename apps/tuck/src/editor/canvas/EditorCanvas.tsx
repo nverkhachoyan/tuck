@@ -13,7 +13,6 @@ import {
 	type LayoutChangeEvent,
 	Platform,
 	StyleSheet,
-	Text,
 	View,
 	type ViewInstance,
 } from "react-native";
@@ -24,6 +23,7 @@ import {
 import { useDerivedValue, useSharedValue } from "react-native-reanimated";
 import { Canvas, Group } from "react-native-skia";
 import { Surface } from "@/ui/controls/Surface";
+import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
 import type { EditorDocument } from "../document/document";
 import type {

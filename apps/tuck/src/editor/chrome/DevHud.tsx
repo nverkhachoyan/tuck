@@ -1,6 +1,7 @@
 import { type ProcessMemory, readProcessMemory } from "process-memory";
 import { useEffect, useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
+import { Text } from "@/ui/Text";
 import type { ImageCacheSnapshot } from "../render/imageCache.ts";
 import { formatBytes } from "./formatBytes.ts";
 

@@ -4,12 +4,12 @@ import {
 	type AlertButton,
 	Pressable,
 	StyleSheet,
-	Text,
 	View,
 	type ViewInstance,
 	type ViewStyle,
 } from "react-native";
 import { Button } from "../controls/Button";
+import { Text } from "../Text";
 import { colors, radii, space, typography } from "../theme";
 
 // React Native Web's `Alert.alert` does nothing, so this mounts its own dialog.

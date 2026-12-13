@@ -3,7 +3,6 @@ import {
 	type GestureResponderEvent,
 	Platform,
 	StyleSheet,
-	Text,
 	View,
 	type ViewInstance,
 } from "react-native";
@@ -16,6 +15,7 @@ import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { Surface } from "@/ui/controls/Surface";
 import { isMac } from "@/ui/isMac";
 import { BottomSheet, PanelHeader } from "@/ui/overlays/BottomSheet";
+import { Text } from "@/ui/Text";
 import { colors, radii, typography } from "@/ui/theme";
 import type { EditorDocument, LayerGroup } from "../../document/document";
 import type { Layer } from "../../layers/layer";

@@ -3,7 +3,6 @@ import {
 	Platform,
 	ScrollView,
 	StyleSheet,
-	Text,
 	View,
 	type ViewInstance,
 } from "react-native";
@@ -11,6 +10,7 @@ import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TextButton } from "@/ui/controls/TextButton";
 import { compactControls } from "@/ui/density";
+import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
 import { type ModeActionProps, modeActionButtons } from "../shell/modeActions";
 

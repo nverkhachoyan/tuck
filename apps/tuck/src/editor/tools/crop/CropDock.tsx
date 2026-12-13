@@ -5,7 +5,6 @@ import {
 	ScrollView,
 	type StyleProp,
 	StyleSheet,
-	Text,
 	View,
 	type ViewStyle,
 } from "react-native";
@@ -19,6 +18,7 @@ import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { Chip } from "@/ui/controls/Chip";
 import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
+import { Text } from "@/ui/Text";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
 import type { Size } from "../../document/geometry";
 import { Dial } from "../../shell/Dial";

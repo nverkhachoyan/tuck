@@ -6,15 +6,10 @@ import {
 	useRef,
 	useState,
 } from "react";
-import {
-	type StyleProp,
-	StyleSheet,
-	Text,
-	View,
-	type ViewStyle,
-} from "react-native";
+import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { type NativeGesture, ScrollView } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
+import { Text } from "@/ui/Text";
 import { colors, typography } from "@/ui/theme";
 import type { Layer } from "../../layers/layer";
 import { LayerRow, type LayerRowActions, ROW_HEIGHT } from "./LayerRow";

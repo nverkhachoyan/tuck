@@ -11,13 +11,14 @@ import {
 	useMemo,
 	useState,
 } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { type EditorDocument, hasTransparency } from "@/editor/core";
 import { editorHref } from "@/projects/projectRoute";
 import { useRouteDocument } from "@/session/useProjectSession";
 import { Button } from "@/ui/controls/Button";
 import { Segmented } from "@/ui/controls/Segmented";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
+import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
 import { DoneLabel, ExportPreview } from "./ExportPreview";
 import {

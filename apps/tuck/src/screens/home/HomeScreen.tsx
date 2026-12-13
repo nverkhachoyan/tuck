@@ -10,7 +10,6 @@ import {
 	BackHandler,
 	Platform,
 	StyleSheet,
-	Text,
 	useWindowDimensions,
 	View,
 	type ViewStyle,
@@ -33,6 +32,7 @@ import { PageHead } from "@/site/PageHead";
 import { Button } from "@/ui/controls/Button";
 import { Announcement } from "@/ui/overlays/Announcement";
 import { DropOverlay } from "@/ui/overlays/DropOverlay";
+import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
 import { useKeyboardShown } from "@/ui/useKeyboardOverlap";
 import { AboutLinks } from "./AboutLinks";

@@ -6,7 +6,6 @@ import {
 	Pressable,
 	ScrollView,
 	StyleSheet,
-	Text,
 	useWindowDimensions,
 	View,
 	type ViewStyle,
@@ -19,6 +18,7 @@ import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { useTooltip } from "@/ui/overlays/Tooltip";
+import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import {
 	colors,
 	floatingShadow,
@@ -157,7 +157,7 @@ export function StartSheet({
 	const { width, fontScale } = useWindowDimensions();
 	const fourAcross =
 		Math.min(width, SHEET_MAX_WIDTH) - space.md * 2 >=
-		TILE_MIN_WIDTH * fontScale * 4 + space.xs * 3;
+		TILE_MIN_WIDTH * Math.min(fontScale, MAX_TEXT_SCALE) * 4 + space.xs * 3;
 	// Two by two when larger text leaves no room, never three and one.
 	const tileWidth: ViewStyle = { flexBasis: fourAcross ? "20%" : "40%" };
 	return (

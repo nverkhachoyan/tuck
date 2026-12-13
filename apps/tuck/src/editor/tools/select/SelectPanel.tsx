@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Announcement } from "@/ui/overlays/Announcement";
+import { Text } from "@/ui/Text";
 import { colors, numerals, space, typography } from "@/ui/theme";
 import { BarButton, BarGroup, BarSections } from "../../shell/ContextBar";
 import { ToolButton } from "../../shell/ToolButton";

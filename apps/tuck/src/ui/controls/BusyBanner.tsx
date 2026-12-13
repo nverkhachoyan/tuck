@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
 	ActivityIndicator,
 	StyleSheet,
-	Text,
 	View,
 	type ViewStyle,
 } from "react-native";
@@ -14,6 +13,7 @@ import Animated, {
 	withTiming,
 } from "react-native-reanimated";
 import { Announcement } from "../overlays/Announcement";
+import { Text } from "../Text";
 import { colors, floatingShadow, radii, space, typography } from "../theme";
 
 const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };

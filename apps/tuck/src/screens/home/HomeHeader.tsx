@@ -1,8 +1,9 @@
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Highlight } from "@/ui/controls/Highlight";
 import { IconButton } from "@/ui/controls/IconButton";
 import { MarkMenu, type MarkMenuRow } from "@/ui/controls/MarkMenu";
+import { Text } from "@/ui/Text";
 import { colors, fonts, HEADER_HEIGHT, space, typography } from "@/ui/theme";
 import { useFontReady } from "@/ui/useFontReady";
 import { useWindowButtonsInset } from "@/ui/useWindowButtonsInset";

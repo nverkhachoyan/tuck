@@ -7,13 +7,13 @@ import {
 	Platform,
 	Pressable,
 	StyleSheet,
-	Text,
 	View,
 } from "react-native";
 import { Button } from "@/ui/controls/Button";
 import { IconButton } from "@/ui/controls/IconButton";
 import { interaction } from "@/ui/interaction";
 import { Announcement } from "@/ui/overlays/Announcement";
+import { Text } from "@/ui/Text";
 import {
 	colors,
 	numerals,

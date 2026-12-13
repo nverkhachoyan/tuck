@@ -1,11 +1,6 @@
 import { useEffect } from "react";
-import {
-	AccessibilityInfo,
-	Platform,
-	StyleSheet,
-	Text,
-	View,
-} from "react-native";
+import { AccessibilityInfo, Platform, StyleSheet, View } from "react-native";
+import { Text } from "../Text";
 
 // React Native Web's `announceForAccessibility` is a no-op, so web renders a
 // visually hidden polite live region instead.
