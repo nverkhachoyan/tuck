@@ -1,26 +1,30 @@
-/* Tuck's own palette (DESIGN.md): paper and ink on a light table, highlighter
-   yellow only for what's chosen, and blue only for what's drawn over a photo. */
+/* Tuck's own palette (DESIGN.md): chrome and ink on a gray mat, highlighter
+   yellow only for what's chosen, and blue only for what's drawn over a photo.
+   Copied from the app's `ui/theme.ts`, which picks day or night in JS. */
 :root {
-	--highlighter: #ffe433;
-	--on-highlighter: #000000;
-	--highlighter-soft: rgba(255, 228, 51, 0.28);
-	--ink: #000000;
-	--on-ink: #ffffff;
-	--paper: #ffffff;
-	--paper-hover: #f2f3f5;
-	--paper-pressed: #e7e8eb;
-	--table: #e2e3e6;
-	--hairline: #e1e2e6;
-	--hairline-strong: #c8cacf;
-	--text-secondary: #5d5f66;
-	--text-tertiary: #9a9ca3;
+	--highlighter: #ffd21f;
+	--on-highlighter: #18191a;
+	--highlighter-soft: rgba(255, 210, 31, 0.28);
+	--ink: #18191a;
+	--on-ink: #f7f7f5;
+	--paper: #f7f7f5;
+	--paper-hover: #edeeea;
+	--paper-pressed: #e3e4e0;
+	--table: #c8cbc7;
+	--hairline: #dfe0dc;
+	--hairline-strong: #c9cbc6;
+	--text-secondary: #5a5e5b;
+	--text-on-table: #4a4e4b;
+	--text-tertiary: #8c908c;
 	--selection: #2f6bff;
-	--selection-soft: rgba(47, 107, 255, 0.14);
-	--axis-x: #d92d20;
-	--axis-y: #138a4a;
+	--selection-soft: rgba(47, 107, 255, 0.16);
+	--axis-x: #b3241a;
+	--axis-y: #0f6b39;
 	--canvas: #ffffff;
-	--grid: rgba(0, 0, 0, 0.06);
-	--code-bg: #f6f7f8;
+	--grid: rgba(24, 26, 25, 0.05);
+	--code-bg: #f1f1ee;
+	--checker-dark: #d5d7d3;
+	--checker-light: #eeefec;
 	--shadow: rgba(0, 0, 0, 0.16);
 
 	--radius-small: 8px;
@@ -38,23 +42,27 @@
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--ink: #f3f3f1;
-		--on-ink: #17181b;
-		--paper: #17181b;
-		--paper-hover: #232428;
-		--paper-pressed: #2c2d32;
-		--table: #2b2c30;
-		--hairline: #2e3035;
-		--hairline-strong: #44464d;
-		--text-secondary: #a6a8af;
-		--text-tertiary: #6e7078;
+		--highlighter-soft: rgba(255, 210, 31, 0.16);
+		--ink: #edeeeb;
+		--on-ink: #18191a;
+		--paper: #1e1f20;
+		--paper-hover: #28292a;
+		--paper-pressed: #323335;
+		--table: #2b2d2c;
+		--hairline: #2f3032;
+		--hairline-strong: #444648;
+		--text-secondary: #a6a9a6;
+		--text-on-table: #a6a9a6;
+		--text-tertiary: #737673;
 		--selection: #5b8cff;
 		--selection-soft: rgba(91, 140, 255, 0.18);
 		--axis-x: #ff6a5f;
 		--axis-y: #3ccf7e;
 		--canvas: #f4f4f2;
 		--grid: rgba(0, 0, 0, 0.07);
-		--code-bg: #202125;
+		--code-bg: #1a1b1c;
+		--checker-dark: #363837;
+		--checker-light: #474948;
 		--shadow: rgba(0, 0, 0, 0.5);
 		color-scheme: dark;
 	}
@@ -215,7 +223,7 @@ h3 {
 	margin: 0 0 6px;
 	font-size: 13px;
 	font-weight: 600;
-	color: var(--text-secondary);
+	color: var(--text-on-table);
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
 }
@@ -323,7 +331,7 @@ figcaption strong {
 
 .stage .tick-labels text {
 	font-size: 20px;
-	fill: var(--text-secondary);
+	fill: var(--text-on-table);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -381,7 +389,7 @@ figcaption strong {
 }
 
 .stage .dimension text {
-	fill: var(--text-secondary);
+	fill: var(--text-on-table);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -1423,7 +1431,11 @@ figcaption strong {
 .skia-stage,
 .exported {
 	background:
-		repeating-conic-gradient(#d3d5d9 0% 25%, #edeef0 0% 50%) 0 0 / 16px 16px;
+		repeating-conic-gradient(
+			var(--checker-dark) 0% 25%,
+			var(--checker-light) 0% 50%
+		)
+		0 0 / 16px 16px;
 }
 
 .transform-list {
@@ -1562,16 +1574,20 @@ figcaption strong {
 }
 
 .tok-string {
-	color: #2e7d4f;
+	color: #2a7448;
 }
 
 .tok-number {
-	color: var(--selection);
+	color: #2459e0;
 }
 
 @media (prefers-color-scheme: dark) {
 	.tok-string {
 		color: #7fd4a0;
+	}
+
+	.tok-number {
+		color: var(--selection);
 	}
 }
 
@@ -1603,7 +1619,7 @@ figcaption strong {
 .where-used {
 	max-width: 900px;
 	font-size: 14px;
-	color: var(--text-secondary);
+	color: var(--text-on-table);
 	margin-top: 18px;
 }
 
