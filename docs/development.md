@@ -32,6 +32,14 @@ Tuck uses local native modules (`modules/`), so it runs in a development build (
   - ONNX Runtime: `TelemetryInitializer` is stripped in `modules/image-analysis/android/src/main/AndroidManifest.xml`. Seeing `"Android telemetry is unavailable because the 1DS Java HttpClient was not initialized"` is expected; an `ORTTelemetry` line at launch means an ORT upgrade renamed it (check the merged release manifest).
   - ML Kit: `TransportBackendDiscovery` is stripped the same way. Seeing `"Transport backend 'cct' is not registered"` is expected; if it disappears and `TransportRuntime.JobInfoScheduler` schedules uploads, a dependency reintroduced the backend.
 
+### Telemetry check (iOS)
+
+ONNX Runtime's iOS builds post to `events.data.microsoft.com` by default; `ObjectSelector.swift` sets `ORT_DISABLE_TELEMETRY` before creating the `ORTEnv`. After an ONNX Runtime upgrade, open Cut on a photo in the simulator, wait 30 seconds, and check that this prints nothing:
+
+```sh
+xcrun simctl spawn booted log show --last 2m --predicate 'process == "Tuck"' | grep -i microsoft
+```
+
 ## Loading Dev Bundles
 
 To reload a fresh JS bundle against a specific Metro port:
