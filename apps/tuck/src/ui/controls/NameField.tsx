@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
+	Keyboard,
 	Platform,
 	type StyleProp,
 	StyleSheet,
@@ -78,6 +79,15 @@ export function NameField({
 			}
 		};
 	}, []);
+
+	// Android's Back hides the keyboard but leaves the focus.
+	useEffect(() => {
+		if (!focused || Platform.OS === "web") return;
+		const hidden = Keyboard.addListener("keyboardDidHide", () =>
+			inputRef.current?.blur(),
+		);
+		return () => hidden.remove();
+	}, [focused, inputRef]);
 
 	const finish = () => {
 		const typed = draftRef.current;

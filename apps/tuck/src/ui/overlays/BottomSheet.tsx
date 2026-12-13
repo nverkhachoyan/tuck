@@ -111,7 +111,11 @@ export function PanelHeader({
 }) {
 	const header = (
 		<View style={[styles.header, swipe && handleCursor]}>
-			{swipe && <View style={styles.grabber} />}
+			{swipe && (
+				<View style={styles.grabberRow}>
+					<View style={styles.grabber} />
+				</View>
+			)}
 			<Text style={styles.title} accessibilityRole="header">
 				{title}
 			</Text>
@@ -158,13 +162,17 @@ const styles = StyleSheet.create({
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: colors.border,
 	},
-	grabber: {
+	// Not `left: "50%"`, which native takes of the width inside the padding.
+	grabberRow: {
 		position: "absolute",
 		top: 6,
-		left: "50%",
+		left: 0,
+		right: 0,
+		alignItems: "center",
+	},
+	grabber: {
 		width: 36,
 		height: 5,
-		marginLeft: -18,
 		borderRadius: 2.5,
 		backgroundColor: colors.borderStrong,
 	},

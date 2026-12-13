@@ -39,3 +39,32 @@ export function continueTravel(
 		dy: moved ? travel.dy + sample.y - travel.y : travel.dy,
 	};
 }
+
+export type Finger = { id: number; x: number; y: number };
+
+// Where each finger now down landed, as `landing` join those in `down`.
+export function landFingers(
+	landed: Finger[],
+	landing: Finger[],
+	down: Finger[],
+): Finger[] {
+	"worklet";
+	const isIn = (fingers: Finger[], { id }: Finger) =>
+		fingers.some((finger) => finger.id === id);
+	return [
+		...landed.filter((finger) => isIn(down, finger) && !isIn(landing, finger)),
+		...landing,
+	];
+}
+
+export function anyFingerMoved(
+	landed: Finger[],
+	fingers: Finger[],
+	slop: number,
+): boolean {
+	"worklet";
+	return fingers.some(({ id, x, y }) => {
+		const from = landed.find((finger) => finger.id === id);
+		return from !== undefined && Math.hypot(x - from.x, y - from.y) > slop;
+	});
+}

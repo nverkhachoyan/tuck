@@ -1,6 +1,13 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
+	type ReactNode,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+} from "react";
+import {
+	BackHandler,
 	Platform,
 	StyleSheet,
 	Text,
@@ -159,6 +166,19 @@ export default function HomeScreen() {
 		setSearching(false);
 		setSearch("");
 	};
+	const onBack = useEffectEvent(cancelSearch);
+	const backClosesSearch = focused && searching && !panel;
+	useEffect(() => {
+		if (!backClosesSearch || Platform.OS !== "android") return;
+		const subscription = BackHandler.addEventListener(
+			"hardwareBackPress",
+			() => {
+				onBack();
+				return true;
+			},
+		);
+		return () => subscription.remove();
+	}, [backClosesSearch]);
 	const createCanvas = (size: Size, fill: CanvasFill) => {
 		setNewCanvas(null);
 		setCustomSize(size);

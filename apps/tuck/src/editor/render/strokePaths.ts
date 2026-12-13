@@ -25,6 +25,11 @@ export function strokePath(points: number[]): SkPath {
 	const count = points.length / 2;
 	if (count === 0) return buildPath(builder);
 	builder.moveTo(points[0], points[1]);
+	// Both ends are straight: `CornerPathEffect` rounds only corners between
+	// lines, so a curve here leaves one of `roundedEndsOutline`'s four sharp.
+	if (count > 2) {
+		builder.lineTo((points[0] + points[2]) / 2, (points[1] + points[3]) / 2);
+	}
 	for (let i = 1; i < count - 1; i++) {
 		const x = points[i * 2];
 		const y = points[i * 2 + 1];

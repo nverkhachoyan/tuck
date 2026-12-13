@@ -120,15 +120,17 @@ export function SearchField({
 }) {
 	const [focused, setFocused] = useState(false);
 	const inputRef = useRef<TextInputInstance>(null);
-	// Focused here rather than with `autoFocus`, which skips `onFocus` on web.
+	// Web's own `autoFocus` skips `onFocus`. Native's is the one that opens the
+	// keyboard: on Android this effect runs before the field is on screen.
 	useEffect(() => {
-		if (autoFocus) inputRef.current?.focus();
+		if (Platform.OS === "web" && autoFocus) inputRef.current?.focus();
 	}, [autoFocus]);
 	return (
 		<View style={[styles.field, focused && styles.fieldFocused, style]}>
 			<Ionicons name="search" size={15} color={colors.textTertiary} />
 			<TextInput
 				ref={inputRef}
+				autoFocus={Platform.OS !== "web" && autoFocus}
 				value={value}
 				onChangeText={onChange}
 				onFocus={() => setFocused(true)}
