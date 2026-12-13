@@ -8,8 +8,10 @@ import {
 	type Stroke,
 } from "../drawing/drawing.ts";
 import { duplicateLayer } from "../layer.ts";
+import { createRedactionStrokes } from "../redaction/redaction.ts";
 import {
 	addStroke,
+	createStrokePathCache,
 	drawingBox,
 	hitTestDrawing,
 	recenterDrawing,
@@ -139,6 +141,160 @@ describe("recenterDrawing", () => {
 	test("leaves a drawing that's already centered as it is", () => {
 		const layer = createDrawingLayer(pen([0, 0, 100, 50]));
 		assert.equal(recenterDrawing(layer), layer);
+	});
+
+	function fakePathCache() {
+		const built: number[][] = [];
+		const offsets: { from: number[]; dx: number; dy: number }[] = [];
+		const pathFor = createStrokePathCache<number[]>(
+			(points) => {
+				built.push(points);
+				return [...points];
+			},
+			(path, dx, dy) => {
+				offsets.push({ from: path, dx, dy });
+				return path.map(
+					(value, index) =>
+						Math.round((value + (index % 2 === 0 ? dx : dy)) * 100) / 100,
+				);
+			},
+		);
+		return { pathFor, built, offsets };
+	}
+
+	test("records the exact shift so cached paths translate instead of rebuilding, and preserves undo", () => {
+		const { pathFor, built, offsets } = fakePathCache();
+		const first = createDrawingLayer(pen([0, 0, 100, 0]));
+		const p0 = pathFor(first.strokes[0]);
+		assert.equal(built.length, 1);
+		assert.deepEqual(p0, [-50, 0, 50, 0]);
+
+		// Adding a stroke to the right moves centerX by +50, centerY by 0.
+		const second = addStroke(first, pen([100, 0, 200, 0]));
+		const p0Shifted = pathFor(second.strokes[0]);
+		const p1 = pathFor(second.strokes[1]);
+
+		assert.equal(built.length, 2);
+		assert.equal(offsets.length, 1);
+		assert.equal(offsets[0].from, p0);
+		assert.ok(Object.is(offsets[0].dx, -50));
+		assert.ok(Object.is(offsets[0].dy, 0));
+		assert.deepEqual(p0Shifted, second.strokes[0].points);
+		assert.deepEqual(p1, second.strokes[1].points);
+
+		// Undo returns to `first`: direct cache hit with original path untouched.
+		assert.equal(pathFor(first.strokes[0]), p0);
+		assert.deepEqual(p0, [-50, 0, 50, 0]);
+		assert.equal(built.length, 2);
+		assert.equal(offsets.length, 1);
+	});
+
+	test("records no shift when the center does not move", () => {
+		const { pathFor, built, offsets } = fakePathCache();
+		const first = createDrawingLayer(pen([0, 0, 100, 0]));
+		const p0 = pathFor(first.strokes[0]);
+
+		const same = recenterDrawing(first);
+		assert.equal(pathFor(same.strokes[0]), p0);
+
+		const erased = addStroke(first, eraser([20, -10, 80, 10]));
+		assert.equal(pathFor(erased.strokes[0]), p0);
+		assert.equal(built.length, 1);
+		assert.equal(offsets.length, 0);
+	});
+
+	test("consumes the shift entry on first lookup so rendered strokes do not retain predecessors", () => {
+		const firstCache = fakePathCache();
+		const first = createDrawingLayer(pen([0, 0, 100, 0]));
+		firstCache.pathFor(first.strokes[0]);
+
+		const second = addStroke(first, pen([100, 0, 200, 0]));
+		firstCache.pathFor(second.strokes[0]);
+		assert.equal(firstCache.offsets.length, 1);
+
+		// A fresh cache with `first` primed sees no remaining shift entry for `second`.
+		const secondCache = fakePathCache();
+		secondCache.pathFor(first.strokes[0]);
+		secondCache.pathFor(second.strokes[0]);
+		assert.equal(secondCache.offsets.length, 0);
+		assert.equal(secondCache.built.length, 2);
+	});
+
+	test("collapses consecutive unrendered recenterings and reuses directly on zero net shift", () => {
+		const { pathFor, built, offsets } = fakePathCache();
+		const first = createDrawingLayer(pen([0, 0, 100, 0]));
+		const p0 = pathFor(first.strokes[0]);
+
+		// Two recenterings before `pathFor` is called on the intermediate layer.
+		const second = addStroke(first, pen([100, 0, 200, 0]));
+		const third = addStroke(second, pen([200, 0, 300, 0]));
+		const p0AtThird = pathFor(third.strokes[0]);
+		assert.equal(built.length, 1);
+		assert.equal(offsets.length, 1);
+		assert.equal(offsets[0].from, p0);
+		assert.deepEqual(
+			{ dx: offsets[0].dx, dy: offsets[0].dy },
+			{ dx: -100, dy: 0 },
+		);
+		assert.deepEqual(p0AtThird, third.strokes[0].points);
+
+		// Unrendered shift right then back to the original center cancels to (0, 0).
+		const shiftedOut = addStroke(first, pen([100, 0, 200, 0]));
+		const shiftedBack = recenterDrawing({
+			...shiftedOut,
+			strokes: [shiftedOut.strokes[0]],
+		});
+		const p0Back = pathFor(shiftedBack.strokes[0]);
+		assert.equal(p0Back, p0);
+		assert.equal(built.length, 1);
+		assert.equal(offsets.length, 1);
+	});
+
+	test("reuses cached paths across restyled wrappers and brushed redactions", () => {
+		const { pathFor, built, offsets } = fakePathCache();
+		const first = createDrawingLayer(pen([0, 0, 100, 0]));
+		const p0 = pathFor(first.strokes[0]);
+
+		// Restyling wraps the same `points` array in a new stroke object.
+		const restyled = { ...first.strokes[0], color: "#007AFF" };
+		assert.equal(pathFor(restyled), p0);
+		assert.equal(built.length, 1);
+		assert.equal(offsets.length, 0);
+
+		// Brushed redactions go through `addStroke` -> `recenterDrawing` too.
+		const redaction = createRedactionStrokes(
+			{ type: "pen", width: 20, points: [0, 0, 100, 0] },
+			{ type: "solid", color: "#000000" },
+		);
+		const r0 = pathFor(redaction.strokes[0]);
+		const wider = addStroke(redaction, {
+			type: "pen",
+			width: 20,
+			points: [100, 0, 200, 0],
+		});
+		const r0Shifted = pathFor(wider.strokes[0]);
+		assert.equal(built.length, 2);
+		assert.equal(offsets.length, 1);
+		assert.equal(offsets[0].from, r0);
+		assert.deepEqual(r0Shifted, wider.strokes[0].points);
+	});
+
+	test("builds each stroke only once over 200 rightward recentering landings", () => {
+		const { pathFor, built, offsets } = fakePathCache();
+		let layer = createDrawingLayer(pen([0, 0, 20, 0]));
+		for (const stroke of layer.strokes) pathFor(stroke);
+
+		for (let i = 1; i < 200; i++) {
+			const x = i * 20;
+			layer = addStroke(layer, pen([x, 0, x + 20, 0]));
+			for (const stroke of layer.strokes) pathFor(stroke);
+		}
+
+		assert.equal(built.length, 200);
+		assert.equal(offsets.length, (199 * 200) / 2);
+		for (const stroke of layer.strokes) {
+			assert.deepEqual(pathFor(stroke), stroke.points);
+		}
 	});
 });
 
