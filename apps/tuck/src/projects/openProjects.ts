@@ -27,7 +27,7 @@ import {
 	summarize,
 } from "./projectFile.ts";
 
-// With image filenames for URIs, as a thing and as its JSON.
+// `document` has filenames for image URIs, and `json` is it as written.
 type SavedDocument = { document: EditorDocument; json: string };
 
 type OpenProject = {
