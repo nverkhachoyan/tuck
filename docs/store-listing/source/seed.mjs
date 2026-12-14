@@ -89,8 +89,9 @@ function project(id, document, files, name) {
 	);
 }
 
-// Rendered from content/*.html by `compose.sh content`.
+// Rendered from content/*.html by `compose.sh content`; photos live in content/.
 const content = join(here, "out/content");
+const photos = join(here, "content");
 const emoji = (code) => join(app, `assets/stickers/emoji_u${code}.png`);
 const shortSide = 1179;
 
@@ -141,7 +142,7 @@ project(
 		],
 	},
 	{
-		"original.jpg": join(content, "scene.jpg"),
+		"original.jpg": join(photos, "scene.jpg"),
 		"image-shades.png": emoji("1f60e"),
 	},
 );
@@ -201,9 +202,7 @@ project(
 	},
 );
 
-console.log("wrote", out);
-
-// The same chat with nothing hidden yet, for Find.
+// Extra projects only used for Find and Crop; deleted before capturing Home.
 project(
 	"store-find",
 	{
@@ -215,3 +214,17 @@ project(
 	{ "original.jpg": join(content, "chat.jpg") },
 	"Chat",
 );
+
+project(
+	"store-crop",
+	{
+		width: 1620,
+		height: 1080,
+		background: "#FFFFFF",
+		layers: [photo(1620, 1080)],
+	},
+	{ "original.jpg": join(photos, "crop.jpg") },
+	"Morning coffee",
+);
+
+console.log("wrote", out);
