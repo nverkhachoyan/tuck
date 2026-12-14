@@ -430,7 +430,9 @@ export function useSkiaTextInput({
 		onChangeText,
 		onSelect: select,
 		onApplyEdit: applyEdit,
-		onAction: () => setMenuDismissed(true),
+		onAction: (action) => {
+			if (action !== "selectAll") setMenuDismissed(true);
+		},
 	});
 
 	const editMenuVisible =

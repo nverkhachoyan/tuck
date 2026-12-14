@@ -79,6 +79,10 @@ export type HiddenTextInputProps = {
 	style?: StyleProp<ViewStyle>;
 };
 
+// Wait past a React commit (including async clipboard/permission promises on iOS)
+// before reverting `liveValueRef` and `pendingSyncRef` for an ignored edit.
+const STALE_RESET_MS = 150;
+
 const webPlatform: NavigationPlatform =
 	Platform.OS === "web" &&
 	typeof navigator !== "undefined" &&
@@ -220,7 +224,7 @@ export function HiddenTextInput({
 				selectionRef.current = clamped;
 				latest.current.onSelectionChange(clamped);
 			}
-		}, 0);
+		}, STALE_RESET_MS);
 	}, []);
 
 	const reportSelection = useCallback((next: TextSelection) => {
@@ -275,8 +279,8 @@ export function HiddenTextInput({
 				selectionRef.current = clamped;
 				latest.current.onSelectionChange(clamped);
 			}
-			scheduleStaleReset(seq);
 			latest.current.onChangeText(normalized);
+			if (changeSeqRef.current === seq) scheduleStaleReset(seq);
 		},
 		[place, scheduleStaleReset],
 	);
@@ -395,7 +399,6 @@ export function HiddenTextInput({
 					: null;
 				const normalized = stripped ? stripped.text : nextText;
 				liveValueRef.current = normalized;
-				scheduleStaleReset(seq);
 
 				let nextSel: TextSelection | null = null;
 				if (rawStart !== null && rawEnd !== null) {
@@ -430,6 +433,7 @@ export function HiddenTextInput({
 					}
 				}
 				latest.current.onChangeText(normalized);
+				if (changeSeqRef.current === seq) scheduleStaleReset(seq);
 				// On web, `<textarea>` already holds the updated caret on `input`; emit
 				// selection in the same React batch so the trailing `select` event is a no-op.
 				if (nextSel) reportSelection(nextSel);
@@ -439,8 +443,8 @@ export function HiddenTextInput({
 				? nextText
 				: nextText.replace(/\r?\n/g, "");
 			liveValueRef.current = normalized;
-			scheduleStaleReset(seq);
 			latest.current.onChangeText(normalized);
+			if (changeSeqRef.current === seq) scheduleStaleReset(seq);
 		},
 		[reportSelection, scheduleStaleReset],
 	);

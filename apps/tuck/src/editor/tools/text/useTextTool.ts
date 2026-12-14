@@ -2,6 +2,7 @@ import {
 	type ClipboardAdapter,
 	type CompositionRange,
 	clampSelection,
+	type EditMenuActionId,
 	type HiddenTextInputHandle,
 	type HitTestResult,
 	type TextSelection,
@@ -232,7 +233,9 @@ export function useTextTool({
 		},
 		[changeText, select],
 	);
-	const dismissMenu = useCallback(() => setMenuDismissed(true), []);
+	const handleMenuAction = useCallback((action: EditMenuActionId) => {
+		if (action !== "selectAll") setMenuDismissed(true);
+	}, []);
 
 	const menu = useEditMenu({
 		value: editedLayer?.text ?? "",
@@ -243,7 +246,7 @@ export function useTextTool({
 		onChangeText: changeText,
 		onSelect: select,
 		onApplyEdit: applyEdit,
-		onAction: dismissMenu,
+		onAction: handleMenuAction,
 	});
 
 	const handleLocalPoints = useMemo(() => {
