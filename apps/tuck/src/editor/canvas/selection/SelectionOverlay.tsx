@@ -150,11 +150,12 @@ export function SnapGuides({
 }) {
 	const outline = useScreenPixels(viewScale, SELECTION_STROKE_PX);
 	const { width, height } = document;
+	const { guideX, guideY } = live;
 	const built = useBuilt();
 	const path = useDerivedValue(() => {
 		const builder = Skia.PathBuilder.Make();
-		const x = live.guideX.value;
-		const y = live.guideY.value;
+		const x = guideX.value;
+		const y = guideY.value;
 		if (x !== null) {
 			builder.moveTo(x, 0);
 			builder.lineTo(x, height);
@@ -164,7 +165,7 @@ export function SnapGuides({
 			builder.lineTo(width, y);
 		}
 		return noted(built, buildPath(builder));
-	}, [width, height]);
+	}, [width, height, guideX, guideY]);
 	useFreeReplaced(built, path);
 
 	return (
