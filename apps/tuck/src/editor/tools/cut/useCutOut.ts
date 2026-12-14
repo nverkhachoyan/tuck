@@ -16,12 +16,12 @@ import { isCutOut } from "../../layers/image/mask";
 import { combineMasks, invertedMask } from "./cutMask";
 import {
 	type CutPick,
-	decodeMasks,
-	pickedMask,
+	disposePick,
+	keepPickedMask,
 	subjectMaskOf,
 	withMask,
 } from "./cutMaskOps";
-import { nextMask, picksAgain } from "./pickGrowth";
+import { createPickSlots, nextMask, picksAgain } from "./pickGrowth";
 
 type PickSize = { mask: string; index: number; count: number };
 
@@ -63,12 +63,14 @@ export function useCutOut({
 	if (found.current.key !== key) found.current = { key, empty: null };
 	const lastPick = useRef<CutPick | null>(null);
 	const forgetPick = () => {
-		for (const mask of lastPick.current?.masks ?? []) mask.dispose();
+		disposePick(lastPick.current);
 		lastPick.current = null;
 		setPickSize(null);
 	};
 
 	const uri = image?.uri;
+	const activeUri = useRef<string | undefined>(uri);
+	activeUri.current = uri;
 	useEffect(() => {
 		if (uri !== undefined && picking) prepareObjectSelection(uri);
 	}, [uri, picking]);
@@ -76,7 +78,8 @@ export function useCutOut({
 	useEffect(() => {
 		if (uri === undefined) return;
 		return () => {
-			for (const mask of lastPick.current?.masks ?? []) mask.dispose();
+			activeUri.current = undefined;
+			disposePick(lastPick.current);
 			lastPick.current = null;
 			releaseObjectSelection();
 		};
@@ -169,15 +172,19 @@ export function useCutOut({
 		next: CutPick,
 		grown: boolean,
 	) => {
+		const isOvertaken = () =>
+			activeUri.current !== current.uri ||
+			latest(current.id)?.mask !== current.mask;
 		let kept: string;
 		try {
-			kept = await keep(writeTemporaryPng(await pickedMask(next)));
+			if (isOvertaken()) throw new PickOvertaken();
+			kept = await keepPickedMask(next, keep);
 			// Cut another way meanwhile, the pick no longer fits.
-			if (latest(current.id)?.mask !== current.mask) {
+			if (isOvertaken()) {
 				throw new PickOvertaken();
 			}
 		} catch (error) {
-			if (!grown) for (const mask of next.masks) mask.dispose();
+			if (!grown) disposePick(next);
 			if (error instanceof PickOvertaken) return;
 			throw error;
 		}
@@ -209,7 +216,10 @@ export function useCutOut({
 			forgetPick();
 			setNews(null);
 			setDetecting("one");
-			const next = await newPick(current, prompt, add);
+			const empty = found.current.empty && (await found.current.empty);
+			const replacesEmpty =
+				add && (current.mask === undefined || current.mask === empty);
+			const next = await newPick(current, prompt, add, replacesEmpty);
 			if (!next) {
 				setNews(null);
 				showAlert(
@@ -298,17 +308,18 @@ async function newPick(
 	image: ImageLayer,
 	prompt: ObjectPrompt,
 	add: boolean,
+	replacesEmpty: boolean,
 ): Promise<CutPick | null> {
 	const objects = await findObjectMasks(image.uri, prompt);
-	const masks = await decodeMasks(objects.masks.map(({ uri }) => uri));
-	if (masks.length === 0) return null;
+	if (objects.masks.length === 0) return null;
 	return {
 		layerId: image.id,
 		at: promptCenter(prompt),
 		mask: "",
-		masks,
+		masks: createPickSlots(objects.masks.map(({ uri }) => uri)),
 		index: objects.likeliest,
 		base: image.mask,
 		add,
+		replacesEmpty,
 	};
 }

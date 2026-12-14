@@ -1,17 +1,27 @@
 import type { SkImage } from "react-native-skia";
-import { deleteTemporaryFile } from "@/platform/temporaryFile";
+import {
+	deleteTemporaryFile,
+	writeTemporaryPng,
+} from "@/platform/temporaryFile";
 import { findSubjectMask } from "../../detection/subjectDetection";
 import { decodedImages, decodeImage } from "../../render/decodedImages";
 import { combineMasks } from "./cutMask";
-import type { LastPick } from "./pickGrowth";
+import {
+	disposePickSlots,
+	type LastPick,
+	type PickMaskSlot,
+	resolvePickSlot,
+} from "./pickGrowth";
 
 // The last pick, kept to grow or shrink it: `masks` are the sizes found there.
 export type CutPick = LastPick & {
-	masks: SkImage[];
+	masks: PickMaskSlot<SkImage>[];
 	index: number;
 	// The image's mask before the pick.
 	base: string | undefined;
 	add: boolean;
+	// True when adding to an empty selection, so each size's PNG can be kept directly.
+	replacesEmpty: boolean;
 };
 
 // Each image's subjects, which Cut and Remove BG share for the session: its
@@ -39,17 +49,9 @@ export async function subjectMaskOf(
 	return subject;
 }
 
-export async function decodeMasks(uris: string[]): Promise<SkImage[]> {
-	const masks: SkImage[] = [];
-	try {
-		for (const uri of uris) masks.push(await decodeImage(uri));
-		return masks;
-	} catch (error) {
-		for (const mask of masks) mask.dispose();
-		throw error;
-	} finally {
-		for (const uri of uris) deleteTemporaryFile(uri);
-	}
+export function disposePick(pick: CutPick | null): void {
+	if (!pick) return;
+	disposePickSlots(pick.masks, deleteTemporaryFile, (image) => image.dispose());
 }
 
 export async function withMask<T>(
@@ -64,15 +66,25 @@ export async function withMask<T>(
 	}
 }
 
-// Resolves to a grayscale PNG's bytes.
-export function pickedMask({
-	masks,
-	index,
-	base,
-	add,
-}: CutPick): Promise<Uint8Array> {
-	const picked = masks[index];
+// Keeps the picked size directly when adding to an empty selection; otherwise
+// decodes that size on demand, combines it with `base`, and stores the PNG.
+export function keepPickedMask(
+	pick: CutPick,
+	keep: (uri: string) => Promise<string>,
+): Promise<string> {
+	const { masks, index, base, add, replacesEmpty } = pick;
 	const mode = add ? "add" : "takeOut";
-	if (base === undefined) return combineMasks(null, picked, mode);
-	return withMask(base, (mask) => combineMasks(mask, picked, mode));
+	return resolvePickSlot(masks, index, {
+		replacesEmpty,
+		keep,
+		decode: decodeImage,
+		deleteTemp: deleteTemporaryFile,
+		combine: async (picked) => {
+			const bytes =
+				base === undefined
+					? await combineMasks(null, picked, mode)
+					: await withMask(base, (mask) => combineMasks(mask, picked, mode));
+			return keep(writeTemporaryPng(bytes));
+		},
+	});
 }
