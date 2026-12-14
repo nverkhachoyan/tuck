@@ -14,7 +14,7 @@ import {
 } from "../../redaction/redaction.ts";
 import type { ShapeLayer } from "../../shape/shape.ts";
 import { addShape } from "../../shape/shapeEdits.ts";
-import { drawingBox } from "../../strokes.ts";
+import { drawingBox, strokeBoxes, strokesHitBy } from "../../strokes.ts";
 import { createTextLayer } from "../../text/text.ts";
 import type { DrawingLayer, Stroke } from "../drawing.ts";
 import {
@@ -22,6 +22,7 @@ import {
 	drawStroke,
 	eraseStroke,
 	eraseWholeStrokes,
+	hasMultipleDrawingPieces,
 	removedLayers,
 	restyleDrawing,
 	separateDrawing,
@@ -641,5 +642,104 @@ describe("drawingPieces and separateDrawing", () => {
 			layers: two.layers.map((layer) => ({ ...layer, locked: true })),
 		};
 		assert.equal(separateDrawing(locked, top<DrawingLayer>(locked).id), locked);
+	});
+
+	test("neon strokes connect across their glow reach, and erasers split only later touches", () => {
+		const neonA: Stroke & { type: "pen" } = {
+			type: "pen",
+			color: "#00ff00",
+			width: 10,
+			tip: "neon",
+			points: [50, 100, 150, 100],
+		};
+		// Gap is 14 px: wider than 2 * (width/2) = 10, within 2 * visibleReach(neon) = 15.1.
+		const neonB: Stroke & { type: "pen" } = {
+			...neonA,
+			points: [50, 114, 150, 114],
+		};
+		const touchingNeon = top<DrawingLayer>(drawingOf(neonA, neonB));
+		assert.deepEqual(drawingPieces(touchingNeon), [[0, 1]]);
+		assert.equal(hasMultipleDrawingPieces(touchingNeon), false);
+
+		const plainGap = top<DrawingLayer>(
+			drawingOf(
+				{ ...pen, width: 10, points: [50, 100, 150, 100] },
+				{
+					...pen,
+					width: 10,
+					points: [50, 114, 150, 114],
+				},
+			),
+		);
+		assert.deepEqual(drawingPieces(plainGap), [[0], [1]]);
+		assert.equal(hasMultipleDrawingPieces(plainGap), true);
+
+		// An eraser removes ink from earlier strokes at the crossing, but not from
+		// later strokes drawn back over that spot.
+		const redrawn = top<DrawingLayer>(
+			drawingOf(across, eraserOf(60, [100, 100]), down, {
+				...pen,
+				points: [80, 100, 120, 100],
+			}),
+		);
+		assert.deepEqual(drawingPieces(redrawn), [[0], [2, 3]]);
+		assert.equal(hasMultipleDrawingPieces(redrawn), true);
+	});
+
+	test("hasMultipleDrawingPieces matches drawingPieces across X-gaps, Y-gaps, and overlapping boxes", () => {
+		const stacked = top<DrawingLayer>(
+			drawingOf(
+				{ ...pen, points: [50, 50, 150, 50] },
+				{ ...pen, points: [50, 200, 150, 200] },
+			),
+		);
+		assert.equal(hasMultipleDrawingPieces(stacked), true);
+		assert.deepEqual(drawingPieces(stacked), [[0], [1]]);
+
+		// Parallel diagonals share both X and Y extents without touching.
+		const parallel = top<DrawingLayer>(
+			drawingOf(
+				{ ...pen, points: [20, 20, 120, 120] },
+				{ ...pen, points: [20, 60, 80, 120] },
+			),
+		);
+		assert.equal(hasMultipleDrawingPieces(parallel), true);
+		assert.deepEqual(drawingPieces(parallel), [[0], [1]]);
+
+		// Single stroke has no multiple pieces.
+		const solo = top<DrawingLayer>(drawingOf(across));
+		assert.equal(hasMultipleDrawingPieces(solo), false);
+	});
+
+	test("strokesHitBy matches with and without strokeBoxes across pens and erasers", () => {
+		const layer = top<DrawingLayer>(
+			drawingOf(
+				{ ...pen, width: 6, points: [40, 60, 160, 60] },
+				{ ...pen, width: 12, points: [40, 120, 160, 120] },
+				eraserOf(20, [100, 110, 100, 130]),
+				{ ...pen, width: 8, points: [220, 40, 220, 180] },
+			),
+		);
+		const scaled: DrawingLayer = {
+			...layer,
+			transform: {
+				...layer.transform,
+				scaleX: 1.5,
+				scaleY: 1.5,
+				rotation: 0.3,
+			},
+		};
+		const swipes = [
+			[100, 20, 100, 200],
+			[40, 120, 240, 120],
+			[20, 20, 300, 220],
+		];
+		const boxes = strokeBoxes(scaled.strokes);
+		for (const swipe of swipes) {
+			assert.deepEqual(
+				strokesHitBy(scaled.strokes, scaled.transform, swipe, 8, boxes),
+				strokesHitBy(scaled.strokes, scaled.transform, swipe, 8),
+			);
+		}
 	});
 });
