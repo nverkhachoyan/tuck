@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+	allAlphaOpaque,
 	MAX_PHOTO_PIXELS,
 	PREVIEW_LONG_SIDE,
 	photoScale,
@@ -122,5 +123,35 @@ describe("photoScale", () => {
 		});
 		assert.equal(previewSize({ width: 4096, height: 3072 }), null);
 		assert.equal(previewSize({ width: 2000, height: 1500 }), null);
+	});
+});
+
+describe("allAlphaOpaque", () => {
+	test("accepts empty and fully opaque buffers of any length", () => {
+		for (const len of [0, 1, 2, 3, 4, 5, 7, 8, 15, 16, 1025]) {
+			const buf = new Uint8Array(len).fill(255);
+			assert.equal(allAlphaOpaque(buf), true);
+		}
+	});
+
+	test("detects a single see-through pixel at every position, including the last byte", () => {
+		for (const len of [1, 2, 3, 4, 5, 11, 16, 19]) {
+			for (let pos = 0; pos < len; pos++) {
+				const buf = new Uint8Array(len).fill(255);
+				buf[pos] = 254;
+				assert.equal(allAlphaOpaque(buf), false);
+			}
+		}
+	});
+
+	test("handles unaligned subarrays without throwing", () => {
+		const backing = new Uint8Array(24).fill(255);
+		for (const offset of [1, 2, 3]) {
+			const slice = backing.subarray(offset, offset + 13);
+			assert.equal(allAlphaOpaque(slice), true);
+			backing[offset + 12] = 0;
+			assert.equal(allAlphaOpaque(slice), false);
+			backing[offset + 12] = 255;
+		}
 	});
 });
