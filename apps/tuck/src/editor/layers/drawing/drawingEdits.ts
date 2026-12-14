@@ -13,11 +13,12 @@ import {
 	addStroke,
 	boxesOverlap,
 	drawingBox,
-	erasedAt,
+	type Extent,
 	lineBox,
 	nearLine,
 	recenterDrawing,
 	segmentsNear,
+	strokeBoxes,
 	strokesHitBy,
 } from "../strokes.ts";
 import {
@@ -152,9 +153,13 @@ export function eraseWholeStrokes(
 		if (layer.type === "drawing" && (scope === null || layer.id === scope)) {
 			const hit = missesBox(layer, points, reach / layer.transform.scaleX)
 				? []
-				: strokesHitBy(layer.strokes, layer.transform, points, reach).filter(
-						(index) => removes(layer.strokes[index]),
-					);
+				: strokesHitBy(
+						layer.strokes,
+						layer.transform,
+						points,
+						reach,
+						strokeBoxes(layer.strokes),
+					).filter((index) => removes(layer.strokes[index]));
 			if (hit.length === 0) {
 				layers.push(layer);
 				continue;
@@ -211,58 +216,226 @@ function nearestOnLine(points: number[], point: Point): Point {
 	return best;
 }
 
-function inkTouches(strokes: Stroke[], a: number, b: number): boolean {
+type EraserEntry = {
+	index: number;
+	points: number[];
+	radius: number;
+	box: Extent;
+};
+
+function collectErasers(strokes: Stroke[]): EraserEntry[] {
+	const erasers: EraserEntry[] = [];
+	for (let i = 0; i < strokes.length; i++) {
+		const stroke = strokes[i];
+		if (stroke.type !== "eraser") continue;
+		const radius = stroke.width / 2;
+		erasers.push({
+			index: i,
+			points: stroke.points,
+			radius,
+			box: lineBox(stroke.points, radius),
+		});
+	}
+	return erasers;
+}
+
+function isErasedAt(
+	erasers: EraserEntry[],
+	from: number,
+	point: Point,
+): boolean {
+	for (let i = 0; i < erasers.length; i++) {
+		const eraser = erasers[i];
+		if (eraser.index < from) continue;
+		const { box } = eraser;
+		if (
+			point.x < box.minX ||
+			point.x > box.maxX ||
+			point.y < box.minY ||
+			point.y > box.maxY
+		) {
+			continue;
+		}
+		if (nearLine(eraser.points, point, eraser.radius)) return true;
+	}
+	return false;
+}
+
+function inkTouches(
+	strokes: Stroke[],
+	a: number,
+	b: number,
+	secondBox: Extent,
+	erasers: EraserEntry[],
+): boolean {
 	const first = strokes[a];
 	const second = strokes[b];
-	const reach = visibleReach(first) + visibleReach(second);
-	if (
-		!boxesOverlap(
-			lineBox(first.points, visibleReach(first)),
-			lineBox(second.points, visibleReach(second)),
-		)
-	) {
-		return false;
-	}
+	const firstReach = visibleReach(first);
+	const reach = firstReach + visibleReach(second);
+	const reachSquared = reach * reach;
+	const minX = secondBox.minX - firstReach;
+	const maxX = secondBox.maxX + firstReach;
+	const minY = secondBox.minY - firstReach;
+	const maxY = secondBox.maxY + firstReach;
 	const step = Math.max(first.width / 4, 0.5);
 	return segmentsNear(first.points, identityTransform, step, (point) => {
+		if (point.x < minX || point.x > maxX || point.y < minY || point.y > maxY) {
+			return false;
+		}
 		const near = nearestOnLine(second.points, point);
-		if (Math.hypot(near.x - point.x, near.y - point.y) > reach) return false;
-		return !erasedAt(strokes, a + 1, point) && !erasedAt(strokes, b + 1, near);
+		const dx = near.x - point.x;
+		const dy = near.y - point.y;
+		if (dx * dx + dy * dy > reachSquared) return false;
+		if (erasers.length === 0) return true;
+		return (
+			!isErasedAt(erasers, a + 1, point) && !isErasedAt(erasers, b + 1, near)
+		);
 	});
 }
 
 // Strokes never change in place, so connected pieces are cached by array identity.
 const pieces = new WeakMap<Stroke[], number[][]>();
+const multiplePieces = new WeakMap<Stroke[], boolean>();
+
+function hasBoxGap(boxes: Extent[], order: number[], axis: "x" | "y"): boolean {
+	let reach = axis === "x" ? boxes[order[0]].maxX : boxes[order[0]].maxY;
+	for (let i = 1; i < order.length; i++) {
+		const box = boxes[order[i]];
+		const start = axis === "x" ? box.minX : box.minY;
+		if (start > reach) return true;
+		const end = axis === "x" ? box.maxX : box.maxY;
+		if (end > reach) reach = end;
+	}
+	return false;
+}
+
+function penGeometry(strokes: Stroke[]) {
+	const pens: number[] = [];
+	const boxes: Extent[] = [];
+	for (let i = 0; i < strokes.length; i++) {
+		const stroke = strokes[i];
+		if (stroke.type !== "pen") continue;
+		pens.push(i);
+		boxes.push(lineBox(stroke.points, visibleReach(stroke)));
+	}
+	const order = pens.map((_, p) => p);
+	order.sort((left, right) => boxes[left].minX - boxes[right].minX);
+	return { pens, boxes, order };
+}
+
+function unitePieces(
+	strokes: Stroke[],
+	pens: number[],
+	boxes: Extent[],
+	order: number[],
+	stopWhenSingle: boolean,
+): { parent: number[]; components: number } {
+	const erasers = collectErasers(strokes);
+	const parent = pens.map((_, p) => p);
+	const root = (index: number): number => {
+		let at = index;
+		while (parent[at] !== at) at = parent[at];
+		let cur = index;
+		while (cur !== at) {
+			const next = parent[cur];
+			parent[cur] = at;
+			cur = next;
+		}
+		return at;
+	};
+	let components = pens.length;
+	for (let i = 0; i < order.length; i++) {
+		const left = order[i];
+		const leftBox = boxes[left];
+		for (let j = i + 1; j < order.length; j++) {
+			const right = order[j];
+			const rightBox = boxes[right];
+			if (rightBox.minX > leftBox.maxX) break;
+			if (leftBox.minY > rightBox.maxY || rightBox.minY > leftBox.maxY) {
+				continue;
+			}
+			const a = root(left);
+			const b = root(right);
+			if (a === b) continue;
+			const first = Math.min(left, right);
+			const second = Math.max(left, right);
+			if (
+				inkTouches(strokes, pens[first], pens[second], boxes[second], erasers)
+			) {
+				parent[Math.max(a, b)] = Math.min(a, b);
+				components -= 1;
+				if (stopWhenSingle && components === 1) {
+					return { parent, components };
+				}
+			}
+		}
+	}
+	return { parent, components };
+}
+
+export function hasMultipleDrawingPieces(layer: DrawingLayer): boolean {
+	const cachedPieces = pieces.get(layer.strokes);
+	if (cachedPieces) return cachedPieces.length > 1;
+	const cached = multiplePieces.get(layer.strokes);
+	if (cached !== undefined) return cached;
+	const { strokes } = layer;
+	const { pens, boxes, order } = penGeometry(strokes);
+	if (pens.length <= 1) {
+		multiplePieces.set(strokes, false);
+		return false;
+	}
+	if (hasBoxGap(boxes, order, "x")) {
+		multiplePieces.set(strokes, true);
+		return true;
+	}
+	const byY = [...order].sort(
+		(left, right) => boxes[left].minY - boxes[right].minY,
+	);
+	if (hasBoxGap(boxes, byY, "y")) {
+		multiplePieces.set(strokes, true);
+		return true;
+	}
+	const { components } = unitePieces(strokes, pens, boxes, order, true);
+	const result = components > 1;
+	multiplePieces.set(strokes, result);
+	return result;
+}
 
 export function drawingPieces(layer: DrawingLayer): number[][] {
 	const cached = pieces.get(layer.strokes);
 	if (cached) return cached;
 	const { strokes } = layer;
-	const pens = strokes.flatMap((stroke, index) =>
-		stroke.type === "pen" ? [index] : [],
-	);
-	const parent = new Map(pens.map((index) => [index, index]));
+	const { pens, boxes, order } = penGeometry(strokes);
+	if (pens.length === 0) {
+		pieces.set(strokes, []);
+		multiplePieces.set(strokes, false);
+		return [];
+	}
+	if (pens.length === 1) {
+		const single = [pens];
+		pieces.set(strokes, single);
+		multiplePieces.set(strokes, false);
+		return single;
+	}
+	const { parent } = unitePieces(strokes, pens, boxes, order, false);
 	const root = (index: number): number => {
 		let at = index;
-		while (parent.get(at) !== at) at = parent.get(at) ?? at;
+		while (parent[at] !== at) at = parent[at];
 		return at;
 	};
-	for (let i = 0; i < pens.length; i++) {
-		for (let j = i + 1; j < pens.length; j++) {
-			const a = root(pens[i]);
-			const b = root(pens[j]);
-			if (a !== b && inkTouches(strokes, pens[i], pens[j])) {
-				parent.set(Math.max(a, b), Math.min(a, b));
-			}
-		}
-	}
 	const groups = new Map<number, number[]>();
-	for (const index of pens) {
-		const key = root(index);
-		groups.set(key, [...(groups.get(key) ?? []), index]);
+	for (let p = 0; p < pens.length; p++) {
+		const key = root(p);
+		let group = groups.get(key);
+		if (!group) {
+			group = [];
+			groups.set(key, group);
+		}
+		group.push(pens[p]);
 	}
 	const result = [...groups.values()];
-	pieces.set(layer.strokes, result);
+	pieces.set(strokes, result);
+	multiplePieces.set(strokes, result.length > 1);
 	return result;
 }
 

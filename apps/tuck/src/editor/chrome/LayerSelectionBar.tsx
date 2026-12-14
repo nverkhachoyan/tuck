@@ -1,6 +1,6 @@
 import { layerBounds } from "../canvas/selection/layerBounds";
 import type { EditorDocument } from "../document/document";
-import { drawingPieces } from "../layers/drawing/drawingEdits";
+import { hasMultipleDrawingPieces } from "../layers/drawing/drawingEdits";
 import { canStretch, type Layer } from "../layers/layer";
 import {
 	type Alignment,
@@ -93,7 +93,7 @@ export function LayerSelectionBar({
 	const inPieces =
 		single?.type === "drawing" &&
 		!single.locked &&
-		drawingPieces(single).length > 1;
+		hasMultipleDrawingPieces(single);
 	const actions = {
 		canMoveForward,
 		canMoveBackward,
