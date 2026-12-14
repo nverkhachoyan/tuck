@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import {
 	AlphaType,
 	ColorType,
@@ -232,27 +233,41 @@ async function encodeGrayPng(image: SkImage): Promise<Uint8Array> {
 	return encodeGray(await grayPixels(image), width, height);
 }
 
+const web = Platform.OS === "web";
+
 /**
- * A gray `image`'s pixels, a byte each, disposing of it. CanvasKit can't read a
- * GPU surface back as gray, so it's read in color and keeps a channel.
+ * A gray `image`'s pixels, a byte each, disposing of it. CanvasKit returns null
+ * for `Gray_8` on a GPU surface, so web reads RGBA and keeps one channel.
  */
 async function grayPixels(image: SkImage): Promise<Uint8Array> {
 	const width = image.width();
 	const height = image.height();
 	let pixels: Float32Array | Uint8Array | null;
 	try {
-		pixels = await image.readPixels(0, 0, {
-			width,
-			height,
-			colorType: ColorType.RGBA_8888,
-			alphaType: AlphaType.Unpremul,
-		});
+		pixels = await image.readPixels(
+			0,
+			0,
+			web
+				? {
+						width,
+						height,
+						colorType: ColorType.RGBA_8888,
+						alphaType: AlphaType.Unpremul,
+					}
+				: {
+						width,
+						height,
+						colorType: ColorType.Gray_8,
+						alphaType: AlphaType.Opaque,
+					},
+		);
 	} finally {
 		image.dispose();
 	}
 	if (!(pixels instanceof Uint8Array)) {
 		throw new Error("Couldn't read the mask");
 	}
+	if (!web) return pixels;
 	const gray = new Uint8Array(width * height);
 	for (let i = 0; i < gray.length; i++) gray[i] = pixels[i * 4];
 	return gray;
