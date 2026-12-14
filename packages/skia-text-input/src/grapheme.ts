@@ -34,6 +34,7 @@ function isRegionalIndicator(cp: number): boolean {
 }
 
 function isControlOrNewline(char: string, cp: number): boolean {
+	if (cp >= 0x20 && cp <= 0x7e) return false;
 	if (cp === 0x200c || cp === 0x200d) return false;
 	if (cp >= 0xe0020 && cp <= 0xe007f) return false;
 	if (isPrepend(cp)) return false;
@@ -164,6 +165,18 @@ export function graphemeBoundariesFallback(text: string): number[] {
 
 	while (i < len) {
 		const cp = text.codePointAt(i) ?? 0;
+		if (cp >= 0x20 && cp <= 0x7e) {
+			if (i > 0 && !isPrepend(prevCp)) {
+				boundaries.push(i);
+			}
+			riRun = 0;
+			extPictState = 0;
+			indicState = 0;
+			prevCp = cp;
+			prevChar = "";
+			i += 1;
+			continue;
+		}
 		const size = cp > 0xffff ? 2 : 1;
 		const char = text.slice(i, i + size);
 		const extPict = EXT_PICT_RE.test(char);
@@ -252,7 +265,9 @@ export function graphemeBoundariesFallback(text: string): number[] {
 export function isSimpleGraphemes(text: string): boolean {
 	for (let i = 0; i < text.length; i++) {
 		const code = text.charCodeAt(i);
-		if (code >= 0x0300 || code === 0x0d) return false;
+		// U+200B is a UAX 29 Control character (used as caretText's blank-line filler)
+		// and always stands alone as its own grapheme cluster.
+		if ((code >= 0x0300 && code !== 0x200b) || code === 0x0d) return false;
 	}
 	return true;
 }

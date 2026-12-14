@@ -5,6 +5,7 @@ import {
 	graphemeAt,
 	graphemeBoundaries,
 	graphemeBoundariesFallback,
+	isSimpleGraphemes,
 	nextGrapheme,
 	prevGrapheme,
 	snapToGrapheme,
@@ -93,5 +94,42 @@ describe("grapheme", () => {
 		assert.equal(strongDirection("١٢٣"), null);
 		assert.equal(strongDirection("۱۲۳"), null);
 		assert.equal(strongDirection("123! 😀"), null);
+	});
+
+	test("isSimpleGraphemes accepts U+200B blank-line fillers alongside simple text", () => {
+		assert.equal(isSimpleGraphemes("hello\n\u200B\nworld"), true);
+		assert.equal(isSimpleGraphemes("café\n\u200B\nnaïve"), true);
+		assert.equal(isSimpleGraphemes("a\u200Bb"), true);
+		assert.equal(isSimpleGraphemes("a\r\n\u200B\r\nb"), false);
+		assert.equal(isSimpleGraphemes("e\u0301\n\u200B"), false);
+		assert.equal(isSimpleGraphemes("😀\n\u200B"), false);
+	});
+
+	test("matches Intl.Segmenter on text mixing U+200B with ASCII, accents, emoji, prepend, and CRLF", () => {
+		const segmenter = new Intl.Segmenter(undefined, {
+			granularity: "grapheme",
+		});
+		const expectedFromIntl = (sample: string) => {
+			const out: number[] = [];
+			for (const { index } of segmenter.segment(sample)) out.push(index);
+			out.push(sample.length);
+			return out;
+		};
+		const mixed = [
+			"a\u200Bb",
+			"line 1\n\u200B\nline 3",
+			"café\n\u200B\nnaïve",
+			"a\u200Be\u0301\u200B",
+			"\u200B\u0301a",
+			"a\u200B👨‍👩‍👧‍👦\u200Bb",
+			"line 1\r\n\u200B\r\nline 3",
+			"\r\n\u200B\r\n",
+			"\u0600123\u200Babc",
+		];
+		for (const sample of mixed) {
+			const expected = expectedFromIntl(sample);
+			assert.deepEqual(graphemeBoundaries(sample), expected, sample);
+			assert.deepEqual(graphemeBoundariesFallback(sample), expected, sample);
+		}
 	});
 });
