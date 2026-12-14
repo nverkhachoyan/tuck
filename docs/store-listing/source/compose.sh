@@ -12,7 +12,8 @@ C="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 if [ "$1" = content ]; then
 	mkdir -p "$here/out/content"
 	for name in chat settings; do
-		"$C" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=3 \
+		"$C" --headless=new --disable-gpu --hide-scrollbars --allow-file-access-from-files \
+			--force-device-scale-factor=3 \
 			--window-size=393,852 --screenshot="$here/out/content/$name.png" \
 			"file://$here/content/$name.html" 2>/dev/null
 		sips -s format jpeg -s formatOptions 92 "$here/out/content/$name.png" \

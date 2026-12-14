@@ -141,15 +141,15 @@ captured from Release builds on the simulators and the emulator:
 | Path | Size | For |
 |---|---|---|
 | `iphone-6.9/` | 1320 × 2868 | App Store, iPhone (Apple scales them for smaller iPhones) |
-| `ipad-13/` | 2064 × 2752 | App Store, iPad (scaled for smaller iPads) |
+| `ipad-13/` | 2752 × 2064 | App Store, iPad landscape (scaled for smaller iPads) |
 | `play-phone/` | 1080 × 1920 | Google Play, phone (status bar trimmed off) |
 | `play-feature-graphic.jpg` | 1024 × 500 | Google Play, feature graphic |
 | `play-icon.png` | 512 × 512 | Google Play, app icon |
 
 The scenes use invented phone screens (a chat and a settings screen) and CC0
-public-domain Unsplash photos (Peyto Lake by Mark Basarab and latte art by
-Brigitte Tohm, via Wikimedia Commons), so no personal details or identifiable
-people appear.
+public-domain Unsplash photos (Peyto Lake by Mark Basarab, latte art by
+Brigitte Tohm, and the chat avatar portrait by Allef Vinicius, via Wikimedia
+Commons), so no personal details appear.
 
 ### Regenerating screenshots
 
@@ -168,7 +168,7 @@ Source templates and scripts live in `docs/store-listing/source/` (`out/` is git
 4. **Compose store sets:**
    ```sh
    docs/store-listing/source/compose.sh docs/store-listing/screenshots/iphone-6.9 1320 2868 0.11 150 128 iphone
-   docs/store-listing/source/compose.sh docs/store-listing/screenshots/ipad-13 2064 2752 0.03 120 96 ipad 0.86
+   docs/store-listing/source/compose.sh docs/store-listing/screenshots/ipad-13 2752 2064 0.025 56 76 ipad 0.86
    docs/store-listing/source/compose.sh docs/store-listing/screenshots/play-phone 1080 1920 0.06 110 104 android 0.84 63
    ```
    (The trailing `63` trims Android's status bar.)

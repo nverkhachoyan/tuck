@@ -103,9 +103,9 @@ project(
 		background: "#FFFFFF",
 		layers: [
 			photo(1179, 2556),
-			box("blur", [482, 180, 215, 216], 14, {
+			box("blur", [476, 350, 227, 46], 10, {
 				type: "blur",
-				radius: 0.03 * shortSide,
+				radius: 0.018 * shortSide,
 			}),
 			box("pixels", [78, 1438, 760, 110], 12, {
 				type: "pixelate",

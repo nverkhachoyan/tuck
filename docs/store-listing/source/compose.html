@@ -62,8 +62,8 @@
 	const q = new URLSearchParams(location.search);
 	const W = +q.get("w");
 	const H = +q.get("h");
-	// Sizes scale with the canvas's width; a phone frame is the reference.
-	const u = W / 1320;
+	// Sizes scale with the canvas's shorter side; a phone frame is the reference.
+	const u = Math.min(W, H) / 1320;
 	document.body.style.width = `${W}px`;
 	document.body.style.height = `${H}px`;
 	const head = document.getElementById("head");
@@ -93,7 +93,7 @@
 	// Rows to leave off the top of the screenshot, such as a status bar.
 	const trim = +q.get("trim") || 0;
 	shot.onload = () => {
-		const gap = 80 * u;
+		const gap = (+q.get("gap") || 80) * u;
 		const bottom = (+q.get("bottom") || 90) * u;
 		const used = head.offsetTop + head.offsetHeight + sub.offsetHeight + gap;
 		const maxH = H - used - bottom;
