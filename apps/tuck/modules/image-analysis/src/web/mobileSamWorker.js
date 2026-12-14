@@ -42,7 +42,60 @@ function load() {
 // The encoder takes a fixed square, so Core ML can run it on iOS, and normalizes
 // it. SAM pads it with ImageNet's mean, which normalizes to nothing.
 const SIDE = 1024;
-const MEAN = [123.675, 116.28, 103.53];
+const MEAN_R = 123.675;
+const MEAN_G = 116.28;
+const MEAN_B = 103.53;
+const PAD_ROW = new Float32Array(SIDE * 3);
+for (let i = 0; i < PAD_ROW.length; i += 3) {
+	PAD_ROW[i] = MEAN_R;
+	PAD_ROW[i + 1] = MEAN_G;
+	PAD_ROW[i + 2] = MEAN_B;
+}
+
+// Steepened logits past ±LOGIT_REACH saturate to 0 or 255; 64 steps per unit
+// keep error within 1 level in 255, matching Android's ObjectSelector table.
+const LOGIT_REACH = 8;
+const LOGIT_STEPS = 64;
+const COVERAGE = new Uint8Array(2 * LOGIT_REACH * LOGIT_STEPS + 1);
+for (let i = 0; i < COVERAGE.length; i++) {
+	COVERAGE[i] = Math.round(255 / (1 + Math.exp(LOGIT_REACH - i / LOGIT_STEPS)));
+}
+
+const PNG_SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+const CRC_TABLE = (() => {
+	const table = new Uint32Array(256);
+	for (let n = 0; n < 256; n++) {
+		let c = n;
+		for (let k = 0; k < 8; k++) {
+			c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+		}
+		table[n] = c >>> 0;
+	}
+	return table;
+})();
+
+function crc32(bytes, start, end) {
+	let c = 0xffffffff;
+	for (let i = start; i < end; i++) {
+		c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+	}
+	return (c ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+	const out = new Uint8Array(12 + data.length);
+	const view = new DataView(out.buffer);
+	view.setUint32(0, data.length);
+	out[4] = type.charCodeAt(0);
+	out[5] = type.charCodeAt(1);
+	out[6] = type.charCodeAt(2);
+	out[7] = type.charCodeAt(3);
+	out.set(data, 8);
+	view.setUint32(8 + data.length, crc32(out, 4, 8 + data.length));
+	return out;
+}
+
+const IEND_CHUNK = pngChunk("IEND", new Uint8Array(0));
 
 async function runEncoder(image) {
 	const { width, height } = image;
@@ -52,15 +105,21 @@ async function runEncoder(image) {
 	image.close();
 	const pixels = context.getImageData(0, 0, width, height).data;
 	const input = new Float32Array(SIDE * SIDE * 3);
-	for (let i = 0; i < input.length; i += 3) input.set(MEAN, i);
+	const rowStride = SIDE * 3;
+	const rightPad =
+		width < SIDE ? PAD_ROW.subarray(0, (SIDE - width) * 3) : null;
 	for (let row = 0; row < height; row++) {
-		for (let column = 0; column < width; column++) {
-			const from = (row * width + column) * 4;
-			const to = (row * SIDE + column) * 3;
+		let from = row * width * 4;
+		let to = row * rowStride;
+		for (let column = 0; column < width; column++, from += 4, to += 3) {
 			input[to] = pixels[from];
 			input[to + 1] = pixels[from + 1];
 			input[to + 2] = pixels[from + 2];
 		}
+		if (rightPad) input.set(rightPad, to);
+	}
+	for (let row = height; row < SIDE; row++) {
+		input.set(PAD_ROW, row * rowStride);
 	}
 	const [encoder] = await load();
 	const tensor = new ort.Tensor("float32", input, [SIDE, SIDE, 3]);
@@ -146,7 +205,13 @@ function coverageMask(logits, offset, size) {
 	for (let i = 0; i < size; i++) {
 		const logit = logits[offset + i];
 		if (logit > 0) area++;
-		values[i] = 255 / (1 + Math.exp(-SHARPNESS * logit));
+		const scaled = SHARPNESS * logit;
+		if (scaled <= -LOGIT_REACH) continue;
+		if (scaled >= LOGIT_REACH) {
+			values[i] = 255;
+		} else {
+			values[i] = COVERAGE[((scaled + LOGIT_REACH) * LOGIT_STEPS + 0.5) | 0];
+		}
 	}
 	return { values, area };
 }
@@ -218,7 +283,38 @@ async function selectCrop({ image, box, outputWidth, outputHeight, paste }) {
 	}
 }
 
-function encodePng(values, width, height) {
+async function encodePng(values, width, height) {
+	if (typeof CompressionStream === "function") {
+		const stride = width + 1;
+		const raw = new Uint8Array(stride * height);
+		for (let row = 0; row < height; row++) {
+			raw.set(
+				values.subarray(row * width, (row + 1) * width),
+				row * stride + 1,
+			);
+		}
+		const stream = new CompressionStream("deflate");
+		const writer = stream.writable.getWriter();
+		writer.write(raw);
+		writer.close();
+		const compressed = new Uint8Array(
+			await new Response(stream.readable).arrayBuffer(),
+		);
+		const ihdr = new Uint8Array(13);
+		const view = new DataView(ihdr.buffer);
+		view.setUint32(0, width);
+		view.setUint32(4, height);
+		ihdr[8] = 8;
+		return new Blob(
+			[
+				PNG_SIGNATURE,
+				pngChunk("IHDR", ihdr),
+				pngChunk("IDAT", compressed),
+				IEND_CHUNK,
+			],
+			{ type: "image/png" },
+		);
+	}
 	const pixels = new ImageData(width, height);
 	for (let i = 0; i < values.length; i++) {
 		pixels.data[i * 4] = values[i];
