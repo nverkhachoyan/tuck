@@ -1,7 +1,12 @@
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { AlphaType, ColorType, Skia } from "react-native-skia";
-import { JPEG_QUALITY, previewSize, scaledPhotoSize } from "./photoScale";
+import {
+	allAlphaOpaque,
+	JPEG_QUALITY,
+	previewSize,
+	scaledPhotoSize,
+} from "./photoScale";
 
 export type PickedPhoto = {
 	uri: string;
@@ -122,18 +127,15 @@ async function isOpaque(uri: string): Promise<boolean> {
 		if (alphaType === AlphaType.Opaque) return true;
 		const rows = Math.max(1, Math.floor(SCAN_PIXELS / width));
 		for (let y = 0; y < height; y += rows) {
-			// Web's Skia reads only RGBA, not the alpha channel alone.
 			const pixels = await image.readPixels(0, y, {
 				width,
 				height: Math.min(rows, height - y),
-				colorType: ColorType.RGBA_8888,
+				colorType: ColorType.Alpha_8,
 				alphaType: AlphaType.Premul,
 			});
 			// Unchecked counts as transparent: a PNG costs space, never pixels.
-			if (!pixels) return false;
-			for (let alpha = 3; alpha < pixels.length; alpha += 4) {
-				if (pixels[alpha] < 255) return false;
-			}
+			if (!(pixels instanceof Uint8Array)) return false;
+			if (!allAlphaOpaque(pixels)) return false;
 		}
 		return true;
 	} finally {

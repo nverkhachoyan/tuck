@@ -53,3 +53,28 @@ export function previewSize(photo: Size): Size | null {
 		height: Math.floor(photo.height * scale),
 	};
 }
+
+/** True when every byte of an `Alpha_8` buffer is 255, scanning four at a time. */
+export function allAlphaOpaque(alpha: Uint8Array): boolean {
+	const { length } = alpha;
+	let index = 0;
+	const misalign = alpha.byteOffset & 3;
+	if (misalign !== 0) {
+		const prefix = Math.min(length, 4 - misalign);
+		for (; index < prefix; index++) {
+			if (alpha[index] !== 255) return false;
+		}
+	}
+	const words = (length - index) >>> 2;
+	if (words > 0) {
+		const view = new Uint32Array(alpha.buffer, alpha.byteOffset + index, words);
+		for (let i = 0; i < words; i++) {
+			if (view[i] !== 0xffffffff) return false;
+		}
+		index += words << 2;
+	}
+	for (; index < length; index++) {
+		if (alpha[index] !== 255) return false;
+	}
+	return true;
+}
