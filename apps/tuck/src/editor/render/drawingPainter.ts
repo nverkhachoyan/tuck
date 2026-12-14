@@ -26,7 +26,7 @@ import {
 } from "../layers/drawing/drawing";
 import { createPictureCache } from "../layers/drawing/drawingPictures";
 import { afterSkiaDraws } from "./holdUntilDrawn";
-import { inkBounds, pathFor, roundedEndsOutline } from "./strokePaths";
+import { inkBounds, outlineFor, pathFor } from "./strokePaths";
 
 function drawStroke(canvas: SkCanvas, stroke: Stroke, full: boolean) {
 	const path = pathFor(stroke);
@@ -89,9 +89,7 @@ function drawStroke(canvas: SkCanvas, stroke: Stroke, full: boolean) {
 
 	const paint = Skia.Paint();
 	const ends = stroke.type === "pen" ? strokeEnds(stroke) : "round";
-	// The picture copies the outline as it records, so dispose it right after.
-	const outline =
-		ends === "rounded" ? roundedEndsOutline(path, stroke.width) : null;
+	const outline = ends === "rounded" ? outlineFor(stroke) : null;
 	const corner = outline
 		? Skia.PathEffect.MakeCorner(stroke.width * ROUNDED_END)
 		: null;
@@ -120,7 +118,6 @@ function drawStroke(canvas: SkCanvas, stroke: Stroke, full: boolean) {
 	} finally {
 		paint.dispose();
 		corner?.dispose();
-		outline?.dispose();
 	}
 }
 

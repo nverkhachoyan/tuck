@@ -6,7 +6,7 @@ import {
 	StrokeCap,
 	StrokeJoin,
 } from "react-native-skia";
-import { createStrokePathCache } from "../layers/strokes";
+import { createStrokeCaches } from "../layers/strokes";
 import { freeWhenCollected } from "./freeWhenCollected";
 
 // `build` copies the path, and on web nothing but `dispose` frees the builder.
@@ -44,14 +44,22 @@ export function strokePath(points: number[]): SkPath {
 	return buildPath(builder);
 }
 
-// Cached paths are shared across undo snapshots and render threads, so shifts
-// copy via a builder rather than mutating in place.
-export const pathFor = createStrokePathCache<SkPath>(
+// Cached paths and outlines are shared across undo snapshots and render threads,
+// so shifts copy via a builder rather than mutating in place.
+function offsetCachedPath(path: SkPath, dx: number, dy: number): SkPath {
+	return freeWhenCollected(
+		buildPath(Skia.PathBuilder.MakeFromPath(path).offset(dx, dy)),
+	);
+}
+
+export const { pathFor, outlineFor } = createStrokeCaches<SkPath, SkPath>(
 	(points) => freeWhenCollected(strokePath(points)),
-	(path, dx, dy) =>
-		freeWhenCollected(
-			buildPath(Skia.PathBuilder.MakeFromPath(path).offset(dx, dy)),
-		),
+	offsetCachedPath,
+	(path, width) => {
+		const outline = roundedEndsOutline(path, width);
+		return outline ? freeWhenCollected(outline) : null;
+	},
+	offsetCachedPath,
 );
 
 // Filled with a corner effect (`ROUNDED_END`) to round a line's corners, since
