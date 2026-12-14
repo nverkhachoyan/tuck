@@ -10,21 +10,10 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
-import android.net.Uri
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
-import java.io.BufferedOutputStream
-import java.io.ByteArrayOutputStream
-import java.io.DataOutputStream
-import java.io.File
-import java.io.FileOutputStream
-import java.nio.ByteBuffer
 import java.nio.FloatBuffer
-import java.util.UUID
-import java.util.zip.CRC32
-import java.util.zip.Deflater
-import java.util.zip.DeflaterOutputStream
 import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.floor
@@ -177,7 +166,10 @@ internal class ObjectSelector(private val context: Context) {
 		}
 		var likeliest = 0
 		distinct.forEachIndexed { index, mask -> if (mask.third > distinct[likeliest].third) likeliest = index }
-		return ObjectMasksRecord(distinct.map { writePng(it.first, width, height) }, likeliest)
+		return ObjectMasksRecord(
+			distinct.map { writeGrayPng(context.cacheDir, "object", it.first, width, height) },
+			likeliest,
+		)
 	}
 
 	private fun refinedBoxMask(plan: CropPlan, loadCrop: (Rect) -> Bitmap): SubjectMaskRecord? {
@@ -214,7 +206,7 @@ internal class ObjectSelector(private val context: Context) {
 							plan.pasteWidth,
 						)
 					}
-					writePng(full, plan.outputWidth, plan.outputHeight)
+					writeGrayPng(context.cacheDir, "object", full, plan.outputWidth, plan.outputHeight)
 				}
 			}
 		}
@@ -357,34 +349,6 @@ internal class ObjectSelector(private val context: Context) {
 		).also { sessions = it }
 	}
 
-	// A grayscale PNG of `values`, one byte a pixel. Android's own encoder
-	// takes only color bitmaps and is slow at this size, so the rows are
-	// deflated here, quickly: the file lives only until the editor reads it.
-	private fun writePng(values: ByteArray, width: Int, height: Int): SubjectMaskRecord {
-		// Each row starts with its filter, none.
-		val rows = ByteArray((width + 1) * height)
-		for (row in 0 until height) System.arraycopy(values, row * width, rows, row * (width + 1) + 1, width)
-		val deflater = Deflater(Deflater.BEST_SPEED)
-		val compressed = ByteArrayOutputStream()
-		DeflaterOutputStream(compressed, deflater).use { it.write(rows) }
-		deflater.end()
-		val file = File(context.cacheDir, "object-${UUID.randomUUID()}.png")
-		DataOutputStream(BufferedOutputStream(FileOutputStream(file))).use { out ->
-			out.write(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10))
-			fun chunk(type: String, data: ByteArray) {
-				val name = type.toByteArray(Charsets.US_ASCII)
-				out.writeInt(data.size)
-				out.write(name)
-				out.write(data)
-				out.writeInt(CRC32().apply { update(name); update(data) }.value.toInt())
-			}
-			// 8 bits of gray, no interlacing.
-			chunk("IHDR", ByteBuffer.allocate(13).putInt(width).putInt(height).put(byteArrayOf(8, 0, 0, 0, 0)).array())
-			chunk("IDAT", compressed.toByteArray())
-			chunk("IEND", ByteArray(0))
-		}
-		return SubjectMaskRecord(Uri.fromFile(file).toString(), width.toDouble(), height.toDouble())
-	}
 	private fun cropEncoderInput(crop: Bitmap, plan: CropPlan): FloatBuffer {
 		var bitmap = crop
 		var subLeft = (plan.sourceX - plan.intSourceRect.left).toFloat()

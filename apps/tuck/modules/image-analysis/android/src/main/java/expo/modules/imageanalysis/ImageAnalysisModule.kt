@@ -34,10 +34,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
-import java.io.File
-import java.io.FileOutputStream
 import java.nio.FloatBuffer
-import java.util.UUID
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
@@ -253,24 +250,16 @@ class ImageAnalysisModule : Module() {
 	// A grayscale PNG in the cache, or null when no pixel is more likely the
 	// subject than not.
 	private fun writeMask(confidences: FloatBuffer, width: Int, height: Int): SubjectMaskRecord? {
-		val pixels = IntArray(width * height)
+		val pixels = ByteArray(width * height)
 		var found = false
 		confidences.rewind()
 		for (i in pixels.indices) {
 			val confidence = confidences.get().coerceIn(0f, 1f)
 			if (confidence >= 0.5f) found = true
-			val value = (confidence * 255 + 0.5f).toInt()
-			pixels[i] = (0xFF shl 24) or (value shl 16) or (value shl 8) or value
+			pixels[i] = (confidence * 255 + 0.5f).toInt().toByte()
 		}
 		if (!found) return null
-		val mask = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
-		val file = File(context.cacheDir, "mask-${UUID.randomUUID()}.png")
-		try {
-			FileOutputStream(file).use { mask.compress(Bitmap.CompressFormat.PNG, 100, it) }
-		} finally {
-			mask.recycle()
-		}
-		return SubjectMaskRecord(Uri.fromFile(file).toString(), width.toDouble(), height.toDouble())
+		return writeGrayPng(context.cacheDir, "mask", pixels, width, height)
 	}
 
 	private fun readOrientation(uri: Uri): Int =
