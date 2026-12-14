@@ -1,6 +1,7 @@
 import { NativeModule, requireNativeModule } from "expo";
 import type {
 	Feature,
+	ImageBox,
 	ImagePoint,
 	ObjectMasks,
 	ObjectPrompt,
@@ -20,6 +21,7 @@ declare class ImageAnalysisModule extends NativeModule {
 	canSelectObjects(): boolean;
 	prepareObjects(uri: string): Promise<void>;
 	objectMasks(uri: string, prompt: ObjectPrompt): Promise<ObjectMasks | null>;
+	refineBoxMask(uri: string, box: ImageBox): Promise<SubjectMask | null>;
 	releaseObjects(): Promise<void>;
 	fillHole(pixels: Uint8Array): Promise<Uint8Array>;
 	releaseHoleFiller(): Promise<void>;

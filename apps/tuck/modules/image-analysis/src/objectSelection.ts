@@ -1,4 +1,9 @@
-import type { ObjectMasks, ObjectPrompt } from "./ImageAnalysis.types";
+import type {
+	ImageBox,
+	ObjectMasks,
+	ObjectPrompt,
+	SubjectMask,
+} from "./ImageAnalysis.types";
 import ImageAnalysisModule from "./ImageAnalysisModule";
 
 // Segment Anything runs in the native module, as `objectSelection.web.ts`
@@ -45,6 +50,18 @@ export async function objectMasks(
 ): Promise<ObjectMasks | null> {
 	if (!(await whenRead(uri, prompt))) return null;
 	return ImageAnalysisModule.objectMasks(uri, prompt);
+}
+
+/**
+ * Mask of the object in `box` in the image at `uri`. Encodes only a crop when
+ * the box is small, reading the whole photo only when the box is too large to
+ * crop or its crop comes back empty.
+ */
+export function refineBoxMask(
+	uri: string,
+	box: ImageBox,
+): Promise<SubjectMask | null> {
+	return ImageAnalysisModule.refineBoxMask(uri, box);
 }
 
 // Whether the image at `uri` is read for `prompt`: a point takes it only

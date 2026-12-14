@@ -23,6 +23,7 @@ export {
 	canSelectObjects,
 	objectMasks,
 	prepareObjects,
+	refineBoxMask,
 	releaseObjects,
 } from "./src/objectSelection";
 

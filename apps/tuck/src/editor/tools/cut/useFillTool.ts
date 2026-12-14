@@ -6,7 +6,6 @@ import { showAlert } from "@/ui/overlays/showAlert";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
 import {
-	prepareObjectSelection,
 	releaseObjectSelection,
 	withHoleFiller,
 } from "../../detection/subjectDetection";
@@ -126,17 +125,17 @@ export function useFillTool({
 			}
 		} finally {
 			running.current = false;
-			if (openOn.current) prepareObjectSelection(openOn.current);
+			if (!openOn.current) releaseObjectSelection();
 		}
 	};
 
-	// Read ahead of each stroke, which has the object under it looked for.
+	// Don't read the whole photo ahead of time: small strokes encode only a
+	// crop, so only a large stroke (or an empty crop) reads the whole photo.
 	const uri = image?.opaque ? image.uri : null;
 	const openOn = useRef(uri);
 	useEffect(() => {
 		openOn.current = uri;
 		if (uri === null) return;
-		if (!running.current) prepareObjectSelection(uri);
 		return () => {
 			openOn.current = null;
 			if (!running.current) releaseObjectSelection();

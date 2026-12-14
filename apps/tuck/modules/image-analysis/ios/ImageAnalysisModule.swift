@@ -24,6 +24,10 @@ public class ImageAnalysisModule: Module {
 			try self.objectSelector.masks(uri, for: prompt)
 		}.runOnQueue(objectQueue)
 
+		AsyncFunction("refineBoxMask") { (uri: URL, box: RectRecord) -> SubjectMaskRecord? in
+			try self.objectSelector.boxedMask(uri, box: box)
+		}.runOnQueue(objectQueue)
+
 		AsyncFunction("releaseObjects") {
 			self.objectSelector.release()
 		}.runOnQueue(objectQueue)

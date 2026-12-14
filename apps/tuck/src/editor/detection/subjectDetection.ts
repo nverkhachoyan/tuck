@@ -9,6 +9,7 @@ import {
 	type ObjectPrompt,
 	objectMasks,
 	prepareObjects,
+	refineBoxMask,
 	releaseHoleFiller,
 	releaseObjects,
 	type SubjectMask,
@@ -61,15 +62,15 @@ export async function withHoleFiller<T>(
 }
 
 // A mask file of the object in `box`, or null where there's none or it can't be
-// looked for. Waits for the image to be read, reading it first if need be.
+// looked for. Encodes only a crop for small boxes and reads the whole photo
+// only when a box is too large to crop or its crop comes back empty.
 export async function findBoxedObject(
 	uri: string,
 	box: ImageBox,
 ): Promise<string | null> {
 	if (!canSelectObjects()) return null;
 	try {
-		await prepareObjects(uri);
-		return (await objectMasks(uri, { box }))?.masks[0]?.uri ?? null;
+		return (await refineBoxMask(uri, box))?.uri ?? null;
 	} catch (error) {
 		console.warn("Couldn't look for an object", error);
 		return null;

@@ -126,8 +126,34 @@ internal class ObjectSelector(private val context: Context) {
 				if (refined != null) return ObjectMasksRecord(listOf(refined), 0)
 			}
 		}
+		return decodeWhole(encoded, box = box, point = prompt.point)
+	}
+
+	// Mask of the object in `box` in the image at `uri`. Encodes only a crop
+	// when the box is small, reading the whole photo only when the box is too
+	// large to crop or its crop comes back empty.
+	fun boxedMask(
+		uri: String,
+		box: RectRecord,
+		readSize: () -> Pair<Int, Int>,
+		loadUpright: () -> Bitmap,
+		loadCrop: (Rect) -> Bitmap,
+	): SubjectMaskRecord? {
+		val (sourceWidth, sourceHeight) = encoded?.takeIf { it.uri == uri }
+			?.let { it.sourceWidth to it.sourceHeight }
+			?: readSize()
+		val plan = planCrop(sourceWidth, sourceHeight, box)
+		if (plan != null) {
+			val refined = refinedBoxMask(plan, loadCrop)
+			if (refined != null) return refined
+		}
+		prepare(uri, loadUpright)
+		val current = encoded?.takeIf { it.uri == uri } ?: return null
+		return decodeWhole(current, box = box, point = null).masks.firstOrNull()
+	}
+
+	private fun decodeWhole(encoded: Encoded, box: RectRecord?, point: PointRecord?): ObjectMasksRecord {
 		val (width, height) = encoded.width to encoded.height
-		val point = prompt.point
 		val decoderPrompt = when {
 			box != null -> boxPrompt(
 				(box.x * width).toFloat(),

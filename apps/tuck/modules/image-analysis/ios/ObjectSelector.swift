@@ -42,8 +42,17 @@ final class ObjectSelector {
 		let promptBox: (left: Float, top: Float, right: Float, bottom: Float)
 	}
 
+	private struct Encoded {
+		let uri: URL
+		let embeddings: ORTValue
+		let width: Int
+		let height: Int
+		let sourceWidth: Int
+		let sourceHeight: Int
+	}
+
 	private var sessions: (encoder: ORTSession, decoder: ORTSession)?
-	private var encoded: (uri: URL, embeddings: ORTValue, width: Int, height: Int, sourceWidth: Int, sourceHeight: Int)?
+	private var encoded: Encoded?
 
 	/// Reads the image at `uri` for taps, replacing the one read before.
 	func prepare(_ uri: URL) throws {
@@ -63,7 +72,14 @@ final class ObjectSelector {
 		guard let embeddings = output["image_embeddings"] else {
 			throw ObjectSelectionException("The encoder returned nothing")
 		}
-		encoded = (uri, embeddings, image.width, image.height, image.sourceWidth, image.sourceHeight)
+		encoded = Encoded(
+			uri: uri,
+			embeddings: embeddings,
+			width: image.width,
+			height: image.height,
+			sourceWidth: image.sourceWidth,
+			sourceHeight: image.sourceHeight
+		)
 		// The decoder's first run sets up much of what later runs reuse.
 		_ = try decode(
 			embeddings: embeddings,
@@ -84,16 +100,40 @@ final class ObjectSelector {
 		{
 			return ObjectMasksRecord(masks: [refined], likeliest: 0)
 		}
+		return try decodeWhole(encoded, box: prompt.box, point: prompt.point)
+	}
+
+	/// Mask of the object in `box` in the image at `uri`. Encodes only a crop
+	/// when the box is small, reading the whole photo only when the box is too
+	/// large to crop or its crop comes back empty.
+	func boxedMask(_ uri: URL, box: RectRecord) throws -> SubjectMaskRecord? {
+		let size: (width: Int, height: Int)
+		if let encoded, encoded.uri == uri {
+			size = (encoded.sourceWidth, encoded.sourceHeight)
+		} else {
+			size = try Self.imageSize(uri)
+		}
+		if let plan = Self.planCrop(sourceWidth: size.width, sourceHeight: size.height, box: box),
+			let refined = try refinedBoxMask(uri: uri, plan: plan)
+		{
+			return refined
+		}
+		try prepare(uri)
+		guard let encoded, encoded.uri == uri else { return nil }
+		return try decodeWhole(encoded, box: box, point: nil).masks.first
+	}
+
+	private func decodeWhole(_ encoded: Encoded, box: RectRecord?, point: PointRecord?) throws -> ObjectMasksRecord {
 		let (width, height) = (Float(encoded.width), Float(encoded.height))
 		let decoderPrompt: (coords: [Float], labels: [Float])
-		if let box = prompt.box {
+		if let box {
 			decoderPrompt = Self.box(
 				left: Float(box.x) * width,
 				top: Float(box.y) * height,
 				right: Float(box.x + box.width) * width,
 				bottom: Float(box.y + box.height) * height
 			)
-		} else if let point = prompt.point {
+		} else if let point {
 			decoderPrompt = Self.point(x: Float(point.x) * width, y: Float(point.y) * height)
 		} else {
 			throw ObjectSelectionException("A prompt needs a point or a box")
@@ -104,7 +144,25 @@ final class ObjectSelector {
 			outputHeight: encoded.height,
 			prompt: decoderPrompt
 		)
-		return try Self.masks(output, width: encoded.width, height: encoded.height, boxed: prompt.box != nil)
+		return try Self.masks(output, width: encoded.width, height: encoded.height, boxed: box != nil)
+	}
+
+	/// Upright pixel dimensions from the file header without decoding pixels.
+	private static func imageSize(_ uri: URL) throws -> (width: Int, height: Int) {
+		if let source = CGImageSourceCreateWithURL(uri as CFURL, nil),
+			let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+			let rawWidth = properties[kCGImagePropertyPixelWidth] as? Int,
+			let rawHeight = properties[kCGImagePropertyPixelHeight] as? Int,
+			rawWidth > 0, rawHeight > 0
+		{
+			let exif = properties[kCGImagePropertyOrientation] as? UInt32
+			let orientation = exif.flatMap(CGImagePropertyOrientation.init(rawValue:)) ?? .up
+			let sideways: Set<CGImagePropertyOrientation> = [.left, .leftMirrored, .right, .rightMirrored]
+			let turned = sideways.contains(orientation)
+			return turned ? (rawHeight, rawWidth) : (rawWidth, rawHeight)
+		}
+		let image = try SourceImage(url: uri)
+		return (Int(image.width), Int(image.height))
 	}
 
 	/// A point, and the padding point the decoder expects without a box.

@@ -64,15 +64,8 @@ class ImageAnalysisModule : Module() {
 		}
 
 		AsyncFunction("imageSize") { uri: String ->
-			val source = Uri.parse(uri)
-			val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-			context.contentResolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-			if (bounds.outWidth <= 0) throw UnreadableImageException(source)
-			val sideways = readOrientation(source) in SIDEWAYS
-			SizeRecord(
-				(if (sideways) bounds.outHeight else bounds.outWidth).toDouble(),
-				(if (sideways) bounds.outWidth else bounds.outHeight).toDouble(),
-			)
+			val (width, height) = readImageSize(Uri.parse(uri))
+			SizeRecord(width.toDouble(), height.toDouble())
 		}
 
 		AsyncFunction("detectFaces") { uri: String, tiles: List<RectRecord> ->
@@ -138,6 +131,17 @@ class ImageAnalysisModule : Module() {
 			objectSelector.masks(uri, prompt) { rect -> loadCrop(Uri.parse(uri), rect) }
 		}.runOnQueue(objectQueue)
 
+		AsyncFunction("refineBoxMask") { uri: String, box: RectRecord ->
+			val parsed = Uri.parse(uri)
+			objectSelector.boxedMask(
+				uri,
+				box,
+				readSize = { readImageSize(parsed) },
+				loadUpright = { loadUpright(parsed) },
+				loadCrop = { rect -> loadCrop(parsed, rect) },
+			)
+		}.runOnQueue(objectQueue)
+
 		AsyncFunction("releaseObjects") {
 			objectSelector.release()
 		}.runOnQueue(objectQueue)
@@ -192,6 +196,14 @@ class ImageAnalysisModule : Module() {
 
 	private fun hasPlayServices() =
 		GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+
+	private fun readImageSize(uri: Uri): Pair<Int, Int> {
+		val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+		context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+		if (bounds.outWidth <= 0) throw UnreadableImageException(uri)
+		val sideways = readOrientation(uri) in SIDEWAYS
+		return if (sideways) bounds.outHeight to bounds.outWidth else bounds.outWidth to bounds.outHeight
+	}
 
 	// ML Kit ignores EXIF, so the bitmap is turned upright before it looks.
 	private fun loadUpright(uri: Uri): Bitmap {
