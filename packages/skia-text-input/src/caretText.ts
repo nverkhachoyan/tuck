@@ -1,6 +1,6 @@
-// Measured, never drawn. It's narrow, so it sits about where an empty line's caret
-// would, and not whitespace, which Skia gives no box on a line of its own.
-const EMPTY_LINE_FILLER = ".";
+// Zero-width space: gives empty lines exact font height and zero horizontal
+// width across Left, Center, and Right alignment without shifting the caret.
+export const EMPTY_LINE_FILLER = "\u200B";
 
 // Skia gives an empty line nothing to measure, so each gets a filler, which can't
 // change how the text wraps or how tall its lines are.
@@ -13,19 +13,22 @@ export type CaretText = {
 };
 
 export function caretText(text: string): CaretText {
-	let caretText = "";
+	let measured = "";
 	const toCaret: number[] = [];
 	const fromCaret: number[] = [];
 	for (let i = 0; i <= text.length; i++) {
-		toCaret.push(caretText.length);
+		toCaret.push(measured.length);
 		fromCaret.push(i);
-		const lineStart = i === 0 || text[i - 1] === "\n";
-		const lineEnd = i === text.length || text[i] === "\n";
+		const lineStart =
+			i === 0 ||
+			text[i - 1] === "\n" ||
+			(text[i - 1] === "\r" && text[i] !== "\n");
+		const lineEnd = i === text.length || text[i] === "\n" || text[i] === "\r";
 		if (lineStart && lineEnd) {
-			caretText += EMPTY_LINE_FILLER;
+			measured += EMPTY_LINE_FILLER;
 			fromCaret.push(i);
 		}
-		if (i < text.length) caretText += text[i];
+		if (i < text.length) measured += text[i];
 	}
-	return { caretText, toCaret, fromCaret };
+	return { caretText: measured, toCaret, fromCaret };
 }

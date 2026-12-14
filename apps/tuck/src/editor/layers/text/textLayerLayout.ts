@@ -1,6 +1,8 @@
 import {
+	type CaretAffinity,
 	type CaretLayout,
 	createCaretLayout,
+	type HitTestResult,
 	type TextSelection,
 } from "@tuck/skia-text-input/core";
 import {
@@ -143,7 +145,7 @@ const caretLayouts = new WeakMap<TextLayer, CaretLayout>();
 
 // At the width the layer's own text took, so its lines fall where the drawn
 // text's do.
-function caretLayout(layer: TextLayer): CaretLayout {
+export function textCaretLayout(layer: TextLayer): CaretLayout {
 	const cached = caretLayouts.get(layer);
 	if (cached) return cached;
 	const layout = createCaretLayout(
@@ -170,13 +172,12 @@ function toLayerRect(layer: TextLayer, rect: Rect): Rect {
  * Where a caret before index `index` of the layer's text stands, in the
  * layer's space: a zero-width rect as tall as the line's text.
  */
-export function textCaretRect(layer: TextLayer, index: number): Rect {
-	// Empty text is a line with no width, which Skia has nothing to measure in.
-	if (layer.text === "") {
-		const { height } = layoutTextLayer(layer);
-		return { x: 0, y: -height / 2, width: 0, height };
-	}
-	return toLayerRect(layer, caretLayout(layer).caretRect(index));
+export function textCaretRect(
+	layer: TextLayer,
+	index: number,
+	affinity?: CaretAffinity,
+): Rect {
+	return toLayerRect(layer, textCaretLayout(layer).caretRect(index, affinity));
 }
 
 /** The boxes a selection of the layer's text covers, in the layer's space. */
@@ -184,18 +185,32 @@ export function textSelectionRects(
 	layer: TextLayer,
 	selection: TextSelection,
 ): Rect[] {
-	return caretLayout(layer)
+	return textCaretLayout(layer)
 		.selectionRects(selection)
 		.map((rect) => toLayerRect(layer, rect));
 }
 
-/** The index of the layer's text nearest a point in the layer's space. */
-export function textIndexAt(layer: TextLayer, point: Point): number {
+/** The index and soft-wrap affinity nearest a point in the layer's space. */
+export function textHitTest(layer: TextLayer, point: Point): HitTestResult {
 	const { width, height } = layoutTextLayer(layer);
-	return caretLayout(layer).indexAt({
+	return textCaretLayout(layer).hitTest({
 		x: point.x + width / 2,
 		y: point.y + height / 2,
 	});
+}
+
+/** The index of the layer's text nearest a point in the layer's space. */
+export function textIndexAt(layer: TextLayer, point: Point): number {
+	return textHitTest(layer, point).index;
+}
+
+/** The visual line range containing `index` in the layer's wrapped text. */
+export function textVisualLineRange(
+	layer: TextLayer,
+	index: number,
+	affinity?: CaretAffinity,
+): TextSelection {
+	return textCaretLayout(layer).visualLineRange(index, affinity);
 }
 
 // The outline's stroke, as a share of the font size. The fill covers its

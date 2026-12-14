@@ -60,6 +60,17 @@ export function viewPointToDocument(
 	};
 }
 
+export function documentPointToView(
+	viewport: DocumentViewport,
+	point: Point,
+): Point {
+	"worklet";
+	return {
+		x: viewport.offsetX + point.x * viewport.scale,
+		y: viewport.offsetY + point.y * viewport.scale,
+	};
+}
+
 export function blendViewports(
 	from: DocumentViewport,
 	to: DocumentViewport,

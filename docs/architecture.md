@@ -7,7 +7,7 @@ Tuck keeps the original photo untouched and models edits as an immutable `Editor
 The repo is a pnpm workspace:
 - `apps/tuck/` — the Expo app (paths below are relative to `apps/tuck/` unless rooted)
 - `apps/docs/` — "Inside Tuck", interactive Vite lessons importing real `apps/tuck/src/` modules via `@src` and quoting declarations via `SourceView`
-- `packages/skia-text-input/` — `@tuck/skia-text-input`, in-place Skia text editing (`/core` plain-TS caret layout + root React Native `HiddenTextInput`, `Caret`, `SelectionHighlight`, `useCanvasTextGesture`); consumes `.ts` source directly in dev (`lib/` built for publish)
+- `packages/skia-text-input/` — `@tuck/skia-text-input`, in-place Skia text editing (`/core` plain-TS grapheme/caret/navigation layout + root primitives `HiddenTextInput`, `Caret`, `SelectionHighlight`, `CompositionUnderline`, `SelectionHandles`, `EditMenu`, `useCanvasTextGesture`, plus turnkey `useSkiaTextInput` / `SkiaTextInput`); consumes `.ts` source directly in dev (`lib/` built for publish)
 - Root — tooling (`biome.json`, `knip.json`, TypeScript 7), `docs/`, `patches/`, and `vercel.json`
 
 ### App layers (`apps/tuck/src/`)

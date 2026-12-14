@@ -1,7 +1,9 @@
 import {
 	Caret,
+	CompositionUnderline,
 	clampSelection,
 	HiddenTextInput,
+	SelectionHandles,
 	SelectionHighlight,
 } from "@tuck/skia-text-input";
 import { StyleSheet } from "react-native";
@@ -18,6 +20,8 @@ import type { TextController } from "./useTextTool";
 
 // Faint enough to read as a hint rather than text that's there.
 const PLACEHOLDER_OPACITY = 0.45;
+const CARET_FADE_MS = 140;
+const SELECTION_HIGHLIGHT_OPACITY = 0.35;
 
 /**
  * Text being edited, in its layer's space: what's typed so far, with the
@@ -31,7 +35,7 @@ export function TextDraft({
 	controller: TextController;
 	viewScale: DerivedValue<number>;
 }) {
-	const { edit, shown } = text;
+	const { edit, shown, showHandles } = text;
 	// One screen pixel, across the layer, in its own units.
 	const scaleX = edit?.layer.transform.scaleX ?? 1;
 	const pixel = useDerivedValue(
@@ -39,9 +43,16 @@ export function TextDraft({
 		[viewScale, scaleX],
 	);
 	if (!edit || !shown) return null;
-	const { layer, focused } = edit;
-	const selection = clampSelection(edit.selection, layer.text.length);
+	const { layer, focused, composition } = edit;
+	const selection = clampSelection(edit.selection, layer.text);
 	const collapsed = selection.start === selection.end;
+	const compositionRects =
+		composition && composition.start < composition.end
+			? textSelectionRects(layer, {
+					start: composition.start,
+					end: composition.end,
+				})
+			: [];
 	return (
 		<>
 			{shown === layer ? (
@@ -54,15 +65,36 @@ export function TextDraft({
 				</Group>
 			)}
 			{!collapsed && (
-				<SelectionHighlight rects={textSelectionRects(layer, selection)} />
+				<SelectionHighlight
+					rects={textSelectionRects(layer, selection)}
+					color={colors.selection}
+					opacity={SELECTION_HIGHLIGHT_OPACITY}
+				/>
+			)}
+			{compositionRects.length > 0 && (
+				<CompositionUnderline
+					rects={compositionRects}
+					pixel={pixel}
+					color={colors.selection}
+				/>
 			)}
 			{focused && collapsed && (
 				<Caret
-					rect={textCaretRect(shown, selection.start)}
+					rect={textCaretRect(shown, selection.start, selection.affinity)}
 					pixel={pixel}
 					color={colors.selection}
 					haloColor={SELECTION_HALO}
-					key={`${selection.start}:${layer.text}`}
+					fadeMs={CARET_FADE_MS}
+					blinkResetKey={layer.text}
+				/>
+			)}
+			{showHandles && !collapsed && (
+				<SelectionHandles
+					startRect={textCaretRect(layer, selection.start)}
+					endRect={textCaretRect(layer, selection.end, "upstream")}
+					pixel={pixel}
+					color={colors.selection}
+					haloColor={SELECTION_HALO}
 				/>
 			)}
 		</>
@@ -78,16 +110,18 @@ export function TextInput({
 }: {
 	controller: TextController;
 }) {
-	const { edit } = text;
+	const { edit, layout } = text;
 	if (!edit) return null;
 	return (
 		<HiddenTextInput
 			ref={text.inputRef}
 			value={edit.layer.text}
 			initialSelection={edit.initialSelection}
+			layout={layout}
 			onChangeText={text.changeText}
 			onSelectionChange={text.changeSelection}
 			onFocusChange={text.changeFocus}
+			onCompositionChange={text.changeComposition}
 			onDone={text.finish}
 			style={styles.input}
 			keyboardAppearance={colorScheme}

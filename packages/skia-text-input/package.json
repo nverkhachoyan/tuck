@@ -4,7 +4,27 @@
   "private": true,
   "license": "MIT",
   "description": "Edit text in place on a React Native Skia canvas.",
+  "keywords": [
+    "react-native",
+    "react-native-skia",
+    "skia",
+    "text-input",
+    "canvas",
+    "expo"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nverkhachoyan/tuck.git",
+    "directory": "packages/skia-text-input"
+  },
+  "homepage": "https://github.com/nverkhachoyan/tuck/tree/main/packages/skia-text-input#readme",
+  "bugs": {
+    "url": "https://github.com/nverkhachoyan/tuck/issues"
+  },
   "type": "module",
+  "sideEffects": false,
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
   "exports": {
     ".": "./src/index.ts",
     "./core": "./src/core.ts"
@@ -25,6 +45,7 @@
     "lib",
     "src",
     "!src/__tests__",
+    "LICENSE",
     "README.md"
   ],
   "scripts": {
@@ -50,16 +71,5 @@
     "react-native-skia": "link:../../apps/tuck/node_modules/react-native-skia",
     "react-native-worklets": "link:../../apps/tuck/node_modules/react-native-worklets",
     "typescript": "link:../../node_modules/typescript"
-  },
-  "peerDependenciesMeta": {
-    "react-native-gesture-handler": {
-      "optional": true
-    },
-    "react-native-reanimated": {
-      "optional": true
-    },
-    "react-native-worklets": {
-      "optional": true
-    }
   }
 }
