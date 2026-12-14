@@ -5,7 +5,7 @@ body{width:393px;height:852px;font-family:-apple-system,"SF Pro Text",system-ui,
 .status .r{display:flex;gap:6px;align-items:center}
 .bar{width:25px;height:12px;border:1.5px solid #111;border-radius:4px;position:relative}.bar:after{content:"";position:absolute;inset:1.5px;right:5px;background:#111;border-radius:1.5px}
 .head{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 12px;border-bottom:1px solid #eee}
-.av{width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#f6b26b,#e06666);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:20px}
+.av{width:52px;height:52px;border-radius:50%;object-fit:cover;display:block}
 .name{font-size:13px;color:#333}
 .thread{padding:14px 14px;display:flex;flex-direction:column;gap:6px;font-size:16.5px;line-height:1.3}
 .t{align-self:center;font-size:12px;color:#8a8a8e;margin:6px 0}
@@ -23,7 +23,7 @@ body{width:393px;height:852px;font-family:-apple-system,"SF Pro Text",system-ui,
 .addr b{display:block;font-size:15px}
 </style></head><body>
 <div class="status"><span>9:41</span><span class="r"><span class="bar"></span></span></div>
-<div class="head"><div class="av" id="av">MR</div><div class="name" id="name">Maya Reyes</div></div>
+<div class="head"><img class="av" id="av" src="avatar.jpg" alt="" /><div class="name" id="name">Maya Reyes</div></div>
 <div class="thread">
 <div class="t">Today 9:12 AM</div>
 <div class="in">Are you still coming Saturday? 🎉</div>

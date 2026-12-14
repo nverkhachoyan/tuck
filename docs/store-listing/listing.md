@@ -141,14 +141,15 @@ captured from Release builds on the simulators and the emulator:
 | Path | Size | For |
 |---|---|---|
 | `iphone-6.9/` | 1320 × 2868 | App Store, iPhone (Apple scales them for smaller iPhones) |
-| `ipad-13/` | 2064 × 2752 | App Store, iPad (scaled for smaller iPads) |
+| `ipad-13/` | 2752 × 2064 | App Store, iPad landscape (scaled for smaller iPads) |
 | `play-phone/` | 1080 × 1920 | Google Play, phone (status bar trimmed off) |
 | `play-feature-graphic.jpg` | 1024 × 500 | Google Play, feature graphic |
 | `play-icon.png` | 512 × 512 | Google Play, app icon |
 
-The scenes use pictures made for them (an invented chat, an invented
-settings screen, and an illustration), so no one's photo or personal details
-appear.
+The scenes use invented phone screens (a chat and a settings screen) and CC0
+public-domain Unsplash photos (Peyto Lake by Mark Basarab, latte art by
+Brigitte Tohm, and the chat avatar portrait by Allef Vinicius, via Wikimedia
+Commons), so no personal details appear.
 
 ### Regenerating screenshots
 
@@ -159,15 +160,15 @@ Source templates and scripts live in `docs/store-listing/source/` (`out/` is git
    docs/store-listing/source/compose.sh content
    node docs/store-listing/source/seed.mjs
    ```
-   This writes five projects to `docs/store-listing/source/out/projects/`.
+   This writes six projects to `docs/store-listing/source/out/projects/`.
 2. **Install a Release build** (`pnpm expo run:ios --configuration Release` or `pnpm expo run:android --variant release`; dev builds overlay the floating Tools button) and copy the seeded projects into app storage:
    - **iOS:** copy into `Documents/projects/` inside `xcrun simctl get_app_container <udid> com.nverk.tuck data`.
    - **Android:** release builds disallow `run-as`, so install debug first, copy into `files/projects/` via `adb shell run-as com.nverk.tuck`, then install release over it with `adb install -r` (same signing preserves data).
-3. **Capture raw screens:** Set a clean iOS status bar (`xcrun simctl status_bar <udid> override --time 9:41 --batteryState discharging --batteryLevel 100`), open each scene, and save captures as `docs/store-listing/source/out/raw/<iphone|ipad|android>-<n>-<scene>.png` (filenames in `compose.sh`). Run Find on the `"Chat"` project, then delete `"Chat"` before capturing Home.
+3. **Capture raw screens:** Set a clean iOS status bar (`xcrun simctl status_bar <udid> override --time 9:41 --batteryState discharging --batteryLevel 100`), open each scene, and save captures as `docs/store-listing/source/out/raw/<iphone|ipad|android>-<n>-<scene>.png` (filenames in `compose.sh`). Run Find on `"Chat"` and Crop on `"Morning coffee"`, then delete both before capturing Home.
 4. **Compose store sets:**
    ```sh
    docs/store-listing/source/compose.sh docs/store-listing/screenshots/iphone-6.9 1320 2868 0.11 150 128 iphone
-   docs/store-listing/source/compose.sh docs/store-listing/screenshots/ipad-13 2064 2752 0.03 120 96 ipad 0.86
+   docs/store-listing/source/compose.sh docs/store-listing/screenshots/ipad-13 2752 2064 0.025 56 76 ipad 0.86
    docs/store-listing/source/compose.sh docs/store-listing/screenshots/play-phone 1080 1920 0.06 110 104 android 0.84 63
    ```
    (The trailing `63` trims Android's status bar.)

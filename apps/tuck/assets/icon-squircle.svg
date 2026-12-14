@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+	<title>Tuck</title>
+	<!-- Squircle variant of icon.svg for README and web embeds: continuous-curvature corners with a hairline so it reads on light and dark backgrounds. -->
+	<path d="M 372 12 L 652 12 C 945.6 12 1012 78.4 1012 372 L 1012 652 C 1012 945.6 945.6 1012 652 1012 L 372 1012 C 78.4 1012 12 945.6 12 652 L 12 372 C 12 78.4 78.4 12 372 12 Z" fill="#FFFFFF" stroke="#D4D6DC" stroke-width="12"/>
+	<g transform="translate(512 512) scale(0.95) translate(-512 -512)">
+		<path d="M226 232 Q226 196 262 194 L742 178 Q800 176 802 234 L806 790 Q806 830 766 832 L292 846 Q228 848 226 784 Z" fill="#FFD21F" transform="rotate(-3 516 512)"/>
+		<rect x="300" y="248" width="424" height="140" fill="#18191A"/>
+		<rect x="437" y="248" width="150" height="540" fill="#18191A"/>
+	</g>
+</svg>

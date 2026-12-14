@@ -7,14 +7,14 @@ here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; W="$2"; H="$3"; R="$4"; TOP="$5"; SIZE="$6"; P="$7"; SHARE="${8:-0.84}"; TRIM="${9:-0}"
 C="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
-# `compose.sh content` renders the pictures the projects are made from:
-# the invented screenshots at an iPhone's 3x, and the illustration.
+# `compose.sh content` renders the invented screenshots the projects are made
+# from at an iPhone's 3x. The photos (scene.jpg, crop.jpg) live in content/.
 if [ "$1" = content ]; then
 	mkdir -p "$here/out/content"
-	for name in chat settings scene; do
-		if [ "$name" = scene ]; then size=1080,1350; scale=1; else size=393,852; scale=3; fi
-		"$C" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=$scale \
-			--window-size=$size --screenshot="$here/out/content/$name.png" \
+	for name in chat settings; do
+		"$C" --headless=new --disable-gpu --hide-scrollbars --allow-file-access-from-files \
+			--force-device-scale-factor=3 \
+			--window-size=393,852 --screenshot="$here/out/content/$name.png" \
 			"file://$here/content/$name.html" 2>/dev/null
 		sips -s format jpeg -s formatOptions 92 "$here/out/content/$name.png" \
 			--out "$here/out/content/$name.jpg" >/dev/null
