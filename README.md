@@ -1,4 +1,4 @@
-<img src="./apps/tuck/assets/icon.svg" alt="" width="96" height="96">
+<img src="./apps/tuck/assets/icon-squircle.svg" alt="" width="96" height="96">
 
 # Tuck
 
