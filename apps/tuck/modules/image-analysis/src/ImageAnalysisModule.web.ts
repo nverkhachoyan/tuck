@@ -2,12 +2,9 @@ import { NativeModule, registerWebModule } from "expo";
 import type {
 	Feature,
 	ImagePoint,
-	Rect,
-	Size,
 	SubjectMask,
 	TextRegion,
 } from "./ImageAnalysis.types";
-import { imageSize, mediaPipeFaces } from "./web/mediaPipeFaces";
 import { mediaPipeSubject } from "./web/mediaPipeSubject";
 import { salientSubject } from "./web/salientSubject";
 import { tesseractText } from "./web/tesseractText";
@@ -30,14 +27,6 @@ class ImageAnalysisModule extends NativeModule {
 					typeof OffscreenCanvas === "function"
 				);
 		}
-	}
-
-	imageSize(uri: string): Promise<Size> {
-		return imageSize(uri);
-	}
-
-	detectFaces(uri: string, tiles: Rect[]): Promise<Rect[][]> {
-		return mediaPipeFaces(uri, tiles);
 	}
 
 	detectText(uri: string): Promise<TextRegion[]> {
