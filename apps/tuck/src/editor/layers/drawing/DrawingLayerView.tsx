@@ -23,6 +23,7 @@ import {
 import { holdUntilDrawn } from "../../render/holdUntilDrawn";
 import {
 	inkBounds,
+	outlineFor,
 	pathFor,
 	roundedEndsOutline,
 } from "../../render/strokePaths";
@@ -91,6 +92,11 @@ export function DrawingLayerView({
 					// biome-ignore lint/suspicious/noArrayIndexKey: strokes are only added or removed at the end
 					key={index}
 					path={pathFor(stroke)}
+					outline={
+						stroke.type === "pen" && strokeEnds(stroke) === "rounded"
+							? outlineFor(stroke)
+							: undefined
+					}
 					brush={stroke}
 					full={multiply}
 				/>
@@ -146,7 +152,7 @@ export function BrushStroke({
 	full = false,
 }: {
 	path: PathProp;
-	outline?: PathProp;
+	outline?: PathProp | null;
 	bounds?: ComponentProps<typeof Group>["clip"];
 	brush: Brush;
 	full?: boolean;
@@ -190,8 +196,8 @@ export function BrushStroke({
 	if (brush.type === "pen" && strokeEnds(brush) === "rounded") {
 		return (
 			<RoundedEnds
-				settled={outline ? null : (path as SkPath)}
-				outline={outline}
+				settled={outline === undefined ? (path as SkPath) : null}
+				outline={outline ?? undefined}
 				brush={brush}
 				full={full}
 			/>

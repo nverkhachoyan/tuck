@@ -126,31 +126,75 @@ function recordShift(points: number[], from: number[], dx: number, dy: number) {
 
 // Keyed by `points` (immutable once created) so restyles and cut inversions
 // that wrap the same array hit directly, and recentered strokes translate
-// cached paths instead of rebuilding from points.
+// cached paths and outlines instead of rebuilding them.
+export function createStrokeCaches<P, O>(
+	buildPath: (points: number[]) => P,
+	offsetPath: (path: P, dx: number, dy: number) => P,
+	buildOutline: (path: P, width: number) => O | null,
+	offsetOutline: (outline: O, dx: number, dy: number) => O,
+): {
+	pathFor: (stroke: MaskStroke) => P;
+	outlineFor: (stroke: MaskStroke) => O | null;
+} {
+	type Entry = { path: P; outlines?: Map<number, O | null> };
+	const entries = new WeakMap<number[], Entry>();
+
+	const entryFor = (stroke: MaskStroke): Entry => {
+		const { points } = stroke;
+		let entry = entries.get(points);
+		if (!entry) {
+			const shift = strokeShifts.get(points);
+			if (shift) strokeShifts.delete(points);
+			const previous = shift ? entries.get(shift.from) : undefined;
+			if (shift && previous) {
+				const moved = shift.dx !== 0 || shift.dy !== 0;
+				const path = moved
+					? offsetPath(previous.path, shift.dx, shift.dy)
+					: previous.path;
+				let outlines: Map<number, O | null> | undefined;
+				if (previous.outlines?.has(stroke.width)) {
+					const prior = previous.outlines.get(stroke.width) ?? null;
+					outlines = new Map([
+						[
+							stroke.width,
+							prior && moved ? offsetOutline(prior, shift.dx, shift.dy) : prior,
+						],
+					]);
+				}
+				entry = outlines ? { path, outlines } : { path };
+			} else {
+				entry = { path: buildPath(points) };
+			}
+			entries.set(points, entry);
+		}
+		return entry;
+	};
+
+	return {
+		pathFor: (stroke) => entryFor(stroke).path,
+		outlineFor: (stroke) => {
+			const entry = entryFor(stroke);
+			if (!entry.outlines) entry.outlines = new Map();
+			if (entry.outlines.has(stroke.width)) {
+				return entry.outlines.get(stroke.width) ?? null;
+			}
+			const outline = buildOutline(entry.path, stroke.width);
+			entry.outlines.set(stroke.width, outline);
+			return outline;
+		},
+	};
+}
+
 export function createStrokePathCache<P>(
 	build: (points: number[]) => P,
 	offset: (path: P, dx: number, dy: number) => P,
 ): (stroke: MaskStroke) => P {
-	const paths = new WeakMap<number[], P>();
-	return (stroke) => {
-		const { points } = stroke;
-		let path = paths.get(points);
-		if (!path) {
-			const shift = strokeShifts.get(points);
-			if (shift) strokeShifts.delete(points);
-			const previous = shift ? paths.get(shift.from) : undefined;
-			if (shift && previous) {
-				path =
-					shift.dx === 0 && shift.dy === 0
-						? previous
-						: offset(previous, shift.dx, shift.dy);
-			} else {
-				path = build(points);
-			}
-			paths.set(points, path);
-		}
-		return path;
-	};
+	return createStrokeCaches<P, never>(
+		build,
+		offset,
+		() => null,
+		(outline) => outline,
+	).pathFor;
 }
 
 export function recenterDrawing<T extends StrokesLayer>(layer: T): T {

@@ -11,6 +11,7 @@ import { duplicateLayer } from "../layer.ts";
 import { createRedactionStrokes } from "../redaction/redaction.ts";
 import {
 	addStroke,
+	createStrokeCaches,
 	createStrokePathCache,
 	drawingBox,
 	hitTestDrawing,
@@ -295,6 +296,72 @@ describe("recenterDrawing", () => {
 		for (const stroke of layer.strokes) {
 			assert.deepEqual(pathFor(stroke), stroke.points);
 		}
+	});
+
+	test("caches rounded-end outlines across recenterings, width changes, and undo", () => {
+		const builtPaths: number[][] = [];
+		const builtOutlines: { path: number[]; width: number }[] = [];
+		const offsetOutlines: { dx: number; dy: number }[] = [];
+		const shiftPoints = (pts: number[], dx: number, dy: number) =>
+			pts.map(
+				(value, index) =>
+					Math.round((value + (index % 2 === 0 ? dx : dy)) * 100) / 100,
+			);
+		const { pathFor, outlineFor } = createStrokeCaches<
+			number[],
+			{ points: number[]; width: number }
+		>(
+			(points) => {
+				builtPaths.push(points);
+				return [...points];
+			},
+			shiftPoints,
+			(path, width) => {
+				builtOutlines.push({ path, width });
+				return { points: [...path], width };
+			},
+			(outline, dx, dy) => {
+				offsetOutlines.push({ dx, dy });
+				return {
+					points: shiftPoints(outline.points, dx, dy),
+					width: outline.width,
+				};
+			},
+		);
+
+		let layer = createDrawingLayer(pen([0, 0, 20, 0], 10));
+		pathFor(layer.strokes[0]);
+		const firstOutline = outlineFor(layer.strokes[0]);
+		assert.equal(builtOutlines.length, 1);
+
+		// Landing 199 more rightward strokes recenters each time but outlines only the new stroke.
+		for (let i = 1; i < 200; i++) {
+			const x = i * 20;
+			layer = addStroke(layer, pen([x, 0, x + 20, 0], 10));
+			for (const stroke of layer.strokes) {
+				pathFor(stroke);
+				outlineFor(stroke);
+			}
+		}
+		assert.equal(builtPaths.length, 200);
+		assert.equal(builtOutlines.length, 200);
+		assert.equal(offsetOutlines.length, (199 * 200) / 2);
+		for (const stroke of layer.strokes) {
+			assert.deepEqual(outlineFor(stroke), {
+				points: stroke.points,
+				width: 10,
+			});
+		}
+
+		// Restyling width keeps `points`, builds a new outline, and undo reuses the old one.
+		const wider = { ...layer.strokes[0], width: 24 };
+		const oldOutline = outlineFor(layer.strokes[0]);
+		const widerOutline = outlineFor(wider);
+		assert.equal(builtOutlines.length, 201);
+		assert.equal(widerOutline?.width, 24);
+		assert.equal(outlineFor(layer.strokes[0]), oldOutline);
+		assert.equal(builtOutlines.length, 201);
+		assert.notEqual(firstOutline, null);
 	});
 });
 
