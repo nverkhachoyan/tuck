@@ -211,6 +211,140 @@ describe("listing and deleting", () => {
 	});
 });
 
+describe("listing from summaries", () => {
+	const only = async (harness: ReturnType<typeof createHarness>) => {
+		const listed = await harness.projects.listProjects();
+		assert.equal(listed.length, 1);
+		return listed[0];
+	};
+
+	test("saved projects are listed without reading their files", async (t) => {
+		let now = 0;
+		t.mock.method(Date, "now", () => (now += 1000));
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createProject(photo);
+		await harness.projects.closeProject(
+			id,
+			addText(document, "CAPTION"),
+			async () => "data:image/a",
+		);
+		await harness.projects.renameProject(id, "Trip");
+		await harness.projects.duplicateProject(id, "Trip copy");
+		harness.reads.length = 0;
+		const listed = await harness.projects.listProjects();
+		assert.deepEqual(harness.reads, []);
+
+		// The same list as one made from the files.
+		harness.summaries.clear();
+		assert.deepEqual(await harness.projects.listProjects(), listed);
+		assert.equal(harness.reads.length, 2);
+		assert.deepEqual(
+			listed.map((project) =>
+				project.status === "ready" ? project.label : null,
+			),
+			["Trip copy", "Trip"],
+		);
+	});
+
+	test("every save of an open project updates its summary", async () => {
+		const harness = createHarness();
+		const id = await createSavedProject(harness);
+		const reopened = await harness.projects.openProject(id);
+		assert.ok(reopened);
+		harness.projects.queueAutosave(id, addText(reopened, "NEWER"));
+		harness.projects.flushAutosave();
+		await tick();
+		harness.restart();
+		harness.reads.length = 0;
+		let listed = await only(harness);
+		assert.ok(listed.status === "ready");
+		assert.equal(listed.label, "NEWER");
+		assert.equal(listed.updatedAt, savedProject(harness, id).updatedAt);
+
+		await harness.projects.openProject(id);
+		await harness.projects.renameOpenProject(id, "Trip");
+		harness.restart();
+		harness.reads.length = 0;
+		listed = await only(harness);
+		assert.ok(listed.status === "ready");
+		assert.equal(listed.label, "Trip");
+		assert.deepEqual(harness.reads, []);
+	});
+
+	for (const [name, spoil] of [
+		["missing", () => null],
+		["cut short", (summary: string) => summary.slice(0, -10)],
+		["not a summary", () => "[]"],
+		[
+			"another version's",
+			(summary: string) =>
+				JSON.stringify({ ...JSON.parse(summary), version: "999.1" }),
+		],
+	] as [string, (summary: string) => string | null][]) {
+		test(`a summary that's ${name} is made again, once`, async () => {
+			const harness = createHarness();
+			const id = await createSavedProject(harness);
+			const before = await only(harness);
+			const kept = harness.summaries.get(id);
+			assert.ok(kept);
+			const summary = spoil(kept.summary);
+			if (summary === null) harness.summaries.delete(id);
+			else harness.summaries.set(id, { ...kept, summary });
+			harness.reads.length = 0;
+			assert.deepEqual(await only(harness), before);
+			assert.deepEqual(harness.reads, [id]);
+			assert.deepEqual(await only(harness), before);
+			assert.deepEqual(harness.reads, [id]);
+			assert.deepEqual(harness.summaries.get(id), kept);
+		});
+	}
+
+	test("a save that stopped before its summary is still listed as saved", async () => {
+		let stop = false;
+		const harness = createHarness(async (id, json, files) => {
+			files.set(id, json);
+			if (stop) throw new Error("Stopped");
+		});
+		const id = await createSavedProject(harness);
+		stop = true;
+		await assert.rejects(harness.projects.renameProject(id, "Trip"));
+		harness.restart();
+		const listed = await only(harness);
+		assert.ok(listed.status === "ready");
+		assert.equal(listed.label, "Trip");
+	});
+
+	test("a newer version's project is unavailable, whatever its summary", async () => {
+		const harness = createHarness();
+		const id = await createSavedProject(harness);
+		const kept = harness.summaries.get(id);
+		assert.ok(kept);
+		const json = JSON.stringify({
+			...savedProject(harness, id),
+			version: PROJECT_VERSION + 1,
+		});
+		const summary = JSON.stringify({
+			...JSON.parse(kept.summary),
+			version: `${PROJECT_VERSION + 1}.1`,
+		});
+		harness.files.set(id, json);
+		harness.summaries.set(id, { json, summary });
+		assert.deepEqual(await only(harness), { id, status: "unavailable" });
+		assert.equal(harness.files.get(id), json);
+	});
+
+	test("an unnamed project without text is dated when it's listed", async (t) => {
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createProject(photo);
+		const url = await harness.projects.addImage(id, "added", true);
+		await harness.projects.closeProject(id, addPhoto(document, url));
+		t.mock.method(Date.prototype, "toLocaleString", () => "24 okt. 15:15");
+		const listed = await only(harness);
+		assert.ok(listed.status === "ready");
+		assert.equal(listed.label, "Photo · 24 okt. 15:15");
+	});
+});
+
 describe("renaming and duplicating", () => {
 	async function listed(harness: ReturnType<typeof createHarness>) {
 		return (await harness.projects.listProjects()).map((project) =>

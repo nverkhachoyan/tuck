@@ -24,7 +24,11 @@ import {
 	PROJECT_VERSION,
 	type ProjectThumbnail,
 	projectName,
+	summarize,
 } from "./projectFile.ts";
+
+// With image filenames for URIs, as a thing and as its JSON.
+type SavedDocument = { document: EditorDocument; json: string };
 
 type OpenProject = {
 	// Image URL -> stored filename. Kept until close so undo can restore deleted layers.
@@ -32,8 +36,8 @@ type OpenProject = {
 	previews: Map<string, string>;
 	createdAt: number;
 	reopened: boolean;
-	// Last written document JSON, so unchanged saves don't rewrite or bump list order.
-	savedJson: string | null;
+	// What was last written, so unchanged saves don't rewrite or bump list order.
+	saved: SavedDocument | null;
 	updatedAt: number;
 	thumbnail: ProjectThumbnail | null;
 	name: string | null;
@@ -41,23 +45,23 @@ type OpenProject = {
 	writing: Promise<void>;
 };
 
-// Splices `savedJson` directly so autosave doesn't stringify or parse the document twice.
+// Splices the document's JSON in, so autosave doesn't stringify it twice.
 function serializeOpenProject(
-	project: OpenProject,
+	{ createdAt, name }: OpenProject,
+	{ json }: SavedDocument,
 	updatedAt: number,
-	savedJson: string,
 	thumbnail: ProjectThumbnail | null,
 ): string {
 	const head = JSON.stringify({
 		version: PROJECT_VERSION,
-		createdAt: project.createdAt,
+		createdAt,
 		updatedAt,
 	});
 	const tail = JSON.stringify({
 		...(thumbnail !== null && { thumbnail }),
-		...(project.name !== null && { name: project.name }),
+		...(name !== null && { name }),
 	});
-	return `${head.slice(0, -1)},"document":${savedJson}${tail.length > 2 ? `,${tail.slice(1)}` : "}"}`;
+	return `${head.slice(0, -1)},"document":${json}${tail.length > 2 ? `,${tail.slice(1)}` : "}"}`;
 }
 
 export function createOpenProjects(
@@ -80,6 +84,26 @@ export function createOpenProjects(
 		const written = project.writing.then(work);
 		project.writing = written.catch(() => {});
 		return written;
+	}
+
+	function writeProject(
+		id: string,
+		project: OpenProject,
+		saved: SavedDocument,
+		updatedAt: number,
+		thumbnail: ProjectThumbnail | null,
+	): Promise<void> {
+		return storage.writeProjectFile(
+			id,
+			serializeOpenProject(project, saved, updatedAt, thumbnail),
+			summarize({
+				createdAt: project.createdAt,
+				updatedAt,
+				document: saved.document,
+				thumbnail: thumbnail ?? undefined,
+				name: project.name ?? undefined,
+			}),
+		);
 	}
 
 	const autosave = createAutosaveQueue({
@@ -153,8 +177,8 @@ export function createOpenProjects(
 		const project = openProjects.get(id);
 		return (
 			!!project &&
-			(hasEdits(document) || project.savedJson !== null) &&
-			JSON.stringify(savedDocument(id, document)) !== project.savedJson
+			(hasEdits(document) || project.saved !== null) &&
+			JSON.stringify(savedDocument(id, document)) !== project.saved?.json
 		);
 	}
 
@@ -211,7 +235,7 @@ export function createOpenProjects(
 				previews,
 				createdAt,
 				reopened: false,
-				savedJson: null,
+				saved: null,
 				updatedAt: createdAt,
 				thumbnail: null,
 				name: null,
@@ -250,7 +274,10 @@ export function createOpenProjects(
 				previews,
 				createdAt: saved.createdAt,
 				reopened: true,
-				savedJson: JSON.stringify(saved.document),
+				saved: {
+					document: saved.document,
+					json: JSON.stringify(saved.document),
+				},
 				updatedAt: saved.updatedAt,
 				thumbnail: saved.thumbnail ?? null,
 				name: saved.name ?? null,
@@ -271,22 +298,16 @@ export function createOpenProjects(
 	): Promise<void> {
 		const project = openProjects.get(id);
 		if (!project) return;
-		const saved = savedDocument(id, document);
-		if (!saved) return;
-		const savedJson = JSON.stringify(saved);
+		const named = savedDocument(id, document);
+		if (!named) return;
+		const saved = { document: named, json: JSON.stringify(named) };
 		return queueWrite(project, async () => {
-			if (savedJson === project.savedJson) return;
+			if (saved.json === project.saved?.json) return;
 			// A newly picked photo is not a project until an edit has existed.
-			if (!hasEdits(document) && project.savedJson === null) return;
+			if (!hasEdits(document) && project.saved === null) return;
 			const updatedAt = Date.now();
-			const json = serializeOpenProject(
-				project,
-				updatedAt,
-				savedJson,
-				project.thumbnail,
-			);
-			await storage.writeProjectFile(id, json);
-			project.savedJson = savedJson;
+			await writeProject(id, project, saved, updatedAt, project.thumbnail);
+			project.saved = saved;
 			project.updatedAt = updatedAt;
 		});
 	}
@@ -301,14 +322,9 @@ export function createOpenProjects(
 		if (!project) return Promise.reject(new Error("This project isn't open."));
 		project.name = projectName(text);
 		return queueWrite(project, async () => {
-			if (project.savedJson === null) return;
-			const json = serializeOpenProject(
-				project,
-				project.updatedAt,
-				project.savedJson,
-				project.thumbnail,
-			);
-			await storage.writeProjectFile(id, json);
+			const { saved, updatedAt, thumbnail } = project;
+			if (saved === null) return;
+			await writeProject(id, project, saved, updatedAt, thumbnail);
 		});
 	}
 
@@ -318,22 +334,15 @@ export function createOpenProjects(
 		render: RenderThumbnail,
 	) {
 		const project = openProjects.get(id);
-		if (!project || project.savedJson === null) return;
+		if (!project || project.saved === null) return;
 		const { updatedAt } = project;
 		if (project.thumbnail?.updatedAt === updatedAt) return;
 		try {
 			const thumbnail = { url: await render(document), updatedAt };
 			await queueWrite(project, async () => {
-				if (project.savedJson === null || project.updatedAt !== updatedAt) {
-					return;
-				}
-				const json = serializeOpenProject(
-					project,
-					updatedAt,
-					project.savedJson,
-					thumbnail,
-				);
-				await storage.writeProjectFile(id, json);
+				const { saved } = project;
+				if (saved === null || project.updatedAt !== updatedAt) return;
+				await writeProject(id, project, saved, updatedAt, thumbnail);
 				project.thumbnail = thumbnail;
 			});
 		} catch (error) {

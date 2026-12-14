@@ -102,6 +102,13 @@ function createHarness(options?: {
 			}
 			files.set(id, json);
 		},
+		async readSummary() {
+			return null;
+		},
+		async remakeSummary(id, summarize) {
+			const json = files.get(id);
+			return json === undefined ? null : { summary: summarize(json) };
+		},
 		async removeProject(id) {
 			files.delete(id);
 			images.delete(id);
