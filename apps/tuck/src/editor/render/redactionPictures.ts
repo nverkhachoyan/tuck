@@ -20,6 +20,7 @@ import type {
 	RedactionStrokes,
 } from "../layers/redaction/redaction";
 import { drawingBox, type MaskStroke } from "../layers/strokes";
+import { freeWhenCollected } from "./freeWhenCollected";
 import { filterReach, redactionFilter } from "./redactionFilters";
 import { pathFor } from "./strokePaths";
 
@@ -194,11 +195,13 @@ const pictures = new WeakMap<RedactionStrokes, SkPicture>();
 export function strokesPicture(layer: RedactionStrokes): SkPicture {
 	let picture = pictures.get(layer);
 	if (!picture) {
-		picture = recordLayerStrokes(
-			layer.effect,
-			maskMarks(layer.strokes),
-			drawingBox(layer),
-			layer.transform,
+		picture = freeWhenCollected(
+			recordLayerStrokes(
+				layer.effect,
+				maskMarks(layer.strokes),
+				drawingBox(layer),
+				layer.transform,
+			),
 		);
 		pictures.set(layer, picture);
 	}
@@ -220,7 +223,9 @@ export function maskedRedactionPicture(
 	}
 	let picture = byLayer.get(layer);
 	if (!picture) {
-		picture = recordMaskedRedaction(layer.effect, mask, layer, layer.transform);
+		picture = freeWhenCollected(
+			recordMaskedRedaction(layer.effect, mask, layer, layer.transform),
+		);
 		byLayer.set(layer, picture);
 	}
 	return picture;
