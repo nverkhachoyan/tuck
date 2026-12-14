@@ -12,8 +12,8 @@ const PROJECT_DRAFT = "project.json.tmp";
 const SUMMARY = "summary.txt";
 const PROJECT_FILES = [PROJECT, PROJECT_DRAFT, SUMMARY];
 
-const projectsDirectory = () => new Directory(Paths.document, "projects");
-const projectDirectory = (id: string) => new Directory(projectsDirectory(), id);
+const projectsDirectory = new Directory(Paths.document, "projects");
+const projectDirectory = (id: string) => new Directory(projectsDirectory, id);
 const previewDirectory = (id: string) =>
 	new Directory(Paths.cache, "previews", id);
 
@@ -121,24 +121,26 @@ async function writeProjectFile(id: string, json: string, summary: string) {
 	const draft = new File(directory, PROJECT_DRAFT);
 	draft.create({ overwrite: true });
 	await draft.write(json);
+	// Emptied first: file times can be whole seconds, too coarse for the stamp to
+	// tell an interrupted save from the one before it.
+	new File(directory, SUMMARY).create({ overwrite: true });
 	draft.moveSync(new File(directory, PROJECT), { overwrite: true });
 	await writeSummary(id, projectStamp(id), summary);
 }
 
-// Tells one save of the project file from the next without reading it.
+// Tells one save of the project file from the next without reading it. Listing
+// makes a file from its path at once, as each native object it makes costs time.
 function projectStamp(id: string): string | null {
-	const { exists, size, modificationTime } = new File(
-		projectDirectory(id),
-		PROJECT,
-	).info();
-	return exists ? `${size} ${modificationTime}` : null;
+	const file = new File(projectsDirectory, id, PROJECT);
+	const { size } = file;
+	return size > 0 ? `${size} ${file.modificationTime}` : null;
 }
 
 // A summary that can't be written, or is cut short, is made again by the next list.
 async function writeSummary(id: string, stamp: string | null, summary: string) {
 	if (stamp === null) return;
 	try {
-		const file = new File(projectDirectory(id), SUMMARY);
+		const file = new File(projectsDirectory, id, SUMMARY);
 		file.create({ overwrite: true });
 		await file.write(`${stamp}\n${summary}`);
 	} catch (error) {
@@ -148,10 +150,13 @@ async function writeSummary(id: string, stamp: string | null, summary: string) {
 
 async function readSummary(id: string): Promise<string | null> {
 	const stamp = projectStamp(id);
-	const file = new File(projectDirectory(id), SUMMARY);
-	if (stamp === null || !file.exists) return null;
-	const text = await file.text();
-	return text.startsWith(`${stamp}\n`) ? text.slice(stamp.length + 1) : null;
+	if (stamp === null) return null;
+	try {
+		const text = await new File(projectsDirectory, id, SUMMARY).text();
+		return text.startsWith(`${stamp}\n`) ? text.slice(stamp.length + 1) : null;
+	} catch {
+		return null;
+	}
 }
 
 async function remakeSummary(
@@ -191,7 +196,7 @@ async function listProjectIds(): Promise<string[]> {
 			: [];
 	return [
 		...new Set([
-			...names(projectsDirectory()),
+			...names(projectsDirectory),
 			...names(new Directory(Paths.cache, "previews")),
 		]),
 	];
