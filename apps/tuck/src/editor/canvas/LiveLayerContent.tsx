@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import {
 	BackdropFilter,
@@ -22,7 +23,11 @@ import { shapePath } from "../layers/shape/ShapeLayerView";
 import type { ShapeLayer } from "../layers/shape/shape";
 import { shapeBox } from "../layers/shape/shapeGeometry";
 import { drawingBox } from "../layers/strokes";
-import { type FilterEffect, redactionFilter } from "../render/redactionFilters";
+import {
+	blurFilter,
+	type FilterEffect,
+	redactionFilter,
+} from "../render/redactionFilters";
 import {
 	maskedRedactionPicture,
 	maskMarks,
@@ -75,13 +80,23 @@ function LiveRedactionBox({
 	live: LiveTransform;
 }) {
 	const { id, width, height, effect } = layer;
+	const restingBox = useMemo(
+		() => ({ halfWidth: width / 2, halfHeight: height / 2 }),
+		[width, height],
+	);
+	const halfW = useDerivedValue(
+		() => liveBoxOf(live, id, restingBox).halfWidth,
+		[id, restingBox],
+	);
+	const halfH = useDerivedValue(
+		() => liveBoxOf(live, id, restingBox).halfHeight,
+		[id, restingBox],
+	);
 	const box = useDerivedValue<SkRect>(() => {
-		const { halfWidth: w, halfHeight: h } = liveBoxOf(live, id, {
-			halfWidth: width / 2,
-			halfHeight: height / 2,
-		});
+		const w = halfW.value;
+		const h = halfH.value;
 		return rect(-w, -h, w * 2, h * 2);
-	}, [id, width, height]);
+	}, [halfW, halfH]);
 	return effect.type === "solid" ? (
 		<Rect rect={box} color={effect.color} />
 	) : (
@@ -100,15 +115,62 @@ function LiveFilteredBox({
 	box: DerivedValue<SkRect>;
 	live: LiveTransform;
 }) {
+	if (effect.type === "blur") {
+		return (
+			<LiveBlurBox layer={layer} radius={effect.radius} box={box} live={live} />
+		);
+	}
+	return (
+		<LivePixelateBox layer={layer} effect={effect} box={box} live={live} />
+	);
+}
+
+// Derived in two steps so unrelated `live` writes keep the same scale and don't rebuild the filter.
+function LiveBlurBox({
+	layer,
+	radius,
+	box,
+	live,
+}: {
+	layer: RedactionBox;
+	radius: number;
+	box: DerivedValue<SkRect>;
+	live: LiveTransform;
+}) {
 	const { id, transform } = layer;
 	const built = useBuilt();
+	const scaleX = useDerivedValue(
+		() => liveTransformOf(live, id, transform).scaleX,
+		[id, transform],
+	);
 	const filter = useDerivedValue(
-		() =>
-			noted(
-				built,
-				redactionFilter(effect, liveTransformOf(live, id, transform)),
-			),
-		[id, effect, transform],
+		() => noted(built, blurFilter(radius, scaleX.value)),
+		[radius, scaleX],
+	);
+	useFreeReplaced(built, filter);
+	return <BackdropFilter clip={box} filter={<ImageFilter filter={filter} />} />;
+}
+
+function LivePixelateBox({
+	layer,
+	effect,
+	box,
+	live,
+}: {
+	layer: RedactionBox;
+	effect: Extract<FilterEffect, { type: "pixelate" }>;
+	box: DerivedValue<SkRect>;
+	live: LiveTransform;
+}) {
+	const { id, transform } = layer;
+	const built = useBuilt();
+	const current = useDerivedValue(
+		() => liveTransformOf(live, id, transform),
+		[id, transform],
+	);
+	const filter = useDerivedValue(
+		() => noted(built, redactionFilter(effect, current.value)),
+		[effect, current],
 	);
 	useFreeReplaced(built, filter);
 	return <BackdropFilter clip={box} filter={<ImageFilter filter={filter} />} />;
@@ -126,14 +188,23 @@ export function LiveShape({
 }) {
 	const { id, shape, strokeWidth } = layer;
 	const { halfWidth, halfHeight } = shapeBox(layer);
+	const restingBox = useMemo(
+		() => ({ halfWidth, halfHeight }),
+		[halfWidth, halfHeight],
+	);
 	const built = useBuilt();
-	const path = useDerivedValue(() => {
-		const box = liveBoxOf(live, id, { halfWidth, halfHeight });
-		return noted(
-			built,
-			shapePath(shape, box.halfWidth, box.halfHeight, strokeWidth),
-		);
-	}, [id, shape, halfWidth, halfHeight, strokeWidth]);
+	const halfW = useDerivedValue(
+		() => liveBoxOf(live, id, restingBox).halfWidth,
+		[id, restingBox],
+	);
+	const halfH = useDerivedValue(
+		() => liveBoxOf(live, id, restingBox).halfHeight,
+		[id, restingBox],
+	);
+	const path = useDerivedValue(
+		() => noted(built, shapePath(shape, halfW.value, halfH.value, strokeWidth)),
+		[shape, strokeWidth, halfW, halfH],
+	);
 	useFreeReplaced(built, path);
 	return (
 		<Group opacity={opacity}>
@@ -158,12 +229,17 @@ function LiveFilteredStrokes({
 	const marks = maskMarks(layer.strokes);
 	const box = drawingBox(layer);
 	const built = useBuilt();
-	const picture = useDerivedValue(() => {
-		const current = liveTransformOf(live, id, transform);
-		return transformsEqual(current, transform)
-			? committed
-			: noted(built, recordLayerStrokes(effect, marks, box, current));
-	}, [layer]);
+	const current = useDerivedValue(
+		() => liveTransformOf(live, id, transform),
+		[id, transform],
+	);
+	const picture = useDerivedValue(
+		() =>
+			transformsEqual(current.value, transform)
+				? committed
+				: noted(built, recordLayerStrokes(effect, marks, box, current.value)),
+		[layer, current],
+	);
 	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }
@@ -197,20 +273,25 @@ function LiveMaskedPicture({
 	const { id, effect, width, height, flipped, transform } = layer;
 	const committed = maskedRedactionPicture(layer, mask);
 	const built = useBuilt();
-	const picture = useDerivedValue(() => {
-		const current = liveTransformOf(live, id, transform);
-		return transformsEqual(current, transform)
-			? committed
-			: noted(
-					built,
-					recordMaskedRedaction(
-						effect,
-						mask,
-						{ width, height, flipped },
-						current,
+	const current = useDerivedValue(
+		() => liveTransformOf(live, id, transform),
+		[id, transform],
+	);
+	const picture = useDerivedValue(
+		() =>
+			transformsEqual(current.value, transform)
+				? committed
+				: noted(
+						built,
+						recordMaskedRedaction(
+							effect,
+							mask,
+							{ width, height, flipped },
+							current.value,
+						),
 					),
-				);
-	}, [layer, mask]);
+		[layer, mask, current],
+	);
 	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }

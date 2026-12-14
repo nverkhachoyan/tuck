@@ -88,14 +88,19 @@ function pixelateFilter(size: number, transform: Transform): SkImageFilter {
 	return filter;
 }
 
+export function blurFilter(radius: number, scaleX: number): SkImageFilter {
+	"worklet";
+	const sigma = layerBlur(radius, scaleX);
+	return Skia.ImageFilter.MakeBlur(sigma, sigma, TileMode.Clamp, null);
+}
+
 export function redactionFilter(
 	effect: FilterEffect,
 	transform: Transform,
 ): SkImageFilter {
 	"worklet";
 	if (effect.type === "blur") {
-		const sigma = layerBlur(effect.radius, transform.scaleX);
-		return Skia.ImageFilter.MakeBlur(sigma, sigma, TileMode.Clamp, null);
+		return blurFilter(effect.radius, transform.scaleX);
 	}
 	return pixelateFilter(effect.size, transform);
 }

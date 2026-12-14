@@ -67,9 +67,13 @@ export function SceneLayer({
 	dimmed?: boolean;
 	onImageError: (error: unknown) => void;
 }) {
-	const transform = useDerivedValue(
-		() => toTransformList(liveTransformOf(live, layer.id, layer.transform)),
+	const current = useDerivedValue(
+		() => liveTransformOf(live, layer.id, layer.transform),
 		[layer.id, layer.transform],
+	);
+	const transform = useDerivedValue(
+		() => toTransformList(current.value),
+		[current],
 	);
 
 	const activeStroke =
