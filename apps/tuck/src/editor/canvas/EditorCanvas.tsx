@@ -1,3 +1,4 @@
+import { EditMenu, type EditMenuTheme } from "@tuck/skia-text-input";
 import {
 	type ReactNode,
 	type Ref,
@@ -25,13 +26,14 @@ import { useDerivedValue, useSharedValue } from "react-native-reanimated";
 import { Canvas, Group } from "react-native-skia";
 import { Surface } from "@/ui/controls/Surface";
 import { Text } from "@/ui/Text";
-import { colors, space, typography } from "@/ui/theme";
+import { colors, radii, space, typography } from "@/ui/theme";
 import type { EditorDocument } from "../document/document";
-import type {
-	GroupTransformChange,
-	Point,
-	Rect,
-	Transform,
+import {
+	type GroupTransformChange,
+	type Point,
+	type Rect,
+	type Transform,
+	toDocumentSpace,
 } from "../document/geometry";
 import type { Layer } from "../layers/layer";
 import { maxCanvasTextureSize } from "../render/canvasPhotos";
@@ -85,6 +87,8 @@ import { useCanvasZoom } from "./viewport/useCanvasZoom";
 import { useSpacePan } from "./viewport/useSpacePan";
 import { useViewGesture } from "./viewport/useViewGesture";
 import {
+	type DocumentViewport,
+	documentPointToView,
 	PHOTO_INSET,
 	type ViewFrame,
 	viewPointToDocument,
@@ -673,6 +677,35 @@ export function EditorCanvas({
 				</View>
 			</GestureDetector>
 			{/* Outside the gesture's view, so a press on the bar is the bar's. */}
+			{isEditText &&
+				input.editMenu &&
+				scale > 0 &&
+				(() => {
+					const { anchor, belowAnchor } = editMenuAnchors(
+						viewport,
+						input.layer.transform,
+						input.editMenu.localBounds,
+					);
+					return (
+						<EditMenu
+							actions={input.editMenu.actions}
+							anchor={anchor}
+							belowAnchor={belowAnchor}
+							containerSize={
+								size.width > 0 && size.height > 0
+									? {
+											width: size.width - rightInset,
+											height: size.height - bottomInset,
+										}
+									: undefined
+							}
+							topInset={rulerDepth + space.xs}
+							leftInset={leftInset + rulerDepth + space.xs}
+							theme={EDIT_MENU_THEME}
+							labelStyle={typography.labelStrong}
+						/>
+					);
+				})()}
 			{selectionBar &&
 				rules.selection === "transforms" &&
 				selectionFrame.id !== null &&
@@ -721,6 +754,49 @@ export function EditorCanvas({
 			)}
 		</View>
 	);
+}
+
+const EDIT_MENU_THEME: EditMenuTheme = {
+	backgroundColor: colors.surface,
+	borderColor: colors.borderStrong,
+	textColor: colors.textPrimary,
+	pressedColor: colors.surfacePressed,
+	dividerColor: colors.border,
+	radius: radii.medium,
+};
+
+// Computes screen-top and screen-bottom anchors from all four rotated corners
+// so rotated text layers never place the EditMenu over the selected text.
+function editMenuAnchors(
+	viewport: DocumentViewport,
+	transform: Transform,
+	bounds: Rect,
+): { anchor: Point; belowAnchor: Point } {
+	const corners: Point[] = [
+		{ x: bounds.x, y: bounds.y },
+		{ x: bounds.x + bounds.width, y: bounds.y },
+		{ x: bounds.x + bounds.width, y: bounds.y + bounds.height },
+		{ x: bounds.x, y: bounds.y + bounds.height },
+	];
+	let minX = Number.POSITIVE_INFINITY;
+	let maxX = Number.NEGATIVE_INFINITY;
+	let minY = Number.POSITIVE_INFINITY;
+	let maxY = Number.NEGATIVE_INFINITY;
+	for (const corner of corners) {
+		const view = documentPointToView(
+			viewport,
+			toDocumentSpace(transform, corner),
+		);
+		minX = Math.min(minX, view.x);
+		maxX = Math.max(maxX, view.x);
+		minY = Math.min(minY, view.y);
+		maxY = Math.max(maxY, view.y);
+	}
+	const midX = (minX + maxX) / 2;
+	return {
+		anchor: { x: midX, y: minY },
+		belowAnchor: { x: midX, y: maxY },
+	};
 }
 
 const styles = StyleSheet.create({

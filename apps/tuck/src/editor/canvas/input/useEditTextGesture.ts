@@ -1,28 +1,54 @@
 import {
+	type CaretAffinity,
+	DEFAULT_HANDLE_KNOB_RADIUS,
+	type EditMenuAction,
+	type HitTestResult,
+	type SelectionHandlePoints,
 	type TextSelection,
 	useCanvasTextGesture,
+	useSelectionHandleGesture,
 } from "@tuck/skia-text-input";
-import { useCallback } from "react";
-import { type Point, toLayerSpace } from "../../document/geometry";
+import { useCallback, useMemo } from "react";
+import { useSimultaneousGestures } from "react-native-gesture-handler";
+import {
+	type Point,
+	type Rect,
+	toDocumentSpace,
+	toLayerSpace,
+} from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
 import { HIT_PADDING_PX } from "../selection/hitTest";
 import {
 	type DocumentViewport,
+	documentPointToView,
 	viewPointToDocument,
 } from "../viewport/viewport";
 import { TAP_SLOP_PX } from "./strokeIntent";
 
-// `indexAt` takes a layer-space point, and gives null more than `padding` layer
-// units off the text. A null `padding` gives the nearest index instead.
+export type EditTextMenu = {
+	actions: readonly EditMenuAction[];
+	/** Selection bounding box in the layer's local space. */
+	localBounds: Rect;
+};
+
+// `indexAt`/`hitTest` take a layer-space point, returning null more than `padding`
+// layer units off the text. A null `padding` returns the nearest index instead.
 export type EditText = {
 	layer: Layer;
 	text: string;
+	selection?: TextSelection;
 	indexAt: (point: Point, padding: number | null) => number | null;
+	hitTest?: (point: Point, padding: number | null) => HitTestResult | null;
+	lineRangeAt?: (index: number, affinity?: CaretAffinity) => TextSelection;
+	handleLocalPoints?: { start: Point; end: Point } | null;
+	editMenu?: EditTextMenu | null;
+	onDraggingHandle?: (dragging: boolean) => void;
 	onSelect: (selection: TextSelection) => void;
 	onDone: () => void;
 };
 
 const ignore = () => {};
+const EMPTY_SELECTION: TextSelection = { start: 0, end: 0 };
 
 export function useEditTextGesture({
 	edit,
@@ -36,26 +62,73 @@ export function useEditTextGesture({
 	enabled?: boolean;
 }) {
 	const { scale } = viewport;
-	const toIndex = useCallback(
-		(screenX: number, screenY: number, clamp: boolean) => {
+	const hitTestView = useCallback(
+		(
+			screenX: number,
+			screenY: number,
+			clamp: boolean,
+		): HitTestResult | null => {
 			if (!edit || scale === 0) return null;
 			const { transform } = edit.layer;
 			const point = viewPointToDocument(viewport, { x: screenX, y: screenY });
 			const padding = HIT_PADDING_PX / (scale * transform.scaleX);
-			return edit.indexAt(
-				toLayerSpace(transform, point),
-				clamp ? null : padding,
-			);
+			const local = toLayerSpace(transform, point);
+			if (edit.hitTest) {
+				return edit.hitTest(local, clamp ? null : padding);
+			}
+			const index = edit.indexAt(local, clamp ? null : padding);
+			return index === null ? null : { index, affinity: "downstream" };
 		},
 		[edit, scale, viewport],
 	);
-	return useCanvasTextGesture({
+
+	const handlePoints = useMemo((): SelectionHandlePoints | null => {
+		if (!edit?.handleLocalPoints || scale === 0) return null;
+		const { transform } = edit.layer;
+		// Match `SelectionHandles` knob centers (`±knobRadius` screen px along local Y).
+		const knobOffset = DEFAULT_HANDLE_KNOB_RADIUS / (scale * transform.scaleX);
+		return {
+			start: documentPointToView(
+				viewport,
+				toDocumentSpace(transform, {
+					x: edit.handleLocalPoints.start.x,
+					y: edit.handleLocalPoints.start.y - knobOffset,
+				}),
+			),
+			end: documentPointToView(
+				viewport,
+				toDocumentSpace(transform, {
+					x: edit.handleLocalPoints.end.x,
+					y: edit.handleLocalPoints.end.y + knobOffset,
+				}),
+			),
+		};
+	}, [edit, scale, viewport]);
+
+	const handle = useSelectionHandleGesture({
+		selection: edit?.selection ?? EMPTY_SELECTION,
+		handlePoints,
+		hitTest: useCallback(
+			(x: number, y: number) => hitTestView(x, y, true),
+			[hitTestView],
+		),
+		onSelect: edit?.onSelect ?? ignore,
+		onDraggingChange: edit?.onDraggingHandle,
+		enabled: enabled && Boolean(edit && handlePoints),
+	});
+
+	const textGesture = useCanvasTextGesture({
 		text: edit?.text ?? "",
-		toIndex,
+		hitTest: hitTestView,
+		lineRangeAt: edit?.lineRangeAt,
+		selection: edit?.selection,
 		onSelect: edit?.onSelect ?? ignore,
 		onDone: edit?.onDone ?? ignore,
 		onCursor,
 		tapSlop: TAP_SLOP_PX,
+		standsAside: handle.isOnHandle,
 		enabled: enabled && Boolean(edit),
 	});
+
+	return useSimultaneousGestures(handle.gesture, textGesture);
 }

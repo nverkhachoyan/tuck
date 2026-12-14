@@ -1,15 +1,15 @@
 # @tuck/skia-text-input
 
-Edit text in place on a [React Native Skia](https://shopify.github.io/react-native-skia/) canvas: the text being typed is drawn exactly as it will look, at its size, angle, and wrapping, with a caret and selection drawn in the canvas too.
+Edit text in place on a [React Native Skia](https://shopify.github.io/react-native-skia/) canvas across iOS, Android, and Web: text renders at its exact font, outline, transform, and wrapping, with native/web text-box ergonomics, UI-thread caret blinking, grapheme-safe Unicode handling, and deterministic CanvasKit memory cleanup.
 
-Private for now: it's built for [Tuck](https://tuck.tools)'s text layers, and published once something else needs it.
+Private for now: it powers [Tuck](https://tuck.tools)'s in-place canvas text layers and is structured for standalone use.
 
 ## How it works
 
-* **A hidden input takes the keyboard.** `HiddenTextInput` is a real `TextInput` with its opacity at 0, so typing, autocorrect, paste, undo, and the software keyboard work as usual. You draw what it holds.
-* **Skia draws the text, caret, and selection.** `createCaretLayout` measures them with the paragraph's own `getRectsForRange` and `getGlyphPositionAtCoordinate`.
-* **Empty lines get a filler.** Skia gives an empty line no box, so the layout measures a copy with a `.` on each empty line and maps indexes between the two.
-* **Presses on the canvas place the caret.** `useCanvasTextGesture` turns taps, drags, and double taps into selections, through a `toIndex` you write from your canvas's own transform.
+* **Uncontrolled hidden input:** `HiddenTextInput` wraps a real opacity-0 `TextInput`/`<textarea>` so typing, autocorrect, dictation, IME composition, undo/redo, clipboard, and software keyboards stay native. Selection flows one way and is never forced back on every keystroke.
+* **Skia paragraph measurement (`/core`):** `createCaretLayout` measures grapheme-aligned caret rects, selection boxes, visual wrapped line metrics, and soft-wrap affinity using `SkParagraph`. Empty lines receive a zero-width space (`\u200B`) filler so Left, Center, and Right alignment match without caller workarounds.
+* **Safe `SkPicture` drawing & UI-thread animations:** The turnkey `<SkiaTextInput>` and `<SkiaTextInputContent>` record paragraphs into immutable `SkPicture`s (avoiding concurrent native `<Paragraph>` render-thread crashes) and animate the caret and selection handles on the UI thread via Reanimated without per-keystroke remounting.
+* **Desktop & touch ergonomics:** Multi-tap (caret / word / visual line), double-tap-and-drag by word, triple-tap-and-drag by line, Shift+click range extension, visual-line Up/Down with sticky preferred X-column on web, touch selection handles, and a themeable Cut/Copy/Paste/Select All menu.
 
 ## Install
 
@@ -18,149 +18,96 @@ npm install @tuck/skia-text-input react-native-skia
 npx expo install react-native-reanimated react-native-worklets react-native-gesture-handler
 ```
 
-There are two entry points:
+Two entry points are exposed:
 
-* **`@tuck/skia-text-input/core`:** plain TypeScript, plus Skia's types: `createCaretLayout`, `caretText`, `wordRange`, `clampSelection`. It needs only `react-native-skia`.
-* **`@tuck/skia-text-input`:** everything in `/core`, plus the React Native parts: `HiddenTextInput`, `Caret`, `SelectionHighlight`, and `useCanvasTextGesture`. They need Reanimated, Worklets, and Gesture Handler as well, which is why those are optional peers.
+* **`@tuck/skia-text-input/core`** — plain TypeScript + Skia types only (no React or React Native runtime): `createCaretLayout`, `caretText`, `EMPTY_LINE_FILLER`, grapheme utilities (`graphemeBoundaries`, `graphemeAt`, `snapToGrapheme`, `prevGrapheme`, `nextGrapheme`, `strongDirection`), selection utilities (`clampSelection`, `wordRange`, `paragraphLineRange`, `prevWordBoundary`, `nextWordBoundary`, `selectionAnchor`, `selectionFocus`, `selectionFromAnchorFocus`, `selectionsEqual`), `navigateSelection`, `createMultiTap`, `extendUnitRange`, and `createDoubleTap`.
+* **`@tuck/skia-text-input`** — re-exports `/core` plus React Native / Skia / Reanimated / Gesture Handler primitives and turnkey components: `SkiaTextInput`, `SkiaTextInputContent`, `useSkiaTextInput`, `HiddenTextInput`, `Caret`, `SelectionHighlight`, `CompositionUnderline`, `SelectionHandles`, `DEFAULT_HANDLE_KNOB_RADIUS`, `useSelectionHandleGesture`, `EditMenu`, `useEditMenu`, and `useCanvasTextGesture`.
 
-The package ships compiled JS with `"worklet"` directives preserved, so your Babel config (including Expo's preset) must run the Worklets plugin on it, just like any Reanimated library.
+The package ships compiled ESM with `"worklet"` directives preserved, so your Babel config (including Expo's preset) must run the Worklets plugin on it. Publish with `pnpm publish` (which applies `publishConfig.exports` pointing to `lib/`).
 
-## Example
-
-One paragraph, edited at the canvas's origin with no zoom:
+## Quickstart: drop-in `<SkiaTextInput>`
 
 ```tsx
-import {
-	Caret,
-	clampSelection,
-	createCaretLayout,
-	HiddenTextInput,
-	type HiddenTextInputHandle,
-	SelectionHighlight,
-	type TextSelection,
-	useCanvasTextGesture,
-} from "@tuck/skia-text-input";
-import { useMemo, useRef, useState } from "react";
-import { Keyboard, View } from "react-native";
-import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
-import { useDerivedValue } from "react-native-reanimated";
-import { Canvas, Paragraph, Skia } from "react-native-skia";
+import { SkiaTextInput } from "@tuck/skia-text-input";
+import { useCallback, useState } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { Skia, type SkTypefaceFontProvider } from "react-native-skia";
 
-const WIDTH = 300;
-
-function buildParagraph(text: string) {
-	return Skia.ParagraphBuilder.Make()
-		.pushStyle({ fontSize: 32, color: Skia.Color("black") })
-		.addText(text)
-		.build();
-}
-
-export function EditableText() {
-	const input = useRef<HiddenTextInputHandle>(null);
+export function CaptionBox({ fontProvider }: { fontProvider?: SkTypefaceFontProvider }) {
 	const [text, setText] = useState("Edit me in place");
-	const [selection, setSelection] = useState<TextSelection>({ start: 0, end: 0 });
-	const [focused, setFocused] = useState(false);
-	const paragraph = useMemo(() => {
-		const built = buildParagraph(text);
-		built.layout(WIDTH);
-		return built;
-	}, [text]);
-	const layout = useMemo(() => createCaretLayout(text, WIDTH, buildParagraph), [text]);
-	// One screen pixel in the canvas's units: 1 with no zoom.
-	const pixel = useDerivedValue(() => 1);
-	const shown = clampSelection(selection, text.length);
 
-	const gesture = useCanvasTextGesture({
-		text,
-		toIndex: (x, y, clamp) => {
-			const onText = x >= 0 && x <= WIDTH && y >= 0 && y <= paragraph.getHeight();
-			return onText || clamp ? layout.indexAt({ x, y }) : null;
+	const buildParagraph = useCallback(
+		(value: string) => {
+			// Pass a `TypefaceFontProvider` with registered fonts on web (CanvasKit).
+			const builder = Skia.ParagraphBuilder.Make({}, fontProvider);
+			builder.pushStyle({
+				fontSize: 28,
+				...(fontProvider ? { fontFamilies: ["Inter"] } : {}),
+				color: Skia.Color("#18191A"),
+			});
+			const paragraph = builder.addText(value).build();
+			builder.dispose?.();
+			return paragraph;
 		},
-		onSelect: (next) => input.current?.select(next),
-		onDone: Keyboard.dismiss,
-	});
+		[fontProvider],
+	);
 
 	return (
-		<GestureHandlerRootView style={{ flex: 1 }}>
-			<HiddenTextInput
-				ref={input}
+		<GestureHandlerRootView style={{ flex: 1, padding: 24 }}>
+			<SkiaTextInput
 				value={text}
-				initialSelection={{ start: text.length, end: text.length }}
 				onChangeText={setText}
-				onSelectionChange={setSelection}
-				onFocusChange={setFocused}
-				onDone={Keyboard.dismiss}
+				placeholder="Type a caption..."
+				buildParagraph={buildParagraph}
+				caretFadeMs={140}
 			/>
-			<GestureDetector gesture={gesture}>
-				<View style={{ flex: 1 }}>
-					<Canvas style={{ flex: 1 }}>
-						{shown.start !== shown.end && (
-							<SelectionHighlight rects={layout.selectionRects(shown)} />
-						)}
-						<Paragraph paragraph={paragraph} x={0} y={0} width={WIDTH} />
-						{focused && shown.start === shown.end && (
-							<Caret
-								key={`${shown.start}:${text}`}
-								rect={layout.caretRect(shown.start)}
-								pixel={pixel}
-							/>
-						)}
-					</Canvas>
-				</View>
-			</GestureDetector>
 		</GestureHandlerRootView>
 	);
 }
 ```
 
-The selection flows one way: a press calls `select` on the input, and the input reports where its selection went through `onSelectionChange`. The canvas only ever draws what the input holds.
+For embedding inside an existing `<Canvas>`, call `useSkiaTextInput(...)` and render `<SkiaTextInputContent ... />` inside your `<Canvas>` alongside `<HiddenTextInput {...state.inputProps} />` and `<GestureDetector gesture={state.gesture}>`.
 
-## API
+## Custom transformed canvases
 
-### `createCaretLayout(text, width, buildParagraph)`
+For rotated, zoomed, or pan-able canvas layers (like Tuck), compose the low-level primitives directly:
 
-Lays out `text` at `width` using a paragraph from `buildParagraph` (called with an empty-line filler copy of `text`, so build it with the exact style you render). Returns coordinates in paragraph space from top-left:
+1. Build and cache `createCaretLayout(text, width, buildParagraph)` (calling `layout.dispose()` when replaced/unmounted).
+2. Mount `<HiddenTextInput ref={input} value={text} layout={layout} onChangeText={...} onSelectionChange={...} onCompositionChange={...} onFocusChange={...} onDone={...} />`.
+3. Render `<SelectionHighlight>`, `<CompositionUnderline>`, `<Caret fadeMs={140} blinkResetKey={text} pixel={pixel} />`, and `<SelectionHandles>` inside your layer's Skia `<Group>`.
+4. Compose `useSelectionHandleGesture` + `useCanvasTextGesture` with `useSimultaneousGestures` (passing `handle.isOnHandle` to `standsAside`) and map screen points through your inverse layer/viewport transform in `hitTest`.
+5. On web, attach a `mousedown` listener calling `event.preventDefault()` on your canvas wrapper while editing so clicking the canvas never blurs `HiddenTextInput` or aborts active IME composition (`<SkiaTextInput>` does this automatically).
+6. Optionally mount `<EditMenu>` outside `<GestureDetector>` with `useEditMenu` (wiring `onApplyEdit` to `inputRef.current?.applyEdit`) and a `ClipboardAdapter` (such as `expo-clipboard` on native).
 
-* `caretRect(index)`: where a caret stands before `index`, as a zero-width rect.
-* `selectionRects(selection)`: a box per line, with a narrow one on a selected empty line.
-* `indexAt(point)`: the index nearest a point.
+## API overview
 
-It builds a new paragraph each time it's called: cache it by your text and style.
+### `/core`
 
-### `HiddenTextInput`
+* **`createCaretLayout(text, width, buildParagraph, options?)`** — returns `{ width, height, caretRect(index, affinity?), selectionRects(selection), indexAt(point), hitTest(point), lines(), lineAt(index, affinity?), visualLineRange(index, affinity?), paragraphLineRange(index), moveVertical(index, delta, preferredX?, affinity?), paint(canvas, x?, y?), dispose() }`.
+* **Graphemes (`grapheme.ts`)** — uses `Intl.Segmenter` when available with a zero-dependency UAX #29 fallback for Hermes (surrogate pairs, combining marks, variation selectors, skin tones, ZWJ sequences, regional indicator flags, keycaps, CRLF).
+* **Selection & navigation (`selection.ts`, `navigation.ts`, `multiTap.ts`)** — `TextSelection` (`{ start, end, direction?, affinity? }`), `clampSelection`, `wordRange`, `paragraphLineRange`, `prevWordBoundary`, `nextWordBoundary`, `navigateSelection`, `createMultiTap`, and `extendUnitRange`.
 
-* `value`, `onChangeText`: the text.
-* `initialSelection`: where the caret starts, once the input first has focus.
-* `onSelectionChange`, `onFocusChange`: what the input reports, for you to draw.
-* `onDone`: Escape, ⌘/Ctrl+Enter, or Android's back button.
-* `ref`: `focus()`, and `select(selection)` to move the caret or select.
-* `style`: positioning style (default: top 44 pt). Keep it outside scrollable containers (e.g. behind a header) so focusing doesn't scroll the page.
-* `keyboardAppearance`, `accessibilityLabel`: passed through.
+### React Native / Skia primitives
 
-Selection is uncontrolled: pushing selection props on every keystroke fights native editing, so set `initialSelection` once and move programmatically via `ref.select()`.
+* **`HiddenTextInput`** — supports `layout` (for web visual-line navigation), `onCompositionChange`, `autoFocus`, `multiline`, `editable`/`readOnly`, `maxLength`, `returnKeyType`, `submitBehavior`, `onSubmitEditing`, `autoCorrect`, `autoCapitalize`, `autoComplete`, `spellCheck`, `keyboardType`, `keyboardAppearance`, `accessibilityLabel`, and imperative handle `{ focus, blur, select, selectAll, applyEdit, isFocused, getSelection }`.
+* **`Caret`** — UI-thread shared-value caret that updates and resets blink in-place (no `key` remounting). Accepts `rect` (`TextRect | DerivedValue<TextRect>`), `pixel`, `color`, `haloColor`, `width`, `halo`, `blinkMs`, `fadeMs` (`0` = crisp toggle, `~140` = smooth iOS-style pulse), and `blinkResetKey`.
+* **`SelectionHighlight`** — memoized single-path selection highlight with `seamBridge` to eliminate sub-pixel CanvasKit line gaps.
+* **`CompositionUnderline`** — underlines active IME marked text ranges.
+* **`SelectionHandles` & `useSelectionHandleGesture`** — zoom-invariant Skia selection handles + touch drag gesture supporting crossing handles.
+* **`EditMenu` & `useEditMenu`** — floating Cut/Copy/Paste/Select All pill with pluggable `ClipboardAdapter` (`navigator.clipboard` default on web) and `EditMenuTheme`.
+* **`useCanvasTextGesture`** — single/double/triple tap, word/line drag, desktop Shift+click, soft-wrap affinity, multi-touch cancellation, and deduplicated `onCursor`/`onSelect` callbacks.
+* **`useSkiaTextInput`, `SkiaTextInputContent`, `SkiaTextInput`** — turnkey hook, Skia-only canvas content, and self-contained drop-in component.
 
-### `Caret`
+## Web & CanvasKit notes
 
-`rect` from `caretRect`, and `pixel`, a shared value holding one screen pixel in the canvas's units, so the caret keeps its width at any zoom. `color`, `haloColor`, `width`, `halo` (in screen pixels), and `blinkMs` have defaults. It blinks from when it mounts: key it by its index and the text, so it holds still while it moves and while typing.
+* **Font provider required on web:** Register fonts on a `Skia.TypefaceFontProvider.Make()` and pass it to `Skia.ParagraphBuilder.Make(style, provider)` in `buildParagraph` with an explicit `fontFamilies` entry.
+* **Memory disposal:** On CanvasKit (web), GC does not free `ParagraphBuilder` or `Paragraph` handles automatically. Always call `builder.dispose?.()` after `.build()` and `layout.dispose()` when discarding a `CaretLayout` (an internal `FinalizationRegistry` fallback also guards forgotten layouts, and `useSkiaTextInput` disposes deterministically).
+* **Canvas startup & web focus:** Mount web `<Canvas colorSpace="srgb">` only after `onLayout` reports a non-zero size, and call `event.preventDefault()` on `mousedown` on custom canvas wrappers so clicking doesn't blur `HiddenTextInput` (`<SkiaTextInput>` handles both automatically).
 
-### `SelectionHighlight`
+## Known limits & deferred work
 
-`rects` from `selectionRects`, filled as one path so neighboring lines don't darken where they meet, and a see-through `color`.
-
-### `useCanvasTextGesture(options)`
-
-Returns a gesture for a `GestureDetector` over the canvas. A press on the text places the caret, a drag from it selects, a double tap selects a word, and a tap off the text calls `onDone`. A second finger cancels the press, leaving the fingers to your zoom or pan gestures.
-
-* `text`: the text being edited.
-* `toIndex(x, y, clamp)`: maps a view point to a character index, or `null` if outside the text (when `clamp` is true, return the nearest index anyway for drags that leave the text). Apply your canvas zoom, pan, and rotation here.
-* `onSelect`, `onDone`.
-* `onCursor`: `"text"` or `"default"`, for a mouse over the text on the web.
-* `tapSlop`: how far a tap may travel, in view points (default 6).
-
-## On the web
-
-Skia's paragraphs on the web throw without a font provider: register your fonts with `Skia.TypefaceFontProvider.Make()`, pass it to `Skia.ParagraphBuilder.Make(style, provider)` in `buildParagraph`, and name a family in the text style. CanvasKit must also load before anything imports Skia.
-
-## Not handled
-
-Right-to-left text, input method composition drawn on the canvas, grapheme-aware word selection, up and down arrows by wrapped line on the web, drag handles and the edit menu on touch, and screen readers reading the drawn text.
+* **Mobile hardware-keyboard Up/Down on soft-wrapped lines & native IME marked text:** React Native's `TextInput` does not deliver hardware arrow keys to `onKeyPress` on iOS/Android and does not expose native `markedTextRange`/composing spans to JS. Left/Right/word/clipboard/IME entry all work natively; visual-line Up/Down interception and composition underlines on mobile would require an optional native module (`UITextView` / `EditText` subclass) as a future follow-up.
+* **RTL arrow navigation & mixed-script BiDi run boundaries:** `navigateSelection` moves `ArrowLeft`/`ArrowRight` logically (`prevGrapheme`/`nextGrapheme`) rather than visually in RTL paragraphs. Homogeneous LTR and RTL paragraphs position carets on the correct leading edge, but `react-native-skia` strips per-box `TextBox.direction` from `getRectsForRange`, limiting neutral characters at mixed LTR/RTL run boundaries.
+* **Read-only focus on native:** Setting `editable={false}` or `readOnly={true}` prevents native `TextInput` focus on iOS/Android, so `focused`-gated selection handles and `EditMenu` only activate on web in read-only mode.
+* **Single-style plain text & non-scrolling box:** `<SkiaTextInput>` targets plain text without an internal scrolling viewport (use custom `buildParagraph` / external scroll containers when needed).
+* **Screen readers:** Assistive technologies read the value and `accessibilityLabel` from the hidden `TextInput` rather than individual canvas glyphs.
