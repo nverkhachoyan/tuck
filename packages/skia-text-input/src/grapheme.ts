@@ -16,7 +16,11 @@ const intlSegmenter: GraphemeSegmenter | null = (() => {
 	return new intl.Segmenter(undefined, { granularity: "grapheme" });
 })();
 
-const EXTEND_RE = /[\p{Grapheme_Extend}\p{M}]/u;
+const EXTEND_RE = /\p{Grapheme_Extend}/u;
+const SPACING_MARK_RE = /\p{Mc}/u;
+// Visual-order Mc marks excluded from Unicode GCB=SpacingMark (Myanmar, Tai Tham, Ahom).
+const NON_SPACING_MC_RE =
+	/[\u102B\u102C\u1038\u1062-\u1064\u1067-\u106D\u1083\u1087-\u108C\u108F\u109A-\u109C\u1A61\u1A63\u1A64\uAA7B\uAA7D\u{11720}\u{11721}]/u;
 const EXT_PICT_RE = /\p{Extended_Pictographic}/u;
 const CONTROL_RE = /[\p{Cc}\p{Zl}\p{Zp}\p{Cf}]/u;
 // Excludes Arabic-Indic/Extended digits (\u0660-\u0669, \u06F0-\u06F9) and combining marks (\u064B-\u065F).
@@ -60,6 +64,64 @@ function isExtend(char: string, cp: number): boolean {
 	);
 }
 
+// UAX 29 SpacingMark: Thai Sara Am (U+0E33), Lao Vowel Sign Am (U+0EB3), and
+// General_Category=Mc excluding Extend and visual-order exceptions.
+function isSpacingMark(char: string, cp: number, extended: boolean): boolean {
+	if (extended) return false;
+	if (cp === 0x0e33 || cp === 0x0eb3) return true;
+	return SPACING_MARK_RE.test(char) && !NON_SPACING_MC_RE.test(char);
+}
+
+// UAX 29 GB9c Indic_Conjunct_Break=Linker (Devanagari, Bengali, Gujarati, Oriya, Telugu, Malayalam).
+function isIndicLinker(cp: number): boolean {
+	return (
+		cp === 0x094d ||
+		cp === 0x09cd ||
+		cp === 0x0acd ||
+		cp === 0x0b4d ||
+		cp === 0x0c4d ||
+		cp === 0x0d4d
+	);
+}
+
+// UAX 29 GB9c Indic_Conjunct_Break=Consonant for the six Indic scripts above.
+function isIndicConsonant(cp: number): boolean {
+	if (cp < 0x0915 || cp > 0x0d3a) return false;
+	return (
+		(cp >= 0x0915 && cp <= 0x0939) ||
+		(cp >= 0x0958 && cp <= 0x095f) ||
+		(cp >= 0x0978 && cp <= 0x097f) ||
+		(cp >= 0x0995 && cp <= 0x09a8) ||
+		(cp >= 0x09aa && cp <= 0x09b0) ||
+		cp === 0x09b2 ||
+		(cp >= 0x09b6 && cp <= 0x09b9) ||
+		cp === 0x09dc ||
+		cp === 0x09dd ||
+		cp === 0x09df ||
+		cp === 0x09f0 ||
+		cp === 0x09f1 ||
+		(cp >= 0x0a95 && cp <= 0x0aa8) ||
+		(cp >= 0x0aaa && cp <= 0x0ab0) ||
+		cp === 0x0ab2 ||
+		cp === 0x0ab3 ||
+		(cp >= 0x0ab5 && cp <= 0x0ab9) ||
+		cp === 0x0af9 ||
+		(cp >= 0x0b15 && cp <= 0x0b28) ||
+		(cp >= 0x0b2a && cp <= 0x0b30) ||
+		cp === 0x0b32 ||
+		cp === 0x0b33 ||
+		(cp >= 0x0b35 && cp <= 0x0b39) ||
+		cp === 0x0b5c ||
+		cp === 0x0b5d ||
+		cp === 0x0b5f ||
+		cp === 0x0b71 ||
+		(cp >= 0x0c15 && cp <= 0x0c28) ||
+		(cp >= 0x0c2a && cp <= 0x0c39) ||
+		(cp >= 0x0c58 && cp <= 0x0c5a) ||
+		(cp >= 0x0d15 && cp <= 0x0d3a)
+	);
+}
+
 function isHangulL(cp: number): boolean {
 	return (cp >= 0x1100 && cp <= 0x115f) || (cp >= 0xa960 && cp <= 0xa97c);
 }
@@ -81,9 +143,10 @@ function isHangulLVT(cp: number): boolean {
 }
 
 /**
- * Pure-TS UAX #29 fallback for engines without `Intl.Segmenter` (e.g. Hermes).
- * Handles CRLF, surrogate pairs, combining marks, variation selectors,
- * skin-tone modifiers, ZWJ sequences, regional indicator pairs, and Hangul Jamo.
+ * Pure-TS UAX 29 fallback for engines without `Intl.Segmenter` (e.g. Hermes).
+ * Handles CRLF, surrogate pairs, combining/spacing marks (including Thai/Lao
+ * Sara Am), Indic conjuncts (GB9c), variation selectors, skin tones, ZWJ
+ * sequences (GB11), regional indicator pairs, and Hangul Jamo.
  */
 export function graphemeBoundariesFallback(text: string): number[] {
 	const boundaries: number[] = [0];
@@ -96,12 +159,16 @@ export function graphemeBoundariesFallback(text: string): number[] {
 	let prevChar = "";
 	// GB11 state: 0 = none, 1 = Extended_Pictographic Extend*, 2 = ... ZWJ
 	let extPictState: 0 | 1 | 2 = 0;
+	// GB9c state: 0 = none, 1 = Consonant Extend*, 2 = ... Linker [Extend|Linker]*
+	let indicState: 0 | 1 | 2 = 0;
 
 	while (i < len) {
 		const cp = text.codePointAt(i) ?? 0;
 		const size = cp > 0xffff ? 2 : 1;
 		const char = text.slice(i, i + size);
 		const extPict = EXT_PICT_RE.test(char);
+		const extended = isExtend(char, cp);
+		const indicConsonant = isIndicConsonant(cp);
 
 		if (i > 0) {
 			let join = false;
@@ -114,7 +181,13 @@ export function graphemeBoundariesFallback(text: string): number[] {
 				join = false;
 			} else if (extPictState === 2 && extPict) {
 				join = true;
-			} else if (cp === 0x200d || isExtend(char, cp)) {
+			} else if (indicState === 2 && indicConsonant) {
+				join = true;
+			} else if (
+				cp === 0x200d ||
+				extended ||
+				isSpacingMark(char, cp, extended)
+			) {
 				join = true;
 			} else if (isPrepend(prevCp)) {
 				join = true;
@@ -146,12 +219,25 @@ export function graphemeBoundariesFallback(text: string): number[] {
 		}
 		if (extPict) {
 			extPictState = 1;
-		} else if (extPictState === 1 && isExtend(char, cp)) {
+		} else if (extPictState === 1 && extended) {
 			extPictState = 1;
 		} else if (extPictState === 1 && cp === 0x200d) {
 			extPictState = 2;
 		} else {
 			extPictState = 0;
+		}
+		if (indicConsonant) {
+			indicState = 1;
+		} else if (indicState >= 1 && isIndicLinker(cp)) {
+			indicState = 2;
+		} else if (
+			indicState >= 1 &&
+			cp !== 0x200c &&
+			(cp === 0x200d || extended)
+		) {
+			// Keep indicState across InCB=Extend (Extend + ZWJ, excluding ZWNJ).
+		} else {
+			indicState = 0;
 		}
 		prevCp = cp;
 		prevChar = char;

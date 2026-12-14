@@ -133,6 +133,8 @@ function buildUtf8ToUtf16(str: string, byteLen: number): number[] {
 // Minimum visible width for a highlighted empty line, proportional to line height.
 const EMPTY_LINE_SELECTION_FACTOR = 0.25;
 const MIN_EMPTY_LINE_SELECTION_WIDTH = 4;
+// Upper bound when widening a range whose cluster boundary disagrees with Skia.
+const MAX_CLUSTER_WIDEN = 32;
 
 /**
  * Lays out `text` at `width` using a paragraph from `buildParagraph` (called
@@ -274,6 +276,99 @@ export function createCaretLayout(
 	const clusterDirection = (start: number, end: number): TextDirection =>
 		strongDirection(measured.slice(start, end)) ?? baseDirection;
 
+	const isLineBreakAt = (pos: number) =>
+		measured[pos] === "\n" || measured[pos] === "\r";
+
+	// Widens `[start, end)` within the line when Skia's grapheme clustering
+	// disagrees with the JS segmenter and returns no rects for the initial range.
+	const rectAtClusterStart = (j: number): TextRect | null => {
+		const cluster = graphemeAt(measured, j, getMeasuredBounds());
+		const initial = paragraph.getRectsForRange(cluster.start, cluster.end);
+		if (initial[0]) {
+			const rect = initial[0];
+			const dir = clusterDirection(cluster.start, cluster.end);
+			return {
+				x: dir === "rtl" ? rect.x + rect.width : rect.x,
+				y: rect.y,
+				width: 0,
+				height: rect.height,
+			};
+		}
+
+		const maxEnd = Math.min(measured.length, cluster.start + MAX_CLUSTER_WIDEN);
+		let end = cluster.end;
+		while (end < maxEnd && !isLineBreakAt(end)) {
+			end++;
+			const rects = paragraph.getRectsForRange(cluster.start, end);
+			if (rects[0]) {
+				const rect = rects[0];
+				const dir = clusterDirection(cluster.start, end);
+				return {
+					x: dir === "rtl" ? rect.x + rect.width : rect.x,
+					y: rect.y,
+					width: 0,
+					height: rect.height,
+				};
+			}
+		}
+
+		const minStart = Math.max(0, cluster.start - MAX_CLUSTER_WIDEN);
+		for (let start = cluster.start - 1; start >= minStart; start--) {
+			if (isLineBreakAt(start)) break;
+			for (let e = cluster.end; e <= maxEnd; e++) {
+				if (e > cluster.end && isLineBreakAt(e - 1)) break;
+				const rects = paragraph.getRectsForRange(start, e);
+				if (rects[0]) {
+					const rect = rects[0];
+					const dir = clusterDirection(start, e);
+					const atEnd = j - start > e - j;
+					const leadingX = dir === "rtl" ? rect.x + rect.width : rect.x;
+					const trailingX = dir === "rtl" ? rect.x : rect.x + rect.width;
+					return {
+						x: atEnd ? trailingX : leadingX,
+						y: rect.y,
+						width: 0,
+						height: rect.height,
+					};
+				}
+			}
+		}
+		return null;
+	};
+
+	const rectAtClusterEnd = (j: number): TextRect | null => {
+		const prevStart = prevGrapheme(measured, j, getMeasuredBounds());
+		const initial = paragraph.getRectsForRange(prevStart, j);
+		if (initial.length > 0) {
+			const rect = initial[initial.length - 1];
+			const dir = clusterDirection(prevStart, j);
+			return {
+				x: dir === "rtl" ? rect.x : rect.x + rect.width,
+				y: rect.y,
+				width: 0,
+				height: rect.height,
+			};
+		}
+
+		const minStart = Math.max(0, j - MAX_CLUSTER_WIDEN);
+		let start = prevStart;
+		while (start > minStart && !isLineBreakAt(start - 1)) {
+			start--;
+			const rects = paragraph.getRectsForRange(start, j);
+			if (rects.length > 0) {
+				const rect = rects[rects.length - 1];
+				const dir = clusterDirection(start, j);
+				return {
+					x: dir === "rtl" ? rect.x : rect.x + rect.width,
+					y: rect.y,
+					width: 0,
+					height: rect.height,
+				};
+			}
+		}
+		return null;
+	};
+
 	const caretRect = (
 		index: number,
 		affinity: CaretAffinity = "downstream",
@@ -314,18 +409,8 @@ export function createCaretLayout(
 					line.end === snapped &&
 					j > 0
 				) {
-					const prevStart = prevGrapheme(measured, j, getMeasuredBounds());
-					const rects = paragraph.getRectsForRange(prevStart, j);
-					const rect = rects[rects.length - 1];
-					if (rect) {
-						const dir = clusterDirection(prevStart, j);
-						return {
-							x: dir === "rtl" ? rect.x : rect.x + rect.width,
-							y: rect.y,
-							width: 0,
-							height: rect.height,
-						};
-					}
+					const widened = rectAtClusterEnd(j);
+					if (widened) return widened;
 					return {
 						x: baseDirection === "rtl" ? line.left : line.left + line.width,
 						y: line.top,
@@ -340,31 +425,11 @@ export function createCaretLayout(
 		const before =
 			j < measured.length && measured[j] !== "\n" && measured[j] !== "\r";
 		if (before) {
-			const cluster = graphemeAt(measured, j, getMeasuredBounds());
-			const rects = paragraph.getRectsForRange(cluster.start, cluster.end);
-			const rect = rects[0];
-			if (rect) {
-				const dir = clusterDirection(cluster.start, cluster.end);
-				return {
-					x: dir === "rtl" ? rect.x + rect.width : rect.x,
-					y: rect.y,
-					width: 0,
-					height: rect.height,
-				};
-			}
+			const found = rectAtClusterStart(j);
+			if (found) return found;
 		} else if (j > 0) {
-			const prevStart = prevGrapheme(measured, j, getMeasuredBounds());
-			const rects = paragraph.getRectsForRange(prevStart, j);
-			const rect = rects[rects.length - 1];
-			if (rect) {
-				const dir = clusterDirection(prevStart, j);
-				return {
-					x: dir === "rtl" ? rect.x : rect.x + rect.width,
-					y: rect.y,
-					width: 0,
-					height: rect.height,
-				};
-			}
+			const found = rectAtClusterEnd(j);
+			if (found) return found;
 		}
 
 		const fallbackLine = lineAt(snapped, affinity);

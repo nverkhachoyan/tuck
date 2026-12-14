@@ -207,7 +207,7 @@ export function navigateSelection(
 
 		case "Home": {
 			if (alt) return untouched;
-			if (platform === "mac" || ctrl || meta) {
+			if (ctrl || meta) {
 				return applyTarget(0, "downstream", null);
 			}
 			const range = layout
@@ -218,7 +218,7 @@ export function navigateSelection(
 
 		case "End": {
 			if (alt) return untouched;
-			if (platform === "mac" || ctrl || meta) {
+			if (ctrl || meta) {
 				return applyTarget(text.length, "downstream", null);
 			}
 			const line = layout?.lineAt(focus, focusAffinity);

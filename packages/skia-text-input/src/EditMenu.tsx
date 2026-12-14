@@ -1,5 +1,6 @@
 import {
 	Fragment,
+	type ReactNode,
 	useCallback,
 	useLayoutEffect,
 	useMemo,
@@ -214,6 +215,11 @@ export function useEditMenu({
 	return { actions, cut, copy, paste, selectAll };
 }
 
+export type EditMenuRenderProps = {
+	actions: readonly EditMenuAction[];
+	placement: "above" | "below";
+};
+
 export type EditMenuProps = {
 	actions: readonly EditMenuAction[];
 	/** Anchor point (top-center of the selection) in the overlay container's coordinates. */
@@ -229,6 +235,8 @@ export type EditMenuProps = {
 	/** Gap between anchor and menu pill (default `12`). */
 	offset?: number;
 	theme?: EditMenuTheme;
+	/** Custom menu renderer replacing the default pill while keeping positioning and web focus retention. */
+	renderMenu?: (props: EditMenuRenderProps) => ReactNode;
 	style?: StyleProp<ViewStyle>;
 	labelStyle?: StyleProp<TextStyle>;
 };
@@ -255,6 +263,7 @@ export function EditMenu({
 	leftInset = EDIT_MENU_EDGE_MARGIN,
 	offset = 12,
 	theme,
+	renderMenu,
 	style,
 	labelStyle,
 }: EditMenuProps) {
@@ -262,7 +271,7 @@ export function EditMenu({
 	const colors = { ...DEFAULT_THEME, ...theme };
 	if (actions.length === 0) return null;
 
-	const { top, left } = computeEditMenuPosition({
+	const { top, left, placeBelow } = computeEditMenuPosition({
 		anchor,
 		belowAnchor,
 		menuWidth,
@@ -282,6 +291,29 @@ export function EditMenu({
 						e.preventDefault(),
 				}
 			: undefined;
+
+	if (renderMenu) {
+		return (
+			<View
+				{...webKeepFocus}
+				accessibilityRole="menu"
+				onLayout={(event) => {
+					const w = event.nativeEvent.layout.width;
+					if (w > 0 && w !== menuWidth) setMenuWidth(w);
+				}}
+				style={[
+					styles.customContainer,
+					{ top, left, opacity: menuWidth > 0 ? 1 : 0 },
+					style,
+				]}
+			>
+				{renderMenu({
+					actions,
+					placement: placeBelow ? "below" : "above",
+				})}
+			</View>
+		);
+	}
 
 	return (
 		<View
@@ -336,6 +368,9 @@ export function EditMenu({
 }
 
 const styles = StyleSheet.create({
+	customContainer: {
+		position: "absolute",
+	},
 	menu: {
 		position: "absolute",
 		flexDirection: "row",

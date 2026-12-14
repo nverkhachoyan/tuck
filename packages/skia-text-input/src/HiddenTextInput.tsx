@@ -525,6 +525,23 @@ export function HiddenTextInput({
 					) {
 						event.preventDefault();
 						latest.current.onDone();
+						return;
+					}
+					const behavior = latest.current.submitBehavior;
+					if (
+						Platform.OS === "web" &&
+						!shiftKey &&
+						!altKey &&
+						!metaKey &&
+						!ctrlKey &&
+						(behavior === "submit" || behavior === "blurAndSubmit")
+					) {
+						event.preventDefault();
+						latest.current.onSubmitEditing?.();
+						if (behavior !== "submit") {
+							if (latest.current.onDone) latest.current.onDone();
+							else input.current?.blur();
+						}
 					}
 					return;
 				}
@@ -586,7 +603,10 @@ export function HiddenTextInput({
 				onBlur={() => reportFocus(false)}
 				onKeyPress={handleKeyPress}
 				onSubmitEditing={
-					!multiline && Platform.OS !== "web"
+					Platform.OS !== "web" &&
+					(!multiline ||
+						submitBehavior === "submit" ||
+						submitBehavior === "blurAndSubmit")
 						? () => {
 								latest.current.onSubmitEditing?.();
 								if (latest.current.submitBehavior !== "submit") {

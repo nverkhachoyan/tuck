@@ -26,7 +26,11 @@ import {
 import { Caret, type CaretProps } from "./Caret.tsx";
 import { CompositionUnderline } from "./CompositionUnderline.tsx";
 import type { TextPoint, TextRect } from "./caretLayout.ts";
-import { EditMenu, type EditMenuTheme } from "./EditMenu.tsx";
+import {
+	EditMenu,
+	type EditMenuProps,
+	type EditMenuTheme,
+} from "./EditMenu.tsx";
 import {
 	HiddenTextInput,
 	type HiddenTextInputHandle,
@@ -152,6 +156,7 @@ export type SkiaTextInputProps = Omit<UseSkiaTextInputOptions, "width"> & {
 	selectionColor?: string;
 	compositionColor?: string;
 	editMenuTheme?: EditMenuTheme;
+	renderEditMenu?: EditMenuProps["renderMenu"];
 	inputStyle?: StyleProp<ViewStyle>;
 	style?: StyleProp<ViewStyle>;
 };
@@ -175,6 +180,7 @@ export function SkiaTextInput({
 	selectionColor,
 	compositionColor,
 	editMenuTheme,
+	renderEditMenu,
 	inputStyle,
 	style,
 	...options
@@ -289,6 +295,7 @@ export function SkiaTextInput({
 						boxSize.width > 0 && boxSize.height > 0 ? boxSize : undefined
 					}
 					theme={editMenuTheme}
+					renderMenu={renderEditMenu}
 				/>
 			)}
 		</View>

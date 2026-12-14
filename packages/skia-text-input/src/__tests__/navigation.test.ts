@@ -346,4 +346,68 @@ describe("navigateSelection", () => {
 		assert.equal(up.selection.end, 1);
 		assert.equal(up.preferredX, 10);
 	});
+
+	test("moves Home/End to visual line edges and Cmd+Home/End/Up/Down to document edges on macOS", () => {
+		const text = "hello world\nfoo";
+		const layout = makeWrappedLayout(text, 6); // "hello " (0..6) | "world" (6..11) | "foo" (12..15)
+
+		const macHome = navigateSelection(
+			text,
+			{ selection: { start: 8, end: 8 }, preferredX: null },
+			{ key: "Home" },
+			layout,
+			"mac",
+		);
+		assert.equal(macHome.selection.start, 6);
+
+		const macEnd = navigateSelection(
+			text,
+			{ selection: { start: 2, end: 2 }, preferredX: null },
+			{ key: "End" },
+			layout,
+			"mac",
+		);
+		assert.deepEqual(macEnd.selection, {
+			start: 6,
+			end: 6,
+			direction: "none",
+			affinity: "upstream",
+		});
+
+		const macDocStart = navigateSelection(
+			text,
+			{ selection: { start: 8, end: 8 }, preferredX: null },
+			{ key: "Home", metaKey: true },
+			layout,
+			"mac",
+		);
+		assert.equal(macDocStart.selection.start, 0);
+
+		const macDocEnd = navigateSelection(
+			text,
+			{ selection: { start: 2, end: 2 }, preferredX: null },
+			{ key: "End", metaKey: true },
+			layout,
+			"mac",
+		);
+		assert.equal(macDocEnd.selection.start, text.length);
+
+		const macCmdUp = navigateSelection(
+			text,
+			{ selection: { start: 8, end: 8 }, preferredX: null },
+			{ key: "ArrowUp", metaKey: true },
+			layout,
+			"mac",
+		);
+		assert.equal(macCmdUp.selection.start, 0);
+
+		const macCmdDown = navigateSelection(
+			text,
+			{ selection: { start: 2, end: 2 }, preferredX: null },
+			{ key: "ArrowDown", metaKey: true },
+			layout,
+			"mac",
+		);
+		assert.equal(macCmdDown.selection.start, text.length);
+	});
 });

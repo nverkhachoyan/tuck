@@ -431,4 +431,124 @@ describe("createCaretLayout", () => {
 		assert.equal(rightRect.x + rightRect.width, 100);
 		assert.ok(rightRect.x >= 0);
 	});
+
+	test("positions carets across Thai, Lao, and Indic conjunct clusters", () => {
+		const thai = createCaretLayout("น้ำ", 200, (t) => makeFakeParagraph(t));
+		assert.equal(thai.caretRect(0).x, 0);
+		assert.equal(thai.caretRect(3).x, CHAR);
+
+		const thaiWord = createCaretLayout("ทำงาน", 200, (t) =>
+			makeFakeParagraph(t),
+		);
+		assert.equal(thaiWord.caretRect(0).x, 0);
+		assert.equal(thaiWord.caretRect(2).x, CHAR);
+		assert.equal(thaiWord.caretRect(5).x, CHAR * 4);
+
+		const lao = createCaretLayout("ກຳ", 200, (t) => makeFakeParagraph(t));
+		assert.equal(lao.caretRect(0).x, 0);
+		assert.equal(lao.caretRect(2).x, CHAR);
+
+		const hindi = createCaretLayout("aक्षb", 200, (t) => makeFakeParagraph(t));
+		assert.equal(hindi.caretRect(1).x, CHAR);
+		assert.equal(hindi.caretRect(4).x, CHAR * 2);
+		assert.equal(hindi.caretRect(5).x, CHAR * 3);
+	});
+
+	test("widens range when Skia refuses to split a cluster the JS segmenter split", () => {
+		// Simulate Skia fusing "xy" into one indivisible cluster [1, 3) in "axyz"
+		// even though graphemeBoundaries treats "x" and "y" as separate clusters.
+		const skiaFusedParagraph = (): SkParagraph =>
+			({
+				layout: () => {},
+				getHeight: () => LINE,
+				getLineMetrics: (): LineMetrics[] => [
+					{
+						startIndex: 0,
+						endIndex: 4,
+						endExcludingWhitespaces: 4,
+						endIncludingNewline: 4,
+						isHardBreak: true,
+						ascent: LINE * 0.8,
+						descent: LINE * 0.2,
+						height: LINE,
+						width: CHAR * 3,
+						left: 0,
+						baseline: LINE * 0.8,
+						lineNumber: 0,
+					},
+				],
+				getRectsForRange: (from: number, to: number) => {
+					const fusedBounds = [0, 1, 3, 4];
+					if (
+						!fusedBounds.includes(from) ||
+						!fusedBounds.includes(to) ||
+						from >= to
+					) {
+						return [];
+					}
+					const boxes = [
+						{ start: 0, end: 1, x: 0, width: CHAR },
+						{ start: 1, end: 3, x: CHAR, width: CHAR },
+						{ start: 3, end: 4, x: CHAR * 2, width: CHAR },
+					].filter((b) => b.start >= from && b.end <= to);
+					if (boxes.length === 0) return [];
+					const minX = boxes[0].x;
+					const maxX =
+						boxes[boxes.length - 1].x + boxes[boxes.length - 1].width;
+					return [{ x: minX, y: 0, width: maxX - minX, height: LINE }];
+				},
+				getGlyphPositionAtCoordinate: () => 0,
+			}) as unknown as SkParagraph;
+
+		const layout = createCaretLayout("axyz", 100, skiaFusedParagraph);
+		// Index 1 starts the fused cluster [1, 3): widens [1, 2) -> [1, 3) instead of falling back to x=0
+		assert.equal(layout.caretRect(1).x, CHAR);
+		// Index 2 is inside the fused cluster: widens to [1, 3) instead of jumping to x=0
+		assert.ok(layout.caretRect(2).x >= CHAR);
+
+		// Also verify end-of-line fused cluster ("axy" with fused [1, 3))
+		const skiaFusedEnd = (): SkParagraph =>
+			({
+				layout: () => {},
+				getHeight: () => LINE,
+				getLineMetrics: (): LineMetrics[] => [
+					{
+						startIndex: 0,
+						endIndex: 3,
+						endExcludingWhitespaces: 3,
+						endIncludingNewline: 3,
+						isHardBreak: true,
+						ascent: LINE * 0.8,
+						descent: LINE * 0.2,
+						height: LINE,
+						width: CHAR * 2,
+						left: 0,
+						baseline: LINE * 0.8,
+						lineNumber: 0,
+					},
+				],
+				getRectsForRange: (from: number, to: number) => {
+					const fusedBounds = [0, 1, 3];
+					if (
+						!fusedBounds.includes(from) ||
+						!fusedBounds.includes(to) ||
+						from >= to
+					) {
+						return [];
+					}
+					if (from === 1 && to === 3) {
+						return [{ x: CHAR, y: 0, width: CHAR, height: LINE }];
+					}
+					if (from === 0 && to === 1) {
+						return [{ x: 0, y: 0, width: CHAR, height: LINE }];
+					}
+					return [{ x: 0, y: 0, width: CHAR * 2, height: LINE }];
+				},
+				getGlyphPositionAtCoordinate: () => 0,
+			}) as unknown as SkParagraph;
+
+		const endLayout = createCaretLayout("axy", 100, skiaFusedEnd);
+		// Index 3 (line end): widens [2, 3) -> [1, 3) and places caret at x = 20, not x = 0
+		assert.equal(endLayout.caretRect(3).x, CHAR * 2);
+	});
 });

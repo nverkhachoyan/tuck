@@ -10,6 +10,7 @@ export {
 	type EditMenuAction,
 	type EditMenuActionId,
 	type EditMenuProps,
+	type EditMenuRenderProps,
 	type EditMenuTheme,
 	type UseEditMenuOptions,
 	useEditMenu,

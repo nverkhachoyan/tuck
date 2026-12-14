@@ -60,6 +60,8 @@ export function CaptionBox({ fontProvider }: { fontProvider?: SkTypefaceFontProv
 				placeholder="Type a caption..."
 				buildParagraph={buildParagraph}
 				caretFadeMs={140}
+				// Pass a `ClipboardAdapter` (e.g. `expo-clipboard`) on iOS/Android
+				// for Cut/Copy/Paste; web defaults to `navigator.clipboard`.
 			/>
 		</GestureHandlerRootView>
 	);
@@ -84,7 +86,7 @@ For rotated, zoomed, or pan-able canvas layers (like Tuck), compose the low-leve
 ### `/core`
 
 * **`createCaretLayout(text, width, buildParagraph, options?)`** — returns `{ width, height, caretRect(index, affinity?), selectionRects(selection), indexAt(point), hitTest(point), lines(), lineAt(index, affinity?), visualLineRange(index, affinity?), paragraphLineRange(index), moveVertical(index, delta, preferredX?, affinity?), paint(canvas, x?, y?), dispose() }`.
-* **Graphemes (`grapheme.ts`)** — uses `Intl.Segmenter` when available with a zero-dependency UAX #29 fallback for Hermes (surrogate pairs, combining marks, variation selectors, skin tones, ZWJ sequences, regional indicator flags, keycaps, CRLF).
+* **Graphemes (`grapheme.ts`)** — uses `Intl.Segmenter` when available with a zero-dependency UAX 29 fallback for Hermes (surrogate pairs, combining marks, spacing marks including Thai/Lao Sara Am, Indic conjuncts via GB9c for Devanagari/Bengali/Gujarati/Oriya/Telugu/Malayalam, variation selectors, skin tones, ZWJ sequences, regional indicator flags, keycaps, Hangul Jamo, CRLF).
 * **Selection & navigation (`selection.ts`, `navigation.ts`, `multiTap.ts`)** — `TextSelection` (`{ start, end, direction?, affinity? }`), `clampSelection`, `wordRange`, `paragraphLineRange`, `prevWordBoundary`, `nextWordBoundary`, `navigateSelection`, `createMultiTap`, and `extendUnitRange`.
 
 ### React Native / Skia primitives
@@ -94,7 +96,7 @@ For rotated, zoomed, or pan-able canvas layers (like Tuck), compose the low-leve
 * **`SelectionHighlight`** — memoized single-path selection highlight with `seamBridge` to eliminate sub-pixel CanvasKit line gaps.
 * **`CompositionUnderline`** — underlines active IME marked text ranges.
 * **`SelectionHandles` & `useSelectionHandleGesture`** — zoom-invariant Skia selection handles + touch drag gesture supporting crossing handles.
-* **`EditMenu` & `useEditMenu`** — floating Cut/Copy/Paste/Select All pill with pluggable `ClipboardAdapter` (`navigator.clipboard` default on web) and `EditMenuTheme`.
+* **`EditMenu` & `useEditMenu`** — floating Cut/Copy/Paste/Select All pill with pluggable `ClipboardAdapter` (`navigator.clipboard` default on web; pass an adapter such as `expo-clipboard` on native so Cut/Copy/Paste appear alongside Select All), `EditMenuTheme`, and `renderMenu` render prop (`renderEditMenu` on `<SkiaTextInput>`).
 * **`useCanvasTextGesture`** — single/double/triple tap, word/line drag, desktop Shift+click, soft-wrap affinity, multi-touch cancellation, and deduplicated `onCursor`/`onSelect` callbacks.
 * **`useSkiaTextInput`, `SkiaTextInputContent`, `SkiaTextInput`** — turnkey hook, Skia-only canvas content, and self-contained drop-in component.
 
