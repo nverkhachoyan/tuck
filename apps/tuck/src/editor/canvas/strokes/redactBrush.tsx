@@ -1,10 +1,11 @@
 import { useDerivedValue } from "react-native-reanimated";
-import { Picture } from "react-native-skia";
+import { Picture, Skia, type SkPicture } from "react-native-skia";
 import { identityTransform } from "../../layers/base";
 import type { RedactionStrokes } from "../../layers/redaction/redaction";
 import {
 	maskMarks,
 	recordRedactionStrokes,
+	strokesPicture,
 } from "../../render/redactionPictures";
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
@@ -12,6 +13,19 @@ import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
 
 type RedactBrushTool = Extract<CanvasTool, { type: "redactBrush" }>;
+
+const EMPTY_MARKS: ReturnType<typeof maskMarks> = [];
+let empty: SkPicture | null = null;
+
+function emptyPicture(): SkPicture {
+	if (!empty) {
+		const recorder = Skia.PictureRecorder();
+		recorder.beginRecording(Skia.XYWHRect(0, 0, 0, 0));
+		empty = recorder.finishRecordingAsPicture();
+		recorder.dispose();
+	}
+	return empty;
+}
 
 // `layer === null` records a standalone stroke in document space for a new layer.
 function LiveRedactionStrokes({
@@ -26,16 +40,18 @@ function LiveRedactionStrokes({
 	const { brush } = tool;
 	const effect = layer?.effect ?? tool.effect;
 	const transform = layer?.transform ?? null;
-	const marks = layer ? maskMarks(layer.strokes) : [];
+	const marks = layer ? maskMarks(layer.strokes) : EMPTY_MARKS;
+	const idle = layer ? strokesPicture(layer) : emptyPicture();
 	const built = useBuilt();
 	const picture = useDerivedValue(() => {
 		const points = unlanded(stroke);
-		const path = points.length === 0 ? null : strokePath(points);
+		if (points.length === 0) return idle;
+		const path = strokePath(points);
 		const recorded = recordRedactionStrokes(
 			effect,
 			transform ?? identityTransform,
 			marks,
-			path && {
+			{
 				mark: {
 					path,
 					width: brush.width,
@@ -45,9 +61,9 @@ function LiveRedactionStrokes({
 			},
 			null,
 		);
-		path?.dispose();
+		path.dispose();
 		return noted(built, recorded);
-	}, [effect, transform, marks, brush, stroke]);
+	}, [idle, effect, transform, marks, brush, stroke]);
 	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }

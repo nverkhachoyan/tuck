@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import type { SkParagraph, SkPath } from "react-native-skia";
+import type { SkParagraph, SkPath, SkPicture } from "react-native-skia";
 
 type CanvasKitObject = { isDeleted: () => boolean; delete: () => void };
 
@@ -10,9 +10,9 @@ const registry =
 			})
 		: null;
 
-// CanvasKit doesn't finalize a path or a paragraph itself. The registry holds its
-// `ref`: holding the wrapper would keep it from ever being collected.
-export function freeWhenCollected<T extends SkPath | SkParagraph>(
+// CanvasKit doesn't finalize a path, paragraph, or picture itself. The registry
+// holds its `ref`: holding the wrapper would keep it from ever being collected.
+export function freeWhenCollected<T extends SkPath | SkParagraph | SkPicture>(
 	object: T,
 ): T {
 	registry?.register(
