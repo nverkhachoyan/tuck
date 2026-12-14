@@ -12,8 +12,8 @@ import {
 	Image as SkiaImage,
 } from "react-native-skia";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
-import type { Rect } from "../../document/geometry";
-import { FilledImage } from "../../layers/image/ImageLayerView";
+import type { Rect, Size } from "../../document/geometry";
+import { CutMask, FilledImage } from "../../layers/image/ImageLayerView";
 import type { ImageFill, ImageLayer } from "../../layers/image/image";
 import { decodedImages } from "../../render/decodedImages";
 import { decodeImageLayers } from "../../render/decodeImageLayers";
@@ -77,34 +77,33 @@ async function fillSelection(
 	paint: PaintHole,
 ): Promise<SelectionFill> {
 	const size = { width: selection.width, height: selection.height };
-	const selected = await flattenedCut(selection);
 	let shown: SkImage | null = null;
 	try {
-		shown = from && (await flattenedCut(from));
 		const quick = Math.min(1, FILL_SIDE / Math.max(size.width, size.height));
 		const width = Math.max(1, Math.round(size.width * quick));
 		const height = Math.max(1, Math.round(size.height * quick));
-		const found = selectedPixels(
-			await drawPixels(stretched(selected, { width, height }), width, height),
-			width,
-			height,
-		);
-		if (!found) throw new Error("Nothing is selected");
-		const { bounds } = found;
-		const plan = planFill(
-			{
-				x: bounds.x / quick,
-				y: bounds.y / quick,
-				width: bounds.width / quick,
-				height: bounds.height / quick,
-			},
-			size,
-			found.share,
-		);
-		const hole = holeFrom(
-			await drawCrop(stretched(selected, size), plan.crop),
-			plan,
-		);
+		const { plan, hole } = await withCutMask(selection, async (cutMask) => {
+			const found = selectedPixels(
+				await drawScaled(cutMask, size, { width, height }),
+				width,
+				height,
+			);
+			if (!found) throw new Error("Nothing is selected");
+			const { bounds } = found;
+			const plan = planFill(
+				{
+					x: bounds.x / quick,
+					y: bounds.y / quick,
+					width: bounds.width / quick,
+					height: bounds.height / quick,
+				},
+				size,
+				found.share,
+			);
+			const hole = holeFrom(await drawCrop(cutMask, plan.crop), plan);
+			return { plan, hole };
+		});
+		shown = from && (await flattenedCut(from));
 		const input = networkInput(
 			await photoCrop(selection, plan.crop),
 			hole,
@@ -123,9 +122,57 @@ async function fillSelection(
 				: undefined,
 		};
 	} finally {
-		selected.dispose();
 		shown?.dispose();
 	}
+}
+
+async function withCutMask<T>(
+	layer: ImageLayer,
+	use: (cutMask: ReactNode) => Promise<T>,
+): Promise<T> {
+	const held =
+		layer.mask === undefined ? null : decodedImages.acquire(layer.mask);
+	try {
+		const mask = held ? await held.decoded : undefined;
+		return await use(
+			<Group
+				transform={[
+					{ translateX: layer.width / 2 },
+					{ translateY: layer.height / 2 },
+				]}
+			>
+				<CutMask layer={layer} mask={mask} sampling={SMOOTH} />
+			</Group>,
+		);
+	} finally {
+		held?.release();
+	}
+}
+
+export function drawCutPixels(
+	layer: ImageLayer,
+	size: Size,
+): Promise<Uint8Array> {
+	return withCutMask(layer, (cutMask) => drawScaled(cutMask, layer, size));
+}
+
+function drawScaled(
+	content: ReactNode,
+	from: Size,
+	to: Size,
+): Promise<Uint8Array> {
+	return drawPixels(
+		<Group
+			transform={[
+				{ scaleX: to.width / from.width },
+				{ scaleY: to.height / from.height },
+			]}
+		>
+			{content}
+		</Group>,
+		to.width,
+		to.height,
+	);
 }
 
 export function stretched(

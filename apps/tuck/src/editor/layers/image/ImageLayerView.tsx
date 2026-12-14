@@ -212,17 +212,19 @@ function Tint({
 export function CutMask({
 	layer,
 	mask,
+	sampling,
 	children,
 }: {
 	layer: ImageLayer;
 	mask?: SkImage;
+	sampling?: ComponentProps<typeof SkiaImage>["sampling"];
 	children?: ReactNode;
 }) {
 	const box = imageBox(layer);
 	return (
 		<Group>
 			{mask ? (
-				<SkiaImage image={mask} {...box} fit="fill" />
+				<SkiaImage image={mask} {...box} fit="fill" sampling={sampling} />
 			) : (
 				<Rect {...box} color="white" />
 			)}

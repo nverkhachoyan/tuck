@@ -3,9 +3,8 @@ import { deleteTemporaryFile } from "@/platform/temporaryFile";
 import { findBoxedObject } from "../../detection/subjectDetection";
 import type { ImageLayer } from "../../layers/image/image";
 import { decodeImage } from "../../render/decodedImages";
-import { flattenedCut } from "./cutMask";
 import { brushedBox, brushesObject, type FillMark } from "./fillBrush";
-import { drawPixels, stretched } from "./fillSelection";
+import { drawCutPixels, drawPixels, stretched } from "./fillSelection";
 
 // Enough to compare two shapes.
 const COMPARED_SIDE = 256;
@@ -34,7 +33,7 @@ export async function brushedObject(
 			image.dispose();
 		}
 	};
-	const brush = await pixelsOf(await flattenedCut(brushed));
+	const brush = await drawCutPixels(brushed, { width, height });
 	for (const room of ROOMS) {
 		const box = brushedBox(brushed, marks, room);
 		const found = await findBoxedObject(brushed.uri, box);
