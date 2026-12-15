@@ -1,7 +1,12 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { Suspense, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Editor, type EditorHost, LoadFonts } from "@/editor";
+import {
+	Editor,
+	type EditorHost,
+	LoadDocumentFonts,
+	LoadFonts,
+} from "@/editor";
 import type { EditorDocument } from "@/editor/core";
 import { importPhoto, pickPhoto } from "@/photos/photoImport";
 import { PREVIEW_LONG_SIDE } from "@/photos/photoScale";
@@ -35,6 +40,7 @@ export default function EditorScreen() {
 		return (
 			<Suspense fallback={<EditorOpening />}>
 				<LoadFonts />
+				<LoadDocumentFonts document={session.document} />
 				<OpenProject document={session.document} />
 			</Suspense>
 		);

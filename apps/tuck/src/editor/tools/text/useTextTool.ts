@@ -9,7 +9,7 @@ import {
 	useEditMenu,
 } from "@tuck/skia-text-input";
 import * as Clipboard from "expo-clipboard";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { usePreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
@@ -29,6 +29,7 @@ import {
 	textSelectionRects,
 	textVisualLineRange,
 } from "../../layers/text/textLayerLayout";
+import { onFallbackFonts } from "../../render/fallbackFonts";
 import { useStore } from "../../store";
 import { selectSelectedTextLayer } from "../../store/selectors";
 import type { ToolEnv } from "../defineTool";
@@ -114,6 +115,9 @@ export function useTextTool({
 			),
 		[],
 	);
+
+	// A new object, so it's measured again with the fonts that loaded.
+	useEffect(() => onFallbackFonts(() => changeLayer({})), [changeLayer]);
 
 	const startNew = () => {
 		const area = view.visibleArea();

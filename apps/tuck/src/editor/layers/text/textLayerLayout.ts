@@ -16,6 +16,10 @@ import {
 	StrokeJoin,
 } from "react-native-skia";
 import type { Box, Point, Rect, Size } from "../../document/geometry";
+import {
+	fallbackFonts,
+	fallbackFontsVersion,
+} from "../../render/fallbackFonts";
 import { getFontProvider, TEXT_FONTS } from "../../render/fonts";
 import { freeWhenCollected } from "../../render/freeWhenCollected";
 import { buildPath } from "../../render/strokePaths";
@@ -44,15 +48,29 @@ const skTextAlign: Record<TextAlign, SkTextAlign> = {
 	right: SkTextAlign.Right,
 };
 
-// Layers are immutable, so a layer object always lays out the same way. The
-// renderer and hit-testing ask for the same layer's layout on every frame and
-// tap; the WeakMap lets replaced layers (and their paragraphs) be collected.
-const layouts = new WeakMap<TextLayer, TextLayerLayout>();
+// Layers are immutable, so a layer object lays out the same way, until fonts it
+// was missing load. The renderer and hit-testing ask for the same layer's
+// layout on every frame and tap; the WeakMap lets replaced layers (and their
+// paragraphs) be collected.
+function oncePerLayer<T>(layOut: (layer: TextLayer) => T) {
+	const cache = new WeakMap<
+		TextLayer,
+		{ layout: T; complete: boolean; version: number }
+	>();
+	return (layer: TextLayer): T => {
+		const version = fallbackFontsVersion();
+		const cached = cache.get(layer);
+		if (cached && (cached.complete || cached.version === version)) {
+			return cached.layout;
+		}
+		const layout = layOut(layer);
+		const complete = fallbackFonts(layer).loading === null;
+		cache.set(layer, { layout, complete, version });
+		return layout;
+	};
+}
 
-export function layoutTextLayer(layer: TextLayer): TextLayerLayout {
-	const cached = layouts.get(layer);
-	if (cached) return cached;
-
+export const layoutTextLayer = oncePerLayer((layer): TextLayerLayout => {
 	const fill = buildParagraph(layer);
 	const outline =
 		layer.outlineColor === null
@@ -78,10 +96,8 @@ export function layoutTextLayer(layer: TextLayer): TextLayerLayout {
 	});
 	outline?.dispose();
 	fill.dispose();
-	const layout = { background, text, width, height };
-	layouts.set(layer, layout);
-	return layout;
-}
+	return { background, text, width, height };
+});
 
 function recordText(
 	paragraphs: SkParagraph[],
@@ -140,22 +156,14 @@ function lineBoxes(
 	return freeWhenCollected(buildPath(builder));
 }
 
-// Like `layouts`, for editing: built only for the layer being edited.
-const caretLayouts = new WeakMap<TextLayer, CaretLayout>();
-
-// At the width the layer's own text took, so its lines fall where the drawn
-// text's do.
-export function textCaretLayout(layer: TextLayer): CaretLayout {
-	const cached = caretLayouts.get(layer);
-	if (cached) return cached;
-	const layout = createCaretLayout(
-		layer.text,
-		layoutTextLayer(layer).width,
-		(text) => buildParagraph(layer, text),
-	);
-	caretLayouts.set(layer, layout);
-	return layout;
-}
+// For the layer being edited, at the width its own text took, so its lines fall
+// where the drawn text's do.
+export const textCaretLayout = oncePerLayer(
+	(layer): CaretLayout =>
+		createCaretLayout(layer.text, layoutTextLayer(layer).width, (text) =>
+			buildParagraph(layer, text),
+		),
+);
 
 // From the paragraph's top left, where Skia measures, to the layer's space.
 function toLayerRect(layer: TextLayer, rect: Rect): Rect {
@@ -254,7 +262,10 @@ function buildParagraph(
 			color: Skia.Color(layer.color),
 			// Each font is registered in the one weight it's drawn in;
 			// asking for bold would only get a synthesized, smeared copy.
-			fontFamilies: [TEXT_FONTS[layer.font].family],
+			fontFamilies: [
+				TEXT_FONTS[layer.font].family,
+				...fallbackFonts(layer).families,
+			],
 			fontSize: layer.fontSize,
 		},
 		...paints,

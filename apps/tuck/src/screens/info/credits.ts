@@ -43,6 +43,23 @@ export const creditGroups: { title: string; credits: Credit[] }[] = [
 				license: "OFL-1.1",
 			},
 			{
+				name: "Noto Color Emoji",
+				notice: "Copyright 2021 Google Inc. All Rights Reserved.",
+				license: "OFL-1.1",
+			},
+			{
+				name: "Noto Sans",
+				notice:
+					"Copyright 2022-2025 The Noto Project Authors (https://github.com/notofonts)",
+				license: "OFL-1.1",
+			},
+			{
+				name: "Noto Sans JP, KR, SC and TC",
+				notice:
+					"Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'",
+				license: "OFL-1.1",
+			},
+			{
 				name: "Playfair Display",
 				notice:
 					'Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display"',

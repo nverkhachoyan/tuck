@@ -90,3 +90,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Rule:** Never give `<Paragraph>` a paragraph. Render threads may only share immutable Skia objects, such as pictures, images, and paths.
 
 **How to trace native Skia crashes:** attach `lldb` to the simulator's process (`lldb -p <pid>`, `continue`), reproduce, then `bt all`: look for a second `RNSkia Render` thread inside the same object.
+
+## A variable font made typing slow on web
+
+*In `scripts/subset-fallback-fonts.mjs` ([#421](https://github.com/nverkhachoyan/tuck/issues/421)).*
+
+- **Symptom:** Typing in a 120-character Japanese text layer took about 92 ms a key on web.
+- **Cause:** CanvasKit lays out text in a variable font about twenty times slower than in a static one (18 ms against 1 ms a paragraph).
+- **Fix:** Cut the fallback fonts to one weight. Typing dropped to 48 ms a key.
+- **Rule:** Ship static fonts for anything CanvasKit lays out. It also can't draw SVG emoji glyphs, only COLR ones.
