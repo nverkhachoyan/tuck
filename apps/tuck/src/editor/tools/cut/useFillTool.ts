@@ -54,6 +54,7 @@ export function useFillTool({
 	const [marks, setMarks] = useState<readonly FillMark[]>([]);
 	const queue = useRef<readonly FillMark[]>(marks);
 	const running = useRef(false);
+	const finding = useRef(false);
 	const [news, setNews] = useState<string | null>(null);
 	const change = (next: readonly FillMark[]) => {
 		queue.current = next;
@@ -70,7 +71,10 @@ export function useFillTool({
 		const brushed = brushedSelection(before, next);
 		// Brushed over more of the same thing meanwhile, it's filled as one.
 		const joined = () => nextMarks(queue.current).length > next.length;
-		const object = await brushedObject(brushed, next);
+		finding.current = true;
+		const object = await brushedObject(brushed, next).finally(() => {
+			finding.current = false;
+		});
 		if (joined()) {
 			if (object) deleteTemporaryFile(object);
 			return;
@@ -87,7 +91,7 @@ export function useFillTool({
 						paint,
 						(uri) => addImage(uri, false),
 					),
-				{ stayReady: true },
+				{ stayReady: openOn.current !== null },
 			);
 		} finally {
 			if (object) deleteTemporaryFile(object);
@@ -143,9 +147,9 @@ export function useFillTool({
 		if (!running.current) prepareObjectSelection(uri);
 		return () => {
 			openOn.current = null;
-			if (running.current) return;
-			releaseObjectSelection();
-			closeHoleFiller();
+			// The search still needs it, and the fill after that lets go of it.
+			if (!finding.current) releaseObjectSelection();
+			if (!running.current) closeHoleFiller();
 		};
 	}, [uri]);
 

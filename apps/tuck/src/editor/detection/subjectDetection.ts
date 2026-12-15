@@ -15,6 +15,7 @@ import {
 	type SubjectMask,
 	subjectMask,
 } from "image-analysis";
+import { Platform } from "react-native";
 
 export type { ImageBox, ImagePoint, ObjectPrompt };
 export { canFillHoles, closeHoleFiller };
@@ -48,14 +49,16 @@ export function releaseObjectSelection() {
 /**
  * Runs `task` with the model that paints in holes, and lets go of it after.
  * The one that selects objects goes first: a phone may not have the memory for
- * both. `stayReady` is for more fills to come, and has `closeHoleFiller` to call
- * once they're done.
+ * both. `stayReady` is for more fills to come, whose caller lets go of both
+ * once they're done. Android then keeps the object one, as old phones take
+ * seconds to read the photo again; iOS doesn't, as there it's quick and the
+ * model is far larger.
  */
 export async function withHoleFiller<T>(
 	task: (paint: typeof fillHole) => Promise<T>,
 	{ stayReady = false } = {},
 ): Promise<T> {
-	releaseObjects();
+	if (!stayReady || Platform.OS !== "android") releaseObjects();
 	try {
 		return await task(fillHole);
 	} finally {
