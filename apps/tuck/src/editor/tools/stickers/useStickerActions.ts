@@ -1,11 +1,15 @@
-import { useCallback, useRef } from "react";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import {
 	SAVED_STICKER_MAX_SIDE,
 	type StickerImage,
 } from "../../savedStickers/savedStickers";
-import type { ToolEnv } from "../defineTool";
+import { saveSticker } from "../../savedStickers/saveSticker";
+import {
+	markStickerUsed,
+	stickerImageCopy,
+} from "../../savedStickers/stickerStorage";
+import type { ToolEnv } from "../toolEnv";
 import type { Sticker } from "./bundledStickers";
 import { bundledStickerImage } from "./stickerFile";
 import type { ShownSticker, useSavedStickers } from "./useSavedStickers";
@@ -15,6 +19,7 @@ export type UseStickerActionsInput = {
 	addLayerImage: ToolEnv["addLayerImage"];
 	pickPhoto: ToolEnv["pickPhoto"];
 	close: () => void;
+	scheduleAfterDismiss: (task: () => void) => void;
 };
 
 export type StickerActions = {
@@ -24,31 +29,20 @@ export type StickerActions = {
 	onAddSaved: (sticker: ShownSticker) => void;
 	onSaveNew: () => void;
 	onDeleteSaved: (sticker: ShownSticker) => void;
-	onDismiss: () => void;
 };
 
 /**
  * Actions for the sticker sheet and popover: adding bundled or saved stickers,
  * picking a new photo to make into a saved sticker, and deleting saved ones.
  * Adding one closes Stickers first, so its layer is an undo step of its own.
- *
- * The photo picker waits for the sheet to finish closing (`onDismiss`): on
- * iPad, one opened sooner goes down with the popover.
  */
 export function useStickerActions({
 	savedStickers,
 	addLayerImage,
 	pickPhoto,
 	close,
+	scheduleAfterDismiss,
 }: UseStickerActionsInput): StickerActions {
-	const afterStickers = useRef<(() => void) | null>(null);
-
-	const onDismiss = useCallback(() => {
-		const next = afterStickers.current;
-		afterStickers.current = null;
-		next?.();
-	}, []);
-
 	const addStickerFrom = (load: () => Promise<StickerImage>) => {
 		close();
 		addLayerImage(load, "sticker");
@@ -60,14 +54,25 @@ export function useStickerActions({
 	const onAddSaved = (sticker: ShownSticker) =>
 		addStickerFrom(() => savedStickers.place(sticker));
 
-	// The picked image is shrunk as saved stickers are, kept, and added.
+	// The picked image is shrunk as saved stickers are, kept, and added after
+	// the sheet/popover finishes closing (calling storage directly since the
+	// sheet body unmounts on close).
 	const onSaveNew = () => {
-		afterStickers.current = () =>
+		scheduleAfterDismiss(() =>
 			addLayerImage(async () => {
 				const result = await pickPhoto({ maxLongSide: SAVED_STICKER_MAX_SIDE });
 				if (result.status === "canceled") return null;
-				return savedStickers.place(await savedStickers.save(result.photo));
-			}, "sticker");
+				const saved = await saveSticker(result.photo);
+				const uri = await stickerImageCopy(saved);
+				await markStickerUsed(saved.id, Date.now());
+				return {
+					uri,
+					width: saved.width,
+					height: saved.height,
+					opaque: saved.opaque,
+				};
+			}, "sticker"),
+		);
 		close();
 	};
 
@@ -84,6 +89,5 @@ export function useStickerActions({
 		onAddSaved,
 		onSaveNew,
 		onDeleteSaved,
-		onDismiss,
 	};
 }

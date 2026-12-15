@@ -37,12 +37,11 @@ export function TextDraft({
 }) {
 	const { edit, shown, showHandles } = text;
 	// One screen pixel, across the layer, in its own units.
-	const scaleX = edit?.layer.transform.scaleX ?? 1;
+	const scaleX = edit.layer.transform.scaleX;
 	const pixel = useDerivedValue(
 		() => 1 / (viewScale.value * scaleX),
 		[viewScale, scaleX],
 	);
-	if (!edit || !shown) return null;
 	const { layer, focused, composition } = edit;
 	const selection = clampSelection(edit.selection, layer.text);
 	const collapsed = selection.start === selection.end;
@@ -105,13 +104,12 @@ export function TextDraft({
  * The input that takes the keyboard while text is typed, behind the header,
  * which stays in use, so focusing it never scrolls the screen.
  */
-export function TextInput({
+export function TextKeyboardInput({
 	controller: text,
 }: {
 	controller: TextController;
 }) {
 	const { edit, layout } = text;
-	if (!edit) return null;
 	return (
 		<HiddenTextInput
 			ref={text.inputRef}

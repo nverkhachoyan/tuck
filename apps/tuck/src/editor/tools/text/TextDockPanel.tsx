@@ -17,6 +17,7 @@ import {
 } from "../../layers/text/text";
 import { TEXT_FONTS } from "../../render/fonts";
 import { ColorSwatches, customSwatch } from "../../shell/ColorSwatches";
+import { useStore } from "../../store";
 import { useEditorContext } from "../editorContext";
 import { InlineTextColorPicker } from "./InlineTextColorPicker";
 import {
@@ -24,8 +25,9 @@ import {
 	alignLabel,
 	NEXT_ALIGN,
 	type TextColorKey,
+	withTextEdit,
 } from "./textSettings";
-import type { TextController } from "./useTextTool";
+import { type TextController, useTextStylePreference } from "./useTextTool";
 
 // Controls are boxes this big, not smaller views with `hitSlop`, which can't
 // reach past a parent's bounds.
@@ -52,18 +54,41 @@ const TABS: { tab: Tab; label: string }[] = [
 ];
 
 export function TextDock({ controller: text }: { controller: TextController }) {
-	const { styledText, picker } = text;
 	return (
-		styledText && (
-			<TextStylePanel
-				layer={styledText}
-				onChange={text.style}
-				onPreview={text.preview}
-				pickerKey={picker?.key ?? null}
-				onOpenPicker={text.openPicker}
-				onClosePicker={text.closePicker}
-			/>
-		)
+		<TextStylePanel
+			layer={text.edit.layer}
+			onChange={text.style}
+			onPreview={text.preview}
+			pickerKey={text.picker}
+			onOpenPicker={text.openPicker}
+			onClosePicker={text.closePicker}
+		/>
+	);
+}
+
+/** Styles a selected text layer in the phone dock while Text isn't open. */
+export function TextStyleDock({ layer }: { layer: TextLayer }) {
+	const { updateSelectedText } = useStore((state) => state.actions);
+	const [, setTextStyle] = useTextStylePreference();
+	const [picker, setPicker] = useState<{
+		layerId: string;
+		key: TextColorKey;
+	} | null>(null);
+	if (picker && picker.layerId !== layer.id) setPicker(null);
+
+	const style = (patch: TextLayerEdit) => {
+		setTextStyle((current) => withTextEdit(current, patch));
+		updateSelectedText(patch);
+	};
+
+	return (
+		<TextStylePanel
+			layer={layer}
+			onChange={style}
+			pickerKey={picker?.key ?? null}
+			onOpenPicker={(key) => setPicker({ layerId: layer.id, key })}
+			onClosePicker={() => setPicker(null)}
+		/>
 	);
 }
 

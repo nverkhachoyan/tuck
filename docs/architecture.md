@@ -48,27 +48,27 @@ Subfolders inside `src/editor/`:
   - `selection/`: UI-thread `LiveTransform` (single layer or virtual `SELECTION_GROUP_ID`), transform/marquee gestures (`useLayerTransformGesture`, `useMarqueeGesture`), handles, snapping, hit-testing.
   - `input/`: abstract `CanvasInput` & `CanvasTool` types (`canvasInput.ts`, `canvasTool.ts`), positive drag routing (`dragRouter.ts`, `useCanvasDragRouter`), shared stroke pipeline (`useToolStroke`, `usePaintGesture`), region tap, dial drag, text gesture, `useLoneFinger`.
   - `strokes/`: pure-TS stroke behavior registry (`strokeBehaviors.ts` — metadata, layer targeting, outlining, paint options, gesture-end intent), Skia preview registry (`strokeRenderers.ts`), one preview renderer per visual kind (`draw`, `erase`, `redactBrush`, `redactBox`, `drawShape`, `cutBrush`, `pickSubject`, `fillBrush`), `BrushRing`, and `useEraseTracking`.
-- `tools/` — self-contained tool folders (`builtInSpecs.ts` + `builtInTools.ts` are the only registry):
+- `tools/` — self-contained tool folders wired explicitly through `builtInSpecs.ts` (closed `ToolId` union + plain-TS `ToolSpec`s), `activeTool.tsx` (`ActiveTool` discriminated union + `<ActiveToolSession>` mounting only the open tool), `useEditorTools.ts`, `useToolVariants.ts`, and `toolAvailability.ts`:
 
 | Tool | Structural notes |
 |---|---|
-| `select/` | Marquee/transform selection; `undoSteps: "each"`, `keepsSelectionKeys: true`. Acts as the wide window's resting tool (`resting` mode holds no undo session). |
-| `pen/` | Freehand strokes grouped into marks by pause/gap/style (`layers/drawing/marks.ts`); variants flyout. |
-| `shape/` | Vector shapes; variants flyout; keeps stroke width on box resize. |
-| `eraser/` | Erases ink across unlocked drawings/shapes (or scoped to one drawing); `Eraser` and `Stroke eraser` variants. |
-| `redact/` | Box/brush redaction; shares editor-wide `RedactLook` preference (`shell/redactLook.ts`) with Find and Cut. |
-| `find/` | Face/text detection via `detection/`; `railOnly`, so on a phone it's in the Tools sheet but not the dock's rows; opens in wide right `Panel`; `useReviewZoom` lives in the hook (survives view swaps). |
-| `cut/` | Subject/object masking (`cutMaskOps.ts`), refinement brushes, and Apply actions (copy, adjust copy via `absorbs`, keep, remove, fill via `fillSelection.tsx`, redact, add to stickers), in a tray on phone and the wide right `Panel`. Its Properties section edits or restores a cutout and removes fills. Shares `cut/` with one-tap `removeBgTool.ts`, whose work spins Cut's button (`grouped`), and with Fill (`fillTool.ts`), a brush that fills on each lift: `useFillTool.ts` queues the strokes, `fillBrush.ts` joins those that touch, and `brushedObject.tsx` finds the object they're over. |
-| `adjust/` | Live color adjustments: a tool with a `dial` canvas input on phone, and a Properties section on wide, where picking it selects the image and focuses the section (`properties.reveal`). |
-| `crop/` | Replaces canvas with opaque `Stage` (`CropCanvas`), with tabbed `Controls` on phone and every option in the wide right `Panel`; keeps a draft committed in one step on Done (`takesKeys`). |
-| `stickers/` | Bottom sheet on phone / rail-anchored popover on wide (`Sheet`); reads bundled and `savedStickers/`. Its `selectionAction`, Add to stickers, draws any selection as one saved sticker (`useAddToStickers.ts`). |
-| `text/` | In-place Skia editing via `@tuck/skia-text-input` (`Draft` + `Input`, `takesKeys: "typing"`); styles selected text when closed (`stylesLayer`). |
+| `select/` | Marquee/transform selection; `undoSteps: "each"`, keeps selection shortcuts. Acts as the wide window's resting tool (`resting` mode holds no undo session). |
+| `pen/` | Freehand strokes grouped into marks by pause/gap/style (`layers/drawing/marks.ts`); rail variants flyout (`useToolVariants.ts`); self-contained `PenProperties` for wide inspector restyling. |
+| `shape/` | Vector shapes; rail variants flyout; keeps stroke width on box resize; self-contained `ShapeProperties` (wide) and `ShapeStyleDock` (phone). |
+| `eraser/` | Erases ink across unlocked drawings/shapes (or scoped to one drawing); `Eraser` and `Stroke eraser` rail variants. |
+| `redact/` | Box/brush redaction; shares editor-wide `RedactLook` preference (`shell/redactLook.ts`) with Find and Cut; self-contained `RedactProperties` (wide) and `RedactStyleDock` (phone). |
+| `find/` | Face/text detection via `detection/`; omitted from phone dock rows when sections exist; opens in wide right `Panel`; `useReviewZoom` refits on unmount. |
+| `cut/` | Subject/object masking (`cutMaskOps.ts`), refinement brushes, and Apply actions (copy, adjust copy via `absorbs`, keep, remove, fill via `fillSelection.tsx`, redact, add to stickers), in a tray on phone and the wide right `Panel`. Self-contained `CutProperties` edits or restores a cutout and removes fills. Shares `cut/` with one-tap `useRemoveBg.ts` (always-on action spinning Cut's button) and Fill (`useFillTool.ts` + always-on `useFillQueue.ts` so in-flight fills land after closing Fill, `fillBrush.ts`, `brushedObject.tsx`). |
+| `adjust/` | Live color adjustments: active `dial` tool on phone, and self-contained `AdjustPropertySection` on wide, where picking Adjust selects the image and focuses the first slider. |
+| `crop/` | Replaces canvas with opaque `CropStage` (`CropCanvas` + phone `CropControls`), with every option in the wide right `Panel`; keeps a draft committed in one step on Done. |
+| `stickers/` | Dedicated `StickerSheetOverlay` (bottom sheet on phone / rail-anchored popover on wide) reading bundled and `savedStickers/` on open; always-on `useAddToStickers.ts` powers the "Add to stickers" selection button. |
+| `text/` | In-place Skia editing via `@tuck/skia-text-input` (`TextDraft` + `TextInput`); self-contained `TextProperties` (wide) and `TextStyleDock` (phone) style selected text while closed. |
 
 - `chrome/` — layout shell (`PhoneEditorLayout`, `WideEditorLayout`, `WideEditorHeader`, `StageNotices`, `useEditorLayout`, `editorFrame`, `editorChrome`, `useEditorChrome`, `OptionsBar`, `PanelViews`, `EditorOverlays`, `SelectionBar`, `PropertiesPanel`, `EditorInspector`, `layersPanel/`).
 - `shell/` — reusable editor UI primitives (`ContextBar`, `Tray`, `FadeRow` consumers, brush/slider/color controls, shared `RedactLook`).
 - `detection/` — editor's sole bridge to `image-analysis`.
 - `savedStickers/` — user-saved sticker index and storage outside projects.
-- Editor root — `Editor`, `useEditorToolbox`, `useEditorMode`, `useCanvasInput`, `useEditorShortcuts`, `useAddImage`, `useEditNotice`, and app-session in-memory `layerClipboard.ts`.
+- Editor root — `Editor`, `useEditorMode`, `useCanvasInput`, `useEditorShortcuts`, `useAddImage`, `useEditNotice`, and app-session in-memory `layerClipboard.ts`.
 
 ## Import Boundaries & Platform Files
 
@@ -86,8 +86,8 @@ Key rules:
   - `document/` and lowercase `.ts` files in `layers/` are plain TypeScript (no React, React Native, Skia, or Expo; exception: `textLayerLayout.ts`).
   - `layers/` views and `render/` import only each other and plain `document/`/`layers/` files — never the store, and one layer view never imports another.
   - `canvas/` imports only `shell/`, `layers/`, and `render/` — never `editorMode` or `tools/`.
-  - Tools and `chrome/layersPanel/` never import each other; tools never import other tools (only `builtInSpecs.ts` and `builtInTools.ts` import tools).
-  - A tool's `useController` runs above `EditorContext` (reads `ToolEnv`, store, preferences); only its views read `tools/editorContext.ts`.
+  - Tools and `chrome/layersPanel/` never import each other; tools never import other tools (only `builtInSpecs.ts`, `activeTool.tsx`, `useEditorTools.ts`, `useToolVariants.ts`, `PanelViews.tsx`, and `PropertiesPanel.tsx` wire tools together).
+  - Active tool hooks run in `<ActiveToolSession>` above `EditorContext` (reading `ToolEnv`, store, preferences); only tool views and Properties sections read `tools/editorContext.ts`.
   - `shell/` imports nothing else from `editor/` (except `shortcuts.ts`); `detection/` imports nothing from `editor/`; `savedStickers/` imports only `render/`, `layers/`, and `document/`.
   - `ui/` never imports app code except `platform/preferenceStore` in `theme.ts`. `platform/` and `site/` import only themselves.
 
@@ -98,9 +98,10 @@ Platform differences use `.web.ts` / `.web.tsx` files beside their native counte
 ## Extension Checklists
 
 - **Add a tool:**
-  1. Create `editor/tools/<name>/<name>Spec.ts` (`ToolSpec`) and `<name>Tool.ts` (`defineTool`).
-  2. Register in `tools/builtInSpecs.ts` (`BUILT_IN_TOOLBAR` and `BUILT_IN_TOOL_SECTIONS`, plus `BUILT_IN_TOOL_GROUPS` or parent tool's `grouped`/`variants`) and `tools/builtInTools.ts`.
-  3. Provide `views` (`Dock`, `Tray`, `Sheet`, `Bar`, `Panel`, `Stage`) as needed, and `properties` (title, `owns`, `View`) for a section of the wide editor's Properties on layers it owns, shown whether or not the tool is open. Several tools may add a section to one layer, in registry order. No edits required in `Editor.tsx`, `useEditorTools.ts`, `editorMode.ts`, or `editorChrome.ts`.
+  1. Create `editor/tools/<name>/<name>Spec.ts` (`ToolSpec`), `use<Name>Tool.ts`, and views (`<Name>Panel.tsx`, etc.).
+  2. Add its id to `ToolId` in `tools/toolSpec.ts` and register its spec in `tools/builtInSpecs.ts` (`BUILT_IN_SPECS`, `BUILT_IN_TOOLBAR`, `BUILT_IN_TOOL_SECTIONS`).
+  3. Add its session component and typed union branch in `tools/activeTool.tsx` (TypeScript `assertNever` checks point to every exhaustive switch in `activeTool.tsx` and `chrome/PanelViews.tsx`).
+  4. If it adds a wide inspector section or closed-tool phone styling, wire its self-contained component directly in `chrome/PropertiesPanel.tsx` / `chrome/PanelViews.tsx` (and `stylingToolFor` in `toolSpec.ts`).
 - **Add a canvas stroke kind:**
   1. Add `CanvasTool` and `ToolStroke` union members in `editor/canvas/input/canvasTool.ts`.
   2. Add an entry to `STROKE_BEHAVIORS` in `editor/canvas/strokes/strokeBehaviors.ts` (metadata, targeting, outlining, paint options, and `resolveGestureEnd`).

@@ -2,7 +2,12 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { StyleSheet, View } from "react-native";
 import { RingChoice } from "@/ui/controls/RingChoice";
 import { colors, space } from "@/ui/theme";
-import { type ShapeKind, shapeKinds } from "../../layers/shape/shape";
+import type { Size } from "../../document/geometry";
+import {
+	type ShapeKind,
+	type ShapeLayer,
+	shapeKinds,
+} from "../../layers/shape/shape";
 import {
 	ColorChip,
 	ColorOptions,
@@ -16,7 +21,7 @@ import { SHAPE_ICONS, SHAPE_NAMES } from "../../shell/shapeIcons";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
 import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
-import type { ShapeController } from "./useShapeTool";
+import { type ShapeController, useSelectedShapeStyle } from "./useShapeTool";
 
 export function ShapeBar({
 	controller: { settings, change },
@@ -64,10 +69,13 @@ export function ShapeBar({
 }
 
 export function ShapeProperties({
-	controller: { settings, restyle },
+	layer,
+	documentSize,
 }: {
-	controller: ShapeController;
+	layer: ShapeLayer;
+	documentSize: Size;
 }) {
+	const { settings, restyle } = useSelectedShapeStyle(layer, documentSize);
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
 		restyle({ ...settings, color }),
 	);
@@ -109,11 +117,17 @@ export function ShapeProperties({
 	);
 }
 
-function ShapeStyleDock({
-	controller: { settings, change },
+export function ShapeStyleDock({
+	layer,
+	documentSize,
 }: {
-	controller: ShapeController;
+	layer: ShapeLayer;
+	documentSize: Size;
 }) {
+	const { settings, restyle: change } = useSelectedShapeStyle(
+		layer,
+		documentSize,
+	);
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
 		change({ ...settings, color }),
 	);
@@ -159,7 +173,7 @@ function ShapeStyleDock({
 	);
 }
 
-function ActiveShapePanel({
+export function ShapePanel({
 	controller: { settings, change },
 }: {
 	controller: ShapeController;
@@ -193,14 +207,6 @@ function ActiveShapePanel({
 				onPress={toggleTray}
 			/>
 		</ToolRow>
-	);
-}
-
-export function ShapePanel({ controller }: { controller: ShapeController }) {
-	return controller.isStylingSelected ? (
-		<ShapeStyleDock controller={controller} />
-	) : (
-		<ActiveShapePanel controller={controller} />
 	);
 }
 

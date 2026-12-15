@@ -15,7 +15,9 @@ import { usePreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { EditTextMenu } from "../../canvas/input/useEditTextGesture";
 import { layerBounds } from "../../canvas/selection/layerBounds";
+import { findLayer } from "../../document/document";
 import type { Point, Rect } from "../../document/geometry";
+import type { InitialTextEdit } from "../../editorMode";
 import {
 	createTextLayer,
 	type TextLayer,
@@ -31,12 +33,10 @@ import {
 } from "../../layers/text/textLayerLayout";
 import { onFallbackFonts } from "../../render/fallbackFonts";
 import { useStore } from "../../store";
-import { selectSelectedTextLayer } from "../../store/selectors";
-import type { ToolEnv } from "../defineTool";
+import type { ToolEnv } from "../toolEnv";
 import {
 	parseTextStyle,
 	type TextColorKey,
-	textSize,
 	withTextEdit,
 } from "./textSettings";
 
@@ -55,9 +55,6 @@ export type TextEditState = {
 	area?: Rect;
 };
 
-const MIN_TEXT_SIZE = 1;
-const EMPTY_SELECTION: TextSelection = { start: 0, end: 0 };
-
 const isTouchDevice =
 	Platform.OS !== "web" ||
 	(typeof window !== "undefined" &&
@@ -68,63 +65,45 @@ const tuckClipboard: ClipboardAdapter = {
 	writeText: (text) => Clipboard.setStringAsync(text),
 };
 
+export function useTextStylePreference() {
+	return usePreference("textStyle", parseTextStyle);
+}
+
 // What's typed and restyled stays on the edit until `commit`, as one undo step.
 // Closing any other way drops it.
 export function useTextTool({
 	document,
-	open,
 	close,
 	view,
-}: Pick<ToolEnv, "document" | "open" | "close" | "view">) {
-	const selectedTextLayer = useStore(selectSelectedTextLayer);
-	const {
-		addTextLayer,
-		updateTextLayer,
-		updateSelectedText,
-		deleteLayer,
-		selectLayer,
-		transformLayer,
-	} = useStore((state) => state.actions);
+	initialEdit,
+}: Pick<ToolEnv, "document" | "close" | "view"> & {
+	initialEdit?: InitialTextEdit;
+}) {
+	const { addTextLayer, updateTextLayer, deleteLayer, selectLayer } = useStore(
+		(state) => state.actions,
+	);
 	// New text starts in the style text was last given.
-	const [textStyle, setTextStyle] = usePreference("textStyle", parseTextStyle);
+	const [textStyle, setTextStyle] = useTextStylePreference();
 	const inputRef = useRef<HiddenTextInputHandle>(null);
-	const [edit, setEdit] = useState<TextEditState | null>(null);
-	const [draggingHandle, setDraggingHandle] = useState(false);
-	const [menuDismissed, setMenuDismissed] = useState(false);
-	if (!open && edit) setEdit(null);
-	// The text the panel styles: what's being typed, or else the selection.
-	const styledText: TextLayer | undefined = edit?.layer ?? selectedTextLayer;
-	// A picker for one of the styled text's colors. It closes, and stays
-	// closed, once other text is styled.
-	const [picker, setPicker] = useState<{
-		layerId: string;
-		key: TextColorKey;
-	} | null>(null);
-	if (picker && picker.layerId !== styledText?.id) setPicker(null);
-
-	const change = useCallback(
-		(patch: Partial<TextEditState>) =>
-			setEdit((current) => current && { ...current, ...patch }),
-		[],
-	);
-	const changeLayer = useCallback(
-		(patch: TextLayerEdit) =>
-			setEdit(
-				(current) =>
-					current && { ...current, layer: { ...current.layer, ...patch } },
-			),
-		[],
-	);
-
-	// A new object, so it's measured again with the fonts that loaded.
-	useEffect(() => onFallbackFonts(() => changeLayer({})), [changeLayer]);
-
-	const startNew = () => {
+	const committed = useRef(false);
+	const [edit, setEdit] = useState<TextEditState>(() => {
+		const existing = initialEdit
+			? findLayer(document, initialEdit.layerId)
+			: undefined;
+		if (existing?.type === "text") {
+			const at = initialEdit?.cursorIndex ?? existing.text.length;
+			return {
+				layer: existing,
+				isNew: false,
+				selection: { start: at, end: at },
+				initialSelection: { start: at, end: at },
+				focused: false,
+				composition: null,
+			};
+		}
 		const area = view.visibleArea();
 		const start = { start: 0, end: 0 };
-		setDraggingHandle(false);
-		setMenuDismissed(false);
-		setEdit({
+		return {
 			layer: createTextLayer(document, "", textStyle, area),
 			isNew: true,
 			selection: start,
@@ -132,26 +111,34 @@ export function useTextTool({
 			focused: false,
 			composition: null,
 			area,
-		});
-	};
-	// With the caret at `index`, or the end.
-	const startEditing = (layer: TextLayer, index?: number) => {
-		const at = index ?? layer.text.length;
-		setDraggingHandle(false);
-		setMenuDismissed(false);
-		setEdit({
-			layer,
-			isNew: false,
-			selection: { start: at, end: at },
-			initialSelection: { start: at, end: at },
-			focused: false,
-			composition: null,
-		});
-	};
+		};
+	});
+	const [draggingHandle, setDraggingHandle] = useState(false);
+	const [menuDismissed, setMenuDismissed] = useState(false);
+	const [picker, setPicker] = useState<TextColorKey | null>(null);
+
+	const change = useCallback(
+		(patch: Partial<TextEditState>) =>
+			setEdit((current) => ({ ...current, ...patch })),
+		[],
+	);
+	const changeLayer = useCallback(
+		(patch: TextLayerEdit) =>
+			setEdit((current) => ({
+				...current,
+				layer: { ...current.layer, ...patch },
+			})),
+		[],
+	);
+
+	// A new object, so it's measured again with the fonts that loaded.
+	useEffect(() => onFallbackFonts(() => changeLayer({})), [changeLayer]);
+
 	// New text is left unselected, so Text is still in the dock for the next
 	// caption.
 	const commit = () => {
-		if (!edit) return;
+		if (committed.current) return;
+		committed.current = true;
 		const { layer, isNew, area } = edit;
 		const text = layer.text.trim();
 		const { font, color, outlineColor, backgroundColor, align } = layer;
@@ -166,7 +153,6 @@ export function useTextTool({
 		} else {
 			deleteLayer(layer.id);
 		}
-		setEdit(null);
 	};
 	const finish = () => {
 		commit();
@@ -176,22 +162,8 @@ export function useTextTool({
 	// takes the keyboard back.
 	const style = (patch: TextLayerEdit) => {
 		setTextStyle((current) => withTextEdit(current, patch));
-		if (!edit) {
-			updateSelectedText(patch);
-			return;
-		}
 		changeLayer(patch);
 		if (Platform.OS === "web") inputRef.current?.focus();
-	};
-	const setSize = (size: number) => {
-		if (!selectedTextLayer || size < MIN_TEXT_SIZE) return;
-		const { id, transform } = selectedTextLayer;
-		const scale = size / textSize(selectedTextLayer);
-		transformLayer(id, {
-			...transform,
-			scaleX: transform.scaleX * scale,
-			scaleY: transform.scaleY * scale,
-		});
 	};
 	// Reported back through `changeSelection`.
 	const select = useCallback(
@@ -200,26 +172,17 @@ export function useTextTool({
 	);
 
 	// Empty, the text is placed and outlined with its placeholder.
-	const editedLayer = edit?.layer;
-	const shown = useMemo(
-		() => editedLayer && withPlaceholder(editedLayer),
-		[editedLayer],
-	);
-	const layout = useMemo(
-		() => (editedLayer ? textCaretLayout(editedLayer) : null),
-		[editedLayer],
-	);
+	const editedLayer = edit.layer;
+	const shown = useMemo(() => withPlaceholder(editedLayer), [editedLayer]);
+	const layout = useMemo(() => textCaretLayout(editedLayer), [editedLayer]);
 
 	const clampedSelection = useMemo(
-		() =>
-			editedLayer && edit
-				? clampSelection(edit.selection, editedLayer.text)
-				: EMPTY_SELECTION,
-		[editedLayer, edit],
+		() => clampSelection(edit.selection, editedLayer.text),
+		[editedLayer.text, edit.selection],
 	);
 	const hasRangeSelection = clampedSelection.start !== clampedSelection.end;
 	const showHandles = Boolean(
-		isTouchDevice && edit?.focused && (hasRangeSelection || draggingHandle),
+		isTouchDevice && edit.focused && (hasRangeSelection || draggingHandle),
 	);
 
 	const changeText = useCallback(
@@ -242,7 +205,7 @@ export function useTextTool({
 	}, []);
 
 	const menu = useEditMenu({
-		value: editedLayer?.text ?? "",
+		value: editedLayer.text,
 		selection: clampedSelection,
 		editable: true,
 		multiline: true,
@@ -254,7 +217,7 @@ export function useTextTool({
 	});
 
 	const handleLocalPoints = useMemo(() => {
-		if (!showHandles || !editedLayer || !hasRangeSelection) return null;
+		if (!showHandles || !hasRangeSelection) return null;
 		const startRect = textCaretRect(editedLayer, clampedSelection.start);
 		const endRect = textCaretRect(
 			editedLayer,
@@ -270,11 +233,10 @@ export function useTextTool({
 	const editMenu = useMemo((): EditTextMenu | null => {
 		if (
 			!isTouchDevice ||
-			!edit?.focused ||
+			!edit.focused ||
 			!hasRangeSelection ||
 			draggingHandle ||
 			menuDismissed ||
-			!editedLayer ||
 			menu.actions.length === 0
 		) {
 			return null;
@@ -301,7 +263,7 @@ export function useTextTool({
 			},
 		};
 	}, [
-		edit?.focused,
+		edit.focused,
 		hasRangeSelection,
 		draggingHandle,
 		menuDismissed,
@@ -315,25 +277,22 @@ export function useTextTool({
 	const latest = useRef({ select, finish });
 	latest.current = { select, finish };
 	const canvasInput = useMemo(
-		(): CanvasInput | null =>
-			editedLayer && shown
-				? {
-						type: "editText",
-						layer: shown,
-						text: editedLayer.text,
-						selection: clampedSelection,
-						indexAt: (point, padding) =>
-							textHitIn(editedLayer, point, padding)?.index ?? null,
-						hitTest: (point, padding) => textHitIn(editedLayer, point, padding),
-						lineRangeAt: (index, affinity) =>
-							textVisualLineRange(editedLayer, index, affinity),
-						handleLocalPoints,
-						editMenu,
-						onDraggingHandle: setDraggingHandle,
-						onSelect: (selection) => latest.current.select(selection),
-						onDone: () => latest.current.finish(),
-					}
-				: null,
+		(): CanvasInput => ({
+			type: "editText",
+			layer: shown,
+			text: editedLayer.text,
+			selection: clampedSelection,
+			indexAt: (point, padding) =>
+				textHitIn(editedLayer, point, padding)?.index ?? null,
+			hitTest: (point, padding) => textHitIn(editedLayer, point, padding),
+			lineRangeAt: (index, affinity) =>
+				textVisualLineRange(editedLayer, index, affinity),
+			handleLocalPoints,
+			editMenu,
+			onDraggingHandle: setDraggingHandle,
+			onSelect: (selection) => latest.current.select(selection),
+			onDone: () => latest.current.finish(),
+		}),
 		[editedLayer, shown, clampedSelection, handleLocalPoints, editMenu],
 	);
 
@@ -343,24 +302,20 @@ export function useTextTool({
 		layout,
 		showHandles,
 		inputRef,
-		styledText,
 		picker,
-		startNew,
-		startEditing,
 		commit,
 		finish,
 		style,
-		setSize,
-		preview: edit ? changeLayer : undefined,
+		preview: changeLayer,
 		select,
 		canvasInput,
 		openPicker: (key: TextColorKey) => {
-			if (styledText) setPicker({ layerId: styledText.id, key });
-			if (edit && Platform.OS === "web") inputRef.current?.focus();
+			setPicker(key);
+			if (Platform.OS === "web") inputRef.current?.focus();
 		},
 		closePicker: () => {
 			setPicker(null);
-			if (edit && Platform.OS === "web") inputRef.current?.focus();
+			if (Platform.OS === "web") inputRef.current?.focus();
 		},
 		changeText,
 		changeSelection: useCallback(

@@ -9,10 +9,10 @@ import { Toast } from "@/ui/overlays/Toast";
 import { space } from "@/ui/theme";
 import { imageMemorySnapshot } from "../render/canvasPhotos";
 import type { ShortcutGroup } from "../shortcuts";
-import type { ToolBusy, ToolControllers } from "../tools/defineTool";
+import { StickerSheetOverlay } from "../tools/stickers/StickerSheet";
+import type { ToolBusy, ToolEnv } from "../tools/toolEnv";
 import type { ToolId } from "../tools/toolSpec";
 import { DevHud } from "./DevHud";
-import { ToolSheet } from "./PanelViews";
 import { ShortcutsOverlay } from "./ShortcutsOverlay";
 
 type NoticeToast = {
@@ -27,11 +27,12 @@ export function EditorOverlays({
 	busyNotice,
 	editNotice,
 	bannerInset,
-	sheetAnchors,
-	controllers,
+	stickerAnchor,
 	tool,
 	wide,
 	putDownTool,
+	addLayerImage,
+	pickPhoto,
 	dragging,
 	shortcutsOpen,
 	shortcutGroups,
@@ -41,11 +42,12 @@ export function EditorOverlays({
 	busyNotice: ToolBusy | null;
 	editNotice: NoticeToast;
 	bannerInset: { left: number; right: number; bottom: number };
-	sheetAnchors: Record<string, RefObject<ViewInstance | null>>;
-	controllers: ToolControllers;
+	stickerAnchor: RefObject<ViewInstance | null>;
 	tool: ToolId | null;
 	wide: boolean;
 	putDownTool: () => void;
+	addLayerImage: ToolEnv["addLayerImage"];
+	pickPhoto: ToolEnv["pickPhoto"];
 	dragging: boolean;
 	shortcutsOpen: boolean;
 	shortcutGroups: ShortcutGroup[];
@@ -84,16 +86,13 @@ export function EditorOverlays({
 					inset={inset}
 				/>
 			)}
-			{Object.entries(sheetAnchors).map(([id, anchor]) => (
-				<ToolSheet
-					key={id}
-					tool={controllers[id]}
-					open={tool === id}
-					anchor={wide ? anchor : undefined}
-					onClose={putDownTool}
-				/>
-			))}
-
+			<StickerSheetOverlay
+				open={tool === "sticker"}
+				anchor={wide ? stickerAnchor : undefined}
+				onClose={putDownTool}
+				addLayerImage={addLayerImage}
+				pickPhoto={pickPhoto}
+			/>
 			{dragging && <DropOverlay label="Drop to add to the canvas" />}
 			{children}
 			{shortcutsOpen && (

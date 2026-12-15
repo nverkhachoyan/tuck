@@ -3,11 +3,14 @@ import { readPreference, writePreference } from "@/platform/preferenceStore";
 import { usePreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
+import type { Size } from "../../document/geometry";
+import type { ShapeLayer } from "../../layers/shape/shape";
 import { useStore } from "../../store";
 import { selectSelectedShape } from "../../store/selectors";
-import type { ToolEnv } from "../defineTool";
+import type { ToolEnv } from "../toolEnv";
 import {
 	parseShapeSettings,
+	type ShapeSettings,
 	shapePatch,
 	shapeStyleFor,
 	stepShapeSize,
@@ -22,16 +25,7 @@ const EARLIER_KEY = "brushSettings";
 const parseSavedShapeSettings = (saved: unknown) =>
 	parseShapeSettings(saved === undefined ? readPreference(EARLIER_KEY) : saved);
 
-// While the tool is open, a new kind lets go of the shape just drawn and waits
-// for the next drag. Color and size still restyle it.
-export function useShapeTool({
-	open,
-	documentSize,
-}: Pick<ToolEnv, "open" | "documentSize">) {
-	const selectedShape = useStore(selectSelectedShape);
-	const { setShapeStyle, addShape, selectLayer } = useStore(
-		(state) => state.actions,
-	);
+export function useShapeSettings() {
 	const [shapeSettings, setShapeSettings] = usePreference(
 		KEY,
 		parseSavedShapeSettings,
@@ -44,35 +38,59 @@ export function useShapeTool({
 			writePreference(KEY, shapeSettings);
 		}
 	}, [shapeSettings]);
+	return [shapeSettings, setShapeSettings] as const;
+}
 
-	const isStylingSelected = !open && selectedShape !== undefined;
-	const restyledShape = open || isStylingSelected ? selectedShape : undefined;
+/** Restyles a selected shape layer directly (used in Properties and phone dock). */
+export function useSelectedShapeStyle(layer: ShapeLayer, documentSize: Size) {
+	const { setShapeStyle } = useStore((state) => state.actions);
+	const [shapeSettings, setShapeSettings] = useShapeSettings();
+	const settings = useMemo(
+		() => withSelectedShape(shapeSettings, layer, documentSize),
+		[shapeSettings, layer, documentSize],
+	);
+	const restyle = (next: ShapeSettings) => {
+		setShapeSettings(next);
+		setShapeStyle(
+			layer.id,
+			shapePatch(settings, next, documentSize, layer.transform.scaleX),
+		);
+	};
+	return { settings, restyle };
+}
+
+// While the tool is open, a new kind lets go of the shape just drawn and waits
+// for the next drag. Color and size still restyle it.
+export function useShapeTool({ documentSize }: Pick<ToolEnv, "documentSize">) {
+	const selectedShape = useStore(selectSelectedShape);
+	const { setShapeStyle, addShape, selectLayer } = useStore(
+		(state) => state.actions,
+	);
+	const [shapeSettings, setShapeSettings] = useShapeSettings();
+
 	const settings = useMemo(
 		() =>
-			restyledShape
-				? withSelectedShape(shapeSettings, restyledShape, documentSize)
+			selectedShape
+				? withSelectedShape(shapeSettings, selectedShape, documentSize)
 				: shapeSettings,
-		[shapeSettings, restyledShape, documentSize],
+		[shapeSettings, selectedShape, documentSize],
 	);
 
-	const restyle = (next: typeof settings) => {
-		setShapeSettings(next);
-		if (!restyledShape) return;
-		const edit = shapePatch(
-			settings,
-			next,
-			documentSize,
-			restyledShape.transform.scaleX,
-		);
-		setShapeStyle(restyledShape.id, edit);
-	};
-	const change = (next: typeof settings) => {
-		if (open && restyledShape && next.shape !== settings.shape) {
+	const change = (next: ShapeSettings) => {
+		if (selectedShape && next.shape !== settings.shape) {
 			setShapeSettings(next);
 			selectLayer(null);
 			return;
 		}
-		restyle(next);
+		setShapeSettings(next);
+		if (!selectedShape) return;
+		const edit = shapePatch(
+			settings,
+			next,
+			documentSize,
+			selectedShape.transform.scaleX,
+		);
+		setShapeStyle(selectedShape.id, edit);
 	};
 
 	const stepSize = (step: 1 | -1) => {
@@ -101,11 +119,8 @@ export function useShapeTool({
 	return {
 		settings,
 		change,
-		restyle,
 		stepSize,
 		canvasInput,
 		finishStroke,
-		isStylingSelected,
-		selectedShape,
 	};
 }

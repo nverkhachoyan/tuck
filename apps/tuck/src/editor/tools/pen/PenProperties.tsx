@@ -1,6 +1,12 @@
+import { useCallback, useEffect, useMemo } from "react";
+import type { EditorDocument } from "../../document/document";
+import type { Size } from "../../document/geometry";
+import type { DrawingLayer } from "../../layers/drawing/drawing";
+import { restyleDrawing as restyledDocument } from "../../layers/drawing/drawingEdits";
 import { ColorChip } from "../../shell/ColorOptions";
 import { OptionSegments } from "../../shell/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../shell/PropertyRow";
+import { useStore } from "../../store";
 import { useColorTarget } from "../editorContext";
 import {
 	ENDS,
@@ -10,40 +16,60 @@ import {
 	TIPS,
 } from "./PenPanel";
 import {
+	markPatch,
+	type PenSettings,
 	penColor,
 	penEndsOf,
 	penOpacity,
 	withPenColor,
 	withPenEnds,
+	withSelectedMark,
 } from "./penSettings";
-import type { PenController } from "./usePenTool";
+import { usePenSettings } from "./usePenTool";
 
 export function PenProperties({
-	controller: {
-		selectedSettings,
-		restyleSelected,
-		previewSelected,
-		endPreview,
-		shortSide,
-	},
+	layer,
+	documentSize,
+	onRestylePreview,
 }: {
-	controller: PenController;
+	layer: DrawingLayer;
+	documentSize: Size;
+	onRestylePreview: (document: EditorDocument | null) => void;
 }) {
-	return (
-		selectedSettings && (
-			<MarkProperties
-				settings={selectedSettings}
-				change={restyleSelected}
-				preview={previewSelected}
-				endPreview={endPreview}
-				shortSide={shortSide}
-			/>
-		)
+	const { restyleDrawing } = useStore((state) => state.actions);
+	const [penSettings, setPenSettings] = usePenSettings();
+	const settings = useMemo(
+		() => withSelectedMark(penSettings, layer, documentSize),
+		[penSettings, layer, documentSize],
 	);
-}
+	const change = (next: PenSettings) => {
+		setPenSettings(next);
+		restyleDrawing(layer.id, markPatch(settings, next, documentSize));
+	};
+	const preview = (next: PenSettings) => {
+		const document = useStore.getState().document;
+		if (!document) return;
+		onRestylePreview(
+			restyledDocument(
+				document,
+				layer.id,
+				markPatch(settings, next, documentSize),
+			),
+		);
+	};
+	const endPreview = useCallback(
+		() => onRestylePreview(null),
+		[onRestylePreview],
+	);
+	useEffect(() => () => onRestylePreview(null), [onRestylePreview]);
 
-function MarkProperties(style: PenStyle) {
-	const { settings, change } = style;
+	const style: PenStyle = {
+		settings,
+		change,
+		preview,
+		endPreview,
+		shortSide: Math.min(documentSize.width, documentSize.height),
+	};
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
 		change(withPenColor(settings, color)),
 	);

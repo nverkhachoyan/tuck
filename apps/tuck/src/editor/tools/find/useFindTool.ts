@@ -7,7 +7,7 @@ import { boundingBox, type Point, type Rect } from "../../document/geometry";
 import type { RedactionBoxPlacement } from "../../layers/redaction/redaction";
 import { useRedactLook } from "../../shell/useRedactLook";
 import { useStore } from "../../store";
-import type { ToolEnv } from "../defineTool";
+import type { ToolEnv } from "../toolEnv";
 import {
 	chosenBoxes,
 	detectionTargetKey,
@@ -40,10 +40,9 @@ export type FindController = ReturnType<typeof useFindTool>;
 export function useFindTool({
 	document,
 	image,
-	open,
 	notify,
 	view,
-}: Pick<ToolEnv, "document" | "image" | "open" | "notify" | "view">) {
+}: Pick<ToolEnv, "document" | "image" | "notify" | "view">) {
 	const { addRedactionBoxes } = useStore((state) => state.actions);
 	const { effectFor } = useRedactLook();
 	const detection = useImageDetection(detectionTargetKey(document, image));
@@ -181,11 +180,6 @@ export function useFindTool({
 		setReviewed(null);
 		resetDetection();
 	}, [resetDetection]);
-	const wasOpen = useRef(open);
-	useEffect(() => {
-		if (wasOpen.current && !open) reset();
-		wasOpen.current = open;
-	}, [open, reset]);
 
 	const imageId = image?.id;
 	const canvasInput = useMemo(
@@ -246,6 +240,16 @@ function useReviewZoom(review: FindReview, view: ToolEnv["view"]) {
 			zoomedToReview.current = false;
 		}
 	}, [reviewedRegion]);
+
+	// Refit when Find unmounts while zoomed into a reviewed region.
+	useEffect(() => {
+		return () => {
+			if (zoomedToReview.current) {
+				viewRef.current.fit();
+				zoomedToReview.current = false;
+			}
+		};
+	}, []);
 }
 
 // A found region's upright bounds in the document.

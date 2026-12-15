@@ -9,11 +9,10 @@ import {
 	toolsByKey,
 	withoutLayersKey,
 } from "../shortcuts.ts";
-import { BUILT_IN_SPECS, BUILT_IN_TOOLBAR } from "../tools/builtInSpecs.ts";
-import type { ToolSpecs } from "../tools/toolSpec.ts";
+import { BUILT_IN_TOOLBAR } from "../tools/builtInSpecs.ts";
 
-const entries = toolbarEntries(BUILT_IN_SPECS, BUILT_IN_TOOLBAR);
-const tools = toolsByKey(entries, BUILT_IN_SPECS);
+const entries = toolbarEntries(BUILT_IN_TOOLBAR);
+const tools = toolsByKey(entries);
 const shortcutFor = (press: KeyPress) => shortcutForTools(press, tools);
 
 const press = (key: string, modifiers: Partial<KeyPress> = {}): KeyPress => ({
@@ -223,11 +222,7 @@ describe("shortcutFor", () => {
 
 describe("toolsByKey", () => {
 	test("leaves out grouped tools that are unavailable", () => {
-		const withoutRemoveBg = toolsByKey(
-			entries,
-			BUILT_IN_SPECS,
-			(id) => id !== "removeBg",
-		);
+		const withoutRemoveBg = toolsByKey(entries, (id) => id !== "removeBg");
 		assert.equal(withoutRemoveBg.has("G"), false);
 		assert.equal(withoutRemoveBg.get("C"), "crop");
 		assert.equal(withoutRemoveBg.get("B"), "cut");
@@ -235,8 +230,8 @@ describe("toolsByKey", () => {
 });
 
 describe("shortcutGroups", () => {
-	test("lists each tool's line in the toolbar's order, including grouped tools, then the layers", () => {
-		const [toolGroup] = shortcutGroups(entries, BUILT_IN_SPECS);
+	test("lists each tool's line in the toolbar's order, including Remove BG after Cut, then the layers", () => {
+		const [toolGroup] = shortcutGroups(entries);
 		assert.deepEqual(
 			toolGroup.items.map((item) => item.keys),
 			[
@@ -262,9 +257,7 @@ describe("shortcutGroups", () => {
 	});
 
 	test("a window whose layers always show lists no layers key", () => {
-		const [toolGroup] = withoutLayersKey(
-			shortcutGroups(entries, BUILT_IN_SPECS),
-		);
+		const [toolGroup] = withoutLayersKey(shortcutGroups(entries));
 		assert.equal(
 			toolGroup.items.some((item) => item.keys === "L"),
 			false,
@@ -273,23 +266,17 @@ describe("shortcutGroups", () => {
 	});
 
 	test("leaves out grouped tools that are unavailable", () => {
-		const [toolGroup] = shortcutGroups(
-			entries,
-			BUILT_IN_SPECS,
-			(id) => id !== "removeBg",
-		);
+		const [toolGroup] = shortcutGroups(entries, (id) => id !== "removeBg");
 		assert.deepEqual(
 			toolGroup.items.map((item) => item.keys),
 			["V", "C", "D", "S", "T", "X", "R", "F", "J", "B", "E", "A", "P", "L"],
 		);
 	});
 
-	test("gives a tool that takes the keys a group of its own", () => {
-		const titles = (specs: ToolSpecs, toolbar: readonly string[]) =>
-			shortcutGroups(toolbarEntries(specs, toolbar), specs).map(
-				(group) => group.title,
-			);
-		assert.deepEqual(titles(BUILT_IN_SPECS, BUILT_IN_TOOLBAR), [
+	test("gives Crop and Text their own shortcut groups when present", () => {
+		const titles = (toolbar: typeof BUILT_IN_TOOLBAR) =>
+			shortcutGroups(toolbarEntries(toolbar)).map((group) => group.title);
+		assert.deepEqual(titles(BUILT_IN_TOOLBAR), [
 			"Tools",
 			"Editing",
 			"View",
@@ -297,23 +284,14 @@ describe("shortcutGroups", () => {
 			"Text",
 			"Help",
 		]);
-		const { crop: _, text: __, ...without } = BUILT_IN_SPECS;
 		const toolbar = BUILT_IN_TOOLBAR.filter(
 			(id) => id !== "crop" && id !== "text",
 		);
-		assert.deepEqual(titles(without, toolbar), [
-			"Tools",
-			"Editing",
-			"View",
-			"Help",
-		]);
+		assert.deepEqual(titles(toolbar), ["Tools", "Editing", "View", "Help"]);
 	});
 
 	test("applies with ⌘/Ctrl+Enter while typing, Enter otherwise, and Escape keeps text but cancels Crop", () => {
-		const groups = shortcutGroups(
-			toolbarEntries(BUILT_IN_SPECS, BUILT_IN_TOOLBAR),
-			BUILT_IN_SPECS,
-		);
+		const groups = shortcutGroups(toolbarEntries(BUILT_IN_TOOLBAR));
 		const items = (title: string) =>
 			groups.find((group) => group.title === title)?.items;
 		assert.deepEqual(items("Text"), [

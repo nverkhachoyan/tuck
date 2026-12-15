@@ -7,8 +7,6 @@ export const cutSpec = {
 	cancels: true,
 	tray: true,
 	sized: true,
-	previews: true,
-	grouped: ["removeBg"],
 	label: "Cut",
 	icon: "scissors-cutting",
 	key: "B",

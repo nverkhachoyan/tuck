@@ -14,11 +14,8 @@ import {
 	sameStyle,
 } from "../../layers/drawing/marks";
 import { useStore } from "../../store";
-import {
-	selectSelectedDrawing,
-	selectSelectedLayerId,
-} from "../../store/selectors";
-import type { ToolEnv } from "../defineTool";
+import { selectSelectedLayerId } from "../../store/selectors";
+import type { ToolEnv } from "../toolEnv";
 import {
 	markPatch,
 	type PenSettings,
@@ -45,17 +42,29 @@ const EARLIER_KEY = "brushSettings";
 const parseSavedPenSettings = (saved: unknown) =>
 	parsePenSettings(saved === undefined ? readPreference(EARLIER_KEY) : saved);
 
-export function usePenTool({
-	document,
-	documentSize,
-	open,
-	on,
-}: Pick<ToolEnv, "document" | "documentSize" | "open" | "on">) {
-	const { drawStroke, restyleDrawing } = useStore((state) => state.actions);
+export function usePenSettings() {
 	const [penSettings, setPenSettings] = usePreference(
 		KEY,
 		parseSavedPenSettings,
 	);
+	useEffect(() => {
+		if (
+			readPreference(KEY) === undefined &&
+			readPreference(EARLIER_KEY) !== undefined
+		) {
+			writePreference(KEY, penSettings);
+		}
+	}, [penSettings]);
+	return [penSettings, setPenSettings] as const;
+}
+
+export function usePenTool({
+	document,
+	documentSize,
+	on,
+}: Pick<ToolEnv, "document" | "documentSize" | "on">) {
+	const { drawStroke, restyleDrawing } = useStore((state) => state.actions);
+	const [penSettings, setPenSettings] = usePenSettings();
 	// The mark whose actions opened Pen: the settings show and restyle it, and
 	// strokes in its style join it.
 	const mark = on?.type === "drawing" ? on : null;
@@ -67,19 +76,6 @@ export function usePenTool({
 	const setSettings = (next: PenSettings) => {
 		setPenSettings(next);
 		if (mark) restyleDrawing(mark.id, markPatch(settings, next, documentSize));
-	};
-	const selected = useStore(selectSelectedDrawing);
-	const selectedSettings = useMemo(
-		() => selected && withSelectedMark(penSettings, selected, documentSize),
-		[penSettings, selected, documentSize],
-	);
-	const restyleSelected = (next: PenSettings) => {
-		setPenSettings(next);
-		if (!selected || !selectedSettings) return;
-		restyleDrawing(
-			selected.id,
-			markPatch(selectedSettings, next, documentSize),
-		);
 	};
 	// Drawn but not saved until a slider's drag ends, so a drag is one undo step.
 	const [unsaved, setUnsaved] = useState<{
@@ -95,20 +91,7 @@ export function usePenTool({
 		const patch = markPatch(settings, next, documentSize);
 		setUnsaved({ markId: mark.id, patch });
 	};
-	const previewSelected = (next: PenSettings) => {
-		if (!selected || !selectedSettings) return;
-		const patch = markPatch(selectedSettings, next, documentSize);
-		setUnsaved({ markId: selected.id, patch });
-	};
 	const endPreview = useCallback(() => setUnsaved(null), []);
-	useEffect(() => {
-		if (
-			readPreference(KEY) === undefined &&
-			readPreference(EARLIER_KEY) !== undefined
-		) {
-			writePreference(KEY, penSettings);
-		}
-	}, [penSettings]);
 
 	const stepSize = (step: 1 | -1) => {
 		const next = stepPenSize(settings, step);
@@ -128,11 +111,8 @@ export function usePenTool({
 		[settings, documentSize, mark?.id],
 	);
 
-	// The mark the last stroke went to, forgotten when Pen closes.
+	// The mark the last stroke went to, reset automatically when Pen unmounts.
 	const last = useRef<LastStroke | null>(null);
-	useEffect(() => {
-		if (!open) last.current = null;
-	}, [open]);
 
 	const finishStroke = (stroke: ToolStroke) => {
 		if (stroke.type !== "draw") return;
@@ -158,11 +138,8 @@ export function usePenTool({
 	return {
 		settings,
 		change: setSettings,
-		selectedSettings,
-		restyleSelected,
 		restyling,
 		preview,
-		previewSelected,
 		endPreview,
 		shortSide: Math.min(documentSize.width, documentSize.height),
 		stepSize,

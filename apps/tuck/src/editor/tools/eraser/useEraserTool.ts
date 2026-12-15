@@ -7,7 +7,7 @@ import { removedLayers } from "../../layers/drawing/drawingEdits";
 import type { Layer } from "../../layers/layer";
 import { SHAPE_NAMES } from "../../shell/shapeIcons";
 import { useStore } from "../../store";
-import type { ToolEnv } from "../defineTool";
+import type { ToolEnv } from "../toolEnv";
 import {
 	type EraserMode,
 	eraserBrushFor,
@@ -27,6 +27,19 @@ const parseSavedEraserSettings = (saved: unknown) =>
 		saved === undefined ? readPreference(EARLIER_KEY) : saved,
 	);
 
+export function useEraserSettings() {
+	const [settings, setSettings] = usePreference(KEY, parseSavedEraserSettings);
+	useEffect(() => {
+		if (
+			readPreference(KEY) === undefined &&
+			readPreference(EARLIER_KEY) !== undefined
+		) {
+			writePreference(KEY, settings);
+		}
+	}, [settings]);
+	return [settings, setSettings] as const;
+}
+
 // What the notice calls a layer the Eraser removed: a drawing or a shape,
 // named as the Layers panel names them.
 const erasedName = (layer: Layer) =>
@@ -39,16 +52,8 @@ export function useEraserTool({
 	close,
 }: Pick<ToolEnv, "documentSize" | "notify" | "on" | "close">) {
 	const { eraseStroke, eraseWholeStrokes } = useStore((state) => state.actions);
-	const [settings, setSettings] = usePreference(KEY, parseSavedEraserSettings);
+	const [settings, setSettings] = useEraserSettings();
 	const [news, setNews] = useState<string | null>(null);
-	useEffect(() => {
-		if (
-			readPreference(KEY) === undefined &&
-			readPreference(EARLIER_KEY) !== undefined
-		) {
-			writePreference(KEY, settings);
-		}
-	}, [settings]);
 
 	// The Stroke eraser has no size.
 	const stepSize = (step: 1 | -1) => {

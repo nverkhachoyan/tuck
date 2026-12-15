@@ -5,28 +5,28 @@ import type { Point } from "./document/geometry";
 import type { EditorModeAction, Eyedropper } from "./editorMode";
 import { sampleColor } from "./render/renderDocument";
 import { isCustomColor } from "./shell/ColorSwatches";
-import type { ToolControllers } from "./tools/defineTool";
-import type { ToolId } from "./tools/toolSpec";
+import {
+	type ActiveTool,
+	activeCanvasInput,
+	finishActiveStroke,
+} from "./tools/activeTool";
 
 export function useCanvasInput({
 	document,
-	tool,
-	controllers,
+	activeTool,
 	eyedropper,
 	dispatchMode,
 	onCustomColor,
 }: {
 	document: EditorDocument;
-	tool: ToolId | null;
-	controllers: ToolControllers;
+	activeTool: ActiveTool | null;
 	eyedropper: Eyedropper | null;
 	dispatchMode: (action: EditorModeAction) => void;
 	onCustomColor: (color: string) => void;
 }) {
-	const open = tool ? controllers[tool] : null;
 	const input = canvasInputFor({
 		eyedropper: eyedropper !== null,
-		toolInput: open?.definition.canvasInput?.(open.controller) ?? null,
+		toolInput: activeCanvasInput(activeTool),
 	});
 
 	const pickColor = async (point: Point) => {
@@ -41,7 +41,7 @@ export function useCanvasInput({
 	};
 	const finishStroke = (stroke: ToolStroke) => {
 		if (stroke.type === "pickColor") void pickColor(stroke.point);
-		else open?.definition.finishStroke?.(open.controller, stroke);
+		else finishActiveStroke(activeTool, stroke);
 	};
 
 	return { input, onToolStroke: finishStroke };

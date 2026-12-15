@@ -2,26 +2,36 @@
 // holds the state for the screen.
 
 import type { Shortcut } from "./shortcuts.ts";
-import type { ToolId, ToolSpecs } from "./tools/toolSpec.ts";
+import { BUILT_IN_SPECS } from "./tools/builtInSpecs.ts";
+import type { ToolId } from "./tools/toolSpec.ts";
 
 // While set, the canvas's next tap picks a color from what it shows, for
 // `apply` to give to whatever asked for it.
 export type Eyedropper = { apply: (color: string) => void };
 
-type ToolMode = {
+export type InitialTextEdit = {
+	layerId: string;
+	cursorIndex?: number;
+};
+
+export type ToolMode = {
 	type: "tool";
 	tool: ToolId;
+	// Incremented each time a tool starts or reopens, keying the mounted session.
+	sessionId: number;
 	// The image it started on when the spec's target is "image", or null.
 	layerId: string | null;
 	// The layer whose actions opened it, or null when the toolbar did.
 	on: string | null;
 	// Whether its tray is open, always false for a tool without one.
 	optionsOpen: boolean;
-	// Whether its undo session takes over the step before it (see `ToolSession`).
+	// Whether its undo session takes over the step before it (Cut -> Adjust on phone).
 	absorbs: boolean;
 	// Whether it's the editor's resting tool, armed whenever nothing else is.
 	// It keeps no undo session, so Undo reaches the steps before it.
 	resting: boolean;
+	// Set when Text opens to edit an existing text layer in place.
+	initialTextEdit?: InitialTextEdit;
 };
 
 export type EditorMode = { type: "idle" } | ToolMode;
@@ -31,10 +41,12 @@ type ToolStart = {
 	layerId: string | null;
 	on?: string | null;
 	absorbs?: boolean;
+	initialTextEdit?: InitialTextEdit;
 };
 
 export type EditorModeState = {
 	mode: EditorMode;
+	nextSessionId: number;
 	// Armed in place of idle when set; a wide window rests on Select.
 	resting: ToolId | null;
 	// Waits over any mode and can be open alongside a tool's tray.
@@ -46,6 +58,7 @@ export type EditorModeState = {
 
 export const initialEditorMode: EditorModeState = {
 	mode: { type: "idle" },
+	nextSessionId: 1,
 	resting: null,
 	eyedropper: null,
 	sheet: null,
@@ -82,28 +95,36 @@ const idle = { type: "idle" } as const;
 export function editorModeReducer(
 	state: EditorModeState,
 	action: EditorModeAction,
-	specs: ToolSpecs,
 ): EditorModeState {
 	const { mode } = state;
 	switch (action.type) {
-		case "startTool":
-			if (specs[action.start.tool]?.action) return state;
+		case "startTool": {
+			// Remove BG is a one-shot action, never an open tool mode.
+			if (action.start.tool === "removeBg") return state;
 			return {
 				...state,
-				mode: toolMode(action.start, specs, state.resting),
+				mode: toolMode(action.start, state.nextSessionId, state.resting),
+				nextSessionId: state.nextSessionId + 1,
 				eyedropper: null,
 				sheet: null,
 			};
-		case "endTool":
+		}
+		case "endTool": {
+			if (mode.type !== "tool") {
+				return state.eyedropper ? { ...state, eyedropper: null } : state;
+			}
+			const rested = atRest(state.resting, state.nextSessionId);
 			return {
 				...state,
-				mode: mode.type === "tool" ? atRest(state.resting, specs) : mode,
+				mode: rested.mode,
+				nextSessionId: rested.nextSessionId,
 				eyedropper: null,
 			};
+		}
 		case "setResting":
-			return setResting(state, action.tool, specs);
+			return setResting(state, action.tool);
 		case "toggleToolOptions":
-			return mode.type === "tool" && specs[mode.tool]?.tray
+			return mode.type === "tool" && BUILT_IN_SPECS[mode.tool].tray
 				? { ...state, mode: { ...mode, optionsOpen: !mode.optionsOpen } }
 				: state;
 		case "closeToolOptions":
@@ -140,7 +161,7 @@ export function editorModeReducer(
 		case "closeShortcuts":
 			return state.shortcutsOpen ? { ...state, shortcutsOpen: false } : state;
 		case "settle":
-			return settle(state, action.targets, specs);
+			return settle(state, action.targets);
 	}
 }
 
@@ -149,11 +170,11 @@ export function editorModeReducer(
 export function settle(
 	state: EditorModeState,
 	targets: ModeTargets,
-	specs: ToolSpecs,
 ): EditorModeState {
 	const { mode } = state;
-	if (mode.type !== "tool" || !targetGone(mode, targets, specs)) return state;
-	return { ...state, mode: atRest(state.resting, specs) };
+	if (mode.type !== "tool" || !targetGone(mode, targets)) return state;
+	const rested = atRest(state.resting, state.nextSessionId);
+	return { ...state, mode: rested.mode, nextSessionId: rested.nextSessionId };
 }
 
 // Arms `tool` when nothing else is open, and puts the old resting tool down
@@ -161,28 +182,42 @@ export function settle(
 function setResting(
 	state: EditorModeState,
 	tool: ToolId | null,
-	specs: ToolSpecs,
 ): EditorModeState {
 	if (state.resting === tool) return state;
 	const { mode } = state;
 	const next = { ...state, resting: tool };
 	if (mode.type === "idle" || mode.resting) {
-		return { ...next, mode: atRest(tool, specs) };
+		const rested = atRest(tool, state.nextSessionId);
+		return {
+			...next,
+			mode: rested.mode,
+			nextSessionId: rested.nextSessionId,
+		};
 	}
 	return mode.tool === tool
 		? { ...next, mode: { ...mode, resting: true } }
 		: next;
 }
 
-function atRest(resting: ToolId | null, specs: ToolSpecs): EditorMode {
+function atRest(
+	resting: ToolId | null,
+	nextSessionId: number,
+): { mode: EditorMode; nextSessionId: number } {
 	return resting === null
-		? idle
-		: toolMode({ tool: resting, layerId: null }, specs, resting);
+		? { mode: idle, nextSessionId }
+		: {
+				mode: toolMode(
+					{ tool: resting, layerId: null },
+					nextSessionId,
+					resting,
+				),
+				nextSessionId: nextSessionId + 1,
+			};
 }
 
-// Whether the open tool takes the keyboard and pasted or dropped photos.
-export function takesKeys(mode: EditorMode, specs: ToolSpecs): boolean {
-	return mode.type === "tool" && specs[mode.tool]?.takesKeys !== undefined;
+// Crop and Text hold an uncommitted draft and take keyboard input / dropped photos.
+export function takesKeys(mode: EditorMode): boolean {
+	return mode.type === "tool" && (mode.tool === "crop" || mode.tool === "text");
 }
 
 export type ShortcutCommand =
@@ -201,12 +236,11 @@ export type ShortcutCommand =
 export type ShortcutSelection = "editable" | "drawn" | "layer" | "many" | null;
 
 // "held" is a key used up doing nothing, and null is one left to the browser.
-// The screen doesn't ask while a tool with `takesKeys` is open.
+// The screen doesn't ask while Crop or Text is open (`takesKeys`).
 export function shortcutCommand(
 	state: EditorModeState,
 	selection: ShortcutSelection,
 	shortcut: Shortcut,
-	specs: ToolSpecs,
 	// Whether the layers can be shown and hidden, which a wide window's
 	// panel always shows.
 	layersToggle = true,
@@ -246,25 +280,26 @@ export function shortcutCommand(
 		}
 	}
 	if (state.mode.type === "tool" && !state.mode.resting) {
-		const spec = specs[state.mode.tool];
-		// Escape lets go of a selection the tool keeps before putting it down.
+		const spec = BUILT_IN_SPECS[state.mode.tool];
+		const keepsSelectionKeys = state.mode.tool === "select";
+		// Escape lets go of a selection Select keeps before putting it down.
 		if (shortcut.type === "deselect") {
-			return spec?.keepsSelectionKeys && selection !== null
+			return keepsSelectionKeys && selection !== null
 				? shortcut
 				: { type: "putDownTool" };
 		}
 		if (shortcut.type === "edit") return { type: "doneWithTool" };
 		// [ and ] step a brush while a tool with one is open. A sub-tool with
 		// no size, like a box, leaves the size where it is.
-		if (shortcut.type === "brushSize" && spec?.sized) {
+		if (shortcut.type === "brushSize" && spec.sized) {
 			return shortcut;
 		}
 		if (shortcut.type === "selectAll") {
-			if (spec?.keepsSelectionKeys) return shortcut;
-			return spec?.cancels ? null : { type: "putDownAndSelectAll" };
+			if (keepsSelectionKeys) return shortcut;
+			return spec.cancels ? null : { type: "putDownAndSelectAll" };
 		}
 		if (
-			spec?.keepsSelectionKeys &&
+			keepsSelectionKeys &&
 			selection !== null &&
 			(shortcut.type === "delete" ||
 				shortcut.type === "duplicate" ||
@@ -277,11 +312,11 @@ export function shortcutCommand(
 		) {
 			return shortcut;
 		}
-		if (shortcut.type === "paste" && spec?.keepsSelectionKeys) return shortcut;
+		if (shortcut.type === "paste" && keepsSelectionKeys) return shortcut;
 		if (shortcut.type === "delete" && selection === "drawn") return shortcut;
 		// A tool holding a draft or picks (see `cancels`) keeps the keys. Any other
 		// gives way to another tool's key, and its own steps to its next kind.
-		if (shortcut.type === "tool" && !spec?.cancels) {
+		if (shortcut.type === "tool" && !spec.cancels) {
 			return shortcut.tool === state.mode.tool
 				? { type: "nextVariant" }
 				: shortcut;
@@ -305,27 +340,27 @@ export function shortcutCommand(
 
 function toolMode(
 	start: ToolStart,
-	specs: ToolSpecs,
+	sessionId: number,
 	resting: ToolId | null,
 ): ToolMode {
-	const isImageTool = specs[start.tool]?.target === "image";
+	const isImageTool = BUILT_IN_SPECS[start.tool].target === "image";
 	return {
 		type: "tool",
 		tool: start.tool,
+		sessionId,
 		layerId: isImageTool ? start.layerId : null,
 		on: start.on ?? null,
 		optionsOpen: false,
 		absorbs: start.absorbs ?? false,
 		resting: start.tool === resting,
+		...(start.initialTextEdit
+			? { initialTextEdit: start.initialTextEdit }
+			: {}),
 	};
 }
 
-function targetGone(
-	mode: ToolMode,
-	targets: ModeTargets,
-	specs: ToolSpecs,
-): boolean {
-	switch (specs[mode.tool]?.target) {
+function targetGone(mode: ToolMode, targets: ModeTargets): boolean {
+	switch (BUILT_IN_SPECS[mode.tool].target) {
 		case "image":
 			return mode.layerId !== null && !targets.isAdjustable(mode.layerId);
 		case "photo":
@@ -335,6 +370,6 @@ function targetGone(
 	}
 }
 
-export function openTray(mode: EditorMode) {
+export function openTray(mode: EditorMode): ToolId | null {
 	return mode.type === "tool" && mode.optionsOpen ? mode.tool : null;
 }

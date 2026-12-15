@@ -11,31 +11,23 @@ import {
 	openTray,
 	type ShortcutCommand,
 	type ShortcutSelection,
-	settle as settleWith,
+	settle,
 	shortcutCommand,
 	takesKeys,
 } from "../editorMode.ts";
 import type { Shortcut } from "../shortcuts.ts";
-import { BUILT_IN_SPECS } from "../tools/builtInSpecs.ts";
-import type { ToolSpec, ToolSpecs } from "../tools/toolSpec.ts";
+import type { ToolId } from "../tools/toolSpec.ts";
 
 type State = EditorModeState;
 
-const specs: ToolSpecs = BUILT_IN_SPECS;
-
 const run = (state: State, ...actions: EditorModeAction[]) =>
-	actions.reduce(
-		(current: State, action) => editorModeReducer(current, action, specs),
-		state,
-	);
-const settle = (state: State, targets: ModeTargets) =>
-	settleWith(state, targets, specs);
+	actions.reduce(editorModeReducer, state);
 const command = (
 	state: State,
 	selection: ShortcutSelection,
 	shortcut: Shortcut,
 ): ShortcutCommand | "held" | null =>
-	shortcutCommand(state, selection, shortcut, specs);
+	shortcutCommand(state, selection, shortcut);
 
 const eyedropper = (): Eyedropper => ({ apply: () => {} });
 const targets = (overrides: Partial<ModeTargets> = {}): ModeTargets => ({
@@ -50,7 +42,7 @@ const drawing = run(initialEditorMode, {
 });
 
 describe("editorModeReducer", () => {
-	test("an action never opens as a mode", () => {
+	test("Remove BG is an action and never opens as a mode", () => {
 		const state = run(drawing, {
 			type: "startTool",
 			start: { tool: "removeBg", layerId: "photo" },
@@ -58,7 +50,7 @@ describe("editorModeReducer", () => {
 		assert.equal(state, drawing);
 	});
 
-	test("starting a tool closes the layers sheet", () => {
+	test("starting a tool closes the layers sheet and allocates a sessionId", () => {
 		const state = run(
 			initialEditorMode,
 			{ type: "toggleLayers" },
@@ -67,6 +59,7 @@ describe("editorModeReducer", () => {
 		assert.deepEqual(state.mode, {
 			type: "tool",
 			tool: "redact",
+			sessionId: 1,
 			layerId: null,
 			on: null,
 			optionsOpen: false,
@@ -83,6 +76,7 @@ describe("editorModeReducer", () => {
 		assert.deepEqual(adjusting.mode, {
 			type: "tool",
 			tool: "adjust",
+			sessionId: 1,
 			layerId: "photo",
 			on: null,
 			optionsOpen: false,
@@ -100,6 +94,7 @@ describe("editorModeReducer", () => {
 		assert.deepEqual(cutting.mode, {
 			type: "tool",
 			tool: "cut",
+			sessionId: 1,
 			layerId: "photo",
 			on: null,
 			optionsOpen: true,
@@ -109,12 +104,47 @@ describe("editorModeReducer", () => {
 		assert.equal(cutting.sheet, null);
 	});
 
+	test("reopening the same tool increments sessionId so React mounts a fresh session", () => {
+		const first = run(initialEditorMode, {
+			type: "startTool",
+			start: { tool: "pen", layerId: null },
+		});
+		const reopened = run(first, {
+			type: "startTool",
+			start: { tool: "pen", layerId: null },
+		});
+		assert.equal(first.mode.type === "tool" && first.mode.sessionId, 1);
+		assert.equal(reopened.mode.type === "tool" && reopened.mode.sessionId, 2);
+	});
+
+	test("Text carries initialTextEdit when editing an existing text layer", () => {
+		const editing = run(initialEditorMode, {
+			type: "startTool",
+			start: {
+				tool: "text",
+				layerId: null,
+				initialTextEdit: { layerId: "t1", cursorIndex: 4 },
+			},
+		});
+		assert.deepEqual(editing.mode, {
+			type: "tool",
+			tool: "text",
+			sessionId: 1,
+			layerId: null,
+			on: null,
+			optionsOpen: false,
+			absorbs: false,
+			resting: false,
+			initialTextEdit: { layerId: "t1", cursorIndex: 4 },
+		});
+	});
+
 	test("the pulled-up tools close for a tool, the layers, or Escape", () => {
 		const open = run(initialEditorMode, { type: "openTools" });
 		assert.equal(open.sheet, "tools");
 		assert.equal(run(open, { type: "closeTools" }).sheet, null);
 		assert.equal(run(open, { type: "toggleLayers" }).sheet, "layers");
-		const start = { tool: "pen", layerId: null };
+		const start = { tool: "pen" as const, layerId: null };
 		assert.equal(run(open, { type: "startTool", start }).sheet, null);
 		assert.deepEqual(command(open, null, { type: "deselect" }), {
 			type: "closeTools",
@@ -146,6 +176,7 @@ describe("editorModeReducer", () => {
 		assert.deepEqual(cropping.mode, {
 			type: "tool",
 			tool: "crop",
+			sessionId: 1,
 			layerId: null,
 			on: null,
 			optionsOpen: false,
@@ -171,6 +202,7 @@ describe("editorModeReducer", () => {
 		assert.deepEqual(open.mode, {
 			type: "tool",
 			tool: "pen",
+			sessionId: 1,
 			layerId: null,
 			on: null,
 			optionsOpen: true,
@@ -197,6 +229,7 @@ describe("editorModeReducer", () => {
 		assert.deepEqual(fromTray.mode, {
 			type: "tool",
 			tool: "pen",
+			sessionId: 1,
 			layerId: null,
 			on: null,
 			optionsOpen: false,
@@ -258,6 +291,7 @@ describe("editorModeReducer", () => {
 		assert.deepEqual(stickers.mode, {
 			type: "tool",
 			tool: "sticker",
+			sessionId: 2,
 			layerId: null,
 			on: null,
 			optionsOpen: false,
@@ -281,77 +315,6 @@ describe("editorModeReducer", () => {
 			);
 		}
 		assert.equal(run(drawing, { type: "closeToolOptions" }), drawing);
-	});
-});
-
-describe("a made-up tool's mode", () => {
-	const made = (spec: Partial<ToolSpec>): ToolSpec => ({
-		target: "none",
-		tray: false,
-		sized: false,
-		label: "Ruler",
-		icon: "ruler",
-		key: "U",
-		shortcut: "Measure",
-		actsOn: () => false,
-		...spec,
-	});
-	const withRuler = (spec: Partial<ToolSpec>) => {
-		const rulerSpecs = { ...specs, ruler: made(spec) };
-		return (state: State, action: EditorModeAction) =>
-			editorModeReducer(state, action, rulerSpecs);
-	};
-	const start: EditorModeAction = {
-		type: "startTool",
-		start: { tool: "ruler", layerId: "photo" },
-	};
-
-	test("keeps its image only when its target is one", () => {
-		for (const target of ["none", "photo"] as const) {
-			const { mode }: State = withRuler({ target })(initialEditorMode, start);
-			assert.equal(mode.type === "tool" && mode.layerId, null, target);
-		}
-		const onImage = withRuler({ target: "image" })(initialEditorMode, start);
-		assert.deepEqual(onImage.mode, {
-			type: "tool",
-			tool: "ruler",
-			layerId: "photo",
-			on: null,
-			optionsOpen: false,
-			absorbs: false,
-			resting: false,
-		});
-	});
-
-	test("opens a tray only when its spec has one", () => {
-		const without = withRuler({});
-		const started = without(initialEditorMode, start);
-		assert.equal(without(started, { type: "toggleToolOptions" }), started);
-		const withTray = withRuler({ tray: true });
-		const open = withTray(withTray(initialEditorMode, start), {
-			type: "toggleToolOptions",
-		});
-		assert.equal(openTray(open.mode), "ruler");
-	});
-
-	test("is put down when its image goes, and steps a brush when sized", () => {
-		const rulerSpecs = {
-			...specs,
-			ruler: made({ target: "image", sized: true }),
-		};
-		const started = editorModeReducer(initialEditorMode, start, rulerSpecs);
-		const gone = settleWith(
-			started,
-			targets({ isAdjustable: () => false }),
-			rulerSpecs,
-		);
-		assert.deepEqual(gone.mode, { type: "idle" });
-		const larger = { type: "brushSize", step: 1 } as const;
-		assert.deepEqual(
-			shortcutCommand(started, null, larger, rulerSpecs),
-			larger,
-		);
-		assert.equal(shortcutCommand(started, null, larger, specs), null);
 	});
 });
 
@@ -400,6 +363,7 @@ describe("settle", () => {
 			{
 				type: "tool",
 				tool: "pen",
+				sessionId: 2,
 				layerId: null,
 				on: null,
 				optionsOpen: false,
@@ -418,6 +382,7 @@ describe("openTray", () => {
 			openTray({
 				type: "tool",
 				tool: "pen",
+				sessionId: 1,
 				layerId: null,
 				on: null,
 				optionsOpen: false,
@@ -430,6 +395,7 @@ describe("openTray", () => {
 			openTray({
 				type: "tool",
 				tool: "pen",
+				sessionId: 1,
 				layerId: null,
 				on: null,
 				optionsOpen: true,
@@ -442,6 +408,7 @@ describe("openTray", () => {
 			openTray({
 				type: "tool",
 				tool: "adjust",
+				sessionId: 1,
 				layerId: "photo",
 				on: null,
 				optionsOpen: false,
@@ -454,6 +421,7 @@ describe("openTray", () => {
 			openTray({
 				type: "tool",
 				tool: "cut",
+				sessionId: 1,
 				layerId: "photo",
 				on: null,
 				optionsOpen: true,
@@ -466,18 +434,16 @@ describe("openTray", () => {
 });
 
 describe("takesKeys", () => {
-	test("a tool whose spec says so takes the keys, typing or not", () => {
-		const open = (tool: string) =>
+	test("only Text and Crop take the keyboard", () => {
+		const open = (tool: ToolId) =>
 			run(initialEditorMode, {
 				type: "startTool",
 				start: { tool, layerId: null },
 			}).mode;
-		const keys = (mode: EditorModeState["mode"]) =>
-			takesKeys(mode, BUILT_IN_SPECS);
-		assert.equal(keys(open("text")), true);
-		assert.equal(keys(open("crop")), true);
-		assert.equal(keys({ type: "idle" }), false);
-		assert.equal(keys(drawing.mode), false);
+		assert.equal(takesKeys(open("text")), true);
+		assert.equal(takesKeys(open("crop")), true);
+		assert.equal(takesKeys({ type: "idle" }), false);
+		assert.equal(takesKeys(drawing.mode), false);
 	});
 });
 
@@ -545,7 +511,13 @@ describe("shortcutCommand", () => {
 	});
 
 	test("another tool's key switches from a tool whose work is already in", () => {
-		for (const tool of ["pen", "shape", "eraser", "redact", "sticker"]) {
+		for (const tool of [
+			"pen",
+			"shape",
+			"eraser",
+			"redact",
+			"sticker",
+		] as const) {
 			const open = run(initialEditorMode, {
 				type: "startTool",
 				start: { tool, layerId: null },
@@ -559,7 +531,7 @@ describe("shortcutCommand", () => {
 	});
 
 	test("a tool holding a draft, preview, or picks keeps the tool keys", () => {
-		for (const tool of ["crop", "cut", "find", "adjust"]) {
+		for (const tool of ["crop", "cut", "find", "adjust"] as const) {
 			const open = run(initialEditorMode, {
 				type: "startTool",
 				start: { tool, layerId: "image" },
@@ -667,12 +639,9 @@ describe("shortcutCommand", () => {
 	});
 
 	test("L is left to the browser where the layers always show", () => {
+		assert.equal(shortcutCommand(initialEditorMode, null, layers, false), null);
 		assert.equal(
-			shortcutCommand(initialEditorMode, null, layers, specs, false),
-			null,
-		);
-		assert.equal(
-			shortcutCommand(initialEditorMode, "layer", layers, specs, false),
+			shortcutCommand(initialEditorMode, "layer", layers, false),
 			null,
 		);
 	});
@@ -699,7 +668,13 @@ describe("shortcutCommand", () => {
 		assert.equal(command(initialEditorMode, null, selectAll), selectAll);
 		assert.equal(command(initialEditorMode, "layer", selectAll), selectAll);
 		assert.equal(command(initialEditorMode, "many", selectAll), selectAll);
-		for (const tool of ["pen", "shape", "eraser", "redact", "sticker"]) {
+		for (const tool of [
+			"pen",
+			"shape",
+			"eraser",
+			"redact",
+			"sticker",
+		] as const) {
 			const open = run(initialEditorMode, {
 				type: "startTool",
 				start: { tool, layerId: null },
@@ -708,7 +683,7 @@ describe("shortcutCommand", () => {
 				type: "putDownAndSelectAll",
 			});
 		}
-		for (const tool of ["crop", "cut", "find", "adjust"]) {
+		for (const tool of ["crop", "cut", "find", "adjust"] as const) {
 			const open = run(initialEditorMode, {
 				type: "startTool",
 				start: { tool, layerId: "image" },
@@ -719,43 +694,24 @@ describe("shortcutCommand", () => {
 		assert.equal(command(listOpen, null, selectAll), "held");
 	});
 
-	test("a tool with keepsSelectionKeys keeps Delete, Duplicate, Reorder, Nudge, and Select all", () => {
+	test("Select keeps Delete, Duplicate, Reorder, Nudge, Paste, and Select all", () => {
 		const selectAll: Shortcut = { type: "selectAll" };
 		const duplicate: Shortcut = { type: "duplicate" };
 		const reorder: Shortcut = { type: "reorder", step: -1 };
-		const withSelect: ToolSpecs = {
-			...specs,
-			select: {
-				target: "none",
-				tray: false,
-				sized: false,
-				undoSteps: "each",
-				keepsSelectionKeys: true,
-				label: "Select",
-				icon: "selection-drag",
-				key: "V",
-				shortcut: "Select layers",
-				actsOn: () => false,
-			},
-		};
-		const open = editorModeReducer(
-			initialEditorMode,
-			{ type: "startTool", start: { tool: "select", layerId: null } },
-			withSelect,
-		);
-		assert.equal(shortcutCommand(open, null, selectAll, withSelect), selectAll);
-		assert.equal(
-			shortcutCommand(open, "many", selectAll, withSelect),
-			selectAll,
-		);
+		const open = run(initialEditorMode, {
+			type: "startTool",
+			start: { tool: "select", layerId: null },
+		});
+		assert.equal(command(open, null, selectAll), selectAll);
+		assert.equal(command(open, "many", selectAll), selectAll);
 		const paste: Shortcut = { type: "paste" };
 		assert.equal(command(initialEditorMode, null, paste), paste);
-		assert.equal(shortcutCommand(open, null, paste, withSelect), paste);
-		const pen = run(initialEditorMode, {
+		assert.equal(command(open, null, paste), paste);
+		const penOpen = run(initialEditorMode, {
 			type: "startTool",
 			start: { tool: "pen", layerId: null },
 		});
-		assert.equal(command(pen, "layer", paste), null);
+		assert.equal(command(penOpen, "layer", paste), null);
 		for (const key of [
 			remove,
 			duplicate,
@@ -764,16 +720,16 @@ describe("shortcutCommand", () => {
 			reorder,
 			nudge,
 		]) {
-			assert.equal(shortcutCommand(open, "layer", key, withSelect), key);
-			assert.equal(shortcutCommand(open, "many", key, withSelect), key);
-			assert.equal(shortcutCommand(open, null, key, withSelect), null);
+			assert.equal(command(open, "layer", key), key);
+			assert.equal(command(open, "many", key), key);
+			assert.equal(command(open, null, key), null);
 		}
-		assert.equal(shortcutCommand(open, "many", esc, withSelect), esc);
-		assert.equal(shortcutCommand(open, "layer", esc, withSelect), esc);
-		assert.deepEqual(shortcutCommand(open, null, esc, withSelect), {
+		assert.equal(command(open, "many", esc), esc);
+		assert.equal(command(open, "layer", esc), esc);
+		assert.deepEqual(command(open, null, esc), {
 			type: "putDownTool",
 		});
-		assert.deepEqual(shortcutCommand(open, "many", edit, withSelect), {
+		assert.deepEqual(command(open, "many", edit), {
 			type: "doneWithTool",
 		});
 	});
@@ -794,6 +750,19 @@ describe("the resting tool", () => {
 		const cleared = run(resting, { type: "setResting", tool: null });
 		assert.deepEqual(cleared.mode, { type: "idle" });
 		assert.equal(cleared.resting, null);
+	});
+
+	test("setResting promotes an already-open Select without changing sessionId", () => {
+		const openSelect = run(initialEditorMode, {
+			type: "startTool",
+			start: { tool: "select", layerId: null },
+		});
+		const promoted = run(openSelect, { type: "setResting", tool: "select" });
+		assert.ok(isResting(promoted));
+		assert.equal(
+			promoted.mode.type === "tool" && promoted.mode.sessionId,
+			openSelect.mode.type === "tool" && openSelect.mode.sessionId,
+		);
 	});
 
 	test("setResting leaves another open tool open", () => {

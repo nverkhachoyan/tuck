@@ -1,7 +1,9 @@
 import { NumberField } from "@/ui/controls/NumberField";
+import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
 import { ColorChip } from "../../shell/ColorOptions";
 import { OptionSegments } from "../../shell/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../shell/PropertyRow";
+import { useStore } from "../../store";
 import { useEditorContext } from "../editorContext";
 import { FontChip } from "./TextToolBar";
 import {
@@ -11,16 +13,34 @@ import {
 	COLOR_NAMES,
 	type TextColorKey,
 	textSize,
+	withTextEdit,
 } from "./textSettings";
-import type { TextController } from "./useTextTool";
+import { useTextStylePreference } from "./useTextTool";
 
-export function TextProperties({
-	controller: { styledText: layer, style, setSize },
-}: {
-	controller: TextController;
-}) {
+const MIN_TEXT_SIZE = 1;
+
+export function TextProperties({ layer }: { layer: TextLayer }) {
 	const { customColor, setCustomColor, startEyedropper } = useEditorContext();
-	if (!layer) return null;
+	const { updateSelectedText, transformLayer } = useStore(
+		(state) => state.actions,
+	);
+	const [, setTextStyle] = useTextStylePreference();
+
+	const style = (patch: TextLayerEdit) => {
+		setTextStyle((current) => withTextEdit(current, patch));
+		updateSelectedText(patch);
+	};
+	const setSize = (size: number) => {
+		if (size < MIN_TEXT_SIZE) return;
+		const { id, transform } = layer;
+		const scale = size / textSize(layer);
+		transformLayer(id, {
+			...transform,
+			scaleX: transform.scaleX * scale,
+			scaleY: transform.scaleY * scale,
+		});
+	};
+
 	const colorRow = (key: TextColorKey, noneLabel?: string) => (
 		<PropertyRow label={COLOR_NAMES[key]}>
 			<ColorChip

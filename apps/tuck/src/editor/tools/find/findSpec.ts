@@ -4,10 +4,8 @@ import type { ToolSpec } from "../toolSpec.ts";
 export const findSpec = {
 	target: "photo",
 	cancels: true,
-	picks: true,
 	tray: true,
 	sized: false,
-	railOnly: true,
 	label: "Find",
 	icon: "image-search-outline",
 	key: "F",

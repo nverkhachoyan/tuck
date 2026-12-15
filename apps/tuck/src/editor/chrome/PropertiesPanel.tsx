@@ -7,6 +7,7 @@ import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { IconButton } from "@/ui/controls/IconButton";
 import { NumberField } from "@/ui/controls/NumberField";
 import { colors, space } from "@/ui/theme";
+import type { LiveAdjustment } from "../canvas/input/canvasInput";
 import { layerBounds } from "../canvas/selection/layerBounds";
 import { resizeMode } from "../canvas/selection/layerTargets";
 import {
@@ -17,8 +18,11 @@ import {
 	SELECTION_GROUP_ID,
 } from "../canvas/selection/liveTransform";
 import { groupMemberPose } from "../canvas/selection/transformGestureMath";
+import { assertNever } from "../document/assertNever";
+import type { EditorDocument } from "../document/document";
 import { framingAnchor } from "../document/framing";
 import type { Size } from "../document/geometry";
+import type { ImageLayer } from "../layers/image/image";
 import { canStretch, type Layer } from "../layers/layer";
 import { ColorChip } from "../shell/ColorOptions";
 import { BarButton } from "../shell/ContextBar";
@@ -26,11 +30,16 @@ import { PropertyRow, PropertyRows } from "../shell/PropertyRow";
 import { EffectChoices } from "../shell/redactStyle";
 import { SizeChoices } from "../shell/SizeControls";
 import { useStore } from "../store";
-import type { ToolControllers } from "../tools/defineTool";
+import { AdjustPropertySection } from "../tools/adjust/AdjustPanel";
+import { CutProperties } from "../tools/cut/CutProperties";
+import { PenProperties } from "../tools/pen/PenProperties";
+import { RedactProperties } from "../tools/redact/RedactPanel";
+import { ShapeProperties } from "../tools/shape/ShapePanel";
+import { TextProperties } from "../tools/text/TextProperties";
 import { PanelSection } from "./Dock";
+import { InertArea } from "./InertArea";
 import { useAlignSelected } from "./LayerSelectionBar";
 import { layerKindName } from "./layersPanel/LayerThumbnail";
-import { propertySections } from "./PanelViews";
 import {
 	groupPropertiesOf,
 	movedTo,
@@ -93,19 +102,29 @@ function useLiveFields(live: LiveTransform, layers: readonly Layer[]) {
 	return fields;
 }
 
+export type PropertiesPanelCallbacks = {
+	documentSize: Size;
+	adjustReveal: number;
+	takeAdjustReveal: () => boolean;
+	onAdjusting: (adjusting: LiveAdjustment | null) => void;
+	onRestylePreview: (document: EditorDocument | null) => void;
+	onEditCut: (image: ImageLayer) => void;
+	onRemoveBg: (image: ImageLayer) => void;
+};
+
 /**
  * What the selection is, in the wide editor's right panel: its box in document
  * pixels, where typing moves, resizes, or turns it in one undo step as a drag
- * would, then the sections tools have for it. With nothing selected, the canvas.
+ * would, then the sections for its layer type. With nothing selected, the canvas.
  */
 export function PropertiesPanel({
 	layers,
 	live,
-	controllers,
+	callbacks,
 }: {
 	layers: readonly Layer[];
 	live: LiveTransform;
-	controllers: ToolControllers;
+	callbacks: PropertiesPanelCallbacks;
 }) {
 	const liveFields = useLiveFields(live, layers);
 	if (layers.length === 0) {
@@ -113,7 +132,6 @@ export function PropertiesPanel({
 	}
 	const single = layers.length === 1 ? layers[0] : null;
 	const liveId = single ? single.id : SELECTION_GROUP_ID;
-	const sections = single ? propertySections(controllers, single) : [];
 	return (
 		<>
 			<PanelSection
@@ -127,9 +145,90 @@ export function PropertiesPanel({
 					liveFields={liveFields?.id === liveId ? liveFields : null}
 				/>
 			</PanelSection>
-			{sections.length > 0 ? sections : <SharedStyleSection layers={layers} />}
+			{single ? (
+				<LayerPropertySections layer={single} callbacks={callbacks} />
+			) : (
+				<SharedStyleSection layers={layers} />
+			)}
 		</>
 	);
+}
+
+function LayerPropertySections({
+	layer,
+	callbacks,
+}: {
+	layer: Layer;
+	callbacks: PropertiesPanelCallbacks;
+}) {
+	switch (layer.type) {
+		case "drawing":
+			return (
+				<PanelSection key={`pen ${layer.id}`} title="Style">
+					<InertArea inert={layer.locked}>
+						<PenProperties
+							layer={layer}
+							documentSize={callbacks.documentSize}
+							onRestylePreview={callbacks.onRestylePreview}
+						/>
+					</InertArea>
+				</PanelSection>
+			);
+		case "shape":
+			return (
+				<PanelSection key={`shape ${layer.id}`} title="Style">
+					<InertArea inert={layer.locked}>
+						<ShapeProperties
+							layer={layer}
+							documentSize={callbacks.documentSize}
+						/>
+					</InertArea>
+				</PanelSection>
+			);
+		case "redaction":
+			return (
+				<PanelSection key={`redact ${layer.id}`} title="Style">
+					<InertArea inert={layer.locked}>
+						<RedactProperties
+							layer={layer}
+							documentSize={callbacks.documentSize}
+						/>
+					</InertArea>
+				</PanelSection>
+			);
+		case "text":
+			return (
+				<PanelSection key={`text ${layer.id}`} title="Style">
+					<InertArea inert={layer.locked}>
+						<TextProperties layer={layer} />
+					</InertArea>
+				</PanelSection>
+			);
+		case "image":
+			// Photos are cut and adjusted even while locked, as the base photo starts.
+			return (
+				<>
+					{!layer.sticker && (
+						<PanelSection key={`cut ${layer.id}`} title="Cutout">
+							<CutProperties
+								layer={layer}
+								onEdit={callbacks.onEditCut}
+								onRemoveBg={callbacks.onRemoveBg}
+							/>
+						</PanelSection>
+					)}
+					<AdjustPropertySection
+						key={`adjust ${layer.id}`}
+						layer={layer}
+						revealCount={callbacks.adjustReveal}
+						takeReveal={callbacks.takeAdjustReveal}
+						onAdjusting={callbacks.onAdjusting}
+					/>
+				</>
+			);
+		default:
+			return assertNever(layer);
+	}
 }
 
 function CanvasSection() {

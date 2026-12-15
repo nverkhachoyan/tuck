@@ -1,16 +1,8 @@
-import {
-	type ComponentProps,
-	type ReactNode,
-	type RefObject,
-	useCallback,
-	useEffect,
-	useRef,
-} from "react";
-import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { BottomSheet } from "@/ui/overlays/BottomSheet";
-import { Popover } from "@/ui/overlays/Popover";
+import type { ComponentProps, ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 import { colors } from "@/ui/theme";
+import { assertNever } from "../document/assertNever";
+import type { Size } from "../document/geometry";
 import { type EditorModeState, openTray } from "../editorMode";
 import type { Layer } from "../layers/layer";
 import { ContextBar } from "../shell/ContextBar";
@@ -20,73 +12,121 @@ import {
 	LayerBar,
 } from "../shell/LayerActionsPanel";
 import type { ModeActionProps } from "../shell/modeActions";
-import type { OpenTool, ToolControllers } from "../tools/defineTool";
+import type { ActiveTool } from "../tools/activeTool";
+import { AdjustPanel, AdjustSliders } from "../tools/adjust/AdjustPanel";
+import { BUILT_IN_SPECS } from "../tools/builtInSpecs";
+import { CropCanvas } from "../tools/crop/CropCanvas";
+import { CropControls, CropDock } from "../tools/crop/CropDock";
+import { CropPanel } from "../tools/crop/CropPanel";
+import type { CropController } from "../tools/crop/useCropTool";
+import { CutBar } from "../tools/cut/CutBar";
+import { CutOptions, CutPanel, TapModifierPill } from "../tools/cut/CutPanel";
+import { CutResults } from "../tools/cut/CutProperties";
+import { FillBar, FillPanel } from "../tools/cut/FillPanel";
+import {
+	EraserBar,
+	EraserPanel,
+	EraserTray,
+} from "../tools/eraser/EraserPanel";
+import {
+	FindBar,
+	FindOptions,
+	FindPanel,
+	FindPanelView,
+	FindTray,
+} from "../tools/find/FindPanel";
+import { PenBar } from "../tools/pen/PenBar";
+import { PenPanel, PenTray } from "../tools/pen/PenPanel";
+import {
+	RedactBar,
+	RedactOptions,
+	RedactPanel,
+	RedactStyleDock,
+} from "../tools/redact/RedactPanel";
+import { SelectBar, SelectPanel } from "../tools/select/SelectPanel";
+import {
+	ShapeBar,
+	ShapePanel,
+	ShapeStyleDock,
+	ShapeTray,
+} from "../tools/shape/ShapePanel";
+import { TextDock, TextStyleDock } from "../tools/text/TextDockPanel";
+import { TextToolBar } from "../tools/text/TextToolBar";
 import { PanelSection } from "./Dock";
 import type { ActivePanel } from "./editorChrome";
-import { InertArea } from "./InertArea";
 
 export type PanelContext = {
-	controllers: ToolControllers;
+	activeTool: ActiveTool | null;
+	selectedLayer: Layer | undefined;
+	documentSize: Size;
 	layerActions: ComponentProps<typeof LayerActionsPanel> | undefined;
 	selectionAction: LayerAction | undefined;
 };
 
-// These are called as functions, so they can't use hooks. `phoneChrome` /
-// `wideChrome` pick `"layer"` only with something selected; several layers
-// have no `layerActions`.
-const LAYER_PANEL: {
-	dock: (context: PanelContext) => ReactNode;
-	bar: (context: PanelContext) => ReactNode;
-} = {
-	dock: ({ layerActions }) =>
-		layerActions && <LayerActionsPanel {...layerActions} />,
-	bar: ({ layerActions, selectionAction }) =>
-		(layerActions?.tools.length || selectionAction) && (
-			<LayerBar {...layerActions} action={selectionAction} />
-		),
-};
-
-function toolView(
-	{ definition, controller }: OpenTool,
-	slot: "Dock" | "Bar" | "Tray" | "Results" | "Stage" | "Controls" | "Sheet",
-) {
-	const View = definition.views[slot];
-	return View ? <View controller={controller} /> : null;
-}
-
-function openToolIn(
-	panel: ActivePanel,
-	controllers: ToolControllers,
-): OpenTool | undefined {
-	return controllers[panel] as OpenTool | undefined;
-}
-
 export function ToolTrays({
-	context,
+	activeTool,
 	modeState,
 	panel,
 }: {
-	context: PanelContext;
+	activeTool: ActiveTool | null;
 	modeState: EditorModeState;
 	panel: ActivePanel;
 }) {
-	const { controllers } = context;
 	const { mode, eyedropper } = modeState;
 	const tray = openTray(mode);
-	const open = openToolIn(panel, controllers);
 	return (
 		<>
-			{tray && toolView(controllers[tray], "Tray")}
-			{!tray && !eyedropper && open && toolView(open, "Results")}
+			{tray && activeTool?.id === tray && renderTray(activeTool)}
+			{!tray &&
+				!eyedropper &&
+				activeTool?.id === panel &&
+				renderResults(activeTool)}
 		</>
 	);
 }
 
-export function ToolStage({
-	tool,
+function renderTray(active: ActiveTool): ReactNode {
+	switch (active.id) {
+		case "pen":
+			return <PenTray controller={active.controller} />;
+		case "shape":
+			return <ShapeTray controller={active.controller} />;
+		case "eraser":
+			return <EraserTray controller={active.controller} />;
+		case "redact":
+			return <RedactOptions controller={active.controller} />;
+		case "find":
+			return <FindOptions />;
+		case "cut":
+			return <CutOptions controller={active.controller} />;
+		case "select":
+		case "fill":
+		case "adjust":
+		case "crop":
+		case "text":
+			return null;
+		default:
+			return assertNever(active);
+	}
+}
+
+function renderResults(active: ActiveTool): ReactNode {
+	switch (active.id) {
+		case "find":
+			return <FindTray controller={active.controller} />;
+		case "cut":
+			return <TapModifierPill controller={active.controller} />;
+		default:
+			return null;
+	}
+}
+
+/** Opaque canvas replacement and phone controls while Crop is open. */
+export function CropStage({
+	controller,
 	inset,
 }: {
-	tool: OpenTool;
+	controller: CropController;
 	inset: { left: number; right: number; bottom: number };
 }) {
 	return (
@@ -100,116 +140,110 @@ export function ToolStage({
 				},
 			]}
 		>
-			<View style={styles.canvas}>{toolView(tool, "Stage")}</View>
-			{toolView(tool, "Controls")}
-		</View>
-	);
-}
-
-// Stays mounted while closed so the bottom sheet can animate out, and notifies
-// `sheetDismissed` once the popover or sheet has finished closing.
-export function ToolSheet({
-	tool,
-	open,
-	anchor,
-	onClose,
-}: {
-	tool: OpenTool;
-	open: boolean;
-	anchor: RefObject<ViewInstance | null> | undefined;
-	onClose: () => void;
-}) {
-	const { definition, controller } = tool;
-	const title = definition.sheetTitle ?? definition.spec.label;
-	// Stable, so the sheet's swipe isn't rebuilt on every render.
-	const latestClose = useRef(onClose);
-	latestClose.current = onClose;
-	const close = useCallback(() => latestClose.current(), []);
-	const dismissed = () => definition.sheetDismissed?.(controller);
-
-	// A phone's sheet needs nothing to finish closing first.
-	const wasOpen = useRef(open);
-	const onDismiss = useRef(dismissed);
-	onDismiss.current = dismissed;
-	useEffect(() => {
-		if (wasOpen.current && !open && !anchor) onDismiss.current();
-		wasOpen.current = open;
-	}, [open, anchor]);
-
-	if (anchor) {
-		return (
-			<Popover
-				anchor={anchor}
-				label={title}
-				open={open}
-				placement="beside"
-				onClose={close}
-				onDismiss={dismissed}
-			>
-				{toolView(tool, "Sheet")}
-			</Popover>
-		);
-	}
-	return (
-		<View style={styles.sheetArea} accessibilityViewIsModal={open}>
-			{open && (
-				<Animated.View
-					entering={FadeIn.duration(200)}
-					exiting={FadeOut.duration(150)}
-					style={StyleSheet.absoluteFill}
-				>
-					{/* Behind the sheet, not around it: on web, a click on the
-					    sheet would bubble up to it and close the sheet. */}
-					<Pressable
-						style={[StyleSheet.absoluteFill, styles.scrim]}
-						onPress={close}
-						accessibilityLabel="Close"
-					/>
-				</Animated.View>
-			)}
-			<View style={styles.sheetColumn}>
-				{open && (
-					<BottomSheet title={title} closeLabel="Close" onClose={close}>
-						{toolView(tool, "Sheet")}
-					</BottomSheet>
-				)}
+			<View style={styles.canvas}>
+				<CropCanvas controller={controller} />
 			</View>
+			<CropControls controller={controller} />
 		</View>
 	);
 }
 
-/** The open tool's `Panel`, at the top of the wide editor's right panel. */
-export function ToolPanel({ tool }: { tool: OpenTool }) {
-	const { definition, controller } = tool;
-	const Panel = definition.views.Panel;
-	if (!Panel) return null;
-	return (
-		<PanelSection title={definition.spec.label}>
-			<Panel controller={controller} />
-		</PanelSection>
-	);
+/** The open tool's panel at the top of the wide editor's right inspector. */
+export function ToolPanel({ activeTool }: { activeTool: ActiveTool | null }) {
+	if (!activeTool) return null;
+	switch (activeTool.id) {
+		case "find":
+			return (
+				<PanelSection title={BUILT_IN_SPECS.find.label}>
+					<FindPanelView controller={activeTool.controller} />
+				</PanelSection>
+			);
+		case "cut":
+			return (
+				<PanelSection title={BUILT_IN_SPECS.cut.label}>
+					<CutResults controller={activeTool.controller} />
+				</PanelSection>
+			);
+		case "adjust":
+			return (
+				<PanelSection title={BUILT_IN_SPECS.adjust.label}>
+					<AdjustSliders controller={activeTool.controller} />
+				</PanelSection>
+			);
+		case "crop":
+			return (
+				<PanelSection title={BUILT_IN_SPECS.crop.label}>
+					<CropPanel controller={activeTool.controller} />
+				</PanelSection>
+			);
+		case "select":
+		case "pen":
+		case "shape":
+		case "eraser":
+		case "redact":
+		case "fill":
+		case "text":
+			return null;
+		default:
+			return assertNever(activeTool);
+	}
 }
 
-export function propertySections(controllers: ToolControllers, layer: Layer) {
-	return Object.entries(controllers).flatMap(
-		([id, { definition, controller }]) => {
-			const { properties } = definition;
-			if (!properties?.owns(layer)) return [];
-			const { title, View: Section, reset } = properties;
-			return [
-				<PanelSection
-					key={`${id} ${layer.id}`}
-					title={title}
-					onReset={reset?.(controller)}
-				>
-					{/* Photos are adjusted and cut while locked, as the base one starts. */}
-					<InertArea inert={layer.locked && layer.type !== "image"}>
-						<Section controller={controller} />
-					</InertArea>
-				</PanelSection>,
-			];
-		},
-	);
+function renderBar(active: ActiveTool): ReactNode {
+	switch (active.id) {
+		case "select":
+			return <SelectBar controller={active.controller} />;
+		case "pen":
+			return <PenBar controller={active.controller} />;
+		case "shape":
+			return <ShapeBar controller={active.controller} />;
+		case "eraser":
+			return <EraserBar controller={active.controller} />;
+		case "redact":
+			return <RedactBar controller={active.controller} />;
+		case "find":
+			return <FindBar />;
+		case "cut":
+			return <CutBar controller={active.controller} />;
+		case "fill":
+			return <FillBar controller={active.controller} />;
+		case "text":
+			return <TextToolBar controller={active.controller} />;
+		case "adjust":
+		case "crop":
+			return null;
+		default:
+			return assertNever(active);
+	}
+}
+
+function renderDock(active: ActiveTool): ReactNode {
+	switch (active.id) {
+		case "select":
+			return <SelectPanel controller={active.controller} />;
+		case "pen":
+			return <PenPanel controller={active.controller} />;
+		case "shape":
+			return <ShapePanel controller={active.controller} />;
+		case "eraser":
+			return <EraserPanel controller={active.controller} />;
+		case "redact":
+			return <RedactPanel controller={active.controller} />;
+		case "find":
+			return <FindPanel controller={active.controller} />;
+		case "cut":
+			return <CutPanel controller={active.controller} />;
+		case "fill":
+			return <FillPanel controller={active.controller} />;
+		case "adjust":
+			return <AdjustPanel controller={active.controller} />;
+		case "crop":
+			return <CropDock controller={active.controller} />;
+		case "text":
+			return <TextDock controller={active.controller} />;
+		default:
+			return assertNever(active);
+	}
 }
 
 // Keeps one `ContextBar` mounted across panel changes so scroll and fade state
@@ -228,10 +262,18 @@ export function ContextBarContent({
 	after?: ReactNode;
 }) {
 	if (panel === "idle") return null;
-	const open = openToolIn(panel, context.controllers);
+	const { activeTool, layerActions, selectionAction } = context;
+	const content =
+		panel === "layer"
+			? (layerActions?.tools.length || selectionAction) && (
+					<LayerBar {...layerActions} action={selectionAction} />
+				)
+			: activeTool?.id === panel
+				? renderBar(activeTool)
+				: null;
 	return (
 		<ContextBar {...chrome} keepFocus={keepFocus} after={after}>
-			{open ? toolView(open, "Bar") : LAYER_PANEL.bar(context)}
+			{content}
 		</ContextBar>
 	);
 }
@@ -246,8 +288,26 @@ export function DockContent({
 	idle: ReactNode;
 }) {
 	if (panel === "idle") return idle;
-	const open = openToolIn(panel, context.controllers);
-	return open ? toolView(open, "Dock") : LAYER_PANEL.dock(context);
+	const { activeTool, selectedLayer, documentSize, layerActions } = context;
+	if (panel === "layer") {
+		return layerActions ? <LayerActionsPanel {...layerActions} /> : null;
+	}
+	if (activeTool?.id === panel) {
+		return renderDock(activeTool);
+	}
+	// Closed-tool layer styling in the phone dock.
+	if (panel === "shape" && selectedLayer?.type === "shape") {
+		return <ShapeStyleDock layer={selectedLayer} documentSize={documentSize} />;
+	}
+	if (panel === "redact" && selectedLayer?.type === "redaction") {
+		return (
+			<RedactStyleDock layer={selectedLayer} documentSize={documentSize} />
+		);
+	}
+	if (panel === "text" && selectedLayer?.type === "text") {
+		return <TextStyleDock layer={selectedLayer} />;
+	}
+	return null;
 }
 
 const styles = StyleSheet.create({
@@ -257,20 +317,5 @@ const styles = StyleSheet.create({
 	},
 	canvas: {
 		flex: 1,
-	},
-	sheetArea: {
-		...StyleSheet.absoluteFill,
-		justifyContent: "flex-end",
-		alignItems: "center",
-		pointerEvents: "box-none",
-	},
-	scrim: {
-		backgroundColor: colors.sheetScrim,
-	},
-	sheetColumn: {
-		width: "100%",
-		maxWidth: 560,
-		maxHeight: "75%",
-		pointerEvents: "box-none",
 	},
 });

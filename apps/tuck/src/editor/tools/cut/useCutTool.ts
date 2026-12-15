@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
 import { usePreference } from "@/platform/usePreference";
 import { errorMessage } from "@/ui/errorMessage";
@@ -28,7 +28,7 @@ import { drawSticker, saveSticker } from "../../savedStickers/saveSticker";
 import { useRedactLook } from "../../shell/useRedactLook";
 import { useStore } from "../../store";
 import { selectSelectedLayer } from "../../store/selectors";
-import type { ToolBusy, ToolEnv } from "../defineTool";
+import type { ToolBusy, ToolEnv } from "../toolEnv";
 import { removedMask } from "./cutMask";
 import { subjectMaskOf } from "./cutMaskOps";
 import {
@@ -50,24 +50,20 @@ export type CutTray = "brush" | "apply";
 // Nothing happens to a selection until an action is chosen, so closing Cut
 // any other way leaves the image as it was.
 export function useCutTool({
-	open,
 	image,
 	documentSize,
 	addImage,
 	close,
 	notify,
-	startTool,
-	hasTool,
+	startToolOnImage,
 }: Pick<
 	ToolEnv,
-	| "open"
 	| "image"
 	| "documentSize"
 	| "addImage"
 	| "close"
 	| "notify"
-	| "startTool"
-	| "hasTool"
+	| "startToolOnImage"
 >) {
 	const layer = image ?? undefined;
 	const key = useStore((state) => state.key);
@@ -97,10 +93,16 @@ export function useCutTool({
 	>(null);
 	const applyingNow = useRef(false);
 	const [savedSticker, setSavedSticker] = useState<ImageLayer | null>(null);
-	// A ref, so a mask found after Cut closes or moves to another image is
+	// A ref, so a mask found after Cut unmounts or moves to another image is
 	// dropped.
-	const layerId = useRef<string | null>(null);
+	const layerId = useRef<string | null>(layer?.id ?? null);
 	layerId.current = layer?.id ?? null;
+	useEffect(
+		() => () => {
+			layerId.current = null;
+		},
+		[],
+	);
 	// Saved under Cut out's key, so its settings carry over.
 	const [settings, change] = usePreference("cutOut", parseCutSettings);
 	const heldMode = useHeldTapMode();
@@ -136,14 +138,21 @@ export function useCutTool({
 	const cut = layer && isCutOut(layer) ? layer : undefined;
 	const selected =
 		layer && !selectsNothing(layer, cutOut.emptyMask) ? layer : undefined;
-	const selectedLayer = useStore(selectSelectedLayer);
-	const shown =
-		selectedLayer?.type === "image" && !selectedLayer.hidden
-			? selectedLayer
-			: undefined;
 	const removal =
 		before && selected ? removalOf(before, selected, cutOut.emptyMask) : null;
 	const openedOnCut = before !== undefined && isCutOut(before);
+
+	// An uncut photo starts with nothing selected, where Undo stops. Runs after
+	// `useToolSession` (called before `useCutTool` in `CutToolSession`) so Cancel
+	// can take the cleared mask back.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once when this Cut session mounts.
+	useEffect(() => {
+		if (!layer || isCutOut(layer)) return;
+		const id = layer.id;
+		void cutOut.clear(layer, false).then((cleared) => {
+			if (cleared && layerId.current === id) startToolSessionHere();
+		});
+	}, []);
 
 	const runAction = async (
 		action: "remove" | "fill" | "saveSticker" | "removeBg",
@@ -169,8 +178,7 @@ export function useCutTool({
 		notify("Selection copied to a new layer");
 		close();
 	};
-	// Adjust is named, not imported: tools don't import each other.
-	const canAdjust = hasTool("adjust");
+	const canAdjust = true;
 	const adjustSelection = (selection: ImageLayer) => {
 		const { mask, maskStrokes } = selection;
 		cancelToolSession();
@@ -181,7 +189,7 @@ export function useCutTool({
 			return;
 		}
 		// Adjust's session takes the copy in, so its Cancel takes both back.
-		startTool("adjust", copy, { absorbsLastStep: true });
+		startToolOnImage("adjust", copy, { absorbsLastStep: true });
 	};
 	// What's behind a sticker or a cut-out is the canvas, not more of it.
 	const canFill = layer?.opaque === true && canFillHoles();
@@ -199,7 +207,7 @@ export function useCutTool({
 		if (changed && layer) {
 			notify(openedOnCut ? "Cut updated" : "Kept only the selection", {
 				label: "Refine",
-				onPress: () => startTool("cut", layer),
+				onPress: () => startToolOnImage("cut", layer),
 			});
 		}
 	};
@@ -296,7 +304,7 @@ export function useCutTool({
 				label: "Refine",
 				onPress: () => {
 					const current = latest(image.id);
-					if (current) startTool("cut", current);
+					if (current) startToolOnImage("cut", current);
 				},
 			});
 		});
@@ -346,22 +354,11 @@ export function useCutTool({
 	);
 
 	return {
-		open,
 		layer,
 		settings,
 		change,
 		tool,
 		canvasInput,
-		selected: {
-			cutOut: selectedLayer?.type === "image" && isCutOut(selectedLayer),
-			edit: shown && (() => startTool("cut", shown)),
-			restore: selectedLayer && (() => setMask(selectedLayer.id, null)),
-			removeFills: shown?.fills && (() => removeFills(shown.id)),
-			removeBackground:
-				shown && cutOut.canFind && hasTool("removeBg")
-					? () => startTool("removeBg", shown)
-					: undefined,
-		},
 		// A sub-tool with no size, like Tap, leaves the settings alone.
 		stepSize: (step: 1 | -1) => {
 			const next = stepCutSize(settings, tool, step);
@@ -415,15 +412,6 @@ export function useCutTool({
 		tray,
 		showInTray,
 		reset: selected ? () => void cutOut.clear(selected, true) : undefined,
-		// This render doesn't show `image` yet. One that isn't cut starts with
-		// nothing selected, where Undo stops.
-		start: (image: ImageLayer) => {
-			if (isCutOut(image)) return;
-			layerId.current = image.id;
-			void cutOut.clear(image, false).then((cleared) => {
-				if (cleared && layerId.current === image.id) startToolSessionHere();
-			});
-		},
 		canCommit,
 		doneLabel,
 		doneVariant,

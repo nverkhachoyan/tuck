@@ -12,9 +12,10 @@ import { selectSpec } from "./select/selectSpec.ts";
 import { shapeSpec } from "./shape/shapeSpec.ts";
 import { stickersSpec } from "./stickers/stickersSpec.ts";
 import { textSpec } from "./text/textSpec.ts";
+import type { ToolId, ToolSpecs } from "./toolSpec.ts";
 
 /** The built-in tools' specs, from their own folders, by id. */
-export const BUILT_IN_SPECS = {
+export const BUILT_IN_SPECS: ToolSpecs = {
 	select: selectSpec,
 	text: textSpec,
 	pen: penSpec,
@@ -30,14 +31,18 @@ export const BUILT_IN_SPECS = {
 	adjust: adjustSpec,
 };
 
-type BuiltInTool = keyof typeof BUILT_IN_SPECS | OwnTool;
+export type BuiltInToolbarItem = ToolId | OwnTool;
+
+export function isToolId(id: string): id is ToolId {
+	return id in BUILT_IN_SPECS;
+}
 
 /**
  * The order the dock and the rail show their buttons in, the built-in tools
  * among the editor's own entries. A selected layer's actions, and the list
  * of shortcuts, follow it too.
  */
-export const BUILT_IN_TOOLBAR: readonly BuiltInTool[] = [
+export const BUILT_IN_TOOLBAR: readonly BuiltInToolbarItem[] = [
 	"select",
 	"crop",
 	"pen",
@@ -54,7 +59,7 @@ export const BUILT_IN_TOOLBAR: readonly BuiltInTool[] = [
 ];
 
 /** The first tool of each of the rail's groups, which a hairline sets apart. */
-export const BUILT_IN_TOOL_GROUPS: readonly BuiltInTool[] = [
+export const BUILT_IN_TOOL_GROUPS: readonly BuiltInToolbarItem[] = [
 	"select",
 	"pen",
 	"redact",
@@ -68,7 +73,7 @@ export const BUILT_IN_TOOL_GROUPS: readonly BuiltInTool[] = [
  */
 export const BUILT_IN_TOOL_SECTIONS: readonly {
 	title: string;
-	tools: readonly BuiltInTool[];
+	tools: readonly BuiltInToolbarItem[];
 }[] = [
 	{ title: "Mark up", tools: ["pen", "shape", "text", "eraser", "sticker"] },
 	{ title: "Remove and cut out", tools: ["fill", "removeBg", "cut"] },

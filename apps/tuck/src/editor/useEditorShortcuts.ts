@@ -12,7 +12,6 @@ import {
 import type { ArrangeMove } from "./layers/layerEdits";
 import type { ToolStarters } from "./shell/toolList";
 import { type Shortcut, shortcutFor } from "./shortcuts";
-import type { ToolSpecs } from "./tools/toolSpec";
 
 // A mouse or trackpad suggests a keyboard. Native apps don't listen for keys,
 // and ? opens the help on web either way.
@@ -24,7 +23,6 @@ export const offersShortcutsHelp =
 // A key the editor doesn't use keeps its browser default, except with ⌘/Ctrl
 // held, which would bookmark the page or go back in history.
 export function useEditorShortcuts({
-	specs,
 	toolsByKey,
 	enabled,
 	modeState,
@@ -54,7 +52,6 @@ export function useEditorShortcuts({
 	stepBrush,
 	nextVariant,
 }: {
-	specs: ToolSpecs;
 	toolsByKey: ReadonlyMap<string, string>;
 	enabled: boolean;
 	modeState: EditorModeState;
@@ -89,7 +86,6 @@ export function useEditorShortcuts({
 			modeState,
 			selection,
 			shortcut,
-			specs,
 			layersToggle,
 		);
 		if (command === null) return false;

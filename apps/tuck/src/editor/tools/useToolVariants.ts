@@ -1,0 +1,85 @@
+import { type ShapeKind, shapeKinds } from "../layers/shape/shape";
+import { SHAPE_ICONS, SHAPE_NAMES } from "../shell/shapeIcons";
+import type { ToolIcon, ToolVariant } from "../shell/toolList";
+import { ERASER_MODES, eraserModeOf } from "./eraser/EraserPanel";
+import type { EraserMode } from "./eraser/eraserSettings";
+import { eraserSpec } from "./eraser/eraserSpec";
+import { useEraserSettings } from "./eraser/useEraserTool";
+import { metaOf, TIPS } from "./pen/PenPanel";
+import type { PenTipChoice } from "./pen/penSettings";
+import { usePenSettings } from "./pen/usePenTool";
+import { useShapeSettings } from "./shape/useShapeTool";
+
+export type ToolVariantConfig = {
+	label: string;
+	icon: ToolIcon;
+	activeVariant: string;
+	variants: readonly ToolVariant[];
+	selectVariant: (variantId: string) => void;
+};
+
+const PEN_VARIANTS: readonly ToolVariant[] = TIPS.map((t) => ({
+	id: t.tip,
+	label: t.title,
+	icon: t.icon,
+}));
+
+const SHAPE_VARIANTS: readonly ToolVariant[] = shapeKinds.map((kind) => ({
+	id: kind,
+	label: SHAPE_NAMES[kind],
+	icon: SHAPE_ICONS[kind],
+}));
+
+const ERASER_VARIANTS: readonly ToolVariant[] = ERASER_MODES.map((m) => ({
+	id: m.mode,
+	label: m.title,
+	icon: m.icon,
+}));
+
+/**
+ * Rail flyout variants for the 3 preference-backed variant tools (Pen, Shape,
+ * Eraser), reading their saved preferences directly so closed tools never need
+ * mounted controllers.
+ */
+export function useToolVariants(): Record<
+	"pen" | "shape" | "eraser",
+	ToolVariantConfig
+> {
+	const [penSettings, setPenSettings] = usePenSettings();
+	const [shapeSettings, setShapeSettings] = useShapeSettings();
+	const [eraserSettings, setEraserSettings] = useEraserSettings();
+
+	const penMeta = metaOf(penSettings.tip);
+
+	return {
+		pen: {
+			label: penMeta.title,
+			icon: penMeta.icon,
+			activeVariant: penSettings.tip,
+			variants: PEN_VARIANTS,
+			selectVariant: (tipId) =>
+				setPenSettings({ ...penSettings, tip: tipId as PenTipChoice }),
+		},
+		shape: {
+			label: SHAPE_NAMES[shapeSettings.shape],
+			icon: SHAPE_ICONS[shapeSettings.shape],
+			activeVariant: shapeSettings.shape,
+			variants: SHAPE_VARIANTS,
+			selectVariant: (kind) =>
+				setShapeSettings({ ...shapeSettings, shape: kind as ShapeKind }),
+		},
+		eraser: {
+			// The tile keeps its short name ("Stroke eraser" would wrap in the rail)
+			// and reflects the active mode via its icon.
+			label: eraserSpec.label,
+			icon: eraserModeOf(eraserSettings.mode).icon,
+			activeVariant: eraserSettings.mode,
+			variants: ERASER_VARIANTS,
+			selectVariant: (mode) => {
+				if (mode !== eraserSettings.mode) {
+					setEraserSettings({ ...eraserSettings, mode: mode as EraserMode });
+				}
+			},
+		},
+	};
+}
