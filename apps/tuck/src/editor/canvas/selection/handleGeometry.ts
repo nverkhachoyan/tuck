@@ -34,6 +34,32 @@ export const CORNERS: readonly Corner[] = [
 	"bottom-left",
 ];
 
+// All sizes are in screen pixels so handles stay constant at any zoom.
+export type HandleHitMetrics = {
+	hitRadius: number;
+	knobOffset: number;
+};
+
+export type HandleMetrics = HandleHitMetrics & {
+	size: number;
+};
+
+export const FINE_HANDLE_METRICS: HandleMetrics = {
+	size: 9,
+	hitRadius: 8,
+	knobOffset: 22,
+};
+
+// 22pt hit radius = half of the 44pt minimum touch target.
+export const TOUCH_HANDLE_METRICS: HandleMetrics = {
+	size: 10,
+	hitRadius: 22,
+	knobOffset: 30,
+};
+
+const CORNERS_AND_KNOB: readonly Handle[] = [...CORNERS, "rotate"];
+const ENDS: readonly Handle[] = ["left", "right"];
+
 export function handleSides(handle: ResizeHandle): {
 	x: -1 | 0 | 1;
 	y: -1 | 0 | 1;
@@ -81,6 +107,55 @@ export function handleAt(
 		}
 	}
 	return nearest;
+}
+
+// Hides handles on boxes too small to leave room to drag: corners need 1
+// target (2*hitRadius) on each side, and side/endpoint pairs need 2 targets.
+export function shownHandlesFor(
+	box: Box,
+	scaleX: number,
+	scaleY: number,
+	viewScale: number,
+	mode: ResizeMode,
+	hitRadius: number,
+): readonly Handle[] {
+	"worklet";
+	const target = 2 * hitRadius;
+	const width = 2 * box.halfWidth * scaleX * viewScale;
+	const height = 2 * box.halfHeight * scaleY * viewScale;
+	if (mode === "endpoints") return width >= target * 2 ? ENDS : [];
+	const resizable = mode !== "none";
+	const handles: Handle[] =
+		Math.min(width, height) >= target ? [...CORNERS_AND_KNOB] : [];
+	if (resizable && height >= target * 2) handles.push("top", "bottom");
+	if (resizable && width >= target * 2) handles.push("left", "right");
+	return handles;
+}
+
+export function handleUnderMetrics(
+	transform: Transform,
+	box: Box,
+	mode: ResizeMode,
+	point: Point,
+	viewScale: number,
+	metrics: HandleHitMetrics,
+): Handle | null {
+	"worklet";
+	return handleAt(
+		transform,
+		box,
+		point,
+		metrics.hitRadius / viewScale,
+		metrics.knobOffset / viewScale,
+		shownHandlesFor(
+			box,
+			transform.scaleX,
+			transform.scaleY,
+			viewScale,
+			mode,
+			metrics.hitRadius,
+		),
+	);
 }
 
 export function scaleByDrag(

@@ -23,7 +23,7 @@ export function usePaintGesture({
 	points,
 	strokeId,
 	onStroke,
-	standsAside = null,
+	shouldTakeDrag,
 	straighten = false,
 	straightenAtStart = false,
 	smoothing = 0,
@@ -42,8 +42,8 @@ export function usePaintGesture({
 		startedAt: number,
 		endedAt: number,
 	) => void;
-	// Worklet; returns true when another gesture owns the touch-down point.
-	standsAside?: ((screenX: number, screenY: number) => boolean) | null;
+	// Worklet; returns true when this gesture owns the touch-down point.
+	shouldTakeDrag?: (screenX: number, screenY: number) => boolean;
 	straighten?: boolean;
 	straightenAtStart?: boolean;
 	// Screen points the lazy brush trails behind the pointer.
@@ -54,7 +54,7 @@ export function usePaintGesture({
 	enabled?: boolean;
 }) {
 	const cancelled = useSharedValue(false);
-	const aside = useSharedValue(false);
+	const ownsDrag = useSharedValue(false);
 	const straight = useSharedValue(false);
 	const moved = useSharedValue(false);
 	const strayed = useSharedValue(false);
@@ -85,7 +85,7 @@ export function usePaintGesture({
 
 	const markStraight = () => {
 		"worklet";
-		if (straight.value || cancelled.value || aside.value) return;
+		if (straight.value || cancelled.value || !ownsDrag.value) return;
 		generation.value += 1;
 		straight.value = true;
 		// To the finger, which a smoothed line trails.
@@ -173,14 +173,14 @@ export function usePaintGesture({
 			else cancel();
 		},
 		onBegin: (event) => {
-			aside.value = standsAside?.(event.x, event.y) ?? false;
+			ownsDrag.value = shouldTakeDrag?.(event.x, event.y) ?? true;
 			straight.value = false;
 			moved.value = false;
 			strayed.value = false;
 			startedAt.value = Date.now();
 			strokeId.value += 1;
 			points.value =
-				cancelled.value || aside.value ? [] : toDocument(event.x, event.y);
+				cancelled.value || !ownsDrag.value ? [] : toDocument(event.x, event.y);
 			onSegment?.([]);
 			if (points.value.length > 0) onSegment?.(points.value);
 			brushX.value = points.value[0] ?? 0;
@@ -190,13 +190,13 @@ export function usePaintGesture({
 			anchorX.value = event.x;
 			anchorY.value = event.y;
 			if (event.numberOfPointers > 1) cancel();
-			else if (!cancelled.value && !aside.value && straightenAtStart) {
+			else if (!cancelled.value && ownsDrag.value && straightenAtStart) {
 				armStillness();
 			}
 		},
 		onUpdate: (event) => {
 			if (event.numberOfPointers > 1) cancel();
-			if (cancelled.value || aside.value) return;
+			if (cancelled.value || !ownsDrag.value) return;
 			const [x, y] = toDocument(event.x, event.y);
 			fingerX.value = x;
 			fingerY.value = y;
@@ -214,7 +214,7 @@ export function usePaintGesture({
 		},
 		onFinalize: () => {
 			generation.value += 1;
-			if (!cancelled.value && !aside.value) {
+			if (!cancelled.value && ownsDrag.value) {
 				if (smoothing > 0 && !straight.value && points.value.length > 0) {
 					extendStroke(fingerX.value, fingerY.value);
 				}

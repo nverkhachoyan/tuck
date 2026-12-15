@@ -77,7 +77,7 @@ export function useLayerTransformGesture({
 	onResize,
 	onHover,
 	onHoverEnd,
-	standsAside = null,
+	shouldTakeDrag,
 	dragOnly = false,
 	enabled = true,
 }: {
@@ -100,8 +100,8 @@ export function useLayerTransformGesture({
 	onResize: (id: string, transform: Transform, box: Box) => void;
 	onHover: (screenX: number, screenY: number) => void;
 	onHoverEnd: () => void;
-	// Worklet; returns true when another gesture owns the touch-down point.
-	standsAside?: ((screenX: number, screenY: number) => boolean) | null;
+	// Worklet; returns true when this gesture owns the touch-down point.
+	shouldTakeDrag?: (screenX: number, screenY: number) => boolean;
 	// One finger only: no tap, pinch, or rotate, and no picking up another layer.
 	dragOnly?: boolean;
 	enabled?: boolean;
@@ -129,7 +129,7 @@ export function useLayerTransformGesture({
 	const moved = useSharedValue(false);
 	const resizedBox = useSharedValue(false);
 	const snapLines = useSharedValue({ x: NO_LINES, y: NO_LINES });
-	const aside = useSharedValue(false);
+	const ownsDrag = useSharedValue(false);
 	const pinned = useSharedValue(false);
 
 	const toDocument = (screenX: number, screenY: number) => {
@@ -340,7 +340,7 @@ export function useLayerTransformGesture({
 		enabled,
 		maxPointers: dragOnly ? 1 : 10,
 		onBegin: (event) => {
-			aside.value = standsAside?.(event.x, event.y) ?? false;
+			ownsDrag.value = shouldTakeDrag?.(event.x, event.y) ?? true;
 			downX.value = event.x;
 			downY.value = event.y;
 			travel.value = startTravel(event);
@@ -357,7 +357,7 @@ export function useLayerTransformGesture({
 		},
 		onActivate: (event) => {
 			travel.value = continueTravel(travel.value, event);
-			if (aside.value) return;
+			if (!ownsDrag.value) return;
 			gestureStarted();
 			pinned.value = false;
 			// Unless it grabbed a handle or more than one finger is at work.
@@ -385,7 +385,7 @@ export function useLayerTransformGesture({
 		onUpdate: (event) => {
 			travel.value = continueTravel(travel.value, event);
 			const { dx, dy } = travel.value;
-			if (aside.value || !holding()) return;
+			if (!ownsDrag.value || !holding()) return;
 
 			const handle = dragHandle.value;
 			if (handle !== null) {
@@ -399,9 +399,10 @@ export function useLayerTransformGesture({
 			moved.value = true;
 		},
 		onDeactivate: () => {
-			if (!aside.value) gestureEnded();
+			if (ownsDrag.value) gestureEnded();
 		},
 		onFinalize: () => {
+			ownsDrag.value = false;
 			dragHandle.value = null;
 			live.guideX.value = null;
 			live.guideY.value = null;

@@ -50,7 +50,7 @@ import {
 } from "./input/canvasInput";
 import { cutImageId, type ToolStroke } from "./input/canvasTool";
 import { useBrushRing, useCanvasCursor } from "./input/useCanvasCursor";
-import { useCanvasGestureArbitration } from "./input/useCanvasGestureArbitration";
+import { useCanvasDragRouter } from "./input/useCanvasDragRouter";
 import {
 	useCanvasTap,
 	useLoneFinger,
@@ -65,7 +65,11 @@ import { useToolStroke } from "./input/useToolStroke";
 import { MatGrid } from "./MatGrid";
 import type { CanvasRegion } from "./RegionOutline";
 import { strokeKindOf } from "./SceneLayer";
-import { type GroupFrame, groupAt } from "./selection/groupSelection";
+import {
+	type GroupFrame,
+	groupAt,
+	idsToToggle,
+} from "./selection/groupSelection";
 import { handleUnder } from "./selection/handleMetrics";
 import {
 	findLayerAt,
@@ -399,36 +403,71 @@ export function EditorCanvas({
 		[handleAt, layerAt, toDocument, tapAway],
 	);
 
+	const handleTap = useCallback(
+		(screenX: number, screenY: number, byMouse: boolean) => {
+			// A click on a handle that did not become a drag keeps the selection.
+			if (scale === 0 || lookups.handleAt(screenX, screenY)) return;
+			const id = lookups.layerAt(screenX, screenY);
+			const toggle = (layerId: string) =>
+				onToggleSelectLayers?.(
+					singleHeld.value
+						? [layerId]
+						: idsToToggle(groups, layerId, selectedLayerIds),
+				);
+			if (aspectLocked.value && onToggleSelectLayers) {
+				if (id !== null) toggle(id);
+				return;
+			}
+			tapOnNothing(id === null ? { x: screenX, y: screenY } : null);
+			if (id !== null && isMarquee && !byMouse) {
+				toggle(id);
+			} else if (id !== null && !isMarquee && id === selectedLayerId) {
+				onTapSelectedLayer?.(lookups.toDocument(screenX, screenY));
+			} else {
+				selectAt(id);
+			}
+		},
+		[
+			aspectLocked,
+			groups,
+			isMarquee,
+			lookups,
+			onTapSelectedLayer,
+			onToggleSelectLayers,
+			scale,
+			selectAt,
+			selectedLayerId,
+			selectedLayerIds,
+			singleHeld,
+			tapOnNothing,
+		],
+	);
+
+	const handleMarquee = useCallback(
+		(caught: readonly string[], replace: boolean) => {
+			if (replace) onSelectLayers?.(caught);
+			else if (caught.length > 0) {
+				onSelectLayers?.([...selectedLayerIds, ...caught]);
+			}
+		},
+		[onSelectLayers, selectedLayerIds],
+	);
+
 	const {
-		drawsBox,
-		viewDragAlone,
-		layersStandAside,
-		boxStandsAside,
-		selectionDrag,
-		handleTap,
-		handleMarquee,
-	} = useCanvasGestureArbitration({
-		oneFingerMode: rules.oneFinger,
-		isSelect,
-		isMarquee,
-		isBox,
-		dragsSelection,
+		showsBox,
+		shouldTakeTransform,
+		shouldTakeMarquee,
+		shouldTakeOneFingerPan,
+		shouldTakeStroke,
+	} = useCanvasDragRouter({
+		input,
+		rules,
+		panning,
 		live,
 		viewport,
-		scale,
 		sharedTargets,
 		altHeld,
-		aspectLocked,
-		singleHeld,
-		groups,
-		lookups,
-		selectedLayerId,
-		selectedLayerIds,
-		tapOnNothing,
-		onSelectAt: selectAt,
-		onSelectLayers,
-		onToggleSelectLayers,
-		onTapSelectedLayer,
+		shiftHeld: aspectLocked,
 	});
 
 	const movesSelectionAt = useCallback(
@@ -487,18 +526,17 @@ export function EditorCanvas({
 		onResize: handleResize,
 		onHover: handleHover,
 		onHoverEnd: handleHoverEnd,
-		standsAside: selectionDrag?.offSelection ?? layersStandAside,
+		shouldTakeDrag: shouldTakeTransform,
 		dragOnly: dragsSelection,
 		enabled: isSelect || dragsSelection,
 	});
-	const showsBox = isMarquee || drawsBox !== null;
 	const { marqueeGesture, marqueeBox } = useMarqueeGesture({
 		viewport,
 		layers: sharedTargets,
 		altHeld,
 		shiftHeld: aspectLocked,
 		touchReplaces: isBox,
-		standsAside: selectionDrag?.onSelection ?? boxStandsAside,
+		shouldTakeDrag: shouldTakeMarquee,
 		onFinish: handleMarquee,
 		enabled: showsBox,
 	});
@@ -507,7 +545,7 @@ export function EditorCanvas({
 		frame,
 		live,
 		twoFingers: rules.twoFingers === "view",
-		dragAlone: viewDragAlone,
+		shouldTakeOneFingerDrag: shouldTakeOneFingerPan,
 		onCommit: commitViewport,
 	});
 	const nudgeSelection = useCallback(
@@ -535,7 +573,7 @@ export function EditorCanvas({
 		targets,
 		selectedLayer,
 		lookups,
-		standsAside: selectionDrag?.onSelection,
+		shouldTakeDrag: shouldTakeStroke,
 		onToolStroke,
 		onSelectLayer,
 		onToolInteractionEnd,

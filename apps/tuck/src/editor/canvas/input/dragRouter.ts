@@ -1,0 +1,189 @@
+import type { Box, Point, Transform } from "../../document/geometry.ts";
+import {
+	type HandleHitMetrics,
+	handleUnderMetrics,
+	type ResizeMode,
+} from "../selection/handleGeometry.ts";
+import {
+	findLayerAt,
+	insidePaddedBox,
+	type LayerTarget,
+} from "../selection/hitTest.ts";
+import {
+	type DocumentViewport,
+	viewPointToDocument,
+} from "../viewport/viewport.ts";
+import type { CanvasInput, InputRules } from "./canvasInput.ts";
+
+export type DragOwner = "pan" | "transform" | "marquee" | "stroke" | "none";
+
+export type DragPolicy =
+	| { mode: "pan" }
+	| { mode: "none" }
+	| { mode: "stroke"; dragsSelection: boolean }
+	| {
+			mode: "select";
+			variant: "default" | "box" | "marquee";
+			oneFingerPansOffSelection: boolean;
+			// On web, Alt+drag (off handles) and Shift+drag (empty canvas) draw a marquee.
+			modifierMarquee: boolean;
+	  };
+
+export type ActiveSelection = {
+	id: string;
+	groupIds: readonly string[];
+	transform: Transform;
+	box: Box;
+	resizeMode: ResizeMode;
+};
+
+export type DragModifiers = {
+	alt: boolean;
+	shift: boolean;
+};
+
+type DragPolicyInput = {
+	type: CanvasInput["type"];
+	marquee?: true;
+	box?: true;
+};
+
+export function dragPolicyFor(
+	input: DragPolicyInput,
+	rules: Pick<InputRules, "oneFinger" | "selection">,
+	{ panning = false, isWeb = false } = {},
+): DragPolicy {
+	if (panning || rules.oneFinger === "anywhere") return { mode: "pan" };
+	switch (input.type) {
+		case "select":
+			return {
+				mode: "select",
+				variant: input.marquee ? "marquee" : input.box ? "box" : "default",
+				oneFingerPansOffSelection: rules.oneFinger === "offSelection",
+				modifierMarquee: isWeb,
+			};
+		case "tool":
+			return {
+				mode: "stroke",
+				dragsSelection: rules.selection === "drags",
+			};
+		case "editText":
+		case "dial":
+			return { mode: "none" };
+		case "regions":
+			return { mode: "pan" };
+	}
+}
+
+export function canOneFingerPan(policy: DragPolicy): boolean {
+	return (
+		policy.mode === "pan" ||
+		(policy.mode === "select" && policy.oneFingerPansOffSelection)
+	);
+}
+
+export function canDrawMarquee(policy: DragPolicy): boolean {
+	return (
+		policy.mode === "select" &&
+		(policy.variant === "marquee" ||
+			policy.variant === "box" ||
+			policy.modifierMarquee)
+	);
+}
+
+function isSelectedLayer(selection: ActiveSelection, layerId: string): boolean {
+	"worklet";
+	return selection.groupIds.length > 0
+		? selection.groupIds.includes(layerId)
+		: selection.id === layerId;
+}
+
+function onSelectionHandle(
+	selection: ActiveSelection,
+	point: Point,
+	scale: number,
+	metrics: HandleHitMetrics,
+): boolean {
+	"worklet";
+	return (
+		handleUnderMetrics(
+			selection.transform,
+			selection.box,
+			selection.resizeMode,
+			point,
+			scale,
+			metrics,
+		) !== null
+	);
+}
+
+/**
+ * Decides which single-finger drag gesture owns a touch-down at `screenPoint`.
+ *
+ * Returning a single owner guarantees mutual exclusivity across the canvas's
+ * simultaneous drag gestures (pan, layer transform, marquee, and tool stroke).
+ */
+export function dragOwnerAt(
+	policy: DragPolicy,
+	screenPoint: Point,
+	viewport: DocumentViewport,
+	selection: ActiveSelection | null,
+	targets: readonly LayerTarget[],
+	modifiers: DragModifiers,
+	metrics: HandleHitMetrics,
+): DragOwner {
+	"worklet";
+	if (policy.mode === "pan") return "pan";
+	if (policy.mode === "none") return "none";
+
+	const point = viewPointToDocument(viewport, screenPoint);
+
+	if (policy.mode === "stroke") {
+		if (!policy.dragsSelection || selection === null) return "stroke";
+		if (onSelectionHandle(selection, point, viewport.scale, metrics)) {
+			return "transform";
+		}
+		// With a shape/redaction tool, only the topmost hit on the selected layer
+		// moves it, so a new shape can still start inside a hollow or covered one.
+		const top = findLayerAt(targets, point);
+		return top !== null && isSelectedLayer(selection, top.id)
+			? "transform"
+			: "stroke";
+	}
+
+	// Select modes ("marquee", "box", "default"), in priority order:
+	if (
+		selection !== null &&
+		onSelectionHandle(selection, point, viewport.scale, metrics)
+	) {
+		return "transform";
+	}
+
+	const insideSelection =
+		selection !== null &&
+		insidePaddedBox(selection.transform, selection.box, point, viewport.scale);
+
+	if (policy.variant === "marquee") {
+		return !modifiers.alt && insideSelection ? "transform" : "marquee";
+	}
+
+	if (modifiers.alt && (policy.variant === "box" || policy.modifierMarquee)) {
+		return "marquee";
+	}
+
+	if (insideSelection) return "transform";
+
+	if (policy.variant === "box") {
+		return findLayerAt(targets, point) === null ? "marquee" : "transform";
+	}
+
+	if (
+		policy.modifierMarquee &&
+		modifiers.shift &&
+		findLayerAt(targets, point) === null
+	) {
+		return "marquee";
+	}
+
+	return policy.oneFingerPansOffSelection ? "pan" : "transform";
+}
