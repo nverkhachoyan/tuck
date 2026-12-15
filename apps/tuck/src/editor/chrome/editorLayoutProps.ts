@@ -3,7 +3,7 @@ import type { ViewInstance } from "react-native";
 import type { EditorCanvas } from "../canvas/EditorCanvas";
 import type { ModeActionProps } from "../shell/modeActions";
 import type { ToolSection, ToolStarters } from "../shell/toolList";
-import type { OpenTool } from "../tools/defineTool";
+import type { ActiveTool } from "../tools/activeTool";
 import type { ToolId } from "../tools/toolSpec";
 import type { ActivePanel } from "./editorChrome";
 import type { layerListProps } from "./layersPanel/LayersPanel";
@@ -37,7 +37,7 @@ export type SharedEditorLayoutProps = {
 	canvasProps: SharedCanvasProps;
 	canvasInset: { left: number; right: number; bottom: number };
 	stageNotices: StageNoticeProps;
-	openTool: OpenTool | undefined;
+	activeTool: ActiveTool | null;
 	tool: ToolId | null;
 	draftOpen: boolean;
 	typing: boolean;

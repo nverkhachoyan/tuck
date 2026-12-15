@@ -1,14 +1,29 @@
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	View,
+	type ViewInstance,
+} from "react-native";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { writePreference } from "@/platform/preferenceStore";
+import { usePreference } from "@/platform/usePreference";
 import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
+import { BottomSheet } from "@/ui/overlays/BottomSheet";
+import { Popover } from "@/ui/overlays/Popover";
 import { Text } from "@/ui/Text";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
+import { onStickerSaved } from "../../savedStickers/saveSticker";
 import { useEditorContext } from "../editorContext";
+import type { ToolEnv } from "../toolEnv";
 import {
 	STICKER_CATEGORY_LABELS,
 	STICKERS,
 	type Sticker,
+	type StickerCategory,
+	stickerCategories,
 } from "./bundledStickers";
 import {
 	type SavedStickerProps,
@@ -16,11 +31,8 @@ import {
 	StickerTile,
 	TILE,
 } from "./SavedStickersGrid";
-import {
-	type StickersController,
-	type StickerTab,
-	stickerTabs,
-} from "./useStickersTool";
+import { useSavedStickers } from "./useSavedStickers";
+import { useStickerActions } from "./useStickerActions";
 
 const GRID_GAP = 4;
 const GRID_PADDING = 12;
@@ -29,6 +41,12 @@ const GRID_PADDING = 12;
 const GRID_HEIGHT = 5 * (TILE + GRID_GAP) + GRID_PADDING;
 // About what a classic scrollbar takes out of the popover's grid.
 const SCROLLBAR = 16;
+
+type StickerTab = "yours" | StickerCategory;
+const stickerTabs: StickerTab[] = ["yours", ...stickerCategories];
+
+const parseTab = (saved: unknown): StickerTab =>
+	stickerTabs.find((tab) => tab === saved) ?? "faces";
 
 const TAB_LABELS: Record<StickerTab, string> = {
 	yours: "Yours",
@@ -41,13 +59,127 @@ type StickerContentProps = SavedStickerProps & {
 	setTab: (tab: StickerTab) => void;
 };
 
-export function StickerSheet({
-	controller,
+/**
+ * The Stickers sheet (BottomSheet on phone) or rail-anchored Popover (wide).
+ * Stays mounted while closed so exit animations and iPad's post-dismiss photo
+ * picker work cleanly, while saved stickers load only when opened.
+ */
+export function StickerSheetOverlay({
+	open,
+	anchor,
+	onClose,
+	addLayerImage,
+	pickPhoto,
 }: {
-	controller: StickersController;
+	open: boolean;
+	anchor: React.RefObject<ViewInstance | null> | undefined;
+	onClose: () => void;
+	addLayerImage: ToolEnv["addLayerImage"];
+	pickPhoto: ToolEnv["pickPhoto"];
+}) {
+	// Stickers next opens on the one just added (from Cut or "Add to stickers").
+	useEffect(
+		() => onStickerSaved(() => writePreference("stickerCategory", "yours")),
+		[],
+	);
+
+	// The photo picker waits for the sheet/popover to finish closing: on iPad,
+	// one opened sooner goes down with the popover.
+	const afterDismiss = useRef<(() => void) | null>(null);
+	const scheduleAfterDismiss = useCallback((task: () => void) => {
+		afterDismiss.current = task;
+	}, []);
+	const handleDismiss = useCallback(() => {
+		const next = afterDismiss.current;
+		afterDismiss.current = null;
+		next?.();
+	}, []);
+
+	// Stable, so the sheet's swipe isn't rebuilt on every render.
+	const latestClose = useRef(onClose);
+	latestClose.current = onClose;
+	const close = useCallback(() => latestClose.current(), []);
+
+	// A phone's sheet needs nothing to finish closing first.
+	const wasOpen = useRef(open);
+	useEffect(() => {
+		if (wasOpen.current && !open && !anchor) handleDismiss();
+		wasOpen.current = open;
+	}, [open, anchor, handleDismiss]);
+
+	const body = open ? (
+		<StickerSheetBody
+			addLayerImage={addLayerImage}
+			pickPhoto={pickPhoto}
+			close={close}
+			scheduleAfterDismiss={scheduleAfterDismiss}
+		/>
+	) : null;
+
+	if (anchor) {
+		return (
+			<Popover
+				anchor={anchor}
+				label="Stickers"
+				open={open}
+				placement="beside"
+				onClose={close}
+				onDismiss={handleDismiss}
+			>
+				{body}
+			</Popover>
+		);
+	}
+	return (
+		<View style={styles.sheetArea} accessibilityViewIsModal={open}>
+			{open && (
+				<Animated.View
+					entering={FadeIn.duration(200)}
+					exiting={FadeOut.duration(150)}
+					style={StyleSheet.absoluteFill}
+				>
+					{/* Behind the sheet, not around it: on web, a click on the
+					    sheet would bubble up to it and close the sheet. */}
+					<Pressable
+						style={[StyleSheet.absoluteFill, styles.scrim]}
+						onPress={close}
+						accessibilityLabel="Close"
+					/>
+				</Animated.View>
+			)}
+			<View style={styles.sheetColumn}>
+				{open && (
+					<BottomSheet title="Stickers" closeLabel="Close" onClose={close}>
+						{body}
+					</BottomSheet>
+				)}
+			</View>
+		</View>
+	);
+}
+
+function StickerSheetBody({
+	addLayerImage,
+	pickPhoto,
+	close,
+	scheduleAfterDismiss,
+}: {
+	addLayerImage: ToolEnv["addLayerImage"];
+	pickPhoto: ToolEnv["pickPhoto"];
+	close: () => void;
+	scheduleAfterDismiss: (task: () => void) => void;
 }) {
 	const { wide } = useEditorContext();
-	const content = <StickerContent {...controller} />;
+	const [tab, setTab] = usePreference("stickerCategory", parseTab);
+	const savedStickers = useSavedStickers();
+	const actions = useStickerActions({
+		savedStickers,
+		addLayerImage,
+		pickPhoto,
+		close,
+		scheduleAfterDismiss,
+	});
+	const content = <StickerContent {...actions} tab={tab} setTab={setTab} />;
 	return wide ? <View style={styles.popoverBody}>{content}</View> : content;
 }
 
@@ -144,6 +276,21 @@ function CategoryChip({
 }
 
 const styles = StyleSheet.create({
+	sheetArea: {
+		...StyleSheet.absoluteFill,
+		justifyContent: "flex-end",
+		alignItems: "center",
+		pointerEvents: "box-none",
+	},
+	scrim: {
+		backgroundColor: colors.sheetScrim,
+	},
+	sheetColumn: {
+		width: "100%",
+		maxWidth: 560,
+		maxHeight: "75%",
+		pointerEvents: "box-none",
+	},
 	// Six tiles, the grid's padding, and a scrollbar. A card of 360 fits only five.
 	popoverBody: {
 		width: 6 * TILE + 5 * GRID_GAP + GRID_PADDING * 2 + SCROLLBAR,

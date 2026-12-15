@@ -1,10 +1,14 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import type { Layer } from "../layers/layer";
+import type { LayerAction } from "../shell/LayerActionsPanel";
 import type { ModeActionProps } from "../shell/modeActions";
 import type { ToolEntry, ToolStarters } from "../shell/toolList";
 import { useStore } from "../store";
-import type { ToolControllers } from "../tools/defineTool";
-import { escapeCancels, type ToolId, type ToolSpecs } from "../tools/toolSpec";
+import { type ActiveTool, activeToolDoneMeta } from "../tools/activeTool";
+import { BUILT_IN_TOOLBAR } from "../tools/builtInSpecs";
+import { isToolAvailable } from "../tools/toolAvailability";
+import { escapeCancels, type ToolId } from "../tools/toolSpec";
+import type { ToolVariantConfig } from "../tools/useToolVariants";
 import {
 	layerActionsFor,
 	phoneChrome,
@@ -17,10 +21,9 @@ import { layerKindName } from "./layersPanel/LayerThumbnail";
 // `deleteDrawn` deletes the selected layer the open tool drew. Delete then joins
 // the mode's actions, so touch has it without a keyboard.
 export function useEditorChrome({
-	specs,
 	tool,
 	isDefaultSelectTool = false,
-	controllers,
+	activeTool,
 	selectedLayer,
 	selectedLayers,
 	stylingTool,
@@ -28,19 +31,19 @@ export function useEditorChrome({
 	done,
 	cancel,
 	onReset,
-	toolbox,
+	baseEntries,
+	variants,
+	addToStickers,
 	busyTools,
 	addBusy,
 	putDownTool,
 	startTool,
 	layerStarters,
-	isToolAvailable: isAvailableProp,
 	deleteDrawn,
 }: {
-	specs: ToolSpecs;
 	tool: ToolId | null;
 	isDefaultSelectTool?: boolean;
-	controllers: ToolControllers;
+	activeTool: ActiveTool | null;
 	selectedLayer: Layer | undefined;
 	selectedLayers: readonly Layer[];
 	stylingTool: ToolId | null;
@@ -48,25 +51,18 @@ export function useEditorChrome({
 	done: () => void;
 	cancel: () => void;
 	onReset?: () => void;
-	toolbox: { entries: ToolEntry[]; toolbar: readonly string[] };
-	busyTools: readonly string[];
+	baseEntries: readonly ToolEntry[];
+	variants: Record<"pen" | "shape" | "eraser", ToolVariantConfig>;
+	addToStickers: (layers: readonly Layer[]) => LayerAction | null;
+	busyTools: readonly ToolId[];
 	addBusy: boolean;
 	putDownTool: () => void;
 	startTool: ToolStarters;
 	layerStarters: ToolStarters;
-	isToolAvailable?: (id: string) => boolean;
 	deleteDrawn?: () => void;
 }) {
 	const { selectLayer } = useStore((state) => state.actions);
-	const open = tool && controllers[tool];
-	const toolDoneLabel = open
-		? open.definition.doneLabel
-			? open.definition.doneLabel(open.controller)
-			: undefined
-		: undefined;
-	const toolDoneVariant = open
-		? open.definition.doneVariant?.(open.controller)
-		: undefined;
+	const doneMeta = activeToolDoneMeta(activeTool);
 	const layerName =
 		selectedLayers.length > 1
 			? `${selectedLayers.length} layers`
@@ -75,32 +71,29 @@ export function useEditorChrome({
 				: null;
 	const chrome = wide
 		? wideChrome({
-				specs,
 				tool,
 				isDefaultSelectTool,
 				layerName,
-				toolDoneLabel,
-				toolDoneVariant,
+				toolDoneLabel: doneMeta.label,
+				toolDoneVariant: doneMeta.variant,
 			})
 		: phoneChrome({
-				specs,
 				tool,
 				stylingTool,
 				layerName,
-				toolDoneLabel,
-				toolDoneVariant,
+				toolDoneLabel: doneMeta.label,
+				toolDoneVariant: doneMeta.variant,
 			});
 	const onDone = { tool: done, deselect: () => selectLayer(null) };
 	const isDeselect = chrome.actions?.done === "deselect";
-	const doneKey =
-		tool && specs[tool]?.takesKeys === "typing" ? "mod+Enter" : "Enter";
+	const doneKey = tool === "text" ? "mod+Enter" : "Enter";
 	const modeActions: ({ title: string } & ModeActionProps) | null =
 		chrome.actions && {
 			title: chrome.actions.title,
 			onReset,
 			onCancel: chrome.actions.cancel ? cancel : undefined,
 			cancelShortcut:
-				chrome.actions.cancel && tool !== null && escapeCancels(specs[tool])
+				chrome.actions.cancel && tool !== null && escapeCancels(tool)
 					? "Escape"
 					: undefined,
 			onDone: chrome.actions.done ? onDone[chrome.actions.done] : undefined,
@@ -119,87 +112,54 @@ export function useEditorChrome({
 					: undefined,
 		};
 
-	const defaultIsToolAvailable = useCallback(
-		(id: string) => {
-			const openTool = controllers[id];
-			return openTool?.definition.available?.(openTool.controller) ?? true;
-		},
-		[controllers],
-	);
-	const isToolAvailable = isAvailableProp ?? defaultIsToolAvailable;
-
 	const toolEntries = useMemo(() => {
-		return toolbox.entries.map((entry): ToolEntry => {
-			const openTool = controllers[entry.id];
-			const toolDef = openTool?.definition;
-			if (!toolDef?.variants) return entry;
-			const variants = toolDef.variants(openTool.controller);
-			if (!variants || variants.length <= 1) return entry;
-			const activeId = toolDef.activeVariant?.(openTool.controller);
-			const active = variants.find((v) => v.id === activeId) ?? variants[0];
-			const custom = toolDef.variantEntry?.(openTool.controller);
+		return baseEntries.map((entry): ToolEntry => {
+			if (entry.id !== "pen" && entry.id !== "shape" && entry.id !== "eraser") {
+				return entry;
+			}
+			const config = variants[entry.id];
+			const id = entry.id;
 			return {
 				...entry,
-				label: custom?.label ?? entry.label,
-				icon: custom?.icon ?? entry.icon,
-				activeVariant: active.id,
-				variants,
+				label: config.label,
+				icon: config.icon,
+				activeVariant: config.activeVariant,
+				variants: config.variants,
 				onSelectVariant: (variantId) => {
-					if (tool && tool !== entry.id) putDownTool();
-					toolDef.selectVariant?.(openTool.controller, variantId);
-					startTool[entry.id]?.();
+					if (tool && tool !== id) putDownTool();
+					if (id === "shape" && tool === "shape") selectLayer(null);
+					config.selectVariant(variantId);
+					startTool[id]?.();
 				},
 			};
 		});
-	}, [toolbox.entries, controllers, tool, putDownTool, startTool]);
+	}, [baseEntries, variants, tool, putDownTool, selectLayer, startTool]);
 
 	const busy = useMemo(() => {
-		const ids = [...busyTools];
+		const ids: string[] = [...busyTools];
 		if (addBusy) ids.push("photo");
-		for (const entry of toolEntries) {
-			if (
-				!ids.includes(entry.id) &&
-				specs[entry.id]?.grouped?.some((id) => busyTools.includes(id))
-			) {
-				ids.push(entry.id);
-			}
+		// Remove BG has no toolbar button of its own; its work spins Cut's button.
+		if (busyTools.includes("removeBg") && !ids.includes("cut")) {
+			ids.push("cut");
 		}
 		return ids;
-	}, [busyTools, addBusy, toolEntries, specs]);
+	}, [busyTools, addBusy]);
 
 	const layerTools =
 		selectedLayer &&
 		(wide
-			? wideLayerActionsFor(
-					selectedLayer,
-					specs,
-					toolbox.toolbar,
-					isToolAvailable,
-				)
-			: layerActionsFor(
-					selectedLayer,
-					specs,
-					toolbox.toolbar,
-					isToolAvailable,
-				));
+			? wideLayerActionsFor(selectedLayer, BUILT_IN_TOOLBAR, isToolAvailable)
+			: layerActionsFor(selectedLayer, BUILT_IN_TOOLBAR, isToolAvailable));
 	const layerActions = layerTools
 		? {
-				tools: toolbarEntries(specs, layerTools, isToolAvailable),
+				tools: toolbarEntries(layerTools, isToolAvailable),
 				busy: busyTools,
 				// Opened from the layer, a tool keeps to it and keeps it selected.
 				startTool: layerStarters,
 			}
 		: undefined;
 	const selectionAction = isDeselect
-		? toolbox.toolbar
-				.map((id) => controllers[id])
-				.map((listed) =>
-					listed?.definition.selectionAction?.(
-						listed.controller,
-						selectedLayers,
-					),
-				)
-				.find((action) => action)
+		? (addToStickers(selectedLayers) ?? undefined)
 		: undefined;
 
 	return {
@@ -208,6 +168,6 @@ export function useEditorChrome({
 		toolEntries,
 		busy,
 		layerActions,
-		selectionAction: selectionAction ?? undefined,
+		selectionAction,
 	};
 }

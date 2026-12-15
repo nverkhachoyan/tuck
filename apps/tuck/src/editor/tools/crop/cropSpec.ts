@@ -6,7 +6,6 @@ export const cropSpec = {
 	cancels: true,
 	tray: false,
 	sized: false,
-	takesKeys: true,
 	label: "Crop",
 	icon: "crop-rotate",
 	key: "C",

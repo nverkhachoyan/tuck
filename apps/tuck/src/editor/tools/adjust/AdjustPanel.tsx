@@ -11,15 +11,19 @@ import { Slider } from "@/ui/controls/Slider";
 import { Surface } from "@/ui/controls/Surface";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography } from "@/ui/theme";
+import type { LiveAdjustment } from "../../canvas/input/canvasInput";
+import { PanelSection } from "../../chrome/Dock";
 import {
 	type AdjustmentKey,
 	adjustmentKeys,
 } from "../../layers/image/adjustments";
+import type { ImageLayer } from "../../layers/image/image";
 import { Dial } from "../../shell/Dial";
 import {
 	ADJUST_DIAL_MAX,
 	ADJUST_DIAL_SCALE,
 	type AdjustController,
+	useLiveAdjustments,
 } from "./useAdjustTool";
 
 const LABELS: Record<AdjustmentKey, string> = {
@@ -95,22 +99,57 @@ function AdjustDial({ controller }: { controller: AdjustController }) {
 }
 
 /**
+ * Self-contained Adjust section in the wide editor's Properties panel for a
+ * selected image, mounted only while an image is selected and Adjust isn't
+ * already open as its own tool panel.
+ */
+export function AdjustPropertySection({
+	layer,
+	revealCount,
+	takeReveal,
+	onAdjusting,
+}: {
+	layer: ImageLayer;
+	revealCount: number;
+	takeReveal: () => boolean;
+	onAdjusting: (adjusting: LiveAdjustment | null) => void;
+}) {
+	const controller = useLiveAdjustments(layer, false);
+	useEffect(() => {
+		onAdjusting(controller.adjusting);
+		return () => onAdjusting(null);
+	}, [controller.adjusting, onAdjusting]);
+	return (
+		<PanelSection title="Adjust" onReset={controller.reset}>
+			<AdjustSliders
+				controller={controller}
+				revealCount={revealCount}
+				takeReveal={takeReveal}
+			/>
+		</PanelSection>
+	);
+}
+
+/**
  * Adjust's adjustments as rows in the wide editor's right panel. With the tool
  * open, moving one's slider makes it the one a sideways drag over the photo
  * turns.
  */
 export function AdjustSliders({
 	controller,
+	revealCount = 0,
+	takeReveal,
 }: {
 	controller: AdjustController;
+	revealCount?: number;
+	takeReveal?: () => boolean;
 }) {
 	const first = useRef<ViewInstance>(null);
-	const { revealed, takeReveal } = controller;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each reveal focuses once.
 	useEffect(() => {
-		if (!takeReveal() || Platform.OS !== "web") return;
+		if (!takeReveal?.() || Platform.OS !== "web") return;
 		(first.current as unknown as HTMLElement | null)?.focus();
-	}, [revealed]);
+	}, [revealCount]);
 	return (
 		<View style={styles.rows}>
 			{adjustmentKeys.map((key, index) => (

@@ -6,14 +6,18 @@ import type { LiveTransform } from "../canvas/selection/liveTransform";
 import type { EditorRename } from "../editorHost";
 import type { Layer } from "../layers/layer";
 import type { ToolEntry } from "../shell/toolList";
-import type { ToolControllers } from "../tools/defineTool";
+import { toolHasRightPanel } from "../tools/activeTool";
+import { BUILT_IN_TOOL_GROUPS } from "../tools/builtInSpecs";
 import { EditorInspector } from "./EditorInspector";
 import { EditorRail } from "./EditorRail";
 import type { SharedEditorLayoutProps } from "./editorLayoutProps";
 import { HeaderActions } from "./HeaderActions";
 import { OptionsBar } from "./OptionsBar";
-import { ContextBarContent, ToolPanel, ToolStage } from "./PanelViews";
-import { PropertiesPanel } from "./PropertiesPanel";
+import { ContextBarContent, CropStage, ToolPanel } from "./PanelViews";
+import {
+	PropertiesPanel,
+	type PropertiesPanelCallbacks,
+} from "./PropertiesPanel";
 import { StageNotices } from "./StageNotices";
 import { WideEditorHeader } from "./WideEditorHeader";
 
@@ -37,7 +41,7 @@ export function WideEditorLayout({
 	canvasProps,
 	canvasInset,
 	stageNotices,
-	openTool,
+	activeTool,
 	tool,
 	draftOpen,
 	typing,
@@ -47,15 +51,14 @@ export function WideEditorLayout({
 	selectionActions,
 	toolEntries,
 	toolSections,
-	toolGroups,
-	sheetAnchors,
+	stickerAnchor,
 	busy,
 	hasImage,
 	startTool,
 	putDownTool,
 	selectedLayers,
 	live,
-	controllers,
+	propertiesCallbacks,
 	layerList,
 }: SharedEditorLayoutProps & {
 	title: string;
@@ -66,14 +69,13 @@ export function WideEditorLayout({
 	rulersShown: boolean;
 	onToggleRulers: () => void;
 	toolEntries: readonly ToolEntry[];
-	toolGroups?: readonly string[];
-	sheetAnchors: Readonly<Record<string, RefObject<ViewInstance | null>>>;
+	stickerAnchor: RefObject<ViewInstance | null>;
 	putDownTool: () => void;
 	selectedLayers: readonly Layer[];
 	live: LiveTransform;
-	controllers: ToolControllers;
+	propertiesCallbacks: PropertiesPanelCallbacks;
 }) {
-	const hasToolPanel = Boolean(openTool?.definition.views.Panel);
+	const hasToolPanel = toolHasRightPanel(tool);
 
 	return (
 		<>
@@ -110,8 +112,8 @@ export function WideEditorLayout({
 					startTool={startTool}
 					tool={tool}
 					putDownTool={putDownTool}
-					sheetAnchors={sheetAnchors}
-					groups={toolGroups}
+					sheetAnchors={{ sticker: stickerAnchor }}
+					groups={BUILT_IN_TOOL_GROUPS}
 				/>
 				<CanvasStage ref={stageRef} toBottom frameless>
 					<EditorCanvas
@@ -119,20 +121,20 @@ export function WideEditorLayout({
 						rulers={rulersShown}
 						onToggleRulers={onToggleRulers}
 					/>
-					{openTool?.definition.views.Stage && (
-						<ToolStage tool={openTool} inset={canvasInset} />
+					{activeTool?.id === "crop" && (
+						<CropStage controller={activeTool.controller} inset={canvasInset} />
 					)}
 					<StageNotices {...stageNotices} />
 				</CanvasStage>
 				<EditorInspector
 					top={
-						hasToolPanel && openTool ? (
-							<ToolPanel tool={openTool} />
+						hasToolPanel ? (
+							<ToolPanel activeTool={activeTool} />
 						) : (
 							<PropertiesPanel
 								layers={selectedLayers}
 								live={live}
-								controllers={controllers}
+								callbacks={propertiesCallbacks}
 							/>
 						)
 					}

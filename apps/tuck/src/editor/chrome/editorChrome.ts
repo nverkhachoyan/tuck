@@ -3,44 +3,52 @@
 import type { Layer } from "../layers/layer.ts";
 import { isOwnTool, TOOLS, type ToolEntry } from "../shell/toolList.ts";
 import { TOOL_KEYS } from "../shortcuts.ts";
-import type { ToolId, ToolSpecs } from "../tools/toolSpec.ts";
+import {
+	BUILT_IN_SPECS,
+	type BuiltInToolbarItem,
+	isToolId,
+} from "../tools/builtInSpecs.ts";
+import type { ToolId } from "../tools/toolSpec.ts";
 
 export function toolbarEntries(
-	specs: ToolSpecs,
-	toolbar: readonly string[],
+	toolbar: readonly BuiltInToolbarItem[],
 	isAvailable?: (id: ToolId) => boolean,
 ): ToolEntry[] {
 	return toolbar
-		.filter((id) => (isAvailable ? isAvailable(id) : true))
+		.filter((id) =>
+			isOwnTool(id) ? true : isAvailable ? isAvailable(id) : true,
+		)
 		.map((id) => {
 			if (isOwnTool(id)) {
 				return { id, ...TOOLS[id], key: TOOL_KEYS[id], needsImage: false };
 			}
-			const { label, icon, key, shortcut, target } = specs[id];
+			const { label, icon, key, shortcut, target } = BUILT_IN_SPECS[id];
 			return { id, label, icon, key, shortcut, needsImage: target !== "none" };
 		});
 }
 
-// On a phone, tools marked `railOnly` live in the All Tools sheet instead of
-// the dock's rows — unless there are no tool sections to find them in.
+// On a phone, Find lives in the All Tools sheet instead of the dock's two rows
+// (which are full) — unless there are no tool sections to find it in.
 export function phoneDockEntries(
 	entries: readonly ToolEntry[],
-	specs: ToolSpecs,
 	hasSections: boolean,
 ): readonly ToolEntry[] {
 	if (!hasSections) return entries;
-	return entries.filter(({ id }) => !specs[id]?.railOnly);
+	return entries.filter(({ id }) => id !== "find");
 }
 
 export function layerActionsFor(
 	layer: Layer,
-	specs: ToolSpecs,
-	toolbar: readonly string[],
+	toolbar: readonly BuiltInToolbarItem[],
 	isAvailable?: (id: ToolId) => boolean,
 ): ToolId[] {
 	return toolbar
-		.flatMap((id) => [id, ...(specs[id]?.grouped ?? [])])
-		.filter((id) => specs[id]?.actsOn(layer))
+		.flatMap((id): readonly ToolId[] => {
+			if (!isToolId(id)) return [];
+			// Remove BG has no toolbar button of its own, so its layer action follows Cut.
+			return id === "cut" ? ["cut", "removeBg"] : [id];
+		})
+		.filter((id) => BUILT_IN_SPECS[id].actsOn(layer))
 		.filter((id) => (isAvailable ? isAvailable(id) : true));
 }
 
@@ -49,12 +57,11 @@ export function layerActionsFor(
 // selected mark scopes them to that mark rather than the whole canvas.
 export function wideLayerActionsFor(
 	layer: Layer,
-	specs: ToolSpecs,
-	toolbar: readonly string[],
+	toolbar: readonly BuiltInToolbarItem[],
 	isAvailable?: (id: ToolId) => boolean,
 ): ToolId[] {
 	if (layer.type === "image") return [];
-	return layerActionsFor(layer, specs, toolbar, isAvailable);
+	return layerActionsFor(layer, toolbar, isAvailable);
 }
 
 export type ActivePanel = ToolId | "layer" | "idle";
@@ -82,7 +89,6 @@ type ToolDoneOverride = {
 };
 
 export type PhoneChromeInput = ToolDoneOverride & {
-	specs: ToolSpecs;
 	tool: ToolId | null;
 	// Tool that styles the selected layer in place in the phone dock while closed.
 	stylingTool: ToolId | null;
@@ -90,7 +96,6 @@ export type PhoneChromeInput = ToolDoneOverride & {
 };
 
 export type WideChromeInput = ToolDoneOverride & {
-	specs: ToolSpecs;
 	tool: ToolId | null;
 	// True when `tool` is the default Select tool armed at rest.
 	isDefaultSelectTool?: boolean;
@@ -103,7 +108,6 @@ export type WideChromeInput = ToolDoneOverride & {
  * Every open tool keeps Done unless it suppresses it with `null`.
  */
 export function phoneChrome({
-	specs,
 	tool,
 	stylingTool,
 	layerName,
@@ -111,11 +115,12 @@ export function phoneChrome({
 	toolDoneVariant,
 }: PhoneChromeInput): ActiveChrome {
 	if (tool) {
-		const cancels = specs[tool]?.cancels === true;
+		const spec = BUILT_IN_SPECS[tool];
+		const cancels = spec.cancels === true;
 		return {
 			panel: tool,
 			actions: {
-				title: specs[tool]?.label ?? tool,
+				title: spec.label,
 				...(cancels ? { cancel: "tool" as const } : {}),
 				done: toolDoneLabel !== null ? "tool" : undefined,
 				doneLabel: toolDoneLabel ?? undefined,
@@ -127,7 +132,7 @@ export function phoneChrome({
 		return {
 			panel: stylingTool,
 			actions: {
-				title: specs[stylingTool]?.label ?? stylingTool,
+				title: BUILT_IN_SPECS[stylingTool].label,
 				done: "deselect",
 			},
 		};
@@ -148,7 +153,6 @@ export function phoneChrome({
  * show Done (non-canceling tools commit each edit straight to the document).
  */
 export function wideChrome({
-	specs,
 	tool,
 	isDefaultSelectTool = false,
 	layerName,
@@ -156,11 +160,12 @@ export function wideChrome({
 	toolDoneVariant,
 }: WideChromeInput): ActiveChrome {
 	if (tool && !isDefaultSelectTool) {
-		const cancels = specs[tool]?.cancels === true;
+		const spec = BUILT_IN_SPECS[tool];
+		const cancels = spec.cancels === true;
 		return {
 			panel: tool,
 			actions: {
-				title: specs[tool]?.label ?? tool,
+				title: spec.label,
 				...(cancels ? { cancel: "tool" as const } : {}),
 				done: cancels && toolDoneLabel !== null ? "tool" : undefined,
 				doneLabel: toolDoneLabel ?? undefined,
@@ -177,7 +182,7 @@ export function wideChrome({
 	if (tool) {
 		return {
 			panel: tool,
-			actions: { title: specs[tool]?.label ?? tool },
+			actions: { title: BUILT_IN_SPECS[tool].label },
 		};
 	}
 	return { panel: "idle", actions: null };

@@ -8,17 +8,18 @@ import {
 import { visibleImageLayer } from "../../document/framing";
 import type { ImageLayer } from "../../layers/image/image";
 import { useStore } from "../../store";
-import { defineTool, type ToolEnv } from "../defineTool";
+import type { ToolBusy, ToolEnv } from "../toolEnv";
 import { subjectMaskOf } from "./cutMaskOps";
-import { removeBgSpec } from "./removeBgSpec";
 
-export type RemoveBgController = ReturnType<typeof useRemoveBg>;
-
-function useRemoveBg({
+/**
+ * Always-available one-shot Remove BG action. Runs without opening a tool mode,
+ * spinning Cut's toolbar button and showing a busy banner while in flight.
+ */
+export function useRemoveBg({
 	addImage,
 	notify,
-	startTool,
-}: Pick<ToolEnv, "addImage" | "notify" | "startTool">) {
+	startToolOnImage,
+}: Pick<ToolEnv, "addImage" | "notify" | "startToolOnImage">) {
 	const key = useStore((state) => state.key);
 	const { setMask } = useStore((state) => state.actions);
 	const [busy, setBusy] = useState(false);
@@ -60,7 +61,7 @@ function useRemoveBg({
 				label: "Refine",
 				onPress: () => {
 					const current = latest(image.id);
-					if (current) startTool("cut", current);
+					if (current) startToolOnImage("cut", current);
 				},
 			});
 		} catch (error) {
@@ -76,21 +77,12 @@ function useRemoveBg({
 		}
 	};
 
-	return { busy, run };
-}
+	const busyNotice: ToolBusy | null = busy
+		? {
+				message: "Removing background…",
+				detail: "This can take a moment the first time.",
+			}
+		: null;
 
-export const removeBgTool = defineTool<RemoveBgController>({
-	spec: removeBgSpec,
-	useController: useRemoveBg,
-	views: {},
-	available: () => isCutOutAvailable(),
-	run: (removeBg, image) => void removeBg.run(image),
-	busy: (removeBg) => removeBg.busy,
-	busyNotice: (removeBg) =>
-		removeBg.busy
-			? {
-					message: "Removing background…",
-					detail: "This can take a moment the first time.",
-				}
-			: null,
-});
+	return { busy, busyNotice, run };
+}

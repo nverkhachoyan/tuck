@@ -14,9 +14,10 @@ import {
 	BUILT_IN_TOOLBAR,
 } from "../../tools/builtInSpecs.ts";
 import {
+	dropsWork,
 	escapeCancels,
-	type ToolSpec,
-	type ToolSpecs,
+	stylingToolFor,
+	type ToolId,
 } from "../../tools/toolSpec.ts";
 import {
 	layerActionsFor,
@@ -29,10 +30,7 @@ import {
 	wideLayerActionsFor,
 } from "../editorChrome.ts";
 
-const specs: ToolSpecs = BUILT_IN_SPECS;
-
 const emptyPhone: PhoneChromeInput = {
-	specs,
 	tool: null,
 	stylingTool: null,
 	layerName: null,
@@ -40,13 +38,12 @@ const emptyPhone: PhoneChromeInput = {
 };
 
 const emptyWide: WideChromeInput = {
-	specs,
 	tool: null,
 	layerName: null,
 	toolDoneLabel: undefined,
 };
 
-const TOOLS: [string, string, boolean][] = [
+const TOOLS: [ToolId, string, boolean][] = [
 	["select", "Select", false],
 	["pen", "Pen", false],
 	["shape", "Shape", false],
@@ -248,7 +245,7 @@ describe("wideChrome", () => {
 
 describe("toolbarEntries", () => {
 	test("gives each button its spec's or the editor's own label and key", () => {
-		const entries = toolbarEntries(specs, BUILT_IN_TOOLBAR);
+		const entries = toolbarEntries(BUILT_IN_TOOLBAR);
 		assert.deepEqual(
 			entries.map((entry) => [entry.id, entry.label, entry.key]),
 			[
@@ -270,22 +267,20 @@ describe("toolbarEntries", () => {
 	});
 
 	test("a tool with a target waits for an image", () => {
-		const waiting = toolbarEntries(specs, BUILT_IN_TOOLBAR)
+		const waiting = toolbarEntries(BUILT_IN_TOOLBAR)
 			.filter((entry) => entry.needsImage)
 			.map((entry) => entry.id);
 		assert.deepEqual(waiting, ["find", "fill", "cut", "adjust"]);
 	});
 
-	test("the phone's rows hide railOnly tools when sections exist, and keep them otherwise", () => {
-		const entries = toolbarEntries(specs, BUILT_IN_TOOLBAR);
-		const withSections = phoneDockEntries(entries, specs, true).map(
-			({ id }) => id,
-		);
+	test("the phone's rows hide Find when sections exist, and keep it otherwise", () => {
+		const entries = toolbarEntries(BUILT_IN_TOOLBAR);
+		const withSections = phoneDockEntries(entries, true).map(({ id }) => id);
 		assert.equal(withSections.length, 12);
 		assert.equal(withSections.includes("find"), false);
 		assert.equal(withSections.includes("fill"), true);
 
-		const withoutSections = phoneDockEntries(entries, specs, false).map(
+		const withoutSections = phoneDockEntries(entries, false).map(
 			({ id }) => id,
 		);
 		assert.equal(withoutSections.includes("find"), true);
@@ -306,50 +301,9 @@ describe("toolbarEntries", () => {
 		);
 	});
 
-	test("takes a made-up tool's button from its spec", () => {
-		const ruler: ToolSpec = {
-			target: "photo",
-			tray: false,
-			sized: false,
-			label: "Ruler",
-			icon: "ruler",
-			key: "U",
-			shortcut: "Measure",
-			actsOn: () => true,
-		};
-		assert.deepEqual(toolbarEntries({ ruler }, ["ruler", "photo"]), [
-			{
-				id: "ruler",
-				label: "Ruler",
-				icon: "ruler",
-				key: "U",
-				shortcut: "Measure",
-				needsImage: true,
-			},
-			{
-				id: "photo",
-				label: "Add photo",
-				icon: "image-plus-outline",
-				key: "P",
-				shortcut: "Add a photo",
-				needsImage: false,
-			},
-		]);
-	});
-
 	test("filters out tools that are unavailable", () => {
-		const ruler: ToolSpec = {
-			target: "photo",
-			tray: false,
-			sized: false,
-			label: "Ruler",
-			icon: "ruler",
-			key: "U",
-			shortcut: "Measure",
-			actsOn: () => true,
-		};
 		assert.deepEqual(
-			toolbarEntries({ ruler }, ["ruler", "photo"], (id) => id !== "ruler"),
+			toolbarEntries(["fill", "photo"], (id) => id !== "fill"),
 			[
 				{
 					id: "photo",
@@ -364,7 +318,7 @@ describe("toolbarEntries", () => {
 	});
 
 	test("supports optional variants on tool entries", () => {
-		const entries = toolbarEntries(specs, ["pen", "shape", "cut"]);
+		const entries = toolbarEntries(["pen", "shape", "cut"]);
 		const withFlyout: ToolEntry = {
 			...entries[0],
 			variants: [
@@ -382,7 +336,7 @@ describe("layerActionsFor and wideLayerActionsFor", () => {
 	const canvas = { width: 100, height: 100 };
 	const effect = { type: "solid", color: "#000000" } as const;
 	const actions = (layer: Parameters<typeof layerActionsFor>[0]) =>
-		layerActionsFor(layer, specs, BUILT_IN_TOOLBAR);
+		layerActionsFor(layer, BUILT_IN_TOOLBAR);
 
 	test("a photo can be redacted, found in, filled, cut, have its background removed, and adjusted", () => {
 		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
@@ -400,7 +354,7 @@ describe("layerActionsFor and wideLayerActionsFor", () => {
 
 	test("wide windows skip image layer actions because the rail and Properties own them", () => {
 		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
-		assert.deepEqual(wideLayerActionsFor(photo, specs, BUILT_IN_TOOLBAR), []);
+		assert.deepEqual(wideLayerActionsFor(photo, BUILT_IN_TOOLBAR), []);
 	});
 
 	test("wide windows still offer drawing layer actions because they scope to the selected mark", () => {
@@ -410,7 +364,7 @@ describe("layerActionsFor and wideLayerActionsFor", () => {
 			width: 10,
 			points: [0, 0, 10, 10],
 		});
-		assert.deepEqual(wideLayerActionsFor(drawing, specs, BUILT_IN_TOOLBAR), [
+		assert.deepEqual(wideLayerActionsFor(drawing, BUILT_IN_TOOLBAR), [
 			"pen",
 			"eraser",
 		]);
@@ -419,24 +373,15 @@ describe("layerActionsFor and wideLayerActionsFor", () => {
 	test("filters out tools that are unavailable on this device", () => {
 		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
 		assert.deepEqual(
-			layerActionsFor(
-				photo,
-				specs,
-				BUILT_IN_TOOLBAR,
-				(id) => id !== "removeBg",
-			),
+			layerActionsFor(photo, BUILT_IN_TOOLBAR, (id) => id !== "removeBg"),
 			["redact", "find", "fill", "cut", "adjust"],
 		);
 	});
 
-	test("a sticker only offers adjust, which is the only image tool that opens on stickers", () => {
+	test("a sticker only offers adjust", () => {
 		const sticker = createImageLayer(canvas, "sticker.png", 100, 100, false);
 		sticker.sticker = true;
 		assert.deepEqual(actions(sticker), ["adjust"]);
-		const stickerTargets = Object.entries(specs)
-			.filter(([, spec]) => spec.stickers)
-			.map(([id]) => id);
-		assert.deepEqual(stickerTargets, ["adjust"]);
 	});
 
 	test("a drawing offers pen and eraser, while shape and redaction are styled directly", () => {
@@ -467,16 +412,55 @@ describe("layerActionsFor and wideLayerActionsFor", () => {
 
 	test("a tool left out of the toolbar isn't offered", () => {
 		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
-		assert.deepEqual(layerActionsFor(photo, specs, ["adjust", "redact"]), [
+		assert.deepEqual(layerActionsFor(photo, ["adjust", "redact"]), [
 			"adjust",
 			"redact",
 		]);
 	});
 });
 
-describe("undo steps", () => {
+describe("toolSpec helpers", () => {
+	const canvas = { width: 100, height: 100 };
+	const effect = { type: "solid", color: "#000000" } as const;
+
+	test("stylingToolFor maps shape, redaction, and text to their closed-tool phone dock", () => {
+		assert.equal(stylingToolFor(undefined), null);
+		assert.equal(
+			stylingToolFor(
+				createShapeLayer(
+					"rectangle",
+					{ x: 0, y: 0, rotation: 0, width: 40, height: 20 },
+					{ color: "#FF3B30", strokeWidth: 4 },
+				),
+			),
+			"shape",
+		);
+		assert.equal(
+			stylingToolFor(
+				createRedactionBox({ x: 0, y: 0, width: 40, height: 20 }, effect),
+			),
+			"redact",
+		);
+		assert.equal(stylingToolFor(createTextLayer(canvas, "Hello")), "text");
+		assert.equal(
+			stylingToolFor(createImageLayer(canvas, "photo.jpg", 100, 100, true)),
+			null,
+		);
+		assert.equal(
+			stylingToolFor(
+				createDrawingLayer({
+					type: "pen",
+					color: "#FF3B30",
+					width: 10,
+					points: [0, 0, 10, 10],
+				}),
+			),
+			null,
+		);
+	});
+
 	test("the tools with no Cancel keep their steps apart, per mark or per swipe", () => {
-		const kept = Object.entries(specs).flatMap(([id, spec]) =>
+		const kept = Object.entries(BUILT_IN_SPECS).flatMap(([id, spec]) =>
 			spec.undoSteps ? [[id, spec.undoSteps]] : [],
 		);
 		assert.deepEqual(Object.fromEntries(kept), {
@@ -490,19 +474,16 @@ describe("undo steps", () => {
 	});
 
 	test("only Cut and Find drop their work on any close but Done", () => {
-		const dropping = (flag: "previews" | "picks") =>
-			Object.entries(specs)
-				.filter(([, spec]) => spec[flag])
-				.map(([id]) => id);
-		// Cut's preview is in the document, and Find's picks only in the tool.
-		assert.deepEqual(dropping("previews"), ["cut"]);
-		assert.deepEqual(dropping("picks"), ["find"]);
+		const allIds = Object.keys(BUILT_IN_SPECS) as ToolId[];
+		assert.deepEqual(allIds.filter(dropsWork).sort(), ["cut", "find"]);
 	});
 
 	test("Escape cancels Crop, Cut, and Find, and keeps any other tool's work", () => {
-		const cancels = Object.entries(specs)
-			.filter(([, spec]) => escapeCancels(spec))
-			.map(([id]) => id);
-		assert.deepEqual(cancels.sort(), ["crop", "cut", "find"]);
+		const allIds = Object.keys(BUILT_IN_SPECS) as ToolId[];
+		assert.deepEqual(allIds.filter(escapeCancels).sort(), [
+			"crop",
+			"cut",
+			"find",
+		]);
 	});
 });

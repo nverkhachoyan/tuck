@@ -9,7 +9,7 @@ import { Dock, DockFooter } from "./Dock";
 import type { SharedEditorLayoutProps } from "./editorLayoutProps";
 import { HeaderActions } from "./HeaderActions";
 import { LayersPanel } from "./layersPanel/LayersPanel";
-import { DockContent, ToolStage, ToolTrays } from "./PanelViews";
+import { CropStage, DockContent, ToolTrays } from "./PanelViews";
 import { StageNotices } from "./StageNotices";
 import { ToolSections } from "./ToolSections";
 import { ToolsDock } from "./ToolsDock";
@@ -31,7 +31,7 @@ export function PhoneEditorLayout({
 	keyboardOverlap,
 	rightInset,
 	stageNotices,
-	openTool,
+	activeTool,
 	modeState,
 	tool,
 	draftOpen,
@@ -102,10 +102,14 @@ export function PhoneEditorLayout({
 					selectionBar={selectionActions}
 					behindPanel={layersOpen || toolsOpen}
 				/>
-				{openTool?.definition.views.Stage && (
-					<ToolStage tool={openTool} inset={canvasInset} />
+				{activeTool?.id === "crop" && (
+					<CropStage controller={activeTool.controller} inset={canvasInset} />
 				)}
-				<ToolTrays context={panels} modeState={modeState} panel={panel} />
+				<ToolTrays
+					activeTool={activeTool}
+					modeState={modeState}
+					panel={panel}
+				/>
 				<StageNotices {...stageNotices} saveErrorRightInset={rightInset} />
 				{layersBeside && (
 					<LayersPanel

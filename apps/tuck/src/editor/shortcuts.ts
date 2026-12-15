@@ -1,10 +1,7 @@
 import type { ZoomTarget } from "./canvas/viewport/viewport.ts";
 import type { OwnTool, ToolEntry } from "./shell/toolList.ts";
-import {
-	escapeCancels,
-	type ToolId,
-	type ToolSpecs,
-} from "./tools/toolSpec.ts";
+import { BUILT_IN_SPECS } from "./tools/builtInSpecs.ts";
+import type { ToolId } from "./tools/toolSpec.ts";
 
 // Nudge distances in screen pixels, so a nudge looks the same at any zoom.
 const NUDGE_PX = 1;
@@ -19,18 +16,16 @@ export const LAYERS_KEY = "L";
 /** Each tool's or entry's id, by the letter that picks it up. */
 export function toolsByKey(
 	tools: readonly Pick<ToolEntry, "id" | "key">[],
-	specs?: ToolSpecs,
 	isAvailable?: (id: ToolId) => boolean,
 ): ReadonlyMap<string, string> {
 	const map = new Map(tools.map((tool) => [tool.key, tool.id]));
-	if (specs) {
-		for (const tool of tools) {
-			for (const id of specs[tool.id]?.grouped ?? []) {
-				if (isAvailable && !isAvailable(id)) continue;
-				const spec = specs[id];
-				if (spec && !map.has(spec.key)) map.set(spec.key, id);
-			}
-		}
+	// Remove BG has no toolbar button of its own, so its shortcut follows Cut.
+	if (
+		tools.some((tool) => tool.id === "cut") &&
+		(!isAvailable || isAvailable("removeBg"))
+	) {
+		const { key } = BUILT_IN_SPECS.removeBg;
+		if (!map.has(key)) map.set(key, "removeBg");
 	}
 	return map;
 }
@@ -170,48 +165,54 @@ export function withoutLayersKey(groups: ShortcutGroup[]): ShortcutGroup[] {
 
 /**
  * Every shortcut, as the help overlay lists them, in the notation tooltips
- * take ("mod+shift+Z"), with a line for each of `tools` (and any grouped
- * under them) in their order, and a group for each tool whose spec in `specs`
- * takes the keys, which Enter (⌘/Ctrl+Enter while typing) applies and Escape
- * cancels (or, while typing, applies too).
+ * take ("mod+shift+Z"), with a line for each of `tools` (and Remove BG beside
+ * Cut) in their order, plus dedicated Crop and Text groups.
  */
 export function shortcutGroups(
 	tools: readonly ToolEntry[],
-	specs: ToolSpecs,
 	isAvailable?: (id: ToolId) => boolean,
 ): ShortcutGroup[] {
-	const keyTakers = tools.filter((tool) => specs[tool.id]?.takesKeys);
+	const removeBgAvailable = !isAvailable || isAvailable("removeBg");
+	const toolIds = new Set(tools.map((tool) => tool.id));
+	const modalGroups: ShortcutGroup[] = [];
+	if (toolIds.has("crop")) {
+		modalGroups.push({
+			title: BUILT_IN_SPECS.crop.label,
+			items: [
+				{ keys: "Enter", action: "Apply" },
+				{ keys: "Escape", action: "Cancel" },
+			],
+		});
+	}
+	if (toolIds.has("text")) {
+		modalGroups.push({
+			title: BUILT_IN_SPECS.text.label,
+			items: [
+				{ keys: "mod+Enter", action: "Apply" },
+				{ keys: "Escape", action: "Done" },
+			],
+		});
+	}
 	return [
 		{
 			title: "Tools",
 			items: [
 				...tools.flatMap((tool) => [
 					{ keys: tool.key, action: tool.shortcut },
-					...(specs[tool.id]?.grouped ?? [])
-						.filter((id) => (isAvailable ? isAvailable(id) : true))
-						.flatMap((id) =>
-							specs[id]
-								? [{ keys: specs[id].key, action: specs[id].shortcut }]
-								: [],
-						),
+					...(tool.id === "cut" && removeBgAvailable
+						? [
+								{
+									keys: BUILT_IN_SPECS.removeBg.key,
+									action: BUILT_IN_SPECS.removeBg.shortcut,
+								},
+							]
+						: []),
 				]),
 				{ keys: LAYERS_KEY, action: "Show or hide layers" },
 			],
 		},
 		...EDITING_GROUPS,
-		...keyTakers.map((tool) => ({
-			title: tool.label,
-			items: [
-				{
-					keys: specs[tool.id]?.takesKeys === "typing" ? "mod+Enter" : "Enter",
-					action: "Apply",
-				},
-				{
-					keys: "Escape",
-					action: escapeCancels(specs[tool.id]) ? "Cancel" : "Done",
-				},
-			],
-		})),
+		...modalGroups,
 		HELP_GROUP,
 	];
 }

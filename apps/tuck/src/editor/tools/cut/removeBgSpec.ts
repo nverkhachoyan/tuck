@@ -6,7 +6,6 @@ export const removeBgSpec = {
 	target: "image",
 	tray: false,
 	sized: false,
-	action: true,
 	label: "Remove BG",
 	icon: "auto-fix",
 	key: "G",

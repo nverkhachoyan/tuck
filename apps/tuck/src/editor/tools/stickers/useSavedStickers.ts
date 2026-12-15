@@ -5,7 +5,7 @@ import {
 	type StickerImage,
 	withStickerUsed,
 } from "../../savedStickers/savedStickers";
-import { onStickerSaved, saveSticker } from "../../savedStickers/saveSticker";
+import { onStickerSaved } from "../../savedStickers/saveSticker";
 import {
 	listStickers,
 	markStickerUsed,
@@ -76,10 +76,6 @@ export function useSavedStickers() {
 		};
 	}, []);
 
-	/** Keeps `image`, whose URI it takes over, as a new sticker, listed first. */
-	const save = (image: StickerImage): Promise<SavedSticker> =>
-		saveSticker(image);
-
 	/**
 	 * A copy of the sticker's image for a project to take, and moves the
 	 * sticker first.
@@ -100,5 +96,5 @@ export function useSavedStickers() {
 		setStickers((list) => list?.filter(({ id }) => id !== sticker.id) ?? null);
 	};
 
-	return { stickers, error, save, place, remove };
+	return { stickers, error, place, remove };
 }

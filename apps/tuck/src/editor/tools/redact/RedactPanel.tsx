@@ -2,6 +2,8 @@ import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIco
 import type { ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
 import { colors, space } from "@/ui/theme";
+import type { Size } from "../../document/geometry";
+import type { RedactionLayer } from "../../layers/redaction/redaction";
 import { ColorChip, ColorSwatchRow } from "../../shell/ColorOptions";
 import { BarGroup, BarSections } from "../../shell/ContextBar";
 import { OptionSegments } from "../../shell/OptionSegments";
@@ -23,7 +25,10 @@ import {
 	redactSizeIndex,
 	withRedactSize,
 } from "./redactSettings";
-import type { RedactController } from "./useRedactTool";
+import {
+	type RedactController,
+	useSelectedRedactionStyle,
+} from "./useRedactTool";
 
 const REDACT_TOOLS = [
 	{ tool: "box", title: "Box", icon: "rectangle-outline" },
@@ -35,11 +40,14 @@ const REDACT_TOOLS = [
 	icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
 }[];
 
-function RedactStyleDock({
-	controller: { settings, change },
+export function RedactStyleDock({
+	layer,
+	documentSize,
 }: {
-	controller: RedactController;
+	layer: RedactionLayer;
+	documentSize: Size;
 }) {
+	const { settings, change } = useSelectedRedactionStyle(layer, documentSize);
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
 		change({ ...settings, color }),
 	);
@@ -81,10 +89,13 @@ function RedactStyleDock({
 }
 
 export function RedactProperties({
-	controller: { settings, change },
+	layer,
+	documentSize,
 }: {
-	controller: RedactController;
+	layer: RedactionLayer;
+	documentSize: Size;
 }) {
+	const { settings, change } = useSelectedRedactionStyle(layer, documentSize);
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
 		change({ ...settings, color }),
 	);
@@ -125,7 +136,7 @@ export function RedactProperties({
 	);
 }
 
-function ActiveRedactPanel({
+export function RedactPanel({
 	controller: { settings, change },
 }: {
 	controller: RedactController;
@@ -154,14 +165,6 @@ function ActiveRedactPanel({
 				onPress={toggleTray}
 			/>
 		</ToolRow>
-	);
-}
-
-export function RedactPanel({ controller }: { controller: RedactController }) {
-	return controller.isStylingSelected ? (
-		<RedactStyleDock controller={controller} />
-	) : (
-		<ActiveRedactPanel controller={controller} />
 	);
 }
 

@@ -19,7 +19,7 @@ import type { EditorDocument } from "../../document/document";
 import { documentFraming, framingAnchor } from "../../document/framing";
 import type { Rect, Size } from "../../document/geometry";
 import { useStore } from "../../store";
-import type { ToolEnv } from "../defineTool";
+import type { ToolEnv } from "../toolEnv";
 import {
 	type CropState,
 	cropFraming,
@@ -54,9 +54,9 @@ export type CropTab = "crop" | "rotate" | "canvas";
 
 export type CropController = ReturnType<typeof useCropTool>;
 
-// The draft starts over each time Crop opens, or the document changes under it.
-// Only `done` writes it back, so Cancel leaves no undo step.
-export function useCropTool({ document, open }: ToolEnv) {
+// The draft starts fresh on mount, and re-seeds if the document changes under
+// it (e.g. via Undo/Redo). Only `done` writes it back, so Cancel leaves no undo step.
+export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 	const { reframe } = useStore((state) => state.actions);
 	const anchor = useMemo(() => framingAnchor(document), [document]);
 	const photoSize = useMemo(
@@ -78,19 +78,16 @@ export function useCropTool({ document, open }: ToolEnv) {
 	// The part of the view clear of the rulers.
 	const [area, setArea] = useState<Rect>(NO_AREA);
 
-	const [seeded, setSeeded] = useState<EditorDocument | null>(null);
-	const seedFrom = open ? document : null;
-	if (seeded !== seedFrom) {
-		setSeeded(seedFrom);
-		if (seedFrom) {
-			const start = startCrop(seedFrom);
-			setInitial(start);
-			setSettled(start);
-			setAspect("free");
-			setBackground(seedFrom.background);
-			setTurnLayers(false);
-			setTab("crop");
-		}
+	const [seeded, setSeeded] = useState<EditorDocument>(document);
+	if (seeded !== document) {
+		setSeeded(document);
+		const start = startCrop(document);
+		setInitial(start);
+		setSettled(start);
+		setAspect("free");
+		setBackground(document.background);
+		setTurnLayers(false);
+		setTab("crop");
 	}
 
 	const fit = useMemo(() => {

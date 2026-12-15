@@ -1,8 +1,11 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { usePreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
+import type { Size } from "../../document/geometry";
+import type { RedactionLayer } from "../../layers/redaction/redaction";
 import {
+	type RedactLook,
 	redactionEffect,
 	sameEffect,
 	withEffect,
@@ -10,7 +13,7 @@ import {
 import { useRedactLook } from "../../shell/useRedactLook";
 import { useStore } from "../../store";
 import { selectSelectedRedaction } from "../../store/selectors";
-import type { ToolEnv } from "../defineTool";
+import type { ToolEnv } from "../toolEnv";
 import {
 	parseRedactSettings,
 	type RedactChoices,
@@ -20,20 +23,54 @@ import {
 
 export type RedactController = ReturnType<typeof useRedactTool>;
 
-export function useRedactTool({
-	open,
-	documentSize,
-}: Pick<ToolEnv, "open" | "documentSize">) {
+/** Restyles a selected redaction layer directly (used in Properties and phone dock). */
+export function useSelectedRedactionStyle(
+	layer: RedactionLayer,
+	documentSize: Size,
+) {
+	const { look, changeLook } = useRedactLook();
+	const { setRedactionEffect } = useStore((state) => state.actions);
+	const settings = useMemo(
+		() => withEffect(look, layer.effect, documentSize),
+		[look, layer.effect, documentSize],
+	);
+	const change = (next: RedactLook) => {
+		changeLook(next);
+		if (!sameEffect(settings, next)) {
+			setRedactionEffect(layer.id, redactionEffect(next, documentSize));
+		}
+	};
+	return { settings, change };
+}
+
+export function useRedactTool({ documentSize }: Pick<ToolEnv, "documentSize">) {
 	const [chosen, setChosen] = usePreference(
 		"redactSettings",
 		parseRedactSettings,
 	);
 	const { look, changeLook } = useRedactLook();
 	const selectedRedaction = useStore(selectSelectedRedaction);
-	const isStylingSelected = !open && selectedRedaction !== undefined;
 	const { setRedactionEffect, paintRedaction, addRedactionBox } = useStore(
 		(state) => state.actions,
 	);
+	// On open, start with the tool that adds to the selected redaction, or else
+	// the last one used, never the eraser so the first drag shows.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once on session mount.
+	useEffect(() => {
+		const initial = selectSelectedRedaction(useStore.getState());
+		setChosen((current) => {
+			const nextTool = initial
+				? initial.shape === "strokes"
+					? "brush"
+					: "box"
+				: current.tool === "eraser"
+					? "brush"
+					: current.tool;
+			return nextTool === current.tool
+				? current
+				: { ...current, tool: nextTool };
+		});
+	}, []);
 	// They show the selected redaction's style, which new ones then share, so a
 	// redaction can be picked to match.
 	const settings = useMemo(() => {
@@ -53,19 +90,6 @@ export function useRedactTool({
 			);
 		}
 	};
-	// Starts with the tool that adds to the selected redaction, or else the last
-	// one used, but never the eraser, so the first drag shows.
-	const chooseTool = () =>
-		setChosen((current) => ({
-			...current,
-			tool: selectedRedaction
-				? selectedRedaction.shape === "strokes"
-					? "brush"
-					: "box"
-				: current.tool === "eraser"
-					? "brush"
-					: current.tool,
-		}));
 
 	const stepSize = (step: 1 | -1) => {
 		const next = stepRedactSize(settings, step);
@@ -97,11 +121,8 @@ export function useRedactTool({
 	return {
 		settings,
 		change,
-		chooseTool,
 		stepSize,
 		canvasInput,
 		finishStroke,
-		isStylingSelected,
-		selectedRedaction,
 	};
 }

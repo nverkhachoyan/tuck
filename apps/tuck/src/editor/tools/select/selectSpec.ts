@@ -5,7 +5,6 @@ export const selectSpec = {
 	tray: false,
 	sized: false,
 	undoSteps: "each",
-	keepsSelectionKeys: true,
 	label: "Select",
 	icon: "entypo:mouse-pointer",
 	key: "V",

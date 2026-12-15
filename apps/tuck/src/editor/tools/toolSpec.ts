@@ -1,35 +1,31 @@
 import type { Layer } from "../layers/layer.ts";
 import type { ToolIcon } from "../shell/toolList.ts";
 
-export type ToolId = string;
+export type ToolId =
+	| "select"
+	| "text"
+	| "pen"
+	| "shape"
+	| "eraser"
+	| "redact"
+	| "find"
+	| "sticker"
+	| "fill"
+	| "cut"
+	| "removeBg"
+	| "crop"
+	| "adjust";
 
 export type ToolSpec = {
 	// "photo" requires any photo; "image" binds to the started image and closes if hidden/removed.
 	target: "none" | "photo" | "image";
-	// Lets selected stickers satisfy target: "image" (Adjust).
-	stickers?: true;
 	tray: boolean;
 	// Steps brush size with [ and ].
 	sized: boolean;
-	// Captures shortcuts/layers until Done (Esc cancels); "typing" uses a hidden input where Esc commits.
-	takesKeys?: true | "typing";
-	// Changes are preview-only until Done; other closes discard them and autosave sees the pre-open doc.
-	previews?: true;
-	// Holds unapplied picks until Done; Cancel/Esc/other tools drop them, leaving the editor commits.
-	picks?: true;
 	// Overrides single-step commit: "each" keeps every edit, "marks" groups consecutive edits per layer.
 	undoSteps?: "each" | "marks";
 	// Shows Cancel in the panel (for drafts, previews, or tentative settings).
 	cancels?: true;
-	// Keeps selection shortcuts active while open; Esc deselects before closing.
-	keepsSelectionKeys?: true;
-	// Runs immediately via definition.run on target without opening a mode.
-	action?: true;
-	// Tools with no toolbar button of their own, whose work spins this one's; their
-	// shortcuts and layer actions follow its own.
-	grouped?: readonly ToolId[];
-	// Its button is on the wide rail, but not in the phone's two rows, which are full.
-	railOnly?: true;
 	label: string;
 	icon: ToolIcon;
 	key: string;
@@ -39,12 +35,32 @@ export type ToolSpec = {
 
 export type ToolSpecs = Readonly<Record<ToolId, ToolSpec>>;
 
-export function dropsWork(spec: ToolSpec | undefined): boolean {
-	return spec?.previews === true || spec?.picks === true;
+// Cut's mask preview lives in the document until Done, and Find's picks stay in
+// the tool until Done; any other close drops them.
+export function dropsWork(tool: ToolId): boolean {
+	return tool === "cut" || tool === "find";
 }
 
-// Typing tools commit on Escape; drafts and dropsWork tools cancel.
-export function escapeCancels(spec: ToolSpec | undefined): boolean {
-	if (spec?.takesKeys) return spec.takesKeys === true;
-	return dropsWork(spec);
+// Escape cancels Crop (draft), Cut (preview), and Find (picks); every other
+// tool (including Text) keeps its work.
+export function escapeCancels(tool: ToolId): boolean {
+	return tool === "crop" || tool === "cut" || tool === "find";
+}
+
+// On a phone, selecting one of these layer types with no tool open shows its
+// styling dock in place.
+export function stylingToolFor(
+	layer: Layer | undefined,
+): "shape" | "redact" | "text" | null {
+	if (!layer) return null;
+	switch (layer.type) {
+		case "shape":
+			return "shape";
+		case "redaction":
+			return "redact";
+		case "text":
+			return "text";
+		default:
+			return null;
+	}
 }

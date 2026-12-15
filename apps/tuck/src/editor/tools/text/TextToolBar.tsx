@@ -29,15 +29,12 @@ export function TextToolBar({
 }: {
 	controller: TextController;
 }) {
-	const { styledText, edit, inputRef } = text;
 	return (
-		styledText && (
-			<TextBar
-				layer={styledText}
-				onChange={text.style}
-				restoreFocus={edit ? () => inputRef.current?.focus() : undefined}
-			/>
-		)
+		<TextBar
+			layer={text.edit.layer}
+			onChange={text.style}
+			restoreFocus={() => text.inputRef.current?.focus()}
+		/>
 	);
 }
 
