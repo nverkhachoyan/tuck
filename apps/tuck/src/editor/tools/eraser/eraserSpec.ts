@@ -2,7 +2,7 @@ import type { ToolSpec } from "../toolSpec.ts";
 
 export const eraserSpec = {
 	target: "none",
-	tray: false,
+	tray: true,
 	sized: true,
 	undoSteps: "each",
 	label: "Eraser",

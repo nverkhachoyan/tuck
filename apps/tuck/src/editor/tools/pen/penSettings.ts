@@ -72,13 +72,16 @@ const TIPS: PenTipChoice[] = ["pen", "marker", "ink", "neon"];
 
 const shortSide = (size: Size) => Math.min(size.width, size.height);
 
+// Strictly < 1 so persisted shares are never mistaken for legacy integer indices.
+export const MIN_SIZE_SHARE = 1e-4;
+export const MAX_SIZE_SHARE = 0.99999;
+
 // Finer than this doesn't show, and keeps saved preferences short.
 const roundShare = (share: number) => Math.round(share * 1e5) / 1e5;
 const roundOpacity = (opacity: number) => Math.round(opacity * 100) / 100;
 
-function clampSize(tip: PenTipChoice, share: number): number {
-	const [min, max] = PEN_SIZE_RANGE[tip];
-	return roundShare(Math.min(max, Math.max(min, share)));
+function clampSize(share: number): number {
+	return roundShare(Math.min(MAX_SIZE_SHARE, Math.max(MIN_SIZE_SHARE, share)));
 }
 
 function clampOpacity(opacity: number): number {
@@ -98,12 +101,15 @@ export function sliderToOpacity(along: number): number {
 // The slider is logarithmic, so thin lines get as much of it as thick ones.
 export function sizeToSlider(tip: PenTipChoice, share: number): number {
 	const [min, max] = PEN_SIZE_RANGE[tip];
-	return Math.log(share / min) / Math.log(max / min);
+	const along =
+		Math.log(Math.max(share, MIN_SIZE_SHARE) / min) / Math.log(max / min);
+	return Math.min(1, Math.max(0, along));
 }
 
 export function sliderToSize(tip: PenTipChoice, along: number): number {
 	const [min, max] = PEN_SIZE_RANGE[tip];
-	return clampSize(tip, min * (max / min) ** Math.min(1, Math.max(0, along)));
+	const clamped = Math.min(1, Math.max(0, along));
+	return roundShare(Math.min(max, Math.max(min, min * (max / min) ** clamped)));
 }
 
 // The quick pick `share` is, within 1%, or -1 for a size of its own.
@@ -144,7 +150,7 @@ export function parsePenSettings(saved: unknown): PenSettings {
 				? PEN_SIZES[t][size]
 				: defaultPenSettings.sizes[t];
 		}
-		return clampSize(t, size);
+		return clampSize(size);
 	};
 	const savedOpacity = fields(opacity);
 	const opacityOf = (t: OpacityTip) => {
@@ -199,19 +205,34 @@ export function withPenColor(
 }
 
 export function withPenSize(settings: PenSettings, share: number): PenSettings {
+	if (!Number.isFinite(share)) return settings;
+	const next = clampSize(share);
+	if (next === settings.sizes[settings.tip]) return settings;
 	return {
 		...settings,
 		sizes: {
 			...settings.sizes,
-			[settings.tip]: clampSize(settings.tip, share),
+			[settings.tip]: next,
 		},
 	};
+}
+
+export function penSizePx(share: number, side: number): number {
+	return Math.max(1, Math.round(share * side));
+}
+
+export function withPenSizePx(
+	settings: PenSettings,
+	px: number,
+	side: number,
+): PenSettings {
+	if (!Number.isFinite(px) || side <= 0) return settings;
+	return withPenSize(settings, Math.max(1, Math.round(px)) / side);
 }
 
 export function stepPenSize(settings: PenSettings, step: 1 | -1): PenSettings {
 	const current = settings.sizes[settings.tip];
 	const next = clampSize(
-		settings.tip,
 		step === 1 ? current * SIZE_STEP : current / SIZE_STEP,
 	);
 	if (next === current) return settings;

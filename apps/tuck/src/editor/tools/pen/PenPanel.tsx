@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { fadeTo } from "@/ui/color/gradient";
 import { RingChoice } from "@/ui/controls/RingChoice";
@@ -11,7 +11,12 @@ import {
 	type PenEnds,
 } from "../../layers/drawing/drawing";
 import { ColorOptions } from "../../shell/ColorOptions";
-import { SIZE_DOTS, SizeDot, ToolSlider } from "../../shell/SizeControls";
+import {
+	SIZE_DOTS,
+	SizeDot,
+	ToolSlider,
+	useSliderDraft,
+} from "../../shell/SizeControls";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
 import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
@@ -22,6 +27,7 @@ import {
 	penColor,
 	penEndsOf,
 	penOpacity,
+	penSizePx,
 	presetIndex,
 	type Smoothing,
 	sizeToSlider,
@@ -33,6 +39,7 @@ import {
 	withPenEnds,
 	withPenOpacity,
 	withPenSize,
+	withPenSizePx,
 } from "./penSettings";
 import type { PenController } from "./usePenTool";
 
@@ -78,38 +85,6 @@ function dotStyle(settings: PenSettings) {
 	};
 }
 
-// Holds a drag until the finger lifts, so it's one undo step. One that ends where
-// it began changes nothing, so a mark's own value isn't rounded to the slider's.
-function useDraft(
-	at: number,
-	preview: (along: number) => void,
-	endPreview: () => void,
-	commit: (along: number) => void,
-) {
-	const [draft, setDraft] = useState<number | null>(null);
-	// A tap begins and ends in one go, before the draft renders.
-	const latest = useRef<number | null>(null);
-	const start = useRef(at);
-	// A slider taken away mid-drag never ends it.
-	useEffect(() => endPreview, [endPreview]);
-	return {
-		draft,
-		move: (along: number) => {
-			if (latest.current === null) start.current = at;
-			latest.current = along;
-			setDraft(along);
-			preview(along);
-		},
-		end: () => {
-			const along = latest.current;
-			latest.current = null;
-			setDraft(null);
-			if (along !== null && along !== start.current) commit(along);
-			endPreview();
-		},
-	};
-}
-
 export type PenStyle = Pick<
 	PenController,
 	"settings" | "change" | "preview" | "endPreview" | "shortSide"
@@ -128,13 +103,20 @@ export function PenSizeOptions({
 	const saved = settings.sizes[tip];
 	const sized = (along: number) =>
 		withPenSize(settings, sliderToSize(tip, along));
-	const { draft, move, end } = useDraft(
+	const { draft, move, end } = useSliderDraft(
 		sizeToSlider(tip, saved),
 		(along) => preview(sized(along)),
 		endPreview,
 		(along) => change(sized(along)),
 	);
-	const share = draft === null ? saved : sliderToSize(tip, draft);
+	const [scrubPx, setScrubPx] = useState<number | null>(null);
+	const share =
+		scrubPx !== null
+			? withPenSizePx(settings, scrubPx, shortSide).sizes[tip]
+			: draft === null
+				? saved
+				: sliderToSize(tip, draft);
+	const px = scrubPx ?? penSizePx(share, shortSide);
 	const chosen = presetIndex(tip, share);
 	const style = dotStyle(settings);
 	return (
@@ -156,8 +138,27 @@ export function PenSizeOptions({
 			</ToolChoices>
 			<ToolSlider
 				label="Size"
-				value={draft ?? sizeToSlider(tip, saved)}
-				valueText={`${Math.max(1, Math.round(share * shortSide))} px`}
+				value={draft ?? sizeToSlider(tip, share)}
+				valueText={`${px} px`}
+				numeric={{
+					value: px,
+					unit: "px",
+					accessibilityLabel: "Brush size in pixels",
+					min: 1,
+					max: shortSide,
+					onCommit: (nextPx) => {
+						const next = withPenSizePx(settings, nextPx, shortSide);
+						if (next !== settings) change(next);
+					},
+					onScrub: (nextPx) => {
+						setScrubPx(nextPx);
+						preview(withPenSizePx(settings, nextPx, shortSide));
+					},
+					onScrubEnd: () => {
+						setScrubPx(null);
+						endPreview();
+					},
+				}}
 				thumbColor={style.color}
 				onMove={move}
 				onEnd={end}
@@ -180,7 +181,7 @@ export function PenOpacitySlider({
 	const saved = penOpacity(settings);
 	const faded = (along: number) =>
 		withPenOpacity(settings, sliderToOpacity(along));
-	const { draft, move, end } = useDraft(
+	const { draft, move, end } = useSliderDraft(
 		opacityToSlider(saved ?? 1),
 		(along) => preview(faded(along)),
 		endPreview,
