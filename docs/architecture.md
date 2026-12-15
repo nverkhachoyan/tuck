@@ -46,7 +46,7 @@ Subfolders inside `src/editor/`:
   - Root: `EditorCanvas`, `EditorScene`, `SceneLayer`, `LiveLayerContent`, `RegionOutline`, `CanvasBackground`.
   - `viewport/`: zoom/pan (`ZoomPill`, Fit, 100% actual size), Space-to-pan on web, wide-window `Rulers` and `MatGrid` driven by the live viewport shared value.
   - `selection/`: UI-thread `LiveTransform` (single layer or virtual `SELECTION_GROUP_ID`), transform/marquee gestures (`useLayerTransformGesture`, `useMarqueeGesture`), handles, snapping, hit-testing.
-  - `input/`: abstract `CanvasInput` kinds (`canvasInput.ts`), gesture arbitration (`useCanvasGestureArbitration`), shared stroke pipeline (`useToolStroke`, `strokeIntent`), region tap, dial drag, `useLoneFinger`.
+  - `input/`: abstract `CanvasInput` kinds (`canvasInput.ts`), positive drag routing (`dragRouter.ts`, `useCanvasDragRouter`), shared stroke pipeline (`useToolStroke`, `strokeIntent`), region tap, dial drag, `useLoneFinger`.
   - `strokes/`: one renderer per stroke kind (`draw`, `erase`, `redactBrush`, `redactBox`, `shape`, `cut`, `pickSubject`, `fill`) plus `useEraseTracking`.
 - `tools/` — self-contained tool folders (`builtInSpecs.ts` + `builtInTools.ts` are the only registry):
 

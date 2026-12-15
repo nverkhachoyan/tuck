@@ -30,21 +30,24 @@ export function useViewGesture({
 	frame,
 	live,
 	twoFingers,
-	dragAlone,
+	shouldTakeOneFingerDrag,
 	onCommit,
 }: {
 	shown: ShownViewport;
 	frame: ViewFrame;
 	live: LiveTransform;
 	twoFingers: boolean;
-	dragAlone: ((x: number, y: number) => boolean) | null;
+	// Worklet; when non-null, one finger pans where this returns true.
+	shouldTakeOneFingerDrag:
+		| ((screenX: number, screenY: number) => boolean)
+		| null;
 	onCommit: (viewport: DocumentViewport) => void;
 }) {
 	const lastScale = useSharedValue(1);
 	const travel = useSharedValue<PointerTravel>(
 		startTravel({ x: 0, y: 0, numberOfPointers: 0 }),
 	);
-	const alone = useSharedValue(false);
+	const ownsOneFingerDrag = useSharedValue(false);
 	const activeCount = useSharedValue(0);
 	const moved = useSharedValue(false);
 
@@ -89,10 +92,11 @@ export function useViewGesture({
 	// The fingers' midpoint jumps as one lands or lifts, which `travel`
 	// leaves out.
 	const pan = usePanGesture({
-		enabled: twoFingers || dragAlone !== null,
-		minPointers: dragAlone ? 1 : 2,
+		enabled: twoFingers || shouldTakeOneFingerDrag !== null,
+		minPointers: shouldTakeOneFingerDrag ? 1 : 2,
 		onBegin: (event) => {
-			alone.value = dragAlone?.(event.x, event.y) ?? false;
+			ownsOneFingerDrag.value =
+				shouldTakeOneFingerDrag?.(event.x, event.y) ?? false;
 		},
 		onActivate: (event) => {
 			travel.value = startTravel(event);
@@ -102,7 +106,8 @@ export function useViewGesture({
 			const before = travel.value;
 			const after = continueTravel(before, event);
 			travel.value = after;
-			const allowed = event.numberOfPointers < 2 ? alone.value : twoFingers;
+			const allowed =
+				event.numberOfPointers < 2 ? ownsOneFingerDrag.value : twoFingers;
 			if (!allowed || live.heldId.value !== null) return;
 			show(
 				panViewport(

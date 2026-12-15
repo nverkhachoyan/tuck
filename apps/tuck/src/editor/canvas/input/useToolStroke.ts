@@ -32,7 +32,7 @@ export function useToolStroke({
 	targets,
 	selectedLayer,
 	lookups,
-	standsAside,
+	shouldTakeDrag,
 	onToolStroke,
 	onSelectLayer,
 	onToolInteractionEnd,
@@ -47,7 +47,8 @@ export function useToolStroke({
 	targets: readonly LayerTarget[];
 	selectedLayer: Layer | undefined;
 	lookups: CanvasLookups;
-	standsAside?: ((screenX: number, screenY: number) => boolean) | null;
+	// Worklet; returns true when this gesture owns the touch-down point.
+	shouldTakeDrag?: (screenX: number, screenY: number) => boolean;
 	onToolStroke?: (stroke: ToolStroke) => void;
 	onSelectLayer?: (id: string | null) => void;
 	onToolInteractionEnd?: () => void;
@@ -112,7 +113,7 @@ export function useToolStroke({
 		points: strokePoints,
 		strokeId,
 		onStroke: handleStroke,
-		standsAside,
+		shouldTakeDrag,
 		straighten: tool?.type === "draw",
 		straightenAtStart: tool?.type === "draw" && tool.brush.tip === "marker",
 		smoothing: tool?.type === "draw" ? (tool.smoothing ?? 0) : 0,

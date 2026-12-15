@@ -29,7 +29,7 @@ export function useMarqueeGesture({
 	altHeld,
 	shiftHeld,
 	touchReplaces = false,
-	standsAside = null,
+	shouldTakeDrag,
 	onFinish,
 	enabled = false,
 }: {
@@ -39,7 +39,8 @@ export function useMarqueeGesture({
 	shiftHeld: SharedValue<boolean>;
 	// A box drawn by touch replaces the selection rather than adding to it.
 	touchReplaces?: boolean;
-	standsAside?: ((screenX: number, screenY: number) => boolean) | null;
+	// Worklet; returns true when this gesture owns the touch-down point.
+	shouldTakeDrag?: (screenX: number, screenY: number) => boolean;
 	onFinish: (ids: readonly string[], replace: boolean) => void;
 	enabled?: boolean;
 }) {
@@ -52,7 +53,7 @@ export function useMarqueeGesture({
 	const startY = useSharedValue(0);
 	const replaces = useSharedValue(false);
 	const caught = useSharedValue<readonly string[]>([]);
-	const aside = useSharedValue(false);
+	const ownsDrag = useSharedValue(false);
 	const canceled = useSharedValue(false);
 
 	// Keeps the same array for the same layers, so their outlines aren't rebuilt.
@@ -104,7 +105,7 @@ export function useMarqueeGesture({
 		},
 		onBegin: (event) => {
 			canceled.value = event.numberOfPointers > 1;
-			aside.value = standsAside?.(event.x, event.y) ?? false;
+			ownsDrag.value = shouldTakeDrag?.(event.x, event.y) ?? true;
 			replaces.value =
 				altHeld.value ||
 				(isMouseWithKeys(event.pointerType) ? !shiftHeld.value : touchReplaces);
@@ -112,7 +113,7 @@ export function useMarqueeGesture({
 			startY.value = event.y;
 		},
 		onActivate: (event) => {
-			if (aside.value || canceled.value || event.numberOfPointers > 1) {
+			if (!ownsDrag.value || canceled.value || event.numberOfPointers > 1) {
 				canceled.value = true;
 				endBox();
 				return;
@@ -121,7 +122,7 @@ export function useMarqueeGesture({
 			active.value = true;
 		},
 		onUpdate: (event) => {
-			if (aside.value || canceled.value) return;
+			if (!ownsDrag.value || canceled.value) return;
 			if (event.numberOfPointers > 1) {
 				canceled.value = true;
 				endBox();
@@ -130,14 +131,19 @@ export function useMarqueeGesture({
 			updateBox(event.x, event.y);
 		},
 		onDeactivate: (event) => {
-			if (active.value && !canceled.value && !aside.value && !event.canceled) {
+			if (
+				active.value &&
+				ownsDrag.value &&
+				!canceled.value &&
+				!event.canceled
+			) {
 				scheduleOnRN(finish, caught.value, replaces.value);
 			} else {
 				endBox();
 			}
 		},
 		onFinalize: () => {
-			aside.value = false;
+			ownsDrag.value = false;
 			canceled.value = false;
 		},
 	});
