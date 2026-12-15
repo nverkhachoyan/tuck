@@ -9,6 +9,7 @@ import {
 	closeHoleFiller,
 	prepareObjectSelection,
 	releaseObjectSelection,
+	settleObjectSelection,
 	withHoleFiller,
 } from "../../detection/subjectDetection";
 import { visibleImageLayer } from "../../document/framing";
@@ -134,7 +135,10 @@ export function useFillTool({
 		} finally {
 			running.current = false;
 			if (openOn.current) prepareObjectSelection(openOn.current);
-			else closeHoleFiller();
+			else {
+				settleObjectSelection();
+				closeHoleFiller();
+			}
 		}
 	};
 
@@ -147,8 +151,7 @@ export function useFillTool({
 		if (!running.current) prepareObjectSelection(uri);
 		return () => {
 			openOn.current = null;
-			// The search still needs it, and the fill after that lets go of it.
-			if (!finding.current) releaseObjectSelection();
+			releaseObjectSelection({ inUse: finding.current });
 			if (!running.current) closeHoleFiller();
 		};
 	}, [uri]);

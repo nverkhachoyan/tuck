@@ -33,17 +33,32 @@ export function findSubjectMask(
 	return subjectMask(uri, at);
 }
 
+// The image the open tool selects objects in. Fill can still be working after
+// it closes, when another tool may have the model.
+let wanted: string | null = null;
+
 // Until this is done, taps pick subjects and boxes wait. If it fails, both pick
 // subjects.
 export function prepareObjectSelection(uri: string) {
 	if (!canSelectObjects()) return;
+	wanted = uri;
 	prepareObjects(uri).catch((error: unknown) => {
 		console.warn("Couldn't get ready to select objects", error);
 	});
 }
 
-export function releaseObjectSelection() {
-	releaseObjects();
+// For a tool that closes. `inUse` leaves the model to a search that hasn't
+// finished, which then calls `settleObjectSelection`.
+export function releaseObjectSelection({ inUse = false } = {}) {
+	wanted = null;
+	if (!inUse) releaseObjects();
+}
+
+// For a fill that ends after its tool closed: the tool open by then gets the
+// model back, or it's let go of if there's none.
+export function settleObjectSelection() {
+	if (wanted === null) releaseObjects();
+	else prepareObjectSelection(wanted);
 }
 
 /**
