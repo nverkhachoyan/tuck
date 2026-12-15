@@ -23,6 +23,7 @@ import {
 } from "react-native";
 import type { CaretLayout } from "./caretLayout.ts";
 import {
+	leaveGraphemes,
 	type PendingSelectionSync,
 	resolvePendingSelectionSync,
 	stripNewlinesWithSelection,
@@ -139,6 +140,8 @@ export function HiddenTextInput({
 	// Updated synchronously on text entry so same-tick `onSelectionChange`
 	// never clamps the new caret index to the previous render's `value.length`.
 	const liveValueRef = useRef(value);
+	// Android's last selection as it reported it, and the text it was in.
+	const nativeRef = useRef({ text: value, selection: selectionRef.current });
 	const pendingSyncRef = useRef<PendingSelectionSync | null>(null);
 	const changeSeqRef = useRef(0);
 	const staleResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -455,6 +458,20 @@ export function HiddenTextInput({
 			target?: unknown;
 		}) => {
 			const { start, end } = event.nativeEvent.selection;
+			if (Platform.OS === "android") {
+				const last = nativeRef.current;
+				const text = liveValueRef.current;
+				nativeRef.current = { text, selection: { start, end } };
+				// Typing can rightly leave the caret inside a grapheme, so only moves count.
+				const settled =
+					last.text === text
+						? leaveGraphemes(text, last.selection, { start, end })
+						: null;
+				if (settled) {
+					place(settled);
+					return;
+				}
+			}
 			let direction: SelectionDirection | undefined;
 			if (Platform.OS === "web") {
 				const domDir = (
@@ -484,7 +501,7 @@ export function HiddenTextInput({
 			if (!sameRange) preferredXRef.current = null;
 			reportSelection(next);
 		},
-		[reportSelection],
+		[place, reportSelection],
 	);
 
 	const handleKeyPress = useCallback(
@@ -655,6 +672,9 @@ function setInputSelection(
 		} catch {
 			// Input types like `email` or `number` may reject `setSelectionRange`.
 		}
+	} else if (Platform.OS === "android" && direction === "backward") {
+		// Android moves the second edge with Shift+arrow.
+		input.setSelection(end, start);
 	} else {
 		input.setSelection(start, end);
 	}

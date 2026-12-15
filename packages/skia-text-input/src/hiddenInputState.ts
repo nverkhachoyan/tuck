@@ -1,3 +1,4 @@
+import { snapToGrapheme } from "./grapheme.ts";
 import { clampSelection, type TextSelection } from "./selection.ts";
 
 export type PendingSelectionSync = {
@@ -41,4 +42,37 @@ export function resolvePendingSelectionSync(
 	committedValue: string,
 ): TextSelection {
 	return clampSelection(pending.selection, committedValue);
+}
+
+/**
+ * Where a selection that the native field moved itself belongs, or null if it's
+ * fine. Android's arrow keys can stop inside a grapheme, so each edge there goes
+ * on in the direction it was moving: the nearest edge could be the one it left.
+ */
+export function leaveGraphemes(
+	text: string,
+	from: TextSelection,
+	to: TextSelection,
+): TextSelection | null {
+	const settle = (previous: number, index: number) =>
+		snapToGrapheme(
+			text,
+			index,
+			index > previous ? "forward" : index < previous ? "backward" : "nearest",
+		);
+	if (to.start === to.end) {
+		const at = settle(
+			from.start === from.end ? from.start : to.start,
+			to.start,
+		);
+		return at === to.start ? null : { start: at, end: at };
+	}
+	const start = settle(from.start, to.start);
+	const end = settle(from.end, to.end);
+	if (start === to.start && end === to.end) return null;
+	return {
+		start,
+		end,
+		direction: from.end === to.end ? "backward" : "forward",
+	};
 }

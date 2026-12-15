@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+	leaveGraphemes,
 	resolvePendingSelectionSync,
 	stripNewlinesWithSelection,
 } from "../hiddenInputState.ts";
@@ -61,5 +62,34 @@ describe("hiddenInputState", () => {
 			"a😀",
 		);
 		assert.deepEqual(truncated, { start: 3, end: 3, direction: "none" });
+	});
+
+	test("leaveGraphemes carries a native move on past a Thai character", () => {
+		const text = "น้ำ ทำงาน";
+		const caret = (index: number) => ({ start: index, end: index });
+		const move = (from: number, to: number) =>
+			leaveGraphemes(text, caret(from), caret(to));
+		assert.deepEqual(move(0, 1), caret(3));
+		assert.deepEqual(move(1, 2), caret(3));
+		assert.deepEqual(move(3, 2), caret(0));
+		assert.deepEqual(move(4, 5), caret(6));
+		assert.deepEqual(move(6, 5), caret(4));
+		assert.equal(move(3, 4), null);
+	});
+
+	test("leaveGraphemes moves the edge of a selection that moved", () => {
+		const text = "น้ำ ทำงาน";
+		assert.deepEqual(
+			leaveGraphemes(text, { start: 3, end: 3 }, { start: 2, end: 3 }),
+			{ start: 0, end: 3, direction: "backward" },
+		);
+		assert.deepEqual(
+			leaveGraphemes(text, { start: 3, end: 4 }, { start: 3, end: 5 }),
+			{ start: 3, end: 6, direction: "forward" },
+		);
+		assert.equal(
+			leaveGraphemes(text, { start: 3, end: 4 }, { start: 3, end: 6 }),
+			null,
+		);
 	});
 });
