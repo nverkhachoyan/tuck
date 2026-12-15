@@ -50,6 +50,7 @@ export function addRedactionBoxes(
 			createLayerGroup(
 				groupName,
 				boxes.map((box) => box.id),
+				"find",
 			),
 		],
 	};

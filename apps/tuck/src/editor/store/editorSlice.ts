@@ -566,17 +566,18 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			set({ selectedLayerIds: next }, false, "editor/selectLayers");
 		},
 
-		toggleLayerSelected: (id: string) => {
+		// Takes `ids` out if they're all selected, and otherwise adds them.
+		toggleLayersSelected: (ids: readonly string[]) => {
 			const { document, selectedLayerIds } = get();
 			if (!document) return;
-			const next = selectedLayerIds.includes(id)
-				? selectedLayerIds.filter((selectedId) => selectedId !== id)
-				: normalizeSelection(document, [...selectedLayerIds, id]);
+			const next = ids.every((id) => selectedLayerIds.includes(id))
+				? selectedLayerIds.filter((selectedId) => !ids.includes(selectedId))
+				: normalizeSelection(document, [...selectedLayerIds, ...ids]);
 			if (sameIds(selectedLayerIds, next)) return;
 			set(
 				{ selectedLayerIds: next.length === 0 ? NO_IDS : next },
 				false,
-				"editor/toggleLayerSelected",
+				"editor/toggleLayersSelected",
 			);
 		},
 

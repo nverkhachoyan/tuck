@@ -1327,19 +1327,22 @@ describe("editorSlice", () => {
 			);
 		});
 
-		test("toggleLayerSelected adds in document order and removes without duplicates", () => {
+		test("toggleLayersSelected adds in document order, and removes once all are selected", () => {
 			const { store, text: a } = storeWithText();
 			const actions = store.getState().actions;
 			actions.addTextLayer("SECOND");
 			const [, b] = textLayers(store);
 
-			actions.toggleLayerSelected(a.id);
+			actions.toggleLayersSelected([a.id]);
 			assert.deepEqual(store.getState().selectedLayerIds, [a.id, b.id]);
 
-			actions.toggleLayerSelected(b.id);
+			actions.toggleLayersSelected([b.id]);
 			assert.deepEqual(store.getState().selectedLayerIds, [a.id]);
 
-			actions.toggleLayerSelected(a.id);
+			actions.toggleLayersSelected([a.id, b.id]);
+			assert.deepEqual(store.getState().selectedLayerIds, [a.id, b.id]);
+
+			actions.toggleLayersSelected([b.id, a.id]);
 			assert.deepEqual(store.getState().selectedLayerIds, []);
 		});
 

@@ -9,6 +9,8 @@ export type LayerGroup = {
 	id: string;
 	name: string;
 	layerIds: string[];
+	// Find's results, which a tap selects one at a time.
+	from?: "find";
 };
 
 export type EditorDocument = {
@@ -23,8 +25,14 @@ export type EditorDocument = {
 export function createLayerGroup(
 	name: string,
 	layerIds: readonly string[],
+	from?: LayerGroup["from"],
 ): LayerGroup {
-	return { id: createLayerId("group"), name, layerIds: [...layerIds] };
+	return {
+		id: createLayerId("group"),
+		name,
+		layerIds: [...layerIds],
+		...(from && { from }),
+	};
 }
 
 // The photo starts locked, so Crop frames it until it's unlocked.

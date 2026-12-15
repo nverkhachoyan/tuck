@@ -65,6 +65,7 @@ import { useToolStroke } from "./input/useToolStroke";
 import { MatGrid } from "./MatGrid";
 import type { CanvasRegion } from "./RegionOutline";
 import { strokeKindOf } from "./SceneLayer";
+import { type GroupFrame, groupAt } from "./selection/groupSelection";
 import { handleUnder } from "./selection/handleMetrics";
 import {
 	findLayerAt,
@@ -126,7 +127,7 @@ type EditorCanvasProps = {
 	previewLongSide?: number;
 	onSelectLayer?: (id: string | null) => void;
 	onSelectLayers?: (ids: readonly string[]) => void;
-	onToggleSelectLayer?: (id: string) => void;
+	onToggleSelectLayers?: (ids: readonly string[]) => void;
 	// Point is in document space.
 	onTapSelectedLayer?: (point: Point) => void;
 	onCommitTransform?: (id: string, transform: Transform) => void;
@@ -184,7 +185,7 @@ export function EditorCanvas({
 	previewLongSide,
 	onSelectLayer,
 	onSelectLayers,
-	onToggleSelectLayer,
+	onToggleSelectLayers,
 	onTapSelectedLayer,
 	onCommitTransform,
 	onCommitGroupTransform,
@@ -206,7 +207,11 @@ export function EditorCanvas({
 	const [size, setSize] = useState({ width: 0, height: 0 });
 	const [imageFailed, setImageFailed] = useState(false);
 	const containerRef = useRef<ViewInstance>(null);
-	const { shift: aspectLocked, alt: altHeld } = useModifierKeys();
+	const {
+		shift: aspectLocked,
+		alt: altHeld,
+		mod: singleHeld,
+	} = useModifierKeys();
 	useKeepTextFocus(containerRef, keepFocus);
 
 	const handleImageError = useCallback((error: unknown) => {
@@ -323,15 +328,25 @@ export function EditorCanvas({
 	const isBox = isSelect && input.box === true;
 	const dragsSelection = rules.selection === "drags" && !panning;
 
-	const { movableLayers, selectionFrame, handleCommitGroup, handleResize } =
-		useSelectionFrame({
-			selectionRule: rules.selection,
-			selectedLayer,
-			selectedLayers,
-			live,
-			onCommitGroupTransform,
-			onResizeBox,
-		});
+	const {
+		movableLayers,
+		selectionFrame,
+		groups,
+		handleCommitGroup,
+		handleResize,
+	} = useSelectionFrame({
+		document,
+		selectionRule: rules.selection,
+		selectedLayer,
+		selectedLayers,
+		live,
+		onCommitGroupTransform,
+		onResizeBox,
+	});
+	const sharedGroups = useSharedValue<readonly GroupFrame[]>([]);
+	useLayoutEffect(() => {
+		sharedGroups.value = groups;
+	}, [sharedGroups, groups]);
 
 	const toDocument = useCallback(
 		(screenX: number, screenY: number) =>
@@ -359,13 +374,25 @@ export function EditorCanvas({
 		[targets, toDocument],
 	);
 
+	const selectAt = useCallback(
+		(id: string | null) => {
+			const group =
+				id === null || singleHeld.value || !onSelectLayers
+					? null
+					: groupAt(groups, id, selectedLayerIds);
+			if (group) onSelectLayers?.(group.ids);
+			else onSelectLayer?.(id);
+		},
+		[groups, onSelectLayer, onSelectLayers, selectedLayerIds, singleHeld],
+	);
+
 	const tapAway = useCallback(
 		(point: Point) => {
 			if (!onTapAway) return;
 			onTapAway();
-			onSelectLayer?.(findLayerAt(targets, point)?.id ?? null);
+			selectAt(findLayerAt(targets, point)?.id ?? null);
 		},
-		[onTapAway, onSelectLayer, targets],
+		[onTapAway, selectAt, targets],
 	);
 	const lookups = useMemo(
 		() => ({ handleAt, layerAt, toDocument, tapAway }),
@@ -392,13 +419,15 @@ export function EditorCanvas({
 		sharedTargets,
 		altHeld,
 		aspectLocked,
+		singleHeld,
+		groups,
 		lookups,
 		selectedLayerId,
 		selectedLayerIds,
 		tapOnNothing,
-		onSelectLayer,
+		onSelectAt: selectAt,
 		onSelectLayers,
-		onToggleSelectLayer,
+		onToggleSelectLayers,
 		onTapSelectedLayer,
 	});
 
@@ -445,11 +474,14 @@ export function EditorCanvas({
 		live,
 		aspectLocked,
 		layers: sharedTargets,
+		groups: sharedGroups,
+		singleHeld,
 		viewport,
 		documentSize,
 		alone: loneFinger.alone,
 		onTap: handleTap,
 		onSelect: isMarquee ? undefined : onSelectLayer,
+		onSelectGroup: onSelectLayers,
 		onCommit: handleCommit,
 		onCommitGroup: handleCommitGroup,
 		onResize: handleResize,

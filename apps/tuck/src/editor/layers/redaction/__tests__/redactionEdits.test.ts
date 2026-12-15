@@ -57,6 +57,7 @@ describe("addRedactionBoxes", () => {
 		assert.equal(next.layers.length, 2);
 		assert.equal(next.groups?.length, 1);
 		assert.equal(next.groups?.[0].name, "Faces");
+		assert.equal(next.groups?.[0].from, "find");
 		assert.deepEqual(
 			next.groups?.[0].layerIds,
 			next.layers.map((layer) => layer.id),

@@ -22,6 +22,7 @@ import {
 	duplicateLayers,
 	groupLayers,
 	groupOfLayers,
+	groupsSelectedWhole,
 	moveLayer,
 	nudgeLayer,
 	nudgeLayers,
@@ -319,6 +320,36 @@ describe("groupOfLayers", () => {
 		assert.equal(groupOfLayers(grouped, [a.id]), undefined);
 		assert.equal(groupOfLayers(grouped, [a.id, b.id, c.id]), undefined);
 		assert.equal(groupOfLayers(grouped, ["photo"]), undefined);
+	});
+});
+
+describe("groupsSelectedWhole", () => {
+	const ids = (document: EditorDocument) =>
+		groupsSelectedWhole(document).map((layers) =>
+			layers.map((layer) => layer.id),
+		);
+
+	test("gives each group's unlocked layers, hidden ones too", () => {
+		const { document: start, a, b, c } = stack();
+		const { document: grouped } = groupLayers(start, [a.id, b.id, c.id]);
+		assert.deepEqual(ids(grouped), [[a.id, b.id, c.id]]);
+		const hidden = setLayerFlag(grouped, a.id, "hidden", true);
+		assert.deepEqual(ids(hidden), [[a.id, b.id, c.id]]);
+		const locked = setLayerFlag(grouped, a.id, "locked", true);
+		assert.deepEqual(ids(locked), [[b.id, c.id]]);
+	});
+
+	test("leaves out a group with one unlocked layer, and Find's", () => {
+		const { document: start, a, b } = stack();
+		const { document: grouped } = groupLayers(start, [a.id, b.id]);
+		assert.deepEqual(ids(setLayerFlag(grouped, a.id, "locked", true)), []);
+		assert.deepEqual(ids(found()), []);
+	});
+
+	test("gives a Find box once it's grouped by hand", () => {
+		const start = found();
+		const members = [textId(start), start.layers.at(-1)?.id ?? ""];
+		assert.deepEqual(ids(groupLayers(start, members).document), [members]);
 	});
 });
 
@@ -738,6 +769,17 @@ describe("copyLayers and pasteLayers", () => {
 		assert.equal(pastedGroup?.name, start.groups?.[0]?.name);
 		assert.notEqual(pastedGroup?.id, start.groups?.[0]?.id);
 		assert.deepEqual(pastedGroup?.layerIds, pastedIds.slice(1));
+	});
+
+	test("pastes Find's results as Find's", () => {
+		const start = found();
+		const copied = copyLayers(start, start.groups?.[0]?.layerIds ?? []);
+		assert.ok(copied);
+		const { document: next } = pasteLayers(start, copied, [], boxOf);
+		assert.deepEqual(
+			next.groups?.map((group) => group.from),
+			["find", "find"],
+		);
 	});
 
 	test("pastes on top with nothing selected, or above the topmost selected", () => {

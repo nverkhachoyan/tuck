@@ -7,6 +7,7 @@ import type {
 	GroupTransformChange,
 	Transform,
 } from "../../document/geometry";
+import type { GroupFrame } from "./groupSelection";
 import type { ResizeMode } from "./handleGeometry";
 import {
 	type GroupMember,
@@ -129,6 +130,16 @@ function clearGroup(live: LiveTransform) {
 	live.groupMembers.value = NO_MEMBERS;
 }
 
+function writeGroup(live: LiveTransform, { ids, members, state }: GroupFrame) {
+	"worklet";
+	writeLayer(live, state);
+	live.groupStartX.value = state.transform.x;
+	live.groupStartY.value = state.transform.y;
+	live.groupStartRotation.value = state.transform.rotation;
+	live.groupIds.value = ids;
+	live.groupMembers.value = members;
+}
+
 function applySync(
 	live: LiveTransform,
 	id: string | null,
@@ -141,14 +152,14 @@ function applySync(
 		id !== null && id === live.heldId.value && id === live.activeId.value;
 	if (!held) {
 		if (id && layer) {
-			writeLayer(live, layer);
 			if (id === SELECTION_GROUP_ID) {
-				live.groupStartX.value = layer.transform.x;
-				live.groupStartY.value = layer.transform.y;
-				live.groupStartRotation.value = layer.transform.rotation;
-				live.groupIds.value = groupIds;
-				live.groupMembers.value = groupMembers;
+				writeGroup(live, {
+					ids: groupIds,
+					members: groupMembers,
+					state: layer,
+				});
 			} else {
+				writeLayer(live, layer);
 				clearGroup(live);
 			}
 		} else {
@@ -183,6 +194,14 @@ export function holdLayer(
 	clearGroup(live);
 	live.activeId.value = id;
 	live.heldId.value = id;
+}
+
+// `holdLayer` for a whole group.
+export function holdGroup(live: LiveTransform, group: GroupFrame) {
+	"worklet";
+	writeGroup(live, group);
+	live.activeId.value = SELECTION_GROUP_ID;
+	live.heldId.value = SELECTION_GROUP_ID;
 }
 
 export function readLiveTransform(live: LiveTransform): Transform {
