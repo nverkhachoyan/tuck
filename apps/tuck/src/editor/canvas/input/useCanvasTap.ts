@@ -1,8 +1,12 @@
 import { usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { anyFingerMoved, type Finger, landFingers } from "./pointerTravel";
-import { TAP_SLOP_PX } from "./strokeIntent";
+import {
+	anyFingerMoved,
+	type Finger,
+	landFingers,
+	TAP_SLOP_PX,
+} from "./pointerTravel";
 import { isMouseWithKeys } from "./useModifierKeys";
 
 // Cap duration so a slow two-finger pinch is not treated as an undo tap.

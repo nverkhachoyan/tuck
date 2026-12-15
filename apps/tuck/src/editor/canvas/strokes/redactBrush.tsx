@@ -10,7 +10,7 @@ import {
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
-import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
+import { type LiveStroke, type StrokeRenderer, unlanded } from "./strokeTypes";
 
 type RedactBrushTool = Extract<CanvasTool, { type: "redactBrush" }>;
 
@@ -68,9 +68,7 @@ function LiveRedactionStrokes({
 	return <Picture picture={picture} />;
 }
 
-export const redactBrushStrokeKind: StrokeKind<RedactBrushTool> = {
-	reaches: (_tool, layer, selectedId) => layer.id === selectedId,
-	startsLayer: (selectedId) => selectedId === null,
+export const redactBrushStrokeRenderer: StrokeRenderer<RedactBrushTool> = {
 	renderInLayer: ({ layer, stroke, tool }) =>
 		layer.type === "redaction" && layer.shape === "strokes" ? (
 			<LiveRedactionStrokes layer={layer} stroke={stroke} tool={tool} />

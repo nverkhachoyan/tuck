@@ -12,7 +12,7 @@ import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import {
 	dragEnds,
 	type LiveStroke,
-	type StrokeKind,
+	type StrokeRenderer,
 	unlanded,
 } from "./strokeTypes";
 
@@ -60,9 +60,7 @@ function LiveNewShape({
 	);
 }
 
-export const shapeStrokeKind: StrokeKind<DrawShapeTool> = {
-	reaches: () => false,
-	startsLayer: () => true,
+export const drawShapeStrokeRenderer: StrokeRenderer<DrawShapeTool> = {
 	renderNewLayer: (stroke, tool) => (
 		<LiveNewShape stroke={stroke} tool={tool} />
 	),

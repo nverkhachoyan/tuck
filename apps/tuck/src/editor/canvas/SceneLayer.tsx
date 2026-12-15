@@ -6,45 +6,10 @@ import type { ColorMatrix } from "../layers/image/adjustments";
 import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
-import type { CanvasTool } from "./input/canvasTool";
 import { LiveRedaction, LiveShape } from "./LiveLayerContent";
 import { type LiveTransform, liveTransformOf } from "./selection/liveTransform";
-import { cutStrokeKind } from "./strokes/cut";
-import { drawStrokeKind } from "./strokes/draw";
-import { eraseStrokeKind } from "./strokes/erase";
-import { fillStrokeKind } from "./strokes/fill";
-import { pickSubjectStrokeKind } from "./strokes/pickSubject";
-import { redactBoxStrokeKind } from "./strokes/redactBox";
-import { redactBrushStrokeKind } from "./strokes/redactBrush";
-import { shapeStrokeKind } from "./strokes/shape";
-import {
-	DIMMED_OPACITY,
-	type LiveStroke,
-	type StrokeKind,
-} from "./strokes/strokeTypes";
-
-const NOOP_STROKE: StrokeKind = {
-	reaches: () => false,
-	startsLayer: () => false,
-};
-
-const STROKE_KINDS: {
-	[K in CanvasTool["type"]]: StrokeKind<Extract<CanvasTool, { type: K }>>;
-} = {
-	draw: drawStrokeKind,
-	erase: eraseStrokeKind,
-	redactBrush: redactBrushStrokeKind,
-	redactBox: redactBoxStrokeKind,
-	drawShape: shapeStrokeKind,
-	cutBrush: cutStrokeKind,
-	pickColor: NOOP_STROKE,
-	pickSubject: pickSubjectStrokeKind,
-	fillBrush: fillStrokeKind,
-};
-
-export function strokeKindOf<T extends CanvasTool>(tool: T): StrokeKind<T> {
-	return STROKE_KINDS[tool.type] as unknown as StrokeKind<T>;
-}
+import { strokeRendererOf } from "./strokes/strokeRenderers";
+import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";
 
 export function SceneLayer({
 	layer,
@@ -76,14 +41,11 @@ export function SceneLayer({
 		[current],
 	);
 
-	const activeStroke =
-		stroke && (stroke.reaches(layer) || (isCrossable(layer) && stroke.crossed))
-			? stroke
-			: null;
+	const activeStroke = stroke?.previewsInLayer(layer) ? stroke : null;
 	const inLayer =
 		!draft &&
 		activeStroke &&
-		strokeKindOf(activeStroke.tool).renderInLayer?.({
+		strokeRendererOf(activeStroke.tool).renderInLayer?.({
 			layer,
 			uri,
 			stroke: activeStroke,
@@ -110,20 +72,6 @@ export function SceneLayer({
 				)}
 		</Group>
 	);
-}
-
-function isCrossable(layer: Layer): boolean {
-	switch (layer.type) {
-		case "shape":
-			return true;
-		case "image":
-		case "text":
-		case "drawing":
-		case "redaction":
-			return false;
-		default:
-			return assertNever(layer);
-	}
 }
 
 function renderBaseLayer(
@@ -180,7 +128,7 @@ export function NewLayerStroke({
 	viewScale: DerivedValue<number>;
 }) {
 	return (
-		strokeKindOf(stroke.tool).renderNewLayer?.(
+		strokeRendererOf(stroke.tool).renderNewLayer?.(
 			stroke,
 			stroke.tool,
 			viewScale,

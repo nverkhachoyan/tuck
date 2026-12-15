@@ -8,7 +8,8 @@ import {
 	useCanvasTextGesture,
 	useSelectionHandleGesture,
 } from "@tuck/skia-text-input";
-import { useCallback, useMemo } from "react";
+import { type RefObject, useCallback, useEffect, useMemo } from "react";
+import { Platform, type ViewInstance } from "react-native";
 import { useSimultaneousGestures } from "react-native-gesture-handler";
 import {
 	type Point,
@@ -23,7 +24,7 @@ import {
 	documentPointToView,
 	viewPointToDocument,
 } from "../viewport/viewport";
-import { TAP_SLOP_PX } from "./strokeIntent";
+import { TAP_SLOP_PX } from "./pointerTravel";
 
 export type EditTextMenu = {
 	actions: readonly EditMenuAction[];
@@ -131,4 +132,18 @@ export function useEditTextGesture({
 	});
 
 	return useSimultaneousGestures(handle.gesture, textGesture);
+}
+
+// Prevents canvas mousedown from blurring the hidden text input on web.
+export function useKeepTextFocus(
+	containerRef: RefObject<ViewInstance | null>,
+	keepFocus: boolean,
+) {
+	useEffect(() => {
+		if (Platform.OS !== "web" || !keepFocus) return;
+		const node = containerRef.current as unknown as HTMLElement | null;
+		const holdFocus = (event: MouseEvent) => event.preventDefault();
+		node?.addEventListener("mousedown", holdFocus);
+		return () => node?.removeEventListener("mousedown", holdFocus);
+	}, [containerRef, keepFocus]);
 }

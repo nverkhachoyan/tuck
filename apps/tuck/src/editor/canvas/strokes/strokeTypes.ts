@@ -15,8 +15,8 @@ export type LiveStroke = {
 	points: SharedValue<number[]>;
 	id: SharedValue<number>;
 	landedId: number;
-	reaches: (layer: Layer) => boolean;
-	startsLayer: boolean;
+	previewsInLayer: (layer: Layer) => boolean;
+	previewsNewLayer: boolean;
 	erasePath: DerivedValue<SkPath> | null;
 	// By drawing id: only drawings the Eraser has come near save a layer for it.
 	nearDrawings: SharedValue<Record<string, boolean>> | null;
@@ -53,9 +53,7 @@ export type StrokeOverlayProps<T extends CanvasTool = CanvasTool> = {
 	selectionColor: string;
 };
 
-export type StrokeKind<T extends CanvasTool = CanvasTool> = {
-	reaches: (tool: T, layer: Layer, selectedId: string | null) => boolean;
-	startsLayer: (selectedId: string | null) => boolean;
+export type StrokeRenderer<T extends CanvasTool = CanvasTool> = {
 	renderInLayer?: (props: LayerStrokeProps & { tool: T }) => ReactNode;
 	renderNewLayer?: (
 		stroke: LiveStroke,

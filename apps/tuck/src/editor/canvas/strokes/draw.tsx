@@ -21,7 +21,7 @@ import { BrushRing } from "./BrushRing";
 import {
 	DIMMED_OPACITY,
 	type LiveStroke,
-	type StrokeKind,
+	type StrokeRenderer,
 	unlanded,
 } from "./strokeTypes";
 
@@ -72,7 +72,7 @@ function LivePath({
 
 const RING_CORNER = { round: 0.5, rounded: ROUNDED_END, square: 0 };
 
-export const drawStrokeKind: StrokeKind<DrawTool> = {
+export const drawStrokeRenderer: StrokeRenderer<DrawTool> = {
 	renderOverlay: ({ tool, ring, scale, stroke, selectionColor }) => (
 		<BrushRing
 			ring={ring}
@@ -83,8 +83,6 @@ export const drawStrokeKind: StrokeKind<DrawTool> = {
 			corner={RING_CORNER[strokeEnds(tool.brush)]}
 		/>
 	),
-	reaches: (_tool, layer, selectedId) => layer.id === selectedId,
-	startsLayer: (selectedId) => selectedId === null,
 	renderInLayer: ({
 		layer,
 		uri,

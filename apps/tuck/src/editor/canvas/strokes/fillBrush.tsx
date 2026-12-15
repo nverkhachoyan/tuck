@@ -12,7 +12,7 @@ import { pathFor, strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { BrushRing } from "./BrushRing";
-import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
+import { type LiveStroke, type StrokeRenderer, unlanded } from "./strokeTypes";
 
 type FillBrushTool = Extract<CanvasTool, { type: "fillBrush" }>;
 
@@ -57,9 +57,7 @@ function FillingMark({ mark }: { mark: MaskStroke }) {
 	);
 }
 
-export const fillStrokeKind: StrokeKind<FillBrushTool> = {
-	reaches: () => false,
-	startsLayer: () => true,
+export const fillBrushStrokeRenderer: StrokeRenderer<FillBrushTool> = {
 	renderNewLayer: (stroke, tool) => (
 		<Group>
 			{tool.filling.map((mark, index) => (

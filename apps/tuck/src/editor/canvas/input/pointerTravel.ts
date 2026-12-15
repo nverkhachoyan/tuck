@@ -1,3 +1,6 @@
+// Screen-pixel travel below which a press counts as a tap.
+export const TAP_SLOP_PX = 6;
+
 export type PointerSample = {
 	x: number;
 	y: number;

@@ -3,7 +3,7 @@ import { Group, Rect, rect } from "react-native-skia";
 import { colors } from "@/ui/theme";
 import { rectFromCorners } from "../../document/geometry";
 import type { CanvasTool } from "../input/canvasTool";
-import { TAP_SLOP_PX } from "../input/strokeIntent";
+import { TAP_SLOP_PX } from "../input/pointerTravel";
 import {
 	SELECTION_HALO,
 	SELECTION_HALO_PX,
@@ -13,7 +13,7 @@ import {
 import {
 	dragEnds,
 	type LiveStroke,
-	type StrokeKind,
+	type StrokeRenderer,
 	unlanded,
 } from "./strokeTypes";
 
@@ -54,9 +54,7 @@ function LiveBox({
 	);
 }
 
-export const pickSubjectStrokeKind: StrokeKind<PickSubjectTool> = {
-	reaches: () => false,
-	startsLayer: () => true,
+export const pickSubjectStrokeRenderer: StrokeRenderer<PickSubjectTool> = {
 	renderNewLayer: (stroke, _tool, viewScale) => (
 		<LiveBox stroke={stroke} viewScale={viewScale} />
 	),

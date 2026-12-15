@@ -7,7 +7,7 @@ import { toInverseTransformList } from "../../layers/layerTransform";
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
-import { type LiveStroke, type StrokeKind, unlanded } from "./strokeTypes";
+import { type LiveStroke, type StrokeRenderer, unlanded } from "./strokeTypes";
 
 type CutBrushTool = Extract<CanvasTool, { type: "cutBrush" }>;
 
@@ -26,9 +26,7 @@ function LiveCutPath({
 	return <MaskStrokePath path={path} stroke={brush} />;
 }
 
-export const cutStrokeKind: StrokeKind<CutBrushTool> = {
-	reaches: (tool, layer) => layer.id === tool.layerId,
-	startsLayer: () => false,
+export const cutBrushStrokeRenderer: StrokeRenderer<CutBrushTool> = {
 	renderInLayer: ({
 		layer,
 		uri,

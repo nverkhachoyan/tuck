@@ -4,7 +4,12 @@ import type { ColorMatrix } from "../../layers/image/adjustments.ts";
 import type { Layer } from "../../layers/layer.ts";
 import type { DialDrag } from "../../shell/dialDrag.ts";
 import type { CanvasRegion } from "../RegionOutline.tsx";
-import { type CanvasTool, cutImageId, drags, restyles } from "./canvasTool.ts";
+import {
+	drags,
+	outlinedImage,
+	outlinedToolLayer,
+} from "../strokes/strokeBehaviors.ts";
+import type { CanvasTool } from "./canvasTool.ts";
 import type { EditText } from "./useEditTextGesture.ts";
 
 export type CanvasInput =
@@ -121,21 +126,8 @@ export function outlinedLayerFor(
 	},
 ): Layer | null {
 	switch (input.type) {
-		case "tool": {
-			const cutId = cutImageId(input.tool);
-			if (cutId !== null) return outlinedImage(layers, cutId);
-			const { tool } = input;
-			if (tool.type === "erase" && tool.scope !== null) {
-				return layers.find((layer) => layer.id === tool.scope) ?? null;
-			}
-			// Pen outlines only the mark it was opened on, whose style its
-			// settings show: not each mark as it's drawn.
-			if (tool.type === "draw" && tool.on !== selectedLayer?.id) return null;
-			return restyles(input.tool, selectedLayer) &&
-				!drags(input.tool, selectedLayer)
-				? selectedLayer
-				: null;
-		}
+		case "tool":
+			return outlinedToolLayer(input.tool, { layers, selectedLayer });
 		case "editText":
 			return input.layer;
 		case "dial":
@@ -147,12 +139,4 @@ export function outlinedLayerFor(
 		case "regions":
 			return null;
 	}
-}
-
-// Outline an image only when multiple images exist so it stays unambiguous.
-function outlinedImage(layers: readonly Layer[], id: string): Layer | null {
-	const images = layers.filter((layer) => layer.type === "image");
-	return images.length > 1
-		? (images.find((layer) => layer.id === id) ?? null)
-		: null;
 }
