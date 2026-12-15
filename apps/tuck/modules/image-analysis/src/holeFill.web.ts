@@ -28,7 +28,7 @@ export async function fillHole(pixels: Uint8Array): Promise<Uint8Array> {
 	}
 	const id = nextId++;
 	const reply = new Promise<Reply>((resolve) => waiting.set(id, resolve));
-	worker.postMessage({ id, pixels });
+	worker.postMessage({ type: "fill", id, pixels });
 	const { error, pixels: filled } = await reply;
 	if (error !== undefined || !filled) {
 		throw new Error(error ?? "The fill came back empty.");
@@ -36,6 +36,12 @@ export async function fillHole(pixels: Uint8Array): Promise<Uint8Array> {
 	return filled;
 }
 
+// Frees the model but keeps its worker, which takes far longer to start than
+// the model does to load.
 export function releaseHoleFiller() {
+	worker?.postMessage({ type: "release" });
+}
+
+export function closeHoleFiller() {
 	stop("Filling was stopped.");
 }

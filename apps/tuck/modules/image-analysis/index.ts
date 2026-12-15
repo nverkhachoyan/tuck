@@ -7,7 +7,12 @@ import type {
 import ImageAnalysisModule from "./src/ImageAnalysisModule";
 
 export { detectFaces } from "./src/faces";
-export { canFillHoles, fillHole, releaseHoleFiller } from "./src/holeFill";
+export {
+	canFillHoles,
+	closeHoleFiller,
+	fillHole,
+	releaseHoleFiller,
+} from "./src/holeFill";
 export type {
 	Feature,
 	ImageBox,

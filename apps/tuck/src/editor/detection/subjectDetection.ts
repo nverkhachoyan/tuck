@@ -1,6 +1,7 @@
 import {
 	canFillHoles,
 	canSelectObjects,
+	closeHoleFiller,
 	fillHole,
 	type ImageBox,
 	type ImagePoint,
@@ -16,7 +17,7 @@ import {
 } from "image-analysis";
 
 export type { ImageBox, ImagePoint, ObjectPrompt };
-export { canFillHoles };
+export { canFillHoles, closeHoleFiller };
 
 export function isCutOutAvailable(): boolean {
 	return isAvailable("background");
@@ -47,16 +48,19 @@ export function releaseObjectSelection() {
 /**
  * Runs `task` with the model that paints in holes, and lets go of it after.
  * The one that selects objects goes first: a phone may not have the memory for
- * both.
+ * both. `stayReady` is for more fills to come, and has `closeHoleFiller` to call
+ * once they're done.
  */
 export async function withHoleFiller<T>(
 	task: (paint: typeof fillHole) => Promise<T>,
+	{ stayReady = false } = {},
 ): Promise<T> {
 	releaseObjects();
 	try {
 		return await task(fillHole);
 	} finally {
 		releaseHoleFiller();
+		if (!stayReady) closeHoleFiller();
 	}
 }
 
