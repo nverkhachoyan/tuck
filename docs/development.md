@@ -114,6 +114,13 @@ pyftsubset ArchivoNarrow_600SemiBold.ttf \
   --output-file=assets/fonts/ArchivoNarrow-SemiBold.ttf
 ```
 
+## Cutting the Fallback Fonts
+
+`public/fallback-fonts/` holds the Noto fonts that draw what Tuck's text fonts lack on web: 480 small files, each with the characters `index.json` lists for it. `node scripts/subset-fallback-fonts.mjs` cuts them all again from Google Fonts (needs `brew install harfbuzz woff2`).
+
+- **To add a script:** add its family to `index.json` with a file and its character ranges, in the order fonts should be tried, then run the script and add the font to `credits.ts`.
+- **To check them:** type several languages and emoji into a text layer of a web export. Text should show boxes for a moment, then redraw, and Latin text should request nothing from `/fallback-fonts/`.
+
 ## Patched Dependencies
 
 Re-verify or carry forward when upgrading these packages:

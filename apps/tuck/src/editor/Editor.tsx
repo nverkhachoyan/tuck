@@ -55,6 +55,7 @@ import type { EditorHost } from "./editorHost";
 import { openTray, takesKeys } from "./editorMode";
 import { useLayerClipboard } from "./layerClipboard";
 import { maxNewImageShortSide } from "./layers/image/image";
+import { useRedrawn } from "./render/useRedrawn";
 import { EyedropperHint } from "./shell/ColorOptions";
 import { TrayHeight } from "./shell/Tray";
 import { withoutLayersKey } from "./shortcuts";
@@ -252,6 +253,8 @@ export function Editor({
 				: selectedLayers,
 		[restyling, selectedLayers],
 	);
+	const shownDocument = useRedrawn(restyling ?? document);
+	const shownSelection = useRedrawn(drawnSelection);
 
 	const openTool = tool ? controllers[tool] : undefined;
 	const selectedStyler = (selectedLayer && stylerOf(selectedLayer)) ?? null;
@@ -569,9 +572,9 @@ export function Editor({
 						<CanvasStage ref={layout.stageRef} toBottom frameless={wide}>
 							<EditorCanvas
 								ref={canvasRef}
-								document={restyling ?? document}
+								document={shownDocument}
 								live={live}
-								selectedLayers={drawnSelection}
+								selectedLayers={shownSelection}
 								draft={draft}
 								adjusting={adjusting}
 								keepFocus={typing}

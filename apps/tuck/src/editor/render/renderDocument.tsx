@@ -17,8 +17,8 @@ import type { Layer } from "../layers/layer";
 import { DocumentRenderScene, LayersRenderScene } from "./DocumentRenderScene";
 import { decodedImages } from "./decodedImages";
 import { decodeImageLayers } from "./decodeImageLayers";
+import { loadLayerFonts } from "./documentFonts";
 import { drawOffscreen } from "./drawOffscreen";
-import { loadFonts } from "./fonts";
 import { keptBounds } from "./keptBounds";
 import { offscreenPhotos } from "./offscreenPhotos";
 
@@ -32,11 +32,8 @@ export async function renderDocument(
 	scale = 1,
 ): Promise<SkImage> {
 	return measurePerfSpan("tuck:render-document", async () => {
-		// Nothing above an offscreen render waits for the fonts. A document without
-		// text doesn't either, so fonts that failed to load don't stop its export.
-		if (document.layers.some((layer) => layer.type === "text")) {
-			await loadFonts();
-		}
+		// Nothing above an offscreen render waits for the fonts.
+		await loadLayerFonts(document.layers);
 		const decoded = await decodeImageLayers(
 			document.layers,
 			decodedImages,
@@ -159,7 +156,7 @@ export async function renderLayers(
 	area: Rect,
 	limits: { maxSide: number; maxScale: number },
 ): Promise<SkImage> {
-	if (layers.some((layer) => layer.type === "text")) await loadFonts();
+	await loadLayerFonts(layers);
 	const { image } = await renderTrimmed(layers, area, limits, (images) => (
 		<LayersRenderScene layers={layers} images={images} />
 	));
