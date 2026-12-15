@@ -19,7 +19,7 @@ The repo is a pnpm workspace:
 | `session/` | Single owner of the active project session (`projectSession.ts` pure controller, `appSession.ts` singleton, `useProjectSession.ts`, `useAutosave.ts`). |
 | `editor/` | Self-contained editor component and engine; knows nothing of projects, photos, or routing (communicates through `EditorHost`). |
 | `photos/` | Picking, pasting, dropping, or receiving shared photos; re-encodes stored image (JPEG opaque / PNG transparent) and canvas preview in one pass, applying EXIF orientation so stored images are always upright. |
-| `projects/` | Local project storage (`projectFile.ts` versioned format, `projectStorage(.web).ts`, `openProjects.ts`, `projectLibrary.ts`, `autosaveQueue.ts`, `projectService.ts`). Stores per-image previews alongside photos (IndexedDB on web; purgeable `Paths.cache/previews/<id>/` on native). |
+| `projects/` | Local project storage (`projectFile.ts` versioned format, `projectStorage(.web).ts`, `openProjects.ts`, `projectLibrary.ts`, `autosaveQueue.ts`, `projectService.ts`). Home lists projects from a small summary saved beside each project file and made again when it's missing or out of date. Stores per-image previews alongside photos (IndexedDB on web; purgeable `Paths.cache/previews/<id>/` on native). |
 | `ui/` | Theme tokens (`theme.ts`), density (`density.ts`), interaction helpers, shared `controls/`, `overlays/` (`Popover`, sheets, toasts, alerts, `Announcement`), and `color/` pickers/math. |
 | `site/` | Website metadata (`site.ts`, `PageHead`) used by routes and screens. |
 | `platform/` | OS ports (`preferenceStore`/`usePreference`, haptics, temporary files, `perf.ts`, `usePhotoDrop`, `skia(.web).ts` / `withSkia.tsx`, service worker). |

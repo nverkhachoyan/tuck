@@ -9,9 +9,11 @@ import {
 
 const PROJECT = "project.json";
 const PROJECT_DRAFT = "project.json.tmp";
+const SUMMARY = "summary.txt";
+const PROJECT_FILES = [PROJECT, PROJECT_DRAFT, SUMMARY];
 
-const projectsDirectory = () => new Directory(Paths.document, "projects");
-const projectDirectory = (id: string) => new Directory(projectsDirectory(), id);
+const projectsDirectory = new Directory(Paths.document, "projects");
+const projectDirectory = (id: string) => new Directory(projectsDirectory, id);
 const previewDirectory = (id: string) =>
 	new Directory(Paths.cache, "previews", id);
 
@@ -90,7 +92,7 @@ async function listImages(id: string): Promise<string[]> {
 					.map((entry) => entry.name)
 			: [];
 	const images = names(projectDirectory(id)).filter(
-		(name) => name !== PROJECT && name !== PROJECT_DRAFT,
+		(name) => !PROJECT_FILES.includes(name),
 	);
 	return [...new Set([...images, ...names(previewDirectory(id))])];
 }
@@ -113,13 +115,61 @@ async function readProjectFile(id: string): Promise<string | null> {
 }
 
 // Write to a draft first so an interrupted save can't leave a half-written file.
-async function writeProjectFile(id: string, json: string) {
+async function writeProjectFile(id: string, json: string, summary: string) {
 	const directory = projectDirectory(id);
 	directory.create({ intermediates: true, idempotent: true });
 	const draft = new File(directory, PROJECT_DRAFT);
 	draft.create({ overwrite: true });
 	await draft.write(json);
+	// Emptied first: file times can be whole seconds, too coarse for the stamp to
+	// tell an interrupted save from the one before it.
+	new File(directory, SUMMARY).create({ overwrite: true });
 	draft.moveSync(new File(directory, PROJECT), { overwrite: true });
+	await writeSummary(id, projectStamp(id), summary);
+}
+
+// Tells one save of the project file from the next without reading it. Listing
+// makes a file from its path at once, as each native object it makes costs time.
+function projectStamp(id: string): string | null {
+	const file = new File(projectsDirectory, id, PROJECT);
+	const { size } = file;
+	return size > 0 ? `${size} ${file.modificationTime}` : null;
+}
+
+// A summary that can't be written, or is cut short, is made again by the next list.
+async function writeSummary(id: string, stamp: string | null, summary: string) {
+	if (stamp === null) return;
+	try {
+		const file = new File(projectsDirectory, id, SUMMARY);
+		file.create({ overwrite: true });
+		await file.write(`${stamp}\n${summary}`);
+	} catch (error) {
+		console.warn("Couldn't keep the project's summary", error);
+	}
+}
+
+async function readSummary(id: string): Promise<string | null> {
+	const stamp = projectStamp(id);
+	if (stamp === null) return null;
+	try {
+		const text = await new File(projectsDirectory, id, SUMMARY).text();
+		return text.startsWith(`${stamp}\n`) ? text.slice(stamp.length + 1) : null;
+	} catch {
+		return null;
+	}
+}
+
+async function remakeSummary(
+	id: string,
+	summarize: (json: string) => string | null,
+) {
+	// Read first, so a save that lands meanwhile leaves the summary out of date.
+	const stamp = projectStamp(id);
+	const json = await readProjectFile(id);
+	if (json === null) return null;
+	const summary = summarize(json);
+	if (summary !== null) await writeSummary(id, stamp, summary);
+	return { summary };
 }
 
 async function removeProject(id: string) {
@@ -146,7 +196,7 @@ async function listProjectIds(): Promise<string[]> {
 			: [];
 	return [
 		...new Set([
-			...names(projectsDirectory()),
+			...names(projectsDirectory),
 			...names(new Directory(Paths.cache, "previews")),
 		]),
 	];
@@ -165,6 +215,8 @@ const storage: ProjectStorage = {
 	removeImage,
 	readProjectFile,
 	writeProjectFile,
+	readSummary,
+	remakeSummary,
 	removeProject,
 	removeInactiveProject,
 	listProjectIds,

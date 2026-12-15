@@ -20,7 +20,15 @@ export type ProjectStorage = {
 	listImages(id: string): Promise<string[]>;
 	removeImage(id: string, file: string): Promise<void>;
 	readProjectFile(id: string): Promise<string | null>;
-	writeProjectFile(id: string, json: string): Promise<void>;
+	writeProjectFile(id: string, json: string, summary: string): Promise<void>;
+	// Null when there's none, or it's older than the project file.
+	readSummary(id: string): Promise<string | null>;
+	// Reads the project file and keeps what `summarize` makes of it. Null when
+	// there's no file. Failing to keep the summary isn't an error.
+	remakeSummary(
+		id: string,
+		summarize: (json: string) => string | null,
+	): Promise<{ summary: string | null } | null>;
 	removeProject(id: string): Promise<void>;
 	removeInactiveProject(
 		id: string,

@@ -13,6 +13,10 @@ import { formatCreatedAt } from "./formatCreatedAt.ts";
 // files and v6's fills they'd remove as unused. They already list unknown layers and files as unavailable.
 export const PROJECT_VERSION = 6;
 
+// Bump when `summarize` changes, or when a build saves something older ones list
+// as unavailable without bumping PROJECT_VERSION: they'd trust its summary.
+const SUMMARY_VERSION = `${PROJECT_VERSION}.1`;
+
 export const PHOTO_FILE = "original.jpg";
 
 const ADDED_PHOTO_FILE = /^image-[a-z0-9-]+\.(jpg|png)$/;
@@ -40,6 +44,14 @@ export type SavedProject = {
 // Saves carry the previous thumbnail over, so updatedAt can lag the document.
 export type ProjectThumbnail = { url: string; updatedAt: number };
 
+// Kept beside a project's file, so listing it doesn't read everything drawn in it.
+type SavedSummary = Omit<SavedProject, "version" | "document"> & {
+	version: string;
+	width: number;
+	height: number;
+	kind: "Photo" | "Canvas";
+};
+
 export type ProjectSummary =
 	| {
 			id: string;
@@ -54,6 +66,45 @@ export type ProjectSummary =
 			thumbnailOutdated: boolean;
 	  }
 	| { id: string; status: "unavailable" };
+
+export function summarize({
+	document,
+	...saved
+}: Omit<SavedProject, "version">): string {
+	const { createdAt, updatedAt, thumbnail } = saved;
+	const summary: SavedSummary = {
+		version: SUMMARY_VERSION,
+		createdAt,
+		updatedAt,
+		width: document.width,
+		height: document.height,
+		kind: projectKind(document),
+		name: saved.name ?? projectText(document) ?? undefined,
+		thumbnail,
+	};
+	return JSON.stringify(summary);
+}
+
+/** The list entry a summary from `summarize` gives, or null if it can't be trusted. */
+export function listedProject(
+	id: string,
+	summary: string,
+): ProjectSummary | null {
+	const saved = parseJson(summary);
+	if (!isSavedSummary(saved)) return null;
+	const { createdAt, updatedAt, width, height, kind, name, thumbnail } = saved;
+	return {
+		id,
+		status: "ready",
+		createdAt,
+		updatedAt,
+		width,
+		height,
+		label: name ?? datedLabel(kind, createdAt),
+		thumbnail: thumbnail?.url ?? null,
+		thumbnailOutdated: thumbnail?.updatedAt !== updatedAt,
+	};
+}
 
 export function mapImageUris(
 	document: EditorDocument,
@@ -124,15 +175,30 @@ export function projectLabel(
 	createdAt: number,
 	name?: string | null,
 ): string {
-	if (name) return name;
+	return (
+		name ||
+		(projectText(document) ?? datedLabel(projectKind(document), createdAt))
+	);
+}
+
+function projectText(document: EditorDocument): string | null {
 	for (let i = document.layers.length - 1; i >= 0; i--) {
 		const layer = document.layers[i];
 		const text = layer.type === "text" ? layer.text.replace(/\s+/g, " ") : "";
 		if (!layer.hidden && text.trim()) return text.trim();
 	}
+	return null;
+}
+
+function projectKind(document: EditorDocument): SavedSummary["kind"] {
 	const bottom = document.layers[0];
-	const kind =
-		bottom?.type === "image" && bottom.sticker !== true ? "Photo" : "Canvas";
+	return bottom?.type === "image" && bottom.sticker !== true
+		? "Photo"
+		: "Canvas";
+}
+
+// Worked out for each list, since the device's locale and time zone can change.
+function datedLabel(kind: SavedSummary["kind"], createdAt: number): string {
 	return `${kind} · ${formatCreatedAt(createdAt)}`;
 }
 
@@ -211,6 +277,28 @@ function isSavedProject(value: unknown): value is SavedProject {
 		typeof value.createdAt === "number" &&
 		typeof value.updatedAt === "number" &&
 		isDocument(value.document)
+	);
+}
+
+function parseJson(json: string): unknown {
+	try {
+		return JSON.parse(json);
+	} catch {
+		return null;
+	}
+}
+
+function isSavedSummary(value: unknown): value is SavedSummary {
+	return (
+		isFields(value) &&
+		value.version === SUMMARY_VERSION &&
+		typeof value.createdAt === "number" &&
+		typeof value.updatedAt === "number" &&
+		isPositive(value.width) &&
+		isPositive(value.height) &&
+		(value.kind === "Photo" || value.kind === "Canvas") &&
+		(value.name === undefined || typeof value.name === "string") &&
+		(value.thumbnail === undefined || isThumbnail(value.thumbnail))
 	);
 }
 

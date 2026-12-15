@@ -17,6 +17,11 @@ function previewKey(id: string, file: string): IDBValidKey {
 	return [id, file, "preview"];
 }
 
+// In PROJECTS beside the project, so both are written in one transaction.
+function summaryKey(id: string): IDBValidKey {
+	return [id, "summary"];
+}
+
 // Arrays sort after strings in IDB, so [id, []] bounds all [id, ...] keys.
 function addedImageKeys(id: string): IDBKeyRange {
 	return IDBKeyRange.bound([id], [id, []]);
@@ -203,20 +208,59 @@ async function readProjectFile(id: string): Promise<string | null> {
 	return json ?? null;
 }
 
-async function writeProjectFile(id: string, json: string) {
+async function writeProjectFile(id: string, json: string, summary: string) {
 	// Ask for persistent storage once a project is worth keeping.
 	if (!askedToPersist) {
 		askedToPersist = true;
 		void navigator.storage?.persist?.();
 	}
-	await run([PROJECTS], "readwrite", (t) =>
-		t.objectStore(PROJECTS).put(json, id),
-	);
+	await run([PROJECTS], "readwrite", (t) => {
+		const projects = t.objectStore(PROJECTS);
+		projects.put(summary, summaryKey(id));
+		return projects.put(json, id);
+	});
+}
+
+async function readSummary(id: string): Promise<string | null> {
+	let kept: IDBRequest<string | undefined> | undefined;
+	const project = await run([PROJECTS], "readonly", (t) => {
+		const projects = t.objectStore(PROJECTS);
+		kept = projects.get(summaryKey(id));
+		// An older build in another tab can delete a project and leave its summary.
+		return projects.getKey(id);
+	});
+	return project === undefined ? null : (kept?.result ?? null);
+}
+
+async function remakeSummary(
+	id: string,
+	summarize: (json: string) => string | null,
+): Promise<{ summary: string | null } | null> {
+	const made: { summary: string | null }[] = [];
+	try {
+		await run([PROJECTS], "readwrite", (t) => {
+			const projects = t.objectStore(PROJECTS);
+			const request: IDBRequest<string | undefined> = projects.get(id);
+			request.onsuccess = () => {
+				if (request.result === undefined) return;
+				const summary = summarize(request.result);
+				made.push({ summary });
+				if (summary !== null) projects.put(summary, summaryKey(id));
+			};
+			return request;
+		});
+	} catch (error) {
+		// With no room to keep it, it can still be listed.
+		if (made.length === 0) throw error;
+		console.warn("Couldn't keep the project's summary", error);
+	}
+	return made[0] ?? null;
 }
 
 async function removeProject(id: string) {
 	await run([PROJECTS, PHOTOS], "readwrite", (t) => {
 		t.objectStore(PROJECTS).delete(id);
+		t.objectStore(PROJECTS).delete(summaryKey(id));
 		t.objectStore(PHOTOS).delete(id);
 		return t.objectStore(PHOTOS).delete(addedImageKeys(id));
 	});
@@ -265,6 +309,8 @@ const storage: ProjectStorage = {
 	removeImage,
 	readProjectFile,
 	writeProjectFile,
+	readSummary,
+	remakeSummary,
 	removeProject,
 	removeInactiveProject,
 	listProjectIds,

@@ -39,6 +39,8 @@ export function createHarness(
 	makePreview?: MakePreview,
 ) {
 	const files = new Map<string, string>();
+	// With the project file each was made from, as the real ones are matched to it.
+	const summaries = new Map<string, { json: string; summary: string }>();
 	const images = new Map<string, Set<string>>();
 	const previews = new Map<string, Set<string>>();
 	const issued: string[] = [];
@@ -60,8 +62,10 @@ export function createHarness(
 		if (previews.get(fromId)?.has(file)) add(previews, toId, file);
 	};
 	let writes = 0;
+	const reads: string[] = [];
 	const remove = (id: string) => {
 		files.delete(id);
+		summaries.delete(id);
 		images.delete(id);
 		previews.delete(id);
 	};
@@ -99,12 +103,25 @@ export function createHarness(
 			drop(previews, id, file);
 		},
 		async readProjectFile(id) {
+			reads.push(id);
 			if (read) return read(id, files);
 			return files.get(id) ?? null;
 		},
-		async writeProjectFile(id, json) {
+		async writeProjectFile(id, json, summary) {
 			writes++;
 			await write(id, json, files);
+			summaries.set(id, { json, summary });
+		},
+		async readSummary(id) {
+			const kept = summaries.get(id);
+			return kept && kept.json === files.get(id) ? kept.summary : null;
+		},
+		async remakeSummary(id, summarize) {
+			const json = await this.readProjectFile(id);
+			if (json === null) return null;
+			const summary = summarize(json);
+			if (summary !== null) summaries.set(id, { json, summary });
+			return { summary };
 		},
 		async removeProject(id) {
 			remove(id);
@@ -123,8 +140,11 @@ export function createHarness(
 			this.projects = createProjectLifecycle(storage, makePreview);
 		},
 		files,
+		summaries,
 		images,
 		previews,
+		// The projects whose files were read, in order.
+		reads,
 		issued,
 		released,
 		openElsewhere,

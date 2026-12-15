@@ -13,6 +13,7 @@ import {
 import {
 	copyName,
 	imageFiles,
+	listedProject,
 	mapImageUris,
 	PROJECT_VERSION,
 	type ProjectSummary,
@@ -21,6 +22,7 @@ import {
 	projectLabel,
 	projectName,
 	type SavedProject,
+	summarize,
 } from "./projectFile.ts";
 
 export function createProjectLibrary(
@@ -40,6 +42,14 @@ export function createProjectLibrary(
 		} finally {
 			await storage.releaseProject(id);
 		}
+	}
+
+	function writeSaved(id: string, saved: SavedProject): Promise<void> {
+		return storage.writeProjectFile(
+			id,
+			JSON.stringify(saved),
+			summarize(saved),
+		);
 	}
 
 	async function readSaved(id: string): Promise<SavedProject> {
@@ -78,7 +88,7 @@ export function createProjectLibrary(
 			const { name: _, ...saved } = await readSaved(id);
 			const name = projectName(text);
 			const renamed: SavedProject = name === null ? saved : { ...saved, name };
-			await storage.writeProjectFile(id, JSON.stringify(renamed));
+			await writeSaved(id, renamed);
 		});
 	}
 
@@ -127,7 +137,7 @@ export function createProjectLibrary(
 						: thumbnail,
 				name: projectName(name) ?? undefined,
 			};
-			await storage.writeProjectFile(copyId, JSON.stringify(copy));
+			await writeSaved(copyId, copy);
 			return copyId;
 		} catch (error) {
 			await storage.removeProject(copyId).catch(() => {});
@@ -142,31 +152,7 @@ export function createProjectLibrary(
 		await open.waitForClosing();
 		const ids = await storage.listProjectIds();
 		const projects = await Promise.all(
-			ids
-				.filter((id) => !open.isOpen(id))
-				.map(async (id): Promise<ProjectSummary | null> => {
-					const json = await storage.readProjectFile(id);
-					if (json === null) {
-						await storage.removeInactiveProject(
-							id,
-							(latest) => latest === null,
-						);
-						return null;
-					}
-					const saved = parseOpenableProject(json);
-					if (!saved) return { id, status: "unavailable" };
-					return {
-						id,
-						status: "ready",
-						createdAt: saved.createdAt,
-						updatedAt: saved.updatedAt,
-						width: saved.document.width,
-						height: saved.document.height,
-						label: saved.name ?? projectLabel(saved.document, saved.createdAt),
-						thumbnail: saved.thumbnail?.url ?? null,
-						thumbnailOutdated: saved.thumbnail?.updatedAt !== saved.updatedAt,
-					};
-				}),
+			ids.filter((id) => !open.isOpen(id)).map(listProject),
 		);
 		return projects
 			.filter((project) => project !== null)
@@ -175,6 +161,22 @@ export function createProjectLibrary(
 					(b.status === "ready" ? b.updatedAt : 0) -
 					(a.status === "ready" ? a.updatedAt : 0),
 			);
+	}
+
+	async function listProject(id: string): Promise<ProjectSummary | null> {
+		const summary = await storage.readSummary(id);
+		const listed = summary === null ? null : listedProject(id, summary);
+		if (listed) return listed;
+		const remade = await storage.remakeSummary(id, (json) => {
+			const saved = parseOpenableProject(json);
+			return saved && summarize(saved);
+		});
+		if (remade === null) {
+			await storage.removeInactiveProject(id, (latest) => latest === null);
+			return null;
+		}
+		const found = remade.summary && listedProject(id, remade.summary);
+		return found || { id, status: "unavailable" };
 	}
 
 	async function updateThumbnail(
@@ -226,8 +228,7 @@ export function createProjectLibrary(
 				const latest = await storage.readProjectFile(id);
 				const current = latest === null ? null : parseSavedProject(latest);
 				if (!current || current.updatedAt !== thumbnail.updatedAt) return false;
-				const file: SavedProject = { ...current, thumbnail };
-				await storage.writeProjectFile(id, JSON.stringify(file));
+				await writeSaved(id, { ...current, thumbnail });
 				return true;
 			} finally {
 				await storage.releaseProject(id);
