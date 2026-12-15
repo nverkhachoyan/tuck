@@ -117,12 +117,12 @@ export function useTextTool({
 	const [menuDismissed, setMenuDismissed] = useState(false);
 	const [picker, setPicker] = useState<TextColorKey | null>(null);
 
-	const change = useCallback(
+	const updateEdit = useCallback(
 		(patch: Partial<TextEditState>) =>
 			setEdit((current) => ({ ...current, ...patch })),
 		[],
 	);
-	const changeLayer = useCallback(
+	const updateLayer = useCallback(
 		(patch: TextLayerEdit) =>
 			setEdit((current) => ({
 				...current,
@@ -132,7 +132,7 @@ export function useTextTool({
 	);
 
 	// A new object, so it's measured again with the fonts that loaded.
-	useEffect(() => onFallbackFonts(() => changeLayer({})), [changeLayer]);
+	useEffect(() => onFallbackFonts(() => updateLayer({})), [updateLayer]);
 
 	// New text is left unselected, so Text is still in the dock for the next
 	// caption.
@@ -162,7 +162,7 @@ export function useTextTool({
 	// takes the keyboard back.
 	const style = (patch: TextLayerEdit) => {
 		setTextStyle((current) => withTextEdit(current, patch));
-		changeLayer(patch);
+		updateLayer(patch);
 		if (Platform.OS === "web") inputRef.current?.focus();
 	};
 	// Reported back through `changeSelection`.
@@ -173,7 +173,10 @@ export function useTextTool({
 
 	// Empty, the text is placed and outlined with its placeholder.
 	const editedLayer = edit.layer;
-	const shown = useMemo(() => withPlaceholder(editedLayer), [editedLayer]);
+	const displayLayer = useMemo(
+		() => withPlaceholder(editedLayer),
+		[editedLayer],
+	);
 	const layout = useMemo(() => textCaretLayout(editedLayer), [editedLayer]);
 
 	const clampedSelection = useMemo(
@@ -186,8 +189,8 @@ export function useTextTool({
 	);
 
 	const changeText = useCallback(
-		(text: string) => changeLayer({ text }),
-		[changeLayer],
+		(text: string) => updateLayer({ text }),
+		[updateLayer],
 	);
 	const applyEdit = useCallback(
 		(nextText: string, nextSelection: TextSelection) => {
@@ -274,12 +277,12 @@ export function useTextTool({
 
 	// The canvas's presses reach the latest `select` and `finish` without
 	// changing its input on every render.
-	const latest = useRef({ select, finish });
-	latest.current = { select, finish };
+	const latestCallbacksRef = useRef({ select, finish });
+	latestCallbacksRef.current = { select, finish };
 	const canvasInput = useMemo(
 		(): CanvasInput => ({
 			type: "editText",
-			layer: shown,
+			layer: displayLayer,
 			text: editedLayer.text,
 			selection: clampedSelection,
 			indexAt: (point, padding) =>
@@ -290,15 +293,15 @@ export function useTextTool({
 			handleLocalPoints,
 			editMenu,
 			onDraggingHandle: setDraggingHandle,
-			onSelect: (selection) => latest.current.select(selection),
-			onDone: () => latest.current.finish(),
+			onSelect: (selection) => latestCallbacksRef.current.select(selection),
+			onDone: () => latestCallbacksRef.current.finish(),
 		}),
-		[editedLayer, shown, clampedSelection, handleLocalPoints, editMenu],
+		[editedLayer, displayLayer, clampedSelection, handleLocalPoints, editMenu],
 	);
 
 	return {
 		edit,
-		shown,
+		displayLayer,
 		layout,
 		showHandles,
 		inputRef,
@@ -306,7 +309,7 @@ export function useTextTool({
 		commit,
 		finish,
 		style,
-		preview: changeLayer,
+		preview: updateLayer,
 		select,
 		canvasInput,
 		openPicker: (key: TextColorKey) => {
@@ -321,20 +324,20 @@ export function useTextTool({
 		changeSelection: useCallback(
 			(selection: TextSelection) => {
 				setMenuDismissed(false);
-				change({ selection });
+				updateEdit({ selection });
 			},
-			[change],
+			[updateEdit],
 		),
 		changeFocus: useCallback(
 			(focused: boolean) => {
 				if (!focused) setMenuDismissed(true);
-				change({ focused });
+				updateEdit({ focused });
 			},
-			[change],
+			[updateEdit],
 		),
 		changeComposition: useCallback(
-			(composition: CompositionRange | null) => change({ composition }),
-			[change],
+			(composition: CompositionRange | null) => updateEdit({ composition }),
+			[updateEdit],
 		),
 	};
 }

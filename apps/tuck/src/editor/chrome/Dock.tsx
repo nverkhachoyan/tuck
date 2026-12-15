@@ -54,14 +54,14 @@ export function dockBottom(safeAreaBottom: number, keyboardOverlap = 0) {
 }
 
 export function Dock({
-	panel,
+	activeChromePanel,
 	footer,
 	keyboardOverlap = 0,
 	rightInset = 0,
 	keepFocus = false,
 	children,
 }: {
-	panel: string;
+	activeChromePanel: string;
 	footer?: ReactNode;
 	keyboardOverlap?: number;
 	rightInset?: number;
@@ -94,7 +94,7 @@ export function Dock({
 			<View style={styles.column}>
 				<View style={footer ? styles.content : styles.fullContent}>
 					<Animated.View
-						key={panel}
+						key={activeChromePanel}
 						entering={PANEL_IN}
 						exiting={PANEL_OUT}
 						style={[StyleSheet.absoluteFill, styles.panel]}

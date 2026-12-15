@@ -35,7 +35,7 @@ export function TextDraft({
 	controller: TextController;
 	viewScale: DerivedValue<number>;
 }) {
-	const { edit, shown, showHandles } = text;
+	const { edit, displayLayer, showHandles } = text;
 	// One screen pixel, across the layer, in its own units.
 	const scaleX = edit.layer.transform.scaleX;
 	const pixel = useDerivedValue(
@@ -54,13 +54,13 @@ export function TextDraft({
 			: [];
 	return (
 		<>
-			{shown === layer ? (
+			{displayLayer === layer ? (
 				<TextLayerView layer={layer} />
 			) : (
 				// A layer, faded as a whole: a paragraph keeps its own paints, which
 				// a group's opacity doesn't reach.
 				<Group layer={<Paint opacity={PLACEHOLDER_OPACITY} />}>
-					<TextLayerView layer={shown} />
+					<TextLayerView layer={displayLayer} />
 				</Group>
 			)}
 			{!collapsed && (
@@ -79,7 +79,11 @@ export function TextDraft({
 			)}
 			{focused && collapsed && (
 				<Caret
-					rect={textCaretRect(shown, selection.start, selection.affinity)}
+					rect={textCaretRect(
+						displayLayer,
+						selection.start,
+						selection.affinity,
+					)}
 					pixel={pixel}
 					color={colors.selection}
 					haloColor={SELECTION_HALO}

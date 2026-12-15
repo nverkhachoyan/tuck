@@ -63,11 +63,11 @@ export type AdjustController = {
 
 function syncAdjustments(
 	values: SharedValue<Adjustments>,
-	held: SharedValue<boolean>,
+	isChanging: SharedValue<boolean>,
 	next: Adjustments,
 ) {
 	"worklet";
-	if (!held.value) values.value = next;
+	if (!isChanging.value) values.value = next;
 }
 
 // A dial or slider changes the values on the UI thread, with no React render,
@@ -77,17 +77,20 @@ export function useLiveAdjustments(
 	open: boolean,
 ): AdjustController {
 	const { setAdjustments } = useStore((state) => state.actions);
-	const saved = layer?.adjustments ?? neutralAdjustments;
-	const values = useSharedValue(saved);
-	const held = useSharedValue(false);
+	const savedAdjustments = layer?.adjustments ?? neutralAdjustments;
+	const values = useSharedValue(savedAdjustments);
+	const isChanging = useSharedValue(false);
 	const [chosen, choose] = useState<AdjustmentKey>("brightness");
 
 	useLayoutEffect(() => {
 		// On web, worklets run on the JS thread anyway, and scheduling one there
 		// waits for the next frame.
-		if (Platform.OS === "web") syncAdjustments(values, held, saved);
-		else scheduleOnUI(syncAdjustments, values, held, saved);
-	}, [values, held, saved]);
+		if (Platform.OS === "web") {
+			syncAdjustments(values, isChanging, savedAdjustments);
+		} else {
+			scheduleOnUI(syncAdjustments, values, isChanging, savedAdjustments);
+		}
+	}, [values, isChanging, savedAdjustments]);
 
 	const matrix = useDerivedValue(() => adjustmentMatrix(values.value));
 	const dialValue = useDerivedValue(
@@ -108,9 +111,9 @@ export function useLiveAdjustments(
 	if (touchedId !== null && touchedId !== layerId) setTouchedId(null);
 	const begin = useCallback(() => {
 		"worklet";
-		held.value = true;
+		isChanging.value = true;
 		if (layerId !== undefined) scheduleOnRN(setTouchedId, layerId);
-	}, [held, layerId]);
+	}, [isChanging, layerId]);
 	const set = useCallback(
 		(key: AdjustmentKey, percent: number) => {
 			"worklet";
@@ -127,9 +130,9 @@ export function useLiveAdjustments(
 	);
 	const end = useCallback(() => {
 		"worklet";
-		held.value = false;
+		isChanging.value = false;
 		scheduleOnRN(commit, values.value);
-	}, [held, values, commit]);
+	}, [isChanging, values, commit]);
 
 	const canvasInput = useMemo(
 		(): CanvasInput => ({
@@ -146,10 +149,11 @@ export function useLiveAdjustments(
 		}),
 		[dialValue, begin, change, end, layerId],
 	);
-	const drawn = layerId !== undefined && (open || touchedId === layerId);
+	const shouldPreviewOnCanvas =
+		layerId !== undefined && (open || touchedId === layerId);
 	const adjusting = useMemo(
-		() => (drawn ? { layerId, matrix } : null),
-		[drawn, layerId, matrix],
+		() => (shouldPreviewOnCanvas ? { layerId, matrix } : null),
+		[shouldPreviewOnCanvas, layerId, matrix],
 	);
 
 	return {
@@ -163,7 +167,7 @@ export function useLiveAdjustments(
 		change,
 		set,
 		end,
-		changing: held,
+		changing: isChanging,
 		open,
 		canvasInput,
 		adjusting,

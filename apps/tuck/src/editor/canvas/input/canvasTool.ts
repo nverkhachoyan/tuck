@@ -10,10 +10,15 @@ import type {
 import type { MaskStroke } from "../../layers/strokes.ts";
 import type { Handle } from "../selection/handleGeometry.ts";
 
-// `smoothing` is in screen points, and `on` is the mark Pen was opened on. An
-// eraser's `stroke` mode takes whole strokes; `scope` keeps it to one drawing.
+// `smoothing` is in screen points, and `openedFromLayerId` is the mark Pen was
+// opened on. An eraser's `stroke` mode takes whole strokes; `scope` keeps it to one drawing.
 export type CanvasTool =
-	| { type: "draw"; brush: PenBrush; smoothing?: number; on?: string }
+	| {
+			type: "draw";
+			brush: PenBrush;
+			smoothing?: number;
+			openedFromLayerId?: string;
+	  }
 	| {
 			type: "erase";
 			mode: "eraser" | "stroke";

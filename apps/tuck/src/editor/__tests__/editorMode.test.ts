@@ -61,10 +61,10 @@ describe("editorModeReducer", () => {
 			tool: "redact",
 			sessionId: 1,
 			layerId: null,
-			on: null,
+			openedFromLayerId: null,
 			optionsOpen: false,
-			absorbs: false,
-			resting: false,
+			absorbsLastStep: false,
+			isDefaultTool: false,
 		});
 		assert.equal(state.sheet, null);
 
@@ -78,10 +78,10 @@ describe("editorModeReducer", () => {
 			tool: "adjust",
 			sessionId: 1,
 			layerId: "photo",
-			on: null,
+			openedFromLayerId: null,
 			optionsOpen: false,
-			absorbs: false,
-			resting: false,
+			absorbsLastStep: false,
+			isDefaultTool: false,
 		});
 		assert.equal(adjusting.sheet, null);
 
@@ -96,10 +96,10 @@ describe("editorModeReducer", () => {
 			tool: "cut",
 			sessionId: 1,
 			layerId: "photo",
-			on: null,
+			openedFromLayerId: null,
 			optionsOpen: true,
-			absorbs: false,
-			resting: false,
+			absorbsLastStep: false,
+			isDefaultTool: false,
 		});
 		assert.equal(cutting.sheet, null);
 	});
@@ -131,10 +131,10 @@ describe("editorModeReducer", () => {
 			tool: "text",
 			sessionId: 1,
 			layerId: null,
-			on: null,
+			openedFromLayerId: null,
 			optionsOpen: false,
-			absorbs: false,
-			resting: false,
+			absorbsLastStep: false,
+			isDefaultTool: false,
 			initialTextEdit: { layerId: "t1", cursorIndex: 4 },
 		});
 	});
@@ -156,10 +156,16 @@ describe("editorModeReducer", () => {
 	test("a tool keeps the layer whose actions opened it", () => {
 		const state = run(initialEditorMode, {
 			type: "startTool",
-			start: { tool: "eraser", layerId: null, on: "ink" },
+			start: { tool: "eraser", layerId: null, openedFromLayerId: "ink" },
 		});
-		assert.equal(state.mode.type === "tool" && state.mode.on, "ink");
-		assert.equal(drawing.mode.type === "tool" && drawing.mode.on, null);
+		assert.equal(
+			state.mode.type === "tool" && state.mode.openedFromLayerId,
+			"ink",
+		);
+		assert.equal(
+			drawing.mode.type === "tool" && drawing.mode.openedFromLayerId,
+			null,
+		);
 	});
 
 	test("typing and cropping close the layers sheet", () => {
@@ -178,10 +184,10 @@ describe("editorModeReducer", () => {
 			tool: "crop",
 			sessionId: 1,
 			layerId: null,
-			on: null,
+			openedFromLayerId: null,
 			optionsOpen: false,
-			absorbs: false,
-			resting: false,
+			absorbsLastStep: false,
+			isDefaultTool: false,
 		});
 		assert.equal(cropping.sheet, null);
 	});
@@ -204,10 +210,10 @@ describe("editorModeReducer", () => {
 			tool: "pen",
 			sessionId: 1,
 			layerId: null,
-			on: null,
+			openedFromLayerId: null,
 			optionsOpen: true,
-			absorbs: false,
-			resting: false,
+			absorbsLastStep: false,
+			isDefaultTool: false,
 		});
 		assert.deepEqual(run(open, { type: "closeToolOptions" }), drawing);
 		assert.deepEqual(run(open, { type: "toggleToolOptions" }), drawing);
@@ -231,10 +237,10 @@ describe("editorModeReducer", () => {
 			tool: "pen",
 			sessionId: 1,
 			layerId: null,
-			on: null,
+			openedFromLayerId: null,
 			optionsOpen: false,
-			absorbs: false,
-			resting: false,
+			absorbsLastStep: false,
+			isDefaultTool: false,
 		});
 		assert.equal(fromTray.eyedropper, picker);
 	});
@@ -293,10 +299,10 @@ describe("editorModeReducer", () => {
 			tool: "sticker",
 			sessionId: 2,
 			layerId: null,
-			on: null,
+			openedFromLayerId: null,
 			optionsOpen: false,
-			absorbs: false,
-			resting: false,
+			absorbsLastStep: false,
+			isDefaultTool: false,
 		});
 		assert.equal(stickers.sheet, null);
 	});
@@ -365,10 +371,10 @@ describe("settle", () => {
 				tool: "pen",
 				sessionId: 2,
 				layerId: null,
-				on: null,
+				openedFromLayerId: null,
 				optionsOpen: false,
-				absorbs: false,
-				resting: false,
+				absorbsLastStep: false,
+				isDefaultTool: false,
 			},
 		);
 		assert.equal(settle(drawing, targets({ hasPhoto: false })), drawing);
@@ -384,10 +390,10 @@ describe("openTray", () => {
 				tool: "pen",
 				sessionId: 1,
 				layerId: null,
-				on: null,
+				openedFromLayerId: null,
 				optionsOpen: false,
-				absorbs: false,
-				resting: false,
+				absorbsLastStep: false,
+				isDefaultTool: false,
 			}),
 			null,
 		);
@@ -397,10 +403,10 @@ describe("openTray", () => {
 				tool: "pen",
 				sessionId: 1,
 				layerId: null,
-				on: null,
+				openedFromLayerId: null,
 				optionsOpen: true,
-				absorbs: false,
-				resting: false,
+				absorbsLastStep: false,
+				isDefaultTool: false,
 			}),
 			"pen",
 		);
@@ -410,10 +416,10 @@ describe("openTray", () => {
 				tool: "adjust",
 				sessionId: 1,
 				layerId: "photo",
-				on: null,
+				openedFromLayerId: null,
 				optionsOpen: false,
-				absorbs: false,
-				resting: false,
+				absorbsLastStep: false,
+				isDefaultTool: false,
 			}),
 			null,
 		);
@@ -423,10 +429,10 @@ describe("openTray", () => {
 				tool: "cut",
 				sessionId: 1,
 				layerId: "photo",
-				on: null,
+				openedFromLayerId: null,
 				optionsOpen: true,
-				absorbs: false,
-				resting: false,
+				absorbsLastStep: false,
+				isDefaultTool: false,
 			}),
 			"cut",
 		);
@@ -735,89 +741,95 @@ describe("shortcutCommand", () => {
 	});
 });
 
-describe("the resting tool", () => {
-	const resting = run(initialEditorMode, {
-		type: "setResting",
+describe("the default tool", () => {
+	const withDefault = run(initialEditorMode, {
+		type: "setDefaultTool",
 		tool: "select",
 	});
-	const isResting = (state: State) =>
+	const isDefaultSelect = (state: State) =>
 		state.mode.type === "tool" &&
 		state.mode.tool === "select" &&
-		state.mode.resting;
+		state.mode.isDefaultTool;
 
-	test("setResting arms it from idle, and clearing it puts it down", () => {
-		assert.ok(isResting(resting));
-		const cleared = run(resting, { type: "setResting", tool: null });
+	test("setDefaultTool arms it from idle, and clearing it puts it down", () => {
+		assert.ok(isDefaultSelect(withDefault));
+		const cleared = run(withDefault, { type: "setDefaultTool", tool: null });
 		assert.deepEqual(cleared.mode, { type: "idle" });
-		assert.equal(cleared.resting, null);
+		assert.equal(cleared.defaultTool, null);
 	});
 
-	test("setResting promotes an already-open Select without changing sessionId", () => {
+	test("setDefaultTool promotes an already-open Select without changing sessionId", () => {
 		const openSelect = run(initialEditorMode, {
 			type: "startTool",
 			start: { tool: "select", layerId: null },
 		});
-		const promoted = run(openSelect, { type: "setResting", tool: "select" });
-		assert.ok(isResting(promoted));
+		const promoted = run(openSelect, {
+			type: "setDefaultTool",
+			tool: "select",
+		});
+		assert.ok(isDefaultSelect(promoted));
 		assert.equal(
 			promoted.mode.type === "tool" && promoted.mode.sessionId,
 			openSelect.mode.type === "tool" && openSelect.mode.sessionId,
 		);
 	});
 
-	test("setResting leaves another open tool open", () => {
-		const state = run(drawing, { type: "setResting", tool: "select" });
+	test("setDefaultTool leaves another open tool open", () => {
+		const state = run(drawing, { type: "setDefaultTool", tool: "select" });
 		assert.equal(state.mode, drawing.mode);
-		assert.ok(isResting(run(state, { type: "endTool" })));
+		assert.ok(isDefaultSelect(run(state, { type: "endTool" })));
 	});
 
 	test("endTool arms it rather than going idle", () => {
 		const state = run(
-			resting,
+			withDefault,
 			{ type: "startTool", start: { tool: "pen", layerId: null } },
 			{ type: "endTool" },
 		);
-		assert.ok(isResting(state));
+		assert.ok(isDefaultSelect(state));
 	});
 
-	test("starting it is still resting", () => {
+	test("starting it stays as the default tool", () => {
 		const state = run(
-			resting,
+			withDefault,
 			{ type: "startTool", start: { tool: "pen", layerId: null } },
 			{ type: "startTool", start: { tool: "select", layerId: null } },
 		);
-		assert.ok(isResting(state));
+		assert.ok(isDefaultSelect(state));
 	});
 
 	test("settle lands on it", () => {
-		const adjusting = run(resting, {
+		const adjusting = run(withDefault, {
 			type: "startTool",
 			start: { tool: "adjust", layerId: "photo" },
 		});
 		const settled = settle(adjusting, targets({ isAdjustable: () => false }));
-		assert.ok(isResting(settled));
+		assert.ok(isDefaultSelect(settled));
 	});
 
 	test("Escape with nothing selected is held, and with a selection deselects", () => {
-		assert.equal(command(resting, null, { type: "deselect" }), "held");
-		assert.deepEqual(command(resting, "layer", { type: "deselect" }), {
+		assert.equal(command(withDefault, null, { type: "deselect" }), "held");
+		assert.deepEqual(command(withDefault, "layer", { type: "deselect" }), {
 			type: "deselect",
 		});
 	});
 
 	test("its own key is held, and another tool's starts that tool", () => {
 		assert.equal(
-			command(resting, null, { type: "tool", tool: "select" }),
+			command(withDefault, null, { type: "tool", tool: "select" }),
 			"held",
 		);
-		assert.deepEqual(command(resting, null, { type: "tool", tool: "pen" }), {
-			type: "tool",
-			tool: "pen",
-		});
+		assert.deepEqual(
+			command(withDefault, null, { type: "tool", tool: "pen" }),
+			{
+				type: "tool",
+				tool: "pen",
+			},
+		);
 	});
 
 	test("Enter edits an editable selection, as with nothing open", () => {
-		assert.deepEqual(command(resting, "editable", { type: "edit" }), {
+		assert.deepEqual(command(withDefault, "editable", { type: "edit" }), {
 			type: "edit",
 		});
 	});

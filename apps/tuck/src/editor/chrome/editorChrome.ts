@@ -64,7 +64,7 @@ export function wideLayerActionsFor(
 	return layerActionsFor(layer, toolbar, isAvailable);
 }
 
-export type ActivePanel = ToolId | "layer" | "idle";
+export type ActiveChromePanel = ToolId | "layer" | "idle";
 
 type ChromeDone = "tool" | "deselect";
 
@@ -78,7 +78,7 @@ type ChromeActions = {
 };
 
 type ActiveChrome = {
-	panel: ActivePanel;
+	activePanel: ActiveChromePanel;
 	actions: ChromeActions | null;
 };
 
@@ -97,7 +97,7 @@ export type PhoneChromeInput = ToolDoneOverride & {
 
 export type WideChromeInput = ToolDoneOverride & {
 	tool: ToolId | null;
-	// True when `tool` is the default Select tool armed at rest.
+	// True when `tool` is the default Select tool armed in place of idle.
 	isDefaultSelectTool?: boolean;
 	layerName: string | null;
 };
@@ -118,7 +118,7 @@ export function phoneChrome({
 		const spec = BUILT_IN_SPECS[tool];
 		const cancels = spec.cancels === true;
 		return {
-			panel: tool,
+			activePanel: tool,
 			actions: {
 				title: spec.label,
 				...(cancels ? { cancel: "tool" as const } : {}),
@@ -130,7 +130,7 @@ export function phoneChrome({
 	}
 	if (stylingTool) {
 		return {
-			panel: stylingTool,
+			activePanel: stylingTool,
 			actions: {
 				title: BUILT_IN_SPECS[stylingTool].label,
 				done: "deselect",
@@ -139,11 +139,11 @@ export function phoneChrome({
 	}
 	if (layerName !== null) {
 		return {
-			panel: "layer",
+			activePanel: "layer",
 			actions: { title: layerName, done: "deselect" },
 		};
 	}
-	return { panel: "idle", actions: null };
+	return { activePanel: "idle", actions: null };
 }
 
 /**
@@ -163,7 +163,7 @@ export function wideChrome({
 		const spec = BUILT_IN_SPECS[tool];
 		const cancels = spec.cancels === true;
 		return {
-			panel: tool,
+			activePanel: tool,
 			actions: {
 				title: spec.label,
 				...(cancels ? { cancel: "tool" as const } : {}),
@@ -175,15 +175,15 @@ export function wideChrome({
 	}
 	if (layerName !== null) {
 		return {
-			panel: "layer",
+			activePanel: "layer",
 			actions: { title: layerName, done: "deselect" },
 		};
 	}
 	if (tool) {
 		return {
-			panel: tool,
+			activePanel: tool,
 			actions: { title: BUILT_IN_SPECS[tool].label },
 		};
 	}
-	return { panel: "idle", actions: null };
+	return { activePanel: "idle", actions: null };
 }

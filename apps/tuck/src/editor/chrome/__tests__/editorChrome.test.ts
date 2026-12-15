@@ -64,7 +64,7 @@ describe("phoneChrome", () => {
 			assert.deepEqual(
 				phoneChrome({ ...emptyPhone, tool }),
 				{
-					panel: tool,
+					activePanel: tool,
 					actions: {
 						title,
 						...(cancels ? { cancel: "tool" } : {}),
@@ -84,7 +84,7 @@ describe("phoneChrome", () => {
 			stylingTool: "text",
 			layerName: "Text",
 		});
-		assert.equal(chrome.panel, "pen");
+		assert.equal(chrome.activePanel, "pen");
 		assert.equal(chrome.actions?.title, "Pen");
 	});
 
@@ -134,14 +134,14 @@ describe("phoneChrome", () => {
 		assert.deepEqual(
 			phoneChrome({ ...emptyPhone, stylingTool: "text", layerName: "Text" }),
 			{
-				panel: "text",
+				activePanel: "text",
 				actions: { title: "Text", done: "deselect" },
 			},
 		);
 		assert.deepEqual(
 			phoneChrome({ ...emptyPhone, stylingTool: "shape", layerName: "Shape" }),
 			{
-				panel: "shape",
+				activePanel: "shape",
 				actions: { title: "Shape", done: "deselect" },
 			},
 		);
@@ -152,7 +152,7 @@ describe("phoneChrome", () => {
 				layerName: "Redaction",
 			}),
 			{
-				panel: "redact",
+				activePanel: "redact",
 				actions: { title: "Redact", done: "deselect" },
 			},
 		);
@@ -160,14 +160,14 @@ describe("phoneChrome", () => {
 
 	test("another selected layer takes its name, with no Cancel", () => {
 		assert.deepEqual(phoneChrome({ ...emptyPhone, layerName: "Sticker" }), {
-			panel: "layer",
+			activePanel: "layer",
 			actions: { title: "Sticker", done: "deselect" },
 		});
 	});
 
 	test("nothing open or selected is idle with no actions", () => {
 		assert.deepEqual(phoneChrome(emptyPhone), {
-			panel: "idle",
+			activePanel: "idle",
 			actions: null,
 		});
 	});
@@ -179,7 +179,7 @@ describe("wideChrome", () => {
 			assert.deepEqual(
 				wideChrome({ ...emptyWide, tool }),
 				{
-					panel: tool,
+					activePanel: tool,
 					actions: {
 						title,
 						...(cancels ? { cancel: "tool" } : {}),
@@ -204,7 +204,7 @@ describe("wideChrome", () => {
 
 	test("a selected layer uses the layer panel because Properties styles it", () => {
 		assert.deepEqual(wideChrome({ ...emptyWide, layerName: "Redaction" }), {
-			panel: "layer",
+			activePanel: "layer",
 			actions: { title: "Redaction", done: "deselect" },
 		});
 	});
@@ -216,7 +216,7 @@ describe("wideChrome", () => {
 				tool: "select",
 				isDefaultSelectTool: true,
 			}),
-			{ panel: "select", actions: { title: "Select" } },
+			{ activePanel: "select", actions: { title: "Select" } },
 		);
 	});
 
@@ -229,7 +229,7 @@ describe("wideChrome", () => {
 				layerName: "Sticker",
 			}),
 			{
-				panel: "layer",
+				activePanel: "layer",
 				actions: { title: "Sticker", done: "deselect" },
 			},
 		);
@@ -237,7 +237,7 @@ describe("wideChrome", () => {
 
 	test("with no tool and no selection, wide chrome is idle", () => {
 		assert.deepEqual(wideChrome(emptyWide), {
-			panel: "idle",
+			activePanel: "idle",
 			actions: null,
 		});
 	});

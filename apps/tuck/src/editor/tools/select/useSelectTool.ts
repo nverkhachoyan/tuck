@@ -17,8 +17,8 @@ export type SelectController = {
 
 export function useSelectTool({
 	document,
-	resting,
-}: Pick<ToolEnv, "document" | "resting">): SelectController {
+	isDefaultTool,
+}: Pick<ToolEnv, "document" | "isDefaultTool">): SelectController {
 	const count = useStore((state) => state.selectedLayerIds.length);
 	const selectAll = useStore((state) => state.actions.selectAll);
 	const selectLayer = useStore((state) => state.actions.selectLayer);
@@ -31,8 +31,8 @@ export function useSelectTool({
 			canSelectAll,
 			selectAll,
 			selectNone: () => selectLayer(null),
-			canvasInput: resting ? BOX : MARQUEE,
+			canvasInput: isDefaultTool ? BOX : MARQUEE,
 		}),
-		[count, canSelectAll, selectAll, selectLayer, resting],
+		[count, canSelectAll, selectAll, selectLayer, isDefaultTool],
 	);
 }

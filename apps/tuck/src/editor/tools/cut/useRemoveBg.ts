@@ -24,7 +24,7 @@ export function useRemoveBg({
 	const { setMask } = useStore((state) => state.actions);
 	const [busy, setBusy] = useState(false);
 	const running = useRef(false);
-	const latest = (id: string) => {
+	const getCurrentImage = (id: string) => {
 		const current = useStore.getState().document;
 		return current ? visibleImageLayer(current, id) : undefined;
 	};
@@ -52,15 +52,15 @@ export function useRemoveBg({
 				return;
 			}
 			// Gone or hidden meanwhile, it has no background to remove.
-			if (!latest(image.id)) return;
-			const before = useStore.getState().document;
+			if (!getCurrentImage(image.id)) return;
+			const documentBeforeSetMask = useStore.getState().document;
 			setMask(image.id, mask);
 			// Already cut this way, there's nothing for Undo to take back.
-			if (useStore.getState().document === before) return;
+			if (useStore.getState().document === documentBeforeSetMask) return;
 			notify("Background removed", {
 				label: "Refine",
 				onPress: () => {
-					const current = latest(image.id);
+					const current = getCurrentImage(image.id);
 					if (current) startToolOnImage("cut", current);
 				},
 			});

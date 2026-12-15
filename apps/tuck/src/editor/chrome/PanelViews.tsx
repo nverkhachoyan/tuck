@@ -53,7 +53,7 @@ import {
 import { TextDock, TextStyleDock } from "../tools/text/TextDockPanel";
 import { TextToolBar } from "../tools/text/TextToolBar";
 import { PanelSection } from "./Dock";
-import type { ActivePanel } from "./editorChrome";
+import type { ActiveChromePanel } from "./editorChrome";
 
 export type PanelContext = {
 	activeTool: ActiveTool | null;
@@ -66,11 +66,11 @@ export type PanelContext = {
 export function ToolTrays({
 	activeTool,
 	modeState,
-	panel,
+	activeChromePanel,
 }: {
 	activeTool: ActiveTool | null;
 	modeState: EditorModeState;
-	panel: ActivePanel;
+	activeChromePanel: ActiveChromePanel;
 }) {
 	const { mode, eyedropper } = modeState;
 	const tray = openTray(mode);
@@ -79,7 +79,7 @@ export function ToolTrays({
 			{tray && activeTool?.id === tray && renderTray(activeTool)}
 			{!tray &&
 				!eyedropper &&
-				activeTool?.id === panel &&
+				activeTool?.id === activeChromePanel &&
 				renderResults(activeTool)}
 		</>
 	);
@@ -250,25 +250,25 @@ function renderDock(active: ActiveTool): ReactNode {
 // are preserved.
 export function ContextBarContent({
 	context,
-	panel,
+	activeChromePanel,
 	chrome,
 	keepFocus,
 	after,
 }: {
 	context: PanelContext;
-	panel: ActivePanel;
+	activeChromePanel: ActiveChromePanel;
 	chrome: { title: string } & ModeActionProps;
 	keepFocus: boolean;
 	after?: ReactNode;
 }) {
-	if (panel === "idle") return null;
+	if (activeChromePanel === "idle") return null;
 	const { activeTool, layerActions, selectionAction } = context;
 	const content =
-		panel === "layer"
+		activeChromePanel === "layer"
 			? (layerActions?.tools.length || selectionAction) && (
 					<LayerBar {...layerActions} action={selectionAction} />
 				)
-			: activeTool?.id === panel
+			: activeTool?.id === activeChromePanel
 				? renderBar(activeTool)
 				: null;
 	return (
@@ -280,31 +280,31 @@ export function ContextBarContent({
 
 export function DockContent({
 	context,
-	panel,
+	activeChromePanel,
 	idle,
 }: {
 	context: PanelContext;
-	panel: ActivePanel;
+	activeChromePanel: ActiveChromePanel;
 	idle: ReactNode;
 }) {
-	if (panel === "idle") return idle;
+	if (activeChromePanel === "idle") return idle;
 	const { activeTool, selectedLayer, documentSize, layerActions } = context;
-	if (panel === "layer") {
+	if (activeChromePanel === "layer") {
 		return layerActions ? <LayerActionsPanel {...layerActions} /> : null;
 	}
-	if (activeTool?.id === panel) {
+	if (activeTool?.id === activeChromePanel) {
 		return renderDock(activeTool);
 	}
 	// Closed-tool layer styling in the phone dock.
-	if (panel === "shape" && selectedLayer?.type === "shape") {
+	if (activeChromePanel === "shape" && selectedLayer?.type === "shape") {
 		return <ShapeStyleDock layer={selectedLayer} documentSize={documentSize} />;
 	}
-	if (panel === "redact" && selectedLayer?.type === "redaction") {
+	if (activeChromePanel === "redact" && selectedLayer?.type === "redaction") {
 		return (
 			<RedactStyleDock layer={selectedLayer} documentSize={documentSize} />
 		);
 	}
-	if (panel === "text" && selectedLayer?.type === "text") {
+	if (activeChromePanel === "text" && selectedLayer?.type === "text") {
 		return <TextStyleDock layer={selectedLayer} />;
 	}
 	return null;

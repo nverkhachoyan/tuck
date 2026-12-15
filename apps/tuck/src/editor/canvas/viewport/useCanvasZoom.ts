@@ -40,7 +40,7 @@ export function useCanvasZoom(
 	} | null>(null);
 	const zoom = zoomed?.documentSize === documentSize ? zoomed.zoom : null;
 	const viewport = useMemo(() => viewportForZoom(frame, zoom), [frame, zoom]);
-	const shown = useShownViewport(viewport);
+	const shownViewport = useShownViewport(viewport);
 	// Tracks pending zooms before they render so chained zoom calls compose.
 	const latestViewport = useRef(viewport);
 	useLayoutEffect(() => {
@@ -59,7 +59,7 @@ export function useCanvasZoom(
 	);
 	const flushWheel = useWheelZoom({
 		target,
-		shown,
+		shown: shownViewport,
 		frame,
 		onCommit: commitViewport,
 	});
@@ -121,7 +121,7 @@ export function useCanvasZoom(
 	return {
 		zoom,
 		viewport,
-		shown,
+		shownViewport,
 		commitViewport,
 		tapOnNothing,
 		zoomView,

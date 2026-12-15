@@ -65,14 +65,14 @@ export function useCutTool({
 	| "notify"
 	| "startToolOnImage"
 >) {
-	const layer = image ?? undefined;
+	const targetImage = image ?? undefined;
 	const key = useStore((state) => state.key);
 	// The image as it was when Cut opened.
-	const before = useStore((state) => {
+	const initialImage = useStore((state) => {
 		const found =
-			layer &&
+			targetImage &&
 			state.toolSession &&
-			findLayer(state.toolSession.document, layer.id);
+			findLayer(state.toolSession.document, targetImage.id);
 		return found?.type === "image" ? found : undefined;
 	});
 	const {
@@ -88,18 +88,18 @@ export function useCutTool({
 		paintMask,
 	} = useStore((state) => state.actions);
 	const [tray, showInTray] = useState<CutTray>("brush");
-	const [applying, setApplying] = useState<
+	const [applyingAction, setApplyingAction] = useState<
 		"remove" | "fill" | "saveSticker" | "removeBg" | null
 	>(null);
-	const applyingNow = useRef(false);
+	const isApplyingRef = useRef(false);
 	const [savedSticker, setSavedSticker] = useState<ImageLayer | null>(null);
 	// A ref, so a mask found after Cut unmounts or moves to another image is
 	// dropped.
-	const layerId = useRef<string | null>(layer?.id ?? null);
-	layerId.current = layer?.id ?? null;
+	const activeLayerIdRef = useRef<string | null>(targetImage?.id ?? null);
+	activeLayerIdRef.current = targetImage?.id ?? null;
 	useEffect(
 		() => () => {
-			layerId.current = null;
+			activeLayerIdRef.current = null;
 		},
 		[],
 	);
@@ -107,50 +107,55 @@ export function useCutTool({
 	const [settings, change] = usePreference("cutOut", parseCutSettings);
 	const heldMode = useHeldTapMode();
 	const { effectFor } = useRedactLook();
-	const keep = (uri: string) => addImage(uri, false);
-	const latest = (id: string) => {
+	const storeImage = (uri: string) => addImage(uri, false);
+	const getCurrentImage = (id: string) => {
 		const current = useStore.getState().document;
 		return current ? visibleImageLayer(current, id) : undefined;
 	};
 	const cutOut = useCutOut({
 		key,
-		image: layer,
+		image: targetImage,
 		picking: settings.tool === "tap",
-		latest,
-		keep,
+		getCurrentImage,
+		storeImage,
 		onMask: (id, mask, keepStrokes) => {
-			if (layerId.current === id) setMask(id, mask, { keepStrokes });
+			if (activeLayerIdRef.current === id) setMask(id, mask, { keepStrokes });
 		},
 		onInvert: (id, mask) => {
-			if (layerId.current === id) invertMask(id, mask);
+			if (activeLayerIdRef.current === id) invertMask(id, mask);
 		},
 	});
 	const redaction = useCutRedaction({
-		keep,
+		storeImage,
 		onRedact: (id, mask, rect) => {
-			if (layerId.current !== id) return;
+			if (activeLayerIdRef.current !== id) return;
 			cancelToolSession();
 			addMaskedRedaction(id, mask, rect, effectFor(documentSize));
 			notify("Selection redacted");
 			close();
 		},
 	});
-	const cut = layer && isCutOut(layer) ? layer : undefined;
-	const selected =
-		layer && !selectsNothing(layer, cutOut.emptyMask) ? layer : undefined;
-	const removal =
-		before && selected ? removalOf(before, selected, cutOut.emptyMask) : null;
-	const openedOnCut = before !== undefined && isCutOut(before);
+	const cutoutImage =
+		targetImage && isCutOut(targetImage) ? targetImage : undefined;
+	const imageWithSelection =
+		targetImage && !selectsNothing(targetImage, cutOut.emptyMask)
+			? targetImage
+			: undefined;
+	const removalTarget =
+		initialImage && imageWithSelection
+			? removalOf(initialImage, imageWithSelection, cutOut.emptyMask)
+			: null;
+	const openedOnCutout = initialImage !== undefined && isCutOut(initialImage);
 
 	// An uncut photo starts with nothing selected, where Undo stops. Runs after
 	// `useToolSession` (called before `useCutTool` in `CutToolSession`) so Cancel
 	// can take the cleared mask back.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once when this Cut session mounts.
 	useEffect(() => {
-		if (!layer || isCutOut(layer)) return;
-		const id = layer.id;
-		void cutOut.clear(layer, false).then((cleared) => {
-			if (cleared && layerId.current === id) startToolSessionHere();
+		if (!targetImage || isCutOut(targetImage)) return;
+		const id = targetImage.id;
+		void cutOut.clear(targetImage, false).then((cleared) => {
+			if (cleared && activeLayerIdRef.current === id) startToolSessionHere();
 		});
 	}, []);
 
@@ -159,32 +164,32 @@ export function useCutTool({
 		failed: string,
 		task: () => Promise<void>,
 	) => {
-		if (applyingNow.current) return;
-		applyingNow.current = true;
-		setApplying(action);
+		if (isApplyingRef.current) return;
+		isApplyingRef.current = true;
+		setApplyingAction(action);
 		try {
 			await task();
 		} catch (error) {
 			showAlert(failed, errorMessage(error));
 		} finally {
-			applyingNow.current = false;
-			setApplying(null);
+			isApplyingRef.current = false;
+			setApplyingAction(null);
 		}
 	};
-	const newLayer = (selection: ImageLayer) => {
-		const { mask, maskStrokes } = selection;
+	const copySelectionToNewLayer = (selectionImage: ImageLayer) => {
+		const { mask, maskStrokes } = selectionImage;
 		cancelToolSession();
-		addCutCopy(selection.id, { mask, maskStrokes });
+		addCutCopy(selectionImage.id, { mask, maskStrokes });
 		notify("Selection copied to a new layer");
 		close();
 	};
 	const canAdjust = true;
-	const adjustSelection = (selection: ImageLayer) => {
-		const { mask, maskStrokes } = selection;
+	const adjustSelection = (selectionImage: ImageLayer) => {
+		const { mask, maskStrokes } = selectionImage;
 		cancelToolSession();
-		addCutCopy(selection.id, { mask, maskStrokes });
+		addCutCopy(selectionImage.id, { mask, maskStrokes });
 		const copy = selectSelectedLayer(useStore.getState());
-		if (copy?.type !== "image" || copy.id === selection.id) {
+		if (copy?.type !== "image" || copy.id === selectionImage.id) {
 			close();
 			return;
 		}
@@ -192,9 +197,9 @@ export function useCutTool({
 		startToolOnImage("adjust", copy, { absorbsLastStep: true });
 	};
 	// What's behind a sticker or a cut-out is the canvas, not more of it.
-	const canFill = layer?.opaque === true && canFillHoles();
+	const canFill = targetImage?.opaque === true && canFillHoles();
 	const restorePhoto = () => {
-		if (layer) setMask(layer.id, null);
+		if (targetImage) setMask(targetImage.id, null);
 		commitToolSession();
 		close();
 		notify("Cutout restored to whole photo");
@@ -204,55 +209,59 @@ export function useCutTool({
 		const changed = document !== toolSession?.document;
 		commitToolSession();
 		close();
-		if (changed && layer) {
-			notify(openedOnCut ? "Cut updated" : "Kept only the selection", {
+		if (changed && targetImage) {
+			notify(openedOnCutout ? "Cut updated" : "Kept only the selection", {
 				label: "Refine",
-				onPress: () => startToolOnImage("cut", layer),
+				onPress: () => startToolOnImage("cut", targetImage),
 			});
 		}
 	};
-	const canCommit = selected !== undefined || (openedOnCut && !selected);
-	const doneLabel = selected
+	const canCommit =
+		imageWithSelection !== undefined || (openedOnCutout && !imageWithSelection);
+	const doneLabel = imageWithSelection
 		? "Keep only"
-		: openedOnCut && !selected
+		: openedOnCutout && !imageWithSelection
 			? "Restore photo"
 			: null;
 	const doneVariant: "primary" = "primary";
 	const commit = () => {
-		if (selected) {
+		if (imageWithSelection) {
 			keepOnly();
-		} else if (openedOnCut && !selected) {
+		} else if (openedOnCutout && !imageWithSelection) {
 			restorePhoto();
 		} else {
 			cancelToolSession();
 			close();
 		}
 	};
-	const remove = (from: ImageLayer | null, selection: ImageLayer) =>
+	const remove = (baseCutout: ImageLayer | null, selectionImage: ImageLayer) =>
 		runAction("remove", "Couldn't remove the selection", async () => {
-			const bytes = await removedMask(from, selection);
-			const mask = await keep(writeTemporaryPng(bytes));
-			if (layerId.current !== selection.id) return;
+			const bytes = await removedMask(baseCutout, selectionImage);
+			const mask = await storeImage(writeTemporaryPng(bytes));
+			if (activeLayerIdRef.current !== selectionImage.id) return;
 			cancelToolSession();
-			setMask(selection.id, mask);
+			setMask(selectionImage.id, mask);
 			notify("Selection removed");
 			close();
 		});
-	const fill = (from: ImageLayer | null, selection: ImageLayer) =>
+	const fill = (baseCutout: ImageLayer | null, selectionImage: ImageLayer) =>
 		runAction("fill", "Couldn't fill the selection", async () => {
 			try {
 				const { fill, mask } = await withHoleFiller((paint) =>
-					fillFiles(from, selection, paint, keep),
+					fillFiles(baseCutout, selectionImage, paint, storeImage),
 				);
-				if (layerId.current !== selection.id) return;
+				if (activeLayerIdRef.current !== selectionImage.id) return;
 				cancelToolSession();
-				addFill(selection.id, fill, mask);
+				addFill(selectionImage.id, fill, mask);
 				notify("Selection filled");
 				close();
 			} catch (error) {
 				// Filling let go of what Tap read.
-				if (layerId.current === selection.id && settings.tool === "tap") {
-					prepareObjectSelection(selection.uri);
+				if (
+					activeLayerIdRef.current === selectionImage.id &&
+					settings.tool === "tap"
+				) {
+					prepareObjectSelection(selectionImage.uri);
 				}
 				if (!(error instanceof NothingToFillFrom)) throw error;
 				showAlert(
@@ -267,17 +276,17 @@ export function useCutTool({
 		notify("Fills removed");
 		close();
 	};
-	const saveAsSticker = (selection: ImageLayer) =>
+	const saveAsSticker = (selectionImage: ImageLayer) =>
 		runAction("saveSticker", "Couldn't add to stickers", async () => {
-			await saveSticker(await drawSticker([selection], layerBounds));
-			setSavedSticker(selection);
+			await saveSticker(await drawSticker([selectionImage], layerBounds));
+			setSavedSticker(selectionImage);
 			cutOut.announce("Added to your stickers");
 		});
-	const removeBackground = (image: ImageLayer) =>
+	const removeBackground = (target: ImageLayer) =>
 		runAction("removeBg", "Couldn't remove the background", async () => {
 			let mask: string | null;
 			try {
-				mask = await subjectMaskOf(key, image.uri, keep);
+				mask = await subjectMaskOf(key, target.uri, storeImage);
 			} catch (error) {
 				if (!isSubjectModelDownloading(error)) throw error;
 				showAlert(
@@ -293,25 +302,25 @@ export function useCutTool({
 				);
 				return;
 			}
-			if (layerId.current !== image.id) return;
+			if (activeLayerIdRef.current !== target.id) return;
 			cancelToolSession();
-			const unchanged = useStore.getState().document;
-			setMask(image.id, mask);
+			const documentBeforeSetMask = useStore.getState().document;
+			setMask(target.id, mask);
 			close();
 			// Already cut this way, there's nothing for Undo to take back.
-			if (useStore.getState().document === unchanged) return;
+			if (useStore.getState().document === documentBeforeSetMask) return;
 			notify("Background removed", {
 				label: "Refine",
 				onPress: () => {
-					const current = latest(image.id);
+					const current = getCurrentImage(target.id);
 					if (current) startToolOnImage("cut", current);
 				},
 			});
 		});
 	const { pickSize } = cutOut;
-	const activeApply = redaction.busy ? ("redact" as const) : applying;
+	const activeAction = redaction.busy ? ("redact" as const) : applyingAction;
 	const busyNotice: ToolBusy | null =
-		activeApply === "removeBg"
+		activeAction === "removeBg"
 			? {
 					message: "Removing background…",
 					detail: "This can take a moment the first time.",
@@ -327,34 +336,33 @@ export function useCutTool({
 							detail: "This can take a moment the first time.",
 							delayMs: 200,
 						}
-					: activeApply === "remove"
+					: activeAction === "remove"
 						? { message: "Removing selection…", delayMs: 200 }
-						: activeApply === "fill"
+						: activeAction === "fill"
 							? {
 									message: "Filling selection…",
 									detail: "This can take a moment the first time.",
 									delayMs: 200,
 								}
-							: activeApply === "redact"
+							: activeAction === "redact"
 								? { message: "Redacting selection…", delayMs: 200 }
-								: activeApply === "saveSticker"
+								: activeAction === "saveSticker"
 									? { message: "Saving sticker…", delayMs: 200 }
 									: null;
 	const tool = cutToolInUse(settings, cutOut.canFind);
-	const cutLayerId = layer?.id;
+	const targetImageId = targetImage?.id;
 	const canvasInput = useMemo(
 		(): CanvasInput | null =>
-			cutLayerId === undefined
+			targetImageId === undefined
 				? null
 				: {
 						type: "tool",
-						tool: cutCanvasTool(cutLayerId, settings, tool, documentSize),
+						tool: cutCanvasTool(targetImageId, settings, tool, documentSize),
 					},
-		[cutLayerId, settings, tool, documentSize],
+		[targetImageId, settings, tool, documentSize],
 	);
 
 	return {
-		layer,
 		settings,
 		change,
 		tool,
@@ -365,53 +373,67 @@ export function useCutTool({
 			if (next !== settings) change(next);
 		},
 		setTapMode: (tapMode: CutTapMode) => change({ ...settings, tapMode }),
-		news: cutOut.news,
+		announcement: cutOut.announcement,
 		finding: cutOut.finding,
 		inverting: cutOut.inverting,
 		findAll:
-			cutOut.canFind && layer ? () => void cutOut.findAll(layer) : undefined,
+			cutOut.canFind && targetImage
+				? () => void cutOut.findAll(targetImage)
+				: undefined,
 		resize:
-			layer && pickSize && layer.mask === pickSize.mask
+			targetImage && pickSize && targetImage.mask === pickSize.mask
 				? {
 						index: pickSize.index,
 						count: pickSize.count,
-						step: (step: 1 | -1) => void cutOut.resize(layer, step),
+						step: (step: 1 | -1) => void cutOut.resize(targetImage, step),
 					}
 				: undefined,
-		invert: cut ? () => void cutOut.invert(cut) : undefined,
+		invert: cutoutImage ? () => void cutOut.invert(cutoutImage) : undefined,
 		// Each is undefined where it can't be done. Only Remove BG and Remove fills
 		// need no selection.
 		apply: {
-			newLayer: selected ? () => newLayer(selected) : undefined,
+			newLayer: imageWithSelection
+				? () => copySelectionToNewLayer(imageWithSelection)
+				: undefined,
 			adjust:
-				selected && canAdjust ? () => adjustSelection(selected) : undefined,
-			remove: removal
-				? () => void remove(removal.from, removal.selection)
+				imageWithSelection && canAdjust
+					? () => adjustSelection(imageWithSelection)
+					: undefined,
+			remove: removalTarget
+				? () => void remove(removalTarget.from, removalTarget.selection)
 				: undefined,
 			fill:
-				removal && canFill
-					? () => void fill(removal.from, removal.selection)
+				removalTarget && canFill
+					? () => void fill(removalTarget.from, removalTarget.selection)
 					: undefined,
-			redact: selected ? () => void redaction.redact(selected) : undefined,
-			saveSticker: selected ? () => void saveAsSticker(selected) : undefined,
+			redact: imageWithSelection
+				? () => void redaction.redact(imageWithSelection)
+				: undefined,
+			saveSticker: imageWithSelection
+				? () => void saveAsSticker(imageWithSelection)
+				: undefined,
 			removeBg:
-				layer && cutOut.canFind
-					? () => void removeBackground(layer)
+				targetImage && cutOut.canFind
+					? () => void removeBackground(targetImage)
 					: undefined,
-			removeFills: layer?.fills ? () => removeLayerFills(layer.id) : undefined,
+			removeFills: targetImage?.fills
+				? () => removeLayerFills(targetImage.id)
+				: undefined,
 		},
 		canAdjust,
 		canFill,
-		applying: activeApply,
+		applying: activeAction,
 		busyNotice,
 		stickerSaved:
-			selected !== undefined &&
-			savedSticker?.id === selected.id &&
-			savedSticker.mask === selected.mask &&
-			savedSticker.maskStrokes === selected.maskStrokes,
+			imageWithSelection !== undefined &&
+			savedSticker?.id === imageWithSelection.id &&
+			savedSticker.mask === imageWithSelection.mask &&
+			savedSticker.maskStrokes === imageWithSelection.maskStrokes,
 		tray,
 		showInTray,
-		reset: selected ? () => void cutOut.clear(selected, true) : undefined,
+		reset: imageWithSelection
+			? () => void cutOut.clear(imageWithSelection, true)
+			: undefined,
 		canCommit,
 		doneLabel,
 		doneVariant,
@@ -422,20 +444,25 @@ export function useCutTool({
 					// Undone back past the empty selection, an image paints one
 					// first, since a pen adds only to a cut.
 					const empty = cutOut.emptyMask;
-					if (stroke.brush.type === "pen" && layer && !cut && empty) {
-						setMask(layer.id, empty);
+					if (
+						stroke.brush.type === "pen" &&
+						targetImage &&
+						!cutoutImage &&
+						empty
+					) {
+						setMask(targetImage.id, empty);
 					}
 					paintMask(stroke.layerId, { ...stroke.brush, points: stroke.points });
 					break;
 				}
 				case "pickSubject": {
-					if (!layer) break;
+					if (!targetImage) break;
 					const prompt =
 						"rect" in stroke
-							? box(imageRectAt(layer, stroke.rect))
-							: point(imagePointAt(layer, stroke.point));
+							? box(imageRectAt(targetImage, stroke.rect))
+							: point(imagePointAt(targetImage, stroke.point));
 					const mode = heldMode.current ?? settings.tapMode;
-					if (prompt) void cutOut.pick(layer, prompt, mode === "add");
+					if (prompt) void cutOut.pick(targetImage, prompt, mode === "add");
 					break;
 				}
 			}
