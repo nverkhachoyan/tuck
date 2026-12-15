@@ -127,13 +127,13 @@ final class ObjectSelector {
 		else {
 			throw ObjectSelectionException("The decoder returned nothing")
 		}
-		let logits = logitData.bytes.assumingMemoryBound(to: Float.self)
+		let logits = logitData.mutableBytes.assumingMemoryBound(to: Float.self)
 		let scores = scoreData.bytes.assumingMemoryBound(to: Float.self)
 		let size = width * height
 		let count = logitData.length / MemoryLayout<Float>.size / size
 		var masks: [(values: [UInt8], area: Int, score: Float)] = []
 		for index in boxed ? 0..<1 : 1..<count {
-			let mask = coverage(logits + index * size, count: size)
+			let mask = coverage(logits + index * size, width: width, height: height)
 			if mask.area > 0 { masks.append((mask.values, mask.area, scores[index])) }
 		}
 		masks.sort { $0.area < $1.area }
@@ -150,9 +150,12 @@ final class ObjectSelector {
 		)
 	}
 
-	/// A mask's logits as coverage from 0 to 255 (their sigmoid, steepened by
-	/// `sharpness`, so edges stay soft), and how many say the object is there.
-	private static func coverage(_ logits: UnsafePointer<Float>, count: Int) -> (values: [UInt8], area: Int) {
+	/// A mask's logits, its holes filled in place, as coverage from 0 to 255
+	/// (their sigmoid, steepened by `sharpness`, so edges stay soft), and how
+	/// many say the object is there.
+	private static func coverage(_ logits: UnsafeMutablePointer<Float>, width: Int, height: Int) -> (values: [UInt8], area: Int) {
+		MaskHoles.fill(logits, width: width, height: height)
+		let count = width * height
 		let length = vDSP_Length(count)
 		var zero: Float = 0
 		var one: Float = 1
@@ -217,9 +220,8 @@ final class ObjectSelector {
 		guard let logitData = try output["masks"]?.tensorData() else {
 			throw ObjectSelectionException("The decoder returned nothing")
 		}
-		let logits = logitData.bytes.assumingMemoryBound(to: Float.self)
-		let pasteSize = plan.pasteWidth * plan.pasteHeight
-		let mask = Self.coverage(logits, count: pasteSize)
+		let logits = logitData.mutableBytes.assumingMemoryBound(to: Float.self)
+		let mask = Self.coverage(logits, width: plan.pasteWidth, height: plan.pasteHeight)
 		guard mask.area > 0 else { return nil }
 		var full = [UInt8](repeating: 0, count: plan.outputWidth * plan.outputHeight)
 		mask.values.withUnsafeBufferPointer { src in

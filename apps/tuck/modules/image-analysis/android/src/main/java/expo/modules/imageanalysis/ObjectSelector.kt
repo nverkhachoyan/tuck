@@ -149,14 +149,7 @@ internal class ObjectSelector(private val context: Context) {
 			// guess, which the others cover: a box, which says which object it
 			// means, gets that one alone, and a point the others.
 			for (index in if (box != null) 0 until 1 else 1 until count) {
-				// Their sigmoid, steepened, so edges stay soft.
-				val values = ByteArray(size)
-				var area = 0
-				for (i in 0 until size) {
-					val logit = logits[index * size + i]
-					if (logit > 0) area++
-					values[i] = COVERAGE[(((SHARPNESS * logit).coerceIn(-LOGIT_REACH, LOGIT_REACH) + LOGIT_REACH) * LOGIT_STEPS).toInt()]
-				}
+				val (values, area) = coverage(logits, index * size, width, height)
 				if (area > 0) masks.add(Triple(values, area, scores.get(index)))
 			}
 		}
@@ -170,6 +163,20 @@ internal class ObjectSelector(private val context: Context) {
 			distinct.map { writeGrayPng(context.cacheDir, "object", it.first, width, height) },
 			likeliest,
 		)
+	}
+
+	// A mask's logits from `offset`, its holes filled in place, as coverage (their
+	// sigmoid, steepened, so edges stay soft), and how many say the object is there.
+	private fun coverage(logits: FloatArray, offset: Int, width: Int, height: Int): Pair<ByteArray, Int> {
+		fillMaskHoles(logits, offset, width, height)
+		val values = ByteArray(width * height)
+		var area = 0
+		for (i in values.indices) {
+			val logit = logits[offset + i]
+			if (logit > 0) area++
+			values[i] = COVERAGE[(((SHARPNESS * logit).coerceIn(-LOGIT_REACH, LOGIT_REACH) + LOGIT_REACH) * LOGIT_STEPS).toInt()]
+		}
+		return values to area
 	}
 
 	private fun refinedBoxMask(plan: CropPlan, loadCrop: (Rect) -> Bitmap): SubjectMaskRecord? {
@@ -188,13 +195,7 @@ internal class ObjectSelector(private val context: Context) {
 					val buffer = (decResult.get("masks").get() as OnnxTensor).floatBuffer
 					val size = plan.pasteWidth * plan.pasteHeight
 					val logits = FloatArray(size).also { buffer.get(it, 0, size) }
-					val values = ByteArray(size)
-					var area = 0
-					for (i in 0 until size) {
-						val logit = logits[i]
-						if (logit > 0) area++
-						values[i] = COVERAGE[(((SHARPNESS * logit).coerceIn(-LOGIT_REACH, LOGIT_REACH) + LOGIT_REACH) * LOGIT_STEPS).toInt()]
-					}
+					val (values, area) = coverage(logits, 0, plan.pasteWidth, plan.pasteHeight)
 					if (area == 0) return null
 					val full = ByteArray(plan.outputWidth * plan.outputHeight)
 					for (row in 0 until plan.pasteHeight) {
