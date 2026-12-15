@@ -64,7 +64,7 @@ Subfolders inside `src/editor/`:
 | `stickers/` | Bottom sheet on phone / rail-anchored popover on wide (`Sheet`); reads bundled and `savedStickers/`. Its `selectionAction`, Add to stickers, draws any selection as one saved sticker (`useAddToStickers.ts`). |
 | `text/` | In-place Skia editing via `@tuck/skia-text-input` (`Draft` + `Input`, `takesKeys: "typing"`); styles selected text when closed (`stylesLayer`). |
 
-- `chrome/` — layout shell (`useEditorLayout`, `editorFrame`, `editorChrome`, `useEditorChrome`, `OptionsBar`, `PanelViews`, `EditorOverlays`, `SelectionBar`, `PropertiesPanel`, `EditorInspector`, `layersPanel/`).
+- `chrome/` — layout shell (`PhoneEditorLayout`, `WideEditorLayout`, `WideEditorHeader`, `StageNotices`, `useEditorLayout`, `editorFrame`, `editorChrome`, `useEditorChrome`, `OptionsBar`, `PanelViews`, `EditorOverlays`, `SelectionBar`, `PropertiesPanel`, `EditorInspector`, `layersPanel/`).
 - `shell/` — reusable editor UI primitives (`ContextBar`, `Tray`, `FadeRow` consumers, brush/slider/color controls, shared `RedactLook`).
 - `detection/` — editor's sole bridge to `image-analysis`.
 - `savedStickers/` — user-saved sticker index and storage outside projects.
@@ -111,11 +111,11 @@ Platform differences use `.web.ts` / `.web.tsx` files beside their native counte
 
 ## Editor Layouts
 
-- **Phone (< 1024 pt):** header + stage + bottom dock/trays + floating selection bar; the dock's footer holds the selection's own button (`selectionAction`), which the options bar has on wide; with no tool or layer, `ToolsDock` takes the dock's place and pulls up to every tool (`sheet: "tools"`), raising the canvas's bottom inset so the photo refits above it; 900–1023 pt opens Layers as a sidebar overlay.
-- **Wide (≥ 1024 pt, web & iPad):** header + persistent `OptionsBar` (`ContextBar`) over a 3-column body: left tool rail, center stage (zero horizontal chrome overlap), and right `EditorInspector` (top slot for active tool `Panel` or `PropertiesPanel`, which scrolls, over the Layers list).
+- **Phone (`PhoneEditorLayout`, < 1024 pt):** header + stage + bottom dock/trays + floating selection bar; the dock's footer holds the selection's own button (`selectionAction`), which the options bar has on wide; with no tool or layer, `ToolsDock` takes the dock's place and pulls up to every tool (`sheet: "tools"`), raising the canvas's bottom inset so the photo refits above it; 900–1023 pt opens Layers as a sidebar overlay.
+- **Wide (`WideEditorLayout`, ≥ 1024 pt, web & iPad):** `WideEditorHeader` + persistent `OptionsBar` (`ContextBar`) over a 3-column body: left tool rail, center stage (zero horizontal chrome overlap), and right `EditorInspector` (top slot for active tool `Panel` or `PropertiesPanel`, which scrolls, over the Layers list).
 - **Where a control goes (wide):** the rail holds what you do next; the options bar, the armed tool's settings or actions on the selection; the right panel, what the selection is (its box, then each owning tool's `properties` section, or the canvas's size and background with nothing selected). Properties is inert while a `takesKeys` tool without its own `Panel` holds a draft.
 - **Resting tool:** On wide layouts, `Editor` rests on `"select"` (`resting: true`, no undo session) whenever a phone would go idle, so the options bar stays populated and canvas dragging works immediately.
-- **Single source of chrome state:** `modeChrome` (`editorChrome.ts`) drives panel selection, title, and Cancel/Done behavior for both layouts; only tools with `spec.cancels` show Cancel/Done on wide layouts.
+- **Explicit layout chrome:** `phoneChrome` and `wideChrome` (`editorChrome.ts`) resolve panel selection, title, and Cancel/Done behavior separately for each layout; only tools with `spec.cancels` show Cancel/Done on wide layouts.
 - **Fine pointer density:** `compactControls` (`ui/density.ts`) is read once at module load, sizing controls tighter for mouse/trackpad while keeping touch sizing on iPad.
 - **Context bar & popovers:** Tools return `BarGroup` children directly so `BarSections` can insert dividers (`Children.toArray` doesn't descend into wrapper components). `ui/overlays/Popover` portals to `document.body` on web, captures Escape so the editor doesn't close the active tool, and preserves hidden-input focus (`keepFocus` / `restoreFocus`) while a `"typing"` tool is open.
 

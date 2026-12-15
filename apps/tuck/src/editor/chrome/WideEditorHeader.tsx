@@ -7,7 +7,6 @@ import {
 } from "react-native";
 import { MarkMenu, type MarkMenuRow } from "@/ui/controls/MarkMenu";
 import { NameField } from "@/ui/controls/NameField";
-import { ScreenHeader } from "@/ui/controls/ScreenHeader";
 import { interaction } from "@/ui/interaction";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
@@ -23,14 +22,10 @@ import { useWindowButtonsInset } from "@/ui/useWindowButtonsInset";
 import type { EditorRename } from "../editorHost";
 
 /**
- * The editor's header. Back and Export stay through every tool and while
- * typing: leaving keeps the changes, as the browser's own Back does. A wide
- * window's starts with the Tuck mark, whose menu leads back to the projects,
- * and the document's name, which `rename` makes editable; a phone's has a
- * back chevron.
+ * The wide editor's header: the Tuck mark menu, editable document name, saved
+ * indicator, and header actions.
  */
-export function EditorHeader({
-	wide,
+export function WideEditorHeader({
 	title,
 	saved,
 	rename,
@@ -41,7 +36,6 @@ export function EditorHeader({
 	rulers,
 	children,
 }: {
-	wide: boolean;
 	title: string;
 	saved: boolean;
 	rename?: EditorRename;
@@ -53,15 +47,6 @@ export function EditorHeader({
 	children: ReactNode;
 }) {
 	const windowButtons = useWindowButtonsInset();
-	if (!wide) {
-		return (
-			<ScreenHeader
-				backLabel="Back to projects"
-				onBack={onBack}
-				action={children}
-			/>
-		);
-	}
 	const rows: MarkMenuRow[] = [
 		{ icon: "grid-outline", label: "All projects", onPress: onBack },
 	];
