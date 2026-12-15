@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import { ColorSliderBar } from "@/ui/color/ColorSliderBar";
+import { NumberField } from "@/ui/controls/NumberField";
 import { RingChoice } from "@/ui/controls/RingChoice";
 import { Text } from "@/ui/Text";
 import { colors, numerals, space, typography } from "@/ui/theme";
@@ -40,6 +41,46 @@ export function SizeChoices({
 
 // The dots' diameters in points, which show the sizes' order, not their widths.
 export const SIZE_DOTS = [4, 7, 11, 16, 22];
+
+// Places a chip's dot size between the quick picks' on the slider's scale.
+export function dotSizeFor(along: number, first: number, last: number): number {
+	const t = Math.min(1.15, Math.max(-0.2, (along - first) / (last - first)));
+	const smallest = SIZE_DOTS[0];
+	const largest = SIZE_DOTS[SIZE_DOTS.length - 1];
+	return Math.max(3, Math.min(26, smallest + t * (largest - smallest)));
+}
+
+// Holds a slider drag until release so it commits once; a no-op tap leaves the
+// stored value alone.
+export function useSliderDraft(
+	at: number,
+	preview: (along: number) => void,
+	endPreview: () => void,
+	commit: (along: number) => void,
+) {
+	const [draft, setDraft] = useState<number | null>(null);
+	// A tap begins and ends in one go, before the draft renders.
+	const latest = useRef<number | null>(null);
+	const start = useRef(at);
+	// A slider taken away mid-drag never ends it.
+	useEffect(() => endPreview, [endPreview]);
+	return {
+		draft,
+		move: (along: number) => {
+			if (latest.current === null) start.current = at;
+			latest.current = along;
+			setDraft(along);
+			preview(along);
+		},
+		end: () => {
+			const along = latest.current;
+			latest.current = null;
+			setDraft(null);
+			if (along !== null && along !== start.current) commit(along);
+			endPreview();
+		},
+	};
+}
 
 export function SizeChip({
 	index,
@@ -125,6 +166,17 @@ export function SizeDot({
 	);
 }
 
+export type ToolSliderNumeric = {
+	value: number;
+	unit: string;
+	accessibilityLabel?: string;
+	min?: number;
+	max?: number;
+	onCommit: (value: number) => void;
+	onScrub?: (value: number) => void;
+	onScrubEnd?: () => void;
+};
+
 export function ToolSlider({
 	label,
 	showLabel = false,
@@ -132,6 +184,7 @@ export function ToolSlider({
 	min = 0,
 	now,
 	valueText,
+	numeric,
 	thumbColor,
 	track,
 	onMove,
@@ -144,6 +197,7 @@ export function ToolSlider({
 	min?: number;
 	now?: number;
 	valueText: string;
+	numeric?: ToolSliderNumeric;
 	thumbColor: string;
 	track?: ViewStyle;
 	onMove: (value: number) => void;
@@ -153,7 +207,13 @@ export function ToolSlider({
 	return (
 		<View style={styles.slider}>
 			{showLabel && <Text style={styles.sliderLabel}>{label}</Text>}
-			<View style={[styles.sliderBar, showLabel && styles.sliderBarInTray]}>
+			<View
+				style={[
+					styles.sliderBar,
+					numeric && styles.sliderBarWithField,
+					showLabel && styles.sliderBarInTray,
+				]}
+			>
 				<ColorSliderBar
 					value={value}
 					thumbColor={thumbColor}
@@ -170,7 +230,24 @@ export function ToolSlider({
 					onStep={onStep}
 				/>
 			</View>
-			<Text style={styles.sliderValue}>{valueText}</Text>
+			{numeric ? (
+				<NumberField
+					accessibilityLabel={numeric.accessibilityLabel ?? label}
+					value={numeric.value}
+					unit={numeric.unit}
+					onCommit={numeric.onCommit}
+					scrub={{
+						min: numeric.min,
+						max: numeric.max,
+						onMove: numeric.onScrub,
+						onEnd: numeric.onScrubEnd,
+					}}
+					style={styles.sliderField}
+					inputStyle={styles.sliderInput}
+				/>
+			) : (
+				<Text style={styles.sliderValue}>{valueText}</Text>
+			)}
 		</View>
 	);
 }
@@ -198,6 +275,10 @@ const styles = StyleSheet.create({
 		flexGrow: 1,
 		minWidth: 180,
 	},
+	sliderBarWithField: {
+		flexShrink: 1,
+		minWidth: 140,
+	},
 	sliderBarInTray: {
 		flexShrink: 1,
 		minWidth: 120,
@@ -217,5 +298,14 @@ const styles = StyleSheet.create({
 		textAlign: "right",
 		color: colors.textSecondary,
 		...numerals,
+	},
+	sliderField: {
+		flex: undefined,
+		width: 72,
+		gap: 3,
+		paddingHorizontal: 6,
+	},
+	sliderInput: {
+		textAlign: "right",
 	},
 });

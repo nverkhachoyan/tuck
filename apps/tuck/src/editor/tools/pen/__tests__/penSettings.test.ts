@@ -9,12 +9,15 @@ import {
 import { sameStyle } from "../../../layers/drawing/marks.ts";
 import {
 	defaultPenSettings,
+	MAX_SIZE_SHARE,
+	MIN_SIZE_SHARE,
 	markPatch,
 	opacityToSlider,
 	PEN_SIZE_RANGE,
 	parsePenSettings,
 	penBrushFor,
 	penColor,
+	penSizePx,
 	presetIndex,
 	sizeToSlider,
 	sliderToOpacity,
@@ -24,6 +27,7 @@ import {
 	withPenEnds,
 	withPenOpacity,
 	withPenSize,
+	withPenSizePx,
 	withSelectedMark,
 } from "../penSettings.ts";
 
@@ -125,7 +129,7 @@ describe("penColor & withPenColor", () => {
 });
 
 describe("stepPenSize & withPenSize", () => {
-	test("steps the width by a sixth, within the tip's range", () => {
+	test("steps the width by a sixth, within custom safety bounds", () => {
 		const pen = { ...defaultPenSettings, tip: "pen" as const };
 		const bigger = stepPenSize(pen, 1);
 		assert.ok(bigger.sizes.pen > pen.sizes.pen);
@@ -133,15 +137,37 @@ describe("stepPenSize & withPenSize", () => {
 			Math.abs(stepPenSize(bigger, -1).sizes.pen - pen.sizes.pen) < 1e-4,
 		);
 
-		const [min, max] = PEN_SIZE_RANGE.pen;
 		const atMin = withPenSize(pen, 0);
-		assert.equal(atMin.sizes.pen, min);
+		assert.equal(atMin.sizes.pen, MIN_SIZE_SHARE);
 		assert.equal(stepPenSize(atMin, -1), atMin);
-		const atMax = withPenSize(pen, 1);
-		assert.equal(atMax.sizes.pen, max);
+		const atMax = withPenSize(pen, 2);
+		assert.equal(atMax.sizes.pen, MAX_SIZE_SHARE);
 		assert.equal(stepPenSize(atMax, 1), atMax);
-		assert.equal(withPenSize(pen, -0.5).sizes.pen, min);
+		assert.equal(withPenSize(pen, -0.5).sizes.pen, MIN_SIZE_SHARE);
 		assert.equal(withPenSize(pen, 0.0123456).sizes.pen, 0.01235);
+	});
+
+	test("allows custom widths outside the slider range while clamping the slider thumb", () => {
+		const pen = { ...defaultPenSettings, tip: "pen" as const };
+		const thin = withPenSizePx(pen, 1, 4000);
+		assert.equal(thin.sizes.pen, 0.00025);
+		assert.equal(penSizePx(thin.sizes.pen, 4000), 1);
+		assert.equal(sizeToSlider("pen", thin.sizes.pen), 0);
+
+		const wide = withPenSizePx(pen, 500, 1000);
+		assert.equal(wide.sizes.pen, 0.5);
+		assert.equal(penSizePx(wide.sizes.pen, 1000), 500);
+		assert.equal(sizeToSlider("pen", wide.sizes.pen), 1);
+
+		const full = withPenSizePx(pen, 8192, 8192);
+		assert.equal(full.sizes.pen, MAX_SIZE_SHARE);
+		assert.equal(penSizePx(full.sizes.pen, 8192), 8192);
+		assert.equal(parsePenSettings(full).sizes.pen, MAX_SIZE_SHARE);
+
+		const stepped = stepPenSize(wide, -1);
+		assert.ok(
+			stepped.sizes.pen < 0.5 && stepped.sizes.pen > PEN_SIZE_RANGE.pen[1],
+		);
 	});
 
 	test("the slider runs across the range and back", () => {

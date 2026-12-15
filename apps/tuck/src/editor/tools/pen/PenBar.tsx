@@ -3,7 +3,7 @@ import { PEN_SIZES } from "../../layers/drawing/drawing";
 import { ColorChip } from "../../shell/ColorOptions";
 import { BarChip, BarGroup, BarSections } from "../../shell/ContextBar";
 import { OptionSegments } from "../../shell/OptionSegments";
-import { SIZE_DOTS, SizeDot } from "../../shell/SizeControls";
+import { dotSizeFor, SizeDot } from "../../shell/SizeControls";
 import { useColorTarget } from "../editorContext";
 import {
 	ENDS,
@@ -25,16 +25,12 @@ import {
 } from "./penSettings";
 import type { PenController } from "./usePenTool";
 
-// Places the dot's size between the quick picks' as the width sits between
-// theirs, on the slider's scale.
-function dotSizeFor(tip: PenTipChoice, share: number): number {
-	const along = sizeToSlider(tip, share);
-	const first = sizeToSlider(tip, PEN_SIZES[tip][0]);
-	const last = sizeToSlider(tip, PEN_SIZES[tip][PEN_SIZES[tip].length - 1]);
-	const t = Math.min(1.15, Math.max(-0.2, (along - first) / (last - first)));
-	const smallest = SIZE_DOTS[0];
-	const largest = SIZE_DOTS[SIZE_DOTS.length - 1];
-	return Math.max(3, Math.min(26, smallest + t * (largest - smallest)));
+function penDotSize(tip: PenTipChoice, share: number): number {
+	return dotSizeFor(
+		sizeToSlider(tip, share),
+		sizeToSlider(tip, PEN_SIZES[tip][0]),
+		sizeToSlider(tip, PEN_SIZES[tip][PEN_SIZES[tip].length - 1]),
+	);
 }
 
 export function PenBar({ controller }: { controller: PenController }) {
@@ -81,7 +77,7 @@ export function PenBar({ controller }: { controller: PenController }) {
 					shortcut="[ ]"
 					glyph={
 						<SizeDot
-							size={dotSizeFor(settings.tip, settings.sizes[settings.tip])}
+							size={penDotSize(settings.tip, settings.sizes[settings.tip])}
 							color={colors.textPrimary}
 						/>
 					}

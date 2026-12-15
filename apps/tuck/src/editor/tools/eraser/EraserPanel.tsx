@@ -1,9 +1,31 @@
-import { BarGroup, BarSections } from "../../shell/ContextBar";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { RingChoice } from "@/ui/controls/RingChoice";
+import { colors, space } from "@/ui/theme";
+import { BarChip, BarGroup, BarSections } from "../../shell/ContextBar";
 import { OptionSegments } from "../../shell/OptionSegments";
-import { SizeChip, SizeChoices } from "../../shell/SizeControls";
+import {
+	dotSizeFor,
+	SIZE_DOTS,
+	SizeDot,
+	ToolSlider,
+	useSliderDraft,
+} from "../../shell/SizeControls";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
+import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
 import type { ToolIcon } from "../../shell/toolList";
-import type { EraserMode } from "./eraserSettings";
+import { useEditorContext } from "../editorContext";
+import {
+	ERASER_SIZES,
+	type EraserMode,
+	eraserPresetIndex,
+	eraserSizePx,
+	eraserSizeToSlider,
+	sliderToEraserSize,
+	stepEraserSize,
+	withEraserSize,
+	withEraserSizePx,
+} from "./eraserSettings";
 import type { EraserController } from "./useEraserTool";
 
 export type EraserModeMeta = {
@@ -20,11 +42,89 @@ export const ERASER_MODES: readonly EraserModeMeta[] = [
 export const eraserModeOf = (mode: EraserMode): EraserModeMeta =>
 	ERASER_MODES.find((item) => item.mode === mode) ?? ERASER_MODES[0];
 
-export function EraserBar({
-	controller: { settings, change, setMode },
+const noop = () => {};
+
+function eraserDotSize(share: number): number {
+	return dotSizeFor(
+		eraserSizeToSlider(share),
+		eraserSizeToSlider(ERASER_SIZES[0]),
+		eraserSizeToSlider(ERASER_SIZES[ERASER_SIZES.length - 1]),
+	);
+}
+
+function EraserSizeOptions({
+	controller: { settings, change, shortSide },
+	nowrap = false,
+	onPickPreset,
 }: {
 	controller: EraserController;
+	nowrap?: boolean;
+	onPickPreset?: () => void;
 }) {
+	const saved = settings.size;
+	const { draft, move, end } = useSliderDraft(
+		eraserSizeToSlider(saved),
+		noop,
+		noop,
+		(along) => change(withEraserSize(settings, sliderToEraserSize(along))),
+	);
+	const [scrubPx, setScrubPx] = useState<number | null>(null);
+	const share =
+		scrubPx !== null
+			? withEraserSizePx(settings, scrubPx, shortSide).size
+			: draft === null
+				? saved
+				: sliderToEraserSize(draft);
+	const px = scrubPx ?? eraserSizePx(share, shortSide);
+	const chosen = eraserPresetIndex(share);
+	return (
+		<View style={styles.sizeOptions}>
+			<ToolChoices nowrap={nowrap}>
+				{ERASER_SIZES.map((preset, index) => (
+					<RingChoice
+						key={preset}
+						label={`Size ${index + 1} of ${ERASER_SIZES.length}`}
+						selected={index === chosen}
+						onPress={() => {
+							change(withEraserSize(settings, preset));
+							onPickPreset?.();
+						}}
+					>
+						<SizeDot size={SIZE_DOTS[index]} color={null} />
+					</RingChoice>
+				))}
+			</ToolChoices>
+			<ToolSlider
+				label="Size"
+				value={draft ?? eraserSizeToSlider(share)}
+				valueText={`${px} px`}
+				numeric={{
+					value: px,
+					unit: "px",
+					accessibilityLabel: "Eraser size in pixels",
+					min: 1,
+					max: shortSide,
+					onCommit: (nextPx) => {
+						const next = withEraserSizePx(settings, nextPx, shortSide);
+						if (next !== settings) change(next);
+					},
+					onScrub: setScrubPx,
+					onScrubEnd: () => setScrubPx(null),
+				}}
+				thumbColor={colors.surface}
+				onMove={move}
+				onEnd={end}
+				onStep={(step) => {
+					const next = stepEraserSize(settings, step);
+					if (next !== settings) change(next);
+				}}
+			/>
+		</View>
+	);
+}
+
+export function EraserBar({ controller }: { controller: EraserController }) {
+	const { settings, setMode } = controller;
 	return (
 		<BarSections>
 			<BarGroup>
@@ -40,11 +140,20 @@ export function EraserBar({
 					}}
 				/>
 				{settings.mode === "eraser" && (
-					<SizeChip
-						index={settings.sizeIndex}
-						color={null}
-						onPick={(sizeIndex) => change({ ...settings, sizeIndex })}
-					/>
+					<BarChip
+						label="Size"
+						text="Size"
+						shortcut="[ ]"
+						glyph={<SizeDot size={eraserDotSize(settings.size)} color={null} />}
+					>
+						{(close) => (
+							<EraserSizeOptions
+								controller={controller}
+								nowrap
+								onPickPreset={close}
+							/>
+						)}
+					</BarChip>
 				)}
 			</BarGroup>
 		</BarSections>
@@ -52,10 +161,19 @@ export function EraserBar({
 }
 
 export function EraserPanel({
-	controller: { settings, change, setMode },
+	controller: { settings, setMode },
 }: {
 	controller: EraserController;
 }) {
+	const { trayOpen, toggleTray, closeTray } = useEditorContext();
+	const selectMode = (mode: EraserMode) => {
+		if (settings.mode === mode) {
+			if (mode === "eraser") toggleTray();
+			return;
+		}
+		if (mode === "stroke" && trayOpen) closeTray();
+		setMode(mode);
+	};
 	return (
 		<ToolRow>
 			{ERASER_MODES.map(({ mode, title, icon }) => (
@@ -64,17 +182,43 @@ export function EraserPanel({
 					label={title}
 					icon={icon}
 					selected={settings.mode === mode}
-					onPress={() => setMode(mode)}
+					onPress={() => selectMode(mode)}
 				/>
 			))}
 			{settings.mode === "eraser" && (
-				<SizeChoices
-					index={settings.sizeIndex}
-					color={null}
-					nowrap
-					onPick={(sizeIndex) => change({ ...settings, sizeIndex })}
+				<ToolButton
+					label="Size"
+					icon="circle-outline"
+					glyph={<SizeDot size={eraserDotSize(settings.size)} color={null} />}
+					open={trayOpen}
+					onPress={toggleTray}
 				/>
 			)}
 		</ToolRow>
 	);
 }
+
+export function EraserTray({ controller }: { controller: EraserController }) {
+	const { settings } = controller;
+	const { bottomInset, rightInset, closeTray } = useEditorContext();
+	if (settings.mode !== "eraser") return null;
+	return (
+		<ToolOptions
+			closeLabel="Close eraser options"
+			bottomInset={bottomInset}
+			rightInset={rightInset}
+			onClose={closeTray}
+			dismissOnOutsidePress={false}
+		>
+			<ToolOption label="Size">
+				<EraserSizeOptions controller={controller} />
+			</ToolOption>
+		</ToolOptions>
+	);
+}
+
+const styles = StyleSheet.create({
+	sizeOptions: {
+		gap: space.xxs,
+	},
+});

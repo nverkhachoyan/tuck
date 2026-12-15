@@ -3,12 +3,15 @@ import {
 	type GestureResponderEvent,
 	Keyboard,
 	Platform,
+	type StyleProp,
 	StyleSheet,
 	TextInput,
 	type TextInputInstance,
 	type TextStyle,
 	View,
+	type ViewStyle,
 } from "react-native";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { colors, radii, typography } from "@/ui/theme";
 import { MAX_TEXT_SCALE, Text } from "../Text";
 
@@ -16,6 +19,11 @@ import { MAX_TEXT_SCALE, Text } from "../Text";
 const fieldFocusStyle =
 	Platform.OS === "web"
 		? ({ outlineStyle: "none" } as unknown as TextStyle)
+		: null;
+
+const scrubUnitStyle =
+	Platform.OS === "web"
+		? ({ cursor: "ew-resize", userSelect: "none" } as unknown as TextStyle)
 		: null;
 
 const STEP_KEYS: Record<string, 1 | -1 | undefined> = {
@@ -51,10 +59,19 @@ function formatNumber(value: number): string {
 	return Object.is(rounded, -0) ? "0" : String(rounded);
 }
 
+export type NumberFieldScrub = {
+	onMove?: (value: number) => void;
+	onEnd?: () => void;
+	stepPx?: number;
+	min?: number;
+	max?: number;
+};
+
 /**
- * A compact number field with a label at its start: Return or leaving it
- * commits what's typed, Escape puts the value back, and ↑ and ↓ step it by
- * 1, or 10 with Shift. A blank value shows nothing and takes no steps.
+ * A compact number field with an optional label at its start: Return or leaving
+ * it commits what's typed, Escape puts the value back, and ↑ and ↓ step it by
+ * 1, or 10 with Shift. When `scrub` is set, dragging horizontally while
+ * unfocused scrubs the value continuously.
  */
 export function NumberField({
 	label,
@@ -62,21 +79,78 @@ export function NumberField({
 	value,
 	unit,
 	readOnly = false,
+	scrub,
+	style,
+	inputStyle,
 	onCommit,
 }: {
-	label: ReactNode;
+	label?: ReactNode;
 	accessibilityLabel: string;
 	value: number | null;
 	unit?: string;
 	readOnly?: boolean;
+	scrub?: NumberFieldScrub;
+	style?: StyleProp<ViewStyle>;
+	inputStyle?: StyleProp<TextStyle>;
 	onCommit: (value: number) => void;
 }) {
 	const inputRef = useRef<TextInputInstance>(null);
 	const [draft, setDraft] = useState<string | null>(null);
+	const [scrubbed, setScrubbed] = useState<number | null>(null);
 	const [focused, setFocused] = useState(false);
 	const draftRef = useRef<string | null>(null);
 	const cancelled = useRef(false);
-	const shown = value === null ? "" : formatNumber(value);
+	const scrubState = useRef<{ start: number; last: number } | null>(null);
+	const scrubProps = useRef({ value, scrub, onCommit });
+	scrubProps.current = { value, scrub, onCommit };
+	const displayValue = scrubbed ?? value;
+	const shown = displayValue === null ? "" : formatNumber(displayValue);
+
+	useEffect(
+		() => () => {
+			if (scrubState.current) {
+				scrubState.current = null;
+				scrubProps.current.scrub?.onEnd?.();
+			}
+		},
+		[],
+	);
+
+	const scrubGesture = usePanGesture({
+		runOnJS: true,
+		enabled: Boolean(scrub) && !focused && !readOnly && value !== null,
+		activeOffsetX: [-6, 6],
+		failOffsetY: [-12, 12],
+		onActivate: () => {
+			const current = scrubProps.current.value;
+			if (current === null) return;
+			scrubState.current = { start: current, last: current };
+		},
+		onUpdate: (event) => {
+			const state = scrubState.current;
+			const cfg = scrubProps.current.scrub;
+			if (!state || !cfg) return;
+			const stepPx = cfg.stepPx ?? 2;
+			const raw = state.start + Math.round(event.translationX / stepPx);
+			const min = cfg.min ?? -Infinity;
+			const max = cfg.max ?? Infinity;
+			const next = Math.min(max, Math.max(min, raw));
+			if (next === state.last) return;
+			state.last = next;
+			setScrubbed(next);
+			cfg.onMove?.(next);
+		},
+		onFinalize: () => {
+			const state = scrubState.current;
+			if (!state) return;
+			scrubState.current = null;
+			setScrubbed(null);
+			if (state.last !== state.start) {
+				scrubProps.current.onCommit(state.last);
+			}
+			scrubProps.current.scrub?.onEnd?.();
+		},
+	});
 
 	// Hiding the keyboard leaves the focus, but is how typing can end.
 	useEffect(() => {
@@ -124,21 +198,24 @@ export function NumberField({
 		onCommit(value + step * (shiftKey ? 10 : 1));
 	};
 
-	return (
+	const field = (
 		<View
 			style={[
 				styles.field,
 				focused && styles.focused,
 				readOnly && styles.readOnly,
+				style,
 			]}
 			// Always set: adding it on focus rebuilds the view, which drops the focus.
 			onTouchStart={(event: GestureResponderEvent) => {
 				if (focused) event.stopPropagation();
 			}}
 		>
-			<Text style={styles.label} importantForAccessibility="no">
-				{label}
-			</Text>
+			{label !== undefined && label !== null && (
+				<Text style={styles.label} importantForAccessibility="no">
+					{label}
+				</Text>
+			)}
 			<TextInput
 				ref={inputRef}
 				maxFontSizeMultiplier={MAX_TEXT_SCALE}
@@ -165,15 +242,24 @@ export function NumberField({
 				returnKeyType="done"
 				autoCorrect={false}
 				accessibilityLabel={accessibilityLabel}
-				aria-valuenow={value ?? undefined}
-				style={[styles.input, fieldFocusStyle]}
+				aria-valuenow={displayValue ?? undefined}
+				style={[styles.input, inputStyle, fieldFocusStyle]}
 			/>
 			{unit && (
-				<Text style={styles.unit} importantForAccessibility="no">
+				<Text
+					style={[styles.unit, scrub && !focused && scrubUnitStyle]}
+					importantForAccessibility="no"
+				>
 					{unit}
 				</Text>
 			)}
 		</View>
+	);
+
+	return scrub ? (
+		<GestureDetector gesture={scrubGesture}>{field}</GestureDetector>
+	) : (
+		field
 	);
 }
 

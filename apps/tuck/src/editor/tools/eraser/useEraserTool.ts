@@ -114,6 +114,7 @@ export function useEraserTool({
 		settings,
 		change: setSettings,
 		setMode,
+		shortSide: Math.min(documentSize.width, documentSize.height),
 		stepSize,
 		canvasInput,
 		finishStroke,
