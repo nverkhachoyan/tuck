@@ -22,7 +22,7 @@ import {
 import type { ModeActionProps } from "../shell/modeActions";
 import type { OpenTool, ToolControllers } from "../tools/defineTool";
 import { PanelSection } from "./Dock";
-import type { DockPanel } from "./editorChrome";
+import type { ActivePanel } from "./editorChrome";
 import { InertArea } from "./InertArea";
 
 export type PanelContext = {
@@ -31,8 +31,9 @@ export type PanelContext = {
 	selectionAction: LayerAction | undefined;
 };
 
-// These are called as functions, so they can't use hooks. `modeChrome` picks
-// `"layer"` only with something selected; several layers have no `layerActions`.
+// These are called as functions, so they can't use hooks. `phoneChrome` /
+// `wideChrome` pick `"layer"` only with something selected; several layers
+// have no `layerActions`.
 const LAYER_PANEL: {
 	dock: (context: PanelContext) => ReactNode;
 	bar: (context: PanelContext) => ReactNode;
@@ -54,7 +55,7 @@ function toolView(
 }
 
 function openToolIn(
-	panel: DockPanel,
+	panel: ActivePanel,
 	controllers: ToolControllers,
 ): OpenTool | undefined {
 	return controllers[panel] as OpenTool | undefined;
@@ -67,7 +68,7 @@ export function ToolTrays({
 }: {
 	context: PanelContext;
 	modeState: EditorModeState;
-	panel: DockPanel;
+	panel: ActivePanel;
 }) {
 	const { controllers } = context;
 	const { mode, eyedropper } = modeState;
@@ -221,7 +222,7 @@ export function ContextBarContent({
 	after,
 }: {
 	context: PanelContext;
-	panel: DockPanel;
+	panel: ActivePanel;
 	chrome: { title: string } & ModeActionProps;
 	keepFocus: boolean;
 	after?: ReactNode;
@@ -241,7 +242,7 @@ export function DockContent({
 	idle,
 }: {
 	context: PanelContext;
-	panel: DockPanel;
+	panel: ActivePanel;
 	idle: ReactNode;
 }) {
 	if (panel === "idle") return idle;

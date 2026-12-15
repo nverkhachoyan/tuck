@@ -5,7 +5,13 @@ import type { ToolEntry, ToolStarters } from "../shell/toolList";
 import { useStore } from "../store";
 import type { ToolControllers } from "../tools/defineTool";
 import { escapeCancels, type ToolId, type ToolSpecs } from "../tools/toolSpec";
-import { layerActionsFor, modeChrome, toolbarEntries } from "./editorChrome";
+import {
+	layerActionsFor,
+	phoneChrome,
+	toolbarEntries,
+	wideChrome,
+	wideLayerActionsFor,
+} from "./editorChrome";
 import { layerKindName } from "./layersPanel/LayerThumbnail";
 
 // `deleteDrawn` deletes the selected layer the open tool drew. Delete then joins
@@ -13,7 +19,7 @@ import { layerKindName } from "./layersPanel/LayerThumbnail";
 export function useEditorChrome({
 	specs,
 	tool,
-	resting = false,
+	isDefaultSelectTool = false,
 	controllers,
 	selectedLayer,
 	selectedLayers,
@@ -33,7 +39,7 @@ export function useEditorChrome({
 }: {
 	specs: ToolSpecs;
 	tool: ToolId | null;
-	resting?: boolean;
+	isDefaultSelectTool?: boolean;
 	controllers: ToolControllers;
 	selectedLayer: Layer | undefined;
 	selectedLayers: readonly Layer[];
@@ -61,21 +67,29 @@ export function useEditorChrome({
 	const toolDoneVariant = open
 		? open.definition.doneVariant?.(open.controller)
 		: undefined;
-	const chrome = modeChrome({
-		specs,
-		tool,
-		resting,
-		stylingTool,
-		layerName:
-			selectedLayers.length > 1
-				? `${selectedLayers.length} layers`
-				: selectedLayer
-					? layerKindName(selectedLayer)
-					: null,
-		toolDoneLabel,
-		toolDoneVariant,
-		wide,
-	});
+	const layerName =
+		selectedLayers.length > 1
+			? `${selectedLayers.length} layers`
+			: selectedLayer
+				? layerKindName(selectedLayer)
+				: null;
+	const chrome = wide
+		? wideChrome({
+				specs,
+				tool,
+				isDefaultSelectTool,
+				layerName,
+				toolDoneLabel,
+				toolDoneVariant,
+			})
+		: phoneChrome({
+				specs,
+				tool,
+				stylingTool,
+				layerName,
+				toolDoneLabel,
+				toolDoneVariant,
+			});
 	const onDone = { tool: done, deselect: () => selectLayer(null) };
 	const isDeselect = chrome.actions?.done === "deselect";
 	const doneKey =
@@ -153,12 +167,15 @@ export function useEditorChrome({
 		return ids;
 	}, [busyTools, addBusy, toolEntries, specs]);
 
-	// The wide rail and Properties have an image's tools. A mark's keep to the mark
-	// they're opened from, which the rail's don't.
 	const layerTools =
 		selectedLayer &&
-		(wide && selectedLayer.type === "image"
-			? []
+		(wide
+			? wideLayerActionsFor(
+					selectedLayer,
+					specs,
+					toolbox.toolbar,
+					isToolAvailable,
+				)
 			: layerActionsFor(
 					selectedLayer,
 					specs,
@@ -187,7 +204,6 @@ export function useEditorChrome({
 
 	return {
 		panel: chrome.panel,
-		inBar: chrome.inBar,
 		modeActions,
 		toolEntries,
 		busy,

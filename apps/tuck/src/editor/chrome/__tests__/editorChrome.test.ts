@@ -19,22 +19,31 @@ import {
 	type ToolSpecs,
 } from "../../tools/toolSpec.ts";
 import {
-	type DockPanel,
 	layerActionsFor,
-	type ModeChromeInput,
-	modeChrome,
+	type PhoneChromeInput,
+	phoneChrome,
+	phoneDockEntries,
 	toolbarEntries,
+	type WideChromeInput,
+	wideChrome,
+	wideLayerActionsFor,
 } from "../editorChrome.ts";
 
 const specs: ToolSpecs = BUILT_IN_SPECS;
 
-const nothing: ModeChromeInput = {
+const emptyPhone: PhoneChromeInput = {
 	specs,
 	tool: null,
 	stylingTool: null,
 	layerName: null,
 	toolDoneLabel: undefined,
-	wide: false,
+};
+
+const emptyWide: WideChromeInput = {
+	specs,
+	tool: null,
+	layerName: null,
+	toolDoneLabel: undefined,
 };
 
 const TOOLS: [string, string, boolean][] = [
@@ -52,11 +61,11 @@ const TOOLS: [string, string, boolean][] = [
 	["crop", "Crop", true],
 ];
 
-describe("modeChrome", () => {
-	test("a tool's Done is the tool's, and only a draft, a preview, or settings tried out have Cancel", () => {
+describe("phoneChrome", () => {
+	test("every tool keeps Done, and only canceling tools show Cancel", () => {
 		for (const [tool, title, cancels] of TOOLS) {
 			assert.deepEqual(
-				modeChrome({ ...nothing, tool }),
+				phoneChrome({ ...emptyPhone, tool }),
 				{
 					panel: tool,
 					actions: {
@@ -65,7 +74,6 @@ describe("modeChrome", () => {
 						done: "tool",
 						doneLabel: undefined,
 					},
-					inBar: false,
 				},
 				tool,
 			);
@@ -73,8 +81,8 @@ describe("modeChrome", () => {
 	});
 
 	test("the open tool comes before the selected layer", () => {
-		const chrome = modeChrome({
-			...nothing,
+		const chrome = phoneChrome({
+			...emptyPhone,
 			tool: "pen",
 			stylingTool: "text",
 			layerName: "Text",
@@ -83,25 +91,18 @@ describe("modeChrome", () => {
 		assert.equal(chrome.actions?.title, "Pen");
 	});
 
-	test("a tool's Done says the label the tool gives", () => {
+	test("a tool's Done uses the label and variant the tool gives", () => {
 		assert.equal(
-			modeChrome({ ...nothing, tool: "find", toolDoneLabel: "Redact 3 chosen" })
-				.actions?.doneLabel,
+			phoneChrome({
+				...emptyPhone,
+				tool: "find",
+				toolDoneLabel: "Redact 3 chosen",
+			}).actions?.doneLabel,
 			"Redact 3 chosen",
 		);
-	});
-
-	test("a tool with null doneLabel has no Done action", () => {
-		const chrome = modeChrome({ ...nothing, tool: "cut", toolDoneLabel: null });
-		assert.equal(chrome.actions?.done, undefined);
-		assert.equal(chrome.actions?.doneLabel, undefined);
-		assert.equal(chrome.actions?.cancel, "tool");
-	});
-
-	test("a tool's Done takes doneVariant when given", () => {
 		assert.equal(
-			modeChrome({
-				...nothing,
+			phoneChrome({
+				...emptyPhone,
 				tool: "cut",
 				toolDoneLabel: "Keep only",
 				toolDoneVariant: "primary",
@@ -110,134 +111,138 @@ describe("modeChrome", () => {
 		);
 	});
 
+	test("a tool with null doneLabel has no Done action", () => {
+		const chrome = phoneChrome({
+			...emptyPhone,
+			tool: "cut",
+			toolDoneLabel: null,
+		});
+		assert.equal(chrome.actions?.done, undefined);
+		assert.equal(chrome.actions?.doneLabel, undefined);
+		assert.equal(chrome.actions?.cancel, "tool");
+	});
+
 	test("only an open tool's Done takes its label", () => {
 		assert.equal(
-			modeChrome({ ...nothing, stylingTool: "text", toolDoneLabel: "Redact" })
-				.actions?.doneLabel,
+			phoneChrome({
+				...emptyPhone,
+				stylingTool: "text",
+				toolDoneLabel: "Redact",
+			}).actions?.doneLabel,
 			undefined,
 		);
 	});
 
 	test("a tool styling the selection shows its panel, with no Cancel, and Done deselects", () => {
 		assert.deepEqual(
-			modeChrome({ ...nothing, stylingTool: "text", layerName: "Text" }),
+			phoneChrome({ ...emptyPhone, stylingTool: "text", layerName: "Text" }),
 			{
 				panel: "text",
 				actions: { title: "Text", done: "deselect" },
-				inBar: false,
 			},
 		);
 		assert.deepEqual(
-			modeChrome({ ...nothing, stylingTool: "shape", layerName: "Shape" }),
+			phoneChrome({ ...emptyPhone, stylingTool: "shape", layerName: "Shape" }),
 			{
 				panel: "shape",
 				actions: { title: "Shape", done: "deselect" },
-				inBar: false,
 			},
 		);
 		assert.deepEqual(
-			modeChrome({ ...nothing, stylingTool: "redact", layerName: "Redaction" }),
+			phoneChrome({
+				...emptyPhone,
+				stylingTool: "redact",
+				layerName: "Redaction",
+			}),
 			{
 				panel: "redact",
 				actions: { title: "Redact", done: "deselect" },
-				inBar: false,
 			},
 		);
 	});
 
 	test("another selected layer takes its name, with no Cancel", () => {
-		assert.deepEqual(modeChrome({ ...nothing, layerName: "Sticker" }), {
+		assert.deepEqual(phoneChrome({ ...emptyPhone, layerName: "Sticker" }), {
 			panel: "layer",
 			actions: { title: "Sticker", done: "deselect" },
-			inBar: false,
 		});
 	});
 
-	test("nothing selected has no actions", () => {
-		assert.deepEqual(modeChrome(nothing), {
+	test("nothing open or selected is idle with no actions", () => {
+		assert.deepEqual(phoneChrome(emptyPhone), {
 			panel: "idle",
 			actions: null,
-			inBar: false,
 		});
-		assert.equal(modeChrome({ ...nothing, wide: true }).inBar, false);
 	});
+});
 
-	test("a wide window puts every panel but idle in the bar, and a phone none", () => {
-		const modes: [DockPanel, Partial<ModeChromeInput>][] = [
-			...TOOLS.map(([tool]): [DockPanel, Partial<ModeChromeInput>] => [
+describe("wideChrome", () => {
+	test("only a tool that cancels keeps Cancel and Done", () => {
+		for (const [tool, title, cancels] of TOOLS) {
+			assert.deepEqual(
+				wideChrome({ ...emptyWide, tool }),
+				{
+					panel: tool,
+					actions: {
+						title,
+						...(cancels ? { cancel: "tool" } : {}),
+						done: cancels ? "tool" : undefined,
+						doneLabel: undefined,
+					},
+				},
 				tool,
-				{ tool },
-			]),
-			["text", { tool: "text" }],
-			["layer", { layerName: "Photo" }],
-			["idle", {}],
-		];
-		for (const [panel, input] of modes) {
-			const wide = modeChrome({ ...nothing, ...input, wide: true });
-			const phone = modeChrome({ ...nothing, ...input, wide: false });
-			assert.equal(wide.panel, panel);
-			assert.equal(wide.inBar, panel !== "idle", panel);
-			assert.equal(phone.inBar, false, panel);
-			assert.equal(phone.panel, panel);
+			);
 		}
 	});
 
-	test("a wide window names the selection, which Properties styles", () => {
+	test("a canceling tool with null doneLabel hides Done", () => {
+		const chrome = wideChrome({
+			...emptyWide,
+			tool: "cut",
+			toolDoneLabel: null,
+		});
+		assert.equal(chrome.actions?.cancel, "tool");
+		assert.equal(chrome.actions?.done, undefined);
+	});
+
+	test("a selected layer uses the layer panel because Properties styles it", () => {
+		assert.deepEqual(wideChrome({ ...emptyWide, layerName: "Redaction" }), {
+			panel: "layer",
+			actions: { title: "Redaction", done: "deselect" },
+		});
+	});
+
+	test("the default Select tool shows its title with neither Cancel nor Done", () => {
 		assert.deepEqual(
-			modeChrome({
-				...nothing,
-				stylingTool: "redact",
-				layerName: "Redaction",
-				wide: true,
+			wideChrome({
+				...emptyWide,
+				tool: "select",
+				isDefaultSelectTool: true,
+			}),
+			{ panel: "select", actions: { title: "Select" } },
+		);
+	});
+
+	test("the default Select tool gives way to a selected layer", () => {
+		assert.deepEqual(
+			wideChrome({
+				...emptyWide,
+				tool: "select",
+				isDefaultSelectTool: true,
+				layerName: "Sticker",
 			}),
 			{
 				panel: "layer",
-				actions: { title: "Redaction", done: "deselect" },
-				inBar: true,
+				actions: { title: "Sticker", done: "deselect" },
 			},
 		);
 	});
 
-	test("on a wide window only a tool that cancels keeps Done", () => {
-		const pen = modeChrome({ ...nothing, tool: "pen", wide: true });
-		assert.equal(pen.actions?.done, undefined);
-		assert.equal(pen.actions?.cancel, undefined);
-		const crop = modeChrome({ ...nothing, tool: "crop", wide: true });
-		assert.equal(crop.actions?.cancel, "tool");
-		assert.equal(crop.actions?.done, "tool");
-	});
-
-	test("on a phone every tool keeps its Done", () => {
-		for (const [tool] of TOOLS) {
-			assert.equal(modeChrome({ ...nothing, tool }).actions?.done, "tool");
-		}
-	});
-
-	test("the resting tool shows its panel with neither Cancel nor Done", () => {
-		assert.deepEqual(
-			modeChrome({ ...nothing, tool: "select", resting: true, wide: true }),
-			{ panel: "select", actions: { title: "Select" }, inBar: true },
-		);
-	});
-
-	test("the resting tool gives way to the selection", () => {
-		const styled = modeChrome({
-			...nothing,
-			tool: "select",
-			resting: true,
-			stylingTool: "text",
-			layerName: "Text",
-			wide: false,
+	test("with no tool and no selection, wide chrome is idle", () => {
+		assert.deepEqual(wideChrome(emptyWide), {
+			panel: "idle",
+			actions: null,
 		});
-		assert.equal(styled.panel, "text");
-		const layer = modeChrome({
-			...nothing,
-			tool: "select",
-			resting: true,
-			layerName: "Sticker",
-			wide: true,
-		});
-		assert.equal(layer.panel, "layer");
 	});
 });
 
@@ -271,11 +276,19 @@ describe("toolbarEntries", () => {
 		assert.deepEqual(waiting, ["find", "fill", "cut", "adjust"]);
 	});
 
-	test("the phone's rows have twelve tools, and the sections have the rest", () => {
-		const rows = BUILT_IN_TOOLBAR.filter((id) => !specs[id]?.railOnly);
-		assert.equal(rows.length, 12);
-		assert.equal(rows.includes("find"), false);
-		assert.equal(rows.includes("fill"), true);
+	test("the phone's rows hide railOnly tools when sections exist, and keep them otherwise", () => {
+		const entries = toolbarEntries(specs, BUILT_IN_TOOLBAR);
+		const withSections = phoneDockEntries(entries, specs, true).map(
+			({ id }) => id,
+		);
+		assert.equal(withSections.length, 12);
+		assert.equal(withSections.includes("find"), false);
+		assert.equal(withSections.includes("fill"), true);
+
+		const withoutSections = phoneDockEntries(entries, specs, false).map(
+			({ id }) => id,
+		);
+		assert.equal(withoutSections.includes("find"), true);
 	});
 
 	test("every group's first tool is in the toolbar", () => {
@@ -365,7 +378,7 @@ describe("toolbarEntries", () => {
 	});
 });
 
-describe("layerActionsFor", () => {
+describe("layerActionsFor and wideLayerActionsFor", () => {
 	const canvas = { width: 100, height: 100 };
 	const effect = { type: "solid", color: "#000000" } as const;
 	const actions = (layer: Parameters<typeof layerActionsFor>[0]) =>
@@ -383,6 +396,24 @@ describe("layerActionsFor", () => {
 		]);
 		assert.deepEqual(actions({ ...photo, hidden: true }), ["adjust"]);
 		assert.equal(actions({ ...photo, opaque: false }).includes("fill"), false);
+	});
+
+	test("wide windows skip image layer actions because the rail and Properties own them", () => {
+		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
+		assert.deepEqual(wideLayerActionsFor(photo, specs, BUILT_IN_TOOLBAR), []);
+	});
+
+	test("wide windows still offer drawing layer actions because they scope to the selected mark", () => {
+		const drawing = createDrawingLayer({
+			type: "pen",
+			color: "#FF3B30",
+			width: 10,
+			points: [0, 0, 10, 10],
+		});
+		assert.deepEqual(wideLayerActionsFor(drawing, specs, BUILT_IN_TOOLBAR), [
+			"pen",
+			"eraser",
+		]);
 	});
 
 	test("filters out tools that are unavailable on this device", () => {

@@ -5,12 +5,12 @@ import { space } from "@/ui/theme";
 import { LAYERS_KEY } from "../shortcuts";
 
 /**
- * The header's actions: the layers toggle where the layers don't always
- * show, undo and redo, keyboard shortcuts help, and Export. A wide window
- * sets them closer, as its header holds more.
+ * The header's actions: optional layers toggle, undo and redo, optional
+ * keyboard shortcuts help, and Export. `compact` tightens spacing for the wide
+ * header.
  */
 export function HeaderActions({
-	wide,
+	compact = false,
 	layers,
 	canUndo,
 	canRedo,
@@ -19,7 +19,7 @@ export function HeaderActions({
 	onShortcuts,
 	onExport,
 }: {
-	wide: boolean;
+	compact?: boolean;
 	layers?: { open: boolean; onToggle: () => void };
 	canUndo: boolean;
 	canRedo: boolean;
@@ -29,7 +29,7 @@ export function HeaderActions({
 	onExport?: () => void;
 }) {
 	return (
-		<View style={[styles.actions, wide && styles.wideActions]}>
+		<View style={[styles.actions, compact && styles.compactActions]}>
 			{layers && (
 				<IconButton
 					icon="layers-outline"
@@ -62,7 +62,7 @@ export function HeaderActions({
 				/>
 			)}
 			{onExport && (
-				<View style={wide ? styles.wideExport : styles.export}>
+				<View style={compact ? styles.compactExport : styles.export}>
 					<Button
 						label="Export"
 						icon="share-outline"
@@ -83,13 +83,13 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: 14,
 	},
-	wideActions: {
+	compactActions: {
 		gap: space.xxs,
 	},
 	export: {
 		marginLeft: 6,
 	},
-	wideExport: {
+	compactExport: {
 		marginLeft: space.xs,
 	},
 });

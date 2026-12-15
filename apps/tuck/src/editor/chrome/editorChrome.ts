@@ -21,6 +21,17 @@ export function toolbarEntries(
 		});
 }
 
+// On a phone, tools marked `railOnly` live in the All Tools sheet instead of
+// the dock's rows — unless there are no tool sections to find them in.
+export function phoneDockEntries(
+	entries: readonly ToolEntry[],
+	specs: ToolSpecs,
+	hasSections: boolean,
+): readonly ToolEntry[] {
+	if (!hasSections) return entries;
+	return entries.filter(({ id }) => !specs[id]?.railOnly);
+}
+
 export function layerActionsFor(
 	layer: Layer,
 	specs: ToolSpecs,
@@ -33,7 +44,20 @@ export function layerActionsFor(
 		.filter((id) => (isAvailable ? isAvailable(id) : true));
 }
 
-export type DockPanel = ToolId | "layer" | "idle";
+// On a wide window, an image's tools live in the rail and Properties panel.
+// A drawing's tools stay in the options bar because opening them from the
+// selected mark scopes them to that mark rather than the whole canvas.
+export function wideLayerActionsFor(
+	layer: Layer,
+	specs: ToolSpecs,
+	toolbar: readonly string[],
+	isAvailable?: (id: ToolId) => boolean,
+): ToolId[] {
+	if (layer.type === "image") return [];
+	return layerActionsFor(layer, specs, toolbar, isAvailable);
+}
+
+export type ActivePanel = ToolId | "layer" | "idle";
 
 type ChromeDone = "tool" | "deselect";
 
@@ -46,69 +70,115 @@ type ChromeActions = {
 	doneVariant?: "primary" | "secondary";
 };
 
-type ModeChrome = {
-	panel: DockPanel;
+type ActiveChrome = {
+	panel: ActivePanel;
 	actions: ChromeActions | null;
-	// In the wide header's context bar, in place of the project's title.
-	inBar: boolean;
 };
 
-export type ModeChromeInput = {
-	specs: ToolSpecs;
-	tool: ToolId | null;
-	// Whether `tool` is the resting tool, armed whenever nothing else is.
-	resting?: boolean;
-	// On a phone, edits the selected layer in place: its panel shows with no tool open.
-	stylingTool: ToolId | null;
-	layerName: string | null;
+type ToolDoneOverride = {
 	// Null leaves Done out; undefined keeps its usual label.
 	toolDoneLabel?: string | null;
 	toolDoneVariant?: "primary" | "secondary";
-	wide: boolean;
 };
 
-// Resolves panel, title, and Cancel/Done once for both the dock and wide bar;
-// an open tool takes precedence over a styling tool or bare layer selection,
-// and the resting tool gives way to them. On a wide window Properties styles the
-// selection, and only a tool that cancels has Done: any other's work is already
-// in the document.
-export function modeChrome({
+export type PhoneChromeInput = ToolDoneOverride & {
+	specs: ToolSpecs;
+	tool: ToolId | null;
+	// Tool that styles the selected layer in place in the phone dock while closed.
+	stylingTool: ToolId | null;
+	layerName: string | null;
+};
+
+export type WideChromeInput = ToolDoneOverride & {
+	specs: ToolSpecs;
+	tool: ToolId | null;
+	// True when `tool` is the default Select tool armed at rest.
+	isDefaultSelectTool?: boolean;
+	layerName: string | null;
+};
+
+/**
+ * Resolves the phone dock's panel, title, and Cancel/Done actions.
+ * Priority: open tool > layer styled in place > bare layer selection > idle.
+ * Every open tool keeps Done unless it suppresses it with `null`.
+ */
+export function phoneChrome({
 	specs,
 	tool,
-	resting = false,
 	stylingTool,
 	layerName,
 	toolDoneLabel,
 	toolDoneVariant,
-	wide,
-}: ModeChromeInput): ModeChrome {
-	const chrome = (
-		panel: DockPanel,
-		actions: ChromeActions | null,
-	): ModeChrome => ({ panel, actions, inBar: wide && panel !== "idle" });
-
-	if (tool && !resting) {
+}: PhoneChromeInput): ActiveChrome {
+	if (tool) {
 		const cancels = specs[tool]?.cancels === true;
-		const hasDone = toolDoneLabel !== null && (cancels || !wide);
-		return chrome(tool, {
-			title: specs[tool]?.label ?? tool,
-			...(cancels ? { cancel: "tool" as const } : {}),
-			done: hasDone ? "tool" : undefined,
-			doneLabel: toolDoneLabel ?? undefined,
-			...(toolDoneVariant ? { doneVariant: toolDoneVariant } : {}),
-		});
+		return {
+			panel: tool,
+			actions: {
+				title: specs[tool]?.label ?? tool,
+				...(cancels ? { cancel: "tool" as const } : {}),
+				done: toolDoneLabel !== null ? "tool" : undefined,
+				doneLabel: toolDoneLabel ?? undefined,
+				...(toolDoneVariant ? { doneVariant: toolDoneVariant } : {}),
+			},
+		};
 	}
-	if (stylingTool && !wide) {
-		return chrome(stylingTool, {
-			title: specs[stylingTool]?.label ?? stylingTool,
-			done: "deselect",
-		});
+	if (stylingTool) {
+		return {
+			panel: stylingTool,
+			actions: {
+				title: specs[stylingTool]?.label ?? stylingTool,
+				done: "deselect",
+			},
+		};
 	}
 	if (layerName !== null) {
-		return chrome("layer", { title: layerName, done: "deselect" });
+		return {
+			panel: "layer",
+			actions: { title: layerName, done: "deselect" },
+		};
+	}
+	return { panel: "idle", actions: null };
+}
+
+/**
+ * Resolves the wide options bar's panel, title, and Cancel/Done actions.
+ * Priority: active tool > selected layer > default Select tool > idle.
+ * Properties styles the selection on wide windows, and only canceling tools
+ * show Done (non-canceling tools commit each edit straight to the document).
+ */
+export function wideChrome({
+	specs,
+	tool,
+	isDefaultSelectTool = false,
+	layerName,
+	toolDoneLabel,
+	toolDoneVariant,
+}: WideChromeInput): ActiveChrome {
+	if (tool && !isDefaultSelectTool) {
+		const cancels = specs[tool]?.cancels === true;
+		return {
+			panel: tool,
+			actions: {
+				title: specs[tool]?.label ?? tool,
+				...(cancels ? { cancel: "tool" as const } : {}),
+				done: cancels && toolDoneLabel !== null ? "tool" : undefined,
+				doneLabel: toolDoneLabel ?? undefined,
+				...(toolDoneVariant ? { doneVariant: toolDoneVariant } : {}),
+			},
+		};
+	}
+	if (layerName !== null) {
+		return {
+			panel: "layer",
+			actions: { title: layerName, done: "deselect" },
+		};
 	}
 	if (tool) {
-		return chrome(tool, { title: specs[tool]?.label ?? tool });
+		return {
+			panel: tool,
+			actions: { title: specs[tool]?.label ?? tool },
+		};
 	}
-	return chrome("idle", null);
+	return { panel: "idle", actions: null };
 }
