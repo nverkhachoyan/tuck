@@ -16,3 +16,6 @@ export function fillHole(pixels: Uint8Array): Promise<Uint8Array> {
 export function releaseHoleFiller() {
 	ImageAnalysisModule.releaseHoleFiller().catch(() => {});
 }
+
+// Only web has more to let go of than the model.
+export function closeHoleFiller() {}

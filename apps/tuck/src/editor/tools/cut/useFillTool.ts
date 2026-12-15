@@ -6,6 +6,7 @@ import { showAlert } from "@/ui/overlays/showAlert";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
 import {
+	closeHoleFiller,
 	prepareObjectSelection,
 	releaseObjectSelection,
 	withHoleFiller,
@@ -76,15 +77,17 @@ export function useFillTool({
 		}
 		let filled: FillFiles;
 		try {
-			filled = await withHoleFiller((paint) =>
-				fillFiles(
-					isCutOut(before) ? before : null,
-					object
-						? { ...brushed, mask: object, maskStrokes: strokesOf(next) }
-						: brushed,
-					paint,
-					(uri) => addImage(uri, false),
-				),
+			filled = await withHoleFiller(
+				(paint) =>
+					fillFiles(
+						isCutOut(before) ? before : null,
+						object
+							? { ...brushed, mask: object, maskStrokes: strokesOf(next) }
+							: brushed,
+						paint,
+						(uri) => addImage(uri, false),
+					),
+				{ stayReady: true },
 			);
 		} finally {
 			if (object) deleteTemporaryFile(object);
@@ -127,6 +130,7 @@ export function useFillTool({
 		} finally {
 			running.current = false;
 			if (openOn.current) prepareObjectSelection(openOn.current);
+			else closeHoleFiller();
 		}
 	};
 
@@ -139,7 +143,9 @@ export function useFillTool({
 		if (!running.current) prepareObjectSelection(uri);
 		return () => {
 			openOn.current = null;
-			if (!running.current) releaseObjectSelection();
+			if (running.current) return;
+			releaseObjectSelection();
+			closeHoleFiller();
 		};
 	}, [uri]);
 

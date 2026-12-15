@@ -56,11 +56,27 @@ async function fill(pixels) {
 	}
 }
 
-self.addEventListener("message", async ({ data }) => {
+async function release() {
+	const loaded = session;
+	session = null;
+	await (await loaded)?.release();
+}
+
+async function answer(data) {
+	if (data.type === "release") {
+		await release().catch(() => {});
+		return;
+	}
 	try {
 		const pixels = await fill(data.pixels);
 		self.postMessage({ id: data.id, pixels }, [pixels.buffer]);
 	} catch (error) {
 		self.postMessage({ id: data.id, error: String(error?.message ?? error) });
 	}
+}
+
+// One after the other: WebGPU sessions can't be made at the same time.
+let last = Promise.resolve();
+self.addEventListener("message", ({ data }) => {
+	last = last.then(() => answer(data));
 });
