@@ -51,6 +51,15 @@ export function lineBox(points: number[], pad: number): Extent {
 	};
 }
 
+export function pointInBox(box: Extent, point: Point, pad = 0): boolean {
+	return (
+		point.x >= box.minX - pad &&
+		point.x <= box.maxX + pad &&
+		point.y >= box.minY - pad &&
+		point.y <= box.maxY + pad
+	);
+}
+
 export function boxesOverlap(a: Extent, b: Extent): boolean {
 	return (
 		a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY
