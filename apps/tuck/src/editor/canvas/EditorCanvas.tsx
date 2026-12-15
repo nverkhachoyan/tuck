@@ -773,7 +773,9 @@ export function EditorCanvas({
 					/>
 				</View>
 			) : (
-				zoom && (
+				// The text being edited sits right above the panel, where Fit is.
+				zoom &&
+				!isEditText && (
 					<View
 						style={[
 							styles.fit,
