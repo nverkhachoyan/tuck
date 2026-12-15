@@ -1,5 +1,6 @@
 // `copy-web-assets.mjs` serves this as it is, unbundled, as
-// /mobile-sam-worker.js, so it imports ONNX Runtime by its URL.
+// /mobile-sam-worker.js, so its imports are by their URLs.
+import { fillMaskHoles } from "/mask-holes.js";
 import * as ort from "/onnxruntime/ort.webgpu.bundle.min.mjs";
 
 // Only the WebAssembly's address: a folder would have the bundle fetch the
@@ -199,11 +200,13 @@ async function decode(prompt) {
 	return decodeWith(encoded.embeddings, encoded.width, encoded.height, prompt);
 }
 
-function coverageMask(logits, offset, size) {
+function coverageMask(logits, width, height) {
+	fillMaskHoles(logits, width, height);
+	const size = width * height;
 	const values = new Uint8ClampedArray(size);
 	let area = 0;
 	for (let i = 0; i < size; i++) {
-		const logit = logits[offset + i];
+		const logit = logits[i];
 		if (logit > 0) area++;
 		const scaled = SHARPNESS * logit;
 		if (scaled <= -LOGIT_REACH) continue;
@@ -232,7 +235,11 @@ async function select(data) {
 		? [0]
 		: Array.from({ length: output.masks.dims[1] - 1 }, (_, i) => i + 1);
 	for (const index of outputs) {
-		const { values, area } = coverageMask(logits, index * size, size);
+		const { values, area } = coverageMask(
+			logits.subarray(index * size, (index + 1) * size),
+			width,
+			height,
+		);
 		if (area > 0) masks.push({ values, area, score: scores[index] });
 	}
 	disposeAll(output);
@@ -263,8 +270,11 @@ async function selectCrop({ image, box, outputWidth, outputHeight, paste }) {
 			paste.height,
 			boxPrompt(box),
 		);
-		const size = paste.width * paste.height;
-		const { values, area } = coverageMask(output.masks.data, 0, size);
+		const { values, area } = coverageMask(
+			output.masks.data.subarray(0, paste.width * paste.height),
+			paste.width,
+			paste.height,
+		);
 		if (area === 0) return { masks: [], likeliest: 0 };
 		const full = new Uint8ClampedArray(outputWidth * outputHeight);
 		for (let row = 0; row < paste.height; row++) {

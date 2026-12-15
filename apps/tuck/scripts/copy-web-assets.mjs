@@ -76,6 +76,7 @@ copy(
 	"modules/image-analysis/src/web/mobileSamWorker.js",
 	"mobile-sam-worker.js",
 );
+copy("modules/image-analysis/src/web/maskHoles.js", "mask-holes.js");
 
 // MI-GAN's generator, with its weights in half precision (docs/on-device-detection.md).
 copy("modules/image-analysis/models/migan_fill.onnx", "migan/migan_fill.onnx");
