@@ -48,7 +48,7 @@ import {
 	outlinedLayerFor,
 	spacePanRules,
 } from "./input/canvasInput";
-import { cutImageId, type ToolStroke } from "./input/canvasTool";
+import type { ToolStroke } from "./input/canvasTool";
 import { useBrushRing, useCanvasCursor } from "./input/useCanvasCursor";
 import { useCanvasDragRouter } from "./input/useCanvasDragRouter";
 import {
@@ -57,14 +57,15 @@ import {
 	useTwoFingerTap,
 } from "./input/useCanvasTap";
 import { useDialDrag } from "./input/useDialDrag";
-import { useEditTextGesture } from "./input/useEditTextGesture";
-import { useKeepTextFocus } from "./input/useKeepTextFocus";
+import {
+	useEditTextGesture,
+	useKeepTextFocus,
+} from "./input/useEditTextGesture";
 import { useModifierKeys } from "./input/useModifierKeys";
 import { useRegionTap } from "./input/useRegionTap";
 import { useToolStroke } from "./input/useToolStroke";
 import { MatGrid } from "./MatGrid";
 import type { CanvasRegion } from "./RegionOutline";
-import { strokeKindOf } from "./SceneLayer";
 import {
 	type GroupFrame,
 	groupAt,
@@ -86,6 +87,8 @@ import { CaughtOutlines, MarqueeBox } from "./selection/SelectionOverlay";
 import { useLayerTransformGesture } from "./selection/useLayerTransformGesture";
 import { useMarqueeGesture } from "./selection/useMarqueeGesture";
 import { useSelectionFrame } from "./selection/useSelectionFrame";
+import { cutImageId, dimExceptId } from "./strokes/strokeBehaviors";
+import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { Rulers } from "./viewport/Rulers";
 import { RULER_DEPTH } from "./viewport/rulerTicks";
 import { useCanvasZoom } from "./viewport/useCanvasZoom";
@@ -674,7 +677,7 @@ export function EditorCanvas({
 									marquee={marqueeBox}
 									adjusting={adjusting}
 									cuttingOutId={cuttingOutId}
-									dimExcept={tool?.type === "erase" ? tool.scope : null}
+									dimExcept={dimExceptId(tool)}
 									regions={
 										input.type === "regions" ? input.regions : NO_REGIONS
 									}
@@ -692,7 +695,7 @@ export function EditorCanvas({
 							</Group>
 						)}
 						{tool &&
-							strokeKindOf(tool).renderOverlay?.({
+							strokeRendererOf(tool).renderOverlay?.({
 								tool,
 								ring,
 								scale: shown.scale,

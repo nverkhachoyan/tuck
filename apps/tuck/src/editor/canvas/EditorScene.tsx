@@ -139,7 +139,7 @@ export function EditorScene({
 					{draft.render(viewScale)}
 				</Group>
 			)}
-			{stroke?.startsLayer && (
+			{stroke?.previewsNewLayer && (
 				<NewLayerStroke
 					key={stroke.landedId}
 					stroke={stroke}

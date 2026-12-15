@@ -12,14 +12,14 @@ import type { DrawingLayer } from "../../layers/drawing/drawing";
 import { LayerContent } from "../../layers/LayerContent";
 import { toInverseTransformList } from "../../layers/layerTransform";
 import type { ShapeLayer } from "../../layers/shape/shape";
-import { type CanvasTool, strokeReaches } from "../input/canvasTool";
+import type { CanvasTool } from "../input/canvasTool";
 import { LiveShape } from "../LiveLayerContent";
 import type { LiveTransform } from "../selection/liveTransform";
 import { BrushRing } from "./BrushRing";
 import {
 	DIMMED_OPACITY,
 	type LiveStroke,
-	type StrokeKind,
+	type StrokeRenderer,
 } from "./strokeTypes";
 
 type EraseTool = Extract<CanvasTool, { type: "erase" }>;
@@ -47,17 +47,19 @@ function DimmedStroke({
 function ErasedDrawing({
 	layer,
 	stroke,
+	width,
 	opacity,
 	onImageError,
 }: {
 	layer: DrawingLayer;
 	stroke: LiveStroke;
+	width: number;
 	opacity: number | undefined;
 	onImageError: (error: unknown) => void;
 }) {
 	const [near, setNear] = useState(false);
 	const { id } = layer;
-	const { nearDrawings, erasePath, tool } = stroke;
+	const { nearDrawings, erasePath } = stroke;
 	useAnimatedReaction(
 		() => stroke.id.value > stroke.landedId && nearDrawings?.value[id] === true,
 		(now, before) => {
@@ -71,13 +73,9 @@ function ErasedDrawing({
 			liveInside
 			stroke={
 				near &&
-				erasePath &&
-				tool.type === "erase" && (
+				erasePath && (
 					<Group transform={toInverseTransformList(layer.transform)}>
-						<BrushStroke
-							path={erasePath}
-							brush={{ type: "eraser", width: tool.width }}
-						/>
+						<BrushStroke path={erasePath} brush={{ type: "eraser", width }} />
 					</Group>
 				)
 			}
@@ -160,9 +158,7 @@ function CrossedShape({
 	return <LiveShape layer={layer} live={live} opacity={opacity} />;
 }
 
-export const eraseStrokeKind: StrokeKind<EraseTool> = {
-	reaches: (tool, layer) => strokeReaches(tool, layer),
-	startsLayer: () => false,
+export const eraseStrokeRenderer: StrokeRenderer<EraseTool> = {
 	renderOverlay: ({ tool, ring, scale, stroke, selectionColor }) => (
 		<BrushRing
 			ring={ring}
@@ -172,7 +168,7 @@ export const eraseStrokeKind: StrokeKind<EraseTool> = {
 			width={tool.mode === "eraser" ? tool.width : 0}
 		/>
 	),
-	renderInLayer: ({ layer, stroke, live, dimmed, onImageError }) => {
+	renderInLayer: ({ layer, stroke, tool, live, dimmed, onImageError }) => {
 		if (layer.type === "shape") {
 			// A dimmed shape is out of the Eraser's reach, so it never crosses.
 			if (dimmed) {
@@ -199,6 +195,7 @@ export const eraseStrokeKind: StrokeKind<EraseTool> = {
 				<ErasedDrawing
 					layer={layer}
 					stroke={stroke}
+					width={tool.width}
 					opacity={dimmed ? DIMMED_OPACITY : undefined}
 					onImageError={onImageError}
 				/>

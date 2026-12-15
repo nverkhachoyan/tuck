@@ -5,8 +5,8 @@ import { hitTestBox, type Point, type Size } from "../../document/geometry";
 import type { CanvasRegion } from "../RegionOutline";
 import { findLayerAt, type LayerTarget, regionAt } from "../selection/hitTest";
 import { layerBounds } from "../selection/layerBounds";
+import { insideDocument } from "../strokes/strokeBehaviors";
 import type { CanvasLookups } from "./canvasTool";
-import { insideDocument } from "./strokeIntent";
 import { useCanvasTap } from "./useCanvasTap";
 
 export function useRegionTap({

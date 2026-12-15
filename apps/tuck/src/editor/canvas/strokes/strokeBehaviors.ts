@@ -1,0 +1,323 @@
+import {
+	type Point,
+	rectFromCorners,
+	type Size,
+} from "../../document/geometry.ts";
+import { layerBlend, strokeBlend } from "../../layers/drawing/drawing.ts";
+import type { Layer } from "../../layers/layer.ts";
+import { isLineShape } from "../../layers/shape/shape.ts";
+import type { CanvasTool, ToolStroke } from "../input/canvasTool.ts";
+import { TAP_SLOP_PX } from "../input/pointerTravel.ts";
+import { HIT_PADDING_PX } from "../selection/hitTest.ts";
+import { shapeFromDrag } from "../selection/shapeDrag.ts";
+
+// Subject boxes smaller than this on either side are dropped as slipped taps.
+const SUBJECT_BOX_MIN_PX = 24;
+
+export type StrokeIntent =
+	| { type: "finish"; stroke: ToolStroke }
+	| { type: "tapAway"; point: Point }
+	| { type: "select"; point: Point; kind: "redaction" | "shape" }
+	// A box too thin to show, dropped rather than taken for a tap.
+	| { type: "none" };
+
+type GestureEndContext = {
+	// Flat [x, y, ...] pairs in document space.
+	points: number[];
+	start: Point;
+	end: Point;
+	scale: number;
+	times: { startedAt: number; endedAt: number };
+};
+
+export type OutlinedLayerContext = {
+	layers: readonly Layer[];
+	selectedLayer: Layer | undefined;
+};
+
+type StrokePaintOptions = {
+	straighten?: boolean;
+	straightenAtStart?: boolean;
+	smoothing?: number;
+};
+
+export type StrokeBehavior<T extends CanvasTool = CanvasTool> = {
+	// Whether dragging on the selected restylable layer moves it instead of drawing.
+	dragsSelectedLayer?: boolean;
+	// Layer type whose style this tool shows and edits while selected.
+	restylesLayerType?: "drawing" | "redaction" | "shape";
+	// Whether a tap outside the document puts the tool down (defaults to true).
+	allowsTapAway?: boolean;
+	// Whether a stroke can append to this unlocked layer.
+	canAddTo?: (tool: T, layer: Layer) => boolean;
+	// Which unlocked layers this stroke modifies (defaults to `canAddTo`).
+	reachesLayer?: (tool: T, layer: Layer) => boolean;
+	// Whether live preview renders inside `layer` during a gesture.
+	previewsInLayer?: (
+		tool: T,
+		layer: Layer,
+		appendLayerId: string | null,
+	) => boolean;
+	// Whether live preview renders above existing layers as a new layer.
+	previewsNewLayer?: (appendLayerId: string | null) => boolean;
+	// Image layer being cut out, if any.
+	cutImageId?: (tool: T) => string;
+	// Layer id kept at full opacity while dimming other drawings and shapes.
+	dimExceptId?: (tool: T) => string | null;
+	// Layer to outline while active (defaults to selected restyled non-dragging layer).
+	outlinedLayer?: (tool: T, context: OutlinedLayerContext) => Layer | null;
+	// Live paint-gesture smoothing and hold-to-straighten options.
+	paintOptions?: (tool: T) => StrokePaintOptions;
+	// Turns completed gesture points into a finished stroke, selection, or no-op.
+	resolveGestureEnd: (tool: T, context: GestureEndContext) => StrokeIntent;
+};
+
+export const STROKE_BEHAVIORS: {
+	[K in CanvasTool["type"]]: StrokeBehavior<Extract<CanvasTool, { type: K }>>;
+} = {
+	draw: {
+		restylesLayerType: "drawing",
+		canAddTo: (tool, layer) =>
+			layer.type === "drawing" && strokeBlend(tool.brush) === layerBlend(layer),
+		previewsInLayer: (_tool, layer, appendLayerId) =>
+			layer.id === appendLayerId,
+		previewsNewLayer: (appendLayerId) => appendLayerId === null,
+		// Pen outlines only the mark it was opened on, whose style its
+		// settings show: not each mark as it's drawn.
+		outlinedLayer: (tool, { selectedLayer }) =>
+			selectedLayer?.type === "drawing" && tool.on === selectedLayer.id
+				? selectedLayer
+				: null,
+		paintOptions: (tool) => ({
+			straighten: true,
+			straightenAtStart: tool.brush.tip === "marker",
+			smoothing: tool.smoothing ?? 0,
+		}),
+		resolveGestureEnd: (tool, { points, scale, times }) => ({
+			type: "finish",
+			stroke: { ...tool, points, ...times, scale },
+		}),
+	},
+
+	erase: {
+		reachesLayer: (tool, layer) =>
+			layer.type === "drawing" &&
+			(tool.scope === null || layer.id === tool.scope),
+		// Shapes also preview live dimming while crossed by the eraser.
+		previewsInLayer: (tool, layer) =>
+			strokeReaches(tool, layer) || layer.type === "shape",
+		dimExceptId: (tool) => tool.scope,
+		outlinedLayer: (tool, { layers }) =>
+			tool.scope !== null
+				? (layers.find((layer) => layer.id === tool.scope) ?? null)
+				: null,
+		resolveGestureEnd: (tool, { points, scale }) => ({
+			type: "finish",
+			stroke: { ...tool, points, reach: HIT_PADDING_PX / scale },
+		}),
+	},
+
+	redactBrush: {
+		restylesLayerType: "redaction",
+		canAddTo: (_tool, layer) =>
+			layer.type === "redaction" && layer.shape === "strokes",
+		previewsInLayer: (_tool, layer, appendLayerId) =>
+			layer.id === appendLayerId,
+		previewsNewLayer: (appendLayerId) => appendLayerId === null,
+		resolveGestureEnd: (tool, { points }) => ({
+			type: "finish",
+			stroke: { ...tool, points },
+		}),
+	},
+
+	redactBox: {
+		dragsSelectedLayer: true,
+		restylesLayerType: "redaction",
+		previewsNewLayer: () => true,
+		resolveGestureEnd: (tool, { start, end, scale }) => {
+			const box = rectFromCorners(start, end);
+			if (Math.max(box.width, box.height) * scale < TAP_SLOP_PX) {
+				return { type: "select", point: start, kind: "redaction" };
+			}
+			if (Math.min(box.width, box.height) * scale < TAP_SLOP_PX) {
+				return { type: "none" };
+			}
+			return { type: "finish", stroke: { ...tool, rect: box } };
+		},
+	},
+
+	drawShape: {
+		dragsSelectedLayer: true,
+		restylesLayerType: "shape",
+		previewsNewLayer: () => true,
+		resolveGestureEnd: (tool, { start, end, scale }) => {
+			const box = rectFromCorners(start, end);
+			if (Math.max(box.width, box.height) * scale < TAP_SLOP_PX) {
+				return { type: "select", point: start, kind: "shape" };
+			}
+			if (
+				!isLineShape(tool.shape) &&
+				Math.min(box.width, box.height) * scale < TAP_SLOP_PX
+			) {
+				return { type: "none" };
+			}
+			return {
+				type: "finish",
+				stroke: { ...tool, placement: shapeFromDrag(tool.shape, start, end) },
+			};
+		},
+	},
+
+	cutBrush: {
+		previewsInLayer: (tool, layer) => layer.id === tool.layerId,
+		cutImageId: (tool) => tool.layerId,
+		outlinedLayer: (tool, { layers }) => outlinedImage(layers, tool.layerId),
+		resolveGestureEnd: (tool, { points }) => ({
+			type: "finish",
+			stroke: { ...tool, points },
+		}),
+	},
+
+	pickSubject: {
+		previewsNewLayer: () => true,
+		cutImageId: (tool) => tool.layerId,
+		outlinedLayer: (tool, { layers }) => outlinedImage(layers, tool.layerId),
+		resolveGestureEnd: (tool, { points, start, end, scale }) => {
+			if (staysWithin(points, TAP_SLOP_PX / scale)) {
+				return { type: "finish", stroke: { ...tool, point: start } };
+			}
+			const box = rectFromCorners(start, end);
+			return Math.min(box.width, box.height) * scale >= SUBJECT_BOX_MIN_PX
+				? { type: "finish", stroke: { ...tool, rect: box } }
+				: { type: "none" };
+		},
+	},
+
+	fillBrush: {
+		previewsNewLayer: () => true,
+		resolveGestureEnd: (tool, { points }) => ({
+			type: "finish",
+			stroke: { ...tool, points },
+		}),
+	},
+
+	pickColor: {
+		allowsTapAway: false,
+		resolveGestureEnd: (tool, { end }) => ({
+			type: "finish",
+			stroke: { ...tool, point: end },
+		}),
+	},
+};
+
+export function strokeBehaviorOf<T extends CanvasTool>(
+	tool: T,
+): StrokeBehavior<T> {
+	return STROKE_BEHAVIORS[tool.type] as unknown as StrokeBehavior<T>;
+}
+
+// Whether `tool`'s settings show and change `layer`'s style.
+export function restyles(
+	tool: CanvasTool,
+	layer: Layer | undefined,
+): layer is Layer {
+	const type = strokeBehaviorOf(tool).restylesLayerType;
+	return type !== undefined && layer?.type === type;
+}
+
+// Whether a drag on the selected `layer` moves it rather than drawing another.
+export function drags(tool: CanvasTool, layer: Layer | undefined): boolean {
+	return (
+		!layer?.locked &&
+		Boolean(strokeBehaviorOf(tool).dragsSelectedLayer) &&
+		restyles(tool, layer)
+	);
+}
+
+export function canAddTo(tool: CanvasTool, layer: Layer): boolean {
+	if (layer.locked) return false;
+	return strokeBehaviorOf(tool).canAddTo?.(tool, layer) ?? false;
+}
+
+export function strokeReaches(tool: CanvasTool, layer: Layer): boolean {
+	if (layer.locked) return false;
+	const behavior = strokeBehaviorOf(tool);
+	if (behavior.reachesLayer) return behavior.reachesLayer(tool, layer);
+	return behavior.canAddTo?.(tool, layer) ?? false;
+}
+
+export function cutImageId(tool: CanvasTool | null): string | null {
+	return tool ? (strokeBehaviorOf(tool).cutImageId?.(tool) ?? null) : null;
+}
+
+export function dimExceptId(tool: CanvasTool | null): string | null {
+	return tool ? (strokeBehaviorOf(tool).dimExceptId?.(tool) ?? null) : null;
+}
+
+// Outline an image only when multiple images exist so it stays unambiguous.
+export function outlinedImage(
+	layers: readonly Layer[],
+	id: string,
+): Layer | null {
+	const images = layers.filter((layer) => layer.type === "image");
+	return images.length > 1
+		? (images.find((layer) => layer.id === id) ?? null)
+		: null;
+}
+
+export function outlinedToolLayer(
+	tool: CanvasTool,
+	context: OutlinedLayerContext,
+): Layer | null {
+	const behavior = strokeBehaviorOf(tool);
+	if (behavior.outlinedLayer) return behavior.outlinedLayer(tool, context);
+	const { selectedLayer } = context;
+	return restyles(tool, selectedLayer) && !drags(tool, selectedLayer)
+		? selectedLayer
+		: null;
+}
+
+// `points` are flat [x, y, ...] pairs in document space.
+export function strokeIntent(
+	tool: CanvasTool,
+	points: number[],
+	scale: number,
+	documentSize: Size,
+	times: { startedAt: number; endedAt: number } = { startedAt: 0, endedAt: 0 },
+): StrokeIntent {
+	const start = { x: points[0], y: points[1] };
+	const end = { x: points[points.length - 2], y: points[points.length - 1] };
+	const behavior = strokeBehaviorOf(tool);
+	if (
+		behavior.allowsTapAway !== false &&
+		!insideDocument(documentSize, start) &&
+		staysWithin(points, TAP_SLOP_PX / scale)
+	) {
+		return { type: "tapAway", point: start };
+	}
+	return behavior.resolveGestureEnd(tool, {
+		points,
+		start,
+		end,
+		scale,
+		times,
+	});
+}
+
+export function insideDocument(size: Size, point: Point): boolean {
+	return (
+		point.x >= 0 &&
+		point.y >= 0 &&
+		point.x <= size.width &&
+		point.y <= size.height
+	);
+}
+
+function staysWithin(points: number[], slop: number): boolean {
+	for (let i = 2; i < points.length; i += 2) {
+		if (Math.hypot(points[i] - points[0], points[i + 1] - points[1]) > slop) {
+			return false;
+		}
+	}
+	return true;
+}

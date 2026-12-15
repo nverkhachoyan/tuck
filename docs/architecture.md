@@ -46,8 +46,8 @@ Subfolders inside `src/editor/`:
   - Root: `EditorCanvas`, `EditorScene`, `SceneLayer`, `LiveLayerContent`, `RegionOutline`, `CanvasBackground`.
   - `viewport/`: zoom/pan (`ZoomPill`, Fit, 100% actual size), Space-to-pan on web, wide-window `Rulers` and `MatGrid` driven by the live viewport shared value.
   - `selection/`: UI-thread `LiveTransform` (single layer or virtual `SELECTION_GROUP_ID`), transform/marquee gestures (`useLayerTransformGesture`, `useMarqueeGesture`), handles, snapping, hit-testing.
-  - `input/`: abstract `CanvasInput` kinds (`canvasInput.ts`), positive drag routing (`dragRouter.ts`, `useCanvasDragRouter`), shared stroke pipeline (`useToolStroke`, `strokeIntent`), region tap, dial drag, `useLoneFinger`.
-  - `strokes/`: one renderer per stroke kind (`draw`, `erase`, `redactBrush`, `redactBox`, `shape`, `cut`, `pickSubject`, `fill`) plus `useEraseTracking`.
+  - `input/`: abstract `CanvasInput` & `CanvasTool` types (`canvasInput.ts`, `canvasTool.ts`), positive drag routing (`dragRouter.ts`, `useCanvasDragRouter`), shared stroke pipeline (`useToolStroke`, `usePaintGesture`), region tap, dial drag, text gesture, `useLoneFinger`.
+  - `strokes/`: pure-TS stroke behavior registry (`strokeBehaviors.ts` — metadata, layer targeting, outlining, paint options, gesture-end intent), Skia preview registry (`strokeRenderers.ts`), one preview renderer per visual kind (`draw`, `erase`, `redactBrush`, `redactBox`, `drawShape`, `cutBrush`, `pickSubject`, `fillBrush`), `BrushRing`, and `useEraseTracking`.
 - `tools/` — self-contained tool folders (`builtInSpecs.ts` + `builtInTools.ts` are the only registry):
 
 | Tool | Structural notes |
@@ -102,9 +102,9 @@ Platform differences use `.web.ts` / `.web.tsx` files beside their native counte
   2. Register in `tools/builtInSpecs.ts` (`BUILT_IN_TOOLBAR` and `BUILT_IN_TOOL_SECTIONS`, plus `BUILT_IN_TOOL_GROUPS` or parent tool's `grouped`/`variants`) and `tools/builtInTools.ts`.
   3. Provide `views` (`Dock`, `Tray`, `Sheet`, `Bar`, `Panel`, `Stage`) as needed, and `properties` (title, `owns`, `View`) for a section of the wide editor's Properties on layers it owns, shown whether or not the tool is open. Several tools may add a section to one layer, in registry order. No edits required in `Editor.tsx`, `useEditorTools.ts`, `editorMode.ts`, or `editorChrome.ts`.
 - **Add a canvas stroke kind:**
-  1. Add union members, `CANVAS_TOOLS` row, and `canAddTo` / `strokeReaches` rules in `editor/canvas/input/canvasTool.ts`.
-  2. Update `strokeIntent.ts`, `outlinedLayerFor`, and `inputRules` in `editor/canvas/input/canvasInput.ts` if needed.
-  3. Create `editor/canvas/strokes/<kind>.tsx` (`StrokeKind`), register in `SceneLayer.tsx`, and handle completion in the tool's `finishStroke`.
+  1. Add `CanvasTool` and `ToolStroke` union members in `editor/canvas/input/canvasTool.ts`.
+  2. Add an entry to `STROKE_BEHAVIORS` in `editor/canvas/strokes/strokeBehaviors.ts` (metadata, targeting, outlining, paint options, and `resolveGestureEnd`).
+  3. Create `editor/canvas/strokes/<kind>.tsx` (`StrokeRenderer`) if it draws a live preview, register it in `STROKE_RENDERERS` (`editor/canvas/strokes/strokeRenderers.ts`), and handle completion in the tool's `finishStroke`.
 - **Add a layer type:**
   1. Create `editor/layers/<type>/` (model/factory/validator, edits, view).
   2. Add to the `Layer` union in `editor/layers/layer.ts` and resolve all `assertNever` compile errors.

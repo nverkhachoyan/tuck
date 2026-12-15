@@ -3,21 +3,19 @@ import { useSharedValue } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
 import type { Size } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
-import { strokeKindOf } from "../SceneLayer";
 import { findLayerAt, type LayerTarget } from "../selection/hitTest";
+import {
+	canAddTo,
+	strokeBehaviorOf,
+	strokeIntent,
+} from "../strokes/strokeBehaviors";
 import type { LiveStroke } from "../strokes/strokeTypes";
 import {
 	type CanvasHover,
 	useEraseTracking,
 } from "../strokes/useEraseTracking";
 import type { DocumentViewport } from "../viewport/viewport";
-import {
-	type CanvasLookups,
-	type CanvasTool,
-	canAddTo,
-	type ToolStroke,
-} from "./canvasTool";
-import { strokeIntent } from "./strokeIntent";
+import type { CanvasLookups, CanvasTool, ToolStroke } from "./canvasTool";
 import { useModifierKeys } from "./useModifierKeys";
 import { usePaintGesture } from "./usePaintGesture";
 
@@ -108,31 +106,35 @@ export function useToolStroke({
 		landedStrokeId,
 		hover,
 	});
+	const paintOptions = tool
+		? strokeBehaviorOf(tool).paintOptions?.(tool)
+		: undefined;
 	const paintGesture = usePaintGesture({
 		viewport,
 		points: strokePoints,
 		strokeId,
 		onStroke: handleStroke,
 		shouldTakeDrag,
-		straighten: tool?.type === "draw",
-		straightenAtStart: tool?.type === "draw" && tool.brush.tip === "marker",
-		smoothing: tool?.type === "draw" ? (tool.smoothing ?? 0) : 0,
+		straighten: paintOptions?.straighten ?? false,
+		straightenAtStart: paintOptions?.straightenAtStart ?? false,
+		smoothing: paintOptions?.smoothing ?? 0,
 		shiftHeld,
 		onSegment,
 		enabled: enabled && Boolean(tool),
 	});
 	const liveStroke = useMemo<LiveStroke | null>(() => {
 		if (!tool) return null;
-		const selectedId =
+		const appendLayerId =
 			selectedLayer && canAddTo(tool, selectedLayer) ? selectedLayer.id : null;
-		const kind = strokeKindOf(tool);
+		const behavior = strokeBehaviorOf(tool);
 		return {
 			tool,
 			points: strokePoints,
 			id: strokeId,
 			landedId: landedStrokeId,
-			reaches: (layer: Layer) => kind.reaches(tool, layer, selectedId),
-			startsLayer: kind.startsLayer(selectedId),
+			previewsInLayer: (layer: Layer) =>
+				behavior.previewsInLayer?.(tool, layer, appendLayerId) ?? false,
+			previewsNewLayer: behavior.previewsNewLayer?.(appendLayerId) ?? false,
 			...eraseFields,
 		};
 	}, [

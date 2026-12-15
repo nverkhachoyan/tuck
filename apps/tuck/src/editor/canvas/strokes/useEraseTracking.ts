@@ -18,7 +18,7 @@ import {
 	strokesHitBy,
 } from "../../layers/strokes";
 import { strokePath } from "../../render/strokePaths";
-import { type CanvasTool, strokeReaches } from "../input/canvasTool";
+import type { CanvasTool } from "../input/canvasTool";
 import { HIT_PADDING_PX, type LayerTarget } from "../selection/hitTest";
 import { shareOnce } from "../selection/layerTargets";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
@@ -26,6 +26,7 @@ import {
 	type DocumentViewport,
 	viewPointToDocument,
 } from "../viewport/viewport";
+import { strokeReaches } from "./strokeBehaviors";
 import type { HoveredStroke, LiveStroke } from "./strokeTypes";
 
 // In view points.

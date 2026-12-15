@@ -13,7 +13,7 @@ import {
 import {
 	dragEnds,
 	type LiveStroke,
-	type StrokeKind,
+	type StrokeRenderer,
 	unlanded,
 } from "./strokeTypes";
 
@@ -52,9 +52,7 @@ function LiveBox({
 	);
 }
 
-export const redactBoxStrokeKind: StrokeKind<RedactBoxTool> = {
-	reaches: () => false,
-	startsLayer: () => true,
+export const redactBoxStrokeRenderer: StrokeRenderer<RedactBoxTool> = {
 	renderNewLayer: (stroke, tool, viewScale) => (
 		<LiveBox stroke={stroke} effect={tool.effect} viewScale={viewScale} />
 	),
