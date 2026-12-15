@@ -30,9 +30,11 @@ Except for Fill, all functions return document-space rectangles or grayscale mas
   - **Tint limit:** the model can paint a blue streak into a sepia photo, so each filled pixel's tint is held to the range found in the crop.
   - **Limits:** patches are 512×512 over the whole crop, so large fills in large photos are soft. Shadows and reflections stay unless they're selected, and busy scenes such as crowds fill poorly.
   - **Cost:** on a Pixel 3a with a 12 MP photo, a fill takes 4.7 s (2.6 s in the model) and the app peaks near 880 MB. Hermes has no JIT, so a loop over all 512×512 pixels costs about 0.1 s there: time changes to `fillMath.ts` on an old phone.
-  - **When the models are loaded:** `withHoleFiller` lets go of MobileSAM before a fill and of MI-GAN after it, so a phone needn't hold both. Loading MI-GAN takes about 0.2 s on a Pixel 3a and 0.1 s on an M1 iPad, so keeping it isn't worth its memory. In the Fill tool, two platforms keep something until the tool closes:
-    - **Android keeps MobileSAM**, and what it read of the photo. Reading it again takes a Pixel 3a 6 s, which a quick second stroke waits for (14 s instead of 20 s with it kept). The peak goes from about 650 to 700 MB. iOS doesn't: an M1 iPad reads it again in under 0.4 s, so it saved nothing and cost 200–300 MB.
-    - **Web keeps the fill worker**, without its model (`closeHoleFiller` ends it). Most of a fill there is starting ONNX Runtime in a new worker, about 0.7 s in Chrome on an M1 Mac.
+  - **When the models are loaded:** `withHoleFiller` lets go of MobileSAM before a fill and of MI-GAN after it, so a phone needn't hold both. Loading MI-GAN takes about 0.2 s on a Pixel 3a and 0.1 s on an M1 iPad, so keeping it isn't worth its memory. In the Fill tool, Android and the web keep MobileSAM, and what it read of the photo, until the tool closes:
+    - **Android:** reading the photo again takes a Pixel 3a 6 s, which a quick second stroke waits for (14 s instead of 20 s with it kept). The peak goes from about 650 to 700 MB.
+    - **Web:** letting go of it ends its worker, and Safari frees an ended worker's memory late. With a new worker for each stroke, six quick strokes on a 12 MP photo took Safari on a Mac past 11 GB, and it reloaded the page. With one worker kept, the peak is 4.8 GB.
+    - **Web keeps the fill worker too**, without its model (`closeHoleFiller` ends it). Most of a fill there is starting ONNX Runtime in a new worker, about 0.7 s in Chrome on an M1 Mac.
+    - **iOS keeps neither:** an M1 iPad reads the photo again in under 0.4 s, so keeping MobileSAM saved nothing and cost 200–300 MB.
   - **Model:** `migan_fill.onnx` (14 MB) was converted from Picsart's MI-GAN 512 Places2 weights, published under MIT; the recipe is in [#134](https://github.com/nverkhachoyan/tuck/issues/134). Change `COREML_CACHE_KEY` in its metadata whenever the model changes.
 
 ## iOS Simulator Limitations

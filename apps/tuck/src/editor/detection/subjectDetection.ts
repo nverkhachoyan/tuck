@@ -50,15 +50,16 @@ export function releaseObjectSelection() {
  * Runs `task` with the model that paints in holes, and lets go of it after.
  * The one that selects objects goes first: a phone may not have the memory for
  * both. `stayReady` is for more fills to come, whose caller lets go of both
- * once they're done. Android then keeps the object one, as old phones take
- * seconds to read the photo again; iOS doesn't, as there it's quick and the
- * model is far larger.
+ * once they're done. The object one is then kept too, as reading the photo again
+ * takes an old phone seconds, and Safari frees an ended worker's memory so late
+ * that a few strokes could reload the page. iOS is quick to read it, and the
+ * model is far larger there.
  */
 export async function withHoleFiller<T>(
 	task: (paint: typeof fillHole) => Promise<T>,
 	{ stayReady = false } = {},
 ): Promise<T> {
-	if (!stayReady || Platform.OS !== "android") releaseObjects();
+	if (!stayReady || Platform.OS === "ios") releaseObjects();
 	try {
 		return await task(fillHole);
 	} finally {
