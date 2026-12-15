@@ -509,6 +509,43 @@ describe("parseSavedProject", () => {
 		assert.deepEqual(project?.document, saved);
 	});
 
+	test("marks Find's groups from before they were, by name and layers", () => {
+		const boxes = ["a", "b"].map((id) => ({
+			...createRedactionBox(
+				{ x: 0, y: 0, width: 40, height: 20 },
+				{ type: "solid", color: "#000000" },
+			),
+			id,
+		}));
+		const document = documentWithText("TOP TEXT");
+		const text = document.layers[1].id;
+		const group = (name: string, layerIds: string[]) => ({
+			id: name + layerIds,
+			name,
+			layerIds,
+		});
+		const saved = parseSavedProject(
+			savedJson({
+				document: {
+					...mapImageUris(document, () => PHOTO_FILE),
+					layers: [
+						...mapImageUris(document, () => PHOTO_FILE).layers,
+						...boxes,
+					],
+					groups: [
+						group("Face results", ["a"]),
+						group("Find results", ["b", text]),
+						group("Group 1", ["a", "b"]),
+					],
+				},
+			}),
+		);
+		assert.deepEqual(
+			saved?.document.groups?.map(({ from }) => from),
+			["find", undefined, undefined],
+		);
+	});
+
 	test("keeps a name, and drops a malformed one but not the project", () => {
 		assert.equal(parseSavedProject(savedJson({ name: "Trip" }))?.name, "Trip");
 		for (const name of [3, "   "]) {

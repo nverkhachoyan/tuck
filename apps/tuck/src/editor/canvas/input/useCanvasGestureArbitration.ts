@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { Platform } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import type { Point } from "../../document/geometry";
+import { type GroupFrame, idsToToggle } from "../selection/groupSelection";
 import { handleUnder } from "../selection/handleMetrics";
 import {
 	findLayerAt,
@@ -65,13 +66,15 @@ export function useCanvasGestureArbitration({
 	sharedTargets,
 	altHeld,
 	aspectLocked,
+	singleHeld,
+	groups,
 	lookups,
 	selectedLayerId,
 	selectedLayerIds,
 	tapOnNothing,
-	onSelectLayer,
+	onSelectAt,
 	onSelectLayers,
-	onToggleSelectLayer,
+	onToggleSelectLayers,
 	onTapSelectedLayer,
 }: {
 	oneFingerMode: InputRules["oneFinger"];
@@ -85,13 +88,15 @@ export function useCanvasGestureArbitration({
 	sharedTargets: SharedValue<readonly LayerTarget[]>;
 	altHeld: SharedValue<boolean>;
 	aspectLocked: SharedValue<boolean>;
+	singleHeld: SharedValue<boolean>;
+	groups: readonly GroupFrame[];
 	lookups: CanvasLookups;
 	selectedLayerId: string | null;
 	selectedLayerIds: readonly string[];
 	tapOnNothing: (point: Point | null) => void;
-	onSelectLayer?: (id: string | null) => void;
+	onSelectAt: (id: string | null) => void;
 	onSelectLayers?: (ids: readonly string[]) => void;
-	onToggleSelectLayer?: (id: string) => void;
+	onToggleSelectLayers?: (ids: readonly string[]) => void;
 	onTapSelectedLayer?: (point: Point) => void;
 }) {
 	// Where one finger pans the view. The view's gesture and the layers' both ask
@@ -200,28 +205,37 @@ export function useCanvasGestureArbitration({
 			// A click on a handle that did not become a drag keeps the selection.
 			if (scale === 0 || lookups.handleAt(screenX, screenY)) return;
 			const id = lookups.layerAt(screenX, screenY);
-			if (aspectLocked.value && onToggleSelectLayer) {
-				if (id !== null) onToggleSelectLayer(id);
+			const toggle = (layerId: string) =>
+				onToggleSelectLayers?.(
+					singleHeld.value
+						? [layerId]
+						: idsToToggle(groups, layerId, selectedLayerIds),
+				);
+			if (aspectLocked.value && onToggleSelectLayers) {
+				if (id !== null) toggle(id);
 				return;
 			}
 			tapOnNothing(id === null ? { x: screenX, y: screenY } : null);
 			if (id !== null && isMarquee && !byMouse) {
-				onToggleSelectLayer?.(id);
+				toggle(id);
 			} else if (id !== null && !isMarquee && id === selectedLayerId) {
 				onTapSelectedLayer?.(lookups.toDocument(screenX, screenY));
 			} else {
-				onSelectLayer?.(id);
+				onSelectAt(id);
 			}
 		},
 		[
 			aspectLocked,
+			groups,
 			isMarquee,
 			lookups,
-			onSelectLayer,
+			onSelectAt,
 			onTapSelectedLayer,
-			onToggleSelectLayer,
+			onToggleSelectLayers,
 			scale,
 			selectedLayerId,
+			selectedLayerIds,
+			singleHeld,
 			tapOnNothing,
 		],
 	);

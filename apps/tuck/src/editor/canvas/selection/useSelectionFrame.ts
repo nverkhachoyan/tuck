@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import type { EditorDocument } from "../../document/document";
 import {
 	type Box,
 	type GroupTransformChange,
@@ -8,7 +9,9 @@ import {
 	transformAbout,
 } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
+import { groupsSelectedWhole } from "../../layers/layerEdits";
 import type { InputRules } from "../input/canvasInput";
+import type { GroupFrame } from "./groupSelection";
 import { layerBounds } from "./layerBounds";
 import { resizeMode } from "./layerTargets";
 import {
@@ -29,7 +32,35 @@ const NO_FRAME = {
 	groupMembers: NO_MEMBERS,
 };
 
+type GroupTurn = { rotation: number; members: ReadonlyMap<string, number> };
+
+function groupFrame(
+	layers: readonly Layer[],
+	turn: GroupTurn | null,
+): GroupFrame | null {
+	const turned =
+		turn !== null &&
+		turn.members.size === layers.length &&
+		layers.every(
+			(layer) => turn.members.get(layer.id) === layer.transform.rotation,
+		);
+	const members = layers.map((layer) => ({
+		transform: layer.transform,
+		box: layerBounds(layer),
+		resizeMode: resizeMode(layer),
+	}));
+	const bounds = groupBounds(members, turned ? turn.rotation : 0);
+	return (
+		bounds && {
+			ids: layers.map((layer) => layer.id),
+			members,
+			state: { ...bounds, resizeMode: "none" },
+		}
+	);
+}
+
 export function useSelectionFrame({
+	document,
 	selectionRule,
 	selectedLayer,
 	selectedLayers,
@@ -37,6 +68,7 @@ export function useSelectionFrame({
 	onCommitGroupTransform,
 	onResizeBox,
 }: {
+	document: EditorDocument;
 	selectionRule: InputRules["selection"];
 	selectedLayer: Layer | undefined;
 	selectedLayers: readonly Layer[];
@@ -60,10 +92,7 @@ export function useSelectionFrame({
 
 	// Keeps a rotated group's box turned until a member's rotation or the selection
 	// changes. A ref, so it's turned in the render its committed rotation lands in.
-	const groupTurn = useRef<{
-		rotation: number;
-		members: ReadonlyMap<string, number>;
-	} | null>(null);
+	const groupTurn = useRef<GroupTurn | null>(null);
 
 	const selectionFrame = useMemo((): {
 		id: string | null;
@@ -87,28 +116,25 @@ export function useSelectionFrame({
 				groupMembers: NO_MEMBERS,
 			};
 		}
-		const turn = groupTurn.current;
-		const turned =
-			turn !== null &&
-			turn.members.size === movableLayers.length &&
-			movableLayers.every(
-				(layer) => turn.members.get(layer.id) === layer.transform.rotation,
-			);
-		const groupMembers = movableLayers.map((layer) => ({
-			transform: layer.transform,
-			box: layerBounds(layer),
-			resizeMode: resizeMode(layer),
-		}));
-		const bounds = groupBounds(groupMembers, turned ? turn.rotation : 0);
-		return bounds
+		const frame = groupFrame(movableLayers, groupTurn.current);
+		return frame
 			? {
 					id: SELECTION_GROUP_ID,
-					state: { ...bounds, resizeMode: "none" },
-					groupIds: movableLayers.map((layer) => layer.id),
-					groupMembers,
+					state: frame.state,
+					groupIds: frame.ids,
+					groupMembers: frame.members,
 				}
 			: NO_FRAME;
 	}, [movableLayers]);
+
+	// The groups a tap or drag selects whole, framed as the selection will be.
+	const groups = useMemo(
+		() =>
+			groupsSelectedWhole(document).flatMap(
+				(layers) => groupFrame(layers, groupTurn.current) ?? [],
+			),
+		[document],
+	);
 
 	useLayoutEffect(() => {
 		syncLiveTransform(
@@ -149,6 +175,7 @@ export function useSelectionFrame({
 	return {
 		movableLayers,
 		selectionFrame,
+		groups,
 		handleCommitGroup,
 		handleResize,
 	};

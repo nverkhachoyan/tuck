@@ -154,6 +154,21 @@ export function groupOfLayers(
 	);
 }
 
+/**
+ * The unlocked layers of each group that a tap on any of them selects whole.
+ * Find's are left out, so that one false positive can be deleted.
+ */
+export function groupsSelectedWhole(document: EditorDocument): Layer[][] {
+	return (document.groups ?? []).flatMap((group) => {
+		if (group.from === "find") return [];
+		const ids = new Set(group.layerIds);
+		const unlocked = document.layers.filter(
+			(layer) => !layer.locked && ids.has(layer.id),
+		);
+		return unlocked.length >= 2 ? [unlocked] : [];
+	});
+}
+
 function nextGroupName(groups: readonly LayerGroup[]): string {
 	const names = new Set(groups.map((group) => group.name));
 	let n = 1;
@@ -380,6 +395,7 @@ export function pasteLayers(
 		createLayerGroup(
 			group.name,
 			group.layerIds.flatMap((id) => newIds.get(id) ?? []),
+			group.from,
 		),
 	);
 	const above = new Set(aboveIds);

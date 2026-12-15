@@ -213,9 +213,49 @@ function upgradeProject(value: unknown): unknown {
 		isFields(opaque) && opaque.version === 3 && isFields(opaque.document)
 			? { ...opaque, version: 4, document: { ...opaque.document, groups: [] } }
 			: opaque;
-	return isFields(grouped) && (grouped.version === 4 || grouped.version === 5)
-		? { ...grouped, version: 6 }
-		: grouped;
+	return markFindGroups(
+		isFields(grouped) && (grouped.version === 4 || grouped.version === 5)
+			? { ...grouped, version: 6 }
+			: grouped,
+	);
+}
+
+const FIND_GROUP_NAMES: readonly unknown[] = [
+	"Find results",
+	"Face results",
+	"Text results",
+];
+
+// Older builds saved Find's groups without `from`.
+function markFindGroups(value: unknown): unknown {
+	if (!isFields(value) || !isFields(value.document)) return value;
+	const { layers, groups } = value.document;
+	if (!Array.isArray(layers) || !Array.isArray(groups)) return value;
+	const boxes = new Set(
+		layers
+			.filter(
+				(layer) =>
+					isFields(layer) &&
+					layer.type === "redaction" &&
+					layer.shape === "box",
+			)
+			.map((layer) => layer.id),
+	);
+	return {
+		...value,
+		document: {
+			...value.document,
+			groups: groups.map((group: unknown) =>
+				isFields(group) &&
+				group.from === undefined &&
+				FIND_GROUP_NAMES.includes(group.name) &&
+				Array.isArray(group.layerIds) &&
+				group.layerIds.every((id) => boxes.has(id))
+					? { ...group, from: "find" }
+					: group,
+			),
+		},
+	};
 }
 
 // Pre-transparency image layers were always JPEG, so default missing opaque to true.

@@ -133,7 +133,7 @@ export function Editor({
 		selectLayer,
 		selectLayers,
 		selectAll,
-		toggleLayerSelected,
+		toggleLayersSelected,
 		undo,
 		redo,
 	} = actions;
@@ -580,7 +580,7 @@ export function Editor({
 								previewLongSide={host.previewLongSide}
 								onSelectLayer={selectLayer}
 								onSelectLayers={selectLayers}
-								onToggleSelectLayer={toggleLayerSelected}
+								onToggleSelectLayers={toggleLayersSelected}
 								onTapSelectedLayer={editSelectedAt || undefined}
 								onCommitTransform={transformLayer}
 								onCommitGroupTransform={transformSelectedLayers}

@@ -26,6 +26,7 @@ import {
 	type DocumentViewport,
 	viewPointToDocument,
 } from "../viewport/viewport";
+import { type GroupFrame, groupAt } from "./groupSelection";
 import {
 	type Handle,
 	type ResizeHandle,
@@ -40,6 +41,7 @@ import {
 	type LayerTarget,
 } from "./hitTest";
 import {
+	holdGroup,
 	holdLayer,
 	type LiveTransform,
 	liveGroupChange,
@@ -62,11 +64,14 @@ export function useLayerTransformGesture({
 	live,
 	aspectLocked,
 	layers,
+	groups,
+	singleHeld,
 	viewport,
 	documentSize,
 	alone,
 	onTap,
 	onSelect,
+	onSelectGroup,
 	onCommit,
 	onCommitGroup,
 	onResize,
@@ -79,12 +84,16 @@ export function useLayerTransformGesture({
 	live: LiveTransform;
 	aspectLocked: SharedValue<boolean>;
 	layers: SharedValue<readonly LayerTarget[]>;
+	// Picked up whole by any of their layers, unless `singleHeld`.
+	groups: SharedValue<readonly GroupFrame[]>;
+	singleHeld: SharedValue<boolean>;
 	viewport: DocumentViewport;
 	documentSize: Size;
 	alone: SharedValue<boolean>;
 	onTap: (screenX: number, screenY: number, byMouse: boolean) => void;
 	// Without `onSelect`, a drag only moves the current selection.
 	onSelect?: (id: string) => void;
+	onSelectGroup?: (ids: readonly string[]) => void;
 	onCommit: (id: string, transform: Transform) => void;
 	onCommitGroup?: (change: GroupTransformChange) => void;
 	// `box` is in layer-space units.
@@ -300,8 +309,17 @@ export function useLayerTransformGesture({
 			: findLayerAt(layers.value, point);
 		if (target && selected.includes(target.id)) return;
 		if (onSelect && !dragOnly && target) {
-			holdLayer(live, target.id, target);
-			scheduleOnRN(onSelect, target.id);
+			const group =
+				onSelectGroup && !singleHeld.value
+					? groupAt(groups.value, target.id, selected)
+					: null;
+			if (group && onSelectGroup) {
+				holdGroup(live, group);
+				scheduleOnRN(onSelectGroup, group.ids);
+			} else {
+				holdLayer(live, target.id, target);
+				scheduleOnRN(onSelect, target.id);
+			}
 		} else if (inBox) {
 			return;
 		} else {
