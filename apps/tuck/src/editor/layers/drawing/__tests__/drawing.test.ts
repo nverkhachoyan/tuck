@@ -102,6 +102,16 @@ test("pruneErased keeps a neon stroke whose glow pokes past the eraser", () => {
 	);
 });
 
+test("pruneErased keeps an eraser that grazes only a neon stroke's glow", () => {
+	// 9 from the middle: inside a 10-wide neon line's glow (about 7.6) plus
+	// the eraser's 1.5 half-widths, outside a round pen's 5 plus the same.
+	const grazing = eraser([-10, 9, 110, 9], 4);
+	const neon = [line([0, 0, 100, 0], 10, { tip: "neon" }), grazing];
+	assert.equal(pruneErased(neon), neon);
+	const round = line([0, 0, 100, 0], 10);
+	assert.deepEqual(pruneErased([round, grazing]), [round]);
+});
+
 test("pruneErased leaves a pen drawn after the eraser, and an eraser over nothing goes", () => {
 	const later = line([0, 0, 100, 0]);
 	assert.deepEqual(pruneErased([eraser([-10, 0, 110, 0], 20), later]), [later]);

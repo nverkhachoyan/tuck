@@ -8,9 +8,11 @@ import {
 import {
 	boxesOverlap,
 	drawingBox,
+	type Extent,
 	isMaskStroke,
 	lineBox,
 	nearLine,
+	pointInBox,
 	recenterDrawing,
 	segmentsNear,
 } from "../strokes.ts";
@@ -261,17 +263,25 @@ export function inkRect(layer: DrawingLayer): {
 	};
 }
 
-function erasedAway(strokes: Stroke[], index: number): boolean {
+// Each stroke's points padded by `visibleReach`. A sample outside a line's box,
+// grown by the test's reach, can't be near it, so the box check only skips work.
+type ReachBoxes = Map<Stroke, Extent>;
+
+function erasedAway(
+	strokes: Stroke[],
+	index: number,
+	boxes: ReachBoxes,
+): boolean {
 	const pen = strokes[index];
 	const reach = visibleReach(pen);
-	const penBox = lineBox(pen.points, reach);
+	const penBox = boxes.get(pen) as Extent;
 	const erasers = strokes
 		.slice(index + 1)
 		.filter(
 			(stroke) =>
 				stroke.type === "eraser" &&
 				stroke.width / 2 > reach &&
-				boxesOverlap(penBox, lineBox(stroke.points, stroke.width / 2)),
+				boxesOverlap(penBox, boxes.get(stroke) as Extent),
 		);
 	if (erasers.length === 0) return false;
 	return !segmentsNear(
@@ -279,23 +289,35 @@ function erasedAway(strokes: Stroke[], index: number): boolean {
 		identityTransform,
 		pen.width / 4,
 		(point) =>
-			!erasers.some((eraser) =>
-				nearLine(eraser.points, point, eraser.width / 2 - reach),
+			!erasers.some(
+				(eraser) =>
+					pointInBox(boxes.get(eraser) as Extent, point, -reach) &&
+					nearLine(eraser.points, point, eraser.width / 2 - reach),
 			),
 	);
 }
 
-function erasesAnything(strokes: Stroke[], index: number): boolean {
+function erasesAnything(
+	strokes: Stroke[],
+	index: number,
+	boxes: ReachBoxes,
+): boolean {
 	const eraser = strokes[index];
 	const half = eraser.width / 2;
-	const eraserBox = lineBox(eraser.points, half);
+	const eraserBox = boxes.get(eraser) as Extent;
 	return strokes.slice(0, index).some((pen) => {
 		if (pen.type !== "pen") return false;
+		const penBox = boxes.get(pen) as Extent;
+		if (!boxesOverlap(eraserBox, penBox)) return false;
 		const reach = visibleReach(pen);
-		if (!boxesOverlap(eraserBox, lineBox(pen.points, reach))) return false;
 		// Half a step more, since the eraser is sampled at steps of `half`.
-		return segmentsNear(eraser.points, identityTransform, half, (point) =>
-			nearLine(pen.points, point, half * 1.5 + reach),
+		return segmentsNear(
+			eraser.points,
+			identityTransform,
+			half,
+			(point) =>
+				pointInBox(penBox, point, half * 1.5) &&
+				nearLine(pen.points, point, half * 1.5 + reach),
 		);
 	});
 }
@@ -303,11 +325,19 @@ function erasesAnything(strokes: Stroke[], index: number): boolean {
 // Errs toward keeping a stroke: a pen goes only when wider, later erasers clear
 // all of it, and an eraser only when it passes over no pen before it.
 export function pruneErased(strokes: Stroke[]): Stroke[] {
+	const boxes: ReachBoxes = new Map(
+		strokes.map((stroke) => [
+			stroke,
+			lineBox(stroke.points, visibleReach(stroke)),
+		]),
+	);
 	const pens = strokes.filter(
-		(stroke, index) => stroke.type !== "pen" || !erasedAway(strokes, index),
+		(stroke, index) =>
+			stroke.type !== "pen" || !erasedAway(strokes, index, boxes),
 	);
 	const kept = pens.filter(
-		(stroke, index) => stroke.type !== "eraser" || erasesAnything(pens, index),
+		(stroke, index) =>
+			stroke.type !== "eraser" || erasesAnything(pens, index, boxes),
 	);
 	return kept.length === strokes.length ? strokes : kept;
 }

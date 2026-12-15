@@ -16,6 +16,7 @@ import {
 	type Extent,
 	lineBox,
 	nearLine,
+	pointInBox,
 	recenterDrawing,
 	segmentsNear,
 	strokeBoxes,
@@ -91,8 +92,16 @@ function erasesDrawing(
 	if (pens.length === 0) return false;
 	const reach = half + Math.max(...pens.map(visibleReach));
 	if (missesBox(layer, stroke.points, reach)) return false;
+	const lines = pens.map((pen) => {
+		const penReach = half + visibleReach(pen);
+		return { pen, reach: penReach, box: lineBox(pen.points, penReach) };
+	});
 	return segmentsNear(stroke.points, transform, half, (point) =>
-		pens.some((pen) => nearLine(pen.points, point, half + visibleReach(pen))),
+		lines.some(
+			(line) =>
+				pointInBox(line.box, point) &&
+				nearLine(line.pen.points, point, line.reach),
+		),
 	);
 }
 
