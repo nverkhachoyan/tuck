@@ -1,21 +1,18 @@
 import type { ComponentProps, ReactNode } from "react";
+import { PanelSection } from "../controls/PropertyRow";
+import type { LayerAction } from "../controls/toolList";
 import type { Size } from "../document/geometry";
 import { type EditorModeState, openTray } from "../editorMode";
 import type { Layer } from "../layers/layer";
-import { ContextBar } from "../shell/ContextBar";
-import {
-	type LayerAction,
-	LayerActionsPanel,
-	LayerBar,
-} from "../shell/LayerActionsPanel";
-import type { ModeActionProps } from "../shell/modeActions";
 import type { ActiveTool } from "../tools/activeTool";
 import { RedactStyleDock } from "../tools/redact/RedactPanel";
 import { ShapeStyleDock } from "../tools/shape/ShapePanel";
 import { TextStyleDock } from "../tools/text/TextDockPanel";
 import { BUILT_IN_SPECS } from "../tools/toolSpecs";
-import { PanelSection } from "./Dock";
+import { ContextBar } from "./ContextBar";
 import type { ActiveChromePanel } from "./editorChrome";
+import { LayerActionsPanel, LayerBar } from "./LayerActionsPanel";
+import type { ModeActionProps } from "./modeActions";
 
 /** What the phone's dock and the wide window's options bar have to show. */
 export type PanelContext = {

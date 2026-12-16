@@ -4,9 +4,13 @@ import { chosenOnWeb, interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
-import { ToolButton, ToolGrid, ToolRow } from "../shell/ToolButton";
-import { ToolGlyph } from "../shell/ToolGlyph";
-import type { ToolEntry, ToolSection, ToolStarters } from "../shell/toolList";
+import { ToolButton, ToolGrid, ToolRow } from "../controls/ToolButton";
+import { ToolGlyph } from "../controls/ToolGlyph";
+import type {
+	ToolEntry,
+	ToolSection,
+	ToolStarters,
+} from "../controls/toolList";
 
 /** Every tool the editor offers, and how to start each. */
 export type Toolbox = {

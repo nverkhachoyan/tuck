@@ -5,11 +5,11 @@ import { RingChoice } from "@/ui/controls/RingChoice";
 import { chosenOnWeb } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography } from "@/ui/theme";
-import { ColorChip, ColorOptions } from "./ColorOptions";
-import { BarChip } from "./ContextBar";
+import { BarChip } from "./BarControls";
+import { ColorChip, ColorOptions } from "./ColorControls";
 import { OptionSegments } from "./OptionSegments";
 import type { RedactLook } from "./redactLook";
-import { ToolChoices, ToolOption } from "./ToolOptions";
+import { ToolChoices, ToolOption } from "./ToolTray";
 
 const FILL_SIZE = 16;
 const HATCH_STRIPES = 5;

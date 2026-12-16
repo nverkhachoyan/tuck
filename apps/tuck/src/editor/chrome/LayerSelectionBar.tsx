@@ -1,4 +1,5 @@
 import { layerBounds } from "../canvas/selection/layerBounds";
+import { BarButton, BarGroup } from "../controls/BarControls";
 import type { EditorDocument } from "../document/document";
 import { hasMultipleDrawingPieces } from "../layers/drawing/drawingEdits";
 import { canStretch, type Layer } from "../layers/layer";
@@ -8,7 +9,6 @@ import {
 	type DistributeAxis,
 	groupOfLayers,
 } from "../layers/layerEdits";
-import { BarButton, BarGroup } from "../shell/ContextBar";
 import { useStore } from "../store";
 import { stylingToolFor } from "../tools/toolSpecs";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";

@@ -33,6 +33,18 @@ export type ToolSection = { title: string; tools: readonly ToolEntry[] };
 
 export type ToolStarters = Record<string, () => void>;
 
+/**
+ * A button a tool adds for the selected layers, like adding them to the
+ * stickers. `busy` spins while its work runs.
+ */
+export type LayerAction = {
+	label: string;
+	icon: ToolIcon;
+	busy?: boolean;
+	disabled?: boolean;
+	onPress: () => void;
+};
+
 // Their keys are in `TOOL_KEYS`.
 export const TOOLS: Record<
 	OwnTool,

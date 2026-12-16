@@ -23,7 +23,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
 import { colors, space, typography, webTransition } from "@/ui/theme";
-import { ToolGlyph } from "../shell/ToolGlyph";
+import { ToolGlyph } from "../controls/ToolGlyph";
 import {
 	DOCK_MAX_WIDTH,
 	dockBottom,

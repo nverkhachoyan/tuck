@@ -2,6 +2,18 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { StyleSheet, View } from "react-native";
 import { RingChoice } from "@/ui/controls/RingChoice";
 import { colors, space } from "@/ui/theme";
+import { BarGroup, BarSections } from "../../controls/BarControls";
+import {
+	ColorChip,
+	ColorOptions,
+	ColorSwatchRow,
+} from "../../controls/ColorControls";
+import { OptionSegments } from "../../controls/OptionSegments";
+import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
+import { SizeChip, SizeChoices } from "../../controls/SizeControls";
+import { SHAPE_ICONS } from "../../controls/shapeIcons";
+import { ToolButton, ToolRow } from "../../controls/ToolButton";
+import { ToolChoices, ToolOption, ToolOptions } from "../../controls/ToolTray";
 import type { Size } from "../../document/geometry";
 import {
 	SHAPE_NAMES,
@@ -9,18 +21,6 @@ import {
 	type ShapeLayer,
 	shapeKinds,
 } from "../../layers/shape/shape";
-import {
-	ColorChip,
-	ColorOptions,
-	ColorSwatchRow,
-} from "../../shell/ColorOptions";
-import { BarGroup, BarSections } from "../../shell/ContextBar";
-import { OptionSegments } from "../../shell/OptionSegments";
-import { PropertyRow, PropertyRows } from "../../shell/PropertyRow";
-import { SizeChip, SizeChoices } from "../../shell/SizeControls";
-import { SHAPE_ICONS } from "../../shell/shapeIcons";
-import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import { type ShapeController, useSelectedShapeStyle } from "./useShapeTool";
 

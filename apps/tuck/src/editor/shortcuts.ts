@@ -1,5 +1,5 @@
 import type { ZoomTarget } from "./canvas/viewport/viewport";
-import type { OwnTool, ToolEntry } from "./shell/toolList";
+import type { OwnTool, ToolEntry } from "./controls/toolList";
 import { BUILT_IN_SPECS, type ToolId } from "./tools/toolSpecs";
 
 // Nudge distances in screen pixels, so a nudge looks the same at any zoom.

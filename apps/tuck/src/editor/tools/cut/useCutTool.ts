@@ -8,6 +8,7 @@ import { showAlert } from "@/ui/overlays/showAlert";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
 import { layerBounds } from "../../canvas/selection/layerBounds";
+import { useRedactLook } from "../../controls/redactLook";
 import {
 	canFillHoles,
 	type ImageBox,
@@ -26,7 +27,6 @@ import {
 } from "../../layers/image/mask";
 import { renderCutShape } from "../../render/renderDocument";
 import { drawSticker, saveSticker } from "../../savedStickers/saveSticker";
-import { useRedactLook } from "../../shell/useRedactLook";
 import { useStore } from "../../store";
 import { selectSelectedLayer } from "../../store/selectors";
 import { fillFiles, NothingToFillFrom } from "../fill/fillSelection";

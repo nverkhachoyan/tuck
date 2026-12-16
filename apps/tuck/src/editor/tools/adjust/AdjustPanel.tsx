@@ -12,13 +12,13 @@ import { Surface } from "@/ui/controls/Surface";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography } from "@/ui/theme";
 import type { LiveAdjustment } from "../../canvas/input/canvasInput";
-import { PanelSection } from "../../chrome/Dock";
+import { Dial } from "../../controls/Dial";
+import { PanelSection } from "../../controls/PropertyRow";
 import {
 	type AdjustmentKey,
 	adjustmentKeys,
 } from "../../layers/image/adjustments";
 import type { ImageLayer } from "../../layers/image/image";
-import { Dial } from "../../shell/Dial";
 import {
 	ADJUST_DIAL_MAX,
 	ADJUST_DIAL_SCALE,

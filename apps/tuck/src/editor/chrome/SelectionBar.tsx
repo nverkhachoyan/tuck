@@ -7,19 +7,19 @@ import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
+import {
+	BarChip,
+	BarGroup,
+	BarButton as HeaderButton,
+} from "../controls/BarControls";
+import { ColorSwatchRow } from "../controls/ColorControls";
+import { EFFECTS, StrengthChoices } from "../controls/redactStyle";
+import { SizeChoices } from "../controls/SizeControls";
 import type {
 	Alignment,
 	ArrangeMove,
 	DistributeAxis,
 } from "../layers/layerEdits";
-import { ColorSwatchRow } from "../shell/ColorOptions";
-import {
-	BarChip,
-	BarGroup,
-	BarButton as HeaderButton,
-} from "../shell/ContextBar";
-import { EFFECTS, StrengthChoices } from "../shell/redactStyle";
-import { SizeChoices } from "../shell/SizeControls";
 import type { SharedStyle } from "./useSharedStyle";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];

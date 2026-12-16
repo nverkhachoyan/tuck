@@ -1,13 +1,12 @@
 import {
 	type RefObject,
 	useCallback,
-	useEffect,
 	useMemo,
 	useRef,
 	useState,
 	useSyncExternalStore,
 } from "react";
-import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
+import { StyleSheet, View, type ViewInstance } from "react-native";
 import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
@@ -24,12 +23,15 @@ import { parseRulers, RULERS_KEY } from "./canvas/viewport/rulerSettings";
 import { EditorOverlays } from "./chrome/EditorOverlays";
 import type { EditorStageContent } from "./chrome/EditorStage";
 import { toolbarEntries } from "./chrome/editorChrome";
+import { useInert } from "./chrome/InertArea";
 import { LayerSelectionBar } from "./chrome/LayerSelectionBar";
 import { layerListProps } from "./chrome/layersPanel/LayersPanel";
 import { PhoneEditorLayout } from "./chrome/PhoneEditorLayout";
 import { useEditorChrome } from "./chrome/useEditorChrome";
 import { useEditorLayout } from "./chrome/useEditorLayout";
 import { WideEditorLayout } from "./chrome/WideEditorLayout";
+import { isCustomColor } from "./controls/ColorControls";
+import { TrayHeight } from "./controls/ToolTray";
 import { type EditorDocument, findLayer } from "./document/document";
 import type { Point, Size } from "./document/geometry";
 import type { EditorHost } from "./editorHost";
@@ -43,8 +45,6 @@ import {
 import { useLayerClipboard } from "./layerClipboard";
 import { sampleColor } from "./render/renderDocument";
 import { useRedrawn } from "./render/useRedrawn";
-import { isCustomColor } from "./shell/ColorSwatches";
-import { TrayHeight } from "./shell/Tray";
 import { shortcutGroups, toolsByKey, withoutLayersKey } from "./shortcuts";
 import { useStore } from "./store";
 import {
@@ -139,7 +139,8 @@ export function EditorWorkspace({
 
 	const [staticToolbox] = useState(buildStaticToolbox);
 	const liveTransform = useLiveTransform();
-	const rootRef = useRef<ViewInstance>(null);
+	// Out of the tab order and accessibility tree under the export sheet.
+	const rootRef = useInert(!focused);
 	const stickerAnchor = useRef<ViewInstance>(null);
 
 	// Live canvas previews triggered by wide Properties controls while their tool
@@ -226,14 +227,6 @@ export function EditorWorkspace({
 	// the tool down.
 	const drawnSelected =
 		canvasInput.type === "tool" && restyles(canvasInput.tool, selectedLayer);
-
-	// On web, inert takes the editor out of the tab order and accessibility
-	// tree under the export sheet.
-	useEffect(() => {
-		if (Platform.OS !== "web") return;
-		const root = rootRef.current as unknown as HTMLElement | null;
-		root?.toggleAttribute("inert", !focused);
-	}, [focused]);
 
 	// Back puts the open tool down, applying what it picked.
 	const leave = () => {

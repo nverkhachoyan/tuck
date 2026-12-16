@@ -1,11 +1,5 @@
-import { useEffect, useRef } from "react";
-import {
-	type GestureResponderEvent,
-	Platform,
-	StyleSheet,
-	View,
-	type ViewInstance,
-} from "react-native";
+import { useRef } from "react";
+import { type GestureResponderEvent, StyleSheet, View } from "react-native";
 import Animated, {
 	Easing,
 	FadeInRight,
@@ -20,6 +14,7 @@ import { colors, radii, typography } from "@/ui/theme";
 import type { EditorDocument, LayerGroup } from "../../document/document";
 import type { Layer } from "../../layers/layer";
 import type { EditorStoreActions } from "../../store/editorSlice";
+import { InertArea } from "../InertArea";
 import { FlatLayerList } from "./FlatLayerList";
 import { GroupedLayerList } from "./GroupedLayerList";
 import { type LayerRowActions, ROW_HEIGHT } from "./LayerRow";
@@ -66,15 +61,6 @@ export function LayersPanel({
 	onClose: () => void;
 	inert?: boolean;
 }) {
-	const sidebarRef = useRef<ViewInstance>(null);
-	const sheetRef = useRef<ViewInstance>(null);
-	useEffect(() => {
-		if (Platform.OS !== "web") return;
-		const node = (layout === "sidebar" ? sidebarRef : sheetRef)
-			.current as unknown as HTMLElement | null;
-		node?.toggleAttribute("inert", inert);
-	}, [inert, layout]);
-
 	if (layout === "inspector") {
 		return (
 			<View style={styles.inspector}>
@@ -87,12 +73,7 @@ export function LayersPanel({
 	}
 	if (layout === "sheet") {
 		return (
-			<View
-				ref={sheetRef}
-				pointerEvents={inert ? "none" : "box-none"}
-				aria-hidden={inert ? true : undefined}
-				style={styles.sheetArea}
-			>
+			<InertArea inert={inert} dimmed={false} style={styles.sheetArea}>
 				{open && (
 					<BottomSheet
 						title="Layers"
@@ -102,14 +83,13 @@ export function LayersPanel({
 						<LayerList {...list} compact={false} />
 					</BottomSheet>
 				)}
-			</View>
+			</InertArea>
 		);
 	}
 	return (
-		<View
-			ref={sidebarRef}
-			pointerEvents={inert ? "none" : "box-none"}
-			aria-hidden={inert ? true : undefined}
+		<InertArea
+			inert={inert}
+			dimmed={false}
 			style={[styles.sidebarArea, { bottom: bottomInset + SIDEBAR_MARGIN }]}
 		>
 			{open && (
@@ -128,7 +108,7 @@ export function LayersPanel({
 					</Surface>
 				</Animated.View>
 			)}
-		</View>
+		</InertArea>
 	);
 }
 

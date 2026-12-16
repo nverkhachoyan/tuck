@@ -1,9 +1,9 @@
 import { colors } from "@/ui/theme";
+import { BarChip, BarGroup, BarSections } from "../../controls/BarControls";
+import { ColorChip } from "../../controls/ColorControls";
+import { OptionSegments } from "../../controls/OptionSegments";
+import { dotSizeFor, SizeDot } from "../../controls/SizeControls";
 import { PEN_SIZES } from "../../layers/drawing/drawing";
-import { ColorChip } from "../../shell/ColorOptions";
-import { BarChip, BarGroup, BarSections } from "../../shell/ContextBar";
-import { OptionSegments } from "../../shell/OptionSegments";
-import { dotSizeFor, SizeDot } from "../../shell/SizeControls";
 import { useColorTarget } from "../editorContext";
 import {
 	ENDS,

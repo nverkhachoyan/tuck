@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { formatBytes } from "../formatBytes";
+import { formatBytes } from "../DevHud";
 
 describe("formatBytes", () => {
 	test("formats 0 bytes", () => {

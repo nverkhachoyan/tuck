@@ -1,20 +1,12 @@
 import { StyleSheet, View } from "react-native";
 import { space } from "@/ui/theme";
-import { BarButton } from "./ContextBar";
-import { ToolButton, ToolRow } from "./ToolButton";
-import type { ToolEntry, ToolIcon, ToolStarters } from "./toolList";
-
-/**
- * A button a tool adds for the selected layers, like adding them to the
- * stickers. `busy` spins while its work runs.
- */
-export type LayerAction = {
-	label: string;
-	icon: ToolIcon;
-	busy?: boolean;
-	disabled?: boolean;
-	onPress: () => void;
-};
+import { BarButton } from "../controls/BarControls";
+import { ToolButton, ToolRow } from "../controls/ToolButton";
+import type {
+	LayerAction,
+	ToolEntry,
+	ToolStarters,
+} from "../controls/toolList";
 
 type LayerActionsProps = {
 	tools: readonly ToolEntry[];

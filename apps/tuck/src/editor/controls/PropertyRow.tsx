@@ -1,8 +1,35 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import { TextButton } from "@/ui/controls/TextButton";
 import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
-import { BAR_ITEM_HEIGHT } from "./ContextBar";
+import { BAR_ITEM_HEIGHT } from "./BarControls";
+
+// In line with the layers' rows.
+const PANEL_PADDING = 20;
+
+/** A titled part of the wide editor's right panel, with a seam under it. */
+export function PanelSection({
+	title,
+	onReset,
+	children,
+}: {
+	title: string;
+	onReset?: () => void;
+	children: ReactNode;
+}) {
+	return (
+		<View style={styles.section}>
+			<View style={styles.sectionHead}>
+				<Text style={styles.sectionTitle} accessibilityRole="header">
+					{title}
+				</Text>
+				{onReset && <TextButton label="Reset" onPress={onReset} />}
+			</View>
+			{children}
+		</View>
+	);
+}
 
 export function PropertyRows({ children }: { children: ReactNode }) {
 	return <View style={styles.rows}>{children}</View>;
@@ -29,8 +56,25 @@ export function PropertyRow({
 }
 
 const styles = StyleSheet.create({
+	section: {
+		paddingTop: space.md,
+		paddingBottom: space.md,
+		gap: space.sm,
+		borderBottomWidth: StyleSheet.hairlineWidth,
+		borderBottomColor: colors.border,
+	},
+	sectionHead: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		paddingHorizontal: PANEL_PADDING,
+	},
+	sectionTitle: {
+		...typography.bodyStrong,
+		color: colors.textPrimary,
+	},
 	rows: {
-		paddingHorizontal: 20,
+		paddingHorizontal: PANEL_PADDING,
 		gap: space.xs,
 	},
 	row: {

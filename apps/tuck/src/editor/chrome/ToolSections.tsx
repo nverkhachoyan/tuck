@@ -1,8 +1,8 @@
 import { StyleSheet, View } from "react-native";
 import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
-import { ToolButton } from "../shell/ToolButton";
-import type { ToolSection } from "../shell/toolList";
+import { ToolButton } from "../controls/ToolButton";
+import type { ToolSection } from "../controls/toolList";
 
 const COLUMNS = 5;
 

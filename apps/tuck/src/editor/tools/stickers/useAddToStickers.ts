@@ -2,6 +2,7 @@ import { useState } from "react";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { layerBounds } from "../../canvas/selection/layerBounds";
+import type { LayerAction } from "../../controls/toolList";
 import type { EditorHost } from "../../editorHost";
 import type { Layer } from "../../layers/layer";
 import {
@@ -10,7 +11,6 @@ import {
 	SAVED_STICKER_MAX_SIDE,
 } from "../../savedStickers/savedStickers";
 import { drawSticker, saveSticker } from "../../savedStickers/saveSticker";
-import type { LayerAction } from "../../shell/LayerActionsPanel";
 
 /**
  * Adds the selection to the saved stickers as it looks, several layers as one

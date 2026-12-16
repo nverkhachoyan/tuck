@@ -1,12 +1,12 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import type { DialDrag } from "../../../controls/dialDrag";
 import { createDrawingLayer } from "../../../layers/drawing/drawing";
 import { createImageLayer } from "../../../layers/image/image";
 import type { Layer } from "../../../layers/layer";
 import { createRedactionBox } from "../../../layers/redaction/redaction";
 import { createShapeLayer } from "../../../layers/shape/shape";
-import type { DialDrag } from "../../../shell/dialDrag";
 import {
 	type CanvasInput,
 	canvasInputFor,

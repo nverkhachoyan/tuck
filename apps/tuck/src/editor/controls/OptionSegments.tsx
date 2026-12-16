@@ -5,7 +5,7 @@ import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
-import { BAR_ITEM_HEIGHT, BAR_ITEM_SLOP, barItemStyles } from "./ContextBar";
+import { BAR_ITEM_HEIGHT, BAR_ITEM_SLOP, barItemStyles } from "./BarControls";
 import { ToolGlyph } from "./ToolGlyph";
 import type { ToolIcon } from "./toolList";
 

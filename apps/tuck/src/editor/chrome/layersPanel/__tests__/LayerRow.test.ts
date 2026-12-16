@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { dragRow, layerIndexForSlot, moveItem } from "../layerReorder";
+import { dragRow, layerIndexForSlot, moveItem } from "../LayerRow";
 
 describe("moveItem", () => {
 	test("moves an item down or up, leaving the input alone", () => {

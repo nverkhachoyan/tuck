@@ -1,7 +1,7 @@
 // Plain TypeScript so phone and wide chrome decisions can be tested in Node.
 
+import { isOwnTool, TOOLS, type ToolEntry } from "../controls/toolList";
 import type { Layer } from "../layers/layer";
-import { isOwnTool, TOOLS, type ToolEntry } from "../shell/toolList";
 import { TOOL_KEYS } from "../shortcuts";
 import {
 	BUILT_IN_SPECS,

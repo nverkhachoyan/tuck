@@ -8,6 +8,7 @@ import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
 import { colors, typography, webTransition } from "@/ui/theme";
+import { ColorSwatches, customSwatch } from "../../controls/ColorControls";
 import {
 	type TextAlign,
 	type TextFont,
@@ -16,7 +17,6 @@ import {
 	textFonts,
 } from "../../layers/text/text";
 import { TEXT_FONTS } from "../../render/fonts";
-import { ColorSwatches, customSwatch } from "../../shell/ColorSwatches";
 import { useStore } from "../../store";
 import { useEditorContext } from "../editorContext";
 import { InlineTextColorPicker } from "./InlineTextColorPicker";

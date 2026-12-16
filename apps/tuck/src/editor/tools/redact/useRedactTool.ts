@@ -2,15 +2,15 @@ import { useEffect, useMemo } from "react";
 import { usePreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
-import type { Size } from "../../document/geometry";
-import type { RedactionLayer } from "../../layers/redaction/redaction";
 import {
 	type RedactLook,
 	redactionEffect,
 	sameEffect,
+	useRedactLook,
 	withEffect,
-} from "../../shell/redactLook";
-import { useRedactLook } from "../../shell/useRedactLook";
+} from "../../controls/redactLook";
+import type { Size } from "../../document/geometry";
+import type { RedactionLayer } from "../../layers/redaction/redaction";
 import { useStore } from "../../store";
 import { selectSelectedRedaction } from "../../store/selectors";
 import type { ToolEnv } from "../toolEnv";

@@ -116,7 +116,7 @@ pyftsubset ArchivoNarrow_600SemiBold.ttf \
 
 ## Drawing the Pen Icons
 
-`assets/fonts/PenIcons.ttf` holds the pens and erasers in the phone's dock, each tip's fill as a glyph of its own so it can take a color. Edit the shapes in `scripts/build-pen-icons.py`, then run `uv run scripts/build-pen-icons.py`. A new icon also needs its code point in `src/editor/shell/PenGlyph.tsx`.
+`assets/fonts/PenIcons.ttf` holds the pens and erasers in the phone's dock, each tip's fill as a glyph of its own so it can take a color. Edit the shapes in `scripts/build-pen-icons.py`, then run `uv run scripts/build-pen-icons.py`. A new icon also needs its code point in `src/editor/controls/PenGlyph.tsx`.
 
 ## Cutting the Fallback Fonts
 

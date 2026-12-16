@@ -193,23 +193,24 @@ describe("import boundaries", () => {
 		assert.deepEqual(chains, []);
 	});
 
-	test("canvas files never import editorMode or tools/", () => {
+	// What each folder of `editor/` may not import from the rest of it.
+	test.each([
+		["canvas", ["chrome", "editorMode", "tools"]],
+		["tools", ["chrome"]],
+		[
+			"controls",
+			["canvas", "chrome", "editorMode", "render", "store", "tools"],
+		],
+	])("%s/ never imports %j", (folder, banned) => {
 		const editorRoot = join(SRC_ROOT, "editor");
-		const editorMode = join(editorRoot, "editorMode");
-		const editorTools = join(editorRoot, "tools");
-		const canvasFiles = findFiles(join(editorRoot, "canvas"), isTsFile);
 		const violations: string[] = [];
 
-		for (const file of canvasFiles) {
+		for (const file of findFiles(join(editorRoot, folder), isTsFile)) {
 			for (const specifier of allStaticSpecifiers(readFileSync(file, "utf8"))) {
 				const base = resolveLocalBase(file, specifier);
 				if (!base) continue;
-				const target = base.replace(/(?:\.web)?\.tsx?$/, "");
-				if (
-					target === editorMode ||
-					target === editorTools ||
-					target.startsWith(`${editorTools}${sep}`)
-				) {
+				const [target] = relative(editorRoot, base).split(sep);
+				if (banned.includes(target.replace(/(?:\.web)?\.tsx?$/, ""))) {
 					violations.push(`${relative(REPO_ROOT, file)}: ${specifier}`);
 				}
 			}

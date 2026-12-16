@@ -1,8 +1,8 @@
 import { StyleSheet, View } from "react-native";
 import { NumberField } from "@/ui/controls/NumberField";
 import { space } from "@/ui/theme";
-import { PanelButton, PanelButtons } from "../../shell/PanelButton";
-import { PropertyRow, PropertyRows } from "../../shell/PropertyRow";
+import { PanelButton, PanelButtons } from "../../controls/PanelButton";
+import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
 import {
 	AspectChoice,
 	rotateActions,
