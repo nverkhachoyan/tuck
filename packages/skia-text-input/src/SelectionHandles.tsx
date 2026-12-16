@@ -7,6 +7,7 @@ import {
 } from "react-native-reanimated";
 import { Circle, Group, Rect, rect as skRect } from "react-native-skia";
 import { scheduleOnRN } from "react-native-worklets";
+import { isSharedNumber } from "./Caret.tsx";
 import type { HitTestResult, TextPoint, TextRect } from "./caretLayout.ts";
 import {
 	selectionFromAnchorFocus,
@@ -32,12 +33,6 @@ export type SelectionHandlesProps = {
 	/** Halo width in screen pixels (default `1`). */
 	halo?: number;
 };
-
-function isSharedNumber(
-	value: DerivedValue<number> | number,
-): value is DerivedValue<number> {
-	return typeof value === "object" && value !== null && "value" in value;
-}
 
 /**
  * Draws iOS-style touch selection handles (start knob above the first line,

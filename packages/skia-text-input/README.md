@@ -87,7 +87,7 @@ For rotated, zoomed, or pan-able canvas layers (like Tuck), compose the low-leve
 
 * **`createCaretLayout(text, width, buildParagraph, options?)`** — returns `{ width, height, caretRect(index, affinity?), selectionRects(selection), indexAt(point), hitTest(point), lines(), lineAt(index, affinity?), visualLineRange(index, affinity?), paragraphLineRange(index), moveVertical(index, delta, preferredX?, affinity?), paint(canvas, x?, y?), dispose() }`.
 * **Graphemes (`grapheme.ts`)** — uses `Intl.Segmenter` when available with a zero-dependency UAX 29 fallback for Hermes (surrogate pairs, combining marks, spacing marks including Thai/Lao Sara Am, Indic conjuncts via GB9c for Devanagari/Bengali/Gujarati/Oriya/Telugu/Malayalam, variation selectors, skin tones, ZWJ sequences, regional indicator flags, keycaps, Hangul Jamo, CRLF).
-* **Selection & navigation (`selection.ts`, `navigation.ts`, `multiTap.ts`, `doubleTap.ts`)** — `TextSelection` (`{ start, end, direction?, affinity? }`), `clampSelection`, `wordRange`, `paragraphLineRange`, `prevWordBoundary`, `nextWordBoundary`, `selectionAnchor`, `selectionFocus`, `selectionFromAnchorFocus`, `selectionsEqual`, `navigateSelection`, `createMultiTap`, `extendUnitRange`, and `createDoubleTap`.
+* **Selection & navigation (`selection.ts`, `navigation.ts`, `multiTap.ts`)** — `TextSelection` (`{ start, end, direction?, affinity? }`), `clampSelection`, `wordRange`, `paragraphLineRange`, `prevWordBoundary`, `nextWordBoundary`, `selectionAnchor`, `selectionFocus`, `selectionFromAnchorFocus`, `selectionsEqual`, `navigateSelection`, `createMultiTap`, and `extendUnitRange`.
 
 ### React Native / Skia primitives
 

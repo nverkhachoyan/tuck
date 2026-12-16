@@ -43,7 +43,7 @@ function isSharedRect(
 	return "value" in value;
 }
 
-function isSharedNumber(
+export function isSharedNumber(
 	value: DerivedValue<number> | number,
 ): value is DerivedValue<number> {
 	return typeof value === "object" && value !== null && "value" in value;
