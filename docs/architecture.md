@@ -15,13 +15,13 @@ The repo is a pnpm workspace:
 | Folder | Role |
 |---|---|
 | `app/` | Thin Expo Router route files only (`/projects/[id]`, `/projects/[id]/export`, info pages, `+html.tsx`, `+native-intent.ts`). |
-| `screens/` | Screen folders (`home/`, `create/`, `editor/`, `export/`, `info/`). Screens call `session/` and never import each other. |
+| `screens/` | Screen folders (`home/`, `editor/`, `export/`, `info/`). Screens call `session/` and never import each other. |
 | `session/` | Single owner of the active project session (`projectSession.ts` pure controller, `appSession.ts` singleton, `useProjectSession.ts`, `useAutosave.ts`). |
 | `editor/` | Self-contained editor component and engine; knows nothing of projects, photos, or routing (communicates through `EditorHost`). |
 | `photos/` | Picking, pasting, dropping, or receiving shared photos; re-encodes stored image (JPEG opaque / PNG transparent) and canvas preview in one pass, applying EXIF orientation so stored images are always upright. |
 | `projects/` | Local project storage (`projectFile.ts` versioned format, `projectStorage(.web).ts`, `openProjects.ts`, `projectLibrary.ts`, `autosaveQueue.ts`, `projectService.ts`). Home lists projects from a small summary saved beside each project file and made again when it's missing or out of date. Stores per-image previews alongside photos (IndexedDB on web; purgeable `Paths.cache/previews/<id>/` on native). |
-| `ui/` | Theme tokens (`theme.ts`), density (`density.ts`), interaction helpers, shared `controls/`, `overlays/` (`Popover`, sheets, toasts, alerts, `Announcement`), and `color/` pickers/math. |
-| `site/` | Website metadata (`site.ts`, `PageHead`) used by routes and screens. |
+| `ui/` | Theme tokens and control density (`theme.ts`), interaction helpers (`interaction.ts`), shared `controls/`, `overlays/` (`Popover`, `Dialog`, sheets, toasts, alerts, `BusyBanner`, `Announcement`), and `color/` pickers/math. |
+| `site.tsx` | The website's address, the support email, and `PageHead` (page titles and metadata), used by routes and screens. |
 | `platform/` | OS ports (`preferenceStore`/`usePreference`, haptics, temporary files, `perf.ts`, `usePhotoDrop`, `skia(.web).ts` / `withSkia.tsx`, service worker). |
 
 ### Local native modules (`apps/tuck/modules/`)
@@ -59,11 +59,11 @@ Subfolders inside `src/editor/`:
 | `redact/` | Box/brush redaction; shares editor-wide `RedactLook` preference (`controls/redactLook.ts`) with Find and Cut; self-contained `RedactProperties` (wide) and `RedactStyleDock` (phone). |
 | `find/` | Face/text detection via `detection/`; omitted from phone dock rows when sections exist; opens in wide right `Panel`; `useReviewZoom` refits on unmount. |
 | `cut/` | Subject/object masking (`useCutOut.ts`; `cutPick.ts` keeps the last pick's sizes, `cutMask.tsx` combines masks), refinement brushes, and Apply actions (copy, adjust copy via `absorbsLastStep`, keep, remove, fill via `fill/fillSelection.tsx`, redact, add to stickers), in a tray on phone and the wide right `Panel`. Self-contained `CutProperties` edits or restores a cutout and removes fills. Also holds one-tap Remove BG (`useRemoveBg.ts`, an always-on action spinning Cut's button), which shares `removeBackground` and the found subjects with Cut (`subjectMask.ts`). |
-| `fill/` | Brush over something to paint in what was behind it: `useFillTool.ts` + always-on `useFillQueue.ts` (finds the object under the strokes, and lets in-flight fills land after closing Fill), `fillBrush.ts`, `fillMath.ts`, `fillSelection.tsx`, and `grayMask.tsx` (a cut read back as a grayscale mask). Cut imports `fillSelection.tsx` and `grayMask.tsx`; nothing here imports `cut/`. |
+| `fill/` | Brush over something to paint in what was behind it: `useFillTool.ts` + always-on `useFillQueue.ts` (finds the object under the strokes, and lets in-flight fills land after closing Fill), `fillBrush.ts`, `fillMath.ts`, `fillSelection.tsx`, and `grayMask.tsx` (a cut read back as a grayscale mask). Cut imports `fillSelection.tsx`, `grayMask.tsx`, and `latestImage` from `useFillQueue.ts`; nothing here imports `cut/`. |
 | `adjust/` | Live color adjustments: active `dial` tool on phone, and self-contained `AdjustPropertySection` on wide, where picking Adjust selects the image and focuses the first slider. |
 | `crop/` | Replaces canvas with opaque `CropStage` (`CropCanvas` + phone `CropControls`), with every option in the wide right `Panel`; keeps a draft committed in one step on Done. |
 | `stickers/` | Dedicated `StickerSheetOverlay` (bottom sheet on phone / rail-anchored popover on wide) reading bundled and `savedStickers/` on open; always-on `useAddToStickers.ts` powers the "Add to stickers" selection button. |
-| `text/` | In-place Skia editing via `@tuck/skia-text-input` (`TextDraft` + `TextInput`); self-contained `TextProperties` (wide) and `TextStyleDock` (phone) style selected text while closed. |
+| `text/` | In-place Skia editing via `@tuck/skia-text-input` (`TextDraft` + `TextKeyboardInput`); self-contained `TextProperties` (wide) and `TextStyleDock` (phone) style selected text while closed. |
 
 - `chrome/` — layout shell (`PhoneEditorLayout`, `WideEditorLayout`, `WideEditorHeader`, `EditorStage`, `StageNotices`, `useEditorLayout`, `editorChrome`, `useEditorChrome`, `Dock`, `ContextBar`, `modeActions`, `PanelViews`, `LayerActionsPanel`, `EditorOverlays`, `SelectionBar`, `PropertiesPanel`, `layersPanel/`).
 - `controls/` — reusable parts that tools and `chrome/` build panels from (`BarControls`, `ToolTray`, `ToolButton`, `PropertyRow` with `PanelSection`, `ColorControls`, `SizeControls`, `OptionSegments`, `Dial`, and the shared `RedactLook`).
@@ -77,12 +77,12 @@ Imports flow strictly downward:
 
 ```text
 app → screens → session → editor / projects   (photos/ beside them)
-                         ↘ ui → platform      (site/ used only by app & screens)
+                         ↘ ui → platform      (site.tsx used only by app & screens)
 ```
 
 Key rules:
-- `photos/` and `projects/` import only `@/editor/core`.
-- Outside `src/editor/`, import only `@/editor`, `@/editor/openDocument`, or `@/editor/core`. Nothing inside `src/editor/` imports routes, screens, `session/`, `photos/`, `projects/`, `site/`, or `expo-router`.
+- `photos/` and `projects/` import only `@/editor/core` from the editor.
+- Outside `src/editor/`, import only `@/editor`, `@/editor/openDocument`, or `@/editor/core`. Nothing inside `src/editor/` imports routes, screens, `session/`, `photos/`, `projects/`, `site.tsx`, or `expo-router`.
 - Inside `src/editor/`:
   - `document/` and lowercase `.ts` files in `layers/` are plain TypeScript (no React, React Native, Skia, or Expo; exception: `textLayerLayout.ts`).
   - `layers/` views and `render/` import only each other and plain `document/`/`layers/` files — never the store, and one layer view never imports another.
@@ -91,7 +91,7 @@ Key rules:
   - Active tool hooks run in `<ActiveToolSession>` above `EditorContext` (reading `ToolEnv`, store, preferences); only tool views and Properties sections read `tools/editorContext.ts`.
   - `chrome/` renders the tools and `controls/`; nothing in `tools/` or `controls/` imports `chrome/`.
   - `controls/` imports only `document/` and `layers/` from `editor/`; `detection/` imports nothing from `editor/`; `savedStickers/` imports only `render/`, `layers/`, and `document/`.
-  - `ui/` never imports app code except `platform/preferenceStore` in `theme.ts`. `platform/` and `site/` import only themselves.
+  - `ui/` never imports app code except `platform/preferenceStore` in `theme.ts`. `platform/` imports only itself, and `site.tsx` nothing from the app.
 
 `biome.json` has no import rules; `src/__tests__/imports.test.ts` enforces the high-risk boundaries (plain-TS `document/` & `layers/`, no static Skia from `index.web.ts` or `src/app/`, no `editorMode`, `tools/`, or `chrome/` in `canvas/`, no `chrome/` in `tools/` or `controls/`, no tool importing another except `cut/` → `fill/`).
 
@@ -119,8 +119,8 @@ Platform differences use `.web.ts` / `.web.tsx` files beside their native counte
 - **Where a control goes (wide):** the rail holds what you do next; the options bar, the armed tool's settings or actions on the selection; the right panel, what the selection is (its box, then each owning tool's `properties` section, or the canvas's size and background with nothing selected). Properties is inert while a `takesKeys` tool without its own `Panel` holds a draft.
 - **Default tool:** On wide layouts, `Editor` defaults to `"select"` (`defaultTool: "select"`, `isDefaultTool: true`, no undo session) whenever a phone would go idle, so the options bar stays populated and canvas dragging works immediately.
 - **Explicit layout chrome:** `phoneChrome` and `wideChrome` (`editorChrome.ts`) resolve `ActiveChromePanel`, title, and Cancel/Done behavior separately for each layout; only tools with `spec.cancels` show Cancel/Done on wide layouts.
-- **Fine pointer density:** `compactControls` (`ui/density.ts`) is read once at module load, sizing controls tighter for mouse/trackpad while keeping touch sizing on iPad.
-- **Context bar & popovers:** Tools return `BarGroup` children directly so `BarSections` can insert dividers (`Children.toArray` doesn't descend into wrapper components). `ui/overlays/Popover` portals to `document.body` on web, captures Escape so the editor doesn't close the active tool, and preserves hidden-input focus (`keepFocus` / `restoreFocus`) while Text is open.
+- **Fine pointer density:** `compactControls` (`ui/theme.ts`) is read once at module load, sizing controls tighter for mouse/trackpad while keeping touch sizing on iPad.
+- **Context bar & popovers:** Tools return `BarGroup` children directly so `BarSections` can insert dividers (`Children.toArray` doesn't descend into wrapper components). `ui/overlays/Popover` portals to `document.body` on web, captures Escape so the editor doesn't close the active tool, and can hand focus back to the hidden input (`restoreFocus`). While Text is open, `useKeepTextFocus` keeps a press on the canvas, dock, or options bar from blurring that input.
 
 ## Glossary
 
@@ -131,7 +131,7 @@ Recurring editor domain and architecture terms (paths relative to `apps/tuck/src
 | `defaultTool` / `isDefaultTool` | `editorMode.ts`, `tools/activeTool.tsx`, `tools/useEditorTools.ts` | Wide windows arm `"select"` in place of `"idle"`. While `isDefaultTool` is true, `useToolSession` opens no undo session, `wideChrome` falls through to selected layers, and Escape with no selection does not close the tool. |
 | `openedFromLayerId` / `openedFromLayer` | `editorMode.ts`, `tools/toolEnv.ts`, `tools/pen/usePenTool.ts`, `tools/eraser/useEraserTool.ts` | The layer whose layer-action button opened the tool (vs. the main toolbar). Keeps that layer selected on Done and scopes Pen (restyle + join strokes) or Eraser (`scope`) to it. |
 | `absorbsLastStep` / `absorbs` | `editorMode.ts`, `tools/activeTool.tsx`, `store/sessionActions.ts` | Anchors `beginToolSession` one step earlier in `past` so canceling the new tool also reverts the step that spawned it (used when Cut's **Adjust** creates a cutout copy and opens Adjust on it). |
-| `hasUnappliedWork` | `EditorWorkspace.tsx`, `tools/activeTool.tsx` | True while Cut holds previewed mask edits (`toolSession.previews` with a changed document) or Find holds selected regions (`selectedCount > 0`), suppressing tap-away so work isn't accidentally dropped. |
+| `hasUnappliedWork` | `EditorWorkspace.tsx`, `tools/activeTool.tsx` | True while the open tool holds work that a tap away would drop: Cut's previewed mask edits (`toolSession.previews` with a changed document), or a tool that says so in its `ActiveTool` (Find, with regions selected). `EditorWorkspace` then gives the canvas no `onTapAway`. |
 | `<ActiveToolSession>` / `ActiveToolStore` | `tools/activeTool.tsx`, `Editor.tsx`, `EditorWorkspace.tsx` | Sibling bridge inside `Editor`: `<ActiveToolSession>` mounts only the open tool's hook + `useToolSession` (keyed by `${mode.tool}-${mode.sessionId}`) and publishes the typed `ActiveTool` snapshot; `<EditorWorkspace>` subscribes via `useSyncExternalStore` so internal tool updates never re-render `Editor` or remount `EditorCanvas`. |
 | `viewport` / `shownViewport` / `liveTransform` | `canvas/viewport/useCanvasZoom.ts`, `canvas/selection/liveTransform.ts`, `EditorWorkspace.tsx` | `viewport` is React's committed `DocumentViewport` (`scale`, `offsetX`, `offsetY`); `shownViewport` is its UI-thread `SharedValue` mirror updated every pan/pinch/wheel frame before committing; `liveTransform` holds the UI-thread `SharedValue` pose and box of the selected layer (or virtual `SELECTION_GROUP_ID`) during drags and syncs to `PropertiesPanel`. |
 | `dragOwnerAt` | `canvas/input/dragRouter.ts` | Pure worklet resolving every single-finger touch-down to one mutually exclusive `DragOwner` (`"pan" \| "transform" \| "marquee" \| "stroke" \| "brushSize" \| "none"`) from `DragPolicy`, hit targets, modifiers, and handle metrics. |

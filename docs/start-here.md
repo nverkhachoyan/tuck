@@ -21,8 +21,9 @@ For the full folder breakdown, editor internals, and import boundary rules, see 
 | `apps/tuck/src/session/projectSession.ts` | Active project lifecycle and autosave coordination between screens, storage, and editor store. |
 | `apps/tuck/src/editor/core.ts` | Plain-TS editor entrypoint (`@/editor/core`): document/layer types, factories, validators. |
 | `apps/tuck/src/editor/openDocument.ts` | Store entrypoint without Skia (`@/editor/openDocument`) for `session/` and non-drawing screens. |
-| `apps/tuck/src/editor/index.ts` & `Editor.tsx` | Skia-backed editor surface (`@/editor`), rendering, and main editor workspace. |
-| `apps/tuck/src/__tests__/imports.test.ts` | Enforced import boundary tests (plain-TS core, lazy web Skia, tool-free `canvas/`). |
+| `apps/tuck/src/editor/index.ts` | Skia-backed editor entrypoint (`@/editor`): `Editor`, offscreen rendering, font loading. |
+| `apps/tuck/src/editor/Editor.tsx` & `EditorWorkspace.tsx` | The open editor: `Editor` holds the mode and the active tool's session; `EditorWorkspace` draws the canvas, panels, and overlays from them. |
+| `apps/tuck/src/__tests__/imports.test.ts` | Import boundary tests: plain-TS `document/` and `layers/`, lazy web Skia, and what `canvas/`, `tools/`, and `controls/` may import. |
 
 ## Core Commands
 

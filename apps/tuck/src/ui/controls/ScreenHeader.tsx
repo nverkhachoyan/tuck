@@ -16,7 +16,6 @@ import { useWindowButtonsInset } from "../useWindowButtonsInset";
 
 const BACK_SIZE = compactControls ? 36 : 44;
 
-// `backColumn` is the width of a rail at the left to center Back over.
 export function ScreenHeader({
 	title,
 	subtitle,
