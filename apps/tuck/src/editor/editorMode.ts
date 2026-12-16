@@ -1,9 +1,8 @@
-// Plain TypeScript so the mode rules are tested directly. `useEditorMode`
-// holds the state for the screen.
+// Plain TypeScript so the mode rules are tested directly. `Editor` holds the
+// state for the screen.
 
 import type { Shortcut } from "./shortcuts.ts";
-import { BUILT_IN_SPECS } from "./tools/builtInSpecs.ts";
-import type { ToolId } from "./tools/toolSpec.ts";
+import { BUILT_IN_SPECS, type ToolId } from "./tools/toolSpecs.ts";
 
 // While set, the canvas's next tap picks a color from what it shows, for
 // `apply` to give to whatever asked for it.
@@ -372,6 +371,10 @@ function targetGone(mode: ToolMode, targets: ModeTargets): boolean {
 		default:
 			return false;
 	}
+}
+
+export function toolIn(mode: EditorMode): ToolId | null {
+	return mode.type === "tool" ? mode.tool : null;
 }
 
 export function openTray(mode: EditorMode): ToolId | null {

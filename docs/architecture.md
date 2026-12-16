@@ -48,7 +48,7 @@ Subfolders inside `src/editor/`:
   - `selection/`: UI-thread `LiveTransform` (single layer or virtual `SELECTION_GROUP_ID`), transform/marquee gestures (`useLayerTransformGesture`, `useMarqueeGesture`), handles, snapping, hit-testing.
   - `input/`: abstract `CanvasInput` & `CanvasTool` types (`canvasInput.ts`, `canvasTool.ts`), positive drag routing (`dragRouter.ts`, `useCanvasDragRouter`), shared stroke pipeline (`useToolStroke`, `usePaintGesture`, `usePenNib`), region tap, dial drag, text gesture, `useLoneFinger`, and brush sizing by drag (`brushSizing.ts`, `useBrushSizing.ts`: Alt+drag on web changes a `LiveBrushSize`, saved on release).
   - `strokes/`: pure-TS stroke behavior registry (`strokeBehaviors.ts` — metadata, layer targeting, outlining, paint options, gesture-end intent), Skia preview registry (`strokeRenderers.ts`), one preview renderer per visual kind (`draw`, `erase`, `redactBrush`, `redactBox`, `drawShape`, `cutBrush`, `pickSubject`, `fillBrush`), `BrushRing`, and `useEraseTracking`.
-- `tools/` — self-contained tool folders wired explicitly through `builtInSpecs.ts` (closed `ToolId` union + plain-TS `ToolSpec`s), `activeTool.tsx` (`ActiveTool` discriminated union + `<ActiveToolSession>` mounting only the open tool), `useEditorTools.ts`, `useToolVariants.ts`, and `toolAvailability.ts`:
+- `tools/` — self-contained tool folders wired explicitly through `toolSpecs.ts` (closed `ToolId` union + one plain-TS table of every tool's `ToolSpec`), `activeTool.tsx` (the `ActiveTool` contract, the `TOOL_SESSIONS` table giving each tool's hook and views, and `<ActiveToolSession>` mounting only the open tool), `useEditorTools.ts` (also `isToolAvailable`), and `useToolVariants.ts`:
 
 | Tool | Structural notes |
 |---|---|
@@ -64,11 +64,11 @@ Subfolders inside `src/editor/`:
 | `stickers/` | Dedicated `StickerSheetOverlay` (bottom sheet on phone / rail-anchored popover on wide) reading bundled and `savedStickers/` on open; always-on `useAddToStickers.ts` powers the "Add to stickers" selection button. |
 | `text/` | In-place Skia editing via `@tuck/skia-text-input` (`TextDraft` + `TextInput`); self-contained `TextProperties` (wide) and `TextStyleDock` (phone) style selected text while closed. |
 
-- `chrome/` — layout shell (`PhoneEditorLayout`, `WideEditorLayout`, `WideEditorHeader`, `StageNotices`, `editorLayoutProps`, `useEditorLayout`, `editorFrame`, `editorChrome`, `useEditorChrome`, `OptionsBar`, `PanelViews`, `EditorOverlays`, `SelectionBar`, `PropertiesPanel`, `EditorInspector`, `layersPanel/`).
+- `chrome/` — layout shell (`PhoneEditorLayout`, `WideEditorLayout`, `WideEditorHeader`, `EditorStage`, `StageNotices`, `useEditorLayout`, `editorFrame`, `editorChrome`, `useEditorChrome`, `OptionsBar`, `PanelViews`, `EditorOverlays`, `SelectionBar`, `PropertiesPanel`, `EditorInspector`, `layersPanel/`).
 - `shell/` — reusable editor UI primitives (`ContextBar`, `Tray`, `FadeRow` consumers, brush/slider/color controls, shared `RedactLook`).
 - `detection/` — editor's sole bridge to `image-analysis`.
 - `savedStickers/` — user-saved sticker index and storage outside projects.
-- Editor root — `Editor`, `editorMode`, `useEditorMode`, `useCanvasInput`, `useEditorShortcuts`, `useAddImage`, `useEditNotice`, and app-session in-memory `layerClipboard.ts`.
+- Editor root — `Editor` (mode and tool session), `EditorWorkspace` (everything on screen), `editorMode`, `useEditorShortcuts`, `useAddImage`, `useEditNotice`, and app-session in-memory `layerClipboard.ts`.
 
 ## Import Boundaries & Platform Files
 
@@ -86,7 +86,7 @@ Key rules:
   - `document/` and lowercase `.ts` files in `layers/` are plain TypeScript (no React, React Native, Skia, or Expo; exception: `textLayerLayout.ts`).
   - `layers/` views and `render/` import only each other and plain `document/`/`layers/` files — never the store, and one layer view never imports another.
   - `canvas/` imports only `shell/`, `layers/`, and `render/` — never `editorMode` or `tools/`.
-  - Tools and `chrome/layersPanel/` never import each other; tools never import other tools (only `builtInSpecs.ts`, `activeTool.tsx`, `useEditorTools.ts`, `useToolVariants.ts`, `PanelViews.tsx`, and `PropertiesPanel.tsx` wire tools together).
+  - Tools and `chrome/layersPanel/` never import each other; tools never import other tools (only `toolSpecs.ts`, `activeTool.tsx`, `useEditorTools.ts`, `useToolVariants.ts`, `PanelViews.tsx`, and `PropertiesPanel.tsx` wire tools together).
   - Active tool hooks run in `<ActiveToolSession>` above `EditorContext` (reading `ToolEnv`, store, preferences); only tool views and Properties sections read `tools/editorContext.ts`.
   - `shell/` imports nothing else from `editor/` (except `shortcuts.ts`); `detection/` imports nothing from `editor/`; `savedStickers/` imports only `render/`, `layers/`, and `document/`.
   - `ui/` never imports app code except `platform/preferenceStore` in `theme.ts`. `platform/` and `site/` import only themselves.
@@ -98,10 +98,10 @@ Platform differences use `.web.ts` / `.web.tsx` files beside their native counte
 ## Extension Checklists
 
 - **Add a tool:**
-  1. Create `editor/tools/<name>/<name>Spec.ts` (`ToolSpec`), `use<Name>Tool.ts`, and views (`<Name>Panel.tsx`, etc.).
-  2. Add its id to `ToolId` in `tools/toolSpec.ts` and register its spec in `tools/builtInSpecs.ts` (`BUILT_IN_SPECS`, `BUILT_IN_TOOLBAR`, `BUILT_IN_TOOL_SECTIONS`).
-  3. Add its session component and typed union branch in `tools/activeTool.tsx` (TypeScript `assertNever` checks point to every exhaustive switch in `activeTool.tsx` and `chrome/PanelViews.tsx`).
-  4. If it adds a wide inspector section or closed-tool phone styling, wire its self-contained component directly in `chrome/PropertiesPanel.tsx` / `chrome/PanelViews.tsx` (and `stylingToolFor` in `toolSpec.ts`).
+  1. Create `editor/tools/<name>/use<Name>Tool.ts` and views (`<Name>Panel.tsx`, etc.).
+  2. In `tools/toolSpecs.ts`, add its id to `ToolId`, its spec to `BUILT_IN_SPECS`, and its button to `BUILT_IN_TOOLBAR` and `BUILT_IN_TOOL_SECTIONS`.
+  3. Add its entry to `TOOL_SESSIONS` in `tools/activeTool.tsx`: its hook, and which `ActiveToolController` slots (canvas input, Done, dock, bar, right panel, …) its controller fills.
+  4. If it adds a wide inspector section or closed-tool phone styling, wire its self-contained component directly in `chrome/PropertiesPanel.tsx` / `chrome/PanelViews.tsx` (and `stylingToolFor` in `toolSpecs.ts`).
 - **Add a canvas stroke kind:**
   1. Add `CanvasTool` and `ToolStroke` union members in `editor/canvas/input/canvasTool.ts`.
   2. Add an entry to `STROKE_BEHAVIORS` in `editor/canvas/strokes/strokeBehaviors.ts` (metadata, targeting, outlining, paint options, and `resolveGestureEnd`).
@@ -129,15 +129,15 @@ Recurring editor domain and architecture terms (paths relative to `apps/tuck/src
 | `defaultTool` / `isDefaultTool` | `editorMode.ts`, `tools/activeTool.tsx`, `tools/useEditorTools.ts` | Wide windows arm `"select"` in place of `"idle"`. While `isDefaultTool` is true, `useToolSession` opens no undo session, `wideChrome` falls through to selected layers, and Escape with no selection does not close the tool. |
 | `openedFromLayerId` / `openedFromLayer` | `editorMode.ts`, `tools/toolEnv.ts`, `tools/pen/usePenTool.ts`, `tools/eraser/useEraserTool.ts` | The layer whose layer-action button opened the tool (vs. the main toolbar). Keeps that layer selected on Done and scopes Pen (restyle + join strokes) or Eraser (`scope`) to it. |
 | `absorbsLastStep` / `absorbs` | `editorMode.ts`, `tools/activeTool.tsx`, `store/sessionActions.ts` | Anchors `beginToolSession` one step earlier in `past` so canceling the new tool also reverts the step that spawned it (used when Cut's **Adjust** creates a cutout copy and opens Adjust on it). |
-| `hasUnappliedWork` / `activeToolHasUnappliedWork` | `Editor.tsx`, `tools/activeTool.tsx` | True while Cut holds previewed mask edits (`toolSession.previews` with a changed document) or Find holds selected regions (`selectedCount > 0`), suppressing tap-away so work isn't accidentally dropped. |
-| `<ActiveToolSession>` / `ActiveToolStore` | `tools/activeTool.tsx`, `Editor.tsx` | Sibling bridge inside `Editor`: `<ActiveToolSession>` mounts only the open tool's hook + `useToolSession` (keyed by `${mode.tool}-${mode.sessionId}`) and publishes the typed `ActiveTool` snapshot; `<EditorWorkspace>` subscribes via `useSyncExternalStore` so internal tool updates never re-render `Editor` or remount `EditorCanvas`. |
-| `viewport` / `shownViewport` / `liveTransform` | `canvas/viewport/useCanvasZoom.ts`, `canvas/selection/liveTransform.ts`, `Editor.tsx` | `viewport` is React's committed `DocumentViewport` (`scale`, `offsetX`, `offsetY`); `shownViewport` is its UI-thread `SharedValue` mirror updated every pan/pinch/wheel frame before committing; `liveTransform` holds the UI-thread `SharedValue` pose and box of the selected layer (or virtual `SELECTION_GROUP_ID`) during drags and syncs to `PropertiesPanel`. |
+| `hasUnappliedWork` | `EditorWorkspace.tsx`, `tools/activeTool.tsx` | True while Cut holds previewed mask edits (`toolSession.previews` with a changed document) or Find holds selected regions (`selectedCount > 0`), suppressing tap-away so work isn't accidentally dropped. |
+| `<ActiveToolSession>` / `ActiveToolStore` | `tools/activeTool.tsx`, `Editor.tsx`, `EditorWorkspace.tsx` | Sibling bridge inside `Editor`: `<ActiveToolSession>` mounts only the open tool's hook + `useToolSession` (keyed by `${mode.tool}-${mode.sessionId}`) and publishes the typed `ActiveTool` snapshot; `<EditorWorkspace>` subscribes via `useSyncExternalStore` so internal tool updates never re-render `Editor` or remount `EditorCanvas`. |
+| `viewport` / `shownViewport` / `liveTransform` | `canvas/viewport/useCanvasZoom.ts`, `canvas/selection/liveTransform.ts`, `EditorWorkspace.tsx` | `viewport` is React's committed `DocumentViewport` (`scale`, `offsetX`, `offsetY`); `shownViewport` is its UI-thread `SharedValue` mirror updated every pan/pinch/wheel frame before committing; `liveTransform` holds the UI-thread `SharedValue` pose and box of the selected layer (or virtual `SELECTION_GROUP_ID`) during drags and syncs to `PropertiesPanel`. |
 | `dragOwnerAt` | `canvas/input/dragRouter.ts` | Pure worklet resolving every single-finger touch-down to one mutually exclusive `DragOwner` (`"pan" \| "transform" \| "marquee" \| "stroke" \| "brushSize" \| "none"`) from `DragPolicy`, hit targets, modifiers, and handle metrics. |
 | `STROKE_BEHAVIORS` / `STROKE_RENDERERS` | `canvas/strokes/strokeBehaviors.ts`, `canvas/strokes/strokeRenderers.ts` | Split exhaustive registries for the 9 `CanvasTool` stroke kinds: `STROKE_BEHAVIORS` is pure TS (metadata, targeting, outlining, paint options, `resolveGestureEnd`) for Node tests; `STROKE_RENDERERS` maps each kind to its Skia live-preview renderer (`renderInLayer`, `renderNewLayer`, `renderOverlay`). |
 | `caught` | `canvas/selection/useMarqueeGesture.ts`, `canvas/selection/SelectionOverlay.tsx` | `SharedValue<readonly string[]>` of layer IDs currently intersecting an active marquee box, outlined live by `<CaughtOutlines>` and passed to `handleMarquee` on release. |
 | `marks` | `layers/drawing/marks.ts`, `tools/pen/usePenTool.ts`, `store/history.ts` | Individual `DrawingLayer`s created by Pen. Strokes with the same style drawn within the pause/gap window (`continuesMark`) join the previous mark; otherwise a new mark starts, and `undoSteps: "marks"` commits one undo step per mark (`stepsByMark`). |
-| `draft` | `canvas/EditorScene.tsx`, `Editor.tsx`, `editorMode.ts` | Uncommitted in-place editing state held outside the store document until Done: Text renders a `SceneDraft` (`TextDraft`) in place of or above the layer, and Crop replaces the canvas with `CropStage`. Both satisfy `takesKeys(mode)` (`draftOpen`), suppressing Export and layer-panel edits underneath. |
-| `restyling` | `tools/pen/usePenTool.ts`, `tools/pen/PenProperties.tsx`, `Editor.tsx` | Transient `EditorDocument` preview produced while dragging Pen size/opacity sliders so the canvas redraws smoothly without pushing per-frame history steps; committed once on drag end. |
+| `draft` | `canvas/EditorScene.tsx`, `EditorWorkspace.tsx`, `editorMode.ts` | Uncommitted in-place editing state held outside the store document until Done: Text renders a `SceneDraft` (`TextDraft`) in place of or above the layer, and Crop replaces the canvas with `CropStage`. Both satisfy `takesKeys(mode)` (`draftOpen`), suppressing Export and layer-panel edits underneath. |
+| `restyling` | `tools/pen/usePenTool.ts`, `tools/pen/PenProperties.tsx`, `EditorWorkspace.tsx` | Transient `EditorDocument` preview produced while dragging Pen size/opacity sliders so the canvas redraws smoothly without pushing per-frame history steps; committed once on drag end. |
 | `activeChromePanel` / `ActiveChromePanel` | `chrome/editorChrome.ts`, `chrome/useEditorChrome.ts`, `chrome/PanelViews.tsx` | Which panel (`ToolId \| "layer" \| "idle"`) currently occupies the phone bottom `Dock` or the wide `OptionsBar`, resolved separately by `phoneChrome` and `wideChrome`. |
 
 For click-through vertical walkthroughs of the editor stack (Pen stroke and Cut apply actions), see [editor-traces.md](./editor-traces.md).

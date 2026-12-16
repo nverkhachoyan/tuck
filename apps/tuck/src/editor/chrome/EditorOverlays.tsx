@@ -11,7 +11,7 @@ import { imageMemorySnapshot } from "../render/canvasPhotos";
 import type { ShortcutGroup } from "../shortcuts";
 import { StickerSheetOverlay } from "../tools/stickers/StickerSheet";
 import type { ToolBusy, ToolEnv } from "../tools/toolEnv";
-import type { ToolId } from "../tools/toolSpec";
+import type { ToolId } from "../tools/toolSpecs";
 import { DevHud } from "./DevHud";
 import { ShortcutsOverlay } from "./ShortcutsOverlay";
 

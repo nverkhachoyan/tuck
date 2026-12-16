@@ -7,8 +7,8 @@ import {
 	BUILT_IN_SPECS,
 	type BuiltInToolbarItem,
 	isToolId,
-} from "../tools/builtInSpecs.ts";
-import type { ToolId } from "../tools/toolSpec.ts";
+	type ToolId,
+} from "../tools/toolSpecs.ts";
 
 export function toolbarEntries(
 	toolbar: readonly BuiltInToolbarItem[],

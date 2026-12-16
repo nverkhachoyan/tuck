@@ -16,7 +16,7 @@ import {
 	takesKeys,
 } from "../editorMode.ts";
 import type { Shortcut } from "../shortcuts.ts";
-import type { ToolId } from "../tools/toolSpec.ts";
+import type { ToolId } from "../tools/toolSpecs.ts";
 
 type State = EditorModeState;
 

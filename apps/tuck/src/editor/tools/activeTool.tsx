@@ -1,43 +1,104 @@
-import { useEffect, useLayoutEffect } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo } from "react";
+import type { SceneDraft } from "../canvas/EditorScene";
 import type { BrushSizing } from "../canvas/input/brushSizing";
-import type { CanvasInput } from "../canvas/input/canvasInput";
+import type { CanvasInput, LiveAdjustment } from "../canvas/input/canvasInput";
 import type { ToolStroke } from "../canvas/input/canvasTool";
-import { assertNever } from "../document/assertNever";
-import type { EditorMode, ToolMode } from "../editorMode";
+import type { EditorDocument } from "../document/document";
+import type { EditorMode, InitialTextEdit, ToolMode } from "../editorMode";
 import { shapeKinds } from "../layers/shape/shape";
 import { useStore } from "../store";
-import type { ToolSessionSteps } from "../store/history";
-import { type AdjustController, useAdjustTool } from "./adjust/useAdjustTool";
-import { BUILT_IN_SPECS } from "./builtInSpecs";
-import { type CropController, useCropTool } from "./crop/useCropTool";
-import { type CutController, useCutTool } from "./cut/useCutTool";
+import { AdjustPanel, AdjustSliders } from "./adjust/AdjustPanel";
+import { useAdjustTool } from "./adjust/useAdjustTool";
+import { CropStage } from "./crop/CropCanvas";
+import { CropDock } from "./crop/CropDock";
+import { CropPanel } from "./crop/CropPanel";
+import { useCropTool } from "./crop/useCropTool";
+import { CutBar } from "./cut/CutBar";
+import { CutOptions, CutPanel, TapModifierPill } from "./cut/CutPanel";
+import { CutResults } from "./cut/CutProperties";
+import { FillBar, FillPanel } from "./cut/FillPanel";
+import { useCutTool } from "./cut/useCutTool";
 import type { FillQueue } from "./cut/useFillQueue";
-import { type FillController, useFillTool } from "./cut/useFillTool";
-import { ERASER_MODES, eraserModeOf } from "./eraser/EraserPanel";
-import { type EraserController, useEraserTool } from "./eraser/useEraserTool";
+import { useFillTool } from "./cut/useFillTool";
+import {
+	ERASER_MODES,
+	EraserBar,
+	EraserCard,
+	EraserPanel,
+	eraserModeOf,
+} from "./eraser/EraserPanel";
+import { useEraserTool } from "./eraser/useEraserTool";
+import {
+	FindBar,
+	FindOptions,
+	FindPanel,
+	FindPanelView,
+	FindTray,
+} from "./find/FindPanel";
 import { findDoneLabel } from "./find/findResults";
-import { type FindController, useFindTool } from "./find/useFindTool";
-import { metaOf, TIPS } from "./pen/PenPanel";
-import { type PenController, usePenTool } from "./pen/usePenTool";
-import { type RedactController, useRedactTool } from "./redact/useRedactTool";
-import { type SelectController, useSelectTool } from "./select/useSelectTool";
-import { type ShapeController, useShapeTool } from "./shape/useShapeTool";
-import { type TextController, useTextTool } from "./text/useTextTool";
-import type { ToolBusy, ToolEnv } from "./toolEnv";
-import type { ToolId } from "./toolSpec";
+import { useFindTool } from "./find/useFindTool";
+import { PenBar } from "./pen/PenBar";
+import { metaOf, PenCard, PenPanel, TIPS } from "./pen/PenPanel";
+import { usePenTool } from "./pen/usePenTool";
+import { RedactBar, RedactOptions, RedactPanel } from "./redact/RedactPanel";
+import { useRedactTool } from "./redact/useRedactTool";
+import { SelectBar, SelectPanel } from "./select/SelectPanel";
+import { useSelectTool } from "./select/useSelectTool";
+import { ShapeBar, ShapePanel, ShapeTray } from "./shape/ShapePanel";
+import { useShapeTool } from "./shape/useShapeTool";
+import { TextDock } from "./text/TextDockPanel";
+import { TextDraft, TextKeyboardInput } from "./text/TextEditing";
+import { TextToolBar } from "./text/TextToolBar";
+import { useTextTool } from "./text/useTextTool";
+import type { StageInset, ToolBusy, ToolEnv } from "./toolEnv";
+import { BUILT_IN_SPECS, type ToolId } from "./toolSpecs";
 
-export type ActiveTool =
-	| { id: "select"; sessionId: number; controller: SelectController }
-	| { id: "pen"; sessionId: number; controller: PenController }
-	| { id: "shape"; sessionId: number; controller: ShapeController }
-	| { id: "eraser"; sessionId: number; controller: EraserController }
-	| { id: "redact"; sessionId: number; controller: RedactController }
-	| { id: "find"; sessionId: number; controller: FindController }
-	| { id: "cut"; sessionId: number; controller: CutController }
-	| { id: "fill"; sessionId: number; controller: FillController }
-	| { id: "adjust"; sessionId: number; controller: AdjustController }
-	| { id: "crop"; sessionId: number; controller: CropController }
-	| { id: "text"; sessionId: number; controller: TextController };
+/**
+ * What an open tool hands the editor around it. A tool leaves out what it has
+ * no use for, so callers never ask which tool is open.
+ */
+type ActiveToolController = {
+	canvasInput?: CanvasInput | null;
+	// Null or left out when its brush isn't sized by dragging on the canvas.
+	brushSizing?: BrushSizing | null;
+	finishStroke?: (stroke: ToolStroke) => void;
+	// Writes what's only in the tool to the document, as Done does.
+	commit?: () => void;
+	stepSize?: (step: 1 | -1) => void;
+	// The next kind, for the tool's own key.
+	stepVariant?: () => void;
+	reset?: () => void;
+	// A null label leaves Done out; undefined keeps its usual one.
+	doneMeta?: { label?: string | null; variant?: "primary" | "secondary" };
+	// Names the chosen kind in the phone's dock, whose tiles have no labels.
+	phoneTitle?: string;
+	// A tap away mustn't drop this work.
+	hasUnappliedWork?: boolean;
+	announcement?: string | null;
+	busyNotice?: ToolBusy | null;
+
+	// Drawn on the canvas before it's in the document.
+	adjusting?: LiveAdjustment | null;
+	restyling?: EditorDocument | null;
+	draft?: SceneDraft;
+
+	// The phone's dock, and the card its tray opens over it.
+	renderDock: () => ReactNode;
+	renderTray?: () => ReactNode;
+	// Over the phone's dock while the tray is closed.
+	renderResults?: () => ReactNode;
+	// The wide window's options bar and right panel (`rightPanel` in its spec).
+	renderBar?: () => ReactNode;
+	renderRightPanel?: () => ReactNode;
+	// Covers the canvas, which stays mounted underneath.
+	renderStage?: (inset: StageInset) => ReactNode;
+	renderOverlay?: () => ReactNode;
+};
+
+export type ActiveTool = ActiveToolController & {
+	id: ToolId;
+	sessionId: number;
+};
 
 export type ActiveToolStore = {
 	getSnapshot: () => ActiveTool | null;
@@ -61,14 +122,7 @@ export function createActiveToolStore(): ActiveToolStore {
 	return {
 		getSnapshot: () => current,
 		publish: (next) => {
-			if (
-				current &&
-				current.id === next.id &&
-				current.sessionId === next.sessionId &&
-				current.controller === next.controller
-			) {
-				return;
-			}
+			if (current === next) return;
 			current = next;
 			emit();
 		},
@@ -86,68 +140,6 @@ export function createActiveToolStore(): ActiveToolStore {
 	};
 }
 
-/**
- * Mounts ONLY the currently active tool's session hooks, keyed by `sessionId`
- * so switching or reopening a tool cleanly resets state and undo sessions.
- */
-export function ActiveToolSession({
-	mode,
-	env,
-	fillQueue,
-	store,
-}: {
-	mode: EditorMode;
-	env: ToolEnv;
-	fillQueue: FillQueue;
-	store: ActiveToolStore;
-}) {
-	if (mode.type !== "tool") return null;
-	const key = `${mode.tool}-${mode.sessionId}`;
-	switch (mode.tool) {
-		case "select":
-			return <SelectSession key={key} mode={mode} env={env} store={store} />;
-		case "pen":
-			return <PenSession key={key} mode={mode} env={env} store={store} />;
-		case "shape":
-			return <ShapeSession key={key} mode={mode} env={env} store={store} />;
-		case "eraser":
-			return <EraserSession key={key} mode={mode} env={env} store={store} />;
-		case "redact":
-			return <RedactSession key={key} mode={mode} env={env} store={store} />;
-		case "find":
-			return <FindSession key={key} mode={mode} env={env} store={store} />;
-		case "cut":
-			return <CutSession key={key} mode={mode} env={env} store={store} />;
-		case "fill":
-			return (
-				<FillSession
-					key={key}
-					mode={mode}
-					env={env}
-					fillQueue={fillQueue}
-					store={store}
-				/>
-			);
-		case "adjust":
-			return <AdjustSession key={key} mode={mode} env={env} store={store} />;
-		case "crop":
-			return <CropSession key={key} mode={mode} env={env} store={store} />;
-		case "text":
-			return <TextSession key={key} mode={mode} env={env} store={store} />;
-		case "sticker":
-		case "removeBg":
-			return null;
-		default:
-			return assertNever(mode.tool);
-	}
-}
-
-type SessionProps = {
-	mode: ToolMode;
-	env: ToolEnv;
-	store: ActiveToolStore;
-};
-
 // Closing a tool any way keeps its changes, unless it is Cut (which previews
 // until Done). `absorbsLastStep` takes in the undo step made just before opening.
 function useToolSession(mode: ToolMode) {
@@ -156,7 +148,7 @@ function useToolSession(mode: ToolMode) {
 	);
 	const active = !mode.isDefaultTool;
 	const previews = mode.tool === "cut";
-	const steps: ToolSessionSteps = BUILT_IN_SPECS[mode.tool].undoSteps ?? "one";
+	const steps = BUILT_IN_SPECS[mode.tool].undoSteps ?? "one";
 	const { absorbsLastStep } = mode;
 
 	useEffect(() => {
@@ -174,349 +166,244 @@ function useToolSession(mode: ToolMode) {
 	]);
 }
 
-function usePublishTool(store: ActiveToolStore, active: ActiveTool) {
-	const { sessionId } = active;
-	useLayoutEffect(() => {
-		store.publish(active);
-	});
+type SessionEnv = ToolEnv & {
+	fillQueue: FillQueue;
+	// Set when Text opens on an existing layer.
+	initialTextEdit?: InitialTextEdit;
+};
+
+type SessionProps = {
+	mode: ToolMode;
+	env: SessionEnv;
+	store: ActiveToolStore;
+};
+
+/**
+ * Runs one tool's hook while it's open and publishes what `describe` makes of it.
+ * Both come from `TOOL_SESSIONS` and stay the same for as long as it's mounted.
+ */
+function ToolSession<Controller>({
+	mode,
+	env,
+	store,
+	useController,
+	describe,
+}: SessionProps & {
+	useController: (env: SessionEnv) => Controller;
+	describe: (controller: Controller) => ActiveToolController;
+}) {
+	const { tool: id, sessionId } = mode;
+	// MUST run before `useController`, so `beginToolSession` runs ahead of Cut's
+	// mount effect clearing an uncut photo to an empty mask.
+	useToolSession(mode);
+	const controller = useController(env);
+	// Kept while the hook returns the same controller, which publishes nothing new.
+	const active = useMemo<ActiveTool>(
+		() => ({ ...describe(controller), id, sessionId }),
+		[describe, controller, id, sessionId],
+	);
+	useLayoutEffect(() => store.publish(active), [store, active]);
 	useLayoutEffect(() => () => store.clear(sessionId), [store, sessionId]);
-}
-
-function SelectSession({ mode, env, store }: SessionProps) {
-	useToolSession(mode);
-	const controller = useSelectTool(env);
-	usePublishTool(store, {
-		id: "select",
-		sessionId: mode.sessionId,
-		controller,
-	});
 	return null;
 }
 
-function PenSession({ mode, env, store }: SessionProps) {
-	useToolSession(mode);
-	const controller = usePenTool(env);
-	usePublishTool(store, { id: "pen", sessionId: mode.sessionId, controller });
-	return null;
+// `Controller` is inferred from the hook, so `describe` is checked against its
+// own tool's controller.
+function session<Controller>(
+	useController: (env: SessionEnv) => Controller,
+	describe: (controller: Controller) => ActiveToolController,
+) {
+	return (props: SessionProps) => (
+		<ToolSession
+			key={`${props.mode.tool}-${props.mode.sessionId}`}
+			{...props}
+			useController={useController}
+			describe={describe}
+		/>
+	);
 }
 
-function ShapeSession({ mode, env, store }: SessionProps) {
-	useToolSession(mode);
-	const controller = useShapeTool(env);
-	usePublishTool(store, { id: "shape", sessionId: mode.sessionId, controller });
-	return null;
+// The item after the current one, around to the first.
+function nextOf<Item>(
+	items: readonly Item[],
+	isCurrent: (item: Item) => boolean,
+): Item {
+	return items[(items.findIndex(isCurrent) + 1) % items.length];
 }
 
-function EraserSession({ mode, env, store }: SessionProps) {
-	useToolSession(mode);
-	const controller = useEraserTool(env);
-	usePublishTool(store, {
-		id: "eraser",
-		sessionId: mode.sessionId,
-		controller,
-	});
-	return null;
-}
+// Null for an action that never opens, and for Stickers, whose sheet is the
+// editor's own (`EditorOverlays`).
+const TOOL_SESSIONS: Readonly<
+	Record<ToolId, ((props: SessionProps) => ReactNode) | null>
+> = {
+	sticker: null,
+	removeBg: null,
 
-function RedactSession({ mode, env, store }: SessionProps) {
-	useToolSession(mode);
-	const controller = useRedactTool(env);
-	usePublishTool(store, {
-		id: "redact",
-		sessionId: mode.sessionId,
-		controller,
-	});
-	return null;
-}
+	select: session(useSelectTool, (controller) => ({
+		canvasInput: controller.canvasInput,
+		renderDock: () => <SelectPanel controller={controller} />,
+		renderBar: () => <SelectBar controller={controller} />,
+	})),
 
-function FindSession({ mode, env, store }: SessionProps) {
-	useToolSession(mode);
-	const controller = useFindTool(env);
-	usePublishTool(store, { id: "find", sessionId: mode.sessionId, controller });
-	return null;
-}
+	pen: session(usePenTool, (controller) => {
+		const { settings, change } = controller;
+		return {
+			canvasInput: controller.canvasInput,
+			brushSizing: controller.brushSizing,
+			finishStroke: controller.finishStroke,
+			stepSize: controller.stepSize,
+			stepVariant: () => {
+				const { tip } = nextOf(TIPS, (item) => item.tip === settings.tip);
+				change({ ...settings, tip });
+			},
+			phoneTitle: metaOf(settings.tip).title,
+			restyling: controller.restyling,
+			renderDock: () => <PenPanel controller={controller} />,
+			renderTray: () => <PenCard controller={controller} />,
+			renderBar: () => <PenBar controller={controller} />,
+		};
+	}),
 
-function CutSession({ mode, env, store }: SessionProps) {
-	// `useToolSession` MUST run before `useCutTool` so `beginToolSession` runs
-	// ahead of Cut's mount effect clearing an uncut photo to an empty mask.
-	useToolSession(mode);
-	const controller = useCutTool(env);
-	usePublishTool(store, { id: "cut", sessionId: mode.sessionId, controller });
-	return null;
-}
+	shape: session(useShapeTool, (controller) => {
+		const { settings, change } = controller;
+		return {
+			canvasInput: controller.canvasInput,
+			finishStroke: controller.finishStroke,
+			stepSize: controller.stepSize,
+			stepVariant: () => {
+				const shape = nextOf(shapeKinds, (kind) => kind === settings.shape);
+				change({ ...settings, shape });
+			},
+			renderDock: () => <ShapePanel controller={controller} />,
+			renderTray: () => <ShapeTray controller={controller} />,
+			renderBar: () => <ShapeBar controller={controller} />,
+		};
+	}),
 
-function FillSession({
+	eraser: session(useEraserTool, (controller) => {
+		const { settings, setMode } = controller;
+		return {
+			canvasInput: controller.canvasInput,
+			brushSizing: controller.brushSizing,
+			finishStroke: controller.finishStroke,
+			stepSize: controller.stepSize,
+			stepVariant: () =>
+				setMode(
+					nextOf(ERASER_MODES, (item) => item.mode === settings.mode).mode,
+				),
+			phoneTitle: eraserModeOf(settings.mode).title,
+			announcement: controller.announcement,
+			renderDock: () => <EraserPanel controller={controller} />,
+			renderTray: () => <EraserCard controller={controller} />,
+			renderBar: () => <EraserBar controller={controller} />,
+		};
+	}),
+
+	redact: session(useRedactTool, (controller) => ({
+		canvasInput: controller.canvasInput,
+		finishStroke: controller.finishStroke,
+		stepSize: controller.stepSize,
+		renderDock: () => <RedactPanel controller={controller} />,
+		renderTray: () => <RedactOptions controller={controller} />,
+		renderBar: () => <RedactBar controller={controller} />,
+	})),
+
+	find: session(useFindTool, (controller) => {
+		const { selectedCount } = controller;
+		return {
+			canvasInput: controller.canvasInput,
+			commit: controller.redact,
+			doneMeta: {
+				label: findDoneLabel(selectedCount),
+				variant: selectedCount > 0 ? "primary" : undefined,
+			},
+			hasUnappliedWork: selectedCount > 0,
+			renderDock: () => <FindPanel controller={controller} />,
+			renderTray: () => <FindOptions />,
+			renderResults: () => <FindTray controller={controller} />,
+			renderBar: () => <FindBar />,
+			renderRightPanel: () => <FindPanelView controller={controller} />,
+		};
+	}),
+
+	cut: session(useCutTool, (controller) => ({
+		canvasInput: controller.canvasInput,
+		finishStroke: controller.finishStroke,
+		commit: controller.commit,
+		stepSize: controller.stepSize,
+		reset: controller.reset,
+		doneMeta: {
+			label: controller.doneLabel,
+			variant: controller.canCommit ? controller.doneVariant : undefined,
+		},
+		announcement: controller.announcement,
+		busyNotice: controller.busyNotice,
+		renderDock: () => <CutPanel controller={controller} />,
+		renderTray: () => <CutOptions controller={controller} />,
+		renderResults: () => <TapModifierPill controller={controller} />,
+		renderBar: () => <CutBar controller={controller} />,
+		renderRightPanel: () => <CutResults controller={controller} />,
+	})),
+
+	fill: session(useFillTool, (controller) => ({
+		canvasInput: controller.canvasInput,
+		finishStroke: controller.finishStroke,
+		stepSize: controller.stepSize,
+		renderDock: () => <FillPanel controller={controller} />,
+		renderBar: () => <FillBar controller={controller} />,
+	})),
+
+	adjust: session(useAdjustTool, (controller) => ({
+		canvasInput: controller.canvasInput,
+		reset: controller.reset,
+		adjusting: controller.adjusting,
+		renderDock: () => <AdjustPanel controller={controller} />,
+		renderRightPanel: () => <AdjustSliders controller={controller} />,
+	})),
+
+	crop: session(useCropTool, (controller) => ({
+		commit: controller.done,
+		reset: controller.changed ? controller.reset : undefined,
+		renderDock: () => <CropDock controller={controller} />,
+		renderRightPanel: () => <CropPanel controller={controller} />,
+		renderStage: (inset) => <CropStage controller={controller} inset={inset} />,
+	})),
+
+	text: session(useTextTool, (controller) => ({
+		canvasInput: controller.canvasInput,
+		commit: controller.commit,
+		draft: {
+			layer: controller.displayLayer,
+			isNew: controller.edit.isNew,
+			render: (viewScale) => (
+				<TextDraft controller={controller} viewScale={viewScale} />
+			),
+		},
+		renderDock: () => <TextDock controller={controller} />,
+		renderBar: () => <TextToolBar controller={controller} />,
+		renderOverlay: () => <TextKeyboardInput controller={controller} />,
+	})),
+};
+
+/**
+ * Mounts ONLY the currently active tool's session hooks, keyed by `sessionId`
+ * so switching or reopening a tool cleanly resets state and undo sessions.
+ */
+export function ActiveToolSession({
 	mode,
 	env,
 	fillQueue,
 	store,
-}: SessionProps & { fillQueue: FillQueue }) {
-	useToolSession(mode);
-	const controller = useFillTool({ ...env, fillQueue });
-	usePublishTool(store, { id: "fill", sessionId: mode.sessionId, controller });
-	return null;
-}
-
-function AdjustSession({ mode, env, store }: SessionProps) {
-	useToolSession(mode);
-	const controller = useAdjustTool(env);
-	usePublishTool(store, {
-		id: "adjust",
-		sessionId: mode.sessionId,
-		controller,
+}: {
+	mode: EditorMode;
+	env: ToolEnv;
+	fillQueue: FillQueue;
+	store: ActiveToolStore;
+}) {
+	if (mode.type !== "tool") return null;
+	return TOOL_SESSIONS[mode.tool]?.({
+		mode,
+		env: { ...env, fillQueue, initialTextEdit: mode.initialTextEdit },
+		store,
 	});
-	return null;
-}
-
-function CropSession({ mode, env, store }: SessionProps) {
-	useToolSession(mode);
-	const controller = useCropTool(env);
-	usePublishTool(store, { id: "crop", sessionId: mode.sessionId, controller });
-	return null;
-}
-
-function TextSession({ mode, env, store }: SessionProps) {
-	useToolSession(mode);
-	const controller = useTextTool({
-		...env,
-		initialEdit: mode.initialTextEdit,
-	});
-	usePublishTool(store, { id: "text", sessionId: mode.sessionId, controller });
-	return null;
-}
-
-export function activeCanvasInput(
-	active: ActiveTool | null,
-): CanvasInput | null {
-	if (!active) return null;
-	switch (active.id) {
-		case "select":
-		case "pen":
-		case "shape":
-		case "eraser":
-		case "redact":
-		case "find":
-		case "cut":
-		case "fill":
-		case "adjust":
-		case "text":
-			return active.controller.canvasInput;
-		case "crop":
-			return null;
-		default:
-			return assertNever(active);
-	}
-}
-
-// Null for a tool whose brush isn't sized by dragging on the canvas.
-export function activeBrushSizing(
-	active: ActiveTool | null,
-): BrushSizing | null {
-	switch (active?.id) {
-		case "pen":
-		case "eraser":
-			return active.controller.brushSizing;
-		default:
-			return null;
-	}
-}
-
-export function finishActiveStroke(
-	active: ActiveTool | null,
-	stroke: ToolStroke,
-) {
-	if (!active) return;
-	switch (active.id) {
-		case "pen":
-		case "shape":
-		case "eraser":
-		case "redact":
-		case "cut":
-		case "fill":
-			active.controller.finishStroke(stroke);
-			break;
-		case "select":
-		case "find":
-		case "adjust":
-		case "crop":
-		case "text":
-			break;
-		default:
-			assertNever(active);
-	}
-}
-
-export function commitActiveTool(active: ActiveTool | null) {
-	if (!active) return;
-	switch (active.id) {
-		case "find":
-			active.controller.redact();
-			break;
-		case "cut":
-			active.controller.commit();
-			break;
-		case "crop":
-			active.controller.done();
-			break;
-		case "text":
-			active.controller.commit();
-			break;
-		case "select":
-		case "pen":
-		case "shape":
-		case "eraser":
-		case "redact":
-		case "fill":
-		case "adjust":
-			break;
-		default:
-			assertNever(active);
-	}
-}
-
-export function stepActiveToolSize(active: ActiveTool | null, step: 1 | -1) {
-	if (!active) return;
-	switch (active.id) {
-		case "pen":
-		case "shape":
-		case "eraser":
-		case "redact":
-		case "cut":
-		case "fill":
-			active.controller.stepSize(step);
-			break;
-		case "select":
-		case "find":
-		case "adjust":
-		case "crop":
-		case "text":
-			break;
-		default:
-			assertNever(active);
-	}
-}
-
-export function stepActiveToolVariant(active: ActiveTool | null) {
-	if (!active) return;
-	switch (active.id) {
-		case "pen": {
-			const { settings, change } = active.controller;
-			const index = TIPS.findIndex((item) => item.tip === settings.tip);
-			const next = TIPS[(index + 1) % TIPS.length];
-			change({ ...settings, tip: next.tip });
-			break;
-		}
-		case "shape": {
-			const { settings, change } = active.controller;
-			const index = shapeKinds.indexOf(settings.shape);
-			const next = shapeKinds[(index + 1) % shapeKinds.length];
-			change({ ...settings, shape: next });
-			break;
-		}
-		case "eraser": {
-			const { settings, setMode } = active.controller;
-			const index = ERASER_MODES.findIndex(
-				(item) => item.mode === settings.mode,
-			);
-			const next = ERASER_MODES[(index + 1) % ERASER_MODES.length];
-			setMode(next.mode);
-			break;
-		}
-		case "select":
-		case "redact":
-		case "find":
-		case "cut":
-		case "fill":
-		case "adjust":
-		case "crop":
-		case "text":
-			break;
-		default:
-			assertNever(active);
-	}
-}
-
-export function activeToolReset(
-	active: ActiveTool | null,
-): (() => void) | undefined {
-	if (!active) return undefined;
-	switch (active.id) {
-		case "cut":
-		case "adjust":
-			return active.controller.reset;
-		case "crop":
-			return active.controller.changed ? active.controller.reset : undefined;
-		case "select":
-		case "pen":
-		case "shape":
-		case "eraser":
-		case "redact":
-		case "find":
-		case "fill":
-		case "text":
-			return undefined;
-		default:
-			return assertNever(active);
-	}
-}
-
-export function activeToolDoneMeta(active: ActiveTool | null): {
-	label?: string | null;
-	variant?: "primary" | "secondary";
-} {
-	if (!active) return {};
-	switch (active.id) {
-		case "find":
-			return {
-				label: findDoneLabel(active.controller.selectedCount),
-				variant: active.controller.selectedCount > 0 ? "primary" : undefined,
-			};
-		case "cut":
-			return {
-				label: active.controller.doneLabel,
-				variant: active.controller.canCommit
-					? active.controller.doneVariant
-					: undefined,
-			};
-		default:
-			return {};
-	}
-}
-
-// The chosen pen's or eraser's name, as their tiles on the phone have no labels.
-export function activeToolTitle(active: ActiveTool | null): string | null {
-	if (active?.id === "pen") return metaOf(active.controller.settings.tip).title;
-	if (active?.id === "eraser") {
-		return eraserModeOf(active.controller.settings.mode).title;
-	}
-	return null;
-}
-
-export function activeToolHasUnappliedWork(active: ActiveTool | null): boolean {
-	return active?.id === "find" && active.controller.selectedCount > 0;
-}
-
-export function activeToolAnnouncement(
-	active: ActiveTool | null,
-): string | null {
-	if (!active) return null;
-	switch (active.id) {
-		case "eraser":
-		case "cut":
-			return active.controller.announcement;
-		default:
-			return null;
-	}
-}
-
-export function activeToolBusyNotice(
-	active: ActiveTool | null,
-): ToolBusy | null {
-	return active?.id === "cut" ? active.controller.busyNotice : null;
-}
-
-export function toolHasRightPanel(tool: ToolId | null): boolean {
-	return (
-		tool === "find" || tool === "cut" || tool === "adjust" || tool === "crop"
-	);
 }

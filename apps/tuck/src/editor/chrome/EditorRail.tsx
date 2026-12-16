@@ -4,10 +4,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Popover } from "@/ui/overlays/Popover";
 import { colors } from "@/ui/theme";
 import { ToolButton } from "../shell/ToolButton";
-import type { ToolEntry, ToolSection, ToolStarters } from "../shell/toolList";
-import type { ToolId } from "../tools/toolSpec";
+import { BUILT_IN_TOOL_GROUPS, type ToolId } from "../tools/toolSpecs";
 import { ToolSections } from "./ToolSections";
-import { mapStarters, ToolsPanel } from "./ToolsPanel";
+import { mapStarters, type Toolbox, ToolsPanel } from "./ToolsPanel";
 import { RAIL_WIDTH } from "./useEditorLayout";
 
 /**
@@ -15,27 +14,16 @@ import { RAIL_WIDTH } from "./useEditorLayout";
  * Picking a tool while another is open finishes the earlier one first.
  */
 export function EditorRail({
-	tools,
-	sections,
-	chosen,
-	busy,
-	hasImage,
-	startTool,
+	toolbox: { entries, sections, busy, hasImage, startTool },
 	tool,
 	putDownTool,
-	sheetAnchors,
-	groups,
+	stickerAnchor,
 }: {
-	tools: readonly ToolEntry[];
-	sections: readonly ToolSection[];
-	chosen: string | null;
-	busy: readonly string[];
-	hasImage: boolean;
-	startTool: ToolStarters;
+	toolbox: Toolbox;
 	tool: ToolId | null;
 	putDownTool: () => void;
-	sheetAnchors?: Readonly<Record<string, RefObject<ViewInstance | null>>>;
-	groups?: readonly string[];
+	// The Sticker button, which its sheet opens beside.
+	stickerAnchor: RefObject<ViewInstance | null>;
 }) {
 	// A tool picked from the rail while another is open puts that one down.
 	const fromRail = (start: () => void) => () => {
@@ -56,14 +44,14 @@ export function EditorRail({
 	return (
 		<View style={[styles.rail, { paddingBottom: bottom }]}>
 			<ToolsPanel
-				tools={tools}
+				tools={entries}
 				vertical
-				tool={chosen}
+				tool={tool}
 				busy={busy}
 				hasImage={hasImage}
 				startTool={railStarters}
-				anchors={sheetAnchors}
-				groups={groups}
+				anchors={{ sticker: stickerAnchor }}
+				groups={BUILT_IN_TOOL_GROUPS}
 				after={
 					sections.length > 0 && (
 						<ToolButton
@@ -87,7 +75,7 @@ export function EditorRail({
 				<View style={styles.allTools}>
 					<ToolSections
 						sections={sections}
-						chosen={chosen}
+						chosen={tool}
 						busy={busy}
 						hasImage={hasImage}
 						onPick={(id) => {

@@ -75,9 +75,9 @@ export function useTextTool({
 	document,
 	close,
 	view,
-	initialEdit,
+	initialTextEdit,
 }: Pick<ToolEnv, "document" | "close" | "view"> & {
-	initialEdit?: InitialTextEdit;
+	initialTextEdit?: InitialTextEdit;
 }) {
 	const { addTextLayer, updateTextLayer, deleteLayer, selectLayer } = useStore(
 		(state) => state.actions,
@@ -87,11 +87,11 @@ export function useTextTool({
 	const inputRef = useRef<HiddenTextInputHandle>(null);
 	const committed = useRef(false);
 	const [edit, setEdit] = useState<TextEditState>(() => {
-		const existing = initialEdit
-			? findLayer(document, initialEdit.layerId)
+		const existing = initialTextEdit
+			? findLayer(document, initialTextEdit.layerId)
 			: undefined;
 		if (existing?.type === "text") {
-			const at = initialEdit?.cursorIndex ?? existing.text.length;
+			const at = initialTextEdit?.cursorIndex ?? existing.text.length;
 			return {
 				layer: existing,
 				isNew: false,

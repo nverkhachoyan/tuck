@@ -12,6 +12,8 @@ import { LAYERS_SIDEBAR_INSET } from "./layersPanel/LayersPanel";
 // mouse.
 export const RAIL_WIDTH = compactControls ? 48 : 56;
 
+export type EditorLayout = ReturnType<typeof useEditorLayout>;
+
 /** Whether the window takes the wide editor's layout. */
 export function useWideWindow(): boolean {
 	return editorFrame(useWindowDimensions().width).wide;

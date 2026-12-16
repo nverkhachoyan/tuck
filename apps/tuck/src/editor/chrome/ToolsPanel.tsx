@@ -6,7 +6,18 @@ import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { ToolButton, ToolGrid, ToolRow } from "../shell/ToolButton";
 import { ToolGlyph } from "../shell/ToolGlyph";
-import type { ToolEntry, ToolStarters } from "../shell/toolList";
+import type { ToolEntry, ToolSection, ToolStarters } from "../shell/toolList";
+
+/** Every tool the editor offers, and how to start each. */
+export type Toolbox = {
+	entries: readonly ToolEntry[];
+	sections: readonly ToolSection[];
+	// Ids whose buttons spin.
+	busy: readonly string[];
+	// Without a photo, the tools that need one are left out.
+	hasImage: boolean;
+	startTool: ToolStarters;
+};
 
 /**
  * The editing tools' buttons in the dock or rail:

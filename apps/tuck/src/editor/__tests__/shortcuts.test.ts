@@ -9,7 +9,7 @@ import {
 	toolsByKey,
 	withoutLayersKey,
 } from "../shortcuts.ts";
-import { BUILT_IN_TOOLBAR } from "../tools/builtInSpecs.ts";
+import { BUILT_IN_TOOLBAR } from "../tools/toolSpecs.ts";
 
 const entries = toolbarEntries(BUILT_IN_TOOLBAR);
 const tools = toolsByKey(entries);

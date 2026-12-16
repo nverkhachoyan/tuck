@@ -1,0 +1,494 @@
+import {
+	type RefObject,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
+import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
+import { hapticTick } from "@/platform/haptics";
+import { usePreference } from "@/platform/usePreference";
+import { isHexColor } from "@/ui/color/color";
+import { finishTypingNumber } from "@/ui/controls/NumberField";
+import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
+import {
+	canvasInputFor,
+	type LiveAdjustment,
+} from "./canvas/input/canvasInput";
+import type { ToolStroke } from "./canvas/input/canvasTool";
+import { useLiveTransform } from "./canvas/selection/liveTransform";
+import { restyles } from "./canvas/strokes/strokeBehaviors";
+import { parseRulers, RULERS_KEY } from "./canvas/viewport/rulerSettings";
+import { EditorOverlays } from "./chrome/EditorOverlays";
+import type { EditorStageContent } from "./chrome/EditorStage";
+import { toolbarEntries } from "./chrome/editorChrome";
+import { LayerSelectionBar } from "./chrome/LayerSelectionBar";
+import { layerListProps } from "./chrome/layersPanel/LayersPanel";
+import { PhoneEditorLayout } from "./chrome/PhoneEditorLayout";
+import { useEditorChrome } from "./chrome/useEditorChrome";
+import { useEditorLayout } from "./chrome/useEditorLayout";
+import { WideEditorLayout } from "./chrome/WideEditorLayout";
+import { type EditorDocument, findLayer } from "./document/document";
+import type { Point, Size } from "./document/geometry";
+import type { EditorHost } from "./editorHost";
+import {
+	type EditorModeAction,
+	type EditorModeState,
+	openTray,
+	takesKeys,
+	toolIn,
+} from "./editorMode";
+import { useLayerClipboard } from "./layerClipboard";
+import { sampleColor } from "./render/renderDocument";
+import { useRedrawn } from "./render/useRedrawn";
+import { isCustomColor } from "./shell/ColorSwatches";
+import { TrayHeight } from "./shell/Tray";
+import { shortcutGroups, toolsByKey, withoutLayersKey } from "./shortcuts";
+import { useStore } from "./store";
+import {
+	selectCanRedo,
+	selectCanUndo,
+	selectSelectedLayer,
+	selectSelectedLayers,
+} from "./store/selectors";
+import type { ActiveToolStore } from "./tools/activeTool";
+import { EditorContext, type EditorContextValue } from "./tools/editorContext";
+import {
+	BUILT_IN_SPECS,
+	BUILT_IN_TOOL_SECTIONS,
+	BUILT_IN_TOOLBAR,
+} from "./tools/toolSpecs";
+import { type EditorTools, isToolAvailable } from "./tools/useEditorTools";
+import type { useAddImage } from "./useAddImage";
+import type { useEditNotice } from "./useEditNotice";
+import {
+	offersShortcutsHelp,
+	useEditorShortcuts,
+	useToolKeys,
+} from "./useEditorShortcuts";
+
+const parseCustomColor = (saved: unknown) => (isHexColor(saved) ? saved : null);
+
+// What tools there are never changes while the editor is open.
+function buildStaticToolbox() {
+	const entries = toolbarEntries(BUILT_IN_TOOLBAR, isToolAvailable);
+	return {
+		entries,
+		sections: BUILT_IN_TOOL_SECTIONS.map((section) => ({
+			title: section.title,
+			tools: toolbarEntries(section.tools, isToolAvailable),
+		})),
+		toolsByKey: toolsByKey(entries, isToolAvailable),
+		shortcutGroups: shortcutGroups(entries, isToolAvailable),
+	};
+}
+
+/**
+ * Everything on the editor's screen, for either layout. Subscribes to
+ * `activeToolStore` as a sibling of `<ActiveToolSession>` so active-tool state
+ * updates never re-render `Editor` or remount `EditorCanvas`.
+ */
+export function EditorWorkspace({
+	document,
+	documentSize,
+	host,
+	modeState,
+	dispatchMode,
+	addImage,
+	editNotice,
+	tools,
+	canvasRef,
+	activeToolStore,
+}: {
+	document: EditorDocument;
+	documentSize: Size;
+	host: EditorHost;
+	modeState: EditorModeState;
+	dispatchMode: (action: EditorModeAction) => void;
+	addImage: ReturnType<typeof useAddImage>;
+	editNotice: ReturnType<typeof useEditNotice>;
+	tools: EditorTools;
+	canvasRef: RefObject<EditorCanvasHandle | null>;
+	activeToolStore: ActiveToolStore;
+}) {
+	const { focused, saveProblem, previewUri } = host;
+	const { mode, eyedropper, sheet } = modeState;
+	const tool = toolIn(mode);
+	const typing = tool === "text";
+	// Crop and Text keep an uncommitted draft until Done: Export would leave the
+	// draft out, and layer edits would mutate the document underneath it.
+	const draftOpen = takesKeys(mode);
+
+	const publishedTool = useSyncExternalStore(
+		activeToolStore.subscribe,
+		activeToolStore.getSnapshot,
+	);
+	const activeTool =
+		mode.type === "tool" && publishedTool?.sessionId === mode.sessionId
+			? publishedTool
+			: null;
+
+	const selectedLayer = useStore(selectSelectedLayer);
+	const selectedLayerIds = useStore((state) => state.selectedLayerIds);
+	const selectedLayers = useStore(selectSelectedLayers);
+	const canUndo = useStore(selectCanUndo);
+	const canRedo = useStore(selectCanRedo);
+	const actions = useStore((state) => state.actions);
+
+	const [staticToolbox] = useState(buildStaticToolbox);
+	const liveTransform = useLiveTransform();
+	const rootRef = useRef<ViewInstance>(null);
+	const stickerAnchor = useRef<ViewInstance>(null);
+
+	// Live canvas previews triggered by wide Properties controls while their tool
+	// is closed (Adjust sliders, Pen opacity/size slider).
+	const [inspectorAdjusting, setInspectorAdjusting] =
+		useState<LiveAdjustment | null>(null);
+	const [inspectorRestyling, setInspectorRestyling] =
+		useState<EditorDocument | null>(null);
+	const restyling = activeTool?.restyling ?? inspectorRestyling;
+	const drawnSelection = useMemo(
+		() =>
+			restyling
+				? selectedLayers.map((layer) => findLayer(restyling, layer.id) ?? layer)
+				: selectedLayers,
+		[restyling, selectedLayers],
+	);
+	const shownDocument = useRedrawn(restyling ?? document);
+	const shownSelection = useRedrawn(drawnSelection);
+
+	const clipboard = useLayerClipboard({
+		addImage: host.addImage,
+		notify: editNotice.inform,
+		deleteLayers: editNotice.deleteLayers,
+	});
+	// Stable, so the sheet's swipes aren't rebuilt on every render.
+	const closeLayers = useCallback(
+		() => dispatchMode({ type: "closeLayers" }),
+		[dispatchMode],
+	);
+
+	const previewChanged = useStore(
+		(state) =>
+			state.toolSession?.previews === true &&
+			state.document !== state.toolSession.document,
+	);
+	const hasUnappliedWork =
+		activeTool !== null &&
+		(previewChanged || activeTool.hasUnappliedWork === true);
+
+	const editableText =
+		selectedLayer?.type === "text" && !selectedLayer.locked
+			? selectedLayer
+			: null;
+	const editSelected = (point?: Point) => {
+		if (editableText) tools.editTextLayer(editableText, point);
+	};
+	const deleteSelected = () => {
+		const ids = selectedLayers.flatMap(({ id, locked }) => (locked ? [] : id));
+		if (ids.length > 0) editNotice.deleteLayers(ids);
+	};
+
+	const layout = useEditorLayout({
+		typing,
+		layersOpen: sheet === "layers",
+		toolsOpen: sheet === "tools",
+	});
+	const { wide, dockInset } = layout;
+	// The last color picked from a picker, shared by every custom swatch.
+	const [customColor, setCustomColor] = usePreference(
+		"customColor",
+		parseCustomColor,
+	);
+	const [rulersShown, setRulersShown] = usePreference(RULERS_KEY, parseRulers);
+	const toggleRulers = () => setRulersShown((shown) => !shown);
+
+	const canvasInput = canvasInputFor({
+		eyedropper: eyedropper !== null,
+		toolInput: activeTool?.canvasInput ?? null,
+	});
+	const pickColor = async (point: Point) => {
+		if (!eyedropper) return;
+		const color = await sampleColor(document, point).catch(() => null);
+		// Nothing is drawn there, so the eyedropper keeps waiting for a tap.
+		if (!color) return;
+		eyedropper.apply(color);
+		if (isCustomColor(color)) setCustomColor(color);
+		dispatchMode({ type: "stopEyedropper", eyedropper });
+	};
+	const finishStroke = (stroke: ToolStroke) => {
+		if (stroke.type === "pickColor") void pickColor(stroke.point);
+		else activeTool?.finishStroke?.(stroke);
+	};
+	// What the open tool drew stays selected, so Delete takes it without putting
+	// the tool down.
+	const drawnSelected =
+		canvasInput.type === "tool" && restyles(canvasInput.tool, selectedLayer);
+
+	// On web, inert takes the editor out of the tab order and accessibility
+	// tree under the export sheet.
+	useEffect(() => {
+		if (Platform.OS !== "web") return;
+		const root = rootRef.current as unknown as HTMLElement | null;
+		root?.toggleAttribute("inert", !focused);
+	}, [focused]);
+
+	// Back puts the open tool down, applying what it picked.
+	const leave = () => {
+		tools.leaveTool();
+		host.leave();
+	};
+
+	const { panel, toolbox } = useEditorChrome({
+		mode,
+		activeTool,
+		selectedLayer,
+		selectedLayers,
+		documentSize,
+		wide,
+		tools,
+		entries: staticToolbox.entries,
+		sections: staticToolbox.sections,
+		addBusy: addImage.busy,
+		deleteDrawn: drawnSelected
+			? () => editNotice.deleteLayer(selectedLayer.id)
+			: undefined,
+	});
+
+	useEditorShortcuts({
+		toolsByKey: staticToolbox.toolsByKey,
+		enabled: focused && !draftOpen,
+		modeState,
+		// A wide window's panel always shows the layers.
+		layersToggle: !wide,
+		selection: drawnSelected
+			? "drawn"
+			: selectedLayers.length > 1
+				? "many"
+				: editableText
+					? "editable"
+					: selectedLayer
+						? "layer"
+						: null,
+		dispatchMode,
+		tools,
+		canvasRef,
+		clipboard,
+		openExport: host.openExport,
+		toggleRulers,
+		editSelected,
+		deleteSelected,
+	});
+	useToolKeys({
+		enabled: focused && draftOpen,
+		typing,
+		done: tools.done,
+		cancel:
+			tool && BUILT_IN_SPECS[tool].escapeCancels ? tools.cancel : tools.done,
+	});
+
+	const layerList = layerListProps({
+		document,
+		selectedLayerIds,
+		actions: {
+			...actions,
+			deleteLayer: editNotice.deleteLayer,
+			deleteLayerGroup: editNotice.deleteGroup,
+		},
+		onClose: closeLayers,
+		bottomInset: dockInset,
+	});
+
+	const editorContext: EditorContextValue = {
+		customColor,
+		setCustomColor,
+		startEyedropper: (apply) =>
+			dispatchMode({ type: "startEyedropper", eyedropper: { apply } }),
+		trayOpen: openTray(mode) !== null,
+		toggleTray: () => dispatchMode({ type: "toggleToolOptions" }),
+		closeTray: () => dispatchMode({ type: "closeToolOptions" }),
+		bottomInset: dockInset,
+		rightInset: layout.coveredRight,
+		wide,
+		rulers: wide && rulersShown,
+		cancel: tools.cancel,
+		previewUri,
+		paste: clipboard.paste,
+	};
+
+	// In the options bar on a wide window, or floating beside the selection on phone.
+	const selectionActions = selectedLayers.length > 0 &&
+		!draftOpen &&
+		canvasInput.type === "select" && (
+			<LayerSelectionBar
+				document={document}
+				layers={selectedLayers}
+				inBar={wide}
+				onEdit={editableText ? () => editSelected() : undefined}
+				onCopy={clipboard.copy}
+				onDelete={deleteSelected}
+			/>
+		);
+
+	const headerActions = {
+		canUndo,
+		canRedo,
+		onUndo: actions.undo,
+		onRedo: actions.redo,
+		onExport: draftOpen ? undefined : host.openExport,
+	};
+	const openShortcuts = offersShortcutsHelp
+		? () => dispatchMode({ type: "openShortcuts" })
+		: undefined;
+	const stage: EditorStageContent = {
+		canvas: {
+			ref: canvasRef,
+			document: shownDocument,
+			live: liveTransform,
+			selectedLayers: shownSelection,
+			input: canvasInput,
+			brushSizing: eyedropper ? null : activeTool?.brushSizing,
+			draft: activeTool?.draft,
+			adjusting: activeTool?.adjusting ?? inspectorAdjusting,
+			keepFocus: typing,
+			spacePans: !draftOpen,
+			previewUri,
+			previewLongSide: host.previewLongSide,
+			onSelectLayer: actions.selectLayer,
+			onSelectLayers: actions.selectLayers,
+			onToggleSelectLayers: actions.toggleLayersSelected,
+			onTapSelectedLayer: editableText ? editSelected : undefined,
+			onCommitTransform: actions.transformLayer,
+			onCommitGroupTransform: actions.transformSelectedLayers,
+			onResizeBox: actions.resizeBox,
+			onNudgeSelection: actions.nudgeSelectedLayers,
+			onToolStroke: finishStroke,
+			onToolInteractionEnd: () => dispatchMode({ type: "closeToolOptions" }),
+			// A tap away mustn't drop unapplied tool work.
+			onTapAway: hasUnappliedWork ? undefined : tools.putDownTool,
+			// Typing in place, text takes the undo, as it takes the keys.
+			onUndo: draftOpen
+				? undefined
+				: () => {
+						if (!canUndo) return;
+						actions.undo();
+						hapticTick();
+					},
+			...(wide
+				? { rulers: rulersShown, onToggleRulers: toggleRulers }
+				: { selectionBar: selectionActions, behindPanel: sheet !== null }),
+		},
+		notices: {
+			eyedropper: eyedropper !== null,
+			onCancelEyedropper: () => dispatchMode({ type: "stopEyedropper" }),
+			announcements: [
+				["active", activeTool?.announcement ?? null],
+				["fill", tools.fillQueue.announcement],
+			],
+			saveProblem,
+			onRetrySave: host.retrySave,
+		},
+	};
+
+	return (
+		<TrayHeight.Provider value={layout.setTrayHeight}>
+			<EditorContext.Provider value={editorContext}>
+				<View
+					ref={rootRef}
+					style={styles.container}
+					onTouchStart={finishTypingNumber}
+				>
+					{wide ? (
+						<WideEditorLayout
+							layout={layout}
+							mode={mode}
+							header={{
+								title: host.title,
+								saved: !saveProblem,
+								rename: host.rename,
+								onBack: leave,
+								onNewProject:
+									host.newProject &&
+									(() => {
+										tools.leaveTool();
+										host.newProject?.();
+									}),
+								onShortcuts: openShortcuts,
+								onSettings: host.openSettings,
+								rulers: { shown: rulersShown, toggle: toggleRulers },
+							}}
+							headerActions={headerActions}
+							stage={stage}
+							panel={panel}
+							selectionActions={selectionActions}
+							rail={{
+								toolbox,
+								putDownTool: tools.putDownTool,
+								stickerAnchor,
+							}}
+							properties={{
+								layers: selectedLayers,
+								live: liveTransform,
+								callbacks: {
+									documentSize,
+									adjustReveal: tools.adjustReveal,
+									takeAdjustReveal: tools.takeAdjustReveal,
+									onAdjusting: setInspectorAdjusting,
+									onRestylePreview: setInspectorRestyling,
+									onEditCut: (image) => tools.startToolOnImage("cut", image),
+									onRemoveBg: (image) => void tools.removeBg.run(image),
+								},
+							}}
+							layerList={layerList}
+						/>
+					) : (
+						<PhoneEditorLayout
+							layout={layout}
+							modeState={modeState}
+							dispatchMode={dispatchMode}
+							onBack={leave}
+							headerActions={{ ...headerActions, onShortcuts: openShortcuts }}
+							stage={stage}
+							panel={panel}
+							toolbox={toolbox}
+							layerList={layerList}
+						/>
+					)}
+					<EditorOverlays
+						busyNotice={
+							activeTool?.busyNotice ??
+							tools.removeBg.busyNotice ??
+							tools.fillQueue.busyNotice
+						}
+						editNotice={editNotice}
+						bannerInset={layout.windowInset}
+						stickerAnchor={stickerAnchor}
+						tool={tool}
+						wide={wide}
+						putDownTool={tools.putDownTool}
+						addLayerImage={addImage.addLayerImage}
+						pickPhoto={host.pickPhoto}
+						dragging={addImage.dragging}
+						shortcutsOpen={modeState.shortcutsOpen}
+						shortcutGroups={
+							wide
+								? withoutLayersKey(staticToolbox.shortcutGroups)
+								: staticToolbox.shortcutGroups
+						}
+						onCloseShortcuts={() => dispatchMode({ type: "closeShortcuts" })}
+					>
+						{activeTool?.renderOverlay?.()}
+					</EditorOverlays>
+				</View>
+			</EditorContext.Provider>
+		</TrayHeight.Provider>
+	);
+}
+
+const styles = StyleSheet.create({
+	container: {
+		flex: 1,
+	},
+});

@@ -6,42 +6,40 @@ import {
 	useState,
 } from "react";
 import { BackHandler, Platform } from "react-native";
+import { canFillHoles, isCutOutAvailable } from "../detection/subjectDetection";
 import type { EditorDocument } from "../document/document";
 import { visibleImageLayer } from "../document/framing";
 import { type Point, type Size, toLayerSpace } from "../document/geometry";
 import type { EditorHost } from "../editorHost";
-import type { EditorMode, EditorModeAction } from "../editorMode";
+import { type EditorMode, type EditorModeAction, toolIn } from "../editorMode";
 import type { ImageLayer } from "../layers/image/image";
 import type { TextLayer } from "../layers/text/text";
 import { textIndexAt } from "../layers/text/textLayerLayout";
 import type { ToolStarters } from "../shell/toolList";
 import { useStore } from "../store";
 import { selectSelectedLayer } from "../store/selectors";
-import {
-	type ActiveToolStore,
-	commitActiveTool,
-	stepActiveToolSize,
-	stepActiveToolVariant,
-} from "./activeTool";
-import { BUILT_IN_SPECS } from "./builtInSpecs";
+import type { ActiveToolStore } from "./activeTool";
 import { useFillQueue } from "./cut/useFillQueue";
 import { useRemoveBg } from "./cut/useRemoveBg";
 import { useAddToStickers } from "./stickers/useAddToStickers";
 import type { NoticeAction, ToolEnv } from "./toolEnv";
-import { dropsWork, type ToolId } from "./toolSpec";
+import { BUILT_IN_SPECS, type ToolId } from "./toolSpecs";
 import { useToolVariants } from "./useToolVariants";
 
 const TOOL_IDS = Object.keys(BUILT_IN_SPECS) as ToolId[];
 
-const DESELECT_ON_DONE = new Set<ToolId>([
-	"pen",
-	"shape",
-	"eraser",
-	"redact",
-	"find",
-]);
+export function isToolAvailable(id: ToolId): boolean {
+	switch (BUILT_IN_SPECS[id].model) {
+		case "cutOut":
+			return isCutOutAvailable();
+		case "fill":
+			return canFillHoles();
+		default:
+			return true;
+	}
+}
 
-const STARTS_UNSELECTED = new Set<ToolId>(["pen", "eraser"]);
+export type EditorTools = ReturnType<typeof useEditorTools>;
 
 export function useEditorTools({
 	wide,
@@ -74,7 +72,7 @@ export function useEditorTools({
 		(state) => state.actions,
 	);
 	const selectedLayer = useStore(selectSelectedLayer);
-	const tool = mode.type === "tool" ? mode.tool : null;
+	const tool = toolIn(mode);
 	const isDefaultTool = mode.type === "tool" && mode.isDefaultTool;
 	const targetImageId = mode.type === "tool" ? mode.layerId : null;
 	const openedFromLayerId =
@@ -131,10 +129,10 @@ export function useEditorTools({
 	// saves before leaving, sees its changes.
 	const finishTool = () => {
 		if (!tool) return;
-		commitActiveTool(activeToolStore.getSnapshot());
+		activeToolStore.getSnapshot()?.commit?.();
 		commitToolSession();
 		closeTool();
-		if (DESELECT_ON_DONE.has(tool) && openedFromLayerId === null) {
+		if (BUILT_IN_SPECS[tool].deselectsOnDone && openedFromLayerId === null) {
 			selectLayer(null);
 		}
 	};
@@ -150,7 +148,7 @@ export function useEditorTools({
 	// drops them.
 	const putDownTool = () => {
 		if (!tool) return;
-		if (dropsWork(tool)) cancelTool();
+		if (BUILT_IN_SPECS[tool].dropsWork) cancelTool();
 		else finishTool();
 	};
 	// Leaving the editor applies Find's picks so no chosen face is left unredacted.
@@ -184,7 +182,7 @@ export function useEditorTools({
 			return;
 		}
 		if (
-			(STARTS_UNSELECTED.has(next) && nextOpenedFromLayerId === null) ||
+			(spec.startsUnselected && nextOpenedFromLayerId === null) ||
 			(next !== "select" && useStore.getState().selectedLayerIds.length > 1)
 		) {
 			selectLayer(null);
@@ -274,12 +272,12 @@ export function useEditorTools({
 	};
 
 	const stepToolSize = (step: 1 | -1) =>
-		stepActiveToolSize(activeToolStore.getSnapshot(), step);
-	const stepToolVariant = () =>
-		stepActiveToolVariant(activeToolStore.getSnapshot());
+		activeToolStore.getSnapshot()?.stepSize?.(step);
+	const stepToolVariant = () => activeToolStore.getSnapshot()?.stepVariant?.();
 
 	return {
 		toolEnv,
+		hasImage: targetImage !== null,
 		fillQueue,
 		removeBg,
 		addToStickers,

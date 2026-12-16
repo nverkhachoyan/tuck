@@ -3,12 +3,12 @@ import { SHAPE_ICONS, SHAPE_NAMES } from "../shell/shapeIcons";
 import type { ToolIcon, ToolVariant } from "../shell/toolList";
 import { ERASER_MODES, eraserModeOf } from "./eraser/EraserPanel";
 import type { EraserMode } from "./eraser/eraserSettings";
-import { eraserSpec } from "./eraser/eraserSpec";
 import { useEraserSettings } from "./eraser/useEraserTool";
 import { metaOf, TIPS } from "./pen/PenPanel";
 import type { PenTipChoice } from "./pen/penSettings";
 import { usePenSettings } from "./pen/usePenTool";
 import { useShapeSettings } from "./shape/useShapeTool";
+import { BUILT_IN_SPECS } from "./toolSpecs";
 
 export type ToolVariantConfig = {
 	label: string;
@@ -71,7 +71,7 @@ export function useToolVariants(): Record<
 		eraser: {
 			// The tile keeps its short name ("Stroke eraser" would wrap in the rail)
 			// and reflects the active mode via its icon.
-			label: eraserSpec.label,
+			label: BUILT_IN_SPECS.eraser.label,
 			icon: eraserModeOf(eraserSettings.mode).icon,
 			activeVariant: eraserSettings.mode,
 			variants: ERASER_VARIANTS,

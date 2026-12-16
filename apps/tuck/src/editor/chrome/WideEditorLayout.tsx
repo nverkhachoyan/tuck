@@ -1,24 +1,16 @@
-import type { RefObject } from "react";
-import { StyleSheet, View, type ViewInstance } from "react-native";
-import { CanvasStage } from "@/ui/controls/CanvasStage";
-import { EditorCanvas } from "../canvas/EditorCanvas";
-import type { LiveTransform } from "../canvas/selection/liveTransform";
-import type { EditorRename } from "../editorHost";
-import type { Layer } from "../layers/layer";
-import type { ToolEntry } from "../shell/toolList";
-import { toolHasRightPanel } from "../tools/activeTool";
-import { BUILT_IN_TOOL_GROUPS } from "../tools/builtInSpecs";
+import type { ComponentProps, ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
+import { type EditorMode, takesKeys, toolIn } from "../editorMode";
+import { BUILT_IN_SPECS } from "../tools/toolSpecs";
 import { EditorInspector } from "./EditorInspector";
 import { EditorRail } from "./EditorRail";
-import type { SharedEditorLayoutProps } from "./editorLayoutProps";
+import { EditorStage, type EditorStageContent } from "./EditorStage";
 import { HeaderActions } from "./HeaderActions";
+import type { layerListProps } from "./layersPanel/LayersPanel";
 import { OptionsBar } from "./OptionsBar";
-import { ContextBarContent, CropStage, ToolPanel } from "./PanelViews";
-import {
-	PropertiesPanel,
-	type PropertiesPanelCallbacks,
-} from "./PropertiesPanel";
-import { StageNotices } from "./StageNotices";
+import { ContextBarContent, type PanelContext, ToolPanel } from "./PanelViews";
+import { PropertiesPanel } from "./PropertiesPanel";
+import type { EditorLayout } from "./useEditorLayout";
 import { WideEditorHeader } from "./WideEditorHeader";
 
 /**
@@ -27,115 +19,60 @@ import { WideEditorHeader } from "./WideEditorHeader";
  * rail, frameless canvas stage with optional rulers, and right inspector.
  */
 export function WideEditorLayout({
-	title,
-	saved,
-	rename,
-	onBack,
-	onNewProject,
-	onShortcuts,
-	onSettings,
+	layout,
+	mode,
+	header,
 	headerActions,
-	rulersShown,
-	onToggleRulers,
-	stageRef,
-	canvasProps,
-	canvasInset,
-	stageNotices,
-	activeTool,
-	tool,
-	draftOpen,
-	typing,
-	activeChromePanel,
-	panelContext,
-	modeActions,
+	stage,
+	panel,
 	selectionActions,
-	toolEntries,
-	toolSections,
-	stickerAnchor,
-	busy,
-	hasImage,
-	startTool,
-	putDownTool,
-	selectedLayers,
-	live,
-	propertiesCallbacks,
+	rail,
+	properties,
 	layerList,
-}: SharedEditorLayoutProps & {
-	title: string;
-	saved: boolean;
-	rename?: EditorRename;
-	onNewProject?: () => void;
-	onSettings?: () => void;
-	rulersShown: boolean;
-	onToggleRulers: () => void;
-	toolEntries: readonly ToolEntry[];
-	stickerAnchor: RefObject<ViewInstance | null>;
-	putDownTool: () => void;
-	selectedLayers: readonly Layer[];
-	live: LiveTransform;
-	propertiesCallbacks: PropertiesPanelCallbacks;
+}: {
+	layout: EditorLayout;
+	mode: EditorMode;
+	header: Omit<ComponentProps<typeof WideEditorHeader>, "children">;
+	headerActions: Omit<ComponentProps<typeof HeaderActions>, "compact">;
+	stage: EditorStageContent;
+	panel: PanelContext;
+	selectionActions: ReactNode;
+	rail: Omit<ComponentProps<typeof EditorRail>, "tool">;
+	properties: ComponentProps<typeof PropertiesPanel>;
+	layerList: ReturnType<typeof layerListProps>;
 }) {
-	const hasToolPanel = toolHasRightPanel(tool);
+	const tool = toolIn(mode);
+	const draftOpen = takesKeys(mode);
+	// From the spec, so Properties doesn't show before the tool publishes.
+	const hasToolPanel =
+		tool !== null && BUILT_IN_SPECS[tool].rightPanel === true;
 
 	return (
 		<>
-			<WideEditorHeader
-				title={title}
-				saved={saved}
-				rename={rename}
-				onBack={onBack}
-				onNewProject={onNewProject}
-				onShortcuts={onShortcuts}
-				onSettings={onSettings}
-				rulers={{ shown: rulersShown, toggle: onToggleRulers }}
-			>
+			<WideEditorHeader {...header}>
 				<HeaderActions {...headerActions} compact />
 			</WideEditorHeader>
 			<OptionsBar>
-				{activeChromePanel !== "idle" && modeActions && (
-					<ContextBarContent
-						context={panelContext}
-						activeChromePanel={activeChromePanel}
-						chrome={modeActions}
-						keepFocus={typing}
-						after={selectionActions}
-					/>
-				)}
+				<ContextBarContent
+					context={panel}
+					keepFocus={tool === "text"}
+					after={selectionActions}
+				/>
 			</OptionsBar>
 			<View style={styles.body}>
-				<EditorRail
-					tools={toolEntries}
-					sections={toolSections}
-					chosen={tool}
-					busy={busy}
-					hasImage={hasImage}
-					startTool={startTool}
-					tool={tool}
-					putDownTool={putDownTool}
-					sheetAnchors={{ sticker: stickerAnchor }}
-					groups={BUILT_IN_TOOL_GROUPS}
+				<EditorRail {...rail} tool={tool} />
+				<EditorStage
+					layout={layout}
+					activeTool={panel.activeTool}
+					content={stage}
+					frameless
 				/>
-				<CanvasStage ref={stageRef} toBottom frameless>
-					<EditorCanvas
-						{...canvasProps}
-						rulers={rulersShown}
-						onToggleRulers={onToggleRulers}
-					/>
-					{activeTool?.id === "crop" && (
-						<CropStage controller={activeTool.controller} inset={canvasInset} />
-					)}
-					<StageNotices {...stageNotices} />
-				</CanvasStage>
 				<EditorInspector
 					top={
 						hasToolPanel ? (
-							<ToolPanel activeTool={activeTool} />
+							<ToolPanel activeTool={panel.activeTool} />
 						) : (
-							<PropertiesPanel
-								layers={selectedLayers}
-								live={live}
-								callbacks={propertiesCallbacks}
-							/>
+							<PropertiesPanel {...properties} />
 						)
 					}
 					layerList={layerList}

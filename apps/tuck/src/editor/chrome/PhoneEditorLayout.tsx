@@ -1,19 +1,22 @@
+import { type ComponentProps, useCallback } from "react";
 import { Pressable, StyleSheet } from "react-native";
-import { CanvasStage } from "@/ui/controls/CanvasStage";
 import { ScreenHeader } from "@/ui/controls/ScreenHeader";
-import { EditorCanvas } from "../canvas/EditorCanvas";
-import type { EditorModeState } from "../editorMode";
-import type { LayerAction } from "../shell/LayerActionsPanel";
-import type { ToolEntry } from "../shell/toolList";
+import {
+	type EditorModeAction,
+	type EditorModeState,
+	takesKeys,
+	toolIn,
+} from "../editorMode";
 import { Dock, DockFooter } from "./Dock";
-import type { SharedEditorLayoutProps } from "./editorLayoutProps";
+import { EditorStage, type EditorStageContent } from "./EditorStage";
+import { phoneDockEntries } from "./editorChrome";
 import { HeaderActions } from "./HeaderActions";
-import { LayersPanel } from "./layersPanel/LayersPanel";
-import { CropStage, DockContent, ToolTrays } from "./PanelViews";
-import { StageNotices } from "./StageNotices";
+import { LayersPanel, type layerListProps } from "./layersPanel/LayersPanel";
+import { DockContent, type PanelContext, ToolTrays } from "./PanelViews";
 import { ToolSections } from "./ToolSections";
 import { ToolsDock } from "./ToolsDock";
-import { ToolsPanel } from "./ToolsPanel";
+import { type Toolbox, ToolsPanel } from "./ToolsPanel";
+import type { EditorLayout } from "./useEditorLayout";
 
 /**
  * Editor layout for narrow windows (< 1024 pt): header, canvas stage with
@@ -21,57 +24,53 @@ import { ToolsPanel } from "./ToolsPanel";
  * a bottom sheet (< 900 pt) or right sidebar overlay (900–1023 pt).
  */
 export function PhoneEditorLayout({
+	layout,
+	modeState,
+	dispatchMode,
 	onBack,
 	headerActions,
-	onShortcuts,
-	stageRef,
-	canvasProps,
-	canvasInset,
-	trayInset,
-	keyboardOverlap,
-	rightInset,
-	stageNotices,
-	activeTool,
-	modeState,
-	tool,
-	draftOpen,
-	typing,
-	idleUnselected,
-	layersBeside,
-	layersOpen,
-	onToggleLayers,
+	stage,
+	panel,
+	toolbox,
 	layerList,
-	toolsOpen,
-	onToolsOpenChange,
-	onToolsRise,
-	activeChromePanel,
-	panelContext,
-	modeActions,
-	selectionAction,
-	selectionActions,
-	dockToolEntries,
-	toolSections,
-	busy,
-	hasImage,
-	startTool,
-}: SharedEditorLayoutProps & {
-	trayInset: number;
-	keyboardOverlap: number;
-	rightInset: number;
+}: {
+	layout: EditorLayout;
 	modeState: EditorModeState;
-	idleUnselected: boolean;
-	layersBeside: boolean;
-	layersOpen: boolean;
-	onToggleLayers: () => void;
-	toolsOpen: boolean;
-	onToolsOpenChange: (open: boolean) => void;
-	onToolsRise: (rise: number) => void;
-	selectionAction: LayerAction | undefined;
-	dockToolEntries: readonly ToolEntry[];
+	dispatchMode: (action: EditorModeAction) => void;
+	onBack: () => void;
+	headerActions: Omit<ComponentProps<typeof HeaderActions>, "layers">;
+	stage: EditorStageContent;
+	panel: PanelContext;
+	toolbox: Toolbox;
+	layerList: ReturnType<typeof layerListProps>;
 }) {
+	const { layersBeside, keyboardOverlap, coveredRight: rightInset } = layout;
+	const { mode, sheet } = modeState;
+	const { activeChromePanel, modeActions, selectionAction } = panel;
+	const { sections, busy, hasImage, startTool } = toolbox;
+	const tool = toolIn(mode);
+	const atRest = activeChromePanel === "idle";
+	const layersOpen = sheet === "layers";
+	const toolsOpen = sheet === "tools" && atRest;
+
+	// Stable, so the dock's swipes aren't rebuilt on every render.
+	const setToolsOpen = useCallback(
+		(open: boolean) =>
+			dispatchMode({ type: open ? "openTools" : "closeTools" }),
+		[dispatchMode],
+	);
+
+	const layers = (
+		<LayersPanel
+			{...layerList}
+			layout={layersBeside ? "sidebar" : "sheet"}
+			open={layersOpen}
+			inert={takesKeys(mode)}
+		/>
+	);
 	const dockTools = (
 		<ToolsPanel
-			tools={dockToolEntries}
+			tools={phoneDockEntries(toolbox.entries, sections.length > 0)}
 			busy={busy}
 			hasImage={hasImage}
 			startTool={startTool}
@@ -88,39 +87,24 @@ export function PhoneEditorLayout({
 						{...headerActions}
 						layers={
 							!tool || layersBeside
-								? { open: layersOpen, onToggle: onToggleLayers }
+								? {
+										open: layersOpen,
+										onToggle: () => dispatchMode({ type: "toggleLayers" }),
+									}
 								: undefined
 						}
-						onShortcuts={onShortcuts}
 					/>
 				}
 			/>
-			<CanvasStage ref={stageRef} toBottom>
-				<EditorCanvas
-					{...canvasProps}
-					trayInset={trayInset}
-					selectionBar={selectionActions}
-					behindPanel={layersOpen || toolsOpen}
-				/>
-				{activeTool?.id === "crop" && (
-					<CropStage controller={activeTool.controller} inset={canvasInset} />
-				)}
-				<ToolTrays
-					activeTool={activeTool}
-					modeState={modeState}
-					activeChromePanel={activeChromePanel}
-				/>
-				<StageNotices {...stageNotices} saveErrorRightInset={rightInset} />
-				{layersBeside && (
-					<LayersPanel
-						{...layerList}
-						layout="sidebar"
-						open={layersOpen}
-						inert={draftOpen}
-					/>
-				)}
+			<EditorStage
+				layout={layout}
+				activeTool={panel.activeTool}
+				content={stage}
+				trays={<ToolTrays context={panel} modeState={modeState} />}
+			>
+				{layersBeside && layers}
 
-				{/* Rendered after ToolTrays so taps on the dock reach it rather
+				{/* Rendered after the trays so taps on the dock reach it rather
 				    than dismissing an open tray. */}
 				<Dock
 					activeChromePanel={activeChromePanel}
@@ -131,34 +115,33 @@ export function PhoneEditorLayout({
 					}
 					keyboardOverlap={keyboardOverlap}
 					rightInset={rightInset}
-					keepFocus={typing}
+					keepFocus={tool === "text"}
 				>
 					<DockContent
-						context={panelContext}
-						activeChromePanel={activeChromePanel}
-						idle={toolSections.length === 0 && dockTools}
+						context={panel}
+						idle={sections.length === 0 && dockTools}
 					/>
 				</Dock>
 				{toolsOpen && (
 					<Pressable
 						style={StyleSheet.absoluteFill}
-						onPress={() => onToolsOpenChange(false)}
+						onPress={() => setToolsOpen(false)}
 						accessible={false}
 					/>
 				)}
-				{idleUnselected && toolSections.length > 0 && (
+				{atRest && sections.length > 0 && (
 					<ToolsDock
 						open={toolsOpen}
-						onOpenChange={onToolsOpenChange}
-						onRise={onToolsRise}
+						onOpenChange={setToolsOpen}
+						onRise={layout.setToolsRise}
 						rightInset={rightInset}
 						sections={
 							<ToolSections
-								sections={toolSections}
+								sections={sections}
 								busy={busy}
 								hasImage={hasImage}
 								onPick={(id) => {
-									onToolsOpenChange(false);
+									setToolsOpen(false);
 									startTool[id]?.();
 								}}
 							/>
@@ -167,15 +150,8 @@ export function PhoneEditorLayout({
 						{dockTools}
 					</ToolsDock>
 				)}
-			</CanvasStage>
-			{!layersBeside && (
-				<LayersPanel
-					{...layerList}
-					layout="sheet"
-					open={layersOpen}
-					inert={draftOpen}
-				/>
-			)}
+			</EditorStage>
+			{!layersBeside && layers}
 		</>
 	);
 }

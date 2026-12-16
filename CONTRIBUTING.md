@@ -21,6 +21,6 @@ See [AGENTS.md](./AGENTS.md) for the full list of conventions and platform footg
 - **One-way imports:** Outside `apps/tuck/src/editor/`, import only from `@/editor`, `@/editor/openDocument`, or `@/editor/core`. Critical boundaries are tested by `src/__tests__/imports.test.ts`.
 - **Plain TypeScript core:** `editor/document/` and lowercase `.ts` files in `editor/layers/` import no React, React Native, or Skia.
 - **Theme tokens:** Pull colors, typography, radii, and spacing from `ui/theme.ts` — never hardcode palette-specific colors.
-- **Tools:** Each tool lives in `apps/tuck/src/editor/tools/<name>/` and is wired explicitly via `builtInSpecs.ts` and `<ActiveToolSession>` (`activeTool.tsx`). Active tool hooks take `ToolEnv`, the store, and preferences; only tool views and Properties sections read `EditorContext`.
+- **Tools:** Each tool lives in `apps/tuck/src/editor/tools/<name>/` and is wired explicitly via `toolSpecs.ts` and `<ActiveToolSession>` (`activeTool.tsx`). Active tool hooks take `ToolEnv`, the store, and preferences; only tool views and Properties sections read `EditorContext`.
 - **Tests:** Live in `__tests__/` beside the source file with explicit `.ts` import extensions (Node runs them via type stripping).
 - **Platform overrides:** Put web variants in a `.web.ts` / `.web.tsx` file beside the native file with the same extension.
