@@ -294,6 +294,8 @@ export function useTextTool({
 			editMenu,
 			onDraggingHandle: setDraggingHandle,
 			onSelect: (selection) => latestCallbacksRef.current.select(selection),
+			// Android's Back hides the keyboard but leaves the input focused.
+			onTap: () => inputRef.current?.focus(),
 			onDone: () => latestCallbacksRef.current.finish(),
 		}),
 		[editedLayer, displayLayer, clampedSelection, handleLocalPoints, editMenu],

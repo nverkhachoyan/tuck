@@ -45,6 +45,7 @@ export type EditText = {
 	editMenu?: EditTextMenu | null;
 	onDraggingHandle?: (dragging: boolean) => void;
 	onSelect: (selection: TextSelection) => void;
+	onTap: () => void;
 	onDone: () => void;
 };
 
@@ -124,6 +125,7 @@ export function useEditTextGesture({
 		lineRangeAt: edit?.lineRangeAt,
 		selection: edit?.selection,
 		onSelect: edit?.onSelect ?? ignore,
+		onTap: edit?.onTap,
 		onDone: edit?.onDone ?? ignore,
 		onCursor,
 		tapSlop: TAP_SLOP_PX,

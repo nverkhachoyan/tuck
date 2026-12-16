@@ -97,6 +97,7 @@ const editText = (layer: Layer): CanvasInput => ({
 	text: "",
 	indexAt: () => null,
 	onSelect: () => {},
+	onTap: () => {},
 	onDone: () => {},
 });
 

@@ -97,7 +97,7 @@ For rotated, zoomed, or pan-able canvas layers (like Tuck), compose the low-leve
 * **`CompositionUnderline`** — underlines active IME marked text ranges.
 * **`SelectionHandles` & `useSelectionHandleGesture`** — zoom-invariant Skia selection handles + touch drag gesture supporting crossing handles.
 * **`EditMenu` & `useEditMenu`** — floating Cut/Copy/Paste/Select All pill with pluggable `ClipboardAdapter` (`navigator.clipboard` default on web; pass an adapter such as `expo-clipboard` on native so Cut/Copy/Paste appear alongside Select All), `EditMenuTheme`, and `renderMenu` render prop (`renderEditMenu` on `<SkiaTextInput>`).
-* **`useCanvasTextGesture`** — single/double/triple tap, word/line drag, desktop Shift+click, soft-wrap affinity, multi-touch cancellation, and deduplicated `onCursor`/`onSelect` callbacks.
+* **`useCanvasTextGesture`** — single/double/triple tap, word/line drag, desktop Shift+click, soft-wrap affinity, multi-touch cancellation, deduplicated `onCursor`/`onSelect` callbacks, and `onTap` (call the input's `focus()` from it, so a tap brings back a keyboard that Android's Back button hid).
 * **`useSkiaTextInput`, `SkiaTextInputContent`, `SkiaTextInput`** — turnkey hook, Skia-only canvas content, and self-contained drop-in component.
 
 ## Web & CanvasKit notes
