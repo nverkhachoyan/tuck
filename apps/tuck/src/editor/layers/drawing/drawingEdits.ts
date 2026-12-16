@@ -5,7 +5,11 @@ import {
 	replaceLayer,
 	withLayers,
 } from "../../document/document.ts";
-import { type Point, toLayerSpace } from "../../document/geometry.ts";
+import {
+	type Point,
+	shortSide,
+	toLayerSpace,
+} from "../../document/geometry.ts";
 import { createLayerId, identityTransform } from "../base.ts";
 import type { Layer } from "../layer.ts";
 import { erasesShape } from "../shape/shapeGeometry.ts";
@@ -506,7 +510,7 @@ export function restyleDrawing(
 	const target = findLayer(document, id);
 	if (target?.type !== "drawing" || target.locked) return document;
 	const scale = target.transform.scaleX;
-	const unit = Math.min(document.width, document.height) / scale;
+	const unit = shortSide(document) / scale;
 	let changed = false;
 	const strokes = target.strokes.map((stroke): Stroke => {
 		if (stroke.type !== "pen") return stroke;

@@ -12,6 +12,13 @@ export const shapeKinds = ["rectangle", "ellipse", "line", "arrow"] as const;
 export type ShapeKind = (typeof shapeKinds)[number];
 export type LineShapeKind = "line" | "arrow";
 
+export const SHAPE_NAMES: Record<ShapeKind, string> = {
+	rectangle: "Rectangle",
+	ellipse: "Ellipse",
+	line: "Line",
+	arrow: "Arrow",
+};
+
 // The Shape tool's quick-pick widths, as shares of the canvas's shorter side.
 export const SHAPE_SIZES = [0.004, 0.008, 0.013, 0.02, 0.03];
 

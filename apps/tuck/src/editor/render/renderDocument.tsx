@@ -10,7 +10,7 @@ import {
 import { measurePerfSpan } from "@/platform/perf";
 import { averageColor } from "@/ui/color/color";
 import { type EditorDocument, hasTransparency } from "../document/document";
-import type { Rect } from "../document/geometry";
+import { type Rect, shortSide } from "../document/geometry";
 import { CutCoverage } from "../layers/image/ImageLayerView";
 import type { ImageLayer } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
@@ -117,7 +117,6 @@ export async function renderThumbnail(
 	document: EditorDocument,
 	resolvePreview?: (uri: string) => string | null,
 ): Promise<string> {
-	const shortSide = Math.min(document.width, document.height);
 	const thumbnailDoc = resolvePreview
 		? {
 				...document,
@@ -130,7 +129,7 @@ export async function renderThumbnail(
 		: document;
 	const image = await renderDocument(
 		thumbnailDoc,
-		Math.min(1, THUMBNAIL_SIZE / shortSide),
+		Math.min(1, THUMBNAIL_SIZE / shortSide(document)),
 	);
 	try {
 		const png = hasTransparency(document);

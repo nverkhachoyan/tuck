@@ -58,7 +58,8 @@ Subfolders inside `src/editor/`:
 | `eraser/` | Erases ink across unlocked drawings/shapes (or scoped to one drawing); `Eraser` and `Stroke eraser` rail variants. |
 | `redact/` | Box/brush redaction; shares editor-wide `RedactLook` preference (`shell/redactLook.ts`) with Find and Cut; self-contained `RedactProperties` (wide) and `RedactStyleDock` (phone). |
 | `find/` | Face/text detection via `detection/`; omitted from phone dock rows when sections exist; opens in wide right `Panel`; `useReviewZoom` refits on unmount. |
-| `cut/` | Subject/object masking (`cutMaskOps.ts`), refinement brushes, and Apply actions (copy, adjust copy via `absorbsLastStep`, keep, remove, fill via `fillSelection.tsx`, redact, add to stickers), in a tray on phone and the wide right `Panel`. Self-contained `CutProperties` edits or restores a cutout and removes fills. Shares `cut/` with one-tap `useRemoveBg.ts` (always-on action spinning Cut's button) and Fill (`useFillTool.ts` + always-on `useFillQueue.ts` so in-flight fills land after closing Fill, `fillBrush.ts`, `brushedObject.tsx`). |
+| `cut/` | Subject/object masking (`useCutOut.ts`; `cutPick.ts` keeps the last pick's sizes, `cutMask.tsx` combines masks), refinement brushes, and Apply actions (copy, adjust copy via `absorbsLastStep`, keep, remove, fill via `fill/fillSelection.tsx`, redact, add to stickers), in a tray on phone and the wide right `Panel`. Self-contained `CutProperties` edits or restores a cutout and removes fills. Also holds one-tap Remove BG (`useRemoveBg.ts`, an always-on action spinning Cut's button), which shares `removeBackground` and the found subjects with Cut (`subjectMask.ts`). |
+| `fill/` | Brush over something to paint in what was behind it: `useFillTool.ts` + always-on `useFillQueue.ts` (finds the object under the strokes, and lets in-flight fills land after closing Fill), `fillBrush.ts`, `fillMath.ts`, `fillSelection.tsx`, and `grayMask.tsx` (a cut read back as a grayscale mask). Cut imports `fillSelection.tsx` and `grayMask.tsx`; nothing here imports `cut/`. |
 | `adjust/` | Live color adjustments: active `dial` tool on phone, and self-contained `AdjustPropertySection` on wide, where picking Adjust selects the image and focuses the first slider. |
 | `crop/` | Replaces canvas with opaque `CropStage` (`CropCanvas` + phone `CropControls`), with every option in the wide right `Panel`; keeps a draft committed in one step on Done. |
 | `stickers/` | Dedicated `StickerSheetOverlay` (bottom sheet on phone / rail-anchored popover on wide) reading bundled and `savedStickers/` on open; always-on `useAddToStickers.ts` powers the "Add to stickers" selection button. |
@@ -86,12 +87,12 @@ Key rules:
   - `document/` and lowercase `.ts` files in `layers/` are plain TypeScript (no React, React Native, Skia, or Expo; exception: `textLayerLayout.ts`).
   - `layers/` views and `render/` import only each other and plain `document/`/`layers/` files — never the store, and one layer view never imports another.
   - `canvas/` imports only `shell/`, `layers/`, and `render/` — never `editorMode` or `tools/`.
-  - Tools and `chrome/layersPanel/` never import each other; tools never import other tools (only `toolSpecs.ts`, `activeTool.tsx`, `useEditorTools.ts`, `useToolVariants.ts`, `PanelViews.tsx`, and `PropertiesPanel.tsx` wire tools together).
+  - Tools and `chrome/layersPanel/` never import each other; tools never import other tools, except `cut/` → `fill/`, one way (only `toolSpecs.ts`, `activeTool.tsx`, `useEditorTools.ts`, `useToolVariants.ts`, `PanelViews.tsx`, and `PropertiesPanel.tsx` wire tools together).
   - Active tool hooks run in `<ActiveToolSession>` above `EditorContext` (reading `ToolEnv`, store, preferences); only tool views and Properties sections read `tools/editorContext.ts`.
   - `shell/` imports nothing else from `editor/` (except `shortcuts.ts`); `detection/` imports nothing from `editor/`; `savedStickers/` imports only `render/`, `layers/`, and `document/`.
   - `ui/` never imports app code except `platform/preferenceStore` in `theme.ts`. `platform/` and `site/` import only themselves.
 
-`biome.json` has no import rules; `src/__tests__/imports.test.ts` enforces the high-risk boundaries (plain-TS `document/` & `layers/`, no static Skia from `index.web.ts` or `src/app/`, no `editorMode` or `tools/` in `canvas/`).
+`biome.json` has no import rules; `src/__tests__/imports.test.ts` enforces the high-risk boundaries (plain-TS `document/` & `layers/`, no static Skia from `index.web.ts` or `src/app/`, no `editorMode` or `tools/` in `canvas/`, no tool importing another except `cut/` → `fill/`).
 
 Platform differences use `.web.ts` / `.web.tsx` files beside their native counterparts with identical extensions.
 

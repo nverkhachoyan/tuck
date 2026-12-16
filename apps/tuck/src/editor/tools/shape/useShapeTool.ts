@@ -1,6 +1,5 @@
-import { useEffect, useMemo } from "react";
-import { readPreference, writePreference } from "@/platform/preferenceStore";
-import { usePreference } from "@/platform/usePreference";
+import { useMemo } from "react";
+import { useMigratedPreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
 import type { Size } from "../../document/geometry";
@@ -19,27 +18,8 @@ import {
 
 export type ShapeController = ReturnType<typeof useShapeTool>;
 
-const KEY = "shapeSettings";
-const EARLIER_KEY = "brushSettings";
-
-const parseSavedShapeSettings = (saved: unknown) =>
-	parseShapeSettings(saved === undefined ? readPreference(EARLIER_KEY) : saved);
-
-export function useShapeSettings() {
-	const [shapeSettings, setShapeSettings] = usePreference(
-		KEY,
-		parseSavedShapeSettings,
-	);
-	useEffect(() => {
-		if (
-			readPreference(KEY) === undefined &&
-			readPreference(EARLIER_KEY) !== undefined
-		) {
-			writePreference(KEY, shapeSettings);
-		}
-	}, [shapeSettings]);
-	return [shapeSettings, setShapeSettings] as const;
-}
+export const useShapeSettings = () =>
+	useMigratedPreference("shapeSettings", "brushSettings", parseShapeSettings);
 
 /** Restyles a selected shape layer directly (used in Properties and phone dock). */
 export function useSelectedShapeStyle(layer: ShapeLayer, documentSize: Size) {

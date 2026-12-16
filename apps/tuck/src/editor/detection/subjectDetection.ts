@@ -116,11 +116,3 @@ export function promptCenter(prompt: ObjectPrompt): ImagePoint {
 	const { box } = prompt;
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
-
-// Android reports this while Play services fetches an install-time model.
-export function isSubjectModelDownloading(error: unknown): boolean {
-	return (
-		error instanceof Error &&
-		/still being downloaded|try again in a moment/i.test(error.message)
-	);
-}

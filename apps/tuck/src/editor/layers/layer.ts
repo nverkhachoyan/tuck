@@ -1,7 +1,9 @@
+import { assertNever } from "../document/assertNever.ts";
 import {
 	type GroupTransformChange,
 	isTransform,
 	type Size,
+	shortSide,
 	type Transform,
 	transformAbout,
 	transformsEqual,
@@ -24,6 +26,7 @@ import {
 import {
 	isLine,
 	isShapeLayer,
+	SHAPE_NAMES,
 	type ShapeLayer,
 	shapeSizeIndex,
 } from "./shape/shape.ts";
@@ -36,6 +39,30 @@ export type Layer =
 	| DrawingLayer
 	| RedactionLayer
 	| ShapeLayer;
+
+const REDACTION_LABELS: Record<RedactionEffect["type"], string> = {
+	solid: "Redaction",
+	blur: "Blur",
+	pixelate: "Pixelate",
+};
+
+/** What the layer is called wherever the editor names it. */
+export function layerKindName(layer: Layer): string {
+	switch (layer.type) {
+		case "image":
+			return layer.sticker ? "Sticker" : "Photo";
+		case "text":
+			return "Text";
+		case "drawing":
+			return "Drawing";
+		case "redaction":
+			return REDACTION_LABELS[layer.effect.type];
+		case "shape":
+			return SHAPE_NAMES[layer.shape];
+		default:
+			return assertNever(layer);
+	}
+}
 
 /** A saved layer this version can open. Each type checks its own fields. */
 export function isLayer(value: unknown): value is Layer {
@@ -171,7 +198,7 @@ export function sharedStyle(
 	width: number | null | undefined;
 } {
 	const unlocked = layers.filter((layer) => !layer.locked);
-	const shortSide = Math.min(canvas.width, canvas.height);
+	const canvasShortSide = shortSide(canvas);
 	return {
 		color: shared(unlocked.flatMap(layerColors), (a, b) => a === b),
 		effect: shared(
@@ -181,7 +208,7 @@ export function sharedStyle(
 			effectsEqual,
 		),
 		width: shared(
-			unlocked.flatMap((layer) => layerSizes(layer, shortSide)),
+			unlocked.flatMap((layer) => layerSizes(layer, canvasShortSide)),
 			(a, b) => a === b,
 		),
 	};
@@ -195,16 +222,16 @@ function shared<T>(
 	return values.every((value) => equal(value, values[0])) ? values[0] : null;
 }
 
-function layerSizes(layer: Layer, shortSide: number): number[] {
+function layerSizes(layer: Layer, canvasShortSide: number): number[] {
 	switch (layer.type) {
 		case "drawing":
 			return layer.strokes.flatMap((stroke) =>
 				stroke.type === "pen"
-					? [strokeSizeIndex(stroke, layer.transform.scaleX, shortSide)]
+					? [strokeSizeIndex(stroke, layer.transform.scaleX, canvasShortSide)]
 					: [],
 			);
 		case "shape":
-			return [shapeSizeIndex(layer, shortSide)];
+			return [shapeSizeIndex(layer, canvasShortSide)];
 		default:
 			return [];
 	}
@@ -249,17 +276,15 @@ function duplicateOffset(layer: Layer): number {
 		case "text":
 			return layer.fontSize * 0.5;
 		case "image":
-			return Math.min(layer.width, layer.height) * 0.1;
+			return shortSide(layer) * 0.1;
 		case "drawing":
 			return strokesOffset(layer);
 		case "redaction":
 			return layer.shape === "strokes"
 				? strokesOffset(layer)
-				: Math.min(layer.width, layer.height) * 0.1;
+				: shortSide(layer) * 0.1;
 		case "shape":
-			return isLine(layer)
-				? layer.length * 0.1
-				: Math.min(layer.width, layer.height) * 0.1;
+			return isLine(layer) ? layer.length * 0.1 : shortSide(layer) * 0.1;
 	}
 }
 

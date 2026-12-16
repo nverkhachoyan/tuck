@@ -1,5 +1,5 @@
 import { isHexColor } from "../../ui/color/color.ts";
-import type { Size } from "../document/geometry.ts";
+import { type Size, shortSide } from "../document/geometry.ts";
 import type { RedactionEffect } from "../layers/redaction/redaction.ts";
 
 /**
@@ -26,8 +26,6 @@ export const defaultRedactLook: RedactLook = {
 // line of it is about two pixels tall.
 export const BLUR_STRENGTHS = [0.008, 0.016, 0.03];
 export const PIXEL_SIZES = [0.02, 0.035, 0.055];
-
-export const shortSide = (size: Size) => Math.min(size.width, size.height);
 
 const EFFECT_TYPES: RedactLook["effect"][] = ["solid", "blur", "pixelate"];
 

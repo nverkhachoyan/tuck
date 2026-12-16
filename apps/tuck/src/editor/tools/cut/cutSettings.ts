@@ -1,5 +1,5 @@
 import type { CanvasTool } from "../../canvas/input/canvasTool.ts";
-import type { Size } from "../../document/geometry.ts";
+import { type Size, shortSide } from "../../document/geometry.ts";
 import type { CutStroke } from "../../layers/image/image.ts";
 
 // Picks the subject under a tap, or paints the cut by hand: adding what
@@ -155,9 +155,7 @@ export function cutBrush(
 	size: Size,
 ): Omit<CutStroke, "points"> | null {
 	if (!isCutBrush(tool)) return null;
-	const width =
-		CUT_BRUSH_SIZES[cutSizeIndex(settings, tool)] *
-		Math.min(size.width, size.height);
+	const width = CUT_BRUSH_SIZES[cutSizeIndex(settings, tool)] * shortSide(size);
 	return {
 		type: tool === "add" ? "pen" : "eraser",
 		width,

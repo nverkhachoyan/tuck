@@ -19,7 +19,6 @@ import { decodedImages } from "../../render/decodedImages";
 import { decodeImageLayers } from "../../render/decodeImageLayers";
 import { drawOffscreen } from "../../render/drawOffscreen";
 import { offscreenPhotos } from "../../render/offscreenPhotos";
-import { flattenedCut, revealedMask } from "./cutMask";
 import {
 	blendCore,
 	composite,
@@ -31,6 +30,7 @@ import {
 	planFill,
 	selectedPixels,
 } from "./fillMath";
+import { flattenedCut, revealedMask } from "./grayMask";
 
 // A photo's crop is drawn far smaller, which aliases without mipmaps.
 const SMOOTH = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };

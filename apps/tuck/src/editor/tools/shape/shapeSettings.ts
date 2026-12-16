@@ -1,5 +1,5 @@
 import { isHexColor } from "../../../ui/color/color.ts";
-import type { Size } from "../../document/geometry.ts";
+import { type Size, shortSide } from "../../document/geometry.ts";
 import {
 	SHAPE_SIZES,
 	type ShapeEdit,
@@ -21,8 +21,6 @@ export const defaultShapeSettings: ShapeSettings = {
 	color: "#FF3B30",
 	sizeIndex: 2,
 };
-
-const shortSide = (size: Size) => Math.min(size.width, size.height);
 
 /**
  * Parses saved shape preferences.

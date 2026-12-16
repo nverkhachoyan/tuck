@@ -12,6 +12,7 @@ import type { ImageLayer } from "../image/image.ts";
 import {
 	duplicateLayer,
 	isLayer,
+	layerKindName,
 	reorderLayer,
 	resizeLayerBox,
 	sharedStyle,
@@ -41,6 +42,27 @@ const arrow = () =>
 		{ x: 500, y: 300, rotation: Math.PI / 4, width: 400, height: 0 },
 		style,
 	);
+
+describe("layerKindName", () => {
+	test("names shapes and redactions by their kind", () => {
+		const redaction = (effect: RedactionEffect) =>
+			layerKindName(
+				createRedactionBox({ x: 0, y: 0, width: 10, height: 10 }, effect),
+			);
+
+		assert.equal(layerKindName(rectangle()), "Rectangle");
+		assert.equal(layerKindName(arrow()), "Arrow");
+		assert.equal(redaction({ type: "solid", color: "#000000" }), "Redaction");
+		assert.equal(redaction({ type: "blur", radius: 4 }), "Blur");
+	});
+
+	test("tells a sticker from a photo", () => {
+		const photo = landscape().layers[0] as ImageLayer;
+
+		assert.equal(layerKindName(photo), "Photo");
+		assert.equal(layerKindName({ ...photo, sticker: true }), "Sticker");
+	});
+});
 
 describe("duplicateLayer", () => {
 	test("copies text with a new id, nudged by half a scaled line", () => {

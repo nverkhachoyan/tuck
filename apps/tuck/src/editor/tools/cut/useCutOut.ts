@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
+import { isDetectionModelDownloading } from "../../detection/imageDetection";
 import {
-	findObjectMasks,
 	isCutOutAvailable,
-	isSubjectModelDownloading,
 	type ObjectPrompt,
 	prepareObjectSelection,
 	promptCenter,
@@ -13,15 +12,10 @@ import {
 } from "../../detection/subjectDetection";
 import type { ImageLayer } from "../../layers/image/image";
 import { isCutOut } from "../../layers/image/mask";
-import { combineMasks, invertedMask } from "./cutMask";
-import {
-	type CutPick,
-	disposePick,
-	keepPickedMask,
-	subjectMaskOf,
-	withMask,
-} from "./cutMaskOps";
-import { createPickSlots, nextMask, picksAgain } from "./pickGrowth";
+import { combineMasks, invertedMask, withMask } from "./cutMask";
+import { type CutPick, disposePick, keepPickedMask, newPick } from "./cutPick";
+import { nextMask, picksAgain } from "./pickGrowth";
+import { subjectMaskOf } from "./subjectMask";
 
 type PickSize = { mask: string; index: number; count: number };
 
@@ -123,7 +117,7 @@ export function useCutOut({
 			setAnnouncement(null);
 			showAlert(
 				"Couldn't select that",
-				isSubjectModelDownloading(error)
+				isDetectionModelDownloading(error)
 					? "Cut is still downloading. Try again in a moment."
 					: errorMessage(error),
 			);
@@ -314,23 +308,3 @@ export function useCutOut({
 }
 
 class PickOvertaken extends Error {}
-
-async function newPick(
-	image: ImageLayer,
-	prompt: ObjectPrompt,
-	add: boolean,
-	replacesEmpty: boolean,
-): Promise<CutPick | null> {
-	const objects = await findObjectMasks(image.uri, prompt);
-	if (objects.masks.length === 0) return null;
-	return {
-		layerId: image.id,
-		at: promptCenter(prompt),
-		mask: "",
-		masks: createPickSlots(objects.masks.map(({ uri }) => uri)),
-		index: objects.likeliest,
-		base: image.mask,
-		add,
-		replacesEmpty,
-	};
-}

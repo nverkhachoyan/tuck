@@ -3,10 +3,16 @@ import {
 	deleteTemporaryFile,
 	writeTemporaryPng,
 } from "@/platform/temporaryFile";
-import { findSubjectMask } from "../../detection/subjectDetection";
-import { decodedImages, decodeImage } from "../../render/decodedImages";
-import { combineMasks } from "./cutMask";
 import {
+	findObjectMasks,
+	type ObjectPrompt,
+	promptCenter,
+} from "../../detection/subjectDetection";
+import type { ImageLayer } from "../../layers/image/image";
+import { decodeImage } from "../../render/decodedImages";
+import { combineMasks, withMask } from "./cutMask";
+import {
+	createPickSlots,
 	disposePickSlots,
 	type LastPick,
 	type PickMaskSlot,
@@ -24,46 +30,29 @@ export type CutPick = LastPick & {
 	replacesEmpty: boolean;
 };
 
-// Each image's subjects, which Cut and Remove BG share for the session: its
-// project keeps the files until it closes.
-let foundSubjects = {
-	key: null as string | null,
-	masks: new Map<string, string>(),
-};
-
-export async function subjectMaskOf(
-	key: string | null,
-	uri: string,
-	keep: (uri: string) => Promise<string>,
-): Promise<string | null> {
-	if (foundSubjects.key !== key) {
-		foundSubjects = { key, masks: new Map() };
-	}
-	const session = foundSubjects;
-	const kept = session.masks.get(uri);
-	if (kept !== undefined) return kept;
-	const mask = await findSubjectMask(uri);
-	if (!mask) return null;
-	const subject = await keep(mask.uri);
-	session.masks.set(uri, subject);
-	return subject;
+export async function newPick(
+	image: ImageLayer,
+	prompt: ObjectPrompt,
+	add: boolean,
+	replacesEmpty: boolean,
+): Promise<CutPick | null> {
+	const objects = await findObjectMasks(image.uri, prompt);
+	if (objects.masks.length === 0) return null;
+	return {
+		layerId: image.id,
+		at: promptCenter(prompt),
+		mask: "",
+		masks: createPickSlots(objects.masks.map(({ uri }) => uri)),
+		index: objects.likeliest,
+		base: image.mask,
+		add,
+		replacesEmpty,
+	};
 }
 
 export function disposePick(pick: CutPick | null): void {
 	if (!pick) return;
 	disposePickSlots(pick.masks, deleteTemporaryFile, (image) => image.dispose());
-}
-
-export async function withMask<T>(
-	uri: string,
-	use: (mask: SkImage) => Promise<T>,
-): Promise<T> {
-	const held = decodedImages.acquire(uri);
-	try {
-		return await use(await held.decoded);
-	} finally {
-		held.release();
-	}
 }
 
 // Keeps the picked size directly when adding to an empty selection; otherwise

@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { usePreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
+import { shortSide } from "../../document/geometry";
 import type { ToolEnv } from "../toolEnv";
 import {
 	FILL_SIZES,
@@ -34,9 +35,7 @@ export function useFillTool({
 						type: "tool",
 						tool: {
 							type: "fillBrush",
-							width:
-								FILL_SIZES[settings.sizeIndex] *
-								Math.min(documentSize.width, documentSize.height),
+							width: FILL_SIZES[settings.sizeIndex] * shortSide(documentSize),
 							filling: marks.map(({ painted }) => painted),
 						},
 					},

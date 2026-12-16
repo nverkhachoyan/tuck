@@ -100,7 +100,7 @@ Depending on which action the user picks, `useCutTool` follows one of three stor
 
 2. **Remove (cut a hole out of the photo)**
    - `applyButtons` → `controller.apply.remove()` → `remove(removalTarget.from, removalTarget.selection)` inside `runAction("remove", ...)`:
-   - `removedMask(baseCutout, selectionImage)` (`tools/cut/cutMask.tsx`) rasterizes the selection (and any prior cutout) offscreen via `flattenedCut` + `drawOffscreen`, inverts or subtracts via `combineMasks(..., "remove")`, and encodes a grayscale PNG (`encodeGray`).
+   - `removedMask(baseCutout, selectionImage)` (`tools/cut/cutMask.tsx`) rasterizes the selection (and any prior cutout) offscreen via `flattenedCut` (`tools/fill/grayMask.tsx`), inverts or subtracts via `combineMasks(..., "remove")`, and encodes a grayscale PNG (`encodeGrayPng`).
    - `storeImage(writeTemporaryPng(bytes))` persists the PNG via `host.addImage`.
    - Guards against unmount/layer switch (`activeLayerIdRef.current !== selectionImage.id`), then calls `cancelToolSession()` (reverting the preview mask and keeping prior `future` clean), `setMask(selectionImage.id, mask)` (recording one clean undo step), `notify("Selection removed")`, and `close()`.
 

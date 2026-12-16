@@ -1,4 +1,4 @@
-import type { Rect, Size } from "../../document/geometry.ts";
+import { type Rect, type Size, shortSide } from "../../document/geometry.ts";
 import { isColorOrNull, isFields, isPositive } from "../../document/values.ts";
 import {
 	areaTransform,
@@ -52,7 +52,7 @@ export type TextLayerEdit = Partial<
  * fixed from then on: the layer's scale resizes it.
  */
 export function initialFontSize(area: Size): number {
-	return Math.max(1, Math.round(Math.min(area.width, area.height) * 0.08));
+	return Math.max(1, Math.round(shortSide(area) * 0.08));
 }
 
 // Drawn faded in text being edited while it's empty, so the box reads as a

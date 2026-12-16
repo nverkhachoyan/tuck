@@ -1,4 +1,4 @@
-import type { Rect, Size } from "../../document/geometry.ts";
+import { type Rect, type Size, shortSide } from "../../document/geometry.ts";
 import { isFields, isPositive } from "../../document/values.ts";
 import {
 	areaTransform,
@@ -104,9 +104,7 @@ export function createStickerLayer(
 	opaque: boolean,
 	area: Rect = canvasArea(canvas),
 ): ImageLayer {
-	const scale =
-		(Math.min(area.width, area.height) * NEW_STICKER_FIT) /
-		Math.max(width, height);
+	const scale = (shortSide(area) * NEW_STICKER_FIT) / Math.max(width, height);
 	return {
 		...createImageLayer(canvas, uri, width, height, opaque),
 		sticker: true,
