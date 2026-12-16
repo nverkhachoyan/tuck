@@ -6,8 +6,8 @@ import { RingChoice } from "@/ui/controls/RingChoice";
 import { Text } from "@/ui/Text";
 import { colors, numerals, space, typography } from "@/ui/theme";
 import type { PenEnds, PenTip } from "../layers/drawing/drawing";
-import { BarChip } from "./ContextBar";
-import { ToolChoices } from "./ToolOptions";
+import { BarChip } from "./BarControls";
+import { ToolChoices } from "./ToolTray";
 
 // `color` is null for an eraser, drawn as an outline.
 export function SizeChoices({

@@ -1,11 +1,11 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import type { DialDrag } from "../../../controls/dialDrag";
 import type { Point } from "../../../document/geometry";
 import { createDrawingLayer } from "../../../layers/drawing/drawing";
 import { createRedactionBox } from "../../../layers/redaction/redaction";
 import { createShapeLayer } from "../../../layers/shape/shape";
-import type { DialDrag } from "../../../controls/dialDrag";
 import { at, target } from "../../selection/__tests__/testTargets";
 import {
 	FINE_HANDLE_METRICS,

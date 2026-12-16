@@ -1,5 +1,5 @@
 import { colors } from "@/ui/theme";
-import { BarButton, BarGroup, BarSections } from "../../controls/ContextBar";
+import { BarButton, BarGroup, BarSections } from "../../controls/BarControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import type { PanelButton } from "../../controls/PanelButton";
 import { SizeChip } from "../../controls/SizeControls";

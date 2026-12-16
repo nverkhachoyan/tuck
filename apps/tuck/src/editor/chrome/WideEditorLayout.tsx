@@ -1,17 +1,21 @@
 import type { ComponentProps, ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, OPTIONS_BAR_HEIGHT, space } from "@/ui/theme";
 import { type EditorMode, takesKeys, toolIn } from "../editorMode";
 import { BUILT_IN_SPECS } from "../tools/toolSpecs";
-import { EditorInspector } from "./EditorInspector";
 import { EditorRail } from "./EditorRail";
 import { EditorStage, type EditorStageContent } from "./EditorStage";
 import { HeaderActions } from "./HeaderActions";
-import type { layerListProps } from "./layersPanel/LayersPanel";
-import { OptionsBar } from "./OptionsBar";
+import { InertArea } from "./InertArea";
+import { LayersPanel, type layerListProps } from "./layersPanel/LayersPanel";
 import { ContextBarContent, type PanelContext, ToolPanel } from "./PanelViews";
 import { PropertiesPanel } from "./PropertiesPanel";
-import type { EditorLayout } from "./useEditorLayout";
+import { type EditorLayout, INSPECTOR_WIDTH } from "./useEditorLayout";
 import { WideEditorHeader } from "./WideEditorHeader";
+
+// Two rows and the heading, however tall Properties is.
+const LAYERS_MIN_HEIGHT = 200;
 
 /**
  * Editor layout for wide windows (≥ 1024 pt): header with mark menu and
@@ -41,6 +45,7 @@ export function WideEditorLayout({
 	properties: ComponentProps<typeof PropertiesPanel>;
 	layerList: ReturnType<typeof layerListProps>;
 }) {
+	const { bottom } = useSafeAreaInsets();
 	const tool = toolIn(mode);
 	const draftOpen = takesKeys(mode);
 	// From the spec, so Properties doesn't show before the tool publishes.
@@ -52,13 +57,15 @@ export function WideEditorLayout({
 			<WideEditorHeader {...header}>
 				<HeaderActions {...headerActions} compact />
 			</WideEditorHeader>
-			<OptionsBar>
+			{/* Mounted with nothing in it too, so the canvas below holds still as
+			    tools open and close. */}
+			<View style={styles.optionsBar}>
 				<ContextBarContent
 					context={panel}
 					keepFocus={tool === "text"}
 					after={selectionActions}
 				/>
-			</OptionsBar>
+			</View>
 			<View style={styles.body}>
 				<EditorRail {...rail} tool={tool} />
 				<EditorStage
@@ -67,26 +74,61 @@ export function WideEditorLayout({
 					content={stage}
 					frameless
 				/>
-				<EditorInspector
-					top={
-						hasToolPanel ? (
-							<ToolPanel activeTool={panel.activeTool} />
-						) : (
-							<PropertiesPanel {...properties} />
-						)
-					}
-					layerList={layerList}
-					topInert={draftOpen && !hasToolPanel}
-					layersInert={draftOpen}
-				/>
+				<View style={[styles.inspector, { paddingBottom: bottom }]}>
+					<ScrollView style={styles.inspectorTop}>
+						<InertArea inert={draftOpen && !hasToolPanel}>
+							{hasToolPanel ? (
+								<ToolPanel activeTool={panel.activeTool} />
+							) : (
+								<PropertiesPanel {...properties} />
+							)}
+						</InertArea>
+					</ScrollView>
+					<View style={styles.inspectorLayers}>
+						<InertArea inert={draftOpen} style={styles.layers}>
+							<LayersPanel {...layerList} layout="inspector" open />
+						</InertArea>
+					</View>
+				</View>
 			</View>
 		</>
 	);
 }
 
 const styles = StyleSheet.create({
+	optionsBar: {
+		height: OPTIONS_BAR_HEIGHT,
+		flexDirection: "row",
+		alignItems: "center",
+		paddingHorizontal: space.md,
+		backgroundColor: colors.chrome2,
+		borderBottomWidth: StyleSheet.hairlineWidth,
+		borderBottomColor: colors.border,
+	},
 	body: {
 		flex: 1,
 		flexDirection: "row",
+	},
+	inspector: {
+		width: INSPECTOR_WIDTH,
+		backgroundColor: colors.background,
+		borderLeftWidth: StyleSheet.hairlineWidth,
+		borderLeftColor: colors.border,
+	},
+	inspectorTop: {
+		flexGrow: 0,
+		flexShrink: 1,
+	},
+	inspectorLayers: {
+		flexGrow: 1,
+		flexShrink: 0,
+		flexBasis: LAYERS_MIN_HEIGHT,
+		// Over the last section's own seam, so one shows however far it's scrolled.
+		marginTop: -StyleSheet.hairlineWidth,
+		borderTopWidth: StyleSheet.hairlineWidth,
+		borderTopColor: colors.border,
+	},
+	layers: {
+		flex: 1,
 	},
 });

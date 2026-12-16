@@ -1,4 +1,5 @@
-import { isHexColor } from "../../ui/color/color";
+import { useMigratedPreference } from "@/platform/usePreference";
+import { isHexColor } from "@/ui/color/color";
 import { type Size, shortSide } from "../document/geometry";
 import type { RedactionEffect } from "../layers/redaction/redaction";
 
@@ -108,4 +109,20 @@ export function sameEffect(left: RedactLook, right: RedactLook) {
 			? left.color === right.color
 			: left.strength === right.strength)
 	);
+}
+
+export function useRedactLook() {
+	// Earlier builds kept the look inside Redact's settings.
+	const [look, setLook] = useMigratedPreference(
+		"redactLook",
+		"redactSettings",
+		parseRedactLook,
+	);
+	const changeLook = (change: Partial<RedactLook>) =>
+		setLook((current) => {
+			const { effect, color, strength } = { ...current, ...change };
+			return { effect, color, strength };
+		});
+	const effectFor = (size: Size) => redactionEffect(look, size);
+	return { look, changeLook, effectFor };
 }

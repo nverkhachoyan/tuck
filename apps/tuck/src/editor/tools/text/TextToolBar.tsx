@@ -1,16 +1,16 @@
+import {
+	BarButton,
+	BarChip,
+	BarGroup,
+	BarSections,
+} from "../../controls/BarControls";
+import { ColorChip } from "../../controls/ColorControls";
 import type {
 	TextFont,
 	TextLayer,
 	TextLayerEdit,
 } from "../../layers/text/text";
 import { TEXT_FONTS } from "../../render/fonts";
-import { ColorChip } from "../../controls/ColorOptions";
-import {
-	BarButton,
-	BarChip,
-	BarGroup,
-	BarSections,
-} from "../../controls/ContextBar";
 import { useEditorContext } from "../editorContext";
 import { FONT_LABELS, FontPicker } from "./TextDockPanel";
 import {

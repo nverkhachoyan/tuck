@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { swatchName } from "../../../controls/ColorControls";
 import type { LayerGroup } from "../../../document/document";
 import {
 	createDrawingLayer,
@@ -9,7 +10,6 @@ import {
 } from "../../../layers/drawing/drawing";
 import type { Layer } from "../../../layers/layer";
 import { createTextLayer } from "../../../layers/text/text";
-import { swatchName } from "../../../controls/swatches";
 import {
 	layerListEntries,
 	layerRange,

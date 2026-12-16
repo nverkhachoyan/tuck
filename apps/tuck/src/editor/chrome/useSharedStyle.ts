@@ -1,10 +1,10 @@
-import { type Layer, sharedStyle } from "../layers/layer";
 import {
 	type RedactLook,
 	redactionEffect,
+	useRedactLook,
 	withEffect,
 } from "../controls/redactLook";
-import { useRedactLook } from "../controls/useRedactLook";
+import { type Layer, sharedStyle } from "../layers/layer";
 import { useStore } from "../store";
 import { useColorTarget } from "../tools/editorContext";
 

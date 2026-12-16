@@ -3,7 +3,13 @@ import { useEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { Text } from "@/ui/Text";
 import type { ImageCacheSnapshot } from "../render/imageCache";
-import { formatBytes } from "./formatBytes";
+
+export function formatBytes(bytes: number): string {
+	if (bytes === 0) return "0 B";
+	if (bytes < 1024) return `${bytes} B`;
+	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 type DevHudProps = {
 	getSnapshot: () => ImageCacheSnapshot;

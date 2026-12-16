@@ -22,16 +22,15 @@ import {
 	typography,
 	webTransition,
 } from "@/ui/theme";
-import { BarGroup, BarSections } from "../../controls/ContextBar";
+import { BarGroup, BarSections } from "../../controls/BarControls";
+import { useRedactLook } from "../../controls/redactLook";
 import {
 	EffectGlyph,
 	RedactLookOptions,
 	redactLookItems,
 } from "../../controls/redactStyle";
 import { ToolButton, ToolRow } from "../../controls/ToolButton";
-import { ToolOptions } from "../../controls/ToolOptions";
-import { Tray } from "../../controls/Tray";
-import { useRedactLook } from "../../controls/useRedactLook";
+import { ToolOptions, Tray } from "../../controls/ToolTray";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import type { FindController, FindReview } from "./useFindTool";
 import type { DetectionScope, ImageDetectionState } from "./useImageDetection";

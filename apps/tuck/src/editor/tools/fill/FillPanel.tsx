@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
-import { BarGroup, BarSections } from "../../controls/ContextBar";
+import { BarGroup, BarSections } from "../../controls/BarControls";
 import { SizeChip, SizeChoices } from "../../controls/SizeControls";
 import type { FillController } from "./useFillTool";
 

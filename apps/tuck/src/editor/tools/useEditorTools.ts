@@ -6,6 +6,7 @@ import {
 	useState,
 } from "react";
 import { BackHandler, Platform } from "react-native";
+import type { ToolStarters } from "../controls/toolList";
 import { canFillHoles, isCutOutAvailable } from "../detection/subjectDetection";
 import type { EditorDocument } from "../document/document";
 import { visibleImageLayer } from "../document/framing";
@@ -15,7 +16,6 @@ import { type EditorMode, type EditorModeAction, toolIn } from "../editorMode";
 import type { ImageLayer } from "../layers/image/image";
 import type { TextLayer } from "../layers/text/text";
 import { textIndexAt } from "../layers/text/textLayerLayout";
-import type { ToolStarters } from "../controls/toolList";
 import { useStore } from "../store";
 import { selectSelectedLayer } from "../store/selectors";
 import type { ActiveToolStore } from "./activeTool";

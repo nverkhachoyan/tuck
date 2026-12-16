@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { RingChoice } from "@/ui/controls/RingChoice";
 import { colors, space } from "@/ui/theme";
-import { BarChip, BarGroup, BarSections } from "../../controls/ContextBar";
+import { BarChip, BarGroup, BarSections } from "../../controls/BarControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PenGlyph } from "../../controls/PenGlyph";
 import {
@@ -13,7 +13,7 @@ import {
 	useSliderDraft,
 } from "../../controls/SizeControls";
 import { ToolButton, ToolRow } from "../../controls/ToolButton";
-import { ToolChoices, ToolOptions } from "../../controls/ToolOptions";
+import { ToolChoices, ToolOptions } from "../../controls/ToolTray";
 import type { ToolIcon } from "../../controls/toolList";
 import { useEditorContext } from "../editorContext";
 import {

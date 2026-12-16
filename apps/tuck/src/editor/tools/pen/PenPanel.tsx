@@ -7,12 +7,7 @@ import { Segmented } from "@/ui/controls/Segmented";
 import { interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
-import {
-	MIN_OPACITY,
-	PEN_SIZES,
-	type PenEnds,
-} from "../../layers/drawing/drawing";
-import { ColorOptions } from "../../controls/ColorOptions";
+import { ColorOptions } from "../../controls/ColorControls";
 import { PenGlyph } from "../../controls/PenGlyph";
 import {
 	SIZE_DOTS,
@@ -21,7 +16,12 @@ import {
 	useSliderDraft,
 } from "../../controls/SizeControls";
 import { ToolButton, ToolRow } from "../../controls/ToolButton";
-import { ToolChoices, ToolOptions } from "../../controls/ToolOptions";
+import { ToolChoices, ToolOptions } from "../../controls/ToolTray";
+import {
+	MIN_OPACITY,
+	PEN_SIZES,
+	type PenEnds,
+} from "../../layers/drawing/drawing";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import {
 	opacityToSlider,

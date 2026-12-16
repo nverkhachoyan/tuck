@@ -1,11 +1,26 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import {
 	Platform,
+	type StyleProp,
 	StyleSheet,
 	View,
 	type ViewInstance,
 	type ViewStyle,
 } from "react-native";
+
+/**
+ * Out of reach of the web's keyboard and screen readers while `inert`, for the
+ * view given the ref. React Native Web doesn't pass `inert` through.
+ */
+export function useInert(inert: boolean) {
+	const ref = useRef<ViewInstance>(null);
+	useEffect(() => {
+		if (Platform.OS !== "web") return;
+		const element = ref.current as unknown as HTMLElement | null;
+		element?.toggleAttribute("inert", inert);
+	}, [inert]);
+	return ref;
+}
 
 export function InertArea({
 	inert,
@@ -15,16 +30,10 @@ export function InertArea({
 }: {
 	inert: boolean;
 	dimmed?: boolean;
-	style?: ViewStyle;
+	style?: StyleProp<ViewStyle>;
 	children: ReactNode;
 }) {
-	const ref = useRef<ViewInstance>(null);
-	// React Native Web doesn't pass `inert` through.
-	useEffect(() => {
-		if (Platform.OS !== "web") return;
-		const element = ref.current as unknown as HTMLElement | null;
-		element?.toggleAttribute("inert", inert);
-	}, [inert]);
+	const ref = useInert(inert);
 	return (
 		<View
 			ref={ref}

@@ -2,10 +2,8 @@ import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIco
 import type { ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
 import { colors, space } from "@/ui/theme";
-import type { Size } from "../../document/geometry";
-import type { RedactionLayer } from "../../layers/redaction/redaction";
-import { ColorChip, ColorSwatchRow } from "../../controls/ColorOptions";
-import { BarGroup, BarSections } from "../../controls/ContextBar";
+import { BarGroup, BarSections } from "../../controls/BarControls";
+import { ColorChip, ColorSwatchRow } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
 import {
@@ -18,7 +16,9 @@ import {
 } from "../../controls/redactStyle";
 import { SizeChip, SizeChoices } from "../../controls/SizeControls";
 import { ToolButton, ToolRow } from "../../controls/ToolButton";
-import { ToolOption, ToolOptions } from "../../controls/ToolOptions";
+import { ToolOption, ToolOptions } from "../../controls/ToolTray";
+import type { Size } from "../../document/geometry";
+import type { RedactionLayer } from "../../layers/redaction/redaction";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import {
 	type RedactTool,

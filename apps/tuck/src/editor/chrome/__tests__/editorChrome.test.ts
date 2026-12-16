@@ -1,12 +1,12 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import type { ToolEntry } from "../../controls/toolList";
 import { createDrawingLayer } from "../../layers/drawing/drawing";
 import { createImageLayer } from "../../layers/image/image";
 import { createRedactionBox } from "../../layers/redaction/redaction";
 import { createShapeLayer } from "../../layers/shape/shape";
 import { createTextLayer } from "../../layers/text/text";
-import type { ToolEntry } from "../../controls/toolList";
 import {
 	BUILT_IN_SPECS,
 	BUILT_IN_TOOL_GROUPS,

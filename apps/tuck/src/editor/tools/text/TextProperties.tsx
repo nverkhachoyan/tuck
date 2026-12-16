@@ -1,8 +1,8 @@
 import { NumberField } from "@/ui/controls/NumberField";
-import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
-import { ColorChip } from "../../controls/ColorOptions";
+import { ColorChip } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
+import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
 import { useStore } from "../../store";
 import { useEditorContext } from "../editorContext";
 import { FontChip } from "./TextToolBar";

@@ -18,17 +18,21 @@ import {
 	SELECTION_GROUP_ID,
 } from "../canvas/selection/liveTransform";
 import { groupMemberPose } from "../canvas/selection/transformGestureMath";
+import { BarButton } from "../controls/BarControls";
+import { ColorChip } from "../controls/ColorControls";
+import {
+	PanelSection,
+	PropertyRow,
+	PropertyRows,
+} from "../controls/PropertyRow";
+import { EffectChoices } from "../controls/redactStyle";
+import { SizeChoices } from "../controls/SizeControls";
 import { assertNever } from "../document/assertNever";
 import type { EditorDocument } from "../document/document";
 import { framingAnchor } from "../document/framing";
 import type { Size } from "../document/geometry";
 import type { ImageLayer } from "../layers/image/image";
 import { canStretch, type Layer, layerKindName } from "../layers/layer";
-import { ColorChip } from "../controls/ColorOptions";
-import { BarButton } from "../controls/ContextBar";
-import { PropertyRow, PropertyRows } from "../controls/PropertyRow";
-import { EffectChoices } from "../controls/redactStyle";
-import { SizeChoices } from "../controls/SizeControls";
 import { useStore } from "../store";
 import { AdjustPropertySection } from "../tools/adjust/AdjustPanel";
 import { CutProperties } from "../tools/cut/CutProperties";
@@ -36,7 +40,6 @@ import { PenProperties } from "../tools/pen/PenProperties";
 import { RedactProperties } from "../tools/redact/RedactPanel";
 import { ShapeProperties } from "../tools/shape/ShapePanel";
 import { TextProperties } from "../tools/text/TextProperties";
-import { PanelSection } from "./Dock";
 import { InertArea } from "./InertArea";
 import { useAlignSelected } from "./LayerSelectionBar";
 import {

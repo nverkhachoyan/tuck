@@ -9,7 +9,7 @@ import { colors, radii, typography, webTransition } from "../theme";
 import { CheckerFill } from "./CheckerFill";
 
 // The context bar's item height and slop (`BAR_ITEM_HEIGHT` in
-// `editor/controls/ContextBar.tsx`).
+// `editor/controls/BarControls.tsx`).
 const CHIP = compactControls ? 28 : 32;
 const CHIP_SLOP = compactControls ? 4 : 6;
 const CHIP_SWATCH = 20;

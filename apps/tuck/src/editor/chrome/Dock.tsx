@@ -1,7 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import {
 	Platform,
-	ScrollView,
 	StyleSheet,
 	useWindowDimensions,
 	View,
@@ -13,12 +12,9 @@ import { TextButton } from "@/ui/controls/TextButton";
 import { compactControls } from "@/ui/density";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
-import { BarButton } from "../controls/ContextBar";
-import type { LayerAction } from "../controls/LayerActionsPanel";
-import {
-	type ModeActionProps,
-	modeActionButtons,
-} from "../controls/modeActions";
+import { BarButton } from "../controls/BarControls";
+import type { LayerAction } from "../controls/toolList";
+import { type ModeActionProps, modeActionButtons } from "./modeActions";
 
 // At the default text size. Two rows of captioned tools fill the first exactly.
 const TOOL_ROWS_HEIGHT = 112;
@@ -34,11 +30,6 @@ const KEYBOARD_GAP = 8;
 // How far the dock reaches into the home indicator's area, still clear of the
 // indicator itself. Android's navigation bar fills its whole inset.
 const HOME_INDICATOR_OVERLAP = Platform.OS === "android" ? 0 : 8;
-export const INSPECTOR_WIDTH = 288;
-// In line with the layers' rows.
-const INSPECTOR_PADDING = 20;
-// Two rows and the heading, however tall Properties is.
-const LAYERS_MIN_HEIGHT = 200;
 // The narrowest phone, at the default text size, whose footer fits a selection's
 // action beside its title.
 const ACTION_AND_TITLE_WIDTH = 370;
@@ -130,49 +121,6 @@ export function Dock({
 	);
 }
 
-/**
- * The wide editor's right panel, docked to the window's edge: `top`, which
- * scrolls when it's tall, over what fills the rest.
- */
-export function Inspector({
-	top,
-	children,
-}: {
-	top?: ReactNode;
-	children: ReactNode;
-}) {
-	const { bottom } = useSafeAreaInsets();
-	return (
-		<View style={[styles.inspector, { paddingBottom: bottom }]}>
-			<ScrollView style={styles.inspectorTop}>{top}</ScrollView>
-			<View style={styles.inspectorMiddle}>{children}</View>
-		</View>
-	);
-}
-
-/** A titled part of the wide editor's right panel, with a seam under it. */
-export function PanelSection({
-	title,
-	onReset,
-	children,
-}: {
-	title: string;
-	onReset?: () => void;
-	children: ReactNode;
-}) {
-	return (
-		<View style={styles.section}>
-			<View style={styles.sectionHead}>
-				<Text style={styles.sectionTitle} accessibilityRole="header">
-					{title}
-				</Text>
-				{onReset && <TextButton label="Reset" onPress={onReset} />}
-			</View>
-			{children}
-		</View>
-	);
-}
-
 // A filled Done ("Redact 5 chosen") takes the title's room, since the
 // highlighted tool already says where you are.
 export function DockFooter({
@@ -227,42 +175,6 @@ const styles = StyleSheet.create({
 	},
 	content: {
 		flex: 1,
-	},
-	inspector: {
-		width: INSPECTOR_WIDTH,
-		backgroundColor: colors.background,
-		borderLeftWidth: StyleSheet.hairlineWidth,
-		borderLeftColor: colors.border,
-	},
-	section: {
-		paddingTop: space.md,
-		paddingBottom: space.md,
-		gap: space.sm,
-		borderBottomWidth: StyleSheet.hairlineWidth,
-		borderBottomColor: colors.border,
-	},
-	sectionHead: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "space-between",
-		paddingHorizontal: INSPECTOR_PADDING,
-	},
-	sectionTitle: {
-		...typography.bodyStrong,
-		color: colors.textPrimary,
-	},
-	inspectorTop: {
-		flexGrow: 0,
-		flexShrink: 1,
-	},
-	inspectorMiddle: {
-		flexGrow: 1,
-		flexShrink: 0,
-		flexBasis: LAYERS_MIN_HEIGHT,
-		// Over the last section's own seam, so one shows however far it's scrolled.
-		marginTop: -StyleSheet.hairlineWidth,
-		borderTopWidth: StyleSheet.hairlineWidth,
-		borderTopColor: colors.border,
 	},
 	panel: {
 		flexDirection: "row",

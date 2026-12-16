@@ -56,7 +56,7 @@ Subfolders inside `src/editor/`:
 | `pen/` | Freehand strokes grouped into marks by pause/gap/style (`layers/drawing/marks.ts`); rail variants flyout (`useToolVariants.ts`); self-contained `PenProperties` for wide inspector restyling. |
 | `shape/` | Vector shapes; rail variants flyout; keeps stroke width on box resize; self-contained `ShapeProperties` (wide) and `ShapeStyleDock` (phone). |
 | `eraser/` | Erases ink across unlocked drawings/shapes (or scoped to one drawing); `Eraser` and `Stroke eraser` rail variants. |
-| `redact/` | Box/brush redaction; shares editor-wide `RedactLook` preference (`shell/redactLook.ts`) with Find and Cut; self-contained `RedactProperties` (wide) and `RedactStyleDock` (phone). |
+| `redact/` | Box/brush redaction; shares editor-wide `RedactLook` preference (`controls/redactLook.ts`) with Find and Cut; self-contained `RedactProperties` (wide) and `RedactStyleDock` (phone). |
 | `find/` | Face/text detection via `detection/`; omitted from phone dock rows when sections exist; opens in wide right `Panel`; `useReviewZoom` refits on unmount. |
 | `cut/` | Subject/object masking (`useCutOut.ts`; `cutPick.ts` keeps the last pick's sizes, `cutMask.tsx` combines masks), refinement brushes, and Apply actions (copy, adjust copy via `absorbsLastStep`, keep, remove, fill via `fill/fillSelection.tsx`, redact, add to stickers), in a tray on phone and the wide right `Panel`. Self-contained `CutProperties` edits or restores a cutout and removes fills. Also holds one-tap Remove BG (`useRemoveBg.ts`, an always-on action spinning Cut's button), which shares `removeBackground` and the found subjects with Cut (`subjectMask.ts`). |
 | `fill/` | Brush over something to paint in what was behind it: `useFillTool.ts` + always-on `useFillQueue.ts` (finds the object under the strokes, and lets in-flight fills land after closing Fill), `fillBrush.ts`, `fillMath.ts`, `fillSelection.tsx`, and `grayMask.tsx` (a cut read back as a grayscale mask). Cut imports `fillSelection.tsx` and `grayMask.tsx`; nothing here imports `cut/`. |
@@ -65,8 +65,8 @@ Subfolders inside `src/editor/`:
 | `stickers/` | Dedicated `StickerSheetOverlay` (bottom sheet on phone / rail-anchored popover on wide) reading bundled and `savedStickers/` on open; always-on `useAddToStickers.ts` powers the "Add to stickers" selection button. |
 | `text/` | In-place Skia editing via `@tuck/skia-text-input` (`TextDraft` + `TextInput`); self-contained `TextProperties` (wide) and `TextStyleDock` (phone) style selected text while closed. |
 
-- `chrome/` — layout shell (`PhoneEditorLayout`, `WideEditorLayout`, `WideEditorHeader`, `EditorStage`, `StageNotices`, `useEditorLayout`, `editorFrame`, `editorChrome`, `useEditorChrome`, `OptionsBar`, `PanelViews`, `EditorOverlays`, `SelectionBar`, `PropertiesPanel`, `EditorInspector`, `layersPanel/`).
-- `shell/` — reusable editor UI primitives (`ContextBar`, `Tray`, `FadeRow` consumers, brush/slider/color controls, shared `RedactLook`).
+- `chrome/` — layout shell (`PhoneEditorLayout`, `WideEditorLayout`, `WideEditorHeader`, `EditorStage`, `StageNotices`, `useEditorLayout`, `editorChrome`, `useEditorChrome`, `Dock`, `ContextBar`, `modeActions`, `PanelViews`, `LayerActionsPanel`, `EditorOverlays`, `SelectionBar`, `PropertiesPanel`, `layersPanel/`).
+- `controls/` — reusable parts that tools and `chrome/` build panels from (`BarControls`, `ToolTray`, `ToolButton`, `PropertyRow` with `PanelSection`, `ColorControls`, `SizeControls`, `OptionSegments`, `Dial`, and the shared `RedactLook`).
 - `detection/` — editor's sole bridge to `image-analysis`.
 - `savedStickers/` — user-saved sticker index and storage outside projects.
 - Editor root — `Editor` (mode and tool session), `EditorWorkspace` (everything on screen), `editorMode`, `useEditorShortcuts`, `useAddImage`, `useEditNotice`, and app-session in-memory `layerClipboard.ts`.
@@ -86,13 +86,14 @@ Key rules:
 - Inside `src/editor/`:
   - `document/` and lowercase `.ts` files in `layers/` are plain TypeScript (no React, React Native, Skia, or Expo; exception: `textLayerLayout.ts`).
   - `layers/` views and `render/` import only each other and plain `document/`/`layers/` files — never the store, and one layer view never imports another.
-  - `canvas/` imports only `shell/`, `layers/`, and `render/` — never `editorMode` or `tools/`.
+  - `canvas/` imports only `controls/`, `layers/`, `render/`, and `document/` — never `editorMode`, `tools/`, or `chrome/`.
   - Tools and `chrome/layersPanel/` never import each other; tools never import other tools, except `cut/` → `fill/`, one way (only `toolSpecs.ts`, `activeTool.tsx`, `useEditorTools.ts`, `useToolVariants.ts`, `PanelViews.tsx`, and `PropertiesPanel.tsx` wire tools together).
   - Active tool hooks run in `<ActiveToolSession>` above `EditorContext` (reading `ToolEnv`, store, preferences); only tool views and Properties sections read `tools/editorContext.ts`.
-  - `shell/` imports nothing else from `editor/` (except `shortcuts.ts`); `detection/` imports nothing from `editor/`; `savedStickers/` imports only `render/`, `layers/`, and `document/`.
+  - `chrome/` renders the tools and `controls/`; nothing in `tools/` or `controls/` imports `chrome/`.
+  - `controls/` imports only `document/` and `layers/` from `editor/`; `detection/` imports nothing from `editor/`; `savedStickers/` imports only `render/`, `layers/`, and `document/`.
   - `ui/` never imports app code except `platform/preferenceStore` in `theme.ts`. `platform/` and `site/` import only themselves.
 
-`biome.json` has no import rules; `src/__tests__/imports.test.ts` enforces the high-risk boundaries (plain-TS `document/` & `layers/`, no static Skia from `index.web.ts` or `src/app/`, no `editorMode` or `tools/` in `canvas/`, no tool importing another except `cut/` → `fill/`).
+`biome.json` has no import rules; `src/__tests__/imports.test.ts` enforces the high-risk boundaries (plain-TS `document/` & `layers/`, no static Skia from `index.web.ts` or `src/app/`, no `editorMode`, `tools/`, or `chrome/` in `canvas/`, no `chrome/` in `tools/` or `controls/`, no tool importing another except `cut/` → `fill/`).
 
 Platform differences use `.web.ts` / `.web.tsx` files beside their native counterparts with identical extensions.
 
@@ -114,7 +115,7 @@ Platform differences use `.web.ts` / `.web.tsx` files beside their native counte
 ## Editor Layouts
 
 - **Phone (`PhoneEditorLayout`, < 1024 pt):** header + stage + bottom dock/trays + floating selection bar; the dock's footer holds the selection's own button (`selectionAction`), which the options bar has on wide; with no tool or layer, `ToolsDock` takes the dock's place and pulls up to every tool (`sheet: "tools"`), raising the canvas's bottom inset so the photo refits above it; 900–1023 pt opens Layers as a sidebar overlay.
-- **Wide (`WideEditorLayout`, ≥ 1024 pt, web & iPad):** `WideEditorHeader` + persistent `OptionsBar` (`ContextBar`) over a 3-column body: left tool rail, center stage (zero horizontal chrome overlap), and right `EditorInspector` (top slot for active tool `Panel` or `PropertiesPanel`, which scrolls, over the Layers list).
+- **Wide (`WideEditorLayout`, ≥ 1024 pt, web & iPad):** `WideEditorHeader` + persistent options bar (`ContextBar`) over a 3-column body: left tool rail, center stage (zero horizontal chrome overlap), and right inspector (top slot for active tool `Panel` or `PropertiesPanel`, which scrolls, over the Layers list).
 - **Where a control goes (wide):** the rail holds what you do next; the options bar, the armed tool's settings or actions on the selection; the right panel, what the selection is (its box, then each owning tool's `properties` section, or the canvas's size and background with nothing selected). Properties is inert while a `takesKeys` tool without its own `Panel` holds a draft.
 - **Default tool:** On wide layouts, `Editor` defaults to `"select"` (`defaultTool: "select"`, `isDefaultTool: true`, no undo session) whenever a phone would go idle, so the options bar stays populated and canvas dragging works immediately.
 - **Explicit layout chrome:** `phoneChrome` and `wideChrome` (`editorChrome.ts`) resolve `ActiveChromePanel`, title, and Cancel/Done behavior separately for each layout; only tools with `spec.cancels` show Cancel/Done on wide layouts.
@@ -139,7 +140,7 @@ Recurring editor domain and architecture terms (paths relative to `apps/tuck/src
 | `marks` | `layers/drawing/marks.ts`, `tools/pen/usePenTool.ts`, `store/history.ts` | Individual `DrawingLayer`s created by Pen. Strokes with the same style drawn within the pause/gap window (`continuesMark`) join the previous mark; otherwise a new mark starts, and `undoSteps: "marks"` commits one undo step per mark (`stepsByMark`). |
 | `draft` | `canvas/EditorScene.tsx`, `EditorWorkspace.tsx`, `editorMode.ts` | Uncommitted in-place editing state held outside the store document until Done: Text renders a `SceneDraft` (`TextDraft`) in place of or above the layer, and Crop replaces the canvas with `CropStage`. Both satisfy `takesKeys(mode)` (`draftOpen`), suppressing Export and layer-panel edits underneath. |
 | `restyling` | `tools/pen/usePenTool.ts`, `tools/pen/PenProperties.tsx`, `EditorWorkspace.tsx` | Transient `EditorDocument` preview produced while dragging Pen size/opacity sliders so the canvas redraws smoothly without pushing per-frame history steps; committed once on drag end. |
-| `activeChromePanel` / `ActiveChromePanel` | `chrome/editorChrome.ts`, `chrome/useEditorChrome.ts`, `chrome/PanelViews.tsx` | Which panel (`ToolId \| "layer" \| "idle"`) currently occupies the phone bottom `Dock` or the wide `OptionsBar`, resolved separately by `phoneChrome` and `wideChrome`. |
+| `activeChromePanel` / `ActiveChromePanel` | `chrome/editorChrome.ts`, `chrome/useEditorChrome.ts`, `chrome/PanelViews.tsx` | Which panel (`ToolId \| "layer" \| "idle"`) currently occupies the phone bottom `Dock` or the wide options bar, resolved separately by `phoneChrome` and `wideChrome`. |
 
 For click-through vertical walkthroughs of the editor stack (Pen stroke and Cut apply actions), see [editor-traces.md](./editor-traces.md).
 

@@ -1,7 +1,8 @@
 import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { colors, floatingShadow, radii } from "@/ui/theme";
+import { Text } from "@/ui/Text";
+import { colors, floatingShadow, radii, typography } from "@/ui/theme";
 
 const TRAY_MAX_WIDTH = 520;
 const CARD_MARGIN = 10;
@@ -9,15 +10,7 @@ const CARD_MARGIN = 10;
 // Told the open tray's height, or 0 once it closes, so the canvas fits above it.
 export const TrayHeight = createContext<(height: number) => void>(() => {});
 
-export function Tray({
-	bottomInset,
-	rightInset = 0,
-	dismissLabel,
-	onDismiss,
-	dismissOnOutsidePress = true,
-	card = false,
-	children,
-}: {
+type TrayProps = {
 	bottomInset: number;
 	rightInset?: number;
 	dismissLabel?: string;
@@ -27,7 +20,17 @@ export function Tray({
 	// Floats just above the dock instead of joining it.
 	card?: boolean;
 	children: ReactNode;
-}) {
+};
+
+export function Tray({
+	bottomInset,
+	rightInset = 0,
+	dismissLabel,
+	onDismiss,
+	dismissOnOutsidePress = true,
+	card = false,
+	children,
+}: TrayProps) {
 	const setHeight = useContext(TrayHeight);
 	useEffect(() => () => setHeight(0), [setHeight]);
 	return (
@@ -69,6 +72,63 @@ export function Tray({
 	);
 }
 
+/** A tray of `ToolOption`s, which a press outside it closes. */
+export function ToolOptions({
+	closeLabel,
+	onClose,
+	children,
+	...tray
+}: Omit<TrayProps, "dismissLabel" | "onDismiss"> & {
+	closeLabel: string;
+	onClose: () => void;
+}) {
+	return (
+		<Tray {...tray} dismissLabel={closeLabel} onDismiss={onClose}>
+			<View style={[styles.options, tray.card && styles.cardOptions]}>
+				{children}
+			</View>
+		</Tray>
+	);
+}
+
+export function ToolOption({
+	label,
+	children,
+}: {
+	label: string;
+	children: ReactNode;
+}) {
+	return (
+		<View style={styles.option}>
+			<Text style={styles.optionLabel}>{label}</Text>
+			{children}
+		</View>
+	);
+}
+
+export function ToolChoices({
+	nowrap = false,
+	spread = false,
+	children,
+}: {
+	nowrap?: boolean;
+	// Fills the width, the first and last choices at its ends.
+	spread?: boolean;
+	children: ReactNode;
+}) {
+	return (
+		<View
+			style={[
+				styles.choices,
+				nowrap && styles.choicesNowrap,
+				spread && styles.choicesSpread,
+			]}
+		>
+			{children}
+		</View>
+	);
+}
+
 const styles = StyleSheet.create({
 	// Plain views pass touches through where there's no tray; Reanimated's
 	// animated view would drop `box-none` on web.
@@ -102,5 +162,35 @@ const styles = StyleSheet.create({
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.borderStrong,
 		boxShadow: floatingShadow,
+	},
+	options: {
+		gap: 6,
+		paddingHorizontal: 20,
+		paddingTop: 12,
+		paddingBottom: 10,
+	},
+	cardOptions: {
+		paddingHorizontal: 14,
+		paddingTop: 8,
+	},
+	option: {
+		gap: 2,
+	},
+	optionLabel: {
+		...typography.labelStrong,
+		color: colors.textSecondary,
+	},
+	choices: {
+		flexDirection: "row",
+		flexWrap: "wrap",
+		// As the swatches do, so the rows' first choices line up.
+		marginHorizontal: -9,
+	},
+	choicesNowrap: {
+		flexWrap: "nowrap",
+		marginHorizontal: 0,
+	},
+	choicesSpread: {
+		justifyContent: "space-between",
 	},
 });

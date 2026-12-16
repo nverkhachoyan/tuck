@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { Announcement } from "@/ui/overlays/Announcement";
 import { Text } from "@/ui/Text";
 import { colors, numerals, space, typography } from "@/ui/theme";
-import { BarButton, BarGroup, BarSections } from "../../controls/ContextBar";
+import { BarButton, BarGroup, BarSections } from "../../controls/BarControls";
 import { ToolButton } from "../../controls/ToolButton";
 import { useEditorContext } from "../editorContext";
 import type { SelectController } from "./useSelectTool";
