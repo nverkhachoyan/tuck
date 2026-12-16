@@ -36,7 +36,7 @@ export function PhoneEditorLayout({
 	tool,
 	draftOpen,
 	typing,
-	atRest,
+	idleUnselected,
 	layersBeside,
 	layersOpen,
 	onToggleLayers,
@@ -44,8 +44,8 @@ export function PhoneEditorLayout({
 	toolsOpen,
 	onToolsOpenChange,
 	onToolsRise,
-	panel,
-	panels,
+	activeChromePanel,
+	panelContext,
 	modeActions,
 	selectionAction,
 	selectionActions,
@@ -59,7 +59,7 @@ export function PhoneEditorLayout({
 	keyboardOverlap: number;
 	rightInset: number;
 	modeState: EditorModeState;
-	atRest: boolean;
+	idleUnselected: boolean;
 	layersBeside: boolean;
 	layersOpen: boolean;
 	onToggleLayers: () => void;
@@ -108,7 +108,7 @@ export function PhoneEditorLayout({
 				<ToolTrays
 					activeTool={activeTool}
 					modeState={modeState}
-					panel={panel}
+					activeChromePanel={activeChromePanel}
 				/>
 				<StageNotices {...stageNotices} saveErrorRightInset={rightInset} />
 				{layersBeside && (
@@ -123,7 +123,7 @@ export function PhoneEditorLayout({
 				{/* Rendered after ToolTrays so taps on the dock reach it rather
 				    than dismissing an open tray. */}
 				<Dock
-					panel={panel}
+					activeChromePanel={activeChromePanel}
 					footer={
 						modeActions ? (
 							<DockFooter {...modeActions} selectionAction={selectionAction} />
@@ -134,8 +134,8 @@ export function PhoneEditorLayout({
 					keepFocus={typing}
 				>
 					<DockContent
-						context={panels}
-						panel={panel}
+						context={panelContext}
+						activeChromePanel={activeChromePanel}
 						idle={toolSections.length === 0 && dockTools}
 					/>
 				</Dock>
@@ -146,7 +146,7 @@ export function PhoneEditorLayout({
 						accessible={false}
 					/>
 				)}
-				{atRest && toolSections.length > 0 && (
+				{idleUnselected && toolSections.length > 0 && (
 					<ToolsDock
 						open={toolsOpen}
 						onOpenChange={onToolsOpenChange}

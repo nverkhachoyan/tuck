@@ -63,7 +63,7 @@ import {
 	type ActiveToolStore,
 	activeToolAnnouncement,
 	activeToolBusyNotice,
-	activeToolHolds,
+	activeToolHasUnappliedWork,
 	activeToolReset,
 	createActiveToolStore,
 } from "./tools/activeTool";
@@ -135,8 +135,8 @@ export function Editor({
 	// draft out, and layer edits would mutate the document underneath it.
 	const draftOpen = takesKeys(mode);
 	// The dock's own panel gives way to a tool's or a selected layer's.
-	const atRest = tool === null && selectedLayers.length === 0;
-	if (modeState.sheet === "tools" && !atRest) {
+	const idleUnselected = tool === null && selectedLayers.length === 0;
+	if (modeState.sheet === "tools" && !idleUnselected) {
 		dispatchMode({ type: "closeTools" });
 	}
 
@@ -198,7 +198,7 @@ export function Editor({
 				modeState={modeState}
 				dispatchMode={dispatchMode}
 				draftOpen={draftOpen}
-				atRest={atRest}
+				idleUnselected={idleUnselected}
 				hasImage={targetImage !== null}
 				addBusy={addBusy}
 				dragging={dragging}
@@ -223,7 +223,7 @@ function EditorWorkspace({
 	modeState,
 	dispatchMode,
 	draftOpen,
-	atRest,
+	idleUnselected,
 	hasImage,
 	addBusy,
 	dragging,
@@ -241,7 +241,7 @@ function EditorWorkspace({
 	modeState: EditorModeState;
 	dispatchMode: (action: EditorModeAction) => void;
 	draftOpen: boolean;
-	atRest: boolean;
+	idleUnselected: boolean;
 	hasImage: boolean;
 	addBusy: boolean;
 	dragging: boolean;
@@ -255,10 +255,10 @@ function EditorWorkspace({
 	const { focused, saveProblem } = host;
 	const { mode, eyedropper } = modeState;
 	const tool = mode.type === "tool" ? mode.tool : null;
-	const isDefaultSelectTool = mode.type === "tool" && mode.resting;
+	const isDefaultSelectTool = mode.type === "tool" && mode.isDefaultTool;
 	const typing = tool === "text";
 	const layersOpen = modeState.sheet === "layers";
-	const toolsOpen = modeState.sheet === "tools" && atRest;
+	const toolsOpen = modeState.sheet === "tools" && idleUnselected;
 
 	const publishedTool = useSyncExternalStore(
 		activeToolStore.subscribe,
@@ -291,7 +291,7 @@ function EditorWorkspace({
 		redo,
 	} = actions;
 
-	const live = useLiveTransform();
+	const liveTransform = useLiveTransform();
 	const rootRef = useRef<ViewInstance>(null);
 
 	// Live canvas previews triggered by wide Properties controls while their tool
@@ -340,10 +340,11 @@ function EditorWorkspace({
 			state.toolSession?.previews === true &&
 			state.document !== state.toolSession.document,
 	);
-	const holding =
-		activeTool !== null && (previewChanged || activeToolHolds(activeTool));
-	// A tap away mustn't drop what the tool holds.
-	const tapAway = holding ? undefined : tools.putDownTool;
+	const hasUnappliedWork =
+		activeTool !== null &&
+		(previewChanged || activeToolHasUnappliedWork(activeTool));
+	// A tap away mustn't drop unapplied tool work.
+	const tapAway = hasUnappliedWork ? undefined : tools.putDownTool;
 
 	const selectedStyler = stylingToolFor(selectedLayer);
 	const editableText =
@@ -401,7 +402,7 @@ function EditorWorkspace({
 		restyles(canvasInput.input.tool, selectedLayer);
 
 	const {
-		panel,
+		activeChromePanel,
 		modeActions,
 		toolEntries,
 		busy,
@@ -507,7 +508,7 @@ function EditorWorkspace({
 		previewUri: host.previewUri,
 		paste: clipboard.paste,
 	};
-	const panels: PanelContext = {
+	const panelContext: PanelContext = {
 		activeTool,
 		selectedLayer,
 		documentSize,
@@ -522,7 +523,7 @@ function EditorWorkspace({
 	const draft: SceneDraft | null =
 		activeTool?.id === "text"
 			? {
-					layer: activeTool.controller.shown,
+					layer: activeTool.controller.displayLayer,
 					isNew: activeTool.controller.edit.isNew,
 					render: (viewScale) => (
 						<TextDraft
@@ -560,7 +561,7 @@ function EditorWorkspace({
 
 	const announcements: readonly (readonly [string, string | null])[] = [
 		["active", activeToolAnnouncement(activeTool)],
-		["fill", tools.fillQueue.news],
+		["fill", tools.fillQueue.announcement],
 	];
 
 	const propertiesCallbacks: PropertiesPanelCallbacks = {
@@ -593,7 +594,7 @@ function EditorWorkspace({
 	const canvasProps: SharedCanvasProps = {
 		ref: canvasRef,
 		document: shownDocument,
-		live,
+		live: liveTransform,
 		selectedLayers: shownSelection,
 		draft,
 		adjusting,
@@ -637,8 +638,8 @@ function EditorWorkspace({
 		tool,
 		draftOpen,
 		typing,
-		panel,
-		panels,
+		activeChromePanel,
+		panelContext,
 		modeActions,
 		selectionActions,
 		toolSections: staticToolbox.sections,
@@ -676,7 +677,7 @@ function EditorWorkspace({
 							stickerAnchor={stickerAnchor}
 							putDownTool={tools.putDownTool}
 							selectedLayers={selectedLayers}
-							live={live}
+							live={liveTransform}
 							propertiesCallbacks={propertiesCallbacks}
 						/>
 					) : (
@@ -686,7 +687,7 @@ function EditorWorkspace({
 							keyboardOverlap={layout.keyboardOverlap}
 							rightInset={rightInset}
 							modeState={modeState}
-							atRest={atRest}
+							idleUnselected={idleUnselected}
 							layersBeside={layersBeside}
 							layersOpen={layersOpen}
 							onToggleLayers={() => dispatchMode({ type: "toggleLayers" })}

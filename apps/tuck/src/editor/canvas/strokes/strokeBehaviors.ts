@@ -85,7 +85,8 @@ export const STROKE_BEHAVIORS: {
 		// Pen outlines only the mark it was opened on, whose style its
 		// settings show: not each mark as it's drawn.
 		outlinedLayer: (tool, { selectedLayer }) =>
-			selectedLayer?.type === "drawing" && tool.on === selectedLayer.id
+			selectedLayer?.type === "drawing" &&
+			tool.openedFromLayerId === selectedLayer.id
 				? selectedLayer
 				: null,
 		paintOptions: (tool) => ({

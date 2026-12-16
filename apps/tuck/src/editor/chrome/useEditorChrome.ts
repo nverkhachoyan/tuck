@@ -163,7 +163,7 @@ export function useEditorChrome({
 		: undefined;
 
 	return {
-		panel: chrome.panel,
+		activeChromePanel: chrome.activePanel,
 		modeActions,
 		toolEntries,
 		busy,

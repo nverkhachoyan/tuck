@@ -148,25 +148,25 @@ type SessionProps = {
 };
 
 // Closing a tool any way keeps its changes, unless it is Cut (which previews
-// until Done). `absorbs` takes in the undo step made just before opening.
+// until Done). `absorbsLastStep` takes in the undo step made just before opening.
 function useToolSession(mode: ToolMode) {
 	const { beginToolSession, commitToolSession, cancelToolSession } = useStore(
 		(state) => state.actions,
 	);
-	const active = !mode.resting;
+	const active = !mode.isDefaultTool;
 	const previews = mode.tool === "cut";
 	const steps: ToolSessionSteps = BUILT_IN_SPECS[mode.tool].undoSteps ?? "one";
-	const absorbs = mode.absorbs;
+	const { absorbsLastStep } = mode;
 
 	useEffect(() => {
 		if (!active) return;
-		beginToolSession(previews, steps, absorbs);
+		beginToolSession(previews, steps, absorbsLastStep);
 		return previews ? cancelToolSession : commitToolSession;
 	}, [
 		active,
 		previews,
 		steps,
-		absorbs,
+		absorbsLastStep,
 		beginToolSession,
 		commitToolSession,
 		cancelToolSession,
@@ -469,7 +469,7 @@ export function activeToolDoneMeta(active: ActiveTool | null): {
 	}
 }
 
-export function activeToolHolds(active: ActiveTool | null): boolean {
+export function activeToolHasUnappliedWork(active: ActiveTool | null): boolean {
 	return active?.id === "find" && active.controller.selectedCount > 0;
 }
 
@@ -480,7 +480,7 @@ export function activeToolAnnouncement(
 	switch (active.id) {
 		case "eraser":
 		case "cut":
-			return active.controller.news;
+			return active.controller.announcement;
 		default:
 			return null;
 	}

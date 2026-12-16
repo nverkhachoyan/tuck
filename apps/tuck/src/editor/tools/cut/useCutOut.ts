@@ -31,8 +31,8 @@ export function useCutOut({
 	key,
 	image,
 	picking,
-	latest,
-	keep,
+	getCurrentImage,
+	storeImage,
 	onMask,
 	onInvert,
 }: {
@@ -40,9 +40,9 @@ export function useCutOut({
 	image: ImageLayer | undefined;
 	picking: boolean;
 	// The image as it is by now, which may have changed while a mask was found.
-	latest: (layerId: string) => ImageLayer | undefined;
+	getCurrentImage: (layerId: string) => ImageLayer | undefined;
 	// Puts a new mask's file where the document can use it.
-	keep: (uri: string) => Promise<string>;
+	storeImage: (uri: string) => Promise<string>;
 	onMask: (layerId: string, mask: string, keepStrokes: boolean) => void;
 	onInvert: (layerId: string, mask: string) => void;
 }) {
@@ -51,7 +51,7 @@ export function useCutOut({
 	// instant.
 	const [detecting, setDetecting] = useState<"all" | "one" | null>(null);
 	const [inverting, setInverting] = useState(false);
-	const [news, setNews] = useState<string | null>(null);
+	const [announcement, setAnnouncement] = useState<string | null>(null);
 	const [pickSize, setPickSize] = useState<PickSize | null>(null);
 	const [emptyMask, setEmptyMask] = useState<{
 		key: string | null;
@@ -59,8 +59,13 @@ export function useCutOut({
 	} | null>(null);
 	const busy = useRef(false);
 	// The mask that selects nothing, made once per session.
-	const found = useRef({ key, empty: null as Promise<string> | null });
-	if (found.current.key !== key) found.current = { key, empty: null };
+	const emptyMaskCacheRef = useRef({
+		key,
+		empty: null as Promise<string> | null,
+	});
+	if (emptyMaskCacheRef.current.key !== key) {
+		emptyMaskCacheRef.current = { key, empty: null };
+	}
 	const lastPick = useRef<CutPick | null>(null);
 	const forgetPick = () => {
 		disposePick(lastPick.current);
@@ -86,10 +91,10 @@ export function useCutOut({
 	}, [uri]);
 
 	const keepEmptyMask = () => {
-		const session = found.current;
+		const session = emptyMaskCacheRef.current;
 		if (!session.empty) {
 			const made = invertedMask(undefined)
-				.then((bytes) => keep(writeTemporaryPng(bytes)))
+				.then((bytes) => storeImage(writeTemporaryPng(bytes)))
 				.then((uri) => {
 					setEmptyMask({ key: session.key, uri });
 					return uri;
@@ -104,7 +109,7 @@ export function useCutOut({
 	};
 
 	// Resolves whether `task` ran to the end. Only one runs at a time.
-	const exclusive = async (
+	const runExclusive = async (
 		kind: "all" | "one" | null,
 		task: () => Promise<void>,
 	) => {
@@ -115,7 +120,7 @@ export function useCutOut({
 			await task();
 			return true;
 		} catch (error) {
-			setNews(null);
+			setAnnouncement(null);
 			showAlert(
 				"Couldn't select that",
 				isSubjectModelDownloading(error)
@@ -131,39 +136,41 @@ export function useCutOut({
 	};
 
 	const findAll = (layer: ImageLayer) =>
-		exclusive("all", async () => {
-			setNews(null);
+		runExclusive("all", async () => {
+			setAnnouncement(null);
 			setDetecting("all");
-			const subject = await subjectMaskOf(key, layer.uri, keep);
+			const subject = await subjectMaskOf(key, layer.uri, storeImage);
 			if (subject === null) {
-				setNews(null);
+				setAnnouncement(null);
 				showAlert(
 					"Nothing to select",
 					"There's no clear subject in front of the background.",
 				);
 				return;
 			}
-			const current = latest(layer.id);
+			const current = getCurrentImage(layer.id);
 			if (!current) return;
-			const empty = found.current.empty && (await found.current.empty);
+			const empty =
+				emptyMaskCacheRef.current.empty &&
+				(await emptyMaskCacheRef.current.empty);
 			const base = current.mask;
-			const kept =
+			const storedMaskUri =
 				base === undefined || base === empty
 					? subject
-					: await keep(
+					: await storeImage(
 							writeTemporaryPng(
 								await withMask(base, (mask) =>
-									withMask(subject, (found) =>
-										combineMasks(mask, found, "add"),
+									withMask(subject, (detected) =>
+										combineMasks(mask, detected, "add"),
 									),
 								),
 							),
 						);
 			// Cut another way meanwhile, the subjects no longer fit.
-			if (latest(layer.id)?.mask !== base) return;
+			if (getCurrentImage(layer.id)?.mask !== base) return;
 			forgetPick();
-			onMask(layer.id, kept, true);
-			setNews("Subjects selected");
+			onMask(layer.id, storedMaskUri, true);
+			setAnnouncement("Subjects selected");
 		});
 
 	// A pick `grown` from the last one shares its masks, so it never frees them.
@@ -174,11 +181,11 @@ export function useCutOut({
 	) => {
 		const isOvertaken = () =>
 			activeUri.current !== current.uri ||
-			latest(current.id)?.mask !== current.mask;
-		let kept: string;
+			getCurrentImage(current.id)?.mask !== current.mask;
+		let storedMaskUri: string;
 		try {
 			if (isOvertaken()) throw new PickOvertaken();
-			kept = await keepPickedMask(next, keep);
+			storedMaskUri = await keepPickedMask(next, storeImage);
 			// Cut another way meanwhile, the pick no longer fits.
 			if (isOvertaken()) {
 				throw new PickOvertaken();
@@ -188,25 +195,25 @@ export function useCutOut({
 			if (error instanceof PickOvertaken) return;
 			throw error;
 		}
-		onMask(current.id, kept, true);
-		lastPick.current = { ...next, mask: kept };
+		onMask(current.id, storedMaskUri, true);
+		lastPick.current = { ...next, mask: storedMaskUri };
 		setPickSize(
 			next.masks.length > 1
-				? { mask: kept, index: next.index, count: next.masks.length }
+				? { mask: storedMaskUri, index: next.index, count: next.masks.length }
 				: null,
 		);
 	};
 
 	const pick = (layer: ImageLayer, prompt: ObjectPrompt, add: boolean) =>
-		exclusive("one", async () => {
-			const current = latest(layer.id);
+		runExclusive("one", async () => {
+			const current = getCurrentImage(layer.id);
 			if (!current) return;
 			const at = promptCenter(prompt);
 			const last = lastPick.current;
 			if (last && last.masks.length > 1 && picksAgain(last, current, at)) {
 				const index = nextMask(last.index, last.masks.length);
 				await applyPick(current, { ...last, index }, true);
-				setNews(
+				setAnnouncement(
 					index === 0
 						? "Selection back to the smallest part"
 						: "Selection grown",
@@ -214,14 +221,16 @@ export function useCutOut({
 				return;
 			}
 			forgetPick();
-			setNews(null);
+			setAnnouncement(null);
 			setDetecting("one");
-			const empty = found.current.empty && (await found.current.empty);
+			const empty =
+				emptyMaskCacheRef.current.empty &&
+				(await emptyMaskCacheRef.current.empty);
 			const replacesEmpty =
 				add && (current.mask === undefined || current.mask === empty);
 			const next = await newPick(current, prompt, add, replacesEmpty);
 			if (!next) {
-				setNews(null);
+				setAnnouncement(null);
 				showAlert(
 					"Nothing to select",
 					"point" in prompt
@@ -231,30 +240,32 @@ export function useCutOut({
 				return;
 			}
 			await applyPick(current, next, false);
-			setNews(add ? "Added to the selection" : "Taken out of the selection");
+			setAnnouncement(
+				add ? "Added to the selection" : "Taken out of the selection",
+			);
 		});
 
 	const resize = (layer: ImageLayer, step: 1 | -1) =>
-		exclusive("one", async () => {
-			const current = latest(layer.id);
+		runExclusive("one", async () => {
+			const current = getCurrentImage(layer.id);
 			const last = lastPick.current;
 			if (!current || !last || current.mask !== last.mask) return;
 			const index = last.index + step;
 			if (index < 0 || index >= last.masks.length) return;
 			await applyPick(current, { ...last, index }, true);
-			setNews(step > 0 ? "Selection grown" : "Selection shrunk");
+			setAnnouncement(step > 0 ? "Selection grown" : "Selection shrunk");
 		});
 
 	const clear = (layer: ImageLayer, announce: boolean) =>
-		exclusive(null, async () => {
+		runExclusive(null, async () => {
 			const empty = await keepEmptyMask();
 			forgetPick();
 			onMask(layer.id, empty, false);
-			setNews(announce ? "Selection cleared" : null);
+			setAnnouncement(announce ? "Selection cleared" : null);
 		});
 
 	const invert = async (layer: ImageLayer) => {
-		const current = latest(layer.id);
+		const current = getCurrentImage(layer.id);
 		if (!current || !isCutOut(current) || busy.current) return;
 		busy.current = true;
 		setInverting(true);
@@ -263,9 +274,9 @@ export function useCutOut({
 				current.mask === undefined
 					? await invertedMask(undefined)
 					: await withMask(current.mask, invertedMask);
-			const kept = await keep(writeTemporaryPng(bytes));
+			const storedMaskUri = await storeImage(writeTemporaryPng(bytes));
 			// Cut another way meanwhile, the inverse no longer fits.
-			const now = latest(layer.id);
+			const now = getCurrentImage(layer.id);
 			if (
 				now?.mask !== current.mask ||
 				now?.maskStrokes !== current.maskStrokes
@@ -273,10 +284,10 @@ export function useCutOut({
 				return;
 			}
 			forgetPick();
-			onInvert(layer.id, kept);
-			setNews("Selection inverted");
+			onInvert(layer.id, storedMaskUri);
+			setAnnouncement("Selection inverted");
 		} catch (error) {
-			setNews(null);
+			setAnnouncement(null);
 			showAlert("Couldn't invert the selection", errorMessage(error));
 		} finally {
 			busy.current = false;
@@ -289,8 +300,8 @@ export function useCutOut({
 		finding,
 		detecting,
 		inverting,
-		news,
-		announce: setNews,
+		announcement,
+		announce: setAnnouncement,
 		emptyMask: emptyMask?.key === key ? emptyMask.uri : null,
 		pickSize,
 		keepEmptyMask,

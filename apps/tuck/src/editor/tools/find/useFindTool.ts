@@ -50,35 +50,37 @@ export function useFindTool({
 		() => ({ width: document.width, height: document.height }),
 		[document.width, document.height],
 	);
-	const detected =
+	const detectedRegions =
 		detection.state.status === "found" ? detection.state.regions : null;
 	const regions = useMemo(
 		(): FoundRegion[] =>
-			image && detected
-				? detected.flatMap(({ feature, words, ...region }, sourceIndex) =>
-						mapDetectionRects(image, [region], documentSize, feature).map(
-							(mapped) => ({
-								...mapped,
-								sourceIndex,
-								feature,
-								// A line of one word has nothing to narrow to.
-								words:
-									words && words.length > 1
-										? mapWordRects(image, region, words, documentSize)
-										: [],
-							}),
-						),
+			image && detectedRegions
+				? detectedRegions.flatMap(
+						({ feature, words, ...region }, sourceIndex) =>
+							mapDetectionRects(image, [region], documentSize, feature).map(
+								(mapped) => ({
+									...mapped,
+									sourceIndex,
+									feature,
+									// A line of one word has nothing to narrow to.
+									words:
+										words && words.length > 1
+											? mapWordRects(image, region, words, documentSize)
+											: [],
+								}),
+							),
 					)
 				: [],
-		[image, detected, documentSize],
+		[image, detectedRegions, documentSize],
 	);
-	const found = detection.state.status === "found" ? detection.state : null;
+	const foundState =
+		detection.state.status === "found" ? detection.state : null;
 	// A narrowed line shows its words, each chosen or not, in its place.
 	const overlay = useMemo(
 		() =>
 			regions.flatMap(
 				({ sourceIndex, width, height, transform, words }): CanvasRegion[] => {
-					const narrowed = found?.words.get(sourceIndex);
+					const narrowed = foundState?.words.get(sourceIndex);
 					return narrowed
 						? words.map(({ sourceIndex: word, ...placement }) => ({
 								...placement,
@@ -92,92 +94,102 @@ export function useFindTool({
 									width,
 									height,
 									transform,
-									selected: found?.selected.has(sourceIndex) ?? false,
+									selected: foundState?.selected.has(sourceIndex) ?? false,
 								},
 							];
 				},
 			),
-		[regions, found],
+		[regions, foundState],
 	);
 	const visibleIndices = useMemo(
 		() => regions.map(({ sourceIndex }) => sourceIndex),
 		[regions],
 	);
-	const selectedCount = found
-		? visibleIndices.filter((index) => isChosen(found, index)).length
+	const selectedCount = foundState
+		? visibleIndices.filter((index) => isChosen(foundState, index)).length
 		: 0;
 	// Whether a line chosen whole could be narrowed to a word, to say how.
 	const canNarrow =
-		found !== null &&
+		foundState !== null &&
 		regions.some(
 			({ sourceIndex, words }) =>
-				words.length > 1 && found.selected.has(sourceIndex),
+				words.length > 1 && foundState.selected.has(sourceIndex),
 		);
 	// Picking what's already found keeps the regions chosen from it.
 	const find = (scope: DetectionScope) => {
 		const { state } = detection;
 		if (state.status === "found" && state.scope === scope) return;
-		setReviewed(null);
+		setReviewedSourceIndex(null);
 		if (image) detection.start(image.uri, scope);
 	};
 
 	// The region under review, by its source index.
-	const [reviewed, setReviewed] = useState<number | null>(null);
-	const order = useMemo(() => readingOrder(regions), [regions]);
-	const position =
-		reviewed === null
+	const [reviewedSourceIndex, setReviewedSourceIndex] = useState<number | null>(
+		null,
+	);
+	const readingOrderIndices = useMemo(() => readingOrder(regions), [regions]);
+	const reviewPosition =
+		reviewedSourceIndex === null
 			? -1
-			: order.findIndex((index) => regions[index].sourceIndex === reviewed);
-	const shown = position < 0 ? null : regions[order[position]];
+			: readingOrderIndices.findIndex(
+					(index) => regions[index].sourceIndex === reviewedSourceIndex,
+				);
+	const reviewedRegion =
+		reviewPosition < 0 ? null : regions[readingOrderIndices[reviewPosition]];
 	const review: FindReview = {
-		current: shown && {
-			sourceIndex: shown.sourceIndex,
-			position,
-			count: order.length,
-			feature: shown.feature,
-			included: found ? isChosen(found, shown.sourceIndex) : false,
-			bounds: regionBounds(shown),
+		current: reviewedRegion && {
+			sourceIndex: reviewedRegion.sourceIndex,
+			position: reviewPosition,
+			count: readingOrderIndices.length,
+			feature: reviewedRegion.feature,
+			included: foundState
+				? isChosen(foundState, reviewedRegion.sourceIndex)
+				: false,
+			bounds: regionBounds(reviewedRegion),
 		},
-		count: order.length,
+		count: readingOrderIndices.length,
 		step: (delta) => {
-			if (order.length === 0) return;
+			if (readingOrderIndices.length === 0) return;
 			const next =
-				position < 0
+				reviewPosition < 0
 					? delta > 0
 						? 0
-						: order.length - 1
-					: Math.min(order.length - 1, Math.max(0, position + delta));
-			setReviewed(regions[order[next]].sourceIndex);
+						: readingOrderIndices.length - 1
+					: Math.min(
+							readingOrderIndices.length - 1,
+							Math.max(0, reviewPosition + delta),
+						);
+			setReviewedSourceIndex(regions[readingOrderIndices[next]].sourceIndex);
 		},
 		toggle: () => {
-			if (shown) detection.tap(shown.sourceIndex, null);
+			if (reviewedRegion) detection.tap(reviewedRegion.sourceIndex, null);
 		},
-		stop: () => setReviewed(null),
+		stop: () => setReviewedSourceIndex(null),
 	};
 	useReviewZoom(review, view);
 
 	// A tap on a line chosen whole narrows it to the word nearest the point
 	// (`tapChoice`). A review moves to what's tapped.
 	const { tap: tapDetection } = detection;
-	const chosenWhole = found?.selected;
-	const tap = useCallback(
+	const wholeSelectedIndices = foundState?.selected;
+	const handleRegionTap = useCallback(
 		(hit: CanvasRegion, point: Point) => {
 			const index = hit.sourceIndex;
 			let word = hit.word ?? null;
-			if (word === null && chosenWhole?.has(index)) {
+			if (word === null && wholeSelectedIndices?.has(index)) {
 				const line = regions.find(({ sourceIndex }) => sourceIndex === index);
 				if (line && line.words.length > 1) {
 					word = regionAt(line.words, point, Infinity)?.sourceIndex ?? null;
 				}
 			}
 			tapDetection(index, word);
-			setReviewed((current) => (current === null ? null : index));
+			setReviewedSourceIndex((current) => (current === null ? null : index));
 		},
-		[tapDetection, chosenWhole, regions],
+		[tapDetection, wholeSelectedIndices, regions],
 	);
 	const { reset: resetDetection } = detection;
 	const reset = useCallback(() => {
-		setReviewed(null);
+		setReviewedSourceIndex(null);
 		resetDetection();
 	}, [resetDetection]);
 
@@ -186,8 +198,13 @@ export function useFindTool({
 		(): CanvasInput | null =>
 			imageId === undefined
 				? null
-				: { type: "regions", imageId, regions: overlay, onTap: tap },
-		[imageId, overlay, tap],
+				: {
+						type: "regions",
+						imageId,
+						regions: overlay,
+						onTap: handleRegionTap,
+					},
+		[imageId, overlay, handleRegionTap],
 	);
 
 	return {
@@ -209,7 +226,7 @@ export function useFindTool({
 		// The regions chosen, redacted together in one group, saying how many
 		// and what they are (null for both kinds).
 		redact: () => {
-			const result = found && chosenBoxes(regions, found);
+			const result = foundState && chosenBoxes(regions, foundState);
 			if (!result) return;
 			addRedactionBoxes(
 				result.boxes,

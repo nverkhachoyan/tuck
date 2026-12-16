@@ -75,13 +75,15 @@ export function useEditorTools({
 	);
 	const selectedLayer = useStore(selectSelectedLayer);
 	const tool = mode.type === "tool" ? mode.tool : null;
-	const resting = mode.type === "tool" && mode.resting;
-	const openImageId = mode.type === "tool" ? mode.layerId : null;
-	const openOnId = mode.type === "tool" ? mode.on : null;
-	const openOn =
-		openOnId === null
+	const isDefaultTool = mode.type === "tool" && mode.isDefaultTool;
+	const targetImageId = mode.type === "tool" ? mode.layerId : null;
+	const openedFromLayerId =
+		mode.type === "tool" ? mode.openedFromLayerId : null;
+	const openedFromLayer =
+		openedFromLayerId === null
 			? null
-			: (document.layers.find((layer) => layer.id === openOnId) ?? null);
+			: (document.layers.find((layer) => layer.id === openedFromLayerId) ??
+				null);
 
 	const [adjustReveal, setAdjustReveal] = useState(0);
 	const pendingAdjustReveal = useRef(false);
@@ -99,7 +101,7 @@ export function useEditorTools({
 
 	// A ref so toast actions ("Refine") shown renders ago start the tool from
 	// this render's state.
-	const latestOpenOn = useRef<
+	const latestStartToolOnImageRef = useRef<
 		(
 			next: ToolId,
 			image: ImageLayer,
@@ -111,7 +113,7 @@ export function useEditorTools({
 			next: ToolId,
 			image: ImageLayer,
 			options?: { absorbsLastStep?: boolean },
-		) => latestOpenOn.current(next, image, options),
+		) => latestStartToolOnImageRef.current(next, image, options),
 		[],
 	);
 
@@ -132,7 +134,9 @@ export function useEditorTools({
 		commitActiveTool(activeToolStore.getSnapshot());
 		commitToolSession();
 		closeTool();
-		if (DESELECT_ON_DONE.has(tool) && openOnId === null) selectLayer(null);
+		if (DESELECT_ON_DONE.has(tool) && openedFromLayerId === null) {
+			selectLayer(null);
+		}
 	};
 	// Find's picks were never in the document, so dropping them keeps other
 	// session changes (such as a layer hidden meanwhile).
@@ -160,12 +164,12 @@ export function useEditorTools({
 			? selectedLayer
 			: null;
 
-	// `on` is the layer whose actions opened the tool, which stays selected.
+	// `openedFromLayerId` is the layer whose actions opened the tool, which stays selected.
 	const startTool = (
 		next: ToolId,
 		image = next === "adjust" && selectedImage ? selectedImage : targetImage,
-		on: string | null = null,
-		absorbs = false,
+		nextOpenedFromLayerId: string | null = null,
+		absorbsLastStep = false,
 	) => {
 		const spec = BUILT_IN_SPECS[next];
 		if (spec.target !== "none" && !image) return;
@@ -174,24 +178,29 @@ export function useEditorTools({
 			return;
 		}
 		if (wide && next === "adjust" && image) {
-			if (tool && !resting) putDownTool();
+			if (tool && !isDefaultTool) putDownTool();
 			selectLayer(image.id);
 			revealAdjust();
 			return;
 		}
 		if (
-			(STARTS_UNSELECTED.has(next) && on === null) ||
+			(STARTS_UNSELECTED.has(next) && nextOpenedFromLayerId === null) ||
 			(next !== "select" && useStore.getState().selectedLayerIds.length > 1)
 		) {
 			selectLayer(null);
 		}
 		dispatchMode({
 			type: "startTool",
-			start: { tool: next, layerId: image?.id ?? null, on, absorbs },
+			start: {
+				tool: next,
+				layerId: image?.id ?? null,
+				openedFromLayerId: nextOpenedFromLayerId,
+				absorbsLastStep,
+			},
 		});
 	};
 
-	latestOpenOn.current = (next, image, options) => {
+	latestStartToolOnImageRef.current = (next, image, options) => {
 		if (tool && tool !== next) putDownTool();
 		startTool(next, image, null, options?.absorbsLastStep ?? false);
 	};
@@ -212,7 +221,7 @@ export function useEditorTools({
 
 	const onBack = useEffectEvent(putDownTool);
 	useEffect(() => {
-		if (!tool || resting || Platform.OS !== "android") return;
+		if (!tool || isDefaultTool || Platform.OS !== "android") return;
 		const subscription = BackHandler.addEventListener(
 			"hardwareBackPress",
 			() => {
@@ -221,7 +230,7 @@ export function useEditorTools({
 			},
 		);
 		return () => subscription.remove();
-	}, [tool, resting]);
+	}, [tool, isDefaultTool]);
 
 	const starters: ToolStarters = {
 		...Object.fromEntries(
@@ -244,16 +253,16 @@ export function useEditorTools({
 	const activeImage =
 		activeTarget === "photo"
 			? targetImage
-			: activeTarget === "image" && openImageId !== null
-				? (visibleImageLayer(document, openImageId) ?? null)
+			: activeTarget === "image" && targetImageId !== null
+				? (visibleImageLayer(document, targetImageId) ?? null)
 				: null;
 
 	const toolEnv: ToolEnv = {
 		document,
 		documentSize,
-		resting,
+		isDefaultTool,
 		image: activeImage,
-		on: openOn,
+		openedFromLayer,
 		close: closeTool,
 		notify,
 		view,

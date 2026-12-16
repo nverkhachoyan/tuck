@@ -45,8 +45,8 @@ export function WideEditorLayout({
 	tool,
 	draftOpen,
 	typing,
-	panel,
-	panels,
+	activeChromePanel,
+	panelContext,
 	modeActions,
 	selectionActions,
 	toolEntries,
@@ -92,10 +92,10 @@ export function WideEditorLayout({
 				<HeaderActions {...headerActions} compact />
 			</WideEditorHeader>
 			<OptionsBar>
-				{panel !== "idle" && modeActions && (
+				{activeChromePanel !== "idle" && modeActions && (
 					<ContextBarContent
-						context={panels}
-						panel={panel}
+						context={panelContext}
+						activeChromePanel={activeChromePanel}
 						chrome={modeActions}
 						keepFocus={typing}
 						after={selectionActions}

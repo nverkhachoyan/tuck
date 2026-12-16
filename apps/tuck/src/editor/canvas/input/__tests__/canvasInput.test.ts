@@ -271,12 +271,12 @@ describe("outlinedLayerFor", () => {
 			locked,
 		);
 		// Pen outlines the mark it was opened on, not one it just drew.
-		const penOn = (on: string): CanvasInput => ({
+		const penOn = (openedFromLayerId: string): CanvasInput => ({
 			type: "tool",
 			tool: {
 				type: "draw",
 				brush: { type: "pen", color: "#FF3B30", width: 10 },
-				on,
+				openedFromLayerId,
 			},
 		});
 		assert.equal(

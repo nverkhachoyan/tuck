@@ -61,13 +61,13 @@ export function usePenSettings() {
 export function usePenTool({
 	document,
 	documentSize,
-	on,
-}: Pick<ToolEnv, "document" | "documentSize" | "on">) {
+	openedFromLayer,
+}: Pick<ToolEnv, "document" | "documentSize" | "openedFromLayer">) {
 	const { drawStroke, restyleDrawing } = useStore((state) => state.actions);
 	const [penSettings, setPenSettings] = usePenSettings();
 	// The mark whose actions opened Pen: the settings show and restyle it, and
 	// strokes in its style join it.
-	const mark = on?.type === "drawing" ? on : null;
+	const mark = openedFromLayer?.type === "drawing" ? openedFromLayer : null;
 	const settings = useMemo(
 		() =>
 			mark ? withSelectedMark(penSettings, mark, documentSize) : penSettings,
@@ -105,7 +105,7 @@ export function usePenTool({
 				type: "draw",
 				brush: penBrushFor(settings, documentSize),
 				smoothing: SMOOTHING_PX[settings.smoothing],
-				on: mark?.id,
+				openedFromLayerId: mark?.id,
 			},
 		}),
 		[settings, documentSize, mark?.id],

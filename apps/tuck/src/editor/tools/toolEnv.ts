@@ -21,12 +21,12 @@ export type ToolBusy = {
 export type ToolEnv = {
 	document: EditorDocument;
 	documentSize: Size;
-	// Open as the editor's resting tool (Select on wide windows).
-	resting: boolean;
+	// Open as the editor's default tool (Select on wide windows).
+	isDefaultTool: boolean;
 	// Target photo for Find, started image for image tools, else null.
 	image: ImageLayer | null;
 	// Layer whose actions opened this tool (null when opened from the toolbar).
-	on: Layer | null;
+	openedFromLayer: Layer | null;
 	close: () => void;
 	notify: (message: string, action?: NoticeAction) => void;
 	view: {

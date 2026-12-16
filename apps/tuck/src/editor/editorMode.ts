@@ -22,14 +22,14 @@ export type ToolMode = {
 	// The image it started on when the spec's target is "image", or null.
 	layerId: string | null;
 	// The layer whose actions opened it, or null when the toolbar did.
-	on: string | null;
+	openedFromLayerId: string | null;
 	// Whether its tray is open, always false for a tool without one.
 	optionsOpen: boolean;
 	// Whether its undo session takes over the step before it (Cut -> Adjust on phone).
-	absorbs: boolean;
-	// Whether it's the editor's resting tool, armed whenever nothing else is.
+	absorbsLastStep: boolean;
+	// Whether it's the editor's default tool, armed whenever nothing else is.
 	// It keeps no undo session, so Undo reaches the steps before it.
-	resting: boolean;
+	isDefaultTool: boolean;
 	// Set when Text opens to edit an existing text layer in place.
 	initialTextEdit?: InitialTextEdit;
 };
@@ -39,16 +39,16 @@ export type EditorMode = { type: "idle" } | ToolMode;
 type ToolStart = {
 	tool: ToolId;
 	layerId: string | null;
-	on?: string | null;
-	absorbs?: boolean;
+	openedFromLayerId?: string | null;
+	absorbsLastStep?: boolean;
 	initialTextEdit?: InitialTextEdit;
 };
 
 export type EditorModeState = {
 	mode: EditorMode;
 	nextSessionId: number;
-	// Armed in place of idle when set; a wide window rests on Select.
-	resting: ToolId | null;
+	// Armed in place of idle when set; a wide window defaults to Select.
+	defaultTool: ToolId | null;
 	// Waits over any mode and can be open alongside a tool's tray.
 	eyedropper: Eyedropper | null;
 	// "tools" is a phone's dock pulled up to show every tool.
@@ -59,7 +59,7 @@ export type EditorModeState = {
 export const initialEditorMode: EditorModeState = {
 	mode: { type: "idle" },
 	nextSessionId: 1,
-	resting: null,
+	defaultTool: null,
 	eyedropper: null,
 	sheet: null,
 	shortcutsOpen: false,
@@ -75,7 +75,7 @@ export type ModeTargets = {
 export type EditorModeAction =
 	| { type: "startTool"; start: ToolStart }
 	| { type: "endTool" }
-	| { type: "setResting"; tool: ToolId | null }
+	| { type: "setDefaultTool"; tool: ToolId | null }
 	| { type: "toggleToolOptions" }
 	| { type: "closeToolOptions" }
 	| { type: "startEyedropper"; eyedropper: Eyedropper }
@@ -103,7 +103,7 @@ export function editorModeReducer(
 			if (action.start.tool === "removeBg") return state;
 			return {
 				...state,
-				mode: toolMode(action.start, state.nextSessionId, state.resting),
+				mode: toolMode(action.start, state.nextSessionId, state.defaultTool),
 				nextSessionId: state.nextSessionId + 1,
 				eyedropper: null,
 				sheet: null,
@@ -113,16 +113,16 @@ export function editorModeReducer(
 			if (mode.type !== "tool") {
 				return state.eyedropper ? { ...state, eyedropper: null } : state;
 			}
-			const rested = atRest(state.resting, state.nextSessionId);
+			const fallback = defaultMode(state.defaultTool, state.nextSessionId);
 			return {
 				...state,
-				mode: rested.mode,
-				nextSessionId: rested.nextSessionId,
+				mode: fallback.mode,
+				nextSessionId: fallback.nextSessionId,
 				eyedropper: null,
 			};
 		}
-		case "setResting":
-			return setResting(state, action.tool);
+		case "setDefaultTool":
+			return setDefaultTool(state, action.tool);
 		case "toggleToolOptions":
 			return mode.type === "tool" && BUILT_IN_SPECS[mode.tool].tray
 				? { ...state, mode: { ...mode, optionsOpen: !mode.optionsOpen } }
@@ -173,43 +173,47 @@ export function settle(
 ): EditorModeState {
 	const { mode } = state;
 	if (mode.type !== "tool" || !targetGone(mode, targets)) return state;
-	const rested = atRest(state.resting, state.nextSessionId);
-	return { ...state, mode: rested.mode, nextSessionId: rested.nextSessionId };
+	const fallback = defaultMode(state.defaultTool, state.nextSessionId);
+	return {
+		...state,
+		mode: fallback.mode,
+		nextSessionId: fallback.nextSessionId,
+	};
 }
 
-// Arms `tool` when nothing else is open, and puts the old resting tool down
-// when it was armed. A tool already open as `tool` becomes the resting one.
-function setResting(
+// Arms `tool` when nothing else is open, and puts the old default tool down
+// when it was armed. A tool already open as `tool` becomes the default one.
+function setDefaultTool(
 	state: EditorModeState,
 	tool: ToolId | null,
 ): EditorModeState {
-	if (state.resting === tool) return state;
+	if (state.defaultTool === tool) return state;
 	const { mode } = state;
-	const next = { ...state, resting: tool };
-	if (mode.type === "idle" || mode.resting) {
-		const rested = atRest(tool, state.nextSessionId);
+	const next = { ...state, defaultTool: tool };
+	if (mode.type === "idle" || mode.isDefaultTool) {
+		const fallback = defaultMode(tool, state.nextSessionId);
 		return {
 			...next,
-			mode: rested.mode,
-			nextSessionId: rested.nextSessionId,
+			mode: fallback.mode,
+			nextSessionId: fallback.nextSessionId,
 		};
 	}
 	return mode.tool === tool
-		? { ...next, mode: { ...mode, resting: true } }
+		? { ...next, mode: { ...mode, isDefaultTool: true } }
 		: next;
 }
 
-function atRest(
-	resting: ToolId | null,
+function defaultMode(
+	defaultTool: ToolId | null,
 	nextSessionId: number,
 ): { mode: EditorMode; nextSessionId: number } {
-	return resting === null
+	return defaultTool === null
 		? { mode: idle, nextSessionId }
 		: {
 				mode: toolMode(
-					{ tool: resting, layerId: null },
+					{ tool: defaultTool, layerId: null },
 					nextSessionId,
-					resting,
+					defaultTool,
 				),
 				nextSessionId: nextSessionId + 1,
 			};
@@ -271,15 +275,15 @@ export function shortcutCommand(
 	if (state.eyedropper) {
 		return shortcut.type === "deselect" ? { type: "stopEyedropper" } : null;
 	}
-	// The resting tool answers as idle does, but its own key and an Escape with
+	// The default tool answers as idle does, but its own key and an Escape with
 	// nothing to let go of are used up rather than putting it down.
-	if (state.mode.type === "tool" && state.mode.resting) {
+	if (state.mode.type === "tool" && state.mode.isDefaultTool) {
 		if (shortcut.type === "deselect" && selection === null) return "held";
 		if (shortcut.type === "tool" && shortcut.tool === state.mode.tool) {
 			return "held";
 		}
 	}
-	if (state.mode.type === "tool" && !state.mode.resting) {
+	if (state.mode.type === "tool" && !state.mode.isDefaultTool) {
 		const spec = BUILT_IN_SPECS[state.mode.tool];
 		const keepsSelectionKeys = state.mode.tool === "select";
 		// Escape lets go of a selection Select keeps before putting it down.
@@ -341,7 +345,7 @@ export function shortcutCommand(
 function toolMode(
 	start: ToolStart,
 	sessionId: number,
-	resting: ToolId | null,
+	defaultTool: ToolId | null,
 ): ToolMode {
 	const isImageTool = BUILT_IN_SPECS[start.tool].target === "image";
 	return {
@@ -349,10 +353,10 @@ function toolMode(
 		tool: start.tool,
 		sessionId,
 		layerId: isImageTool ? start.layerId : null,
-		on: start.on ?? null,
+		openedFromLayerId: start.openedFromLayerId ?? null,
 		optionsOpen: false,
-		absorbs: start.absorbs ?? false,
-		resting: start.tool === resting,
+		absorbsLastStep: start.absorbsLastStep ?? false,
+		isDefaultTool: start.tool === defaultTool,
 		...(start.initialTextEdit
 			? { initialTextEdit: start.initialTextEdit }
 			: {}),

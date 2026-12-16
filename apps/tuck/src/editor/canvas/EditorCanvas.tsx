@@ -263,7 +263,7 @@ export function EditorCanvas({
 	const {
 		zoom,
 		viewport,
-		shown,
+		shownViewport,
 		commitViewport,
 		tapOnNothing,
 		zoomView,
@@ -290,9 +290,9 @@ export function EditorCanvas({
 		setFullImageIds(nextFullImageIds);
 	}
 	const shownTransform = useDerivedValue(() => [
-		{ translateX: shown.offsetX.value },
-		{ translateY: shown.offsetY.value },
-		{ scale: shown.scale.value },
+		{ translateX: shownViewport.offsetX.value },
+		{ translateY: shownViewport.offsetY.value },
+		{ scale: shownViewport.scale.value },
 	]);
 
 	const targets = useMemo(
@@ -544,7 +544,7 @@ export function EditorCanvas({
 		enabled: showsBox,
 	});
 	const viewGesture = useViewGesture({
-		shown,
+		shown: shownViewport,
 		frame,
 		live,
 		twoFingers: rules.twoFingers === "view",
@@ -656,7 +656,11 @@ export function EditorCanvas({
 				    work in the canvas's color space, so a P3 one would look stronger. */}
 					<Canvas style={styles.canvas} colorSpace="srgb">
 						{rulers && scale > 0 && (
-							<MatGrid shown={shown} view={size} documentSize={documentSize} />
+							<MatGrid
+								shown={shownViewport}
+								view={size}
+								documentSize={documentSize}
+							/>
 						)}
 						{scale > 0 && (
 							<Group transform={shownTransform}>
@@ -664,7 +668,7 @@ export function EditorCanvas({
 									document={document}
 									selectedLayerId={selectionFrame.id}
 									draft={draft}
-									viewScale={shown.scale}
+									viewScale={shownViewport.scale}
 									settledScale={scale}
 									live={live}
 									stroke={liveStroke}
@@ -689,7 +693,7 @@ export function EditorCanvas({
 									<CaughtOutlines
 										box={marqueeBox}
 										layers={sharedTargets}
-										viewScale={shown.scale}
+										viewScale={shownViewport.scale}
 									/>
 								)}
 							</Group>
@@ -698,14 +702,14 @@ export function EditorCanvas({
 							strokeRendererOf(tool).renderOverlay?.({
 								tool,
 								ring,
-								scale: shown.scale,
+								scale: shownViewport.scale,
 								stroke: liveStroke,
 								selectionColor: colors.selection,
 							})}
 						{showsBox && <MarqueeBox box={marqueeBox} />}
 						{rulers && scale > 0 && (
 							<Rulers
-								shown={shown}
+								shown={shownViewport}
 								view={size}
 								documentSize={documentSize}
 								live={live}
@@ -790,7 +794,7 @@ export function EditorCanvas({
 								: selectionFrame.id
 						}
 						live={live}
-						shown={shown}
+						shown={shownViewport}
 						documentSize={document}
 						width={size.width - rightInset}
 						height={size.height - bottomInset}

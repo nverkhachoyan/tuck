@@ -45,80 +45,89 @@ export type FillQueue = ReturnType<typeof useFillQueue>;
 export function useFillQueue(addImage: EditorHost["addImage"]) {
 	const { addFill } = useStore((state) => state.actions);
 	const [marks, setMarks] = useState<readonly FillMark[]>([]);
-	const queue = useRef<readonly FillMark[]>(marks);
-	const running = useRef(false);
-	const finding = useRef(false);
-	const openOn = useRef<string | null>(null);
-	const [news, setNews] = useState<string | null>(null);
+	const queueRef = useRef<readonly FillMark[]>(marks);
+	const runningRef = useRef(false);
+	const detectingRef = useRef(false);
+	const openImageUriRef = useRef<string | null>(null);
+	const [announcement, setAnnouncement] = useState<string | null>(null);
 	const addImageRef = useRef(addImage);
 	addImageRef.current = addImage;
 
-	const change = (next: readonly FillMark[]) => {
-		queue.current = next;
+	const updateQueue = (next: readonly FillMark[]) => {
+		queueRef.current = next;
 		setMarks(next);
 	};
 
 	const fillNext = async () => {
-		const next = nextMarks(queue.current);
-		const id = next[0].imageId;
-		const done = () =>
-			change(queue.current.filter((mark) => !next.includes(mark)));
-		const before = latestImage(id);
-		if (!before) return done();
-		const brushed = brushedSelection(before, next);
+		const batch = nextMarks(queueRef.current);
+		const imageId = batch[0].imageId;
+		const dequeueBatch = () =>
+			updateQueue(queueRef.current.filter((mark) => !batch.includes(mark)));
+		const initialImage = latestImage(imageId);
+		if (!initialImage) return dequeueBatch();
+		const brushedImage = brushedSelection(initialImage, batch);
 		// Brushed over more of the same thing meanwhile, it's filled as one.
-		const joined = () => nextMarks(queue.current).length > next.length;
-		finding.current = true;
-		const object = await brushedObject(brushed, next).finally(() => {
-			finding.current = false;
-		});
-		if (joined()) {
-			if (object) deleteTemporaryFile(object);
+		const hasNewerBatchMarks = () =>
+			nextMarks(queueRef.current).length > batch.length;
+		detectingRef.current = true;
+		const detectedMaskUri = await brushedObject(brushedImage, batch).finally(
+			() => {
+				detectingRef.current = false;
+			},
+		);
+		if (hasNewerBatchMarks()) {
+			if (detectedMaskUri) deleteTemporaryFile(detectedMaskUri);
 			return;
 		}
-		let filled: FillFiles;
+		let fillResult: FillFiles;
 		try {
-			filled = await withHoleFiller(
+			fillResult = await withHoleFiller(
 				(paint) =>
 					fillFiles(
-						isCutOut(before) ? before : null,
-						object
-							? { ...brushed, mask: object, maskStrokes: strokesOf(next) }
-							: brushed,
+						isCutOut(initialImage) ? initialImage : null,
+						detectedMaskUri
+							? {
+									...brushedImage,
+									mask: detectedMaskUri,
+									maskStrokes: strokesOf(batch),
+								}
+							: brushedImage,
 						paint,
 						(uri) => addImageRef.current(uri, false),
 					),
-				{ stayReady: openOn.current !== null },
+				{ stayReady: openImageUriRef.current !== null },
 			);
 		} finally {
-			if (object) deleteTemporaryFile(object);
+			if (detectedMaskUri) deleteTemporaryFile(detectedMaskUri);
 		}
-		if (joined()) return;
-		const { fill, mask } = filled;
+		if (hasNewerBatchMarks()) return;
+		const { fill, mask } = fillResult;
 		// Decoded first, so what it covers doesn't show again for a moment.
-		const hold = decodedImages.acquire(fill.uri);
+		const decodedHold = decodedImages.acquire(fill.uri);
 		try {
-			await hold.decoded;
-			const now = latestImage(id);
-			if (now && stillFits(before, now)) {
-				addFill(id, fill, mask);
+			await decodedHold.decoded;
+			const currentImage = latestImage(imageId);
+			if (currentImage && stillFits(initialImage, currentImage)) {
+				addFill(imageId, fill, mask);
 				// Only changed text is read out, so a repeat gets a trailing space.
-				setNews((last) => (last === FILLED ? `${FILLED}\u00a0` : FILLED));
+				setAnnouncement((last) =>
+					last === FILLED ? `${FILLED}\u00a0` : FILLED,
+				);
 			}
-			done();
+			dequeueBatch();
 		} finally {
-			setTimeout(hold.release, HOLD_MS);
+			setTimeout(decodedHold.release, HOLD_MS);
 		}
 	};
 
 	const fillAll = async () => {
-		if (running.current) return;
-		running.current = true;
+		if (runningRef.current) return;
+		runningRef.current = true;
 		try {
-			while (queue.current.length > 0) await fillNext();
+			while (queueRef.current.length > 0) await fillNext();
 		} catch (error) {
-			const gone = !latestImage(queue.current[0]?.imageId ?? "");
-			change([]);
+			const gone = !latestImage(queueRef.current[0]?.imageId ?? "");
+			updateQueue([]);
 			if (gone) return;
 			if (error instanceof NothingToFillFrom) {
 				showAlert(
@@ -129,9 +138,10 @@ export function useFillQueue(addImage: EditorHost["addImage"]) {
 				showAlert("Couldn't fill that", errorMessage(error));
 			}
 		} finally {
-			running.current = false;
-			if (openOn.current) prepareObjectSelection(openOn.current);
-			else {
+			runningRef.current = false;
+			if (openImageUriRef.current) {
+				prepareObjectSelection(openImageUriRef.current);
+			} else {
 				settleObjectSelection();
 				closeHoleFiller();
 			}
@@ -141,18 +151,18 @@ export function useFillQueue(addImage: EditorHost["addImage"]) {
 	// Called by the mounted Fill session to prime object selection while open
 	// and release models cleanly when Fill unmounts (or switches image).
 	const attachOpenImage = useCallback((uri: string | null) => {
-		openOn.current = uri;
+		openImageUriRef.current = uri;
 		if (uri === null) return undefined;
-		if (!running.current) prepareObjectSelection(uri);
+		if (!runningRef.current) prepareObjectSelection(uri);
 		return () => {
-			openOn.current = null;
-			releaseObjectSelection({ inUse: finding.current });
-			if (!running.current) closeHoleFiller();
+			openImageUriRef.current = null;
+			releaseObjectSelection({ inUse: detectingRef.current });
+			if (!runningRef.current) closeHoleFiller();
 		};
 	}, []);
 
 	const enqueue = (mark: FillMark) => {
-		change([...queue.current, mark]);
+		updateQueue([...queueRef.current, mark]);
 		void fillAll();
 	};
 
@@ -169,7 +179,7 @@ export function useFillQueue(addImage: EditorHost["addImage"]) {
 		marks,
 		filling,
 		busyNotice,
-		news,
+		announcement,
 		enqueue,
 		attachOpenImage,
 	};

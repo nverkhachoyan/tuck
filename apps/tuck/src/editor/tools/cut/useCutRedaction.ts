@@ -14,16 +14,16 @@ const MASK_MAX_SIDE = 2048;
 /**
  * Redacting what an image's cut keeps: its shape, trimmed to it, drawn by
  * `renderCutShape` (with the part of the image it covers), becomes a mask
- * file that `keep` puts where the document can use it, and `onRedact`
+ * file that `storeImage` puts where the document can use it, and `onRedact`
  * gets that file and the part of the image it covers (see
  * `createMaskedRedaction`). `busy` while that's being made: a second press
  * meanwhile does nothing.
  */
 export function useCutRedaction({
-	keep,
+	storeImage,
 	onRedact,
 }: {
-	keep: (uri: string) => Promise<string>;
+	storeImage: (uri: string) => Promise<string>;
 	onRedact: (layerId: string, mask: string, rect: Rect) => void;
 }) {
 	const [busy, setBusy] = useState(false);
@@ -40,7 +40,7 @@ export function useCutRedaction({
 			} finally {
 				image.dispose();
 			}
-			onRedact(layer.id, await keep(writeTemporaryPng(bytes)), rect);
+			onRedact(layer.id, await storeImage(writeTemporaryPng(bytes)), rect);
 		} catch (error) {
 			showAlert("Couldn't redact the selection", errorMessage(error));
 		} finally {

@@ -48,12 +48,12 @@ const erasedName = (layer: Layer) =>
 export function useEraserTool({
 	documentSize,
 	notify,
-	on,
+	openedFromLayer,
 	close,
-}: Pick<ToolEnv, "documentSize" | "notify" | "on" | "close">) {
+}: Pick<ToolEnv, "documentSize" | "notify" | "openedFromLayer" | "close">) {
 	const { eraseStroke, eraseWholeStrokes } = useStore((state) => state.actions);
 	const [settings, setSettings] = useEraserSettings();
-	const [news, setNews] = useState<string | null>(null);
+	const [announcement, setAnnouncement] = useState<string | null>(null);
 
 	// The Stroke eraser has no size.
 	const stepSize = (step: 1 | -1) => {
@@ -64,7 +64,7 @@ export function useEraserTool({
 
 	// The drawing whose actions opened the tool, or null to erase every unlocked
 	// drawing and shape the swipe crosses.
-	const scope = on?.id ?? null;
+	const scope = openedFromLayer?.id ?? null;
 	const canvasInput = useMemo(
 		(): CanvasInput => ({
 			type: "tool",
@@ -94,7 +94,7 @@ export function useEraserTool({
 		const removed = gone.at(-1);
 		if (!removed) {
 			// Only changed text is read out, so a repeat gets a trailing space.
-			setNews((last) => {
+			setAnnouncement((last) => {
 				if (after === before) return null;
 				return last === PARTLY_ERASED
 					? `${PARTLY_ERASED}\u00a0`
@@ -102,7 +102,7 @@ export function useEraserTool({
 			});
 			return;
 		}
-		setNews(null);
+		setAnnouncement(null);
 		notify(`${erasedName(removed)} erased`);
 		// Erased away, the drawing it kept to leaves nothing to erase. The
 		// notice is the editor's, so it outlives the tool.
@@ -123,6 +123,6 @@ export function useEraserTool({
 		stepSize,
 		canvasInput,
 		finishStroke,
-		news,
+		announcement,
 	};
 }

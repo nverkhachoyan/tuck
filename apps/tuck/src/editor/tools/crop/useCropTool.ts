@@ -63,10 +63,10 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 		() => ({ width: anchor.width, height: anchor.height }),
 		[anchor.width, anchor.height],
 	);
-	const [initial, setInitial] = useState(() => startCrop(document));
-	const crop = useSharedValue<CropState>(initial);
+	const [initialCrop, setInitialCrop] = useState(() => startCrop(document));
+	const crop = useSharedValue<CropState>(initialCrop);
 	// The crop as React last saw it: at the end of each drag, and each button.
-	const [settled, setSettled] = useState(initial);
+	const [settledCrop, setSettledCrop] = useState(initialCrop);
 	const [aspect, setAspect] = useState<AspectId>("free");
 	const ratio = useSharedValue<number | null>(null);
 	const lastPick = useRef<RatioPick | null>(null);
@@ -74,16 +74,17 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 	const [turnLayers, setTurnLayers] = useState(false);
 	const [tab, setTab] = useState<CropTab>("crop");
 	const dragging = useSharedValue(false);
-	const straightenStart = useSharedValue<CropState>(initial);
+	const straightenStart = useSharedValue<CropState>(initialCrop);
 	// The part of the view clear of the rulers.
 	const [area, setArea] = useState<Rect>(NO_AREA);
 
-	const [seeded, setSeeded] = useState<EditorDocument>(document);
-	if (seeded !== document) {
-		setSeeded(document);
+	const [seededDocument, setSeededDocument] =
+		useState<EditorDocument>(document);
+	if (seededDocument !== document) {
+		setSeededDocument(document);
 		const start = startCrop(document);
-		setInitial(start);
-		setSettled(start);
+		setInitialCrop(start);
+		setSettledCrop(start);
 		setAspect("free");
 		setBackground(document.background);
 		setTurnLayers(false);
@@ -92,22 +93,22 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 
 	const fit = useMemo(() => {
 		const { scale, offsetX, offsetY } = fitRectToView(
-			cropViewBounds(settled, photoSize),
+			cropViewBounds(settledCrop, photoSize),
 			area,
 			CROP_INSET_PX,
 		);
 		return { scale, offsetX: offsetX + area.x, offsetY: offsetY + area.y };
-	}, [settled, photoSize, area]);
+	}, [settledCrop, photoSize, area]);
 	const fitFrom = useSharedValue(fit);
 	const fitTo = useSharedValue(fit);
 	const fitProgress = useSharedValue(1);
 	const viewport = useDerivedValue(() =>
 		blendViewports(fitFrom.value, fitTo.value, fitProgress.value),
 	);
-	const shownFit = useRef(fit);
+	const appliedFitRef = useRef(fit);
 	useEffect(() => {
-		if (fit === shownFit.current) return;
-		shownFit.current = fit;
+		if (fit === appliedFitRef.current) return;
+		appliedFitRef.current = fit;
 		fitTo.value = fit;
 		// The first fit, once the view has a size, is where it starts.
 		if (viewport.value.scale === 0) {
@@ -123,19 +124,19 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 	// A new draft's view starts fitted to it, rather than easing from the
 	// last crop's.
 	const jumpToFit = useEffectEvent(() => {
-		shownFit.current = fit;
+		appliedFitRef.current = fit;
 		fitFrom.value = fit;
 		fitTo.value = fit;
 		fitProgress.value = 1;
 	});
 	useLayoutEffect(() => {
-		crop.value = initial;
-		straightenStart.value = initial;
+		crop.value = initialCrop;
+		straightenStart.value = initialCrop;
 		ratio.value = null;
 		lastPick.current = null;
 		dragging.value = false;
 		jumpToFit();
-	}, [initial, crop, straightenStart, ratio, dragging]);
+	}, [initialCrop, crop, straightenStart, ratio, dragging]);
 
 	const visible = useMemo(
 		() =>
@@ -151,15 +152,15 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 	);
 
 	const size = useDerivedValue<Size>(() =>
-		cropsEqual(initial, crop.value)
+		cropsEqual(initialCrop, crop.value)
 			? { width: document.width, height: document.height }
 			: cropPixels(crop.value, photoSize, anchor.transform.scaleX),
 	);
 
-	const settle = useCallback(() => setSettled(crop.value), [crop]);
+	const settle = useCallback(() => setSettledCrop(crop.value), [crop]);
 	const update = (next: CropState) => {
 		crop.value = next;
-		setSettled(next);
+		setSettledCrop(next);
 	};
 
 	const pickAspect = (id: AspectId) => {
@@ -204,7 +205,7 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 	const done = () => {
 		const final = crop.value;
 		reframe(
-			cropsEqual(initial, final)
+			cropsEqual(initialCrop, final)
 				? { ...documentFraming(document), background }
 				: cropFraming(final, photoSize, anchor.transform.scaleX, background),
 			turnLayers,
@@ -245,7 +246,7 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 		setArea,
 		size,
 		settle,
-		changed: !cropsEqual(settled, resetCrop(photoSize)),
+		changed: !cropsEqual(settledCrop, resetCrop(photoSize)),
 		aspect,
 		pickAspect,
 		resize,
