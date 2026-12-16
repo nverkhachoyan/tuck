@@ -21,7 +21,7 @@ How tapping **Pen**, dragging across the photo, lifting your finger, and closing
    - `usePublishTool` publishes `{ id: "pen", sessionId, controller }` into `ActiveToolStore` in `useLayoutEffect` before paint.
 4. **Workspace subscription:** Sibling `<EditorWorkspace>` (`Editor.tsx`) reads the snapshot via `useSyncExternalStore(activeToolStore.subscribe, activeToolStore.getSnapshot)` without re-rendering `<Editor>` or remounting `<EditorCanvas>`.
    - `useEditorChrome` (`chrome/useEditorChrome.ts`) calls `phoneChrome` or `wideChrome` (`chrome/editorChrome.ts`) → `activeChromePanel = "pen"`.
-   - `chrome/PanelViews.tsx` renders `<PenBar>` (wide `OptionsBar`) or `<PenPanel>` + `<PenTray>` (phone `Dock` + `ToolTrays`).
+   - `chrome/PanelViews.tsx` renders `<PenBar>` (wide `OptionsBar`) or `<PenPanel>` + `<PenCard>` (phone `Dock` + `ToolTrays`).
    - `useCanvasInput` (`useCanvasInput.ts`) calls `activeCanvasInput(activeTool)` → `canvasInputFor(...)` passes Pen's `CanvasInput` down to `<EditorCanvas>`.
 
 ### 2. Touch-down, drag routing, and live preview (UI thread)

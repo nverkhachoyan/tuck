@@ -114,6 +114,10 @@ pyftsubset ArchivoNarrow_600SemiBold.ttf \
   --output-file=assets/fonts/ArchivoNarrow-SemiBold.ttf
 ```
 
+## Drawing the Pen Icons
+
+`assets/fonts/PenIcons.ttf` holds the pens and erasers in the phone's dock, each tip's fill as a glyph of its own so it can take a color. Edit the shapes in `scripts/build-pen-icons.py`, then run `uv run scripts/build-pen-icons.py`. A new icon also needs its code point in `src/editor/shell/PenGlyph.tsx`.
+
 ## Cutting the Fallback Fonts
 
 `public/fallback-fonts/` holds the Noto fonts that draw what Tuck's text fonts lack on web: 480 small files, each with the characters `index.json` lists for it. `node scripts/subset-fallback-fonts.mjs` cuts them all again from Google Fonts (needs `brew install harfbuzz woff2`).

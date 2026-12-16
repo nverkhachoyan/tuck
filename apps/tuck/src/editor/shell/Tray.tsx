@@ -1,9 +1,10 @@
 import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { colors, radii } from "@/ui/theme";
+import { colors, floatingShadow, radii } from "@/ui/theme";
 
 const TRAY_MAX_WIDTH = 520;
+const CARD_MARGIN = 10;
 
 // Told the open tray's height, or 0 once it closes, so the canvas fits above it.
 export const TrayHeight = createContext<(height: number) => void>(() => {});
@@ -14,6 +15,7 @@ export function Tray({
 	dismissLabel,
 	onDismiss,
 	dismissOnOutsidePress = true,
+	card = false,
 	children,
 }: {
 	bottomInset: number;
@@ -22,6 +24,8 @@ export function Tray({
 	onDismiss?: () => void;
 	// False lets the press reach the canvas, whose tool closes the tray afterward.
 	dismissOnOutsidePress?: boolean;
+	// Floats just above the dock instead of joining it.
+	card?: boolean;
 	children: ReactNode;
 }) {
 	const setHeight = useContext(TrayHeight);
@@ -41,13 +45,22 @@ export function Tray({
 				style={[
 					styles.trayArea,
 					{ bottom: bottomInset, paddingRight: rightInset },
+					card && {
+						bottom: bottomInset + CARD_MARGIN,
+						paddingLeft: CARD_MARGIN,
+						paddingRight: rightInset + CARD_MARGIN,
+					},
 				]}
 			>
 				<Animated.View
 					entering={FadeIn.duration(160)}
 					exiting={FadeOut.duration(100)}
-					style={styles.tray}
-					onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+					style={[styles.tray, card && styles.card]}
+					onLayout={(event) =>
+						setHeight(
+							event.nativeEvent.layout.height + (card ? CARD_MARGIN : 0),
+						)
+					}
 				>
 					{children}
 				</Animated.View>
@@ -79,5 +92,15 @@ const styles = StyleSheet.create({
 		borderBottomWidth: 0,
 		borderColor: colors.border,
 		backgroundColor: colors.surface,
+	},
+	card: {
+		maxWidth: TRAY_MAX_WIDTH - 2 * CARD_MARGIN,
+		borderRadius: radii.medium,
+		borderTopLeftRadius: radii.medium,
+		borderTopRightRadius: radii.medium,
+		borderCurve: "continuous",
+		borderBottomWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.borderStrong,
+		boxShadow: floatingShadow,
 	},
 });

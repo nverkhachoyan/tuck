@@ -26,6 +26,8 @@ import {
 	withSelectedMark,
 } from "./penSettings";
 
+export type PenTray = "style" | "color";
+
 export type PenController = ReturnType<typeof usePenTool>;
 
 // A mark's last pen stroke, whose style a stroke joining it must match.
@@ -86,6 +88,7 @@ export function usePenTool({
 		() => unsaved && restyledDocument(document, unsaved.markId, unsaved.patch),
 		[document, unsaved],
 	);
+	const [tray, showInTray] = useState<PenTray>("style");
 	const preview = (next: PenSettings) => {
 		if (!mark) return;
 		const patch = markPatch(settings, next, documentSize);
@@ -138,6 +141,8 @@ export function usePenTool({
 	return {
 		settings,
 		change: setSettings,
+		tray,
+		showInTray,
 		restyling,
 		preview,
 		endPreview,

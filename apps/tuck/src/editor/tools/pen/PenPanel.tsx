@@ -1,16 +1,19 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ComponentProps, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { fadeTo } from "@/ui/color/gradient";
 import { RingChoice } from "@/ui/controls/RingChoice";
 import { Segmented } from "@/ui/controls/Segmented";
-import { colors, space } from "@/ui/theme";
+import { interaction } from "@/ui/interaction";
+import { Text } from "@/ui/Text";
+import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import {
 	MIN_OPACITY,
 	PEN_SIZES,
 	type PenEnds,
 } from "../../layers/drawing/drawing";
 import { ColorOptions } from "../../shell/ColorOptions";
+import { PenGlyph } from "../../shell/PenGlyph";
 import {
 	SIZE_DOTS,
 	SizeDot,
@@ -18,7 +21,7 @@ import {
 	useSliderDraft,
 } from "../../shell/SizeControls";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
+import { ToolChoices, ToolOptions } from "../../shell/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import {
 	opacityToSlider,
@@ -41,7 +44,7 @@ import {
 	withPenSize,
 	withPenSizePx,
 } from "./penSettings";
-import type { PenController } from "./usePenTool";
+import type { PenController, PenTray } from "./usePenTool";
 
 type PenTipMeta = {
 	tip: PenTipChoice;
@@ -93,10 +96,12 @@ export type PenStyle = Pick<
 export function PenSizeOptions({
 	controller: { settings, change, preview, endPreview, shortSide },
 	nowrap = false,
+	inCard = false,
 	onPickPreset,
 }: {
 	controller: PenStyle;
 	nowrap?: boolean;
+	inCard?: boolean;
 	onPickPreset?: () => void;
 }) {
 	const { tip } = settings;
@@ -121,7 +126,7 @@ export function PenSizeOptions({
 	const style = dotStyle(settings);
 	return (
 		<View style={styles.sizeOptions}>
-			<ToolChoices nowrap={nowrap}>
+			<ToolChoices nowrap={nowrap} spread={inCard}>
 				{PEN_SIZES[tip].map((preset, index) => (
 					<RingChoice
 						key={preset}
@@ -138,6 +143,7 @@ export function PenSizeOptions({
 			</ToolChoices>
 			<ToolSlider
 				label="Size"
+				showLabel={inCard}
 				value={draft ?? sizeToSlider(tip, share)}
 				valueText={`${px} px`}
 				numeric={{
@@ -212,100 +218,163 @@ export function PenOpacitySlider({
 }
 
 export function PenPanel({
-	controller: { settings, change },
+	controller: { settings, change, tray, showInTray },
 }: {
 	controller: PenController;
 }) {
-	const { trayOpen, toggleTray } = useEditorContext();
+	const { trayOpen, toggleTray, closeTray } = useEditorContext();
 
-	const selectTip = (tip: PenTipChoice) => {
-		if (settings.tip === tip) {
-			toggleTray();
-		} else {
-			change({ ...settings, tip });
+	const openCard = (content: PenTray) => {
+		if (trayOpen && tray === content) {
+			closeTray();
+			return;
 		}
+		showInTray(content);
+		if (!trayOpen) toggleTray();
 	};
 
 	return (
 		<ToolRow>
-			{TIPS.map(({ tip, title, icon }) => (
-				<ToolButton
-					key={tip}
-					label={title}
-					icon={icon}
-					selected={settings.tip === tip}
-					onPress={() => selectTip(tip)}
-				/>
-			))}
+			{TIPS.map(({ tip, title, icon }) => {
+				const selected = settings.tip === tip;
+				return (
+					<ToolButton
+						key={tip}
+						label={title}
+						icon={icon}
+						glyph={(ink) => (
+							<PenGlyph
+								icon={tip}
+								ink={ink}
+								color={penColor({ ...settings, tip })}
+							/>
+						)}
+						tall
+						selected={selected}
+						opensCard={selected}
+						open={selected ? trayOpen && tray === "style" : undefined}
+						onPress={() =>
+							selected ? openCard("style") : change({ ...settings, tip })
+						}
+					/>
+				);
+			})}
 			<ToolButton
-				label="Style"
+				label="Color"
 				icon="palette-outline"
-				glyph={<ColorGlyph color={penColor(settings)} />}
-				open={trayOpen}
-				onPress={toggleTray}
+				glyph={<ColorWell color={penColor(settings)} />}
+				tall
+				open={trayOpen && tray === "color"}
+				onPress={() => openCard("color")}
 			/>
 		</ToolRow>
 	);
 }
 
-export function PenTray({ controller }: { controller: PenController }) {
-	const { settings, change } = controller;
+export function PenCard({ controller }: { controller: PenController }) {
 	const { bottomInset, rightInset, closeTray } = useEditorContext();
-	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
-		change(withPenColor(settings, color)),
-	);
-	const color = penColor(settings);
-	const ends = penEndsOf(settings);
-
+	const color = controller.tray === "color";
 	return (
 		<ToolOptions
-			closeLabel="Close pen options"
+			card
+			closeLabel={color ? "Close pen color" : "Close pen options"}
 			bottomInset={bottomInset}
 			rightInset={rightInset}
 			onClose={closeTray}
 			dismissOnOutsidePress={false}
 		>
-			<ToolOption label="Color">
-				<ColorOptions
-					value={color}
-					customColor={customColor}
-					onPick={(c) => c && change(withPenColor(settings, c))}
-					onPickCustom={onPickCustom}
-					onEyedropper={onEyedropper}
+			{color ? (
+				<PenColorOptions controller={controller} />
+			) : (
+				<>
+					<PenSizeOptions controller={controller} inCard />
+					<PenOpacitySlider controller={controller} showLabel />
+					<MoreOptions controller={controller} />
+				</>
+			)}
+		</ToolOptions>
+	);
+}
+
+function PenColorOptions({
+	controller: { settings, change },
+}: {
+	controller: PenController;
+}) {
+	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
+		change(withPenColor(settings, color)),
+	);
+	return (
+		<ColorOptions
+			value={penColor(settings)}
+			customColor={customColor}
+			onPick={(color) => color && change(withPenColor(settings, color))}
+			onPickCustom={onPickCustom}
+			onEyedropper={onEyedropper}
+		/>
+	);
+}
+
+function MoreOptions({
+	controller: { settings, change },
+}: {
+	controller: PenController;
+}) {
+	const [open, setOpen] = useState(false);
+	const ends = penEndsOf(settings);
+	return (
+		<>
+			<Pressable
+				onPress={() => setOpen(!open)}
+				accessibilityRole="button"
+				accessibilityLabel="More"
+				accessibilityState={{ expanded: open }}
+				aria-expanded={open}
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.more,
+						webTransition,
+						hovered && styles.moreHovered,
+						pressed && styles.morePressed,
+					];
+				}}
+			>
+				<Text style={styles.moreLabel}>More</Text>
+				<MaterialCommunityIcons
+					name={open ? "minus" : "plus"}
+					size={18}
+					color={colors.textPrimary}
 				/>
-			</ToolOption>
-			<ToolOption label="Size">
-				<PenSizeOptions controller={controller} />
-			</ToolOption>
-			<PenOpacitySlider controller={controller} showLabel />
-			<View style={styles.pair}>
-				{ends !== null && (
-					<ToolOption label="Ends">
-						<View style={styles.endsChoices}>
-							<ToolChoices nowrap>
-								{ENDS.map((each) => (
-									<RingChoice
-										key={each.ends}
-										variant="highlight"
-										label={`${each.title} ends`}
-										selected={ends === each.ends}
-										onPress={() => change(withPenEnds(settings, each.ends))}
-									>
-										{(ink) => (
-											<MaterialCommunityIcons
-												name={each.icon}
-												size={20}
-												color={ink}
-											/>
-										)}
-									</RingChoice>
-								))}
-							</ToolChoices>
-						</View>
-					</ToolOption>
-				)}
-				<View style={styles.smoothing}>
-					<ToolOption label="Smoothing">
+			</Pressable>
+			{open && ends !== null && (
+				<View style={styles.row}>
+					<Text style={styles.rowLabel}>Ends</Text>
+					<View style={styles.ends}>
+						{ENDS.map((each) => (
+							<RingChoice
+								key={each.ends}
+								variant="highlight"
+								label={`${each.title} ends`}
+								selected={ends === each.ends}
+								onPress={() => change(withPenEnds(settings, each.ends))}
+							>
+								{(ink) => (
+									<MaterialCommunityIcons
+										name={each.icon}
+										size={20}
+										color={ink}
+									/>
+								)}
+							</RingChoice>
+						))}
+					</View>
+				</View>
+			)}
+			{open && (
+				<View style={styles.row}>
+					<Text style={styles.rowLabel}>Smoothing</Text>
+					<View style={styles.smoothing}>
 						<Segmented
 							accessibilityLabel="Smoothing"
 							options={smoothings.map((each) => ({
@@ -317,38 +386,64 @@ export function PenTray({ controller }: { controller: PenController }) {
 								if (next) change({ ...settings, smoothing: next });
 							}}
 						/>
-					</ToolOption>
+					</View>
 				</View>
-			</View>
-		</ToolOptions>
+			)}
+		</>
 	);
 }
 
-function ColorGlyph({ color }: { color: string }) {
-	return <View style={[styles.colorTile, { backgroundColor: color }]} />;
+function ColorWell({ color }: { color: string }) {
+	return <View style={[styles.colorWell, { backgroundColor: color }]} />;
 }
 
 const styles = StyleSheet.create({
 	sizeOptions: {
 		gap: space.xxs,
 	},
-	pair: {
+	row: {
 		flexDirection: "row",
+		alignItems: "center",
 		gap: space.sm,
 	},
-	// Pulls the 36px highlight boxes flush with the label above, leaving more
-	// width for Smoothing on 375pt phones.
-	endsChoices: {
-		marginHorizontal: -4,
+	rowLabel: {
+		...typography.labelStrong,
+		minWidth: 68,
+		color: colors.textSecondary,
+	},
+	// Each over the middle of a Smoothing choice.
+	ends: {
+		flex: 1,
+		flexDirection: "row",
+		justifyContent: "space-around",
 	},
 	smoothing: {
-		flexGrow: 1,
-		flexShrink: 1,
+		flex: 1,
 	},
-	colorTile: {
-		width: 22,
-		height: 22,
-		borderRadius: 6,
+	more: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		minHeight: 40,
+		// The hover's reach past the label, which stays in line with the rest.
+		paddingHorizontal: space.xs,
+		marginHorizontal: -space.xs,
+		borderRadius: radii.small,
+	},
+	moreHovered: {
+		backgroundColor: colors.hoverOverlay,
+	},
+	morePressed: {
+		backgroundColor: colors.pressedOverlay,
+	},
+	moreLabel: {
+		...typography.labelStrong,
+		color: colors.textPrimary,
+	},
+	colorWell: {
+		width: 28,
+		height: 28,
+		borderRadius: 14,
 		borderWidth: 1,
 		borderColor: colors.swatchRing,
 	},

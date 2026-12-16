@@ -25,8 +25,8 @@ import { CutResults } from "../tools/cut/CutProperties";
 import { FillBar, FillPanel } from "../tools/cut/FillPanel";
 import {
 	EraserBar,
+	EraserCard,
 	EraserPanel,
-	EraserTray,
 } from "../tools/eraser/EraserPanel";
 import {
 	FindBar,
@@ -36,7 +36,7 @@ import {
 	FindTray,
 } from "../tools/find/FindPanel";
 import { PenBar } from "../tools/pen/PenBar";
-import { PenPanel, PenTray } from "../tools/pen/PenPanel";
+import { PenCard, PenPanel } from "../tools/pen/PenPanel";
 import {
 	RedactBar,
 	RedactOptions,
@@ -88,11 +88,11 @@ export function ToolTrays({
 function renderTray(active: ActiveTool): ReactNode {
 	switch (active.id) {
 		case "pen":
-			return <PenTray controller={active.controller} />;
+			return <PenCard controller={active.controller} />;
 		case "shape":
 			return <ShapeTray controller={active.controller} />;
 		case "eraser":
-			return <EraserTray controller={active.controller} />;
+			return <EraserCard controller={active.controller} />;
 		case "redact":
 			return <RedactOptions controller={active.controller} />;
 		case "find":
