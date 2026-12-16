@@ -158,10 +158,7 @@ For click-through vertical walkthroughs of the editor stack (Pen stroke and Cut 
 - **Lazy Skia startup:** `index.web.ts` starts preloading CanvasKit (`platform/skia.web.ts`) beside a dynamic `import("expo-router/entry")` (after importing `expo` to install Metro's async chunk loader). Drawing routes wrap with `withSkia`; non-drawing routes and `src/app/` never reach Skia statically.
 - **No hydration:** `__EXPO_ROUTER_HYDRATE__ = false` in `index.web.ts` because server HTML cannot match the client's chosen palette or icon font; `+html.tsx` applies the saved palette early.
 - **Routes & error recovery:** `/projects/[id]` opens directly from storage via `useProjectSession`; `/projects/[id]/export` mounts as a `containedTransparentModal` over the editor. `unstable_settings.screenErrorBoundary` retries in place without reloading the page (losing unsaved state).
-- **Vercel & CI deploys:** Vercel Git integration is disabled; GitHub Actions builds and deploys via `vercel deploy --prebuilt`.
-  - PRs and pushes run `.github/workflows/checks.yml`; PRs get preview deployments.
-  - Merges to `main` alias a preview deploy to `staging.tuck.tools` (pinned via a protected `staging` branch).
-  - Pushing a `v*.*.*` tag (`pnpm release`) runs `release.yml`, deploys to `www.tuck.tools`, and publishes the GitHub Release (prerelease tags skip deploy).
+- **Vercel & CI deploys:** Vercel Git integration is disabled; GitHub Actions builds and deploys via `vercel deploy --prebuilt`. PRs get preview deployments, merges to `main` alias to `staging.tuck.tools` (via a protected `staging` branch), and pushing a `v*.*.*` tag (`release.yml`) deploys to `www.tuck.tools` and publishes the GitHub Release (prerelease tags skip deploy). See [development.md](./development.md#releasing) for release commands.
   - `vercel.json` enables `cleanUrls` and rewrites dynamic routes without `.html` (`/projects/:id` → `/projects/[id]`); `build:web` copies `+not-found.html` to `404.html`.
 - **CSP:** `vercel.json` restricts sources to `'self'`, `blob:`, `data:`, and `'wasm-unsafe-eval'`. `scripts/check-csp.mjs` verifies inline script hashes during `build:web`. Keeping `connect-src 'self'` blocks MediaPipe telemetry.
 - **Service worker:** `build:web` generates `dist/sw.js` from `scripts/service-worker.js`, precaching core assets and caching detection engines/stickers on first use. Unhashed files revalidate via ETag; cache lookups check `CURRENT` before older versions. Registered in production only.
@@ -174,12 +171,4 @@ For click-through vertical walkthroughs of the editor stack (Pen stroke and Cut 
 - iPad (`ios.supportsTablet`) supports all four orientations and resizable windows; iPhone stays portrait.
 - `modules/share-target` copies incoming shared images into the iOS App Group (`group.<bundle id>`) or Android cache and opens `<scheme>://share?file=<name>`, mapped by `src/app/+native-intent.ts` via `router.dismissTo`.
 
-## Related Docs
-
-- [editor-traces.md](./editor-traces.md) — end-to-end Pen stroke and Cut apply walkthroughs across `chrome/`, `tools/`, `canvas/`, `store/`, and `render/`
-- [DESIGN.md](../DESIGN.md) — visual design system and tokens
-- [development.md](./development.md) — builds, devices, testing, patches, releases
-- [on-device-detection.md](./on-device-detection.md) — `modules/image-analysis/`
-- [GOTCHAS.md](./GOTCHAS.md) — tricky bugs and debugging techniques
-- [AGENTS.md](../AGENTS.md) — concise rules and platform footguns
-- [apps/docs/README.md](../apps/docs/README.md) — interactive "Inside Tuck" lessons (`document/`, `store/`, `render/`)
+See [start-here.md](./start-here.md) for the full documentation map.

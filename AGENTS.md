@@ -1,6 +1,7 @@
 # AGENTS.md
 
 Read before changing related areas:
+- [docs/start-here.md](docs/start-here.md) — onboarding map, entry points, core commands, and full doc index
 - [docs/architecture.md](docs/architecture.md) — layout, module boundaries, extension checklists, glossary
 - [docs/editor-traces.md](docs/editor-traces.md) — end-to-end Pen stroke and Cut apply walkthroughs across the editor stack
 - [docs/development.md](docs/development.md) — native builds, simulators/devices, web/CDP testing, patches, releases
