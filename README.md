@@ -6,64 +6,28 @@
 
 A local-first Expo photo editor for quick edits: captions, memes, blurring or redacting sensitive details, cropping, and cutting out subjects.
 
-- Design system: [DESIGN.md](./DESIGN.md)
-- Architecture: [docs/architecture.md](./docs/architecture.md)
-- Building, running, and testing: [docs/development.md](./docs/development.md)
-- Contributing: [CONTRIBUTING.md](./CONTRIBUTING.md)
+## Quick start
 
-## Getting started
-
-The app (`apps/tuck/`) includes local native modules (`modules/`), so it runs in a development build rather than Expo Go. Install dependencies, then build and launch on an iOS simulator or Android emulator (this generates the gitignored `ios/` and `android/` folders and starts Metro):
+`apps/tuck/` includes local native modules (`modules/`), so native runs use a development build rather than Expo Go. Install dependencies, then build and launch (native builds generate gitignored `ios/` and `android/` folders and start Metro):
 
 ```sh
 pnpm install
-pnpm ios
-pnpm android
+pnpm ios        # iOS simulator dev build
+pnpm android    # Android emulator dev build
+pnpm web        # web dev server
 ```
 
-Once a build is installed, `pnpm start` serves JS updates to it and `pnpm web` runs the web app.
+Once a native build is installed, `pnpm start` serves JS updates to it.
 
-## Project layout
+## Documentation
 
-Imports flow downward; see [docs/architecture.md](./docs/architecture.md) for boundary rules (`src/__tests__/imports.test.ts` enforces the critical ones).
+New to the codebase? Read [docs/start-here.md](./docs/start-here.md) for entry points, dev/check commands, and a full reading map.
 
-```text
-apps/
-  tuck/                   Expo app
-    src/
-      app/                routes only (Expo Router)
-      screens/            home, create, export, info, and editor route
-      session/            active project session lifecycle and autosave
-      editor/             self-contained editor (document/, layers/, render/, canvas/, tools/)
-      photos/             picking and importing photos
-      projects/           local project storage
-      site/               web pages and metadata
-      ui/                 shared controls and theme
-      platform/           OS ports (preferences, haptics, files, Skia loader)
-    modules/
-      image-analysis/     on-device face, text, subject, and object detection
-      share-target/       native share extension / activity
-      process-memory/     iOS process memory footprint for the Dev HUD
-  docs/                   "Inside Tuck" interactive codebase lessons (Vite)
-packages/
-  skia-text-input/        in-place text editing on a Skia canvas
-```
-
-New to the codebase? The interactive lessons in [apps/docs](./apps/docs/README.md) run the real document model and Skia renderer from the bottom up.
-
-## Checks
-
-CI (`.github/workflows/checks.yml`) runs these on every push and pull request:
-
-```sh
-pnpm check                                # Biome format and lint (pnpm format to fix)
-pnpm knip                                 # dead code and unused dependencies
-pnpm typecheck                            # TypeScript across app and workspace packages
-pnpm --dir packages/skia-text-input build # package build
-pnpm --dir apps/docs build                # interactive docs build
-pnpm test                                 # Node unit tests across src/, modules/, packages/
-pnpm build:web                            # static web export, service worker, and CSP check
-```
+- Architecture & layout: [docs/architecture.md](./docs/architecture.md)
+- Native builds, devices, testing, releases: [docs/development.md](./docs/development.md)
+- Interactive codebase lessons: [apps/docs/README.md](./apps/docs/README.md)
+- Design system: [DESIGN.md](./DESIGN.md)
+- Contributing: [CONTRIBUTING.md](./CONTRIBUTING.md)
 
 ## License
 

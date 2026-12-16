@@ -73,7 +73,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 
 ## A route chunk that failed once never loaded again
 
-*In `patches/expo-router@58.0.32.patch` ([#245](https://github.com/nverkhachoyan/tuck/issues/245)).*
+*In `patches/expo-router@58.1.0.patch` ([#245](https://github.com/nverkhachoyan/tuck/issues/245)).*
 
 - **Symptom:** On web, if a project route's JS chunk failed to load, neither "Try again" nor reopening the project requested the chunk again until a full page reload.
 - **Cause:** Expo Router's `getQualifiedRouteComponent` (`useScreens.js`) caches one `React.lazy` per route in a `WeakMap` for the life of the page, and `React.lazy` caches a rejected import forever. Resetting the error boundary re-rendered the same rejected lazy wrapper.

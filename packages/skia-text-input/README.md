@@ -18,10 +18,10 @@ npm install @tuck/skia-text-input react-native-skia
 npx expo install react-native-reanimated react-native-worklets react-native-gesture-handler
 ```
 
-Two entry points are exposed:
+Two entry points are exposed (details in [API overview](#api-overview)):
 
-* **`@tuck/skia-text-input/core`** — plain TypeScript + Skia types only (no React or React Native runtime): `createCaretLayout`, `caretText`, `EMPTY_LINE_FILLER`, grapheme utilities (`graphemeBoundaries`, `graphemeAt`, `snapToGrapheme`, `prevGrapheme`, `nextGrapheme`, `strongDirection`), selection utilities (`clampSelection`, `wordRange`, `paragraphLineRange`, `prevWordBoundary`, `nextWordBoundary`, `selectionAnchor`, `selectionFocus`, `selectionFromAnchorFocus`, `selectionsEqual`), `navigateSelection`, `createMultiTap`, `extendUnitRange`, and `createDoubleTap`.
-* **`@tuck/skia-text-input`** — re-exports `/core` plus React Native / Skia / Reanimated / Gesture Handler primitives and turnkey components: `SkiaTextInput`, `SkiaTextInputContent`, `useSkiaTextInput`, `HiddenTextInput`, `Caret`, `SelectionHighlight`, `CompositionUnderline`, `SelectionHandles`, `DEFAULT_HANDLE_KNOB_RADIUS`, `useSelectionHandleGesture`, `EditMenu`, `useEditMenu`, and `useCanvasTextGesture`.
+* **`@tuck/skia-text-input/core`** — plain TypeScript + Skia types only (no React or React Native runtime): caret/selection layout, grapheme segmentation, selection math, keyboard navigation, and multi-tap helpers.
+* **`@tuck/skia-text-input`** — re-exports `/core` plus React Native, Skia, Reanimated, and Gesture Handler primitives (`HiddenTextInput`, `Caret`, `SelectionHighlight`, `CompositionUnderline`, `SelectionHandles`, `EditMenu`, gesture hooks) and the turnkey `<SkiaTextInput>` / `useSkiaTextInput`.
 
 The package ships compiled ESM with `"worklet"` directives preserved, so your Babel config (including Expo's preset) must run the Worklets plugin on it. Publish with `pnpm publish` (which applies `publishConfig.exports` pointing to `lib/`).
 
@@ -87,7 +87,7 @@ For rotated, zoomed, or pan-able canvas layers (like Tuck), compose the low-leve
 
 * **`createCaretLayout(text, width, buildParagraph, options?)`** — returns `{ width, height, caretRect(index, affinity?), selectionRects(selection), indexAt(point), hitTest(point), lines(), lineAt(index, affinity?), visualLineRange(index, affinity?), paragraphLineRange(index), moveVertical(index, delta, preferredX?, affinity?), paint(canvas, x?, y?), dispose() }`.
 * **Graphemes (`grapheme.ts`)** — uses `Intl.Segmenter` when available with a zero-dependency UAX 29 fallback for Hermes (surrogate pairs, combining marks, spacing marks including Thai/Lao Sara Am, Indic conjuncts via GB9c for Devanagari/Bengali/Gujarati/Oriya/Telugu/Malayalam, variation selectors, skin tones, ZWJ sequences, regional indicator flags, keycaps, Hangul Jamo, CRLF).
-* **Selection & navigation (`selection.ts`, `navigation.ts`, `multiTap.ts`)** — `TextSelection` (`{ start, end, direction?, affinity? }`), `clampSelection`, `wordRange`, `paragraphLineRange`, `prevWordBoundary`, `nextWordBoundary`, `navigateSelection`, `createMultiTap`, and `extendUnitRange`.
+* **Selection & navigation (`selection.ts`, `navigation.ts`, `multiTap.ts`, `doubleTap.ts`)** — `TextSelection` (`{ start, end, direction?, affinity? }`), `clampSelection`, `wordRange`, `paragraphLineRange`, `prevWordBoundary`, `nextWordBoundary`, `selectionAnchor`, `selectionFocus`, `selectionFromAnchorFocus`, `selectionsEqual`, `navigateSelection`, `createMultiTap`, `extendUnitRange`, and `createDoubleTap`.
 
 ### React Native / Skia primitives
 

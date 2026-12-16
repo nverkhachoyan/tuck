@@ -82,7 +82,7 @@ Cut differs from Pen in two key ways: while Cut is open, the image's `mask` and 
    - While dragging Paint in / Paint out, `cutBrushStrokeRenderer.renderInLayer` (`canvas/strokes/cutBrush.tsx`) injects `<LiveCutPath>` → `<MaskStrokePath>` (white for pen, black for eraser, transformed into unflipped image space) as `liveMask` inside `<CutMask>`.
 3. **Updating the preview mask:** On release, `useToolStroke` → `useCanvasInput.finishStroke` → `finishActiveStroke` → `useCutTool.finishStroke`:
    - For `cutBrush`, calls `store.actions.paintMask(layerId, stroke)` (`layers/image/imageEdits.ts`, adding to `layer.maskStrokes`).
-   - For `pickSubject`, maps the tap point or drag box into image coordinates (`imagePointAt` / `imageRectAt` in `layers/image/mask.ts`) and calls `cutOut.pick(...)` (`tools/cut/useCutOut.ts`), which runs `findObjectMasks` (`detection/subjectDetection.ts`), merges the mask offscreen (`combineMasks` in `tools/cut/cutMask.tsx`), stores the PNG via `host.addImage`, and calls `store.actions.setMask`.
+   - For `pickSubject`, maps the tap point or drag box into image coordinates (`imagePointAt` / `imageRectAt` in `layers/image/mask.ts`) and calls `cutOut.pick(...)` (`tools/cut/useCutOut.ts`), which runs `findObjectMasks` (`detection/subjectDetection.ts`; see [on-device-detection.md](./on-device-detection.md)), merges the mask offscreen (`combineMasks` in `tools/cut/cutMask.tsx`), stores the PNG via `host.addImage`, and calls `store.actions.setMask`.
    - Because `document !== toolSession.document` while `toolSession.previews === true`, `EditorWorkspace` sets `hasUnappliedWork = true` (`Editor.tsx`), disabling `onTapAway` so an accidental tap outside the canvas does not discard the selection.
 
 ### 3. Triggering an Apply action
@@ -115,11 +115,3 @@ Depending on which action the user picks, `useCutTool` follows one of three stor
 1. Once `endTool` unmounts `<CutSession>`, `cuttingOutId` drops back to `null`, so `EditorScene` no longer passes `selectionColor` to `ImageLayerView`.
 2. `LayerContent`'s `AsyncImage` (`layers/LayerContent.tsx`) decodes the photo via `canvasPhotos` and `layer.mask` via `decodedImages` (`useDecodedImage`). While a new mask is still decoding, `AsyncImage` holds the previous mask or returns `null` so removed background pixels never flash.
 3. Once decoded, `ImageLayerView` (`layers/image/ImageLayerView.tsx`) renders `<Mask mode="luminance" clip={false} mask={<CutMask layer={layer} mask={mask} />}>` around the image (and any `fills`), compositing the cutout directly onto the canvas.
-
----
-
-## See Also
-
-- [architecture.md](./architecture.md) — module map, import boundaries, extension checklists, and glossary
-- [Inside Tuck](../apps/docs/README.md) — interactive bottom-up lessons for `document/`, `store/`, and `render/`
-- [on-device-detection.md](./on-device-detection.md) — subject/object detection behind Cut's Tap and Subjects actions
