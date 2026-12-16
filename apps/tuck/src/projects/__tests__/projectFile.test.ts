@@ -17,9 +17,9 @@ import {
 	withAdjustments,
 	withMask,
 } from "@/editor/core";
-import { formatCreatedAt } from "../formatCreatedAt";
 import {
 	copyName,
+	formatCreatedAt,
 	imageFiles,
 	isImageFile,
 	mapImageUris,
@@ -754,5 +754,21 @@ describe("copyName", () => {
 	test("leaves room for the count after a long label", () => {
 		const name = copyName("a".repeat(100), []);
 		assert.ok(projectName(`${name} 99`)?.endsWith(" 99"));
+	});
+});
+
+describe("formatCreatedAt", () => {
+	test("is the locale's date and time, not a relative day", () => {
+		const time = new Date(2026, 9, 24, 15, 15).getTime();
+		assert.equal(
+			formatCreatedAt(time),
+			new Date(time).toLocaleString(undefined, {
+				month: "short",
+				day: "numeric",
+				hour: "numeric",
+				minute: "2-digit",
+			}),
+		);
+		assert.equal(formatCreatedAt(time).includes("Today"), false);
 	});
 });

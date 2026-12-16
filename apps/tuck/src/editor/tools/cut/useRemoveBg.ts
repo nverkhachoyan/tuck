@@ -2,12 +2,9 @@ import { useRef, useState } from "react";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { isCutOutAvailable } from "../../detection/subjectDetection";
 import type { ImageLayer } from "../../layers/image/image";
+import { latestImage } from "../fill/useFillQueue";
 import type { ToolEnv } from "../toolEnv";
-import {
-	currentImage,
-	REMOVING_BACKGROUND,
-	removeBackground,
-} from "./subjectMask";
+import { REMOVING_BACKGROUND, removeBackground } from "./subjectMask";
 
 /**
  * Always-available one-shot Remove BG action. Runs without opening a tool mode,
@@ -32,7 +29,7 @@ export function useRemoveBg(
 		setBusy(true);
 		await removeBackground(image, {
 			...env,
-			readyForMask: () => currentImage(image.id) !== undefined,
+			readyForMask: () => latestImage(image.id) !== undefined,
 		});
 		running.current = false;
 		setBusy(false);

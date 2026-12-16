@@ -14,7 +14,7 @@ import {
 	type ViewInstance,
 	type ViewStyle,
 } from "react-native";
-import { isMac } from "../isMac";
+import { isMac } from "../interaction";
 import { Text } from "../Text";
 import {
 	colors,

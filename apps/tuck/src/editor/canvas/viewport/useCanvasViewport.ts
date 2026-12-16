@@ -24,8 +24,6 @@ const NO_FULL_IMAGES: ReadonlySet<string> = new Set();
 // of `bottom`, so opening a tray holds the document still while zoom can still
 // rise clear.
 export type CanvasInsets = {
-	left: number;
-	right: number;
 	bottom: number;
 	tray: number;
 };
@@ -55,7 +53,7 @@ export function useCanvasViewport({
 	};
 
 	const rulerDepth = rulers ? RULER_DEPTH : 0;
-	const { left, right, bottom, tray } = insets;
+	const { bottom, tray } = insets;
 	// Stable between renders: the gesture captures these, and rebuilds when
 	// they change.
 	const documentSize = useMemo(
@@ -66,15 +64,15 @@ export function useCanvasViewport({
 		() => ({
 			documentSize,
 			area: {
-				x: left + rulerDepth,
+				x: rulerDepth,
 				y: rulerDepth,
-				width: size.width - left - right - rulerDepth,
+				width: size.width - rulerDepth,
 				height: size.height - bottom + tray - rulerDepth,
 			},
 			inset: PHOTO_INSET,
 			covered: tray,
 		}),
-		[documentSize, size, bottom, tray, left, right, rulerDepth],
+		[documentSize, size, bottom, tray, rulerDepth],
 	);
 	const canvasZoom = useCanvasZoom(frame, containerRef);
 	const { viewport, shownViewport } = canvasZoom;

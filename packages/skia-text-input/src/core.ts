@@ -14,7 +14,6 @@ export {
 	caretText,
 	EMPTY_LINE_FILLER,
 } from "./caretText.ts";
-export { createDoubleTap } from "./doubleTap.ts";
 export {
 	graphemeAt,
 	graphemeBoundaries,

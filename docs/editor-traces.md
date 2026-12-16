@@ -55,10 +55,10 @@ How tapping **Pen**, dragging across the photo, lifting your finger, and closing
 
 ### 4. Settled Skia render & closing Pen
 
-1. **Settled draw:** `Editor` reads the new `document` from Zustand → `useRedrawn` (`render/fonts.ts`) → `EditorCanvas` → `EditorScene` → `SceneLayer` → `LayerContent` (`layers/LayerContent.tsx`) → `LayerView` (`render/LayerView.tsx`) → `DrawingLayerView` (`layers/drawing/DrawingLayerView.tsx`).
+1. **Settled draw:** `Editor` reads the new `document` from Zustand → `EditorWorkspace`, through `useRedrawn` (`render/fonts.ts`) → `EditorCanvas` → `EditorScene` → `SceneLayer` → `LayerContent` (`layers/LayerContent.tsx`) → `LayerView` (`render/LayerView.tsx`) → `DrawingLayerView` (`layers/drawing/DrawingLayerView.tsx`).
    - `DrawingLayerView` caches the settled strokes in an `SkPicture` (`drawingPicture` / `holdDrawingPicture` in `render/drawingPainter.ts`) and only allocates a saved `Group layer` (clipped outside by `inkRect(layer)`) when `needsOwnLayer` / `multiply` / `opacity < 1`.
    - `strokeWidths(stroke)` (`layers/drawing/drawing.ts`) decides whether a stroke is filled as an outline of varying width (`outlineFor`) or stroked evenly, as any stroke without valid `widths` is.
-2. **Closing Pen:** Tapping Done or switching tools runs `useEditorTools.finishTool` → `commitToolSession()` (`store/sessionActions.ts`), which compresses the session's snapshots in `past` via `stepsByMark` (`store/history.ts`) so each drawn mark becomes one undo step, then dispatches `{ type: "endTool" }` (`<PenSession>` unmounts and clears `ActiveToolStore`).
+2. **Closing Pen:** Tapping Done or switching tools runs `useEditorTools.finishTool` → `commitToolSession()` (`store/sessionActions.ts`), which compresses the session's snapshots in `past` via `stepsByMark` (`store/history.ts`) so each drawn mark becomes one undo step, then dispatches `{ type: "endTool" }` (Pen's `<ToolSession>` unmounts and clears `ActiveToolStore`).
 
 ---
 

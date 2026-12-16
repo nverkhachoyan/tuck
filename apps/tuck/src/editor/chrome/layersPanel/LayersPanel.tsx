@@ -7,7 +7,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { Surface } from "@/ui/controls/Surface";
-import { isMac } from "@/ui/isMac";
+import { isMac } from "@/ui/interaction";
 import { BottomSheet, PanelHeader } from "@/ui/overlays/BottomSheet";
 import { Text } from "@/ui/Text";
 import { colors, radii, typography } from "@/ui/theme";

@@ -58,7 +58,7 @@ export function CanvasOverlays({
 }) {
 	const { scale } = viewport;
 	const uncovered = {
-		width: size.width - insets.right,
+		width: size.width,
 		height: size.height - insets.bottom,
 	};
 	const editMenu = scale > 0 ? editText?.editMenu : null;
@@ -110,7 +110,7 @@ export function CanvasOverlays({
 					style={[
 						styles.zoom,
 						{
-							right: insets.right + space.sm,
+							right: space.sm,
 							bottom: insets.bottom + space.sm,
 						},
 					]}
@@ -131,7 +131,7 @@ export function CanvasOverlays({
 						style={[
 							styles.zoom,
 							{
-								left: insets.left + space.sm,
+								left: space.sm,
 								bottom: insets.bottom + space.sm,
 							},
 						]}

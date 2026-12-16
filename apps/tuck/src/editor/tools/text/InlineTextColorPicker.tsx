@@ -2,12 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { clampHue, useHsvColor } from "@/ui/color/ColorPicker";
 import { ColorSliderBar } from "@/ui/color/ColorSliderBar";
+import { hsvToHex, hsvToTone, toneToHsv } from "@/ui/color/color";
 import {
 	gradientBackground,
 	HUE_GRADIENT,
 	toneGradient,
 } from "@/ui/color/gradient";
-import { hsvToHex, hsvToTone, toneToHsv } from "@/ui/color/hsv";
 import { IconButton } from "@/ui/controls/IconButton";
 import { interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";

@@ -19,11 +19,17 @@ import {
 } from "react-native";
 import { hapticTick } from "@/platform/haptics";
 import { Highlight } from "@/ui/controls/Highlight";
-import { compactControls } from "@/ui/density";
 import { chosenOnWeb, interaction, pressAtOnce } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
-import { colors, radii, space, typography, webTransition } from "@/ui/theme";
+import {
+	colors,
+	compactControls,
+	radii,
+	space,
+	typography,
+	webTransition,
+} from "@/ui/theme";
 import { ToolGlyph } from "./ToolGlyph";
 import type { ToolIcon } from "./toolList";
 

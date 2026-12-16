@@ -8,12 +8,12 @@ import { createContext, useContext } from "react";
  * - `startEyedropper`: picks a color from the canvas, handing it to `apply`.
  * - `trayOpen`: whether the phone's tray of tool options is open.
  * - `bottomInset`: what a tray over the dock clears.
- * - `wide`: whether the window is wide, with a rail and a header bar in
+ * - `wide`: whether the window is wide, with a rail and an options bar in
  *   place of the dock.
- * - `rulers`: whether the canvas shows its rulers, for a tool's `Stage`.
+ * - `rulers`: whether the canvas shows its rulers, for a tool's `renderStage`.
  * - `cancel`: the open tool's Cancel.
  * - `previewUri`: the smaller preview for an image layer's URI, when there
- *   is one, for a tool's `Stage` (such as Crop's).
+ *   is one, for a tool's `renderStage` (Crop's).
  * - `paste`: pastes the copied layers, or null while none are copied.
  */
 export type EditorContextValue = {

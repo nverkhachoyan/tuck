@@ -1,5 +1,5 @@
-import { assertNever } from "../../document/assertNever";
 import type { Box } from "../../document/geometry";
+import { assertNever } from "../../document/values";
 import type { Layer } from "../../layers/layer";
 import { shapeBox } from "../../layers/shape/shapeGeometry";
 import { drawingBox } from "../../layers/strokes";

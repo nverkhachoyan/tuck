@@ -1,9 +1,15 @@
 import { Link } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
-import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
-import { colors, radii, space, typography, webTransition } from "@/ui/theme";
+import {
+	colors,
+	compactControls,
+	radii,
+	space,
+	typography,
+	webTransition,
+} from "@/ui/theme";
 
 const ABOUT_PAGES = [
 	{ label: "Support", href: "/support" },

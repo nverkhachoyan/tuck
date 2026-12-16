@@ -63,6 +63,21 @@ export async function shareImage(
 	return true;
 }
 
+/** Copies PNG even when the chosen export format is JPEG. */
+export function copyImage(image: SkImage): Promise<void> {
+	if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+		throw new Error("Copying images isn't supported in this browser.");
+	}
+	// Construct this in the click's synchronous turn: Safari otherwise rejects
+	// clipboard writes. The blob itself may resolve immediately afterwards.
+	const item = new ClipboardItem({
+		"image/png": encode(image, "png").then(
+			(bytes) => new Blob([bytes], { type: "image/png" }),
+		),
+	});
+	return navigator.clipboard.write([item]);
+}
+
 async function encode(image: SkImage, format: ExportFormat) {
 	// CanvasKit copies the bytes into a plain ArrayBuffer; Skia's type only
 	// says ArrayBufferLike, which Blob won't take since it could be shared.

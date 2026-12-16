@@ -28,7 +28,7 @@ import {
 } from "@/projects/canvasSize";
 import { editorHref } from "@/projects/projectRoute";
 import { openSessionKey } from "@/session/useProjectSession";
-import { PageHead } from "@/site/PageHead";
+import { PageHead } from "@/site";
 import { Button } from "@/ui/controls/Button";
 import { Announcement } from "@/ui/overlays/Announcement";
 import { DropOverlay } from "@/ui/overlays/DropOverlay";
@@ -56,7 +56,6 @@ import {
 } from "./StartPanel";
 import { useHomeProjects } from "./useHomeProjects";
 import { useHomeShortcuts } from "./useHomeShortcuts";
-import { useSharedPhotos } from "./useSharedPhotos";
 
 // From here the ways to start sit in a panel beside the projects, so iPad
 // portrait and mid-size windows get it too. Narrower, a floating + opens them.
@@ -74,7 +73,6 @@ export default function HomeScreen() {
 		finishSession,
 		choosePhoto,
 		openImage,
-		openSharedPhoto,
 		pasteImage,
 		startBlankCanvas,
 		openProject,
@@ -132,8 +130,6 @@ export default function HomeScreen() {
 		setNewCanvas({ chosen: null });
 		router.setParams({ new: undefined });
 	}, [openNew, focused, status, router]);
-
-	useSharedPhotos({ focused, status, openSharedPhoto });
 
 	const hasProjects = projects.length > 0;
 	// Empty-only chrome waits until `listed` so returning users don't see a

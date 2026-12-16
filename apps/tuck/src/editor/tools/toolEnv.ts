@@ -15,9 +15,6 @@ export type ToolBusy = {
 	delayMs?: number;
 };
 
-// What floating chrome covers of the canvas stage.
-export type StageInset = { left: number; right: number; bottom: number };
-
 /**
  * Shared editor environment passed to mounted tool sessions.
  */

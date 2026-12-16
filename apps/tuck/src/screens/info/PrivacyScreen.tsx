@@ -1,4 +1,4 @@
-import { SUPPORT_EMAIL } from "@/site/site";
+import { SUPPORT_EMAIL } from "@/site";
 import { InfoPage, InlineLink, Item, Paragraph, Section } from "./InfoPage";
 
 const ML_KIT_DISCLOSURE =

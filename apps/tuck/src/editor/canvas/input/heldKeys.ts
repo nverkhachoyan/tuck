@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { PointerType } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
-import { isMac } from "@/ui/isMac";
+import { isMac } from "@/ui/interaction";
 
 const onWeb = Platform.OS === "web";
 

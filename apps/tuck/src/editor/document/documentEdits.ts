@@ -7,7 +7,6 @@ import {
 	type RedactionLayer,
 	redactsSame,
 } from "../layers/redaction/redaction";
-import { clampCanvasSide } from "./canvasSize";
 import { type EditorDocument, findLayer } from "./document";
 import {
 	documentFraming,
@@ -25,6 +24,7 @@ import {
 	toDocumentSpace,
 	toLayerSpace,
 } from "./geometry";
+import { clampCanvasSide } from "./values";
 
 export function reframe(
 	document: EditorDocument,

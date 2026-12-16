@@ -5,7 +5,6 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { readPreference } from "@/platform/preferenceStore";
-import { compactControls } from "./density";
 
 export type ThemeSetting = "system" | "light" | "dark";
 
@@ -196,6 +195,13 @@ export const restingShadow =
 	colorScheme === "dark"
 		? "0 8px 24px rgba(0, 0, 0, 0.35)"
 		: "0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.06)";
+
+// Sizes controls for a mouse, read once at load so styles can use it. An iPad
+// reports a coarse pointer even with a trackpad.
+export const compactControls =
+	Platform.OS === "web" &&
+	typeof matchMedia === "function" &&
+	matchMedia("(pointer: fine)").matches;
 
 // Fixed across screens so switching routes or tools never shifts content below.
 export const HEADER_HEIGHT = compactControls ? 48 : 56;

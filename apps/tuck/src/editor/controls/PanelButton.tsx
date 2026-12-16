@@ -1,10 +1,16 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
-import { colors, radii, space, typography, webTransition } from "@/ui/theme";
+import {
+	colors,
+	compactControls,
+	radii,
+	space,
+	typography,
+	webTransition,
+} from "@/ui/theme";
 import { barItemStyles } from "./BarControls";
 import { ToolGlyph } from "./ToolGlyph";
 import type { ToolIcon } from "./toolList";

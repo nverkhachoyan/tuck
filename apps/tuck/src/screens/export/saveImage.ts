@@ -1,8 +1,9 @@
+import * as Clipboard from "expo-clipboard";
 import { File, Paths } from "expo-file-system";
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
-import type { SkImage } from "react-native-skia";
+import { ImageFormat, type SkImage } from "react-native-skia";
 import { type ExportFormat, encodeImage, exportFormats } from "./exportFormat";
 
 // `saveImage.web.ts` implements the same API for browsers.
@@ -56,6 +57,11 @@ export async function shareImage(
 		UTI: uti,
 	});
 	return true;
+}
+
+/** Copies an export as PNG, the image format apps accept most reliably. */
+export async function copyImage(image: SkImage): Promise<void> {
+	await Clipboard.setImageAsync(await image.encodeToBase64(ImageFormat.PNG));
 }
 
 // Earlier exports are done with by the next one: saved into the library, or read

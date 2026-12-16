@@ -1,9 +1,20 @@
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import {
+	useFocusEffect,
+	useIsFocused,
+	useLocalSearchParams,
+	useRouter,
+} from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { EditorDocument, Size } from "@/editor/core";
-import { pasteClipboardImage } from "@/photos/clipboardImage";
-import { importPhoto, pickPhoto } from "@/photos/photoImport";
-import { importSharedPhoto } from "@/photos/sharedPhoto";
+import {
+	importPhoto,
+	pasteClipboardImage,
+	pickPhoto,
+} from "@/photos/photoImport";
+import {
+	importSharedPhoto,
+	listenForLaunchedPhotos,
+} from "@/photos/sharedPhoto";
 import { deleteTemporaryFile } from "@/platform/temporaryFile";
 import { usePreference } from "@/platform/usePreference";
 import {
@@ -25,6 +36,7 @@ import {
 	startFromPhoto,
 	updateThumbnail,
 } from "@/session/appSession";
+import { useHasOpenSession } from "@/session/useProjectSession";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { displayLabel } from "./projectGrid";
@@ -176,6 +188,7 @@ export function useHomeProjects() {
 			async () => startFromPhoto(await importSharedPhoto(name)),
 			{ action: "choose" },
 		);
+	useSharedPhotos(status, openSharedPhoto);
 
 	// Reads the clipboard only from this user action so iOS can prompt here.
 	const pasteImage = () =>
@@ -307,7 +320,6 @@ export function useHomeProjects() {
 		finishSession,
 		choosePhoto,
 		openImage,
-		openSharedPhoto,
 		pasteImage,
 		startBlankCanvas,
 		openProject: openSavedProject,
@@ -315,4 +327,28 @@ export function useHomeProjects() {
 		duplicateProject: duplicateSavedProject,
 		deleteProject: confirmDeleteProject,
 	};
+}
+
+// A photo shared from another app arrives as home's `shared` param, and so does
+// one the installed web app is opened with.
+function useSharedPhotos(
+	status: HomeStatus,
+	openSharedPhoto: (name: string) => void,
+) {
+	const router = useRouter();
+	const focused = useIsFocused();
+	const { shared } = useLocalSearchParams<{ shared?: string }>();
+	const sessionOpen = useHasOpenSession();
+	useEffect(() => {
+		// Back from the editor, home is idle for a render before it starts saving,
+		// so this waits for the session to end.
+		if (!shared || !focused || status !== "idle" || sessionOpen) return;
+		// Cleared at once, so it opens only once.
+		router.setParams({ shared: undefined });
+		void openSharedPhoto(shared);
+	}, [shared, focused, status, sessionOpen, router, openSharedPhoto]);
+	useEffect(
+		() => listenForLaunchedPhotos((name) => router.setParams({ shared: name })),
+		[router],
+	);
 }

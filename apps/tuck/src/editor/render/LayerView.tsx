@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { SkImage } from "react-native-skia";
-import { assertNever } from "../document/assertNever";
+import { assertNever } from "../document/values";
 import { DrawingLayerView } from "../layers/drawing/DrawingLayerView";
 import type { ColorMatrix } from "../layers/image/adjustments";
 import { ImageLayerView } from "../layers/image/ImageLayerView";

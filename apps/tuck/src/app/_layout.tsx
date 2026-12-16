@@ -16,8 +16,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { isSkiaLoaded, loadSkia, resetFailedSkia } from "@/platform/skia";
 import { leaveEditor } from "@/screens/editor/EditorOpening";
-import { PageHead } from "@/site/PageHead";
-import { SUPPORT_EMAIL } from "@/site/site";
+import { PageHead, SUPPORT_EMAIL } from "@/site";
 import { Button } from "@/ui/controls/Button";
 import { errorMessage } from "@/ui/errorMessage";
 import {

@@ -1,11 +1,9 @@
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Highlight } from "@/ui/controls/Highlight";
 import { IconButton } from "@/ui/controls/IconButton";
 import { MarkMenu, type MarkMenuRow } from "@/ui/controls/MarkMenu";
 import { Text } from "@/ui/Text";
-import { colors, fonts, HEADER_HEIGHT, space, typography } from "@/ui/theme";
-import { useFontReady } from "@/ui/useFontReady";
+import { colors, HEADER_HEIGHT, space, typography } from "@/ui/theme";
 import { useWindowButtonsInset } from "@/ui/useWindowButtonsInset";
 import { SearchField } from "./ProjectsBar";
 
@@ -88,37 +86,6 @@ export function HomeHeader({ search }: { search?: HeaderSearch }) {
 	);
 }
 
-export function Wordmark({ size }: { size: number }) {
-	const anton = useFontReady(fonts.display);
-	return (
-		<View accessibilityRole="header">
-			<Highlight
-				style={{
-					top: size * 0.16,
-					bottom: size * 0.06,
-					left: -size * 0.12,
-					right: -size * 0.16,
-				}}
-			/>
-			<Text
-				key={String(anton)}
-				style={[
-					styles.wordmarkText,
-					{
-						fontSize: size,
-						// iOS sets text too high when its line is shorter than the font's
-						// own, 1.51 for Anton. The margin takes the extra height back.
-						lineHeight: size * 1.6,
-						marginVertical: -size * 0.2,
-					},
-				]}
-			>
-				Tuck
-			</Text>
-		</View>
-	);
-}
-
 const styles = StyleSheet.create({
 	header: {
 		height: HEADER_HEIGHT,
@@ -151,9 +118,5 @@ const styles = StyleSheet.create({
 	cancelLabel: {
 		...typography.labelStrong,
 		color: colors.textPrimary,
-	},
-	wordmarkText: {
-		fontFamily: fonts.display,
-		color: colors.onHighlight,
 	},
 });

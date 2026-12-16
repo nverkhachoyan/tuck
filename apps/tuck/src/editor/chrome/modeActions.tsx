@@ -3,10 +3,9 @@ import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "@/ui/controls/Button";
 import { TextButton } from "@/ui/controls/TextButton";
-import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
-import { colors, space, webTransition } from "@/ui/theme";
+import { colors, compactControls, space, webTransition } from "@/ui/theme";
 
 const BUTTON_SIZE = compactControls ? 36 : 44;
 const BUTTON_ICON_SIZE = compactControls ? 24 : 28;

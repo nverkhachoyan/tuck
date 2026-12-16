@@ -17,12 +17,17 @@ import {
 	type ViewInstance,
 } from "react-native";
 import { FadeGroup, Unmeasured } from "@/ui/controls/FadeRow";
-import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
-import { colors, radii, typography, webTransition } from "@/ui/theme";
+import {
+	colors,
+	compactControls,
+	radii,
+	typography,
+	webTransition,
+} from "@/ui/theme";
 import { ToolGlyph } from "./ToolGlyph";
 import type { ToolIcon } from "./toolList";
 

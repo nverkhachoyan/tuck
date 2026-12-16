@@ -7,7 +7,6 @@ import {
 	layerFiles,
 	withImageFiles,
 } from "@/editor/core";
-import { formatCreatedAt } from "./formatCreatedAt";
 
 // Bump, and extend `upgradeProject`, only when older builds would lose data, as v5's mask
 // files and v6's fills they'd remove as unused. They already list unknown layers and files as unavailable.
@@ -195,6 +194,20 @@ function projectKind(document: EditorDocument): SavedSummary["kind"] {
 	return bottom?.type === "image" && bottom.sticker !== true
 		? "Photo"
 		: "Canvas";
+}
+
+// Absolute, so a label that uses it doesn't repeat home's "Today, 3:08 PM"
+// or go stale. The device's locale fills in the words and the order.
+const CREATED_AT: Intl.DateTimeFormatOptions = {
+	month: "short",
+	day: "numeric",
+	hour: "numeric",
+	minute: "2-digit",
+};
+
+/** When a project was made, as in "Oct 24, 3:15 PM". */
+export function formatCreatedAt(time: number): string {
+	return new Date(time).toLocaleString(undefined, CREATED_AT);
 }
 
 // Worked out for each list, since the device's locale and time zone can change.

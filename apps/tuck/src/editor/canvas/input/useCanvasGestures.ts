@@ -24,7 +24,11 @@ import { layerTargets } from "../selection/layerTargets";
 import type { LiveTransform } from "../selection/liveTransform";
 import { useLayerTransformGesture } from "../selection/useLayerTransformGesture";
 import { useMarqueeGesture } from "../selection/useMarqueeGesture";
-import { useSelectionFrame } from "../selection/useSelectionFrame";
+import {
+	NO_IDS,
+	NO_LAYERS,
+	useSelectionFrame,
+} from "../selection/useSelectionFrame";
 import type { CanvasView } from "../viewport/useCanvasViewport";
 import { useViewGesture } from "../viewport/useViewGesture";
 import { viewPointToDocument } from "../viewport/viewport";
@@ -48,8 +52,6 @@ import {
 import { useEditTextGesture } from "./useEditTextGesture";
 import { useToolStroke } from "./useToolStroke";
 
-const NO_IDS: readonly string[] = [];
-const NO_LAYERS: readonly Layer[] = [];
 const ignore = () => {};
 
 export type CanvasGestureProps = {

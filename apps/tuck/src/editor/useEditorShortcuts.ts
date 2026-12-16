@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useEffectEvent } from "react";
 import { Platform } from "react-native";
 import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
-import { assertNever } from "./document/assertNever";
+import { assertNever } from "./document/values";
 import {
 	type EditorModeAction,
 	type EditorModeState,

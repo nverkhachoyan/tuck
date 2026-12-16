@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import { Path } from "react-native-skia";
+import { isSharedNumber } from "./Caret.tsx";
 import type { TextRect } from "./caretLayout.ts";
 
 export type CompositionUnderlineProps = {
@@ -11,12 +12,6 @@ export type CompositionUnderlineProps = {
 	/** Underline thickness in screen pixels (default `1.5`). */
 	thickness?: number;
 };
-
-function isSharedNumber(
-	value: DerivedValue<number> | number,
-): value is DerivedValue<number> {
-	return typeof value === "object" && value !== null && "value" in value;
-}
 
 /**
  * Draws an underline beneath active IME composition (marked text) ranges on a
