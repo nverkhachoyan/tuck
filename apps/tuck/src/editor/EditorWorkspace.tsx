@@ -252,7 +252,8 @@ export function EditorWorkspace({
 
 	useEditorShortcuts({
 		toolsByKey: staticToolbox.toolsByKey,
-		enabled: focused && !draftOpen,
+		// The shortcuts list takes the keys over any tool.
+		enabled: focused && (!draftOpen || modeState.shortcutsOpen),
 		modeState,
 		// A wide window's panel always shows the layers.
 		layersToggle: !wide,
@@ -275,7 +276,7 @@ export function EditorWorkspace({
 		deleteSelected,
 	});
 	useToolKeys({
-		enabled: focused && draftOpen,
+		enabled: focused && draftOpen && !modeState.shortcutsOpen,
 		typing,
 		done: tools.done,
 		cancel:
