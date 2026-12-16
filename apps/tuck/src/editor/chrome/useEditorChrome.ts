@@ -1,18 +1,16 @@
 import { useMemo } from "react";
+import type { Size } from "../document/geometry";
+import { type EditorMode, toolIn } from "../editorMode";
 import type { Layer } from "../layers/layer";
-import type { LayerAction } from "../shell/LayerActionsPanel";
-import type { ModeActionProps } from "../shell/modeActions";
-import type { ToolEntry, ToolStarters } from "../shell/toolList";
+import type { ToolEntry, ToolSection } from "../shell/toolList";
 import { useStore } from "../store";
+import type { ActiveTool } from "../tools/activeTool";
 import {
-	type ActiveTool,
-	activeToolDoneMeta,
-	activeToolTitle,
-} from "../tools/activeTool";
-import { BUILT_IN_TOOLBAR } from "../tools/builtInSpecs";
-import { isToolAvailable } from "../tools/toolAvailability";
-import { escapeCancels, type ToolId } from "../tools/toolSpec";
-import type { ToolVariantConfig } from "../tools/useToolVariants";
+	BUILT_IN_SPECS,
+	BUILT_IN_TOOLBAR,
+	stylingToolFor,
+} from "../tools/toolSpecs";
+import { type EditorTools, isToolAvailable } from "../tools/useEditorTools";
 import {
 	layerActionsFor,
 	phoneChrome,
@@ -21,52 +19,43 @@ import {
 	wideLayerActionsFor,
 } from "./editorChrome";
 import { layerKindName } from "./layersPanel/LayerThumbnail";
+import type { PanelContext } from "./PanelViews";
+import type { Toolbox } from "./ToolsPanel";
 
-// `deleteDrawn` deletes the selected layer the open tool drew. Delete then joins
-// the mode's actions, so touch has it without a keyboard.
+/**
+ * What the dock, options bar, and rail show for the open tool and selection.
+ * `deleteDrawn` deletes the selected layer the open tool drew. Delete then joins
+ * the mode's actions, so touch has it without a keyboard.
+ */
 export function useEditorChrome({
-	tool,
-	isDefaultSelectTool = false,
+	mode,
 	activeTool,
 	selectedLayer,
 	selectedLayers,
-	stylingTool,
+	documentSize,
 	wide,
-	done,
-	cancel,
-	onReset,
-	baseEntries,
-	variants,
-	addToStickers,
-	busyTools,
+	tools,
+	entries: baseEntries,
+	sections,
 	addBusy,
-	putDownTool,
-	startTool,
-	layerStarters,
 	deleteDrawn,
 }: {
-	tool: ToolId | null;
-	isDefaultSelectTool?: boolean;
+	mode: EditorMode;
 	activeTool: ActiveTool | null;
 	selectedLayer: Layer | undefined;
 	selectedLayers: readonly Layer[];
-	stylingTool: ToolId | null;
+	documentSize: Size;
 	wide: boolean;
-	done: () => void;
-	cancel: () => void;
-	onReset?: () => void;
-	baseEntries: readonly ToolEntry[];
-	variants: Record<"pen" | "shape" | "eraser", ToolVariantConfig>;
-	addToStickers: (layers: readonly Layer[]) => LayerAction | null;
-	busyTools: readonly ToolId[];
+	tools: EditorTools;
+	entries: readonly ToolEntry[];
+	sections: readonly ToolSection[];
 	addBusy: boolean;
-	putDownTool: () => void;
-	startTool: ToolStarters;
-	layerStarters: ToolStarters;
 	deleteDrawn?: () => void;
-}) {
+}): { panel: PanelContext; toolbox: Toolbox } {
+	const tool = toolIn(mode);
+	const { variants, busyTools, putDownTool, startTool } = tools;
 	const { selectLayer } = useStore((state) => state.actions);
-	const doneMeta = activeToolDoneMeta(activeTool);
+	const doneMeta = activeTool?.doneMeta;
 	const layerName =
 		selectedLayers.length > 1
 			? `${selectedLayers.length} layers`
@@ -76,46 +65,44 @@ export function useEditorChrome({
 	const chrome = wide
 		? wideChrome({
 				tool,
-				isDefaultSelectTool,
+				isDefaultSelectTool: mode.type === "tool" && mode.isDefaultTool,
 				layerName,
-				toolDoneLabel: doneMeta.label,
-				toolDoneVariant: doneMeta.variant,
+				toolDoneLabel: doneMeta?.label,
+				toolDoneVariant: doneMeta?.variant,
 			})
 		: phoneChrome({
 				tool,
-				stylingTool,
+				stylingTool: stylingToolFor(selectedLayer),
 				layerName,
-				toolDoneLabel: doneMeta.label,
-				toolDoneVariant: doneMeta.variant,
+				toolDoneLabel: doneMeta?.label,
+				toolDoneVariant: doneMeta?.variant,
 			});
-	const onDone = { tool: done, deselect: () => selectLayer(null) };
+	const onDone = { tool: tools.done, deselect: () => selectLayer(null) };
 	const isDeselect = chrome.actions?.done === "deselect";
 	const doneKey = tool === "text" ? "mod+Enter" : "Enter";
-	const modeActions: ({ title: string } & ModeActionProps) | null =
-		chrome.actions && {
-			title:
-				(wide ? null : activeToolTitle(activeTool)) ?? chrome.actions.title,
-			onReset,
-			onCancel: chrome.actions.cancel ? cancel : undefined,
-			cancelShortcut:
-				chrome.actions.cancel && tool !== null && escapeCancels(tool)
-					? "Escape"
-					: undefined,
-			onDone: chrome.actions.done ? onDone[chrome.actions.done] : undefined,
-			doneLabel: isDeselect ? "Deselect" : chrome.actions.doneLabel,
-			doneShortcut: !chrome.actions.done
-				? undefined
-				: isDeselect
-					? "Escape"
-					: doneKey,
-			doneVariant: chrome.actions.doneVariant,
-			doneIcon: isDeselect ? "close-outline" : undefined,
-			onDelete: deleteDrawn,
-			deleteLabel:
-				deleteDrawn && selectedLayer
-					? `Delete ${layerKindName(selectedLayer).toLowerCase()}`
-					: undefined,
-		};
+	const modeActions: PanelContext["modeActions"] = chrome.actions && {
+		title: (wide ? null : activeTool?.phoneTitle) ?? chrome.actions.title,
+		onReset: activeTool?.reset,
+		onCancel: chrome.actions.cancel ? tools.cancel : undefined,
+		cancelShortcut:
+			chrome.actions.cancel && tool && BUILT_IN_SPECS[tool].escapeCancels
+				? "Escape"
+				: undefined,
+		onDone: chrome.actions.done ? onDone[chrome.actions.done] : undefined,
+		doneLabel: isDeselect ? "Deselect" : chrome.actions.doneLabel,
+		doneShortcut: !chrome.actions.done
+			? undefined
+			: isDeselect
+				? "Escape"
+				: doneKey,
+		doneVariant: chrome.actions.doneVariant,
+		doneIcon: isDeselect ? "close-outline" : undefined,
+		onDelete: deleteDrawn,
+		deleteLabel:
+			deleteDrawn && selectedLayer
+				? `Delete ${layerKindName(selectedLayer).toLowerCase()}`
+				: undefined,
+	};
 
 	const toolEntries = useMemo(() => {
 		return baseEntries.map((entry): ToolEntry => {
@@ -160,19 +147,29 @@ export function useEditorChrome({
 				tools: toolbarEntries(layerTools, isToolAvailable),
 				busy: busyTools,
 				// Opened from the layer, a tool keeps to it and keeps it selected.
-				startTool: layerStarters,
+				startTool: tools.layerStarters,
 			}
 		: undefined;
 	const selectionAction = isDeselect
-		? (addToStickers(selectedLayers) ?? undefined)
+		? (tools.addToStickers(selectedLayers) ?? undefined)
 		: undefined;
 
 	return {
-		activeChromePanel: chrome.activePanel,
-		modeActions,
-		toolEntries,
-		busy,
-		layerActions,
-		selectionAction,
+		panel: {
+			activeChromePanel: chrome.activePanel,
+			activeTool,
+			modeActions,
+			selectedLayer,
+			documentSize,
+			layerActions,
+			selectionAction,
+		},
+		toolbox: {
+			entries: toolEntries,
+			sections,
+			busy,
+			hasImage: tools.hasImage,
+			startTool,
+		},
 	};
 }

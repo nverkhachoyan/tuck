@@ -34,6 +34,8 @@ import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
 import { buildPath } from "../../render/strokePaths";
 import { useEditorContext } from "../editorContext";
+import type { StageInset } from "../toolEnv";
+import { CropControls } from "./CropDock";
 import type { CropHandle } from "./cropDrag";
 import { type CropState, cropAngle } from "./cropGeometry";
 import { useCropGesture } from "./useCropGesture";
@@ -55,13 +57,40 @@ const CURSORS: Record<CropHandle, CanvasCursor> = {
 	move: "move",
 };
 
+/** Opaque canvas replacement and phone controls while Crop is open. */
+export function CropStage({
+	controller,
+	inset,
+}: {
+	controller: CropController;
+	inset: StageInset;
+}) {
+	return (
+		<View
+			style={[
+				styles.stage,
+				{
+					paddingLeft: inset.left,
+					paddingRight: inset.right,
+					paddingBottom: inset.bottom,
+				},
+			]}
+		>
+			<View style={styles.canvas}>
+				<CropCanvas controller={controller} />
+			</View>
+			<CropControls controller={controller} />
+		</View>
+	);
+}
+
 /**
  * The crop tool's canvas: the photo in crop space, turned and flipped as
  * it'll be, with the document's other layers where they'll land. Outside the
  * box is dimmed; inside it shows the canvas's background where the photo
  * doesn't reach. With no locked photo, nothing is drawn for the anchor.
  */
-export function CropCanvas({ controller }: { controller: CropController }) {
+function CropCanvas({ controller }: { controller: CropController }) {
 	const { previewUri, rulers } = useEditorContext();
 	const {
 		document,
@@ -392,6 +421,10 @@ function CropFrame({
 }
 
 const styles = StyleSheet.create({
+	stage: {
+		...StyleSheet.absoluteFill,
+		backgroundColor: colors.canvasWell,
+	},
 	// The editor stage's color, so nothing jumps in shade entering the tool.
 	container: {
 		flex: 1,

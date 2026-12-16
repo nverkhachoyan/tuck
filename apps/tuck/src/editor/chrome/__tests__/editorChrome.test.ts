@@ -12,13 +12,10 @@ import {
 	BUILT_IN_TOOL_GROUPS,
 	BUILT_IN_TOOL_SECTIONS,
 	BUILT_IN_TOOLBAR,
-} from "../../tools/builtInSpecs.ts";
-import {
-	dropsWork,
-	escapeCancels,
 	stylingToolFor,
 	type ToolId,
-} from "../../tools/toolSpec.ts";
+	type ToolSpec,
+} from "../../tools/toolSpecs.ts";
 import {
 	layerActionsFor,
 	type PhoneChromeInput,
@@ -419,7 +416,7 @@ describe("layerActionsFor and wideLayerActionsFor", () => {
 	});
 });
 
-describe("toolSpec helpers", () => {
+describe("tool specs", () => {
 	const canvas = { width: 100, height: 100 };
 	const effect = { type: "solid", color: "#000000" } as const;
 
@@ -473,14 +470,33 @@ describe("toolSpec helpers", () => {
 		});
 	});
 
+	const toolsWith = (flag: keyof ToolSpec) =>
+		Object.entries(BUILT_IN_SPECS)
+			.flatMap(([id, spec]) => (spec[flag] ? [id] : []))
+			.sort();
+
 	test("only Cut and Find drop their work on any close but Done", () => {
-		const allIds = Object.keys(BUILT_IN_SPECS) as ToolId[];
-		assert.deepEqual(allIds.filter(dropsWork).sort(), ["cut", "find"]);
+		assert.deepEqual(toolsWith("dropsWork"), ["cut", "find"]);
 	});
 
 	test("Escape cancels Crop, Cut, and Find, and keeps any other tool's work", () => {
-		const allIds = Object.keys(BUILT_IN_SPECS) as ToolId[];
-		assert.deepEqual(allIds.filter(escapeCancels).sort(), [
+		assert.deepEqual(toolsWith("escapeCancels"), ["crop", "cut", "find"]);
+	});
+
+	test("the drawing tools let go of the selection as they open and on Done", () => {
+		assert.deepEqual(toolsWith("startsUnselected"), ["eraser", "pen"]);
+		assert.deepEqual(toolsWith("deselectsOnDone"), [
+			"eraser",
+			"find",
+			"pen",
+			"redact",
+			"shape",
+		]);
+	});
+
+	test("Find, Cut, Crop, and Adjust take the wide inspector's top", () => {
+		assert.deepEqual(toolsWith("rightPanel"), [
+			"adjust",
 			"crop",
 			"cut",
 			"find",

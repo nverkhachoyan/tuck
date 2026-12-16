@@ -6,9 +6,8 @@ import type { ImageLayer } from "../../layers/image/image";
 import { isCutOut } from "../../layers/image/mask";
 import { PanelButton, PanelButtons } from "../../shell/PanelButton";
 import { useStore } from "../../store";
+import { BUILT_IN_SPECS } from "../toolSpecs";
 import { applyButtons } from "./CutBar";
-import { cutSpec } from "./cutSpec";
-import { removeBgSpec } from "./removeBgSpec";
 import type { CutController } from "./useCutTool";
 
 export function CutResults({ controller }: { controller: CutController }) {
@@ -42,8 +41,8 @@ export function CutProperties({
 			<PanelButton
 				label={cutOut ? "Edit cutout" : "Cut out"}
 				text={cutOut ? "Edit" : undefined}
-				icon={cutSpec.icon}
-				shortcut={cutSpec.key}
+				icon={BUILT_IN_SPECS.cut.icon}
+				shortcut={BUILT_IN_SPECS.cut.key}
 				disabled={!shown}
 				onPress={() => {
 					if (shown) onEdit(layer);
@@ -59,9 +58,9 @@ export function CutProperties({
 			) : (
 				canRemoveBg && (
 					<PanelButton
-						label={removeBgSpec.label}
-						icon={removeBgSpec.icon}
-						shortcut={removeBgSpec.key}
+						label={BUILT_IN_SPECS.removeBg.label}
+						icon={BUILT_IN_SPECS.removeBg.icon}
+						shortcut={BUILT_IN_SPECS.removeBg.key}
 						onPress={() => onRemoveBg(layer)}
 					/>
 				)

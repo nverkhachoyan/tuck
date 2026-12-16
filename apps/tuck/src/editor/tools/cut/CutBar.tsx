@@ -1,11 +1,11 @@
-import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import type { ComponentProps } from "react";
 import { colors } from "@/ui/theme";
 import { BarButton, BarGroup, BarSections } from "../../shell/ContextBar";
 import { OptionSegments } from "../../shell/OptionSegments";
 import type { PanelButton } from "../../shell/PanelButton";
 import { SizeChip } from "../../shell/SizeControls";
 import type { ToolButton } from "../../shell/ToolButton";
+import type { ToolIcon } from "../../shell/toolList";
+import { BUILT_IN_SPECS } from "../toolSpecs";
 import {
 	type CutTapMode,
 	type CutTool,
@@ -13,16 +13,17 @@ import {
 	isCutBrush,
 	withCutSize,
 } from "./cutSettings";
-import { removeBgSpec } from "./removeBgSpec";
 import type { CutController } from "./useCutTool";
-
-type Icon = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 const CUT_TOOLS = [
 	{ tool: "tap", title: "Tap", icon: "gesture-tap" },
 	{ tool: "add", title: "Paint in", icon: "brush" },
 	{ tool: "subtract", title: "Paint out", icon: "eraser" },
-] as const satisfies readonly { tool: CutTool; title: string; icon: Icon }[];
+] as const satisfies readonly {
+	tool: CutTool;
+	title: string;
+	icon: ToolIcon;
+}[];
 
 const cutTools = (canPick: boolean) =>
 	CUT_TOOLS.filter(({ tool }) => canPick || tool !== "tap");
@@ -30,15 +31,27 @@ const cutTools = (canPick: boolean) =>
 export const TAP_MODES = [
 	{ mode: "add", title: "Adds", icon: "plus-circle-outline" },
 	{ mode: "subtract", title: "Subtracts", icon: "minus-circle-outline" },
-] as const satisfies readonly { mode: CutTapMode; title: string; icon: Icon }[];
+] as const satisfies readonly {
+	mode: CutTapMode;
+	title: string;
+	icon: ToolIcon;
+}[];
 
 export const BRUSH_EDGES = [
 	{ soft: true, title: "Soft", icon: "blur-radial" },
 	{ soft: false, title: "Hard", icon: "circle" },
-] as const satisfies readonly { soft: boolean; title: string; icon: Icon }[];
+] as const satisfies readonly {
+	soft: boolean;
+	title: string;
+	icon: ToolIcon;
+}[];
 
 const APPLY_ACTIONS = [
-	{ action: "removeBg", title: removeBgSpec.label, icon: removeBgSpec.icon },
+	{
+		action: "removeBg",
+		title: BUILT_IN_SPECS.removeBg.label,
+		icon: BUILT_IN_SPECS.removeBg.icon,
+	},
 	{ action: "newLayer", title: "New layer", icon: "layers-plus" },
 	{ action: "adjust", title: "Adjust", icon: "tune-variant" },
 	{ action: "remove", title: "Remove", icon: "selection-remove" },
@@ -57,7 +70,7 @@ const APPLY_ACTIONS = [
 ] as const satisfies readonly {
 	action: keyof CutController["apply"];
 	title: string;
-	icon: Icon;
+	icon: ToolIcon;
 }[];
 
 export function CutBar({ controller }: { controller: CutController }) {

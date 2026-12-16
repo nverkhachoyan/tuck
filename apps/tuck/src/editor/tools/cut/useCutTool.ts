@@ -148,7 +148,7 @@ export function useCutTool({
 	const openedOnCutout = initialImage !== undefined && isCutOut(initialImage);
 
 	// An uncut photo starts with nothing selected, where Undo stops. Runs after
-	// `useToolSession` (called before `useCutTool` in `CutToolSession`) so Cancel
+	// `useToolSession` (`ToolSession` calls it first) so Cancel
 	// can take the cleared mask back.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once when this Cut session mounts.
 	useEffect(() => {

@@ -1,6 +1,6 @@
-import { useEffect, useEffectEvent } from "react";
+import { type RefObject, useEffect, useEffectEvent } from "react";
 import { Platform } from "react-native";
-import type { ZoomTarget } from "./canvas/viewport/viewport";
+import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
 import { assertNever } from "./document/assertNever";
 import {
 	type EditorModeAction,
@@ -9,9 +9,10 @@ import {
 	type ShortcutSelection,
 	shortcutCommand,
 } from "./editorMode";
-import type { ArrangeMove } from "./layers/layerEdits";
-import type { ToolStarters } from "./shell/toolList";
+import type { useLayerClipboard } from "./layerClipboard";
 import { type Shortcut, shortcutFor } from "./shortcuts";
+import { useStore } from "./store";
+import type { EditorTools } from "./tools/useEditorTools";
 
 // A mouse or trackpad suggests a keyboard. Native apps don't listen for keys,
 // and ? opens the help on web either way.
@@ -29,28 +30,13 @@ export function useEditorShortcuts({
 	layersToggle,
 	selection,
 	dispatchMode,
-	undo,
-	redo,
+	tools,
+	canvasRef,
+	clipboard,
 	openExport,
-	zoom,
 	toggleRulers,
-	done,
-	putDown,
-	startTool,
-	selectAll,
 	editSelected,
 	deleteSelected,
-	deselect,
-	duplicate,
-	copy,
-	cut,
-	paste,
-	group,
-	ungroup,
-	arrange,
-	nudge,
-	stepBrush,
-	nextVariant,
 }: {
 	toolsByKey: ReadonlyMap<string, string>;
 	enabled: boolean;
@@ -58,29 +44,24 @@ export function useEditorShortcuts({
 	layersToggle: boolean;
 	selection: ShortcutSelection;
 	dispatchMode: (action: EditorModeAction) => void;
-	undo: () => void;
-	redo: () => void;
+	tools: EditorTools;
+	canvasRef: RefObject<EditorCanvasHandle | null>;
+	clipboard: ReturnType<typeof useLayerClipboard>;
 	openExport: () => void;
-	zoom: (to: ZoomTarget) => void;
 	toggleRulers: () => void;
-	done: () => void;
-	putDown: () => void;
-	startTool: ToolStarters;
-	selectAll: () => void;
 	editSelected: () => void;
 	deleteSelected: () => void;
-	deselect: () => void;
-	duplicate: () => void;
-	copy: () => void;
-	cut: () => void;
-	paste: () => void;
-	group: () => void;
-	ungroup: () => void;
-	arrange: (move: ArrangeMove) => void;
-	nudge: (dx: number, dy: number) => void;
-	stepBrush: (step: 1 | -1) => void;
-	nextVariant: () => void;
 }) {
+	const {
+		undo,
+		redo,
+		selectAll,
+		selectLayer,
+		duplicateSelectedLayers,
+		groupSelectedLayers,
+		ungroupSelection,
+		arrangeSelectedLayers,
+	} = useStore((state) => state.actions);
 	const handleShortcut = (shortcut: Shortcut): boolean => {
 		const command = shortcutCommand(
 			modeState,
@@ -110,26 +91,26 @@ export function useEditorShortcuts({
 				openExport();
 				break;
 			case "zoom":
-				zoom(command.to);
+				canvasRef.current?.zoom(command.to);
 				break;
 			case "rulers":
 				toggleRulers();
 				break;
 			case "putDownTool":
-				putDown();
+				tools.putDownTool();
 				break;
 			case "putDownAndSelectAll":
-				putDown();
+				tools.putDownTool();
 				selectAll();
 				break;
 			case "doneWithTool":
-				done();
+				tools.done();
 				break;
 			case "selectAll":
 				selectAll();
 				break;
 			case "tool":
-				startTool[command.tool]();
+				tools.startTool[command.tool]();
 				break;
 			case "layers":
 				dispatchMode({ type: "toggleLayers" });
@@ -141,37 +122,37 @@ export function useEditorShortcuts({
 				deleteSelected();
 				break;
 			case "deselect":
-				deselect();
+				selectLayer(null);
 				break;
 			case "duplicate":
-				duplicate();
+				duplicateSelectedLayers();
 				break;
 			case "copy":
-				copy();
+				clipboard.copy();
 				break;
 			case "cut":
-				cut();
+				clipboard.cut();
 				break;
 			case "paste":
-				paste();
+				void clipboard.paste?.();
 				break;
 			case "group":
-				group();
+				groupSelectedLayers();
 				break;
 			case "ungroup":
-				ungroup();
+				ungroupSelection();
 				break;
 			case "reorder":
-				arrange(command.step === 1 ? "forward" : "backward");
+				arrangeSelectedLayers(command.step === 1 ? "forward" : "backward");
 				break;
 			case "nudge":
-				nudge(command.dx, command.dy);
+				canvasRef.current?.nudgeSelection(command.dx, command.dy);
 				break;
 			case "brushSize":
-				stepBrush(command.step);
+				tools.stepToolSize(command.step);
 				break;
 			case "nextVariant":
-				nextVariant();
+				tools.stepToolVariant();
 				break;
 			default:
 				assertNever(command);

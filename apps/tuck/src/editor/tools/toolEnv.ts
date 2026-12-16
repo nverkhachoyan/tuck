@@ -3,7 +3,7 @@ import type { Rect, Size } from "../document/geometry";
 import type { EditorHost, PickedImage } from "../editorHost";
 import type { ImageLayer } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
-import type { ToolId } from "./toolSpec";
+import type { ToolId } from "./toolSpecs";
 
 export type NoticeAction = { label: string; onPress: () => void };
 
@@ -14,6 +14,9 @@ export type ToolBusy = {
 	// Wait before showing, for actions that are usually instant.
 	delayMs?: number;
 };
+
+// What floating chrome covers of the canvas stage.
+export type StageInset = { left: number; right: number; bottom: number };
 
 /**
  * Shared editor environment passed to mounted tool sessions.
