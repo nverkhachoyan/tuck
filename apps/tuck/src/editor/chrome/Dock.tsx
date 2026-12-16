@@ -17,11 +17,13 @@ import { BarButton } from "../shell/ContextBar";
 import type { LayerAction } from "../shell/LayerActionsPanel";
 import { type ModeActionProps, modeActionButtons } from "../shell/modeActions";
 
-// Fixed height shared by every dock panel so the fitted canvas never shifts
-// when the selection or open tool changes.
-const CONTENT_HEIGHT = 100;
+// At the default text size. Two rows of captioned tools fill the first exactly.
+const TOOL_ROWS_HEIGHT = 112;
+const HANDLE_HEIGHT = 32;
 const FOOTER_HEIGHT = 44;
-export const DOCK_HEIGHT = CONTENT_HEIGHT + FOOTER_HEIGHT;
+// Android's line heights for the two labels; iOS's are shorter.
+const CAPTION_LINE = 16;
+const HANDLE_LINE = 18;
 // Wide enough for the text panel's tabs and actions side by side.
 export const DOCK_MAX_WIDTH = 520;
 const DOCK_MARGIN = 10;
@@ -43,11 +45,25 @@ export const PANEL_IN = FadeIn.duration(220).easing(
 );
 export const PANEL_OUT = FadeOut.duration(120);
 
+/**
+ * The dock's heights, which grow with the text in its tool rows and handle.
+ * Every dock panel shares `dock`, so the fitted canvas never shifts when the
+ * selection or open tool changes.
+ */
+export function useDockHeights() {
+	const { fontScale } = useWindowDimensions();
+	const growth = Math.min(Math.max(fontScale, 1), MAX_TEXT_SCALE) - 1;
+	const toolRows = TOOL_ROWS_HEIGHT + 2 * Math.ceil(CAPTION_LINE * growth);
+	const handle = HANDLE_HEIGHT + Math.ceil(HANDLE_LINE * growth);
+	return { dock: toolRows + handle, toolRows, handle };
+}
+
 // Distance from the canvas bottom to the top of the dock, including any
 // keyboard overlap (`useKeyboardOverlap`).
 export function useDockInset(keyboardOverlap = 0): number {
 	const { bottom } = useSafeAreaInsets();
-	return dockBottom(bottom, keyboardOverlap) + DOCK_HEIGHT;
+	const { dock } = useDockHeights();
+	return dockBottom(bottom, keyboardOverlap) + dock;
 }
 
 export function dockBottom(safeAreaBottom: number, keyboardOverlap = 0) {
@@ -73,6 +89,7 @@ export function Dock({
 	children: ReactNode;
 }) {
 	const { bottom } = useSafeAreaInsets();
+	const { dock: height } = useDockHeights();
 	const dockRef = useRef<ViewInstance>(null);
 	useEffect(() => {
 		if (!keepFocus || Platform.OS !== "web") return;
@@ -93,8 +110,8 @@ export function Dock({
 				},
 			]}
 		>
-			<View style={styles.column}>
-				<View style={footer ? styles.content : styles.fullContent}>
+			<View style={[styles.column, { height }]}>
+				<View style={styles.content}>
 					<Animated.View
 						key={activeChromePanel}
 						entering={PANEL_IN}
@@ -203,14 +220,10 @@ const styles = StyleSheet.create({
 	column: {
 		width: "100%",
 		maxWidth: DOCK_MAX_WIDTH,
-		height: DOCK_HEIGHT,
 		alignSelf: "center",
 	},
 	content: {
-		height: CONTENT_HEIGHT,
-	},
-	fullContent: {
-		height: DOCK_HEIGHT,
+		flex: 1,
 	},
 	inspector: {
 		width: INSPECTOR_WIDTH,
