@@ -10,7 +10,7 @@ The repo is a pnpm workspace with three packages:
 - `apps/docs/` — "Inside Tuck", interactive Vite lessons running the real document, store, and renderer from the bottom up
 - `packages/skia-text-input/` — `@tuck/skia-text-input`, in-place text editing on a Skia canvas
 
-For the full folder breakdown, editor internals, and import boundary rules, see [architecture.md](./architecture.md#workspace--module-map).
+For the full folder breakdown and import boundaries, see [architecture.md](./architecture.md#workspace--module-map); for everything inside `src/editor/`, see [editor.md](./editor.md).
 
 ## Key Entry Points
 
@@ -60,9 +60,11 @@ See [development.md](./development.md) for native build quirks, simulator/device
 
 | Doc | Use when you need… |
 |---|---|
-| [architecture.md](./architecture.md) | Workspace & module map, import rules, checklists for adding a tool/stroke/layer, phone vs. wide layouts, rendering invariants, web/native deployment, and the editor glossary. |
+| [architecture.md](./architecture.md) | App-wide workspace & module map, import rules, web/Vercel/SW deployment, and native shell notes. |
+| [editor.md](./editor.md) | `src/editor/` module & tool map, checklists for adding a tool/stroke/layer, phone vs. wide layouts, rendering invariants, and the editor glossary. |
 | [editor-traces.md](./editor-traces.md) | End-to-end walkthroughs of drawing a Pen stroke and applying a Cut action across `chrome/`, `tools/`, `canvas/`, `store/`, and `render/`. |
-| [development.md](./development.md) | Native build quirks, Android R8/telemetry verification, dev bundle loading, remote iOS builds, profiling, web/CDP testing, font/icon scripts, dependency patches, and releasing. |
+| [development.md](./development.md) | Native build quirks, dependencies/pnpm links, Android R8/telemetry verification, dev bundle loading, remote iOS builds, profiling, web/CDP testing, font/icon scripts, dependency patches, and releasing. |
+| [platform-footguns.md](./platform-footguns.md) | Skia/CanvasKit rules, Web & React Native Web quirks, layout traps, gestures/worklets, and Expo/Native API footguns. |
 | [on-device-detection.md](./on-device-detection.md) | Technical reference for `modules/image-analysis/` (Vision, ML Kit, MediaPipe, MobileSAM, MI-GAN, iOS simulator limits, web workers). |
 | [GOTCHAS.md](./GOTCHAS.md) | Past non-obvious races, WebGL/WASM leaks, Skia/Android bugs, and how to trace them. |
 | [store-listing/listing.md](./store-listing/listing.md) | App Store and Google Play listing copy and screenshot generation scripts. |
@@ -74,4 +76,4 @@ See [development.md](./development.md) for native build quirks, simulator/device
 | [apps/docs/README.md](../apps/docs/README.md) | Running or authoring "Inside Tuck" interactive bottom-up lessons (`document/`, `store/`, `render/`). |
 | [DESIGN.md](../DESIGN.md) | Visual design system: day/night palettes, typography, spacing, and layout tokens. |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | PR checklist, commit style, and key coding conventions. |
-| [AGENTS.md](../AGENTS.md) | Concise engineering rules and platform/Skia/RNW footguns. |
+| [AGENTS.md](../AGENTS.md) | Core agent workflow: CI checks, coding conventions, and dev server/port rules. |

@@ -16,7 +16,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/): `feat: add tex
 
 ## Key conventions
 
-See [AGENTS.md](./AGENTS.md) for the full list of conventions and platform footguns, and [docs/architecture.md](./docs/architecture.md) for module boundaries. The essentials:
+See [AGENTS.md](./AGENTS.md) for coding conventions, [docs/platform-footguns.md](./docs/platform-footguns.md) for Skia/RNW/Expo footguns, and [docs/architecture.md](./docs/architecture.md) for module boundaries. The essentials:
 
 - **One-way imports:** Outside `apps/tuck/src/editor/`, import only from `@/editor`, `@/editor/openDocument`, or `@/editor/core`. Critical boundaries are tested by `src/__tests__/imports.test.ts`.
 - **Plain TypeScript core:** `editor/document/` and lowercase `.ts` files in `editor/layers/` import no React, React Native, or Skia.

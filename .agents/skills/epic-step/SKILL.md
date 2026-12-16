@@ -30,7 +30,8 @@ Ships one sub-issue of an epic cleanly from `main` to squash merge, updates the 
 
 ## 3. Verify locally before pushing
 
-Run the repository's full CI check suite (from `AGENTS.md` / `.github/workflows/`), fixing every failure before opening the PR. Do not skip slow checks (builds, dead-code checks, docs builds) when the workflow runs them.
+1. Run the repository's full CI check suite (from `AGENTS.md` / `.github/workflows/`), fixing every failure before opening the PR. Do not skip slow checks (builds, dead-code checks, docs builds) when the workflow runs them.
+2. **Match verification to the touched surface.** Jest loads iOS files in Node and does not prove `.web` variants, gestures/worklets, Skia GPU drawing, or native behavior. If the sub-issue touches those areas, verify on the matching runtime before opening the PR (e.g. `verify-tuck` / `scripts/verify-web.mjs` for web, canvas, or export; simulator/emulator for native) and include the concrete command/output or artifact in the PR body. If a physical-device check cannot run in this session, say so explicitly and file a `needs device` issue rather than claiming full verification.
 
 ## 4. Open PR, wait for CI, squash merge
 

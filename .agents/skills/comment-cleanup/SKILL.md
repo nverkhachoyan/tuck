@@ -187,6 +187,7 @@ After editing, report:
 1. **Counts** — comments deleted / rewritten / kept, per file.
 2. **Flags** — anything the pass could not fix within scope:
    - comments compensating for genuinely unclear code (candidate refactors)
+   - candidate encodings — constraint comments (`do not remove`, `keep in sync with X`, invariant warnings) that could be replaced by a type or a test in `src/__tests__/invariants.test.ts` and then deleted
    - deferral TODOs (possible unfinished work)
    - comments whose correctness couldn't be verified (kept conservatively)
 3. **Judgment calls** — any borderline keep/delete decisions, one line each,

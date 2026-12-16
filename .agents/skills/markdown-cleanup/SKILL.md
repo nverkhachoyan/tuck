@@ -32,6 +32,7 @@ Before proposing or editing anything:
 4. **Verify claims against HEAD:**
    - Check CI workflows (`.github/workflows/`) vs documented check commands.
    - Check lint/test enforcement vs what docs claim is enforced.
+   - Flag mechanically enforceable prose rules (candidates to encode as types or tests in `src/__tests__/invariants.test.ts` via the `correct` skill so the prose can be deleted).
    - Check relative links and image `src` paths exist on disk.
    - Check token/config docs against their real source files (e.g. `theme.ts`).
    - Flag leaked personal machine names, personal AVD/device names, or hardcoded agent-specific tool names.
