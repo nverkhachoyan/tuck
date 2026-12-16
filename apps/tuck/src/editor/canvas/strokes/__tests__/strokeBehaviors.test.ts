@@ -1,19 +1,19 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createDrawingLayer } from "../../../layers/drawing/drawing.ts";
+import { createDrawingLayer } from "../../../layers/drawing/drawing";
 import {
 	createImageLayer,
 	createStickerLayer,
-} from "../../../layers/image/image.ts";
+} from "../../../layers/image/image";
 import {
 	createRedactionBox,
 	createRedactionStrokes,
-} from "../../../layers/redaction/redaction.ts";
-import { createShapeLayer } from "../../../layers/shape/shape.ts";
-import { createTextLayer } from "../../../layers/text/text.ts";
-import type { CanvasTool } from "../../input/canvasTool.ts";
-import { shapeFromDrag } from "../../selection/shapeDrag.ts";
+} from "../../../layers/redaction/redaction";
+import { createShapeLayer } from "../../../layers/shape/shape";
+import { createTextLayer } from "../../../layers/text/text";
+import type { CanvasTool } from "../../input/canvasTool";
+import { shapeFromDrag } from "../../selection/shapeDrag";
 import {
 	canAddTo,
 	cutImageId,
@@ -24,7 +24,7 @@ import {
 	strokeBehaviorOf,
 	strokeIntent,
 	strokeReaches,
-} from "../strokeBehaviors.ts";
+} from "../strokeBehaviors";
 
 const size = { width: 1000, height: 800 };
 const canvas = { width: 400, height: 300 };

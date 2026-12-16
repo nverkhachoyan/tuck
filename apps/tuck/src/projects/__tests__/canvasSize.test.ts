@@ -6,7 +6,7 @@ import {
 	DEFAULT_CUSTOM_SIZE,
 	newCanvasStart,
 	parseCustomSize,
-} from "../canvasSize.ts";
+} from "../canvasSize";
 
 describe("checkCanvasSize", () => {
 	test("accepts sides within the limits", () => {

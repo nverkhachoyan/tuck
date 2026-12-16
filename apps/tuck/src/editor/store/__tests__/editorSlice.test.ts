@@ -1,23 +1,23 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createBlankDocument, withLayers } from "../../document/document.ts";
-import { documentFraming } from "../../document/framing.ts";
+import { createBlankDocument, withLayers } from "../../document/document";
+import { documentFraming } from "../../document/framing";
 import {
 	createDrawingLayer,
 	type DrawingLayer,
 	PEN_SIZES,
 	type Stroke,
-} from "../../layers/drawing/drawing.ts";
-import { neutralAdjustments } from "../../layers/image/adjustments.ts";
-import { createImageLayer, type ImageLayer } from "../../layers/image/image.ts";
-import type { Layer } from "../../layers/layer.ts";
+} from "../../layers/drawing/drawing";
+import { neutralAdjustments } from "../../layers/image/adjustments";
+import { createImageLayer, type ImageLayer } from "../../layers/image/image";
+import type { Layer } from "../../layers/layer";
 import {
 	createRedactionBox,
 	type RedactionLayer,
-} from "../../layers/redaction/redaction.ts";
-import { SHAPE_SIZES, type ShapeLayer } from "../../layers/shape/shape.ts";
-import type { MaskStroke } from "../../layers/strokes.ts";
+} from "../../layers/redaction/redaction";
+import { SHAPE_SIZES, type ShapeLayer } from "../../layers/shape/shape";
+import type { MaskStroke } from "../../layers/strokes";
 import {
 	selectSelectedLayer,
 	selectSelectedLayerId,
@@ -25,13 +25,8 @@ import {
 	selectSelectedRedaction,
 	selectSelectedShape,
 	selectSelectedTextLayer,
-} from "../selectors.ts";
-import {
-	createTestStore,
-	photo,
-	storeWithText,
-	textLayers,
-} from "./testStore.ts";
+} from "../selectors";
+import { createTestStore, photo, storeWithText, textLayers } from "./testStore";
 
 const firstImage = (store: ReturnType<typeof createTestStore>) =>
 	store.getState().document?.layers[0] as ImageLayer;

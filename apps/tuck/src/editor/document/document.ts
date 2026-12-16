@@ -1,7 +1,7 @@
-import { centeredTransform, createLayerId } from "../layers/base.ts";
-import { isCutOut } from "../layers/image/mask.ts";
-import type { Layer } from "../layers/layer.ts";
-import { hitTestBox, transformsEqual } from "./geometry.ts";
+import { centeredTransform, createLayerId } from "../layers/base";
+import { isCutOut } from "../layers/image/mask";
+import type { Layer } from "../layers/layer";
+import { hitTestBox, transformsEqual } from "./geometry";
 
 // A group's layers stay in the document's one flat list, so rendering, export,
 // and hit testing ignore groups.

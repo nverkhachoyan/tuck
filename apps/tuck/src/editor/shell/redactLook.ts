@@ -1,6 +1,6 @@
-import { isHexColor } from "../../ui/color/color.ts";
-import { type Size, shortSide } from "../document/geometry.ts";
-import type { RedactionEffect } from "../layers/redaction/redaction.ts";
+import { isHexColor } from "../../ui/color/color";
+import { type Size, shortSide } from "../document/geometry";
+import type { RedactionEffect } from "../layers/redaction/redaction";
 
 /**
  * How a new redaction looks, whichever tool adds it: Redact, Find, or Cut

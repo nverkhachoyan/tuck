@@ -1,13 +1,9 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { afterEach, describe, jest, test } from "@jest/globals";
-import {
-	createImageLayer,
-	type EditorDocument,
-	withMask,
-} from "../../editor/core.ts";
-import { formatCreatedAt } from "../formatCreatedAt.ts";
-import { isImageFile, PHOTO_FILE } from "../projectFile.ts";
+import { createImageLayer, type EditorDocument, withMask } from "@/editor/core";
+import { formatCreatedAt } from "../formatCreatedAt";
+import { isImageFile, PHOTO_FILE } from "../projectFile";
 import {
 	addPhoto,
 	addText,
@@ -18,7 +14,7 @@ import {
 	photo,
 	savedProject,
 	tick,
-} from "./testStorage.ts";
+} from "./testStorage";
 
 // `tick` waits on the real `setImmediate`.
 const fakeTimeouts = () => jest.useFakeTimers({ doNotFake: ["setImmediate"] });

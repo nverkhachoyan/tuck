@@ -1,4 +1,4 @@
-import { isFields } from "../../document/values.ts";
+import { isFields } from "../../document/values";
 
 /**
  * An image layer's color adjustments, each from -1 to 1, where 0 leaves the

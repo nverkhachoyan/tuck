@@ -3,7 +3,7 @@ import {
 	type Point,
 	type Transform,
 	toDocumentSpace,
-} from "../../document/geometry.ts";
+} from "../../document/geometry";
 
 type Corner = "top-left" | "top-right" | "bottom-right" | "bottom-left";
 type Side = "top" | "right" | "bottom" | "left";

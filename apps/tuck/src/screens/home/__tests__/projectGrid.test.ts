@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "@jest/globals";
-import type { ProjectSummary } from "../../../projects/projectFile.ts";
+import type { ProjectSummary } from "../../../projects/projectFile";
 import {
 	displayLabel,
 	formatDate,
@@ -11,7 +11,7 @@ import {
 	gridLayout,
 	queryProjects,
 	START_PANEL_WIDTH,
-} from "../projectGrid.ts";
+} from "../projectGrid";
 
 describe("gridLayout", () => {
 	it("never exceeds the inner grid width across integer and fractional widths", () => {

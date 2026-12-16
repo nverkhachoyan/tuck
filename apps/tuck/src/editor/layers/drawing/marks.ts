@@ -1,11 +1,11 @@
-import { toLayerSpace } from "../../document/geometry.ts";
-import { hitTestDrawing } from "../strokes.ts";
+import { toLayerSpace } from "../../document/geometry";
+import { hitTestDrawing } from "../strokes";
 import {
 	type Brush,
 	type DrawingLayer,
 	type Stroke,
 	sameLook,
-} from "./drawing.ts";
+} from "./drawing";
 
 // A stroke joins the last mark right after it, as a word's letters do, or a
 // little later from closer by. Letters keep their size on screen whatever the

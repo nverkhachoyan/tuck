@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { toDocumentSpace } from "../../../document/geometry.ts";
-import { dragLineEnd, lineBetween, shapeFromDrag } from "../shapeDrag.ts";
+import { toDocumentSpace } from "../../../document/geometry";
+import { dragLineEnd, lineBetween, shapeFromDrag } from "../shapeDrag";
 
 const near = (actual: number, expected: number) =>
 	assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≉ ${expected}`);

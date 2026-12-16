@@ -2,12 +2,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import type { SkImage } from "react-native-skia";
-import { createDocumentFromImage } from "../../document/document.ts";
-import type { ImageLayer } from "../../layers/image/image.ts";
-import { withMask } from "../../layers/image/mask.ts";
-import { duplicateLayer } from "../../layers/layer.ts";
-import { decodeImageLayers } from "../decodeImageLayers.ts";
-import { createImageCache } from "../imageCache.ts";
+import { createDocumentFromImage } from "../../document/document";
+import type { ImageLayer } from "../../layers/image/image";
+import { withMask } from "../../layers/image/mask";
+import { duplicateLayer } from "../../layers/layer";
+import { decodeImageLayers } from "../decodeImageLayers";
+import { createImageCache } from "../imageCache";
 
 function fakeImage() {
 	let disposals = 0;

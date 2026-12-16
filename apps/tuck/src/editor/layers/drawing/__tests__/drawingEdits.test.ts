@@ -4,19 +4,19 @@ import { describe, test } from "@jest/globals";
 import {
 	createBlankDocument,
 	type EditorDocument,
-} from "../../../document/document.ts";
-import { toDocumentSpace } from "../../../document/geometry.ts";
-import { createImageLayer, createStickerLayer } from "../../image/image.ts";
-import type { Layer } from "../../layer.ts";
+} from "../../../document/document";
+import { toDocumentSpace } from "../../../document/geometry";
+import { createImageLayer, createStickerLayer } from "../../image/image";
+import type { Layer } from "../../layer";
 import {
 	createRedactionBox,
 	createRedactionStrokes,
-} from "../../redaction/redaction.ts";
-import type { ShapeLayer } from "../../shape/shape.ts";
-import { addShape } from "../../shape/shapeEdits.ts";
-import { drawingBox, strokeBoxes, strokesHitBy } from "../../strokes.ts";
-import { createTextLayer } from "../../text/text.ts";
-import { type DrawingLayer, type Stroke, strokeWidths } from "../drawing.ts";
+} from "../../redaction/redaction";
+import type { ShapeLayer } from "../../shape/shape";
+import { addShape } from "../../shape/shapeEdits";
+import { drawingBox, strokeBoxes, strokesHitBy } from "../../strokes";
+import { createTextLayer } from "../../text/text";
+import { type DrawingLayer, type Stroke, strokeWidths } from "../drawing";
 import {
 	drawingPieces,
 	drawStroke,
@@ -26,7 +26,7 @@ import {
 	removedLayers,
 	restyleDrawing,
 	separateDrawing,
-} from "../drawingEdits.ts";
+} from "../drawingEdits";
 
 const blank = () => createBlankDocument(400, 300, "#ffffff");
 const pen: Stroke & { type: "pen" } = {

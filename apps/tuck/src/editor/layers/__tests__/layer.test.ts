@@ -4,11 +4,11 @@ import { describe, test } from "@jest/globals";
 import {
 	createDocumentFromImage,
 	type EditorDocument,
-} from "../../document/document.ts";
-import type { GroupTransformChange } from "../../document/geometry.ts";
-import { identityTransform } from "../base.ts";
-import { createDrawingLayer } from "../drawing/drawing.ts";
-import type { ImageLayer } from "../image/image.ts";
+} from "../../document/document";
+import type { GroupTransformChange } from "../../document/geometry";
+import { identityTransform } from "../base";
+import { createDrawingLayer } from "../drawing/drawing";
+import type { ImageLayer } from "../image/image";
 import {
 	duplicateLayer,
 	isLayer,
@@ -17,14 +17,14 @@ import {
 	resizeLayerBox,
 	sharedStyle,
 	transformLayerAbout,
-} from "../layer.ts";
+} from "../layer";
 import {
 	createRedactionBox,
 	type RedactionBox,
 	type RedactionEffect,
-} from "../redaction/redaction.ts";
-import { createShapeLayer, type ShapeLayer } from "../shape/shape.ts";
-import { createTextLayer } from "../text/text.ts";
+} from "../redaction/redaction";
+import { createShapeLayer, type ShapeLayer } from "../shape/shape";
+import { createTextLayer } from "../text/text";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);

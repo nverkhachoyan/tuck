@@ -8,7 +8,7 @@ import {
 	parseTypedHex,
 	toneGradientCss,
 	toneToHsv,
-} from "../hsv.ts";
+} from "../hsv";
 
 describe("hsvToHex", () => {
 	test("makes the primaries and secondaries around the hue circle", () => {

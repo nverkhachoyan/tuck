@@ -1,8 +1,5 @@
 import { Directory, File, Paths } from "expo-file-system";
-import {
-	MISSING_IMAGE_MESSAGE,
-	type ProjectStorage,
-} from "./projectContract.ts";
+import { MISSING_IMAGE_MESSAGE, type ProjectStorage } from "./projectContract";
 
 // Native counterpart to projectStorage.web.ts. Previews live in cache so the OS
 // can purge them; openProjects rebuilds any missing preview on open.

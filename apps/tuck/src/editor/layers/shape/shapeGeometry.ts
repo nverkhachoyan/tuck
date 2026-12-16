@@ -1,6 +1,6 @@
-import type { Box } from "../../document/geometry.ts";
-import { hitTestDrawing, type MaskStroke, segmentsNear } from "../strokes.ts";
-import { isLine, type LineShapeKind, type ShapeLayer } from "./shape.ts";
+import type { Box } from "../../document/geometry";
+import { hitTestDrawing, type MaskStroke, segmentsNear } from "../strokes";
+import { isLine, type LineShapeKind, type ShapeLayer } from "./shape";
 
 // An arrow's head, in its line's thickness: how far back from the tip it
 // runs, and how far it spreads to each side at its base.

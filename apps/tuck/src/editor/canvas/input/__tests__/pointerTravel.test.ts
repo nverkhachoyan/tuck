@@ -7,7 +7,7 @@ import {
 	landFingers,
 	type PointerSample,
 	startTravel,
-} from "../pointerTravel.ts";
+} from "../pointerTravel";
 
 const travelThrough = (samples: PointerSample[]) => {
 	let travel = startTravel(samples[0]);

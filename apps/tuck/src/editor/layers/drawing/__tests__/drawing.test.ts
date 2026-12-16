@@ -21,7 +21,7 @@ import {
 	strokeWidths,
 	tipOpacity,
 	visibleReach,
-} from "../drawing.ts";
+} from "../drawing";
 
 const pen: Stroke & { type: "pen" } = {
 	type: "pen",

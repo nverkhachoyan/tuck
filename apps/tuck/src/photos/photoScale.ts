@@ -1,4 +1,4 @@
-import type { Size } from "../editor/core.ts";
+import type { Size } from "@/editor/core";
 
 // Caps 48MP+ camera modes so imports fit storage limits. A 24MP iPhone photo
 // (5712×4284) fits as is.

@@ -1,4 +1,4 @@
-import type { EditorDocument } from "../editor/core.ts";
+import type { EditorDocument } from "@/editor/core";
 import {
 	createProjectId,
 	imageUrls,
@@ -9,7 +9,7 @@ import {
 	type ProjectStorage,
 	parseOpenableProject,
 	type RenderThumbnail,
-} from "./projectContract.ts";
+} from "./projectContract";
 import {
 	copyName,
 	imageFiles,
@@ -23,7 +23,7 @@ import {
 	projectName,
 	type SavedProject,
 	summarize,
-} from "./projectFile.ts";
+} from "./projectFile";
 
 export function createProjectLibrary(
 	storage: ProjectStorage,

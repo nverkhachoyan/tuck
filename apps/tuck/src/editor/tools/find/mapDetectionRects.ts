@@ -1,15 +1,15 @@
 import type {
 	DetectionFeature,
 	DetectionRect,
-} from "../../detection/imageDetection.ts";
+} from "../../detection/imageDetection";
 import {
 	cosSin,
 	type Point,
 	type Size,
 	toDocumentSpace,
-} from "../../document/geometry.ts";
-import type { ImageLayer } from "../../layers/image/image.ts";
-import type { RedactionBoxPlacement } from "../../layers/redaction/redaction.ts";
+} from "../../document/geometry";
+import type { ImageLayer } from "../../layers/image/image";
+import type { RedactionBoxPlacement } from "../../layers/redaction/redaction";
 
 export type MappedDetectionRect = RedactionBoxPlacement & {
 	sourceIndex: number;

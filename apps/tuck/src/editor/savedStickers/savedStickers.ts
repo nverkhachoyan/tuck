@@ -3,9 +3,9 @@
 // sticker's, so removing it later never breaks a project.
 // `stickerStorage.ts` (or `.web.ts`) keeps them; this is the pure part.
 
-import type { ImageLayer } from "../layers/image/image.ts";
-import { isCutOut } from "../layers/image/mask.ts";
-import type { Layer } from "../layers/layer.ts";
+import type { ImageLayer } from "../layers/image/image";
+import { isCutOut } from "../layers/image/mask";
+import type { Layer } from "../layers/layer";
 
 /** An image ready to become a sticker or a layer, as a URI it may take. */
 export type StickerImage = {

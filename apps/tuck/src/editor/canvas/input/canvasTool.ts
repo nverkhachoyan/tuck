@@ -1,14 +1,14 @@
-import type { Point, Rect } from "../../document/geometry.ts";
-import type { PenBrush } from "../../layers/drawing/drawing.ts";
-import type { CutStroke } from "../../layers/image/image.ts";
-import type { RedactionEffect } from "../../layers/redaction/redaction.ts";
+import type { Point, Rect } from "../../document/geometry";
+import type { PenBrush } from "../../layers/drawing/drawing";
+import type { CutStroke } from "../../layers/image/image";
+import type { RedactionEffect } from "../../layers/redaction/redaction";
 import type {
 	ShapeKind,
 	ShapePlacement,
 	ShapeStyle,
-} from "../../layers/shape/shape.ts";
-import type { MaskStroke } from "../../layers/strokes.ts";
-import type { Handle } from "../selection/handleGeometry.ts";
+} from "../../layers/shape/shape";
+import type { MaskStroke } from "../../layers/strokes";
+import type { Handle } from "../selection/handleGeometry";
 
 // `smoothing` is in screen points, and `openedFromLayerId` is the mark Pen was
 // opened on. An eraser's `stroke` mode takes whole strokes; `scope` keeps it to one drawing.

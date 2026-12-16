@@ -7,22 +7,22 @@ import {
 	type Transform,
 	toLayerSpace,
 	transformAbout,
-} from "../../document/geometry.ts";
+} from "../../document/geometry";
 import {
 	handleSides,
 	type ResizeHandle,
 	type ResizeMode,
 	resizeByDrag,
 	resizeLockedByDrag,
-} from "./handleGeometry.ts";
-import { dragLineEnd } from "./shapeDrag.ts";
+} from "./handleGeometry";
+import { dragLineEnd } from "./shapeDrag";
 import {
 	type AxisLines,
 	ROTATION_SNAP,
 	snapAngle,
 	snapSides,
 	snapSpan,
-} from "./snapping.ts";
+} from "./snapping";
 
 const MIN_LAYER_SCALE = 0.2;
 const MAX_LAYER_SCALE = 8;

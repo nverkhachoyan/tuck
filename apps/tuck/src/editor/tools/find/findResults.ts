@@ -1,8 +1,8 @@
-import type { DetectionFeature } from "../../detection/imageDetection.ts";
-import type { EditorDocument } from "../../document/document.ts";
-import type { ImageLayer } from "../../layers/image/image.ts";
-import type { RedactionBoxPlacement } from "../../layers/redaction/redaction.ts";
-import type { MappedDetectionRect } from "./mapDetectionRects.ts";
+import type { DetectionFeature } from "../../detection/imageDetection";
+import type { EditorDocument } from "../../document/document";
+import type { ImageLayer } from "../../layers/image/image";
+import type { RedactionBoxPlacement } from "../../layers/redaction/redaction";
+import type { MappedDetectionRect } from "./mapDetectionRects";
 
 // A region Find found, placed in the document, with its words' boxes when
 // it's a line of text that can be narrowed to some of them (none otherwise).

@@ -3,7 +3,7 @@ import {
 	MAX_CANVAS_SIDE,
 	MIN_CANVAS_SIDE,
 	type Size,
-} from "../editor/core.ts";
+} from "@/editor/core";
 
 export const DEFAULT_CUSTOM_SIZE: Size = { width: 1200, height: 800 };
 export const CUSTOM_SIZE_PREFERENCE = "customCanvasSize";

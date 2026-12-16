@@ -1,21 +1,21 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { neutralAdjustments } from "../../layers/image/adjustments.ts";
+import { neutralAdjustments } from "../../layers/image/adjustments";
 import {
 	createImageLayer,
 	type ImageLayer,
 	withAdjustments,
-} from "../../layers/image/image.ts";
-import { withMask } from "../../layers/image/mask.ts";
-import { createTextLayer } from "../../layers/text/text.ts";
+} from "../../layers/image/image";
+import { withMask } from "../../layers/image/mask";
+import { createTextLayer } from "../../layers/text/text";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
 	type EditorDocument,
 	hasEdits,
 	hasTransparency,
-} from "../document.ts";
+} from "../document";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);

@@ -1,6 +1,6 @@
-import { boundingBox, type Rect } from "../document/geometry.ts";
-import type { ImageLayer } from "../layers/image/image.ts";
-import type { Layer } from "../layers/layer.ts";
+import { boundingBox, type Rect } from "../document/geometry";
+import type { ImageLayer } from "../layers/image/image";
+import type { Layer } from "../layers/layer";
 
 // Keep the full image until zoomed slightly past the enter threshold so tiny
 // adjustments around the boundary don't flip between preview and full.

@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import type { EditorDocument } from "../../../document/document.ts";
-import type { ImageLayer } from "../../../layers/image/image.ts";
+import type { EditorDocument } from "../../../document/document";
+import type { ImageLayer } from "../../../layers/image/image";
 import {
 	chooseWhole,
 	chosenBoxes,
@@ -13,7 +13,7 @@ import {
 	readingOrder,
 	redactedNotice,
 	tapChoice,
-} from "../findResults.ts";
+} from "../findResults";
 
 const region = (
 	sourceIndex: number,

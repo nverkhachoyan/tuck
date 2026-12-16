@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { taperWidths } from "../../../layers/drawing/penWidths.ts";
-import { createLiveWidths, updateLiveWidths } from "../liveWidths.ts";
+import { taperWidths } from "../../../layers/drawing/penWidths";
+import { createLiveWidths, updateLiveWidths } from "../liveWidths";
 
 describe("updateLiveWidths", () => {
 	for (const width of [1, 11, 60]) {

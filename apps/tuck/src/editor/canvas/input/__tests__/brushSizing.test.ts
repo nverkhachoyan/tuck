@@ -6,7 +6,7 @@ import {
 	scrubbedOpacity,
 	scrubbedSize,
 	sizeAlong,
-} from "../brushSizing.ts";
+} from "../brushSizing";
 
 const RANGE = [0.001, 0.1] as const;
 

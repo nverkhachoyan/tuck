@@ -1,5 +1,5 @@
-import { isHexColor } from "../../../ui/color/color.ts";
-import { type Size, shortSide } from "../../document/geometry.ts";
+import { isHexColor } from "../../../ui/color/color";
+import { type Size, shortSide } from "../../document/geometry";
 import {
 	SHAPE_SIZES,
 	type ShapeEdit,
@@ -8,7 +8,7 @@ import {
 	type ShapeStyle,
 	shapeKinds,
 	shapeSizeIndex,
-} from "../../layers/shape/shape.ts";
+} from "../../layers/shape/shape";
 
 export type ShapeSettings = {
 	shape: ShapeKind;

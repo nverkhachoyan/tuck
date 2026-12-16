@@ -4,15 +4,11 @@ import {
 	findLayer,
 	replaceLayer,
 	withLayers,
-} from "../../document/document.ts";
-import {
-	type Point,
-	shortSide,
-	toLayerSpace,
-} from "../../document/geometry.ts";
-import { createLayerId, identityTransform } from "../base.ts";
-import type { Layer } from "../layer.ts";
-import { erasesShape } from "../shape/shapeGeometry.ts";
+} from "../../document/document";
+import { type Point, shortSide, toLayerSpace } from "../../document/geometry";
+import { createLayerId, identityTransform } from "../base";
+import type { Layer } from "../layer";
+import { erasesShape } from "../shape/shapeGeometry";
 import {
 	addStroke,
 	boxesOverlap,
@@ -25,7 +21,7 @@ import {
 	segmentsNear,
 	strokeBoxes,
 	strokesHitBy,
-} from "../strokes.ts";
+} from "../strokes";
 import {
 	createDrawingLayer,
 	type DrawingLayer,
@@ -38,7 +34,7 @@ import {
 	type Stroke,
 	strokeBlend,
 	visibleReach,
-} from "./drawing.ts";
+} from "./drawing";
 
 export function drawStroke(
 	document: EditorDocument,

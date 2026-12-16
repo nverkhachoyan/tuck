@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { performance as nodePerformance } from "node:perf_hooks";
 import { beforeEach, describe, jest, test } from "@jest/globals";
-import { measurePerfSpan, startPerfSpan } from "../perf.ts";
+import { measurePerfSpan, startPerfSpan } from "../perf";
 
 // React Native's Jest setup replaces `performance` with one that only has `now`.
 beforeEach(() => {

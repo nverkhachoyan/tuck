@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, it } from "@jest/globals";
-import { homeShortcut } from "../homeShortcut.ts";
+import { homeShortcut } from "../homeShortcut";
 
 const press = (key: string, held: Partial<KeyboardEvent> = {}) => ({
 	key,

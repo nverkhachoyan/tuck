@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { isOwnTool, TOOLS } from "../toolList.ts";
+import { isOwnTool, TOOLS } from "../toolList";
 
 describe("isOwnTool", () => {
 	test("recognizes the editor's own entries", () => {

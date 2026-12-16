@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import type { Transform } from "../../../document/geometry.ts";
+import type { Transform } from "../../../document/geometry";
 import {
 	CORNERS,
 	type Handle,
@@ -11,7 +11,7 @@ import {
 	resizeLockedByDrag,
 	rotateByDrag,
 	scaleByDrag,
-} from "../handleGeometry.ts";
+} from "../handleGeometry";
 
 const near = (actual: number, expected: number) =>
 	assert.ok(

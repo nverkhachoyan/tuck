@@ -1,11 +1,11 @@
-import type { CanvasTool } from "../../canvas/input/canvasTool.ts";
-import { type Size, shortSide } from "../../document/geometry.ts";
-import type { MaskStroke } from "../../layers/strokes.ts";
+import type { CanvasTool } from "../../canvas/input/canvasTool";
+import { type Size, shortSide } from "../../document/geometry";
+import type { MaskStroke } from "../../layers/strokes";
 import {
 	isIndex,
 	type RedactLook,
 	redactionEffect,
-} from "../../shell/redactLook.ts";
+} from "../../shell/redactLook";
 
 export type RedactTool = "box" | "brush" | "eraser";
 

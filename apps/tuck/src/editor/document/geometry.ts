@@ -1,4 +1,4 @@
-import { isFields } from "./values.ts";
+import { isFields } from "./values";
 
 export type Point = {
 	x: number;

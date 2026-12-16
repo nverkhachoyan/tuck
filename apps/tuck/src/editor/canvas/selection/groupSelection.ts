@@ -1,5 +1,5 @@
-import type { LiveLayerState } from "./liveTransform.ts";
-import type { GroupMember } from "./transformGestureMath.ts";
+import type { LiveLayerState } from "./liveTransform";
+import type { GroupMember } from "./transformGestureMath";
 
 // Several layers selected together, `members` in `ids`' order.
 export type GroupFrame = {

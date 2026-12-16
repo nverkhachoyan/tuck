@@ -1,12 +1,12 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createDrawingLayer } from "../../layers/drawing/drawing.ts";
-import { createImageLayer } from "../../layers/image/image.ts";
-import { createRedactionBox } from "../../layers/redaction/redaction.ts";
-import { createShapeLayer } from "../../layers/shape/shape.ts";
-import { createTextLayer } from "../../layers/text/text.ts";
-import type { ToolEntry } from "../../shell/toolList.ts";
+import { createDrawingLayer } from "../../layers/drawing/drawing";
+import { createImageLayer } from "../../layers/image/image";
+import { createRedactionBox } from "../../layers/redaction/redaction";
+import { createShapeLayer } from "../../layers/shape/shape";
+import { createTextLayer } from "../../layers/text/text";
+import type { ToolEntry } from "../../shell/toolList";
 import {
 	BUILT_IN_SPECS,
 	BUILT_IN_TOOL_GROUPS,
@@ -15,7 +15,7 @@ import {
 	stylingToolFor,
 	type ToolId,
 	type ToolSpec,
-} from "../../tools/toolSpecs.ts";
+} from "../../tools/toolSpecs";
 import {
 	layerActionsFor,
 	type PhoneChromeInput,
@@ -25,7 +25,7 @@ import {
 	type WideChromeInput,
 	wideChrome,
 	wideLayerActionsFor,
-} from "../editorChrome.ts";
+} from "../editorChrome";
 
 const emptyPhone: PhoneChromeInput = {
 	tool: null,

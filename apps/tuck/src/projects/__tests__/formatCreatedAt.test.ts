@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { formatCreatedAt } from "../formatCreatedAt.ts";
+import { formatCreatedAt } from "../formatCreatedAt";
 
 describe("formatCreatedAt", () => {
 	test("is the locale's date and time, not a relative day", () => {

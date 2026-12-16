@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { variedOutline } from "../variedOutline.ts";
+import { variedOutline } from "../variedOutline";
 
 function polygonOf(points: number[], widths: number[], width: number) {
 	const outline = variedOutline(points, widths, width);

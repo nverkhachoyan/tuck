@@ -8,7 +8,7 @@ import {
 	nextMask,
 	picksAgain,
 	resolvePickSlot,
-} from "../pickGrowth.ts";
+} from "../pickGrowth";
 
 describe("picksAgain", () => {
 	const last: LastPick = {

@@ -17,7 +17,7 @@ import {
 	transformAbout,
 	transformMatrix,
 	transformsEqual,
-} from "../geometry.ts";
+} from "../geometry";
 
 const near = (actual: number, expected: number) =>
 	assert.ok(

@@ -1,7 +1,5 @@
-// Plain TypeScript, so Node tests read the same table the editor does.
-
-import type { Layer } from "../layers/layer.ts";
-import type { OwnTool, ToolIcon } from "../shell/toolList.ts";
+import type { Layer } from "../layers/layer";
+import type { OwnTool, ToolIcon } from "../shell/toolList";
 
 export type ToolId =
 	| "select"

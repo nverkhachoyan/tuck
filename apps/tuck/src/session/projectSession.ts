@@ -4,12 +4,12 @@ import {
 	createBlankDocument,
 	createDocumentFromImage,
 	type EditorDocument,
-} from "../editor/core.ts";
-import type { createOpenProjects } from "../projects/openProjects.ts";
-import { NEWER_VERSION_MESSAGE } from "../projects/projectContract.ts";
-import { projectLabel } from "../projects/projectFile.ts";
-import type { createProjectLibrary } from "../projects/projectLibrary.ts";
-import { UNSAVED_PROJECT } from "../projects/projectRoute.ts";
+} from "@/editor/core";
+import type { createOpenProjects } from "../projects/openProjects";
+import { NEWER_VERSION_MESSAGE } from "../projects/projectContract";
+import { projectLabel } from "../projects/projectFile";
+import type { createProjectLibrary } from "../projects/projectLibrary";
+import { UNSAVED_PROJECT } from "../projects/projectRoute";
 
 export const UNSAVED_REOPEN_MESSAGE =
 	"This photo couldn't be saved, so it can't be reopened.";

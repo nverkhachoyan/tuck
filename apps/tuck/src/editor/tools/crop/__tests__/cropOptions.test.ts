@@ -4,23 +4,23 @@ import { describe, test } from "@jest/globals";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
-} from "../../../document/document.ts";
-import { createDrawingLayer } from "../../../layers/drawing/drawing.ts";
+} from "../../../document/document";
+import { createDrawingLayer } from "../../../layers/drawing/drawing";
 import {
 	createImageLayer,
 	createStickerLayer,
-} from "../../../layers/image/image.ts";
-import type { Layer } from "../../../layers/layer.ts";
-import { createRedactionBox } from "../../../layers/redaction/redaction.ts";
-import { createTextLayer } from "../../../layers/text/text.ts";
-import { turnedSize } from "../cropGeometry.ts";
+} from "../../../layers/image/image";
+import type { Layer } from "../../../layers/layer";
+import { createRedactionBox } from "../../../layers/redaction/redaction";
+import { createTextLayer } from "../../../layers/text/text";
+import { turnedSize } from "../cropGeometry";
 import {
 	ASPECT_ROWS,
 	ASPECTS,
 	aspectRatio,
 	turnedAspect,
 	turnLayersLabel,
-} from "../cropOptions.ts";
+} from "../cropOptions";
 
 const photo = { width: 4000, height: 3000 };
 

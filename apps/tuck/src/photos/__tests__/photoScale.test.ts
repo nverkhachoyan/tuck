@@ -8,7 +8,7 @@ import {
 	photoScale,
 	previewSize,
 	scaledPhotoSize,
-} from "../photoScale.ts";
+} from "../photoScale";
 
 const MP = 1_000_000;
 

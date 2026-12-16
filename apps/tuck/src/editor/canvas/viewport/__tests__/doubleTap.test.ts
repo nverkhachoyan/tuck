@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createDoubleTap } from "../doubleTap.ts";
+import { createDoubleTap } from "../doubleTap";
 
 describe("createDoubleTap", () => {
 	test("tells a second tap, soon and near, from a first", () => {

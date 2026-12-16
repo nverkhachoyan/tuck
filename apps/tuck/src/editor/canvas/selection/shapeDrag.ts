@@ -3,13 +3,13 @@ import {
 	rectFromCorners,
 	type Transform,
 	toDocumentSpace,
-} from "../../document/geometry.ts";
+} from "../../document/geometry";
 import {
 	isLineShape,
 	type ShapeKind,
 	type ShapePlacement,
-} from "../../layers/shape/shape.ts";
-import { ROTATION_SNAP, snapAngle } from "./snapping.ts";
+} from "../../layers/shape/shape";
+import { ROTATION_SNAP, snapAngle } from "./snapping";
 
 type LinePlacement = ShapePlacement & { snapped: boolean };
 

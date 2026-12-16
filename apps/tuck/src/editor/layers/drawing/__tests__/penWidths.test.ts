@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { pressureShare, speedShare, taperWidths } from "../penWidths.ts";
+import { pressureShare, speedShare, taperWidths } from "../penWidths";
 
 const line = (count: number, gap = 4) =>
 	Array.from({ length: count }, (_, i) => [i * gap, 0]).flat();

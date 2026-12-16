@@ -5,7 +5,7 @@ import {
 	ENCODER_SIDE,
 	planObjectCrop,
 	REFINED_MASK_MAX_SIDE,
-} from "../objectCrop.ts";
+} from "../objectCrop";
 
 describe("planObjectCrop", () => {
 	test("plans a 2048-capped mask and aligned crop for a small object in a large photo", () => {

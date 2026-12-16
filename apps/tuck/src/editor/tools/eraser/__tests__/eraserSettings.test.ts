@@ -16,7 +16,7 @@ import {
 	stepEraserSize,
 	withEraserSize,
 	withEraserSizePx,
-} from "../eraserSettings.ts";
+} from "../eraserSettings";
 
 describe("eraserBrushFor", () => {
 	test("creates eraser brush sized by shorter canvas side", () => {

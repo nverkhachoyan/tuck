@@ -4,7 +4,7 @@ import { describe, test } from "@jest/globals";
 import {
 	placeSelectionBar,
 	selectionScreenBounds,
-} from "../selectionBarPlacement.ts";
+} from "../selectionBarPlacement";
 
 const identity = { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 };
 

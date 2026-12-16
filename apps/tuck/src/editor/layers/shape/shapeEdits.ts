@@ -3,8 +3,8 @@ import {
 	type EditorDocument,
 	findLayer,
 	replaceLayer,
-} from "../../document/document.ts";
-import { shortSide } from "../../document/geometry.ts";
+} from "../../document/document";
+import { shortSide } from "../../document/geometry";
 import {
 	convertShape,
 	createShapeLayer,
@@ -15,7 +15,7 @@ import {
 	type ShapeKind,
 	type ShapePlacement,
 	type ShapeStyle,
-} from "./shape.ts";
+} from "./shape";
 
 /** On top. A box needs both sides. */
 export function addShape(

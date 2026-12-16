@@ -6,7 +6,7 @@ import {
 	parseFontIndex,
 	slicesFor,
 	undrawnClusters,
-} from "../fallbackSlices.ts";
+} from "../fallbackSlices";
 
 const slices = parseFontIndex({
 	sans: { "greek.woff2": "370-377,37a-3ff", "cyrillic.woff2": "400-45f" },

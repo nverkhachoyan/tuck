@@ -1,5 +1,3 @@
-// Plain TypeScript, so the chrome's tests can read the labels.
-
 import type Entypo from "@expo/vector-icons/Entypo";
 import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ComponentProps } from "react";

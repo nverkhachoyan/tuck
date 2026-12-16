@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createImageLayer } from "../../../layers/image/image.ts";
+import { createImageLayer } from "../../../layers/image/image";
 import {
 	brushedBox,
 	brushedSelection,
@@ -14,7 +14,7 @@ import {
 	parseFillSettings,
 	stepFillSize,
 	stillFits,
-} from "../fillBrush.ts";
+} from "../fillBrush";
 
 const canvas = { width: 1000, height: 800 };
 const photo = {

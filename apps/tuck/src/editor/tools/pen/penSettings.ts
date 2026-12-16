@@ -1,10 +1,10 @@
-import { isHexColor } from "../../../ui/color/color.ts";
+import { isHexColor } from "../../../ui/color/color";
 import {
 	alongOfSize,
 	type BrushSize,
 	sizeAlong,
-} from "../../canvas/input/brushSizing.ts";
-import { type Size, shortSide } from "../../document/geometry.ts";
+} from "../../canvas/input/brushSizing";
+import { type Size, shortSide } from "../../document/geometry";
 import {
 	type DrawingLayer,
 	hasEnds,
@@ -20,8 +20,8 @@ import {
 	strokeEnds,
 	strokeOpacity,
 	tipOpacity,
-} from "../../layers/drawing/drawing.ts";
-import type { MarkPatch } from "../../layers/drawing/drawingEdits.ts";
+} from "../../layers/drawing/drawing";
+import type { MarkPatch } from "../../layers/drawing/drawingEdits";
 
 export type PenTipChoice = "pen" | PenTip;
 type EndsTip = "marker" | "ink";

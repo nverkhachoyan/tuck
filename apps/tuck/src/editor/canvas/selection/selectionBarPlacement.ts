@@ -5,8 +5,8 @@ import {
 	type Size,
 	type Transform,
 	toDocumentSpace,
-} from "../../document/geometry.ts";
-import type { DocumentViewport } from "../viewport/viewport.ts";
+} from "../../document/geometry";
+import type { DocumentViewport } from "../viewport/viewport";
 
 export function selectionScreenBounds(
 	transform: Transform,

@@ -5,28 +5,28 @@ import {
 	addLayerOnTop,
 	type EditorDocument,
 	findLayer,
-} from "../document/document.ts";
+} from "../document/document";
 import {
 	flipImage,
 	reframe,
 	resizeCanvas,
 	setBackground,
-} from "../document/documentEdits.ts";
-import type { Box, GroupTransformChange, Rect } from "../document/geometry.ts";
-import { createLayerId } from "../layers/base.ts";
-import type { Stroke } from "../layers/drawing/drawing.ts";
+} from "../document/documentEdits";
+import type { Box, GroupTransformChange, Rect } from "../document/geometry";
+import { createLayerId } from "../layers/base";
+import type { Stroke } from "../layers/drawing/drawing";
 import {
 	drawStroke,
 	eraseStroke,
 	eraseWholeStrokes,
 	restyleDrawing,
 	separateDrawing,
-} from "../layers/drawing/drawingEdits.ts";
+} from "../layers/drawing/drawingEdits";
 import {
 	createImageLayer,
 	createStickerLayer,
 	type ImageLayer,
-} from "../layers/image/image.ts";
+} from "../layers/image/image";
 import {
 	addCutCopy,
 	addFill,
@@ -35,8 +35,8 @@ import {
 	removeFills,
 	setAdjustments,
 	setMask,
-} from "../layers/image/imageEdits.ts";
-import { duplicateLayer, type Layer } from "../layers/layer.ts";
+} from "../layers/image/imageEdits";
+import { duplicateLayer, type Layer } from "../layers/layer";
 import {
 	type Alignment,
 	type ArrangeMove,
@@ -65,31 +65,27 @@ import {
 	transformLayer,
 	transformLayers,
 	ungroupLayers,
-} from "../layers/layerEdits.ts";
-import type { RedactionEffect } from "../layers/redaction/redaction.ts";
+} from "../layers/layerEdits";
+import type { RedactionEffect } from "../layers/redaction/redaction";
 import {
 	addMaskedRedaction,
 	addRedactionBox,
 	addRedactionBoxes,
 	paintRedaction,
 	setRedactionEffect,
-} from "../layers/redaction/redactionEdits.ts";
+} from "../layers/redaction/redactionEdits";
 import {
 	addShape,
 	setShapeSize,
 	setShapeStyle,
-} from "../layers/shape/shapeEdits.ts";
-import type { MaskStroke } from "../layers/strokes.ts";
-import type { TextLayerEdit } from "../layers/text/text.ts";
+} from "../layers/shape/shapeEdits";
+import type { MaskStroke } from "../layers/strokes";
+import type { TextLayerEdit } from "../layers/text/text";
 import {
 	updateTextLayer as editTextLayer,
 	addTextLayer as placeTextLayer,
-} from "../layers/text/textEdits.ts";
-import {
-	type EditorSnapshot,
-	MAX_HISTORY,
-	type ToolSession,
-} from "./history.ts";
+} from "../layers/text/textEdits";
+import { type EditorSnapshot, MAX_HISTORY, type ToolSession } from "./history";
 import {
 	NO_IDS,
 	normalizeSelection,
@@ -97,8 +93,8 @@ import {
 	selectSelectedLayer,
 	selectSelectedLayerId,
 	selectSelectedTextLayer,
-} from "./selectors.ts";
-import { createSessionActions } from "./sessionActions.ts";
+} from "./selectors";
+import { createSessionActions } from "./sessionActions";
 
 // `width` is a quick pick's index, which marks and shapes take from their own
 // tool's sizes.

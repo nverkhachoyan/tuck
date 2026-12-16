@@ -4,9 +4,9 @@ import {
 	type EditorDocument,
 	findLayer,
 	replaceLayer,
-} from "../../document/document.ts";
-import type { Rect } from "../../document/geometry.ts";
-import { addStroke, type MaskStroke } from "../strokes.ts";
+} from "../../document/document";
+import type { Rect } from "../../document/geometry";
+import { addStroke, type MaskStroke } from "../strokes";
 import {
 	createMaskedRedaction,
 	createPlacedRedactionBox,
@@ -15,7 +15,7 @@ import {
 	effectsEqual,
 	type RedactionBoxPlacement,
 	type RedactionEffect,
-} from "./redaction.ts";
+} from "./redaction";
 
 /** A box in document space, on top. */
 export function addRedactionBox(

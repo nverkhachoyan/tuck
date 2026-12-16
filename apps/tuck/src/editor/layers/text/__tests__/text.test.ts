@@ -1,14 +1,14 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createDocumentFromImage } from "../../../document/document.ts";
+import { createDocumentFromImage } from "../../../document/document";
 import {
 	createTextLayer,
 	defaultTextStyle,
 	initialFontSize,
 	TEXT_PLACEHOLDER,
 	withPlaceholder,
-} from "../text.ts";
+} from "../text";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);

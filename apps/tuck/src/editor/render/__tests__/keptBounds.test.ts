@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { keptBounds } from "../keptBounds.ts";
+import { keptBounds } from "../keptBounds";
 
 function image(
 	width: number,

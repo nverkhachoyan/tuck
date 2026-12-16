@@ -6,7 +6,7 @@ import {
 	niceStep,
 	rulerSpacing,
 	stepsBetween,
-} from "../rulerTicks.ts";
+} from "../rulerTicks";
 
 describe("niceStep", () => {
 	test("rounds up to 1, 2, or 5 of a power of ten, never under 1", () => {

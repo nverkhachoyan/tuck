@@ -1,4 +1,4 @@
-import type { Rect, Size, Transform } from "../document/geometry.ts";
+import type { Rect, Size, Transform } from "../document/geometry";
 
 export type LayerBase = {
 	id: string;

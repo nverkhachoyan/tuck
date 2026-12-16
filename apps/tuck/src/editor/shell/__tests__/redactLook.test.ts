@@ -9,7 +9,7 @@ import {
 	redactionEffect,
 	sameEffect,
 	withEffect,
-} from "../redactLook.ts";
+} from "../redactLook";
 
 const photo = { width: 4000, height: 3000 };
 

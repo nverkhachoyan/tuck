@@ -1,10 +1,10 @@
-import { isFields } from "../../document/values.ts";
+import { isFields } from "../../document/values";
 import {
 	createLayerId,
 	identityTransform,
 	type LayerBase,
 	nearestSize,
-} from "../base.ts";
+} from "../base";
 import {
 	boxesOverlap,
 	drawingBox,
@@ -15,7 +15,7 @@ import {
 	pointInBox,
 	recenterDrawing,
 	segmentsNear,
-} from "../strokes.ts";
+} from "../strokes";
 
 // `marker` is the highlighter, and `ink` the see-through marker.
 const penTips = ["marker", "ink", "neon"] as const;

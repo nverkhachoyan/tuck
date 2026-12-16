@@ -18,7 +18,7 @@ import {
 	zoomForArea,
 	zoomForViewport,
 	zoomViewportAbout,
-} from "../viewport.ts";
+} from "../viewport";
 
 describe("fitDocumentToView", () => {
 	test("fits a landscape photo to a portrait view's width and centers it", () => {

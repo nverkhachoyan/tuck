@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import type { SkImage } from "react-native-skia";
-import { createImageCache } from "../imageCache.ts";
+import { createImageCache } from "../imageCache";
 
 function fakeDecoder() {
 	const decodes: string[] = [];

@@ -1,11 +1,11 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import type { Box, Transform } from "../../../document/geometry.ts";
-import type { DrawingLayer } from "../../../layers/drawing/drawing.ts";
-import type { RedactionStrokes } from "../../../layers/redaction/redaction.ts";
-import { createShapeLayer } from "../../../layers/shape/shape.ts";
-import { shapeOutline } from "../../../layers/shape/shapeGeometry.ts";
+import type { Box, Transform } from "../../../document/geometry";
+import type { DrawingLayer } from "../../../layers/drawing/drawing";
+import type { RedactionStrokes } from "../../../layers/redaction/redaction";
+import { createShapeLayer } from "../../../layers/shape/shape";
+import { shapeOutline } from "../../../layers/shape/shapeGeometry";
 import {
 	findLayerAbove,
 	findLayerAt,
@@ -14,8 +14,8 @@ import {
 	type LayerTarget,
 	layersInRect,
 	regionAt,
-} from "../hitTest.ts";
-import { at, target } from "./testTargets.ts";
+} from "../hitTest";
+import { at, target } from "./testTargets";
 
 const line: DrawingLayer = {
 	id: "drawing",

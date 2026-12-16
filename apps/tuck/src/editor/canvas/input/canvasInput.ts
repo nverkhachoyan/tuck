@@ -1,16 +1,16 @@
 import type { DerivedValue } from "react-native-reanimated";
-import type { Point } from "../../document/geometry.ts";
-import type { ColorMatrix } from "../../layers/image/adjustments.ts";
-import type { Layer } from "../../layers/layer.ts";
-import type { DialDrag } from "../../shell/dialDrag.ts";
-import type { CanvasRegion } from "../RegionOutline.tsx";
+import type { Point } from "../../document/geometry";
+import type { ColorMatrix } from "../../layers/image/adjustments";
+import type { Layer } from "../../layers/layer";
+import type { DialDrag } from "../../shell/dialDrag";
+import type { CanvasRegion } from "../RegionOutline";
 import {
 	drags,
 	outlinedImage,
 	outlinedToolLayer,
-} from "../strokes/strokeBehaviors.ts";
-import type { CanvasTool } from "./canvasTool.ts";
-import type { EditText } from "./useEditTextGesture.ts";
+} from "../strokes/strokeBehaviors";
+import type { CanvasTool } from "./canvasTool";
+import type { EditText } from "./useEditTextGesture";
 
 export type CanvasInput =
 	// `marquee` draws a box from anywhere off the selection, and `box` only from

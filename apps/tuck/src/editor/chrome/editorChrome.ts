@@ -1,14 +1,14 @@
 // Plain TypeScript so phone and wide chrome decisions can be tested in Node.
 
-import type { Layer } from "../layers/layer.ts";
-import { isOwnTool, TOOLS, type ToolEntry } from "../shell/toolList.ts";
-import { TOOL_KEYS } from "../shortcuts.ts";
+import type { Layer } from "../layers/layer";
+import { isOwnTool, TOOLS, type ToolEntry } from "../shell/toolList";
+import { TOOL_KEYS } from "../shortcuts";
 import {
 	BUILT_IN_SPECS,
 	type BuiltInToolbarItem,
 	isToolId,
 	type ToolId,
-} from "../tools/toolSpecs.ts";
+} from "../tools/toolSpecs";
 
 export function toolbarEntries(
 	toolbar: readonly BuiltInToolbarItem[],

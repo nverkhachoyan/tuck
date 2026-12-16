@@ -14,7 +14,7 @@ import {
 	planFill,
 	selectedPixels,
 	shrink,
-} from "../fillMath.ts";
+} from "../fillMath";
 
 const N = FILL_SIDE;
 const PHOTO = { width: 4000, height: 3000 };
