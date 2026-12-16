@@ -42,6 +42,8 @@ export function SizeChoices({
 // The dots' diameters in points, which show the sizes' order, not their widths.
 export const SIZE_DOTS = [4, 7, 11, 16, 22];
 
+const FIELD_WIDTH = 72;
+
 // Places a chip's dot size between the quick picks' on the slider's scale.
 export function dotSizeFor(along: number, first: number, last: number): number {
 	const t = Math.min(1.15, Math.max(-0.2, (along - first) / (last - first)));
@@ -242,11 +244,15 @@ export function ToolSlider({
 						onMove: numeric.onScrub,
 						onEnd: numeric.onScrubEnd,
 					}}
-					style={styles.sliderField}
+					style={[styles.sliderField, showLabel && styles.sliderFieldInTray]}
 					inputStyle={styles.sliderInput}
 				/>
 			) : (
-				<Text style={styles.sliderValue}>{valueText}</Text>
+				<Text
+					style={[styles.sliderValue, showLabel && styles.sliderValueInTray]}
+				>
+					{valueText}
+				</Text>
 			)}
 		</View>
 	);
@@ -288,7 +294,9 @@ const styles = StyleSheet.create({
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.border,
 	},
+	// The same for every slider, so their tracks line up.
 	sliderLabel: {
+		minWidth: 50,
 		...typography.labelStrong,
 		color: colors.textSecondary,
 	},
@@ -299,11 +307,20 @@ const styles = StyleSheet.create({
 		color: colors.textSecondary,
 		...numerals,
 	},
+	sliderValueInTray: {
+		minWidth: FIELD_WIDTH,
+	},
 	sliderField: {
 		flex: undefined,
-		width: 72,
+		width: FIELD_WIDTH,
 		gap: 3,
 		paddingHorizontal: 6,
+	},
+	// React Native Web ignores an undefined `flex`, so the field would grow.
+	sliderFieldInTray: {
+		flexGrow: 0,
+		flexShrink: 0,
+		flexBasis: FIELD_WIDTH,
 	},
 	sliderInput: {
 		textAlign: "right",

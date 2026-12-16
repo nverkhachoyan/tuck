@@ -4,6 +4,7 @@ import { RingChoice } from "@/ui/controls/RingChoice";
 import { colors, space } from "@/ui/theme";
 import { BarChip, BarGroup, BarSections } from "../../shell/ContextBar";
 import { OptionSegments } from "../../shell/OptionSegments";
+import { PenGlyph } from "../../shell/PenGlyph";
 import {
 	dotSizeFor,
 	SIZE_DOTS,
@@ -12,7 +13,7 @@ import {
 	useSliderDraft,
 } from "../../shell/SizeControls";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
+import { ToolChoices, ToolOptions } from "../../shell/ToolOptions";
 import type { ToolIcon } from "../../shell/toolList";
 import { useEditorContext } from "../editorContext";
 import {
@@ -55,10 +56,12 @@ function eraserDotSize(share: number): number {
 function EraserSizeOptions({
 	controller: { settings, change, shortSide },
 	nowrap = false,
+	inCard = false,
 	onPickPreset,
 }: {
 	controller: EraserController;
 	nowrap?: boolean;
+	inCard?: boolean;
 	onPickPreset?: () => void;
 }) {
 	const saved = settings.size;
@@ -79,7 +82,7 @@ function EraserSizeOptions({
 	const chosen = eraserPresetIndex(share);
 	return (
 		<View style={styles.sizeOptions}>
-			<ToolChoices nowrap={nowrap}>
+			<ToolChoices nowrap={nowrap} spread={inCard}>
 				{ERASER_SIZES.map((preset, index) => (
 					<RingChoice
 						key={preset}
@@ -96,6 +99,7 @@ function EraserSizeOptions({
 			</ToolChoices>
 			<ToolSlider
 				label="Size"
+				showLabel={inCard}
 				value={draft ?? eraserSizeToSlider(share)}
 				valueText={`${px} px`}
 				numeric={{
@@ -176,43 +180,45 @@ export function EraserPanel({
 	};
 	return (
 		<ToolRow>
-			{ERASER_MODES.map(({ mode, title, icon }) => (
-				<ToolButton
-					key={mode}
-					label={title}
-					icon={icon}
-					selected={settings.mode === mode}
-					onPress={() => selectMode(mode)}
-				/>
-			))}
-			{settings.mode === "eraser" && (
-				<ToolButton
-					label="Size"
-					icon="circle-outline"
-					glyph={<SizeDot size={eraserDotSize(settings.size)} color={null} />}
-					open={trayOpen}
-					onPress={toggleTray}
-				/>
-			)}
+			{ERASER_MODES.map(({ mode, title, icon }) => {
+				const opensCard = settings.mode === mode && mode === "eraser";
+				return (
+					<ToolButton
+						key={mode}
+						label={title}
+						icon={icon}
+						glyph={(ink) => (
+							<PenGlyph
+								icon={mode === "stroke" ? "strokeEraser" : "eraser"}
+								ink={ink}
+							/>
+						)}
+						large
+						selected={settings.mode === mode}
+						opensCard={opensCard}
+						open={opensCard ? trayOpen : undefined}
+						onPress={() => selectMode(mode)}
+					/>
+				);
+			})}
 		</ToolRow>
 	);
 }
 
-export function EraserTray({ controller }: { controller: EraserController }) {
+export function EraserCard({ controller }: { controller: EraserController }) {
 	const { settings } = controller;
 	const { bottomInset, rightInset, closeTray } = useEditorContext();
 	if (settings.mode !== "eraser") return null;
 	return (
 		<ToolOptions
+			card
 			closeLabel="Close eraser options"
 			bottomInset={bottomInset}
 			rightInset={rightInset}
 			onClose={closeTray}
 			dismissOnOutsidePress={false}
 		>
-			<ToolOption label="Size">
-				<EraserSizeOptions controller={controller} />
-			</ToolOption>
+			<EraserSizeOptions controller={controller} inCard />
 		</ToolOptions>
 	);
 }

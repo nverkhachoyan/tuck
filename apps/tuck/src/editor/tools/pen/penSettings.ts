@@ -31,8 +31,7 @@ export type Smoothing = (typeof smoothings)[number];
 
 export type PenSettings = {
 	tip: PenTipChoice;
-	color: string;
-	highlightColor: string;
+	colors: Record<PenTipChoice, string>;
 	// Each tip's width, as a share of the canvas's shorter side.
 	sizes: Record<PenTipChoice, number>;
 	opacity: Record<OpacityTip, number>;
@@ -60,8 +59,12 @@ const SIZE_STEP = 1.15;
 
 export const defaultPenSettings: PenSettings = {
 	tip: "pen",
-	color: "#FF3B30",
-	highlightColor: "#FFD60A",
+	colors: {
+		pen: "#FF3B30",
+		marker: "#FFD60A",
+		ink: "#FF3B30",
+		neon: "#FF3B30",
+	},
 	sizes: {
 		pen: PEN_SIZES.pen[1],
 		marker: PEN_SIZES.marker[2],
@@ -118,8 +121,8 @@ export function presetIndex(tip: PenTipChoice, share: number): number {
 	);
 }
 
-// Reads earlier builds' brush settings too, where a size was a quick pick's
-// index.
+// Reads earlier builds' settings too, where a size was a quick pick's index and
+// every tip but the highlighter shared `color`.
 export function parsePenSettings(saved: unknown): PenSettings {
 	if (typeof saved !== "object" || saved === null) return defaultPenSettings;
 	const {
@@ -128,6 +131,7 @@ export function parsePenSettings(saved: unknown): PenSettings {
 		lastBrush,
 		color,
 		highlightColor,
+		colors,
 		sizes,
 		opacity,
 		ends,
@@ -138,6 +142,11 @@ export function parsePenSettings(saved: unknown): PenSettings {
 			string,
 			unknown
 		>;
+	const savedColors = fields(colors);
+	const colorOf = (t: PenTipChoice) =>
+		[savedColors[t], t === "marker" ? highlightColor : color].find(
+			isHexColor,
+		) ?? defaultPenSettings.colors[t];
 	const savedSizes = fields(sizes);
 	const sizeOf = (t: PenTipChoice) => {
 		const size = savedSizes[t];
@@ -168,10 +177,12 @@ export function parsePenSettings(saved: unknown): PenSettings {
 		"pen";
 	return {
 		tip: chosenTip,
-		color: isHexColor(color) ? color : defaultPenSettings.color,
-		highlightColor: isHexColor(highlightColor)
-			? highlightColor
-			: defaultPenSettings.highlightColor,
+		colors: {
+			pen: colorOf("pen"),
+			marker: colorOf("marker"),
+			ink: colorOf("ink"),
+			neon: colorOf("neon"),
+		},
 		sizes: {
 			pen: sizeOf("pen"),
 			marker: sizeOf("marker"),
@@ -191,16 +202,17 @@ export function parsePenSettings(saved: unknown): PenSettings {
 }
 
 export function penColor(settings: PenSettings): string {
-	return settings.tip === "marker" ? settings.highlightColor : settings.color;
+	return settings.colors[settings.tip];
 }
 
 export function withPenColor(
 	settings: PenSettings,
 	color: string,
 ): PenSettings {
-	return settings.tip === "marker"
-		? { ...settings, highlightColor: color }
-		: { ...settings, color };
+	return {
+		...settings,
+		colors: { ...settings.colors, [settings.tip]: color },
+	};
 }
 
 export function withPenSize(settings: PenSettings, share: number): PenSettings {

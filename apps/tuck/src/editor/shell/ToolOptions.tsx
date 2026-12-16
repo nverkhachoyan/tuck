@@ -10,6 +10,7 @@ export function ToolOptions({
 	rightInset,
 	onClose,
 	dismissOnOutsidePress,
+	card,
 	children,
 }: {
 	closeLabel: string;
@@ -17,6 +18,7 @@ export function ToolOptions({
 	rightInset?: number;
 	onClose: () => void;
 	dismissOnOutsidePress?: boolean;
+	card?: boolean;
 	children: ReactNode;
 }) {
 	return (
@@ -26,8 +28,11 @@ export function ToolOptions({
 			dismissLabel={closeLabel}
 			onDismiss={onClose}
 			dismissOnOutsidePress={dismissOnOutsidePress}
+			card={card}
 		>
-			<View style={styles.options}>{children}</View>
+			<View style={[styles.options, card && styles.cardOptions]}>
+				{children}
+			</View>
 		</Tray>
 	);
 }
@@ -49,13 +54,22 @@ export function ToolOption({
 
 export function ToolChoices({
 	nowrap = false,
+	spread = false,
 	children,
 }: {
 	nowrap?: boolean;
+	// Fills the width, the first and last choices at its ends.
+	spread?: boolean;
 	children: ReactNode;
 }) {
 	return (
-		<View style={[styles.choices, nowrap && styles.choicesNowrap]}>
+		<View
+			style={[
+				styles.choices,
+				nowrap && styles.choicesNowrap,
+				spread && styles.choicesSpread,
+			]}
+		>
 			{children}
 		</View>
 	);
@@ -67,6 +81,10 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 20,
 		paddingTop: 12,
 		paddingBottom: 10,
+	},
+	cardOptions: {
+		paddingHorizontal: 14,
+		paddingTop: 8,
 	},
 	option: {
 		gap: 2,
@@ -84,5 +102,8 @@ const styles = StyleSheet.create({
 	choicesNowrap: {
 		flexWrap: "nowrap",
 		marginHorizontal: 0,
+	},
+	choicesSpread: {
+		justifyContent: "space-between",
 	},
 });

@@ -40,7 +40,7 @@ describe("penBrushFor", () => {
 		});
 		assert.deepEqual(brush, {
 			type: "pen",
-			color: defaultPenSettings.color,
+			color: defaultPenSettings.colors.pen,
 			width: defaultPenSettings.sizes.pen * 3000,
 		});
 	});
@@ -49,8 +49,7 @@ describe("penBrushFor", () => {
 		const settings = {
 			...defaultPenSettings,
 			tip: "marker" as const,
-			color: "#0A84FF",
-			highlightColor: "#FFD60A",
+			colors: { ...defaultPenSettings.colors, marker: "#FFD60A" },
 		};
 		const brush = penBrushFor(settings, { width: 1000, height: 2000 });
 		assert.deepEqual(brush, {
@@ -62,11 +61,11 @@ describe("penBrushFor", () => {
 		});
 	});
 
-	test("gives neon the shared color and neon tip", () => {
+	test("gives neon its own color and tip", () => {
 		const settings = {
 			...defaultPenSettings,
 			tip: "neon" as const,
-			color: "#0A84FF",
+			colors: { ...defaultPenSettings.colors, neon: "#0A84FF" },
 		};
 		const brush = penBrushFor(settings, { width: 1000, height: 2000 });
 		assert.deepEqual(brush, {
@@ -102,30 +101,14 @@ describe("penBrushFor", () => {
 });
 
 describe("penColor & withPenColor", () => {
-	test("returns highlightColor for marker, color for other tips", () => {
-		const settings = {
-			...defaultPenSettings,
-			color: "#FF0000",
-			highlightColor: "#00FF00",
-		};
-		assert.equal(penColor({ ...settings, tip: "pen" }), "#FF0000");
-		assert.equal(penColor({ ...settings, tip: "marker" }), "#00FF00");
-		assert.equal(penColor({ ...settings, tip: "ink" }), "#FF0000");
-	});
-
-	test("withPenColor updates highlightColor for marker, color for others", () => {
-		const updatedMarker = withPenColor(
-			{ ...defaultPenSettings, tip: "marker" },
-			"#ABCDEF",
-		);
-		assert.equal(updatedMarker.highlightColor, "#ABCDEF");
-		assert.equal(updatedMarker.color, defaultPenSettings.color);
-
-		const updatedPen = withPenColor(
-			{ ...defaultPenSettings, tip: "pen" },
-			"#ABCDEF",
-		);
-		assert.equal(updatedPen.color, "#ABCDEF");
+	test("changes the open tip's color alone", () => {
+		const ink = { ...defaultPenSettings, tip: "ink" as const };
+		const updated = withPenColor(ink, "#ABCDEF");
+		assert.equal(penColor(updated), "#ABCDEF");
+		assert.deepEqual(updated.colors, {
+			...defaultPenSettings.colors,
+			ink: "#ABCDEF",
+		});
 	});
 });
 
@@ -221,12 +204,29 @@ describe("parsePenSettings", () => {
 		};
 		const parsed = parsePenSettings(legacy);
 		assert.equal(parsed.tip, "neon");
-		assert.equal(parsed.color, "#123456");
-		assert.equal(parsed.highlightColor, "#654321");
+		assert.deepEqual(parsed.colors, {
+			pen: "#123456",
+			marker: "#654321",
+			ink: "#123456",
+			neon: "#123456",
+		});
 		assert.equal(parsed.sizes.pen, PEN_SIZES.pen[0]);
 		assert.equal(parsed.sizes.neon, PEN_SIZES.neon[3]);
 		assert.deepEqual(parsed.ends, defaultPenSettings.ends);
 		assert.equal(parsed.smoothing, defaultPenSettings.smoothing);
+	});
+
+	test("restores each tip's color, over an earlier build's", () => {
+		const parsed = parsePenSettings({
+			color: "#123456",
+			colors: { pen: "#0A84FF", ink: "blue" },
+		});
+		assert.deepEqual(parsed.colors, {
+			pen: "#0A84FF",
+			marker: defaultPenSettings.colors.marker,
+			ink: "#123456",
+			neon: "#123456",
+		});
 	});
 
 	test("restores free widths, opacities, ends, and smoothing", () => {
@@ -250,7 +250,7 @@ describe("parsePenSettings", () => {
 describe("withSelectedMark and markPatch", () => {
 	const size = { width: 1000, height: 2000 };
 
-	test("shows a highlight's tip, its color as the highlight color, its width and ends", () => {
+	test("shows a highlight's tip, its color, its width and ends", () => {
 		const layer = createDrawingLayer({
 			type: "pen",
 			color: "#30D158",
@@ -260,8 +260,8 @@ describe("withSelectedMark and markPatch", () => {
 		});
 		const settings = withSelectedMark(defaultPenSettings, layer, size);
 		assert.equal(settings.tip, "marker");
-		assert.equal(settings.highlightColor, "#30D158");
-		assert.equal(settings.color, defaultPenSettings.color);
+		assert.equal(settings.colors.marker, "#30D158");
+		assert.equal(settings.colors.pen, defaultPenSettings.colors.pen);
 		assert.equal(settings.sizes.marker, 0.041);
 		// Saved before ends existed, so square.
 		assert.equal(settings.ends.marker, "square");

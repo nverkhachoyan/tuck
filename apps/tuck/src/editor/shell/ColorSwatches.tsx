@@ -42,15 +42,18 @@ export function ColorSwatches({
 	value,
 	noneLabel,
 	custom,
+	spread = false,
 	onPick,
 }: {
 	value: string | null;
 	noneLabel?: string;
 	custom?: CustomSwatch;
+	// Fills the width, the first and last swatches at its ends.
+	spread?: boolean;
 	onPick: (color: string | null) => void;
 }) {
 	return (
-		<FadeGroup style={styles.swatches}>
+		<FadeGroup style={[styles.swatches, spread && styles.spread]}>
 			{noneLabel && (
 				<RingChoice
 					label={noneLabel}
@@ -100,6 +103,9 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		flexWrap: "wrap",
 		marginHorizontal: -(RING_TARGET - SWATCH_SIZE) / 2,
+	},
+	spread: {
+		justifyContent: "space-between",
 	},
 	swatch: {
 		width: SWATCH_SIZE,

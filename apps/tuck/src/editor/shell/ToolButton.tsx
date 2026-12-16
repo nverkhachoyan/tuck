@@ -65,14 +65,16 @@ export function ToolButton({
 	compact = false,
 	buttonRef,
 	hasFlyout = false,
+	large = false,
+	opensCard = false,
 	chosenFill = "highlight",
 	onFlyout,
 	onPress,
 }: {
 	label: string;
 	icon: ToolIcon;
-	// Drawn in place of `icon`.
-	glyph?: ReactNode;
+	// Drawn in place of `icon`, and given its color when it's a function.
+	glyph?: ReactNode | ((ink: string) => ReactNode);
 	shortcut?: string;
 	tone?: "default" | "danger";
 	disabled?: boolean;
@@ -83,6 +85,10 @@ export function ToolButton({
 	compact?: boolean;
 	buttonRef?: RefObject<ViewInstance | null>;
 	hasFlyout?: boolean;
+	// Fits a `PenGlyph`, with its label only for a screen reader.
+	large?: boolean;
+	// Marks a chosen tile that another tap opens options for.
+	opensCard?: boolean;
 	chosenFill?: "highlight" | "ink";
 	onFlyout?: () => void;
 	onPress: () => void;
@@ -180,6 +186,7 @@ export function ToolButton({
 					compact && styles.compact,
 					small && styles.small,
 					iconOnly && styles.iconOnly,
+					large && styles.large,
 					disabled && styles.disabled,
 				]}
 			>
@@ -190,7 +197,9 @@ export function ToolButton({
 						<>
 							{swiped && (
 								<Highlight
-									style={iconOnly ? styles.railHighlight : styles.highlight}
+									style={
+										iconOnly ? styles.railHighlight : !large && styles.highlight
+									}
 								/>
 							)}
 							<View
@@ -199,6 +208,7 @@ export function ToolButton({
 									compact && styles.compactTile,
 									iconOnly && styles.railTile,
 									small && styles.smallTile,
+									large && styles.largeTile,
 									webTransition,
 									inked
 										? [
@@ -216,7 +226,7 @@ export function ToolButton({
 								{busy ? (
 									<ActivityIndicator color={ink} />
 								) : (
-									(glyph ?? (
+									((typeof glyph === "function" ? glyph(ink) : glyph) ?? (
 										<ToolGlyph
 											icon={icon}
 											size={small ? 19 : iconOnly ? 22 : 24}
@@ -251,7 +261,16 @@ export function ToolButton({
 									/>
 								)}
 							</View>
-							{!iconOnly && (
+							{opensCard && (
+								<View
+									style={[
+										styles.cardMarker,
+										{ borderBottomColor: markerInk },
+										open && styles.cardMarkerOpen,
+									]}
+								/>
+							)}
+							{!iconOnly && !large && (
 								<Text
 									{...(compact && oneLine)}
 									style={[
@@ -376,6 +395,9 @@ const styles = StyleSheet.create({
 		minWidth: 0,
 		gap: 0,
 	},
+	large: {
+		gap: 0,
+	},
 	grid: {
 		flex: 1,
 		flexDirection: "row",
@@ -413,6 +435,10 @@ const styles = StyleSheet.create({
 	compactTile: {
 		width: 44,
 		height: 38,
+	},
+	largeTile: {
+		width: 64,
+		height: 76,
 	},
 	railTile: {
 		width: 40,
@@ -469,6 +495,24 @@ const styles = StyleSheet.create({
 		bottom: 2,
 		borderLeftWidth: 4,
 		borderBottomWidth: 4,
+	},
+	// Points at the card that opens over the dock, then back down at the dock.
+	cardMarker: {
+		position: "absolute",
+		top: 7,
+		right: 6,
+		width: 0,
+		height: 0,
+		borderStyle: "solid",
+		borderLeftWidth: 4,
+		borderLeftColor: "transparent",
+		borderRightWidth: 4,
+		borderRightColor: "transparent",
+		borderBottomWidth: 5,
+		borderTopWidth: 0,
+	},
+	cardMarkerOpen: {
+		transform: [{ rotate: "180deg" }],
 	},
 	// At the top, clear of the key letter, pointing out of the rail.
 	railFlyoutMarker: {
