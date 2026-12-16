@@ -4,7 +4,11 @@ import type { LayerAction } from "../shell/LayerActionsPanel";
 import type { ModeActionProps } from "../shell/modeActions";
 import type { ToolEntry, ToolStarters } from "../shell/toolList";
 import { useStore } from "../store";
-import { type ActiveTool, activeToolDoneMeta } from "../tools/activeTool";
+import {
+	type ActiveTool,
+	activeToolDoneMeta,
+	activeToolTitle,
+} from "../tools/activeTool";
 import { BUILT_IN_TOOLBAR } from "../tools/builtInSpecs";
 import { isToolAvailable } from "../tools/toolAvailability";
 import { escapeCancels, type ToolId } from "../tools/toolSpec";
@@ -89,7 +93,8 @@ export function useEditorChrome({
 	const doneKey = tool === "text" ? "mod+Enter" : "Enter";
 	const modeActions: ({ title: string } & ModeActionProps) | null =
 		chrome.actions && {
-			title: chrome.actions.title,
+			title:
+				(wide ? null : activeToolTitle(activeTool)) ?? chrome.actions.title,
 			onReset,
 			onCancel: chrome.actions.cancel ? cancel : undefined,
 			cancelShortcut:

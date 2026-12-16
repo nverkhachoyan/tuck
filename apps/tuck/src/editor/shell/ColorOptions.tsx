@@ -22,12 +22,14 @@ export function ColorOptions({
 	value,
 	customColor,
 	noneLabel,
+	spread,
 	onPick,
 	onPickCustom,
 	onEyedropper,
 	onSwatch,
 }: {
 	value: string | null;
+	spread?: boolean;
 	customColor: string | null;
 	noneLabel?: string;
 	onPick: (color: string | null) => void;
@@ -49,6 +51,7 @@ export function ColorOptions({
 			<ColorSwatches
 				value={shown}
 				noneLabel={noneLabel}
+				spread={spread}
 				custom={
 					pickerOpen
 						? { ...custom, onPress: () => setPickerOpen(false) }

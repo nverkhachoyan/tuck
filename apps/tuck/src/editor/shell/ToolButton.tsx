@@ -65,7 +65,7 @@ export function ToolButton({
 	compact = false,
 	buttonRef,
 	hasFlyout = false,
-	tall = false,
+	large = false,
 	opensCard = false,
 	chosenFill = "highlight",
 	onFlyout,
@@ -85,8 +85,8 @@ export function ToolButton({
 	compact?: boolean;
 	buttonRef?: RefObject<ViewInstance | null>;
 	hasFlyout?: boolean;
-	// Fits a `PenGlyph`.
-	tall?: boolean;
+	// Fits a `PenGlyph`, with its label only for a screen reader.
+	large?: boolean;
 	// Marks a chosen tile that another tap opens options for.
 	opensCard?: boolean;
 	chosenFill?: "highlight" | "ink";
@@ -186,7 +186,7 @@ export function ToolButton({
 					compact && styles.compact,
 					small && styles.small,
 					iconOnly && styles.iconOnly,
-					tall && styles.tall,
+					large && styles.large,
 					disabled && styles.disabled,
 				]}
 			>
@@ -197,7 +197,9 @@ export function ToolButton({
 						<>
 							{swiped && (
 								<Highlight
-									style={iconOnly ? styles.railHighlight : styles.highlight}
+									style={
+										iconOnly ? styles.railHighlight : !large && styles.highlight
+									}
 								/>
 							)}
 							<View
@@ -206,7 +208,7 @@ export function ToolButton({
 									compact && styles.compactTile,
 									iconOnly && styles.railTile,
 									small && styles.smallTile,
-									tall && styles.tallTile,
+									large && styles.largeTile,
 									webTransition,
 									inked
 										? [
@@ -268,7 +270,7 @@ export function ToolButton({
 									]}
 								/>
 							)}
-							{!iconOnly && (
+							{!iconOnly && !large && (
 								<Text
 									{...(compact && oneLine)}
 									style={[
@@ -393,8 +395,8 @@ const styles = StyleSheet.create({
 		minWidth: 0,
 		gap: 0,
 	},
-	tall: {
-		gap: 2,
+	large: {
+		gap: 0,
 	},
 	grid: {
 		flex: 1,
@@ -434,8 +436,9 @@ const styles = StyleSheet.create({
 		width: 44,
 		height: 38,
 	},
-	tallTile: {
-		height: 56,
+	largeTile: {
+		width: 64,
+		height: 76,
 	},
 	railTile: {
 		width: 40,

@@ -12,11 +12,11 @@ import { type CropController, useCropTool } from "./crop/useCropTool";
 import { type CutController, useCutTool } from "./cut/useCutTool";
 import type { FillQueue } from "./cut/useFillQueue";
 import { type FillController, useFillTool } from "./cut/useFillTool";
-import { ERASER_MODES } from "./eraser/EraserPanel";
+import { ERASER_MODES, eraserModeOf } from "./eraser/EraserPanel";
 import { type EraserController, useEraserTool } from "./eraser/useEraserTool";
 import { findDoneLabel } from "./find/findResults";
 import { type FindController, useFindTool } from "./find/useFindTool";
-import { TIPS } from "./pen/PenPanel";
+import { metaOf, TIPS } from "./pen/PenPanel";
 import { type PenController, usePenTool } from "./pen/usePenTool";
 import { type RedactController, useRedactTool } from "./redact/useRedactTool";
 import { type SelectController, useSelectTool } from "./select/useSelectTool";
@@ -467,6 +467,15 @@ export function activeToolDoneMeta(active: ActiveTool | null): {
 		default:
 			return {};
 	}
+}
+
+// The chosen pen's or eraser's name, as their tiles on the phone have no labels.
+export function activeToolTitle(active: ActiveTool | null): string | null {
+	if (active?.id === "pen") return metaOf(active.controller.settings.tip).title;
+	if (active?.id === "eraser") {
+		return eraserModeOf(active.controller.settings.mode).title;
+	}
+	return null;
 }
 
 export function activeToolHasUnappliedWork(active: ActiveTool | null): boolean {

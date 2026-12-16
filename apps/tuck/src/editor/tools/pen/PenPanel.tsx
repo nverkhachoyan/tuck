@@ -44,7 +44,7 @@ import {
 	withPenSize,
 	withPenSizePx,
 } from "./penSettings";
-import type { PenController, PenTray } from "./usePenTool";
+import type { PenController } from "./usePenTool";
 
 type PenTipMeta = {
 	tip: PenTipChoice;
@@ -218,21 +218,11 @@ export function PenOpacitySlider({
 }
 
 export function PenPanel({
-	controller: { settings, change, tray, showInTray },
+	controller: { settings, change },
 }: {
 	controller: PenController;
 }) {
-	const { trayOpen, toggleTray, closeTray } = useEditorContext();
-
-	const openCard = (content: PenTray) => {
-		if (trayOpen && tray === content) {
-			closeTray();
-			return;
-		}
-		showInTray(content);
-		if (!trayOpen) toggleTray();
-	};
-
+	const { trayOpen, toggleTray } = useEditorContext();
 	return (
 		<ToolRow>
 			{TIPS.map(({ tip, title, icon }) => {
@@ -243,75 +233,49 @@ export function PenPanel({
 						label={title}
 						icon={icon}
 						glyph={(ink) => (
-							<PenGlyph
-								icon={tip}
-								ink={ink}
-								color={penColor({ ...settings, tip })}
-							/>
+							<PenGlyph icon={tip} ink={ink} color={settings.colors[tip]} />
 						)}
-						tall
+						large
 						selected={selected}
 						opensCard={selected}
-						open={selected ? trayOpen && tray === "style" : undefined}
+						open={selected ? trayOpen : undefined}
 						onPress={() =>
-							selected ? openCard("style") : change({ ...settings, tip })
+							selected ? toggleTray() : change({ ...settings, tip })
 						}
 					/>
 				);
 			})}
-			<ToolButton
-				label="Color"
-				icon="palette-outline"
-				glyph={<ColorWell color={penColor(settings)} />}
-				tall
-				open={trayOpen && tray === "color"}
-				onPress={() => openCard("color")}
-			/>
 		</ToolRow>
 	);
 }
 
 export function PenCard({ controller }: { controller: PenController }) {
+	const { settings, change } = controller;
 	const { bottomInset, rightInset, closeTray } = useEditorContext();
-	const color = controller.tray === "color";
+	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
+		change(withPenColor(settings, color)),
+	);
 	return (
 		<ToolOptions
 			card
-			closeLabel={color ? "Close pen color" : "Close pen options"}
+			closeLabel="Close pen options"
 			bottomInset={bottomInset}
 			rightInset={rightInset}
 			onClose={closeTray}
 			dismissOnOutsidePress={false}
 		>
-			{color ? (
-				<PenColorOptions controller={controller} />
-			) : (
-				<>
-					<PenSizeOptions controller={controller} inCard />
-					<PenOpacitySlider controller={controller} showLabel />
-					<MoreOptions controller={controller} />
-				</>
-			)}
+			<ColorOptions
+				spread
+				value={penColor(settings)}
+				customColor={customColor}
+				onPick={(color) => color && change(withPenColor(settings, color))}
+				onPickCustom={onPickCustom}
+				onEyedropper={onEyedropper}
+			/>
+			<PenSizeOptions controller={controller} inCard />
+			<PenOpacitySlider controller={controller} showLabel />
+			<MoreOptions controller={controller} />
 		</ToolOptions>
-	);
-}
-
-function PenColorOptions({
-	controller: { settings, change },
-}: {
-	controller: PenController;
-}) {
-	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
-		change(withPenColor(settings, color)),
-	);
-	return (
-		<ColorOptions
-			value={penColor(settings)}
-			customColor={customColor}
-			onPick={(color) => color && change(withPenColor(settings, color))}
-			onPickCustom={onPickCustom}
-			onEyedropper={onEyedropper}
-		/>
 	);
 }
 
@@ -393,10 +357,6 @@ function MoreOptions({
 	);
 }
 
-function ColorWell({ color }: { color: string }) {
-	return <View style={[styles.colorWell, { backgroundColor: color }]} />;
-}
-
 const styles = StyleSheet.create({
 	sizeOptions: {
 		gap: space.xxs,
@@ -439,12 +399,5 @@ const styles = StyleSheet.create({
 	moreLabel: {
 		...typography.labelStrong,
 		color: colors.textPrimary,
-	},
-	colorWell: {
-		width: 28,
-		height: 28,
-		borderRadius: 14,
-		borderWidth: 1,
-		borderColor: colors.swatchRing,
 	},
 });

@@ -193,7 +193,7 @@ export function EraserPanel({
 								ink={ink}
 							/>
 						)}
-						tall
+						large
 						selected={settings.mode === mode}
 						opensCard={opensCard}
 						open={opensCard ? trayOpen : undefined}

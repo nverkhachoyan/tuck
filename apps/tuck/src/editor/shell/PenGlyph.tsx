@@ -26,7 +26,7 @@ export function preloadPenIcons() {
 	void InkIcon.loadFont().catch(() => {});
 }
 
-const HEIGHT = 48;
+const HEIGHT = 60;
 const WIDTH = (HEIGHT * 36) / 52;
 
 type PenGlyphProps = { ink: string } & (
