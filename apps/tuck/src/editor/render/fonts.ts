@@ -82,7 +82,7 @@ export function preloadFonts() {
 	loadFonts().catch(() => {});
 }
 
-// This needs `LoadFonts` above it, or an awaited `loadFonts`.
+// This needs `LoadFonts` above it, or an awaited `loadLayerFonts`.
 export function getFontProvider(): SkTypefaceFontProvider {
 	if (!fontProvider) {
 		throw new Error("Text laid out before fonts loaded; mount <LoadFonts />");
@@ -91,7 +91,7 @@ export function getFontProvider(): SkTypefaceFontProvider {
 }
 
 // Text layout is synchronous, so the fonts must exist before any editor UI
-// mounts. Offscreen renders await `loadFonts` instead.
+// mounts. Offscreen renders await `loadLayerFonts` instead.
 export function LoadFonts() {
 	// Expo renders routes in Node when exporting a static site; there's no
 	// text to lay out there, and no Skia to load fonts into.
