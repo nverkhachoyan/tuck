@@ -36,7 +36,7 @@ import {
 	toDocumentSpace,
 } from "../document/geometry";
 import type { Layer } from "../layers/layer";
-import { maxCanvasTextureSize } from "../render/canvasPhotos";
+import { maxCanvasTextureSize } from "../render/photoCaches";
 import { BrushSizeReadout } from "./BrushSizeReadout";
 import { EditorScene, type SceneDraft } from "./EditorScene";
 import { FitButton } from "./FitButton";

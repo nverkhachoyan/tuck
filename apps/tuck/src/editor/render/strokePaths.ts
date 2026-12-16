@@ -7,7 +7,7 @@ import {
 	StrokeJoin,
 } from "react-native-skia";
 import { createStrokeCaches } from "../layers/strokes";
-import { freeWhenCollected } from "./freeWhenCollected";
+import { freeWhenCollected } from "./skiaMemory";
 import { variedOutline } from "./variedOutline";
 
 // `build` copies the path, and on web nothing but `dispose` frees the builder.

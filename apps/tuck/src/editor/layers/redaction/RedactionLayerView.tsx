@@ -9,7 +9,6 @@ import {
 	type SkImage,
 } from "react-native-skia";
 import type { Transform } from "../../document/geometry";
-import { holdUntilDrawn } from "../../render/holdUntilDrawn";
 import {
 	type FilterEffect,
 	redactionFilter,
@@ -18,6 +17,7 @@ import {
 	maskedRedactionPicture,
 	strokesPicture,
 } from "../../render/redactionPictures";
+import { holdUntilDrawn } from "../../render/skiaMemory";
 import type { RedactionLayer } from "./redaction";
 
 export function RedactionLayerView({

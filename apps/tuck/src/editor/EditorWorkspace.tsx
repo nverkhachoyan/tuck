@@ -43,8 +43,8 @@ import {
 	toolIn,
 } from "./editorMode";
 import { useLayerClipboard } from "./layerClipboard";
+import { useRedrawn } from "./render/fonts";
 import { sampleColor } from "./render/renderDocument";
-import { useRedrawn } from "./render/useRedrawn";
 import { shortcutGroups, toolsByKey, withoutLayersKey } from "./shortcuts";
 import { useStore } from "./store";
 import {

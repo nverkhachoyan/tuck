@@ -21,7 +21,7 @@ import {
 	fallbackFontsVersion,
 } from "../../render/fallbackFonts";
 import { getFontProvider, TEXT_FONTS } from "../../render/fonts";
-import { freeWhenCollected } from "../../render/freeWhenCollected";
+import { freeWhenCollected } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
 import type { TextAlign, TextFont, TextLayer } from "./text";
 

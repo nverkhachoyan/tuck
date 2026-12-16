@@ -18,7 +18,7 @@ import type { ImageFill, ImageLayer } from "../../layers/image/image";
 import { decodedImages } from "../../render/decodedImages";
 import { decodeImageLayers } from "../../render/decodeImageLayers";
 import { drawOffscreen } from "../../render/drawOffscreen";
-import { offscreenPhotos } from "../../render/offscreenPhotos";
+import { offscreenPhotos } from "../../render/photoCaches";
 import {
 	blendCore,
 	composite,

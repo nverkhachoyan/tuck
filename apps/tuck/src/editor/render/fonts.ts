@@ -5,9 +5,18 @@ import { PermanentMarker_400Regular } from "@expo-google-fonts/permanent-marker/
 import { PlayfairDisplay_700Bold } from "@expo-google-fonts/playfair-display/700Bold";
 import { Asset } from "expo-asset";
 import * as Font from "expo-font";
-import { use } from "react";
+import { use, useMemo, useState, useSyncExternalStore } from "react";
 import { Skia, type SkTypefaceFontProvider } from "react-native-skia";
+import type { EditorDocument } from "../document/document";
+import type { Layer } from "../layers/layer";
 import type { TextFont } from "../layers/text/text";
+// On web that file imports this one back, so neither may use the other at its
+// top level, only inside functions.
+import {
+	fallbackFontsVersion,
+	loadFallbackFonts,
+	onFallbackFonts,
+} from "./fallbackFonts";
 
 // Bundled so a document exports the same everywhere: system fonts differ, and
 // CanvasKit on web has none. Skia and React Native both know it as `family`.
@@ -90,4 +99,56 @@ export function LoadFonts() {
 
 	use(loadFonts());
 	return null;
+}
+
+/**
+ * Loads what the text in `layers` is drawn with. Without any text, fonts that
+ * failed to load don't matter.
+ */
+export async function loadLayerFonts(layers: readonly Layer[]): Promise<void> {
+	const texts = layers.filter((layer) => layer.type === "text");
+	if (texts.length === 0) return;
+	await loadFonts();
+	await loadFallbackFonts(texts);
+}
+
+// How long a document waits to open, in milliseconds. On a slow connection it
+// opens without some fonts, which are drawn once they load.
+const OPEN_TIMEOUT = 3000;
+
+const opening = new WeakMap<EditorDocument, Promise<void>>();
+
+// Beside `LoadFonts`, so a document opens with its text as it was left.
+export function LoadDocumentFonts({ document }: { document: EditorDocument }) {
+	const [opened] = useState(document);
+	if (typeof window === "undefined") return null;
+
+	let fonts = opening.get(opened);
+	if (!fonts) {
+		fonts = Promise.race([
+			// `LoadFonts` reports the failure.
+			loadLayerFonts(opened.layers).catch(() => {}),
+			new Promise<void>((resolve) => setTimeout(resolve, OPEN_TIMEOUT)),
+		]);
+		opening.set(opened, fonts);
+	}
+	use(fonts);
+	return null;
+}
+
+/**
+ * A new copy of `value` each time fallback fonts load, so what's memoized from
+ * it measures its text again. The store's document stays the same object, since
+ * undo and saving would take a new one for an edit.
+ */
+export function useRedrawn<T extends object>(value: T): T {
+	const version = useSyncExternalStore(
+		onFallbackFonts,
+		fallbackFontsVersion,
+		fallbackFontsVersion,
+	);
+	return useMemo(() => {
+		if (version === 0) return value;
+		return (Array.isArray(value) ? [...value] : { ...value }) as T;
+	}, [value, version]);
 }

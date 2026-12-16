@@ -7,7 +7,7 @@ import { Announcement } from "@/ui/overlays/Announcement";
 import { DropOverlay } from "@/ui/overlays/DropOverlay";
 import { Toast } from "@/ui/overlays/Toast";
 import { space } from "@/ui/theme";
-import { imageMemorySnapshot } from "../render/canvasPhotos";
+import { imageMemorySnapshot } from "../render/photoCaches";
 import type { ShortcutGroup } from "../shortcuts";
 import { StickerSheetOverlay } from "../tools/stickers/StickerSheet";
 import type { ToolBusy, ToolEnv } from "../tools/toolEnv";

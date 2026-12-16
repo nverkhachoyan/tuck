@@ -20,8 +20,8 @@ import type {
 	RedactionStrokes,
 } from "../layers/redaction/redaction";
 import { drawingBox, type MaskStroke } from "../layers/strokes";
-import { freeWhenCollected } from "./freeWhenCollected";
 import { filterReach, redactionFilter } from "./redactionFilters";
+import { freeWhenCollected } from "./skiaMemory";
 import { pathFor } from "./strokePaths";
 
 // Past anything a canvas shows, for a recording sized by its clip.

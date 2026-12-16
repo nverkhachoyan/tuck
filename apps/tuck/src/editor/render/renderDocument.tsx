@@ -17,10 +17,10 @@ import type { Layer } from "../layers/layer";
 import { DocumentRenderScene, LayersRenderScene } from "./DocumentRenderScene";
 import { decodedImages } from "./decodedImages";
 import { decodeImageLayers } from "./decodeImageLayers";
-import { loadLayerFonts } from "./documentFonts";
 import { drawOffscreen } from "./drawOffscreen";
+import { loadLayerFonts } from "./fonts";
 import { keptBounds } from "./keptBounds";
-import { offscreenPhotos } from "./offscreenPhotos";
+import { offscreenPhotos } from "./photoCaches";
 
 // A thumbnail's shorter side, in pixels: a project card's print on a phone
 // at 3x.

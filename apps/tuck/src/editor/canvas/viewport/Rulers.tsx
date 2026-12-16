@@ -14,7 +14,7 @@ import {
 } from "react-native-skia";
 import { colors } from "@/ui/theme";
 import { groupBounds, type Size } from "../../document/geometry";
-import { holdUntilDrawn } from "../../render/holdUntilDrawn";
+import { holdUntilDrawn } from "../../render/skiaMemory";
 import { type LiveTransform, liveFrame } from "../selection/liveTransform";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { RULER_DEPTH, rulerSpacing, stepsBetween } from "./rulerTicks";
