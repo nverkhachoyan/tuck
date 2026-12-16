@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, test } from "@jest/globals";
 import type { SkImage } from "react-native-skia";
 import { createDocumentFromImage } from "../../document/document.ts";
 import type { ImageLayer } from "../../layers/image/image.ts";
@@ -128,7 +128,10 @@ describe("decodeImageLayers", () => {
 			throw failure;
 		});
 
-		await assert.rejects(decodeImageLayers(document.layers, cache), failure);
+		await assert.rejects(
+			decodeImageLayers(document.layers, cache),
+			(error) => error === failure,
+		);
 		await nextTask();
 		assert.equal(first.disposals(), 1);
 	});

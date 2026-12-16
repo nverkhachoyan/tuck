@@ -1,7 +1,7 @@
 {
 	"compilerOptions": {
-		// Tests run on Node's built-in TypeScript support, which needs explicit
-		// `.ts` extensions on relative imports.
+		// `packages/skia-text-input` names `.ts` files in its imports, which Node
+		// needs to run its tests.
 		"allowImportingTsExtensions": true,
 		"paths": {
 			"@/*": ["./src/*"],
@@ -18,6 +18,7 @@
 		"babel.config.js",
 		"metro.config.js",
 		"jest.config.js",
+		"jest",
 		"android",
 		"ios",
 		"dist",

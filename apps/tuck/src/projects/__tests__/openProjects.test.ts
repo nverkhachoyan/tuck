@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { afterEach, describe, jest, test } from "@jest/globals";
 import {
 	createImageLayer,
 	type EditorDocument,
@@ -20,9 +20,16 @@ import {
 	tick,
 } from "./testStorage.ts";
 
+// `tick` waits on the real `setImmediate`.
+const fakeTimeouts = () => jest.useFakeTimers({ doNotFake: ["setImmediate"] });
+
+afterEach(() => {
+	jest.useRealTimers();
+});
+
 describe("autosave", () => {
-	test("a failed autosave stays pending and a retry saves it", async (t) => {
-		t.mock.method(console, "warn", () => {});
+	test("a failed autosave stays pending and a retry saves it", async () => {
+		jest.spyOn(console, "warn").mockImplementation(() => {});
 		let fail = true;
 		const harness = createHarness(async (id, json, files) => {
 			if (fail) throw new Error("Storage unavailable");
@@ -47,8 +54,8 @@ describe("autosave", () => {
 		assert.equal(projects.getAutosaveError(), null);
 	});
 
-	test("a failed older write cannot overwrite a newer saved edit", async (t) => {
-		t.mock.method(console, "warn", () => {});
+	test("a failed older write cannot overwrite a newer saved edit", async () => {
+		jest.spyOn(console, "warn").mockImplementation(() => {});
 		let rejectFirst: ((reason: Error) => void) | undefined;
 		const harness = createHarness(async (id, json, files) => {
 			if (!rejectFirst) {
@@ -87,38 +94,38 @@ describe("autosave", () => {
 		assert.equal(projects.getAutosaveError(), null);
 	});
 
-	test("queueAutosave debounces 500ms, restarts the timer, and shares one slot across projects", async (t) => {
-		t.mock.timers.enable({ apis: ["setTimeout"] });
+	test("queueAutosave debounces 500ms, restarts the timer, and shares one slot across projects", async () => {
+		fakeTimeouts();
 		const harness = createHarness();
 		const { projects } = harness;
 		const a = await projects.createProject(photo);
 		const b = await projects.createProject(photo);
 
 		projects.queueAutosave(a.id, addText(a.document, "A1"));
-		t.mock.timers.tick(400);
+		jest.advanceTimersByTime(400);
 		await tick();
 		assert.equal(harness.writes, 0);
 
 		projects.queueAutosave(a.id, addText(a.document, "A2"));
-		t.mock.timers.tick(400);
+		jest.advanceTimersByTime(400);
 		await tick();
 		assert.equal(harness.writes, 0);
 
 		projects.queueAutosave(b.id, addText(b.document, "B1"));
-		t.mock.timers.tick(499);
+		jest.advanceTimersByTime(499);
 		await tick();
 		assert.equal(harness.writes, 0);
 
-		t.mock.timers.tick(1);
+		jest.advanceTimersByTime(1);
 		await tick();
 		assert.equal(harness.writes, 1);
 		assert.equal(harness.files.has(a.id), false);
 		assert.equal(harness.files.has(b.id), true);
 	});
 
-	test("flushAutosave clears the timer and keeps an error while a newer save is pending", async (t) => {
-		t.mock.timers.enable({ apis: ["setTimeout"] });
-		t.mock.method(console, "warn", () => {});
+	test("flushAutosave clears the timer and keeps an error while a newer save is pending", async () => {
+		fakeTimeouts();
+		jest.spyOn(console, "warn").mockImplementation(() => {});
 		let mode: "fail" | "pause" | "ok" = "fail";
 		let resolvePaused: (() => void) | undefined;
 		const harness = createHarness(async (id, json, files) => {
@@ -144,7 +151,7 @@ describe("autosave", () => {
 		mode = "pause";
 		projects.queueAutosave(id, addText(document, "FIRST"));
 		projects.flushAutosave();
-		t.mock.timers.tick(1000);
+		jest.advanceTimersByTime(1000);
 		await tick();
 		assert.equal(harness.writes, 2);
 		assert.ok(resolvePaused);
@@ -163,9 +170,9 @@ describe("autosave", () => {
 		assert.equal(projects.getAutosaveError(), null);
 	});
 
-	test("a re-queued failed autosave does not schedule a timer", async (t) => {
-		t.mock.timers.enable({ apis: ["setTimeout"] });
-		t.mock.method(console, "warn", () => {});
+	test("a re-queued failed autosave does not schedule a timer", async () => {
+		fakeTimeouts();
+		jest.spyOn(console, "warn").mockImplementation(() => {});
 		const harness = createHarness(async () => {
 			throw new Error("Storage unavailable");
 		});
@@ -177,13 +184,13 @@ describe("autosave", () => {
 		await tick();
 		assert.equal(harness.writes, 1);
 
-		t.mock.timers.tick(5000);
+		jest.advanceTimersByTime(5000);
 		await tick();
 		assert.equal(harness.writes, 1);
 	});
 
-	test("a failed autosave on a closed project logs no warning and sets no error", async (t) => {
-		const warn = t.mock.method(console, "warn", () => {});
+	test("a failed autosave on a closed project logs no warning and sets no error", async () => {
+		const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
 		let rejectWrite: ((error: Error) => void) | undefined;
 		const harness = createHarness(async () => {
 			await new Promise<void>((_resolve, reject) => {
@@ -202,19 +209,19 @@ describe("autosave", () => {
 		rejectWrite(new Error("Storage unavailable"));
 		await closing;
 		await tick();
-		assert.equal(warn.mock.callCount(), 0);
+		assert.equal(warn.mock.calls.length, 0);
 		assert.equal(projects.getAutosaveError(), null);
 	});
 
-	test("closeProject cancels its own pending autosave synchronously without affecting another project", async (t) => {
-		t.mock.timers.enable({ apis: ["setTimeout"] });
+	test("closeProject cancels its own pending autosave synchronously without affecting another project", async () => {
+		fakeTimeouts();
 		const harness = createHarness();
 		const { projects } = harness;
 
 		const a = await projects.createProject(photo);
 		projects.queueAutosave(a.id, addText(a.document, "A"));
 		const closeA = projects.closeProject(a.id, a.document);
-		t.mock.timers.tick(1000);
+		jest.advanceTimersByTime(1000);
 		await closeA;
 		await tick();
 		assert.equal(harness.writes, 0);
@@ -223,14 +230,14 @@ describe("autosave", () => {
 		const c = await projects.createProject(photo);
 		projects.queueAutosave(c.id, addText(c.document, "C"));
 		await projects.closeProject(b.id, b.document);
-		t.mock.timers.tick(500);
+		jest.advanceTimersByTime(500);
 		await tick();
 		assert.equal(harness.writes, 1);
 		assert.equal(harness.files.has(c.id), true);
 	});
 
-	test("successful close drops pending autosave and clears error; failed close keeps state for retry", async (t) => {
-		t.mock.method(console, "warn", () => {});
+	test("successful close drops pending autosave and clears error; failed close keeps state for retry", async () => {
+		jest.spyOn(console, "warn").mockImplementation(() => {});
 		let fail = true;
 		const harness = createHarness(async (id, json, files) => {
 			if (fail) throw new Error("Storage unavailable");
@@ -267,8 +274,8 @@ describe("autosave", () => {
 		assert.equal(harness.writes, writesAfterClose);
 	});
 
-	test("starting or opening a project clears the error and listeners fire only on changes", async (t) => {
-		t.mock.method(console, "warn", () => {});
+	test("starting or opening a project clears the error and listeners fire only on changes", async () => {
+		jest.spyOn(console, "warn").mockImplementation(() => {});
 		let fail = false;
 		const harness = createHarness(async (id, json, files) => {
 			if (fail) throw new Error("Storage unavailable");
@@ -502,8 +509,8 @@ describe("closing and reopening", () => {
 		await harness.projects.closeProject(id, rebuilt);
 	});
 
-	test("an image too small for a preview, or one that fails, opens without", async (t) => {
-		const warn = t.mock.method(console, "warn", () => {});
+	test("an image too small for a preview, or one that fails, opens without", async () => {
+		const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
 		let fail = false;
 		const harness = createHarness(undefined, undefined, async () => {
 			if (fail) throw new Error("Couldn't read the photo.");
@@ -516,7 +523,7 @@ describe("closing and reopening", () => {
 			harness.projects.previewUri(id, imageLayers(small)[0].uri),
 			null,
 		);
-		assert.equal(warn.mock.callCount(), 0);
+		assert.equal(warn.mock.calls.length, 0);
 		await harness.projects.closeProject(id, small);
 
 		fail = true;
@@ -526,7 +533,7 @@ describe("closing and reopening", () => {
 			harness.projects.previewUri(id, imageLayers(failed)[0].uri),
 			null,
 		);
-		assert.equal(warn.mock.callCount(), 1);
+		assert.equal(warn.mock.calls.length, 1);
 	});
 
 	test("a closed project holds no URLs", async () => {
@@ -751,8 +758,8 @@ describe("added photos", () => {
 		assert.deepEqual(harness.released, [`blob:${id}/${PHOTO_FILE}`]);
 	});
 
-	test("a photo from outside the project can't be saved", async (t) => {
-		t.mock.method(console, "warn", () => {});
+	test("a photo from outside the project can't be saved", async () => {
+		jest.spyOn(console, "warn").mockImplementation(() => {});
 		const harness = createHarness();
 		const { projects } = harness;
 		const { id, document } = await projects.createBlankProject(canvas);
@@ -850,9 +857,9 @@ describe("thumbnails", () => {
 		assert.equal(drawn.length, 0);
 	});
 
-	test("saves keep the old thumbnail until closing replaces it", async (t) => {
+	test("saves keep the old thumbnail until closing replaces it", async () => {
 		let now = 0;
-		t.mock.method(Date, "now", () => (now += 1000));
+		jest.spyOn(Date, "now").mockImplementation(() => (now += 1000));
 		const harness = createHarness();
 		const { id, document } = await harness.projects.createProject(photo);
 		await harness.projects.closeProject(
@@ -878,8 +885,8 @@ describe("thumbnails", () => {
 		});
 	});
 
-	test("a thumbnail that fails to render doesn't stop closing", async (t) => {
-		t.mock.method(console, "warn", () => {});
+	test("a thumbnail that fails to render doesn't stop closing", async () => {
+		jest.spyOn(console, "warn").mockImplementation(() => {});
 		const harness = createHarness();
 		const { id, document } = await harness.projects.createProject(photo);
 		await harness.projects.closeProject(

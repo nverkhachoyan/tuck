@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { describe, test } from "node:test";
+import { describe, test } from "@jest/globals";
 
-const REPO_ROOT = resolve(import.meta.dirname, "../..");
-const SRC_ROOT = resolve(import.meta.dirname, "..");
+const REPO_ROOT = resolve(__dirname, "../..");
+const SRC_ROOT = resolve(__dirname, "..");
 
 const BANNED_MODULES = [
 	"react",

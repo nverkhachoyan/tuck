@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, test } from "@jest/globals";
 import { hitTestDrawing } from "../../strokes.ts";
 import { createShapeLayer, type ShapeKind } from "../shape.ts";
 import {

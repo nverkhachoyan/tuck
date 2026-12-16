@@ -5,6 +5,7 @@ packages:
 minimumReleaseAgeStrict: true
 
 allowBuilds:
+  "@parcel/watcher": false
   protobufjs: false
   tesseract.js: false
 

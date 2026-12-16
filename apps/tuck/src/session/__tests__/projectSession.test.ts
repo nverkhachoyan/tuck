@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, jest, test } from "@jest/globals";
 import { createTextLayer, type EditorDocument } from "../../editor/core.ts";
 import { createOpenProjects } from "../../projects/openProjects.ts";
 import type { ProjectStorage } from "../../projects/projectContract.ts";
@@ -271,8 +271,8 @@ describe("projectSession", () => {
 		assert.equal(session.title(id, document), dated);
 	});
 
-	test("falls back to an unsaved session when storage cannot create a project", async (t) => {
-		t.mock.method(console, "warn", () => {});
+	test("falls back to an unsaved session when storage cannot create a project", async () => {
+		jest.spyOn(console, "warn").mockImplementation(() => {});
 		const { session, editor, deletedTemps } = createHarness({
 			shouldFailClaim: () => true,
 		});

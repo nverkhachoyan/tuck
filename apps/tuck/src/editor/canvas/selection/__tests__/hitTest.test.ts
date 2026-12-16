@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, test } from "@jest/globals";
 import type { Box, Transform } from "../../../document/geometry.ts";
 import type { DrawingLayer } from "../../../layers/drawing/drawing.ts";
 import type { RedactionStrokes } from "../../../layers/redaction/redaction.ts";

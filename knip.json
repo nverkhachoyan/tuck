@@ -1,7 +1,12 @@
 {
 	"$schema": "./node_modules/knip/schema.json",
 	"exclude": ["binaries"],
-	"ignoreDependencies": ["@expo/plist", "canvaskit-wasm", "expo-updates"],
+	"ignoreDependencies": [
+		"@expo/plist",
+		"babel-jest",
+		"canvaskit-wasm",
+		"expo-updates"
+	],
 	"workspaces": {
 		".": {
 			"entry": ["scripts/*"],
