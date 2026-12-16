@@ -15,7 +15,7 @@ import { type EditorMode, type EditorModeAction, toolIn } from "../editorMode";
 import type { ImageLayer } from "../layers/image/image";
 import type { TextLayer } from "../layers/text/text";
 import { textIndexAt } from "../layers/text/textLayerLayout";
-import type { ToolStarters } from "../shell/toolList";
+import type { ToolStarters } from "../controls/toolList";
 import { useStore } from "../store";
 import { selectSelectedLayer } from "../store/selectors";
 import type { ActiveToolStore } from "./activeTool";

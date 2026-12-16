@@ -5,7 +5,7 @@ import {
 	isIndex,
 	type RedactLook,
 	redactionEffect,
-} from "../../shell/redactLook";
+} from "../../controls/redactLook";
 
 export type RedactTool = "box" | "brush" | "eraser";
 

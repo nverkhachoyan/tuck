@@ -13,9 +13,12 @@ import { TextButton } from "@/ui/controls/TextButton";
 import { compactControls } from "@/ui/density";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
-import { BarButton } from "../shell/ContextBar";
-import type { LayerAction } from "../shell/LayerActionsPanel";
-import { type ModeActionProps, modeActionButtons } from "../shell/modeActions";
+import { BarButton } from "../controls/ContextBar";
+import type { LayerAction } from "../controls/LayerActionsPanel";
+import {
+	type ModeActionProps,
+	modeActionButtons,
+} from "../controls/modeActions";
 
 // At the default text size. Two rows of captioned tools fill the first exactly.
 const TOOL_ROWS_HEIGHT = 112;

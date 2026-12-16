@@ -5,12 +5,16 @@ import { RingChoice } from "@/ui/controls/RingChoice";
 import { Surface } from "@/ui/controls/Surface";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography } from "@/ui/theme";
-import { BarButton } from "../../shell/ContextBar";
-import { OptionSegments } from "../../shell/OptionSegments";
-import { SizeChoices } from "../../shell/SizeControls";
-import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
-import { TrayHeight } from "../../shell/Tray";
+import { BarButton } from "../../controls/ContextBar";
+import { OptionSegments } from "../../controls/OptionSegments";
+import { SizeChoices } from "../../controls/SizeControls";
+import { ToolButton, ToolRow } from "../../controls/ToolButton";
+import {
+	ToolChoices,
+	ToolOption,
+	ToolOptions,
+} from "../../controls/ToolOptions";
+import { TrayHeight } from "../../controls/Tray";
 import { useEditorContext } from "../editorContext";
 import { applyButtons, BRUSH_EDGES, resizeButtons, TAP_MODES } from "./CutBar";
 import { cutSizeIndex, isCutBrush, withCutSize } from "./cutSettings";

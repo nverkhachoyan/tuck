@@ -1,8 +1,8 @@
 import { StyleSheet, View } from "react-native";
 import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
-import { BarGroup, BarSections } from "../../shell/ContextBar";
-import { SizeChip, SizeChoices } from "../../shell/SizeControls";
+import { BarGroup, BarSections } from "../../controls/ContextBar";
+import { SizeChip, SizeChoices } from "../../controls/SizeControls";
 import type { FillController } from "./useFillTool";
 
 const hint = ({ canFill }: FillController) =>

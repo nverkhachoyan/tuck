@@ -1,10 +1,10 @@
 import { colors } from "@/ui/theme";
-import { BarButton, BarGroup, BarSections } from "../../shell/ContextBar";
-import { OptionSegments } from "../../shell/OptionSegments";
-import type { PanelButton } from "../../shell/PanelButton";
-import { SizeChip } from "../../shell/SizeControls";
-import type { ToolButton } from "../../shell/ToolButton";
-import type { ToolIcon } from "../../shell/toolList";
+import { BarButton, BarGroup, BarSections } from "../../controls/ContextBar";
+import { OptionSegments } from "../../controls/OptionSegments";
+import type { PanelButton } from "../../controls/PanelButton";
+import { SizeChip } from "../../controls/SizeControls";
+import type { ToolButton } from "../../controls/ToolButton";
+import type { ToolIcon } from "../../controls/toolList";
 import { BUILT_IN_SPECS } from "../toolSpecs";
 import {
 	type CutTapMode,

@@ -1,7 +1,10 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { defaultRedactLook, redactionEffect } from "../../../shell/redactLook";
+import {
+	defaultRedactLook,
+	redactionEffect,
+} from "../../../controls/redactLook";
 import {
 	defaultRedactSettings,
 	maskBrush,

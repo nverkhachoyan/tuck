@@ -2,13 +2,13 @@ import type { ComponentProps, ReactNode } from "react";
 import type { Size } from "../document/geometry";
 import { type EditorModeState, openTray } from "../editorMode";
 import type { Layer } from "../layers/layer";
-import { ContextBar } from "../shell/ContextBar";
+import { ContextBar } from "../controls/ContextBar";
 import {
 	type LayerAction,
 	LayerActionsPanel,
 	LayerBar,
-} from "../shell/LayerActionsPanel";
-import type { ModeActionProps } from "../shell/modeActions";
+} from "../controls/LayerActionsPanel";
+import type { ModeActionProps } from "../controls/modeActions";
 import type { ActiveTool } from "../tools/activeTool";
 import { RedactStyleDock } from "../tools/redact/RedactPanel";
 import { ShapeStyleDock } from "../tools/shape/ShapePanel";

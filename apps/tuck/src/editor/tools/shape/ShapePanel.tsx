@@ -13,14 +13,18 @@ import {
 	ColorChip,
 	ColorOptions,
 	ColorSwatchRow,
-} from "../../shell/ColorOptions";
-import { BarGroup, BarSections } from "../../shell/ContextBar";
-import { OptionSegments } from "../../shell/OptionSegments";
-import { PropertyRow, PropertyRows } from "../../shell/PropertyRow";
-import { SizeChip, SizeChoices } from "../../shell/SizeControls";
-import { SHAPE_ICONS } from "../../shell/shapeIcons";
-import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
+} from "../../controls/ColorOptions";
+import { BarGroup, BarSections } from "../../controls/ContextBar";
+import { OptionSegments } from "../../controls/OptionSegments";
+import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
+import { SizeChip, SizeChoices } from "../../controls/SizeControls";
+import { SHAPE_ICONS } from "../../controls/shapeIcons";
+import { ToolButton, ToolRow } from "../../controls/ToolButton";
+import {
+	ToolChoices,
+	ToolOption,
+	ToolOptions,
+} from "../../controls/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import { type ShapeController, useSelectedShapeStyle } from "./useShapeTool";
 

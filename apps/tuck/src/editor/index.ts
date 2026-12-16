@@ -4,4 +4,4 @@ export { LoadDocumentFonts } from "./render/documentFonts";
 export { drawOffscreen } from "./render/drawOffscreen";
 export { LoadFonts, preloadFonts, resetFailedFonts } from "./render/fonts";
 export { renderDocument, renderThumbnail } from "./render/renderDocument";
-export { preloadPenIcons } from "./shell/PenGlyph";
+export { preloadPenIcons } from "./controls/PenGlyph";

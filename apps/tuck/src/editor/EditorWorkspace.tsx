@@ -43,8 +43,8 @@ import {
 import { useLayerClipboard } from "./layerClipboard";
 import { sampleColor } from "./render/renderDocument";
 import { useRedrawn } from "./render/useRedrawn";
-import { isCustomColor } from "./shell/ColorSwatches";
-import { TrayHeight } from "./shell/Tray";
+import { isCustomColor } from "./controls/ColorSwatches";
+import { TrayHeight } from "./controls/Tray";
 import { shortcutGroups, toolsByKey, withoutLayersKey } from "./shortcuts";
 import { useStore } from "./store";
 import {

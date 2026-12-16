@@ -19,7 +19,7 @@ import {
 	neutralAdjustments,
 } from "../../layers/image/adjustments";
 import type { ImageLayer } from "../../layers/image/image";
-import type { DialScale } from "../../shell/dialDrag";
+import type { DialScale } from "../../controls/dialDrag";
 import { useStore } from "../../store";
 import type { ToolEnv } from "../toolEnv";
 

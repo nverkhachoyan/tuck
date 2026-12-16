@@ -4,7 +4,7 @@ import {
 	usePanGesture,
 } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
-import { type DialDrag, draggedDialValue } from "../../shell/dialDrag";
+import { type DialDrag, draggedDialValue } from "../../controls/dialDrag";
 
 const ACTIVE_PX = 8;
 const FAIL_PX = 16;

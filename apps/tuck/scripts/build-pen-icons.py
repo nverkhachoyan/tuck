@@ -6,7 +6,7 @@
 
 Each icon is 36 x 52, y down. An icon with a colored tip has two glyphs, drawn
 one over the other: the tip's fill, then everything in ink. Their code points
-are in `editor/shell/PenGlyph.tsx`.
+are in `editor/controls/PenGlyph.tsx`.
 """
 
 from pathlib import Path

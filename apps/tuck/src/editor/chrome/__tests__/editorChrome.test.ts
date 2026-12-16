@@ -6,7 +6,7 @@ import { createImageLayer } from "../../layers/image/image";
 import { createRedactionBox } from "../../layers/redaction/redaction";
 import { createShapeLayer } from "../../layers/shape/shape";
 import { createTextLayer } from "../../layers/text/text";
-import type { ToolEntry } from "../../shell/toolList";
+import type { ToolEntry } from "../../controls/toolList";
 import {
 	BUILT_IN_SPECS,
 	BUILT_IN_TOOL_GROUPS,

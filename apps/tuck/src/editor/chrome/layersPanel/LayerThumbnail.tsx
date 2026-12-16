@@ -7,7 +7,7 @@ import type { DrawingLayer } from "../../layers/drawing/drawing";
 import { type Layer, layerKindName } from "../../layers/layer";
 import type { RedactionEffect } from "../../layers/redaction/redaction";
 import { renderMarkThumbnail } from "../../render/markThumbnail";
-import { SHAPE_ICONS } from "../../shell/shapeIcons";
+import { SHAPE_ICONS } from "../../controls/shapeIcons";
 import { markName, markTile } from "./layerListEntries";
 
 export function LayerThumbnail({ layer }: { layer: Layer }) {

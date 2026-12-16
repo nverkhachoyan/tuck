@@ -2,7 +2,7 @@ import { contrastRatio } from "../../../ui/color/color";
 import type { LayerGroup } from "../../document/document";
 import type { DrawingLayer, PenTip } from "../../layers/drawing/drawing";
 import type { Layer } from "../../layers/layer";
-import { swatchName } from "../../shell/swatches";
+import { swatchName } from "../../controls/swatches";
 
 // Not Pen's own names for its tips ("Highlighter"), since the panel can't import
 // a tool.

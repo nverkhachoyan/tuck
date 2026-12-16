@@ -3,9 +3,9 @@ import type { EditorDocument } from "../../document/document";
 import { type Size, shortSide } from "../../document/geometry";
 import type { DrawingLayer } from "../../layers/drawing/drawing";
 import { restyleDrawing as restyledDocument } from "../../layers/drawing/drawingEdits";
-import { ColorChip } from "../../shell/ColorOptions";
-import { OptionSegments } from "../../shell/OptionSegments";
-import { PropertyRow, PropertyRows } from "../../shell/PropertyRow";
+import { ColorChip } from "../../controls/ColorOptions";
+import { OptionSegments } from "../../controls/OptionSegments";
+import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
 import { useStore } from "../../store";
 import { useColorTarget } from "../editorContext";
 import {

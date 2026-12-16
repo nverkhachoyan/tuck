@@ -10,7 +10,7 @@ import {
 	SAVED_STICKER_MAX_SIDE,
 } from "../../savedStickers/savedStickers";
 import { drawSticker, saveSticker } from "../../savedStickers/saveSticker";
-import type { LayerAction } from "../../shell/LayerActionsPanel";
+import type { LayerAction } from "../../controls/LayerActionsPanel";
 
 /**
  * Adds the selection to the saved stickers as it looks, several layers as one

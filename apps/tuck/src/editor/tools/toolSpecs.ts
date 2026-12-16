@@ -1,5 +1,5 @@
 import type { Layer } from "../layers/layer";
-import type { OwnTool, ToolIcon } from "../shell/toolList";
+import type { OwnTool, ToolIcon } from "../controls/toolList";
 
 export type ToolId =
 	| "select"

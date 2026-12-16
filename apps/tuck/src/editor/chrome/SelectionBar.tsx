@@ -12,14 +12,14 @@ import type {
 	ArrangeMove,
 	DistributeAxis,
 } from "../layers/layerEdits";
-import { ColorSwatchRow } from "../shell/ColorOptions";
+import { ColorSwatchRow } from "../controls/ColorOptions";
 import {
 	BarChip,
 	BarGroup,
 	BarButton as HeaderButton,
-} from "../shell/ContextBar";
-import { EFFECTS, StrengthChoices } from "../shell/redactStyle";
-import { SizeChoices } from "../shell/SizeControls";
+} from "../controls/ContextBar";
+import { EFFECTS, StrengthChoices } from "../controls/redactStyle";
+import { SizeChoices } from "../controls/SizeControls";
 import type { SharedStyle } from "./useSharedStyle";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];

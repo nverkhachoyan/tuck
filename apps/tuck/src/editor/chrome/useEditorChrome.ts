@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { Size } from "../document/geometry";
 import { type EditorMode, toolIn } from "../editorMode";
 import { type Layer, layerKindName } from "../layers/layer";
-import type { ToolEntry, ToolSection } from "../shell/toolList";
+import type { ToolEntry, ToolSection } from "../controls/toolList";
 import { useStore } from "../store";
 import type { ActiveTool } from "../tools/activeTool";
 import {

@@ -4,7 +4,7 @@ import { colors, typography } from "@/ui/theme";
 import { isCutOutAvailable } from "../../detection/subjectDetection";
 import type { ImageLayer } from "../../layers/image/image";
 import { isCutOut } from "../../layers/image/mask";
-import { PanelButton, PanelButtons } from "../../shell/PanelButton";
+import { PanelButton, PanelButtons } from "../../controls/PanelButton";
 import { useStore } from "../../store";
 import { BUILT_IN_SPECS } from "../toolSpecs";
 import { applyButtons } from "./CutBar";

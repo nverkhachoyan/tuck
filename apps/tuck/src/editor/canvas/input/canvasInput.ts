@@ -2,7 +2,7 @@ import type { DerivedValue } from "react-native-reanimated";
 import type { Point } from "../../document/geometry";
 import type { ColorMatrix } from "../../layers/image/adjustments";
 import type { Layer } from "../../layers/layer";
-import type { DialDrag } from "../../shell/dialDrag";
+import type { DialDrag } from "../../controls/dialDrag";
 import type { CanvasRegion } from "../RegionOutline";
 import {
 	drags,

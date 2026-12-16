@@ -6,7 +6,7 @@ import { createImageLayer } from "../../../layers/image/image";
 import type { Layer } from "../../../layers/layer";
 import { createRedactionBox } from "../../../layers/redaction/redaction";
 import { createShapeLayer } from "../../../layers/shape/shape";
-import type { DialDrag } from "../../../shell/dialDrag";
+import type { DialDrag } from "../../../controls/dialDrag";
 import {
 	type CanvasInput,
 	canvasInputFor,

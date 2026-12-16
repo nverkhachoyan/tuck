@@ -4,13 +4,13 @@ import type {
 	TextLayerEdit,
 } from "../../layers/text/text";
 import { TEXT_FONTS } from "../../render/fonts";
-import { ColorChip } from "../../shell/ColorOptions";
+import { ColorChip } from "../../controls/ColorOptions";
 import {
 	BarButton,
 	BarChip,
 	BarGroup,
 	BarSections,
-} from "../../shell/ContextBar";
+} from "../../controls/ContextBar";
 import { useEditorContext } from "../editorContext";
 import { FONT_LABELS, FontPicker } from "./TextDockPanel";
 import {

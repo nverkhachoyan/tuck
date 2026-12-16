@@ -12,16 +12,16 @@ import {
 	PEN_SIZES,
 	type PenEnds,
 } from "../../layers/drawing/drawing";
-import { ColorOptions } from "../../shell/ColorOptions";
-import { PenGlyph } from "../../shell/PenGlyph";
+import { ColorOptions } from "../../controls/ColorOptions";
+import { PenGlyph } from "../../controls/PenGlyph";
 import {
 	SIZE_DOTS,
 	SizeDot,
 	ToolSlider,
 	useSliderDraft,
-} from "../../shell/SizeControls";
-import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import { ToolChoices, ToolOptions } from "../../shell/ToolOptions";
+} from "../../controls/SizeControls";
+import { ToolButton, ToolRow } from "../../controls/ToolButton";
+import { ToolChoices, ToolOptions } from "../../controls/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import {
 	opacityToSlider,

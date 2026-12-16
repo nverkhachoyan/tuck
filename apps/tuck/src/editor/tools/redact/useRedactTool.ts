@@ -9,8 +9,8 @@ import {
 	redactionEffect,
 	sameEffect,
 	withEffect,
-} from "../../shell/redactLook";
-import { useRedactLook } from "../../shell/useRedactLook";
+} from "../../controls/redactLook";
+import { useRedactLook } from "../../controls/useRedactLook";
 import { useStore } from "../../store";
 import { selectSelectedRedaction } from "../../store/selectors";
 import type { ToolEnv } from "../toolEnv";

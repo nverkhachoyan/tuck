@@ -16,7 +16,7 @@ import {
 	textFonts,
 } from "../../layers/text/text";
 import { TEXT_FONTS } from "../../render/fonts";
-import { ColorSwatches, customSwatch } from "../../shell/ColorSwatches";
+import { ColorSwatches, customSwatch } from "../../controls/ColorSwatches";
 import { useStore } from "../../store";
 import { useEditorContext } from "../editorContext";
 import { InlineTextColorPicker } from "./InlineTextColorPicker";

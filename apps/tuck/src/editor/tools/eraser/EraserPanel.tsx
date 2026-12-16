@@ -2,19 +2,19 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { RingChoice } from "@/ui/controls/RingChoice";
 import { colors, space } from "@/ui/theme";
-import { BarChip, BarGroup, BarSections } from "../../shell/ContextBar";
-import { OptionSegments } from "../../shell/OptionSegments";
-import { PenGlyph } from "../../shell/PenGlyph";
+import { BarChip, BarGroup, BarSections } from "../../controls/ContextBar";
+import { OptionSegments } from "../../controls/OptionSegments";
+import { PenGlyph } from "../../controls/PenGlyph";
 import {
 	dotSizeFor,
 	SIZE_DOTS,
 	SizeDot,
 	ToolSlider,
 	useSliderDraft,
-} from "../../shell/SizeControls";
-import { ToolButton, ToolRow } from "../../shell/ToolButton";
-import { ToolChoices, ToolOptions } from "../../shell/ToolOptions";
-import type { ToolIcon } from "../../shell/toolList";
+} from "../../controls/SizeControls";
+import { ToolButton, ToolRow } from "../../controls/ToolButton";
+import { ToolChoices, ToolOptions } from "../../controls/ToolOptions";
+import type { ToolIcon } from "../../controls/toolList";
 import { useEditorContext } from "../editorContext";
 import {
 	ERASER_SIZES,

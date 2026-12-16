@@ -9,7 +9,7 @@ import {
 } from "../../../layers/drawing/drawing";
 import type { Layer } from "../../../layers/layer";
 import { createTextLayer } from "../../../layers/text/text";
-import { swatchName } from "../../../shell/swatches";
+import { swatchName } from "../../../controls/swatches";
 import {
 	layerListEntries,
 	layerRange,

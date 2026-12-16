@@ -3,7 +3,7 @@ import { StyleSheet, View, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Popover } from "@/ui/overlays/Popover";
 import { colors } from "@/ui/theme";
-import { ToolButton } from "../shell/ToolButton";
+import { ToolButton } from "../controls/ToolButton";
 import { BUILT_IN_TOOL_GROUPS, type ToolId } from "../tools/toolSpecs";
 import { ToolSections } from "./ToolSections";
 import { mapStarters, type Toolbox, ToolsPanel } from "./ToolsPanel";

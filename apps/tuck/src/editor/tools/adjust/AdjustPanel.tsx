@@ -18,7 +18,7 @@ import {
 	adjustmentKeys,
 } from "../../layers/image/adjustments";
 import type { ImageLayer } from "../../layers/image/image";
-import { Dial } from "../../shell/Dial";
+import { Dial } from "../../controls/Dial";
 import {
 	ADJUST_DIAL_MAX,
 	ADJUST_DIAL_SCALE,

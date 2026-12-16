@@ -3,8 +3,8 @@ import {
 	type RedactLook,
 	redactionEffect,
 	withEffect,
-} from "../shell/redactLook";
-import { useRedactLook } from "../shell/useRedactLook";
+} from "../controls/redactLook";
+import { useRedactLook } from "../controls/useRedactLook";
 import { useStore } from "../store";
 import { useColorTarget } from "../tools/editorContext";
 

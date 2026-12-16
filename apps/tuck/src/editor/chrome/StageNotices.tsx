@@ -1,5 +1,5 @@
 import { Announcement } from "@/ui/overlays/Announcement";
-import { EyedropperHint } from "../shell/ColorOptions";
+import { EyedropperHint } from "../controls/ColorOptions";
 import { SaveErrorBanner } from "./SaveErrorBanner";
 
 /**

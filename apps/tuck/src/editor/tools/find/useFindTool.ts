@@ -5,7 +5,7 @@ import { regionAt } from "../../canvas/selection/hitTest";
 import type { DetectionFeature } from "../../detection/imageDetection";
 import { boundingBox, type Point, type Rect } from "../../document/geometry";
 import type { RedactionBoxPlacement } from "../../layers/redaction/redaction";
-import { useRedactLook } from "../../shell/useRedactLook";
+import { useRedactLook } from "../../controls/useRedactLook";
 import { useStore } from "../../store";
 import type { ToolEnv } from "../toolEnv";
 import {

@@ -1,6 +1,6 @@
 import { SHAPE_NAMES, type ShapeKind, shapeKinds } from "../layers/shape/shape";
-import { SHAPE_ICONS } from "../shell/shapeIcons";
-import type { ToolIcon, ToolVariant } from "../shell/toolList";
+import { SHAPE_ICONS } from "../controls/shapeIcons";
+import type { ToolIcon, ToolVariant } from "../controls/toolList";
 import { ERASER_MODES, eraserModeOf } from "./eraser/EraserPanel";
 import type { EraserMode } from "./eraser/eraserSettings";
 import { useEraserSettings } from "./eraser/useEraserTool";

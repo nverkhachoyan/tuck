@@ -8,7 +8,7 @@ import {
 	type DistributeAxis,
 	groupOfLayers,
 } from "../layers/layerEdits";
-import { BarButton, BarGroup } from "../shell/ContextBar";
+import { BarButton, BarGroup } from "../controls/ContextBar";
 import { useStore } from "../store";
 import { stylingToolFor } from "../tools/toolSpecs";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";
