@@ -1,13 +1,5 @@
-// `copy-web-assets.mjs` serves this as it is, unbundled, as
-// /salient-subject-worker.js, so it imports ONNX Runtime by its URL.
-import * as ort from "/onnxruntime/ort.webgpu.bundle.min.mjs";
-
-ort.env.wasm.wasmPaths = {
-	wasm: "/onnxruntime/ort-wasm-simd-threaded.asyncify.wasm",
-};
-// The site isn't cross-origin isolated, so WebAssembly gets no threads.
-ort.env.wasm.numThreads = 1;
-
+// `copy-web-assets.mjs` serves this unbundled as /salient-subject-worker.js for
+// `onnxWorker.js`.
 const PROVIDERS = ["webgpu", "wasm"];
 const SIDE = 320;
 const MEAN = [0.485, 0.456, 0.406];
@@ -15,7 +7,7 @@ const STD = [0.229, 0.224, 0.225];
 
 let sessionPromise = null;
 
-function load() {
+function load(ort) {
 	sessionPromise ??= ort.InferenceSession.create(
 		"/salient-subject/u2netp.onnx",
 		{ executionProviders: PROVIDERS },
@@ -26,7 +18,7 @@ function load() {
 	return sessionPromise;
 }
 
-async function segment(image) {
+export async function segmentSalient(ort, image) {
 	const canvas = new OffscreenCanvas(SIDE, SIDE);
 	const context = canvas.getContext("2d");
 	context.drawImage(image, 0, 0, SIDE, SIDE);
@@ -52,7 +44,7 @@ async function segment(image) {
 		input[2 * plane + i] = (b - MEAN[2]) / STD[2];
 	}
 
-	const session = await load();
+	const session = await load(ort);
 	const tensor = new ort.Tensor("float32", input, [1, 3, SIDE, SIDE]);
 	let output;
 	try {
@@ -70,17 +62,8 @@ async function segment(image) {
 	}
 }
 
-let queue = Promise.resolve();
-
-self.addEventListener("message", ({ data }) => {
-	queue = queue.then(async () => {
-		try {
-			if (data.type === "segment") {
-				const { probs, side } = await segment(data.image);
-				self.postMessage({ id: data.id, probs, side }, [probs.buffer]);
-			}
-		} catch (error) {
-			self.postMessage({ id: data.id, error: String(error?.message ?? error) });
-		}
-	});
-});
+export async function releaseSalient() {
+	const loaded = sessionPromise;
+	sessionPromise = null;
+	await (await loaded?.catch(() => null))?.release();
+}

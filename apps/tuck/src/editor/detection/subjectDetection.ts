@@ -65,20 +65,22 @@ export function settleObjectSelection() {
  * Runs `task` with the model that paints in holes, and lets go of it after.
  * The one that selects objects goes first: a phone may not have the memory for
  * both. `stayReady` is for more fills to come, whose caller lets go of both
- * once they're done. The object one is then kept too, as reading the photo again
- * takes an old phone seconds, and Safari frees an ended worker's memory so late
- * that a few strokes could reload the page. iOS is quick to read it, and the
- * model is far larger there.
+ * once they're done. Android keeps MobileSAM (reading the photo again takes an
+ * old phone seconds), and web keeps both MobileSAM and MI-GAN in one shared
+ * worker (avoiding WebGPU buffer churn and Safari's late worker reclamation).
+ * iOS releases both: reading the photo is quick, and the models are far larger.
  */
 export async function withHoleFiller<T>(
 	task: (paint: typeof fillHole) => Promise<T>,
 	{ stayReady = false } = {},
 ): Promise<T> {
-	if (!stayReady || Platform.OS === "ios") releaseObjects();
+	if (!stayReady || Platform.OS === "ios") {
+		releaseObjects({ keepWorker: !stayReady });
+	}
 	try {
 		return await task(fillHole);
 	} finally {
-		releaseHoleFiller();
+		if (!stayReady || Platform.OS !== "web") releaseHoleFiller();
 		if (!stayReady) closeHoleFiller();
 	}
 }

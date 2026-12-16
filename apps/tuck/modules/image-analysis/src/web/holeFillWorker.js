@@ -1,19 +1,11 @@
-// `copy-web-assets.mjs` serves this as it is, unbundled, as
-// /hole-fill-worker.js, so it imports ONNX Runtime by its URL.
-import * as ort from "/onnxruntime/ort.webgpu.bundle.min.mjs";
-
-// As `mobileSamWorker.js` sets them up.
-ort.env.wasm.wasmPaths = {
-	wasm: "/onnxruntime/ort-wasm-simd-threaded.asyncify.wasm",
-};
-ort.env.wasm.numThreads = 1;
-
+// `copy-web-assets.mjs` serves this unbundled as /hole-fill-worker.js for
+// `onnxWorker.js`.
 const SIDE = 512;
 const COUNT = SIDE * SIDE;
 
 let session = null;
 
-function load() {
+function load(ort) {
 	session ??= ort.InferenceSession.create("/migan/migan_fill.onnx", {
 		executionProviders: ["webgpu", "wasm"],
 	}).catch((error) => {
@@ -25,7 +17,7 @@ function load() {
 
 // `pixels` is a square of RGBA whose alpha is 0 in the hole. Resolves to the
 // square as MI-GAN paints it, hole and all.
-async function fill(pixels) {
+export async function fillHole(ort, pixels) {
 	// Whether each pixel is kept, less a half, then its colors from -1 to 1,
 	// each in a plane of its own, with the hole blank.
 	const planes = new Float32Array(COUNT * 4);
@@ -40,7 +32,7 @@ async function fill(pixels) {
 	const input = new ort.Tensor("float32", planes, [1, 4, SIDE, SIDE]);
 	let output;
 	try {
-		({ output } = await (await load()).run({ input }));
+		({ output } = await (await load(ort)).run({ input }));
 		const colors = output.data;
 		// Clamped and rounded as it's written.
 		const filled = new Uint8ClampedArray(COUNT * 4).fill(255);
@@ -56,27 +48,8 @@ async function fill(pixels) {
 	}
 }
 
-async function release() {
+export async function releaseHoleFill() {
 	const loaded = session;
 	session = null;
-	await (await loaded)?.release();
+	await (await loaded?.catch(() => null))?.release();
 }
-
-async function answer(data) {
-	if (data.type === "release") {
-		await release().catch(() => {});
-		return;
-	}
-	try {
-		const pixels = await fill(data.pixels);
-		self.postMessage({ id: data.id, pixels }, [pixels.buffer]);
-	} catch (error) {
-		self.postMessage({ id: data.id, error: String(error?.message ?? error) });
-	}
-}
-
-// One after the other: WebGPU sessions can't be made at the same time.
-let last = Promise.resolve();
-self.addEventListener("message", ({ data }) => {
-	last = last.then(() => answer(data));
-});

@@ -10,12 +10,10 @@ import {
 	planObjectCrop,
 } from "./objectCrop";
 import { decode } from "./web/mediaPipe";
+import { askOnnx, type OnnxReply, releaseOnnx } from "./web/onnxClient";
 
-type Reply = { id: number; error?: string; masks?: Blob[]; likeliest?: number };
+type Reply = OnnxReply & { masks?: Blob[]; likeliest?: number };
 
-let worker: Worker | null = null;
-let nextId = 0;
-const waiting = new Map<number, (reply: Reply) => void>();
 let prepared: {
 	uri: string;
 	width: number;
@@ -35,20 +33,7 @@ export function canSelectObjects(): boolean {
 }
 
 function ask(message: object, transfer: Transferable[] = []): Promise<Reply> {
-	if (!worker) {
-		worker = new Worker("/mobile-sam-worker.js", { type: "module" });
-		worker.addEventListener("message", ({ data }: MessageEvent<Reply>) => {
-			waiting.get(data.id)?.(data);
-			waiting.delete(data.id);
-		});
-	}
-	const id = nextId++;
-	const reply = new Promise<Reply>((resolve) => waiting.set(id, resolve));
-	worker.postMessage({ ...message, id }, transfer);
-	return reply.then((answer) => {
-		if (answer.error !== undefined) throw new Error(answer.error);
-		return answer;
-	});
+	return askOnnx<Reply>("objects", message, transfer);
 }
 
 export function prepareObjects(uri: string): Promise<void> {
@@ -250,12 +235,11 @@ async function whenRead(uri: string, prompt: ObjectPrompt) {
 	return prepared === reading ? reading : null;
 }
 
-export function releaseObjects() {
-	worker?.terminate();
-	worker = null;
+export function releaseObjects({ keepWorker = false } = {}) {
 	prepared = null;
-	for (const resolve of waiting.values()) {
-		resolve({ id: -1, error: "Selecting objects was stopped." });
-	}
-	waiting.clear();
+	releaseOnnx(
+		"objects",
+		{ type: "releaseObjects" },
+		{ keepWorker, cancelMessage: "Selecting objects was stopped." },
+	);
 }
