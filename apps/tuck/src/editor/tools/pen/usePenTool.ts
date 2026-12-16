@@ -23,6 +23,7 @@ import {
 	type PenSettings,
 	parsePenSettings,
 	penBrushFor,
+	penLineOf,
 	penOpacity,
 	SMOOTHING_PX,
 	stepPenSize,
@@ -109,6 +110,7 @@ export function usePenTool({
 				type: "draw",
 				brush: penBrushFor(settings, documentSize),
 				smoothing: SMOOTHING_PX[settings.smoothing],
+				tapered: penLineOf(settings) === "tapered",
 				openedFromLayerId: mark?.id,
 			},
 		}),
@@ -137,7 +139,8 @@ export function usePenTool({
 
 	const finishStroke = (stroke: ToolStroke) => {
 		if (stroke.type !== "draw") return;
-		const pen = { ...stroke.brush, points: stroke.points };
+		const { brush, points, widths } = stroke;
+		const pen = { ...brush, points, ...(widths ? { widths } : {}) };
 		const lastMark = useStore
 			.getState()
 			.document?.layers.find((layer) => layer.id === last.current?.markId);

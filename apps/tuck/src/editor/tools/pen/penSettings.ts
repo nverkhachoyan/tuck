@@ -28,6 +28,8 @@ type EndsTip = "marker" | "ink";
 type OpacityTip = "pen" | "ink" | "neon";
 export const smoothings = ["off", "light", "strong"] as const;
 export type Smoothing = (typeof smoothings)[number];
+export const penLines = ["even", "tapered"] as const;
+export type PenLine = (typeof penLines)[number];
 
 export type PenSettings = {
 	tip: PenTipChoice;
@@ -37,6 +39,8 @@ export type PenSettings = {
 	opacity: Record<OpacityTip, number>;
 	ends: Record<EndsTip, PenEnds>;
 	smoothing: Smoothing;
+	// Whether the pen tip's width varies.
+	line: PenLine;
 };
 
 // The size slider's ends, past the quick picks both ways.
@@ -74,6 +78,7 @@ export const defaultPenSettings: PenSettings = {
 	opacity: { pen: 1, ink: tipOpacity("ink"), neon: 1 },
 	ends: { marker: "rounded", ink: "rounded" },
 	smoothing: "light",
+	line: "tapered",
 };
 
 const TIPS: PenTipChoice[] = ["pen", "marker", "ink", "neon"];
@@ -136,6 +141,7 @@ export function parsePenSettings(saved: unknown): PenSettings {
 		opacity,
 		ends,
 		smoothing,
+		line,
 	} = saved as Record<string, unknown>;
 	const fields = (value: unknown) =>
 		(typeof value === "object" && value !== null ? value : {}) as Record<
@@ -198,6 +204,7 @@ export function parsePenSettings(saved: unknown): PenSettings {
 		smoothing:
 			smoothings.find((each) => each === smoothing) ??
 			defaultPenSettings.smoothing,
+		line: penLines.find((each) => each === line) ?? defaultPenSettings.line,
 	};
 }
 
@@ -295,6 +302,11 @@ export function withPenEnds(settings: PenSettings, ends: PenEnds): PenSettings {
 	const { tip } = settings;
 	if (tip !== "marker" && tip !== "ink") return settings;
 	return { ...settings, ends: { ...settings.ends, [tip]: ends } };
+}
+
+// Null for a tip whose line is always even.
+export function penLineOf(settings: PenSettings): PenLine | null {
+	return settings.tip === "pen" ? settings.line : null;
 }
 
 export function penBrushFor(settings: PenSettings, size: Size): PenBrush {

@@ -15,6 +15,7 @@ import {
 	createStrokePathCache,
 	drawingBox,
 	hitTestDrawing,
+	mirrorStrokes,
 	recenterDrawing,
 	straightStroke,
 	strokeBoxes,
@@ -316,7 +317,7 @@ describe("recenterDrawing", () => {
 				return [...points];
 			},
 			shiftPoints,
-			(path, width) => {
+			(path, { width }) => {
 				builtOutlines.push({ path, width });
 				return { points: [...path], width };
 			},
@@ -362,6 +363,57 @@ describe("recenterDrawing", () => {
 		assert.equal(outlineFor(layer.strokes[0]), oldOutline);
 		assert.equal(builtOutlines.length, 201);
 		assert.notEqual(firstOutline, null);
+	});
+});
+
+describe("widths", () => {
+	const widths = [60, 100];
+	const tapered = (points: number[]) => ({ ...pen(points), widths });
+
+	test("stay a stroke's own as its drawing grows, shrinks and is copied", () => {
+		const first = createDrawingLayer(tapered([0, 0, 100, 0]));
+		const scaled = {
+			...first,
+			transform: { ...first.transform, scaleX: 2, scaleY: 2 },
+		};
+		const grown = addStroke(scaled, tapered([200, 50, 400, 90]));
+		assert.deepEqual(
+			grown.strokes.map((stroke) => stroke.widths),
+			[widths, widths],
+		);
+		assert.equal(grown.strokes[1].width, 5);
+		const shrunk = recenterDrawing({ ...grown, strokes: [grown.strokes[1]] });
+		assert.deepEqual(shrunk.strokes[0].widths, widths);
+		const copy = duplicateLayer(grown) as DrawingLayer;
+		assert.deepEqual(copy.strokes[0].widths, widths);
+	});
+
+	test("stay with their points in a mirrored stroke", () => {
+		const stroke = tapered([-50, 0, 50, 10]);
+		assert.deepEqual(mirrorStrokes([stroke]), [
+			{ ...stroke, points: [50, 0, -50, 10] },
+		]);
+	});
+
+	test("each have an outline of their own for the same points", () => {
+		const built: (number[] | null)[] = [];
+		const { outlineFor } = createStrokeCaches<number[], object>(
+			(points) => points,
+			(path) => path,
+			(_path, _stroke, each) => {
+				built.push(each);
+				return {};
+			},
+			(outline) => outline,
+		);
+		const stroke = pen([0, 0, 100, 0]);
+		const even = outlineFor(stroke);
+		const varied = outlineFor(stroke, widths);
+		const other = outlineFor(stroke, [80, 80]);
+		assert.equal(new Set([even, varied, other]).size, 3);
+		assert.equal(outlineFor(stroke), even);
+		assert.equal(outlineFor(stroke, widths), varied);
+		assert.deepEqual(built, [null, widths, [80, 80]]);
 	});
 });
 

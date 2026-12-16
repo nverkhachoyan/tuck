@@ -14,6 +14,8 @@ export type LiveStroke = {
 	tool: CanvasTool;
 	// Flat pairs in document space.
 	points: SharedValue<number[]>;
+	// A tapered pen's `PenNib.shares`.
+	shares: SharedValue<number[]>;
 	id: SharedValue<number>;
 	landedId: number;
 	previewsInLayer: (layer: Layer) => boolean;

@@ -8,6 +8,7 @@ import {
 } from "react-native-skia";
 import { createStrokeCaches } from "../layers/strokes";
 import { freeWhenCollected } from "./freeWhenCollected";
+import { variedOutline } from "./variedOutline";
 
 // `build` copies the path, and on web nothing but `dispose` frees the builder.
 export function buildPath(builder: SkPathBuilder): SkPath {
@@ -44,6 +45,37 @@ export function strokePath(points: number[]): SkPath {
 	return buildPath(builder);
 }
 
+// Adds one contour. Stretches of a line added one after another fill as one, since
+// they all wind the same way.
+export function addVariedOutline(
+	builder: SkPathBuilder,
+	points: number[],
+	widths: number[],
+	width: number,
+	first?: number,
+	last?: number,
+) {
+	"worklet";
+	const outline = variedOutline(points, widths, width, first, last);
+	if ("circle" in outline) {
+		const { x, y, radius } = outline.circle;
+		builder.addCircle(x, y, radius);
+		return;
+	}
+	const { polygon } = outline;
+	builder.moveTo(polygon[0], polygon[1]);
+	for (let i = 2; i < polygon.length; i += 2) {
+		builder.lineTo(polygon[i], polygon[i + 1]);
+	}
+	builder.close();
+}
+
+function variedPath(points: number[], widths: number[], width: number): SkPath {
+	const builder = Skia.PathBuilder.Make();
+	addVariedOutline(builder, points, widths, width);
+	return buildPath(builder);
+}
+
 // Cached paths and outlines are shared across undo snapshots and render threads,
 // so shifts copy via a builder rather than mutating in place.
 function offsetCachedPath(path: SkPath, dx: number, dy: number): SkPath {
@@ -55,8 +87,10 @@ function offsetCachedPath(path: SkPath, dx: number, dy: number): SkPath {
 export const { pathFor, outlineFor } = createStrokeCaches<SkPath, SkPath>(
 	(points) => freeWhenCollected(strokePath(points)),
 	offsetCachedPath,
-	(path, width) => {
-		const outline = roundedEndsOutline(path, width);
+	(path, stroke, widths) => {
+		const outline = widths
+			? variedPath(stroke.points, widths, stroke.width)
+			: roundedEndsOutline(path, stroke.width);
 		return outline ? freeWhenCollected(outline) : null;
 	},
 	offsetCachedPath,

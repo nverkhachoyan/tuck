@@ -18,6 +18,7 @@ import type { DocumentViewport } from "../viewport/viewport";
 import type { CanvasLookups, CanvasTool, ToolStroke } from "./canvasTool";
 import { useModifierKeys } from "./useModifierKeys";
 import { usePaintGesture } from "./usePaintGesture";
+import { usePenNib } from "./usePenNib";
 
 // `landedStrokeId` advances in the same render as the document update so the
 // scene stops drawing the live stroke only once the committed layer renders.
@@ -55,16 +56,27 @@ export function useToolStroke({
 }) {
 	const strokePoints = useSharedValue<number[]>([]);
 	const strokeId = useSharedValue(0);
+	const nib = usePenNib();
 	const [landedStrokeId, setLandedStrokeId] = useState(0);
 	const handleStroke = useCallback(
-		(points: number[], id: number, startedAt: number, endedAt: number) => {
+		(
+			points: number[],
+			id: number,
+			startedAt: number,
+			endedAt: number,
+			shares: number[],
+		) => {
 			if (!tool || points.length < 2) return;
 			setLandedStrokeId(id);
 			onToolInteractionEnd?.();
-			const intent = strokeIntent(tool, points, scale, documentSize, {
-				startedAt,
-				endedAt,
-			});
+			const intent = strokeIntent(
+				tool,
+				points,
+				scale,
+				documentSize,
+				{ startedAt, endedAt },
+				shares,
+			);
 			switch (intent.type) {
 				case "finish":
 					onToolStroke?.(intent.stroke);
@@ -119,6 +131,7 @@ export function useToolStroke({
 		straightenAtStart: paintOptions?.straightenAtStart ?? false,
 		smoothing: paintOptions?.smoothing ?? 0,
 		shiftHeld,
+		nib: paintOptions?.tapered ? nib : null,
 		onSegment,
 		enabled: enabled && Boolean(tool),
 	});
@@ -130,6 +143,7 @@ export function useToolStroke({
 		return {
 			tool,
 			points: strokePoints,
+			shares: nib.shares,
 			id: strokeId,
 			landedId: landedStrokeId,
 			previewsInLayer: (layer: Layer) =>
@@ -140,6 +154,7 @@ export function useToolStroke({
 	}, [
 		tool,
 		strokePoints,
+		nib,
 		strokeId,
 		landedStrokeId,
 		selectedLayer,

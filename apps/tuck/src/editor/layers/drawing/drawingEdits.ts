@@ -536,7 +536,11 @@ export function restyleDrawing(
 			return stroke;
 		}
 		changed = true;
-		return { ...restyled, points: stroke.points };
+		return {
+			...restyled,
+			points: stroke.points,
+			...(stroke.widths ? { widths: stroke.widths } : {}),
+		};
 	});
 	if (!changed) return document;
 	const blend =

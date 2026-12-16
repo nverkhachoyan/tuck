@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	createDrawingLayer,
+	type DrawingLayer,
 	inkOpacity,
 	inkRect,
 	isDrawingLayer,
@@ -17,6 +18,7 @@ import {
 	type Stroke,
 	strokeEnds,
 	strokeOpacity,
+	strokeWidths,
 	tipOpacity,
 	visibleReach,
 } from "../drawing.ts";
@@ -76,6 +78,57 @@ const eraser = (points: number[], width: number): Stroke => ({
 	type: "eraser",
 	width,
 	points,
+});
+
+test("a pen without widths, as every older one is, stays even and as it was", () => {
+	const saved = JSON.stringify(createDrawingLayer(pen));
+	const layer: DrawingLayer = JSON.parse(saved);
+	assert.ok(isDrawingLayer(layer));
+	assert.equal(strokeWidths(layer.strokes[0]), null);
+	assert.equal(JSON.stringify(layer), saved);
+});
+
+test("a pen keeps its widths in a saved project, and another tip ignores them", () => {
+	const widths = [55, 100];
+	const layer: DrawingLayer = JSON.parse(
+		JSON.stringify(createDrawingLayer({ ...pen, widths })),
+	);
+	assert.ok(isDrawingLayer(layer));
+	assert.deepEqual(strokeWidths(layer.strokes[0]), widths);
+	for (const tip of ["marker", "ink", "neon"] as const) {
+		assert.equal(strokeWidths({ ...pen, tip, widths }), null);
+	}
+	assert.equal(strokeWidths({ ...eraser([0, 0, 10, 0], 8), widths }), null);
+});
+
+test("bad widths leave a pen even, and its drawing still opens", () => {
+	for (const widths of [
+		[],
+		[50],
+		[50, 50, 50],
+		[50, 0],
+		[50, -20],
+		[50, 101],
+		[50, null],
+		[50, "80"],
+		[50, Number.NaN],
+		"50,50",
+		{ length: 2 },
+		null,
+		7,
+	]) {
+		const bad = { ...pen, widths } as typeof pen;
+		assert.equal(strokeWidths(bad), null, JSON.stringify(widths));
+		assert.ok(isDrawingLayer(createDrawingLayer(bad)));
+	}
+});
+
+// The eraser's 12 cover the 10 drawn here, but the line may be 20 wide between points.
+test("pruneErased keeps a pen until an eraser covers its full width", () => {
+	const thin = { ...line([0, 0, 100, 0], 20), widths: [50, 50] };
+	const strokes = [thin, eraser([-10, 0, 110, 0], 12)];
+	assert.equal(pruneErased(strokes), strokes);
+	assert.deepEqual(pruneErased([thin, eraser([-10, 0, 110, 0], 24)]), []);
 });
 
 test("pruneErased drops a pen erased entirely, then its now useless eraser", () => {

@@ -25,10 +25,13 @@ import { ToolChoices, ToolOptions } from "../../shell/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import {
 	opacityToSlider,
+	type PenLine,
 	type PenSettings,
 	type PenTipChoice,
 	penColor,
 	penEndsOf,
+	penLineOf,
+	penLines,
 	penOpacity,
 	penSizePx,
 	presetIndex,
@@ -76,6 +79,11 @@ export const SMOOTHING_TITLES: Record<Smoothing, string> = {
 	off: "Off",
 	light: "Light",
 	strong: "Strong",
+};
+
+export const LINE_TITLES: Record<PenLine, string> = {
+	even: "Even",
+	tapered: "Tapered",
 };
 
 function dotStyle(settings: PenSettings) {
@@ -286,6 +294,7 @@ function MoreOptions({
 }) {
 	const [open, setOpen] = useState(false);
 	const ends = penEndsOf(settings);
+	const line = penLineOf(settings);
 	return (
 		<>
 			<Pressable
@@ -338,7 +347,7 @@ function MoreOptions({
 			{open && (
 				<View style={styles.row}>
 					<Text style={styles.rowLabel}>Smoothing</Text>
-					<View style={styles.smoothing}>
+					<View style={styles.segments}>
 						<Segmented
 							accessibilityLabel="Smoothing"
 							options={smoothings.map((each) => ({
@@ -348,6 +357,22 @@ function MoreOptions({
 							onSelect={(index) => {
 								const next = smoothings[index];
 								if (next) change({ ...settings, smoothing: next });
+							}}
+						/>
+					</View>
+				</View>
+			)}
+			{open && line !== null && (
+				<View style={styles.row}>
+					<Text style={styles.rowLabel}>Line</Text>
+					<View style={styles.segments}>
+						<Segmented
+							accessibilityLabel="Line"
+							options={penLines.map((each) => ({ title: LINE_TITLES[each] }))}
+							selected={penLines.indexOf(line)}
+							onSelect={(index) => {
+								const next = penLines[index];
+								if (next) change({ ...settings, line: next });
 							}}
 						/>
 					</View>
@@ -377,7 +402,7 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		justifyContent: "space-around",
 	},
-	smoothing: {
+	segments: {
 		flex: 1,
 	},
 	more: {

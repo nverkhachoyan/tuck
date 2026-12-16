@@ -17,7 +17,7 @@ How tapping **Pen**, dragging across the photo, lifting your finger, and closing
 3. **Session mount:** Inside `Editor.tsx`, `<ActiveToolSession>` (`tools/activeTool.tsx`) switches on `mode.tool` and mounts `<PenSession key={"pen-" + mode.sessionId}>`:
    - `useToolSession(mode)` reads `BUILT_IN_SPECS.pen.undoSteps` (`"marks"` from `tools/pen/penSpec.ts`) and calls `store.actions.beginToolSession(false, "marks", false)` (`store/sessionActions.ts`).
    - `usePenTool(env)` (`tools/pen/usePenTool.ts`) reads saved preferences (`usePenSettings`), optionally overlays `openedFromLayer` style (`withSelectedMark`), and builds `canvasInput`:
-     `{ type: "tool", tool: { type: "draw", brush, smoothing, openedFromLayerId } }`.
+     `{ type: "tool", tool: { type: "draw", brush, smoothing, tapered, openedFromLayerId } }`.
    - `usePublishTool` publishes `{ id: "pen", sessionId, controller }` into `ActiveToolStore` in `useLayoutEffect` before paint.
 4. **Workspace subscription:** Sibling `<EditorWorkspace>` (`Editor.tsx`) reads the snapshot via `useSyncExternalStore(activeToolStore.subscribe, activeToolStore.getSnapshot)` without re-rendering `<Editor>` or remounting `<EditorCanvas>`.
    - `useEditorChrome` (`chrome/useEditorChrome.ts`) calls `phoneChrome` or `wideChrome` (`chrome/editorChrome.ts`) → `activeChromePanel = "pen"`.
@@ -27,22 +27,24 @@ How tapping **Pen**, dragging across the photo, lifting your finger, and closing
 ### 2. Touch-down, drag routing, and live preview (UI thread)
 
 1. **Input rules & drag policy:** `canvas/EditorCanvas.tsx` computes `inputRules(input, ...)` (`canvas/input/canvasInput.ts`), which returns `{ selection: "still", twoFingers: "view", oneFinger: null, cursor: "crosshair" }`. `useCanvasDragRouter` (`canvas/input/useCanvasDragRouter.ts`) memoizes `dragPolicyFor(...)` → `{ mode: "stroke", dragsSelection: false, altSizesBrush }` (`altSizesBrush` on web, where Alt+drag sizes the brush).
-2. **Positive ownership check:** `useToolStroke` (`canvas/input/useToolStroke.ts`) looks up `STROKE_BEHAVIORS.draw.paintOptions(tool)` (`canvas/strokes/strokeBehaviors.ts`) for `straighten`, `straightenAtStart`, and `smoothing`, and passes `shouldTakeDrag: shouldTakeStroke` to `usePaintGesture` (`canvas/input/usePaintGesture.ts`).
+2. **Positive ownership check:** `useToolStroke` (`canvas/input/useToolStroke.ts`) looks up `STROKE_BEHAVIORS.draw.paintOptions(tool)` (`canvas/strokes/strokeBehaviors.ts`) for `straighten`, `straightenAtStart`, `smoothing`, and `tapered`, and passes `shouldTakeDrag: shouldTakeStroke` to `usePaintGesture` (`canvas/input/usePaintGesture.ts`).
    - On touch-down (`onBegin`), `usePaintGesture` runs `shouldTakeStroke(event.x, event.y)` on the UI thread → `dragOwnerAt(...)` (`canvas/input/dragRouter.ts`) sees `policy.mode === "stroke"` with `!policy.dragsSelection` and returns `"stroke"`.
    - Because `dragOwnerAt` returns one `DragOwner` per touch-down, layer transform, marquee, and one-finger pan all receive `false` and stay idle.
 3. **UI-thread point accumulation:** `usePaintGesture` converts screen coordinates to document space (`viewPointToDocument`, rounded to `0.01`), bumps `strokeId.value`, and appends `[x, y]` pairs into `strokePoints` (`SharedValue<number[]>`). No React state updates occur mid-stroke.
+   - For a tapered pen, `usePenNib` (`canvas/input/usePenNib.ts`) keeps `shares` beside the points: how much of its width the pen draws at each one, from a stylus's pressure, or else from the speed (`layers/drawing/penWidths.ts`). Straightening a line clears them, so it's even.
 4. **Live Skia preview:** `useToolStroke` builds a `LiveStroke` object using `STROKE_BEHAVIORS.draw.canAddTo`, `previewsInLayer`, and `previewsNewLayer`:
    - `EditorCanvas` draws the hover/active brush ring via `strokeRendererOf(tool).renderOverlay` → `drawStrokeRenderer.renderOverlay` (`<BrushRing>`).
-   - If Pen can append to the currently selected drawing layer (`canAddTo` matches unlocked drawing + same `layerBlend`), `canvas/SceneLayer.tsx` calls `drawStrokeRenderer.renderInLayer` (`canvas/strokes/draw.tsx`), passing `<LivePath>` (in inverse layer transform) into `<LayerContent stroke={...}>`.
+   - If Pen can append to the currently selected drawing layer (`canAddTo` matches unlocked drawing + same `layerBlend`), `canvas/SceneLayer.tsx` calls `drawStrokeRenderer.renderInLayer` (`canvas/strokes/draw.tsx`), passing `<LivePath>`, or `<LiveTaperedPath>` for a tapered pen (in inverse layer transform) into `<LayerContent stroke={...}>`.
    - Otherwise, `canvas/EditorScene.tsx` mounts `<NewLayerStroke>` → `drawStrokeRenderer.renderNewLayer`, wrapping highlighter (`tip === "marker"`) strokes in `<Group layer={<Paint blendMode="multiply" />}>`.
    - Inside `LivePath`, `unlanded(stroke)` (`canvas/strokes/strokeTypes.ts`) returns `stroke.points.value` only while `stroke.id.value > stroke.landedId`, feeding `strokePath` (`render/strokePaths.ts`) → `<BrushStroke>` (`layers/drawing/DrawingLayerView.tsx`). On web, `useFreeReplaced` disposes superseded per-frame `SkPath`s.
+   - `LiveTaperedPath` fills an outline (`render/variedOutline.ts`) instead. `updateLiveWidths` (`canvas/strokes/liveWidths.ts`) gives each point the width it would be saved with if the line ended there. Only the last few widths can still change, so the outline before them is kept and each frame builds just the end.
 
 ### 3. Finger-up, mark grouping, and store commit
 
-1. **Gesture completion:** `usePaintGesture.onFinalize` schedules `handleStroke(points, id, startedAt, endedAt)` (`canvas/input/useToolStroke.ts`) onto the JS thread via `scheduleOnRN`.
-2. **Stroke intent:** `handleStroke` advances `landedStrokeId` in the same render batch as the store commit (so the live preview drops only once the committed layer renders), closes any open tray (`onToolInteractionEnd`), and calls `strokeIntent(tool, points, scale, documentSize, times)` (`canvas/strokes/strokeBehaviors.ts`):
+1. **Gesture completion:** `usePaintGesture.onFinalize` schedules `handleStroke(points, id, startedAt, endedAt, shares)` (`canvas/input/useToolStroke.ts`) onto the JS thread via `scheduleOnRN`.
+2. **Stroke intent:** `handleStroke` advances `landedStrokeId` in the same render batch as the store commit (so the live preview drops only once the committed layer renders), closes any open tray (`onToolInteractionEnd`), and calls `strokeIntent(tool, points, scale, documentSize, times, shares)` (`canvas/strokes/strokeBehaviors.ts`):
    - A tap outside the document within `TAP_SLOP_PX / scale` returns `{ type: "tapAway" }` (which puts Pen down and selects under the tap).
-   - Otherwise `STROKE_BEHAVIORS.draw.resolveGestureEnd` returns `{ type: "finish", stroke }`.
+   - Otherwise `STROKE_BEHAVIORS.draw.resolveGestureEnd` returns `{ type: "finish", stroke }`. With `shares`, `taperWidths` turns them into the stroke's `widths`: whole percents of its width, so they survive a new size, scale, or tip.
 3. **Mark grouping:** `useCanvasInput.finishStroke` → `finishActiveStroke` (`tools/activeTool.tsx`) → `usePenTool.finishStroke` (`tools/pen/usePenTool.ts`) decides `joinId`:
    - If Pen was opened from an existing drawing (`openedFromLayer`) and the new stroke matches its last pen stroke (`sameStyle`), `joinId = mark.id`.
    - Else if the previous stroke's mark still exists and `continuesMark(...)` (`layers/drawing/marks.ts`) passes (same style, pause ≤ `MARK_PAUSE_MS`, and start point within `MARK_GAP` / `MARK_QUICK_PX`), `joinId = lastMark.id`.
@@ -55,6 +57,7 @@ How tapping **Pen**, dragging across the photo, lifting your finger, and closing
 
 1. **Settled draw:** `Editor` reads the new `document` from Zustand → `useRedrawn` (`render/useRedrawn.ts`) → `EditorCanvas` → `EditorScene` → `SceneLayer` → `LayerContent` (`layers/LayerContent.tsx`) → `LayerView` (`render/LayerView.tsx`) → `DrawingLayerView` (`layers/drawing/DrawingLayerView.tsx`).
    - `DrawingLayerView` caches the settled strokes in an `SkPicture` (`drawingPicture` / `holdDrawingPicture` in `render/drawingPainter.ts`) and only allocates a saved `Group layer` (clipped outside by `inkRect(layer)`) when `needsOwnLayer` / `multiply` / `opacity < 1`.
+   - `strokeWidths(stroke)` (`layers/drawing/drawing.ts`) decides whether a stroke is filled as an outline of varying width (`outlineFor`) or stroked evenly, as any stroke without valid `widths` is.
 2. **Closing Pen:** Tapping Done or switching tools runs `useEditorTools.finishTool` → `commitToolSession()` (`store/sessionActions.ts`), which compresses the session's snapshots in `past` via `stepsByMark` (`store/history.ts`) so each drawn mark becomes one undo step, then dispatches `{ type: "endTool" }` (`<PenSession>` unmounts and clears `ActiveToolStore`).
 
 ---

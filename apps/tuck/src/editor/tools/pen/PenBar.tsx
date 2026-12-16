@@ -7,6 +7,7 @@ import { dotSizeFor, SizeDot } from "../../shell/SizeControls";
 import { useColorTarget } from "../editorContext";
 import {
 	ENDS,
+	LINE_TITLES,
 	metaOf,
 	PenOpacitySlider,
 	PenSizeOptions,
@@ -17,6 +18,8 @@ import {
 	type PenTipChoice,
 	penColor,
 	penEndsOf,
+	penLineOf,
+	penLines,
 	penOpacity,
 	sizeToSlider,
 	smoothings,
@@ -42,6 +45,7 @@ export function PenBar({ controller }: { controller: PenController }) {
 	const color = penColor(settings);
 	const opacity = penOpacity(settings);
 	const ends = penEndsOf(settings);
+	const line = penLineOf(settings);
 	const endsMeta = ENDS.find((each) => each.ends === ends);
 
 	return (
@@ -137,6 +141,26 @@ export function PenBar({ controller }: { controller: PenController }) {
 						/>
 					)}
 				</BarChip>
+				{line !== null && (
+					<BarChip
+						label="Line"
+						icon="signature-freehand"
+						text={LINE_TITLES[line]}
+					>
+						{(close) => (
+							<OptionSegments
+								label="Line"
+								options={penLines.map((each) => ({ title: LINE_TITLES[each] }))}
+								selected={penLines.indexOf(line)}
+								onSelect={(index) => {
+									const next = penLines[index];
+									if (next) change({ ...settings, line: next });
+									close();
+								}}
+							/>
+						)}
+					</BarChip>
+				)}
 			</BarGroup>
 		</BarSections>
 	);

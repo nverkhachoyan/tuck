@@ -139,13 +139,19 @@ function recordShift(points: number[], from: number[], dx: number, dy: number) {
 export function createStrokeCaches<P, O>(
 	buildPath: (points: number[]) => P,
 	offsetPath: (path: P, dx: number, dy: number) => P,
-	buildOutline: (path: P, width: number) => O | null,
+	buildOutline: (
+		path: P,
+		stroke: MaskStroke,
+		widths: number[] | null,
+	) => O | null,
 	offsetOutline: (outline: O, dx: number, dy: number) => O,
 ): {
 	pathFor: (stroke: MaskStroke) => P;
-	outlineFor: (stroke: MaskStroke) => O | null;
+	// `widths` is null for an outline that's as wide all along.
+	outlineFor: (stroke: MaskStroke, widths?: number[] | null) => O | null;
 } {
-	type Entry = { path: P; outlines?: Map<number, O | null> };
+	type Outline = { width: number; widths: number[] | null; outline: O | null };
+	type Entry = { path: P; outlines: Outline[] };
 	const entries = new WeakMap<number[], Entry>();
 
 	const entryFor = (stroke: MaskStroke): Entry => {
@@ -160,19 +166,19 @@ export function createStrokeCaches<P, O>(
 				const path = moved
 					? offsetPath(previous.path, shift.dx, shift.dy)
 					: previous.path;
-				let outlines: Map<number, O | null> | undefined;
-				if (previous.outlines?.has(stroke.width)) {
-					const prior = previous.outlines.get(stroke.width) ?? null;
-					outlines = new Map([
-						[
-							stroke.width,
-							prior && moved ? offsetOutline(prior, shift.dx, shift.dy) : prior,
-						],
-					]);
-				}
-				entry = outlines ? { path, outlines } : { path };
+				const outlines = previous.outlines
+					.filter((each) => each.width === stroke.width)
+					.map((each) =>
+						each.outline && moved
+							? {
+									...each,
+									outline: offsetOutline(each.outline, shift.dx, shift.dy),
+								}
+							: each,
+					);
+				entry = { path, outlines };
 			} else {
-				entry = { path: buildPath(points) };
+				entry = { path: buildPath(points), outlines: [] };
 			}
 			entries.set(points, entry);
 		}
@@ -181,14 +187,15 @@ export function createStrokeCaches<P, O>(
 
 	return {
 		pathFor: (stroke) => entryFor(stroke).path,
-		outlineFor: (stroke) => {
-			const entry = entryFor(stroke);
-			if (!entry.outlines) entry.outlines = new Map();
-			if (entry.outlines.has(stroke.width)) {
-				return entry.outlines.get(stroke.width) ?? null;
-			}
-			const outline = buildOutline(entry.path, stroke.width);
-			entry.outlines.set(stroke.width, outline);
+		outlineFor: (stroke, widths = null) => {
+			const { path, outlines } = entryFor(stroke);
+			const { width } = stroke;
+			const cached = outlines.find(
+				(each) => each.width === width && each.widths === widths,
+			);
+			if (cached) return cached.outline;
+			const outline = buildOutline(path, stroke, widths);
+			outlines.push({ width, widths, outline });
 			return outline;
 		},
 	};

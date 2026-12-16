@@ -17,6 +17,7 @@ export type CanvasTool =
 			type: "draw";
 			brush: PenBrush;
 			smoothing?: number;
+			tapered?: boolean;
 			openedFromLayerId?: string;
 	  }
 	| {
@@ -43,6 +44,7 @@ export type CanvasTool =
 export type ToolStroke =
 	| (Extract<CanvasTool, { type: "draw" }> & {
 			points: number[];
+			widths?: number[];
 			startedAt: number;
 			endedAt: number;
 			scale: number;
