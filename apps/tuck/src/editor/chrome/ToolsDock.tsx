@@ -25,16 +25,14 @@ import { Text } from "@/ui/Text";
 import { colors, space, typography, webTransition } from "@/ui/theme";
 import { ToolGlyph } from "../shell/ToolGlyph";
 import {
-	DOCK_HEIGHT,
 	DOCK_MAX_WIDTH,
 	dockBottom,
 	PANEL_IN,
 	PANEL_OUT,
+	useDockHeights,
 } from "./Dock";
 import { InertArea } from "./InertArea";
 
-const HANDLE_HEIGHT = 32;
-const REST_HEIGHT = DOCK_HEIGHT - HANDLE_HEIGHT;
 // Of the window, so some of the photo always shows above. The rest scrolls.
 const MAX_SHARE = 0.6;
 // The canvas's own easing, so the photo shrinks in step (`shownViewport.ts`).
@@ -67,13 +65,14 @@ export function ToolsDock({
 }) {
 	const { height: windowHeight } = useWindowDimensions();
 	const bottom = dockBottom(useSafeAreaInsets().bottom);
+	const { toolRows: restHeight, handle } = useDockHeights();
 	const [contentHeight, setContentHeight] = useState(0);
 	const panelHeight = Math.max(
-		REST_HEIGHT,
+		restHeight,
 		Math.min(contentHeight, windowHeight * MAX_SHARE),
 	);
 	const scrolls = contentHeight > panelHeight;
-	const rise = panelHeight - REST_HEIGHT;
+	const rise = panelHeight - restHeight;
 	useEffect(() => onRise(rise), [onRise, rise]);
 
 	const progress = useSharedValue(open ? 1 : 0);
@@ -112,7 +111,7 @@ export function ToolsDock({
 		opacity: interpolate(progress.value, [0.2, 0.7], [0, 1], "clamp"),
 	}));
 
-	const handleHeight = HANDLE_HEIGHT + bottom;
+	const handleHeight = handle + bottom;
 	return (
 		// As tall as what shows: any taller at rest, it would take the canvas's
 		// presses, and any shorter open, Android wouldn't deliver its own.
@@ -122,7 +121,7 @@ export function ToolsDock({
 			exiting={PANEL_OUT}
 			style={[
 				styles.dock,
-				{ height: (open ? panelHeight : REST_HEIGHT) + handleHeight },
+				{ height: (open ? panelHeight : restHeight) + handleHeight },
 			]}
 		>
 			<GestureDetector gesture={panelDrag}>
@@ -149,7 +148,11 @@ export function ToolsDock({
 								</ScrollView>
 							</Animated.View>
 						</InertArea>
-						<InertArea inert={open} dimmed={false} style={styles.rest}>
+						<InertArea
+							inert={open}
+							dimmed={false}
+							style={{ ...styles.rest, height: restHeight }}
+						>
 							<Animated.View style={[styles.restRows, restFade]}>
 								{children}
 							</Animated.View>
@@ -299,7 +302,6 @@ const styles = StyleSheet.create({
 		left: 0,
 		right: 0,
 		top: 0,
-		height: REST_HEIGHT,
 	},
 	restRows: {
 		flex: 1,
