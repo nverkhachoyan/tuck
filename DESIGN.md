@@ -209,7 +209,7 @@ Document drawing swatches (`swatch-*` plus white/black) are photo content and ne
 
 ### Color Rules
 - **One Marker Rule:** Yellow in chrome means *chosen* (plus the wordmark and ruler selection band) — never yellow buttons, badges, or decoration.
-- **Off-Limits Photo Rule:** Chrome never tints or frosts the photo. Only selection blue draws over it (sole exception: Cut's temporary green/red mask preview).
+- **Off-Limits Photo Rule:** Chrome never tints or frosts the photo. Only selection blue draws over it (exceptions, both temporary: Cut's green/red mask preview, and the ink filling a brush as it's sized).
 - **Same Mark Rule:** Highlighter yellow and its black ink are identical in day and night palettes.
 
 ## Typography
@@ -257,6 +257,7 @@ Caption fonts (Anton, Montserrat ExtraBold, Playfair Display Bold, Permanent Mar
 - **Chosen state:** Options use `<Highlight />` (160 ms left-to-right swipe, instant under Reduce Motion) with `on-highlighter` ink. Exceptions: armed tools and wide context-bar segments use solid `ink` fill; color swatches use a 2 px ink ring (`RingChoice`).
 - **Sheets, toasts & banners:** Opaque `chrome` paper with `seam-strong` edge and floating shadow. Bottom sheets use a `22%` canvas scrim; dialogs (alerts, the wide New canvas card) and crop outside areas use `45%`. Toasts and non-blocking `BusyBanner`s share the bottom-center slot above the dock.
 - **Project prints:** 3 px thumbnails with print shadows, name (`labelStrong`), and date · size (`caption` on the mat, the size in narrow numerals). List view shows rows instead: a 40 pt print, name over date, the size, and ⋯. Rename edits in place, by double-clicking the name, F2, or the ⋯ menu (long-press on touch).
+- **Brush size on the canvas:** With a mouse, Alt + drag changes the Pen's or Eraser's size sideways and its opacity up and down. The brush shows where the drag began, as a `selection-blue` outline filled with its ink, over a paper readout in narrow numerals.
 - **Canvas selection:** `1.5px` `selection-blue` outline over a `3.5px` dark halo (`1px` / `2.5px` per member in multi-selection), with touch- or pointer-sized handles.
 - **Wordmark:** `"Tuck"` in black Anton over a highlighter swipe (identical in both palettes). The wide editor's header and Home's lead with the mark menu: a straight 26 pt rounded yellow square around a T drawn as two bars, like the app icon's, crisp at small size.
 - **Tooltips & focus (web):** Tooltips use `chrome-hover` bubbles with `seam-strong` hairline and shortcut keys in secondary narrow numerals. Keyboard focus uses a `2px` `ink` outline offset `2px` (`+html.tsx`), never browser blue.

@@ -23,6 +23,7 @@ export function useCanvasDragRouter({
 	input,
 	rules,
 	panning,
+	sizesBrush,
 	live,
 	viewport,
 	sharedTargets,
@@ -32,6 +33,7 @@ export function useCanvasDragRouter({
 	input: CanvasInput;
 	rules: InputRules;
 	panning: boolean;
+	sizesBrush: boolean;
 	live: LiveTransform;
 	viewport: DocumentViewport;
 	sharedTargets: SharedValue<readonly LayerTarget[]>;
@@ -49,9 +51,9 @@ export function useCanvasDragRouter({
 			dragPolicyFor(
 				{ type: inputType, marquee, box },
 				{ oneFinger, selection },
-				{ panning, isWeb: Platform.OS === "web" },
+				{ panning, isWeb: Platform.OS === "web", sizesBrush },
 			),
-		[inputType, marquee, box, oneFinger, selection, panning],
+		[inputType, marquee, box, oneFinger, selection, panning, sizesBrush],
 	);
 
 	const ownerAt = useMemo(
@@ -118,11 +120,20 @@ export function useCanvasDragRouter({
 		[ownerAt],
 	);
 
+	const shouldTakeBrushSize = useMemo(
+		() => (screenX: number, screenY: number) => {
+			"worklet";
+			return ownerAt(screenX, screenY) === "brushSize";
+		},
+		[ownerAt],
+	);
+
 	return {
 		showsBox: canDrawMarquee(policy),
 		shouldTakeTransform,
 		shouldTakeMarquee,
 		shouldTakeOneFingerPan,
 		shouldTakeStroke,
+		shouldTakeBrushSize,
 	};
 }

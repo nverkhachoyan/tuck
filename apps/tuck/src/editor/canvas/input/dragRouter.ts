@@ -15,12 +15,19 @@ import {
 } from "../viewport/viewport.ts";
 import type { CanvasInput, InputRules } from "./canvasInput.ts";
 
-export type DragOwner = "pan" | "transform" | "marquee" | "stroke" | "none";
+export type DragOwner =
+	| "pan"
+	| "transform"
+	| "marquee"
+	| "stroke"
+	| "brushSize"
+	| "none";
 
 export type DragPolicy =
 	| { mode: "pan" }
 	| { mode: "none" }
-	| { mode: "stroke"; dragsSelection: boolean }
+	// `altSizesBrush`: Alt+drag changes the brush's size instead of drawing.
+	| { mode: "stroke"; dragsSelection: boolean; altSizesBrush: boolean }
 	| {
 			mode: "select";
 			variant: "default" | "box" | "marquee";
@@ -51,7 +58,7 @@ type DragPolicyInput = {
 export function dragPolicyFor(
 	input: DragPolicyInput,
 	rules: Pick<InputRules, "oneFinger" | "selection">,
-	{ panning = false, isWeb = false } = {},
+	{ panning = false, isWeb = false, sizesBrush = false } = {},
 ): DragPolicy {
 	if (panning || rules.oneFinger === "anywhere") return { mode: "pan" };
 	switch (input.type) {
@@ -66,6 +73,7 @@ export function dragPolicyFor(
 			return {
 				mode: "stroke",
 				dragsSelection: rules.selection === "drags",
+				altSizesBrush: isWeb && sizesBrush,
 			};
 		case "editText":
 		case "dial":
@@ -121,7 +129,8 @@ function onSelectionHandle(
  * Decides which single-finger drag gesture owns a touch-down at `screenPoint`.
  *
  * Returning a single owner guarantees mutual exclusivity across the canvas's
- * simultaneous drag gestures (pan, layer transform, marquee, and tool stroke).
+ * simultaneous drag gestures (pan, layer transform, marquee, tool stroke, and
+ * brush size).
  */
 export function dragOwnerAt(
 	policy: DragPolicy,
@@ -139,6 +148,7 @@ export function dragOwnerAt(
 	const point = viewPointToDocument(viewport, screenPoint);
 
 	if (policy.mode === "stroke") {
+		if (policy.altSizesBrush && modifiers.alt) return "brushSize";
 		if (!policy.dragsSelection || selection === null) return "stroke";
 		if (onSelectionHandle(selection, point, viewport.scale, metrics)) {
 			return "transform";

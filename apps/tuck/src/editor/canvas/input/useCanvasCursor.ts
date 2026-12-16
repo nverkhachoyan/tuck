@@ -1,7 +1,12 @@
 import { useCallback, useState } from "react";
 import { Platform } from "react-native";
 import { useHoverGesture } from "react-native-gesture-handler";
-import { useSharedValue } from "react-native-reanimated";
+import {
+	type SharedValue,
+	useAnimatedReaction,
+	useSharedValue,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { hitsAnyLayer, type LayerTarget } from "../selection/hitTest";
 import type { ViewZoom } from "../viewport/viewport";
 import { type CanvasCursor, cursorForHandle } from "./canvasCursor";
@@ -100,4 +105,21 @@ export function useBrushRing() {
 		},
 	});
 	return { hover, x, y, shown };
+}
+
+// Says a drag will size the brush, from when Alt is pressed until it ends.
+export function useBrushSizeCursor(
+	altHeld: SharedValue<boolean>,
+	sizing: SharedValue<boolean>,
+	enabled: boolean,
+): "ew-resize" | null {
+	const [ready, setReady] = useState(false);
+	useAnimatedReaction(
+		() => enabled && (altHeld.value || sizing.value),
+		(now, before) => {
+			if (now !== (before ?? false)) scheduleOnRN(setReady, now);
+		},
+		[enabled],
+	);
+	return ready && enabled ? "ew-resize" : null;
 }

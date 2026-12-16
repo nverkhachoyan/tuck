@@ -109,19 +109,21 @@ function policyFrom(
 		zoomed = false,
 		panning = false,
 		isWeb = true,
+		sizesBrush = false,
 		selected = shapeLayer,
 		hasSelection = selected !== undefined,
 	}: {
 		zoomed?: boolean;
 		panning?: boolean;
 		isWeb?: boolean;
+		sizesBrush?: boolean;
 		selected?: typeof shapeLayer | typeof redactionLayer | undefined;
 		hasSelection?: boolean;
 	} = {},
 ): DragPolicy {
 	const base = inputRules(input, zoomed, selected, hasSelection);
 	const rules = panning ? spacePanRules(base) : base;
-	return dragPolicyFor(input, rules, { panning, isWeb });
+	return dragPolicyFor(input, rules, { panning, isWeb, sizesBrush });
 }
 
 function route(
@@ -212,18 +214,22 @@ describe("dragPolicyFor, canOneFingerPan, and canDrawMarquee", () => {
 		assert.deepEqual(policyFrom(PEN), {
 			mode: "stroke",
 			dragsSelection: false,
+			altSizesBrush: false,
 		});
 		assert.deepEqual(policyFrom(DRAW_SHAPE, { selected: shapeLayer }), {
 			mode: "stroke",
 			dragsSelection: true,
+			altSizesBrush: false,
 		});
 		assert.deepEqual(policyFrom(REDACT_BOX, { selected: redactionLayer }), {
 			mode: "stroke",
 			dragsSelection: true,
+			altSizesBrush: false,
 		});
 		assert.deepEqual(policyFrom(REDACT_BOX, { selected: shapeLayer }), {
 			mode: "stroke",
 			dragsSelection: false,
+			altSizesBrush: false,
 		});
 	});
 });
@@ -574,5 +580,25 @@ describe("dragOwnerAt: touch vs mouse and viewport transforms", () => {
 		assert.equal(route(policy, { x: 340, y: 320 }, { viewport }), "transform");
 		// Screen (100, 100) maps to document (30, 40) -> outside selection -> pan.
 		assert.equal(route(policy, { x: 100, y: 100 }, { viewport }), "pan");
+	});
+});
+
+describe("sizing the brush", () => {
+	const alt: DragModifiers = { alt: true, shift: false };
+
+	test("Alt+drag sizes a sizable brush instead of drawing", () => {
+		const policy = policyFrom(PEN, { sizesBrush: true });
+		const modifiers = alt;
+		assert.equal(route(policy, ON_EMPTY_CANVAS, { modifiers }), "brushSize");
+		assert.equal(route(policy, INSIDE_SELECTED, { modifiers }), "brushSize");
+		assert.equal(route(policy, ON_EMPTY_CANVAS), "stroke");
+	});
+
+	test("leaves other tools, native, and Space to pan alone", () => {
+		const owner = (options: Parameters<typeof policyFrom>[1]) =>
+			route(policyFrom(PEN, options), ON_EMPTY_CANVAS, { modifiers: alt });
+		assert.equal(owner({}), "stroke");
+		assert.equal(owner({ sizesBrush: true, isWeb: false }), "stroke");
+		assert.equal(owner({ sizesBrush: true, panning: true }), "pan");
 	});
 });

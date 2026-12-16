@@ -1,4 +1,9 @@
 import { isHexColor } from "../../../ui/color/color.ts";
+import {
+	alongOfSize,
+	type BrushSize,
+	sizeAlong,
+} from "../../canvas/input/brushSizing.ts";
 import type { Size } from "../../document/geometry.ts";
 import {
 	type DrawingLayer,
@@ -98,18 +103,12 @@ export function sliderToOpacity(along: number): number {
 	);
 }
 
-// The slider is logarithmic, so thin lines get as much of it as thick ones.
 export function sizeToSlider(tip: PenTipChoice, share: number): number {
-	const [min, max] = PEN_SIZE_RANGE[tip];
-	const along =
-		Math.log(Math.max(share, MIN_SIZE_SHARE) / min) / Math.log(max / min);
-	return Math.min(1, Math.max(0, along));
+	return alongOfSize(PEN_SIZE_RANGE[tip], share);
 }
 
 export function sliderToSize(tip: PenTipChoice, along: number): number {
-	const [min, max] = PEN_SIZE_RANGE[tip];
-	const clamped = Math.min(1, Math.max(0, along));
-	return roundShare(Math.min(max, Math.max(min, min * (max / min) ** clamped)));
+	return sizeAlong(PEN_SIZE_RANGE[tip], along);
 }
 
 // The quick pick `share` is, within 1%, or -1 for a size of its own.
@@ -257,6 +256,21 @@ export function withPenOpacity(
 		...settings,
 		opacity: { ...settings.opacity, [tip]: next },
 	};
+}
+
+// What didn't change is left alone, as a mark's exact size or opacity would be
+// rounded.
+export function withBrushSize(
+	settings: PenSettings,
+	{ share, opacity }: BrushSize,
+): PenSettings {
+	const sized =
+		share === settings.sizes[settings.tip]
+			? settings
+			: withPenSize(settings, share);
+	return opacity === null || opacity === penOpacity(settings)
+		? sized
+		: withPenOpacity(sized, opacity);
 }
 
 // Null for a tip that always ends round.

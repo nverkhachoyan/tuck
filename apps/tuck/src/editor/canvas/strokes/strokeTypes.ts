@@ -5,6 +5,7 @@ import type { Point } from "../../document/geometry";
 import type { ColorMatrix } from "../../layers/image/adjustments";
 import type { Layer } from "../../layers/layer";
 import type { CanvasTool } from "../input/canvasTool";
+import type { LiveBrushSize } from "../input/useBrushSizing";
 import type { LiveTransform } from "../selection/liveTransform";
 
 // Drawn live until `landedId` says the document has it. Clearing `points` instead
@@ -51,6 +52,8 @@ export type StrokeOverlayProps<T extends CanvasTool = CanvasTool> = {
 	scale: DerivedValue<number>;
 	stroke: LiveStroke | null;
 	selectionColor: string;
+	// Only for a brush a drag can size.
+	sizing?: { live: LiveBrushSize; shortSide: number };
 };
 
 export type StrokeRenderer<T extends CanvasTool = CanvasTool> = {

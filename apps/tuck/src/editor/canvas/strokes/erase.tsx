@@ -159,13 +159,14 @@ function CrossedShape({
 }
 
 export const eraseStrokeRenderer: StrokeRenderer<EraseTool> = {
-	renderOverlay: ({ tool, ring, scale, stroke, selectionColor }) => (
+	renderOverlay: ({ tool, ring, scale, stroke, selectionColor, sizing }) => (
 		<BrushRing
 			ring={ring}
 			scale={scale}
 			stroke={stroke}
 			color={selectionColor}
 			width={tool.mode === "eraser" ? tool.width : 0}
+			sizing={sizing}
 		/>
 	),
 	renderInLayer: ({ layer, stroke, tool, live, dimmed, onImageError }) => {

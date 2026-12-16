@@ -245,6 +245,10 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "←↑→↓", action: "Nudge, with Shift for more" },
 			{ keys: "[", action: "Smaller brush" },
 			{ keys: "]", action: "Larger brush" },
+			{
+				keys: "alt+Drag",
+				action: "Size the Pen or Eraser; up or down, opacity",
+			},
 			{ keys: "Escape", action: "Put the tool down, or deselect" },
 		],
 	},

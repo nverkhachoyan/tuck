@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { readPreference, writePreference } from "@/platform/preferenceStore";
 import { usePreference } from "@/platform/usePreference";
+import type { BrushSizing } from "../../canvas/input/brushSizing";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
 import { removedLayers } from "../../layers/drawing/drawingEdits";
@@ -9,10 +10,12 @@ import { SHAPE_NAMES } from "../../shell/shapeIcons";
 import { useStore } from "../../store";
 import type { ToolEnv } from "../toolEnv";
 import {
+	ERASER_SIZE_RANGE,
 	type EraserMode,
 	eraserBrushFor,
 	parseEraserSettings,
 	stepEraserSize,
+	withEraserSize,
 } from "./eraserSettings";
 
 const PARTLY_ERASED = "Drawing partly erased";
@@ -61,6 +64,21 @@ export function useEraserTool({
 		const next = stepEraserSize(settings, step);
 		if (next !== settings) setSettings(next);
 	};
+
+	const shortSide = Math.min(documentSize.width, documentSize.height);
+	const brushSizing: BrushSizing | null =
+		settings.mode === "stroke"
+			? null
+			: {
+					share: settings.size,
+					opacity: null,
+					range: ERASER_SIZE_RANGE,
+					minOpacity: 0,
+					shortSide,
+					onEnd: (size) => {
+						if (size) setSettings(withEraserSize(settings, size.share));
+					},
+				};
 
 	// The drawing whose actions opened the tool, or null to erase every unlocked
 	// drawing and shape the swipe crosses.
@@ -119,8 +137,9 @@ export function useEraserTool({
 		settings,
 		change: setSettings,
 		setMode,
-		shortSide: Math.min(documentSize.width, documentSize.height),
+		shortSide,
 		stepSize,
+		brushSizing,
 		canvasInput,
 		finishStroke,
 		announcement,

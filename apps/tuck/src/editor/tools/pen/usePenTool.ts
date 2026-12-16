@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readPreference, writePreference } from "@/platform/preferenceStore";
 import { usePreference } from "@/platform/usePreference";
+import type { BrushSizing } from "../../canvas/input/brushSizing";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
-import type { DrawingLayer } from "../../layers/drawing/drawing";
+import { type DrawingLayer, MIN_OPACITY } from "../../layers/drawing/drawing";
 import {
 	type MarkPatch,
 	restyleDrawing as restyledDocument,
@@ -18,11 +19,14 @@ import { selectSelectedLayerId } from "../../store/selectors";
 import type { ToolEnv } from "../toolEnv";
 import {
 	markPatch,
+	PEN_SIZE_RANGE,
 	type PenSettings,
 	parsePenSettings,
 	penBrushFor,
+	penOpacity,
 	SMOOTHING_PX,
 	stepPenSize,
+	withBrushSize,
 	withSelectedMark,
 } from "./penSettings";
 
@@ -111,6 +115,23 @@ export function usePenTool({
 		[settings, documentSize, mark?.id],
 	);
 
+	const shortSide = Math.min(documentSize.width, documentSize.height);
+	const brushSizing: BrushSizing = {
+		share: settings.sizes[settings.tip],
+		opacity: penOpacity(settings),
+		range: PEN_SIZE_RANGE[settings.tip],
+		minOpacity: MIN_OPACITY,
+		shortSide,
+		onPreview: mark
+			? (size) => preview(withBrushSize(settings, size))
+			: undefined,
+		onEnd: (size) => {
+			const next = size ? withBrushSize(settings, size) : settings;
+			if (next !== settings) setSettings(next);
+			endPreview();
+		},
+	};
+
 	// The mark the last stroke went to, reset automatically when Pen unmounts.
 	const last = useRef<LastStroke | null>(null);
 
@@ -141,8 +162,9 @@ export function usePenTool({
 		restyling,
 		preview,
 		endPreview,
-		shortSide: Math.min(documentSize.width, documentSize.height),
+		shortSide,
 		stepSize,
+		brushSizing,
 		canvasInput,
 		finishStroke,
 	};
