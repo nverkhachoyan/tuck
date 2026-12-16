@@ -1,9 +1,8 @@
-/// <reference types="node" />
 import { devtools } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
-import { createDocumentFromImage } from "../../document/document.ts";
-import type { TextLayer } from "../../layers/text/text.ts";
-import { createEditorSlice, type EditorSlice } from "../editorSlice.ts";
+import { createDocumentFromImage } from "../../document/document";
+import type { TextLayer } from "../../layers/text/text";
+import { createEditorSlice, type EditorSlice } from "../editorSlice";
 
 export const photo = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);

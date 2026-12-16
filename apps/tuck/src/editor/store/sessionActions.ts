@@ -1,4 +1,4 @@
-import type { EditorSet, EditorState } from "./editorSlice.ts";
+import type { EditorSet, EditorState } from "./editorSlice";
 import {
 	MAX_HISTORY,
 	pastBefore,
@@ -7,8 +7,8 @@ import {
 	stepsByMark,
 	type ToolSession,
 	type ToolSessionSteps,
-} from "./history.ts";
-import { selectCanRedo, selectCanUndo } from "./selectors.ts";
+} from "./history";
+import { selectCanRedo, selectCanUndo } from "./selectors";
 
 export function createSessionActions(set: EditorSet, get: () => EditorState) {
 	// With `absorbs`, the session starts before the last undo step, as though its tool made it.

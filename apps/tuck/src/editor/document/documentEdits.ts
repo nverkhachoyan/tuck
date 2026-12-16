@@ -1,14 +1,14 @@
-import { createLayerId } from "../layers/base.ts";
-import type { ImageLayer } from "../layers/image/image.ts";
-import { isCutOut } from "../layers/image/mask.ts";
-import type { Layer } from "../layers/layer.ts";
+import { createLayerId } from "../layers/base";
+import type { ImageLayer } from "../layers/image/image";
+import { isCutOut } from "../layers/image/mask";
+import type { Layer } from "../layers/layer";
 import {
 	mirrorRedaction,
 	type RedactionLayer,
 	redactsSame,
-} from "../layers/redaction/redaction.ts";
-import { clampCanvasSide } from "./canvasSize.ts";
-import { type EditorDocument, findLayer } from "./document.ts";
+} from "../layers/redaction/redaction";
+import { clampCanvasSide } from "./canvasSize";
+import { type EditorDocument, findLayer } from "./document";
 import {
 	documentFraming,
 	type Framing,
@@ -17,14 +17,14 @@ import {
 	type PhotoPlacement,
 	rebaseTransform,
 	reframeDocument,
-} from "./framing.ts";
+} from "./framing";
 import {
 	type Box,
 	normalizeAngle,
 	type Size,
 	toDocumentSpace,
 	toLayerSpace,
-} from "./geometry.ts";
+} from "./geometry";
 
 export function reframe(
 	document: EditorDocument,

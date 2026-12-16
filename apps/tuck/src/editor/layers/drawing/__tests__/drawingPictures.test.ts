@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createPictureCache } from "../drawingPictures.ts";
+import { createPictureCache } from "../drawingPictures";
 
 type Pic = { id: number; dispose: () => void };
 

@@ -1,7 +1,4 @@
-import {
-	MISSING_IMAGE_MESSAGE,
-	type ProjectStorage,
-} from "./projectContract.ts";
+import { MISSING_IMAGE_MESSAGE, type ProjectStorage } from "./projectContract";
 import { PHOTO_FILE } from "./projectFile";
 
 const DATABASE = "tuck";

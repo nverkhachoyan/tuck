@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import type { Box, Transform } from "../../document/geometry.ts";
+import type { Box, Transform } from "../../document/geometry";
 import {
 	groupPropertiesOf,
 	movedTo,
@@ -9,7 +9,7 @@ import {
 	resizedCenter,
 	sizeFor,
 	turnedTo,
-} from "../properties.ts";
+} from "../properties";
 
 const box: Box = { halfWidth: 50, halfHeight: 20 };
 const turned: Transform = {

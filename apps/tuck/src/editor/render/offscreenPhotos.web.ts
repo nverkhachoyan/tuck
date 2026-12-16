@@ -1,5 +1,5 @@
 import { type SkImage, Skia } from "react-native-skia";
-import { measurePerfSpan } from "../../platform/perf.ts";
+import { measurePerfSpan } from "../../platform/perf";
 import { createImageCache } from "./imageCache";
 
 /**

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { placePopover } from "../popoverPlacement.ts";
+import { placePopover } from "../popoverPlacement";
 
 const viewport = { width: 800, height: 600 };
 const card = { width: 200, height: 120 };

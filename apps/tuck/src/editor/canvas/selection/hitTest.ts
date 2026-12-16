@@ -7,14 +7,14 @@ import {
 	type Transform,
 	toDocumentSpace,
 	toLayerSpace,
-} from "../../document/geometry.ts";
+} from "../../document/geometry";
 import {
 	erasedAt,
 	hitTestDrawing,
 	type MaskStroke,
 	segmentDistanceSquared,
-} from "../../layers/strokes.ts";
-import type { ResizeMode } from "./handleGeometry.ts";
+} from "../../layers/strokes";
+import type { ResizeMode } from "./handleGeometry";
 
 export const HIT_PADDING_PX = 14;
 

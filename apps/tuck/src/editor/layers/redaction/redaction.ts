@@ -2,16 +2,16 @@ import {
 	normalizeAngle,
 	type Rect,
 	toDocumentSpace,
-} from "../../document/geometry.ts";
-import { type Fields, isFields, isPositive } from "../../document/values.ts";
-import { createLayerId, identityTransform, type LayerBase } from "../base.ts";
-import type { ImageLayer } from "../image/image.ts";
+} from "../../document/geometry";
+import { type Fields, isFields, isPositive } from "../../document/values";
+import { createLayerId, identityTransform, type LayerBase } from "../base";
+import type { ImageLayer } from "../image/image";
 import {
 	isMaskStroke,
 	type MaskStroke,
 	mirrorStrokes,
 	recenterDrawing,
-} from "../strokes.ts";
+} from "../strokes";
 
 // `radius` and `size` are in document pixels so scaling a redaction never weakens it.
 export type RedactionEffect =

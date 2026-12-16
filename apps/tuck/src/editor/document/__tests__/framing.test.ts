@@ -5,20 +5,20 @@ import {
 	createImageLayer,
 	createStickerLayer,
 	type ImageLayer,
-} from "../../layers/image/image.ts";
-import type { Layer } from "../../layers/layer.ts";
+} from "../../layers/image/image";
+import type { Layer } from "../../layers/layer";
 import {
 	createMaskedRedaction,
 	createRedactionBox,
 	createRedactionStrokes,
 	type RedactionEffect,
-} from "../../layers/redaction/redaction.ts";
-import { createTextLayer } from "../../layers/text/text.ts";
+} from "../../layers/redaction/redaction";
+import { createTextLayer } from "../../layers/text/text";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
 	type EditorDocument,
-} from "../document.ts";
+} from "../document";
 import {
 	documentFraming,
 	type Framing,
@@ -28,8 +28,8 @@ import {
 	reframeDocument,
 	targetImageLayer,
 	visibleImageLayer,
-} from "../framing.ts";
-import { normalizeAngle, type Transform } from "../geometry.ts";
+} from "../framing";
+import { normalizeAngle, type Transform } from "../geometry";
 
 const near = (actual: number, expected: number) =>
 	assert.ok(

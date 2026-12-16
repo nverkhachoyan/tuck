@@ -1,4 +1,4 @@
-import type { Point } from "../../document/geometry.ts";
+import type { Point } from "../../document/geometry";
 
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_SLOP_PX = 12;

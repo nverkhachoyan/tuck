@@ -1,5 +1,5 @@
-import type { Point, Rect, Size } from "../../document/geometry.ts";
-import { photoCorners } from "./cropGeometry.ts";
+import type { Point, Rect, Size } from "../../document/geometry";
+import { photoCorners } from "./cropGeometry";
 
 // A canvas's side can grow to this many times the photo's longer side.
 const MAX_CANVAS_FACTOR = 2;

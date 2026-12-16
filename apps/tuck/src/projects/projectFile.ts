@@ -6,8 +6,8 @@ import {
 	isPositive,
 	layerFiles,
 	withImageFiles,
-} from "../editor/core.ts";
-import { formatCreatedAt } from "./formatCreatedAt.ts";
+} from "@/editor/core";
+import { formatCreatedAt } from "./formatCreatedAt";
 
 // Bump, and extend `upgradeProject`, only when older builds would lose data, as v5's mask
 // files and v6's fills they'd remove as unused. They already list unknown layers and files as unavailable.

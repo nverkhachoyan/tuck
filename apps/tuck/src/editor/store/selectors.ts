@@ -1,9 +1,9 @@
-import type { EditorDocument } from "../document/document.ts";
-import type { Layer } from "../layers/layer.ts";
-import type { RedactionLayer } from "../layers/redaction/redaction.ts";
-import type { ShapeLayer } from "../layers/shape/shape.ts";
-import type { TextLayer } from "../layers/text/text.ts";
-import type { EditorState } from "./editorSlice.ts";
+import type { EditorDocument } from "../document/document";
+import type { Layer } from "../layers/layer";
+import type { RedactionLayer } from "../layers/redaction/redaction";
+import type { ShapeLayer } from "../layers/shape/shape";
+import type { TextLayer } from "../layers/text/text";
+import type { EditorState } from "./editorSlice";
 
 export const NO_IDS: readonly string[] = [];
 const NO_LAYERS: readonly Layer[] = [];

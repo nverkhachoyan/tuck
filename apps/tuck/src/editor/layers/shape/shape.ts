@@ -1,10 +1,10 @@
-import { isFields, isPositive } from "../../document/values.ts";
+import { isFields, isPositive } from "../../document/values";
 import {
 	createLayerId,
 	identityTransform,
 	type LayerBase,
 	nearestSize,
-} from "../base.ts";
+} from "../base";
 
 // Outlines the draw tool drags out. Named for how they look; `ShapeLayerView`
 // draws each.

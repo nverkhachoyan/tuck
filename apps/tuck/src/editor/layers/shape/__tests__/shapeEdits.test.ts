@@ -4,9 +4,9 @@ import { describe, test } from "@jest/globals";
 import {
 	createBlankDocument,
 	type EditorDocument,
-} from "../../../document/document.ts";
-import type { ShapeLayer } from "../shape.ts";
-import { addShape, setShapeStyle } from "../shapeEdits.ts";
+} from "../../../document/document";
+import type { ShapeLayer } from "../shape";
+import { addShape, setShapeStyle } from "../shapeEdits";
 
 const blank = () => createBlankDocument(400, 300, "#ffffff");
 const style = { color: "#0000ff", strokeWidth: 4 };

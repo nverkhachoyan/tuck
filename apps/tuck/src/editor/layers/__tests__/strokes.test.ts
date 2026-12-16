@@ -1,14 +1,14 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { type Point, toDocumentSpace } from "../../document/geometry.ts";
+import { type Point, toDocumentSpace } from "../../document/geometry";
 import {
 	createDrawingLayer,
 	type DrawingLayer,
 	type Stroke,
-} from "../drawing/drawing.ts";
-import { duplicateLayer } from "../layer.ts";
-import { createRedactionStrokes } from "../redaction/redaction.ts";
+} from "../drawing/drawing";
+import { duplicateLayer } from "../layer";
+import { createRedactionStrokes } from "../redaction/redaction";
 import {
 	addStroke,
 	createStrokeCaches,
@@ -20,7 +20,7 @@ import {
 	straightStroke,
 	strokeBoxes,
 	strokesHitBy,
-} from "../strokes.ts";
+} from "../strokes";
 
 const pen = (points: number[], width = 10): Stroke & { type: "pen" } => ({
 	type: "pen",

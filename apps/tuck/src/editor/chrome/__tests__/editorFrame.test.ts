@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { editorFrame } from "../editorFrame.ts";
+import { editorFrame } from "../editorFrame";
 
 describe("editorFrame", () => {
 	test("a phone keeps the dock", () => {

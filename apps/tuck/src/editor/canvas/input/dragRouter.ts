@@ -1,19 +1,19 @@
-import type { Box, Point, Transform } from "../../document/geometry.ts";
+import type { Box, Point, Transform } from "../../document/geometry";
 import {
 	type HandleHitMetrics,
 	handleUnderMetrics,
 	type ResizeMode,
-} from "../selection/handleGeometry.ts";
+} from "../selection/handleGeometry";
 import {
 	findLayerAt,
 	insidePaddedBox,
 	type LayerTarget,
-} from "../selection/hitTest.ts";
+} from "../selection/hitTest";
 import {
 	type DocumentViewport,
 	viewPointToDocument,
-} from "../viewport/viewport.ts";
-import type { CanvasInput, InputRules } from "./canvasInput.ts";
+} from "../viewport/viewport";
+import type { CanvasInput, InputRules } from "./canvasInput";
 
 export type DragOwner =
 	| "pan"

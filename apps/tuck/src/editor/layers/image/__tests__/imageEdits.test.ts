@@ -5,10 +5,10 @@ import {
 	addLayerOnTop,
 	createDocumentFromImage,
 	type EditorDocument,
-} from "../../../document/document.ts";
-import { createTextLayer } from "../../text/text.ts";
-import { neutralAdjustments } from "../adjustments.ts";
-import type { CutStroke, ImageLayer } from "../image.ts";
+} from "../../../document/document";
+import { createTextLayer } from "../../text/text";
+import { neutralAdjustments } from "../adjustments";
+import type { CutStroke, ImageLayer } from "../image";
 import {
 	addCutCopy,
 	addFill,
@@ -17,7 +17,7 @@ import {
 	removeFills,
 	setAdjustments,
 	setMask,
-} from "../imageEdits.ts";
+} from "../imageEdits";
 
 const photo = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);

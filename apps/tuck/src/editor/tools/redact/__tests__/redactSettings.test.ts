@@ -1,10 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import {
-	defaultRedactLook,
-	redactionEffect,
-} from "../../../shell/redactLook.ts";
+import { defaultRedactLook, redactionEffect } from "../../../shell/redactLook";
 import {
 	defaultRedactSettings,
 	maskBrush,
@@ -14,7 +11,7 @@ import {
 	redactSizeIndex,
 	stepRedactSize,
 	withRedactSize,
-} from "../redactSettings.ts";
+} from "../redactSettings";
 
 const photo = { width: 4000, height: 3000 };
 

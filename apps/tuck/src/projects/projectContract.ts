@@ -1,10 +1,10 @@
-import type { EditorDocument, Size } from "../editor/core.ts";
+import type { EditorDocument, Size } from "@/editor/core";
 import {
 	imageFiles,
 	isImageFile,
 	parseSavedProject,
 	type SavedProject,
-} from "./projectFile.ts";
+} from "./projectFile";
 
 // Storage port implemented by `projectStorage.ts` (native) and `projectStorage.web.ts`.
 // Image previews travel with their image on copy, remove, and delete.

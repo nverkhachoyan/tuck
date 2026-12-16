@@ -1,4 +1,4 @@
-import { parseHex, type Rgb, toHex } from "./color.ts";
+import { parseHex, type Rgb, toHex } from "./color";
 
 // `hue` is in degrees (0 to 360); `saturation` and `value` are 0 to 1.
 export type Hsv = { hue: number; saturation: number; value: number };

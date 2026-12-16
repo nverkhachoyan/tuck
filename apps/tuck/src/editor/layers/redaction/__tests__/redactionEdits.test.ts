@@ -4,17 +4,17 @@ import { describe, test } from "@jest/globals";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
-} from "../../../document/document.ts";
-import { identityTransform } from "../../base.ts";
-import type { MaskStroke } from "../../strokes.ts";
-import type { RedactionEffect, RedactionLayer } from "../redaction.ts";
+} from "../../../document/document";
+import { identityTransform } from "../../base";
+import type { MaskStroke } from "../../strokes";
+import type { RedactionEffect, RedactionLayer } from "../redaction";
 import {
 	addMaskedRedaction,
 	addRedactionBox,
 	addRedactionBoxes,
 	paintRedaction,
 	setRedactionEffect,
-} from "../redactionEdits.ts";
+} from "../redactionEdits";
 
 const black: RedactionEffect = { type: "solid", color: "#000000" };
 const blur: RedactionEffect = { type: "blur", radius: 12 };

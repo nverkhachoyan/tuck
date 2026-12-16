@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createDocumentFromImage } from "../../../document/document.ts";
-import type { ImageLayer } from "../image.ts";
+import { createDocumentFromImage } from "../../../document/document";
+import type { ImageLayer } from "../image";
 import {
 	addMaskStroke,
 	canDrawCut,
@@ -13,7 +13,7 @@ import {
 	selectsNothing,
 	withInvertedCut,
 	withMask,
-} from "../mask.ts";
+} from "../mask";
 
 const photo = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true)

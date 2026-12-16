@@ -4,8 +4,8 @@ import {
 	type Transform,
 	toDocumentSpace,
 	toLayerSpace,
-} from "../document/geometry.ts";
-import { isFields, isPositive } from "../document/values.ts";
+} from "../document/geometry";
+import { isFields, isPositive } from "../document/values";
 
 export type MaskStroke = {
 	type: "pen" | "eraser";

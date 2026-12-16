@@ -6,11 +6,11 @@ import {
 	type Box,
 	groupBounds,
 	type Transform,
-} from "../../../document/geometry.ts";
-import { transformLayerAbout } from "../../../layers/layer.ts";
-import { createShapeLayer } from "../../../layers/shape/shape.ts";
-import { shapeBox } from "../../../layers/shape/shapeGeometry.ts";
-import type { AxisLines } from "../snapping.ts";
+} from "../../../document/geometry";
+import { transformLayerAbout } from "../../../layers/layer";
+import { createShapeLayer } from "../../../layers/shape/shape";
+import { shapeBox } from "../../../layers/shape/shapeGeometry";
+import type { AxisLines } from "../snapping";
 import {
 	clampScale,
 	computeLineEndDrag,
@@ -20,7 +20,7 @@ import {
 	computeSnappedRotation,
 	type GroupMember,
 	liveGroupFrame,
-} from "../transformGestureMath.ts";
+} from "../transformGestureMath";
 
 const UNIT: Transform = { x: 100, y: 100, scaleX: 1, scaleY: 1, rotation: 0 };
 const BOX: Box = { halfWidth: 50, halfHeight: 30 };

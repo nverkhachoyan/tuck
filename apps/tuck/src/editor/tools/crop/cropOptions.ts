@@ -1,6 +1,6 @@
-import { followsFrame } from "../../document/framing.ts";
-import type { Size } from "../../document/geometry.ts";
-import type { Layer } from "../../layers/layer.ts";
+import { followsFrame } from "../../document/framing";
+import type { Size } from "../../document/geometry";
+import type { Layer } from "../../layers/layer";
 
 // Width / height, or "original" for the photo's own. Each fixed ratio's
 // turned counterpart is listed too, so turning the photo keeps one selected.

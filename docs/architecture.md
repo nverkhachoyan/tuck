@@ -33,7 +33,7 @@ Autolinked without `package.json` entries:
 ### Inside `src/editor/`
 
 Outside code imports the editor only through three entrypoints:
-- `@/editor/core` (`core.ts`) — plain TypeScript: document types/validators, layer types/factories, `Size` (used by `projects/`, `photos/`, screens, Node tests).
+- `@/editor/core` (`core.ts`) — plain TypeScript: document types/validators, layer types/factories, `Size` (used by `projects/`, `photos/`, screens).
 - `@/editor/openDocument` (`openDocument.ts`) — store access without Skia (`useOpenDocument`, `getOpenDocument`, `openDocument`, `closeDocument`), used by `session/` and non-drawing screens so they never statically pull in Skia.
 - `@/editor` (`index.ts`) — Skia-backed surface (`Editor`, `EditorHost`, `renderDocument`, `drawOffscreen`, `renderThumbnail`, font loaders); dynamically imported on web after `loadSkia()`.
 
@@ -81,7 +81,7 @@ app → screens → session → editor / projects   (photos/ beside them)
 ```
 
 Key rules:
-- `photos/` and `projects/` import only `@/editor/core` (by relative `.ts` path for Node tests).
+- `photos/` and `projects/` import only `@/editor/core`.
 - Outside `src/editor/`, import only `@/editor`, `@/editor/openDocument`, or `@/editor/core`. Nothing inside `src/editor/` imports routes, screens, `session/`, `photos/`, `projects/`, `site/`, or `expo-router`.
 - Inside `src/editor/`:
   - `document/` and lowercase `.ts` files in `layers/` are plain TypeScript (no React, React Native, Skia, or Expo; exception: `textLayerLayout.ts`).
@@ -134,7 +134,7 @@ Recurring editor domain and architecture terms (paths relative to `apps/tuck/src
 | `<ActiveToolSession>` / `ActiveToolStore` | `tools/activeTool.tsx`, `Editor.tsx`, `EditorWorkspace.tsx` | Sibling bridge inside `Editor`: `<ActiveToolSession>` mounts only the open tool's hook + `useToolSession` (keyed by `${mode.tool}-${mode.sessionId}`) and publishes the typed `ActiveTool` snapshot; `<EditorWorkspace>` subscribes via `useSyncExternalStore` so internal tool updates never re-render `Editor` or remount `EditorCanvas`. |
 | `viewport` / `shownViewport` / `liveTransform` | `canvas/viewport/useCanvasZoom.ts`, `canvas/selection/liveTransform.ts`, `EditorWorkspace.tsx` | `viewport` is React's committed `DocumentViewport` (`scale`, `offsetX`, `offsetY`); `shownViewport` is its UI-thread `SharedValue` mirror updated every pan/pinch/wheel frame before committing; `liveTransform` holds the UI-thread `SharedValue` pose and box of the selected layer (or virtual `SELECTION_GROUP_ID`) during drags and syncs to `PropertiesPanel`. |
 | `dragOwnerAt` | `canvas/input/dragRouter.ts` | Pure worklet resolving every single-finger touch-down to one mutually exclusive `DragOwner` (`"pan" \| "transform" \| "marquee" \| "stroke" \| "brushSize" \| "none"`) from `DragPolicy`, hit targets, modifiers, and handle metrics. |
-| `STROKE_BEHAVIORS` / `STROKE_RENDERERS` | `canvas/strokes/strokeBehaviors.ts`, `canvas/strokes/strokeRenderers.ts` | Split exhaustive registries for the 9 `CanvasTool` stroke kinds: `STROKE_BEHAVIORS` is pure TS (metadata, targeting, outlining, paint options, `resolveGestureEnd`) for Node tests; `STROKE_RENDERERS` maps each kind to its Skia live-preview renderer (`renderInLayer`, `renderNewLayer`, `renderOverlay`). |
+| `STROKE_BEHAVIORS` / `STROKE_RENDERERS` | `canvas/strokes/strokeBehaviors.ts`, `canvas/strokes/strokeRenderers.ts` | Split exhaustive registries for the 9 `CanvasTool` stroke kinds: `STROKE_BEHAVIORS` is pure TS (metadata, targeting, outlining, paint options, `resolveGestureEnd`); `STROKE_RENDERERS` maps each kind to its Skia live-preview renderer (`renderInLayer`, `renderNewLayer`, `renderOverlay`). |
 | `caught` | `canvas/selection/useMarqueeGesture.ts`, `canvas/selection/SelectionOverlay.tsx` | `SharedValue<readonly string[]>` of layer IDs currently intersecting an active marquee box, outlined live by `<CaughtOutlines>` and passed to `handleMarquee` on release. |
 | `marks` | `layers/drawing/marks.ts`, `tools/pen/usePenTool.ts`, `store/history.ts` | Individual `DrawingLayer`s created by Pen. Strokes with the same style drawn within the pause/gap window (`continuesMark`) join the previous mark; otherwise a new mark starts, and `undoSteps: "marks"` commits one undo step per mark (`stepsByMark`). |
 | `draft` | `canvas/EditorScene.tsx`, `EditorWorkspace.tsx`, `editorMode.ts` | Uncommitted in-place editing state held outside the store document until Done: Text renders a `SceneDraft` (`TextDraft`) in place of or above the layer, and Crop replaces the canvas with `CropStage`. Both satisfy `takesKeys(mode)` (`draftOpen`), suppressing Export and layer-panel edits underneath. |
@@ -152,7 +152,7 @@ For click-through vertical walkthroughs of the editor stack (Pen stroke and Cut 
 - **Layer opacity:** Images and shapes fade via their own paint; drawings fold opacity into their saved layer; text uses a clipped saved layer (`textLayerBounds`) because paragraphs ignore `Group` opacity and text parts overlap.
 - **Color space:** Preview canvases set `colorSpace="srgb"` to match offscreen sRGB exports (enforced on web via the Skia patch).
 - **Images & offscreen:** Canvas masks/fills load through `decodedImages` and canvas photos through `canvasPhotos` (delayed two-frame free gated by release counter; browser-decoded GPU images on web so zoomed full-resolution photos stay out of CanvasKit's WASM heap). Oversized (> 4096 px) canvas photos draw their preview when zoomed out and swap to their full file once visible and drawn denser than the preview (`imageResolution.ts`). Offscreen renders use `drawOffscreen` (reused single surface + full WebGL teardown on idle on web, restoring `<Canvas>`'s shared WebGL context afterward) and `offscreenPhotos` (browser-decoded GPU images on web). Export previews render to a PNG data URL in a React Native `Image`.
-- **Worklets:** UI-thread geometry helpers carry the `"worklet"` directive even inside plain-TS files (`document/geometry.ts`, `layers/strokes.ts`, `layers/shape/shape.ts`, `layers/drawing/penWidths.ts`); the directive is a plain string so Node tests stay RN-free.
+- **Worklets:** UI-thread geometry helpers carry the `"worklet"` directive even inside plain-TS files (`document/geometry.ts`, `layers/strokes.ts`, `layers/shape/shape.ts`, `layers/drawing/penWidths.ts`).
 
 ## Web & Deployment
 

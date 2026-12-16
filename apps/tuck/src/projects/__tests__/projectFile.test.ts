@@ -16,8 +16,8 @@ import {
 	type MaskStroke,
 	withAdjustments,
 	withMask,
-} from "../../editor/core.ts";
-import { formatCreatedAt } from "../formatCreatedAt.ts";
+} from "@/editor/core";
+import { formatCreatedAt } from "../formatCreatedAt";
 import {
 	copyName,
 	imageFiles,
@@ -30,7 +30,7 @@ import {
 	projectLabel,
 	projectName,
 	type SavedProject,
-} from "../projectFile.ts";
+} from "../projectFile";
 
 function documentWithText(...texts: string[]): EditorDocument {
 	const document = createDocumentFromImage(

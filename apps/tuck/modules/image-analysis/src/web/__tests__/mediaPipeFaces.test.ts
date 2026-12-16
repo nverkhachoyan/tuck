@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { faceTiles } from "../../faceTiles.ts";
-import { runMediaPipeFaces } from "../mediaPipeFaces.ts";
+import { faceTiles } from "../../faceTiles";
+import { runMediaPipeFaces } from "../mediaPipeFaces";
 
 type FakeImage = {
 	width: number;

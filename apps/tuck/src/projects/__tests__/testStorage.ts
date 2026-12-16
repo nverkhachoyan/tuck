@@ -5,11 +5,11 @@ import {
 	createTextLayer,
 	type EditorDocument,
 	type ImageLayer,
-} from "../../editor/core.ts";
-import { createOpenProjects } from "../openProjects.ts";
-import type { MakePreview, ProjectStorage } from "../projectContract.ts";
-import { parseSavedProject } from "../projectFile.ts";
-import { createProjectLibrary } from "../projectLibrary.ts";
+} from "@/editor/core";
+import { createOpenProjects } from "../openProjects";
+import type { MakePreview, ProjectStorage } from "../projectContract";
+import { parseSavedProject } from "../projectFile";
+import { createProjectLibrary } from "../projectLibrary";
 
 export type Write = (
 	id: string,

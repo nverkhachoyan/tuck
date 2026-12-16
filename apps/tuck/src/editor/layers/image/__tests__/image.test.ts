@@ -4,16 +4,16 @@ import { describe, test } from "@jest/globals";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
-} from "../../../document/document.ts";
-import { duplicateLayer } from "../../layer.ts";
-import { neutralAdjustments } from "../adjustments.ts";
+} from "../../../document/document";
+import { duplicateLayer } from "../../layer";
+import { neutralAdjustments } from "../adjustments";
 import {
 	createImageLayer,
 	createStickerLayer,
 	type ImageLayer,
 	maxNewImageShortSide,
 	withAdjustments,
-} from "../image.ts";
+} from "../image";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);

@@ -1,26 +1,26 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createImageLayer } from "../../layers/image/image.ts";
-import { type Layer, mirrorLayer } from "../../layers/layer.ts";
+import { createImageLayer } from "../../layers/image/image";
+import { type Layer, mirrorLayer } from "../../layers/layer";
 import {
 	createRedactionBox,
 	createRedactionStrokes,
-} from "../../layers/redaction/redaction.ts";
-import { drawingBox } from "../../layers/strokes.ts";
-import { createTextLayer } from "../../layers/text/text.ts";
+} from "../../layers/redaction/redaction";
+import { drawingBox } from "../../layers/strokes";
+import { createTextLayer } from "../../layers/text/text";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
 	type EditorDocument,
-} from "../document.ts";
+} from "../document";
 import {
 	flipImage,
 	reframe,
 	resizeCanvas,
 	setBackground,
-} from "../documentEdits.ts";
-import { documentFraming } from "../framing.ts";
+} from "../documentEdits";
+import { documentFraming } from "../framing";
 
 const boxOf = (layer: Layer) =>
 	"strokes" in layer

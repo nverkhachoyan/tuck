@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { defaultTextStyle } from "../../../layers/text/text.ts";
-import { NEXT_ALIGN, parseTextStyle, withTextEdit } from "../textSettings.ts";
+import { defaultTextStyle } from "../../../layers/text/text";
+import { NEXT_ALIGN, parseTextStyle, withTextEdit } from "../textSettings";
 
 describe("NEXT_ALIGN", () => {
 	test("cycles left to center to right to left", () => {

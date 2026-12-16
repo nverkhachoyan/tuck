@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { groupAt, idsToToggle } from "../groupSelection.ts";
+import { groupAt, idsToToggle } from "../groupSelection";
 
 const logo = { ids: ["circle", "star", "name"] };
 const footer = { ids: ["line", "date"] };

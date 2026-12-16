@@ -1,9 +1,9 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createDocumentFromImage } from "../../../document/document.ts";
-import type { ImageLayer } from "../../image/image.ts";
-import { createMaskedRedaction, effectsEqual } from "../redaction.ts";
+import { createDocumentFromImage } from "../../../document/document";
+import type { ImageLayer } from "../../image/image";
+import { createMaskedRedaction, effectsEqual } from "../redaction";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);

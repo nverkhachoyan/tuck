@@ -1,13 +1,8 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import {
-	type CropDragLimits,
-	cropHandleAt,
-	dragCrop,
-	SNAP,
-} from "../cropDrag.ts";
-import { isBoxOnPhoto, resetCrop, straightenTo } from "../cropGeometry.ts";
+import { type CropDragLimits, cropHandleAt, dragCrop, SNAP } from "../cropDrag";
+import { isBoxOnPhoto, resetCrop, straightenTo } from "../cropGeometry";
 
 const near = (actual: number, expected: number, tolerance = 1e-9) =>
 	assert.ok(

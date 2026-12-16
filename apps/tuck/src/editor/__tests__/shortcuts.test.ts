@@ -1,15 +1,15 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { toolbarEntries } from "../chrome/editorChrome.ts";
+import { toolbarEntries } from "../chrome/editorChrome";
 import {
 	type KeyPress,
 	shortcutFor as shortcutForTools,
 	shortcutGroups,
 	toolsByKey,
 	withoutLayersKey,
-} from "../shortcuts.ts";
-import { BUILT_IN_TOOLBAR } from "../tools/toolSpecs.ts";
+} from "../shortcuts";
+import { BUILT_IN_TOOLBAR } from "../tools/toolSpecs";
 
 const entries = toolbarEntries(BUILT_IN_TOOLBAR);
 const tools = toolsByKey(entries);

@@ -1,7 +1,7 @@
 import type * as Vision from "@mediapipe/tasks-vision";
-import { faceTiles, mergeFaces } from "../faceTiles.ts";
-import type { Rect } from "../ImageAnalysis.types.ts";
-import { ASSETS, decode, lazyTask } from "./mediaPipe.ts";
+import { faceTiles, mergeFaces } from "../faceTiles";
+import type { Rect } from "../ImageAnalysis.types";
+import { ASSETS, decode, lazyTask } from "./mediaPipe";
 
 const faceDetector = lazyTask(
 	(vision, fileset): Promise<Vision.FaceDetector> =>

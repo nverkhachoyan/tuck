@@ -2,15 +2,15 @@ import {
 	type Point,
 	rectFromCorners,
 	type Size,
-} from "../../document/geometry.ts";
-import { layerBlend, strokeBlend } from "../../layers/drawing/drawing.ts";
-import { taperWidths } from "../../layers/drawing/penWidths.ts";
-import type { Layer } from "../../layers/layer.ts";
-import { isLineShape } from "../../layers/shape/shape.ts";
-import type { CanvasTool, ToolStroke } from "../input/canvasTool.ts";
-import { TAP_SLOP_PX } from "../input/pointerTravel.ts";
-import { HIT_PADDING_PX } from "../selection/hitTest.ts";
-import { shapeFromDrag } from "../selection/shapeDrag.ts";
+} from "../../document/geometry";
+import { layerBlend, strokeBlend } from "../../layers/drawing/drawing";
+import { taperWidths } from "../../layers/drawing/penWidths";
+import type { Layer } from "../../layers/layer";
+import { isLineShape } from "../../layers/shape/shape";
+import type { CanvasTool, ToolStroke } from "../input/canvasTool";
+import { TAP_SLOP_PX } from "../input/pointerTravel";
+import { HIT_PADDING_PX } from "../selection/hitTest";
+import { shapeFromDrag } from "../selection/shapeDrag";
 
 // Subject boxes smaller than this on either side are dropped as slipped taps.
 const SUBJECT_BOX_MIN_PX = 24;

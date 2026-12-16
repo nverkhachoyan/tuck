@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { exportSizes } from "../exportSizes.ts";
+import { exportSizes } from "../exportSizes";
 
 const sizes = (width: number, height: number) =>
 	exportSizes({ width, height }).map(({ width, height }) => [width, height]);

@@ -3,8 +3,8 @@ import {
 	createDocumentFromImage,
 	type EditorDocument,
 	hasEdits,
-} from "../editor/core.ts";
-import { createAutosaveQueue } from "./autosaveQueue.ts";
+} from "@/editor/core";
+import { createAutosaveQueue } from "./autosaveQueue";
 import {
 	createProjectId,
 	imageUrls,
@@ -15,7 +15,7 @@ import {
 	type ProjectStorage,
 	parseOpenableProject,
 	type RenderThumbnail,
-} from "./projectContract.ts";
+} from "./projectContract";
 import {
 	imageFiles,
 	mapImageUris,
@@ -25,7 +25,7 @@ import {
 	type ProjectThumbnail,
 	projectName,
 	summarize,
-} from "./projectFile.ts";
+} from "./projectFile";
 
 // `document` has filenames for image URIs, and `json` is it as written.
 type SavedDocument = { document: EditorDocument; json: string };

@@ -3,15 +3,15 @@ import {
 	findLayer,
 	replaceLayer,
 	withLayers,
-} from "../../document/document.ts";
-import type { Adjustments } from "./adjustments.ts";
+} from "../../document/document";
+import type { Adjustments } from "./adjustments";
 import {
 	type CutStroke,
 	type ImageFill,
 	type ImageLayer,
 	withAdjustments,
-} from "./image.ts";
-import { addMaskStroke, isCutOut, withInvertedCut, withMask } from "./mask.ts";
+} from "./image";
+import { addMaskStroke, isCutOut, withInvertedCut, withMask } from "./mask";
 
 export function setAdjustments(
 	document: EditorDocument,

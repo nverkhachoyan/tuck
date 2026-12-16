@@ -8,7 +8,7 @@ import {
 	MIN_SALIENT_AREA,
 	maskAgreementIoU,
 	salientSubjectBoxes,
-} from "../salientMask.ts";
+} from "../salientMask";
 
 function filledMask(
 	total: number,

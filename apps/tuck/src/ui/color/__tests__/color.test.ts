@@ -1,12 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import {
-	averageColor,
-	contrastRatio,
-	isHexColor,
-	mixColors,
-} from "../color.ts";
+import { averageColor, contrastRatio, isHexColor, mixColors } from "../color";
 
 describe("isHexColor", () => {
 	test("is true only for #RRGGBB", () => {

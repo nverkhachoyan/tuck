@@ -1,4 +1,4 @@
-import type { EditorDocument } from "../editor/core.ts";
+import type { EditorDocument } from "@/editor/core";
 
 const AUTOSAVE_DELAY_MS = 500;
 const AUTOSAVE_FAILED_MESSAGE = "Your latest edits couldn't be saved.";

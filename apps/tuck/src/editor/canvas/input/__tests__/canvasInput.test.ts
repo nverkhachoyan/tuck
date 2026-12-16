@@ -1,19 +1,19 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createDrawingLayer } from "../../../layers/drawing/drawing.ts";
-import { createImageLayer } from "../../../layers/image/image.ts";
-import type { Layer } from "../../../layers/layer.ts";
-import { createRedactionBox } from "../../../layers/redaction/redaction.ts";
-import { createShapeLayer } from "../../../layers/shape/shape.ts";
-import type { DialDrag } from "../../../shell/dialDrag.ts";
+import { createDrawingLayer } from "../../../layers/drawing/drawing";
+import { createImageLayer } from "../../../layers/image/image";
+import type { Layer } from "../../../layers/layer";
+import { createRedactionBox } from "../../../layers/redaction/redaction";
+import { createShapeLayer } from "../../../layers/shape/shape";
+import type { DialDrag } from "../../../shell/dialDrag";
 import {
 	type CanvasInput,
 	canvasInputFor,
 	inputRules,
 	outlinedLayerFor,
-} from "../canvasInput.ts";
-import type { CanvasTool } from "../canvasTool.ts";
+} from "../canvasInput";
+import type { CanvasTool } from "../canvasTool";
 
 describe("canvasInputFor", () => {
 	const toolInput: CanvasInput = {

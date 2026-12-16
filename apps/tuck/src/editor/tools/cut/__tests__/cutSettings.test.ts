@@ -12,7 +12,7 @@ import {
 	parseCutSettings,
 	stepCutSize,
 	withCutSize,
-} from "../cutSettings.ts";
+} from "../cutSettings";
 
 describe("parseCutSettings", () => {
 	test("reads back what was saved", () => {

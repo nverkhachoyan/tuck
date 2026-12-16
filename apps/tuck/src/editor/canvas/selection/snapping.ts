@@ -4,7 +4,7 @@ import {
 	cosSin,
 	type Size,
 	type Transform,
-} from "../../document/geometry.ts";
+} from "../../document/geometry";
 
 export const ROTATION_SNAP = (4 * Math.PI) / 180;
 

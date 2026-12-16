@@ -5,8 +5,8 @@ import {
 	createDrawingLayer,
 	MIN_OPACITY,
 	PEN_SIZES,
-} from "../../../layers/drawing/drawing.ts";
-import { sameStyle } from "../../../layers/drawing/marks.ts";
+} from "../../../layers/drawing/drawing";
+import { sameStyle } from "../../../layers/drawing/marks";
 import {
 	defaultPenSettings,
 	MAX_SIZE_SHARE,
@@ -31,7 +31,7 @@ import {
 	withPenSize,
 	withPenSizePx,
 	withSelectedMark,
-} from "../penSettings.ts";
+} from "../penSettings";
 
 describe("penBrushFor", () => {
 	test("sizes the pen by the canvas's shorter side", () => {

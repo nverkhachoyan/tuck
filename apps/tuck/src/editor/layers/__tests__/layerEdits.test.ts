@@ -5,11 +5,11 @@ import {
 	createBlankDocument,
 	createDocumentFromImage,
 	type EditorDocument,
-} from "../../document/document.ts";
-import type { Box } from "../../document/geometry.ts";
-import { identityTransform } from "../base.ts";
-import type { ImageLayer } from "../image/image.ts";
-import type { Layer } from "../layer.ts";
+} from "../../document/document";
+import type { Box } from "../../document/geometry";
+import { identityTransform } from "../base";
+import type { ImageLayer } from "../image/image";
+import type { Layer } from "../layer";
 import {
 	alignLayers,
 	arrangeLayers,
@@ -36,10 +36,10 @@ import {
 	transformLayer,
 	transformLayers,
 	ungroupLayers,
-} from "../layerEdits.ts";
-import { addRedactionBoxes } from "../redaction/redactionEdits.ts";
-import type { TextLayer } from "../text/text.ts";
-import { addTextLayer } from "../text/textEdits.ts";
+} from "../layerEdits";
+import { addRedactionBoxes } from "../redaction/redactionEdits";
+import type { TextLayer } from "../text/text";
+import { addTextLayer } from "../text/textEdits";
 
 // The photo, locked, under an unlocked text layer.
 const document = () =>

@@ -1,4 +1,4 @@
-import type { Rect, Size } from "../../document/geometry.ts";
+import type { Rect, Size } from "../../document/geometry";
 
 // MI-GAN's input and output are this square.
 export const FILL_SIDE = 512;

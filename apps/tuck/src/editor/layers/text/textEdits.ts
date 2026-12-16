@@ -3,13 +3,13 @@ import {
 	type EditorDocument,
 	findLayer,
 	replaceLayer,
-} from "../../document/document.ts";
-import type { Rect } from "../../document/geometry.ts";
+} from "../../document/document";
+import type { Rect } from "../../document/geometry";
 import {
 	createTextLayer,
 	type TextLayerEdit,
 	type TextLayerStyle,
-} from "./text.ts";
+} from "./text";
 
 /** On top, placed by `createTextLayer`. */
 export function addTextLayer(

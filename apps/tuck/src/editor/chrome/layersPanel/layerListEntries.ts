@@ -1,8 +1,8 @@
-import { contrastRatio } from "../../../ui/color/color.ts";
-import type { LayerGroup } from "../../document/document.ts";
-import type { DrawingLayer, PenTip } from "../../layers/drawing/drawing.ts";
-import type { Layer } from "../../layers/layer.ts";
-import { swatchName } from "../../shell/swatches.ts";
+import { contrastRatio } from "../../../ui/color/color";
+import type { LayerGroup } from "../../document/document";
+import type { DrawingLayer, PenTip } from "../../layers/drawing/drawing";
+import type { Layer } from "../../layers/layer";
+import { swatchName } from "../../shell/swatches";
 
 // Not Pen's own names for its tips ("Highlighter"), since the panel can't import
 // a tool.

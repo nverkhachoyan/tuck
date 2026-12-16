@@ -1,6 +1,6 @@
 import type { SkImage } from "react-native-skia";
-import { type Layer, layerFiles } from "../layers/layer.ts";
-import type { HeldImage, ImageCache } from "./imageCache.ts";
+import { type Layer, layerFiles } from "../layers/layer";
+import type { HeldImage, ImageCache } from "./imageCache";
 
 export type DecodedImageLayers = {
 	// By file: an image layer's `uri`, `mask`, or fills', or a masked

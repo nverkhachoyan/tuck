@@ -6,13 +6,13 @@ import {
 	createDocumentFromImage,
 	type EditorDocument,
 	hasEdits,
-} from "../../../document/document.ts";
+} from "../../../document/document";
 import {
 	documentFraming,
 	framingsEqual,
 	reframeDocument,
-} from "../../../document/framing.ts";
-import { createTextLayer } from "../../../layers/text/text.ts";
+} from "../../../document/framing";
+import { createTextLayer } from "../../../layers/text/text";
 import {
 	boxWithRatio,
 	type CropState,
@@ -29,7 +29,7 @@ import {
 	sizeCrop,
 	startCrop,
 	straightenTo,
-} from "../cropGeometry.ts";
+} from "../cropGeometry";
 
 const near = (actual: number, expected: number, tolerance = 1e-9) =>
 	assert.ok(

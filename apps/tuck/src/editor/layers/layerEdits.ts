@@ -5,22 +5,22 @@ import {
 	type LayerGroup,
 	replaceLayer,
 	withLayers,
-} from "../document/document.ts";
+} from "../document/document";
 import {
 	type Box,
 	boundingBox,
 	type GroupTransformChange,
 	type Transform,
 	transformsEqual,
-} from "../document/geometry.ts";
-import { createLayerId } from "./base.ts";
+} from "../document/geometry";
+import { createLayerId } from "./base";
 import {
 	duplicateLayer,
 	type Layer,
 	reorderLayer,
 	resizeLayerBox,
 	transformLayerAbout,
-} from "./layer.ts";
+} from "./layer";
 
 /** Where Arrange moves one or more layers in the stack. */
 export type ArrangeMove = "front" | "forward" | "backward" | "back";

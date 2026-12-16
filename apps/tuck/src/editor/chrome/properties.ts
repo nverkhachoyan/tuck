@@ -5,7 +5,7 @@ import {
 	type Point,
 	type Size,
 	type Transform,
-} from "../document/geometry.ts";
+} from "../document/geometry";
 
 /**
  * A box as the Properties panel shows it, in document pixels: its top-left

@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import type { ImageLayer } from "../../../layers/image/image.ts";
-import { mapDetectionRects, mapWordRects } from "../mapDetectionRects.ts";
+import type { ImageLayer } from "../../../layers/image/image";
+import { mapDetectionRects, mapWordRects } from "../mapDetectionRects";
 
 const close = (actual: number, expected: number) =>
 	assert.ok(

@@ -1,4 +1,4 @@
-import { assertNever } from "../document/assertNever.ts";
+import { assertNever } from "../document/assertNever";
 import {
 	type GroupTransformChange,
 	isTransform,
@@ -7,31 +7,31 @@ import {
 	type Transform,
 	transformAbout,
 	transformsEqual,
-} from "../document/geometry.ts";
-import { isFields } from "../document/values.ts";
-import { createLayerId } from "./base.ts";
+} from "../document/geometry";
+import { isFields } from "../document/values";
+import { createLayerId } from "./base";
 import {
 	type DrawingLayer,
 	isDrawingLayer,
 	strokeSizeIndex,
-} from "./drawing/drawing.ts";
-import { type ImageLayer, isImageLayer } from "./image/image.ts";
+} from "./drawing/drawing";
+import { type ImageLayer, isImageLayer } from "./image/image";
 import {
 	effectsEqual,
 	isRedactionLayer,
 	mirrorRedaction,
 	type RedactionEffect,
 	type RedactionLayer,
-} from "./redaction/redaction.ts";
+} from "./redaction/redaction";
 import {
 	isLine,
 	isShapeLayer,
 	SHAPE_NAMES,
 	type ShapeLayer,
 	shapeSizeIndex,
-} from "./shape/shape.ts";
-import { drawingBox, type MaskStroke } from "./strokes.ts";
-import { isTextLayer, type TextLayer } from "./text/text.ts";
+} from "./shape/shape";
+import { drawingBox, type MaskStroke } from "./strokes";
+import { isTextLayer, type TextLayer } from "./text/text";
 
 export type Layer =
 	| ImageLayer

@@ -1,6 +1,6 @@
-import type { CanvasTool } from "../../canvas/input/canvasTool.ts";
-import { type Size, shortSide } from "../../document/geometry.ts";
-import type { CutStroke } from "../../layers/image/image.ts";
+import type { CanvasTool } from "../../canvas/input/canvasTool";
+import { type Size, shortSide } from "../../document/geometry";
+import type { CutStroke } from "../../layers/image/image";
 
 // Picks the subject under a tap, or paints the cut by hand: adding what
 // it removed, or subtracting what it kept.

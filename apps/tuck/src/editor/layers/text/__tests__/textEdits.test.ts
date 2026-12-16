@@ -4,9 +4,9 @@ import { describe, test } from "@jest/globals";
 import {
 	createBlankDocument,
 	type EditorDocument,
-} from "../../../document/document.ts";
-import type { TextLayer } from "../text.ts";
-import { addTextLayer, updateTextLayer } from "../textEdits.ts";
+} from "../../../document/document";
+import type { TextLayer } from "../text";
+import { addTextLayer, updateTextLayer } from "../textEdits";
 
 const blank = () => createBlankDocument(400, 300, "#ffffff");
 const top = (document: EditorDocument) => document.layers.at(-1) as TextLayer;

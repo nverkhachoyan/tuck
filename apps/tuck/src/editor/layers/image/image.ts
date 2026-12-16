@@ -1,18 +1,18 @@
-import { type Rect, type Size, shortSide } from "../../document/geometry.ts";
-import { isFields, isPositive } from "../../document/values.ts";
+import { type Rect, type Size, shortSide } from "../../document/geometry";
+import { isFields, isPositive } from "../../document/values";
 import {
 	areaTransform,
 	canvasArea,
 	createLayerId,
 	type LayerBase,
-} from "../base.ts";
-import { isMaskStroke, type MaskStroke } from "../strokes.ts";
+} from "../base";
+import { isMaskStroke, type MaskStroke } from "../strokes";
 import {
 	type Adjustments,
 	adjustmentsEqual,
 	isAdjustments,
 	isNeutral,
-} from "./adjustments.ts";
+} from "./adjustments";
 
 export type CutStroke = MaskStroke & { feather?: number };
 

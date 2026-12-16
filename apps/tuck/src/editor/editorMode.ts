@@ -1,8 +1,8 @@
 // Plain TypeScript so the mode rules are tested directly. `Editor` holds the
 // state for the screen.
 
-import type { Shortcut } from "./shortcuts.ts";
-import { BUILT_IN_SPECS, type ToolId } from "./tools/toolSpecs.ts";
+import type { Shortcut } from "./shortcuts";
+import { BUILT_IN_SPECS, type ToolId } from "./tools/toolSpecs";
 
 // While set, the canvas's next tap picks a color from what it shows, for
 // `apply` to give to whatever asked for it.

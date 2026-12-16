@@ -1,4 +1,4 @@
-import type { Size } from "../../editor/core.ts";
+import type { Size } from "@/editor/core";
 
 // Matches the photo picker's limit, so a photo exports at full size. A canvas
 // expanded past it can be more than a phone can hold while encoding.

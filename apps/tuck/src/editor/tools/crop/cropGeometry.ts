@@ -3,16 +3,16 @@ import {
 	MAX_CANVAS_PIXELS,
 	MAX_CANVAS_SIDE,
 	MIN_CANVAS_SIDE,
-} from "../../document/canvasSize.ts";
-import type { EditorDocument } from "../../document/document.ts";
-import { type Framing, framingAnchor } from "../../document/framing.ts";
+} from "../../document/canvasSize";
+import type { EditorDocument } from "../../document/document";
+import { type Framing, framingAnchor } from "../../document/framing";
 import {
 	cosSin,
 	normalizeAngle,
 	type Point,
 	type Rect,
 	type Size,
-} from "../../document/geometry.ts";
+} from "../../document/geometry";
 
 // The crop tool's geometry, in "crop space": the photo's own pixels, centered
 // on the origin, turned and mirrored the way the canvas will show them. With

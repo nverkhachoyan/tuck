@@ -9,7 +9,7 @@ import {
 	concatColorMatrices,
 	isNeutral,
 	neutralAdjustments,
-} from "../adjustments.ts";
+} from "../adjustments";
 
 type Color = [number, number, number, number];
 

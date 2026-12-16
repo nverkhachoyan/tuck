@@ -1,17 +1,17 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, jest, test } from "@jest/globals";
-import { createTextLayer, type EditorDocument } from "../../editor/core.ts";
-import { createOpenProjects } from "../../projects/openProjects.ts";
-import type { ProjectStorage } from "../../projects/projectContract.ts";
-import { parseSavedProject } from "../../projects/projectFile.ts";
-import { createProjectLibrary } from "../../projects/projectLibrary.ts";
-import { UNSAVED_PROJECT } from "../../projects/projectRoute.ts";
+import { createTextLayer, type EditorDocument } from "@/editor/core";
+import { createOpenProjects } from "../../projects/openProjects";
+import type { ProjectStorage } from "../../projects/projectContract";
+import { parseSavedProject } from "../../projects/projectFile";
+import { createProjectLibrary } from "../../projects/projectLibrary";
+import { UNSAVED_PROJECT } from "../../projects/projectRoute";
 import {
 	createProjectSession,
 	type SessionEditor,
 	UNSAVED_REOPEN_MESSAGE,
-} from "../projectSession.ts";
+} from "../projectSession";
 
 const photo = {
 	uri: "file:///picked.jpg",

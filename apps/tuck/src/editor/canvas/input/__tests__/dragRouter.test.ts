@@ -1,20 +1,20 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import type { Point } from "../../../document/geometry.ts";
-import { createDrawingLayer } from "../../../layers/drawing/drawing.ts";
-import { createRedactionBox } from "../../../layers/redaction/redaction.ts";
-import { createShapeLayer } from "../../../layers/shape/shape.ts";
-import type { DialDrag } from "../../../shell/dialDrag.ts";
-import { at, target } from "../../selection/__tests__/testTargets.ts";
+import type { Point } from "../../../document/geometry";
+import { createDrawingLayer } from "../../../layers/drawing/drawing";
+import { createRedactionBox } from "../../../layers/redaction/redaction";
+import { createShapeLayer } from "../../../layers/shape/shape";
+import type { DialDrag } from "../../../shell/dialDrag";
+import { at, target } from "../../selection/__tests__/testTargets";
 import {
 	FINE_HANDLE_METRICS,
 	type HandleHitMetrics,
 	TOUCH_HANDLE_METRICS,
-} from "../../selection/handleGeometry.ts";
-import type { LayerTarget } from "../../selection/hitTest.ts";
-import type { DocumentViewport } from "../../viewport/viewport.ts";
-import { type CanvasInput, inputRules, spacePanRules } from "../canvasInput.ts";
+} from "../../selection/handleGeometry";
+import type { LayerTarget } from "../../selection/hitTest";
+import type { DocumentViewport } from "../../viewport/viewport";
+import { type CanvasInput, inputRules, spacePanRules } from "../canvasInput";
 import {
 	type ActiveSelection,
 	canDrawMarquee,
@@ -23,7 +23,7 @@ import {
 	type DragPolicy,
 	dragOwnerAt,
 	dragPolicyFor,
-} from "../dragRouter.ts";
+} from "../dragRouter";
 
 const UNIT_VIEWPORT: DocumentViewport = { scale: 1, offsetX: 0, offsetY: 0 };
 const NO_MODIFIERS: DragModifiers = { alt: false, shift: false };

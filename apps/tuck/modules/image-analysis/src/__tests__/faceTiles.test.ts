@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { faceTiles, mergeFaces } from "../faceTiles.ts";
+import { faceTiles, mergeFaces } from "../faceTiles";
 
 describe("faceTiles", () => {
 	test("starts with the whole image, then smaller square tiles", () => {

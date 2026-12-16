@@ -1,4 +1,4 @@
-import { settledLength, taperedWidth } from "../../layers/drawing/penWidths.ts";
+import { settledLength, taperedWidth } from "../../layers/drawing/penWidths";
 
 // A growing line's widths, so a frame works out only the end that can still change.
 export type LiveWidths = {

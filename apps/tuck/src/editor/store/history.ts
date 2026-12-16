@@ -1,5 +1,5 @@
-import type { EditorDocument } from "../document/document.ts";
-import type { Layer } from "../layers/layer.ts";
+import type { EditorDocument } from "../document/document";
+import type { Layer } from "../layers/layer";
 
 export const MAX_HISTORY = 100;
 

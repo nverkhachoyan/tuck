@@ -1,7 +1,7 @@
-import { centeredTransform } from "../layers/base.ts";
-import type { ImageLayer } from "../layers/image/image.ts";
-import { type Layer, mirrorLayer } from "../layers/layer.ts";
-import type { EditorDocument } from "./document.ts";
+import { centeredTransform } from "../layers/base";
+import type { ImageLayer } from "../layers/image/image";
+import { type Layer, mirrorLayer } from "../layers/layer";
+import type { EditorDocument } from "./document";
 import {
 	applyMatrix,
 	invertMatrix,
@@ -11,7 +11,7 @@ import {
 	type Transform,
 	transformMatrix,
 	transformsEqual,
-} from "./geometry.ts";
+} from "./geometry";
 
 /**
  * Where the photo, or the anchor standing in for one, sits on the canvas, and

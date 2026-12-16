@@ -1,4 +1,4 @@
-import type { Point, Rect, Size } from "../../document/geometry.ts";
+import type { Point, Rect, Size } from "../../document/geometry";
 
 // Inner margin inside the canvas area so layers past the edge and handles fit.
 export const PHOTO_INSET = 12;

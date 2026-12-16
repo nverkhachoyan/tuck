@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { addStroke } from "../../strokes.ts";
-import { createDrawingLayer, type Stroke } from "../drawing.ts";
+import { addStroke } from "../../strokes";
+import { createDrawingLayer, type Stroke } from "../drawing";
 import {
 	continuesMark,
 	MARK_GAP,
@@ -10,7 +10,7 @@ import {
 	MARK_QUICK_MS,
 	MARK_QUICK_PX,
 	sameStyle,
-} from "../marks.ts";
+} from "../marks";
 
 const pen = (
 	points: number[],

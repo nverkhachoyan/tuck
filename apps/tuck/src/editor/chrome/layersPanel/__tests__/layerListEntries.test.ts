@@ -1,21 +1,21 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import type { LayerGroup } from "../../../document/document.ts";
+import type { LayerGroup } from "../../../document/document";
 import {
 	createDrawingLayer,
 	type DrawingLayer,
 	type Stroke,
-} from "../../../layers/drawing/drawing.ts";
-import type { Layer } from "../../../layers/layer.ts";
-import { createTextLayer } from "../../../layers/text/text.ts";
-import { swatchName } from "../../../shell/swatches.ts";
+} from "../../../layers/drawing/drawing";
+import type { Layer } from "../../../layers/layer";
+import { createTextLayer } from "../../../layers/text/text";
+import { swatchName } from "../../../shell/swatches";
 import {
 	layerListEntries,
 	layerRange,
 	markName,
 	markTile,
-} from "../layerListEntries.ts";
+} from "../layerListEntries";
 
 // Bottom first, as the document holds them.
 const layers: Layer[] = ["a", "b", "c", "d"].map((id) => ({

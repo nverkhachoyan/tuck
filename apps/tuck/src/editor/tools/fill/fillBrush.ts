@@ -1,11 +1,7 @@
-import type { Rect } from "../../document/geometry.ts";
-import type { CutStroke, ImageLayer } from "../../layers/image/image.ts";
-import { addMaskStroke } from "../../layers/image/mask.ts";
-import {
-	boxesOverlap,
-	lineBox,
-	type MaskStroke,
-} from "../../layers/strokes.ts";
+import type { Rect } from "../../document/geometry";
+import type { CutStroke, ImageLayer } from "../../layers/image/image";
+import { addMaskStroke } from "../../layers/image/mask";
+import { boxesOverlap, lineBox, type MaskStroke } from "../../layers/strokes";
 
 export type FillSettings = { sizeIndex: number };
 

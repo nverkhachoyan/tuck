@@ -14,9 +14,9 @@ import {
 	settle,
 	shortcutCommand,
 	takesKeys,
-} from "../editorMode.ts";
-import type { Shortcut } from "../shortcuts.ts";
-import type { ToolId } from "../tools/toolSpecs.ts";
+} from "../editorMode";
+import type { Shortcut } from "../shortcuts";
+import type { ToolId } from "../tools/toolSpecs";
 
 type State = EditorModeState;
 

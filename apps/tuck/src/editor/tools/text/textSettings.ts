@@ -1,4 +1,4 @@
-import { isHexColor } from "../../../ui/color/color.ts";
+import { isHexColor } from "../../../ui/color/color";
 import {
 	defaultTextStyle,
 	type TextAlign,
@@ -6,7 +6,7 @@ import {
 	type TextLayerEdit,
 	type TextLayerStyle,
 	textFonts,
-} from "../../layers/text/text.ts";
+} from "../../layers/text/text";
 
 export type TextColorKey = "color" | "outlineColor" | "backgroundColor";
 

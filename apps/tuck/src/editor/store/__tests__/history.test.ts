@@ -1,22 +1,17 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createBlankDocument } from "../../document/document.ts";
-import type { DrawingLayer, Stroke } from "../../layers/drawing/drawing.ts";
-import { neutralAdjustments } from "../../layers/image/adjustments.ts";
-import { MAX_HISTORY, stepsByMark } from "../history.ts";
+import { createBlankDocument } from "../../document/document";
+import type { DrawingLayer, Stroke } from "../../layers/drawing/drawing";
+import { neutralAdjustments } from "../../layers/image/adjustments";
+import { MAX_HISTORY, stepsByMark } from "../history";
 import {
 	selectAppDocument,
 	selectCanRedo,
 	selectCanUndo,
 	selectSelectedLayerId,
-} from "../selectors.ts";
-import {
-	createTestStore,
-	photo,
-	storeWithText,
-	textLayers,
-} from "./testStore.ts";
+} from "../selectors";
+import { createTestStore, photo, storeWithText, textLayers } from "./testStore";
 
 describe("history", () => {
 	test("undoing an add removes the text and restores the selection", () => {

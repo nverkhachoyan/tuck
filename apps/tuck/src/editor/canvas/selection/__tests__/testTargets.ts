@@ -1,8 +1,7 @@
-/// <reference types="node" />
-import type { Transform } from "../../../document/geometry.ts";
-import type { DrawingLayer } from "../../../layers/drawing/drawing.ts";
-import type { RedactionStrokes } from "../../../layers/redaction/redaction.ts";
-import type { LayerTarget } from "../hitTest.ts";
+import type { Transform } from "../../../document/geometry";
+import type { DrawingLayer } from "../../../layers/drawing/drawing";
+import type { RedactionStrokes } from "../../../layers/redaction/redaction";
+import type { LayerTarget } from "../hitTest";
 
 export const at = (x: number, y: number): Transform => ({
 	x,

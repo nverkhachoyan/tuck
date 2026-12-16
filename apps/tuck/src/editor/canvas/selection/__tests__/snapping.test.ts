@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import type { Transform } from "../../../document/geometry.ts";
+import type { Transform } from "../../../document/geometry";
 import {
 	snapAngle,
 	snapLinesFor,
@@ -9,7 +9,7 @@ import {
 	snapSides,
 	snapSpan,
 	snapTo,
-} from "../snapping.ts";
+} from "../snapping";
 
 describe("snapTo", () => {
 	test("returns the target within the tolerance, on either side", () => {

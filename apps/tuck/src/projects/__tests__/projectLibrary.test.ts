@@ -1,13 +1,9 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, jest, test } from "@jest/globals";
-import type { EditorDocument } from "../../editor/core.ts";
-import { isProjectOpenElsewhere } from "../projectContract.ts";
-import {
-	PHOTO_FILE,
-	PROJECT_VERSION,
-	type SavedProject,
-} from "../projectFile.ts";
+import type { EditorDocument } from "@/editor/core";
+import { isProjectOpenElsewhere } from "../projectContract";
+import { PHOTO_FILE, PROJECT_VERSION, type SavedProject } from "../projectFile";
 import {
 	addPhoto,
 	addText,
@@ -17,7 +13,7 @@ import {
 	photo,
 	savedProject,
 	tick,
-} from "./testStorage.ts";
+} from "./testStorage";
 
 describe("thumbnails after a session that ended without closing", () => {
 	const render =

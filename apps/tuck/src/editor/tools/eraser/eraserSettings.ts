@@ -1,6 +1,6 @@
-import { alongOfSize, sizeAlong } from "../../canvas/input/brushSizing.ts";
-import { type Size, shortSide } from "../../document/geometry.ts";
-import type { Brush } from "../../layers/drawing/drawing.ts";
+import { alongOfSize, sizeAlong } from "../../canvas/input/brushSizing";
+import { type Size, shortSide } from "../../document/geometry";
+import type { Brush } from "../../layers/drawing/drawing";
 
 /**
  * What the Eraser does: clear ink where it passes ("eraser"), or take each

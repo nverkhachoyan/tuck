@@ -1,11 +1,11 @@
-import { type Rect, type Size, shortSide } from "../../document/geometry.ts";
-import { isColorOrNull, isFields, isPositive } from "../../document/values.ts";
+import { type Rect, type Size, shortSide } from "../../document/geometry";
+import { isColorOrNull, isFields, isPositive } from "../../document/values";
 import {
 	areaTransform,
 	canvasArea,
 	createLayerId,
 	type LayerBase,
-} from "../base.ts";
+} from "../base";
 
 export type TextAlign = "left" | "center" | "right";
 
