@@ -6,6 +6,7 @@ description: >-
   and documentation, scoring options against the brief's weighted criteria,
   ruling on cruxes, and writing a synthesis to judges/judge-N/synthesis.md.
   Use when the user asks to judge, evaluate, or audit a completed debate.
+disable-model-invocation: true
 ---
 
 # Independent Debate Judge

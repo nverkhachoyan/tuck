@@ -1,6 +1,7 @@
 ---
 name: markdown-cleanup
 description: Clean up project Markdown documentation — delete obsolete or speculative docs, trim bloat and walls of text, deduplicate across files, verify claims against the codebase, and fix stale or broken links. Use whenever the user asks to clean, trim, prune, audit, or rewrite markdown docs, READMEs, docs/, or AGENTS.md, mentions "markdown cleanup", "doc pass", or "trim the docs", or invokes /markdown-cleanup.
+disable-model-invocation: true
 ---
 
 # Markdown Cleanup

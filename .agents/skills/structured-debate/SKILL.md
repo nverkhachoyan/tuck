@@ -6,6 +6,7 @@ description: >-
   competing architectural, design, or product options against weighted criteria.
   Use when the user asks to run a debate on a question or grounding document,
   compare positions with subagents, or stress-test a technical decision.
+disable-model-invocation: true
 ---
 
 # Structured 3-Way Subagent Debate
@@ -16,7 +17,7 @@ Orchestrates a disciplined, multi-round adversarial debate between 3 subagents (
 
 Before starting Step 0, resolve the following inputs from the user's request:
 
-1. **Grounding Document(s) / Context (Required):** The file(s) or topic under debate (e.g., `docs/brainstorming/packages.md` or another spec/directory provided by the user). If the user has not specified a topic or grounding document, ask for it before starting.
+1. **Grounding Document(s) / Context (Required):** The file(s) or topic under debate (e.g., a brainstorm folder, spec, or codebase area provided by the user). If the user has not specified a topic or grounding document, ask for it before starting.
 2. **Question to Decide:** The core decision to resolve.
 3. **Positions (`A`, `B`, `C`):**
    - If the user provides explicit positions (`A = ...`, `B = ...`, `C = ...`), use them verbatim.

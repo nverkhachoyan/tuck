@@ -72,11 +72,7 @@ seconds, and use `SIGKILL` only if it's still there. Check it's gone.
 Never stop these, even in this mode:
 
 - **Port 8081 and whatever holds it.** It's the user's Metro (AGENTS.md).
-- **Other live agent sessions and their servers.** A server whose parent
-  session is still running belongs to that session. Only orphans (PPID 1, or
-  a parent that's no longer an agent session) count as stray.
-- **Claude itself**: the desktop app, its helpers, `claude` processes, and
-  MCP servers it started.
+- **Active AI harnesses & agent sessions**: Claude (desktop app, helpers, `claude` processes), T3 Code, Antigravity, Codex, other live agent sessions, and any servers or MCP processes they started. Only orphans (PPID 1, or a parent that's no longer a live session) count as stray.
 - **Apps the user works in**: any app with a window, such as Safari, Xcode,
   editors, iPhone Mirroring, Activity Monitor, or chat. They may hold unsaved
   work. If one is the problem, name it and its memory, and ask.
@@ -85,8 +81,7 @@ Never stop these, even in this mode:
 - **The system**: anything owned by root or `_`-prefixed users,
   `WindowServer`, `kernel_task`, `launchd`, `mds*`, `photoanalysisd`,
   on-device intelligence services, and `watchman` while a Metro uses it.
-- **Anything the current task needs**: the simulator or emulator being
-  tested, the build in progress, the device connection.
+- **Anything the current task or device panel needs**: any simulator or emulator currently attached to an active `agent-device` / Device panel session, the build in progress, or a live device connection.
 
 When unsure whether something is stray, leave it and list it.
 

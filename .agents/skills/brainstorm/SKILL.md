@@ -9,6 +9,7 @@ description: >-
   the user asks to brainstorm, explore options, or think through how something
   should work before deciding. First step of Brainstorm -> Debate -> Judge ->
   Plan from direction.
+disable-model-invocation: true
 ---
 
 # Brainstorm
@@ -28,7 +29,7 @@ It's the first of four skills that run in order:
 ## 1. Inputs
 
 - **The problem** (required): what hurts, or what should exist. If the request is only a topic, ask what prompted it before starting.
-- **Folder**: the repository's brainstorming folder if it has one, else `docs/brainstorming/<short-slug>/`. Ask only if neither fits.
+- **Folder**: the repository's brainstorming folder if it has one, else `docs/brainstorming/<short-slug>/`. Ask only if neither fits. Treat it as a working scratch folder—don't commit it into long-term `docs/` unless asked; once decided, archive or delete it after extracting durable decisions into an issue or doc.
 - **Scope limits** the person gives (time, what's off the table). Record them in the README.
 
 Before anything else, read the repository's own instructions (`AGENTS.md`,
@@ -76,7 +77,7 @@ changed the details, and what was declined, with why.
 Finish the README's short answer, then tell the person which way it goes next:
 
 - **Contested**: if reviewers or the evidence leave two or three credible positions, name them (two contrasting scopes and a disciplined minimal option is a good default) and suggest `structured-debate` with this folder as the debate directory.
-- **Settled**: if one answer clearly wins, say so and suggest the person write, or ask for, a direction document (the decisions they're making, in this folder), which `plan-from-direction` turns into a plan.
+- **Settled**: if one answer clearly wins, say so and suggest the person write, or ask for, a direction document (the decisions they're making, in this folder), which `plan-from-direction` or `epic-plan` turns into an actionable plan.
 
 The direction is the person's decision. Don't write one as if it were made.
 

@@ -4,11 +4,13 @@ description: >-
   Writes an implementation plan from a decided direction document: checks the
   direction and any docs describing the code against HEAD, stops on what can't
   be built as written, asks the person one question at a time about choices
-  that are theirs, orders the work into steps, and writes a README plus one
-  file per step with edits, tests, docs, checks, manual checks, and a size.
-  Plans only; writes no code. Use when the user asks to plan, break down, or
-  write steps for a direction, spec, or agreed design. Last step of
-  Brainstorm -> Debate -> Judge -> Plan from direction.
+  that are theirs, orders the work into steps, and outputs either a GitHub Epic
+  with linked sub-issues (default when the repo tracks work in GitHub Issues)
+  or Markdown step files when requested. Plans only; writes no code. Use when
+  the user asks to plan, break down, or write steps for a direction, spec, or
+  agreed design. Last step of Brainstorm -> Debate -> Judge -> Plan from
+  direction.
+disable-model-invocation: true
 ---
 
 # Plan from a direction
@@ -22,7 +24,7 @@ the code says a decision can't hold.
 
 - **The direction** (required): the document of decisions, often written after a brainstorm and a judged debate. If it isn't clear which document decides, ask.
 - **Supporting docs**: anything that describes the code (a brainstorm's `current-model.md`, a spec), and the commit each was written at.
-- **Output folder**: the repository's plans folder if it has one (`docs/plans/<slug>/` otherwise).
+- **Output target**: default to a **GitHub Epic + linked native sub-issues** (using the `epic-plan` issue format and handoff prompt) when the repository tracks plans in GitHub Issues and does not keep a committed `docs/plans/` folder. Otherwise write Markdown files into the repository's plans folder (`docs/plans/<slug>/`), or follow whichever target the person requests.
 - **What the person asked for on top**: steps that must exist (a measurement, a migration check), tests that must be written, housekeeping. Each lands in a named step.
 
 Read the repository's instructions first (`AGENTS.md`, `CLAUDE.md`, and what
@@ -50,7 +52,13 @@ boundaries come from there.
 - **Gates**: when a later step's design depends on a number (performance, memory, size), make a measurement step before it, with what to build to measure, where (the oldest device that matters, a production build), a pass bar, and ordered fallbacks, each re-measured. Flag any fallback that bends a constraint the direction states: it needs the person's OK.
 - Map every open question in the direction to the step that must settle it, and say whether before the step starts or before it ships.
 
-## 4. The files
+## 4. The output
+
+### Option A — GitHub Epic + linked sub-issues (default when no `docs/plans/` exists)
+
+Follow `epic-plan` for issue formatting, native GitHub sub-issue linking, and emitting the first-session `epic-step` handoff prompt, carrying every detail below into the epic body (direction commit, "Decided while planning", step table, open questions, compatibility) and each sub-issue body (settle first, visible effect, exact edits by file/function/type at HEAD, tests, docs, checks, manual checks, size).
+
+### Option B — Markdown files (when `docs/plans/` is used or requested)
 
 `README.md`:
 
