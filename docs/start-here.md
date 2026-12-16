@@ -47,7 +47,7 @@ pnpm knip                                 # dead code and unused dependencies
 pnpm typecheck                            # TypeScript across app and workspace packages
 pnpm --dir packages/skia-text-input build # package build
 pnpm --dir apps/docs build                # interactive lessons build (catches editor API drift)
-pnpm test                                 # Node unit tests across src/, modules/, packages/
+pnpm test                                 # Jest for the app, Node for packages/
 pnpm build:web                            # static web export, service worker, and CSP check
 ```
 

@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, test } from "@jest/globals";
 import { convertShape, createShapeLayer, restyleShape } from "../shape.ts";
 
 const style = { color: "#FF3B30", strokeWidth: 12 };

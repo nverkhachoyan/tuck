@@ -1,7 +1,17 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { performance as nodePerformance } from "node:perf_hooks";
+import { beforeEach, describe, jest, test } from "@jest/globals";
 import { measurePerfSpan, startPerfSpan } from "../perf.ts";
+
+// React Native's Jest setup replaces `performance` with one that only has `now`.
+beforeEach(() => {
+	jest.replaceProperty(
+		globalThis,
+		"performance",
+		nodePerformance as unknown as Performance,
+	);
+});
 
 describe("perf", () => {
 	test("measures synchronous functions and creates measure entries", () => {

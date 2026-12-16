@@ -22,5 +22,5 @@ See [AGENTS.md](./AGENTS.md) for the full list of conventions and platform footg
 - **Plain TypeScript core:** `editor/document/` and lowercase `.ts` files in `editor/layers/` import no React, React Native, or Skia.
 - **Theme tokens:** Pull colors, typography, radii, and spacing from `ui/theme.ts` — never hardcode palette-specific colors.
 - **Tools:** Each tool lives in `apps/tuck/src/editor/tools/<name>/` and is wired explicitly via `toolSpecs.ts` and `<ActiveToolSession>` (`activeTool.tsx`). Active tool hooks take `ToolEnv`, the store, and preferences; only tool views and Properties sections read `EditorContext`.
-- **Tests:** Live in `__tests__/` beside the source file with explicit `.ts` import extensions (Node runs them via type stripping).
+- **Tests:** Live in `__tests__/` beside the source file. The app's run in Jest (`jest-expo`), and `packages/` on Node.
 - **Platform overrides:** Put web variants in a `.web.ts` / `.web.tsx` file beside the native file with the same extension.

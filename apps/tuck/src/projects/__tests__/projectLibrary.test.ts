@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, jest, test } from "@jest/globals";
 import type { EditorDocument } from "../../editor/core.ts";
 import { isProjectOpenElsewhere } from "../projectContract.ts";
 import {
@@ -75,9 +75,9 @@ describe("thumbnails after a session that ended without closing", () => {
 		assert.equal(updated.thumbnailOutdated, false);
 	});
 
-	test("an older one is replaced", async (t) => {
+	test("an older one is replaced", async () => {
 		let now = 0;
-		t.mock.method(Date, "now", () => (now += 1000));
+		jest.spyOn(Date, "now").mockImplementation(() => (now += 1000));
 		const harness = createHarness();
 		const { id, document } = await harness.projects.createProject(photo);
 		await harness.projects.closeProject(
@@ -156,8 +156,8 @@ describe("thumbnails after a session that ended without closing", () => {
 		assert.equal(harness.files.get(id), newer);
 	});
 
-	test("a failure is logged, frees the images, and changes nothing", async (t) => {
-		const warn = t.mock.method(console, "warn", () => {});
+	test("a failure is logged, frees the images, and changes nothing", async () => {
+		const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
 		const harness = createHarness();
 		const { id, document } = await harness.projects.createProject(photo);
 		await autosaveAndRestart(harness, id, addText(document, "CAPTION"));
@@ -167,7 +167,7 @@ describe("thumbnails after a session that ended without closing", () => {
 			throw new Error("Couldn't draw");
 		});
 		assert.equal(thumbnail, null);
-		assert.equal(warn.mock.callCount(), 1);
+		assert.equal(warn.mock.calls.length, 1);
 		assert.ok(harness.released.includes(`blob:${id}/${PHOTO_FILE}`));
 		assert.equal(harness.files.get(id), before);
 	});
@@ -186,9 +186,9 @@ describe("listing and deleting", () => {
 		assert.equal(harness.images.has("abandoned"), false);
 	});
 
-	test("lists each project's size and creation time", async (t) => {
+	test("lists each project's size and creation time", async () => {
 		let now = 0;
-		t.mock.method(Date, "now", () => (now += 1000));
+		jest.spyOn(Date, "now").mockImplementation(() => (now += 1000));
 		const harness = createHarness();
 		const { id, document } = await harness.projects.createProject(photo);
 		await harness.projects.closeProject(id, addText(document, "CAPTION"));
@@ -218,9 +218,9 @@ describe("listing from summaries", () => {
 		return listed[0];
 	};
 
-	test("saved projects are listed without reading their files", async (t) => {
+	test("saved projects are listed without reading their files", async () => {
 		let now = 0;
-		t.mock.method(Date, "now", () => (now += 1000));
+		jest.spyOn(Date, "now").mockImplementation(() => (now += 1000));
 		const harness = createHarness();
 		const { id, document } = await harness.projects.createProject(photo);
 		await harness.projects.closeProject(
@@ -333,12 +333,14 @@ describe("listing from summaries", () => {
 		assert.equal(harness.files.get(id), json);
 	});
 
-	test("an unnamed project without text is dated when it's listed", async (t) => {
+	test("an unnamed project without text is dated when it's listed", async () => {
 		const harness = createHarness();
 		const { id, document } = await harness.projects.createProject(photo);
 		const url = await harness.projects.addImage(id, "added", true);
 		await harness.projects.closeProject(id, addPhoto(document, url));
-		t.mock.method(Date.prototype, "toLocaleString", () => "24 okt. 15:15");
+		jest
+			.spyOn(Date.prototype, "toLocaleString")
+			.mockImplementation(() => "24 okt. 15:15");
 		const listed = await only(harness);
 		assert.ok(listed.status === "ready");
 		assert.equal(listed.label, "Photo · 24 okt. 15:15");
@@ -352,9 +354,9 @@ describe("renaming and duplicating", () => {
 		);
 	}
 
-	test("a renamed project is listed by its name, in its place", async (t) => {
+	test("a renamed project is listed by its name, in its place", async () => {
 		let now = 0;
-		t.mock.method(Date, "now", () => (now += 1000));
+		jest.spyOn(Date, "now").mockImplementation(() => (now += 1000));
 		const harness = createHarness();
 		const first = await createSavedProject(harness);
 		await createSavedProject(harness);
@@ -407,9 +409,9 @@ describe("renaming and duplicating", () => {
 		assert.equal(harness.projects.openProjectCreatedAt("missing"), null);
 	});
 
-	test("a copy has the document and the images it uses, on top", async (t) => {
+	test("a copy has the document and the images it uses, on top", async () => {
 		let now = 0;
-		t.mock.method(Date, "now", () => (now += 1000));
+		jest.spyOn(Date, "now").mockImplementation(() => (now += 1000));
 		const harness = createHarness();
 		const { id, document } = await harness.projects.createProject(photo);
 		await harness.projects.closeProject(
@@ -445,9 +447,9 @@ describe("renaming and duplicating", () => {
 		);
 	});
 
-	test("a copy of an out-of-date thumbnail is still out of date", async (t) => {
+	test("a copy of an out-of-date thumbnail is still out of date", async () => {
 		let now = 0;
-		t.mock.method(Date, "now", () => (now += 1000));
+		jest.spyOn(Date, "now").mockImplementation(() => (now += 1000));
 		const harness = createHarness();
 		const id = await createSavedProject(harness);
 		const saved = savedProject(harness, id);

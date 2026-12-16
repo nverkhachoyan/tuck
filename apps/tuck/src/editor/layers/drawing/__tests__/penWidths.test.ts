@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, test } from "@jest/globals";
 import { pressureShare, speedShare, taperWidths } from "../penWidths.ts";
 
 const line = (count: number, gap = 4) =>

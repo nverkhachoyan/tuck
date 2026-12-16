@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, test } from "@jest/globals";
 import type { Rect } from "../../document/geometry.ts";
 import type { ImageLayer } from "../../layers/image/image.ts";
 import type { Layer } from "../../layers/layer.ts";
