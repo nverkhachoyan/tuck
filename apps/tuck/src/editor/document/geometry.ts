@@ -44,6 +44,11 @@ export type Rect = {
 // Functions here are marked "worklet" so gestures can call them on the UI
 // thread too. The directive is only a string: this stays plain TypeScript.
 
+export function shortSide(size: Size): number {
+	"worklet";
+	return Math.min(size.width, size.height);
+}
+
 const QUARTER_TURN = Math.PI / 2;
 
 /**

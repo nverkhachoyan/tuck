@@ -16,10 +16,7 @@ import { useCropTool } from "./crop/useCropTool";
 import { CutBar } from "./cut/CutBar";
 import { CutOptions, CutPanel, TapModifierPill } from "./cut/CutPanel";
 import { CutResults } from "./cut/CutProperties";
-import { FillBar, FillPanel } from "./cut/FillPanel";
 import { useCutTool } from "./cut/useCutTool";
-import type { FillQueue } from "./cut/useFillQueue";
-import { useFillTool } from "./cut/useFillTool";
 import {
 	ERASER_MODES,
 	EraserBar,
@@ -28,6 +25,9 @@ import {
 	eraserModeOf,
 } from "./eraser/EraserPanel";
 import { useEraserTool } from "./eraser/useEraserTool";
+import { FillBar, FillPanel } from "./fill/FillPanel";
+import type { FillQueue } from "./fill/useFillQueue";
+import { useFillTool } from "./fill/useFillTool";
 import {
 	FindBar,
 	FindOptions,

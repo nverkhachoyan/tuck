@@ -4,6 +4,7 @@ import {
 	findLayer,
 	replaceLayer,
 } from "../../document/document.ts";
+import { shortSide } from "../../document/geometry.ts";
 import {
 	convertShape,
 	createShapeLayer,
@@ -46,7 +47,7 @@ export function setShapeSize(
 ): EditorDocument {
 	const target = findLayer(document, id);
 	if (target?.type !== "shape") return document;
-	const shortSide = Math.min(document.width, document.height);
-	const strokeWidth = (SHAPE_SIZES[size] * shortSide) / target.transform.scaleX;
+	const strokeWidth =
+		(SHAPE_SIZES[size] * shortSide(document)) / target.transform.scaleX;
 	return replaceLayer(document, target, restyleShape(target, { strokeWidth }));
 }

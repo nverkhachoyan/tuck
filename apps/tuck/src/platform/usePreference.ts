@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { preferenceVersion, subscribePreference } from "./preferenceChanges";
 import { readPreference, writePreference } from "./preferenceStore";
 
@@ -47,4 +47,33 @@ export function usePreference<T>(key: string, parse: (saved: unknown) => T) {
 		[key, parse],
 	);
 	return [value, setValue] as const;
+}
+
+/**
+ * `usePreference` for a `key` that took over from `earlierKey`. Until `key` is
+ * written, its value is parsed from what an earlier build saved there. That's
+ * saved under `key` at once, since `earlierKey` may still be in use for what's
+ * left of it.
+ */
+export function useMigratedPreference<T>(
+	key: string,
+	earlierKey: string,
+	parse: (saved: unknown) => T,
+) {
+	const parseSaved = useCallback(
+		(saved: unknown) =>
+			parse(saved === undefined ? readPreference(earlierKey) : saved),
+		[earlierKey, parse],
+	);
+	const preference = usePreference(key, parseSaved);
+	const [value] = preference;
+	useEffect(() => {
+		if (
+			readPreference(key) === undefined &&
+			readPreference(earlierKey) !== undefined
+		) {
+			writePreference(key, value);
+		}
+	}, [key, earlierKey, value]);
+	return preference;
 }

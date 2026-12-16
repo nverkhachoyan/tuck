@@ -11,6 +11,7 @@ import {
 	ColorMatrix as SkiaColorMatrix,
 	Image as SkiaImage,
 } from "react-native-skia";
+import { shortSide } from "../../document/geometry";
 import { pathFor } from "../../render/strokePaths";
 import { adjustmentMatrix, type ColorMatrix } from "./adjustments";
 import type { CutStroke, ImageLayer } from "./image";
@@ -156,7 +157,7 @@ function Selection({
 	color: string;
 	children: ReactNode;
 }) {
-	const edge = SELECTION_EDGE * Math.min(layer.width, layer.height);
+	const edge = SELECTION_EDGE * shortSide(layer);
 	return (
 		<>
 			<Mask mode="luminance" clip={false} mask={cutMask}>

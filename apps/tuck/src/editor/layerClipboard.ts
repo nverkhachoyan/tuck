@@ -7,11 +7,10 @@ import {
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { layerBounds } from "./canvas/selection/layerBounds";
-import { layerKindName } from "./chrome/layersPanel/LayerThumbnail";
 import type { EditorDocument } from "./document/document";
 import type { EditorHost } from "./editorHost";
 import { withImageFiles } from "./layers/image/image";
-import type { Layer } from "./layers/layer";
+import { type Layer, layerKindName } from "./layers/layer";
 import { type CopiedLayers, copyLayers } from "./layers/layerEdits";
 import { useStore } from "./store";
 

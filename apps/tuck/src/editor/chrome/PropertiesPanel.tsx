@@ -23,7 +23,7 @@ import type { EditorDocument } from "../document/document";
 import { framingAnchor } from "../document/framing";
 import type { Size } from "../document/geometry";
 import type { ImageLayer } from "../layers/image/image";
-import { canStretch, type Layer } from "../layers/layer";
+import { canStretch, type Layer, layerKindName } from "../layers/layer";
 import { ColorChip } from "../shell/ColorOptions";
 import { BarButton } from "../shell/ContextBar";
 import { PropertyRow, PropertyRows } from "../shell/PropertyRow";
@@ -39,7 +39,6 @@ import { TextProperties } from "../tools/text/TextProperties";
 import { PanelSection } from "./Dock";
 import { InertArea } from "./InertArea";
 import { useAlignSelected } from "./LayerSelectionBar";
-import { layerKindName } from "./layersPanel/LayerThumbnail";
 import {
 	groupPropertiesOf,
 	movedTo,

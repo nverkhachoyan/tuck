@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
 import type { EditorDocument } from "../../document/document";
-import type { Size } from "../../document/geometry";
+import { type Size, shortSide } from "../../document/geometry";
 import type { DrawingLayer } from "../../layers/drawing/drawing";
 import { restyleDrawing as restyledDocument } from "../../layers/drawing/drawingEdits";
 import { ColorChip } from "../../shell/ColorOptions";
@@ -68,7 +68,7 @@ export function PenProperties({
 		change,
 		preview,
 		endPreview,
-		shortSide: Math.min(documentSize.width, documentSize.height),
+		shortSide: shortSide(documentSize),
 	};
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
 		change(withPenColor(settings, color)),

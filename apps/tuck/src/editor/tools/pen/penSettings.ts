@@ -4,7 +4,7 @@ import {
 	type BrushSize,
 	sizeAlong,
 } from "../../canvas/input/brushSizing.ts";
-import type { Size } from "../../document/geometry.ts";
+import { type Size, shortSide } from "../../document/geometry.ts";
 import {
 	type DrawingLayer,
 	hasEnds,
@@ -82,8 +82,6 @@ export const defaultPenSettings: PenSettings = {
 };
 
 const TIPS: PenTipChoice[] = ["pen", "marker", "ink", "neon"];
-
-const shortSide = (size: Size) => Math.min(size.width, size.height);
 
 // Strictly < 1 so persisted shares are never mistaken for legacy integer indices.
 export const MIN_SIZE_SHARE = 1e-4;

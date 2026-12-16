@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { Size } from "../document/geometry";
 import { type EditorMode, toolIn } from "../editorMode";
-import type { Layer } from "../layers/layer";
+import { type Layer, layerKindName } from "../layers/layer";
 import type { ToolEntry, ToolSection } from "../shell/toolList";
 import { useStore } from "../store";
 import type { ActiveTool } from "../tools/activeTool";
@@ -18,7 +18,6 @@ import {
 	wideChrome,
 	wideLayerActionsFor,
 } from "./editorChrome";
-import { layerKindName } from "./layersPanel/LayerThumbnail";
 import type { PanelContext } from "./PanelViews";
 import type { Toolbox } from "./ToolsPanel";
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { layerKindName } from "./chrome/layersPanel/LayerThumbnail";
 import type { EditorDocument } from "./document/document";
+import { layerKindName } from "./layers/layer";
 import { useStore } from "./store";
 import type { NoticeAction } from "./tools/toolEnv";
 

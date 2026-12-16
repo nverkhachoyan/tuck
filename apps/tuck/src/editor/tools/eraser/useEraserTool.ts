@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { readPreference, writePreference } from "@/platform/preferenceStore";
-import { usePreference } from "@/platform/usePreference";
+import { useMemo, useState } from "react";
+import { useMigratedPreference } from "@/platform/usePreference";
 import type { BrushSizing } from "../../canvas/input/brushSizing";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
+import { shortSide } from "../../document/geometry";
 import { removedLayers } from "../../layers/drawing/drawingEdits";
-import type { Layer } from "../../layers/layer";
-import { SHAPE_NAMES } from "../../shell/shapeIcons";
+import { layerKindName } from "../../layers/layer";
 import { useStore } from "../../store";
 import type { ToolEnv } from "../toolEnv";
 import {
@@ -22,31 +21,8 @@ const PARTLY_ERASED = "Drawing partly erased";
 
 export type EraserController = ReturnType<typeof useEraserTool>;
 
-const KEY = "eraserSettings";
-const EARLIER_KEY = "brushSettings";
-
-const parseSavedEraserSettings = (saved: unknown) =>
-	parseEraserSettings(
-		saved === undefined ? readPreference(EARLIER_KEY) : saved,
-	);
-
-export function useEraserSettings() {
-	const [settings, setSettings] = usePreference(KEY, parseSavedEraserSettings);
-	useEffect(() => {
-		if (
-			readPreference(KEY) === undefined &&
-			readPreference(EARLIER_KEY) !== undefined
-		) {
-			writePreference(KEY, settings);
-		}
-	}, [settings]);
-	return [settings, setSettings] as const;
-}
-
-// What the notice calls a layer the Eraser removed: a drawing or a shape,
-// named as the Layers panel names them.
-const erasedName = (layer: Layer) =>
-	layer.type === "shape" ? SHAPE_NAMES[layer.shape] : "Drawing";
+export const useEraserSettings = () =>
+	useMigratedPreference("eraserSettings", "brushSettings", parseEraserSettings);
 
 export function useEraserTool({
 	documentSize,
@@ -65,7 +41,7 @@ export function useEraserTool({
 		if (next !== settings) setSettings(next);
 	};
 
-	const shortSide = Math.min(documentSize.width, documentSize.height);
+	const canvasShortSide = shortSide(documentSize);
 	const brushSizing: BrushSizing | null =
 		settings.mode === "stroke"
 			? null
@@ -74,7 +50,7 @@ export function useEraserTool({
 					opacity: null,
 					range: ERASER_SIZE_RANGE,
 					minOpacity: 0,
-					shortSide,
+					shortSide: canvasShortSide,
 					onEnd: (size) => {
 						if (size) setSettings(withEraserSize(settings, size.share));
 					},
@@ -121,7 +97,7 @@ export function useEraserTool({
 			return;
 		}
 		setAnnouncement(null);
-		notify(`${erasedName(removed)} erased`);
+		notify(`${layerKindName(removed)} erased`);
 		// Erased away, the drawing it kept to leaves nothing to erase. The
 		// notice is the editor's, so it outlives the tool.
 		if (stroke.scope !== null && gone.some(({ id }) => id === stroke.scope)) {
@@ -137,7 +113,7 @@ export function useEraserTool({
 		settings,
 		change: setSettings,
 		setMode,
-		shortSide,
+		shortSide: canvasShortSide,
 		stepSize,
 		brushSizing,
 		canvasInput,

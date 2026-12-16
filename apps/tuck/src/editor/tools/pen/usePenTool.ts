@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { readPreference, writePreference } from "@/platform/preferenceStore";
-import { usePreference } from "@/platform/usePreference";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useMigratedPreference } from "@/platform/usePreference";
 import type { BrushSizing } from "../../canvas/input/brushSizing";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
+import { shortSide } from "../../document/geometry";
 import { type DrawingLayer, MIN_OPACITY } from "../../layers/drawing/drawing";
 import {
 	type MarkPatch,
@@ -41,27 +41,8 @@ function lastPenOf(mark: DrawingLayer) {
 	return undefined;
 }
 
-const KEY = "penSettings";
-const EARLIER_KEY = "brushSettings";
-
-const parseSavedPenSettings = (saved: unknown) =>
-	parsePenSettings(saved === undefined ? readPreference(EARLIER_KEY) : saved);
-
-export function usePenSettings() {
-	const [penSettings, setPenSettings] = usePreference(
-		KEY,
-		parseSavedPenSettings,
-	);
-	useEffect(() => {
-		if (
-			readPreference(KEY) === undefined &&
-			readPreference(EARLIER_KEY) !== undefined
-		) {
-			writePreference(KEY, penSettings);
-		}
-	}, [penSettings]);
-	return [penSettings, setPenSettings] as const;
-}
+export const usePenSettings = () =>
+	useMigratedPreference("penSettings", "brushSettings", parsePenSettings);
 
 export function usePenTool({
 	document,
@@ -117,13 +98,13 @@ export function usePenTool({
 		[settings, documentSize, mark?.id],
 	);
 
-	const shortSide = Math.min(documentSize.width, documentSize.height);
+	const canvasShortSide = shortSide(documentSize);
 	const brushSizing: BrushSizing = {
 		share: settings.sizes[settings.tip],
 		opacity: penOpacity(settings),
 		range: PEN_SIZE_RANGE[settings.tip],
 		minOpacity: MIN_OPACITY,
-		shortSide,
+		shortSide: canvasShortSide,
 		onPreview: mark
 			? (size) => preview(withBrushSize(settings, size))
 			: undefined,
@@ -165,7 +146,7 @@ export function usePenTool({
 		restyling,
 		preview,
 		endPreview,
-		shortSide,
+		shortSide: canvasShortSide,
 		stepSize,
 		brushSizing,
 		canvasInput,

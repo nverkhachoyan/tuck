@@ -1,5 +1,5 @@
 import { alongOfSize, sizeAlong } from "../../canvas/input/brushSizing.ts";
-import type { Size } from "../../document/geometry.ts";
+import { type Size, shortSide } from "../../document/geometry.ts";
 import type { Brush } from "../../layers/drawing/drawing.ts";
 
 /**
@@ -29,7 +29,6 @@ export const defaultEraserSettings: EraserSettings = {
 	size: ERASER_SIZES[3],
 };
 
-const shortSide = (size: Size) => Math.min(size.width, size.height);
 const roundShare = (share: number) => Math.round(share * 1e5) / 1e5;
 
 function clampSize(share: number): number {

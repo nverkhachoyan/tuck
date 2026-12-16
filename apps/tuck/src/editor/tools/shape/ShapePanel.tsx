@@ -4,6 +4,7 @@ import { RingChoice } from "@/ui/controls/RingChoice";
 import { colors, space } from "@/ui/theme";
 import type { Size } from "../../document/geometry";
 import {
+	SHAPE_NAMES,
 	type ShapeKind,
 	type ShapeLayer,
 	shapeKinds,
@@ -17,7 +18,7 @@ import { BarGroup, BarSections } from "../../shell/ContextBar";
 import { OptionSegments } from "../../shell/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../shell/PropertyRow";
 import { SizeChip, SizeChoices } from "../../shell/SizeControls";
-import { SHAPE_ICONS, SHAPE_NAMES } from "../../shell/shapeIcons";
+import { SHAPE_ICONS } from "../../shell/shapeIcons";
 import { ToolButton, ToolRow } from "../../shell/ToolButton";
 import { ToolChoices, ToolOption, ToolOptions } from "../../shell/ToolOptions";
 import { useColorTarget, useEditorContext } from "../editorContext";

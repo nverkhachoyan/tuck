@@ -218,6 +218,27 @@ describe("import boundaries", () => {
 		assert.deepEqual(violations, []);
 	});
 
+	test("tools never import each other, except Cut using Fill", () => {
+		const toolsRoot = join(SRC_ROOT, "editor", "tools");
+		const violations: string[] = [];
+
+		for (const file of findFiles(toolsRoot, isTsFile)) {
+			const [tool, ...inTool] = relative(toolsRoot, file).split(sep);
+			// Files beside the tool folders wire the tools together.
+			if (inTool.length === 0) continue;
+			for (const specifier of allStaticSpecifiers(readFileSync(file, "utf8"))) {
+				const base = resolveLocalBase(file, specifier);
+				if (!base?.startsWith(`${toolsRoot}${sep}`)) continue;
+				const [imported, ...inImported] = relative(toolsRoot, base).split(sep);
+				if (inImported.length === 0 || imported === tool) continue;
+				if (tool === "cut" && imported === "fill") continue;
+				violations.push(`${relative(REPO_ROOT, file)}: ${specifier}`);
+			}
+		}
+
+		assert.deepEqual(violations, []);
+	});
+
 	test("the editor, Home, Export, and shared controls use the capped Text", () => {
 		const files = ["editor", "ui", "screens/home", "screens/export"].flatMap(
 			(root) =>

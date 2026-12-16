@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Platform } from "react-native";
+import { ImageFormat } from "react-native-skia";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
 import { usePreference } from "@/platform/usePreference";
 import { errorMessage } from "@/ui/errorMessage";
@@ -10,12 +12,10 @@ import {
 	canFillHoles,
 	type ImageBox,
 	type ImagePoint,
-	isSubjectModelDownloading,
 	prepareObjectSelection,
 	withHoleFiller,
 } from "../../detection/subjectDetection";
 import { findLayer } from "../../document/document";
-import { visibleImageLayer } from "../../document/framing";
 import type { ImageLayer } from "../../layers/image/image";
 import {
 	imagePointAt,
@@ -24,13 +24,14 @@ import {
 	removalOf,
 	selectsNothing,
 } from "../../layers/image/mask";
+import { renderCutShape } from "../../render/renderDocument";
 import { drawSticker, saveSticker } from "../../savedStickers/saveSticker";
 import { useRedactLook } from "../../shell/useRedactLook";
 import { useStore } from "../../store";
 import { selectSelectedLayer } from "../../store/selectors";
+import { fillFiles, NothingToFillFrom } from "../fill/fillSelection";
 import type { ToolBusy, ToolEnv } from "../toolEnv";
 import { removedMask } from "./cutMask";
-import { subjectMaskOf } from "./cutMaskOps";
 import {
 	type CutTapMode,
 	cutCanvasTool,
@@ -38,14 +39,46 @@ import {
 	parseCutSettings,
 	stepCutSize,
 } from "./cutSettings";
-import { fillFiles, NothingToFillFrom } from "./fillSelection";
+import {
+	currentImage,
+	REMOVING_BACKGROUND,
+	removeBackground,
+} from "./subjectMask";
 import { useCutOut } from "./useCutOut";
-import { useCutRedaction } from "./useCutRedaction";
-import { useHeldTapMode } from "./useHeldTapMode";
 
 export type CutController = ReturnType<typeof useCutTool>;
 
 export type CutTray = "brush" | "apply";
+
+// The apply actions that take a while, one at a time.
+type CutAction = "remove" | "fill" | "redact" | "saveSticker" | "removeBg";
+
+const DETECTING_NOTICES: Record<"all" | "one", ToolBusy> = {
+	all: {
+		message: "Finding subjects…",
+		detail: "This can take a moment the first time.",
+	},
+	one: {
+		message: "Finding object…",
+		detail: "This can take a moment the first time.",
+		delayMs: 200,
+	},
+};
+
+const APPLYING_NOTICES: Record<Exclude<CutAction, "removeBg">, ToolBusy> = {
+	remove: { message: "Removing selection…", delayMs: 200 },
+	fill: {
+		message: "Filling selection…",
+		detail: "This can take a moment the first time.",
+		delayMs: 200,
+	},
+	redact: { message: "Redacting selection…", delayMs: 200 },
+	saveSticker: { message: "Saving sticker…", delayMs: 200 },
+};
+
+// A redaction's mask is stretched over what it covers, so it needn't have
+// every pixel of a large photo: soft edges hide the difference.
+const REDACTION_MASK_MAX_SIDE = 2048;
 
 // Nothing happens to a selection until an action is chosen, so closing Cut
 // any other way leaves the image as it was.
@@ -88,9 +121,7 @@ export function useCutTool({
 		paintMask,
 	} = useStore((state) => state.actions);
 	const [tray, showInTray] = useState<CutTray>("brush");
-	const [applyingAction, setApplyingAction] = useState<
-		"remove" | "fill" | "saveSticker" | "removeBg" | null
-	>(null);
+	const [applyingAction, setApplyingAction] = useState<CutAction | null>(null);
 	const isApplyingRef = useRef(false);
 	const [savedSticker, setSavedSticker] = useState<ImageLayer | null>(null);
 	// A ref, so a mask found after Cut unmounts or moves to another image is
@@ -108,31 +139,17 @@ export function useCutTool({
 	const heldMode = useHeldTapMode();
 	const { effectFor } = useRedactLook();
 	const storeImage = (uri: string) => addImage(uri, false);
-	const getCurrentImage = (id: string) => {
-		const current = useStore.getState().document;
-		return current ? visibleImageLayer(current, id) : undefined;
-	};
 	const cutOut = useCutOut({
 		key,
 		image: targetImage,
 		picking: settings.tool === "tap",
-		getCurrentImage,
+		getCurrentImage: currentImage,
 		storeImage,
 		onMask: (id, mask, keepStrokes) => {
 			if (activeLayerIdRef.current === id) setMask(id, mask, { keepStrokes });
 		},
 		onInvert: (id, mask) => {
 			if (activeLayerIdRef.current === id) invertMask(id, mask);
-		},
-	});
-	const redaction = useCutRedaction({
-		storeImage,
-		onRedact: (id, mask, rect) => {
-			if (activeLayerIdRef.current !== id) return;
-			cancelToolSession();
-			addMaskedRedaction(id, mask, rect, effectFor(documentSize));
-			notify("Selection redacted");
-			close();
 		},
 	});
 	const cutoutImage =
@@ -148,8 +165,8 @@ export function useCutTool({
 	const openedOnCutout = initialImage !== undefined && isCutOut(initialImage);
 
 	// An uncut photo starts with nothing selected, where Undo stops. Runs after
-	// `useToolSession` (`ToolSession` calls it first) so Cancel
-	// can take the cleared mask back.
+	// `useToolSession` (`ToolSession` calls it first) so Cancel can take the
+	// cleared mask back.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once when this Cut session mounts.
 	useEffect(() => {
 		if (!targetImage || isCutOut(targetImage)) return;
@@ -160,7 +177,7 @@ export function useCutTool({
 	}, []);
 
 	const runAction = async (
-		action: "remove" | "fill" | "saveSticker" | "removeBg",
+		action: CutAction,
 		failed: string,
 		task: () => Promise<void>,
 	) => {
@@ -270,6 +287,30 @@ export function useCutTool({
 				);
 			}
 		});
+	const redact = (selectionImage: ImageLayer) =>
+		runAction("redact", "Couldn't redact the selection", async () => {
+			const { image: shape, rect } = await renderCutShape(
+				selectionImage,
+				REDACTION_MASK_MAX_SIDE,
+			);
+			let bytes: Uint8Array;
+			try {
+				bytes = await shape.encodeToBytes(ImageFormat.PNG);
+			} finally {
+				shape.dispose();
+			}
+			const mask = await storeImage(writeTemporaryPng(bytes));
+			if (activeLayerIdRef.current !== selectionImage.id) return;
+			cancelToolSession();
+			addMaskedRedaction(
+				selectionImage.id,
+				mask,
+				rect,
+				effectFor(documentSize),
+			);
+			notify("Selection redacted");
+			close();
+		});
 	const removeLayerFills = (id: string) => {
 		cancelToolSession();
 		removeFills(id);
@@ -282,73 +323,27 @@ export function useCutTool({
 			setSavedSticker(selectionImage);
 			cutOut.announce("Added to your stickers");
 		});
-	const removeBackground = (target: ImageLayer) =>
-		runAction("removeBg", "Couldn't remove the background", async () => {
-			let mask: string | null;
-			try {
-				mask = await subjectMaskOf(key, target.uri, storeImage);
-			} catch (error) {
-				if (!isSubjectModelDownloading(error)) throw error;
-				showAlert(
-					"Couldn't remove the background",
-					"Remove BG is still downloading. Try again in a moment.",
-				);
-				return;
-			}
-			if (mask === null) {
-				showAlert(
-					"Nothing to remove",
-					"There's no clear subject in front of the background.",
-				);
-				return;
-			}
-			if (activeLayerIdRef.current !== target.id) return;
-			cancelToolSession();
-			const documentBeforeSetMask = useStore.getState().document;
-			setMask(target.id, mask);
-			close();
-			// Already cut this way, there's nothing for Undo to take back.
-			if (useStore.getState().document === documentBeforeSetMask) return;
-			notify("Background removed", {
-				label: "Refine",
-				onPress: () => {
-					const current = getCurrentImage(target.id);
-					if (current) startToolOnImage("cut", current);
+	const removeBg = (target: ImageLayer) =>
+		runAction("removeBg", "Couldn't remove the background", () =>
+			removeBackground(target, {
+				addImage,
+				notify,
+				startToolOnImage,
+				readyForMask: () => {
+					if (activeLayerIdRef.current !== target.id) return false;
+					cancelToolSession();
+					close();
+					return true;
 				},
-			});
-		});
-	const { pickSize } = cutOut;
-	const activeAction = redaction.busy ? ("redact" as const) : applyingAction;
+			}),
+		);
+	const { pickSize, detecting } = cutOut;
 	const busyNotice: ToolBusy | null =
-		activeAction === "removeBg"
-			? {
-					message: "Removing background…",
-					detail: "This can take a moment the first time.",
-				}
-			: cutOut.detecting === "all"
-				? {
-						message: "Finding subjects…",
-						detail: "This can take a moment the first time.",
-					}
-				: cutOut.detecting === "one"
-					? {
-							message: "Finding object…",
-							detail: "This can take a moment the first time.",
-							delayMs: 200,
-						}
-					: activeAction === "remove"
-						? { message: "Removing selection…", delayMs: 200 }
-						: activeAction === "fill"
-							? {
-									message: "Filling selection…",
-									detail: "This can take a moment the first time.",
-									delayMs: 200,
-								}
-							: activeAction === "redact"
-								? { message: "Redacting selection…", delayMs: 200 }
-								: activeAction === "saveSticker"
-									? { message: "Saving sticker…", delayMs: 200 }
-									: null;
+		applyingAction === "removeBg"
+			? REMOVING_BACKGROUND
+			: detecting
+				? DETECTING_NOTICES[detecting]
+				: applyingAction && APPLYING_NOTICES[applyingAction];
 	const tool = cutToolInUse(settings, cutOut.canFind);
 	const targetImageId = targetImage?.id;
 	const canvasInput = useMemo(
@@ -407,14 +402,14 @@ export function useCutTool({
 					? () => void fill(removalTarget.from, removalTarget.selection)
 					: undefined,
 			redact: imageWithSelection
-				? () => void redaction.redact(imageWithSelection)
+				? () => void redact(imageWithSelection)
 				: undefined,
 			saveSticker: imageWithSelection
 				? () => void saveAsSticker(imageWithSelection)
 				: undefined,
 			removeBg:
 				targetImage && cutOut.canFind
-					? () => void removeBackground(targetImage)
+					? () => void removeBg(targetImage)
 					: undefined,
 			removeFills: targetImage?.fills
 				? () => removeLayerFills(targetImage.id)
@@ -422,7 +417,7 @@ export function useCutTool({
 		},
 		canAdjust,
 		canFill,
-		applying: activeAction,
+		applying: applyingAction,
 		busyNotice,
 		stickerSaved:
 			imageWithSelection !== undefined &&
@@ -472,3 +467,28 @@ export function useCutTool({
 
 const point = (at: ImagePoint | null) => at && { point: at };
 const box = (rect: ImageBox | null) => rect && { box: rect };
+
+// On web, taps add while Shift is held and subtract while Alt is. Null otherwise,
+// and once the window loses focus.
+function useHeldTapMode() {
+	const held = useRef<CutTapMode | null>(null);
+	useEffect(() => {
+		// Native has a `window`, but no events on it.
+		if (Platform.OS !== "web") return;
+		const read = (event: KeyboardEvent) => {
+			held.current = event.altKey ? "subtract" : event.shiftKey ? "add" : null;
+		};
+		const forget = () => {
+			held.current = null;
+		};
+		window.addEventListener("keydown", read);
+		window.addEventListener("keyup", read);
+		window.addEventListener("blur", forget);
+		return () => {
+			window.removeEventListener("keydown", read);
+			window.removeEventListener("keyup", read);
+			window.removeEventListener("blur", forget);
+		};
+	}, []);
+	return held;
+}
