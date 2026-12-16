@@ -2,7 +2,7 @@
 
 Interactive lessons on Tuck's codebase, from the bottom up: document, store, and rendering. Each lesson runs the app's real code and quotes live declarations directly from source.
 
-For the upper editor stack (`chrome/`, `tools/`, `canvas/`), see [docs/architecture.md](../../docs/architecture.md) (module map and glossary) and [docs/editor-traces.md](../../docs/editor-traces.md) (end-to-end Pen stroke and Cut apply walkthroughs).
+For the upper editor stack (`chrome/`, `tools/`, `canvas/`), see [docs/editor.md](../../docs/editor.md) (module map and glossary) and [docs/editor-traces.md](../../docs/editor-traces.md) (end-to-end Pen stroke and Cut apply walkthroughs).
 
 ```sh
 pnpm install

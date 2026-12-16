@@ -6,7 +6,7 @@ Paths below are relative to `apps/tuck/` unless rooted. The root `package.json` 
 
 ## Native Builds
 
-Rebuild native binaries after changing `modules/`, `app.json`, or native dependencies; run `pnpm expo prebuild --clean` first whenever `app.json` or a config plugin changes (`ios/` and `android/` are generated and gitignored).
+Dev build only (no Expo Go). Rebuild native binaries after changing `modules/`, `app.json`, or native dependencies; run `pnpm expo prebuild --clean` first whenever `app.json` or a config plugin changes (`ios/` and `android/` are generated and gitignored). After `pnpm expo install`, run `pnpm format`.
 
 ### iOS quirks
 - **UTF-8 locale for CocoaPods:** Homebrew Ruby 4 fails with `Unicode Normalization not appropriate for ASCII-8BIT` unless UTF-8 is set:
@@ -57,12 +57,13 @@ To reload a fresh JS bundle against a specific Metro port:
 - Don't set `CI=1` when starting Metro for development — it disables file watching.
 - Prefer LAN mode over `--tunnel`; dropped tunnels can leave stale bundles with no visible error.
 
-## Shared Workspace Dependencies
+## Dependencies & Tooling
 
-`apps/docs` and `packages/skia-text-input` share dependencies with the app via `link:` paths (`link:../tuck/node_modules/…` and `link:../../apps/tuck/node_modules/…`), so `apps/tuck/package.json` is the single source of truth for versions (`pnpm expo install` upgrades all packages together). The sole exception is TypeScript 7, which packages link from the root (`link:../../node_modules/typescript`) while `apps/tuck` stays on TypeScript 6 for Expo CLI.
+Run `pnpm install` at the repo root. `apps/docs` and `packages/skia-text-input` share dependencies with the app via `link:` paths (`link:../tuck/node_modules/…` and `link:../../apps/tuck/node_modules/…`), so `apps/tuck/package.json` is the single source of truth for versions (`pnpm expo install` upgrades all packages together). The sole exception is TypeScript 7, which root `pnpm typecheck`, `apps/docs`, `packages/skia-text-input`, `.zed/settings.json`, and `.vscode/settings.json` use (`link:../../node_modules/typescript`) while `apps/tuck` stays on TypeScript 6 until Expo CLI drops the JS API requirement.
 
 - **Never replace a `link:` with a version or `catalog:`:** two copies of `react-native` or a native library crash iOS at launch. Any library that peer-depends on a linked dependency must also be linked.
 - **Adding a shared dependency:** add to `apps/tuck/package.json` first, add the `link:` entry to the workspace package, install, and confirm it appears once under `snapshots:` in `pnpm-lock.yaml` (no `node_modules+` key) and `pnpm peers check` is clean. Fresh-install warnings about non-existent link dirs are harmless when `pnpm peers check` passes.
+- **Strict deps & install builds:** List every direct import (or resolve from its owning package). Install scripts need `allowBuilds` in `pnpm-workspace.yaml`. Same-day packages hit `minimumReleaseAge`; override in shell with `pnpm_config_minimum_release_age=0` (never commit exclusions). After upgrading deps, start Metro with `--clear`.
 
 ## Remote iOS Builds from Linux
 
@@ -77,9 +78,14 @@ Metro, checks, web, and Android (with KVM `-gpu host`) run on Linux. For iOS nat
 - **iPad & keyboard:** Check wide layouts on the iPad Pro 13-inch simulator. Headless iOS simulators attach a hardware keyboard, so verify software keyboard layout on a real device.
 - **Color space check (iOS):** Read neutral gray pixels from `xcrun simctl io booted screenshot` (sRGB-tagged) — grays are identical in sRGB and Display P3, isolating filter math.
 - **Process memory (iOS):** Enable Settings → Debug info in a dev build to show the Dev HUD's real process footprint and Jetsam headroom (`modules/process-memory`) beside the bitmap estimate. Repeat an open/edit/export/close cycle to verify footprint plateaus.
+- **Measuring performance & memory:** Before trusting or reporting a speedup or memory drop, check that both sides ran in matching mode (production/release vs dev, warm vs cold), run alternating repeats and report median + range, verify the work actually ran inside the timed path, and name what limits the number.
 - **Hermes JS heap over CDP:** Fetch the WebSocket URL from `http://127.0.0.1:<port>/json/list` and connect with `Origin: http://127.0.0.1:<port>`. Use `Runtime.evaluate` for `gc()` and `HermesInternal.getInstrumentedStats()`, `__r.getModules()` to locate modules, and `HeapProfiler.takeHeapSnapshot` to diff snapshots after forced GC (ignore React DevTools / React Refresh retainers in dev builds).
 
 ## Web & Headless Chrome Testing
+
+For repeatable web verification (launch, doctor, click/drag/type/file-inject, full-res Skia pixel readback, CanvasKit handle leaks, WebGL memory dumps, and PID-safe teardown), use the `verify-tuck` skill (`.agents/skills/verify-tuck/SKILL.md`) and its CLI helper `node scripts/verify-web.mjs --help`.
+
+Key caveats behind those recipes:
 
 - **Throttle warning:** Hidden browser tabs/panes throttle to ~2 fps and can stall WebGPU. Run timing-sensitive checks and GPU inference benchmarks in headless Chrome over CDP.
 - **Viewport size:** Without a display, `--window-size` can leave the viewport 1 px tall; open a window via `Target.createTarget` with `newWindow: true` and explicit dimensions.
@@ -103,7 +109,9 @@ Metro, checks, web, and Android (with KVM `-gpu host`) run on Linux. For iOS nat
     --grant-read-uri-permission
   ```
 
-## Subsetting the Numeral Font
+## Asset Scripts
+
+### Subsetting the numeral font
 
 `assets/fonts/ArchivoNarrow-Medium.ttf` and `ArchivoNarrow-SemiBold.ttf` are subset to Basic Latin + readout punctuation (~16 KB vs 64 KB full). To expand the glyph set, pull the full TTFs from `@expo-google-fonts/archivo-narrow` and subset with `fonttools`:
 
@@ -114,11 +122,11 @@ pyftsubset ArchivoNarrow_600SemiBold.ttf \
   --output-file=assets/fonts/ArchivoNarrow-SemiBold.ttf
 ```
 
-## Drawing the Pen Icons
+### Drawing the pen icons
 
 `assets/fonts/PenIcons.ttf` holds the pens and erasers in the phone's dock, each tip's fill as a glyph of its own so it can take a color. Edit the shapes in `scripts/build-pen-icons.py`, then run `uv run scripts/build-pen-icons.py`. A new icon also needs its code point in `src/editor/controls/PenGlyph.tsx`.
 
-## Cutting the Fallback Fonts
+### Cutting the fallback fonts
 
 `public/fallback-fonts/` holds the Noto fonts that draw what Tuck's text fonts lack on web: 480 small files, each with the characters `index.json` lists for it. `node scripts/subset-fallback-fonts.mjs` cuts them all again from Google Fonts (needs `brew install harfbuzz woff2`).
 

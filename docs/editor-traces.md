@@ -1,6 +1,6 @@
 # Editor Traces
 
-Two end-to-end walkthroughs of the upper editor stack (`chrome/` → `editorMode` / `tools/` → `canvas/` → `store/` → `render/`), complementing the bottom-up [Inside Tuck](../apps/docs/README.md) lessons (`document/`, `store/`, `render/`) and the [Architecture](./architecture.md) overview and glossary.
+Two end-to-end walkthroughs of the upper editor stack (`chrome/` → `editorMode` / `tools/` → `canvas/` → `store/` → `render/`), complementing the bottom-up [Inside Tuck](../apps/docs/README.md) lessons (`document/`, `store/`, `render/`) and the [Editor](./editor.md) overview and glossary.
 
 Paths below are relative to `apps/tuck/src/editor/`.
 

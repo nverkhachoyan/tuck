@@ -1,6 +1,6 @@
 # Gotchas
 
-Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) and how to trace them. General platform quirks live in [AGENTS.md](../AGENTS.md). Add an entry here when finding the root cause took more than reading the code.
+Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) and how to trace them. General platform and library quirks live in [platform-footguns.md](./platform-footguns.md). Add an entry here when finding the root cause took more than reading the code; before adding a prose rule, check whether a type or a test in `src/__tests__/invariants.test.ts` can prevent recurrence (keep the tracing recipe either way).
 
 ## A delayed free can belong to an earlier release
 
