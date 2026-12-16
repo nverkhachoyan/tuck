@@ -2,8 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, jest, test } from "@jest/globals";
 import { createImageLayer, type EditorDocument, withMask } from "@/editor/core";
-import { formatCreatedAt } from "../formatCreatedAt";
-import { isImageFile, PHOTO_FILE } from "../projectFile";
+import { formatCreatedAt, isImageFile, PHOTO_FILE } from "../projectFile";
 import {
 	addPhoto,
 	addText,

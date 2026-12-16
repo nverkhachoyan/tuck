@@ -1,12 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { compactControls } from "../density";
 import { interaction } from "../interaction";
 import { useTooltip } from "../overlays/Tooltip";
 import { Text } from "../Text";
 import {
 	colors,
+	compactControls,
 	HEADER_HEIGHT,
 	space,
 	typography,

@@ -2,8 +2,8 @@ import type { ReactNode, RefObject } from "react";
 import type { ViewInstance } from "react-native";
 import { DEBUG_INFO_PREFERENCE, parseDebugInfo } from "@/platform/perf";
 import { usePreference } from "@/platform/usePreference";
-import { BusyBanner } from "@/ui/controls/BusyBanner";
 import { Announcement } from "@/ui/overlays/Announcement";
+import { BusyBanner } from "@/ui/overlays/BusyBanner";
 import { DropOverlay } from "@/ui/overlays/DropOverlay";
 import { Toast } from "@/ui/overlays/Toast";
 import { space } from "@/ui/theme";
@@ -95,9 +95,11 @@ export function EditorOverlays({
 			/>
 			{dragging && <DropOverlay label="Drop to add to the canvas" />}
 			{children}
-			{shortcutsOpen && (
-				<ShortcutsOverlay groups={shortcutGroups} onClose={onCloseShortcuts} />
-			)}
+			<ShortcutsOverlay
+				open={shortcutsOpen}
+				groups={shortcutGroups}
+				onClose={onCloseShortcuts}
+			/>
 			{__DEV__ && debugInfo && <DevHud getSnapshot={imageMemorySnapshot} />}
 		</>
 	);

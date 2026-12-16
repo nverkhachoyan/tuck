@@ -30,6 +30,7 @@ import { drawSticker, saveSticker } from "../../savedStickers/saveSticker";
 import { useStore } from "../../store";
 import { selectSelectedLayer } from "../../store/selectors";
 import { fillFiles, NothingToFillFrom } from "../fill/fillSelection";
+import { latestImage } from "../fill/useFillQueue";
 import type { ToolBusy, ToolEnv } from "../toolEnv";
 import { removedMask } from "./cutMask";
 import {
@@ -39,11 +40,7 @@ import {
 	parseCutSettings,
 	stepCutSize,
 } from "./cutSettings";
-import {
-	currentImage,
-	REMOVING_BACKGROUND,
-	removeBackground,
-} from "./subjectMask";
+import { REMOVING_BACKGROUND, removeBackground } from "./subjectMask";
 import { useCutOut } from "./useCutOut";
 
 export type CutController = ReturnType<typeof useCutTool>;
@@ -143,7 +140,7 @@ export function useCutTool({
 		key,
 		image: targetImage,
 		picking: settings.tool === "tap",
-		getCurrentImage: currentImage,
+		getCurrentImage: latestImage,
 		storeImage,
 		onMask: (id, mask, keepStrokes) => {
 			if (activeLayerIdRef.current === id) setMask(id, mask, { keepStrokes });
@@ -164,9 +161,9 @@ export function useCutTool({
 			: null;
 	const openedOnCutout = initialImage !== undefined && isCutOut(initialImage);
 
-	// An uncut photo starts with nothing selected, where Undo stops. Runs after
-	// `useToolSession` (`ToolSession` calls it first) so Cancel can take the
-	// cleared mask back.
+	// An uncut photo starts with nothing selected, where Undo stops. This runs
+	// after `useToolSession`, which `ToolSession` calls first, so Cancel can take
+	// the cleared mask back.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once when this Cut session mounts.
 	useEffect(() => {
 		if (!targetImage || isCutOut(targetImage)) return;

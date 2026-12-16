@@ -1,11 +1,16 @@
 import { type ReactNode, useRef, useState } from "react";
 import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
-import { compactControls } from "../density";
 import { interaction } from "../interaction";
 import { Popover } from "../overlays/Popover";
 import { useTooltip } from "../overlays/Tooltip";
 import { Text } from "../Text";
-import { colors, radii, typography, webTransition } from "../theme";
+import {
+	colors,
+	compactControls,
+	radii,
+	typography,
+	webTransition,
+} from "../theme";
 import { CheckerFill } from "./CheckerFill";
 
 // The context bar's item height and slop (`BAR_ITEM_HEIGHT` in

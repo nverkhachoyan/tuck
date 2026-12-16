@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import {
 	Platform,
 	StyleSheet,
+	TextInput,
 	View,
 	type ViewInstance,
 	type ViewProps,
@@ -9,12 +10,12 @@ import {
 import { GestureDetector } from "react-native-gesture-handler";
 import { IconButton } from "../controls/IconButton";
 import { STEP_ACTIONS, stepOf, type WebKeyDownEvent } from "../controls/Slider";
-import { radii } from "../theme";
+import { MAX_TEXT_SCALE } from "../Text";
+import { colors, radii, typography } from "../theme";
 import { useNormalizedDrag } from "../useNormalizedDrag";
 import { ColorSliderBar, colorThumbStyles } from "./ColorSliderBar";
+import { type Hsv, hexToHsv, hsvToHex, parseTypedHex } from "./color";
 import { gradientBackground, HUE_GRADIENT } from "./gradient";
-import { HexField } from "./HexField";
-import { type Hsv, hexToHsv, hsvToHex } from "./hsv";
 
 const MIN_WIDTH = 290;
 const FIELD_HEIGHT = 120;
@@ -177,6 +178,38 @@ function FieldSliders({
 	);
 }
 
+function HexField({
+	color,
+	onPick,
+}: {
+	color: string;
+	onPick: (hex: string) => void;
+}) {
+	const [typed, setTyped] = useState<string | null>(null);
+	const pick = () => {
+		if (typed === null) return;
+		const hex = parseTypedHex(typed);
+		if (hex && hex !== color) onPick(hex);
+		setTyped(null);
+	};
+	return (
+		<TextInput
+			maxFontSizeMultiplier={MAX_TEXT_SCALE}
+			value={typed ?? color}
+			onChangeText={setTyped}
+			onSubmitEditing={pick}
+			onBlur={pick}
+			selectTextOnFocus
+			autoCapitalize="characters"
+			autoCorrect={false}
+			spellCheck={false}
+			maxLength={7}
+			accessibilityLabel="Hex color"
+			style={styles.hex}
+		/>
+	);
+}
+
 const RED: Hsv = { hue: 0, saturation: 1, value: 1 };
 
 // Follows `value`, keeping the last hue through grays, which have none. `latest`
@@ -250,4 +283,14 @@ const styles = StyleSheet.create({
 		flex: 1,
 	},
 	hues: gradientBackground(HUE_GRADIENT),
+	hex: {
+		...typography.numeral,
+		width: 84,
+		height: 30,
+		paddingHorizontal: 8,
+		borderRadius: radii.small,
+		backgroundColor: colors.surfaceHover,
+		color: colors.textPrimary,
+		textAlign: "center",
+	},
 });

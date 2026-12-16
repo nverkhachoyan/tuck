@@ -34,7 +34,6 @@ import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
 import { buildPath } from "../../render/strokePaths";
 import { useEditorContext } from "../editorContext";
-import type { StageInset } from "../toolEnv";
 import { CropControls } from "./CropDock";
 import type { CropHandle } from "./cropDrag";
 import { type CropState, cropAngle } from "./cropGeometry";
@@ -60,22 +59,13 @@ const CURSORS: Record<CropHandle, CanvasCursor> = {
 /** Opaque canvas replacement and phone controls while Crop is open. */
 export function CropStage({
 	controller,
-	inset,
+	coveredBottom,
 }: {
 	controller: CropController;
-	inset: StageInset;
+	coveredBottom: number;
 }) {
 	return (
-		<View
-			style={[
-				styles.stage,
-				{
-					paddingLeft: inset.left,
-					paddingRight: inset.right,
-					paddingBottom: inset.bottom,
-				},
-			]}
-		>
+		<View style={[styles.stage, { paddingBottom: coveredBottom }]}>
 			<View style={styles.canvas}>
 				<CropCanvas controller={controller} />
 			</View>

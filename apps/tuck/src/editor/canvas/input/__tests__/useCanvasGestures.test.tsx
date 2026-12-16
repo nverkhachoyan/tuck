@@ -74,7 +74,7 @@ async function renderGestures(initialProps: Props) {
 			const live = useLiveTransform();
 			const view = useCanvasViewport({
 				document,
-				insets: { left: 0, right: 0, bottom: 0, tray: 0 },
+				insets: { bottom: 0, tray: 0 },
 				rulers: false,
 				containerRef: useRef<ViewInstance>(null),
 			});

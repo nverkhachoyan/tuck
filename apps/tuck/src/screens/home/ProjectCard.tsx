@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
 	ActivityIndicator,
+	Image,
 	Platform,
 	Pressable,
 	StyleSheet,
@@ -16,6 +17,7 @@ import {
 	type ProjectSummary,
 	projectName,
 } from "@/projects/projectFile";
+import { CheckerFill } from "@/ui/color/CheckerFill";
 import { NameField } from "@/ui/controls/NameField";
 import { interaction } from "@/ui/interaction";
 import { showAlert } from "@/ui/overlays/showAlert";
@@ -32,7 +34,6 @@ import {
 	webTransition,
 } from "@/ui/theme";
 import { useFontReady } from "@/ui/useFontReady";
-import { ProjectThumbnail } from "./ProjectThumbnail";
 import { displayLabel, formatDate } from "./projectGrid";
 
 const nightPrint = colorScheme === "dark";
@@ -218,6 +219,43 @@ export function ProjectRow(props: ProjectItemProps) {
 				{!disabled && !item.isNaming && <MoreButton item={item} />}
 			</View>
 		</Animated.View>
+	);
+}
+
+function ProjectThumbnail({
+	url,
+	unavailable,
+	size,
+}: {
+	url: string | null;
+	unavailable: boolean;
+	size: number;
+}) {
+	const [failed, setFailed] = useState(false);
+	if (!url || failed) {
+		return (
+			<Ionicons
+				name={unavailable ? "alert-circle-outline" : "image-outline"}
+				size={28}
+				color={colors.textTertiary}
+			/>
+		);
+	}
+	return (
+		<>
+			{/* Thumbnails are PNGs only where the canvas is see-through. */}
+			{url.startsWith("data:image/png") && (
+				<CheckerFill width={size} height={size} cell={Math.max(4, size / 24)} />
+			)}
+			<Image
+				source={{ uri: url }}
+				alt=""
+				accessible={false}
+				resizeMode="cover"
+				onError={() => setFailed(true)}
+				style={StyleSheet.absoluteFill}
+			/>
+		</>
 	);
 }
 

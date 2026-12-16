@@ -13,13 +13,13 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { MenuList, MenuRow } from "@/ui/controls/Menu";
-import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import {
 	colors,
+	compactControls,
 	NUMERAL_FAMILY,
 	OPTIONS_BAR_HEIGHT,
 	radii,

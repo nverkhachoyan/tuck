@@ -1,5 +1,9 @@
 import { Platform, type PressableStateCallbackType } from "react-native";
 
+export const isMac =
+	typeof navigator !== "undefined" &&
+	/Mac|iPhone|iPad/.test(navigator.userAgent);
+
 type InteractionState = {
 	pressed: boolean;
 	hovered: boolean;

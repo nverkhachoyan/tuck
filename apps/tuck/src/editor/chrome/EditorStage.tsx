@@ -16,7 +16,7 @@ export type EditorStageContent = {
  * so its WebGL context and zoom survive.
  */
 export function EditorStage({
-	layout: { stageRef, canvasInset, trayInset, coveredRight },
+	layout: { stageRef, coveredBottom, trayInset, coveredRight },
 	activeTool,
 	content: { canvas, notices },
 	frameless = false,
@@ -33,8 +33,11 @@ export function EditorStage({
 }) {
 	return (
 		<CanvasStage ref={stageRef} toBottom frameless={frameless}>
-			<EditorCanvas {...canvas} insets={{ ...canvasInset, tray: trayInset }} />
-			{activeTool?.renderStage?.(canvasInset)}
+			<EditorCanvas
+				{...canvas}
+				insets={{ bottom: coveredBottom, tray: trayInset }}
+			/>
+			{activeTool?.renderStage?.(coveredBottom)}
 			{trays}
 			<StageNotices {...notices} saveErrorRightInset={coveredRight} />
 			{children}

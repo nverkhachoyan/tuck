@@ -1,6 +1,9 @@
 import Head from "expo-router/head";
 import { Platform } from "react-native";
-import { SITE_URL } from "./site";
+
+// Where Tuck is on the web, and where people write to.
+export const SITE_URL = "https://www.tuck.tools";
+export const SUPPORT_EMAIL = "support@tuck.tools";
 
 const SITE_TITLE = "Tuck: Photo Markup";
 const SITE_DESCRIPTION =

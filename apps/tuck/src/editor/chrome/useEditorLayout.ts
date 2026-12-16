@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useWindowDimensions, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { compactControls } from "@/ui/density";
+import { compactControls } from "@/ui/theme";
 import { useKeyboardOverlap } from "@/ui/useKeyboardOverlap";
 import { ZOOM_PILL_CLEARANCE } from "../canvas/viewport/ZoomPill";
 import { PANEL_GAP, useDockInset } from "./Dock";
@@ -75,7 +75,7 @@ export function useEditorLayout({
 			setTrayHeight,
 			setToolsRise,
 			trayInset: 0,
-			canvasInset: { left: 0, right: 0, bottom: coveredBottom },
+			coveredBottom,
 			coveredRight: 0,
 			// Window-level notices clear the rail, inspector, and wide zoom pill.
 			windowInset: {
@@ -96,9 +96,9 @@ export function useEditorLayout({
 		dockInset: barInset,
 		setTrayHeight,
 		setToolsRise,
-		// The part of `canvasInset.bottom` that the photo's fit ignores.
+		// The part of `coveredBottom` that the photo's fit ignores.
 		trayInset: trayHeight,
-		canvasInset: { left: 0, right: 0, bottom: coveredBottom },
+		coveredBottom,
 		// What covers the canvas's right edge inside the stage (an open layers
 		// sidebar at 900–1023 pt), which stage notices and trays keep clear of.
 		coveredRight: sidebarRight,

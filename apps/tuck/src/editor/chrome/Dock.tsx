@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import {
 	Platform,
 	StyleSheet,
@@ -9,9 +9,9 @@ import {
 import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TextButton } from "@/ui/controls/TextButton";
-import { compactControls } from "@/ui/density";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
-import { colors, space, typography } from "@/ui/theme";
+import { colors, compactControls, space, typography } from "@/ui/theme";
+import { useKeepTextFocus } from "../canvas/input/useEditTextGesture";
 import { BarButton } from "../controls/BarControls";
 import type { LayerAction } from "../controls/toolList";
 import { type ModeActionProps, modeActionButtons } from "./modeActions";
@@ -77,21 +77,13 @@ export function Dock({
 	footer?: ReactNode;
 	keyboardOverlap?: number;
 	rightInset?: number;
-	// While text is typed, a press in the dock must leave the caret in the
-	// hidden input.
 	keepFocus?: boolean;
 	children: ReactNode;
 }) {
 	const { bottom } = useSafeAreaInsets();
 	const { dock: height } = useDockHeights();
 	const dockRef = useRef<ViewInstance>(null);
-	useEffect(() => {
-		if (!keepFocus || Platform.OS !== "web") return;
-		const node = dockRef.current as unknown as HTMLElement | null;
-		const keep = (event: MouseEvent) => event.preventDefault();
-		node?.addEventListener("mousedown", keep, true);
-		return () => node?.removeEventListener("mousedown", keep, true);
-	}, [keepFocus]);
+	useKeepTextFocus(dockRef, keepFocus);
 	return (
 		<View
 			ref={dockRef}

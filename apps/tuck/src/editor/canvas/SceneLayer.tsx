@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import { Group } from "react-native-skia";
-import { assertNever } from "../document/assertNever";
+import { assertNever } from "../document/values";
 import type { ColorMatrix } from "../layers/image/adjustments";
 import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";

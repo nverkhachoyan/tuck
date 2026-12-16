@@ -14,13 +14,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Size } from "@/editor/core";
 import { PRESETS } from "@/projects/canvasSize";
 import { Button } from "@/ui/controls/Button";
-import { compactControls } from "@/ui/density";
 import { interaction } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import {
 	colors,
+	compactControls,
 	floatingShadow,
 	NUMERAL_FAMILY,
 	radii,

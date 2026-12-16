@@ -3,10 +3,11 @@ import type { ComponentProps, ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Button } from "@/ui/controls/Button";
+import { Highlight } from "@/ui/controls/Highlight";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
-import { colors, radii, space, typography } from "@/ui/theme";
-import { Wordmark } from "./HomeHeader";
+import { colors, fonts, radii, space, typography } from "@/ui/theme";
+import { useFontReady } from "@/ui/useFontReady";
 import { HOME_MAX_WIDTH } from "./projectGrid";
 import type { HomeBusyAction } from "./useHomeProjects";
 
@@ -96,6 +97,37 @@ export function DropSlot() {
 	);
 }
 
+function Wordmark({ size }: { size: number }) {
+	const anton = useFontReady(fonts.display);
+	return (
+		<View accessibilityRole="header">
+			<Highlight
+				style={{
+					top: size * 0.16,
+					bottom: size * 0.06,
+					left: -size * 0.12,
+					right: -size * 0.16,
+				}}
+			/>
+			<Text
+				key={String(anton)}
+				style={[
+					styles.wordmarkText,
+					{
+						fontSize: size,
+						// iOS sets text too high when its line is shorter than the font's
+						// own, 1.51 for Anton. The margin takes the extra height back.
+						lineHeight: size * 1.6,
+						marginVertical: -size * 0.2,
+					},
+				]}
+			>
+				Tuck
+			</Text>
+		</View>
+	);
+}
+
 function Tagline({ onMat = false }: { onMat?: boolean }) {
 	return (
 		<Animated.Text
@@ -163,6 +195,10 @@ const styles = StyleSheet.create({
 	heroTitle: {
 		alignItems: "center",
 		gap: space.sm,
+	},
+	wordmarkText: {
+		fontFamily: fonts.display,
+		color: colors.onHighlight,
 	},
 	tagline: {
 		...typography.body,

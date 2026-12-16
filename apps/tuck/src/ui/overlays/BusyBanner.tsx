@@ -12,9 +12,9 @@ import Animated, {
 	useSharedValue,
 	withTiming,
 } from "react-native-reanimated";
-import { Announcement } from "../overlays/Announcement";
 import { Text } from "../Text";
 import { colors, floatingShadow, radii, space, typography } from "../theme";
+import { Announcement } from "./Announcement";
 
 const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };
 // How long work runs before `detail` shows, to say it isn't stuck.

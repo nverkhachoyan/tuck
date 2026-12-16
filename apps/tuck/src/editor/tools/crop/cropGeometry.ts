@@ -1,9 +1,3 @@
-import {
-	clampCanvasSide,
-	MAX_CANVAS_PIXELS,
-	MAX_CANVAS_SIDE,
-	MIN_CANVAS_SIDE,
-} from "../../document/canvasSize";
 import type { EditorDocument } from "../../document/document";
 import { type Framing, framingAnchor } from "../../document/framing";
 import {
@@ -13,6 +7,12 @@ import {
 	type Rect,
 	type Size,
 } from "../../document/geometry";
+import {
+	clampCanvasSide,
+	MAX_CANVAS_PIXELS,
+	MAX_CANVAS_SIDE,
+	MIN_CANVAS_SIDE,
+} from "../../document/values";
 
 // The crop tool's geometry, in "crop space": the photo's own pixels, centered
 // on the origin, turned and mirrored the way the canvas will show them. With

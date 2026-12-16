@@ -2,9 +2,9 @@ import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { isDetectionModelDownloading } from "../../detection/imageDetection";
 import { findSubjectMask } from "../../detection/subjectDetection";
-import { visibleImageLayer } from "../../document/framing";
 import type { ImageLayer } from "../../layers/image/image";
 import { useStore } from "../../store";
+import { latestImage } from "../fill/useFillQueue";
 import type { ToolBusy, ToolEnv } from "../toolEnv";
 
 // Each image's subjects, which Cut and Remove BG share for the session: its
@@ -74,7 +74,7 @@ export async function removeBackground(
 		notify("Background removed", {
 			label: "Refine",
 			onPress: () => {
-				const current = currentImage(image.id);
+				const current = latestImage(image.id);
 				if (current) startToolOnImage("cut", current);
 			},
 		});
@@ -86,10 +86,4 @@ export async function removeBackground(
 				: errorMessage(error),
 		);
 	}
-}
-
-/** The image layer `id` as it is by now, or undefined once deleted or hidden. */
-export function currentImage(id: string): ImageLayer | undefined {
-	const { document } = useStore.getState();
-	return document ? visibleImageLayer(document, id) : undefined;
 }

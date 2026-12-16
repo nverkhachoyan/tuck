@@ -48,10 +48,11 @@ const COMPARED_SIDE = 256;
 // the first mixes up with what's behind them.
 const ROOMS = [0.3, 0.15];
 
-const latestImage = (id: string) => {
+/** The image layer `id` as it is by now, or undefined once deleted or hidden. */
+export function latestImage(id: string): ImageLayer | undefined {
 	const { document } = useStore.getState();
 	return document ? visibleImageLayer(document, id) : undefined;
-};
+}
 
 export type FillQueue = ReturnType<typeof useFillQueue>;
 

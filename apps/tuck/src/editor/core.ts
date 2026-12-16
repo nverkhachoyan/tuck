@@ -5,11 +5,7 @@
  * - The screens make an empty document and read whether one has edits or transparency.
  * - `photos/` and the screens size images with `Size`.
  */
-export {
-	MAX_CANVAS_PIXELS,
-	MAX_CANVAS_SIDE,
-	MIN_CANVAS_SIDE,
-} from "./document/canvasSize";
+
 export type { EditorDocument } from "./document/document";
 export {
 	createBlankDocument,
@@ -18,7 +14,14 @@ export {
 	hasTransparency,
 } from "./document/document";
 export type { Size } from "./document/geometry";
-export { isColorOrNull, isFields, isPositive } from "./document/values";
+export {
+	isColorOrNull,
+	isFields,
+	isPositive,
+	MAX_CANVAS_PIXELS,
+	MAX_CANVAS_SIDE,
+	MIN_CANVAS_SIDE,
+} from "./document/values";
 export { createDrawingLayer } from "./layers/drawing/drawing";
 export {
 	createImageLayer,

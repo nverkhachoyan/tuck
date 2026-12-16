@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 import { Linking, StyleSheet, View } from "react-native";
-import { SUPPORT_EMAIL } from "@/site/site";
+import { SUPPORT_EMAIL } from "@/site";
 import { Button } from "@/ui/controls/Button";
 import { space } from "@/ui/theme";
 import { InfoPage, InlineLink, Paragraph, Section } from "./InfoPage";

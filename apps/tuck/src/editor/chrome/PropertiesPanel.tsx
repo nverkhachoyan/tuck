@@ -27,10 +27,10 @@ import {
 } from "../controls/PropertyRow";
 import { EffectChoices } from "../controls/redactStyle";
 import { SizeChoices } from "../controls/SizeControls";
-import { assertNever } from "../document/assertNever";
 import type { EditorDocument } from "../document/document";
 import { framingAnchor } from "../document/framing";
 import type { Size } from "../document/geometry";
+import { assertNever } from "../document/values";
 import type { ImageLayer } from "../layers/image/image";
 import { canStretch, type Layer, layerKindName } from "../layers/layer";
 import { useStore } from "../store";

@@ -1,6 +1,6 @@
 import { makeMutable } from "react-native-reanimated";
-import { assertNever } from "../../document/assertNever";
 import type { EditorDocument } from "../../document/document";
+import { assertNever } from "../../document/values";
 import type { Layer } from "../../layers/layer";
 import { isLine } from "../../layers/shape/shape";
 import { shapeOutline } from "../../layers/shape/shapeGeometry";

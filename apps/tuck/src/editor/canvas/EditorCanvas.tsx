@@ -227,14 +227,7 @@ export function EditorCanvas({
 							accessibilityRole={
 								interaction.directTouch ? DIRECT_TOUCH : "none"
 							}
-							style={[
-								styles.voiceOver,
-								{
-									left: insets.left,
-									right: insets.right,
-									bottom: insets.bottom,
-								},
-							]}
+							style={[styles.voiceOver, { bottom: insets.bottom }]}
 						/>
 					)}
 				</View>
@@ -260,6 +253,8 @@ const styles = StyleSheet.create({
 	voiceOver: {
 		position: "absolute",
 		top: 0,
+		left: 0,
+		right: 0,
 	},
 	failure: {
 		position: "absolute",

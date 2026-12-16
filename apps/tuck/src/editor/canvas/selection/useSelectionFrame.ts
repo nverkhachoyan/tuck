@@ -22,8 +22,8 @@ import {
 } from "./liveTransform";
 import type { GroupMember } from "./transformGestureMath";
 
-const NO_LAYERS: readonly Layer[] = [];
-const NO_IDS: readonly string[] = [];
+export const NO_LAYERS: readonly Layer[] = [];
+export const NO_IDS: readonly string[] = [];
 const NO_MEMBERS: readonly GroupMember[] = [];
 const NO_FRAME = {
 	id: null,

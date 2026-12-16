@@ -1,5 +1,5 @@
 import { Platform, type ViewStyle } from "react-native";
-import { toneGradientCss } from "./hsv";
+import { toneGradientCss } from "./color";
 
 // React Native's experimental background image on native, and CSS's own on web,
 // which its style types leave out.

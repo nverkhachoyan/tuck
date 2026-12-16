@@ -1,8 +1,9 @@
-import { type ReactNode, useEffect, useRef } from "react";
-import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
+import { type ReactNode, useRef } from "react";
+import { StyleSheet, View, type ViewInstance } from "react-native";
 import { FadeRow } from "@/ui/controls/FadeRow";
 import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
+import { useKeepTextFocus } from "../canvas/input/useEditTextGesture";
 import { BarSections } from "../controls/BarControls";
 import { type ModeActionProps, ModeActions } from "./modeActions";
 
@@ -15,19 +16,11 @@ export function ContextBar({
 }: {
 	title: string;
 	after?: ReactNode;
-	// While text is typed, a press in the bar must leave the caret in the hidden
-	// input.
 	keepFocus?: boolean;
 	children: ReactNode;
 } & ModeActionProps) {
 	const barRef = useRef<ViewInstance>(null);
-	useEffect(() => {
-		if (!keepFocus || Platform.OS !== "web") return;
-		const node = barRef.current as unknown as HTMLElement | null;
-		const keep = (event: MouseEvent) => event.preventDefault();
-		node?.addEventListener("mousedown", keep, true);
-		return () => node?.removeEventListener("mousedown", keep, true);
-	}, [keepFocus]);
+	useKeepTextFocus(barRef, keepFocus);
 
 	return (
 		<View

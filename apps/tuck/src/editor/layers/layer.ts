@@ -1,4 +1,3 @@
-import { assertNever } from "../document/assertNever";
 import {
 	type GroupTransformChange,
 	isTransform,
@@ -8,7 +7,7 @@ import {
 	transformAbout,
 	transformsEqual,
 } from "../document/geometry";
-import { isFields } from "../document/values";
+import { assertNever, isFields } from "../document/values";
 import { createLayerId } from "./base";
 import {
 	type DrawingLayer,

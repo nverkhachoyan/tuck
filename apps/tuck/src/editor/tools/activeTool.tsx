@@ -50,7 +50,7 @@ import { TextDock } from "./text/TextDockPanel";
 import { TextDraft, TextKeyboardInput } from "./text/TextEditing";
 import { TextToolBar } from "./text/TextToolBar";
 import { useTextTool } from "./text/useTextTool";
-import type { StageInset, ToolBusy, ToolEnv } from "./toolEnv";
+import type { ToolBusy, ToolEnv } from "./toolEnv";
 import { BUILT_IN_SPECS, type ToolId } from "./toolSpecs";
 
 /**
@@ -91,7 +91,8 @@ type ActiveToolController = {
 	renderBar?: () => ReactNode;
 	renderRightPanel?: () => ReactNode;
 	// Covers the canvas, which stays mounted underneath.
-	renderStage?: (inset: StageInset) => ReactNode;
+	// `coveredBottom` is how much of the stage's bottom the dock covers.
+	renderStage?: (coveredBottom: number) => ReactNode;
 	renderOverlay?: () => ReactNode;
 };
 
@@ -366,7 +367,9 @@ const TOOL_SESSIONS: Readonly<
 		reset: controller.changed ? controller.reset : undefined,
 		renderDock: () => <CropDock controller={controller} />,
 		renderRightPanel: () => <CropPanel controller={controller} />,
-		renderStage: (inset) => <CropStage controller={controller} inset={inset} />,
+		renderStage: (coveredBottom) => (
+			<CropStage controller={controller} coveredBottom={coveredBottom} />
+		),
 	})),
 
 	text: session(useTextTool, (controller) => ({

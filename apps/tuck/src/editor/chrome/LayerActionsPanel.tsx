@@ -42,9 +42,8 @@ export function LayerActionsPanel({
 }
 
 /**
- * The same actions in the wide editor's header, each a 44-point button, with
- * the layer's kind as the bar's name and ✓ to deselect it, then `action`, which
- * a phone has in the dock's footer.
+ * The same actions in the wide editor's options bar, then `action`, which a
+ * phone has in the dock's footer.
  */
 export function LayerBar({
 	tools = [],
@@ -70,8 +69,6 @@ export function LayerBar({
 }
 
 const styles = StyleSheet.create({
-	// The gap the scrolling row used to leave between every child. These
-	// actions stay as they were; the tools' groups use their own spacing.
 	actions: {
 		flexDirection: "row",
 		alignItems: "center",

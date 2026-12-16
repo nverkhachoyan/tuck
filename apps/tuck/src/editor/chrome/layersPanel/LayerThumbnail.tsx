@@ -3,7 +3,7 @@ import { type ComponentProps, useEffect, useState } from "react";
 import { Image, PixelRatio, StyleSheet, View } from "react-native";
 import { colors, radii } from "@/ui/theme";
 import { SHAPE_ICONS } from "../../controls/shapeIcons";
-import { assertNever } from "../../document/assertNever";
+import { assertNever } from "../../document/values";
 import type { DrawingLayer } from "../../layers/drawing/drawing";
 import { type Layer, layerKindName } from "../../layers/layer";
 import type { RedactionEffect } from "../../layers/redaction/redaction";
