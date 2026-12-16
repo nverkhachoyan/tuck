@@ -41,7 +41,7 @@ Subfolders inside `src/editor/`:
 - `document/` — plain TS: `EditorDocument` (canvas size, background, layers, `LayerGroup`s), `documentEdits.ts`, `geometry.ts`, `framing.ts` (crop/rotate/flip reframing anchored on the lowest visible locked image or canvas), `values.ts`.
 - `layers/` — one folder per layer type (`image/`, `text/`, `drawing/`, `shape/`, `redaction/`). Each holds its plain-TS model/factory/validator, `<type>Edits.ts`, `<Type>LayerView.tsx`, and type-specific helpers. Root holds `base.ts`, `layer.ts`, `layerEdits.ts` (shared edits, align/distribute, grouping, multi-layer restyle, copy/paste), `strokes.ts`, `LayerContent.tsx`, and `layerTransform.ts`.
 - `store/` — single Zustand store outside `<Editor>` (documents open before `<Editor>` mounts): `editorSlice.ts` (document, key, `selectedLayerIds`, edit actions), `selectors.ts`, `sessionActions.ts` (undo/redo, tool sessions with optional `absorbs` for chaining tools like Cut → Adjust), `history.ts`. Tool preferences persist via `usePreference` with a schema-safe parser.
-- `render/` — Skia rendering shared by canvas, export, and thumbnails (`decodedImages.ts`, `canvasPhotos(.web).ts`, `offscreenPhotos(.web).ts`, `drawOffscreen(.web).ts`, `fonts.ts`, `fallbackFonts(.web).ts`, `DocumentRenderScene.tsx`, `renderDocument.ts`, `strokePaths.ts`, `drawingPainter.ts`, `redactionFilters.ts`, `redactionPictures.ts`, `markThumbnail.tsx`). Never reads the store.
+- `render/` — Skia rendering shared by canvas, export, and thumbnails (`decodedImages.ts`, `canvasPhotos(.web).ts`, `offscreenPhotos(.web).ts`, `drawOffscreen(.web).ts`, `fonts.ts`, `fallbackFonts(.web).ts`, `LayerView.tsx`, `DocumentRenderScene.tsx`, `renderDocument.tsx`, `strokePaths.ts`, `drawingPainter.ts`, `redactionFilters.ts`, `redactionPictures.ts`, `markThumbnail.tsx`). Never reads the store.
 - `canvas/` — mode-agnostic editing surface:
   - Root: `EditorCanvas`, `EditorScene`, `SceneLayer`, `LiveLayerContent`, `RegionOutline`, `CanvasBackground`.
   - `viewport/`: zoom/pan (`ZoomPill`, Fit, 100% actual size), Space-to-pan on web, wide-window `Rulers` and `MatGrid` driven by the live viewport shared value.
@@ -64,11 +64,11 @@ Subfolders inside `src/editor/`:
 | `stickers/` | Dedicated `StickerSheetOverlay` (bottom sheet on phone / rail-anchored popover on wide) reading bundled and `savedStickers/` on open; always-on `useAddToStickers.ts` powers the "Add to stickers" selection button. |
 | `text/` | In-place Skia editing via `@tuck/skia-text-input` (`TextDraft` + `TextInput`); self-contained `TextProperties` (wide) and `TextStyleDock` (phone) style selected text while closed. |
 
-- `chrome/` — layout shell (`PhoneEditorLayout`, `WideEditorLayout`, `WideEditorHeader`, `StageNotices`, `useEditorLayout`, `editorFrame`, `editorChrome`, `useEditorChrome`, `OptionsBar`, `PanelViews`, `EditorOverlays`, `SelectionBar`, `PropertiesPanel`, `EditorInspector`, `layersPanel/`).
+- `chrome/` — layout shell (`PhoneEditorLayout`, `WideEditorLayout`, `WideEditorHeader`, `StageNotices`, `editorLayoutProps`, `useEditorLayout`, `editorFrame`, `editorChrome`, `useEditorChrome`, `OptionsBar`, `PanelViews`, `EditorOverlays`, `SelectionBar`, `PropertiesPanel`, `EditorInspector`, `layersPanel/`).
 - `shell/` — reusable editor UI primitives (`ContextBar`, `Tray`, `FadeRow` consumers, brush/slider/color controls, shared `RedactLook`).
 - `detection/` — editor's sole bridge to `image-analysis`.
 - `savedStickers/` — user-saved sticker index and storage outside projects.
-- Editor root — `Editor`, `useEditorMode`, `useCanvasInput`, `useEditorShortcuts`, `useAddImage`, `useEditNotice`, and app-session in-memory `layerClipboard.ts`.
+- Editor root — `Editor`, `editorMode`, `useEditorMode`, `useCanvasInput`, `useEditorShortcuts`, `useAddImage`, `useEditNotice`, and app-session in-memory `layerClipboard.ts`.
 
 ## Import Boundaries & Platform Files
 
@@ -118,7 +118,29 @@ Platform differences use `.web.ts` / `.web.tsx` files beside their native counte
 - **Default tool:** On wide layouts, `Editor` defaults to `"select"` (`defaultTool: "select"`, `isDefaultTool: true`, no undo session) whenever a phone would go idle, so the options bar stays populated and canvas dragging works immediately.
 - **Explicit layout chrome:** `phoneChrome` and `wideChrome` (`editorChrome.ts`) resolve `ActiveChromePanel`, title, and Cancel/Done behavior separately for each layout; only tools with `spec.cancels` show Cancel/Done on wide layouts.
 - **Fine pointer density:** `compactControls` (`ui/density.ts`) is read once at module load, sizing controls tighter for mouse/trackpad while keeping touch sizing on iPad.
-- **Context bar & popovers:** Tools return `BarGroup` children directly so `BarSections` can insert dividers (`Children.toArray` doesn't descend into wrapper components). `ui/overlays/Popover` portals to `document.body` on web, captures Escape so the editor doesn't close the active tool, and preserves hidden-input focus (`keepFocus` / `restoreFocus`) while a `"typing"` tool is open.
+- **Context bar & popovers:** Tools return `BarGroup` children directly so `BarSections` can insert dividers (`Children.toArray` doesn't descend into wrapper components). `ui/overlays/Popover` portals to `document.body` on web, captures Escape so the editor doesn't close the active tool, and preserves hidden-input focus (`keepFocus` / `restoreFocus`) while Text is open.
+
+## Glossary
+
+Recurring editor domain and architecture terms (paths relative to `apps/tuck/src/editor/`):
+
+| Term | Where | Meaning |
+|---|---|---|
+| `defaultTool` / `isDefaultTool` | `editorMode.ts`, `tools/activeTool.tsx`, `tools/useEditorTools.ts` | Wide windows arm `"select"` in place of `"idle"`. While `isDefaultTool` is true, `useToolSession` opens no undo session, `wideChrome` falls through to selected layers, and Escape with no selection does not close the tool. |
+| `openedFromLayerId` / `openedFromLayer` | `editorMode.ts`, `tools/toolEnv.ts`, `tools/pen/usePenTool.ts`, `tools/eraser/useEraserTool.ts` | The layer whose layer-action button opened the tool (vs. the main toolbar). Keeps that layer selected on Done and scopes Pen (restyle + join strokes) or Eraser (`scope`) to it. |
+| `absorbsLastStep` / `absorbs` | `editorMode.ts`, `tools/activeTool.tsx`, `store/sessionActions.ts` | Anchors `beginToolSession` one step earlier in `past` so canceling the new tool also reverts the step that spawned it (used when Cut's **Adjust** creates a cutout copy and opens Adjust on it). |
+| `hasUnappliedWork` / `activeToolHasUnappliedWork` | `Editor.tsx`, `tools/activeTool.tsx` | True while Cut holds previewed mask edits (`toolSession.previews` with a changed document) or Find holds selected regions (`selectedCount > 0`), suppressing tap-away so work isn't accidentally dropped. |
+| `<ActiveToolSession>` / `ActiveToolStore` | `tools/activeTool.tsx`, `Editor.tsx` | Sibling bridge inside `Editor`: `<ActiveToolSession>` mounts only the open tool's hook + `useToolSession` (keyed by `${mode.tool}-${mode.sessionId}`) and publishes the typed `ActiveTool` snapshot; `<EditorWorkspace>` subscribes via `useSyncExternalStore` so internal tool updates never re-render `Editor` or remount `EditorCanvas`. |
+| `viewport` / `shownViewport` / `liveTransform` | `canvas/viewport/useCanvasZoom.ts`, `canvas/selection/liveTransform.ts`, `Editor.tsx` | `viewport` is React's committed `DocumentViewport` (`scale`, `offsetX`, `offsetY`); `shownViewport` is its UI-thread `SharedValue` mirror updated every pan/pinch/wheel frame before committing; `liveTransform` holds the UI-thread `SharedValue` pose and box of the selected layer (or virtual `SELECTION_GROUP_ID`) during drags and syncs to `PropertiesPanel`. |
+| `dragOwnerAt` | `canvas/input/dragRouter.ts` | Pure worklet resolving every single-finger touch-down to one mutually exclusive `DragOwner` (`"pan" \| "transform" \| "marquee" \| "stroke" \| "none"`) from `DragPolicy`, hit targets, modifiers, and handle metrics. |
+| `STROKE_BEHAVIORS` / `STROKE_RENDERERS` | `canvas/strokes/strokeBehaviors.ts`, `canvas/strokes/strokeRenderers.ts` | Split exhaustive registries for the 9 `CanvasTool` stroke kinds: `STROKE_BEHAVIORS` is pure TS (metadata, targeting, outlining, paint options, `resolveGestureEnd`) for Node tests; `STROKE_RENDERERS` maps each kind to its Skia live-preview renderer (`renderInLayer`, `renderNewLayer`, `renderOverlay`). |
+| `caught` | `canvas/selection/useMarqueeGesture.ts`, `canvas/selection/SelectionOverlay.tsx` | `SharedValue<readonly string[]>` of layer IDs currently intersecting an active marquee box, outlined live by `<CaughtOutlines>` and passed to `handleMarquee` on release. |
+| `marks` | `layers/drawing/marks.ts`, `tools/pen/usePenTool.ts`, `store/history.ts` | Individual `DrawingLayer`s created by Pen. Strokes with the same style drawn within the pause/gap window (`continuesMark`) join the previous mark; otherwise a new mark starts, and `undoSteps: "marks"` commits one undo step per mark (`stepsByMark`). |
+| `draft` | `canvas/EditorScene.tsx`, `Editor.tsx`, `editorMode.ts` | Uncommitted in-place editing state held outside the store document until Done: Text renders a `SceneDraft` (`TextDraft`) in place of or above the layer, and Crop replaces the canvas with `CropStage`. Both satisfy `takesKeys(mode)` (`draftOpen`), suppressing Export and layer-panel edits underneath. |
+| `restyling` | `tools/pen/usePenTool.ts`, `tools/pen/PenProperties.tsx`, `Editor.tsx` | Transient `EditorDocument` preview produced while dragging Pen size/opacity sliders so the canvas redraws smoothly without pushing per-frame history steps; committed once on drag end. |
+| `activeChromePanel` / `ActiveChromePanel` | `chrome/editorChrome.ts`, `chrome/useEditorChrome.ts`, `chrome/PanelViews.tsx` | Which panel (`ToolId \| "layer" \| "idle"`) currently occupies the phone bottom `Dock` or the wide `OptionsBar`, resolved separately by `phoneChrome` and `wideChrome`. |
+
+For click-through vertical walkthroughs of the editor stack (Pen stroke and Cut apply actions), see [editor-traces.md](./editor-traces.md).
 
 ## Rendering Invariants
 
@@ -153,9 +175,10 @@ Platform differences use `.web.ts` / `.web.tsx` files beside their native counte
 
 ## Related Docs
 
+- [editor-traces.md](./editor-traces.md) — end-to-end Pen stroke and Cut apply walkthroughs across `chrome/`, `tools/`, `canvas/`, `store/`, and `render/`
 - [DESIGN.md](../DESIGN.md) — visual design system and tokens
 - [development.md](./development.md) — builds, devices, testing, patches, releases
 - [on-device-detection.md](./on-device-detection.md) — `modules/image-analysis/`
 - [GOTCHAS.md](./GOTCHAS.md) — tricky bugs and debugging techniques
 - [AGENTS.md](../AGENTS.md) — concise rules and platform footguns
-- [apps/docs/README.md](../apps/docs/README.md) — interactive "Inside Tuck" lessons
+- [apps/docs/README.md](../apps/docs/README.md) — interactive "Inside Tuck" lessons (`document/`, `store/`, `render/`)
