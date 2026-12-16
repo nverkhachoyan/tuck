@@ -1,7 +1,7 @@
 // Copies the WebAssembly and models the web app loads into public/, so the app
 // serves them itself rather than fetching them from CDNs.
 
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
@@ -57,14 +57,19 @@ for (const model of ["blaze_face_full_range.tflite", "magic_touch.tflite"]) {
 	copy(`modules/image-analysis/models/${model}`, `mediapipe/${model}`);
 }
 
-// The runtime's package exports none of these files.
+// The runtime's package exports none of these files. Clean the folder first so
+// removed builds (such as the old Asyncify binary) aren't left behind in dist/.
+rmSync(join(publicFolder, "onnxruntime"), { recursive: true, force: true });
 const onnxRuntime = dirname(require.resolve("onnxruntime-web"));
 for (const file of [
-	"ort.webgpu.bundle.min.mjs",
-	"ort-wasm-simd-threaded.asyncify.wasm",
+	"ort.jspi.bundle.min.mjs",
+	"ort-wasm-simd-threaded.jspi.wasm",
+	"ort.bundle.min.mjs",
+	"ort-wasm-simd-threaded.jsep.wasm",
 ]) {
 	copy(join(onnxRuntime, file), `onnxruntime/${file}`);
 }
+copy("modules/image-analysis/src/web/onnxWorker.js", "onnx-worker.js");
 // An ONNX export of MobileSAM, from Acly/MobileSAM on Hugging Face.
 for (const model of [
 	"mobile_sam_image_encoder.onnx",

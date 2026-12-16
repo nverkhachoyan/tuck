@@ -1,15 +1,6 @@
-// `copy-web-assets.mjs` serves this as it is, unbundled, as
-// /mobile-sam-worker.js, so its imports are by their URLs.
+// `copy-web-assets.mjs` serves this unbundled as /mobile-sam-worker.js for
+// `onnxWorker.js`, so its imports use root URLs.
 import { fillMaskHoles } from "/mask-holes.js";
-import * as ort from "/onnxruntime/ort.webgpu.bundle.min.mjs";
-
-// Only the WebAssembly's address: a folder would have the bundle fetch the
-// glue it already holds.
-ort.env.wasm.wasmPaths = {
-	wasm: "/onnxruntime/ort-wasm-simd-threaded.asyncify.wasm",
-};
-// The site isn't cross-origin isolated, so WebAssembly gets no threads.
-ort.env.wasm.numThreads = 1;
 
 // WebGPU where the browser has it, which encodes about three times faster.
 const PROVIDERS = ["webgpu", "wasm"];
@@ -22,7 +13,7 @@ const SHARPNESS = 8;
 let sessions = null;
 let encoded = null;
 
-function load() {
+function load(ort) {
 	// One after the other: WebGPU sessions can't be made at the same time.
 	sessions ??= (async () => [
 		await ort.InferenceSession.create(
@@ -98,7 +89,7 @@ function pngChunk(type, data) {
 
 const IEND_CHUNK = pngChunk("IEND", new Uint8Array(0));
 
-async function runEncoder(image) {
+async function runEncoder(ort, image) {
 	const { width, height } = image;
 	const canvas = new OffscreenCanvas(width, height);
 	const context = canvas.getContext("2d");
@@ -122,7 +113,7 @@ async function runEncoder(image) {
 	for (let row = height; row < SIDE; row++) {
 		input.set(PAD_ROW, row * rowStride);
 	}
-	const [encoder] = await load();
+	const [encoder] = await load(ort);
 	const tensor = new ort.Tensor("float32", input, [SIDE, SIDE, 3]);
 	try {
 		const output = await encoder.run({ input_image: tensor });
@@ -132,13 +123,15 @@ async function runEncoder(image) {
 	}
 }
 
-async function encode(image) {
+export async function encode(ort, image) {
 	encoded?.embeddings.dispose();
 	encoded = null;
-	encoded = await runEncoder(image);
+	encoded = await runEncoder(ort, image);
 	// WebGPU's first run of the decoder takes a second to set up, which
 	// would otherwise come with the first tap.
-	disposeAll(await decode(pointPrompt(encoded.width / 2, encoded.height / 2)));
+	disposeAll(
+		await decode(ort, pointPrompt(encoded.width / 2, encoded.height / 2)),
+	);
 }
 
 // A point, and the padding point SAM's decoder expects without a box.
@@ -155,8 +148,8 @@ function disposeAll(output) {
 	for (const tensor of Object.values(output)) tensor.dispose();
 }
 
-async function decodeWith(embeddings, width, height, { coords, labels }) {
-	const [, decoder] = await load();
+async function decodeWith(ort, embeddings, width, height, { coords, labels }) {
+	const [, decoder] = await load(ort);
 	const pointCoords = new ort.Tensor("float32", new Float32Array(coords), [
 		1,
 		labels.length,
@@ -195,9 +188,15 @@ async function decodeWith(embeddings, width, height, { coords, labels }) {
 	}
 }
 
-async function decode(prompt) {
+async function decode(ort, prompt) {
 	if (!encoded) throw new Error("No image is encoded");
-	return decodeWith(encoded.embeddings, encoded.width, encoded.height, prompt);
+	return decodeWith(
+		ort,
+		encoded.embeddings,
+		encoded.width,
+		encoded.height,
+		prompt,
+	);
 }
 
 function coverageMask(logits, width, height) {
@@ -221,9 +220,10 @@ function coverageMask(logits, width, height) {
 
 // The decoder's first output is the one mask a box needs. For a point, the other
 // three go from a part of the object to the whole.
-async function select(data) {
+export async function select(ort, data) {
 	const box = data.box !== undefined;
 	const output = await decode(
+		ort,
 		box ? boxPrompt(data.box) : pointPrompt(data.x, data.y),
 	);
 	const { width, height } = encoded;
@@ -260,11 +260,15 @@ async function select(data) {
 }
 
 // Leaves the whole image's encoding in place.
-async function selectCrop({ image, box, outputWidth, outputHeight, paste }) {
-	const crop = await runEncoder(image);
+export async function selectCrop(
+	ort,
+	{ image, box, outputWidth, outputHeight, paste },
+) {
+	const crop = await runEncoder(ort, image);
 	let output;
 	try {
 		output = await decodeWith(
+			ort,
 			crop.embeddings,
 			paste.width,
 			paste.height,
@@ -290,6 +294,17 @@ async function selectCrop({ image, box, outputWidth, outputHeight, paste }) {
 	} finally {
 		if (output) disposeAll(output);
 		crop.embeddings.dispose();
+	}
+}
+
+export async function releaseObjects() {
+	encoded?.embeddings.dispose();
+	encoded = null;
+	const loaded = sessions;
+	sessions = null;
+	const pair = await loaded?.catch(() => null);
+	if (pair) {
+		await Promise.all(pair.map((session) => session.release()));
 	}
 }
 
@@ -336,25 +351,3 @@ async function encodePng(values, width, height) {
 	canvas.getContext("2d").putImageData(pixels, 0, 0);
 	return canvas.convertToBlob({ type: "image/png" });
 }
-
-// One message at a time, so a tap waits for the encoding before it.
-let queue = Promise.resolve();
-
-self.addEventListener("message", ({ data }) => {
-	queue = queue.then(async () => {
-		try {
-			if (data.type === "encode") {
-				// `image` is an ImageBitmap no larger than the encoder's square.
-				await encode(data.image);
-				self.postMessage({ id: data.id });
-			} else if (data.type === "select") {
-				// A point (`x`, `y`) or `box`, in the encoded image's pixels.
-				self.postMessage({ id: data.id, ...(await select(data)) });
-			} else if (data.type === "selectCrop") {
-				self.postMessage({ id: data.id, ...(await selectCrop(data)) });
-			}
-		} catch (error) {
-			self.postMessage({ id: data.id, error: String(error?.message ?? error) });
-		}
-	});
-});

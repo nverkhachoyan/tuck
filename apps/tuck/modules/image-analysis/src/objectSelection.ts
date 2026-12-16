@@ -63,7 +63,7 @@ async function whenRead(uri: string, prompt: ObjectPrompt): Promise<boolean> {
 	return prepared === reading;
 }
 
-export function releaseObjects() {
+export function releaseObjects(_options?: { keepWorker?: boolean }) {
 	prepared = null;
 	ImageAnalysisModule.releaseObjects().catch(() => {});
 }

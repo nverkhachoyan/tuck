@@ -17,6 +17,7 @@ public/canvaskit.wasm
 public/tesseract/
 public/mediapipe/
 public/onnxruntime/
+public/onnx-worker.js
 public/mobile-sam/
 public/mobile-sam-worker.js
 public/mask-holes.js

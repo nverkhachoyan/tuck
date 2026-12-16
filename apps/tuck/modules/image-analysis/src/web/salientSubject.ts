@@ -7,45 +7,16 @@ import {
 	salientSubjectBoxes,
 } from "../salientMask";
 import { decode } from "./mediaPipe";
+import { askOnnx, type OnnxReply, postOnnx, releaseOnnx } from "./onnxClient";
 
 const INPUT_SIDE = 320;
 // The longer side of U²-Net-p's own mask, when MobileSAM's isn't used.
 const MAX_MASK_SIDE = 1024;
 
-type Reply = {
-	id: number;
-	error?: string;
+type Reply = OnnxReply & {
 	probs?: Float32Array;
 	side?: number;
 };
-
-let worker: Worker | null = null;
-let nextId = 0;
-const waiting = new Map<number, (reply: Reply) => void>();
-
-function ask(message: object, transfer: Transferable[] = []): Promise<Reply> {
-	if (!worker) {
-		worker = new Worker("/salient-subject-worker.js", { type: "module" });
-		worker.addEventListener("message", ({ data }: MessageEvent<Reply>) => {
-			waiting.get(data.id)?.(data);
-			waiting.delete(data.id);
-		});
-		worker.addEventListener("error", (event) => {
-			worker?.terminate();
-			worker = null;
-			const error = event.message || "Salient subject worker failed";
-			for (const resolve of waiting.values()) resolve({ id: -1, error });
-			waiting.clear();
-		});
-	}
-	const id = nextId++;
-	const reply = new Promise<Reply>((resolve) => waiting.set(id, resolve));
-	worker.postMessage({ ...message, id }, transfer);
-	return reply.then((answer) => {
-		if (answer.error !== undefined) throw new Error(answer.error);
-		return answer;
-	});
-}
 
 // U²-Net-p finds the subjects, and MobileSAM sharpens their edges. If that fails
 // or disagrees, U²-Net-p's own mask is used.
@@ -67,15 +38,22 @@ export async function salientSubject(uri: string): Promise<SubjectMask | null> {
 	} finally {
 		image.close();
 	}
-	const { probs, side = INPUT_SIDE } = await ask(
-		{ type: "segment", image: sized },
-		[sized],
-	);
-	if (!probs || !evaluateSalientMask(probs).hasSubject) return null;
+	try {
+		const { probs, side = INPUT_SIDE } = await askOnnx<Reply>(
+			"salient",
+			{ type: "segment", image: sized },
+			[sized],
+		);
+		if (!probs || !evaluateSalientMask(probs).hasSubject) return null;
 
-	const refined = await tryRefineWithSam(uri, probs, side);
-	if (refined) return refined;
-	return encodeSalientMask(probs, side, outputWidth, outputHeight);
+		// Free U²-Net-p before MobileSAM refines in the same worker.
+		postOnnx({ type: "releaseSalient" });
+		const refined = await tryRefineWithSam(uri, probs, side);
+		if (refined) return refined;
+		return encodeSalientMask(probs, side, outputWidth, outputHeight);
+	} finally {
+		releaseOnnx("salient", { type: "releaseSalient" });
+	}
 }
 
 async function tryRefineWithSam(
