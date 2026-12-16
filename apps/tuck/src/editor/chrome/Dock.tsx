@@ -26,6 +26,9 @@ export const DOCK_HEIGHT = CONTENT_HEIGHT + FOOTER_HEIGHT;
 export const DOCK_MAX_WIDTH = 520;
 const DOCK_MARGIN = 10;
 const KEYBOARD_GAP = 8;
+// How far the dock reaches into the home indicator's area, still clear of the
+// indicator itself. Android's navigation bar fills its whole inset.
+const HOME_INDICATOR_OVERLAP = Platform.OS === "android" ? 0 : 8;
 export const INSPECTOR_WIDTH = 288;
 // In line with the layers' rows.
 const INSPECTOR_PADDING = 20;
@@ -47,10 +50,9 @@ export function useDockInset(keyboardOverlap = 0): number {
 	return dockBottom(bottom, keyboardOverlap) + DOCK_HEIGHT;
 }
 
-// Over the home indicator's area, though clear of the indicator itself.
 export function dockBottom(safeAreaBottom: number, keyboardOverlap = 0) {
 	if (keyboardOverlap > 0) return keyboardOverlap + KEYBOARD_GAP;
-	return Math.max(DOCK_MARGIN, safeAreaBottom - 8);
+	return Math.max(DOCK_MARGIN, safeAreaBottom - HOME_INDICATOR_OVERLAP);
 }
 
 export function Dock({
