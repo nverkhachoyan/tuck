@@ -119,19 +119,3 @@ function renderBaseLayer(
 }
 
 const noop = () => {};
-
-export function NewLayerStroke({
-	stroke,
-	viewScale,
-}: {
-	stroke: LiveStroke;
-	viewScale: DerivedValue<number>;
-}) {
-	return (
-		strokeRendererOf(stroke.tool).renderNewLayer?.(
-			stroke,
-			stroke.tool,
-			viewScale,
-		) ?? null
-	);
-}

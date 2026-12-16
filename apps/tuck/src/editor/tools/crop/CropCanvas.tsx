@@ -8,7 +8,7 @@ import {
 } from "react-native-reanimated";
 import { Canvas, Fill, Group, Path, Skia } from "react-native-skia";
 import { colors } from "@/ui/theme";
-import { CanvasBackground } from "../../canvas/Checkerboard";
+import { CanvasBackground } from "../../canvas/CanvasBackground";
 import {
 	type CanvasCursor,
 	cursorStyle,

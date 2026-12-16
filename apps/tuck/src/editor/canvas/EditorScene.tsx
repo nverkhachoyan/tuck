@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import { BlurMask, Fill, Group, Rect, rect } from "react-native-skia";
 import { colorScheme, colors } from "@/ui/theme";
@@ -6,10 +6,10 @@ import { assertNever } from "../document/assertNever";
 import type { EditorDocument } from "../document/document";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
-import { CanvasBackground } from "./Checkerboard";
+import { CanvasBackground } from "./CanvasBackground";
 import type { LiveAdjustment } from "./input/canvasInput";
 import { type CanvasRegion, RegionOutline } from "./RegionOutline";
-import { NewLayerStroke, SceneLayer } from "./SceneLayer";
+import { SceneLayer } from "./SceneLayer";
 import { isClippedToCanvas } from "./selection/layerTargets";
 import type { LiveTransform } from "./selection/liveTransform";
 import {
@@ -20,6 +20,7 @@ import {
 	useScreenPixels,
 } from "./selection/SelectionOverlay";
 import type { LiveMarquee } from "./selection/useMarqueeGesture";
+import { strokeRendererOf } from "./strokes/strokeRenderers";
 import type { LiveStroke } from "./strokes/strokeTypes";
 
 // Canvas drop shadows in screen pixels; dark mode adds a hairline edge so a
@@ -140,11 +141,13 @@ export function EditorScene({
 				</Group>
 			)}
 			{stroke?.previewsNewLayer && (
-				<NewLayerStroke
-					key={stroke.landedId}
-					stroke={stroke}
-					viewScale={viewScale}
-				/>
+				<Fragment key={stroke.landedId}>
+					{strokeRendererOf(stroke.tool).renderNewLayer?.(
+						stroke,
+						stroke.tool,
+						viewScale,
+					)}
+				</Fragment>
 			)}
 			<Group clip={canvas} invertClip>
 				<Fill color={colors.canvasWell} opacity={0.7} />

@@ -9,14 +9,11 @@ import {
 	type SkPicture,
 } from "react-native-skia";
 import { colors } from "@/ui/theme";
-import type { Size } from "../document/geometry";
-import { noted, useBuilt, useFreeReplaced } from "./useFreeReplaced";
-import { rulerSpacing, stepsBetween } from "./viewport/rulerTicks";
-import {
-	readShownViewport,
-	type ShownViewport,
-} from "./viewport/shownViewport";
-import type { DocumentViewport } from "./viewport/viewport";
+import type { Size } from "../../document/geometry";
+import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
+import { rulerSpacing, stepsBetween } from "./rulerTicks";
+import { readShownViewport, type ShownViewport } from "./shownViewport";
+import type { DocumentViewport } from "./viewport";
 
 const GUIDE_DASH = 6;
 const GUIDE_ANGLES = [45, 60];

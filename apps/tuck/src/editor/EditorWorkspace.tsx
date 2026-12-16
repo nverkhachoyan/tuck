@@ -19,7 +19,7 @@ import {
 import type { ToolStroke } from "./canvas/input/canvasTool";
 import { useLiveTransform } from "./canvas/selection/liveTransform";
 import { restyles } from "./canvas/strokes/strokeBehaviors";
-import { parseRulers, RULERS_KEY } from "./canvas/viewport/rulerSettings";
+import { parseRulers, RULERS_KEY } from "./canvas/viewport/rulerTicks";
 import { EditorOverlays } from "./chrome/EditorOverlays";
 import type { EditorStageContent } from "./chrome/EditorStage";
 import { toolbarEntries } from "./chrome/editorChrome";

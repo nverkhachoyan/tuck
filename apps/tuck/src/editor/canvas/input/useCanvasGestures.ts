@@ -1,0 +1,465 @@
+import { useCallback, useLayoutEffect, useMemo } from "react";
+import { Platform } from "react-native";
+import { useSimultaneousGestures } from "react-native-gesture-handler";
+import { useSharedValue } from "react-native-reanimated";
+import type { EditorDocument } from "../../document/document";
+import type {
+	GroupTransformChange,
+	Point,
+	Transform,
+} from "../../document/geometry";
+import type { Layer } from "../../layers/layer";
+import {
+	type GroupFrame,
+	groupAt,
+	idsToToggle,
+} from "../selection/groupSelection";
+import { handleUnder } from "../selection/handleMetrics";
+import {
+	findLayerAt,
+	insidePaddedBox,
+	type LayerTarget,
+} from "../selection/hitTest";
+import { layerTargets } from "../selection/layerTargets";
+import type { LiveTransform } from "../selection/liveTransform";
+import { useLayerTransformGesture } from "../selection/useLayerTransformGesture";
+import { useMarqueeGesture } from "../selection/useMarqueeGesture";
+import { useSelectionFrame } from "../selection/useSelectionFrame";
+import type { CanvasView } from "../viewport/useCanvasViewport";
+import { useViewGesture } from "../viewport/useViewGesture";
+import { viewPointToDocument } from "../viewport/viewport";
+import type { BrushSizing } from "./brushSizing";
+import { type CanvasInput, inputRules, spacePanRules } from "./canvasInput";
+import type { CanvasLookups, ToolStroke } from "./canvasTool";
+import { useModifierKeys, useSpacePan } from "./heldKeys";
+import { useBrushScrub, useLiveBrushSize } from "./useBrushSizing";
+import {
+	useBrushRing,
+	useBrushSizeCursor,
+	useCanvasCursor,
+} from "./useCanvasCursor";
+import { useCanvasDragRouter } from "./useCanvasDragRouter";
+import {
+	useDialGesture,
+	useLoneFinger,
+	useRegionTap,
+	useTwoFingerTap,
+} from "./useCanvasTap";
+import { useEditTextGesture } from "./useEditTextGesture";
+import { useToolStroke } from "./useToolStroke";
+
+const NO_IDS: readonly string[] = [];
+const NO_LAYERS: readonly Layer[] = [];
+const ignore = () => {};
+
+export type CanvasGestureProps = {
+	document: EditorDocument;
+	// What a drag of the selection writes each frame (`useLiveTransform`),
+	// which the panel's Properties read too.
+	live: LiveTransform;
+	// Locked ones are outlined and otherwise left alone.
+	selectedLayers: readonly Layer[];
+	input: CanvasInput;
+	// Lets a drag on the canvas change the open tool's brush.
+	brushSizing?: BrushSizing | null;
+	// On web, holding Space makes a drag pan the view.
+	spacePans: boolean;
+	onSelectLayer: (id: string | null) => void;
+	onSelectLayers: (ids: readonly string[]) => void;
+	onToggleSelectLayers: (ids: readonly string[]) => void;
+	// Point is in document space.
+	onTapSelectedLayer?: (point: Point) => void;
+	onCommitTransform: (id: string, transform: Transform) => void;
+	onCommitGroupTransform: (change: GroupTransformChange) => void;
+	onResizeBox: (
+		id: string,
+		transform: Transform,
+		width: number,
+		height: number,
+	) => void;
+	// Offset is in document space.
+	onNudgeSelection: (dx: number, dy: number) => void;
+	onToolStroke: (stroke: ToolStroke) => void;
+	onToolInteractionEnd: () => void;
+	// Puts the tool down; the tap then selects what's under it.
+	onTapAway?: () => void;
+	onUndo?: () => void;
+};
+
+export type CanvasInteraction = ReturnType<typeof useCanvasGestures>;
+
+/**
+ * Everything a pointer does on the canvas: which gesture owns a touch
+ * (`useCanvasDragRouter`), what it changes, and the live values the scene draws
+ * from while it does.
+ */
+export function useCanvasGestures(
+	{
+		document,
+		live,
+		selectedLayers: chosenLayers,
+		input,
+		brushSizing = null,
+		spacePans,
+		onSelectLayer,
+		onSelectLayers,
+		onToggleSelectLayers,
+		onTapSelectedLayer,
+		onCommitTransform,
+		onCommitGroupTransform,
+		onResizeBox,
+		onNudgeSelection,
+		onToolStroke,
+		onToolInteractionEnd,
+		onTapAway,
+		onUndo,
+	}: CanvasGestureProps,
+	{
+		documentSize,
+		frame,
+		zoom,
+		viewport,
+		shownViewport,
+		commitViewport,
+		tapOnNothing,
+	}: CanvasView,
+) {
+	const { scale } = viewport;
+	const { shift: shiftHeld, alt: altHeld, mod: singleHeld } = useModifierKeys();
+	const panning = useSpacePan(spacePans);
+
+	const targets = useMemo(
+		() => (scale > 0 ? layerTargets(document, scale) : []),
+		[document, scale],
+	);
+	const sharedTargets = useSharedValue<readonly LayerTarget[]>([]);
+	useLayoutEffect(() => {
+		sharedTargets.value = targets;
+	}, [sharedTargets, targets]);
+
+	const selectedLayers = useMemo(
+		() =>
+			chosenLayers.some((layer) => layer.locked)
+				? chosenLayers.filter((layer) => !layer.locked)
+				: chosenLayers,
+		[chosenLayers],
+	);
+	const selectedLayer =
+		selectedLayers.length === 1 ? selectedLayers[0] : undefined;
+	const selectedLayerId = selectedLayer?.id ?? null;
+	const selectedLayerIds = useMemo(
+		() =>
+			selectedLayers.length === 0
+				? NO_IDS
+				: selectedLayers.map((layer) => layer.id),
+		[selectedLayers],
+	);
+
+	const inputRulesNow = inputRules(
+		input,
+		zoom !== null,
+		selectedLayer,
+		selectedLayers.length > 0,
+	);
+	const rules = panning ? spacePanRules(inputRulesNow) : inputRulesNow;
+	const tool = input.type === "tool" ? input.tool : null;
+	// Holding Space leaves the input as it is, with its own gestures off.
+	const isTool = input.type === "tool" && !panning;
+	const isSelect = input.type === "select" && !panning;
+	const isMarquee = isSelect && input.marquee === true;
+	const isBox = isSelect && input.box === true;
+	const editText = input.type === "editText" && !panning ? input : null;
+	const regions = input.type === "regions" && !panning ? input : null;
+	const dial = input.type === "dial" && !panning ? input : null;
+	const dragsSelection = rules.selection === "drags" && !panning;
+
+	const {
+		movableLayers,
+		selectionFrame,
+		groups,
+		handleCommitGroup,
+		handleResize,
+	} = useSelectionFrame({
+		document,
+		selectionRule: rules.selection,
+		selectedLayer,
+		selectedLayers,
+		live,
+		onCommitGroupTransform,
+		onResizeBox,
+	});
+	const sharedGroups = useSharedValue<readonly GroupFrame[]>([]);
+	useLayoutEffect(() => {
+		sharedGroups.value = groups;
+	}, [sharedGroups, groups]);
+
+	const selectAt = useCallback(
+		(id: string | null) => {
+			const group =
+				id === null || singleHeld.value
+					? null
+					: groupAt(groups, id, selectedLayerIds);
+			if (group) onSelectLayers(group.ids);
+			else onSelectLayer(id);
+		},
+		[groups, onSelectLayer, onSelectLayers, selectedLayerIds, singleHeld],
+	);
+	const lookups = useMemo<CanvasLookups>(() => {
+		const toDocument = (screenX: number, screenY: number) =>
+			viewPointToDocument(viewport, { x: screenX, y: screenY });
+		const { state } = selectionFrame;
+		return {
+			toDocument,
+			handleAt: (screenX, screenY) =>
+				state
+					? handleUnder(
+							state.transform,
+							state.box,
+							state.resizeMode,
+							toDocument(screenX, screenY),
+							viewport.scale,
+						)
+					: null,
+			layerAt: (screenX, screenY) =>
+				findLayerAt(targets, toDocument(screenX, screenY))?.id ?? null,
+			tapAway: (point) => {
+				if (!onTapAway) return;
+				onTapAway();
+				selectAt(findLayerAt(targets, point)?.id ?? null);
+			},
+		};
+	}, [viewport, selectionFrame, targets, onTapAway, selectAt]);
+
+	const handleTap = useCallback(
+		(screenX: number, screenY: number, byMouse: boolean) => {
+			// A click on a handle that did not become a drag keeps the selection.
+			if (scale === 0 || lookups.handleAt(screenX, screenY)) return;
+			const id = lookups.layerAt(screenX, screenY);
+			const toggle = (layerId: string) =>
+				onToggleSelectLayers(
+					singleHeld.value
+						? [layerId]
+						: idsToToggle(groups, layerId, selectedLayerIds),
+				);
+			if (shiftHeld.value) {
+				if (id !== null) toggle(id);
+				return;
+			}
+			tapOnNothing(id === null ? { x: screenX, y: screenY } : null);
+			if (id !== null && isMarquee && !byMouse) {
+				toggle(id);
+			} else if (id !== null && !isMarquee && id === selectedLayerId) {
+				onTapSelectedLayer?.(lookups.toDocument(screenX, screenY));
+			} else {
+				selectAt(id);
+			}
+		},
+		[
+			groups,
+			isMarquee,
+			lookups,
+			onTapSelectedLayer,
+			onToggleSelectLayers,
+			scale,
+			selectAt,
+			selectedLayerId,
+			selectedLayerIds,
+			shiftHeld,
+			singleHeld,
+			tapOnNothing,
+		],
+	);
+	const handleMarquee = useCallback(
+		(caught: readonly string[], replace: boolean) => {
+			if (replace) onSelectLayers(caught);
+			else if (caught.length > 0) {
+				onSelectLayers([...selectedLayerIds, ...caught]);
+			}
+		},
+		[onSelectLayers, selectedLayerIds],
+	);
+	const nudgeSelection = useCallback(
+		(dx: number, dy: number) => {
+			if (selectedLayers.length === 0 || scale === 0) return;
+			onNudgeSelection(dx / scale, dy / scale);
+		},
+		[selectedLayers.length, scale, onNudgeSelection],
+	);
+
+	const {
+		showsBox,
+		shouldTakeTransform,
+		shouldTakeMarquee,
+		shouldTakeOneFingerPan,
+		shouldTakeStroke,
+		shouldTakeBrushSize,
+	} = useCanvasDragRouter({
+		input,
+		rules,
+		panning,
+		sizesBrush: brushSizing !== null,
+		live,
+		viewport,
+		sharedTargets,
+		altHeld,
+		shiftHeld,
+	});
+
+	const movesSelectionAt = useCallback(
+		(screenX: number, screenY: number) =>
+			selectionFrame.state !== undefined &&
+			!altHeld.value &&
+			insidePaddedBox(
+				selectionFrame.state.transform,
+				selectionFrame.state.box,
+				lookups.toDocument(screenX, screenY),
+				scale,
+			),
+		[altHeld, lookups, scale, selectionFrame.state],
+	);
+	const { cursor, setCursor, handleHover, handleHoverEnd } = useCanvasCursor({
+		scale,
+		lookups,
+		selectionRotation: selectionFrame.state?.transform.rotation ?? null,
+		selectedLayerIds,
+		dragsSelection: dragsSelection || isMarquee,
+		movesSelectionAt: isSelect ? movesSelectionAt : null,
+		targets,
+		zoom,
+	});
+
+	const loneFinger = useLoneFinger();
+	const transformGesture = useLayerTransformGesture({
+		live,
+		aspectLocked: shiftHeld,
+		layers: sharedTargets,
+		groups: sharedGroups,
+		singleHeld,
+		viewport,
+		documentSize,
+		alone: loneFinger.alone,
+		onTap: handleTap,
+		onSelect: isMarquee ? undefined : onSelectLayer,
+		onSelectGroup: onSelectLayers,
+		onCommit: onCommitTransform,
+		onCommitGroup: handleCommitGroup,
+		onResize: handleResize,
+		onHover: handleHover,
+		onHoverEnd: handleHoverEnd,
+		shouldTakeDrag: shouldTakeTransform,
+		dragOnly: dragsSelection,
+		enabled: isSelect || dragsSelection,
+	});
+	const { marqueeGesture, marqueeBox } = useMarqueeGesture({
+		viewport,
+		layers: sharedTargets,
+		altHeld,
+		shiftHeld,
+		touchReplaces: isBox,
+		shouldTakeDrag: shouldTakeMarquee,
+		onFinish: handleMarquee,
+		enabled: showsBox,
+	});
+	const ring = useBrushRing();
+	const { paintGesture, liveStroke } = useToolStroke({
+		tool,
+		viewport,
+		scale,
+		documentSize,
+		document,
+		targets,
+		selectedLayer,
+		lookups,
+		shiftHeld,
+		shouldTakeDrag: shouldTakeStroke,
+		onToolStroke,
+		onSelectLayer,
+		onToolInteractionEnd,
+		hover: ring,
+		enabled: isTool,
+	});
+	const liveBrushSize = useLiveBrushSize(brushSizing);
+	const sizesByAltDrag =
+		Platform.OS === "web" && isTool && brushSizing !== null;
+	const brushScrub = useBrushScrub({
+		sizing: brushSizing,
+		live: liveBrushSize,
+		shouldTakeDrag: shouldTakeBrushSize,
+		enabled: sizesByAltDrag,
+	});
+	const sizingCursor = useBrushSizeCursor(
+		altHeld,
+		liveBrushSize.active,
+		sizesByAltDrag,
+	);
+	const textGesture = useEditTextGesture({
+		edit: editText,
+		viewport,
+		onCursor: setCursor,
+	});
+	const regionGesture = useRegionTap({
+		input: regions,
+		scale,
+		lookups,
+		targets,
+		document,
+		tapOnNothing,
+		alone: loneFinger.alone,
+	});
+	const dialGesture = useDialGesture({
+		input: dial,
+		scale,
+		lookups,
+		alone: loneFinger.alone,
+	});
+	const viewGesture = useViewGesture({
+		shown: shownViewport,
+		frame,
+		live,
+		twoFingers: rules.twoFingers === "view",
+		shouldTakeOneFingerDrag: shouldTakeOneFingerPan,
+		onCommit: commitViewport,
+	});
+	const undoGesture = useTwoFingerTap(onUndo ?? ignore, onUndo !== undefined);
+
+	// Keep the gesture list constant so RNGH v3 does not warn about changing
+	// memo dependency counts on web; inactive gestures stay disabled.
+	const canvasGesture = useSimultaneousGestures(
+		loneFinger.gesture,
+		transformGesture,
+		marqueeGesture,
+		paintGesture,
+		brushScrub,
+		ring.hover,
+		textGesture,
+		regionGesture,
+		dialGesture,
+		viewGesture,
+		undoGesture,
+	);
+
+	return {
+		canvasGesture,
+		cursor: sizingCursor ?? (rules.cursor === "hover" ? cursor : rules.cursor),
+		// Only for tools used on the canvas: while it's on, a VoiceOver swipe that
+		// starts here draws instead of moving to the next control.
+		directTouch: isTool || regions !== null || isMarquee || isBox,
+		nudgeSelection,
+		tool,
+		editText,
+		liveStroke,
+		ring,
+		liveBrushSize,
+		sizesByAltDrag,
+		showsBox,
+		marqueeBox,
+		sharedTargets,
+		selection: {
+			// What the handles are on: a layer, `SELECTION_GROUP_ID`, or nothing.
+			id: selectionFrame.id,
+			members: selectionFrame.groupIds.length > 0 ? movableLayers : NO_LAYERS,
+			layerIds: selectedLayerIds,
+			transforms: rules.selection === "transforms",
+		},
+	};
+}
