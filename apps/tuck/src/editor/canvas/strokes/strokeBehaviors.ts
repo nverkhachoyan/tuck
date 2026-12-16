@@ -4,6 +4,7 @@ import {
 	type Size,
 } from "../../document/geometry.ts";
 import { layerBlend, strokeBlend } from "../../layers/drawing/drawing.ts";
+import { taperWidths } from "../../layers/drawing/penWidths.ts";
 import type { Layer } from "../../layers/layer.ts";
 import { isLineShape } from "../../layers/shape/shape.ts";
 import type { CanvasTool, ToolStroke } from "../input/canvasTool.ts";
@@ -27,6 +28,8 @@ type GestureEndContext = {
 	start: Point;
 	end: Point;
 	scale: number;
+	// A tapered pen's share of its width at each point, or none.
+	shares: number[];
 	times: { startedAt: number; endedAt: number };
 };
 
@@ -39,6 +42,7 @@ type StrokePaintOptions = {
 	straighten?: boolean;
 	straightenAtStart?: boolean;
 	smoothing?: number;
+	tapered?: boolean;
 };
 
 export type StrokeBehavior<T extends CanvasTool = CanvasTool> = {
@@ -66,7 +70,7 @@ export type StrokeBehavior<T extends CanvasTool = CanvasTool> = {
 	dimExceptId?: (tool: T) => string | null;
 	// Layer to outline while active (defaults to selected restyled non-dragging layer).
 	outlinedLayer?: (tool: T, context: OutlinedLayerContext) => Layer | null;
-	// Live paint-gesture smoothing and hold-to-straighten options.
+	// Live paint-gesture smoothing, tapering, and hold-to-straighten options.
 	paintOptions?: (tool: T) => StrokePaintOptions;
 	// Turns completed gesture points into a finished stroke, selection, or no-op.
 	resolveGestureEnd: (tool: T, context: GestureEndContext) => StrokeIntent;
@@ -93,11 +97,21 @@ export const STROKE_BEHAVIORS: {
 			straighten: true,
 			straightenAtStart: tool.brush.tip === "marker",
 			smoothing: tool.smoothing ?? 0,
+			tapered: tool.tapered ?? false,
 		}),
-		resolveGestureEnd: (tool, { points, scale, times }) => ({
-			type: "finish",
-			stroke: { ...tool, points, ...times, scale },
-		}),
+		resolveGestureEnd: (tool, { points, scale, shares, times }) => {
+			const widths = taperWidths(points, shares, tool.brush.width);
+			return {
+				type: "finish",
+				stroke: {
+					...tool,
+					points,
+					...(widths ? { widths } : {}),
+					...times,
+					scale,
+				},
+			};
+		},
 	},
 
 	erase: {
@@ -285,6 +299,7 @@ export function strokeIntent(
 	scale: number,
 	documentSize: Size,
 	times: { startedAt: number; endedAt: number } = { startedAt: 0, endedAt: 0 },
+	shares: number[] = [],
 ): StrokeIntent {
 	const start = { x: points[0], y: points[1] };
 	const end = { x: points[points.length - 2], y: points[points.length - 1] };
@@ -301,6 +316,7 @@ export function strokeIntent(
 		start,
 		end,
 		scale,
+		shares,
 		times,
 	});
 }

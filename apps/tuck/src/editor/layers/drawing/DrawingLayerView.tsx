@@ -43,6 +43,7 @@ import {
 	ROUNDED_END,
 	strokeEnds,
 	strokeOpacity,
+	strokeWidths,
 	visibleReach,
 } from "./drawing";
 
@@ -87,14 +88,16 @@ export function DrawingLayerView({
 		<Picture picture={recorded} />
 	) : (
 		layer.strokes.map((stroke, index) => {
+			const widths = strokeWidths(stroke);
 			const drawn = (
 				<BrushStroke
 					// biome-ignore lint/suspicious/noArrayIndexKey: strokes are only added or removed at the end
 					key={index}
 					path={pathFor(stroke)}
 					outline={
-						stroke.type === "pen" && strokeEnds(stroke) === "rounded"
-							? outlineFor(stroke)
+						widths ||
+						(stroke.type === "pen" && strokeEnds(stroke) === "rounded")
+							? outlineFor(stroke, widths)
 							: undefined
 					}
 					brush={stroke}
@@ -143,7 +146,8 @@ export function DrawingLayerView({
 type PathProp = ComponentProps<typeof Path>["path"];
 
 // A live stroke's `path` is a shared value, so its `outline` and `bounds` are built
-// beside it: the docs draw this file without Reanimated.
+// beside it: the docs draw this file without Reanimated. A round stroke has an
+// `outline` only when its width varies.
 export function BrushStroke({
 	path,
 	outline,
@@ -200,6 +204,16 @@ export function BrushStroke({
 				outline={outline ?? undefined}
 				brush={brush}
 				full={full}
+			/>
+		);
+	}
+	if (brush.type === "pen" && outline) {
+		return (
+			<Path
+				path={outline}
+				style="fill"
+				color={brush.color}
+				opacity={inkOpacity(brush, full)}
 			/>
 		);
 	}

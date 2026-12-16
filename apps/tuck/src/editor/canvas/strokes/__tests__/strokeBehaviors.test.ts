@@ -261,12 +261,17 @@ describe("cutImageId, dimExceptId, and paintOptions", () => {
 		assert.equal(dimExceptId(null), null);
 	});
 
-	test("only Pen configures hold-to-straighten and smoothing", () => {
+	test("only Pen configures hold-to-straighten, smoothing, and tapering", () => {
 		assert.deepEqual(strokeBehaviorOf(pen).paintOptions?.(pen), {
 			straighten: true,
 			straightenAtStart: false,
 			smoothing: 0,
+			tapered: false,
 		});
+		assert.equal(
+			strokeBehaviorOf(pen).paintOptions?.({ ...pen, tapered: true }).tapered,
+			true,
+		);
 		const marker: CanvasTool = {
 			type: "draw",
 			brush: { type: "pen", color: "#FFD60A", width: 40, tip: "marker" },
@@ -276,6 +281,7 @@ describe("cutImageId, dimExceptId, and paintOptions", () => {
 			straighten: true,
 			straightenAtStart: true,
 			smoothing: 12,
+			tapered: false,
 		});
 		assert.equal(strokeBehaviorOf(erase).paintOptions, undefined);
 		assert.equal(strokeBehaviorOf(redactBrush).paintOptions, undefined);
@@ -283,6 +289,19 @@ describe("cutImageId, dimExceptId, and paintOptions", () => {
 });
 
 describe("strokeIntent", () => {
+	test("a drawn line is finished with a width for each point that has a share", () => {
+		const points = [0, 0, 60, 0, 120, 0];
+		const times = { startedAt: 1, endedAt: 2 };
+		const widthsOf = (shares?: number[]) => {
+			const intent = strokeIntent(pen, points, 1, size, times, shares);
+			assert.ok(intent.type === "finish" && intent.stroke.type === "draw");
+			assert.equal("widths" in intent.stroke, shares !== undefined);
+			return intent.stroke.widths;
+		};
+		assert.deepEqual(widthsOf([1, 1, 1]), [55, 100, 55]);
+		assert.equal(widthsOf(), undefined);
+	});
+
 	test("picks the color under the stroke's end", () => {
 		assert.deepEqual(strokeIntent(pickColor, [10, 10, 30, 40], 1, size), {
 			type: "finish",

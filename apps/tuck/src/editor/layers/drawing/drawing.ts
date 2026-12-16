@@ -49,7 +49,30 @@ export type Brush =
 export type PenBrush = Extract<Brush, { type: "pen" }>;
 
 // Flattened x, y pairs to keep saved projects compact.
-export type Stroke = Brush & { points: number[] };
+// `widths` are whole percents of the stroke's width, one for each point, and read
+// through `strokeWidths`.
+export type Stroke = Brush & { points: number[]; widths?: number[] };
+
+const validWidths = new WeakMap<number[], boolean>();
+
+// Null for an even stroke. A tip other than the pen's ignores its widths but keeps
+// them, so changing back restores the line. Bad ones are ignored too, as older
+// versions ignore them all.
+export function strokeWidths(stroke: Stroke): number[] | null {
+	if (stroke.type !== "pen" || stroke.tip !== undefined) return null;
+	const { points, widths } = stroke;
+	if (!Array.isArray(widths) || widths.length * 2 !== points.length) {
+		return null;
+	}
+	let valid = validWidths.get(widths);
+	if (valid === undefined) {
+		valid = widths.every(
+			(each) => Number.isFinite(each) && each > 0 && each <= 100,
+		);
+		validWidths.set(widths, valid);
+	}
+	return valid ? widths : null;
+}
 
 // Neon stroke proportions as shares of width, shared by rendering and hit-testing.
 export const NEON_GLOW = 0.55;

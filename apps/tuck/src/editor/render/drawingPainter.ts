@@ -22,6 +22,7 @@ import {
 	type Stroke,
 	strokeEnds,
 	strokeOpacity,
+	strokeWidths,
 	visibleReach,
 } from "../layers/drawing/drawing";
 import { createPictureCache } from "../layers/drawing/drawingPictures";
@@ -89,10 +90,13 @@ function drawStroke(canvas: SkCanvas, stroke: Stroke, full: boolean) {
 
 	const paint = Skia.Paint();
 	const ends = stroke.type === "pen" ? strokeEnds(stroke) : "round";
-	const outline = ends === "rounded" ? outlineFor(stroke) : null;
-	const corner = outline
-		? Skia.PathEffect.MakeCorner(stroke.width * ROUNDED_END)
-		: null;
+	const widths = strokeWidths(stroke);
+	const outline =
+		widths || ends === "rounded" ? outlineFor(stroke, widths) : null;
+	const corner =
+		outline && !widths
+			? Skia.PathEffect.MakeCorner(stroke.width * ROUNDED_END)
+			: null;
 	try {
 		paint.setAntiAlias(true);
 		paint.setStyle(PaintStyle.Stroke);
@@ -108,9 +112,9 @@ function drawStroke(canvas: SkCanvas, stroke: Stroke, full: boolean) {
 			paint.setColor(Skia.Color(stroke.color));
 			paint.setAlphaf(inkOpacity(stroke, full));
 		}
-		if (outline && corner) {
+		if (outline) {
 			paint.setStyle(PaintStyle.Fill);
-			paint.setPathEffect(corner);
+			if (corner) paint.setPathEffect(corner);
 			canvas.drawPath(outline, paint);
 		} else {
 			canvas.drawPath(path, paint);

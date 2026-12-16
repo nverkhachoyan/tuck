@@ -16,7 +16,7 @@ import type { ShapeLayer } from "../../shape/shape.ts";
 import { addShape } from "../../shape/shapeEdits.ts";
 import { drawingBox, strokeBoxes, strokesHitBy } from "../../strokes.ts";
 import { createTextLayer } from "../../text/text.ts";
-import type { DrawingLayer, Stroke } from "../drawing.ts";
+import { type DrawingLayer, type Stroke, strokeWidths } from "../drawing.ts";
 import {
 	drawingPieces,
 	drawStroke,
@@ -517,6 +517,23 @@ describe("restyleDrawing", () => {
 		);
 		assert.equal(back.blend, undefined);
 		assert.equal("tip" in back.strokes[0], false);
+	});
+
+	test("keeps widths through a new color, size and tip, and back to the pen", () => {
+		const widths = [55, 80];
+		const document = drawStroke(blank(), null, { ...pen, widths });
+		const { id } = top<DrawingLayer>(document);
+		let after = document;
+		for (const patch of [
+			{ color: "#0000ff" },
+			{ width: 30 },
+			{ tip: "marker" },
+			{ tip: null },
+		] as const) {
+			after = restyleDrawing(after, id, patch);
+			assert.equal(top<DrawingLayer>(after).strokes[0].widths, widths);
+		}
+		assert.equal(strokeWidths(top<DrawingLayer>(after).strokes[0]), widths);
 	});
 
 	test("a width is in document units, divided by the drawing's scale", () => {

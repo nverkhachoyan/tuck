@@ -8,6 +8,7 @@ import {
 	type DocumentViewport,
 	viewPointToDocument,
 } from "../viewport/viewport";
+import type { PenNib } from "./usePenNib";
 
 const MIN_POINT_GAP_PX = 1.5;
 // Stillness thresholds in screen pixels: `STILL_PX` before the first move, then
@@ -28,6 +29,7 @@ export function usePaintGesture({
 	straightenAtStart = false,
 	smoothing = 0,
 	shiftHeld = null,
+	nib = null,
 	onSegment = null,
 	enabled = true,
 }: {
@@ -41,6 +43,7 @@ export function usePaintGesture({
 		id: number,
 		startedAt: number,
 		endedAt: number,
+		shares: number[],
 	) => void;
 	// Worklet; returns true when this gesture owns the touch-down point.
 	shouldTakeDrag?: (screenX: number, screenY: number) => boolean;
@@ -49,6 +52,8 @@ export function usePaintGesture({
 	// Screen points the lazy brush trails behind the pointer.
 	smoothing?: number;
 	shiftHeld?: SharedValue<boolean> | null;
+	// Varies the line's width. A straightened line has none.
+	nib?: PenNib | null;
 	// Worklet; receives [] on reset/cancel, [x, y] on first point, or [x0, y0, x1, y1].
 	onSegment?: ((points: number[]) => void) | null;
 	enabled?: boolean;
@@ -80,6 +85,7 @@ export function usePaintGesture({
 		cancelled.value = true;
 		generation.value += 1;
 		points.value = [];
+		nib?.clear();
 		onSegment?.([]);
 	};
 
@@ -88,6 +94,7 @@ export function usePaintGesture({
 		if (straight.value || cancelled.value || !ownsDrag.value) return;
 		generation.value += 1;
 		straight.value = true;
+		nib?.clear();
 		// To the finger, which a smoothed line trails.
 		const line = points.value;
 		const away =
@@ -129,6 +136,7 @@ export function usePaintGesture({
 			value.push(x, y);
 			return value;
 		});
+		nib?.mark();
 		onSegment?.(first ? [x, y] : [lastX, lastY, x, y]);
 	};
 
@@ -181,6 +189,8 @@ export function usePaintGesture({
 			strokeId.value += 1;
 			points.value =
 				cancelled.value || !ownsDrag.value ? [] : toDocument(event.x, event.y);
+			nib?.press(event);
+			if (points.value.length > 0) nib?.mark();
 			onSegment?.([]);
 			if (points.value.length > 0) onSegment?.(points.value);
 			brushX.value = points.value[0] ?? 0;
@@ -209,6 +219,7 @@ export function usePaintGesture({
 				points.value = straightStroke([line[0], line[1], x, y]);
 				return;
 			}
+			nib?.move(event);
 			followFinger(x, y);
 			if (straighten) restartStillness(event.x, event.y);
 		},
@@ -224,6 +235,7 @@ export function usePaintGesture({
 					strokeId.value,
 					startedAt.value,
 					Date.now(),
+					nib?.shares.value ?? [],
 				);
 			}
 		},

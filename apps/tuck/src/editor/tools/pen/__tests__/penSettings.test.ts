@@ -17,6 +17,7 @@ import {
 	parsePenSettings,
 	penBrushFor,
 	penColor,
+	penLineOf,
 	penSizePx,
 	presetIndex,
 	sizeToSlider,
@@ -235,6 +236,7 @@ describe("parsePenSettings", () => {
 			opacity: { pen: 0.4, ink: 0.01, neon: "x" },
 			ends: { marker: "square", ink: "chisel" },
 			smoothing: "strong",
+			line: "even",
 		});
 		assert.equal(parsed.sizes.pen, 0.0123);
 		assert.equal(parsed.sizes.marker, defaultPenSettings.sizes.marker);
@@ -244,7 +246,21 @@ describe("parsePenSettings", () => {
 		assert.equal(parsed.ends.marker, "square");
 		assert.equal(parsed.ends.ink, defaultPenSettings.ends.ink);
 		assert.equal(parsed.smoothing, "strong");
+		assert.equal(parsed.line, "even");
 	});
+
+	test("tapers the pen unless it was set to even", () => {
+		assert.equal(parsePenSettings({ tip: "pen" }).line, "tapered");
+		assert.equal(parsePenSettings({ line: "wavy" }).line, "tapered");
+	});
+});
+
+test("only the pen tip has a line to choose", () => {
+	assert.equal(penLineOf(defaultPenSettings), "tapered");
+	assert.equal(penLineOf({ ...defaultPenSettings, line: "even" }), "even");
+	for (const tip of ["marker", "ink", "neon"] as const) {
+		assert.equal(penLineOf({ ...defaultPenSettings, tip }), null);
+	}
 });
 
 describe("withSelectedMark and markPatch", () => {
