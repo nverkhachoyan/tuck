@@ -8,6 +8,8 @@ import {
 } from "react";
 import {
 	BackHandler,
+	findNodeHandle,
+	Keyboard,
 	type KeyboardTypeOptions,
 	Platform,
 	type ReturnKeyTypeOptions,
@@ -18,6 +20,7 @@ import {
 	type TextInputInstance,
 	type TextInputProps,
 	type TextStyle,
+	UIManager,
 	View,
 	type ViewStyle,
 } from "react-native";
@@ -291,7 +294,10 @@ export function HiddenTextInput({
 	useImperativeHandle(
 		ref,
 		() => ({
-			focus: () => input.current?.focus(),
+			focus: () => {
+				input.current?.focus();
+				if (focusedRef.current) showKeyboard(input.current);
+			},
 			blur: () => input.current?.blur(),
 			select: (selection) => {
 				// Mark placed before `focus()` so synchronous web `onFocus` doesn't jump to `initialSelection`.
@@ -619,6 +625,7 @@ export function HiddenTextInput({
 				onSelectionChange={handleSelectionChange}
 				onFocus={() => {
 					reportFocus(true);
+					showKeyboard(input.current);
 					if (!placed.current) place(latest.current.initialSelection);
 				}}
 				onBlur={() => reportFocus(false)}
@@ -654,6 +661,18 @@ export function HiddenTextInput({
 			/>
 		</View>
 	);
+}
+
+// Android keeps the input focused when Back hides its keyboard, and drops the
+// keyboard asked for while the input is still being laid out. `focus()` skips an
+// input that has focus, so this sends the native command itself.
+function showKeyboard(input: TextInputInstance | null) {
+	if (Platform.OS !== "android" || Keyboard.isVisible()) return;
+	const node = findNodeHandle(input);
+	if (!node) return;
+	// React Native's types miss that commands go by name.
+	const command = "focus" as unknown as number;
+	UIManager.dispatchViewManagerCommand(node, command, []);
 }
 
 // React Native Web exposes the DOM `<textarea>`/`<input>`, which takes `setSelectionRange` with direction.

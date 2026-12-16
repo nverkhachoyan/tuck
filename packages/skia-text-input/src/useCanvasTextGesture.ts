@@ -59,6 +59,8 @@ export type CanvasTextGestureOptions = {
 	/** Current selection, used as the anchor for Shift+click / Shift+drag on web. */
 	selection?: TextSelection;
 	onSelect: (selection: TextSelection) => void;
+	/** A press on the text ended without dragging. */
+	onTap?: () => void;
 	onDone?: () => void;
 	onCursor?: (cursor: "default" | "text") => void;
 	tapSlop?: number;
@@ -83,6 +85,7 @@ export function useCanvasTextGesture({
 	lineRangeAt,
 	selection,
 	onSelect,
+	onTap,
 	onDone,
 	onCursor,
 	tapSlop = 6,
@@ -251,7 +254,10 @@ export function useCanvasTextGesture({
 				current.moved = true;
 			}
 			// Ignore micro-jitter on stationary single/double/triple taps.
-			if (!current.moved) return;
+			if (!current.moved) {
+				if (phase === "end") onTap?.();
+				return;
+			}
 
 			const hit = resolveHit(x, y, true);
 			if (!hit) return;
@@ -269,7 +275,7 @@ export function useCanvasTextGesture({
 					: lineFor(hit.index, hit.affinity);
 			emitSelect(extendUnitRange(current.anchorRange, unit));
 		},
-		[tapSlop, onDone, resolveHit, emitSelect, text, lineFor],
+		[tapSlop, onTap, onDone, resolveHit, emitSelect, text, lineFor],
 	);
 
 	const handlePress = useCallback(

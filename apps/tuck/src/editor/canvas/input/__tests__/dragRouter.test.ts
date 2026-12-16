@@ -78,6 +78,7 @@ const EDIT_TEXT: CanvasInput = {
 	text: "",
 	indexAt: () => null,
 	onSelect: () => {},
+	onTap: () => {},
 	onDone: () => {},
 };
 

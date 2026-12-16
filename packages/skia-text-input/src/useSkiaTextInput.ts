@@ -412,6 +412,8 @@ export function useSkiaTextInput({
 		lineRangeAt,
 		selection: clampedSelection,
 		onSelect: select,
+		// Android's Back hides the keyboard but leaves the input focused.
+		onTap: () => inputRef.current?.focus(),
 		onDone: handleDone,
 		onCursor: setCursor,
 		standsAside: handle.isOnHandle,
