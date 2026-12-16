@@ -99,3 +99,14 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** CanvasKit lays out text in a variable font about twenty times slower than in a static one (18 ms against 1 ms a paragraph).
 - **Fix:** Cut the fallback fonts to one weight. Typing dropped to 48 ms a key.
 - **Rule:** Ship static fonts for anything CanvasKit lays out. It also can't draw SVG emoji glyphs, only COLR ones.
+
+## Dictation stopped after the first word on Android
+
+*In `TextKeyboardInput` (`editor/tools/text/TextEditing.tsx`).*
+
+- **Symptom:** On Android, dictating into new text typed the first word, then the microphone turned off. Typing looked fine.
+- **Cause:** Tool state reaches the workspace through `ActiveToolStore`, which publishes in a layout effect, so the input rendered once with the text from before the edit. React Native saw a `value` that differed from what was typed and sent the old text to the native field. For the first word that text was empty, which React Native sets with `setText(null)`, and Android restarts the keyboard for every `setText`.
+- **Fix:** Hold the typed text in the input's own component until the controller catches up.
+- **Rule:** A controlled `TextInput` needs its new `value` in the same commit as `onChangeText`. Don't feed it straight from a store that publishes in an effect.
+
+**How to trace keyboard restarts:** `adb shell dumpsys input_method` lists each one with its time and reason (`APP_CALLED_RESTART_INPUT_API`). To see the caller, make the release build `debuggable`, attach `jdb`, and stop in `android.view.inputmethod.InputMethodManager.restartInput`.

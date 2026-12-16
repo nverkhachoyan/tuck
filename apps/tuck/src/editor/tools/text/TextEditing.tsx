@@ -6,6 +6,7 @@ import {
 	SelectionHandles,
 	SelectionHighlight,
 } from "@tuck/skia-text-input";
+import { useState } from "react";
 import { StyleSheet } from "react-native";
 import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import { Group, Paint } from "react-native-skia";
@@ -114,13 +115,27 @@ export function TextKeyboardInput({
 	controller: TextController;
 }) {
 	const { edit, layout } = text;
+	const controllerText = edit.layer.text;
+	// The controller arrives a render after the typing that changed it. React
+	// Native would write its old text over the typing, and on Android an empty one
+	// restarts the keyboard, ending dictation (docs/GOTCHAS.md).
+	const [typedText, setTypedText] = useState(controllerText);
+	const [lastControllerText, setLastControllerText] = useState(controllerText);
+	if (lastControllerText !== controllerText) {
+		setLastControllerText(controllerText);
+		setTypedText(controllerText);
+	}
+	const changeText = (next: string) => {
+		setTypedText(next);
+		text.changeText(next);
+	};
 	return (
 		<HiddenTextInput
 			ref={text.inputRef}
-			value={edit.layer.text}
+			value={typedText}
 			initialSelection={edit.initialSelection}
 			layout={layout}
-			onChangeText={text.changeText}
+			onChangeText={changeText}
 			onSelectionChange={text.changeSelection}
 			onFocusChange={text.changeFocus}
 			onCompositionChange={text.changeComposition}
