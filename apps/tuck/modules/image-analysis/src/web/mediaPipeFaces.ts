@@ -15,9 +15,24 @@ const faceDetector = lazyTask(
 		}),
 );
 
+// Cap each tile's longer side before handing it to MediaPipe (whose model
+// input is 192×192). Smaller caps (192–384 px) dropped faces on group photos,
+// while 512 px matched or beat full-size recall and cuts tile work and memory.
+const MAX_TILE_SIDE = 512;
+
 type TileContext<TImage> = {
 	clearRect(x: number, y: number, width: number, height: number): void;
-	drawImage(image: TImage, dx: number, dy: number): void;
+	drawImage(
+		image: TImage,
+		sx: number,
+		sy: number,
+		sw: number,
+		sh: number,
+		dx: number,
+		dy: number,
+		dw: number,
+		dh: number,
+	): void;
 };
 
 type TileCanvas<TImage> = {
@@ -47,6 +62,19 @@ type TileFaceRunnerDeps<
 	yieldToMain: () => Promise<void>;
 };
 
+function tileCanvasSize(
+	width: number,
+	height: number,
+): { width: number; height: number } {
+	const longSide = Math.max(width, height);
+	if (longSide <= MAX_TILE_SIDE) return { width, height };
+	const scale = MAX_TILE_SIDE / longSide;
+	return {
+		width: Math.max(1, Math.round(width * scale)),
+		height: Math.max(1, Math.round(height * scale)),
+	};
+}
+
 export async function runMediaPipeFaces<
 	TImage extends { width: number; height: number; close(): void },
 	TCanvas extends TileCanvas<TImage>,
@@ -61,31 +89,42 @@ export async function runMediaPipeFaces<
 		const found: Rect[][] = [];
 		for (let index = 0; index < tiles.length; index++) {
 			const tile = tiles[index];
-			const key = `${tile.width}x${tile.height}`;
+			const size = tileCanvasSize(tile.width, tile.height);
+			const key = `${size.width}x${size.height}`;
 			let entry = canvases.get(key);
 			if (!entry) {
-				// One fixed-size canvas per tile size: MediaPipe fails on one resized
-				// between calls with "ROI width and height must be > 0".
-				const canvas = deps.createCanvas(tile.width, tile.height);
+				// One fixed-size canvas per scaled tile size: MediaPipe fails on one
+				// resized between calls with "ROI width and height must be > 0".
+				const canvas = deps.createCanvas(size.width, size.height);
 				const context = canvas.getContext("2d");
 				if (!context) throw new Error("Couldn't draw the image");
 				entry = { canvas, context, used: false };
 				canvases.set(key, entry);
 			}
 			if (entry.used) {
-				entry.context.clearRect(0, 0, tile.width, tile.height);
+				entry.context.clearRect(0, 0, size.width, size.height);
 			}
 			entry.used = true;
-			entry.context.drawImage(image, -tile.x, -tile.y);
+			entry.context.drawImage(
+				image,
+				tile.x,
+				tile.y,
+				tile.width,
+				tile.height,
+				0,
+				0,
+				size.width,
+				size.height,
+			);
 			found.push(
 				deps.detect(entry.canvas).detections.flatMap(({ boundingBox }) =>
 					boundingBox
 						? [
 								{
-									x: tile.x + boundingBox.originX,
-									y: tile.y + boundingBox.originY,
-									width: boundingBox.width,
-									height: boundingBox.height,
+									x: tile.x + (boundingBox.originX * tile.width) / size.width,
+									y: tile.y + (boundingBox.originY * tile.height) / size.height,
+									width: (boundingBox.width * tile.width) / size.width,
+									height: (boundingBox.height * tile.height) / size.height,
 								},
 							]
 						: [],
