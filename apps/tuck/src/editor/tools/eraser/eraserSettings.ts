@@ -1,3 +1,4 @@
+import { alongOfSize, sizeAlong } from "../../canvas/input/brushSizing.ts";
 import type { Size } from "../../document/geometry.ts";
 import type { Brush } from "../../layers/drawing/drawing.ts";
 
@@ -38,16 +39,11 @@ function clampSize(share: number): number {
 }
 
 export function eraserSizeToSlider(share: number): number {
-	const [min, max] = ERASER_SIZE_RANGE;
-	const along =
-		Math.log(Math.max(share, MIN_ERASER_SHARE) / min) / Math.log(max / min);
-	return Math.min(1, Math.max(0, along));
+	return alongOfSize(ERASER_SIZE_RANGE, share);
 }
 
 export function sliderToEraserSize(along: number): number {
-	const [min, max] = ERASER_SIZE_RANGE;
-	const clamped = Math.min(1, Math.max(0, along));
-	return roundShare(Math.min(max, Math.max(min, min * (max / min) ** clamped)));
+	return sizeAlong(ERASER_SIZE_RANGE, along);
 }
 
 export function eraserPresetIndex(share: number): number {

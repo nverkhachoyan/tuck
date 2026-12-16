@@ -73,7 +73,7 @@ function LivePath({
 const RING_CORNER = { round: 0.5, rounded: ROUNDED_END, square: 0 };
 
 export const drawStrokeRenderer: StrokeRenderer<DrawTool> = {
-	renderOverlay: ({ tool, ring, scale, stroke, selectionColor }) => (
+	renderOverlay: ({ tool, ring, scale, stroke, selectionColor, sizing }) => (
 		<BrushRing
 			ring={ring}
 			scale={scale}
@@ -81,6 +81,8 @@ export const drawStrokeRenderer: StrokeRenderer<DrawTool> = {
 			color={selectionColor}
 			width={tool.brush.width}
 			corner={RING_CORNER[strokeEnds(tool.brush)]}
+			sizing={sizing}
+			ink={{ color: tool.brush.color, opacity: strokeOpacity(tool.brush) }}
 		/>
 	),
 	renderInLayer: ({

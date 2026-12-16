@@ -23,6 +23,7 @@ import {
 	sliderToOpacity,
 	sliderToSize,
 	stepPenSize,
+	withBrushSize,
 	withPenColor,
 	withPenEnds,
 	withPenOpacity,
@@ -320,5 +321,36 @@ describe("withSelectedMark and markPatch", () => {
 		const patch = markPatch(before, after, size);
 		assert.equal(patch.tip, "marker");
 		assert.equal(patch.ends, "round");
+	});
+});
+
+describe("withBrushSize", () => {
+	test("changes the tip's size and opacity together", () => {
+		const next = withBrushSize(defaultPenSettings, {
+			share: 0.05,
+			opacity: 0.5,
+		});
+		assert.equal(next.sizes.pen, 0.05);
+		assert.equal(next.opacity.pen, 0.5);
+		assert.equal(next.sizes.ink, defaultPenSettings.sizes.ink);
+	});
+
+	test("keeps the same settings when nothing changed, even unrounded", () => {
+		const exact = {
+			...defaultPenSettings,
+			sizes: { ...defaultPenSettings.sizes, pen: 0.0123456 },
+			opacity: { ...defaultPenSettings.opacity, pen: 0.456 },
+		};
+		const same = { share: 0.0123456, opacity: 0.456 };
+		assert.equal(withBrushSize(exact, same), exact);
+		const thicker = withBrushSize(exact, { ...same, share: 0.05 });
+		assert.equal(thicker.opacity.pen, 0.456);
+	});
+
+	test("gives the highlighter no opacity", () => {
+		const marker = { ...defaultPenSettings, tip: "marker" as const };
+		const next = withBrushSize(marker, { share: 0.05, opacity: null });
+		assert.equal(next.sizes.marker, 0.05);
+		assert.equal(next.opacity, marker.opacity);
 	});
 });

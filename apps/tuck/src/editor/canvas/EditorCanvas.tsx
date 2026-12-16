@@ -25,6 +25,7 @@ import {
 import { useDerivedValue, useSharedValue } from "react-native-reanimated";
 import { Canvas, Group } from "react-native-skia";
 import { Surface } from "@/ui/controls/Surface";
+import { compactControls } from "@/ui/density";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography } from "@/ui/theme";
 import type { EditorDocument } from "../document/document";
@@ -37,9 +38,11 @@ import {
 } from "../document/geometry";
 import type { Layer } from "../layers/layer";
 import { maxCanvasTextureSize } from "../render/canvasPhotos";
+import { BrushSizeReadout, BrushSizeSlider } from "./BrushSizeSlider";
 import { EditorScene, type SceneDraft } from "./EditorScene";
 import { FitButton } from "./FitButton";
 import { fullImageLayerIds } from "./imageResolution";
+import { type BrushSizing, placeBrushSlider } from "./input/brushSizing";
 import { cursorStyle } from "./input/canvasCursor";
 import {
 	type CanvasInput,
@@ -49,7 +52,12 @@ import {
 	spacePanRules,
 } from "./input/canvasInput";
 import type { ToolStroke } from "./input/canvasTool";
-import { useBrushRing, useCanvasCursor } from "./input/useCanvasCursor";
+import { useBrushScrub, useLiveBrushSize } from "./input/useBrushSizing";
+import {
+	useBrushRing,
+	useBrushSizeCursor,
+	useCanvasCursor,
+} from "./input/useCanvasCursor";
 import { useCanvasDragRouter } from "./input/useCanvasDragRouter";
 import {
 	useCanvasTap,
@@ -107,6 +115,8 @@ import {
 import { ZoomPill } from "./viewport/ZoomPill";
 
 const SELECT: CanvasInput = { type: "select" };
+// Fit's height and its margin under it.
+const FIT_CLEARANCE = 34 + space.sm;
 const NO_LAYERS: readonly Layer[] = [];
 const NO_IDS: readonly string[] = [];
 const NO_REGIONS: readonly CanvasRegion[] = [];
@@ -125,6 +135,8 @@ type EditorCanvasProps = {
 	// Locked ones are outlined and otherwise left alone.
 	selectedLayers?: readonly Layer[];
 	input?: CanvasInput;
+	// Lets a drag on the canvas change the open tool's brush.
+	brushSizing?: BrushSizing | null;
 	draft?: SceneDraft | null;
 	adjusting?: LiveAdjustment | null;
 	keepFocus?: boolean;
@@ -184,6 +196,7 @@ export function EditorCanvas({
 	live,
 	selectedLayers: chosenLayers = NO_LAYERS,
 	input = SELECT,
+	brushSizing = null,
 	draft = null,
 	adjusting = null,
 	keepFocus = false,
@@ -462,10 +475,12 @@ export function EditorCanvas({
 		shouldTakeMarquee,
 		shouldTakeOneFingerPan,
 		shouldTakeStroke,
+		shouldTakeBrushSize,
 	} = useCanvasDragRouter({
 		input,
 		rules,
 		panning,
+		sizesBrush: brushSizing !== null,
 		live,
 		viewport,
 		sharedTargets,
@@ -583,6 +598,32 @@ export function EditorCanvas({
 		hover: ring,
 		enabled: isTool,
 	});
+	const liveBrushSize = useLiveBrushSize(brushSizing);
+	const sizesByAltDrag =
+		Platform.OS === "web" && isTool && brushSizing !== null;
+	const brushScrub = useBrushScrub({
+		sizing: brushSizing,
+		live: liveBrushSize,
+		shouldTakeDrag: shouldTakeBrushSize,
+		enabled: sizesByAltDrag,
+	});
+	const sizingCursor = useBrushSizeCursor(
+		altHeld,
+		liveBrushSize.active,
+		sizesByAltDrag,
+	);
+	// What the dock or a panel leaves clear of the canvas.
+	const clearArea = {
+		width: size.width - rightInset,
+		height: size.height - bottomInset,
+	};
+	const edgeSlider =
+		brushSizing && isTool && !compactControls && trayInset === 0 && scale > 0
+			? placeBrushSlider(rulerDepth, clearArea.height, {
+					margin: space.sm,
+					clearBelow: FIT_CLEARANCE,
+				})
+			: null;
 	const cuttingOutId = cutImageId(tool);
 	const outlinedLayer = outlinedLayerFor(input, {
 		layers: document.layers,
@@ -627,6 +668,7 @@ export function EditorCanvas({
 		gesture,
 		marqueeGesture,
 		paintGesture,
+		brushScrub,
 		ring.hover,
 		textGesture,
 		regionGesture,
@@ -648,7 +690,10 @@ export function EditorCanvas({
 					ref={containerRef}
 					style={[
 						styles.container,
-						cursorStyle(rules.cursor === "hover" ? cursor : rules.cursor),
+						cursorStyle(
+							sizingCursor ??
+								(rules.cursor === "hover" ? cursor : rules.cursor),
+						),
 					]}
 					onLayout={handleLayout}
 				>
@@ -705,6 +750,9 @@ export function EditorCanvas({
 								scale: shownViewport.scale,
 								stroke: liveStroke,
 								selectionColor: colors.selection,
+								sizing: brushSizing
+									? { live: liveBrushSize, shortSide: brushSizing.shortSide }
+									: undefined,
 							})}
 						{showsBox && <MarqueeBox box={marqueeBox} />}
 						{rulers && scale > 0 && (
@@ -802,6 +850,28 @@ export function EditorCanvas({
 						{selectionBar}
 					</SelectionBarFrame>
 				)}
+			{brushSizing && edgeSlider && (
+				<BrushSizeSlider
+					sizing={brushSizing}
+					live={liveBrushSize}
+					stroke={liveStroke}
+					thumbColor={tool?.type === "draw" ? tool.brush.color : colors.surface}
+					brushAt={{
+						x: (leftInset + rulerDepth + clearArea.width) / 2,
+						y: (rulerDepth + clearArea.height) / 2,
+					}}
+					left={leftInset + rulerDepth + space.sm}
+					{...edgeSlider}
+				/>
+			)}
+			{brushSizing && isTool && (
+				<BrushSizeReadout
+					live={liveBrushSize}
+					shortSide={brushSizing.shortSide}
+					shown={shownViewport}
+					area={clearArea}
+				/>
+			)}
 			{onToggleRulers ? (
 				<View
 					style={[

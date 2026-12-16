@@ -26,7 +26,7 @@ How tapping **Pen**, dragging across the photo, lifting your finger, and closing
 
 ### 2. Touch-down, drag routing, and live preview (UI thread)
 
-1. **Input rules & drag policy:** `canvas/EditorCanvas.tsx` computes `inputRules(input, ...)` (`canvas/input/canvasInput.ts`), which returns `{ selection: "still", twoFingers: "view", oneFinger: null, cursor: "crosshair" }`. `useCanvasDragRouter` (`canvas/input/useCanvasDragRouter.ts`) memoizes `dragPolicyFor(...)` → `{ mode: "stroke", dragsSelection: false }`.
+1. **Input rules & drag policy:** `canvas/EditorCanvas.tsx` computes `inputRules(input, ...)` (`canvas/input/canvasInput.ts`), which returns `{ selection: "still", twoFingers: "view", oneFinger: null, cursor: "crosshair" }`. `useCanvasDragRouter` (`canvas/input/useCanvasDragRouter.ts`) memoizes `dragPolicyFor(...)` → `{ mode: "stroke", dragsSelection: false, altSizesBrush }` (`altSizesBrush` on web, where Alt+drag sizes the brush).
 2. **Positive ownership check:** `useToolStroke` (`canvas/input/useToolStroke.ts`) looks up `STROKE_BEHAVIORS.draw.paintOptions(tool)` (`canvas/strokes/strokeBehaviors.ts`) for `straighten`, `straightenAtStart`, and `smoothing`, and passes `shouldTakeDrag: shouldTakeStroke` to `usePaintGesture` (`canvas/input/usePaintGesture.ts`).
    - On touch-down (`onBegin`), `usePaintGesture` runs `shouldTakeStroke(event.x, event.y)` on the UI thread → `dragOwnerAt(...)` (`canvas/input/dragRouter.ts`) sees `policy.mode === "stroke"` with `!policy.dragsSelection` and returns `"stroke"`.
    - Because `dragOwnerAt` returns one `DragOwner` per touch-down, layer transform, marquee, and one-finger pan all receive `false` and stay idle.

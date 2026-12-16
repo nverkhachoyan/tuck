@@ -7,6 +7,7 @@ import { sampleColor } from "./render/renderDocument";
 import { isCustomColor } from "./shell/ColorSwatches";
 import {
 	type ActiveTool,
+	activeBrushSizing,
 	activeCanvasInput,
 	finishActiveStroke,
 } from "./tools/activeTool";
@@ -44,5 +45,9 @@ export function useCanvasInput({
 		else finishActiveStroke(activeTool, stroke);
 	};
 
-	return { input, onToolStroke: finishStroke };
+	return {
+		input,
+		brushSizing: eyedropper ? null : activeBrushSizing(activeTool),
+		onToolStroke: finishStroke,
+	};
 }

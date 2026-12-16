@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect } from "react";
+import type { BrushSizing } from "../canvas/input/brushSizing";
 import type { CanvasInput } from "../canvas/input/canvasInput";
 import type { ToolStroke } from "../canvas/input/canvasTool";
 import { assertNever } from "../document/assertNever";
@@ -304,6 +305,19 @@ export function activeCanvasInput(
 			return null;
 		default:
 			return assertNever(active);
+	}
+}
+
+// Null for a tool whose brush isn't sized by dragging on the canvas.
+export function activeBrushSizing(
+	active: ActiveTool | null,
+): BrushSizing | null {
+	switch (active?.id) {
+		case "pen":
+		case "eraser":
+			return active.controller.brushSizing;
+		default:
+			return null;
 	}
 }
 
