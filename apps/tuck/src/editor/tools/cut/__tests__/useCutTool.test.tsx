@@ -130,7 +130,7 @@ describe("useCutTool", () => {
 
 		expect(await maskPixels(editedImage()?.mask)).toEqual([0, 255, 255, 255]);
 		expect(useStore.getState().past).toHaveLength(1);
-		useStore.getState().actions.undo();
+		await act(() => useStore.getState().actions.undo());
 		expect(editedImage()?.mask).toBeUndefined();
 	});
 
