@@ -15,22 +15,19 @@ const NO_RANGE = [0.01, 0.1] as const;
 /** The brush's size while a drag changes it, and the saved one otherwise. */
 export type LiveBrushSize = {
 	active: SharedValue<boolean>;
-	// Whether this drag changes the opacity too.
-	setsOpacity: SharedValue<boolean>;
 	share: SharedValue<number>;
 	opacity: SharedValue<number | null>;
 	// Where the brush is shown while `active`, in screen points.
 	x: SharedValue<number>;
 	y: SharedValue<number>;
 	// Worklets. `end` saves the size unless it's canceled or unchanged.
-	begin: (x: number, y: number, setsOpacity: boolean) => void;
+	begin: (x: number, y: number) => void;
 	set: (share: number, opacity: number | null) => void;
 	end: (canceled: boolean) => void;
 };
 
 export function useLiveBrushSize(sizing: BrushSizing | null): LiveBrushSize {
 	const active = useSharedValue(false);
-	const setsOpacity = useSharedValue(false);
 	const x = useSharedValue(0);
 	const y = useSharedValue(0);
 	const share = useSharedValue(sizing?.share ?? 0);
@@ -71,18 +68,16 @@ export function useLiveBrushSize(sizing: BrushSizing | null): LiveBrushSize {
 	return useMemo(
 		() => ({
 			active,
-			setsOpacity,
 			share,
 			opacity,
 			x,
 			y,
-			begin: (atX, atY, withOpacity) => {
+			begin: (atX, atY) => {
 				"worklet";
 				startShare.value = share.value;
 				startOpacity.value = opacity.value;
 				x.value = atX;
 				y.value = atY;
-				setsOpacity.value = withOpacity;
 				active.value = true;
 			},
 			set: (nextShare, nextOpacity) => {
@@ -116,7 +111,6 @@ export function useLiveBrushSize(sizing: BrushSizing | null): LiveBrushSize {
 		}),
 		[
 			active,
-			setsOpacity,
 			share,
 			opacity,
 			x,
@@ -175,7 +169,7 @@ export function useBrushScrub({
 			fromShare.value = live.share.value;
 			fromOpacity.value = live.opacity.value;
 			strayed.value = 0;
-			live.begin(event.x, event.y, fromOpacity.value !== null);
+			live.begin(event.x, event.y);
 		},
 		onUpdate: (event) => {
 			if (!ownsDrag.value) return;

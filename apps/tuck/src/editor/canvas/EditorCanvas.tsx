@@ -25,7 +25,6 @@ import {
 import { useDerivedValue, useSharedValue } from "react-native-reanimated";
 import { Canvas, Group } from "react-native-skia";
 import { Surface } from "@/ui/controls/Surface";
-import { compactControls } from "@/ui/density";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography } from "@/ui/theme";
 import type { EditorDocument } from "../document/document";
@@ -38,11 +37,11 @@ import {
 } from "../document/geometry";
 import type { Layer } from "../layers/layer";
 import { maxCanvasTextureSize } from "../render/canvasPhotos";
-import { BrushSizeReadout, BrushSizeSlider } from "./BrushSizeSlider";
+import { BrushSizeReadout } from "./BrushSizeReadout";
 import { EditorScene, type SceneDraft } from "./EditorScene";
 import { FitButton } from "./FitButton";
 import { fullImageLayerIds } from "./imageResolution";
-import { type BrushSizing, placeBrushSlider } from "./input/brushSizing";
+import type { BrushSizing } from "./input/brushSizing";
 import { cursorStyle } from "./input/canvasCursor";
 import {
 	type CanvasInput,
@@ -115,8 +114,6 @@ import {
 import { ZoomPill } from "./viewport/ZoomPill";
 
 const SELECT: CanvasInput = { type: "select" };
-// Fit's height and its margin under it.
-const FIT_CLEARANCE = 34 + space.sm;
 const NO_LAYERS: readonly Layer[] = [];
 const NO_IDS: readonly string[] = [];
 const NO_REGIONS: readonly CanvasRegion[] = [];
@@ -612,18 +609,6 @@ export function EditorCanvas({
 		liveBrushSize.active,
 		sizesByAltDrag,
 	);
-	// What the dock or a panel leaves clear of the canvas.
-	const clearArea = {
-		width: size.width - rightInset,
-		height: size.height - bottomInset,
-	};
-	const edgeSlider =
-		brushSizing && isTool && !compactControls && trayInset === 0 && scale > 0
-			? placeBrushSlider(rulerDepth, clearArea.height, {
-					margin: space.sm,
-					clearBelow: FIT_CLEARANCE,
-				})
-			: null;
 	const cuttingOutId = cutImageId(tool);
 	const outlinedLayer = outlinedLayerFor(input, {
 		layers: document.layers,
@@ -850,26 +835,15 @@ export function EditorCanvas({
 						{selectionBar}
 					</SelectionBarFrame>
 				)}
-			{brushSizing && edgeSlider && (
-				<BrushSizeSlider
-					sizing={brushSizing}
-					live={liveBrushSize}
-					stroke={liveStroke}
-					thumbColor={tool?.type === "draw" ? tool.brush.color : colors.surface}
-					brushAt={{
-						x: (leftInset + rulerDepth + clearArea.width) / 2,
-						y: (rulerDepth + clearArea.height) / 2,
-					}}
-					left={leftInset + rulerDepth + space.sm}
-					{...edgeSlider}
-				/>
-			)}
-			{brushSizing && isTool && (
+			{brushSizing && sizesByAltDrag && (
 				<BrushSizeReadout
 					live={liveBrushSize}
 					shortSide={brushSizing.shortSide}
 					shown={shownViewport}
-					area={clearArea}
+					area={{
+						width: size.width - rightInset,
+						height: size.height - bottomInset,
+					}}
 				/>
 			)}
 			{onToggleRulers ? (

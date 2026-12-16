@@ -130,7 +130,6 @@ export function usePenTool({
 			if (next !== settings) setSettings(next);
 			endPreview();
 		},
-		onStep: stepSize,
 	};
 
 	// The mark the last stroke went to, reset automatically when Pen unmounts.

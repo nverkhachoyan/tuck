@@ -3,11 +3,9 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
 	alongOfSize,
-	placeBrushSlider,
 	scrubbedOpacity,
 	scrubbedSize,
 	sizeAlong,
-	slidSize,
 } from "../brushSizing.ts";
 
 const RANGE = [0.001, 0.1] as const;
@@ -20,12 +18,6 @@ describe("slider scale", () => {
 		assert.equal(alongOfSize(RANGE, 0), 0);
 		assert.equal(alongOfSize(RANGE, 0.5), 1);
 	});
-
-	test("keeps a size past the slider's end until it moves off it", () => {
-		assert.equal(slidSize(RANGE, 0.5, 1), 0.5);
-		assert.equal(slidSize(RANGE, 0.5, 1.2), 0.5);
-		assert.equal(slidSize(RANGE, 0.5, 0.5), 0.01);
-	});
 });
 
 describe("scrubbing", () => {
@@ -35,24 +27,16 @@ describe("scrubbing", () => {
 		assert.equal(scrubbedSize(RANGE, 0.01, -120), 0.001);
 	});
 
+	test("keeps a size past the range until the drag makes it smaller", () => {
+		assert.equal(scrubbedSize(RANGE, 0.5, 0), 0.5);
+		assert.equal(scrubbedSize(RANGE, 0.5, 40), 0.5);
+		assert.equal(scrubbedSize(RANGE, 0.5, -120), 0.01);
+	});
+
 	test("raises the opacity upward, down to its minimum", () => {
 		assert.equal(scrubbedOpacity(0.456, 0.1, 0), 0.456);
 		assert.equal(scrubbedOpacity(0.5, 0.1, 80), 0.95);
 		assert.equal(scrubbedOpacity(0.5, 0.1, 500), 1);
 		assert.equal(scrubbedOpacity(0.5, 0.1, -500), 0.1);
-	});
-});
-
-describe("placeBrushSlider", () => {
-	const gaps = { margin: 12, clearBelow: 46 };
-
-	test("centers in a tall canvas", () => {
-		assert.deepEqual(placeBrushSlider(0, 600, gaps), { top: 196, height: 208 });
-	});
-
-	test("rises clear of Fit, then shortens, then goes", () => {
-		assert.deepEqual(placeBrushSlider(0, 290, gaps), { top: 24, height: 208 });
-		assert.deepEqual(placeBrushSlider(0, 220, gaps), { top: 12, height: 150 });
-		assert.equal(placeBrushSlider(0, 180, gaps), null);
 	});
 });

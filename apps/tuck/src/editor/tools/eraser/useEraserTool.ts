@@ -78,7 +78,6 @@ export function useEraserTool({
 					onEnd: (size) => {
 						if (size) setSettings(withEraserSize(settings, size.share));
 					},
-					onStep: stepSize,
 				};
 
 	// The drawing whose actions opened the tool, or null to erase every unlocked

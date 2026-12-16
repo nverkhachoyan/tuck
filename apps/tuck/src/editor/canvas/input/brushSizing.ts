@@ -15,7 +15,6 @@ export type BrushSizing = BrushSize & {
 	onPreview?: (size: BrushSize) => void;
 	// Null leaves the brush as it was.
 	onEnd: (size: BrushSize | null) => void;
-	onStep: (step: 1 | -1) => void;
 };
 
 const SCRUB_SIZE_PX = 240;
@@ -43,22 +42,6 @@ export function sizeAlong(
 	return Math.round(Math.min(max, Math.max(min, share)) * 1e5) / 1e5;
 }
 
-/**
- * The size a slider dragged to `along` sets. A size typed in can be past the
- * slider's ends, so one dragged back to where it began is left as it was.
- */
-export function slidSize(
-	range: readonly [number, number],
-	start: number,
-	along: number,
-): number {
-	"worklet";
-	const clamped = Math.min(1, Math.max(0, along));
-	return clamped === alongOfSize(range, start)
-		? start
-		: sizeAlong(range, clamped);
-}
-
 export function scrubbedOpacity(
 	start: number,
 	min: number,
@@ -71,31 +54,15 @@ export function scrubbedOpacity(
 	return Math.round(Math.min(1, Math.max(min, opacity)) * 100) / 100;
 }
 
+// A size typed in can be past the range, so a drag back to where it began
+// leaves it as it was.
 export function scrubbedSize(
 	range: readonly [number, number],
 	start: number,
 	dx: number,
 ): number {
 	"worklet";
-	return slidSize(range, start, alongOfSize(range, start) + dx / SCRUB_SIZE_PX);
-}
-
-const SLIDER_HEIGHT = 208;
-const SLIDER_MIN_HEIGHT = 120;
-
-/**
- * Where the edge slider goes between `top` and `bottom`: centered, unless that
- * reaches into `clearBelow`, kept for Fit. Null when it would be too short.
- */
-export function placeBrushSlider(
-	top: number,
-	bottom: number,
-	{ margin, clearBelow }: { margin: number; clearBelow: number },
-): { top: number; height: number } | null {
-	const first = top + margin;
-	const last = bottom - clearBelow - margin;
-	const height = Math.min(SLIDER_HEIGHT, last - first);
-	if (height < SLIDER_MIN_HEIGHT) return null;
-	const centered = (top + bottom - height) / 2;
-	return { top: Math.max(first, Math.min(last - height, centered)), height };
+	const from = alongOfSize(range, start);
+	const along = Math.min(1, Math.max(0, from + dx / SCRUB_SIZE_PX));
+	return along === from ? start : sizeAlong(range, along);
 }
