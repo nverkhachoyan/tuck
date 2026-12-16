@@ -56,12 +56,10 @@ export function useEditTextGesture({
 	edit,
 	viewport,
 	onCursor,
-	enabled = true,
 }: {
 	edit: EditText | null;
 	viewport: DocumentViewport;
 	onCursor: (cursor: "default" | "text") => void;
-	enabled?: boolean;
 }) {
 	const { scale } = viewport;
 	const hitTestView = useCallback(
@@ -116,7 +114,7 @@ export function useEditTextGesture({
 		),
 		onSelect: edit?.onSelect ?? ignore,
 		onDraggingChange: edit?.onDraggingHandle,
-		enabled: enabled && Boolean(edit && handlePoints),
+		enabled: Boolean(edit && handlePoints),
 	});
 
 	const textGesture = useCanvasTextGesture({
@@ -130,7 +128,7 @@ export function useEditTextGesture({
 		onCursor,
 		tapSlop: TAP_SLOP_PX,
 		standsAside: handle.isOnHandle,
-		enabled: enabled && Boolean(edit),
+		enabled: Boolean(edit),
 	});
 
 	return useSimultaneousGestures(handle.gesture, textGesture);

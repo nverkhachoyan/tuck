@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createDoubleTap } from "../doubleTap";
+import { createDoubleTap } from "../useCanvasZoom";
 
 describe("createDoubleTap", () => {
 	test("tells a second tap, soon and near, from a first", () => {

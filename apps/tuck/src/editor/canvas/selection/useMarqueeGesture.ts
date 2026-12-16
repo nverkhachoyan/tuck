@@ -2,7 +2,7 @@ import { usePanGesture } from "react-native-gesture-handler";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { rectFromCorners } from "../../document/geometry";
-import { isMouseWithKeys } from "../input/useModifierKeys";
+import { isMouseWithKeys } from "../input/heldKeys";
 import {
 	type DocumentViewport,
 	viewPointToDocument,

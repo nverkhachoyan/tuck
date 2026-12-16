@@ -26,7 +26,7 @@ How tapping **Pen**, dragging across the photo, lifting your finger, and closing
 
 ### 2. Touch-down, drag routing, and live preview (UI thread)
 
-1. **Input rules & drag policy:** `canvas/EditorCanvas.tsx` computes `inputRules(input, ...)` (`canvas/input/canvasInput.ts`), which returns `{ selection: "still", twoFingers: "view", oneFinger: null, cursor: "crosshair" }`. `useCanvasDragRouter` (`canvas/input/useCanvasDragRouter.ts`) memoizes `dragPolicyFor(...)` → `{ mode: "stroke", dragsSelection: false, altSizesBrush }` (`altSizesBrush` on web, where Alt+drag sizes the brush).
+1. **Input rules & drag policy:** `useCanvasGestures` (`canvas/input/useCanvasGestures.ts`), called by `EditorCanvas`, computes `inputRules(input, ...)` (`canvas/input/canvasInput.ts`), which returns `{ selection: "still", twoFingers: "view", oneFinger: null, cursor: "crosshair" }`. `useCanvasDragRouter` (`canvas/input/useCanvasDragRouter.ts`) memoizes `dragPolicyFor(...)` → `{ mode: "stroke", dragsSelection: false, altSizesBrush }` (`altSizesBrush` on web, where Alt+drag sizes the brush).
 2. **Positive ownership check:** `useToolStroke` (`canvas/input/useToolStroke.ts`) looks up `STROKE_BEHAVIORS.draw.paintOptions(tool)` (`canvas/strokes/strokeBehaviors.ts`) for `straighten`, `straightenAtStart`, `smoothing`, and `tapered`, and passes `shouldTakeDrag: shouldTakeStroke` to `usePaintGesture` (`canvas/input/usePaintGesture.ts`).
    - On touch-down (`onBegin`), `usePaintGesture` runs `shouldTakeStroke(event.x, event.y)` on the UI thread → `dragOwnerAt(...)` (`canvas/input/dragRouter.ts`) sees `policy.mode === "stroke"` with `!policy.dragsSelection` and returns `"stroke"`.
    - Because `dragOwnerAt` returns one `DragOwner` per touch-down, layer transform, marquee, and one-finger pan all receive `false` and stay idle.
@@ -35,7 +35,7 @@ How tapping **Pen**, dragging across the photo, lifting your finger, and closing
 4. **Live Skia preview:** `useToolStroke` builds a `LiveStroke` object using `STROKE_BEHAVIORS.draw.canAddTo`, `previewsInLayer`, and `previewsNewLayer`:
    - `EditorCanvas` draws the hover/active brush ring via `strokeRendererOf(tool).renderOverlay` → `drawStrokeRenderer.renderOverlay` (`<BrushRing>`).
    - If Pen can append to the currently selected drawing layer (`canAddTo` matches unlocked drawing + same `layerBlend`), `canvas/SceneLayer.tsx` calls `drawStrokeRenderer.renderInLayer` (`canvas/strokes/draw.tsx`), passing `<LivePath>`, or `<LiveTaperedPath>` for a tapered pen (in inverse layer transform) into `<LayerContent stroke={...}>`.
-   - Otherwise, `canvas/EditorScene.tsx` mounts `<NewLayerStroke>` → `drawStrokeRenderer.renderNewLayer`, wrapping highlighter (`tip === "marker"`) strokes in `<Group layer={<Paint blendMode="multiply" />}>`.
+   - Otherwise, `canvas/EditorScene.tsx` calls `drawStrokeRenderer.renderNewLayer`, wrapping highlighter (`tip === "marker"`) strokes in `<Group layer={<Paint blendMode="multiply" />}>`.
    - Inside `LivePath`, `unlanded(stroke)` (`canvas/strokes/strokeTypes.ts`) returns `stroke.points.value` only while `stroke.id.value > stroke.landedId`, feeding `strokePath` (`render/strokePaths.ts`) → `<BrushStroke>` (`layers/drawing/DrawingLayerView.tsx`). On web, `useFreeReplaced` disposes superseded per-frame `SkPath`s.
    - `LiveTaperedPath` fills an outline (`render/variedOutline.ts`) instead. `updateLiveWidths` (`canvas/strokes/liveWidths.ts`) gives each point the width it would be saved with if the line ended there. Only the last few widths can still change, so the outline before them is kept and each frame builds just the end.
 
@@ -55,7 +55,7 @@ How tapping **Pen**, dragging across the photo, lifting your finger, and closing
 
 ### 4. Settled Skia render & closing Pen
 
-1. **Settled draw:** `Editor` reads the new `document` from Zustand → `useRedrawn` (`render/useRedrawn.ts`) → `EditorCanvas` → `EditorScene` → `SceneLayer` → `LayerContent` (`layers/LayerContent.tsx`) → `LayerView` (`render/LayerView.tsx`) → `DrawingLayerView` (`layers/drawing/DrawingLayerView.tsx`).
+1. **Settled draw:** `Editor` reads the new `document` from Zustand → `useRedrawn` (`render/fonts.ts`) → `EditorCanvas` → `EditorScene` → `SceneLayer` → `LayerContent` (`layers/LayerContent.tsx`) → `LayerView` (`render/LayerView.tsx`) → `DrawingLayerView` (`layers/drawing/DrawingLayerView.tsx`).
    - `DrawingLayerView` caches the settled strokes in an `SkPicture` (`drawingPicture` / `holdDrawingPicture` in `render/drawingPainter.ts`) and only allocates a saved `Group layer` (clipped outside by `inkRect(layer)`) when `needsOwnLayer` / `multiply` / `opacity < 1`.
    - `strokeWidths(stroke)` (`layers/drawing/drawing.ts`) decides whether a stroke is filled as an outline of varying width (`outlineFor`) or stroked evenly, as any stroke without valid `widths` is.
 2. **Closing Pen:** Tapping Done or switching tools runs `useEditorTools.finishTool` → `commitToolSession()` (`store/sessionActions.ts`), which compresses the session's snapshots in `past` via `stepsByMark` (`store/history.ts`) so each drawn mark becomes one undo step, then dispatches `{ type: "endTool" }` (`<PenSession>` unmounts and clears `ActiveToolStore`).

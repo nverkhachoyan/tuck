@@ -20,7 +20,7 @@ import {
 	drawingPicture,
 	holdDrawingPicture,
 } from "../../render/drawingPainter";
-import { holdUntilDrawn } from "../../render/holdUntilDrawn";
+import { holdUntilDrawn } from "../../render/skiaMemory";
 import {
 	inkBounds,
 	outlineFor,

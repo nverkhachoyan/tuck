@@ -19,7 +19,7 @@ import {
 import type { ToolStroke } from "./canvas/input/canvasTool";
 import { useLiveTransform } from "./canvas/selection/liveTransform";
 import { restyles } from "./canvas/strokes/strokeBehaviors";
-import { parseRulers, RULERS_KEY } from "./canvas/viewport/rulerSettings";
+import { parseRulers, RULERS_KEY } from "./canvas/viewport/rulerTicks";
 import { EditorOverlays } from "./chrome/EditorOverlays";
 import type { EditorStageContent } from "./chrome/EditorStage";
 import { toolbarEntries } from "./chrome/editorChrome";
@@ -43,8 +43,8 @@ import {
 	toolIn,
 } from "./editorMode";
 import { useLayerClipboard } from "./layerClipboard";
+import { useRedrawn } from "./render/fonts";
 import { sampleColor } from "./render/renderDocument";
-import { useRedrawn } from "./render/useRedrawn";
 import { shortcutGroups, toolsByKey, withoutLayersKey } from "./shortcuts";
 import { useStore } from "./store";
 import {

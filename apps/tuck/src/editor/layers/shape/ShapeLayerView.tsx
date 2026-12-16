@@ -1,5 +1,5 @@
 import { Path, Skia, type SkPath } from "react-native-skia";
-import { freeWhenCollected } from "../../render/freeWhenCollected";
+import { freeWhenCollected } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
 import { isLineShape, type ShapeKind, type ShapeLayer } from "./shape";
 import { arrowHead, shapeBox } from "./shapeGeometry";

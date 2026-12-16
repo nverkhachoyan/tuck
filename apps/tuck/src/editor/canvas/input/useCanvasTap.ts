@@ -1,16 +1,32 @@
-import { usePanGesture, useTapGesture } from "react-native-gesture-handler";
+import { useCallback } from "react";
+import {
+	useCompetingGestures,
+	usePanGesture,
+	useTapGesture,
+} from "react-native-gesture-handler";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { draggedDialValue } from "../../controls/dialDrag";
+import type { EditorDocument } from "../../document/document";
+import { hitTestBox, type Point } from "../../document/geometry";
+import { findLayerAt, type LayerTarget, regionAt } from "../selection/hitTest";
+import { layerBounds } from "../selection/layerBounds";
+import { insideDocument } from "../strokes/strokeBehaviors";
+import type { CanvasInput } from "./canvasInput";
+import type { CanvasLookups } from "./canvasTool";
+import { isMouseWithKeys } from "./heldKeys";
 import {
 	anyFingerMoved,
 	type Finger,
 	landFingers,
 	TAP_SLOP_PX,
 } from "./pointerTravel";
-import { isMouseWithKeys } from "./useModifierKeys";
 
 // Cap duration so a slow two-finger pinch is not treated as an undo tap.
 const TWO_FINGER_TAP_MS = 300;
+
+const DIAL_ACTIVE_PX = 8;
+const DIAL_FAIL_PX = 16;
 
 // A tap that fails is reset while its finger is still down, so on web a second
 // finger begins it afresh. This pan never activates, so it sees every finger.
@@ -64,4 +80,103 @@ export function useTwoFingerTap(onTap: () => void, enabled: boolean) {
 			if (!event.canceled && !moved.value) scheduleOnRN(onTap);
 		},
 	});
+}
+
+/** Taps while the canvas shows regions: on one, or on the image they're in. */
+export function useRegionTap({
+	input,
+	scale,
+	lookups,
+	targets,
+	document,
+	tapOnNothing,
+	alone,
+}: {
+	input: Extract<CanvasInput, { type: "regions" }> | null;
+	scale: number;
+	lookups: CanvasLookups;
+	targets: readonly LayerTarget[];
+	document: EditorDocument;
+	tapOnNothing: (point: Point | null) => void;
+	alone: SharedValue<boolean>;
+}) {
+	const handleTap = useCallback(
+		(screenX: number, screenY: number) => {
+			if (!input || scale === 0) return;
+			const point = lookups.toDocument(screenX, screenY);
+			const hit = regionAt(input.regions, point, 10 / scale);
+			if (hit) {
+				tapOnNothing(null);
+				input.onTap(hit, point);
+				return;
+			}
+			const under = findLayerAt(targets, point)?.id ?? null;
+			const image = document.layers.find((layer) => layer.id === input.imageId);
+			// A locked image can't be hit, and shows only inside the document.
+			const onImage =
+				under === null
+					? image !== undefined &&
+						insideDocument(document, point) &&
+						hitTestBox(image.transform, layerBounds(image), point)
+					: under === input.imageId;
+			if (onImage) tapOnNothing({ x: screenX, y: screenY });
+			else lookups.tapAway(point);
+		},
+		[input, scale, lookups, targets, document, tapOnNothing],
+	);
+	return useCanvasTap(handleTap, alone, { enabled: input !== null });
+}
+
+/** A phone's dial: dragging anywhere on the canvas turns it, and a tap puts it away. */
+export function useDialGesture({
+	input,
+	scale,
+	lookups,
+	alone,
+}: {
+	input: Extract<CanvasInput, { type: "dial" }> | null;
+	scale: number;
+	lookups: CanvasLookups;
+	alone: SharedValue<boolean>;
+}) {
+	const drag = input?.drag;
+	const start = useSharedValue(0);
+	const dragging = useSharedValue(false);
+	const handleTap = useCallback(
+		(screenX: number, screenY: number) => {
+			if (scale === 0) return;
+			lookups.tapAway(lookups.toDocument(screenX, screenY));
+		},
+		[lookups, scale],
+	);
+	const tap = useCanvasTap(handleTap, alone, { enabled: input !== null });
+	const pan = usePanGesture({
+		enabled: input !== null,
+		activeOffsetX: [-DIAL_ACTIVE_PX, DIAL_ACTIVE_PX],
+		failOffsetY: [-DIAL_FAIL_PX, DIAL_FAIL_PX],
+		onActivate: () => {
+			if (!drag) return;
+			dragging.value = true;
+			start.value = drag.value.value;
+			drag.onBegin();
+		},
+		onUpdate: (event) => {
+			if (!drag || event.numberOfPointers > 1) return;
+			drag.onChange(
+				draggedDialValue(
+					start.value,
+					event.translationX,
+					drag.value.value,
+					drag.scale,
+					drag.max,
+				),
+			);
+		},
+		onFinalize: () => {
+			if (!dragging.value) return;
+			dragging.value = false;
+			drag?.onEnd();
+		},
+	});
+	return useCompetingGestures(pan, tap);
 }

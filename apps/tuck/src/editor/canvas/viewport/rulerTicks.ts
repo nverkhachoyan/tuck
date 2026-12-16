@@ -1,6 +1,7 @@
 // Ruler and grid spacing, in document pixels, for a viewport's scale in points
 // per document pixel.
 
+export const RULERS_KEY = "rulers";
 export const RULER_DEPTH = 22;
 const MIN_TICK_GAP = 8;
 // Archivo Narrow's figures at the rulers' 10pt, a little generous.
@@ -72,4 +73,9 @@ export function stepsBetween(
 		out.push(value === 0 ? 0 : value);
 	}
 	return out;
+}
+
+// Shown unless hidden on purpose.
+export function parseRulers(saved: unknown): boolean {
+	return saved !== false;
 }

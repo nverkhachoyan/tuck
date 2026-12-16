@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { canvasPhotos } from "../render/canvasPhotos";
 import { LayerView } from "../render/LayerView";
+import { canvasPhotos } from "../render/photoCaches";
 import { useDecodedFills, useDecodedImage } from "../render/useDecodedImage";
 import type { ColorMatrix } from "./image/adjustments";
 import type { ImageLayer } from "./image/image";

@@ -6,10 +6,7 @@ import { StageNotices } from "./StageNotices";
 import type { EditorLayout } from "./useEditorLayout";
 
 export type EditorStageContent = {
-	canvas: Omit<
-		ComponentProps<typeof EditorCanvas>,
-		"leftInset" | "rightInset" | "bottomInset" | "trayInset"
-	>;
+	canvas: Omit<ComponentProps<typeof EditorCanvas>, "insets">;
 	notices: Omit<ComponentProps<typeof StageNotices>, "saveErrorRightInset">;
 };
 
@@ -36,13 +33,7 @@ export function EditorStage({
 }) {
 	return (
 		<CanvasStage ref={stageRef} toBottom frameless={frameless}>
-			<EditorCanvas
-				{...canvas}
-				leftInset={canvasInset.left}
-				rightInset={canvasInset.right}
-				bottomInset={canvasInset.bottom}
-				trayInset={trayInset}
-			/>
+			<EditorCanvas {...canvas} insets={{ ...canvasInset, tray: trayInset }} />
 			{activeTool?.renderStage?.(canvasInset)}
 			{trays}
 			<StageNotices {...notices} saveErrorRightInset={coveredRight} />

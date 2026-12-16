@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { useSharedValue } from "react-native-reanimated";
+import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
 import type { Size } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
@@ -16,7 +16,6 @@ import {
 } from "../strokes/useEraseTracking";
 import type { DocumentViewport } from "../viewport/viewport";
 import type { CanvasLookups, CanvasTool, ToolStroke } from "./canvasTool";
-import { useModifierKeys } from "./useModifierKeys";
 import { usePaintGesture } from "./usePaintGesture";
 import { usePenNib } from "./usePenNib";
 
@@ -31,6 +30,7 @@ export function useToolStroke({
 	targets,
 	selectedLayer,
 	lookups,
+	shiftHeld,
 	shouldTakeDrag,
 	onToolStroke,
 	onSelectLayer,
@@ -46,6 +46,7 @@ export function useToolStroke({
 	targets: readonly LayerTarget[];
 	selectedLayer: Layer | undefined;
 	lookups: CanvasLookups;
+	shiftHeld: SharedValue<boolean>;
 	// Worklet; returns true when this gesture owns the touch-down point.
 	shouldTakeDrag?: (screenX: number, screenY: number) => boolean;
 	onToolStroke?: (stroke: ToolStroke) => void;
@@ -106,7 +107,6 @@ export function useToolStroke({
 			document,
 		],
 	);
-	const shiftHeld = useModifierKeys().shift;
 	const { onSegment, fields: eraseFields } = useEraseTracking({
 		tool,
 		viewport,

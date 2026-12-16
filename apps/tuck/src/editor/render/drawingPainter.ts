@@ -26,7 +26,7 @@ import {
 	visibleReach,
 } from "../layers/drawing/drawing";
 import { createPictureCache } from "../layers/drawing/drawingPictures";
-import { afterSkiaDraws } from "./holdUntilDrawn";
+import { afterSkiaDraws } from "./skiaMemory";
 import { inkBounds, outlineFor, pathFor } from "./strokePaths";
 
 function drawStroke(canvas: SkCanvas, stroke: Stroke, full: boolean) {
