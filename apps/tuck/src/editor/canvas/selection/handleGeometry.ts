@@ -7,12 +7,25 @@ import {
 
 type Corner = "top-left" | "top-right" | "bottom-right" | "bottom-left";
 type Side = "top" | "right" | "bottom" | "left";
-export type Handle = Corner | Side | "rotate";
+export type Handle = Corner | Side | "rotate" | "control";
 export type ResizeHandle = Corner | Side;
 
 // `box` resizes box dimensions, `stretch` scales scaleX/scaleY, `endpoints`
 // drags either end of a line independently.
 export type ResizeMode = "none" | "box" | "stretch" | "endpoints";
+
+// How the custom on-canvas `"control"` handle moves in layer-local space:
+// - "none": layer has no custom control handle
+// - "bend": constrained perpendicular to x = 0, snaps to 0 near center (lines/arrows)
+// - "point": free 2D point in layer space (e.g. callout tail tip)
+export type ControlMode = "none" | "bend" | "point";
+
+// Optional layer-specific handle metadata passed into handle placement & hit tests.
+export type HandleExtras = {
+	controlMode?: ControlMode;
+	control?: Point;
+	endpointHalfLength?: number;
+};
 
 // Along each of the layer's axes: -1 is its left or top side, 1 its right or
 // bottom, and 0 halfway between.
@@ -74,9 +87,14 @@ export function handlePosition(
 	box: Box,
 	handle: Handle,
 	knobOffset: number,
+	extras?: HandleExtras,
 ): Point {
 	"worklet";
 	const { halfWidth: w, halfHeight: h } = box;
+	if (handle === "control") {
+		const pt = extras?.control ?? { x: 0, y: 0 };
+		return toDocumentSpace(transform, pt);
+	}
 	if (handle === "rotate") {
 		const top = toDocumentSpace(transform, { x: 0, y: -h });
 		const upX = Math.sin(transform.rotation);
@@ -84,6 +102,15 @@ export function handlePosition(
 		return { x: top.x + upX * knobOffset, y: top.y + upY * knobOffset };
 	}
 	const sides = HANDLE_SIDES[handle];
+	if (
+		(handle === "left" || handle === "right") &&
+		extras?.endpointHalfLength !== undefined
+	) {
+		return toDocumentSpace(transform, {
+			x: sides.x * extras.endpointHalfLength,
+			y: 0,
+		});
+	}
 	return toDocumentSpace(transform, { x: sides.x * w, y: sides.y * h });
 }
 
@@ -94,12 +121,13 @@ export function handleAt(
 	radius: number,
 	knobOffset: number,
 	handles: readonly Handle[],
+	extras?: HandleExtras,
 ): Handle | null {
 	"worklet";
 	let nearest: Handle | null = null;
 	let nearestDistance = radius;
 	for (const handle of handles) {
-		const position = handlePosition(transform, box, handle, knobOffset);
+		const position = handlePosition(transform, box, handle, knobOffset, extras);
 		const distance = Math.hypot(point.x - position.x, point.y - position.y);
 		if (distance <= nearestDistance) {
 			nearest = handle;
@@ -118,17 +146,33 @@ export function shownHandlesFor(
 	viewScale: number,
 	mode: ResizeMode,
 	hitRadius: number,
+	extras?: HandleExtras,
 ): readonly Handle[] {
 	"worklet";
 	const target = 2 * hitRadius;
 	const width = 2 * box.halfWidth * scaleX * viewScale;
 	const height = 2 * box.halfHeight * scaleY * viewScale;
-	if (mode === "endpoints") return width >= target * 2 ? ENDS : [];
+	const hasControl =
+		extras?.controlMode !== undefined && extras.controlMode !== "none";
+	if (mode === "endpoints") {
+		const halfLen = extras?.endpointHalfLength ?? box.halfWidth;
+		const lengthPx = 2 * halfLen * scaleX * viewScale;
+		const handles: Handle[] = lengthPx >= target * 2 ? [...ENDS] : [];
+		if (hasControl) {
+			const controlOffsetPx =
+				Math.abs(extras?.control?.y ?? 0) * scaleY * viewScale;
+			if (lengthPx >= target * 2 || controlOffsetPx >= target) {
+				handles.push("control");
+			}
+		}
+		return handles;
+	}
 	const resizable = mode !== "none";
 	const handles: Handle[] =
 		Math.min(width, height) >= target ? [...CORNERS_AND_KNOB] : [];
 	if (resizable && height >= target * 2) handles.push("top", "bottom");
 	if (resizable && width >= target * 2) handles.push("left", "right");
+	if (hasControl) handles.push("control");
 	return handles;
 }
 
@@ -139,6 +183,7 @@ export function handleUnderMetrics(
 	point: Point,
 	viewScale: number,
 	metrics: HandleHitMetrics,
+	extras?: HandleExtras,
 ): Handle | null {
 	"worklet";
 	return handleAt(
@@ -154,7 +199,9 @@ export function handleUnderMetrics(
 			viewScale,
 			mode,
 			metrics.hitRadius,
+			extras,
 		),
+		extras,
 	);
 }
 

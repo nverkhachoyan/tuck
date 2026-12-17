@@ -1,6 +1,7 @@
 import {
 	type GroupTransformChange,
 	isTransform,
+	type Point,
 	type Size,
 	shortSide,
 	type Transform,
@@ -25,6 +26,9 @@ import {
 import {
 	isLine,
 	isShapeLayer,
+	type LineRouting,
+	lineRouting,
+	restyleShape,
 	SHAPE_NAMES,
 	type ShapeLayer,
 	shapeSizeIndex,
@@ -142,6 +146,30 @@ export function resizeLayerBox(
 	return null;
 }
 
+/**
+ * Applies a dragged on-canvas custom control handle (`point` in layer-local
+ * units) to `layer`. Returns `null` when `layer` has no control handle or
+ * nothing would change.
+ */
+export function setLayerControl(layer: Layer, point: Point): Layer | null {
+	if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+	if (layer.type === "shape" && isLine(layer)) {
+		const nextBend =
+			Math.abs(point.y) < 0.01 ? 0 : Math.round(point.y * 100) / 100;
+		const currentRouting = lineRouting(layer);
+		const nextRouting: LineRouting =
+			currentRouting === "straight" && nextBend !== 0
+				? "curved"
+				: currentRouting;
+		const updated = restyleShape(layer, {
+			routing: nextRouting,
+			bend: nextBend,
+		});
+		return updated === layer ? null : updated;
+	}
+	return null;
+}
+
 /** Whether `resizable` can free a layer's proportions. Boxes always have side handles. */
 export function canStretch(layer: Layer): boolean {
 	return layer.type === "text" || (layer.type === "image" && !layer.sticker);
@@ -170,7 +198,14 @@ export function transformLayerAbout(
 		scaleY: layer.transform.scaleY,
 	};
 	if (layer.type === "shape" && isLine(layer)) {
-		return { ...layer, transform: kept, length: layer.length * scale };
+		return {
+			...layer,
+			transform: kept,
+			length: layer.length * scale,
+			...(layer.bend !== undefined
+				? { bend: Math.round(layer.bend * scale * 100) / 100 }
+				: {}),
+		};
 	}
 	if (
 		layer.type === "shape" ||

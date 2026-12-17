@@ -5,10 +5,11 @@ import { scheduleOnUI } from "react-native-worklets";
 import type {
 	Box,
 	GroupTransformChange,
+	Point,
 	Transform,
 } from "../../document/geometry";
 import type { GroupFrame } from "./groupSelection";
-import type { ResizeMode } from "./handleGeometry";
+import type { ControlMode, HandleExtras, ResizeMode } from "./handleGeometry";
 import {
 	type GroupMember,
 	groupMemberPose,
@@ -41,6 +42,15 @@ export type LiveTransform = {
 	halfWidth: SharedValue<number>;
 	halfHeight: SharedValue<number>;
 	resizeMode: SharedValue<ResizeMode>;
+	// Custom on-canvas `"control"` handle in layer-local units (line midpoint
+	// bend `(0, bend)`, callout tail tip `(tailX, tailY)`, etc.).
+	controlMode: SharedValue<ControlMode>;
+	controlX: SharedValue<number>;
+	controlY: SharedValue<number>;
+	controlActive: SharedValue<boolean>;
+	// Chord half-length (`layer.length / 2`) for `"endpoints"` layers, separate
+	// from `halfWidth` which may widen for angled curved/elbow tips.
+	endpointHalfLength: SharedValue<number>;
 	// The document's lines a drag has snapped onto, vertical at x = `guideX`.
 	guideX: SharedValue<number | null>;
 	guideY: SharedValue<number | null>;
@@ -62,6 +72,11 @@ export function useLiveTransform(): LiveTransform {
 	const halfWidth = useSharedValue(0);
 	const halfHeight = useSharedValue(0);
 	const resizeMode = useSharedValue<ResizeMode>("none");
+	const controlMode = useSharedValue<ControlMode>("none");
+	const controlX = useSharedValue(0);
+	const controlY = useSharedValue(0);
+	const controlActive = useSharedValue(false);
+	const endpointHalfLength = useSharedValue(0);
 	const guideX = useSharedValue<number | null>(null);
 	const guideY = useSharedValue<number | null>(null);
 	return useMemo(
@@ -81,6 +96,11 @@ export function useLiveTransform(): LiveTransform {
 			halfWidth,
 			halfHeight,
 			resizeMode,
+			controlMode,
+			controlX,
+			controlY,
+			controlActive,
+			endpointHalfLength,
 			guideX,
 			guideY,
 		}),
@@ -100,6 +120,11 @@ export function useLiveTransform(): LiveTransform {
 			halfWidth,
 			halfHeight,
 			resizeMode,
+			controlMode,
+			controlX,
+			controlY,
+			controlActive,
+			endpointHalfLength,
 			guideX,
 			guideY,
 		],
@@ -110,6 +135,9 @@ export type LiveLayerState = {
 	transform: Transform;
 	box: Box;
 	resizeMode: ResizeMode;
+	controlMode?: ControlMode;
+	control?: Point;
+	endpointHalfLength?: number;
 };
 
 function writeLayer(live: LiveTransform, layer: LiveLayerState) {
@@ -122,6 +150,12 @@ function writeLayer(live: LiveTransform, layer: LiveLayerState) {
 	live.halfWidth.value = layer.box.halfWidth;
 	live.halfHeight.value = layer.box.halfHeight;
 	live.resizeMode.value = layer.resizeMode;
+	live.controlMode.value = layer.controlMode ?? "none";
+	live.controlX.value = layer.control?.x ?? 0;
+	live.controlY.value = layer.control?.y ?? 0;
+	live.controlActive.value = false;
+	live.endpointHalfLength.value =
+		layer.endpointHalfLength ?? layer.box.halfWidth;
 }
 
 function clearGroup(live: LiveTransform) {
@@ -218,6 +252,50 @@ export function readLiveTransform(live: LiveTransform): Transform {
 export function readLiveBox(live: LiveTransform): Box {
 	"worklet";
 	return { halfWidth: live.halfWidth.value, halfHeight: live.halfHeight.value };
+}
+
+export function readLiveHandleExtras(live: LiveTransform): HandleExtras {
+	"worklet";
+	return {
+		controlMode: live.controlMode.value,
+		control: { x: live.controlX.value, y: live.controlY.value },
+		endpointHalfLength:
+			live.resizeMode.value === "endpoints"
+				? live.endpointHalfLength.value
+				: undefined,
+	};
+}
+
+export function liveEndpointHalfLengthOf(
+	live: LiveTransform,
+	id: string,
+	restingHalfLength: number,
+): number {
+	"worklet";
+	if (live.activeId.value === id) return live.endpointHalfLength.value;
+	if (
+		live.activeId.value === SELECTION_GROUP_ID &&
+		live.groupIds.value.includes(id)
+	) {
+		return restingHalfLength * live.scaleX.value;
+	}
+	return restingHalfLength;
+}
+
+export function liveControlYOf(
+	live: LiveTransform,
+	id: string,
+	restingY: number,
+): number {
+	"worklet";
+	if (live.activeId.value === id) return live.controlY.value;
+	if (
+		live.activeId.value === SELECTION_GROUP_ID &&
+		live.groupIds.value.includes(id)
+	) {
+		return restingY * live.scaleX.value;
+	}
+	return restingY;
 }
 
 export function liveGroupChange(live: LiveTransform): GroupTransformChange {

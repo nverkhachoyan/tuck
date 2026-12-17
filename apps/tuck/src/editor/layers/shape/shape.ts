@@ -34,6 +34,12 @@ export const shapeStrokeStyles = [
 ] as const;
 export type ShapeStrokeStyle = (typeof shapeStrokeStyles)[number];
 
+export const lineTips = ["none", "arrow", "chevron", "dot", "bar"] as const;
+export type LineTip = (typeof lineTips)[number];
+
+export const lineRoutings = ["straight", "curved", "elbow"] as const;
+export type LineRouting = (typeof lineRoutings)[number];
+
 export const TINT_FILL_OPACITY = 0.2;
 
 export const MIN_POLYGON_SIDES = 3;
@@ -62,7 +68,14 @@ export const SHAPE_NAMES: Record<ShapeKind, string> = {
 // The Shape tool's quick-pick widths, as shares of the canvas's shorter side.
 export const SHAPE_SIZES = [0.004, 0.008, 0.013, 0.02, 0.03];
 
-export type ShapeParams = {
+export type LineParams = {
+	startTip?: LineTip;
+	endTip?: LineTip;
+	routing?: LineRouting;
+	bend?: number;
+};
+
+export type ShapeParams = LineParams & {
 	sides?: number;
 	points?: number;
 	innerRatio?: number;
@@ -100,8 +113,18 @@ export type BoxShape = ShapeBase & {
 };
 
 // Centered on its origin along its x axis (turned by `transform`). An arrow
-// points toward +x.
-export type LineShape = ShapeBase & { shape: LineShapeKind; length: number };
+// points toward +x. Optional tips, routing, and bend default to straight legacy
+// line ("none"/"none") or arrow ("none"/"arrow") when omitted.
+export type LineShape = ShapeBase & {
+	shape: LineShapeKind;
+	length: number;
+	startTip?: LineTip;
+	endTip?: LineTip;
+	routing?: LineRouting;
+	// Signed perpendicular offset in layer-local units: quadratic Bezier midpoint
+	// y for "curved", or orthogonal detour height for "elbow"; absent = 0.
+	bend?: number;
+};
 
 export type ShapeLayer = BoxShape | LineShape;
 
@@ -132,6 +155,10 @@ export type ShapeEdit = Partial<
 		sides: number;
 		points: number;
 		innerRatio: number;
+		startTip: LineTip;
+		endTip: LineTip;
+		routing: LineRouting;
+		bend: number;
 	}
 >;
 
@@ -153,6 +180,63 @@ export function isLineShape(shape: ShapeKind): shape is LineShapeKind {
 export function isLine(layer: ShapeLayer): layer is LineShape {
 	"worklet";
 	return isLineShape(layer.shape);
+}
+
+export function defaultEndTip(shape: LineShapeKind): LineTip {
+	"worklet";
+	return shape === "arrow" ? "arrow" : "none";
+}
+
+export function lineStartTip(
+	params?: Pick<LineParams, "startTip"> | null,
+): LineTip {
+	"worklet";
+	return params?.startTip ?? "none";
+}
+
+export function lineEndTip(
+	shape: LineShapeKind,
+	params?: Pick<LineParams, "endTip"> | null,
+): LineTip {
+	"worklet";
+	return params?.endTip ?? defaultEndTip(shape);
+}
+
+export function lineRouting(
+	params?: Pick<LineParams, "routing"> | null,
+): LineRouting {
+	"worklet";
+	return params?.routing ?? "straight";
+}
+
+export function lineBend(params?: Pick<LineParams, "bend"> | null): number {
+	"worklet";
+	const bend = params?.bend;
+	return typeof bend === "number" && Number.isFinite(bend) ? bend : 0;
+}
+
+export function defaultBendForLength(
+	routing: LineRouting,
+	length: number,
+): number {
+	"worklet";
+	if (routing === "straight" || !Number.isFinite(length) || length <= 0) {
+		return 0;
+	}
+	return -Math.round(Math.min(Math.max(length * 0.22, 16), 140));
+}
+
+export function isLegacyStraightLine(
+	shape: LineShapeKind,
+	params?: LineParams | null,
+): boolean {
+	"worklet";
+	return (
+		lineRouting(params) === "straight" &&
+		Math.abs(lineBend(params)) < 0.01 &&
+		lineStartTip(params) === "none" &&
+		lineEndTip(shape, params) === defaultEndTip(shape)
+	);
 }
 
 export function isPolygonShape(shape: ShapeKind): shape is PolygonShapeKind {
@@ -356,6 +440,32 @@ function normalizeBoxFields(
 	};
 }
 
+function normalizeLineFields(
+	shape: LineShapeKind,
+	startTip: LineTip | undefined,
+	endTip: LineTip | undefined,
+	routing: LineRouting | undefined,
+	bend: number | undefined,
+): Pick<LineShape, "startTip" | "endTip" | "routing" | "bend"> {
+	const nextStartTip = startTip && startTip !== "none" ? startTip : undefined;
+	const nextEndTip =
+		endTip && endTip !== defaultEndTip(shape) ? endTip : undefined;
+	const nextRouting = routing && routing !== "straight" ? routing : undefined;
+	const roundedBend =
+		nextRouting !== undefined &&
+		typeof bend === "number" &&
+		Number.isFinite(bend)
+			? Math.round(bend * 100) / 100
+			: 0;
+	const nextBend = Math.abs(roundedBend) >= 0.01 ? roundedBend : undefined;
+	return {
+		...(nextStartTip !== undefined ? { startTip: nextStartTip } : {}),
+		...(nextEndTip !== undefined ? { endTip: nextEndTip } : {}),
+		...(nextRouting !== undefined ? { routing: nextRouting } : {}),
+		...(nextBend !== undefined ? { bend: nextBend } : {}),
+	};
+}
+
 export function createShapeLayer(
 	shape: ShapeKind,
 	placement: ShapePlacement,
@@ -374,7 +484,25 @@ export function createShapeLayer(
 		locked: false,
 	};
 	if (isLineShape(shape)) {
-		return { ...base, shape, length: width };
+		const routing = style.routing;
+		const bend =
+			style.bend !== undefined
+				? style.bend
+				: routing && routing !== "straight"
+					? defaultBendForLength(routing, width)
+					: undefined;
+		return {
+			...base,
+			shape,
+			length: width,
+			...normalizeLineFields(
+				shape,
+				style.startTip,
+				style.endTip,
+				routing,
+				bend,
+			),
+		};
 	}
 	return {
 		...base,
@@ -408,22 +536,43 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		layer.id,
 	);
 	if (isLine(layer)) {
+		const lineKind = kind as LineShapeKind;
+		const lineFields = normalizeLineFields(
+			lineKind,
+			edit.startTip !== undefined ? edit.startTip : layer.startTip,
+			edit.endTip !== undefined ? edit.endTip : layer.endTip,
+			edit.routing !== undefined ? edit.routing : layer.routing,
+			edit.bend !== undefined ? edit.bend : layer.bend,
+		);
 		if (
-			kind === layer.shape &&
+			lineKind === layer.shape &&
 			color === layer.color &&
 			strokeWidth === layer.strokeWidth &&
 			strokeFields.strokeStyle === layer.strokeStyle &&
-			strokeFields.roughSeed === layer.roughSeed
+			strokeFields.roughSeed === layer.roughSeed &&
+			lineFields.startTip === layer.startTip &&
+			lineFields.endTip === layer.endTip &&
+			lineFields.routing === layer.routing &&
+			lineFields.bend === layer.bend
 		) {
 			return layer;
 		}
-		const { strokeStyle: _s, roughSeed: _seed, ...rest } = layer;
+		const {
+			strokeStyle: _s,
+			roughSeed: _seed,
+			startTip: _st,
+			endTip: _et,
+			routing: _rt,
+			bend: _bd,
+			...rest
+		} = layer;
 		return {
 			...rest,
-			shape: kind as LineShapeKind,
+			shape: lineKind,
 			color,
 			strokeWidth,
 			...strokeFields,
+			...lineFields,
 		};
 	}
 	const boxKind = kind as BoxShapeKind;
@@ -529,10 +678,25 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 	}
 
 	const length = Math.max(layer.width, layer.height);
+	const lineKind = nextShape as LineShapeKind;
+	const routing = patch.routing;
+	const bend =
+		patch.bend !== undefined
+			? patch.bend
+			: routing && routing !== "straight"
+				? defaultBendForLength(routing, length)
+				: undefined;
 	return {
 		...base,
-		shape: nextShape as LineShapeKind,
+		shape: lineKind,
 		length,
+		...normalizeLineFields(
+			lineKind,
+			patch.startTip,
+			patch.endTip,
+			routing,
+			bend,
+		),
 	};
 }
 
@@ -561,6 +725,14 @@ export function isShapeLayer(value: unknown): boolean {
 	if (isLineShape(shape)) {
 		return (
 			isPositive(value.length) &&
+			(value.startTip === undefined ||
+				lineTips.some((tip) => tip === value.startTip)) &&
+			(value.endTip === undefined ||
+				lineTips.some((tip) => tip === value.endTip)) &&
+			(value.routing === undefined ||
+				lineRoutings.some((route) => route === value.routing)) &&
+			(value.bend === undefined ||
+				(typeof value.bend === "number" && Number.isFinite(value.bend))) &&
 			value.fill === undefined &&
 			value.fillMode === undefined &&
 			value.cornerRadius === undefined &&
@@ -572,6 +744,10 @@ export function isShapeLayer(value: unknown): boolean {
 	return (
 		isPositive(value.width) &&
 		isPositive(value.height) &&
+		value.startTip === undefined &&
+		value.endTip === undefined &&
+		value.routing === undefined &&
+		value.bend === undefined &&
 		(value.fill === undefined ||
 			value.fill === null ||
 			typeof value.fill === "string") &&

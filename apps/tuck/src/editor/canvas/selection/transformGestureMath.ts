@@ -9,6 +9,7 @@ import {
 	transformAbout,
 } from "../../document/geometry";
 import {
+	type ControlMode,
 	handleSides,
 	type ResizeHandle,
 	type ResizeMode,
@@ -149,7 +150,7 @@ export function computeResizedFrame(
 
 export function computeLineEndDrag(
 	start: Transform,
-	box: Box,
+	halfLength: number,
 	handle: ResizeHandle,
 	from: Point,
 	to: Point,
@@ -164,7 +165,7 @@ export function computeLineEndDrag(
 	"worklet";
 	const line = dragLineEnd(
 		start,
-		box.halfWidth,
+		halfLength,
 		handleSides(handle).x < 0 ? -1 : 1,
 		{ x: to.x - from.x, y: to.y - from.y },
 		MIN_BOX_PX / viewScale,
@@ -176,6 +177,31 @@ export function computeLineEndDrag(
 		rotation: line.rotation,
 		snappedRotation: line.snapped ? line.rotation : null,
 	};
+}
+
+// Computes the layer-space target for a dragged `"control"` handle.
+// For `"bend"`, constrains x to 0 and snaps y cleanly back to 0 within SNAP_PX.
+// For `"point"`, returns the unconstrained layer-space pointer position.
+export function computeControlDrag(
+	start: Transform,
+	controlMode: ControlMode,
+	to: Point,
+	viewScale: number,
+): { x: number; y: number; snapped: boolean } {
+	"worklet";
+	const local = toLayerSpace(start, to);
+	if (controlMode === "bend") {
+		const scaleY = Math.max(Math.abs(start.scaleY), 1e-4);
+		const snapTol = viewScale > 0 ? SNAP_PX / (viewScale * scaleY) : 0;
+		if (Math.abs(local.y) <= snapTol) {
+			return { x: 0, y: 0, snapped: true };
+		}
+		return { x: 0, y: local.y, snapped: false };
+	}
+	if (controlMode === "point") {
+		return { x: local.x, y: local.y, snapped: false };
+	}
+	return { x: 0, y: 0, snapped: false };
 }
 
 export type GroupMember = {

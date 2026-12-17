@@ -13,7 +13,11 @@ import { groupsSelectedWhole } from "../../layers/layerEdits";
 import type { InputRules } from "../input/canvasInput";
 import type { GroupFrame } from "./groupSelection";
 import { layerBounds } from "./layerBounds";
-import { resizeMode } from "./layerTargets";
+import {
+	layerControl,
+	layerEndpointHalfLength,
+	resizeMode,
+} from "./layerTargets";
 import {
 	type LiveLayerState,
 	type LiveTransform,
@@ -105,12 +109,16 @@ export function useSelectionFrame({
 		}
 		if (movableLayers.length === 1) {
 			const only = movableLayers[0];
+			const control = layerControl(only);
 			return {
 				id: only.id,
 				state: {
 					transform: only.transform,
 					box: layerBounds(only),
 					resizeMode: resizeMode(only),
+					controlMode: control.mode,
+					control: control.point,
+					endpointHalfLength: layerEndpointHalfLength(only),
 				},
 				groupIds: NO_IDS,
 				groupMembers: NO_MEMBERS,

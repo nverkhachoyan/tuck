@@ -5,7 +5,7 @@ import type { Box, Transform } from "../../../document/geometry";
 import type { DrawingLayer } from "../../../layers/drawing/drawing";
 import type { RedactionStrokes } from "../../../layers/redaction/redaction";
 import { createShapeLayer } from "../../../layers/shape/shape";
-import { shapeOutline } from "../../../layers/shape/shapeGeometry";
+import { shapeBox, shapeOutline } from "../../../layers/shape/shapeGeometry";
 import {
 	findLayerAbove,
 	findLayerAt,
@@ -555,6 +555,45 @@ describe("layersInRect", () => {
 		assert.deepEqual(
 			layersInRect([filledStar], { x: -20, y: -95, width: 40, height: 15 }),
 			["star"],
+		);
+	});
+
+	test("marquee catches curved and elbow arrows along their actual path and misses empty chord space", () => {
+		const curved = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 10, routing: "curved", bend: -80 },
+		);
+		const curvedTarget = boxTarget("curved", at(0, 0), shapeBox(curved), {
+			strokes: shapeOutline(curved),
+		});
+		// Marquee on the empty straight chord misses the curved arc.
+		assert.deepEqual(
+			layersInRect([curvedTarget], { x: -20, y: -10, width: 40, height: 20 }),
+			[],
+		);
+		// Marquee touching the curve apex at (0, -80) catches it.
+		assert.deepEqual(
+			layersInRect([curvedTarget], { x: -20, y: -90, width: 40, height: 20 }),
+			["curved"],
+		);
+
+		const elbow = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 10, routing: "elbow", bend: 80 },
+		);
+		const elbowTarget = boxTarget("elbow", at(0, 0), shapeBox(elbow), {
+			strokes: shapeOutline(elbow),
+		});
+		// Empty center chord misses; elbow bar at y = 80 catches.
+		assert.deepEqual(
+			layersInRect([elbowTarget], { x: -20, y: -10, width: 40, height: 20 }),
+			[],
+		);
+		assert.deepEqual(
+			layersInRect([elbowTarget], { x: -20, y: 70, width: 40, height: 20 }),
+			["elbow"],
 		);
 	});
 });

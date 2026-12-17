@@ -21,7 +21,7 @@ const RESIZE_CURSORS = [
 	"nesw-resize",
 ] as const;
 
-const HANDLE_ANGLES: Record<Exclude<Handle, "rotate">, number> = {
+const HANDLE_ANGLES: Record<Exclude<Handle, "rotate" | "control">, number> = {
 	"top-left": (-3 * Math.PI) / 4,
 	top: -Math.PI / 2,
 	"top-right": -Math.PI / 4,
@@ -37,6 +37,7 @@ export function cursorForHandle(
 	rotation: number,
 ): CanvasCursor {
 	if (handle === "rotate") return "rotate";
+	if (handle === "control") return "grab";
 	const degrees = ((HANDLE_ANGLES[handle] + rotation) * 180) / Math.PI;
 	// Resize arrows are bidirectional, so map onto the 4 axes mod 180°.
 	const axis = ((degrees % 180) + 180) % 180;

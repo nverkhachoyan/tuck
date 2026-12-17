@@ -18,9 +18,14 @@ import {
 import {
 	type BoxShapeKind,
 	clampedCornerRadius,
+	isLegacyStraightLine,
 	isLine,
 	isLineShape,
 	isPolygonShape,
+	type LineParams,
+	type LineShapeKind,
+	lineEndTip,
+	lineStartTip,
 	type ShapeFillMode,
 	type ShapeKind,
 	type ShapeLayer,
@@ -35,6 +40,8 @@ import {
 } from "./shape";
 import {
 	arrowHead,
+	lineShaftOps,
+	lineTipPaths,
 	outlineThickness,
 	type PathOp,
 	roundedPolygonOps,
@@ -133,14 +140,16 @@ function shapePath(
 	return buildPath(builder);
 }
 
-// Stroked midline path used by `dashed`/`dotted` shapes and polygonal `solid`
-// shapes so outer bounds align with `shapeBox` and sharp tips keep uniform stroke width.
-function shapeMidlinePath(
+// Stroked midline path used by `dashed`/`dotted` shapes, polygonal `solid`
+// shapes, and curved/elbow/custom-tip lines so outer bounds align with `shapeBox`
+// and sharp tips keep uniform stroke width.
+export function shapeMidlinePath(
 	shape: ShapeKind,
 	halfWidth: number,
 	halfHeight: number,
 	strokeWidth: number,
 	cornerRadius = 0,
+	strokeStyle: ShapeStrokeStyle = "solid",
 	params?: ShapeParams | null,
 ): SkPath {
 	"worklet";
@@ -156,23 +165,12 @@ function shapeMidlinePath(
 			roundedPolygonOps(shapeVertices(shape, a, b, params), r),
 		);
 	}
-	const builder = Skia.PathBuilder.Make();
 	if (isLineShape(shape)) {
-		const reach = strokeWidth / 2;
-		if (shape === "arrow") {
-			const head = arrowHead(strokeWidth, halfWidth * 2);
-			const startX = -halfWidth + reach;
-			const endX = halfWidth - head.length;
-			if (endX > startX) {
-				builder.moveTo(startX, 0).lineTo(endX, 0);
-			}
-			return buildPath(builder);
-		}
-		const startX = Math.min(0, -halfWidth + reach);
-		const endX = Math.max(0, halfWidth - reach);
-		builder.moveTo(startX, 0).lineTo(endX, 0);
-		return buildPath(builder);
+		return opsToSkPath(
+			lineShaftOps(shape, halfWidth, strokeWidth, strokeStyle, params),
+		);
 	}
+	const builder = Skia.PathBuilder.Make();
 	const thickness = Math.min(strokeWidth, halfWidth * 2, halfHeight * 2);
 	const a = Math.max(0, halfWidth - thickness / 2);
 	const b = Math.max(0, halfHeight - thickness / 2);
@@ -192,30 +190,46 @@ function shapeMidlinePath(
 }
 
 // Whether `shapeStrokePath` produces a pre-filled outline ring/capsule rather
-// than a midline stroke path (true for legacy solid rect/ellipse/line/arrow).
+// than a midline stroke path (true for legacy solid rect/ellipse/straight line/arrow).
 export function shapeStrokeIsFilled(
 	shape: ShapeKind,
 	strokeStyle: ShapeStrokeStyle,
+	params?: ShapeParams | null,
 ): boolean {
 	"worklet";
-	return strokeStyle === "solid" && !isPolygonShape(shape);
+	return (
+		strokeStyle === "solid" &&
+		!isPolygonShape(shape) &&
+		(!isLineShape(shape) || isLegacyStraightLine(shape, params))
+	);
 }
 
-// Crisp filled arrowhead drawn alongside a dashed or dotted arrow shaft.
-export function shapeArrowHeadPath(
-	halfWidth: number,
+// Crisp filled line tips (`arrow` triangles and `dot` circles) drawn alongside
+// a stroked shaft so dashes never break up arrowheads or dots.
+export function shapeFilledTipsPath(
+	shape: LineShapeKind,
+	halfLength: number,
 	strokeWidth: number,
+	params?: LineParams | null,
 ): SkPath {
 	"worklet";
-	const builder = Skia.PathBuilder.Make();
-	const head = arrowHead(strokeWidth, halfWidth * 2);
-	const base = halfWidth - head.length;
-	builder
-		.moveTo(halfWidth, 0)
-		.lineTo(base, head.halfWidth)
-		.lineTo(base, -head.halfWidth)
-		.close();
-	return buildPath(builder);
+	return opsToSkPath(
+		lineTipPaths(shape, halfLength, strokeWidth, params).filled,
+	);
+}
+
+// Crisp solid-stroked line tips (`chevron` wings and `bar` ticks) drawn without
+// shaft dash intervals so tips stay solid on dashed/dotted lines.
+export function shapeStrokedTipsPath(
+	shape: LineShapeKind,
+	halfLength: number,
+	strokeWidth: number,
+	params?: LineParams | null,
+): SkPath {
+	"worklet";
+	return opsToSkPath(
+		lineTipPaths(shape, halfLength, strokeWidth, params).stroked,
+	);
 }
 
 export function shapeStrokePath(
@@ -229,7 +243,7 @@ export function shapeStrokePath(
 	params?: ShapeParams | null,
 ): SkPath {
 	"worklet";
-	if (shapeStrokeIsFilled(shape, strokeStyle)) {
+	if (shapeStrokeIsFilled(shape, strokeStyle, params)) {
 		return shapePath(shape, halfWidth, halfHeight, strokeWidth, cornerRadius);
 	}
 	if (strokeStyle === "rough") {
@@ -251,6 +265,7 @@ export function shapeStrokePath(
 		halfHeight,
 		strokeWidth,
 		cornerRadius,
+		strokeStyle,
 		params,
 	);
 }
@@ -347,20 +362,43 @@ export function shapeNeedsStroke(
 	);
 }
 
-export function shapeNeedsArrowHead(
+export function shapeNeedsFilledTips(
 	shape: ShapeKind,
 	strokeStyle: ShapeStrokeStyle,
+	params?: LineParams | null,
+	allowFilledLegacy = true,
 ): boolean {
 	"worklet";
+	if (!isLineShape(shape) || strokeStyle === "rough") return false;
+	if (allowFilledLegacy && shapeStrokeIsFilled(shape, strokeStyle, params)) {
+		return false;
+	}
+	const start = lineStartTip(params);
+	const end = lineEndTip(shape, params);
 	return (
-		shape === "arrow" && (strokeStyle === "dashed" || strokeStyle === "dotted")
+		start === "arrow" || start === "dot" || end === "arrow" || end === "dot"
+	);
+}
+
+export function shapeNeedsStrokedTips(
+	shape: ShapeKind,
+	strokeStyle: ShapeStrokeStyle,
+	params?: LineParams | null,
+): boolean {
+	"worklet";
+	if (!isLineShape(shape) || strokeStyle === "rough") return false;
+	const start = lineStartTip(params);
+	const end = lineEndTip(shape, params);
+	return (
+		start === "chevron" || start === "bar" || end === "chevron" || end === "bar"
 	);
 }
 
 type ShapePaths = {
 	fill: SkPath | null;
 	stroke: SkPath | null;
-	head: SkPath | null;
+	filledTips: SkPath | null;
+	strokedTips: SkPath | null;
 };
 
 // A layer's paths never change in place, and the editor's crop preview and
@@ -374,14 +412,15 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 	const roughSeed = shapeRoughSeed(layer);
 	const box = shapeBox(layer);
 	const { halfWidth, halfHeight } = box;
+	const line = isLine(layer);
+	const halfLen = line ? layer.length / 2 : halfWidth;
 	let built = paths.get(layer);
 	if (!built) {
 		const cornerRadius =
-			!isLine(layer) && supportsCornerRadius(layer.shape)
+			!line && supportsCornerRadius(layer.shape)
 				? (layer.cornerRadius ?? 0)
 				: 0;
-		const params = isLine(layer) ? null : layer;
-		const needsFill = !isLine(layer) && fillColor !== null;
+		const needsFill = !line && fillColor !== null;
 		const needsStroke = shapeNeedsStroke(
 			layer.shape,
 			fillMode,
@@ -389,12 +428,21 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 			layer.color,
 			strokeStyle,
 		);
-		const needsHead = shapeNeedsArrowHead(layer.shape, strokeStyle);
+		const needsFilledTips = shapeNeedsFilledTips(
+			layer.shape,
+			strokeStyle,
+			line ? layer : null,
+		);
+		const needsStrokedTips = shapeNeedsStrokedTips(
+			layer.shape,
+			strokeStyle,
+			line ? layer : null,
+		);
 		const inset = Math.min(layer.strokeWidth, halfWidth, halfHeight);
 		const strokeCoversAll = halfWidth <= inset || halfHeight <= inset;
 		built = {
 			fill:
-				needsFill && !(needsStroke && strokeCoversAll)
+				!line && needsFill && !(needsStroke && strokeCoversAll)
 					? freeWhenCollected(
 							shapeStyledFillPath(
 								layer.shape,
@@ -404,7 +452,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 								needsStroke ? inset / 2 : 0,
 								strokeStyle,
 								roughSeed,
-								params,
+								layer,
 							),
 						)
 					: null,
@@ -412,26 +460,45 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 				? freeWhenCollected(
 						shapeStrokePath(
 							layer.shape,
-							halfWidth,
+							halfLen,
 							halfHeight,
 							layer.strokeWidth,
 							cornerRadius,
 							strokeStyle,
 							roughSeed,
-							params,
+							layer,
 						),
 					)
 				: null,
-			head: needsHead
-				? freeWhenCollected(shapeArrowHeadPath(halfWidth, layer.strokeWidth))
-				: null,
+			filledTips:
+				line && needsFilledTips
+					? freeWhenCollected(
+							shapeFilledTipsPath(
+								layer.shape,
+								halfLen,
+								layer.strokeWidth,
+								layer,
+							),
+						)
+					: null,
+			strokedTips:
+				line && needsStrokedTips
+					? freeWhenCollected(
+							shapeStrokedTipsPath(
+								layer.shape,
+								halfLen,
+								layer.strokeWidth,
+								layer,
+							),
+						)
+					: null,
 		};
 		paths.set(layer, built);
 	}
 
 	const opacity = layer.opacity ?? 1;
 	const fillOpacity = fillMode === "tinted" ? TINT_FILL_OPACITY : 1;
-	const thickness = isLine(layer)
+	const thickness = line
 		? layer.strokeWidth
 		: outlineThickness(box, layer.strokeWidth);
 	const dashIntervals = strokeDashIntervals(strokeStyle, thickness);
@@ -439,7 +506,11 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 		strokeStyle === "rough" ? roughStrokeWidth(thickness) : thickness;
 	const clipPad =
 		strokeStyle === "rough" ? roughClipMargin(layer.strokeWidth) : 1;
-	const filledStroke = shapeStrokeIsFilled(layer.shape, strokeStyle);
+	const filledStroke = shapeStrokeIsFilled(
+		layer.shape,
+		strokeStyle,
+		line ? layer : null,
+	);
 
 	const renderStroke = (strokeOpacity?: number) => {
 		if (!built.stroke) return null;
@@ -465,22 +536,40 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 		);
 	};
 
-	const hasPair =
-		(built.fill !== null && built.stroke !== null && fillColor !== null) ||
-		(built.stroke !== null && built.head !== null);
+	const renderStrokedTips = (tipOpacity?: number) =>
+		built.strokedTips && (
+			<Path
+				path={built.strokedTips}
+				color={layer.color}
+				opacity={tipOpacity}
+				style="stroke"
+				strokeWidth={thickness}
+				strokeCap="round"
+				strokeJoin="round"
+			/>
+		);
 
-	if (hasPair) {
+	const partCount =
+		(built.fill !== null && fillColor !== null ? 1 : 0) +
+		(built.stroke !== null ? 1 : 0) +
+		(built.filledTips !== null ? 1 : 0) +
+		(built.strokedTips !== null ? 1 : 0);
+
+	if (partCount > 1) {
 		const content = (
 			<>
 				{built.fill && fillColor && (
 					<Path path={built.fill} color={fillColor} opacity={fillOpacity} />
 				)}
 				{renderStroke()}
-				{built.head && <Path path={built.head} color={layer.color} />}
+				{built.filledTips && (
+					<Path path={built.filledTips} color={layer.color} />
+				)}
+				{renderStrokedTips()}
 			</>
 		);
 		if (opacity === 1) return content;
-		// Isolate multi-path shapes before applying layer opacity so stroke/head
+		// Isolate multi-path shapes before applying layer opacity so stroke/tips
 		// occlude cleanly without double-darkening overlap.
 		return (
 			<Group
@@ -508,8 +597,13 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 	if (built.stroke) {
 		return renderStroke(opacity);
 	}
-	if (built.head) {
-		return <Path path={built.head} color={layer.color} opacity={opacity} />;
+	if (built.filledTips) {
+		return (
+			<Path path={built.filledTips} color={layer.color} opacity={opacity} />
+		);
+	}
+	if (built.strokedTips) {
+		return renderStrokedTips(opacity);
 	}
 	return null;
 }

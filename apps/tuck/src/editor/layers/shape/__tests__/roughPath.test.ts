@@ -171,4 +171,24 @@ describe("roughPath determinism and stability", () => {
 		assert.equal(roughStrokeWidth(1), 1);
 		assert.equal(roughStrokeWidth(0.5), 1);
 	});
+
+	test("roughShapeStrokeOps handles curved and elbow lines with all 5 tips deterministically", () => {
+		for (const routing of ["straight", "curved", "elbow"] as const) {
+			for (const tip of ["none", "arrow", "chevron", "dot", "bar"] as const) {
+				const params = {
+					routing,
+					bend: routing === "straight" ? 0 : -65,
+					startTip: tip,
+					endTip: tip,
+				};
+				const a = roughShapeStrokeOps("arrow", 120, 80, 10, 0, 777, params);
+				const b = roughShapeStrokeOps("arrow", 120, 80, 10, 0, 777, params);
+				assert.deepEqual(a, b);
+				assert.ok(a.length >= 2);
+				for (const n of coordsOf(a)) {
+					assert.ok(Number.isFinite(n));
+				}
+			}
+		}
+	});
 });

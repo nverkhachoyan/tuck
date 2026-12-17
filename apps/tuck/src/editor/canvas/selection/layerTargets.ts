@@ -1,11 +1,16 @@
 import { makeMutable } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
+import type { Point } from "../../document/geometry";
 import { assertNever } from "../../document/values";
 import type { Layer } from "../../layers/layer";
-import { isLine, supportsCornerRadius } from "../../layers/shape/shape";
+import {
+	isLine,
+	lineBend,
+	supportsCornerRadius,
+} from "../../layers/shape/shape";
 import { isFilledShape, shapeOutline } from "../../layers/shape/shapeGeometry";
 import type { MaskStroke } from "../../layers/strokes";
-import type { ResizeMode } from "./handleGeometry";
+import type { ControlMode, ResizeMode } from "./handleGeometry";
 import {
 	HIT_PADDING_PX,
 	type LayerTarget,
@@ -23,6 +28,7 @@ export function layerTargets(
 		.filter((layer) => !layer.hidden)
 		.map((layer) => {
 			const hitPadding = HIT_PADDING_PX / (viewScale * layer.transform.scaleX);
+			const control = layerControl(layer);
 			return {
 				id: layer.id,
 				transform: layer.transform,
@@ -33,6 +39,9 @@ export function layerTargets(
 				fillShape: layer.locked ? null : layerFillShape(layer),
 				clipped: isClippedToCanvas(layer),
 				resizeMode: resizeMode(layer),
+				controlMode: control.mode,
+				control: control.point,
+				endpointHalfLength: layerEndpointHalfLength(layer),
 				anchored: isAnchored(layer),
 			};
 		});
@@ -65,6 +74,23 @@ function isAnchored(layer: Layer): boolean {
 		default:
 			return assertNever(layer);
 	}
+}
+
+export function layerControl(layer: Layer): {
+	mode: ControlMode;
+	point: Point;
+} {
+	if (layer.type === "shape" && isLine(layer)) {
+		return { mode: "bend", point: { x: 0, y: lineBend(layer) } };
+	}
+	return { mode: "none", point: { x: 0, y: 0 } };
+}
+
+export function layerEndpointHalfLength(layer: Layer): number | undefined {
+	if (layer.type === "shape" && isLine(layer)) {
+		return layer.length / 2;
+	}
+	return undefined;
 }
 
 export function resizeMode(layer: Layer): ResizeMode {

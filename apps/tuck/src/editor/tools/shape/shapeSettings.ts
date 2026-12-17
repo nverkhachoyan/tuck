@@ -8,8 +8,18 @@ import {
 	DEFAULT_POLYGON_SIDES,
 	DEFAULT_STAR_INNER_RATIO,
 	DEFAULT_STAR_POINTS,
+	defaultBendForLength,
+	defaultEndTip,
 	isLine,
 	isLineShape,
+	type LineRouting,
+	type LineTip,
+	lineBend,
+	lineEndTip,
+	lineRouting,
+	lineRoutings,
+	lineStartTip,
+	lineTips,
 	SHAPE_SIZES,
 	type ShapeEdit,
 	type ShapeFillMode,
@@ -45,6 +55,11 @@ export type ShapeSettings = {
 	points: number;
 	// Star inner-to-outer radius ratio (0.15–0.85, default 0.45).
 	innerRatio: number;
+	// Line/arrow path routing ("straight" | "curved" | "elbow").
+	lineRouting: LineRouting;
+	// Independent line/arrow start and end tips.
+	startTip: LineTip;
+	endTip: LineTip;
 };
 
 // The size slider's ends, past the quick picks both ways.
@@ -76,6 +91,9 @@ export const defaultShapeSettings: ShapeSettings = {
 	sides: DEFAULT_POLYGON_SIDES,
 	points: DEFAULT_STAR_POINTS,
 	innerRatio: DEFAULT_STAR_INNER_RATIO,
+	lineRouting: "straight",
+	startTip: "none",
+	endTip: "arrow",
 };
 
 export function shapeSizeToSlider(share: number): number {
@@ -152,6 +170,49 @@ export function withStarInnerRatio(
 	return { ...settings, innerRatio: next };
 }
 
+/**
+ * Switches shape kind while keeping legacy line/arrow tip defaults intuitive:
+ * picking `"line"` resets default arrow tips to `"none"`/`"none"`, and picking
+ * `"arrow"` restores `"none"`/`"arrow"`, while preserving custom tip combos.
+ */
+export function withShapeKind(
+	settings: ShapeSettings,
+	shape: ShapeKind,
+): ShapeSettings {
+	if (shape === settings.shape) return settings;
+	if (!isLineShape(shape)) return { ...settings, shape };
+	const hasDefaultTips =
+		settings.startTip === "none" &&
+		(settings.endTip === "none" || settings.endTip === "arrow");
+	return {
+		...settings,
+		shape,
+		...(hasDefaultTips ? { endTip: defaultEndTip(shape) } : {}),
+	};
+}
+
+export function withSwappedLineTips(settings: ShapeSettings): ShapeSettings {
+	if (settings.startTip === settings.endTip) return settings;
+	return {
+		...settings,
+		startTip: settings.endTip,
+		endTip: settings.startTip,
+	};
+}
+
+export function withBothLineTips(settings: ShapeSettings): ShapeSettings {
+	if (settings.startTip !== "none" && settings.startTip === settings.endTip) {
+		return { ...settings, startTip: "none" };
+	}
+	const tip: LineTip =
+		settings.endTip !== "none"
+			? settings.endTip
+			: settings.startTip !== "none"
+				? settings.startTip
+				: "arrow";
+	return { ...settings, startTip: tip, endTip: tip };
+}
+
 function parseSavedSize(
 	size: unknown,
 	sizeIndex: unknown,
@@ -203,13 +264,19 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 		sides,
 		points,
 		innerRatio,
+		lineRouting: savedRouting,
+		startTip,
+		endTip,
 	} = saved as Record<string, unknown>;
 	const savedSizes = (
 		typeof sizes === "object" && sizes !== null ? sizes : {}
 	) as Record<string, unknown>;
+	const parsedShape =
+		shapeKinds.find((kind) => kind === shape) ?? defaultShapeSettings.shape;
+	const fallbackEndTip: LineTip =
+		parsedShape === "line" ? "none" : defaultShapeSettings.endTip;
 	return {
-		shape:
-			shapeKinds.find((kind) => kind === shape) ?? defaultShapeSettings.shape,
+		shape: parsedShape,
 		color: isHexColor(color) ? color : defaultShapeSettings.color,
 		size: parseSavedSize(size, sizeIndex, savedSizes),
 		fillMode:
@@ -237,6 +304,12 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 			typeof innerRatio === "number" && Number.isFinite(innerRatio)
 				? clampStarInnerRatio(innerRatio)
 				: defaultShapeSettings.innerRatio,
+		lineRouting:
+			lineRoutings.find((route) => route === savedRouting) ??
+			defaultShapeSettings.lineRouting,
+		startTip:
+			lineTips.find((tip) => tip === startTip) ?? defaultShapeSettings.startTip,
+		endTip: lineTips.find((tip) => tip === endTip) ?? fallbackEndTip,
 	};
 }
 
@@ -255,7 +328,18 @@ export function shapeStyleFor(
 			? { roughSeed }
 			: {}),
 	};
-	if (isLineShape(settings.shape)) return base;
+	if (isLineShape(settings.shape)) {
+		return {
+			...base,
+			...(settings.lineRouting !== "straight"
+				? { routing: settings.lineRouting }
+				: {}),
+			...(settings.startTip !== "none" ? { startTip: settings.startTip } : {}),
+			...(settings.endTip !== defaultEndTip(settings.shape)
+				? { endTip: settings.endTip }
+				: {}),
+		};
+	}
 	return {
 		...base,
 		...(settings.fillMode !== "outline" ? { fillMode: settings.fillMode } : {}),
@@ -304,7 +388,14 @@ export function withSelectedShape(
 		},
 		share,
 	);
-	if (isLine(layer)) return sized;
+	if (isLine(layer)) {
+		return {
+			...sized,
+			lineRouting: lineRouting(layer),
+			startTip: lineStartTip(layer),
+			endTip: lineEndTip(layer.shape, layer),
+		};
+	}
 	const mode = shapeFillMode(layer);
 	return {
 		...sized,
@@ -325,6 +416,7 @@ export function shapePatch(
 	after: ShapeSettings,
 	size: Size,
 	layerScale: number,
+	selectedLayer?: ShapeLayer | null,
 ): ShapeEdit {
 	const edit: ShapeEdit = {};
 	if (after.shape !== before.shape) {
@@ -334,6 +426,10 @@ export function shapePatch(
 		} else if (after.shape === "star") {
 			edit.points = after.points;
 			edit.innerRatio = after.innerRatio;
+		} else if (isLineShape(after.shape)) {
+			edit.routing = after.lineRouting;
+			edit.startTip = after.startTip;
+			edit.endTip = after.endTip;
 		}
 	}
 	if (after.color !== before.color) edit.color = after.color;
@@ -363,6 +459,24 @@ export function shapePatch(
 	}
 	if (after.innerRatio !== before.innerRatio) {
 		edit.innerRatio = after.innerRatio;
+	}
+	if (after.lineRouting !== before.lineRouting) {
+		edit.routing = after.lineRouting;
+		if (after.lineRouting === "straight") {
+			edit.bend = 0;
+		} else if (
+			selectedLayer &&
+			isLine(selectedLayer) &&
+			Math.abs(lineBend(selectedLayer)) < 0.01
+		) {
+			edit.bend = defaultBendForLength(after.lineRouting, selectedLayer.length);
+		}
+	}
+	if (after.startTip !== before.startTip) {
+		edit.startTip = after.startTip;
+	}
+	if (after.endTip !== before.endTip) {
+		edit.endTip = after.endTip;
 	}
 	return edit;
 }

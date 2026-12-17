@@ -79,6 +79,8 @@ export type CanvasGestureProps = {
 		width: number,
 		height: number,
 	) => void;
+	// Layer-space point committed when a custom `"control"` handle drag ends.
+	onCommitControl?: (id: string, point: Point) => void;
 	// Offset is in document space.
 	onNudgeSelection: (dx: number, dy: number) => void;
 	onToolStroke: (stroke: ToolStroke) => void;
@@ -110,6 +112,7 @@ export function useCanvasGestures(
 		onCommitTransform,
 		onCommitGroupTransform,
 		onResizeBox,
+		onCommitControl,
 		onNudgeSelection,
 		onToolStroke,
 		onToolInteractionEnd,
@@ -220,6 +223,11 @@ export function useCanvasGestures(
 							state.resizeMode,
 							toDocument(screenX, screenY),
 							viewport.scale,
+							{
+								controlMode: state.controlMode,
+								control: state.control,
+								endpointHalfLength: state.endpointHalfLength,
+							},
 						)
 					: null,
 			layerAt: (screenX, screenY) =>
@@ -346,6 +354,7 @@ export function useCanvasGestures(
 		onCommit: onCommitTransform,
 		onCommitGroup: handleCommitGroup,
 		onResize: handleResize,
+		onCommitControl,
 		onHover: handleHover,
 		onHoverEnd: handleHoverEnd,
 		shouldTakeDrag: shouldTakeTransform,

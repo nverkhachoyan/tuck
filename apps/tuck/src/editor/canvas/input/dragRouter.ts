@@ -1,5 +1,6 @@
 import type { Box, Point, Transform } from "../../document/geometry";
 import {
+	type ControlMode,
 	type HandleHitMetrics,
 	handleUnderMetrics,
 	type ResizeMode,
@@ -42,6 +43,9 @@ export type ActiveSelection = {
 	transform: Transform;
 	box: Box;
 	resizeMode: ResizeMode;
+	controlMode?: ControlMode;
+	control?: Point;
+	endpointHalfLength?: number;
 };
 
 export type DragModifiers = {
@@ -121,6 +125,11 @@ function onSelectionHandle(
 			point,
 			scale,
 			metrics,
+			{
+				controlMode: selection.controlMode,
+				control: selection.control,
+				endpointHalfLength: selection.endpointHalfLength,
+			},
 		) !== null
 	);
 }

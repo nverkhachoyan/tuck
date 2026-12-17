@@ -3,17 +3,23 @@
  * Plain TypeScript with zero Skia/RN imports so both Skia worklets and SVG
  * docs render identical sketchy strokes without frame-to-frame shimmer.
  */
+import type { Point } from "../../document/geometry";
 import {
 	type BoxShapeKind,
 	clampedCornerRadius,
+	isLegacyStraightLine,
 	isLineShape,
 	isPolygonShape,
+	type LineTip,
 	type ShapeKind,
 	type ShapeParams,
 } from "./shape";
 import {
 	arrowHead,
 	cornerFilletAt,
+	type LineTipMetrics,
+	lineEndGeometry,
+	lineShaftOps,
 	type PathOp,
 	shapeVertices,
 } from "./shapeGeometry";
@@ -302,6 +308,123 @@ function pushRoughCubicArc(
 	}
 }
 
+function pushRoughTip(
+	ops: RoughOp[],
+	tip: LineTip,
+	tipX: number,
+	tipY: number,
+	u: Point,
+	strokeWidth: number,
+	metrics: LineTipMetrics,
+	seed: number,
+	slotBase: number,
+): void {
+	"worklet";
+	if (tip === "none") return;
+	const nx = -u.y;
+	const ny = u.x;
+	const px = (lx: number, ly: number) => tipX + lx * u.x + ly * nx;
+	const py = (lx: number, ly: number) => tipY + lx * u.y + ly * ny;
+	const reach = strokeWidth / 2;
+
+	if (tip === "arrow") {
+		if (metrics.length <= 0.01 || metrics.halfWidth <= 0.01) return;
+		const tipInset = Math.min(metrics.length * 0.15, reach * 0.35);
+		const tx = px(-tipInset, 0);
+		const ty = py(-tipInset, 0);
+		const b1x = px(-metrics.length, -metrics.halfWidth);
+		const b1y = py(-metrics.length, -metrics.halfWidth);
+		const b2x = px(-metrics.length, metrics.halfWidth);
+		const b2y = py(-metrics.length, metrics.halfWidth);
+		pushRoughSegment(ops, b1x, b1y, tx, ty, strokeWidth, seed, slotBase + 0, 2);
+		pushRoughSegment(ops, b2x, b2y, tx, ty, strokeWidth, seed, slotBase + 1, 2);
+		pushRoughSegment(
+			ops,
+			b1x,
+			b1y,
+			b2x,
+			b2y,
+			strokeWidth,
+			seed,
+			slotBase + 2,
+			1,
+		);
+		return;
+	}
+
+	if (tip === "chevron") {
+		if (metrics.length <= 0.01 || metrics.halfWidth <= 0.01) return;
+		const tx = px(-reach, 0);
+		const ty = py(-reach, 0);
+		const bx = -reach - metrics.length;
+		pushRoughSegment(
+			ops,
+			px(bx, -metrics.halfWidth),
+			py(bx, -metrics.halfWidth),
+			tx,
+			ty,
+			strokeWidth,
+			seed,
+			slotBase + 0,
+			2,
+		);
+		pushRoughSegment(
+			ops,
+			px(bx, metrics.halfWidth),
+			py(bx, metrics.halfWidth),
+			tx,
+			ty,
+			strokeWidth,
+			seed,
+			slotBase + 1,
+			2,
+		);
+		return;
+	}
+
+	if (tip === "dot") {
+		const r = metrics.halfWidth;
+		if (r <= 0.25) return;
+		const cx = px(-r, 0);
+		const cy = py(-r, 0);
+		const steps = 8;
+		const stepAngle = (Math.PI * 2) / steps;
+		const radialWobble = Math.min(
+			0.08,
+			(strokeWidth * 0.2 + 0.8) / Math.max(6, r),
+		);
+		for (let pass = 0; pass < 2; pass++) {
+			const scale = pass === 0 ? 1 : 1.25;
+			const base = 700 + slotBase * 32 + pass * 24;
+			const startAngle = randUnit(seed, base) * 0.4 + pass * 1.1;
+			const xs: number[] = [];
+			const ys: number[] = [];
+			for (let i = 0; i < steps + 2; i++) {
+				const angle = startAngle + i * stepAngle;
+				const wobble = 1 + randUnit(seed, base + 2 + i) * radialWobble * scale;
+				xs.push(cx + r * wobble * Math.cos(angle));
+				ys.push(cy + r * wobble * Math.sin(angle));
+			}
+			pushCatmullRomStroke(ops, xs, ys, false);
+		}
+		return;
+	}
+
+	// "bar"
+	if (metrics.halfWidth <= 0.01) return;
+	pushRoughSegment(
+		ops,
+		px(-reach, -metrics.halfWidth),
+		py(-reach, -metrics.halfWidth),
+		px(-reach, metrics.halfWidth),
+		py(-reach, metrics.halfWidth),
+		strokeWidth,
+		seed,
+		slotBase + 0,
+		2,
+	);
+}
+
 /**
  * Generates deterministic hand-drawn stroke ops for any shape kind centered
  * on its origin.
@@ -319,38 +442,109 @@ export function roughShapeStrokeOps(
 	if (isLineShape(shape)) {
 		const ops: RoughOp[] = [];
 		const reach = strokeWidth / 2;
-		const startX = Math.min(0, -halfWidth + reach);
-		if (shape === "line") {
-			const endX = Math.max(0, halfWidth - reach);
-			pushRoughSegment(ops, startX, 0, endX, 0, strokeWidth, seed, 0, 2);
+		if (isLegacyStraightLine(shape, params)) {
+			const startX = Math.min(0, -halfWidth + reach);
+			if (shape === "line") {
+				const endX = Math.max(0, halfWidth - reach);
+				pushRoughSegment(ops, startX, 0, endX, 0, strokeWidth, seed, 0, 2);
+				return ops;
+			}
+			const head = arrowHead(strokeWidth, halfWidth * 2);
+			const base = halfWidth - head.length;
+			const tipX = Math.max(base, halfWidth - reach * 0.35);
+			const shaftStart = Math.min(tipX, startX);
+			pushRoughSegment(ops, shaftStart, 0, tipX, 0, strokeWidth, seed, 0, 2);
+			pushRoughSegment(
+				ops,
+				base,
+				-head.halfWidth,
+				tipX,
+				0,
+				strokeWidth,
+				seed,
+				1,
+				2,
+			);
+			pushRoughSegment(
+				ops,
+				base,
+				head.halfWidth,
+				tipX,
+				0,
+				strokeWidth,
+				seed,
+				2,
+				2,
+			);
 			return ops;
 		}
-		const head = arrowHead(strokeWidth, halfWidth * 2);
-		const base = halfWidth - head.length;
-		const tipX = Math.max(base, halfWidth - reach * 0.35);
-		const shaftStart = Math.min(tipX, startX);
-		pushRoughSegment(ops, shaftStart, 0, tipX, 0, strokeWidth, seed, 0, 2);
-		pushRoughSegment(
+
+		const geo = lineEndGeometry(shape, halfWidth, strokeWidth, params);
+		const shaft = lineShaftOps(shape, halfWidth, strokeWidth, "dashed", params);
+		let curX = 0;
+		let curY = 0;
+		let segIdx = 0;
+		let arcIdx = 0;
+		for (let i = 0; i < shaft.length; i++) {
+			const op = shaft[i];
+			if (op.op === "move") {
+				curX = op.x;
+				curY = op.y;
+			} else if (op.op === "line") {
+				pushRoughSegment(
+					ops,
+					curX,
+					curY,
+					op.x,
+					op.y,
+					strokeWidth,
+					seed,
+					segIdx++,
+					2,
+				);
+				curX = op.x;
+				curY = op.y;
+			} else if (op.op === "cubic") {
+				pushRoughCubicArc(
+					ops,
+					curX,
+					curY,
+					op.cp1x,
+					op.cp1y,
+					op.cp2x,
+					op.cp2y,
+					op.x,
+					op.y,
+					strokeWidth,
+					seed,
+					arcIdx++,
+					2,
+				);
+				curX = op.x;
+				curY = op.y;
+			}
+		}
+		pushRoughTip(
 			ops,
-			base,
-			-head.halfWidth,
-			tipX,
+			geo.startTip,
+			-halfWidth,
 			0,
+			geo.startTangent,
 			strokeWidth,
+			geo.startMetrics,
 			seed,
-			1,
-			2,
+			10,
 		);
-		pushRoughSegment(
+		pushRoughTip(
 			ops,
-			base,
-			head.halfWidth,
-			tipX,
+			geo.endTip,
+			halfWidth,
 			0,
+			geo.endTangent,
 			strokeWidth,
+			geo.endMetrics,
 			seed,
-			2,
-			2,
+			14,
 		);
 		return ops;
 	}
