@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
 	actions: {
 		flexDirection: "row",
 		alignItems: "center",
-		gap: 14,
+		gap: 18,
 	},
 	compactActions: {
 		gap: space.xxs,

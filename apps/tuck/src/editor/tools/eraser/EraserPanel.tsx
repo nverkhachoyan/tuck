@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { RingChoice } from "@/ui/controls/RingChoice";
-import { colors, space } from "@/ui/theme";
+import { colors, numerals, space } from "@/ui/theme";
 import { BarChip, BarGroup, BarSections } from "../../controls/BarControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PenGlyph } from "../../controls/PenGlyph";
@@ -128,13 +128,23 @@ function EraserSizeOptions({
 }
 
 export function EraserBar({ controller }: { controller: EraserController }) {
-	const { settings, setMode } = controller;
+	const { settings, setMode, shortSide } = controller;
+	const px = eraserSizePx(settings.size, shortSide);
 	return (
 		<BarSections>
 			<BarGroup>
 				<OptionSegments
 					label="Eraser"
-					options={ERASER_MODES.map(({ title, icon }) => ({ title, icon }))}
+					options={ERASER_MODES.map(({ mode, title }) => ({
+						title,
+						glyph: (ink) => (
+							<PenGlyph
+								icon={mode === "stroke" ? "strokeEraser" : "eraser"}
+								ink={ink}
+								size={20}
+							/>
+						),
+					}))}
 					selected={ERASER_MODES.findIndex(
 						(item) => item.mode === settings.mode,
 					)}
@@ -146,7 +156,8 @@ export function EraserBar({ controller }: { controller: EraserController }) {
 				{settings.mode === "eraser" && (
 					<BarChip
 						label="Size"
-						text="Size"
+						text={`${px} px`}
+						textStyle={numerals}
 						shortcut="[ ]"
 						glyph={<SizeDot size={eraserDotSize(settings.size)} color={null} />}
 					>

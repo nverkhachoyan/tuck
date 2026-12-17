@@ -1,10 +1,10 @@
 import type { ComponentProps } from "react";
 import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
 import { Slider } from "../controls/Slider";
-import { colors } from "../theme";
+import { colors, compactControls, thumbShadow } from "../theme";
 
-const BAR_HEIGHT = 24;
-const THUMB = 24;
+const BAR_HEIGHT = compactControls ? 14 : 18;
+const THUMB = compactControls ? 18 : 22;
 
 type ColorSliderBarProps = Omit<
 	ComponentProps<typeof Slider>,
@@ -38,9 +38,9 @@ export const colorThumbStyles = StyleSheet.create({
 		marginLeft: -THUMB / 2,
 		marginTop: -THUMB / 2,
 		borderRadius: THUMB / 2,
-		borderWidth: 3,
-		borderColor: colors.textPrimary,
-		boxShadow: "0 1px 4px rgba(0, 0, 0, 0.5)",
+		borderWidth: 2,
+		borderColor: colors.surface,
+		boxShadow: thumbShadow,
 	},
 });
 

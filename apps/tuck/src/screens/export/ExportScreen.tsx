@@ -11,14 +11,23 @@ import {
 	useMemo,
 	useState,
 } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import {
+	Platform,
+	Pressable,
+	StyleSheet,
+	useWindowDimensions,
+	View,
+} from "react-native";
 import { type EditorDocument, hasTransparency } from "@/editor/core";
 import { editorHref } from "@/projects/projectRoute";
 import { useRouteDocument } from "@/session/useProjectSession";
 import { Button } from "@/ui/controls/Button";
+import { IconButton } from "@/ui/controls/IconButton";
 import { Segmented } from "@/ui/controls/Segmented";
+import { Surface } from "@/ui/controls/Surface";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
-import { colors, space } from "@/ui/theme";
+import { Text } from "@/ui/Text";
+import { colors, numerals, radii, space, typography } from "@/ui/theme";
 import { DoneLabel, ExportPreview } from "./ExportPreview";
 import {
 	type ExportFormat,
@@ -44,8 +53,12 @@ export default function ExportScreen() {
 	return <ScreenContent document={document} />;
 }
 
+const WIDE_EXPORT_MIN_WIDTH = 720;
+
 function ScreenContent({ document }: { document: EditorDocument }) {
 	const router = useRouter();
+	const { width: windowWidth } = useWindowDimensions();
+	const wide = windowWidth >= WIDE_EXPORT_MIN_WIDTH;
 	const sizes = useMemo(() => exportSizes(document), [document]);
 	const [sizeIndex, setSizeIndex] = useState(0);
 	const exportSize = sizes[Math.min(sizeIndex, sizes.length - 1)];
@@ -92,6 +105,146 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 	}, []);
 
 	const sheet = useSheetFit();
+	const formatHint =
+		format === "png"
+			? transparent
+				? "Keeps transparency"
+				: "Lossless"
+			: transparent
+				? "No transparency"
+				: "Smaller file";
+	const dimensions = `${exportSize.width} × ${exportSize.height}`;
+
+	const controls = (
+		<View style={styles.controlsGroup}>
+			<View style={styles.field}>
+				<View style={styles.fieldHeader}>
+					<Text style={styles.fieldLabel}>Format</Text>
+					<Text style={styles.fieldMeta}>{formatHint}</Text>
+				</View>
+				<Segmented
+					accessibilityLabel="Format"
+					disabled={busy !== null}
+					options={(["jpeg", "png"] as const).map((value) => ({
+						title: exportFormats[value].label,
+					}))}
+					selected={format === "jpeg" ? 0 : 1}
+					onSelect={(index) => {
+						setFormat(index === 0 ? "jpeg" : "png");
+						changed();
+					}}
+				/>
+			</View>
+			{sizes.length > 1 && (
+				<View style={styles.field}>
+					<View style={styles.fieldHeader}>
+						<Text style={styles.fieldLabel}>Size</Text>
+						<Text style={[styles.fieldMeta, numerals]}>{dimensions}</Text>
+					</View>
+					<Segmented
+						accessibilityLabel="Size"
+						disabled={busy !== null}
+						options={sizes.map(({ width, height }, index) => ({
+							title: sizeName(index, sizes),
+							accessibilityLabel: `${sizeName(index, sizes)}, ${width} by ${height} pixels`,
+						}))}
+						selected={Math.min(sizeIndex, sizes.length - 1)}
+						onSelect={(index) => {
+							setSizeIndex(index);
+							changed();
+						}}
+					/>
+				</View>
+			)}
+		</View>
+	);
+
+	const actions = (
+		<View style={styles.actionsGroup}>
+			{saved ? (
+				<DoneLabel label={saveLabels.done} />
+			) : (
+				<Button
+					label={busy === "saving" ? saveLabels.busy : saveLabels.idle}
+					icon="download-outline"
+					variant="primary"
+					disabled={!ready || busy !== null}
+					onPress={handleSave}
+				/>
+			)}
+			<View style={styles.secondaryActions}>
+				{canShare && (
+					<View style={styles.secondaryAction}>
+						<Button
+							label={busy === "sharing" ? "Opening…" : "Share"}
+							icon="share-outline"
+							disabled={!ready || busy !== null}
+							onPress={handleShare}
+						/>
+					</View>
+				)}
+				<View style={styles.secondaryAction}>
+					{copied ? (
+						<DoneLabel label="Copied" />
+					) : (
+						<Button
+							label={busy === "copying" ? "Copying…" : "Copy"}
+							icon="copy-outline"
+							disabled={!ready || busy !== null}
+							onPress={handleCopy}
+						/>
+					)}
+				</View>
+			</View>
+			{/* Saved, the edit is finished: straight back to the projects,
+			    which ends the session, rather than through the editor. */}
+			{saved && (
+				<Button
+					label="Back to projects"
+					onPress={() => router.dismissTo("/")}
+				/>
+			)}
+		</View>
+	);
+
+	if (wide) {
+		return (
+			<View
+				accessibilityViewIsModal
+				style={[styles.wideBackdrop, { height: sheet.height }]}
+			>
+				<Pressable
+					style={[StyleSheet.absoluteFill, styles.dialogScrim]}
+					onPress={close}
+					accessibilityLabel="Close export"
+				/>
+				<Surface style={styles.dialog} contentStyle={styles.dialogContent}>
+					<View style={styles.dialogPreview}>
+						<ExportPreview
+							state={state}
+							aspect={document.width / document.height}
+							caption={`${dimensions} · ${exportFormats[format].label}`}
+							onBlack={format === "jpeg" && transparent}
+							checkered={format === "png" && transparent}
+							onRetry={retry}
+						/>
+					</View>
+					<View style={styles.dialogControls}>
+						<View style={styles.dialogTop}>
+							<View style={styles.dialogHeader}>
+								<Text style={styles.dialogTitle} accessibilityRole="header">
+									Export
+								</Text>
+								<IconButton icon="close" label="Close" onPress={close} />
+							</View>
+							{controls}
+						</View>
+						{actions}
+					</View>
+				</Surface>
+			</View>
+		);
+	}
 
 	return (
 		<View
@@ -125,87 +278,8 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 								sheet.setOptionsHeight(event.nativeEvent.layout.height)
 							}
 						>
-							{sizes.length > 1 && (
-								<Segmented
-									label="Size"
-									numericDetails
-									disabled={busy !== null}
-									options={sizes.map(({ width, height }, index) => ({
-										title: sizeName(index, sizes),
-										detail: `${width} × ${height}`,
-										accessibilityLabel: `${sizeName(index, sizes)}, ${width} by ${height} pixels`,
-									}))}
-									selected={Math.min(sizeIndex, sizes.length - 1)}
-									onSelect={(index) => {
-										setSizeIndex(index);
-										changed();
-									}}
-								/>
-							)}
-							<Segmented
-								label="Format"
-								disabled={busy !== null}
-								options={(["jpeg", "png"] as const).map((value) => ({
-									title: exportFormats[value].label,
-									detail:
-										value === "png"
-											? transparent
-												? "Keeps transparency"
-												: "Lossless"
-											: transparent
-												? "No transparency"
-												: "Smaller file",
-								}))}
-								selected={format === "jpeg" ? 0 : 1}
-								onSelect={(index) => {
-									setFormat(index === 0 ? "jpeg" : "png");
-									changed();
-								}}
-							/>
-							{saved ? (
-								<DoneLabel label={saveLabels.done} size="large" />
-							) : (
-								<Button
-									label={busy === "saving" ? saveLabels.busy : saveLabels.idle}
-									icon="download-outline"
-									variant="primary"
-									size="large"
-									disabled={!ready || busy !== null}
-									onPress={handleSave}
-								/>
-							)}
-							<View style={styles.secondaryActions}>
-								{canShare && (
-									<View style={styles.secondaryAction}>
-										<Button
-											label={busy === "sharing" ? "Opening…" : "Share"}
-											icon="share-outline"
-											disabled={!ready || busy !== null}
-											onPress={handleShare}
-										/>
-									</View>
-								)}
-								<View style={styles.secondaryAction}>
-									{copied ? (
-										<DoneLabel label="Copied" />
-									) : (
-										<Button
-											label={busy === "copying" ? "Copying…" : "Copy"}
-											icon="copy-outline"
-											disabled={!ready || busy !== null}
-											onPress={handleCopy}
-										/>
-									)}
-								</View>
-							</View>
-							{/* Saved, the edit is finished: straight back to the projects,
-							    which ends the session, rather than through the editor. */}
-							{saved && (
-								<Button
-									label="Back to projects"
-									onPress={() => router.dismissTo("/")}
-								/>
-							)}
+							{controls}
+							{actions}
 						</View>
 					</BottomSheet>
 				</View>
@@ -215,7 +289,7 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 }
 
 function sizeName(index: number, sizes: ExportSize[]) {
-	if (index === 0) return sizes[0].scale === 1 ? "Full size" : "Largest";
+	if (index === 0) return sizes[0].scale === 1 ? "Original" : "Largest";
 	if (sizes.length > 2 && index === 1) return "Medium";
 	return "Small";
 }
@@ -229,8 +303,54 @@ const styles = StyleSheet.create({
 		justifyContent: "flex-end",
 		alignItems: "center",
 	},
+	wideBackdrop: {
+		position: "absolute",
+		top: 0,
+		left: 0,
+		right: 0,
+		justifyContent: "center",
+		alignItems: "center",
+		padding: space.lg,
+	},
 	scrim: {
 		backgroundColor: colors.sheetScrim,
+	},
+	dialogScrim: {
+		backgroundColor: colors.scrim,
+	},
+	dialog: {
+		width: "100%",
+		maxWidth: 600,
+		minHeight: 360,
+		maxHeight: "88%",
+		borderRadius: radii.medium + 2,
+	},
+	dialogContent: {
+		flexDirection: "row",
+		minHeight: 360,
+	},
+	dialogPreview: {
+		flex: 1.05,
+		borderRightWidth: StyleSheet.hairlineWidth,
+		borderRightColor: colors.border,
+	},
+	dialogControls: {
+		flex: 1,
+		padding: space.md,
+		justifyContent: "space-between",
+		gap: space.md,
+	},
+	dialogTop: {
+		gap: space.md,
+	},
+	dialogHeader: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+	},
+	dialogTitle: {
+		...typography.title,
+		color: colors.textPrimary,
 	},
 	column: {
 		width: "100%",
@@ -241,11 +361,34 @@ const styles = StyleSheet.create({
 		gap: space.md,
 		paddingHorizontal: space.md,
 		paddingTop: space.md,
-		paddingBottom: space.lg,
+		paddingBottom: space.md,
+	},
+	controlsGroup: {
+		gap: space.sm,
+	},
+	field: {
+		gap: 6,
+	},
+	fieldHeader: {
+		flexDirection: "row",
+		alignItems: "baseline",
+		justifyContent: "space-between",
+		gap: space.xs,
+	},
+	fieldLabel: {
+		...typography.labelStrong,
+		color: colors.textSecondary,
+	},
+	fieldMeta: {
+		...typography.caption,
+		color: colors.textSecondary,
+	},
+	actionsGroup: {
+		gap: space.xs,
 	},
 	secondaryActions: {
 		flexDirection: "row",
-		gap: space.sm,
+		gap: space.xs,
 	},
 	secondaryAction: {
 		flex: 1,

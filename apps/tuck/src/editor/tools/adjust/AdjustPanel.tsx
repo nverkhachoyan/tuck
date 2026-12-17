@@ -212,7 +212,9 @@ function AdjustRow({
 				<Text style={[styles.rowLabel, chosenRow && styles.rowLabelChosen]}>
 					{label}
 				</Text>
-				<Text style={styles.rowValue}>{signed(percent)}</Text>
+				<Text style={[styles.rowValue, percent !== 0 && styles.rowValueActive]}>
+					{signed(percent)}
+				</Text>
 			</View>
 			<Slider
 				ref={sliderRef}
@@ -375,7 +377,7 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.primary,
 	},
 	rows: {
-		paddingHorizontal: 20,
+		paddingHorizontal: space.md,
 		gap: space.sm,
 	},
 	row: {
@@ -396,6 +398,9 @@ const styles = StyleSheet.create({
 	},
 	rowValue: {
 		...typography.numeral,
+		color: colors.textSecondary,
+	},
+	rowValueActive: {
 		color: colors.textPrimary,
 	},
 	// A finger's height to grab, around a thin line.
@@ -406,7 +411,7 @@ const styles = StyleSheet.create({
 	line: {
 		height: SLIDER_LINE,
 		borderRadius: SLIDER_LINE / 2,
-		backgroundColor: colors.border,
+		backgroundColor: colors.segmentTrack,
 	},
 	fill: {
 		position: "absolute",
@@ -417,12 +422,12 @@ const styles = StyleSheet.create({
 	zero: {
 		position: "absolute",
 		left: "50%",
-		top: 6,
-		width: 2,
-		height: 12,
-		marginLeft: -1,
+		top: 7,
+		width: 1.5,
+		height: 10,
+		marginLeft: -0.75,
 		borderRadius: 1,
-		backgroundColor: colors.borderStrong,
+		backgroundColor: colors.textTertiary,
 	},
 	thumb: {
 		position: "absolute",
@@ -434,6 +439,5 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.textPrimary,
 		borderWidth: 2,
 		borderColor: colors.background,
-		boxShadow: "0 1px 3px rgba(0, 0, 0, 0.3)",
 	},
 });

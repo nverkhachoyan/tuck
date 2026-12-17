@@ -14,8 +14,7 @@ const THEMES: { value: ThemeSetting; title: string }[] = [
 	{ value: "dark", title: "Dark" },
 ];
 
-// Long enough for the highlighter to swipe onto the choice before the app
-// reloads in the new palette.
+// Long enough for the choice to settle before the app reloads in the new palette.
 const RELOAD_DELAY = 250;
 
 export default function SettingsScreen() {

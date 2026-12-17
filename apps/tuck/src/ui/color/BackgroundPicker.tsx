@@ -1,9 +1,9 @@
 import { StyleSheet, View } from "react-native";
-import { RingChoice } from "../controls/RingChoice";
-import { colors } from "../theme";
+import { RING_TARGET, RingChoice } from "../controls/RingChoice";
+import { colors, compactControls } from "../theme";
 import { CheckerFill } from "./CheckerFill";
 
-const SWATCH_SIZE = 26;
+const SWATCH_SIZE = compactControls ? 22 : 26;
 
 const BACKGROUNDS = [
 	{ color: null, label: "Transparent background" },
@@ -50,6 +50,7 @@ export function BackgroundPicker({
 const styles = StyleSheet.create({
 	row: {
 		flexDirection: "row",
+		marginHorizontal: -(RING_TARGET - SWATCH_SIZE) / 2,
 	},
 	swatch: {
 		width: SWATCH_SIZE,

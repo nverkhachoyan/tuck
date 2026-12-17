@@ -7,10 +7,10 @@ import {
 	numerals,
 	radii,
 	space,
+	thumbShadow,
 	typography,
 	webTransition,
 } from "../theme";
-import { Highlight } from "./Highlight";
 
 export function Segmented({
 	label,
@@ -57,13 +57,19 @@ export function Segmented({
 									styles.segment,
 									hasDetails && styles.segmentTall,
 									webTransition,
-									hovered && styles.segmentHovered,
-									pressed && styles.segmentPressed,
+									chosen
+										? styles.segmentChosen
+										: [
+												hovered && styles.segmentHovered,
+												pressed && styles.segmentPressed,
+											],
 								];
 							}}
 						>
-							{chosen && <Highlight />}
-							<Text numberOfLines={1} style={styles.title}>
+							<Text
+								numberOfLines={1}
+								style={[styles.title, chosen && styles.titleChosen]}
+							>
 								{title}
 							</Text>
 							{detail && (
@@ -89,20 +95,29 @@ const styles = StyleSheet.create({
 	},
 	segments: {
 		flexDirection: "row",
-		gap: space.xs,
+		gap: 3,
+		padding: 3,
+		borderRadius: radii.small + 2,
+		borderCurve: "continuous",
+		backgroundColor: colors.segmentTrack,
 	},
 	segment: {
 		flex: 1,
-		minHeight: compactControls ? 36 : 42,
+		minHeight: compactControls ? 30 : 36,
 		paddingHorizontal: space.xs,
-		paddingVertical: space.xs,
-		borderRadius: radii.small,
+		paddingVertical: 5,
+		borderRadius: radii.small - 1,
+		borderCurve: "continuous",
 		alignItems: "center",
 		justifyContent: "center",
 		gap: 2,
 	},
 	segmentTall: {
-		minHeight: 52,
+		minHeight: 46,
+	},
+	segmentChosen: {
+		backgroundColor: colors.segmentThumb,
+		boxShadow: thumbShadow,
 	},
 	segmentHovered: {
 		backgroundColor: colors.hoverOverlay,
@@ -111,6 +126,11 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.pressedOverlay,
 	},
 	title: {
+		...typography.label,
+		fontWeight: "500",
+		color: colors.textSecondary,
+	},
+	titleChosen: {
 		...typography.labelStrong,
 		color: colors.textPrimary,
 	},

@@ -66,7 +66,6 @@ export function TextProperties({ layer }: { layer: TextLayer }) {
 			</PropertyRow>
 			<PropertyRow label="Size">
 				<NumberField
-					label="T"
 					accessibilityLabel="Text size"
 					value={textSize(layer)}
 					unit="px"
@@ -77,6 +76,7 @@ export function TextProperties({ layer }: { layer: TextLayer }) {
 				<OptionSegments
 					label="Alignment"
 					iconsOnly
+					variant="track"
 					options={ALIGNS.map((align) => ({
 						title: ALIGN_NAMES[align],
 						icon: ALIGN_ICONS[align],

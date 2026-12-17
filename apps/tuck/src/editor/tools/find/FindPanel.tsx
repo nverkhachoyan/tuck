@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Button } from "@/ui/controls/Button";
 import { IconButton } from "@/ui/controls/IconButton";
+import { Segmented } from "@/ui/controls/Segmented";
 import { interaction } from "@/ui/interaction";
 import { Announcement } from "@/ui/overlays/Announcement";
 import { Text } from "@/ui/Text";
@@ -106,29 +107,31 @@ export function FindTray({ controller }: { controller: FindController }) {
 export function FindPanelView({ controller }: { controller: FindController }) {
 	const { state, find } = controller;
 	const scanned = state.status === "idle" ? null : state.scope;
+	const selected = SCOPES.findIndex(({ scope }) => scope === scanned);
 	return (
 		<>
 			<View style={styles.scopes}>
-				{SCOPES.map(({ scope, label, icon }) => (
-					<ToolButton
-						key={scope}
-						label={label}
-						icon={icon}
-						selected={scanned === scope}
-						busy={state.status === "working" && scanned === scope}
-						onPress={() => find(scope)}
-					/>
-				))}
+				<Segmented
+					accessibilityLabel="Find scope"
+					options={SCOPES.map(({ label }) => ({ title: label }))}
+					selected={selected}
+					onSelect={(index) => {
+						const choice = SCOPES[index];
+						if (choice) find(choice.scope);
+					}}
+				/>
 			</View>
-			<View style={styles.results}>
-				<FindResults controller={controller} />
-			</View>
+			{state.status !== "idle" && (
+				<View style={styles.results}>
+					<FindResults controller={controller} />
+				</View>
+			)}
 		</>
 	);
 }
 
 function FindResults({ controller }: { controller: FindController }) {
-	const { cancel } = useEditorContext();
+	const { wide } = useEditorContext();
 	// The results' own width, not the window's: the layers sidebar can narrow the
 	// canvas on web.
 	const [stacked, setStacked] = useState(false);
@@ -136,8 +139,8 @@ function FindResults({ controller }: { controller: FindController }) {
 		<FindBody
 			controller={controller}
 			stacked={stacked}
+			wide={wide}
 			onMeasure={(width) => setStacked(width < STACK_BELOW_WIDTH)}
-			onCancel={cancel}
 		/>
 	);
 }
@@ -166,13 +169,13 @@ export function FindOptions() {
 function FindBody({
 	controller,
 	stacked,
+	wide,
 	onMeasure,
-	onCancel,
 }: {
 	controller: FindController;
 	stacked: boolean;
+	wide: boolean;
 	onMeasure?: (width: number) => void;
-	onCancel: () => void;
 }) {
 	const { state, visibleIndices, selectedCount, canNarrow, review } =
 		controller;
@@ -195,16 +198,12 @@ function FindBody({
 				}
 			>
 				{state.status === "idle" && (
-					<Status
-						title="Find faces or text"
-						message="Choose a scope to scan."
-					/>
+					<Status title="Choose faces, text, or both" />
 				)}
 				{state.status === "working" && (
 					<Status
 						busy
 						title={`Finding ${scopeName(state.scope)}…`}
-						message="First run may take a moment."
 						action="Stop"
 						onAction={reset}
 					/>
@@ -214,6 +213,7 @@ function FindBody({
 						count={visibleIndices.length}
 						selected={selectedCount}
 						canNarrow={canNarrow}
+						wide={wide}
 						review={review}
 						onSelectAll={selectAll}
 						onClear={clear}
@@ -229,12 +229,7 @@ function FindBody({
 							onAction={retry}
 						/>
 					) : (
-						<Status
-							title={`No ${scopeName(state.scope)} found`}
-							message="Use Redact to cover it manually."
-							action="Close"
-							onAction={onCancel}
-						/>
+						<Status title={`No ${scopeName(state.scope)} found`} />
 					))}
 			</View>
 		</>
@@ -274,6 +269,7 @@ function Found({
 	count,
 	selected,
 	canNarrow,
+	wide,
 	review,
 	onSelectAll,
 	onClear,
@@ -282,11 +278,21 @@ function Found({
 	count: number;
 	selected: number;
 	canNarrow: boolean;
+	wide: boolean;
 	review: FindReview;
 	onSelectAll: () => void;
 	onClear: () => void;
 	issue?: string;
 }) {
+	const verb = wide ? "Click" : "Tap";
+	const hint =
+		count === 0
+			? null
+			: selected === 0
+				? `${verb} regions to redact.`
+				: canNarrow
+					? `${verb} a line again to pick a word.`
+					: "Review before applying.";
 	return (
 		<>
 			<View style={styles.copy}>
@@ -296,15 +302,7 @@ function Found({
 						: foundTitle(count, selected)}
 				</Text>
 				{issue && <Text style={styles.note}>{issue}</Text>}
-				<Text style={styles.message}>
-					{count === 0
-						? "Nothing inside the canvas crop."
-						: selected === 0
-							? "Tap regions to redact. Detection may miss some."
-							: canNarrow
-								? "Tap a line again to pick a word. Detection may miss some."
-								: "Review the photo — detection may miss some."}
-				</Text>
+				{hint && <Text style={styles.message}>{hint}</Text>}
 			</View>
 			{count > 0 && (
 				<View style={styles.actions}>
@@ -454,7 +452,7 @@ function Status({
 }: {
 	busy?: boolean;
 	title: string;
-	message: string;
+	message?: string;
 	action?: string;
 	onAction?: () => void;
 }) {
@@ -464,9 +462,11 @@ function Status({
 				{busy && <ActivityIndicator color={colors.textPrimary} />}
 				<View style={styles.copy}>
 					<Text style={styles.title}>{title}</Text>
-					<Text selectable style={styles.message}>
-						{message}
-					</Text>
+					{message && (
+						<Text selectable style={styles.message}>
+							{message}
+						</Text>
+					)}
 				</View>
 			</View>
 			{action && onAction && (
@@ -483,15 +483,15 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "space-between",
-		gap: 16,
-		paddingHorizontal: 18,
-		paddingVertical: 12,
+		gap: 12,
+		paddingHorizontal: space.md,
+		paddingVertical: 10,
 	},
 	stacked: {
 		flexDirection: "column",
 		alignItems: "stretch",
-		gap: 12,
-		paddingTop: 14,
+		gap: 10,
+		paddingTop: 10,
 	},
 	copy: {
 		flexShrink: 1,
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
 		gap: 10,
 	},
 	title: {
-		...typography.bodyStrong,
+		...typography.labelStrong,
 		color: colors.textPrimary,
 		fontVariant: ["tabular-nums"],
 	},
@@ -562,13 +562,9 @@ const styles = StyleSheet.create({
 		color: colors.textPrimary,
 	},
 	scopes: {
-		flexDirection: "row",
-		justifyContent: "center",
-		paddingTop: space.xs,
-		paddingBottom: space.xs,
+		paddingHorizontal: space.md,
 	},
 	results: {
-		borderTopWidth: StyleSheet.hairlineWidth,
-		borderTopColor: colors.border,
+		marginTop: space.xxs,
 	},
 });

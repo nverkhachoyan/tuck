@@ -1,7 +1,10 @@
-import { colors } from "@/ui/theme";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/ui/Text";
+import { colors, numerals, space, typography } from "@/ui/theme";
 import { BarChip, BarGroup, BarSections } from "../../controls/BarControls";
 import { ColorChip } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
+import { PenGlyph } from "../../controls/PenGlyph";
 import { dotSizeFor, SizeDot } from "../../controls/SizeControls";
 import { PEN_SIZES } from "../../layers/drawing/drawing";
 import { useColorTarget } from "../editorContext";
@@ -21,6 +24,7 @@ import {
 	penLineOf,
 	penLines,
 	penOpacity,
+	penSizePx,
 	sizeToSlider,
 	smoothings,
 	withPenColor,
@@ -37,7 +41,7 @@ function penDotSize(tip: PenTipChoice, share: number): number {
 }
 
 export function PenBar({ controller }: { controller: PenController }) {
-	const { settings, change } = controller;
+	const { settings, change, shortSide } = controller;
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
 		change(withPenColor(settings, color)),
 	);
@@ -47,15 +51,38 @@ export function PenBar({ controller }: { controller: PenController }) {
 	const ends = penEndsOf(settings);
 	const line = penLineOf(settings);
 	const endsMeta = ENDS.find((each) => each.ends === ends);
+	const px = penSizePx(settings.sizes[settings.tip], shortSide);
 
 	return (
 		<BarSections>
 			<BarGroup>
-				<BarChip label={tip.title} icon={tip.icon} text={tip.title}>
+				<BarChip
+					label={tip.title}
+					glyph={
+						<PenGlyph
+							icon={settings.tip}
+							color={color}
+							ink={colors.textPrimary}
+							size={20}
+						/>
+					}
+					text={tip.title}
+				>
 					{(close) => (
 						<OptionSegments
 							label="Pen tip"
-							options={TIPS.map(({ title, icon }) => ({ title, icon }))}
+							variant="track"
+							options={TIPS.map(({ tip: choice, title }) => ({
+								title,
+								glyph: (ink) => (
+									<PenGlyph
+										icon={choice}
+										color={settings.colors[choice]}
+										ink={ink}
+										size={20}
+									/>
+								),
+							}))}
 							selected={TIPS.findIndex((item) => item.tip === settings.tip)}
 							onSelect={(index) => {
 								const next = TIPS[index]?.tip;
@@ -77,7 +104,8 @@ export function PenBar({ controller }: { controller: PenController }) {
 				/>
 				<BarChip
 					label="Size"
-					text="Size"
+					text={`${px} px`}
+					textStyle={numerals}
 					shortcut="[ ]"
 					glyph={
 						<SizeDot
@@ -94,74 +122,84 @@ export function PenBar({ controller }: { controller: PenController }) {
 						/>
 					)}
 				</BarChip>
-			</BarGroup>
-			<BarGroup>
 				{opacity !== null && (
 					<BarChip
 						label="Opacity"
 						icon="circle-opacity"
 						text={`${Math.round(opacity * 100)}%`}
+						textStyle={numerals}
 					>
 						<PenOpacitySlider controller={controller} />
 					</BarChip>
 				)}
-				{endsMeta && (
-					<BarChip label="Ends" icon={endsMeta.icon} text={endsMeta.title}>
-						{(close) => (
+			</BarGroup>
+			<BarGroup>
+				<BarChip label="More stroke options" text="More">
+					<View style={styles.more}>
+						{endsMeta && (
+							<View style={styles.moreRow}>
+								<Text style={styles.moreLabel}>Ends</Text>
+								<OptionSegments
+									label="Ends"
+									variant="track"
+									options={ENDS.map(({ title, icon }) => ({ title, icon }))}
+									selected={ENDS.indexOf(endsMeta)}
+									onSelect={(index) => {
+										const next = ENDS[index]?.ends;
+										if (next) change(withPenEnds(settings, next));
+									}}
+								/>
+							</View>
+						)}
+						<View style={styles.moreRow}>
+							<Text style={styles.moreLabel}>Smoothing</Text>
 							<OptionSegments
-								label="Ends"
-								options={ENDS.map(({ title, icon }) => ({ title, icon }))}
-								selected={ENDS.indexOf(endsMeta)}
+								label="Smoothing"
+								variant="track"
+								options={smoothings.map((each) => ({
+									title: SMOOTHING_TITLES[each],
+								}))}
+								selected={smoothings.indexOf(settings.smoothing)}
 								onSelect={(index) => {
-									const next = ENDS[index]?.ends;
-									if (next) change(withPenEnds(settings, next));
-									close();
+									const next = smoothings[index];
+									if (next) change({ ...settings, smoothing: next });
 								}}
 							/>
+						</View>
+						{line !== null && (
+							<View style={styles.moreRow}>
+								<Text style={styles.moreLabel}>Line</Text>
+								<OptionSegments
+									label="Line"
+									variant="track"
+									options={penLines.map((each) => ({
+										title: LINE_TITLES[each],
+									}))}
+									selected={penLines.indexOf(line)}
+									onSelect={(index) => {
+										const next = penLines[index];
+										if (next) change({ ...settings, line: next });
+									}}
+								/>
+							</View>
 						)}
-					</BarChip>
-				)}
-				<BarChip
-					label="Smoothing"
-					icon="vector-curve"
-					text={SMOOTHING_TITLES[settings.smoothing]}
-				>
-					{(close) => (
-						<OptionSegments
-							label="Smoothing"
-							options={smoothings.map((each) => ({
-								title: SMOOTHING_TITLES[each],
-							}))}
-							selected={smoothings.indexOf(settings.smoothing)}
-							onSelect={(index) => {
-								const next = smoothings[index];
-								if (next) change({ ...settings, smoothing: next });
-								close();
-							}}
-						/>
-					)}
+					</View>
 				</BarChip>
-				{line !== null && (
-					<BarChip
-						label="Line"
-						icon="signature-freehand"
-						text={LINE_TITLES[line]}
-					>
-						{(close) => (
-							<OptionSegments
-								label="Line"
-								options={penLines.map((each) => ({ title: LINE_TITLES[each] }))}
-								selected={penLines.indexOf(line)}
-								onSelect={(index) => {
-									const next = penLines[index];
-									if (next) change({ ...settings, line: next });
-									close();
-								}}
-							/>
-						)}
-					</BarChip>
-				)}
 			</BarGroup>
 		</BarSections>
 	);
 }
+
+const styles = StyleSheet.create({
+	more: {
+		gap: space.sm,
+	},
+	moreRow: {
+		gap: space.xxs,
+		alignItems: "flex-start",
+	},
+	moreLabel: {
+		...typography.label,
+		color: colors.textSecondary,
+	},
+});

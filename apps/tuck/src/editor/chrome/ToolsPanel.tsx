@@ -12,6 +12,7 @@ import {
 	typography,
 	webTransition,
 } from "@/ui/theme";
+import { PenGlyph } from "../controls/PenGlyph";
 import { ToolButton, ToolGrid, ToolRow } from "../controls/ToolButton";
 import { ToolGlyph } from "../controls/ToolGlyph";
 import type {
@@ -90,11 +91,19 @@ export function ToolsPanel({
 			) : null;
 		const open = entry.id === tool;
 		const hasFlyout = Boolean(entry.variants && entry.variants.length > 0);
+		const penGlyph = entry.penGlyph;
 		const button = (
 			<ToolButton
 				key={entry.id}
 				label={entry.label}
 				icon={entry.icon}
+				glyph={
+					penGlyph
+						? (ink) => (
+								<PenGlyph {...penGlyph} ink={ink} size={vertical ? 22 : 20} />
+							)
+						: undefined
+				}
 				shortcut={entry.key}
 				compact={compact}
 				selected={vertical ? undefined : open}
@@ -145,7 +154,7 @@ export function ToolsPanel({
 											styles.flyoutItem,
 											webTransition,
 											isSelected && styles.flyoutItemSelected,
-											hovered && styles.flyoutItemHovered,
+											!isSelected && hovered && styles.flyoutItemHovered,
 											pressed && styles.flyoutItemPressed,
 										];
 									}}
@@ -157,11 +166,21 @@ export function ToolsPanel({
 									accessibilityState={{ selected: isSelected }}
 									{...chosenOnWeb(isSelected)}
 								>
-									<ToolGlyph
-										icon={variant.icon}
-										size={17}
-										color={colors.textPrimary}
-									/>
+									{variant.penGlyph ? (
+										<View style={styles.flyoutGlyph}>
+											<PenGlyph
+												{...variant.penGlyph}
+												ink={colors.textPrimary}
+												size={20}
+											/>
+										</View>
+									) : (
+										<ToolGlyph
+											icon={variant.icon}
+											size={17}
+											color={colors.textPrimary}
+										/>
+									)}
 									<Text
 										style={[
 											styles.flyoutLabel,
@@ -214,6 +233,10 @@ const styles = StyleSheet.create({
 		minWidth: 148,
 		gap: 2,
 	},
+	flyoutGlyph: {
+		width: 17,
+		alignItems: "center",
+	},
 	flyoutItem: {
 		flexDirection: "row",
 		alignItems: "center",
@@ -246,7 +269,7 @@ const styles = StyleSheet.create({
 	},
 	flyoutShortcut: {
 		...typography.numeral,
-		color: colors.textTertiary,
+		color: colors.textSecondary,
 		marginLeft: space.sm,
 	},
 });

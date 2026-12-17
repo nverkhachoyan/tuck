@@ -3,7 +3,7 @@ import { StyleSheet, type TextInputInstance, View } from "react-native";
 import { IconButton } from "@/ui/controls/IconButton";
 import { NameField } from "@/ui/controls/NameField";
 import { Text } from "@/ui/Text";
-import { colors, typography } from "@/ui/theme";
+import { colors, compactControls, numerals, typography } from "@/ui/theme";
 import type { LayerGroup } from "../../document/document";
 import type { Layer } from "../../layers/layer";
 import { GROUP_NAME_MAX_LENGTH, groupName } from "../../layers/layerEdits";
@@ -76,7 +76,8 @@ export function GroupRow({
 				{...actions}
 			>
 				<Text style={styles.label} numberOfLines={1}>
-					{group.name} · {layers.length}
+					{group.name}
+					<Text style={styles.count}> · {layers.length}</Text>
 				</Text>
 			</RowBody>
 		</StaticRow>
@@ -92,6 +93,18 @@ const styles = StyleSheet.create({
 		paddingLeft: 12,
 		paddingRight: 11,
 	},
-	label: { ...typography.bodyStrong, flex: 1, color: colors.textPrimary },
-	field: { ...typography.bodyStrong, height: 34 },
+	label: {
+		...(compactControls ? typography.labelStrong : typography.bodyStrong),
+		flex: 1,
+		color: colors.textPrimary,
+	},
+	count: {
+		...numerals,
+		fontWeight: "500",
+		color: colors.textSecondary,
+	},
+	field: {
+		...(compactControls ? typography.labelStrong : typography.bodyStrong),
+		height: compactControls ? 28 : 34,
+	},
 });

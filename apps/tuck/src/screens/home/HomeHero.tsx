@@ -103,6 +103,7 @@ export function HomeHero({
 							<Button
 								label="Clipboard"
 								icon="clipboard-outline"
+								onMat
 								shortcut="mod+V"
 								busy={busyAction === "paste"}
 								disabled={blocked}
@@ -113,6 +114,7 @@ export function HomeHero({
 							<Button
 								label="Empty canvas"
 								icon="square-outline"
+								onMat
 								disabled={blocked}
 								onPress={onEmptyCanvas}
 							/>
@@ -309,13 +311,15 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.primaryPressed,
 	},
 	compactSecondary: {
-		backgroundColor: colors.controlFill,
+		backgroundColor: colors.matSurface,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
 	},
 	compactSecondaryHovered: {
-		backgroundColor: colors.controlFillHover,
+		backgroundColor: colors.matSurfaceHover,
 	},
 	compactSecondaryPressed: {
-		backgroundColor: colors.controlFillPressed,
+		backgroundColor: colors.matSurfacePressed,
 	},
 	compactLabel: {
 		...typography.labelStrong,

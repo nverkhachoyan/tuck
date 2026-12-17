@@ -262,10 +262,10 @@ const styles = StyleSheet.create({
 		paddingTop: 12,
 	},
 	inspectorTitle: {
-		...typography.bodyStrong,
+		...typography.labelStrong,
 		color: colors.textPrimary,
-		paddingHorizontal: 20,
-		paddingBottom: 8,
+		paddingHorizontal: 16,
+		paddingBottom: 2,
 	},
 	sheetArea: {
 		position: "absolute",
@@ -303,8 +303,6 @@ const styles = StyleSheet.create({
 		marginHorizontal: 8,
 		paddingLeft: 12,
 		borderRadius: radii.small,
-		borderWidth: 1,
-		borderColor: "transparent",
 	},
 	label: {
 		...typography.body,

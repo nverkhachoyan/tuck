@@ -6,7 +6,7 @@ import { colors, space, typography } from "@/ui/theme";
 import { BAR_ITEM_HEIGHT } from "./BarControls";
 
 // In line with the layers' rows.
-const PANEL_PADDING = 20;
+const PANEL_PADDING = space.md;
 
 /** A titled part of the wide editor's right panel, with a seam under it. */
 export function PanelSection({
@@ -57,9 +57,9 @@ export function PropertyRow({
 
 const styles = StyleSheet.create({
 	section: {
-		paddingTop: space.md,
-		paddingBottom: space.md,
-		gap: space.sm,
+		paddingTop: space.sm,
+		paddingBottom: space.sm,
+		gap: 10,
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: colors.border,
 	},
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: PANEL_PADDING,
 	},
 	sectionTitle: {
-		...typography.bodyStrong,
+		...typography.labelStrong,
 		color: colors.textPrimary,
 	},
 	rows: {
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 	},
 	stacked: {
-		gap: space.xxs,
+		gap: 6,
 	},
 	label: {
 		...typography.label,
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
 	},
 	labelBeside: {
 		// "Background" is wider than this at larger text sizes.
-		minWidth: 88,
+		minWidth: 78,
 		paddingRight: space.xs,
 	},
 	control: {

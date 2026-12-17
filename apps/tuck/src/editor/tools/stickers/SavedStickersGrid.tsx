@@ -164,7 +164,17 @@ export function StickerTile({
 								styles.deleteButtonHovered,
 						]}
 					>
-						<Ionicons name="close" size={14} color={colors.textPrimary} />
+						{(state) => (
+							<Ionicons
+								name="close"
+								size={14}
+								color={
+									interaction(state).hovered || state.pressed
+										? colors.onPrimary
+										: colors.textPrimary
+								}
+							/>
+						)}
 					</Pressable>
 				</Animated.View>
 			)}
@@ -174,7 +184,7 @@ export function StickerTile({
 
 const styles = StyleSheet.create({
 	hovered: {
-		backgroundColor: colors.surfacePressed,
+		backgroundColor: colors.hoverOverlay,
 	},
 	tile: {
 		height: TILE,
@@ -187,9 +197,7 @@ const styles = StyleSheet.create({
 		transform: [{ scale: 0.88 }],
 	},
 	newTile: {
-		borderWidth: 1,
-		borderStyle: "dashed",
-		borderColor: colors.borderStrong,
+		backgroundColor: colors.controlFill,
 	},
 	deleteBadge: {
 		position: "absolute",
@@ -202,9 +210,9 @@ const styles = StyleSheet.create({
 		borderRadius: 11,
 		alignItems: "center",
 		justifyContent: "center",
-		backgroundColor: colors.surfacePressed,
+		backgroundColor: colors.controlFill,
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 	},
 	deleteButtonHovered: {
 		backgroundColor: colors.danger,

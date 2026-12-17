@@ -218,11 +218,11 @@ const styles = StyleSheet.create({
 		gap: 2,
 	},
 	rule: {
-		width: 1,
-		height: 24,
+		width: StyleSheet.hairlineWidth,
+		height: 18,
 		flexShrink: 0,
-		marginHorizontal: 10,
-		backgroundColor: colors.borderStrong,
+		marginHorizontal: 8,
+		backgroundColor: colors.border,
 	},
 	action: {
 		height: BAR_ITEM_HEIGHT,

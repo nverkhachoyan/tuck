@@ -25,6 +25,7 @@ import {
 	OPTIONS_BAR_HEIGHT,
 	radii,
 	space,
+	thumbShadow,
 	typography,
 	webTransition,
 } from "@/ui/theme";
@@ -43,6 +44,12 @@ const SORTS: {
 	{ sort: "created", label: "Created", icon: "calendar-outline" },
 	{ sort: "name", label: "Name", icon: "text-outline" },
 ];
+
+const SORT_TITLES: Record<HomeSort, string> = {
+	edited: "Recent",
+	created: "Created",
+	name: "Name",
+};
 
 const noOutline =
 	Platform.OS === "web"
@@ -93,14 +100,19 @@ export function ProjectsBar({
 				{selection.selectedCount > 0 ? (
 					<Text
 						key={String(numeralsReady)}
-						style={styles.title}
+						numberOfLines={1}
+						style={[styles.title, styles.selectionTitle]}
 						accessibilityRole="header"
 					>
 						<Text style={numerals}>{selection.selectedCount}</Text> selected
 					</Text>
 				) : (
-					<Text style={styles.selectionPrompt} accessibilityRole="header">
-						Select projects
+					<Text
+						numberOfLines={1}
+						style={[styles.selectionPrompt, styles.selectionTitle]}
+						accessibilityRole="header"
+					>
+						Select
 					</Text>
 				)}
 				<View style={styles.spacer} />
@@ -185,7 +197,7 @@ export function ProjectsBar({
 	return (
 		<View style={styles.bar}>
 			<Text style={styles.title} accessibilityRole="header">
-				Recent
+				{SORT_TITLES[sort]}
 			</Text>
 			<Text
 				key={String(numeralsReady)}
@@ -227,7 +239,7 @@ export function SearchField({
 	}, [autoFocus]);
 	return (
 		<View style={[styles.field, focused && styles.fieldFocused, style]}>
-			<Ionicons name="search" size={15} color={colors.textTertiary} />
+			<Ionicons name="search" size={15} color={colors.textSecondary} />
 			<TextInput
 				maxFontSizeMultiplier={MAX_TEXT_SCALE}
 				ref={inputRef}
@@ -432,9 +444,12 @@ const styles = StyleSheet.create({
 		...typography.labelStrong,
 		color: colors.textSecondary,
 	},
+	selectionTitle: {
+		flexShrink: 1,
+	},
 	count: {
 		...typography.numeral,
-		color: colors.textTertiary,
+		color: colors.textSecondary,
 		marginRight: space.sm,
 	},
 	spacer: {
@@ -450,7 +465,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 8,
 		borderRadius: radii.small,
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: "transparent",
+		borderColor: colors.cardEdge,
 		backgroundColor: colors.field,
 	},
 	fieldFocused: {
@@ -491,10 +506,10 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.controlFill,
 	},
 	doneChipHovered: {
-		backgroundColor: colors.surfacePressed,
+		backgroundColor: colors.controlFillHover,
 	},
 	doneChipPressed: {
-		backgroundColor: colors.pressedOverlay,
+		backgroundColor: colors.controlFillPressed,
 	},
 	hovered: {
 		backgroundColor: colors.hoverOverlay,
@@ -528,7 +543,7 @@ const styles = StyleSheet.create({
 		padding: 3,
 		marginHorizontal: space.xxs,
 		borderRadius: radii.small,
-		backgroundColor: colors.chrome2,
+		backgroundColor: colors.segmentTrack,
 	},
 	viewSegmentOption: {
 		flex: 1,
@@ -540,7 +555,8 @@ const styles = StyleSheet.create({
 		borderRadius: 6,
 	},
 	viewSegmentChosen: {
-		backgroundColor: colors.selectedFill,
+		backgroundColor: colors.segmentThumb,
+		boxShadow: thumbShadow,
 	},
 	viewSegmentLabel: {
 		...typography.labelStrong,

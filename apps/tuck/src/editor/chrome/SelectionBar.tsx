@@ -174,9 +174,67 @@ export function SelectionBar({
 		onToggleStretch?: () => void;
 		onCopy: () => void;
 	}) {
-	const [view, setView] = useState<"actions" | "arrange" | "align" | "style">(
-		"actions",
+	const [view, setView] = useState<
+		"actions" | "arrange" | "align" | "style" | "more"
+	>("actions");
+	const hasStyle = Boolean(color || effect || width);
+	const canArrange = canMoveForward || canMoveBackward;
+	// Overflow secondary actions into a subview so the floating bar never clips
+	// on 375-390 pt phones even at larger text sizes.
+	const secondaryActions = (
+		<>
+			{onToggleStretch && (
+				<BarButton
+					icon="arrow-expand-horizontal"
+					label="Free resize"
+					selected={stretched}
+					onPress={onToggleStretch}
+				/>
+			)}
+			{onSeparate && (
+				<BarButton icon="call-split" label="Separate" onPress={onSeparate} />
+			)}
+			{onAlign && (
+				<BarButton
+					icon="align-horizontal-left"
+					label="Align"
+					onPress={() => setView("align")}
+				/>
+			)}
+			{onGroup && (
+				<BarButton
+					icon="group"
+					label="Group"
+					shortcut="mod+G"
+					onPress={onGroup}
+				/>
+			)}
+			{onUngroup && (
+				<BarButton
+					icon="ungroup"
+					label="Ungroup"
+					shortcut="mod+shift+G"
+					onPress={onUngroup}
+				/>
+			)}
+			<BarButton
+				icon="content-copy"
+				label="Copy"
+				shortcut="mod+C"
+				onPress={onCopy}
+			/>
+		</>
 	);
+	const secondaryCount =
+		Number(Boolean(onToggleStretch)) +
+		Number(Boolean(onSeparate)) +
+		Number(Boolean(onAlign)) +
+		Number(Boolean(onGroup)) +
+		Number(Boolean(onUngroup)) +
+		1; // Copy
+	const primaryCount =
+		Number(Boolean(onEdit)) + Number(hasStyle) + Number(canArrange) + 1; // Duplicate
+	const collapseSecondary = primaryCount + secondaryCount > 4;
 	const back = (
 		<>
 			<BarButton
@@ -189,7 +247,7 @@ export function SelectionBar({
 	);
 	return (
 		<Surface style={styles.bar} contentStyle={styles.content}>
-			{view === "style" && (color || effect || width) ? (
+			{view === "style" && hasStyle ? (
 				<>
 					{back}
 					<View style={styles.styleRows}>
@@ -271,74 +329,46 @@ export function SelectionBar({
 						/>
 					))}
 				</>
+			) : view === "more" ? (
+				<>
+					{back}
+					{secondaryActions}
+				</>
 			) : (
 				<>
 					{onEdit && (
 						<BarButton icon="cursor-text" label="Edit" onPress={onEdit} />
 					)}
-					{onToggleStretch && (
-						<BarButton
-							icon="arrow-expand-horizontal"
-							label="Free resize"
-							selected={stretched}
-							onPress={onToggleStretch}
-						/>
-					)}
-					{onSeparate && (
-						<BarButton
-							icon="call-split"
-							label="Separate"
-							onPress={onSeparate}
-						/>
-					)}
-					{(color || effect || width) && (
+					{hasStyle && (
 						<BarButton
 							icon="palette-outline"
 							label="Style"
 							onPress={() => setView("style")}
 						/>
 					)}
-					<BarButton
-						icon="arrange-bring-forward"
-						label="Arrange"
-						disabled={!canMoveForward && !canMoveBackward}
-						onPress={() => setView("arrange")}
-					/>
-					{onAlign && (
+					{canArrange && (
 						<BarButton
-							icon="align-horizontal-left"
-							label="Align"
-							onPress={() => setView("align")}
+							icon="arrange-bring-forward"
+							label="Arrange"
+							onPress={() => setView("arrange")}
 						/>
 					)}
-					{onGroup && (
-						<BarButton
-							icon="group"
-							label="Group"
-							shortcut="mod+G"
-							onPress={onGroup}
-						/>
-					)}
-					{onUngroup && (
-						<BarButton
-							icon="ungroup"
-							label="Ungroup"
-							shortcut="mod+shift+G"
-							onPress={onUngroup}
-						/>
-					)}
-					<BarButton
-						icon="content-copy"
-						label="Copy"
-						shortcut="mod+C"
-						onPress={onCopy}
-					/>
 					<BarButton
 						icon="content-duplicate"
 						label="Duplicate"
 						shortcut="mod+D"
 						onPress={onDuplicate}
 					/>
+					{collapseSecondary ? (
+						<BarButton
+							icon="dots-horizontal"
+							label="More"
+							onPress={() => setView("more")}
+						/>
+					) : (
+						secondaryActions
+					)}
+					<View style={styles.divider} />
 					<BarButton
 						icon="trash-can-outline"
 						label="Delete"
@@ -560,6 +590,6 @@ const styles = StyleSheet.create({
 		width: StyleSheet.hairlineWidth,
 		alignSelf: "stretch",
 		marginVertical: 10,
-		backgroundColor: colors.borderStrong,
+		backgroundColor: colors.border,
 	},
 });

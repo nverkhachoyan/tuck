@@ -1,5 +1,5 @@
 import { SHAPE_ICONS } from "../controls/shapeIcons";
-import type { ToolIcon, ToolVariant } from "../controls/toolList";
+import type { ToolIcon, ToolPenGlyph, ToolVariant } from "../controls/toolList";
 import { SHAPE_NAMES, type ShapeKind, shapeKinds } from "../layers/shape/shape";
 import { ERASER_MODES, eraserModeOf } from "./eraser/EraserPanel";
 import type { EraserMode } from "./eraser/eraserSettings";
@@ -13,16 +13,11 @@ import { BUILT_IN_SPECS } from "./toolSpecs";
 export type ToolVariantConfig = {
 	label: string;
 	icon: ToolIcon;
+	penGlyph?: ToolPenGlyph;
 	activeVariant: string;
 	variants: readonly ToolVariant[];
 	selectVariant: (variantId: string) => void;
 };
-
-const PEN_VARIANTS: readonly ToolVariant[] = TIPS.map((t) => ({
-	id: t.tip,
-	label: t.title,
-	icon: t.icon,
-}));
 
 const SHAPE_VARIANTS: readonly ToolVariant[] = shapeKinds.map((kind) => ({
 	id: kind,
@@ -34,6 +29,7 @@ const ERASER_VARIANTS: readonly ToolVariant[] = ERASER_MODES.map((m) => ({
 	id: m.mode,
 	label: m.title,
 	icon: m.icon,
+	penGlyph: { icon: m.mode === "stroke" ? "strokeEraser" : "eraser" },
 }));
 
 /**
@@ -50,13 +46,23 @@ export function useToolVariants(): Record<
 	const [eraserSettings, setEraserSettings] = useEraserSettings();
 
 	const penMeta = metaOf(penSettings.tip);
+	const penVariants: ToolVariant[] = TIPS.map((t) => ({
+		id: t.tip,
+		label: t.title,
+		icon: t.icon,
+		penGlyph: { icon: t.tip, color: penSettings.colors[t.tip] },
+	}));
 
 	return {
 		pen: {
 			label: penMeta.title,
 			icon: penMeta.icon,
+			penGlyph: {
+				icon: penSettings.tip,
+				color: penSettings.colors[penSettings.tip],
+			},
 			activeVariant: penSettings.tip,
-			variants: PEN_VARIANTS,
+			variants: penVariants,
 			selectVariant: (tipId) =>
 				setPenSettings({ ...penSettings, tip: tipId as PenTipChoice }),
 		},
@@ -73,6 +79,9 @@ export function useToolVariants(): Record<
 			// and reflects the active mode via its icon.
 			label: BUILT_IN_SPECS.eraser.label,
 			icon: eraserModeOf(eraserSettings.mode).icon,
+			penGlyph: {
+				icon: eraserSettings.mode === "stroke" ? "strokeEraser" : "eraser",
+			},
 			activeVariant: eraserSettings.mode,
 			variants: ERASER_VARIANTS,
 			selectVariant: (mode) => {

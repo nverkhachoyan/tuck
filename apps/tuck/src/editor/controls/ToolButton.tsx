@@ -119,11 +119,7 @@ export function ToolButton({
 		? colors.danger
 		: inked
 			? colors.onPrimary
-			: swiped
-				? colors.textPrimary
-				: iconOnly
-					? colors.textSecondary
-					: colors.textPrimary;
+			: colors.textPrimary;
 
 	const markerInk = inked
 		? colors.onPrimary
