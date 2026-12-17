@@ -14,7 +14,7 @@ export const PROJECT_VERSION = 6;
 
 // Bump when `summarize` changes, or when a build saves something older ones list
 // as unavailable without bumping PROJECT_VERSION: they'd trust its summary.
-const SUMMARY_VERSION = `${PROJECT_VERSION}.1`;
+const SUMMARY_VERSION = `${PROJECT_VERSION}.2`;
 
 export const PHOTO_FILE = "original.jpg";
 
@@ -43,12 +43,15 @@ export type SavedProject = {
 // Saves carry the previous thumbnail over, so updatedAt can lag the document.
 export type ProjectThumbnail = { url: string; updatedAt: number };
 
+export type ProjectKind = "Photo" | "Canvas";
+
 // Kept beside a project's file, so listing it doesn't read everything drawn in it.
 type SavedSummary = Omit<SavedProject, "version" | "document"> & {
 	version: string;
 	width: number;
 	height: number;
-	kind: "Photo" | "Canvas";
+	kind: ProjectKind;
+	layerCount: number;
 };
 
 export type ProjectSummary =
@@ -60,6 +63,8 @@ export type ProjectSummary =
 			// The canvas's size in pixels.
 			width: number;
 			height: number;
+			kind: ProjectKind;
+			layerCount: number;
 			label: string;
 			thumbnail: string | null;
 			thumbnailOutdated: boolean;
@@ -78,6 +83,7 @@ export function summarize({
 		width: document.width,
 		height: document.height,
 		kind: projectKind(document),
+		layerCount: document.layers.length,
 		name: saved.name ?? projectText(document) ?? undefined,
 		thumbnail,
 	};
@@ -91,7 +97,16 @@ export function listedProject(
 ): ProjectSummary | null {
 	const saved = parseJson(summary);
 	if (!isSavedSummary(saved)) return null;
-	const { createdAt, updatedAt, width, height, kind, name, thumbnail } = saved;
+	const {
+		createdAt,
+		updatedAt,
+		width,
+		height,
+		kind,
+		layerCount,
+		name,
+		thumbnail,
+	} = saved;
 	return {
 		id,
 		status: "ready",
@@ -99,6 +114,8 @@ export function listedProject(
 		updatedAt,
 		width,
 		height,
+		kind,
+		layerCount,
 		label: name ?? datedLabel(kind, createdAt),
 		thumbnail: thumbnail?.url ?? null,
 		thumbnailOutdated: thumbnail?.updatedAt !== updatedAt,
@@ -350,6 +367,9 @@ function isSavedSummary(value: unknown): value is SavedSummary {
 		isPositive(value.width) &&
 		isPositive(value.height) &&
 		(value.kind === "Photo" || value.kind === "Canvas") &&
+		typeof value.layerCount === "number" &&
+		Number.isInteger(value.layerCount) &&
+		value.layerCount >= 0 &&
 		(value.name === undefined || typeof value.name === "string") &&
 		(value.thumbnail === undefined || isThumbnail(value.thumbnail))
 	);

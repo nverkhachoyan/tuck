@@ -21,38 +21,29 @@ import {
 } from "@/ui/theme";
 import type { HomeBusyAction } from "./useHomeProjects";
 
-const PLUS_SIZE = 60;
-// Room under the last project so the floating + doesn't cover it.
-export const NEW_PROJECT_CLEARANCE = PLUS_SIZE + space.md * 2;
+const PILL_HEIGHT = 48;
+// Room under the last project so the floating Open photo pill doesn't cover it.
+export const NEW_PROJECT_CLEARANCE = PILL_HEIGHT + space.md * 2;
 
 const PHOTO_LABEL = Platform.OS === "web" ? "Upload photo" : "Open photo";
 
-/** The ways to start under 768 pt, in the sheet the floating + opens. */
+/** Secondary start actions under 768 pt, in the sheet opened from the split pill's chevron. */
 export function StartSheet({
 	busyAction,
 	blocked,
 	onClose,
-	onChoosePhoto,
 	onPaste,
 	onEmptyCanvas,
 }: {
 	busyAction: HomeBusyAction;
 	blocked: boolean;
 	onClose: () => void;
-	onChoosePhoto: () => void;
 	onPaste: () => void;
 	onEmptyCanvas: () => void;
 }) {
 	return (
 		<BottomSheet title="New project" closeLabel="Close" onClose={onClose}>
 			<View style={styles.sheetRows}>
-				<SheetRow
-					icon="images-outline"
-					label={PHOTO_LABEL}
-					busy={busyAction === "choose"}
-					disabled={blocked}
-					onPress={onChoosePhoto}
-				/>
 				<SheetRow
 					icon="clipboard-outline"
 					label="From clipboard"
@@ -113,36 +104,73 @@ function SheetRow({
 	);
 }
 
-/** The floating + on a narrow screen when projects are listed. */
+/** The floating split Open photo pill on a narrow screen when projects are listed. */
 export function NewProjectButton({
+	busyAction,
 	disabled,
-	onPress,
+	onChoosePhoto,
+	onOpenMore,
 }: {
+	busyAction: HomeBusyAction;
 	disabled: boolean;
-	onPress: () => void;
+	onChoosePhoto: () => void;
+	onOpenMore: () => void;
 }) {
 	const { bottom } = useSafeAreaInsets();
+	const choosing = busyAction === "choose";
 	return (
-		<Pressable
-			disabled={disabled}
-			onPress={onPress}
-			accessibilityRole="button"
-			accessibilityLabel="New project"
-			accessibilityState={{ disabled }}
-			style={(state) => {
-				const { pressed, hovered } = interaction(state);
-				return [
-					styles.plus,
-					{ bottom: space.md + bottom },
-					webTransition,
-					!disabled && hovered && styles.plusHovered,
-					!disabled && pressed && styles.plusPressed,
-					disabled && styles.disabled,
-				];
-			}}
+		<View
+			pointerEvents="box-none"
+			style={[styles.pillHost, { bottom: space.md + bottom }]}
 		>
-			<Ionicons name="add" size={28} color={colors.onPrimary} />
-		</Pressable>
+			<View style={[styles.pill, disabled && !choosing && styles.disabled]}>
+				<Pressable
+					disabled={disabled}
+					onPress={onChoosePhoto}
+					accessibilityRole="button"
+					accessibilityLabel={PHOTO_LABEL}
+					accessibilityState={{ disabled, busy: choosing }}
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.pillMain,
+							webTransition,
+							!disabled && hovered && styles.pillHovered,
+							!disabled && pressed && styles.pillPressed,
+						];
+					}}
+				>
+					{choosing ? (
+						<ActivityIndicator size="small" color={colors.onPrimary} />
+					) : (
+						<Ionicons name="add" size={20} color={colors.onPrimary} />
+					)}
+					<Text numberOfLines={1} style={styles.pillLabel}>
+						{PHOTO_LABEL}
+					</Text>
+				</Pressable>
+				<View style={styles.pillDivider} />
+				<Pressable
+					disabled={disabled}
+					onPress={onOpenMore}
+					accessibilityRole="button"
+					accessibilityLabel="More ways to start"
+					aria-haspopup="menu"
+					accessibilityState={{ disabled }}
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.pillMore,
+							webTransition,
+							!disabled && hovered && styles.pillHovered,
+							!disabled && pressed && styles.pillPressed,
+						];
+					}}
+				>
+					<Ionicons name="chevron-down" size={18} color={colors.onPrimary} />
+				</Pressable>
+			</View>
+		</View>
 	);
 }
 
@@ -173,23 +201,59 @@ const styles = StyleSheet.create({
 	disabled: {
 		opacity: 0.4,
 	},
-	plus: {
+	pillHost: {
 		position: "absolute",
+		left: space.md,
 		right: space.md,
-		width: PLUS_SIZE,
-		height: PLUS_SIZE,
-		borderRadius: 18,
-		borderCurve: "continuous",
 		alignItems: "center",
-		justifyContent: "center",
+	},
+	pill: {
+		height: PILL_HEIGHT,
+		maxWidth: "100%",
+		flexDirection: "row",
+		alignItems: "center",
+		borderRadius: PILL_HEIGHT / 2,
+		borderCurve: "continuous",
 		backgroundColor: colors.primary,
 		boxShadow: floatingShadow,
 	},
-	plusHovered: {
+	pillMain: {
+		height: PILL_HEIGHT,
+		flexShrink: 1,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xs,
+		paddingLeft: 18,
+		paddingRight: 14,
+		borderTopLeftRadius: PILL_HEIGHT / 2,
+		borderBottomLeftRadius: PILL_HEIGHT / 2,
+		borderCurve: "continuous",
+	},
+	pillLabel: {
+		...typography.bodyStrong,
+		color: colors.onPrimary,
+		flexShrink: 1,
+	},
+	pillDivider: {
+		width: StyleSheet.hairlineWidth,
+		height: 22,
+		backgroundColor: colors.onPrimary,
+		opacity: 0.22,
+	},
+	pillMore: {
+		width: 44,
+		height: PILL_HEIGHT,
+		alignItems: "center",
+		justifyContent: "center",
+		borderTopRightRadius: PILL_HEIGHT / 2,
+		borderBottomRightRadius: PILL_HEIGHT / 2,
+		borderCurve: "continuous",
+	},
+	pillHovered: {
 		backgroundColor: colors.primaryHover,
 	},
-	plusPressed: {
+	pillPressed: {
 		backgroundColor: colors.primaryPressed,
-		transform: [{ scale: 0.96 }],
+		transform: [{ scale: 0.98 }],
 	},
 });

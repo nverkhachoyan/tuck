@@ -117,7 +117,7 @@ export function PanelHeader({
 					<View style={styles.grabber} />
 				</View>
 			)}
-			<Text style={styles.title} accessibilityRole="header">
+			<Text style={styles.title} numberOfLines={1} accessibilityRole="header">
 				{title}
 			</Text>
 			<IconButton icon="close" label={closeLabel} onPress={onClose} />
@@ -180,5 +180,7 @@ const styles = StyleSheet.create({
 	title: {
 		...typography.bodyStrong,
 		color: colors.textPrimary,
+		flexShrink: 1,
+		marginRight: 12,
 	},
 });

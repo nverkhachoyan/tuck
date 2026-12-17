@@ -22,6 +22,7 @@ import {
 	formatCreatedAt,
 	imageFiles,
 	isImageFile,
+	listedProject,
 	mapImageUris,
 	newImageFile,
 	PHOTO_FILE,
@@ -30,6 +31,7 @@ import {
 	projectLabel,
 	projectName,
 	type SavedProject,
+	summarize,
 } from "../projectFile";
 
 function documentWithText(...texts: string[]): EditorDocument {
@@ -843,5 +845,71 @@ describe("formatCreatedAt", () => {
 			}),
 		);
 		assert.equal(formatCreatedAt(time).includes("Today"), false);
+	});
+});
+
+describe("summarize and listedProject", () => {
+	test("keeps PROJECT_VERSION at 6 and exposes kind and layerCount", () => {
+		assert.equal(PROJECT_VERSION, 6);
+
+		const photoDoc = documentWithText("TOP", "BOTTOM");
+		const photoSummary = summarize({
+			createdAt: 100,
+			updatedAt: 200,
+			document: photoDoc,
+		});
+		assert.equal(JSON.parse(photoSummary).version, "6.2");
+		const listedPhoto = listedProject("p1", photoSummary);
+		assert.ok(listedPhoto && listedPhoto.status === "ready");
+		assert.equal(listedPhoto.kind, "Photo");
+		assert.equal(listedPhoto.layerCount, 3);
+
+		const blankDoc = createBlankDocument(1080, 1920, "#FFFFFF");
+		const blankSummary = summarize({
+			createdAt: 100,
+			updatedAt: 200,
+			document: blankDoc,
+		});
+		const listedBlank = listedProject("p2", blankSummary);
+		assert.ok(listedBlank && listedBlank.status === "ready");
+		assert.equal(listedBlank.kind, "Canvas");
+		assert.equal(listedBlank.layerCount, 0);
+
+		const stickerCanvas = createBlankDocument(1080, 1080, null);
+		stickerCanvas.layers.push(
+			createStickerLayer(stickerCanvas, "file:///sticker.png", 500, 500, false),
+		);
+		const listedSticker = listedProject(
+			"p3",
+			summarize({ createdAt: 100, updatedAt: 200, document: stickerCanvas }),
+		);
+		assert.ok(listedSticker && listedSticker.status === "ready");
+		assert.equal(listedSticker.kind, "Canvas");
+		assert.equal(listedSticker.layerCount, 1);
+	});
+
+	test("rejects stale 6.1 summaries and invalid layerCount so they rebuild", () => {
+		const valid = JSON.parse(
+			summarize({
+				createdAt: 100,
+				updatedAt: 200,
+				document: documentWithText(),
+			}),
+		);
+		assert.equal(
+			listedProject("stale", JSON.stringify({ ...valid, version: "6.1" })),
+			null,
+		);
+		const { layerCount: _missing, ...withoutCount } = valid;
+		assert.equal(listedProject("missing", JSON.stringify(withoutCount)), null);
+		for (const badCount of [-1, 1.5, Number.NaN, "2"]) {
+			assert.equal(
+				listedProject(
+					"bad",
+					JSON.stringify({ ...valid, layerCount: badCount }),
+				),
+				null,
+			);
+		}
 	});
 });

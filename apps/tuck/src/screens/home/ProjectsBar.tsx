@@ -3,6 +3,7 @@ import { type ComponentProps, useEffect, useRef, useState } from "react";
 import {
 	Platform,
 	Pressable,
+	ScrollView,
 	type StyleProp,
 	StyleSheet,
 	TextInput,
@@ -12,6 +13,7 @@ import {
 	type ViewInstance,
 	type ViewStyle,
 } from "react-native";
+import { IconButton } from "@/ui/controls/IconButton";
 import { MenuList, MenuRow } from "@/ui/controls/Menu";
 import { interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
@@ -30,7 +32,12 @@ import {
 	webTransition,
 } from "@/ui/theme";
 import { useFontReady } from "@/ui/useFontReady";
-import type { HomeSort, HomeView } from "./projectGrid";
+import {
+	GRID_PADDING,
+	type HomeFilter,
+	type HomeSort,
+	type HomeView,
+} from "./projectGrid";
 
 // Matches the editor's context bar items.
 const ITEM_HEIGHT = compactControls ? 28 : 32;
@@ -117,6 +124,7 @@ export function ProjectsBar({
 				)}
 				<View style={styles.spacer} />
 				<Pressable
+					hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
 					disabled={!selection.canSelect || selection.disabled}
 					onPress={selection.onToggleAll}
 					accessibilityRole="button"
@@ -140,6 +148,7 @@ export function ProjectsBar({
 					</Text>
 				</Pressable>
 				<Pressable
+					hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
 					disabled={!deleteEnabled}
 					onPress={selection.onDelete}
 					accessibilityRole="button"
@@ -175,6 +184,7 @@ export function ProjectsBar({
 					</Text>
 				</Pressable>
 				<Pressable
+					hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
 					onPress={selection.onDone}
 					accessibilityRole="button"
 					accessibilityLabel="Done selecting"
@@ -273,18 +283,116 @@ export function SearchField({
 	);
 }
 
-function OptionsMenu({
+const FILTERS: { filter: HomeFilter; label: string }[] = [
+	{ filter: "all", label: "All" },
+	{ filter: "photo", label: "Photos" },
+	{ filter: "canvas", label: "Canvases" },
+];
+
+/** Compact phone mat strip: All / Photos / Canvases filter chips + Select. */
+export function HomeFilterStrip({
+	filter,
+	onFilter,
+	canSelect,
+	disabled,
+	onSelect,
+}: {
+	filter: HomeFilter;
+	onFilter: (filter: HomeFilter) => void;
+	canSelect: boolean;
+	disabled: boolean;
+	onSelect: () => void;
+}) {
+	const selectDisabled = !canSelect || disabled;
+	return (
+		<View style={styles.filterStrip}>
+			<ScrollView
+				horizontal
+				showsHorizontalScrollIndicator={false}
+				style={styles.filterScroll}
+				contentContainerStyle={styles.filterScrollContent}
+			>
+				<View
+					style={styles.filterTrack}
+					accessibilityRole="radiogroup"
+					accessibilityLabel="Filter projects"
+				>
+					{FILTERS.map((option) => {
+						const chosen = option.filter === filter;
+						return (
+							<Pressable
+								key={option.filter}
+								hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+								onPress={() => onFilter(option.filter)}
+								accessibilityRole="radio"
+								accessibilityLabel={option.label}
+								accessibilityState={{ checked: chosen }}
+								aria-checked={chosen}
+								style={(state) => {
+									const { pressed, hovered } = interaction(state);
+									return [
+										styles.filterOption,
+										webTransition,
+										chosen
+											? styles.viewSegmentChosen
+											: [hovered && styles.hovered, pressed && styles.pressed],
+									];
+								}}
+							>
+								<Text
+									numberOfLines={1}
+									style={[
+										styles.viewSegmentLabel,
+										!chosen && styles.viewSegmentLabelMuted,
+									]}
+								>
+									{option.label}
+								</Text>
+							</Pressable>
+						);
+					})}
+				</View>
+			</ScrollView>
+			<Pressable
+				hitSlop={4}
+				disabled={selectDisabled}
+				onPress={onSelect}
+				accessibilityRole="button"
+				accessibilityLabel="Select projects"
+				accessibilityState={{ disabled: selectDisabled }}
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.selectButton,
+						webTransition,
+						!selectDisabled && hovered && styles.selectButtonHovered,
+						!selectDisabled && pressed && styles.selectButtonPressed,
+						selectDisabled && styles.chipDisabled,
+					];
+				}}
+			>
+				<Text numberOfLines={1} style={styles.chipLabel}>
+					Select
+				</Text>
+			</Pressable>
+		</View>
+	);
+}
+
+export function OptionsMenu({
 	sort,
 	onSort,
 	view,
 	onView,
 	selection,
+	variant = "bar",
 }: {
 	sort: HomeSort;
 	onSort: (sort: HomeSort) => void;
 	view: HomeView;
 	onView: (view: HomeView) => void;
 	selection?: SelectionBar;
+	variant?: "bar" | "header";
 }) {
 	const [open, setOpen] = useState(false);
 	const anchorRef = useRef<ViewInstance>(null);
@@ -292,33 +400,42 @@ function OptionsMenu({
 	return (
 		<>
 			<View ref={anchorRef}>
-				<Pressable
-					{...anchor}
-					hitSlop={6}
-					onPress={() => setOpen((current) => !current)}
-					accessibilityRole="button"
-					accessibilityLabel="View options"
-					accessibilityState={{ expanded: open }}
-					aria-expanded={open}
-					aria-haspopup="menu"
-					style={(state) => {
-						const { pressed, hovered } = interaction(state);
-						return [
-							styles.optionsButton,
-							webTransition,
-							(hovered || open) && styles.hovered,
-							pressed && styles.pressed,
-						];
-					}}
-				>
-					<Ionicons
-						name="options-outline"
-						size={17}
-						color={colors.textPrimary}
+				{variant === "header" ? (
+					<IconButton
+						icon="options-outline"
+						label="View options"
+						expanded={open}
+						onPress={() => setOpen((current) => !current)}
 					/>
-				</Pressable>
+				) : (
+					<Pressable
+						{...anchor}
+						hitSlop={6}
+						onPress={() => setOpen((current) => !current)}
+						accessibilityRole="button"
+						accessibilityLabel="View options"
+						accessibilityState={{ expanded: open }}
+						aria-expanded={open}
+						aria-haspopup="menu"
+						style={(state) => {
+							const { pressed, hovered } = interaction(state);
+							return [
+								styles.optionsButton,
+								webTransition,
+								(hovered || open) && styles.hovered,
+								pressed && styles.pressed,
+							];
+						}}
+					>
+						<Ionicons
+							name="options-outline"
+							size={17}
+							color={colors.textPrimary}
+						/>
+					</Pressable>
+				)}
 			</View>
-			{!open && tooltip}
+			{variant === "bar" && !open && tooltip}
 			<Popover
 				anchor={anchorRef}
 				open={open}
@@ -564,5 +681,56 @@ const styles = StyleSheet.create({
 	},
 	viewSegmentLabelMuted: {
 		color: colors.textSecondary,
+	},
+	filterStrip: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xs,
+		paddingHorizontal: GRID_PADDING,
+		paddingTop: space.sm,
+		paddingBottom: space.xxs,
+	},
+	filterScroll: {
+		flex: 1,
+		minWidth: 0,
+	},
+	filterScrollContent: {
+		alignItems: "center",
+	},
+	filterTrack: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 2,
+		padding: 3,
+		borderRadius: radii.small + 2,
+		borderCurve: "continuous",
+		backgroundColor: colors.segmentTrack,
+	},
+	filterOption: {
+		minWidth: 44,
+		height: 30,
+		paddingHorizontal: 11,
+		alignItems: "center",
+		justifyContent: "center",
+		borderRadius: 6,
+		borderCurve: "continuous",
+	},
+	selectButton: {
+		height: 36,
+		paddingHorizontal: space.sm,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
+		backgroundColor: colors.matSurface,
+		alignItems: "center",
+		justifyContent: "center",
+	},
+	selectButtonHovered: {
+		backgroundColor: colors.matSurfaceHover,
+	},
+	selectButtonPressed: {
+		backgroundColor: colors.matSurfacePressed,
+		transform: [{ scale: 0.98 }],
 	},
 });
