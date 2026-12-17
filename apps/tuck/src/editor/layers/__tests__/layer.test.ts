@@ -246,8 +246,41 @@ describe("setLayerControl", () => {
 		assert.equal(adjusted.routing, "elbow");
 		assert.equal(adjusted.bend, 65);
 
-		// Non-line layers without control handles return null.
+		// Non-line/non-callout layers without control handles return null.
 		assert.equal(setLayerControl(rectangle(), { x: 10, y: 10 }), null);
+
+		// Callout updates its 2D tail tip and scales it on resize/group transform.
+		const callout = createShapeLayer(
+			"callout",
+			{ x: 500, y: 300, rotation: 0, width: 200, height: 120 },
+			{ color: "#18191A", strokeWidth: 8 },
+		);
+		const movedTail = setLayerControl(callout, {
+			x: 160.25,
+			y: -95.5,
+		}) as ShapeLayer;
+		assert.ok(movedTail && movedTail.shape === "callout");
+		assert.deepEqual(movedTail.tail, { x: 160.25, y: -95.5 });
+		assert.equal(setLayerControl(movedTail, { x: 160.25, y: -95.5 }), null);
+
+		const resizedCallout = resizeLayerBox(
+			movedTail,
+			movedTail.transform,
+			400,
+			240,
+		) as ShapeLayer;
+		assert.ok(resizedCallout && resizedCallout.shape === "callout");
+		assert.deepEqual(resizedCallout.tail, { x: 320.5, y: -191 });
+
+		const groupScaledCallout = transformLayerAbout(movedTail, {
+			pivot: { x: 500, y: 300 },
+			dx: 0,
+			dy: 0,
+			scale: 0.5,
+			rotation: 0,
+		}) as ShapeLayer;
+		assert.ok(groupScaledCallout && groupScaledCallout.shape === "callout");
+		assert.deepEqual(groupScaledCallout.tail, { x: 80.13, y: -47.75 });
 	});
 });
 

@@ -5,6 +5,9 @@ import { hitTestDrawing } from "../../strokes";
 import { createShapeLayer, type ShapeKind } from "../shape";
 import {
 	arrowHead,
+	calloutPathOps,
+	calloutTailEdge,
+	calloutVisualBounds,
 	erasesShape,
 	isFilledShape,
 	lineEndGeometry,
@@ -16,6 +19,7 @@ import {
 	shapeBox,
 	shapeOutline,
 	shapeVertices,
+	shapeVisualBox,
 } from "../shapeGeometry";
 
 const shape = (kind: ShapeKind, width: number, height: number) =>
@@ -479,5 +483,104 @@ describe("curved and elbow lines: bounds, tangents, tips, hit-testing, and erasi
 		assert.equal(hitTestDrawing(elbowOutline, { x: 0, y: 0 }, 0), false);
 		assert.equal(erasesShape(elbow, [0, 80], 4), true);
 		assert.equal(erasesShape(elbow, [0, 0], 4), false);
+	});
+
+	test("callout builds unified path around all 4 edges, collapses inside bubble, and never clips bounds", () => {
+		assert.equal(calloutTailEdge(100, 60, { x: 0, y: -140 }), "top");
+		assert.equal(calloutTailEdge(100, 60, { x: 200, y: 10 }), "right");
+		assert.equal(calloutTailEdge(100, 60, { x: -30, y: 150 }), "bottom");
+		assert.equal(calloutTailEdge(100, 60, { x: -220, y: -5 }), "left");
+		// Tail dragged inside bubble body collapses cleanly.
+		assert.equal(calloutTailEdge(100, 60, { x: 20, y: 10 }), null);
+
+		for (const tail of [
+			{ x: 0, y: -160 },
+			{ x: 240, y: 20 },
+			{ x: -40, y: 180 },
+			{ x: -260, y: -10 },
+			{ x: 0, y: 0 },
+		]) {
+			const ops = calloutPathOps(100, 60, 18, tail);
+			assert.equal(ops[0].op, "move");
+			assert.equal(ops[ops.length - 1].op, "close");
+			if (calloutTailEdge(100, 60, tail) !== null) {
+				assert.ok(
+					ops.some(
+						(op) => op.op === "line" && op.x === tail.x && op.y === tail.y,
+					),
+				);
+			}
+		}
+
+		// Extended tail expands visual/clip bounds while shapeBox stays on the bubble body.
+		const farTail = createShapeLayer(
+			"callout",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 120 },
+			{ color: "#18191A", strokeWidth: 10, tail: { x: 350, y: 280 } },
+		);
+		assert.deepEqual(shapeBox(farTail), { halfWidth: 100, halfHeight: 60 });
+		const visual = shapeVisualBox(farTail);
+		assert.equal(visual.halfWidth, 355);
+		assert.equal(visual.halfHeight, 285);
+		const clip = calloutVisualBounds(100, 60, 10, { x: 350, y: 280 });
+		assert.deepEqual(clip, { minX: -100, minY: -60, maxX: 355, maxY: 285 });
+	});
+
+	test("hit-tests and erases callout bubble and extended tail accurately for hollow and filled modes", () => {
+		const hollow = createShapeLayer(
+			"callout",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 120 },
+			{
+				color: "#18191A",
+				strokeWidth: 10,
+				cornerRadius: 16,
+				tail: { x: 0, y: 180 },
+			},
+		);
+		const outline = { strokes: shapeOutline(hollow) };
+		// Hollow click-through interior misses; tail tip hits; bubble edge hits.
+		assert.equal(hitTestDrawing(outline, { x: 0, y: 0 }, 0), false);
+		assert.equal(hitTestDrawing(outline, { x: 0, y: 178 }, 2), true);
+		assert.equal(hitTestDrawing(outline, { x: 0, y: -56 }, 2), true);
+		assert.equal(erasesShape(hollow, [0, 178], 6), true);
+		assert.equal(erasesShape(hollow, [0, 0], 6), false);
+
+		// Filled callout hits both bubble interior and tail interior, misses empty corner.
+		assert.equal(
+			pointInBoxShape("callout", 100, 60, 16, { x: 0, y: 0 }, 0, {
+				tail: { x: 0, y: 180 },
+			}),
+			true,
+		);
+		assert.equal(
+			pointInBoxShape("callout", 100, 60, 16, { x: 0, y: 120 }, 0, {
+				tail: { x: 0, y: 180 },
+			}),
+			true,
+		);
+		assert.equal(
+			pointInBoxShape("callout", 100, 60, 16, { x: 95, y: 150 }, 0, {
+				tail: { x: 0, y: 180 },
+			}),
+			false,
+		);
+	});
+
+	test("step badge hit-tests as a true circle when square and a pill when wider", () => {
+		// Square 100x100 badge is a circle of radius 50: center hits, corner (45, 45) misses.
+		assert.equal(pointInBoxShape("badge", 50, 50, 0, { x: 0, y: 0 }, 0), true);
+		assert.equal(
+			pointInBoxShape("badge", 50, 50, 0, { x: 45, y: 45 }, 0),
+			false,
+		);
+		// Pill 200x100 badge has straight span x in [-50, 50]: (45, 45) hits, (95, 45) misses.
+		assert.equal(
+			pointInBoxShape("badge", 100, 50, 0, { x: 45, y: 45 }, 0),
+			true,
+		);
+		assert.equal(
+			pointInBoxShape("badge", 100, 50, 0, { x: 95, y: 45 }, 0),
+			false,
+		);
 	});
 });

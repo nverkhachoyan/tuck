@@ -18,7 +18,9 @@ import {
 	Rect,
 	rect,
 	type SkImage,
+	Skia,
 	type SkPath,
+	type SkPicture,
 	type SkRect,
 } from "react-native-skia";
 import { transformsEqual } from "../document/geometry";
@@ -31,6 +33,7 @@ import type {
 } from "../layers/redaction/redaction";
 import { roughClipMargin, roughStrokeWidth } from "../layers/shape/roughPath";
 import {
+	badgeLabelPicture,
 	shapeFilledTipsPath,
 	shapeMidlinePath,
 	shapeNeedsFilledTips,
@@ -43,14 +46,19 @@ import {
 } from "../layers/shape/ShapeLayerView";
 import {
 	type BoxShapeKind,
+	type CalloutTail,
+	calloutTail,
+	defaultCalloutTail,
 	isLine,
 	type LineShapeKind,
 	lineBend,
 	lineEndTip,
 	lineRouting,
 	lineStartTip,
+	type ShapeFillMode,
 	type ShapeLayer,
 	type ShapeStrokeStyle,
+	shapeBadgeText,
 	shapeFillColor,
 	shapeFillMode,
 	shapeRoughSeed,
@@ -59,11 +67,13 @@ import {
 	TINT_FILL_OPACITY,
 } from "../layers/shape/shape";
 import {
+	calloutVisualBounds,
 	lineBounds,
 	shapeBox,
 	strokeDashIntervals,
 } from "../layers/shape/shapeGeometry";
 import { drawingBox } from "../layers/strokes";
+import { getBadgeFallbackTypeface, getBadgeTypeface } from "../render/fonts";
 import {
 	blurFilter,
 	type FilterEffect,
@@ -258,12 +268,17 @@ export function LiveShape({
 		strokeStyle,
 		line ? layer : null,
 	);
+	const needsBadgeLabel =
+		!line &&
+		layer.shape === "badge" &&
+		(getBadgeTypeface() !== null || getBadgeFallbackTypeface() !== null);
 	return (
 		<LiveShapePaths
-			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}`}
+			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}-${needsBadgeLabel ? 1 : 0}`}
 			layer={layer}
 			live={live}
 			opacity={opacity}
+			fillMode={fillMode}
 			fillColor={fillColor}
 			fillOpacity={fillMode === "tinted" ? TINT_FILL_OPACITY : 1}
 			strokeStyle={strokeStyle}
@@ -272,14 +287,25 @@ export function LiveShape({
 			needsStroke={needsStroke}
 			needsFilledTips={needsFilledTips}
 			needsStrokedTips={needsStrokedTips}
+			needsBadgeLabel={needsBadgeLabel}
 		/>
 	);
+}
+
+function emptyPicture(): SkPicture {
+	"worklet";
+	const recorder = Skia.PictureRecorder();
+	recorder.beginRecording(Skia.XYWHRect(0, 0, 1, 1));
+	const picture = recorder.finishRecordingAsPicture();
+	recorder.dispose();
+	return picture;
 }
 
 function LiveShapePaths({
 	layer,
 	live,
 	opacity,
+	fillMode,
 	fillColor,
 	fillOpacity,
 	strokeStyle,
@@ -288,10 +314,12 @@ function LiveShapePaths({
 	needsStroke,
 	needsFilledTips,
 	needsStrokedTips,
+	needsBadgeLabel,
 }: {
 	layer: ShapeLayer;
 	live: LiveTransform;
 	opacity: number | DerivedValue<number>;
+	fillMode: ShapeFillMode;
 	fillColor: string | null;
 	fillOpacity: number;
 	strokeStyle: ShapeStrokeStyle;
@@ -300,9 +328,11 @@ function LiveShapePaths({
 	needsStroke: boolean;
 	needsFilledTips: boolean;
 	needsStrokedTips: boolean;
+	needsBadgeLabel: boolean;
 }) {
 	const { id, shape, strokeWidth } = layer;
 	const line = isLine(layer);
+	const isCallout = !line && shape === "callout";
 	const roughSeed = shapeRoughSeed(layer);
 	const cornerRadius =
 		!line && supportsCornerRadius(layer.shape) ? (layer.cornerRadius ?? 0) : 0;
@@ -313,6 +343,9 @@ function LiveShapePaths({
 		() => (line ? null : { sides, points, innerRatio }),
 		[line, sides, points, innerRatio],
 	);
+	const badgeLabel = !line && shape === "badge" ? shapeBadgeText(layer) : "";
+	const badgeFace = needsBadgeLabel ? getBadgeTypeface() : null;
+	const badgeFallback = needsBadgeLabel ? getBadgeFallbackTypeface() : null;
 	const startTip = line ? lineStartTip(layer) : "none";
 	const endTip = line ? lineEndTip(layer.shape, layer) : "none";
 	const routing = line ? lineRouting(layer) : "straight";
@@ -322,6 +355,12 @@ function LiveShapePaths({
 	const restingBox = useMemo(
 		() => ({ halfWidth, halfHeight }),
 		[halfWidth, halfHeight],
+	);
+	const hasExplicitTail = isCallout && layer.tail !== undefined;
+	const restingTail = useMemo(
+		() =>
+			isCallout ? calloutTail(halfWidth, halfHeight, layer) : { x: 0, y: 0 },
+		[isCallout, halfWidth, halfHeight, layer],
 	);
 	const built = useBuilt();
 	const halfW = useDerivedValue(
@@ -343,6 +382,31 @@ function LiveShapePaths({
 		() => (line ? liveControlYOf(live, id, restingBend) : 0),
 		[line, id, restingBend],
 	);
+	const liveTailVal = useDerivedValue<CalloutTail | null>(() => {
+		if (!isCallout) return null;
+		if (live.activeId.value === id) {
+			if (
+				live.controlActive.value ||
+				Math.abs(live.controlX.value - restingTail.x) > 0.01 ||
+				Math.abs(live.controlY.value - restingTail.y) > 0.01
+			) {
+				return { x: live.controlX.value, y: live.controlY.value };
+			}
+		}
+		const w = halfW.value;
+		const h = halfH.value;
+		if (
+			hasExplicitTail &&
+			restingBox.halfWidth > 0 &&
+			restingBox.halfHeight > 0
+		) {
+			return {
+				x: restingTail.x * (w / restingBox.halfWidth),
+				y: restingTail.y * (h / restingBox.halfHeight),
+			};
+		}
+		return defaultCalloutTail(w, h);
+	}, [isCallout, id, restingTail, hasExplicitTail, restingBox, halfW, halfH]);
 	const strokePathVal = useDerivedValue<SkPath | null>(() => {
 		if (!needsStroke) return null;
 		if (line) {
@@ -378,6 +442,8 @@ function LiveShapePaths({
 						);
 			return noted(built, builtPath);
 		}
+		const tail = liveTailVal.value;
+		const params = tail ? { ...boxParams, tail } : boxParams;
 		return noted(
 			built,
 			shapeStrokePath(
@@ -388,7 +454,7 @@ function LiveShapePaths({
 				cornerRadius,
 				strokeStyle,
 				roughSeed,
-				boxParams,
+				params,
 			),
 		);
 	}, [
@@ -407,6 +473,7 @@ function LiveShapePaths({
 		halfH,
 		halfLen,
 		liveBendVal,
+		liveTailVal,
 	]);
 	// `needsFill` (boxes) and `needsFilledTips` (lines) are mutually exclusive.
 	const secondaryPathVal = useDerivedValue<SkPath | null>(() => {
@@ -436,6 +503,8 @@ function LiveShapePaths({
 		if (needsStroke && (w <= inset || h <= inset)) {
 			return noted(built, strokePath([]));
 		}
+		const tail = liveTailVal.value;
+		const params = tail ? { ...boxParams, tail } : boxParams;
 		return noted(
 			built,
 			shapeStyledFillPath(
@@ -446,7 +515,7 @@ function LiveShapePaths({
 				needsStroke ? inset / 2 : 0,
 				strokeStyle,
 				roughSeed,
-				boxParams,
+				params,
 			),
 		);
 	}, [
@@ -467,6 +536,7 @@ function LiveShapePaths({
 		halfH,
 		halfLen,
 		liveBendVal,
+		liveTailVal,
 	]);
 	const strokedTipsPathVal = useDerivedValue<SkPath | null>(() => {
 		if (!needsStrokedTips || !line) return null;
@@ -493,7 +563,39 @@ function LiveShapePaths({
 		halfLen,
 		liveBendVal,
 	]);
-	useFreeReplaced(built, strokePathVal, secondaryPathVal, strokedTipsPathVal);
+	const badgePictureVal = useDerivedValue<SkPicture | null>(() => {
+		if (!needsBadgeLabel) return null;
+		const pic = badgeLabelPicture(
+			badgeLabel,
+			halfW.value,
+			halfH.value,
+			strokeWidth,
+			fillMode,
+			layer.color,
+			fillColor,
+			badgeFace,
+			badgeFallback,
+		);
+		return noted(built, pic ?? emptyPicture());
+	}, [
+		needsBadgeLabel,
+		badgeLabel,
+		halfW,
+		halfH,
+		strokeWidth,
+		fillMode,
+		layer.color,
+		fillColor,
+		badgeFace,
+		badgeFallback,
+	]);
+	useFreeReplaced(
+		built,
+		strokePathVal,
+		secondaryPathVal,
+		strokedTipsPathVal,
+		badgePictureVal,
+	);
 
 	const paintedStrokeWidth = useDerivedValue(() => {
 		const thickness = line
@@ -528,6 +630,20 @@ function LiveShapePaths({
 		}
 		const w = halfW.value;
 		const h = halfH.value;
+		if (isCallout) {
+			const bounds = calloutVisualBounds(
+				w,
+				h,
+				strokeWidth,
+				liveTailVal.value ?? defaultCalloutTail(w, h),
+			);
+			return rect(
+				bounds.minX - clipPad,
+				bounds.minY - clipPad,
+				bounds.maxX - bounds.minX + clipPad * 2,
+				bounds.maxY - bounds.minY + clipPad * 2,
+			);
+		}
 		return rect(
 			-w - clipPad,
 			-h - clipPad,
@@ -536,6 +652,7 @@ function LiveShapePaths({
 		);
 	}, [
 		line,
+		isCallout,
 		shape,
 		strokeWidth,
 		startTip,
@@ -545,6 +662,7 @@ function LiveShapePaths({
 		halfH,
 		halfLen,
 		liveBendVal,
+		liveTailVal,
 		clipPad,
 	]);
 	const combinedOpacity = useDerivedValue(
@@ -597,7 +715,8 @@ function LiveShapePaths({
 		(needsFill && fillColor !== null ? 1 : 0) +
 		(needsStroke ? 1 : 0) +
 		(needsFilledTips ? 1 : 0) +
-		(needsStrokedTips ? 1 : 0);
+		(needsStrokedTips ? 1 : 0) +
+		(needsBadgeLabel ? 1 : 0);
 
 	if (partCount > 1) {
 		const content = (
@@ -617,6 +736,9 @@ function LiveShapePaths({
 					/>
 				)}
 				{renderStrokedTips()}
+				{needsBadgeLabel && (
+					<Picture picture={badgePictureVal as DerivedValue<SkPicture>} />
+				)}
 			</>
 		);
 		if (typeof opacity === "number" && opacity * layerOpacity === 1) {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
-import { layerBounds } from "../../canvas/selection/layerBounds";
+import { layerVisualBounds } from "../../canvas/selection/layerBounds";
 import type { LayerAction } from "../../controls/toolList";
 import type { EditorHost } from "../../editorHost";
 import type { Layer } from "../../layers/layer";
@@ -33,7 +33,7 @@ export function useAddToStickers(importPhoto: EditorHost["importPhoto"]) {
 					? await importPhoto(layer.uri, {
 							maxLongSide: SAVED_STICKER_MAX_SIDE,
 						})
-					: await drawSticker(layers, layerBounds),
+					: await drawSticker(layers, layerVisualBounds),
 			);
 			setLast({ layers, status: "added" });
 		} catch (error) {

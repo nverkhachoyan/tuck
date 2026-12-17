@@ -6,7 +6,11 @@ import { PlayfairDisplay_700Bold } from "@expo-google-fonts/playfair-display/700
 import { Asset } from "expo-asset";
 import * as Font from "expo-font";
 import { use, useMemo, useState, useSyncExternalStore } from "react";
-import { Skia, type SkTypefaceFontProvider } from "react-native-skia";
+import {
+	Skia,
+	type SkTypeface,
+	type SkTypefaceFontProvider,
+} from "react-native-skia";
 import type { EditorDocument } from "../document/document";
 import type { Layer } from "../layers/layer";
 import type { TextFont } from "../layers/text/text";
@@ -30,7 +34,13 @@ export const TEXT_FONTS: Record<TextFont, { family: string; source: number }> =
 		typewriter: { family: "CourierPrime-Bold", source: CourierPrime_700Bold },
 	};
 
+// Basic Latin Archivo Narrow SemiBold, bundled for crisp step badge numerals.
+const BADGE_FONT_SOURCE =
+	require("../../../assets/fonts/ArchivoNarrow-SemiBold.ttf") as number;
+
 let fontProvider: SkTypefaceFontProvider | null = null;
+let badgeTypeface: SkTypeface | null = null;
+let badgeFallbackTypeface: SkTypeface | null = null;
 let fontsPromise: Promise<void> | null = null;
 let fontsFailed = false;
 
@@ -61,8 +71,9 @@ export function resetFailedFonts() {
 
 async function loadSkiaFonts() {
 	const provider = Skia.TypefaceFontProvider.Make();
-	await Promise.all(
-		Object.values(TEXT_FONTS).map(async ({ family, source }) => {
+	let modernFace: SkTypeface | null = null;
+	await Promise.all([
+		...Object.entries(TEXT_FONTS).map(async ([key, { family, source }]) => {
 			const asset = Asset.fromModule(source);
 			await asset.downloadAsync();
 			const data = await Skia.Data.fromURI(asset.localUri ?? asset.uri);
@@ -71,8 +82,19 @@ async function loadSkiaFonts() {
 				throw new Error(`Could not load the ${family} font`);
 			}
 			provider.registerFont(typeface, family);
+			if (key === "modern") modernFace = typeface;
 		}),
-	);
+		(async () => {
+			const asset = Asset.fromModule(BADGE_FONT_SOURCE);
+			await asset.downloadAsync();
+			const data = await Skia.Data.fromURI(asset.localUri ?? asset.uri);
+			const typeface = Skia.Typeface.MakeFromData(data);
+			if (typeface) {
+				badgeTypeface = typeface;
+			}
+		})(),
+	]);
+	badgeFallbackTypeface = modernFace;
 	fontProvider = provider;
 }
 
@@ -88,6 +110,14 @@ export function getFontProvider(): SkTypefaceFontProvider {
 		throw new Error("Text laid out before fonts loaded; mount <LoadFonts />");
 	}
 	return fontProvider;
+}
+
+export function getBadgeTypeface(): SkTypeface | null {
+	return badgeTypeface ?? badgeFallbackTypeface;
+}
+
+export function getBadgeFallbackTypeface(): SkTypeface | null {
+	return badgeFallbackTypeface;
 }
 
 // Text layout is synchronous, so the fonts must exist before any editor UI
@@ -107,9 +137,14 @@ export function LoadFonts() {
  */
 export async function loadLayerFonts(layers: readonly Layer[]): Promise<void> {
 	const texts = layers.filter((layer) => layer.type === "text");
-	if (texts.length === 0) return;
+	const hasBadge = layers.some(
+		(layer) => layer.type === "shape" && layer.shape === "badge",
+	);
+	if (texts.length === 0 && !hasBadge) return;
 	await loadFonts();
-	await loadFallbackFonts(texts);
+	if (texts.length > 0) {
+		await loadFallbackFonts(texts);
+	}
 }
 
 // How long a document waits to open, in milliseconds. On a slow connection it

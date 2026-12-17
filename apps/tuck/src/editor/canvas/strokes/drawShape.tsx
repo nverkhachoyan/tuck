@@ -1,10 +1,19 @@
 import { useMemo } from "react";
 import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
-import { DashPathEffect, Group, Path, type SkPath } from "react-native-skia";
+import {
+	DashPathEffect,
+	Group,
+	Path,
+	Picture,
+	Skia,
+	type SkPath,
+	type SkPicture,
+} from "react-native-skia";
 import { identityTransform } from "../../layers/base";
 import { toTransformList } from "../../layers/layerTransform";
 import { roughStrokeWidth } from "../../layers/shape/roughPath";
 import {
+	badgeLabelPicture,
 	shapeFilledTipsPath,
 	shapeNeedsFilledTips,
 	shapeNeedsStroke,
@@ -20,7 +29,9 @@ import {
 	isLineShape,
 	type LineShapeKind,
 	lineRouting,
+	type ShapeFillMode,
 	type ShapeStrokeStyle,
+	shapeBadgeText,
 	supportsCornerRadius,
 	TINT_FILL_OPACITY,
 } from "../../layers/shape/shape";
@@ -28,6 +39,7 @@ import {
 	lineReach,
 	strokeDashIntervals,
 } from "../../layers/shape/shapeGeometry";
+import { getBadgeFallbackTypeface, getBadgeTypeface } from "../../render/fonts";
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
 import { shapeFromDrag } from "../selection/shapeDrag";
@@ -79,12 +91,17 @@ function LiveNewShape({
 		strokeStyle,
 		line ? style : null,
 	);
+	const needsBadgeLabel =
+		!line &&
+		shape === "badge" &&
+		(getBadgeTypeface() !== null || getBadgeFallbackTypeface() !== null);
 
 	return (
 		<LiveNewShapePaths
-			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}`}
+			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}-${needsBadgeLabel ? 1 : 0}`}
 			stroke={stroke}
 			tool={tool}
+			fillMode={fillMode}
 			fillColor={fillColor}
 			fillOpacity={fillMode === "tinted" ? TINT_FILL_OPACITY : 1}
 			strokeStyle={strokeStyle}
@@ -95,13 +112,24 @@ function LiveNewShape({
 			needsStroke={needsStroke}
 			needsFilledTips={needsFilledTips}
 			needsStrokedTips={needsStrokedTips}
+			needsBadgeLabel={needsBadgeLabel}
 		/>
 	);
+}
+
+function emptyPicture(): SkPicture {
+	"worklet";
+	const recorder = Skia.PictureRecorder();
+	recorder.beginRecording(Skia.XYWHRect(0, 0, 1, 1));
+	const picture = recorder.finishRecordingAsPicture();
+	recorder.dispose();
+	return picture;
 }
 
 function LiveNewShapePaths({
 	stroke,
 	tool,
+	fillMode,
 	fillColor,
 	fillOpacity,
 	strokeStyle,
@@ -112,9 +140,11 @@ function LiveNewShapePaths({
 	needsStroke,
 	needsFilledTips,
 	needsStrokedTips,
+	needsBadgeLabel,
 }: {
 	stroke: LiveStroke;
 	tool: DrawShapeTool;
+	fillMode: ShapeFillMode;
 	fillColor: string | null;
 	fillOpacity: number;
 	strokeStyle: ShapeStrokeStyle;
@@ -125,10 +155,14 @@ function LiveNewShapePaths({
 	needsStroke: boolean;
 	needsFilledTips: boolean;
 	needsStrokedTips: boolean;
+	needsBadgeLabel: boolean;
 }) {
 	const { shape, style } = tool;
 	const line = isLineShape(shape);
 	const routing = line ? lineRouting(style) : "straight";
+	const badgeLabel = shape === "badge" ? shapeBadgeText(style) : "";
+	const badgeFace = needsBadgeLabel ? getBadgeTypeface() : null;
+	const badgeFallback = needsBadgeLabel ? getBadgeFallbackTypeface() : null;
 	const placement = useDerivedValue(() => {
 		const points = unlanded(stroke);
 		if (points.length === 0) return null;
@@ -229,7 +263,32 @@ function LiveNewShapePaths({
 			),
 		);
 	});
-	useFreeReplaced(built, strokePathVal, secondaryPathVal, strokedTipsPathVal);
+	const badgePictureVal = useDerivedValue<SkPicture | null>(() => {
+		if (!needsBadgeLabel) return null;
+		const shown = placement.value;
+		if (!shown || shown.width === 0 || shown.height === 0) {
+			return noted(built, emptyPicture());
+		}
+		const pic = badgeLabelPicture(
+			badgeLabel,
+			shown.width / 2,
+			shown.height / 2,
+			style.strokeWidth,
+			fillMode,
+			style.color,
+			fillColor,
+			badgeFace,
+			badgeFallback,
+		);
+		return noted(built, pic ?? emptyPicture());
+	});
+	useFreeReplaced(
+		built,
+		strokePathVal,
+		secondaryPathVal,
+		strokedTipsPathVal,
+		badgePictureVal,
+	);
 
 	const paintedStrokeWidth = useDerivedValue(() => {
 		const shown = placement.value;
@@ -288,6 +347,9 @@ function LiveNewShapePaths({
 					strokeCap="round"
 					strokeJoin="round"
 				/>
+			)}
+			{needsBadgeLabel && (
+				<Picture picture={badgePictureVal as DerivedValue<SkPicture>} />
 			)}
 		</Group>
 	);

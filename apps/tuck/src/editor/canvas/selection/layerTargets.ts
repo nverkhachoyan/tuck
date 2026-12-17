@@ -4,6 +4,7 @@ import type { Point } from "../../document/geometry";
 import { assertNever } from "../../document/values";
 import type { Layer } from "../../layers/layer";
 import {
+	calloutTail,
 	isLine,
 	lineBend,
 	supportsCornerRadius,
@@ -17,7 +18,7 @@ import {
 	type ShapeFillHit,
 	type Shared,
 } from "./hitTest";
-import { layerBounds } from "./layerBounds";
+import { layerBounds, layerVisualBounds } from "./layerBounds";
 
 // `viewScale` is screen pixels per document unit and must be > 0.
 export function layerTargets(
@@ -33,7 +34,8 @@ export function layerTargets(
 				id: layer.id,
 				transform: layer.transform,
 				box: layerBounds(layer),
-				hitBox: layer.locked ? null : layerBounds(layer, hitPadding),
+				visualBox: layerVisualBounds(layer),
+				hitBox: layer.locked ? null : layerVisualBounds(layer, hitPadding),
 				hitPadding,
 				strokes: layer.locked ? null : sharedStrokes(layer),
 				fillShape: layer.locked ? null : layerFillShape(layer),
@@ -82,6 +84,12 @@ export function layerControl(layer: Layer): {
 } {
 	if (layer.type === "shape" && isLine(layer)) {
 		return { mode: "bend", point: { x: 0, y: lineBend(layer) } };
+	}
+	if (layer.type === "shape" && layer.shape === "callout") {
+		return {
+			mode: "point",
+			point: calloutTail(layer.width / 2, layer.height / 2, layer),
+		};
 	}
 	return { mode: "none", point: { x: 0, y: 0 } };
 }
@@ -139,6 +147,9 @@ function layerFillShape(layer: Layer): ShapeFillHit | null {
 		...(layer.sides !== undefined ? { sides: layer.sides } : {}),
 		...(layer.points !== undefined ? { points: layer.points } : {}),
 		...(layer.innerRatio !== undefined ? { innerRatio: layer.innerRatio } : {}),
+		...(layer.shape === "callout"
+			? { tail: calloutTail(layer.width / 2, layer.height / 2, layer) }
+			: {}),
 	};
 }
 

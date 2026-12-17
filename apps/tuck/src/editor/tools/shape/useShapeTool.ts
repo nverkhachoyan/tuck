@@ -6,9 +6,15 @@ import type { EditorDocument } from "../../document/document";
 import { type Size, shortSide } from "../../document/geometry";
 import {
 	createRoughSeed,
+	defaultBadgeText,
+	incrementBadgeText,
 	isLine,
+	nextBadgeText,
+	normalizeBadgeText,
 	type ShapeEdit,
 	type ShapeLayer,
+	shapeBadgeSequence,
+	shapeBadgeText,
 } from "../../layers/shape/shape";
 import { setShapeStyle as restyledShapeDocument } from "../../layers/shape/shapeEdits";
 import { useStore } from "../../store";
@@ -25,6 +31,14 @@ import {
 
 export type ShapeController = ReturnType<typeof useShapeTool>;
 
+export type BadgeControlsState = {
+	value: string;
+	editingSelected: boolean;
+	nextValue: string;
+	onChangeValue: (text: string) => void;
+	onReset: () => void;
+};
+
 export type ShapeStyleControls = {
 	settings: ShapeSettings;
 	change: (next: ShapeSettings) => void;
@@ -32,6 +46,7 @@ export type ShapeStyleControls = {
 	endPreview: () => void;
 	shortSide: number;
 	maxCornerRadius: number;
+	badge?: BadgeControlsState;
 };
 
 export const useShapeSettings = () =>
@@ -90,6 +105,26 @@ export function useSelectedShapeStyle(
 	useEffect(() => () => onRestylePreview?.(null), [onRestylePreview]);
 
 	const canvasShortSide = shortSide(documentSize);
+	const badge: BadgeControlsState | undefined =
+		!isLine(layer) && layer.shape === "badge"
+			? {
+					value: shapeBadgeText(layer),
+					editingSelected: true,
+					nextValue: shapeBadgeText(layer),
+					onChangeValue: (text) => {
+						const trimmed = normalizeBadgeText(text);
+						if (trimmed.length > 0) {
+							setShapeStyle(layer.id, { badgeText: trimmed });
+						}
+					},
+					onReset: () => {
+						setShapeStyle(layer.id, {
+							badgeText: defaultBadgeText(shapeBadgeSequence(layer)),
+						});
+					},
+				}
+			: undefined;
+
 	return {
 		settings,
 		change,
@@ -97,6 +132,7 @@ export function useSelectedShapeStyle(
 		endPreview,
 		shortSide: canvasShortSide,
 		maxCornerRadius: maxCornerRadiusFor(layer, canvasShortSide),
+		badge,
 	};
 }
 
@@ -144,11 +180,29 @@ export function useShapeTool({
 	};
 	const endPreview = useCallback(() => setUnsaved(null), []);
 
+	// Optional manual override for the next placed step badge (e.g. after Reset
+	// or custom entry); null scans existing badges in the document (max + 1).
+	const [nextBadgeOverride, setNextBadgeOverride] = useState<string | null>(
+		null,
+	);
+	const autoNextBadge = useMemo(
+		() => nextBadgeText(document.layers, settings.badgeSequence),
+		[document.layers, settings.badgeSequence],
+	);
+	const nextBadgeValue = nextBadgeOverride ?? autoNextBadge;
+
 	const change = (next: ShapeSettings) => {
+		if (next.badgeSequence !== settings.badgeSequence) {
+			setNextBadgeOverride(null);
+		}
 		if (selectedShape && next.shape !== settings.shape) {
+			if (next.shape === "badge") setNextBadgeOverride(null);
 			setShapeSettings(next);
 			selectLayer(null);
 			return;
+		}
+		if (next.shape !== settings.shape && next.shape === "badge") {
+			setNextBadgeOverride(null);
 		}
 		setShapeSettings(next);
 		if (!selectedShape) return;
@@ -177,10 +231,15 @@ export function useShapeTool({
 			tool: {
 				type: "drawShape",
 				shape: settings.shape,
-				style: shapeStyleFor(settings, documentSize, nextRoughSeed),
+				style: shapeStyleFor(
+					settings,
+					documentSize,
+					nextRoughSeed,
+					settings.shape === "badge" ? nextBadgeValue : undefined,
+				),
 			},
 		}),
-		[settings, documentSize, nextRoughSeed],
+		[settings, documentSize, nextRoughSeed, nextBadgeValue],
 	);
 
 	const finishStroke = (stroke: ToolStroke) => {
@@ -189,8 +248,45 @@ export function useShapeTool({
 			if (stroke.style.strokeStyle === "rough") {
 				setNextRoughSeed(createRoughSeed());
 			}
+			if (stroke.shape === "badge" && nextBadgeOverride !== null) {
+				setNextBadgeOverride(
+					incrementBadgeText(nextBadgeOverride, settings.badgeSequence),
+				);
+			}
 		}
 	};
+
+	const editingSelectedBadge =
+		selectedShape !== undefined &&
+		!isLine(selectedShape) &&
+		selectedShape.shape === "badge";
+
+	const badge: BadgeControlsState | undefined =
+		settings.shape === "badge"
+			? {
+					value: editingSelectedBadge
+						? shapeBadgeText(selectedShape)
+						: nextBadgeValue,
+					editingSelected: editingSelectedBadge,
+					nextValue: nextBadgeValue,
+					onChangeValue: (text) => {
+						const trimmed = normalizeBadgeText(text);
+						if (trimmed.length === 0) return;
+						if (editingSelectedBadge && selectedShape) {
+							setShapeStyle(selectedShape.id, { badgeText: trimmed });
+						} else {
+							setNextBadgeOverride(trimmed);
+						}
+					},
+					onReset: () => {
+						const startVal = defaultBadgeText(settings.badgeSequence);
+						setNextBadgeOverride(startVal);
+						if (editingSelectedBadge && selectedShape) {
+							selectLayer(null);
+						}
+					},
+				}
+			: undefined;
 
 	const canvasShortSide = shortSide(documentSize);
 
@@ -202,6 +298,7 @@ export function useShapeTool({
 		endPreview,
 		shortSide: canvasShortSide,
 		maxCornerRadius: maxCornerRadiusFor(selectedShape, canvasShortSide),
+		badge,
 		stepSize,
 		canvasInput,
 		finishStroke,

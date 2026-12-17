@@ -12,6 +12,8 @@ export const SHAPE_ICONS: Record<
 	diamond: "rhombus-outline",
 	polygon: "hexagon-outline",
 	star: "star-outline",
+	callout: "chat-outline",
+	badge: "numeric-1-circle-outline",
 	line: "vector-line",
 	arrow: "arrow-top-right",
 };

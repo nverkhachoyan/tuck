@@ -6,6 +6,7 @@
 import type { Point } from "../../document/geometry";
 import {
 	type BoxShapeKind,
+	calloutTail,
 	clampedCornerRadius,
 	isLegacyStraightLine,
 	isLineShape,
@@ -16,6 +17,7 @@ import {
 } from "./shape";
 import {
 	arrowHead,
+	calloutPathOps,
 	cornerFilletAt,
 	type LineTipMetrics,
 	lineEndGeometry,
@@ -554,16 +556,85 @@ export function roughShapeStrokeOps(
 	const b = Math.max(0, halfHeight - thickness / 2);
 	if (a < 0.25 || b < 0.25) return [];
 
-	if (shape === "ellipse") {
+	if (shape === "ellipse" || (shape === "badge" && Math.abs(a - b) < 0.5)) {
 		const ops: RoughOp[] = [];
 		pushRoughEllipse(ops, a, b, thickness, seed);
 		return ops;
 	}
 
-	const r = Math.max(
-		0,
-		clampedCornerRadius(halfWidth, halfHeight, cornerRadius) - thickness / 2,
-	);
+	const r =
+		shape === "badge"
+			? Math.min(a, b)
+			: Math.max(
+					0,
+					clampedCornerRadius(halfWidth, halfHeight, cornerRadius) -
+						thickness / 2,
+				);
+	if (shape === "callout") {
+		const tail = calloutTail(halfWidth, halfHeight, params);
+		const contour = calloutPathOps(a, b, r, tail);
+		const ops: RoughOp[] = [];
+		let curX = 0;
+		let curY = 0;
+		let startX = 0;
+		let startY = 0;
+		let segIdx = 0;
+		let arcIdx = 0;
+		for (let i = 0; i < contour.length; i++) {
+			const op = contour[i];
+			if (op.op === "move") {
+				curX = op.x;
+				curY = op.y;
+				startX = op.x;
+				startY = op.y;
+			} else if (op.op === "line") {
+				pushRoughSegment(
+					ops,
+					curX,
+					curY,
+					op.x,
+					op.y,
+					thickness,
+					seed,
+					segIdx++,
+					2,
+				);
+				curX = op.x;
+				curY = op.y;
+			} else if (op.op === "cubic") {
+				pushRoughCubicArc(
+					ops,
+					curX,
+					curY,
+					op.cp1x,
+					op.cp1y,
+					op.cp2x,
+					op.cp2y,
+					op.x,
+					op.y,
+					thickness,
+					seed,
+					arcIdx++,
+					2,
+				);
+				curX = op.x;
+				curY = op.y;
+			} else if (Math.hypot(startX - curX, startY - curY) > 0.25) {
+				pushRoughSegment(
+					ops,
+					curX,
+					curY,
+					startX,
+					startY,
+					thickness,
+					seed,
+					segIdx++,
+					2,
+				);
+			}
+		}
+		return ops;
+	}
 	if (isPolygonShape(shape)) {
 		const verts = shapeVertices(shape, a, b, params);
 		if (r < 0.5) {
@@ -717,7 +788,7 @@ export function roughShapeFillOps(
 	const hh = halfHeight - inset;
 	if (hw < 0.25 || hh < 0.25) return [];
 
-	if (shape === "ellipse") {
+	if (shape === "ellipse" || (shape === "badge" && Math.abs(hw - hh) < 0.5)) {
 		const minR = Math.min(hw, hh);
 		const radialWobble = Math.min(0.024, 1.8 / Math.max(12, minR));
 		const startAngle = randUnit(seed, 400) * 0.3;
@@ -735,16 +806,46 @@ export function roughShapeFillOps(
 		return ops;
 	}
 
-	const r = Math.min(
-		Math.max(
-			0,
-			clampedCornerRadius(halfWidth, halfHeight, cornerRadius) - inset,
-		),
-		hw,
-		hh,
-	);
+	const r =
+		shape === "badge"
+			? Math.min(hw, hh)
+			: Math.min(
+					Math.max(
+						0,
+						clampedCornerRadius(halfWidth, halfHeight, cornerRadius) - inset,
+					),
+					hw,
+					hh,
+				);
 	const maxBow = Math.min(Math.min(hw, hh) * 0.03, 3.5);
 	const ops: RoughOp[] = [];
+
+	if (shape === "callout") {
+		const tail = calloutTail(halfWidth, halfHeight, params);
+		const contour = calloutPathOps(hw, hh, r, tail);
+		let curX = 0;
+		let curY = 0;
+		let segIdx = 0;
+		for (let i = 0; i < contour.length; i++) {
+			const op = contour[i];
+			if (op.op === "move") {
+				curX = op.x;
+				curY = op.y;
+				ops.push(op);
+			} else if (op.op === "line") {
+				pushBowedEdge(ops, curX, curY, op.x, op.y, maxBow, seed, segIdx++);
+				curX = op.x;
+				curY = op.y;
+			} else if (op.op === "cubic") {
+				ops.push(op);
+				curX = op.x;
+				curY = op.y;
+			} else {
+				ops.push(op);
+			}
+		}
+		return ops;
+	}
 
 	if (isPolygonShape(shape)) {
 		const verts = shapeVertices(shape, hw, hh, params);

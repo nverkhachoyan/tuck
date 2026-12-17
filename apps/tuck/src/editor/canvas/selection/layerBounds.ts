@@ -1,7 +1,7 @@
 import type { Box } from "../../document/geometry";
 import { assertNever } from "../../document/values";
 import type { Layer } from "../../layers/layer";
-import { shapeBox } from "../../layers/shape/shapeGeometry";
+import { shapeBox, shapeVisualBox } from "../../layers/shape/shapeGeometry";
 import { drawingBox } from "../../layers/strokes";
 import { textLayerBounds } from "../../layers/text/textLayerLayout";
 
@@ -29,6 +29,17 @@ export function layerBounds(layer: Layer, minPadding = 0): Box {
 		default:
 			return assertNever(layer);
 	}
+}
+
+/**
+ * Layer-space box covering every rendered pixel of `layer`, including callout
+ * tails extending outside the bubble's resize box.
+ */
+export function layerVisualBounds(layer: Layer, minPadding = 0): Box {
+	if (layer.type === "shape") {
+		return padded(shapeVisualBox(layer), minPadding);
+	}
+	return layerBounds(layer, minPadding);
 }
 
 function padded({ halfWidth, halfHeight }: Box, padding: number): Box {

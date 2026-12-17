@@ -15,6 +15,8 @@ export const shapeKinds = [
 	"diamond",
 	"polygon",
 	"star",
+	"callout",
+	"badge",
 	"line",
 	"arrow",
 ] as const;
@@ -22,6 +24,12 @@ export type ShapeKind = (typeof shapeKinds)[number];
 export type LineShapeKind = "line" | "arrow";
 export type BoxShapeKind = Exclude<ShapeKind, LineShapeKind>;
 export type PolygonShapeKind = "triangle" | "diamond" | "polygon" | "star";
+
+export const badgeSequences = ["numbers", "letters"] as const;
+export type BadgeSequence = (typeof badgeSequences)[number];
+export const DEFAULT_BADGE_SEQUENCE: BadgeSequence = "numbers";
+export const DEFAULT_CALLOUT_CORNER_RADIUS = 16;
+export const MAX_BADGE_TEXT_LENGTH = 6;
 
 export const shapeFillModes = ["outline", "filled", "tinted"] as const;
 export type ShapeFillMode = (typeof shapeFillModes)[number];
@@ -61,6 +69,8 @@ export const SHAPE_NAMES: Record<ShapeKind, string> = {
 	diamond: "Diamond",
 	polygon: "Polygon",
 	star: "Star",
+	callout: "Callout",
+	badge: "Step badge",
 	line: "Line",
 	arrow: "Arrow",
 };
@@ -75,10 +85,18 @@ export type LineParams = {
 	bend?: number;
 };
 
+export type CalloutTail = {
+	x: number;
+	y: number;
+};
+
 export type ShapeParams = LineParams & {
 	sides?: number;
 	points?: number;
 	innerRatio?: number;
+	tail?: CalloutTail;
+	badgeText?: string;
+	badgeSequence?: BadgeSequence;
 };
 
 type ShapeBase = LayerBase & {
@@ -110,6 +128,12 @@ export type BoxShape = ShapeBase & {
 	points?: number;
 	// Star inner-to-outer radius ratio (0.15–0.85, default 0.45; omitted at default or non-star).
 	innerRatio?: number;
+	// Callout tail tip in layer-local coordinates (omitted at default or non-callout).
+	tail?: CalloutTail;
+	// Step badge label (e.g. "1", "2", "A"; omitted at default or non-badge).
+	badgeText?: string;
+	// Step badge sequence mode ("numbers" | "letters"; omitted at default "numbers" or non-badge).
+	badgeSequence?: BadgeSequence;
 };
 
 // Centered on its origin along its x axis (turned by `transform`). An arrow
@@ -155,6 +179,9 @@ export type ShapeEdit = Partial<
 		sides: number;
 		points: number;
 		innerRatio: number;
+		tail: CalloutTail | null;
+		badgeText: string;
+		badgeSequence: BadgeSequence;
 		startTip: LineTip;
 		endTip: LineTip;
 		routing: LineRouting;
@@ -251,7 +278,170 @@ export function isPolygonShape(shape: ShapeKind): shape is PolygonShapeKind {
 
 export function supportsCornerRadius(shape: ShapeKind): boolean {
 	"worklet";
-	return !isLineShape(shape) && shape !== "ellipse";
+	return !isLineShape(shape) && shape !== "ellipse" && shape !== "badge";
+}
+
+export function defaultCalloutTail(
+	halfWidth: number,
+	halfHeight: number,
+): CalloutTail {
+	"worklet";
+	const offset = Math.max(24, Math.min(halfHeight * 0.65, 72));
+	return {
+		x: -halfWidth * 0.42,
+		y: halfHeight + offset,
+	};
+}
+
+export function calloutTail(
+	halfWidth: number,
+	halfHeight: number,
+	params?: Pick<ShapeParams, "tail"> | null,
+): CalloutTail {
+	"worklet";
+	const tail = params?.tail;
+	if (tail && Number.isFinite(tail.x) && Number.isFinite(tail.y)) {
+		return tail;
+	}
+	return defaultCalloutTail(halfWidth, halfHeight);
+}
+
+export function shapeBadgeSequence(
+	params?: Pick<ShapeParams, "badgeSequence"> | null,
+): BadgeSequence {
+	"worklet";
+	return params?.badgeSequence === "letters" ? "letters" : "numbers";
+}
+
+export function defaultBadgeText(sequence: BadgeSequence): string {
+	"worklet";
+	return sequence === "letters" ? "A" : "1";
+}
+
+export function normalizeBadgeText(text: string): string {
+	"worklet";
+	return text.trim().slice(0, MAX_BADGE_TEXT_LENGTH);
+}
+
+export function shapeBadgeText(
+	params?: Pick<ShapeParams, "badgeText" | "badgeSequence"> | null,
+): string {
+	"worklet";
+	const raw = params?.badgeText;
+	if (typeof raw === "string") {
+		const trimmed = normalizeBadgeText(raw);
+		if (trimmed.length > 0) return trimmed;
+	}
+	return defaultBadgeText(shapeBadgeSequence(params));
+}
+
+export function parseBadgeSequenceValue(
+	text: string,
+	sequence: BadgeSequence,
+): number | null {
+	const trimmed = text.trim();
+	if (trimmed.length === 0) return null;
+	if (sequence === "numbers") {
+		if (!/^[1-9]\d*$/.test(trimmed)) return null;
+		const parsed = Number.parseInt(trimmed, 10);
+		return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+	}
+	if (!/^[A-Za-z]{1,4}$/.test(trimmed)) return null;
+	const upper = trimmed.toUpperCase();
+	let value = 0;
+	for (let i = 0; i < upper.length; i++) {
+		value = value * 26 + (upper.charCodeAt(i) - 64);
+	}
+	return value > 0 ? value : null;
+}
+
+export function formatBadgeSequenceValue(
+	index: number,
+	sequence: BadgeSequence,
+): string {
+	const safe = Math.max(1, Math.floor(Number.isFinite(index) ? index : 1));
+	if (sequence === "numbers") return String(safe);
+	let n = safe;
+	let out = "";
+	while (n > 0) {
+		const rem = (n - 1) % 26;
+		out = String.fromCharCode(65 + rem) + out;
+		n = Math.floor((n - 1) / 26);
+	}
+	return out;
+}
+
+export function nextBadgeText(
+	layers: readonly {
+		type: string;
+		shape?: string;
+		badgeText?: string;
+		badgeSequence?: BadgeSequence;
+	}[],
+	sequence: BadgeSequence,
+): string {
+	let max = 0;
+	for (const layer of layers) {
+		if (layer.type !== "shape" || layer.shape !== "badge") continue;
+		const value = parseBadgeSequenceValue(shapeBadgeText(layer), sequence);
+		if (value !== null && value > max) max = value;
+	}
+	return formatBadgeSequenceValue(max + 1, sequence);
+}
+
+export function incrementBadgeText(
+	text: string,
+	sequence: BadgeSequence,
+): string {
+	const parsed = parseBadgeSequenceValue(text, sequence);
+	if (parsed === null)
+		return normalizeBadgeText(text) || defaultBadgeText(sequence);
+	return formatBadgeSequenceValue(parsed + 1, sequence);
+}
+
+function hexChannelValue(code: number): number {
+	"worklet";
+	if (code >= 48 && code <= 57) return code - 48;
+	if (code >= 65 && code <= 70) return code - 55;
+	if (code >= 97 && code <= 102) return code - 87;
+	return -1;
+}
+
+function srgbLinear(channel: number): number {
+	"worklet";
+	const v = channel / 255;
+	return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+}
+
+function isLightHex(hex: string): boolean {
+	"worklet";
+	if (hex.length !== 7 || hex.charCodeAt(0) !== 35) return false;
+	const r1 = hexChannelValue(hex.charCodeAt(1));
+	const r2 = hexChannelValue(hex.charCodeAt(2));
+	const g1 = hexChannelValue(hex.charCodeAt(3));
+	const g2 = hexChannelValue(hex.charCodeAt(4));
+	const b1 = hexChannelValue(hex.charCodeAt(5));
+	const b2 = hexChannelValue(hex.charCodeAt(6));
+	if (r1 < 0 || r2 < 0 || g1 < 0 || g2 < 0 || b1 < 0 || b2 < 0) return false;
+	const lum =
+		0.2126 * srgbLinear(r1 * 16 + r2) +
+		0.7152 * srgbLinear(g1 * 16 + g2) +
+		0.0722 * srgbLinear(b1 * 16 + b2);
+	return lum > 0.5;
+}
+
+/**
+ * High-contrast text color for a step badge numeral: dark ink on light fills,
+ * crisp white on dark/saturated fills, and stroke ink on hollow/tinted badges.
+ */
+export function badgeTextColor(
+	fillMode: ShapeFillMode,
+	color: string,
+	fillColor: string | null,
+): string {
+	"worklet";
+	if (fillMode !== "filled") return color;
+	return isLightHex(fillColor ?? color) ? "#18191A" : "#FFFFFF";
 }
 
 export function clampPolygonSides(sides: number): number {
@@ -382,6 +572,22 @@ function normalizeStrokeFields(
 	};
 }
 
+function roundTail(tail: CalloutTail): CalloutTail {
+	return {
+		x: Math.round(tail.x * 100) / 100,
+		y: Math.round(tail.y * 100) / 100,
+	};
+}
+
+function tailsEqual(
+	a: CalloutTail | undefined,
+	b: CalloutTail | undefined,
+): boolean {
+	if (a === b) return true;
+	if (!a || !b) return false;
+	return a.x === b.x && a.y === b.y;
+}
+
 function normalizeBoxFields(
 	shape: BoxShapeKind,
 	fillMode: ShapeFillMode | undefined,
@@ -390,9 +596,20 @@ function normalizeBoxFields(
 	sides: number | undefined,
 	points: number | undefined,
 	innerRatio: number | undefined,
+	tail: CalloutTail | null | undefined,
+	badgeText: string | undefined,
+	badgeSequence: BadgeSequence | undefined,
 ): Pick<
 	BoxShape,
-	"fillMode" | "fill" | "cornerRadius" | "sides" | "points" | "innerRatio"
+	| "fillMode"
+	| "fill"
+	| "cornerRadius"
+	| "sides"
+	| "points"
+	| "innerRatio"
+	| "tail"
+	| "badgeText"
+	| "badgeSequence"
 > {
 	const nextMode = fillMode && fillMode !== "outline" ? fillMode : undefined;
 	const nextFill =
@@ -430,6 +647,30 @@ function normalizeBoxFields(
 		clampedRatio !== undefined && clampedRatio !== DEFAULT_STAR_INNER_RATIO
 			? clampedRatio
 			: undefined;
+	const nextTail =
+		shape === "callout" &&
+		tail !== null &&
+		tail !== undefined &&
+		Number.isFinite(tail.x) &&
+		Number.isFinite(tail.y)
+			? roundTail(tail)
+			: undefined;
+	const resolvedSeq: BadgeSequence =
+		shape === "badge" && badgeSequence === "letters" ? "letters" : "numbers";
+	const nextBadgeSequence =
+		shape === "badge" && resolvedSeq !== DEFAULT_BADGE_SEQUENCE
+			? resolvedSeq
+			: undefined;
+	const trimmedBadge =
+		shape === "badge" && typeof badgeText === "string"
+			? normalizeBadgeText(badgeText)
+			: "";
+	const nextBadgeText =
+		shape === "badge" &&
+		trimmedBadge.length > 0 &&
+		trimmedBadge !== defaultBadgeText(resolvedSeq)
+			? trimmedBadge
+			: undefined;
 	return {
 		...(nextMode !== undefined ? { fillMode: nextMode } : {}),
 		...(nextFill !== undefined ? { fill: nextFill } : {}),
@@ -437,6 +678,11 @@ function normalizeBoxFields(
 		...(nextSides !== undefined ? { sides: nextSides } : {}),
 		...(nextPoints !== undefined ? { points: nextPoints } : {}),
 		...(nextRatio !== undefined ? { innerRatio: nextRatio } : {}),
+		...(nextTail !== undefined ? { tail: nextTail } : {}),
+		...(nextBadgeText !== undefined ? { badgeText: nextBadgeText } : {}),
+		...(nextBadgeSequence !== undefined
+			? { badgeSequence: nextBadgeSequence }
+			: {}),
 	};
 }
 
@@ -517,6 +763,9 @@ export function createShapeLayer(
 			style.sides,
 			style.points,
 			style.innerRatio,
+			style.tail,
+			style.badgeText,
+			style.badgeSequence,
 		),
 	};
 }
@@ -584,6 +833,9 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		edit.sides !== undefined ? edit.sides : layer.sides,
 		edit.points !== undefined ? edit.points : layer.points,
 		edit.innerRatio !== undefined ? edit.innerRatio : layer.innerRatio,
+		edit.tail !== undefined ? edit.tail : layer.tail,
+		edit.badgeText !== undefined ? edit.badgeText : layer.badgeText,
+		edit.badgeSequence !== undefined ? edit.badgeSequence : layer.badgeSequence,
 	);
 	if (
 		boxKind === layer.shape &&
@@ -596,7 +848,10 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		boxFields.cornerRadius === layer.cornerRadius &&
 		boxFields.sides === layer.sides &&
 		boxFields.points === layer.points &&
-		boxFields.innerRatio === layer.innerRatio
+		boxFields.innerRatio === layer.innerRatio &&
+		tailsEqual(boxFields.tail, layer.tail) &&
+		boxFields.badgeText === layer.badgeText &&
+		boxFields.badgeSequence === layer.badgeSequence
 	) {
 		return layer;
 	}
@@ -607,6 +862,9 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		sides: _sides,
 		points: _points,
 		innerRatio: _ratio,
+		tail: _tail,
+		badgeText: _badgeText,
+		badgeSequence: _badgeSequence,
 		strokeStyle: _s,
 		roughSeed: _seed,
 		...rest
@@ -673,6 +931,9 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 				patch.sides,
 				patch.points,
 				patch.innerRatio,
+				patch.tail,
+				patch.badgeText,
+				patch.badgeSequence,
 			),
 		};
 	}
@@ -709,6 +970,16 @@ function isValidCount(value: unknown, min: number, max: number): boolean {
 	);
 }
 
+function isValidTail(value: unknown): boolean {
+	return (
+		isFields(value) &&
+		typeof value.x === "number" &&
+		Number.isFinite(value.x) &&
+		typeof value.y === "number" &&
+		Number.isFinite(value.y)
+	);
+}
+
 export function isShapeLayer(value: unknown): boolean {
 	if (!isFields(value) || value.type !== "shape") return false;
 	const shape = shapeKinds.find((kind) => kind === value.shape);
@@ -738,7 +1009,10 @@ export function isShapeLayer(value: unknown): boolean {
 			value.cornerRadius === undefined &&
 			value.sides === undefined &&
 			value.points === undefined &&
-			value.innerRatio === undefined
+			value.innerRatio === undefined &&
+			value.tail === undefined &&
+			value.badgeText === undefined &&
+			value.badgeSequence === undefined
 		);
 	}
 	return (
@@ -765,6 +1039,12 @@ export function isShapeLayer(value: unknown): boolean {
 			(typeof value.innerRatio === "number" &&
 				Number.isFinite(value.innerRatio) &&
 				value.innerRatio >= MIN_STAR_INNER_RATIO &&
-				value.innerRatio <= MAX_STAR_INNER_RATIO))
+				value.innerRatio <= MAX_STAR_INNER_RATIO)) &&
+		(value.tail === undefined || isValidTail(value.tail)) &&
+		(value.badgeText === undefined ||
+			(typeof value.badgeText === "string" &&
+				value.badgeText.length <= MAX_BADGE_TEXT_LENGTH)) &&
+		(value.badgeSequence === undefined ||
+			badgeSequences.some((seq) => seq === value.badgeSequence))
 	);
 }

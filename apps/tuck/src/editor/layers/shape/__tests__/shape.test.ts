@@ -3,9 +3,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { duplicateLayer } from "../../layer";
 import {
+	badgeTextColor,
+	calloutTail,
 	clampedCornerRadius,
 	convertShape,
 	createShapeLayer,
+	defaultCalloutTail,
+	formatBadgeSequenceValue,
+	incrementBadgeText,
 	isLegacyStraightLine,
 	isShapeLayer,
 	type LineShape,
@@ -13,8 +18,12 @@ import {
 	lineEndTip,
 	lineRouting,
 	lineStartTip,
+	nextBadgeText,
+	parseBadgeSequenceValue,
 	restyleShape,
 	seedFromId,
+	shapeBadgeSequence,
+	shapeBadgeText,
 	shapeFillColor,
 	shapeFillMode,
 	shapeInnerRatio,
@@ -520,5 +529,154 @@ describe("fill modes, corner radius, and validation", () => {
 		assert.equal(isShapeLayer({ ...rectangle(), bend: 20 }), false);
 		assert.equal(isShapeLayer({ ...rectangle(), startTip: "arrow" }), false);
 		assert.equal(isShapeLayer({ ...rectangle(), endTip: "bar" }), false);
+	});
+
+	test("callout and step badge normalize fields, omit defaults, and validate", () => {
+		assert.equal(supportsCornerRadius("callout"), true);
+		assert.equal(supportsCornerRadius("badge"), false);
+
+		const callout = createShapeLayer(
+			"callout",
+			{ x: 0, y: 0, rotation: 0, width: 240, height: 140 },
+			{
+				color: "#18191A",
+				strokeWidth: 8,
+				cornerRadius: 16,
+				fillMode: "filled",
+				fill: "#FFFFFF",
+			},
+		);
+		assert.equal(callout.shape, "callout");
+		assert.equal("tail" in callout, false);
+		assert.deepEqual(
+			calloutTail(120, 70, callout.shape === "callout" ? callout : null),
+			defaultCalloutTail(120, 70),
+		);
+		assert.equal(isShapeLayer(callout), true);
+
+		const movedTail = restyleShape(callout, {
+			tail: { x: 185.126, y: -42.554 },
+		});
+		assert.deepEqual(movedTail.shape === "callout" && movedTail.tail, {
+			x: 185.13,
+			y: -42.55,
+		});
+		assert.equal(isShapeLayer(movedTail), true);
+		// Unchanged tail returns the same object reference.
+		assert.equal(
+			restyleShape(movedTail, { tail: { x: 185.13, y: -42.55 } }),
+			movedTail,
+		);
+		// Switching callout -> rectangle drops tail.
+		const asRect = restyleShape(movedTail, { shape: "rectangle" });
+		assert.equal("tail" in asRect, false);
+
+		// Badge default ("1" / "numbers") omits badgeText & badgeSequence.
+		const badge1 = createShapeLayer(
+			"badge",
+			{ x: 0, y: 0, rotation: 0, width: 64, height: 64 },
+			{ color: "#FF3B30", strokeWidth: 8, fillMode: "filled", badgeText: "1" },
+		);
+		assert.equal(badge1.shape, "badge");
+		assert.equal("badgeText" in badge1, false);
+		assert.equal("badgeSequence" in badge1, false);
+		assert.equal(shapeBadgeText(badge1.shape === "badge" ? badge1 : null), "1");
+		assert.equal(
+			shapeBadgeSequence(badge1.shape === "badge" ? badge1 : null),
+			"numbers",
+		);
+		assert.equal(isShapeLayer(badge1), true);
+
+		const badgeB = createShapeLayer(
+			"badge",
+			{ x: 0, y: 0, rotation: 0, width: 64, height: 64 },
+			{
+				color: "#0A84FF",
+				strokeWidth: 8,
+				fillMode: "filled",
+				badgeSequence: "letters",
+				badgeText: "B",
+			},
+		);
+		assert.equal(badgeB.shape === "badge" && badgeB.badgeText, "B");
+		assert.equal(badgeB.shape === "badge" && badgeB.badgeSequence, "letters");
+		assert.equal(isShapeLayer(badgeB), true);
+
+		// Switching badge -> ellipse strips badge fields.
+		const asEllipse = restyleShape(badgeB, { shape: "ellipse" });
+		assert.equal("badgeText" in asEllipse, false);
+		assert.equal("badgeSequence" in asEllipse, false);
+
+		// Validation rejects malformed tail / badge fields and line-attached fields.
+		assert.equal(
+			isShapeLayer({ ...callout, tail: { x: Number.NaN, y: 10 } }),
+			false,
+		);
+		assert.equal(isShapeLayer({ ...callout, tail: "bottom" }), false);
+		assert.equal(isShapeLayer({ ...badge1, badgeText: "1234567" }), false);
+		assert.equal(isShapeLayer({ ...badge1, badgeText: 1 }), false);
+		assert.equal(isShapeLayer({ ...badge1, badgeSequence: "roman" }), false);
+		assert.equal(isShapeLayer({ ...arrow(), tail: { x: 10, y: 10 } }), false);
+		assert.equal(isShapeLayer({ ...arrow(), badgeText: "1" }), false);
+		assert.equal(isShapeLayer({ ...arrow(), badgeSequence: "letters" }), false);
+	});
+
+	test("badge sequence parsing, formatting, auto-increment, and auto-contrast", () => {
+		assert.equal(parseBadgeSequenceValue("1", "numbers"), 1);
+		assert.equal(parseBadgeSequenceValue("42", "numbers"), 42);
+		assert.equal(parseBadgeSequenceValue("0", "numbers"), null);
+		assert.equal(parseBadgeSequenceValue("A", "numbers"), null);
+		assert.equal(parseBadgeSequenceValue("A", "letters"), 1);
+		assert.equal(parseBadgeSequenceValue("z", "letters"), 26);
+		assert.equal(parseBadgeSequenceValue("AA", "letters"), 27);
+		assert.equal(parseBadgeSequenceValue("2", "letters"), null);
+
+		assert.equal(formatBadgeSequenceValue(1, "numbers"), "1");
+		assert.equal(formatBadgeSequenceValue(12, "numbers"), "12");
+		assert.equal(formatBadgeSequenceValue(1, "letters"), "A");
+		assert.equal(formatBadgeSequenceValue(26, "letters"), "Z");
+		assert.equal(formatBadgeSequenceValue(27, "letters"), "AA");
+		assert.equal(formatBadgeSequenceValue(28, "letters"), "AB");
+
+		assert.equal(nextBadgeText([], "numbers"), "1");
+		assert.equal(nextBadgeText([], "letters"), "A");
+		const layers = [
+			rectangle(),
+			createShapeLayer(
+				"badge",
+				{ x: 0, y: 0, rotation: 0, width: 64, height: 64 },
+				{ color: "#FF3B30", strokeWidth: 8, badgeText: "1" },
+			),
+			createShapeLayer(
+				"badge",
+				{ x: 0, y: 0, rotation: 0, width: 64, height: 64 },
+				{ color: "#FF3B30", strokeWidth: 8, badgeText: "3" },
+			),
+			createShapeLayer(
+				"badge",
+				{ x: 0, y: 0, rotation: 0, width: 64, height: 64 },
+				{
+					color: "#0A84FF",
+					strokeWidth: 8,
+					badgeSequence: "letters",
+					badgeText: "B",
+				},
+			),
+		];
+		assert.equal(nextBadgeText(layers, "numbers"), "4");
+		assert.equal(nextBadgeText(layers, "letters"), "C");
+		assert.equal(incrementBadgeText("5", "numbers"), "6");
+		assert.equal(incrementBadgeText("Z", "letters"), "AA");
+		assert.equal(incrementBadgeText("★", "numbers"), "★");
+
+		// Auto-contrasting badge numerals: dark ink on yellow/white, white on red/blue/black.
+		assert.equal(badgeTextColor("filled", "#FFD60A", null), "#18191A");
+		assert.equal(badgeTextColor("filled", "#FFFFFF", null), "#18191A");
+		assert.equal(badgeTextColor("filled", "#FF3B30", null), "#FFFFFF");
+		assert.equal(badgeTextColor("filled", "#0A84FF", null), "#FFFFFF");
+		assert.equal(badgeTextColor("filled", "#18191A", null), "#FFFFFF");
+		assert.equal(badgeTextColor("filled", "#18191A", "#FFD60A"), "#18191A");
+		assert.equal(badgeTextColor("outline", "#FF3B30", null), "#FF3B30");
+		assert.equal(badgeTextColor("tinted", "#0A84FF", "#0A84FF"), "#0A84FF");
 	});
 });

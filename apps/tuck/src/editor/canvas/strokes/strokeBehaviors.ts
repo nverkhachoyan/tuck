@@ -2,11 +2,12 @@ import {
 	type Point,
 	rectFromCorners,
 	type Size,
+	shortSide,
 } from "../../document/geometry";
 import { layerBlend, strokeBlend } from "../../layers/drawing/drawing";
 import { taperWidths } from "../../layers/drawing/penWidths";
 import type { Layer } from "../../layers/layer";
-import { isLineShape } from "../../layers/shape/shape";
+import { isLineShape, type ShapePlacement } from "../../layers/shape/shape";
 import type { CanvasTool, ToolStroke } from "../input/canvasTool";
 import { TAP_SLOP_PX } from "../input/pointerTravel";
 import { HIT_PADDING_PX } from "../selection/hitTest";
@@ -15,10 +16,41 @@ import { type ShapeDragModifiers, shapeFromDrag } from "../selection/shapeDrag";
 // Subject boxes smaller than this on either side are dropped as slipped taps.
 const SUBJECT_BOX_MIN_PX = 24;
 
+/**
+ * Default tap-to-place size for a step badge centered at `point`: a crisp
+ * circle scaled to the document's shorter side, widening into a pill for
+ * longer multi-character labels (e.g. "100").
+ */
+export function badgeTapPlacement(
+	point: Point,
+	documentSize: Size,
+	badgeText?: string,
+): ShapePlacement {
+	const diameter = Math.round(
+		Math.max(36, Math.min(shortSide(documentSize) * 0.065, 96)),
+	);
+	const len = badgeText?.trim().length ?? 1;
+	const width =
+		len > 2 ? Math.round(diameter * (1 + (len - 2) * 0.35)) : diameter;
+	return {
+		x: point.x,
+		y: point.y,
+		rotation: 0,
+		width,
+		height: diameter,
+	};
+}
+
 export type StrokeIntent =
 	| { type: "finish"; stroke: ToolStroke }
 	| { type: "tapAway"; point: Point }
-	| { type: "select"; point: Point; kind: "redaction" | "shape" }
+	| {
+			type: "select";
+			point: Point;
+			kind: "redaction" | "shape";
+			// Dispatched when a tap lands on open canvas instead of an existing layer.
+			fallbackStroke?: ToolStroke;
+	  }
 	// A box too thin to show, dropped rather than taken for a tap.
 	| { type: "none" };
 
@@ -28,6 +60,7 @@ type GestureEndContext = {
 	start: Point;
 	end: Point;
 	scale: number;
+	documentSize: Size;
 	// A tapered pen's share of its width at each point, or none.
 	shares: number[];
 	times: { startedAt: number; endedAt: number };
@@ -166,9 +199,27 @@ export const STROKE_BEHAVIORS: {
 		dragsSelectedLayer: true,
 		restylesLayerType: "shape",
 		previewsNewLayer: () => true,
-		resolveGestureEnd: (tool, { start, end, scale, modifiers }) => {
+		resolveGestureEnd: (
+			tool,
+			{ start, end, scale, documentSize, modifiers },
+		) => {
 			const box = rectFromCorners(start, end);
 			if (Math.max(box.width, box.height) * scale < TAP_SLOP_PX) {
+				if (tool.shape === "badge") {
+					return {
+						type: "select",
+						point: start,
+						kind: "shape",
+						fallbackStroke: {
+							...tool,
+							placement: badgeTapPlacement(
+								start,
+								documentSize,
+								tool.style.badgeText,
+							),
+						},
+					};
+				}
 				return { type: "select", point: start, kind: "shape" };
 			}
 			const placement = shapeFromDrag(tool.shape, start, end, modifiers);
@@ -319,6 +370,7 @@ export function strokeIntent(
 		start,
 		end,
 		scale,
+		documentSize,
 		shares,
 		times,
 		modifiers,

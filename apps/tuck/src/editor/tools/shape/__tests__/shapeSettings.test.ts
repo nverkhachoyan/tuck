@@ -367,4 +367,53 @@ describe("parseShapeSettings", () => {
 		assert.equal(toStraight.routing, "straight");
 		assert.equal(toStraight.bend, 0);
 	});
+
+	test("applies smart defaults for callout and step badge and converts badge sequence values", () => {
+		const asCallout = withShapeKind(defaultShapeSettings, "callout");
+		assert.equal(asCallout.shape, "callout");
+		assert.ok(asCallout.cornerRadius > 0);
+
+		const asBadge = withShapeKind(defaultShapeSettings, "badge");
+		assert.equal(asBadge.shape, "badge");
+		assert.equal(asBadge.fillMode, "filled");
+
+		const badgeStyle = shapeStyleFor(
+			{ ...asBadge, badgeSequence: "letters" },
+			{ width: 1000, height: 1000 },
+			undefined,
+			"C",
+		);
+		assert.equal(badgeStyle.badgeSequence, "letters");
+		assert.equal(badgeStyle.badgeText, "C");
+
+		const badgeLayer = createShapeLayer(
+			"badge",
+			{ x: 0, y: 0, rotation: 0, width: 64, height: 64 },
+			{ color: "#FF3B30", strokeWidth: 8, fillMode: "filled", badgeText: "3" },
+		);
+		const synced = withSelectedShape(defaultShapeSettings, badgeLayer, {
+			width: 1000,
+			height: 1000,
+		});
+		const toLetters = shapePatch(
+			synced,
+			{ ...synced, badgeSequence: "letters" },
+			{ width: 1000, height: 1000 },
+			1,
+			badgeLayer,
+		);
+		assert.equal(toLetters.badgeSequence, "letters");
+		assert.equal(toLetters.badgeText, "C");
+
+		const parsed = parseShapeSettings({
+			shape: "badge",
+			badgeSequence: "letters",
+		});
+		assert.equal(parsed.shape, "badge");
+		assert.equal(parsed.badgeSequence, "letters");
+		assert.equal(
+			parseShapeSettings({ badgeSequence: "invalid" }).badgeSequence,
+			"numbers",
+		);
+	});
 });

@@ -15,6 +15,7 @@ import { createTextLayer } from "../../../layers/text/text";
 import type { CanvasTool } from "../../input/canvasTool";
 import { shapeFromDrag } from "../../selection/shapeDrag";
 import {
+	badgeTapPlacement,
 	canAddTo,
 	cutImageId,
 	dimExceptId,
@@ -471,5 +472,52 @@ describe("strokeIntent", () => {
 		const drag = [100, 100, 140, 130];
 		assert.equal(strokeIntent(redactBox, drag, 1, size).type, "finish");
 		assert.equal(strokeIntent(redactBox, drag, 0.1, size).type, "select");
+	});
+
+	test("step badge resolves short taps inside canvas to select-with-fallbackStroke while preserving tapAway and drag-to-size", () => {
+		const badgeTool: CanvasTool = {
+			type: "drawShape",
+			shape: "badge",
+			style: {
+				color: "#FF3B30",
+				strokeWidth: 8,
+				fillMode: "filled",
+				badgeText: "2",
+			},
+		};
+		// Short tap inside canvas provides fallbackStroke for tap-to-place when no shape is hit.
+		const tap = strokeIntent(badgeTool, [250, 200], 1, size);
+		assert.equal(tap.type, "select");
+		if (tap.type === "select") {
+			assert.equal(tap.kind, "shape");
+			assert.deepEqual(tap.point, { x: 250, y: 200 });
+			assert.ok(tap.fallbackStroke && tap.fallbackStroke.type === "drawShape");
+			assert.equal(tap.fallbackStroke.shape, "badge");
+			assert.deepEqual(
+				tap.fallbackStroke.placement,
+				badgeTapPlacement({ x: 250, y: 200 }, size, "2"),
+			);
+			assert.equal(
+				tap.fallbackStroke.placement.width,
+				tap.fallbackStroke.placement.height,
+			);
+		}
+		// Longer badge labels widen the default tap placement into a pill.
+		const widePlacement = badgeTapPlacement({ x: 250, y: 200 }, size, "100");
+		assert.ok(widePlacement.width > widePlacement.height);
+
+		// Tapping outside the document still triggers tapAway dismissal.
+		assert.deepEqual(strokeIntent(badgeTool, [-40, 200], 1, size), {
+			type: "tapAway",
+			point: { x: -40, y: 200 },
+		});
+
+		// Dragging still sizes a badge larger explicitly.
+		const dragged = strokeIntent(badgeTool, [100, 100, 260, 220], 1, size);
+		assert.equal(dragged.type, "finish");
+		if (dragged.type === "finish" && dragged.stroke.type === "drawShape") {
+			assert.equal(dragged.stroke.placement.width, 160);
+			assert.equal(dragged.stroke.placement.height, 120);
+		}
 	});
 });

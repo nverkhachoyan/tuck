@@ -91,7 +91,13 @@ export function useToolStroke({
 				case "select": {
 					const hit = findLayerAt(targets, intent.point);
 					const tapped = document.layers.find((layer) => layer.id === hit?.id);
-					onSelectLayer?.(tapped?.type === intent.kind ? tapped.id : null);
+					if (tapped?.type === intent.kind) {
+						onSelectLayer?.(tapped.id);
+					} else if (intent.fallbackStroke) {
+						onToolStroke?.(intent.fallbackStroke);
+					} else {
+						onSelectLayer?.(null);
+					}
 					break;
 				}
 				case "none":

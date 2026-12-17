@@ -2,11 +2,16 @@ import {
 	DashPathEffect,
 	Group,
 	Paint,
+	PaintStyle,
 	Path,
+	Picture,
 	rect,
 	Skia,
 	type SkPath,
+	type SkPicture,
+	type SkTypeface,
 } from "react-native-skia";
+import { getBadgeFallbackTypeface, getBadgeTypeface } from "../../render/fonts";
 import { freeWhenCollected } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
 import {
@@ -17,6 +22,8 @@ import {
 } from "./roughPath";
 import {
 	type BoxShapeKind,
+	badgeTextColor,
+	calloutTail,
 	clampedCornerRadius,
 	isLegacyStraightLine,
 	isLine,
@@ -31,6 +38,7 @@ import {
 	type ShapeLayer,
 	type ShapeParams,
 	type ShapeStrokeStyle,
+	shapeBadgeText,
 	shapeFillColor,
 	shapeFillMode,
 	shapeRoughSeed,
@@ -40,6 +48,8 @@ import {
 } from "./shape";
 import {
 	arrowHead,
+	calloutPathOps,
+	calloutVisualBounds,
 	lineShaftOps,
 	lineTipPaths,
 	outlineThickness,
@@ -119,8 +129,11 @@ function shapePath(
 		innerH,
 	);
 	// The inner outline is wound the other way, which leaves the hole.
-	if (shape === "rectangle") {
-		const r = clampedCornerRadius(halfWidth, halfHeight, cornerRadius);
+	if (shape === "rectangle" || shape === "badge") {
+		const r =
+			shape === "badge"
+				? Math.min(halfWidth, halfHeight)
+				: clampedCornerRadius(halfWidth, halfHeight, cornerRadius);
 		if (r > 0) {
 			builder.addRRect(Skia.RRectXY(outer, r, r));
 			if (hasHole) {
@@ -153,6 +166,18 @@ export function shapeMidlinePath(
 	params?: ShapeParams | null,
 ): SkPath {
 	"worklet";
+	if (shape === "callout") {
+		const thickness = Math.min(strokeWidth, halfWidth * 2, halfHeight * 2);
+		const a = Math.max(0.25, halfWidth - thickness / 2);
+		const b = Math.max(0.25, halfHeight - thickness / 2);
+		const r = Math.max(
+			0,
+			clampedCornerRadius(halfWidth, halfHeight, cornerRadius) - thickness / 2,
+		);
+		return opsToSkPath(
+			calloutPathOps(a, b, r, calloutTail(halfWidth, halfHeight, params)),
+		);
+	}
 	if (isPolygonShape(shape)) {
 		const thickness = Math.min(strokeWidth, halfWidth * 2, halfHeight * 2);
 		const a = Math.max(0.25, halfWidth - thickness / 2);
@@ -176,11 +201,15 @@ export function shapeMidlinePath(
 	const b = Math.max(0, halfHeight - thickness / 2);
 	if (a <= 0 || b <= 0) return buildPath(builder);
 	const midBox = Skia.XYWHRect(-a, -b, a * 2, b * 2);
-	if (shape === "rectangle") {
-		const r = Math.max(
-			0,
-			clampedCornerRadius(halfWidth, halfHeight, cornerRadius) - thickness / 2,
-		);
+	if (shape === "rectangle" || shape === "badge") {
+		const r =
+			shape === "badge"
+				? Math.min(a, b)
+				: Math.max(
+						0,
+						clampedCornerRadius(halfWidth, halfHeight, cornerRadius) -
+							thickness / 2,
+					);
 		if (r > 0) builder.addRRect(Skia.RRectXY(midBox, r, r));
 		else builder.addRect(midBox);
 	} else {
@@ -190,7 +219,7 @@ export function shapeMidlinePath(
 }
 
 // Whether `shapeStrokePath` produces a pre-filled outline ring/capsule rather
-// than a midline stroke path (true for legacy solid rect/ellipse/straight line/arrow).
+// than a midline stroke path (true for legacy solid rect/ellipse/badge/straight line/arrow).
 export function shapeStrokeIsFilled(
 	shape: ShapeKind,
 	strokeStyle: ShapeStrokeStyle,
@@ -199,6 +228,7 @@ export function shapeStrokeIsFilled(
 	"worklet";
 	return (
 		strokeStyle === "solid" &&
+		shape !== "callout" &&
 		!isPolygonShape(shape) &&
 		(!isLineShape(shape) || isLegacyStraightLine(shape, params))
 	);
@@ -288,6 +318,15 @@ function shapeFillPath(
 		const empty = Skia.PathBuilder.Make();
 		return buildPath(empty);
 	}
+	if (shape === "callout") {
+		const r = Math.max(
+			0,
+			clampedCornerRadius(halfWidth, halfHeight, cornerRadius) - inset,
+		);
+		return opsToSkPath(
+			calloutPathOps(hw, hh, r, calloutTail(halfWidth, halfHeight, params)),
+		);
+	}
 	if (isPolygonShape(shape)) {
 		const r = Math.max(
 			0,
@@ -299,11 +338,14 @@ function shapeFillPath(
 	}
 	const builder = Skia.PathBuilder.Make();
 	const box = Skia.XYWHRect(-hw, -hh, hw * 2, hh * 2);
-	if (shape === "rectangle") {
-		const r = Math.max(
-			0,
-			clampedCornerRadius(halfWidth, halfHeight, cornerRadius) - inset,
-		);
+	if (shape === "rectangle" || shape === "badge") {
+		const r =
+			shape === "badge"
+				? Math.min(hw, hh)
+				: Math.max(
+						0,
+						clampedCornerRadius(halfWidth, halfHeight, cornerRadius) - inset,
+					);
 		if (r > 0) builder.addRRect(Skia.RRectXY(box, r, r));
 		else builder.addRect(box);
 	} else {
@@ -394,11 +436,86 @@ export function shapeNeedsStrokedTips(
 	);
 }
 
+/**
+ * Records a Paragraph-free SkPicture centering a step badge's numeral/letter
+ * inside its inner pill bounds using `SkFont` + `canvas.drawText`. Immediately
+ * disposes transient `SkFont`, `SkPaint`, and `SkPictureRecorder` handles.
+ */
+export function badgeLabelPicture(
+	label: string,
+	halfWidth: number,
+	halfHeight: number,
+	strokeWidth: number,
+	fillMode: ShapeFillMode,
+	color: string,
+	fillColor: string | null,
+	typeface: SkTypeface | null,
+	fallbackTypeface: SkTypeface | null = null,
+): SkPicture | null {
+	"worklet";
+	if (!label || halfWidth <= 0 || halfHeight <= 0) return null;
+	const primary = typeface ?? fallbackTypeface;
+	if (!primary) return null;
+
+	const solidSingleColor =
+		fillMode === "filled" && (fillColor === null || fillColor === color);
+	const strokeInset = solidSingleColor
+		? 0
+		: Math.min(strokeWidth, halfWidth, halfHeight);
+	const innerW = Math.max(2, (halfWidth - strokeInset) * 2);
+	const innerH = Math.max(2, (halfHeight - strokeInset) * 2);
+	const maxW = innerW * 0.74;
+	const maxH = innerH * 0.64;
+	const initialSize = Math.max(6, innerH * 0.62);
+
+	let font = Skia.Font(primary, initialSize);
+	if (fallbackTypeface && fallbackTypeface !== primary) {
+		const glyphs = font.getGlyphIDs(label);
+		for (let i = 0; i < glyphs.length; i++) {
+			if (glyphs[i] === 0) {
+				font.dispose();
+				font = Skia.Font(fallbackTypeface, initialSize);
+				break;
+			}
+		}
+	}
+
+	let bounds = font.measureText(label);
+	if (bounds.width > maxW || bounds.height > maxH) {
+		const fit = Math.min(
+			bounds.width > 0 ? maxW / bounds.width : 1,
+			bounds.height > 0 ? maxH / bounds.height : 1,
+			1,
+		);
+		font.setSize(Math.max(4, initialSize * fit));
+		bounds = font.measureText(label);
+	}
+
+	const paint = Skia.Paint();
+	paint.setAntiAlias(true);
+	paint.setStyle(PaintStyle.Fill);
+	paint.setColor(Skia.Color(badgeTextColor(fillMode, color, fillColor)));
+
+	const recorder = Skia.PictureRecorder();
+	const canvas = recorder.beginRecording(
+		Skia.XYWHRect(-halfWidth, -halfHeight, halfWidth * 2, halfHeight * 2),
+	);
+	const drawX = -(bounds.x + bounds.width / 2);
+	const drawY = -(bounds.y + bounds.height / 2);
+	canvas.drawText(label, drawX, drawY, paint, font);
+	const picture = recorder.finishRecordingAsPicture();
+	font.dispose();
+	paint.dispose();
+	recorder.dispose();
+	return picture;
+}
+
 type ShapePaths = {
 	fill: SkPath | null;
 	stroke: SkPath | null;
 	filledTips: SkPath | null;
 	strokedTips: SkPath | null;
+	badgeLabel: SkPicture | null;
 };
 
 // A layer's paths never change in place, and the editor's crop preview and
@@ -440,6 +557,20 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 		);
 		const inset = Math.min(layer.strokeWidth, halfWidth, halfHeight);
 		const strokeCoversAll = halfWidth <= inset || halfHeight <= inset;
+		const badgePic =
+			!line && layer.shape === "badge"
+				? badgeLabelPicture(
+						shapeBadgeText(layer),
+						halfWidth,
+						halfHeight,
+						layer.strokeWidth,
+						fillMode,
+						layer.color,
+						fillColor,
+						getBadgeTypeface(),
+						getBadgeFallbackTypeface(),
+					)
+				: null;
 		built = {
 			fill:
 				!line && needsFill && !(needsStroke && strokeCoversAll)
@@ -492,6 +623,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 							),
 						)
 					: null,
+			badgeLabel: badgePic ? freeWhenCollected(badgePic) : null,
 		};
 		paths.set(layer, built);
 	}
@@ -553,7 +685,8 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 		(built.fill !== null && fillColor !== null ? 1 : 0) +
 		(built.stroke !== null ? 1 : 0) +
 		(built.filledTips !== null ? 1 : 0) +
-		(built.strokedTips !== null ? 1 : 0);
+		(built.strokedTips !== null ? 1 : 0) +
+		(built.badgeLabel !== null ? 1 : 0);
 
 	if (partCount > 1) {
 		const content = (
@@ -566,18 +699,33 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 					<Path path={built.filledTips} color={layer.color} />
 				)}
 				{renderStrokedTips()}
+				{built.badgeLabel && <Picture picture={built.badgeLabel} />}
 			</>
 		);
 		if (opacity === 1) return content;
-		// Isolate multi-path shapes before applying layer opacity so stroke/tips
-		// occlude cleanly without double-darkening overlap.
+		// Isolate multi-path shapes before applying layer opacity so stroke/tips/
+		// badge numerals occlude cleanly without double-darkening overlap.
+		const clipBox =
+			!line && layer.shape === "callout"
+				? calloutVisualBounds(
+						halfWidth,
+						halfHeight,
+						layer.strokeWidth,
+						calloutTail(halfWidth, halfHeight, layer),
+					)
+				: {
+						minX: -halfWidth,
+						minY: -halfHeight,
+						maxX: halfWidth,
+						maxY: halfHeight,
+					};
 		return (
 			<Group
 				clip={rect(
-					-halfWidth - clipPad,
-					-halfHeight - clipPad,
-					halfWidth * 2 + clipPad * 2,
-					halfHeight * 2 + clipPad * 2,
+					clipBox.minX - clipPad,
+					clipBox.minY - clipPad,
+					clipBox.maxX - clipBox.minX + clipPad * 2,
+					clipBox.maxY - clipBox.minY + clipPad * 2,
 				)}
 			>
 				<Group layer={<Paint opacity={opacity} />}>{content}</Group>

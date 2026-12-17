@@ -2,14 +2,20 @@ import { isHexColor } from "../../../ui/color/color";
 import { alongOfSize, sizeAlong } from "../../canvas/input/brushSizing";
 import { type Size, shortSide } from "../../document/geometry";
 import {
+	type BadgeSequence,
+	badgeSequences,
 	clampPolygonSides,
 	clampStarInnerRatio,
 	clampStarPoints,
+	DEFAULT_BADGE_SEQUENCE,
+	DEFAULT_CALLOUT_CORNER_RADIUS,
 	DEFAULT_POLYGON_SIDES,
 	DEFAULT_STAR_INNER_RATIO,
 	DEFAULT_STAR_POINTS,
+	defaultBadgeText,
 	defaultBendForLength,
 	defaultEndTip,
+	formatBadgeSequenceValue,
 	isLine,
 	isLineShape,
 	type LineRouting,
@@ -20,6 +26,7 @@ import {
 	lineRoutings,
 	lineStartTip,
 	lineTips,
+	parseBadgeSequenceValue,
 	SHAPE_SIZES,
 	type ShapeEdit,
 	type ShapeFillMode,
@@ -27,6 +34,8 @@ import {
 	type ShapeLayer,
 	type ShapeStrokeStyle,
 	type ShapeStyle,
+	shapeBadgeSequence,
+	shapeBadgeText,
 	shapeFillMode,
 	shapeFillModes,
 	shapeInnerRatio,
@@ -60,6 +69,8 @@ export type ShapeSettings = {
 	// Independent line/arrow start and end tips.
 	startTip: LineTip;
 	endTip: LineTip;
+	// Step badge sequence mode ("numbers" | "letters").
+	badgeSequence: BadgeSequence;
 };
 
 // The size slider's ends, past the quick picks both ways.
@@ -94,6 +105,7 @@ export const defaultShapeSettings: ShapeSettings = {
 	lineRouting: "straight",
 	startTip: "none",
 	endTip: "arrow",
+	badgeSequence: DEFAULT_BADGE_SEQUENCE,
 };
 
 export function shapeSizeToSlider(share: number): number {
@@ -171,15 +183,32 @@ export function withStarInnerRatio(
 }
 
 /**
- * Switches shape kind while keeping legacy line/arrow tip defaults intuitive:
- * picking `"line"` resets default arrow tips to `"none"`/`"none"`, and picking
- * `"arrow"` restores `"none"`/`"arrow"`, while preserving custom tip combos.
+ * Switches shape kind while applying sensible defaults:
+ * - `"line"` / `"arrow"`: keeps default tips intuitive while preserving custom combos.
+ * - `"callout"`: gives sharp bubbles a default rounded corner radius.
+ * - `"badge"`: defaults hollow outline to crisp filled badge with auto-contrast numeral.
  */
 export function withShapeKind(
 	settings: ShapeSettings,
 	shape: ShapeKind,
 ): ShapeSettings {
 	if (shape === settings.shape) return settings;
+	if (shape === "callout") {
+		return {
+			...settings,
+			shape,
+			...(settings.cornerRadius === 0
+				? { cornerRadius: DEFAULT_CALLOUT_CORNER_RADIUS }
+				: {}),
+		};
+	}
+	if (shape === "badge") {
+		return {
+			...settings,
+			shape,
+			...(settings.fillMode === "outline" ? { fillMode: "filled" } : {}),
+		};
+	}
 	if (!isLineShape(shape)) return { ...settings, shape };
 	const hasDefaultTips =
 		settings.startTip === "none" &&
@@ -267,6 +296,7 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 		lineRouting: savedRouting,
 		startTip,
 		endTip,
+		badgeSequence,
 	} = saved as Record<string, unknown>;
 	const savedSizes = (
 		typeof sizes === "object" && sizes !== null ? sizes : {}
@@ -310,6 +340,9 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 		startTip:
 			lineTips.find((tip) => tip === startTip) ?? defaultShapeSettings.startTip,
 		endTip: lineTips.find((tip) => tip === endTip) ?? fallbackEndTip,
+		badgeSequence:
+			badgeSequences.find((seq) => seq === badgeSequence) ??
+			defaultShapeSettings.badgeSequence,
 	};
 }
 
@@ -317,6 +350,7 @@ export function shapeStyleFor(
 	settings: ShapeSettings,
 	size: Size,
 	roughSeed?: number,
+	badgeText?: string,
 ): ShapeStyle {
 	const base: ShapeStyle = {
 		color: settings.color,
@@ -358,6 +392,13 @@ export function shapeStyleFor(
 		...(settings.shape === "star" &&
 		settings.innerRatio !== DEFAULT_STAR_INNER_RATIO
 			? { innerRatio: settings.innerRatio }
+			: {}),
+		...(settings.shape === "badge" &&
+		settings.badgeSequence !== DEFAULT_BADGE_SEQUENCE
+			? { badgeSequence: settings.badgeSequence }
+			: {}),
+		...(settings.shape === "badge" && badgeText !== undefined
+			? { badgeText }
 			: {}),
 	};
 }
@@ -408,6 +449,10 @@ export function withSelectedShape(
 		points: layer.shape === "star" ? shapePoints(layer) : settings.points,
 		innerRatio:
 			layer.shape === "star" ? shapeInnerRatio(layer) : settings.innerRatio,
+		badgeSequence:
+			layer.shape === "badge"
+				? shapeBadgeSequence(layer)
+				: settings.badgeSequence,
 	};
 }
 
@@ -426,6 +471,11 @@ export function shapePatch(
 		} else if (after.shape === "star") {
 			edit.points = after.points;
 			edit.innerRatio = after.innerRatio;
+		} else if (after.shape === "callout" && after.cornerRadius > 0) {
+			edit.cornerRadius = after.cornerRadius / layerScale;
+		} else if (after.shape === "badge") {
+			edit.badgeSequence = after.badgeSequence;
+			edit.badgeText = defaultBadgeText(after.badgeSequence);
 		} else if (isLineShape(after.shape)) {
 			edit.routing = after.lineRouting;
 			edit.startTip = after.startTip;
@@ -477,6 +527,21 @@ export function shapePatch(
 	}
 	if (after.endTip !== before.endTip) {
 		edit.endTip = after.endTip;
+	}
+	if (after.badgeSequence !== before.badgeSequence) {
+		edit.badgeSequence = after.badgeSequence;
+		if (
+			selectedLayer &&
+			!isLine(selectedLayer) &&
+			selectedLayer.shape === "badge"
+		) {
+			const currentText = shapeBadgeText(selectedLayer);
+			const parsed = parseBadgeSequenceValue(currentText, before.badgeSequence);
+			edit.badgeText =
+				parsed !== null
+					? formatBadgeSequenceValue(parsed, after.badgeSequence)
+					: defaultBadgeText(after.badgeSequence);
+		}
 	}
 	return edit;
 }

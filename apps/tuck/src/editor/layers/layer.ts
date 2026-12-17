@@ -139,9 +139,22 @@ export function resizeLayerBox(
 		layer.type === "shape" ||
 		(layer.type === "redaction" && layer.shape === "box")
 	) {
-		return moved || layer.width !== width || layer.height !== height
-			? { ...layer, transform, width, height }
-			: null;
+		if (!moved && layer.width === width && layer.height === height) return null;
+		if (layer.type === "shape" && layer.tail !== undefined) {
+			const sx = layer.width > 0 ? width / layer.width : 1;
+			const sy = layer.height > 0 ? height / layer.height : 1;
+			return {
+				...layer,
+				transform,
+				width,
+				height,
+				tail: {
+					x: Math.round(layer.tail.x * sx * 100) / 100,
+					y: Math.round(layer.tail.y * sy * 100) / 100,
+				},
+			};
+		}
+		return { ...layer, transform, width, height };
 	}
 	return null;
 }
@@ -164,6 +177,15 @@ export function setLayerControl(layer: Layer, point: Point): Layer | null {
 		const updated = restyleShape(layer, {
 			routing: nextRouting,
 			bend: nextBend,
+		});
+		return updated === layer ? null : updated;
+	}
+	if (layer.type === "shape" && layer.shape === "callout") {
+		const updated = restyleShape(layer, {
+			tail: {
+				x: Math.round(point.x * 100) / 100,
+				y: Math.round(point.y * 100) / 100,
+			},
 		});
 		return updated === layer ? null : updated;
 	}
@@ -216,6 +238,14 @@ export function transformLayerAbout(
 			transform: kept,
 			width: layer.width * scale,
 			height: layer.height * scale,
+			...(layer.type === "shape" && layer.tail !== undefined
+				? {
+						tail: {
+							x: Math.round(layer.tail.x * scale * 100) / 100,
+							y: Math.round(layer.tail.y * scale * 100) / 100,
+						},
+					}
+				: {}),
 		};
 	}
 	return { ...layer, transform };
