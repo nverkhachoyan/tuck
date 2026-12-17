@@ -265,17 +265,18 @@ export const BUILT_IN_TOOL_GROUPS: readonly BuiltInToolbarItem[] = [
 ];
 
 /**
- * Every tool by what it's for, in the phone's pulled-up dock and the rail's All
- * tools card. It has the toolbar's tools and those with no button there.
+ * Every tool by what it's for, driving both the phone's hybrid dock intent
+ * tabs and the wide rail's All tools card. It holds the toolbar's tools and
+ * those without a rail button (`removeBg`).
  */
 export const BUILT_IN_TOOL_SECTIONS: readonly {
 	title: string;
 	tools: readonly BuiltInToolbarItem[];
 }[] = [
 	{ title: "Mark up", tools: ["pen", "shape", "text", "eraser", "sticker"] },
-	{ title: "Remove and cut out", tools: ["fill", "removeBg", "cut"] },
-	{ title: "Hide", tools: ["redact", "find"] },
-	{ title: "Photo and layers", tools: ["select", "crop", "adjust", "photo"] },
+	{ title: "Privacy", tools: ["redact", "find"] },
+	{ title: "Cut & Fill", tools: ["cut", "removeBg", "fill"] },
+	{ title: "Tune", tools: ["crop", "adjust", "photo", "select"] },
 ];
 
 // On a phone, selecting one of these layer types with no tool open shows its

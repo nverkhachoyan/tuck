@@ -1,5 +1,10 @@
-import { type ComponentProps, useCallback } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import {
+	type ComponentProps,
+	useCallback,
+	useEffect,
+	useMemo,
+	useState,
+} from "react";
 import { ScreenHeader } from "@/ui/controls/ScreenHeader";
 import type { Size } from "../document/geometry";
 import {
@@ -10,19 +15,23 @@ import {
 } from "../editorMode";
 import { Dock, DockFooter } from "./Dock";
 import { EditorStage, type EditorStageContent } from "./EditorStage";
-import { phoneDockEntries, phoneHeaderMeta } from "./editorChrome";
-import { HeaderActions } from "./HeaderActions";
+import {
+	phoneDockSections,
+	phoneHeaderMeta,
+	resolvePhoneDockTab,
+} from "./editorChrome";
+import { HeaderActions, type LayersToggle } from "./HeaderActions";
 import { LayersPanel, type layerListProps } from "./layersPanel/LayersPanel";
 import { DockContent, type PanelContext, ToolTrays } from "./PanelViews";
-import { ToolSections } from "./ToolSections";
-import { ToolsDock } from "./ToolsDock";
-import { type Toolbox, ToolsPanel } from "./ToolsPanel";
+import { AllToolsSheet, ToolsDock } from "./ToolsDock";
+import type { Toolbox } from "./ToolsPanel";
 import type { EditorLayout } from "./useEditorLayout";
 
 /**
  * Editor layout for narrow windows (< 1024 pt): header, canvas stage with
- * floating trays and bottom dock (or pull-up ToolsDock at rest), and Layers as
- * a bottom sheet (< 900 pt) or right sidebar overlay (900–1023 pt).
+ * floating trays and fixed-height bottom dock (tabbed hybrid `ToolsDock` at
+ * rest), and Layers as a bottom sheet accessed from the dock's right thumb-arc
+ * (< 900 pt) or a right sidebar toggled from the header (900–1023 pt).
  */
 export function PhoneEditorLayout({
 	layout,
@@ -56,19 +65,47 @@ export function PhoneEditorLayout({
 	const { layersBeside, keyboardOverlap, coveredRight: rightInset } = layout;
 	const { mode, sheet } = modeState;
 	const { activeChromePanel, modeActions, selectionAction } = panel;
-	const { sections, busy, hasImage, startTool } = toolbox;
+	const { entries, sections, busy, hasImage, startTool } = toolbox;
 	const tool = toolIn(mode);
 	const draftOpen = takesKeys(mode);
 	const atRest = activeChromePanel === "idle";
 	const layersOpen = sheet === "layers";
 	const toolsOpen = sheet === "tools" && atRest;
 
-	// Stable, so the dock's swipes aren't rebuilt on every render.
-	const setToolsOpen = useCallback(
-		(open: boolean) =>
-			dispatchMode({ type: open ? "openTools" : "closeTools" }),
+	const [preferredTab, setPreferredTab] = useState<string | null>(null);
+	const entriesById = useMemo(
+		() => new Map(entries.map((entry) => [entry.id, entry])),
+		[entries],
+	);
+	const dockSections = useMemo(
+		() => phoneDockSections(sections, hasImage, entriesById),
+		[sections, hasImage, entriesById],
+	);
+	const activeTab = resolvePhoneDockTab(dockSections, preferredTab);
+
+	// Reset the session's remembered tab to Mark up if its category became empty
+	// (for example Cut & Fill after removing the last photo).
+	useEffect(() => {
+		if (preferredTab !== null && activeTab !== preferredTab) {
+			setPreferredTab(activeTab);
+		}
+	}, [preferredTab, activeTab]);
+
+	const openAllTools = useCallback(
+		() => dispatchMode({ type: "openTools" }),
 		[dispatchMode],
 	);
+	const closeAllTools = useCallback(
+		() => dispatchMode({ type: "closeTools" }),
+		[dispatchMode],
+	);
+
+	const layersToggle: LayersToggle = {
+		open: layersOpen,
+		count: layerCount,
+		disabled: draftOpen,
+		onToggle: () => dispatchMode({ type: "toggleLayers" }),
+	};
 
 	const layers = (
 		<LayersPanel
@@ -76,14 +113,6 @@ export function PhoneEditorLayout({
 			layout={layersBeside ? "sidebar" : "sheet"}
 			open={layersOpen}
 			inert={draftOpen}
-		/>
-	);
-	const dockTools = (
-		<ToolsPanel
-			tools={phoneDockEntries(toolbox.entries, sections.length > 0)}
-			busy={busy}
-			hasImage={hasImage}
-			startTool={startTool}
 		/>
 	);
 
@@ -99,12 +128,7 @@ export function PhoneEditorLayout({
 				action={
 					<HeaderActions
 						{...headerActions}
-						layers={{
-							open: layersOpen,
-							count: layerCount,
-							disabled: draftOpen,
-							onToggle: () => dispatchMode({ type: "toggleLayers" }),
-						}}
+						layers={layersBeside ? layersToggle : undefined}
 					/>
 				}
 			/>
@@ -122,7 +146,11 @@ export function PhoneEditorLayout({
 					activeChromePanel={activeChromePanel}
 					footer={
 						modeActions ? (
-							<DockFooter {...modeActions} selectionAction={selectionAction} />
+							<DockFooter
+								{...modeActions}
+								selectionAction={selectionAction}
+								layers={layersBeside ? undefined : layersToggle}
+							/>
 						) : undefined
 					}
 					keyboardOverlap={keyboardOverlap}
@@ -131,39 +159,32 @@ export function PhoneEditorLayout({
 				>
 					<DockContent
 						context={panel}
-						idle={sections.length === 0 && dockTools}
-					/>
-				</Dock>
-				{toolsOpen && (
-					<Pressable
-						style={StyleSheet.absoluteFill}
-						onPress={() => setToolsOpen(false)}
-						accessible={false}
-					/>
-				)}
-				{atRest && sections.length > 0 && (
-					<ToolsDock
-						open={toolsOpen}
-						onOpenChange={setToolsOpen}
-						onRise={layout.setToolsRise}
-						rightInset={rightInset}
-						sections={
-							<ToolSections
-								sections={sections}
+						idle={
+							<ToolsDock
+								sections={dockSections}
+								activeTab={activeTab}
+								onSelectTab={setPreferredTab}
 								busy={busy}
-								hasImage={hasImage}
-								onPick={(id) => {
-									setToolsOpen(false);
-									startTool[id]?.();
-								}}
+								startTool={startTool}
+								layers={layersBeside ? undefined : layersToggle}
+								onOpenAllTools={openAllTools}
 							/>
 						}
-					>
-						{dockTools}
-					</ToolsDock>
-				)}
+					/>
+				</Dock>
 			</EditorStage>
 			{!layersBeside && layers}
+			<AllToolsSheet
+				open={toolsOpen}
+				sections={dockSections}
+				busy={busy}
+				hasImage={hasImage}
+				onPick={(id) => {
+					closeAllTools();
+					startTool[id]?.();
+				}}
+				onClose={closeAllTools}
+			/>
 		</>
 	);
 }

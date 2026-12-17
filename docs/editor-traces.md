@@ -12,7 +12,7 @@ How tapping **Pen**, dragging across the photo, lifting your finger, and closing
 
 ### 1. Opening Pen & mounting its session
 
-1. **UI trigger:** Tapping Pen in `chrome/EditorRail.tsx` (wide) or `chrome/ToolsPanel.tsx` / `chrome/ToolSections.tsx` (phone), or pressing `D`, calls `startTool.pen()` from `tools/useEditorTools.ts` (`startTool`).
+1. **UI trigger:** Tapping Pen in `chrome/EditorRail.tsx` (wide) or `chrome/ToolsDock.tsx` / `chrome/ToolSections.tsx` (phone), or pressing `D`, calls `startTool.pen()` from `tools/useEditorTools.ts` (`startTool`).
 2. **Mode transition:** `startTool` clears any existing selection when opened from the main toolbar (`startsUnselected` in its spec, unless opened from a selected drawing layer via `layerStarters`, which sets `openedFromLayerId`) and dispatches `{ type: "startTool", start: { tool: "pen", layerId: null, openedFromLayerId } }` to `editorModeReducer` (`editorMode.ts`). The reducer increments `sessionId` and sets `mode = { type: "tool", tool: "pen", sessionId, ... }`.
 3. **Session mount:** Inside `Editor.tsx`, `<ActiveToolSession>` (`tools/activeTool.tsx`) looks up `TOOL_SESSIONS[mode.tool]` and mounts `<ToolSession key={"pen-" + mode.sessionId}>` with Pen's hook:
    - `useToolSession(mode)` reads `BUILT_IN_SPECS.pen.undoSteps` (`"marks"` from `tools/toolSpecs.ts`) and calls `store.actions.beginToolSession(false, "marks", false)` (`store/sessionActions.ts`).

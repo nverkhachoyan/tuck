@@ -1,6 +1,11 @@
 // Plain TypeScript so phone and wide chrome decisions can be tested in Node.
 
-import { isOwnTool, TOOLS, type ToolEntry } from "../controls/toolList";
+import {
+	isOwnTool,
+	TOOLS,
+	type ToolEntry,
+	type ToolSection,
+} from "../controls/toolList";
 import type { Size } from "../document/geometry";
 import type { Layer } from "../layers/layer";
 import { TOOL_KEYS } from "../shortcuts";
@@ -28,14 +33,54 @@ export function toolbarEntries(
 		});
 }
 
-// On a phone, Find lives in the All Tools sheet instead of the dock's two rows
-// (which are full) — unless there are no tool sections to find it in.
-export function phoneDockEntries(
-	entries: readonly ToolEntry[],
-	hasSections: boolean,
-): readonly ToolEntry[] {
-	if (!hasSections) return entries;
-	return entries.filter(({ id }) => id !== "find");
+const PHONE_FIXED_TAB_LIMIT = 4;
+
+/** Highlighted with a subtle tonal tile fill (`colors.selectedFill`) in the phone dock. */
+export function isSpotlightTool(id: string): boolean {
+	return id === "find" || id === "removeBg";
+}
+
+/**
+ * Resolves the phone idle dock's category tabs from the single-source tool
+ * sections: drops redundant idle `select` (tapping canvas selects layers),
+ * omits image-dependent tools when `!hasImage`, drops sections that become
+ * empty, and overlays live variant metadata from `entriesById` when provided.
+ */
+export function phoneDockSections(
+	sections: readonly ToolSection[],
+	hasImage: boolean,
+	entriesById?: ReadonlyMap<string, ToolEntry>,
+): ToolSection[] {
+	return sections.flatMap(({ title, tools }) => {
+		const shown = tools
+			.filter(
+				(entry) => entry.id !== "select" && (!entry.needsImage || hasImage),
+			)
+			.map((entry) => entriesById?.get(entry.id) ?? entry);
+		return shown.length > 0 ? [{ title, tools: shown }] : [];
+	});
+}
+
+/** Fixed segmented tabs up to 4 sections; auto-upgrades to scrollable pills + All Tools sheet above 4. */
+export function phoneDockTabMode(
+	sectionCount: number,
+): "segmented" | "scrollable" {
+	return sectionCount > PHONE_FIXED_TAB_LIMIT ? "scrollable" : "segmented";
+}
+
+/** Keeps the session's last-selected idle tab while still visible; otherwise resets to the first tab (`Mark up`). */
+export function resolvePhoneDockTab(
+	sections: readonly ToolSection[],
+	preferredTitle: string | null,
+): string | null {
+	if (sections.length === 0) return null;
+	if (
+		preferredTitle !== null &&
+		sections.some((section) => section.title === preferredTitle)
+	) {
+		return preferredTitle;
+	}
+	return sections[0].title;
 }
 
 /** Narrow-numeral subtitle for the phone header: zoom when zoomed, else dimensions. */

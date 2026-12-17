@@ -14,42 +14,49 @@ import { colors, compactControls, space, typography } from "@/ui/theme";
 import { useKeepTextFocus } from "../canvas/input/useEditTextGesture";
 import { BarButton } from "../controls/BarControls";
 import type { LayerAction } from "../controls/toolList";
+import { LayersButton, type LayersToggle } from "./HeaderActions";
 import { type ModeActionProps, modeActionButtons } from "./modeActions";
 
-// At the default text size. Two rows of captioned tools fill the first exactly.
-const TOOL_ROWS_HEIGHT = 112;
-const HANDLE_HEIGHT = 32;
+// At the default text size. The hybrid idle dock (tabs + tool strip) and active
+// tool panels (content + 44 pt footer) both share this exact 144 pt budget so
+// switching tabs, selecting layers, or opening tools never shifts the canvas.
+const TAB_ROW_HEIGHT = 50;
+const TOOL_ROW_HEIGHT = 94;
 const FOOTER_HEIGHT = 44;
-// Android's line heights for the two labels; iOS's are shorter.
+// Android's line heights for tab + caption labels; iOS's are shorter.
+const TAB_LINE = 18;
 const CAPTION_LINE = 16;
-const HANDLE_LINE = 18;
 // Wide enough for the text panel's tabs and actions side by side.
-export const DOCK_MAX_WIDTH = 520;
+const DOCK_MAX_WIDTH = 520;
 const DOCK_MARGIN = 10;
 const KEYBOARD_GAP = 8;
 // How far the dock reaches into the home indicator's area, still clear of the
 // indicator itself. Android's navigation bar fills its whole inset.
 const HOME_INDICATOR_OVERLAP = Platform.OS === "android" ? 0 : 8;
 // The narrowest phone, at the default text size, whose footer fits a selection's
-// action beside its title.
+// action beside its title (widened when the thumb-arc Layers button shares the right).
 const ACTION_AND_TITLE_WIDTH = 370;
+const ACTION_LAYERS_AND_TITLE_WIDTH = 410;
 export const PANEL_GAP = compactControls ? space.xs : space.sm;
-export const PANEL_IN = FadeIn.duration(220).easing(
-	Easing.bezier(0.2, 0, 0, 1),
-);
-export const PANEL_OUT = FadeOut.duration(120);
+const PANEL_IN = FadeIn.duration(220).easing(Easing.bezier(0.2, 0, 0, 1));
+const PANEL_OUT = FadeOut.duration(120);
+
+/** Pure height calculation so tests can assert constant dock height up to `MAX_TEXT_SCALE`. */
+export function dockHeights(fontScale: number) {
+	const growth = Math.min(Math.max(fontScale, 1), MAX_TEXT_SCALE) - 1;
+	const tabs = TAB_ROW_HEIGHT + Math.ceil(TAB_LINE * growth);
+	const toolRow = TOOL_ROW_HEIGHT + 2 * Math.ceil(CAPTION_LINE * growth);
+	return { dock: tabs + toolRow, tabs, toolRow };
+}
 
 /**
- * The dock's heights, which grow with the text in its tool rows and handle.
+ * The dock's heights, which grow with text scale up to `MAX_TEXT_SCALE`.
  * Every dock panel shares `dock`, so the fitted canvas never shifts when the
- * selection or open tool changes.
+ * idle tab, selection, or open tool changes.
  */
-export function useDockHeights() {
+function useDockHeights() {
 	const { fontScale } = useWindowDimensions();
-	const growth = Math.min(Math.max(fontScale, 1), MAX_TEXT_SCALE) - 1;
-	const toolRows = TOOL_ROWS_HEIGHT + 2 * Math.ceil(CAPTION_LINE * growth);
-	const handle = HANDLE_HEIGHT + Math.ceil(HANDLE_LINE * growth);
-	return { dock: toolRows + handle, toolRows, handle };
+	return dockHeights(fontScale);
 }
 
 // Distance from the canvas bottom to the top of the dock, including any
@@ -60,7 +67,7 @@ export function useDockInset(keyboardOverlap = 0): number {
 	return dockBottom(bottom, keyboardOverlap) + dock;
 }
 
-export function dockBottom(safeAreaBottom: number, keyboardOverlap = 0) {
+function dockBottom(safeAreaBottom: number, keyboardOverlap = 0) {
 	if (keyboardOverlap > 0) return keyboardOverlap + KEYBOARD_GAP;
 	return Math.max(DOCK_MARGIN, safeAreaBottom - HOME_INDICATOR_OVERLAP);
 }
@@ -118,17 +125,25 @@ export function Dock({
 export function DockFooter({
 	title,
 	selectionAction,
+	layers,
 	...actions
-}: { title: string; selectionAction?: LayerAction } & ModeActionProps) {
+}: {
+	title: string;
+	selectionAction?: LayerAction;
+	layers?: LayersToggle;
+} & ModeActionProps) {
 	const { cancel, done, remove } = modeActionButtons(actions, "dock");
 	const { width, fontScale } = useWindowDimensions();
 	const doneIsPhrase =
 		actions.doneVariant === "primary" &&
 		actions.doneLabel !== undefined &&
 		actions.doneLabel !== "Done";
+	const minTitleWidth = layers
+		? ACTION_LAYERS_AND_TITLE_WIDTH
+		: ACTION_AND_TITLE_WIDTH;
 	const titleFits =
 		!selectionAction ||
-		width >= ACTION_AND_TITLE_WIDTH * Math.min(fontScale, MAX_TEXT_SCALE);
+		width >= minTitleWidth * Math.min(fontScale, MAX_TEXT_SCALE);
 	return (
 		<View style={styles.footer}>
 			{/* Equal ends center the title; without one, the phrase needs the room. */}
@@ -145,7 +160,10 @@ export function DockFooter({
 					{title}
 				</Text>
 			)}
-			<View style={[styles.footerEnd, styles.footerEndRight]}>{done}</View>
+			<View style={[styles.footerEnd, styles.footerEndRight]}>
+				{layers && <LayersButton {...layers} variant="dock" />}
+				{done}
+			</View>
 		</View>
 	);
 }

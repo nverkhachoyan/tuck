@@ -1,5 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, StyleSheet, View } from "react-native";
+import {
+	Platform,
+	Pressable,
+	StyleSheet,
+	type TextStyle,
+	View,
+} from "react-native";
 import { Highlight } from "@/ui/controls/Highlight";
 import { IconButton } from "@/ui/controls/IconButton";
 import { chosenOnWeb, interaction } from "@/ui/interaction";
@@ -18,6 +24,17 @@ import { LAYERS_KEY } from "../shortcuts";
 const LAYERS_ICON_SIZE = 22;
 const LAYERS_HALO = 36;
 const LAYERS_HALO_INSET = (LAYERS_HALO - LAYERS_ICON_SIZE) / 2;
+const unwrapped =
+	Platform.OS === "web"
+		? ({ whiteSpace: "nowrap" } as unknown as TextStyle)
+		: null;
+
+export type LayersToggle = {
+	open: boolean;
+	count?: number;
+	disabled?: boolean;
+	onToggle: () => void;
+};
 
 /**
  * The header's actions: optional layers toggle, undo and redo, optional
@@ -35,12 +52,7 @@ export function HeaderActions({
 	onExport,
 }: {
 	compact?: boolean;
-	layers?: {
-		open: boolean;
-		count?: number;
-		disabled?: boolean;
-		onToggle: () => void;
-	};
+	layers?: LayersToggle;
 	canUndo: boolean;
 	canRedo: boolean;
 	onUndo: () => void;
@@ -89,26 +101,84 @@ export function HeaderActions({
 	);
 }
 
-function LayersButton({
+/**
+ * Layers toggle with a solid-ink count badge (preserving the One Marker Rule):
+ * - `"header"`: 900–1023 pt sidebar toggle in `HeaderActions`.
+ * - `"dock"`: compact footer toggle in active tools / layer selection (< 900 pt).
+ * - `"tile"`: 48 pt captioned thumb-arc tile in the idle phone dock (< 900 pt).
+ */
+export function LayersButton({
 	open,
 	count,
 	disabled = false,
+	variant = "header",
 	onToggle,
-}: {
-	open: boolean;
-	count?: number;
-	disabled?: boolean;
-	onToggle: () => void;
-}) {
+}: LayersToggle & { variant?: "header" | "dock" | "tile" }) {
 	const { anchor, tooltip } = useTooltip("Layers", LAYERS_KEY);
 	const selected = open && !disabled;
 	const iconColor = disabled ? colors.textTertiary : colors.textPrimary;
 	const label = count !== undefined ? `Layers, ${count}` : "Layers";
+	const badge = count !== undefined && (
+		<View
+			pointerEvents="none"
+			style={[
+				styles.badge,
+				variant === "tile" && styles.tileBadge,
+				selected && styles.badgeOnSelected,
+				disabled && styles.badgeDisabled,
+			]}
+		>
+			<Text style={styles.badgeText}>{count > 99 ? "99+" : count}</Text>
+		</View>
+	);
+
+	if (variant === "tile") {
+		return (
+			<>
+				<Pressable
+					{...anchor}
+					hitSlop={8}
+					disabled={disabled}
+					onPress={onToggle}
+					accessibilityRole="button"
+					accessibilityLabel={label}
+					accessibilityState={{ disabled, selected }}
+					{...chosenOnWeb(selected)}
+					style={[styles.tileContainer, disabled && styles.tileDisabled]}
+				>
+					{(state) => {
+						const { pressed, hovered } = interaction(state);
+						return (
+							<>
+								<View
+									style={[
+										styles.tileBox,
+										webTransition,
+										!selected && hovered && !disabled && styles.layersHovered,
+										pressed && styles.layersPressed,
+									]}
+								>
+									{selected && <Highlight style={styles.tileSelected} />}
+									<Ionicons name="layers-outline" size={24} color={iconColor} />
+									{badge}
+								</View>
+								<Text numberOfLines={1} style={[styles.tileLabel, unwrapped]}>
+									Layers
+								</Text>
+							</>
+						);
+					}}
+				</Pressable>
+				{tooltip}
+			</>
+		);
+	}
+
 	return (
 		<>
 			<Pressable
 				{...anchor}
-				hitSlop={4}
+				hitSlop={variant === "dock" ? 6 : 4}
 				disabled={disabled}
 				onPress={onToggle}
 				accessibilityRole="button"
@@ -119,6 +189,7 @@ function LayersButton({
 					const { pressed, hovered } = interaction(state);
 					return [
 						styles.layersHalo,
+						variant === "header" && styles.layersHeaderHalo,
 						webTransition,
 						hovered && !disabled && styles.layersHovered,
 						pressed && styles.layersPressed,
@@ -131,18 +202,7 @@ function LayersButton({
 					size={LAYERS_ICON_SIZE}
 					color={iconColor}
 				/>
-				{count !== undefined && (
-					<View
-						pointerEvents="none"
-						style={[
-							styles.badge,
-							selected && styles.badgeOnSelected,
-							disabled && styles.badgeDisabled,
-						]}
-					>
-						<Text style={styles.badgeText}>{count > 99 ? "99+" : count}</Text>
-					</View>
-				)}
+				{badge}
 			</Pressable>
 			{tooltip}
 		</>
@@ -205,13 +265,45 @@ const styles = StyleSheet.create({
 	layersHalo: {
 		width: LAYERS_HALO,
 		height: LAYERS_HALO,
-		margin: -LAYERS_HALO_INSET,
 		borderRadius: LAYERS_HALO / 2,
 		alignItems: "center",
 		justifyContent: "center",
 	},
+	layersHeaderHalo: {
+		margin: -LAYERS_HALO_INSET,
+	},
 	layersSelected: {
 		borderRadius: LAYERS_HALO / 2,
+	},
+	tileContainer: {
+		minWidth: 56,
+		alignItems: "center",
+		gap: 6,
+	},
+	tileDisabled: {
+		opacity: 0.4,
+	},
+	tileBox: {
+		width: 48,
+		height: 48,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		alignItems: "center",
+		justifyContent: "center",
+	},
+	tileSelected: {
+		borderRadius: radii.small,
+	},
+	tileBadge: {
+		top: 3,
+		right: 3,
+	},
+	tileLabel: {
+		...typography.caption,
+		letterSpacing: 0.1,
+		color: colors.textPrimary,
+		textAlign: "center",
+		paddingHorizontal: 6,
 	},
 	layersHovered: {
 		backgroundColor: colors.hoverOverlay,
