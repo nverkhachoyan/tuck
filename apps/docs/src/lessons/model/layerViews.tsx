@@ -10,7 +10,6 @@ import { adjustmentMatrix } from "@src/editor/layers/image/adjustments.ts";
 import type { ImageLayer } from "@src/editor/layers/image/image.ts";
 import type { Layer } from "@src/editor/layers/layer.ts";
 import {
-	type RoughOp,
 	roughShapeFillOps,
 	roughShapeStrokeOps,
 	roughStrokeWidth,
@@ -18,17 +17,22 @@ import {
 import {
 	clampedCornerRadius,
 	isLine,
+	isPolygonShape,
 	type ShapeLayer,
 	shapeFillColor,
 	shapeFillMode,
 	shapeRoughSeed,
 	shapeStrokeStyle,
+	supportsCornerRadius,
 	TINT_FILL_OPACITY,
 } from "@src/editor/layers/shape/shape.ts";
 import {
 	arrowHead,
 	outlineThickness,
+	type PathOp,
+	roundedPolygonOps,
 	shapeBox,
+	shapeVertices,
 	strokeDashIntervals,
 } from "@src/editor/layers/shape/shapeGeometry.ts";
 import { drawingBox } from "@src/editor/layers/strokes.ts";
@@ -240,7 +244,7 @@ function TextView({ layer }: { layer: TextLayer }) {
 	);
 }
 
-function roughOpsToSvgD(ops: readonly RoughOp[]): string {
+function pathOpsToSvgD(ops: readonly PathOp[]): string {
 	let d = "";
 	for (const op of ops) {
 		if (op.op === "move") {
@@ -266,7 +270,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 		const half = box.halfWidth;
 		const reach = strokeWidth / 2;
 		if (strokeStyle === "rough") {
-			const d = roughOpsToSvgD(
+			const d = pathOpsToSvgD(
 				roughShapeStrokeOps(
 					layer.shape,
 					half,
@@ -347,14 +351,13 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 	// A ring whose outer edge is the box's, with optional interior fill and corner radius.
 	const fillMode = shapeFillMode(layer);
 	const fillColor = shapeFillColor(layer);
-	const cornerRadius =
-		layer.shape === "rectangle"
-			? clampedCornerRadius(
-					box.halfWidth,
-					box.halfHeight,
-					layer.cornerRadius ?? 0,
-				)
-			: 0;
+	const cornerRadius = supportsCornerRadius(layer.shape)
+		? clampedCornerRadius(
+				box.halfWidth,
+				box.halfHeight,
+				layer.cornerRadius ?? 0,
+			)
+		: 0;
 	const thickness = outlineThickness(box, strokeWidth);
 	const a = box.halfWidth - thickness / 2;
 	const b = box.halfHeight - thickness / 2;
@@ -366,7 +369,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 		const strokeCoversAll = box.halfWidth <= inset || box.halfHeight <= inset;
 		const fillD =
 			fillColor !== null && !strokeCoversAll
-				? roughOpsToSvgD(
+				? pathOpsToSvgD(
 						roughShapeFillOps(
 							layer.shape,
 							box.halfWidth,
@@ -374,10 +377,11 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 							cornerRadius,
 							inset / 2,
 							roughSeed,
+							layer,
 						),
 					)
 				: null;
-		const strokeD = roughOpsToSvgD(
+		const strokeD = pathOpsToSvgD(
 			roughShapeStrokeOps(
 				layer.shape,
 				box.halfWidth,
@@ -385,6 +389,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 				strokeWidth,
 				cornerRadius,
 				roughSeed,
+				layer,
 			),
 		);
 		return (
@@ -400,6 +405,49 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 					strokeLinecap="round"
 					strokeLinejoin="round"
 				/>
+			</g>
+		);
+	}
+
+	if (isPolygonShape(layer.shape)) {
+		if (fillMode === "filled" && fillColor === color) {
+			const d = pathOpsToSvgD(
+				roundedPolygonOps(
+					shapeVertices(layer.shape, box.halfWidth, box.halfHeight, layer),
+					cornerRadius,
+				),
+			);
+			return <path d={d} fill={color} opacity={layer.opacity} />;
+		}
+		const dash = strokeDashIntervals(strokeStyle, thickness);
+		const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
+		const pa = Math.max(0.25, a);
+		const pb = Math.max(0.25, b);
+		const midD = pathOpsToSvgD(
+			roundedPolygonOps(shapeVertices(layer.shape, pa, pb, layer), midRadius),
+		);
+		const strokeNode = (
+			<path
+				d={midD}
+				fill="none"
+				stroke={color}
+				strokeWidth={thickness}
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				strokeDasharray={dashArray}
+			/>
+		);
+		if (fillColor === null || a <= 0 || b <= 0) {
+			return layer.opacity !== undefined ? (
+				<g opacity={layer.opacity}>{strokeNode}</g>
+			) : (
+				strokeNode
+			);
+		}
+		return (
+			<g opacity={layer.opacity}>
+				<path d={midD} fill={fillColor} fillOpacity={fillOpacity} />
+				{strokeNode}
 			</g>
 		);
 	}

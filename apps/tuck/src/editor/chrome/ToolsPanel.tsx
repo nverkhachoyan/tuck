@@ -19,6 +19,7 @@ import type {
 	ToolEntry,
 	ToolSection,
 	ToolStarters,
+	ToolVariant,
 } from "../controls/toolList";
 
 /** Every tool the editor offers, and how to start each. */
@@ -121,6 +122,64 @@ export function ToolsPanel({
 	});
 
 	const activeFlyoutEntry = entries.find((e) => e.id === flyoutOpenId);
+	const flyoutGroups = activeFlyoutEntry?.variants
+		? groupVariants(activeFlyoutEntry.variants)
+		: null;
+	const useTwoColFlyout =
+		activeFlyoutEntry?.variants !== undefined &&
+		activeFlyoutEntry.variants.length > 5;
+
+	const renderFlyoutItem = (variant: ToolVariant) => {
+		if (!activeFlyoutEntry) return null;
+		const isSelected = variant.id === activeFlyoutEntry.activeVariant;
+		return (
+			<Pressable
+				key={variant.id}
+				style={(state) => {
+					const { hovered, pressed } = interaction(state);
+					return [
+						styles.flyoutItem,
+						useTwoColFlyout && styles.flyoutItemGrid,
+						webTransition,
+						isSelected && styles.flyoutItemSelected,
+						!isSelected && hovered && styles.flyoutItemHovered,
+						pressed && styles.flyoutItemPressed,
+					];
+				}}
+				onPress={() => {
+					setFlyoutOpenId(null);
+					activeFlyoutEntry.onSelectVariant?.(variant.id);
+				}}
+				accessibilityRole="button"
+				accessibilityState={{ selected: isSelected }}
+				{...chosenOnWeb(isSelected)}
+			>
+				{variant.penGlyph ? (
+					<View style={styles.flyoutGlyph}>
+						<PenGlyph
+							{...variant.penGlyph}
+							ink={colors.textPrimary}
+							size={20}
+						/>
+					</View>
+				) : (
+					<ToolGlyph icon={variant.icon} size={17} color={colors.textPrimary} />
+				)}
+				<Text
+					numberOfLines={1}
+					style={[styles.flyoutLabel, isSelected && styles.flyoutLabelSelected]}
+				>
+					{variant.label}
+				</Text>
+				{variant.shortcut && (
+					<Text style={styles.flyoutShortcut}>{variant.shortcut}</Text>
+				)}
+				{isSelected && (
+					<Ionicons name="checkmark" size={15} color={colors.textPrimary} />
+				)}
+			</Pressable>
+		);
+	};
 
 	return (
 		<>
@@ -133,7 +192,7 @@ export function ToolsPanel({
 			) : (
 				<ToolGrid>{tools}</ToolGrid>
 			)}
-			{activeFlyoutEntry?.variants && (
+			{activeFlyoutEntry?.variants && flyoutGroups && (
 				<Popover
 					anchor={getRef(activeFlyoutEntry.id)}
 					open={true}
@@ -142,73 +201,43 @@ export function ToolsPanel({
 					placement={vertical ? "beside" : "above"}
 					padding="compact"
 				>
-					<View style={styles.flyoutList}>
-						{activeFlyoutEntry.variants.map((variant) => {
-							const isSelected = variant.id === activeFlyoutEntry.activeVariant;
-							return (
-								<Pressable
-									key={variant.id}
-									style={(state) => {
-										const { hovered, pressed } = interaction(state);
-										return [
-											styles.flyoutItem,
-											webTransition,
-											isSelected && styles.flyoutItemSelected,
-											!isSelected && hovered && styles.flyoutItemHovered,
-											pressed && styles.flyoutItemPressed,
-										];
-									}}
-									onPress={() => {
-										setFlyoutOpenId(null);
-										activeFlyoutEntry.onSelectVariant?.(variant.id);
-									}}
-									accessibilityRole="button"
-									accessibilityState={{ selected: isSelected }}
-									{...chosenOnWeb(isSelected)}
-								>
-									{variant.penGlyph ? (
-										<View style={styles.flyoutGlyph}>
-											<PenGlyph
-												{...variant.penGlyph}
-												ink={colors.textPrimary}
-												size={20}
-											/>
-										</View>
-									) : (
-										<ToolGlyph
-											icon={variant.icon}
-											size={17}
-											color={colors.textPrimary}
-										/>
-									)}
-									<Text
-										style={[
-											styles.flyoutLabel,
-											isSelected && styles.flyoutLabelSelected,
-										]}
-									>
-										{variant.label}
-									</Text>
-									{variant.shortcut && (
-										<Text style={styles.flyoutShortcut}>
-											{variant.shortcut}
-										</Text>
-									)}
-									{isSelected && (
-										<Ionicons
-											name="checkmark"
-											size={15}
-											color={colors.textPrimary}
-										/>
-									)}
-								</Pressable>
-							);
-						})}
+					<View
+						style={[styles.flyoutList, useTwoColFlyout && styles.flyoutWide]}
+					>
+						{flyoutGroups.map((section, sectionIndex) => (
+							<View
+								key={section.title ?? `group-${sectionIndex}`}
+								style={styles.flyoutGroup}
+							>
+								{section.title && (
+									<Text style={styles.flyoutGroupTitle}>{section.title}</Text>
+								)}
+								<View style={useTwoColFlyout ? styles.flyoutGrid : undefined}>
+									{section.items.map(renderFlyoutItem)}
+								</View>
+							</View>
+						))}
 					</View>
 				</Popover>
 			)}
 		</>
 	);
+}
+
+function groupVariants(
+	variants: readonly ToolVariant[],
+): Array<{ title: string | null; items: ToolVariant[] }> {
+	const groups: Array<{ title: string | null; items: ToolVariant[] }> = [];
+	for (const variant of variants) {
+		const title = variant.group ?? null;
+		const last = groups[groups.length - 1];
+		if (last && last.title === title) {
+			last.items.push(variant);
+		} else {
+			groups.push({ title, items: [variant] });
+		}
+	}
+	return groups;
 }
 
 /** Each starter passed through `wrap`, as the rail does with `fromRail`. */
@@ -233,6 +262,25 @@ const styles = StyleSheet.create({
 		minWidth: 148,
 		gap: 2,
 	},
+	flyoutWide: {
+		width: 268,
+		gap: space.xs,
+	},
+	flyoutGroup: {
+		gap: 2,
+	},
+	flyoutGroupTitle: {
+		...typography.caption,
+		color: colors.textSecondary,
+		paddingHorizontal: space.xs,
+		paddingTop: 2,
+		paddingBottom: 2,
+	},
+	flyoutGrid: {
+		flexDirection: "row",
+		flexWrap: "wrap",
+		gap: 2,
+	},
 	flyoutGlyph: {
 		width: 17,
 		alignItems: "center",
@@ -246,6 +294,9 @@ const styles = StyleSheet.create({
 		gap: space.xs,
 		borderRadius: radii.small,
 		borderCurve: "continuous",
+	},
+	flyoutItemGrid: {
+		width: 133,
 	},
 	flyoutItemSelected: {
 		backgroundColor: colors.rowSelected,

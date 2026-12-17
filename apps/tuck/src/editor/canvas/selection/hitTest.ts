@@ -8,8 +8,16 @@ import {
 	toDocumentSpace,
 	toLayerSpace,
 } from "../../document/geometry";
-import type { BoxShapeKind } from "../../layers/shape/shape";
-import { pointInBoxShape } from "../../layers/shape/shapeGeometry";
+import {
+	type BoxShapeKind,
+	clampedCornerRadius,
+	isPolygonShape,
+} from "../../layers/shape/shape";
+import {
+	pointInBoxShape,
+	pointInPolygon,
+	shapeContourPoints,
+} from "../../layers/shape/shapeGeometry";
 import {
 	erasedAt,
 	hitTestDrawing,
@@ -29,6 +37,9 @@ export type ShapeFillHit = {
 	halfWidth: number;
 	halfHeight: number;
 	cornerRadius: number;
+	sides?: number;
+	points?: number;
+	innerRatio?: number;
 };
 
 export type LayerTarget = {
@@ -68,6 +79,7 @@ export function findLayerAt(
 					target.fillShape.cornerRadius,
 					toLayerSpace(target.transform, point),
 					target.hitPadding,
+					target.fillShape,
 				)
 			) {
 				return target;
@@ -332,6 +344,65 @@ function strokesMeetRect(
 	return false;
 }
 
+// Exact intersection/enclosure test between a filled polygon (convex or concave)
+// and a marquee quad `(c0, c1, c2, c3)` mapped from `rect`.
+function polygonFillRelation(
+	fill: ShapeFillHit,
+	transform: Transform,
+	rect: Rect,
+	c0: Point,
+	c1: Point,
+	c2: Point,
+	c3: Point,
+): "enclosed" | "intersects" | "outside" {
+	"worklet";
+	const r = clampedCornerRadius(
+		fill.halfWidth,
+		fill.halfHeight,
+		fill.cornerRadius,
+	);
+	const contour = shapeContourPoints(
+		fill.shape,
+		fill.halfWidth,
+		fill.halfHeight,
+		r,
+		fill,
+		4,
+	);
+	const count = Math.floor(contour.length / 2);
+	if (count < 3) return "outside";
+	const in0 = pointInPolygon(contour, c0);
+	const in1 = pointInPolygon(contour, c1);
+	const in2 = pointInPolygon(contour, c2);
+	const in3 = pointInPolygon(contour, c3);
+	let crossesOrInside = false;
+	for (let i = 0; i < count; i++) {
+		const next = (i + 1) % count;
+		const p0 = { x: contour[i * 2], y: contour[i * 2 + 1] };
+		if (pointInRect(toDocumentSpace(transform, p0), rect)) {
+			crossesOrInside = true;
+			break;
+		}
+		const p1 = { x: contour[next * 2], y: contour[next * 2 + 1] };
+		if (
+			segmentsCross(p0, p1, c0, c1) ||
+			segmentsCross(p0, p1, c1, c2) ||
+			segmentsCross(p0, p1, c2, c3) ||
+			segmentsCross(p0, p1, c3, c0)
+		) {
+			crossesOrInside = true;
+			break;
+		}
+	}
+	if (in0 && in1 && in2 && in3 && !crossesOrInside) {
+		return "enclosed";
+	}
+	if (in0 || in1 || in2 || in3 || crossesOrInside) {
+		return "intersects";
+	}
+	return "outside";
+}
+
 // Stroke layers match non-erased ink; non-stroke layers match rotated bounds
 // unless those bounds enclose all of `rect` (skipping an unlocked full photo).
 // No `hitPadding`: a drawn box shows what it touches, unlike a fingertip.
@@ -374,6 +445,15 @@ export function layersInRect(
 		if (!target.strokes) {
 			const fill = target.fillShape;
 			if (fill) {
+				if (isPolygonShape(fill.shape)) {
+					if (
+						polygonFillRelation(fill, transform, rect, c0, c1, c2, c3) ===
+						"intersects"
+					) {
+						caught.push(target.id);
+					}
+					continue;
+				}
 				const inFill = (point: Point) => {
 					"worklet";
 					return pointInBoxShape(
@@ -382,6 +462,8 @@ export function layersInRect(
 						fill.halfHeight,
 						fill.cornerRadius,
 						point,
+						0,
+						fill,
 					);
 				};
 				// Skip if the marquee is strictly enclosed inside the filled shape.

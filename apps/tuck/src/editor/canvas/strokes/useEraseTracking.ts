@@ -225,6 +225,7 @@ export function useEraseTracking({
 								fill.cornerRadius,
 								point,
 								reach,
+								fill,
 							);
 						}
 					: (point: Point) => {

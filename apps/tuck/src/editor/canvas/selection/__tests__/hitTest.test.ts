@@ -162,6 +162,60 @@ describe("findLayerAt", () => {
 			findLayerAt([photo, roundedRect], { x: 98, y: 48 })?.id,
 			"photo",
 		);
+
+		const filledStar: LayerTarget = {
+			...target("star", 0, 0),
+			box: { halfWidth: 100, halfHeight: 100 },
+			hitBox: { halfWidth: 100, halfHeight: 100 },
+			strokes: null,
+			fillShape: {
+				shape: "star",
+				halfWidth: 100,
+				halfHeight: 100,
+				cornerRadius: 0,
+				points: 5,
+				innerRatio: 0.35,
+			},
+		};
+		// Center and top tip hit the star; empty corner & concave notch click through to photo.
+		assert.equal(findLayerAt([photo, filledStar], { x: 0, y: 0 })?.id, "star");
+		assert.equal(
+			findLayerAt([photo, filledStar], { x: 0, y: -85 })?.id,
+			"star",
+		);
+		assert.equal(
+			findLayerAt([photo, filledStar], { x: 90, y: -90 })?.id,
+			"photo",
+		);
+		const notchAngle = -Math.PI / 2 + Math.PI / 5;
+		assert.equal(
+			findLayerAt([photo, filledStar], {
+				x: 65 * Math.cos(notchAngle),
+				y: 65 * Math.sin(notchAngle),
+			})?.id,
+			"photo",
+		);
+
+		const filledTriangle: LayerTarget = {
+			...target("triangle", 0, 0),
+			box: { halfWidth: 100, halfHeight: 100 },
+			hitBox: { halfWidth: 100, halfHeight: 100 },
+			strokes: null,
+			fillShape: {
+				shape: "triangle",
+				halfWidth: 100,
+				halfHeight: 100,
+				cornerRadius: 0,
+			},
+		};
+		assert.equal(
+			findLayerAt([photo, filledTriangle], { x: 0, y: 30 })?.id,
+			"triangle",
+		);
+		assert.equal(
+			findLayerAt([photo, filledTriangle], { x: -85, y: -80 })?.id,
+			"photo",
+		);
 	});
 });
 
@@ -447,6 +501,60 @@ describe("layersInRect", () => {
 		assert.deepEqual(
 			layersInRect([filledEllipse], { x: 80, y: -10, width: 40, height: 20 }),
 			["ellipse"],
+		);
+	});
+
+	test("marquee respects exact polygonal interior for filled triangles and stars", () => {
+		const filledTriangle: LayerTarget = {
+			...boxTarget("triangle", at(0, 0), { halfWidth: 100, halfHeight: 100 }),
+			fillShape: {
+				shape: "triangle",
+				halfWidth: 100,
+				halfHeight: 100,
+				cornerRadius: 0,
+			},
+		};
+		// Empty top-left bounding-box corner misses.
+		assert.deepEqual(
+			layersInRect([filledTriangle], { x: -98, y: -98, width: 30, height: 30 }),
+			[],
+		);
+		// Slicing across the apex catches even when marquee corners are outside.
+		assert.deepEqual(
+			layersInRect([filledTriangle], {
+				x: -40,
+				y: -110,
+				width: 80,
+				height: 30,
+			}),
+			["triangle"],
+		);
+		// Strictly enclosed inside the filled triangle skips it.
+		assert.deepEqual(
+			layersInRect([filledTriangle], { x: -10, y: 30, width: 20, height: 20 }),
+			[],
+		);
+
+		const filledStar: LayerTarget = {
+			...boxTarget("star", at(0, 0), { halfWidth: 100, halfHeight: 100 }),
+			fillShape: {
+				shape: "star",
+				halfWidth: 100,
+				halfHeight: 100,
+				cornerRadius: 0,
+				points: 5,
+				innerRatio: 0.35,
+			},
+		};
+		// Empty top-right bounding-box corner misses.
+		assert.deepEqual(
+			layersInRect([filledStar], { x: 70, y: -98, width: 25, height: 25 }),
+			[],
+		);
+		// Slicing horizontally across the top tip catches it.
+		assert.deepEqual(
+			layersInRect([filledStar], { x: -20, y: -95, width: 40, height: 15 }),
+			["star"],
 		);
 	});
 });
