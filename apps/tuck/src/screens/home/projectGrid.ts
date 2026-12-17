@@ -2,11 +2,10 @@ import type { ProjectSummary } from "@/projects/projectFile";
 
 // The home screen's content column on a phone-sized layout.
 export const HOME_MAX_WIDTH = 1080;
-export const START_PANEL_WIDTH = 264;
 export const GRID_PADDING = 16;
 export const GRID_GAP = 16;
 
-// Six across beside the start panel in a 1280 pt window, two on a phone.
+// Eight across in a 1280 pt window, two on a phone.
 const MIN_CARD_WIDTH = 136;
 const MAX_COLUMNS = 8;
 

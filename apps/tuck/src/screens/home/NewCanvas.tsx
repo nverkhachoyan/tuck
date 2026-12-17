@@ -66,7 +66,7 @@ export function NewCanvasDialog({
 	onCreate: (size: Size, fill: CanvasFill) => void;
 }) {
 	return (
-		<Dialog open={open} title="New canvas" onClose={onClose}>
+		<Dialog open={open} title="Empty canvas" onClose={onClose}>
 			{open && (
 				<NewCanvasForm
 					wide
@@ -90,7 +90,7 @@ export function NewCanvasSheet({
 	onCreate: (size: Size, fill: CanvasFill) => void;
 }) {
 	return (
-		<BottomSheet title="New canvas" closeLabel="Close" onClose={onClose}>
+		<BottomSheet title="Empty canvas" closeLabel="Close" onClose={onClose}>
 			<NewCanvasForm
 				wide={false}
 				chosen={chosen}

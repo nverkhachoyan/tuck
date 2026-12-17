@@ -1,11 +1,13 @@
 import { type ReactNode, useRef, useState } from "react";
 import {
+	Platform,
 	Pressable,
 	StyleSheet,
 	type TextInputInstance,
 	View,
 } from "react-native";
-import { MarkMenu, type MarkMenuRow } from "@/ui/controls/MarkMenu";
+import { MarkMenu } from "@/ui/controls/MarkMenu";
+import type { MenuEntry } from "@/ui/controls/Menu";
 import { NameField } from "@/ui/controls/NameField";
 import { interaction } from "@/ui/interaction";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
@@ -19,7 +21,10 @@ import {
 	webTransition,
 } from "@/ui/theme";
 import { useWindowButtonsInset } from "@/ui/useWindowButtonsInset";
-import type { EditorRename } from "../editorHost";
+import type { ZoomTarget } from "../canvas/viewport/viewport";
+import type { EditorHelp, EditorNewProject, EditorRename } from "../editorHost";
+
+const PHOTO_LABEL = Platform.OS === "web" ? "Upload photo" : "Open photo";
 
 /**
  * The wide editor's header: the Tuck mark menu, editable document name, saved
@@ -30,55 +35,162 @@ export function WideEditorHeader({
 	saved,
 	rename,
 	onBack,
-	onNewProject,
+	newProject,
+	onExport,
+	onZoom,
+	rulers,
 	onShortcuts,
 	onSettings,
-	rulers,
+	help,
 	children,
 }: {
 	title: string;
 	saved: boolean;
 	rename?: EditorRename;
 	onBack: () => void;
-	onNewProject?: () => void;
+	newProject?: EditorNewProject;
+	onExport?: () => void;
+	onZoom?: (target: ZoomTarget) => void;
+	rulers?: { shown: boolean; toggle: () => void };
 	onShortcuts?: () => void;
 	onSettings?: () => void;
-	rulers?: { shown: boolean; toggle: () => void };
+	help?: EditorHelp;
 	children: ReactNode;
 }) {
 	const windowButtons = useWindowButtonsInset();
-	const rows: MarkMenuRow[] = [
+	const items: MenuEntry[] = [
 		{ icon: "grid-outline", label: "All projects", onPress: onBack },
 	];
-	if (onNewProject) {
-		rows.push({ icon: "add", label: "New project", onPress: onNewProject });
+
+	if (newProject || onExport) {
+		items.push({ type: "divider" });
+		if (newProject) {
+			items.push({
+				type: "submenu",
+				icon: "add",
+				label: "New project",
+				items: [
+					{
+						icon: "images-outline",
+						label: PHOTO_LABEL,
+						onPress: newProject.photo,
+					},
+					{
+						icon: "clipboard-outline",
+						label: "From clipboard",
+						onPress: newProject.clipboard,
+					},
+					{
+						icon: "square-outline",
+						label: "Empty canvas…",
+						onPress: newProject.canvas,
+					},
+				],
+			});
+		}
+		if (onExport) {
+			items.push({
+				icon: "share-outline",
+				label: "Export…",
+				shortcut: formatShortcut("mod+E"),
+				onPress: onExport,
+			});
+		}
 	}
-	if (rulers) {
-		rows.push({
-			icon: "resize-outline",
-			label: rulers.shown ? "Hide rulers" : "Show rulers",
-			shortcut: formatShortcut("shift+R"),
-			onPress: rulers.toggle,
-		});
+
+	if (onZoom || rulers) {
+		const viewItems: MenuEntry[] = [];
+		if (onZoom) {
+			viewItems.push(
+				{
+					label: "Zoom in",
+					shortcut: formatShortcut("mod+="),
+					onPress: () => onZoom("in"),
+				},
+				{
+					label: "Zoom out",
+					shortcut: formatShortcut("mod+-"),
+					onPress: () => onZoom("out"),
+				},
+				{
+					label: "Zoom to fit",
+					shortcut: formatShortcut("mod+0"),
+					onPress: () => onZoom("fit"),
+				},
+				{
+					label: "Zoom to 100%",
+					shortcut: formatShortcut("shift+0"),
+					onPress: () => onZoom("actual"),
+				},
+			);
+		}
+		if (onZoom && rulers) {
+			viewItems.push({ type: "divider" });
+		}
+		if (rulers) {
+			viewItems.push({
+				label: rulers.shown ? "Hide rulers" : "Show rulers",
+				shortcut: formatShortcut("shift+R"),
+				onPress: rulers.toggle,
+			});
+		}
+		items.push(
+			{ type: "divider" },
+			{
+				type: "submenu",
+				icon: "eye-outline",
+				label: "View",
+				items: viewItems,
+			},
+		);
 	}
-	if (onShortcuts) {
-		rows.push({
-			icon: "help-circle-outline",
-			label: "Keyboard shortcuts",
-			shortcut: "?",
-			onPress: onShortcuts,
-		});
+
+	if (onShortcuts || onSettings || help) {
+		items.push({ type: "divider" });
+		if (onShortcuts) {
+			items.push({
+				icon: "keypad-outline",
+				label: "Keyboard shortcuts",
+				shortcut: "?",
+				onPress: onShortcuts,
+			});
+		}
+		if (onSettings) {
+			items.push({
+				icon: "settings-outline",
+				label: "Settings",
+				onPress: onSettings,
+			});
+		}
+		if (help) {
+			items.push({
+				type: "submenu",
+				icon: "help-circle-outline",
+				label: "Help",
+				items: [
+					{
+						icon: "help-buoy-outline",
+						label: "Support",
+						onPress: help.support,
+					},
+					{
+						icon: "shield-checkmark-outline",
+						label: "Privacy",
+						onPress: help.privacy,
+					},
+					{
+						icon: "document-text-outline",
+						label: "Licenses",
+						onPress: help.licenses,
+					},
+				],
+			});
+		}
 	}
-	if (onSettings) {
-		rows.push({
-			icon: "settings-outline",
-			label: "Settings",
-			onPress: onSettings,
-		});
-	}
+
 	return (
 		<View style={[styles.row, { paddingLeft: space.xs + windowButtons }]}>
-			<MarkMenu rows={rows} />
+			<MarkMenu items={items} />
 			<View style={styles.document}>
 				<DocumentName title={title} rename={rename} />
 				<Text style={styles.saved} numberOfLines={1}>

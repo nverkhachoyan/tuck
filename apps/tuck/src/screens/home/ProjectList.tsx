@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
 	type LayoutChangeEvent,
@@ -45,8 +45,6 @@ type ProjectListProps = {
 	onDuplicate: (id: string) => void;
 	onDelete: (id: string) => void;
 	onRenamingChange?: (renaming: boolean) => void;
-	// Under the last row, the width of the grid.
-	footer?: ReactNode;
 };
 
 /**
@@ -70,7 +68,6 @@ export function ProjectList({
 	onDuplicate,
 	onDelete,
 	onRenamingChange,
-	footer,
 }: ProjectListProps) {
 	const scrollRef = useRef<ScrollViewInstance>(null);
 	const [width, setWidth] = useState(0);
@@ -179,7 +176,6 @@ export function ProjectList({
 								<ProjectCard key={project.id} width={cardWidth} {...item} />
 							);
 						})}
-					{width > 0 && footer && <View style={styles.footer}>{footer}</View>}
 				</View>
 			</ScrollView>
 			{Platform.OS === "web" && menu && (
@@ -264,9 +260,5 @@ const styles = StyleSheet.create({
 	list: {
 		width: "100%",
 		padding: GRID_PADDING - space.xs,
-	},
-	footer: {
-		width: "100%",
-		paddingTop: space.sm,
 	},
 });

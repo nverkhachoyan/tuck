@@ -1,11 +1,25 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps, ReactNode } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import {
+	ActivityIndicator,
+	Platform,
+	Pressable,
+	StyleSheet,
+	View,
+} from "react-native";
 import { Button } from "@/ui/controls/Button";
 import { Highlight } from "@/ui/controls/Highlight";
-import { formatShortcut } from "@/ui/overlays/Tooltip";
+import { interaction } from "@/ui/interaction";
+import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
-import { colors, fonts, radii, space, typography } from "@/ui/theme";
+import {
+	colors,
+	fonts,
+	radii,
+	space,
+	typography,
+	webTransition,
+} from "@/ui/theme";
 import { useFontReady } from "@/ui/useFontReady";
 import { HOME_MAX_WIDTH } from "./projectGrid";
 import type { HomeBusyAction } from "./useHomeProjects";
@@ -15,22 +29,59 @@ import type { HomeBusyAction } from "./useHomeProjects";
 export const prerendering =
 	Platform.OS === "web" && typeof window === "undefined";
 
-/** Empty Home under 768 pt: what Tuck is and the ways to start, mid-mat. */
+const PHOTO_LABEL = Platform.OS === "web" ? "Upload photo" : "Open photo";
+
+/** Empty Home: wordmark, tagline, and the three ways to start, mid-mat. */
 export function HomeHero({
+	wide = false,
 	busyAction,
 	blocked,
-	pasteHint,
 	onChoosePhoto,
 	onPaste,
-	onNewCanvas,
+	onEmptyCanvas,
 }: {
+	wide?: boolean;
 	busyAction: HomeBusyAction;
 	blocked: boolean;
-	pasteHint: boolean;
 	onChoosePhoto: () => void;
 	onPaste: () => void;
-	onNewCanvas: () => void;
+	onEmptyCanvas: () => void;
 }) {
+	if (wide) {
+		return (
+			<View style={styles.hero}>
+				<View style={styles.wideColumn}>
+					<Wordmark size={48} />
+					<Tagline onMat />
+					<View style={styles.wideActions}>
+						<CompactAction
+							label={PHOTO_LABEL}
+							icon="images-outline"
+							primary
+							shortcut="mod+O"
+							busy={busyAction === "choose"}
+							disabled={blocked}
+							onPress={onChoosePhoto}
+						/>
+						<CompactAction
+							label="From clipboard"
+							icon="clipboard-outline"
+							shortcut="mod+V"
+							busy={busyAction === "paste"}
+							disabled={blocked}
+							onPress={onPaste}
+						/>
+						<CompactAction
+							label="Empty canvas…"
+							icon="square-outline"
+							disabled={blocked}
+							onPress={onEmptyCanvas}
+						/>
+					</View>
+				</View>
+			</View>
+		);
+	}
 	return (
 		<View style={styles.hero}>
 			<View style={styles.heroColumn}>
@@ -40,7 +91,7 @@ export function HomeHero({
 				</View>
 				<View style={styles.start}>
 					<Button
-						label="Open a photo"
+						label={PHOTO_LABEL}
 						icon="images-outline"
 						variant="primary"
 						size="large"
@@ -51,7 +102,7 @@ export function HomeHero({
 					<View style={styles.startSecondary}>
 						<View style={styles.flex}>
 							<Button
-								label="Paste"
+								label="Clipboard"
 								icon="clipboard-outline"
 								shortcut="mod+V"
 								busy={busyAction === "paste"}
@@ -61,34 +112,83 @@ export function HomeHero({
 						</View>
 						<View style={styles.flex}>
 							<Button
-								label="New canvas"
-								icon="add"
+								label="Empty canvas"
+								icon="square-outline"
 								disabled={blocked}
-								onPress={onNewCanvas}
+								onPress={onEmptyCanvas}
 							/>
 						</View>
 					</View>
 				</View>
-				{pasteHint && <Text style={styles.hint}>Drop an image anywhere</Text>}
 			</View>
 		</View>
 	);
 }
 
-/** Empty Home on a wide screen: what Tuck is, on the mat where prints go. */
-export function DropSlot() {
+function CompactAction({
+	label,
+	icon,
+	primary = false,
+	shortcut,
+	busy = false,
+	disabled = false,
+	onPress,
+}: {
+	label: string;
+	icon: ComponentProps<typeof Ionicons>["name"];
+	primary?: boolean;
+	shortcut?: string;
+	busy?: boolean;
+	disabled?: boolean;
+	onPress: () => void;
+}) {
+	const { anchor, tooltip } = useTooltip(label, shortcut);
+	const inactive = disabled || busy;
+	const ink = primary ? colors.onPrimary : colors.textPrimary;
 	return (
-		<View style={styles.slotArea}>
-			<View style={styles.slot}>
-				<Wordmark size={48} />
-				<Tagline onMat />
-				{Platform.OS === "web" && (
-					<Text style={styles.slotHint}>
-						{`Drop an image or press ${formatShortcut("mod+V")}`}
-					</Text>
+		<>
+			<Pressable
+				{...(shortcut ? anchor : {})}
+				disabled={inactive}
+				onPress={onPress}
+				accessibilityRole="button"
+				accessibilityLabel={label}
+				accessibilityState={{ disabled: inactive, busy }}
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.compactBtn,
+						primary ? styles.compactPrimary : styles.compactSecondary,
+						webTransition,
+						!inactive &&
+							hovered &&
+							(primary
+								? styles.compactPrimaryHovered
+								: styles.compactSecondaryHovered),
+						!inactive &&
+							pressed && [
+								primary
+									? styles.compactPrimaryPressed
+									: styles.compactSecondaryPressed,
+								styles.pressed,
+							],
+						disabled && !busy && styles.disabled,
+					];
+				}}
+			>
+				{busy ? (
+					<ActivityIndicator size="small" color={ink} />
+				) : (
+					<Ionicons name={icon} size={15} color={ink} />
 				)}
-			</View>
-		</View>
+				<Text
+					style={[styles.compactLabel, primary && styles.compactLabelPrimary]}
+				>
+					{label}
+				</Text>
+			</Pressable>
+			{tooltip}
+		</>
 	);
 }
 
@@ -151,7 +251,7 @@ export function Notice({
 			style={[styles.column, styles.noticeArea]}
 		>
 			<View style={styles.notice}>
-				<Ionicons name={icon} size={20} color={color} />
+				<Ionicons name={icon} size={22} color={color} />
 				<View style={styles.noticeBody}>
 					<Text style={styles.noticeText}>{message}</Text>
 					<View style={styles.noticeActions}>{children}</View>
@@ -162,9 +262,6 @@ export function Notice({
 }
 
 const styles = StyleSheet.create({
-	flex: {
-		flex: 1,
-	},
 	column: {
 		width: "100%",
 		maxWidth: HOME_MAX_WIDTH,
@@ -174,61 +271,99 @@ const styles = StyleSheet.create({
 	hero: {
 		flex: 1,
 		justifyContent: "center",
-		padding: space.lg,
+		alignItems: "center",
+		paddingHorizontal: space.lg,
+		paddingVertical: space.lg,
+	},
+	wideColumn: {
+		width: "100%",
+		maxWidth: 480,
+		alignItems: "center",
+		gap: space.sm,
+	},
+	wideActions: {
+		flexDirection: "row",
+		flexWrap: "wrap",
+		justifyContent: "center",
+		gap: space.xs,
+		marginTop: space.xs,
+	},
+	compactBtn: {
+		height: 34,
+		paddingHorizontal: space.sm,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 6,
+	},
+	compactPrimary: {
+		backgroundColor: colors.primary,
+	},
+	compactPrimaryHovered: {
+		backgroundColor: colors.primaryHover,
+	},
+	compactPrimaryPressed: {
+		backgroundColor: colors.primaryPressed,
+	},
+	compactSecondary: {
+		backgroundColor: colors.surface,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.borderStrong,
+	},
+	compactSecondaryHovered: {
+		backgroundColor: colors.surfaceHover,
+	},
+	compactSecondaryPressed: {
+		backgroundColor: colors.surfacePressed,
+	},
+	compactLabel: {
+		...typography.labelStrong,
+		color: colors.textPrimary,
+	},
+	compactLabelPrimary: {
+		color: colors.onPrimary,
+	},
+	pressed: {
+		transform: [{ scale: 0.98 }],
+	},
+	disabled: {
+		opacity: 0.4,
 	},
 	heroColumn: {
 		width: "100%",
 		maxWidth: 400,
-		alignSelf: "center",
+		alignItems: "center",
 		gap: space.lg,
 	},
 	heroTitle: {
 		alignItems: "center",
 		gap: space.sm,
 	},
-	wordmarkText: {
-		fontFamily: fonts.display,
-		color: colors.onHighlight,
-	},
-	tagline: {
-		...typography.body,
-		lineHeight: 22,
-		color: colors.textSecondary,
-		textAlign: "center",
-	},
 	start: {
+		width: "100%",
 		gap: space.xs,
 	},
 	startSecondary: {
 		flexDirection: "row",
 		gap: space.xs,
 	},
+	flex: {
+		flex: 1,
+	},
+	wordmarkText: {
+		fontFamily: fonts.display,
+		color: colors.onHighlight,
+		letterSpacing: -1,
+	},
+	tagline: {
+		...typography.body,
+		color: colors.textSecondary,
+		textAlign: "center",
+		lineHeight: 22,
+	},
 	taglineOnMat: {
 		color: colors.textOnMat,
-	},
-	slotArea: {
-		flex: 1,
-		justifyContent: "center",
-		padding: space.lg,
-	},
-	slot: {
-		width: "100%",
-		maxWidth: 420,
-		alignSelf: "center",
-		alignItems: "center",
-		gap: space.sm,
-		padding: space.lg,
-	},
-	slotHint: {
-		...typography.label,
-		marginTop: space.xs,
-		color: colors.textPrimary,
-		textAlign: "center",
-	},
-	hint: {
-		...typography.label,
-		color: colors.textOnMat,
-		textAlign: "center",
 	},
 	noticeArea: {
 		paddingTop: space.sm,
@@ -248,12 +383,12 @@ const styles = StyleSheet.create({
 	},
 	noticeText: {
 		...typography.label,
-		lineHeight: 18,
 		color: colors.textPrimary,
+		lineHeight: 18,
 	},
 	noticeActions: {
 		flexDirection: "row",
+		gap: space.xs,
 		flexWrap: "wrap",
-		gap: 8,
 	},
 });

@@ -24,6 +24,18 @@ export type EditorRename = {
 	maxLength: number;
 };
 
+export type EditorNewProject = {
+	photo: () => void;
+	clipboard: () => void;
+	canvas: () => void;
+};
+
+export type EditorHelp = {
+	support: () => void;
+	privacy: () => void;
+	licenses: () => void;
+};
+
 export type EditorHost = {
 	pickPhoto: (limits: ImageSizeLimits) => Promise<PickedImageResult>;
 	importPhoto: (uri: string, limits: ImageSizeLimits) => Promise<PickedImage>;
@@ -41,8 +53,9 @@ export type EditorHost = {
 	leave: () => void;
 	openExport: () => void;
 	// The wide header's menu offers each one the host gives.
-	newProject?: () => void;
+	newProject?: EditorNewProject;
 	openSettings?: () => void;
+	help?: EditorHelp;
 	// Downscaled URI for canvas decoding while export uses the full file.
 	previewUri?: (uri: string) => string | null;
 	// Long-side pixel cap of `previewUri`'s copies, so the canvas swaps to the
