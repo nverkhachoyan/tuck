@@ -7,23 +7,18 @@ import {
 	type BoxShapeKind,
 	clampedCornerRadius,
 	isLineShape,
+	isPolygonShape,
 	type ShapeKind,
+	type ShapeParams,
 } from "./shape";
-import { arrowHead } from "./shapeGeometry";
+import {
+	arrowHead,
+	cornerFilletAt,
+	type PathOp,
+	shapeVertices,
+} from "./shapeGeometry";
 
-export type RoughOp =
-	| { op: "move"; x: number; y: number }
-	| { op: "line"; x: number; y: number }
-	| {
-			op: "cubic";
-			cp1x: number;
-			cp1y: number;
-			cp2x: number;
-			cp2y: number;
-			x: number;
-			y: number;
-	  }
-	| { op: "close" };
+export type RoughOp = PathOp;
 
 // Two sketchy passes at 75% stroke width read with the same visual weight as a
 // single solid stroke while revealing the hand-drawn double-ink texture.
@@ -264,6 +259,49 @@ export function roughPolygonOps(
 	return ops;
 }
 
+function pushRoughCubicArc(
+	ops: RoughOp[],
+	x1: number,
+	y1: number,
+	cp1x: number,
+	cp1y: number,
+	cp2x: number,
+	cp2y: number,
+	x2: number,
+	y2: number,
+	strokeWidth: number,
+	seed: number,
+	cornerIndex: number,
+	passes: number,
+): void {
+	"worklet";
+	const chord = Math.hypot(x2 - x1, y2 - y1);
+	if (chord < 0.25) return;
+	const maxJitter = Math.min(chord * 0.07, strokeWidth * 0.25 + 0.9, 3.0);
+	for (let pass = 0; pass < passes; pass++) {
+		const scale = pass === 0 ? 1 : 1.3;
+		const base = 200 + cornerIndex * 24 + pass * 10;
+		const sx = x1 + randUnit(seed, base + 0) * maxJitter * scale;
+		const sy = y1 + randUnit(seed, base + 1) * maxJitter * scale;
+		const ex = x2 + randUnit(seed, base + 2) * maxJitter * scale;
+		const ey = y2 + randUnit(seed, base + 3) * maxJitter * scale;
+		const c1x = cp1x + randUnit(seed, base + 4) * maxJitter * 0.65 * scale;
+		const c1y = cp1y + randUnit(seed, base + 5) * maxJitter * 0.65 * scale;
+		const c2x = cp2x + randUnit(seed, base + 6) * maxJitter * 0.65 * scale;
+		const c2y = cp2y + randUnit(seed, base + 7) * maxJitter * 0.65 * scale;
+		ops.push({ op: "move", x: sx, y: sy });
+		ops.push({
+			op: "cubic",
+			cp1x: c1x,
+			cp1y: c1y,
+			cp2x: c2x,
+			cp2y: c2y,
+			x: ex,
+			y: ey,
+		});
+	}
+}
+
 /**
  * Generates deterministic hand-drawn stroke ops for any shape kind centered
  * on its origin.
@@ -275,6 +313,7 @@ export function roughShapeStrokeOps(
 	strokeWidth: number,
 	cornerRadius: number,
 	seed: number,
+	params?: ShapeParams | null,
 ): RoughOp[] {
 	"worklet";
 	if (isLineShape(shape)) {
@@ -331,6 +370,65 @@ export function roughShapeStrokeOps(
 		0,
 		clampedCornerRadius(halfWidth, halfHeight, cornerRadius) - thickness / 2,
 	);
+	if (isPolygonShape(shape)) {
+		const verts = shapeVertices(shape, a, b, params);
+		if (r < 0.5) {
+			return roughPolygonOps(verts, true, thickness, seed);
+		}
+		const count = Math.floor(verts.length / 2);
+		if (count < 3) return [];
+		const fillets = [];
+		for (let i = 0; i < count; i++) {
+			const prev = (i - 1 + count) % count;
+			const next = (i + 1) % count;
+			fillets.push(
+				cornerFilletAt(
+					verts[prev * 2],
+					verts[prev * 2 + 1],
+					verts[i * 2],
+					verts[i * 2 + 1],
+					verts[next * 2],
+					verts[next * 2 + 1],
+					r,
+				),
+			);
+		}
+		const ops: RoughOp[] = [];
+		for (let i = 0; i < count; i++) {
+			const curr = fillets[i];
+			const next = fillets[(i + 1) % count];
+			if (curr.rounded) {
+				pushRoughCubicArc(
+					ops,
+					curr.inX,
+					curr.inY,
+					curr.cp1x,
+					curr.cp1y,
+					curr.cp2x,
+					curr.cp2y,
+					curr.outX,
+					curr.outY,
+					thickness,
+					seed,
+					i,
+					2,
+				);
+			}
+			pushRoughSegment(
+				ops,
+				curr.outX,
+				curr.outY,
+				next.inX,
+				next.inY,
+				thickness,
+				seed,
+				i,
+				2,
+			);
+		}
+		return ops;
+	}
+
 	if (r < 0.5) {
 		return roughPolygonOps([-a, -b, a, -b, a, b, -a, b], true, thickness, seed);
 	}
@@ -418,6 +516,7 @@ export function roughShapeFillOps(
 	cornerRadius: number,
 	inset: number,
 	seed: number,
+	params?: ShapeParams | null,
 ): RoughOp[] {
 	"worklet";
 	const hw = halfWidth - inset;
@@ -452,6 +551,72 @@ export function roughShapeFillOps(
 	);
 	const maxBow = Math.min(Math.min(hw, hh) * 0.03, 3.5);
 	const ops: RoughOp[] = [];
+
+	if (isPolygonShape(shape)) {
+		const verts = shapeVertices(shape, hw, hh, params);
+		const count = Math.floor(verts.length / 2);
+		if (count < 3) return [];
+		if (r < 0.5) {
+			const j = Math.min(Math.min(hw, hh) * 0.02, 2.2);
+			const jx: number[] = [];
+			const jy: number[] = [];
+			for (let i = 0; i < count; i++) {
+				jx.push(verts[i * 2] + randUnit(seed, 600 + i * 2) * j);
+				jy.push(verts[i * 2 + 1] + randUnit(seed, 601 + i * 2) * j);
+			}
+			ops.push({ op: "move", x: jx[0], y: jy[0] });
+			for (let i = 0; i < count; i++) {
+				const next = (i + 1) % count;
+				pushBowedEdge(ops, jx[i], jy[i], jx[next], jy[next], maxBow, seed, i);
+			}
+			ops.push({ op: "close" });
+			return ops;
+		}
+		const fillets = [];
+		for (let i = 0; i < count; i++) {
+			const prev = (i - 1 + count) % count;
+			const next = (i + 1) % count;
+			fillets.push(
+				cornerFilletAt(
+					verts[prev * 2],
+					verts[prev * 2 + 1],
+					verts[i * 2],
+					verts[i * 2 + 1],
+					verts[next * 2],
+					verts[next * 2 + 1],
+					r,
+				),
+			);
+		}
+		ops.push({ op: "move", x: fillets[0].inX, y: fillets[0].inY });
+		for (let i = 0; i < count; i++) {
+			const curr = fillets[i];
+			const next = fillets[(i + 1) % count];
+			if (curr.rounded) {
+				ops.push({
+					op: "cubic",
+					cp1x: curr.cp1x,
+					cp1y: curr.cp1y,
+					cp2x: curr.cp2x,
+					cp2y: curr.cp2y,
+					x: curr.outX,
+					y: curr.outY,
+				});
+			}
+			pushBowedEdge(
+				ops,
+				curr.outX,
+				curr.outY,
+				next.inX,
+				next.inY,
+				maxBow,
+				seed,
+				i,
+			);
+		}
+		ops.push({ op: "close" });
+		return ops;
+	}
 
 	if (r < 0.5) {
 		const j = Math.min(Math.min(hw, hh) * 0.02, 2.2);

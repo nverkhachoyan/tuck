@@ -17,6 +17,7 @@ export type ToolVariant = {
 	icon: ToolIcon;
 	penGlyph?: ToolPenGlyph;
 	shortcut?: string;
+	group?: string;
 };
 
 export type OwnTool = "photo";

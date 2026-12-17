@@ -13,9 +13,12 @@ import {
 	sliderToShapeSize,
 	stepShapeSize,
 	withCornerRadius,
+	withPolygonSides,
 	withSelectedShape,
 	withShapeSize,
 	withShapeSizePx,
+	withStarInnerRatio,
+	withStarPoints,
 } from "../shapeSettings";
 
 describe("shapeStyleFor", () => {
@@ -213,5 +216,82 @@ describe("parseShapeSettings", () => {
 			parseShapeSettings({ strokeStyle: "wavy" }).strokeStyle,
 			"solid",
 		);
+	});
+
+	test("handles polygon sides and star points/innerRatio across settings helpers", () => {
+		const polySettings = withPolygonSides(
+			{ ...defaultShapeSettings, shape: "polygon", cornerRadius: 12 },
+			9,
+		);
+		assert.equal(polySettings.sides, 9);
+		assert.equal(withPolygonSides(polySettings, 99).sides, 12);
+		assert.equal(withPolygonSides(polySettings, 1).sides, 3);
+		const polyStyle = shapeStyleFor(polySettings, {
+			width: 1000,
+			height: 1000,
+		});
+		assert.equal(polyStyle.sides, 9);
+		assert.equal(polyStyle.cornerRadius, 12);
+		assert.equal(polyStyle.points, undefined);
+
+		const starSettings = withStarInnerRatio(
+			withStarPoints({ ...defaultShapeSettings, shape: "star" }, 8),
+			0.3,
+		);
+		assert.equal(starSettings.points, 8);
+		assert.equal(starSettings.innerRatio, 0.3);
+		assert.equal(withStarPoints(starSettings, 2).points, 3);
+		assert.equal(withStarInnerRatio(starSettings, 0.05).innerRatio, 0.15);
+		assert.equal(withStarInnerRatio(starSettings, 0.99).innerRatio, 0.85);
+		const starStyle = shapeStyleFor(starSettings, {
+			width: 1000,
+			height: 1000,
+		});
+		assert.equal(starStyle.points, 8);
+		assert.equal(starStyle.innerRatio, 0.3);
+		assert.equal(starStyle.sides, undefined);
+
+		const starLayer = createShapeLayer(
+			"star",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 200 },
+			{ color: "#FF3B30", strokeWidth: 10, points: 7, innerRatio: 0.6 },
+		);
+		const synced = withSelectedShape(defaultShapeSettings, starLayer, {
+			width: 1000,
+			height: 1000,
+		});
+		assert.equal(synced.shape, "star");
+		assert.equal(synced.points, 7);
+		assert.equal(synced.innerRatio, 0.6);
+
+		const patch = shapePatch(
+			defaultShapeSettings,
+			starSettings,
+			{ width: 1000, height: 1000 },
+			1,
+		);
+		assert.equal(patch.shape, "star");
+		assert.equal(patch.points, 8);
+		assert.equal(patch.innerRatio, 0.3);
+
+		const parsed = parseShapeSettings({
+			shape: "star",
+			sides: 10,
+			points: 7,
+			innerRatio: 0.32,
+		});
+		assert.equal(parsed.shape, "star");
+		assert.equal(parsed.sides, 10);
+		assert.equal(parsed.points, 7);
+		assert.equal(parsed.innerRatio, 0.32);
+
+		const clamped = parseShapeSettings({
+			sides: 20,
+			points: 1,
+			innerRatio: 0.99,
+		});
+		assert.equal(clamped.sides, 12);
+		assert.equal(clamped.points, 3);
+		assert.equal(clamped.innerRatio, 0.85);
 	});
 });

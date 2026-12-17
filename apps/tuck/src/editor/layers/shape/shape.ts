@@ -8,10 +8,20 @@ import {
 
 // Outlines the draw tool drags out. Named for how they look; `ShapeLayerView`
 // draws each.
-export const shapeKinds = ["rectangle", "ellipse", "line", "arrow"] as const;
+export const shapeKinds = [
+	"rectangle",
+	"ellipse",
+	"triangle",
+	"diamond",
+	"polygon",
+	"star",
+	"line",
+	"arrow",
+] as const;
 export type ShapeKind = (typeof shapeKinds)[number];
 export type LineShapeKind = "line" | "arrow";
 export type BoxShapeKind = Exclude<ShapeKind, LineShapeKind>;
+export type PolygonShapeKind = "triangle" | "diamond" | "polygon" | "star";
 
 export const shapeFillModes = ["outline", "filled", "tinted"] as const;
 export type ShapeFillMode = (typeof shapeFillModes)[number];
@@ -26,15 +36,37 @@ export type ShapeStrokeStyle = (typeof shapeStrokeStyles)[number];
 
 export const TINT_FILL_OPACITY = 0.2;
 
+export const MIN_POLYGON_SIDES = 3;
+export const MAX_POLYGON_SIDES = 12;
+export const DEFAULT_POLYGON_SIDES = 6;
+
+export const MIN_STAR_POINTS = 3;
+export const MAX_STAR_POINTS = 12;
+export const DEFAULT_STAR_POINTS = 5;
+
+export const MIN_STAR_INNER_RATIO = 0.15;
+export const MAX_STAR_INNER_RATIO = 0.85;
+export const DEFAULT_STAR_INNER_RATIO = 0.45;
+
 export const SHAPE_NAMES: Record<ShapeKind, string> = {
 	rectangle: "Rectangle",
 	ellipse: "Ellipse",
+	triangle: "Triangle",
+	diamond: "Diamond",
+	polygon: "Polygon",
+	star: "Star",
 	line: "Line",
 	arrow: "Arrow",
 };
 
 // The Shape tool's quick-pick widths, as shares of the canvas's shorter side.
 export const SHAPE_SIZES = [0.004, 0.008, 0.013, 0.02, 0.03];
+
+export type ShapeParams = {
+	sides?: number;
+	points?: number;
+	innerRatio?: number;
+};
 
 type ShapeBase = LayerBase & {
 	type: "shape";
@@ -59,6 +91,12 @@ export type BoxShape = ShapeBase & {
 	fillMode?: ShapeFillMode;
 	// In layer units, clamped to min(width, height) / 2 when drawn; absent = 0.
 	cornerRadius?: number;
+	// Polygon side count (integer 3–12, default 6; omitted at default or non-polygon).
+	sides?: number;
+	// Star point count (integer 3–12, default 5; omitted at default or non-star).
+	points?: number;
+	// Star inner-to-outer radius ratio (0.15–0.85, default 0.45; omitted at default or non-star).
+	innerRatio?: number;
 };
 
 // Centered on its origin along its x axis (turned by `transform`). An arrow
@@ -74,16 +112,16 @@ export function shapeSizeIndex(layer: ShapeLayer, shortSide: number): number {
 	);
 }
 
-export type ShapeStyle = Pick<ShapeLayer, "color" | "strokeWidth"> & {
-	fill?: string | null;
-	fillMode?: ShapeFillMode;
-	cornerRadius?: number;
-	strokeStyle?: ShapeStrokeStyle;
-	roughSeed?: number;
-};
+export type ShapeStyle = Pick<ShapeLayer, "color" | "strokeWidth"> &
+	ShapeParams & {
+		fill?: string | null;
+		fillMode?: ShapeFillMode;
+		cornerRadius?: number;
+		strokeStyle?: ShapeStrokeStyle;
+		roughSeed?: number;
+	};
 
-// Restyling only changes `shape` within the same geometry: rectangle/ellipse
-// or line/arrow.
+// Restyling only changes `shape` within the same geometry: boxes or lines.
 export type ShapeEdit = Partial<
 	Pick<ShapeLayer, "shape" | "color" | "strokeWidth"> & {
 		fill: string | null;
@@ -91,6 +129,9 @@ export type ShapeEdit = Partial<
 		cornerRadius: number;
 		strokeStyle: ShapeStrokeStyle;
 		roughSeed: number;
+		sides: number;
+		points: number;
+		innerRatio: number;
 	}
 >;
 
@@ -114,9 +155,68 @@ export function isLine(layer: ShapeLayer): layer is LineShape {
 	return isLineShape(layer.shape);
 }
 
+export function isPolygonShape(shape: ShapeKind): shape is PolygonShapeKind {
+	"worklet";
+	return (
+		shape === "triangle" ||
+		shape === "diamond" ||
+		shape === "polygon" ||
+		shape === "star"
+	);
+}
+
 export function supportsCornerRadius(shape: ShapeKind): boolean {
 	"worklet";
-	return shape === "rectangle";
+	return !isLineShape(shape) && shape !== "ellipse";
+}
+
+export function clampPolygonSides(sides: number): number {
+	"worklet";
+	if (!Number.isFinite(sides)) return DEFAULT_POLYGON_SIDES;
+	return Math.min(
+		MAX_POLYGON_SIDES,
+		Math.max(MIN_POLYGON_SIDES, Math.round(sides)),
+	);
+}
+
+export function clampStarPoints(points: number): number {
+	"worklet";
+	if (!Number.isFinite(points)) return DEFAULT_STAR_POINTS;
+	return Math.min(
+		MAX_STAR_POINTS,
+		Math.max(MIN_STAR_POINTS, Math.round(points)),
+	);
+}
+
+export function clampStarInnerRatio(ratio: number): number {
+	"worklet";
+	if (!Number.isFinite(ratio)) return DEFAULT_STAR_INNER_RATIO;
+	const rounded = Math.round(ratio * 100) / 100;
+	return Math.min(
+		MAX_STAR_INNER_RATIO,
+		Math.max(MIN_STAR_INNER_RATIO, rounded),
+	);
+}
+
+export function shapeSides(params?: ShapeParams | null): number {
+	"worklet";
+	return params?.sides !== undefined
+		? clampPolygonSides(params.sides)
+		: DEFAULT_POLYGON_SIDES;
+}
+
+export function shapePoints(params?: ShapeParams | null): number {
+	"worklet";
+	return params?.points !== undefined
+		? clampStarPoints(params.points)
+		: DEFAULT_STAR_POINTS;
+}
+
+export function shapeInnerRatio(params?: ShapeParams | null): number {
+	"worklet";
+	return params?.innerRatio !== undefined
+		? clampStarInnerRatio(params.innerRatio)
+		: DEFAULT_STAR_INNER_RATIO;
 }
 
 export function shapeFillMode(layer: ShapeLayer): ShapeFillMode {
@@ -199,23 +299,60 @@ function normalizeStrokeFields(
 }
 
 function normalizeBoxFields(
+	shape: BoxShapeKind,
 	fillMode: ShapeFillMode | undefined,
 	fill: string | null | undefined,
 	cornerRadius: number | undefined,
-): Pick<BoxShape, "fillMode" | "fill" | "cornerRadius"> {
+	sides: number | undefined,
+	points: number | undefined,
+	innerRatio: number | undefined,
+): Pick<
+	BoxShape,
+	"fillMode" | "fill" | "cornerRadius" | "sides" | "points" | "innerRatio"
+> {
 	const nextMode = fillMode && fillMode !== "outline" ? fillMode : undefined;
 	const nextFill =
 		nextMode !== undefined && typeof fill === "string" ? fill : undefined;
 	const nextRadius =
+		supportsCornerRadius(shape) &&
 		typeof cornerRadius === "number" &&
 		Number.isFinite(cornerRadius) &&
 		cornerRadius > 0
 			? cornerRadius
 			: undefined;
+	const clampedSides =
+		shape === "polygon" && typeof sides === "number" && Number.isFinite(sides)
+			? clampPolygonSides(sides)
+			: undefined;
+	const nextSides =
+		clampedSides !== undefined && clampedSides !== DEFAULT_POLYGON_SIDES
+			? clampedSides
+			: undefined;
+	const clampedPoints =
+		shape === "star" && typeof points === "number" && Number.isFinite(points)
+			? clampStarPoints(points)
+			: undefined;
+	const nextPoints =
+		clampedPoints !== undefined && clampedPoints !== DEFAULT_STAR_POINTS
+			? clampedPoints
+			: undefined;
+	const clampedRatio =
+		shape === "star" &&
+		typeof innerRatio === "number" &&
+		Number.isFinite(innerRatio)
+			? clampStarInnerRatio(innerRatio)
+			: undefined;
+	const nextRatio =
+		clampedRatio !== undefined && clampedRatio !== DEFAULT_STAR_INNER_RATIO
+			? clampedRatio
+			: undefined;
 	return {
 		...(nextMode !== undefined ? { fillMode: nextMode } : {}),
 		...(nextFill !== undefined ? { fill: nextFill } : {}),
 		...(nextRadius !== undefined ? { cornerRadius: nextRadius } : {}),
+		...(nextSides !== undefined ? { sides: nextSides } : {}),
+		...(nextPoints !== undefined ? { points: nextPoints } : {}),
+		...(nextRatio !== undefined ? { innerRatio: nextRatio } : {}),
 	};
 }
 
@@ -244,7 +381,15 @@ export function createShapeLayer(
 		shape,
 		width,
 		height,
-		...normalizeBoxFields(style.fillMode, style.fill, style.cornerRadius),
+		...normalizeBoxFields(
+			shape,
+			style.fillMode,
+			style.fill,
+			style.cornerRadius,
+			style.sides,
+			style.points,
+			style.innerRatio,
+		),
 	};
 }
 
@@ -281,20 +426,28 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			...strokeFields,
 		};
 	}
+	const boxKind = kind as BoxShapeKind;
 	const boxFields = normalizeBoxFields(
+		boxKind,
 		edit.fillMode !== undefined ? edit.fillMode : layer.fillMode,
 		edit.fill !== undefined ? edit.fill : layer.fill,
 		edit.cornerRadius !== undefined ? edit.cornerRadius : layer.cornerRadius,
+		edit.sides !== undefined ? edit.sides : layer.sides,
+		edit.points !== undefined ? edit.points : layer.points,
+		edit.innerRatio !== undefined ? edit.innerRatio : layer.innerRatio,
 	);
 	if (
-		kind === layer.shape &&
+		boxKind === layer.shape &&
 		color === layer.color &&
 		strokeWidth === layer.strokeWidth &&
 		strokeFields.strokeStyle === layer.strokeStyle &&
 		strokeFields.roughSeed === layer.roughSeed &&
 		boxFields.fillMode === layer.fillMode &&
 		boxFields.fill === layer.fill &&
-		boxFields.cornerRadius === layer.cornerRadius
+		boxFields.cornerRadius === layer.cornerRadius &&
+		boxFields.sides === layer.sides &&
+		boxFields.points === layer.points &&
+		boxFields.innerRatio === layer.innerRatio
 	) {
 		return layer;
 	}
@@ -302,13 +455,16 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		fill: _f,
 		fillMode: _m,
 		cornerRadius: _r,
+		sides: _sides,
+		points: _points,
+		innerRatio: _ratio,
 		strokeStyle: _s,
 		roughSeed: _seed,
 		...rest
 	} = layer;
 	return {
 		...rest,
-		shape: kind as BoxShapeKind,
+		shape: boxKind,
 		color,
 		strokeWidth,
 		...strokeFields,
@@ -352,14 +508,23 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 	};
 
 	if (isLine(layer)) {
+		const boxKind = nextShape as BoxShapeKind;
 		const width = layer.length;
 		const height = Math.max(24, Math.round(layer.length * 0.65));
 		return {
 			...base,
-			shape: nextShape as BoxShapeKind,
+			shape: boxKind,
 			width,
 			height,
-			...normalizeBoxFields(patch.fillMode, patch.fill, patch.cornerRadius),
+			...normalizeBoxFields(
+				boxKind,
+				patch.fillMode,
+				patch.fill,
+				patch.cornerRadius,
+				patch.sides,
+				patch.points,
+				patch.innerRatio,
+			),
 		};
 	}
 
@@ -369,6 +534,15 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 		shape: nextShape as LineShapeKind,
 		length,
 	};
+}
+
+function isValidCount(value: unknown, min: number, max: number): boolean {
+	return (
+		typeof value === "number" &&
+		Number.isInteger(value) &&
+		value >= min &&
+		value <= max
+	);
 }
 
 export function isShapeLayer(value: unknown): boolean {
@@ -389,7 +563,10 @@ export function isShapeLayer(value: unknown): boolean {
 			isPositive(value.length) &&
 			value.fill === undefined &&
 			value.fillMode === undefined &&
-			value.cornerRadius === undefined
+			value.cornerRadius === undefined &&
+			value.sides === undefined &&
+			value.points === undefined &&
+			value.innerRatio === undefined
 		);
 	}
 	return (
@@ -403,6 +580,15 @@ export function isShapeLayer(value: unknown): boolean {
 		(value.cornerRadius === undefined ||
 			(typeof value.cornerRadius === "number" &&
 				Number.isFinite(value.cornerRadius) &&
-				value.cornerRadius >= 0))
+				value.cornerRadius >= 0)) &&
+		(value.sides === undefined ||
+			isValidCount(value.sides, MIN_POLYGON_SIDES, MAX_POLYGON_SIDES)) &&
+		(value.points === undefined ||
+			isValidCount(value.points, MIN_STAR_POINTS, MAX_STAR_POINTS)) &&
+		(value.innerRatio === undefined ||
+			(typeof value.innerRatio === "number" &&
+				Number.isFinite(value.innerRatio) &&
+				value.innerRatio >= MIN_STAR_INNER_RATIO &&
+				value.innerRatio <= MAX_STAR_INNER_RATIO))
 	);
 }

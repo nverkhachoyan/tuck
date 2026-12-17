@@ -34,6 +34,7 @@ import {
 	shapeArrowHeadPath,
 	shapeNeedsArrowHead,
 	shapeNeedsStroke,
+	shapeStrokeIsFilled,
 	shapeStrokePath,
 	shapeStyledFillPath,
 } from "../layers/shape/ShapeLayerView";
@@ -46,6 +47,7 @@ import {
 	shapeFillMode,
 	shapeRoughSeed,
 	shapeStrokeStyle,
+	supportsCornerRadius,
 	TINT_FILL_OPACITY,
 } from "../layers/shape/shape";
 import { shapeBox, strokeDashIntervals } from "../layers/shape/shapeGeometry";
@@ -225,15 +227,17 @@ export function LiveShape({
 		strokeStyle,
 	);
 	const needsHead = shapeNeedsArrowHead(layer.shape, strokeStyle);
+	const filledStroke = shapeStrokeIsFilled(layer.shape, strokeStyle);
 	return (
 		<LiveShapePaths
-			key={`${strokeStyle}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsHead ? 1 : 0}`}
+			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsHead ? 1 : 0}`}
 			layer={layer}
 			live={live}
 			opacity={opacity}
 			fillColor={fillColor}
 			fillOpacity={fillMode === "tinted" ? TINT_FILL_OPACITY : 1}
 			strokeStyle={strokeStyle}
+			filledStroke={filledStroke}
 			needsFill={needsFill}
 			needsStroke={needsStroke}
 			needsHead={needsHead}
@@ -248,6 +252,7 @@ function LiveShapePaths({
 	fillColor,
 	fillOpacity,
 	strokeStyle,
+	filledStroke,
 	needsFill,
 	needsStroke,
 	needsHead,
@@ -258,6 +263,7 @@ function LiveShapePaths({
 	fillColor: string | null;
 	fillOpacity: number;
 	strokeStyle: ShapeStrokeStyle;
+	filledStroke: boolean;
 	needsFill: boolean;
 	needsStroke: boolean;
 	needsHead: boolean;
@@ -266,7 +272,14 @@ function LiveShapePaths({
 	const line = isLine(layer);
 	const roughSeed = shapeRoughSeed(layer);
 	const cornerRadius =
-		!line && layer.shape === "rectangle" ? (layer.cornerRadius ?? 0) : 0;
+		!line && supportsCornerRadius(layer.shape) ? (layer.cornerRadius ?? 0) : 0;
+	const sides = line ? undefined : layer.sides;
+	const points = line ? undefined : layer.points;
+	const innerRatio = line ? undefined : layer.innerRatio;
+	const params = useMemo(
+		() => (line ? null : { sides, points, innerRatio }),
+		[line, sides, points, innerRatio],
+	);
 	const { halfWidth, halfHeight } = shapeBox(layer);
 	const restingBox = useMemo(
 		() => ({ halfWidth, halfHeight }),
@@ -294,6 +307,7 @@ function LiveShapePaths({
 							cornerRadius,
 							strokeStyle,
 							roughSeed,
+							params,
 						),
 					)
 				: null,
@@ -304,6 +318,7 @@ function LiveShapePaths({
 			cornerRadius,
 			strokeStyle,
 			roughSeed,
+			params,
 			halfW,
 			halfH,
 		],
@@ -330,6 +345,7 @@ function LiveShapePaths({
 				needsStroke ? inset / 2 : 0,
 				strokeStyle,
 				roughSeed,
+				params,
 			),
 		);
 	}, [
@@ -341,6 +357,7 @@ function LiveShapePaths({
 		cornerRadius,
 		strokeStyle,
 		roughSeed,
+		params,
 		halfW,
 		halfH,
 	]);
@@ -376,7 +393,7 @@ function LiveShapePaths({
 	);
 
 	const renderStroke = (strokeOpacity?: number) => {
-		if (strokeStyle === "solid") {
+		if (filledStroke) {
 			return (
 				<Path
 					path={strokePathVal as DerivedValue<SkPath>}

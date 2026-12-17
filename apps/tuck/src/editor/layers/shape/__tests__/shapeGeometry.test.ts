@@ -9,8 +9,10 @@ import {
 	isFilledShape,
 	outlineThickness,
 	pointInBoxShape,
+	roundedPolygonOps,
 	shapeBox,
 	shapeOutline,
+	shapeVertices,
 } from "../shapeGeometry";
 
 const shape = (kind: ShapeKind, width: number, height: number) =>
@@ -188,5 +190,153 @@ describe("pointInBoxShape", () => {
 			pointInBoxShape("ellipse", 100, 50, 0, { x: 70, y: 35 }),
 			true,
 		);
+	});
+
+	test("checks exact interior for triangle, diamond, polygon, and star (including concave notches and rounded corners)", () => {
+		// Triangle: apex (0, -100), base (-100, 100) to (100, 100).
+		assert.equal(
+			pointInBoxShape("triangle", 100, 100, 0, { x: 0, y: 20 }),
+			true,
+		);
+		// Empty top-left and top-right bounding-box corners miss.
+		assert.equal(
+			pointInBoxShape("triangle", 100, 100, 0, { x: -85, y: -80 }),
+			false,
+		);
+		assert.equal(
+			pointInBoxShape("triangle", 100, 100, 0, { x: 85, y: -80 }),
+			false,
+		);
+		// Rounded triangle apex pulls inward from y = -100.
+		assert.equal(
+			pointInBoxShape("triangle", 100, 100, 30, { x: 0, y: -96 }),
+			false,
+		);
+
+		// Diamond: |x|/100 + |y|/100 <= 1.
+		assert.equal(
+			pointInBoxShape("diamond", 100, 100, 0, { x: 40, y: 40 }),
+			true,
+		);
+		assert.equal(
+			pointInBoxShape("diamond", 100, 100, 0, { x: 75, y: 75 }),
+			false,
+		);
+
+		// Hexagon (6 sides): top vertex (0, -100), right vertices at x ≈ 86.6.
+		assert.equal(
+			pointInBoxShape("polygon", 100, 100, 0, { x: 0, y: 0 }, 0, { sides: 6 }),
+			true,
+		);
+		assert.equal(
+			pointInBoxShape("polygon", 100, 100, 0, { x: 92, y: 92 }, 0, {
+				sides: 6,
+			}),
+			false,
+		);
+
+		// 5-point star with innerRatio 0.35: center and top arm hit, concave notch misses.
+		const starParams = { points: 5, innerRatio: 0.35 };
+		assert.equal(
+			pointInBoxShape("star", 100, 100, 0, { x: 0, y: 0 }, 0, starParams),
+			true,
+		);
+		assert.equal(
+			pointInBoxShape("star", 100, 100, 0, { x: 0, y: -85 }, 0, starParams),
+			true,
+		);
+		// Concave notch at angle -pi/2 + pi/5 (-54 deg) at radius 65 > innerRadius 35.
+		const notchAngle = -Math.PI / 2 + Math.PI / 5;
+		assert.equal(
+			pointInBoxShape(
+				"star",
+				100,
+				100,
+				0,
+				{ x: 65 * Math.cos(notchAngle), y: 65 * Math.sin(notchAngle) },
+				0,
+				starParams,
+			),
+			false,
+		);
+		// Empty bounding-box corner misses.
+		assert.equal(
+			pointInBoxShape("star", 100, 100, 0, { x: 95, y: -95 }, 0, starParams),
+			false,
+		);
+	});
+});
+
+describe("shapeVertices, roundedPolygonOps, and polygonal outlines/erasing", () => {
+	test("generates expected vertex counts and bounds for all polygonal shapes", () => {
+		const tri = shapeVertices("triangle", 100, 50);
+		assert.deepEqual(tri, [0, -50, 100, 50, -100, 50]);
+
+		const dia = shapeVertices("diamond", 100, 50);
+		assert.deepEqual(dia, [0, -50, 100, 0, 0, 50, -100, 0]);
+
+		for (const sides of [3, 5, 6, 8, 12]) {
+			const poly = shapeVertices("polygon", 100, 80, { sides });
+			assert.equal(poly.length, sides * 2);
+			// First vertex is always at top center (0, -80).
+			assert.ok(Math.abs(poly[0]) < 1e-9);
+			assert.ok(Math.abs(poly[1] + 80) < 1e-9);
+		}
+
+		for (const points of [3, 5, 8, 12]) {
+			const star = shapeVertices("star", 100, 100, {
+				points,
+				innerRatio: 0.4,
+			});
+			assert.equal(star.length, points * 4);
+			// Even vertices sit at radius 100, odd vertices at radius 40.
+			for (let i = 0; i < points * 2; i++) {
+				const r = Math.hypot(star[i * 2], star[i * 2 + 1]);
+				assert.ok(Math.abs(r - (i % 2 === 0 ? 100 : 40)) < 1e-6);
+			}
+		}
+	});
+
+	test("roundedPolygonOps emits finite closed cubic arcs for sharp and concave corners", () => {
+		const starVerts = shapeVertices("star", 100, 100, {
+			points: 5,
+			innerRatio: 0.35,
+		});
+		const sharp = roundedPolygonOps(starVerts, 0);
+		assert.equal(sharp[0].op, "move");
+		assert.equal(sharp[sharp.length - 1].op, "close");
+		assert.equal(
+			sharp.some((op) => op.op === "cubic"),
+			false,
+		);
+
+		const rounded = roundedPolygonOps(starVerts, 20);
+		assert.equal(rounded[0].op, "move");
+		assert.equal(rounded[rounded.length - 1].op, "close");
+		assert.equal(rounded.filter((op) => op.op === "cubic").length, 10);
+	});
+
+	test("hollow polygonal shapes click through their interior and filled ones respect exact interior on erase", () => {
+		const hollowStar = shape("star", 200, 200);
+		assert.equal(
+			hitTestDrawing({ strokes: shapeOutline(hollowStar) }, { x: 0, y: 0 }, 0),
+			false,
+		);
+		assert.equal(
+			hitTestDrawing(
+				{ strokes: shapeOutline(hollowStar) },
+				{ x: 0, y: -92 },
+				0,
+			),
+			true,
+		);
+
+		const filledTriangle = createShapeLayer(
+			"triangle",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 200 },
+			{ color: "#FF3B30", strokeWidth: 8, fillMode: "filled" },
+		);
+		assert.equal(erasesShape(filledTriangle, [0, 20], 4), true);
+		assert.equal(erasesShape(filledTriangle, [-90, -90], 4), false);
 	});
 });

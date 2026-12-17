@@ -11,8 +11,12 @@ import {
 	seedFromId,
 	shapeFillColor,
 	shapeFillMode,
+	shapeInnerRatio,
+	shapePoints,
 	shapeRoughSeed,
+	shapeSides,
 	shapeStrokeStyle,
+	supportsCornerRadius,
 } from "../shape";
 
 const style = { color: "#FF3B30", strokeWidth: 12 };
@@ -319,5 +323,101 @@ describe("fill modes, corner radius, and validation", () => {
 		assert.equal(isShapeLayer({ ...solid, roughSeed: 1.5 }), false);
 		assert.equal(isShapeLayer({ ...solid, roughSeed: Number.NaN }), false);
 		assert.equal(isShapeLayer({ ...solid, roughSeed: "123" }), false);
+	});
+
+	test("triangle, diamond, polygon, and star normalize parametric fields and validate", () => {
+		for (const kind of ["triangle", "diamond", "polygon", "star"] as const) {
+			assert.equal(supportsCornerRadius(kind), true);
+			const created = createShapeLayer(
+				kind,
+				{ x: 0, y: 0, rotation: 0, width: 160, height: 160 },
+				{ color: "#FF3B30", strokeWidth: 8, cornerRadius: 12 },
+			);
+			assert.equal(created.shape, kind);
+			assert.equal(isShapeLayer(created), true);
+			assert.equal("cornerRadius" in created && created.cornerRadius, 12);
+			assert.equal("sides" in created, false);
+			assert.equal("points" in created, false);
+			assert.equal("innerRatio" in created, false);
+		}
+		assert.equal(supportsCornerRadius("ellipse"), false);
+		assert.equal(supportsCornerRadius("line"), false);
+		assert.equal(supportsCornerRadius("arrow"), false);
+
+		// Polygon custom sides persist; default 6 is omitted.
+		const octagon = createShapeLayer(
+			"polygon",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 200 },
+			{ color: "#0A84FF", strokeWidth: 10, sides: 8 },
+		);
+		assert.equal(octagon.shape === "polygon" && octagon.sides, 8);
+		assert.equal(shapeSides(octagon.shape === "polygon" ? octagon : null), 8);
+		assert.equal(isShapeLayer(octagon), true);
+
+		const defaultHex = restyleShape(octagon, { sides: 6 });
+		assert.equal("sides" in defaultHex, false);
+		assert.equal(
+			shapeSides(defaultHex.shape === "polygon" ? defaultHex : null),
+			6,
+		);
+
+		// Star custom points and innerRatio persist; defaults (5, 0.45) are omitted.
+		const burst = createShapeLayer(
+			"star",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 200 },
+			{
+				color: "#FFD60A",
+				strokeWidth: 8,
+				fillMode: "tinted",
+				points: 7,
+				innerRatio: 0.3,
+			},
+		);
+		assert.equal(burst.shape === "star" && burst.points, 7);
+		assert.equal(burst.shape === "star" && burst.innerRatio, 0.3);
+		assert.equal(shapePoints(burst.shape === "star" ? burst : null), 7);
+		assert.equal(shapeInnerRatio(burst.shape === "star" ? burst : null), 0.3);
+		assert.equal(isShapeLayer(burst), true);
+
+		// Switching star -> polygon drops points/innerRatio; switching to ellipse drops cornerRadius.
+		const toPoly = restyleShape(burst, { shape: "polygon", sides: 5 });
+		assert.equal(toPoly.shape, "polygon");
+		assert.equal("sides" in toPoly && toPoly.sides, 5);
+		assert.equal("points" in toPoly, false);
+		assert.equal("innerRatio" in toPoly, false);
+
+		const toEllipse = restyleShape(
+			createShapeLayer(
+				"triangle",
+				{ x: 0, y: 0, rotation: 0, width: 100, height: 100 },
+				{ color: "#FF3B30", strokeWidth: 8, cornerRadius: 16 },
+			),
+			{ shape: "ellipse" },
+		);
+		assert.equal("cornerRadius" in toEllipse, false);
+
+		// Converting line -> star carries parametric fields cleanly.
+		const fromLine = convertShape(arrow(), {
+			shape: "star",
+			points: 8,
+			innerRatio: 0.6,
+		});
+		assert.equal(fromLine.shape, "star");
+		assert.equal("points" in fromLine && fromLine.points, 8);
+		assert.equal("innerRatio" in fromLine && fromLine.innerRatio, 0.6);
+
+		// Validation rejects out-of-range / non-integer / line-attached parametric fields.
+		assert.equal(isShapeLayer({ ...octagon, sides: 2 }), false);
+		assert.equal(isShapeLayer({ ...octagon, sides: 13 }), false);
+		assert.equal(isShapeLayer({ ...octagon, sides: 5.5 }), false);
+		assert.equal(isShapeLayer({ ...burst, points: 2 }), false);
+		assert.equal(isShapeLayer({ ...burst, points: 13 }), false);
+		assert.equal(isShapeLayer({ ...burst, points: 4.2 }), false);
+		assert.equal(isShapeLayer({ ...burst, innerRatio: 0.1 }), false);
+		assert.equal(isShapeLayer({ ...burst, innerRatio: 0.9 }), false);
+		assert.equal(isShapeLayer({ ...burst, innerRatio: Number.NaN }), false);
+		assert.equal(isShapeLayer({ ...arrow(), sides: 6 }), false);
+		assert.equal(isShapeLayer({ ...arrow(), points: 5 }), false);
+		assert.equal(isShapeLayer({ ...arrow(), innerRatio: 0.45 }), false);
 	});
 });

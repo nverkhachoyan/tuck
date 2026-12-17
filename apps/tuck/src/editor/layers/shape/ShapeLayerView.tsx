@@ -10,7 +10,6 @@ import {
 import { freeWhenCollected } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
 import {
-	type RoughOp,
 	roughClipMargin,
 	roughShapeFillOps,
 	roughShapeStrokeOps,
@@ -21,24 +20,30 @@ import {
 	clampedCornerRadius,
 	isLine,
 	isLineShape,
+	isPolygonShape,
 	type ShapeFillMode,
 	type ShapeKind,
 	type ShapeLayer,
+	type ShapeParams,
 	type ShapeStrokeStyle,
 	shapeFillColor,
 	shapeFillMode,
 	shapeRoughSeed,
 	shapeStrokeStyle,
+	supportsCornerRadius,
 	TINT_FILL_OPACITY,
 } from "./shape";
 import {
 	arrowHead,
 	outlineThickness,
+	type PathOp,
+	roundedPolygonOps,
 	shapeBox,
+	shapeVertices,
 	strokeDashIntervals,
 } from "./shapeGeometry";
 
-function roughOpsToSkPath(ops: readonly RoughOp[]): SkPath {
+function opsToSkPath(ops: readonly PathOp[]): SkPath {
 	"worklet";
 	const builder = Skia.PathBuilder.Make();
 	for (let i = 0; i < ops.length; i++) {
@@ -128,16 +133,29 @@ function shapePath(
 	return buildPath(builder);
 }
 
-// Stroked midline path used by `dashed` and `dotted` shapes so outer bounds
-// align with `shapePath`. For arrows, draws only the shaft up to the head base.
+// Stroked midline path used by `dashed`/`dotted` shapes and polygonal `solid`
+// shapes so outer bounds align with `shapeBox` and sharp tips keep uniform stroke width.
 function shapeMidlinePath(
 	shape: ShapeKind,
 	halfWidth: number,
 	halfHeight: number,
 	strokeWidth: number,
 	cornerRadius = 0,
+	params?: ShapeParams | null,
 ): SkPath {
 	"worklet";
+	if (isPolygonShape(shape)) {
+		const thickness = Math.min(strokeWidth, halfWidth * 2, halfHeight * 2);
+		const a = Math.max(0.25, halfWidth - thickness / 2);
+		const b = Math.max(0.25, halfHeight - thickness / 2);
+		const r = Math.max(
+			0,
+			clampedCornerRadius(halfWidth, halfHeight, cornerRadius) - thickness / 2,
+		);
+		return opsToSkPath(
+			roundedPolygonOps(shapeVertices(shape, a, b, params), r),
+		);
+	}
 	const builder = Skia.PathBuilder.Make();
 	if (isLineShape(shape)) {
 		const reach = strokeWidth / 2;
@@ -173,6 +191,16 @@ function shapeMidlinePath(
 	return buildPath(builder);
 }
 
+// Whether `shapeStrokePath` produces a pre-filled outline ring/capsule rather
+// than a midline stroke path (true for legacy solid rect/ellipse/line/arrow).
+export function shapeStrokeIsFilled(
+	shape: ShapeKind,
+	strokeStyle: ShapeStrokeStyle,
+): boolean {
+	"worklet";
+	return strokeStyle === "solid" && !isPolygonShape(shape);
+}
+
 // Crisp filled arrowhead drawn alongside a dashed or dotted arrow shaft.
 export function shapeArrowHeadPath(
 	halfWidth: number,
@@ -198,13 +226,14 @@ export function shapeStrokePath(
 	cornerRadius: number,
 	strokeStyle: ShapeStrokeStyle,
 	roughSeed: number,
+	params?: ShapeParams | null,
 ): SkPath {
 	"worklet";
-	if (strokeStyle === "solid") {
+	if (shapeStrokeIsFilled(shape, strokeStyle)) {
 		return shapePath(shape, halfWidth, halfHeight, strokeWidth, cornerRadius);
 	}
 	if (strokeStyle === "rough") {
-		return roughOpsToSkPath(
+		return opsToSkPath(
 			roughShapeStrokeOps(
 				shape,
 				halfWidth,
@@ -212,6 +241,7 @@ export function shapeStrokePath(
 				strokeWidth,
 				cornerRadius,
 				roughSeed,
+				params,
 			),
 		);
 	}
@@ -221,6 +251,7 @@ export function shapeStrokePath(
 		halfHeight,
 		strokeWidth,
 		cornerRadius,
+		params,
 	);
 }
 
@@ -233,12 +264,25 @@ function shapeFillPath(
 	halfHeight: number,
 	cornerRadius = 0,
 	inset = 0,
+	params?: ShapeParams | null,
 ): SkPath {
 	"worklet";
-	const builder = Skia.PathBuilder.Make();
 	const hw = halfWidth - inset;
 	const hh = halfHeight - inset;
-	if (hw <= 0 || hh <= 0) return buildPath(builder);
+	if (hw <= 0 || hh <= 0) {
+		const empty = Skia.PathBuilder.Make();
+		return buildPath(empty);
+	}
+	if (isPolygonShape(shape)) {
+		const r = Math.max(
+			0,
+			clampedCornerRadius(halfWidth, halfHeight, cornerRadius) - inset,
+		);
+		return opsToSkPath(
+			roundedPolygonOps(shapeVertices(shape, hw, hh, params), r),
+		);
+	}
+	const builder = Skia.PathBuilder.Make();
 	const box = Skia.XYWHRect(-hw, -hh, hw * 2, hh * 2);
 	if (shape === "rectangle") {
 		const r = Math.max(
@@ -261,10 +305,11 @@ export function shapeStyledFillPath(
 	inset: number,
 	strokeStyle: ShapeStrokeStyle,
 	roughSeed: number,
+	params?: ShapeParams | null,
 ): SkPath {
 	"worklet";
 	if (strokeStyle === "rough") {
-		return roughOpsToSkPath(
+		return opsToSkPath(
 			roughShapeFillOps(
 				shape,
 				halfWidth,
@@ -272,10 +317,18 @@ export function shapeStyledFillPath(
 				cornerRadius,
 				inset,
 				roughSeed,
+				params,
 			),
 		);
 	}
-	return shapeFillPath(shape, halfWidth, halfHeight, cornerRadius, inset);
+	return shapeFillPath(
+		shape,
+		halfWidth,
+		halfHeight,
+		cornerRadius,
+		inset,
+		params,
+	);
 }
 
 export function shapeNeedsStroke(
@@ -324,9 +377,10 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 	let built = paths.get(layer);
 	if (!built) {
 		const cornerRadius =
-			!isLine(layer) && layer.shape === "rectangle"
+			!isLine(layer) && supportsCornerRadius(layer.shape)
 				? (layer.cornerRadius ?? 0)
 				: 0;
+		const params = isLine(layer) ? null : layer;
 		const needsFill = !isLine(layer) && fillColor !== null;
 		const needsStroke = shapeNeedsStroke(
 			layer.shape,
@@ -350,6 +404,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 								needsStroke ? inset / 2 : 0,
 								strokeStyle,
 								roughSeed,
+								params,
 							),
 						)
 					: null,
@@ -363,6 +418,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 							cornerRadius,
 							strokeStyle,
 							roughSeed,
+							params,
 						),
 					)
 				: null,
@@ -383,10 +439,11 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 		strokeStyle === "rough" ? roughStrokeWidth(thickness) : thickness;
 	const clipPad =
 		strokeStyle === "rough" ? roughClipMargin(layer.strokeWidth) : 1;
+	const filledStroke = shapeStrokeIsFilled(layer.shape, strokeStyle);
 
 	const renderStroke = (strokeOpacity?: number) => {
 		if (!built.stroke) return null;
-		if (strokeStyle === "solid") {
+		if (filledStroke) {
 			return (
 				<Path path={built.stroke} color={layer.color} opacity={strokeOpacity} />
 			);

@@ -2,6 +2,12 @@ import { isHexColor } from "../../../ui/color/color";
 import { alongOfSize, sizeAlong } from "../../canvas/input/brushSizing";
 import { type Size, shortSide } from "../../document/geometry";
 import {
+	clampPolygonSides,
+	clampStarInnerRatio,
+	clampStarPoints,
+	DEFAULT_POLYGON_SIDES,
+	DEFAULT_STAR_INNER_RATIO,
+	DEFAULT_STAR_POINTS,
 	isLine,
 	isLineShape,
 	SHAPE_SIZES,
@@ -13,7 +19,10 @@ import {
 	type ShapeStyle,
 	shapeFillMode,
 	shapeFillModes,
+	shapeInnerRatio,
 	shapeKinds,
+	shapePoints,
+	shapeSides,
 	shapeStrokeStyle,
 	shapeStrokeStyles,
 	supportsCornerRadius,
@@ -30,6 +39,12 @@ export type ShapeSettings = {
 	// Box corner radius in document pixels (0 = sharp corners).
 	cornerRadius: number;
 	strokeStyle: ShapeStrokeStyle;
+	// Polygon side count (3–12, default 6).
+	sides: number;
+	// Star point count (3–12, default 5).
+	points: number;
+	// Star inner-to-outer radius ratio (0.15–0.85, default 0.45).
+	innerRatio: number;
 };
 
 // The size slider's ends, past the quick picks both ways.
@@ -58,6 +73,9 @@ export const defaultShapeSettings: ShapeSettings = {
 	fillColor: null,
 	cornerRadius: 0,
 	strokeStyle: "solid",
+	sides: DEFAULT_POLYGON_SIDES,
+	points: DEFAULT_STAR_POINTS,
+	innerRatio: DEFAULT_STAR_INNER_RATIO,
 };
 
 export function shapeSizeToSlider(share: number): number {
@@ -105,6 +123,33 @@ export function withCornerRadius(
 	const next = clampCornerRadius(radius);
 	if (next === settings.cornerRadius) return settings;
 	return { ...settings, cornerRadius: next };
+}
+
+export function withPolygonSides(
+	settings: ShapeSettings,
+	sides: number,
+): ShapeSettings {
+	const next = clampPolygonSides(sides);
+	if (next === settings.sides) return settings;
+	return { ...settings, sides: next };
+}
+
+export function withStarPoints(
+	settings: ShapeSettings,
+	points: number,
+): ShapeSettings {
+	const next = clampStarPoints(points);
+	if (next === settings.points) return settings;
+	return { ...settings, points: next };
+}
+
+export function withStarInnerRatio(
+	settings: ShapeSettings,
+	ratio: number,
+): ShapeSettings {
+	const next = clampStarInnerRatio(ratio);
+	if (next === settings.innerRatio) return settings;
+	return { ...settings, innerRatio: next };
 }
 
 function parseSavedSize(
@@ -155,6 +200,9 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 		fillColor,
 		cornerRadius,
 		strokeStyle,
+		sides,
+		points,
+		innerRatio,
 	} = saved as Record<string, unknown>;
 	const savedSizes = (
 		typeof sizes === "object" && sizes !== null ? sizes : {}
@@ -177,6 +225,18 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 		strokeStyle:
 			shapeStrokeStyles.find((style) => style === strokeStyle) ??
 			defaultShapeSettings.strokeStyle,
+		sides:
+			typeof sides === "number" && Number.isFinite(sides)
+				? clampPolygonSides(sides)
+				: defaultShapeSettings.sides,
+		points:
+			typeof points === "number" && Number.isFinite(points)
+				? clampStarPoints(points)
+				: defaultShapeSettings.points,
+		innerRatio:
+			typeof innerRatio === "number" && Number.isFinite(innerRatio)
+				? clampStarInnerRatio(innerRatio)
+				: defaultShapeSettings.innerRatio,
 	};
 }
 
@@ -204,6 +264,16 @@ export function shapeStyleFor(
 			: {}),
 		...(supportsCornerRadius(settings.shape) && settings.cornerRadius > 0
 			? { cornerRadius: settings.cornerRadius }
+			: {}),
+		...(settings.shape === "polygon" && settings.sides !== DEFAULT_POLYGON_SIDES
+			? { sides: settings.sides }
+			: {}),
+		...(settings.shape === "star" && settings.points !== DEFAULT_STAR_POINTS
+			? { points: settings.points }
+			: {}),
+		...(settings.shape === "star" &&
+		settings.innerRatio !== DEFAULT_STAR_INNER_RATIO
+			? { innerRatio: settings.innerRatio }
 			: {}),
 	};
 }
@@ -243,6 +313,10 @@ export function withSelectedShape(
 		cornerRadius: supportsCornerRadius(layer.shape)
 			? Math.round((layer.cornerRadius ?? 0) * layer.transform.scaleX)
 			: settings.cornerRadius,
+		sides: layer.shape === "polygon" ? shapeSides(layer) : settings.sides,
+		points: layer.shape === "star" ? shapePoints(layer) : settings.points,
+		innerRatio:
+			layer.shape === "star" ? shapeInnerRatio(layer) : settings.innerRatio,
 	};
 }
 
@@ -253,7 +327,15 @@ export function shapePatch(
 	layerScale: number,
 ): ShapeEdit {
 	const edit: ShapeEdit = {};
-	if (after.shape !== before.shape) edit.shape = after.shape;
+	if (after.shape !== before.shape) {
+		edit.shape = after.shape;
+		if (after.shape === "polygon") {
+			edit.sides = after.sides;
+		} else if (after.shape === "star") {
+			edit.points = after.points;
+			edit.innerRatio = after.innerRatio;
+		}
+	}
 	if (after.color !== before.color) edit.color = after.color;
 	if (after.size !== before.size) {
 		edit.strokeWidth = (after.size * shortSide(size)) / layerScale;
@@ -272,6 +354,15 @@ export function shapePatch(
 	}
 	if (after.cornerRadius !== before.cornerRadius) {
 		edit.cornerRadius = after.cornerRadius / layerScale;
+	}
+	if (after.sides !== before.sides) {
+		edit.sides = after.sides;
+	}
+	if (after.points !== before.points) {
+		edit.points = after.points;
+	}
+	if (after.innerRatio !== before.innerRatio) {
+		edit.innerRatio = after.innerRatio;
 	}
 	return edit;
 }

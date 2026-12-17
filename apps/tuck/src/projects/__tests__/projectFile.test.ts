@@ -530,12 +530,46 @@ describe("parseSavedProject", () => {
 			{ x: 250, y: 260, rotation: 0.3, width: 220, height: 0 },
 			{ color: "#0A84FF", strokeWidth: 10, strokeStyle: "dashed" },
 		);
+		const triangle = createShapeLayer(
+			"triangle",
+			{ x: 180, y: 300, rotation: 0, width: 160, height: 140 },
+			{ color: "#34C759", strokeWidth: 8, cornerRadius: 12 },
+		);
+		const diamond = createShapeLayer(
+			"diamond",
+			{ x: 360, y: 300, rotation: 0, width: 140, height: 140 },
+			{ color: "#BF5AF2", strokeWidth: 8, fillMode: "tinted" },
+		);
+		const polygon = createShapeLayer(
+			"polygon",
+			{ x: 520, y: 300, rotation: 0, width: 160, height: 160 },
+			{ color: "#0A84FF", strokeWidth: 10, sides: 8, fillMode: "filled" },
+		);
+		const star = createShapeLayer(
+			"star",
+			{ x: 700, y: 300, rotation: 0, width: 180, height: 180 },
+			{
+				color: "#FFD60A",
+				strokeWidth: 8,
+				fillMode: "tinted",
+				fill: "#FF3B30",
+				cornerRadius: 10,
+				strokeStyle: "rough",
+				roughSeed: 77777,
+				points: 7,
+				innerRatio: 0.32,
+			},
+		);
 		document.layers.push(
 			shapeLayer("rectangle"),
 			shapeLayer("arrow"),
 			filled,
 			tinted,
 			dashedArrow,
+			triangle,
+			diamond,
+			polygon,
+			star,
 		);
 		const saved = mapImageUris(document, () => "original.jpg");
 		const project = parseSavedProject(savedJson({ document: saved }));
@@ -694,13 +728,16 @@ describe("parseSavedProject", () => {
 				} as unknown as Partial<SavedProject>),
 			),
 			...[
-				{ shape: "star" },
+				{ shape: "spiral" },
 				{ color: null },
 				{ strokeWidth: 0 },
 				{ width: 0 },
 				{ fillMode: "solid" },
 				{ fill: 42 },
 				{ cornerRadius: -4 },
+				{ sides: 2 },
+				{ points: 13 },
+				{ innerRatio: 0.05 },
 				// A line needs a length, not a box.
 				{ shape: "line" },
 			].map((patch) =>

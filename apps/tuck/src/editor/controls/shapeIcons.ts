@@ -8,6 +8,10 @@ export const SHAPE_ICONS: Record<
 > = {
 	rectangle: "rectangle-outline",
 	ellipse: "ellipse-outline",
+	triangle: "triangle-outline",
+	diamond: "rhombus-outline",
+	polygon: "hexagon-outline",
+	star: "star-outline",
 	line: "vector-line",
 	arrow: "arrow-top-right",
 };

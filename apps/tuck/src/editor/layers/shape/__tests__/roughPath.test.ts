@@ -27,6 +27,10 @@ describe("roughPath determinism and stability", () => {
 	const shapes: readonly ShapeKind[] = [
 		"rectangle",
 		"ellipse",
+		"triangle",
+		"diamond",
+		"polygon",
+		"star",
 		"line",
 		"arrow",
 	];
@@ -58,6 +62,14 @@ describe("roughPath determinism and stability", () => {
 			["rectangle", 0],
 			["rectangle", 24],
 			["ellipse", 0],
+			["triangle", 0],
+			["triangle", 18],
+			["diamond", 0],
+			["diamond", 18],
+			["polygon", 0],
+			["polygon", 16],
+			["star", 0],
+			["star", 12],
 			["line", 0],
 			["arrow", 0],
 		];
@@ -97,6 +109,11 @@ describe("roughPath determinism and stability", () => {
 			["rectangle", 120, 80, 0],
 			["rectangle", 120, 80, 24],
 			["ellipse", 120, 80, 0],
+			["triangle", 120, 80, 0],
+			["triangle", 120, 80, 20],
+			["diamond", 120, 80, 0],
+			["polygon", 120, 80, 16],
+			["star", 120, 80, 12],
 			["line", 150, 7, 0],
 			["arrow", 150, 35, 0],
 		] as const) {
@@ -118,6 +135,13 @@ describe("roughPath determinism and stability", () => {
 			["rectangle", 0],
 			["rectangle", 20],
 			["ellipse", 0],
+			["triangle", 0],
+			["triangle", 16],
+			["diamond", 0],
+			["polygon", 0],
+			["polygon", 14],
+			["star", 0],
+			["star", 10],
 		] as const) {
 			const a = roughShapeFillOps(shape, 100, 60, r, 5, 555);
 			const b = roughShapeFillOps(shape, 100, 60, r, 5, 555);

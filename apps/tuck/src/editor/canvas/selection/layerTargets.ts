@@ -2,7 +2,7 @@ import { makeMutable } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
 import { assertNever } from "../../document/values";
 import type { Layer } from "../../layers/layer";
-import { isLine } from "../../layers/shape/shape";
+import { isLine, supportsCornerRadius } from "../../layers/shape/shape";
 import { isFilledShape, shapeOutline } from "../../layers/shape/shapeGeometry";
 import type { MaskStroke } from "../../layers/strokes";
 import type { ResizeMode } from "./handleGeometry";
@@ -107,7 +107,12 @@ function layerFillShape(layer: Layer): ShapeFillHit | null {
 		shape: layer.shape,
 		halfWidth: layer.width / 2,
 		halfHeight: layer.height / 2,
-		cornerRadius: layer.shape === "rectangle" ? (layer.cornerRadius ?? 0) : 0,
+		cornerRadius: supportsCornerRadius(layer.shape)
+			? (layer.cornerRadius ?? 0)
+			: 0,
+		...(layer.sides !== undefined ? { sides: layer.sides } : {}),
+		...(layer.points !== undefined ? { points: layer.points } : {}),
+		...(layer.innerRatio !== undefined ? { innerRatio: layer.innerRatio } : {}),
 	};
 }
 

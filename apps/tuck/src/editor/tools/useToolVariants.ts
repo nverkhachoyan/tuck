@@ -1,12 +1,13 @@
 import { SHAPE_ICONS } from "../controls/shapeIcons";
 import type { ToolIcon, ToolPenGlyph, ToolVariant } from "../controls/toolList";
-import { SHAPE_NAMES, type ShapeKind, shapeKinds } from "../layers/shape/shape";
+import { SHAPE_NAMES, type ShapeKind } from "../layers/shape/shape";
 import { ERASER_MODES, eraserModeOf } from "./eraser/EraserPanel";
 import type { EraserMode } from "./eraser/eraserSettings";
 import { useEraserSettings } from "./eraser/useEraserTool";
 import { metaOf, TIPS } from "./pen/PenPanel";
 import type { PenTipChoice } from "./pen/penSettings";
 import { usePenSettings } from "./pen/usePenTool";
+import { SHAPE_CATEGORIES } from "./shape/ShapePicker";
 import { useShapeSettings } from "./shape/useShapeTool";
 import { BUILT_IN_SPECS } from "./toolSpecs";
 
@@ -19,11 +20,15 @@ export type ToolVariantConfig = {
 	selectVariant: (variantId: string) => void;
 };
 
-const SHAPE_VARIANTS: readonly ToolVariant[] = shapeKinds.map((kind) => ({
-	id: kind,
-	label: SHAPE_NAMES[kind],
-	icon: SHAPE_ICONS[kind],
-}));
+const SHAPE_VARIANTS: readonly ToolVariant[] = SHAPE_CATEGORIES.flatMap(
+	(category) =>
+		category.shapes.map((kind) => ({
+			id: kind,
+			label: SHAPE_NAMES[kind],
+			icon: SHAPE_ICONS[kind],
+			group: category.title,
+		})),
+);
 
 const ERASER_VARIANTS: readonly ToolVariant[] = ERASER_MODES.map((m) => ({
 	id: m.mode,

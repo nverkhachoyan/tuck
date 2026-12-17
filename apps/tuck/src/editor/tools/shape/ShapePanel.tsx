@@ -1,8 +1,15 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useRef, useState } from "react";
+import {
+	ScrollView,
+	StyleSheet,
+	useWindowDimensions,
+	View,
+	type ViewInstance,
+} from "react-native";
 import { RingChoice } from "@/ui/controls/RingChoice";
 import { Segmented } from "@/ui/controls/Segmented";
+import { Popover } from "@/ui/overlays/Popover";
 import { Text } from "@/ui/Text";
 import { colors, numerals, space, typography } from "@/ui/theme";
 import { BarChip, BarGroup, BarSections } from "../../controls/BarControls";
@@ -34,12 +41,20 @@ import {
 	type ShapeLayer,
 	type ShapeStrokeStyle,
 	shapeFillModes,
-	shapeKinds,
 	shapeStrokeStyles,
 	supportsCornerRadius,
 	TINT_FILL_OPACITY,
 } from "../../layers/shape/shape";
 import { useColorTarget, useEditorContext } from "../editorContext";
+import {
+	isQuickShape,
+	QUICK_SHAPES,
+	ShapeInnerRatioSlider,
+	ShapePickerChip,
+	ShapePickerGrid,
+	ShapePointsControl,
+	ShapeSidesControl,
+} from "./ShapePicker";
 import {
 	type ShapeSettings,
 	shapePresetIndex,
@@ -271,6 +286,7 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 	const isBox = !isLineShape(settings.shape);
 	const hasFill = isBox && settings.fillMode !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
+	const quickIndex = QUICK_SHAPES.indexOf(settings.shape);
 	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
 	const fillColor = useColorTarget((color) =>
 		change({ ...settings, fillColor: color }),
@@ -281,19 +297,28 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 		<BarSections>
 			<BarGroup>
 				<OptionSegments
-					label="Shape"
+					label="Quick shapes"
 					iconsOnly
-					options={shapeKinds.map((kind) => ({
+					options={QUICK_SHAPES.map((kind) => ({
 						title: SHAPE_NAMES[kind],
 						icon: SHAPE_ICONS[kind],
 					}))}
-					selected={shapeKinds.indexOf(settings.shape)}
+					selected={quickIndex}
 					onSelect={(index) => {
-						const next = shapeKinds[index];
+						const next = QUICK_SHAPES[index];
 						if (next && next !== settings.shape) {
 							change({ ...settings, shape: next });
 						}
 					}}
+				/>
+				<ShapePickerChip
+					selected={settings.shape}
+					label={quickIndex === -1 ? "Choose shape" : "More shapes"}
+					icon={
+						quickIndex === -1 ? SHAPE_ICONS[settings.shape] : "shape-outline"
+					}
+					text={quickIndex === -1 ? SHAPE_NAMES[settings.shape] : undefined}
+					onSelect={(shape) => change({ ...settings, shape })}
 				/>
 			</BarGroup>
 			{isBox && (
@@ -382,6 +407,38 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 						<ShapeCornerRadiusSlider controller={controller} />
 					</BarChip>
 				)}
+				{settings.shape === "polygon" && (
+					<BarChip
+						label="Sides"
+						icon="hexagon-outline"
+						text={`${settings.sides}`}
+						textStyle={numerals}
+					>
+						<View style={styles.barPopover}>
+							<Text style={styles.dockPopoverLabel}>Sides</Text>
+							<ShapeSidesControl controller={controller} />
+						</View>
+					</BarChip>
+				)}
+				{settings.shape === "star" && (
+					<BarChip
+						label="Star geometry"
+						icon="star-outline"
+						text={`${settings.points} pt · ${Math.round(settings.innerRatio * 100)}%`}
+						textStyle={numerals}
+					>
+						<View style={styles.dockPopover}>
+							<View style={styles.dockPopoverSection}>
+								<Text style={styles.dockPopoverLabel}>Points</Text>
+								<ShapePointsControl controller={controller} />
+							</View>
+							<View style={styles.dockPopoverSection}>
+								<Text style={styles.dockPopoverLabel}>Inner radius</Text>
+								<ShapeInnerRatioSlider controller={controller} />
+							</View>
+						</View>
+					</BarChip>
+				)}
 			</BarGroup>
 		</BarSections>
 	);
@@ -412,21 +469,27 @@ export function ShapeProperties({
 	return (
 		<PropertyRows>
 			<PropertyRow label="Shape">
-				<OptionSegments
-					label="Shape"
-					iconsOnly
-					variant="track"
-					options={shapeKinds.map((kind) => ({
-						title: SHAPE_NAMES[kind],
-						icon: SHAPE_ICONS[kind],
-					}))}
-					selected={shapeKinds.indexOf(settings.shape)}
-					onSelect={(index) => {
-						const shape = shapeKinds[index];
-						if (shape) change({ ...settings, shape });
-					}}
+				<ShapePickerChip
+					selected={settings.shape}
+					text={SHAPE_NAMES[settings.shape]}
+					onSelect={(shape) => change({ ...settings, shape })}
 				/>
 			</PropertyRow>
+			{settings.shape === "polygon" && (
+				<PropertyRow label="Sides" stacked>
+					<ShapeSidesControl controller={controller} />
+				</PropertyRow>
+			)}
+			{settings.shape === "star" && (
+				<>
+					<PropertyRow label="Points" stacked>
+						<ShapePointsControl controller={controller} />
+					</PropertyRow>
+					<PropertyRow label="Inner radius" stacked>
+						<ShapeInnerRatioSlider controller={controller} />
+					</PropertyRow>
+				</>
+			)}
 			{isBox && (
 				<PropertyRow label="Look" stacked>
 					<Segmented
@@ -514,25 +577,12 @@ export function ShapeStyleDock({
 	return (
 		<View style={styles.dockColumn}>
 			<View style={styles.dockRow}>
-				<ToolChoices nowrap>
-					{shapeKinds.map((shape) => (
-						<RingChoice
-							key={shape}
-							variant="highlight"
-							label={SHAPE_NAMES[shape]}
-							selected={settings.shape === shape}
-							onPress={() => change({ ...settings, shape })}
-						>
-							{(ink) => (
-								<MaterialCommunityIcons
-									name={SHAPE_ICONS[shape]}
-									size={22}
-									color={ink}
-								/>
-							)}
-						</RingChoice>
-					))}
-				</ToolChoices>
+				<ShapePickerChip
+					selected={settings.shape}
+					text={SHAPE_NAMES[settings.shape]}
+					placement="above"
+					onSelect={(shape) => change({ ...settings, shape })}
+				/>
 				<View style={styles.dockRule} />
 				<BarChip
 					label="Stroke style"
@@ -585,7 +635,7 @@ export function ShapeStyleDock({
 				</BarChip>
 				{isBox && (
 					<BarChip
-						label="Fill and corners"
+						label="Fill and geometry"
 						placement="above"
 						text={FILL_MODE_LABELS[settings.fillMode]}
 					>
@@ -616,6 +666,24 @@ export function ShapeStyleDock({
 									/>
 								</View>
 							)}
+							{settings.shape === "polygon" && (
+								<View style={styles.dockPopoverSection}>
+									<Text style={styles.dockPopoverLabel}>Sides</Text>
+									<ShapeSidesControl controller={controller} />
+								</View>
+							)}
+							{settings.shape === "star" && (
+								<>
+									<View style={styles.dockPopoverSection}>
+										<Text style={styles.dockPopoverLabel}>Points</Text>
+										<ShapePointsControl controller={controller} />
+									</View>
+									<View style={styles.dockPopoverSection}>
+										<Text style={styles.dockPopoverLabel}>Inner radius</Text>
+										<ShapeInnerRatioSlider controller={controller} />
+									</View>
+								</>
+							)}
 							{hasCorners && (
 								<View style={styles.dockPopoverSection}>
 									<Text style={styles.dockPopoverLabel}>Corner radius</Text>
@@ -645,6 +713,9 @@ export function ShapePanel({
 	controller: ShapeController;
 }) {
 	const { trayOpen, toggleTray } = useEditorContext();
+	const [pickerOpen, setPickerOpen] = useState(false);
+	const moreRef = useRef<ViewInstance>(null);
+	const nonQuick = !isQuickShape(settings.shape);
 
 	const selectShape = (shape: ShapeKind) => {
 		if (settings.shape === shape) {
@@ -655,30 +726,57 @@ export function ShapePanel({
 	};
 
 	return (
-		<ToolRow>
-			{shapeKinds.map((shape) => (
+		<>
+			<ToolRow>
+				{QUICK_SHAPES.map((shape) => (
+					<ToolButton
+						key={shape}
+						label={SHAPE_NAMES[shape]}
+						icon={SHAPE_ICONS[shape]}
+						selected={settings.shape === shape}
+						onPress={() => selectShape(shape)}
+					/>
+				))}
 				<ToolButton
-					key={shape}
-					label={SHAPE_NAMES[shape]}
-					icon={SHAPE_ICONS[shape]}
-					selected={settings.shape === shape}
-					onPress={() => selectShape(shape)}
+					buttonRef={moreRef}
+					label={nonQuick ? SHAPE_NAMES[settings.shape] : "More"}
+					icon={nonQuick ? SHAPE_ICONS[settings.shape] : "shape-outline"}
+					selected={nonQuick}
+					open={pickerOpen}
+					onPress={() => setPickerOpen((open) => !open)}
 				/>
-			))}
-			<ToolButton
-				label="Style"
-				icon="palette-outline"
-				glyph={<StyleGlyph settings={settings} />}
-				open={trayOpen}
-				onPress={toggleTray}
-			/>
-		</ToolRow>
+				<ToolButton
+					label="Style"
+					icon="palette-outline"
+					glyph={<StyleGlyph settings={settings} />}
+					open={trayOpen}
+					onPress={toggleTray}
+				/>
+			</ToolRow>
+			<Popover
+				anchor={moreRef}
+				open={pickerOpen}
+				onClose={() => setPickerOpen(false)}
+				label="More shapes"
+				placement="above"
+			>
+				<ShapePickerGrid
+					compact
+					selected={settings.shape}
+					onSelect={(shape) => {
+						if (shape !== settings.shape) change({ ...settings, shape });
+						setPickerOpen(false);
+					}}
+				/>
+			</Popover>
+		</>
 	);
 }
 
 export function ShapeTray({ controller }: { controller: ShapeController }) {
 	const { settings, change } = controller;
 	const { bottomInset, rightInset, closeTray } = useEditorContext();
+	const { height: windowHeight } = useWindowDimensions();
 	const isBox = !isLineShape(settings.shape);
 	const hasFill = isBox && settings.fillMode !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
@@ -695,92 +793,100 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 			onClose={closeTray}
 			dismissOnOutsidePress={false}
 		>
-			<ToolOption label="Shape">
-				<ToolChoices>
-					{shapeKinds.map((shape) => (
-						<RingChoice
-							key={shape}
-							variant="highlight"
-							label={SHAPE_NAMES[shape]}
-							selected={settings.shape === shape}
-							onPress={() => change({ ...settings, shape })}
-						>
-							{(ink) => (
-								<MaterialCommunityIcons
-									name={SHAPE_ICONS[shape]}
-									size={22}
-									color={ink}
-								/>
-							)}
-						</RingChoice>
-					))}
-				</ToolChoices>
-			</ToolOption>
-			{isBox && (
-				<ToolOption label="Look">
-					<Segmented
-						accessibilityLabel="Fill mode"
-						options={shapeFillModes.map((mode) => ({
-							title: FILL_MODE_LABELS[mode],
-						}))}
-						selected={shapeFillModes.indexOf(settings.fillMode)}
-						onSelect={(index) => {
-							const next = shapeFillModes[index];
-							if (next && next !== settings.fillMode) {
-								change({ ...settings, fillMode: next });
-							}
+			<ScrollView
+				style={{ maxHeight: Math.round(windowHeight * 0.56) }}
+				contentContainerStyle={styles.trayScroll}
+				showsVerticalScrollIndicator={false}
+			>
+				<ToolOption label="Shape">
+					<ShapePickerGrid
+						selected={settings.shape}
+						onSelect={(shape) => {
+							if (shape !== settings.shape) change({ ...settings, shape });
 						}}
 					/>
 				</ToolOption>
-			)}
-			<ToolOption label={hasFill ? "Stroke" : "Color"}>
-				<ColorOptions
-					value={settings.color}
-					customColor={strokeColor.customColor}
-					onPick={(c) => c && change({ ...settings, color: c })}
-					onPickCustom={strokeColor.onPickCustom}
-					onEyedropper={strokeColor.onEyedropper}
-				/>
-			</ToolOption>
-			{hasFill && (
-				<ToolOption label="Fill">
-					<ColorOptions
-						value={settings.fillColor}
-						noneLabel="Match stroke"
-						customColor={fillColor.customColor}
-						onPick={(c) => change({ ...settings, fillColor: c })}
-						onPickCustom={fillColor.onPickCustom}
-						onEyedropper={fillColor.onEyedropper}
-					/>
-				</ToolOption>
-			)}
-			<ToolOption label="Style">
-				<ToolChoices>
-					{shapeStrokeStyles.map((style) => (
-						<RingChoice
-							key={style}
-							variant="highlight"
-							label={STROKE_STYLE_LABELS[style]}
-							selected={settings.strokeStyle === style}
-							onPress={() => {
-								if (style !== settings.strokeStyle) {
-									change({ ...settings, strokeStyle: style });
+				{settings.shape === "polygon" && (
+					<ToolOption label="Sides">
+						<ShapeSidesControl controller={controller} />
+					</ToolOption>
+				)}
+				{settings.shape === "star" && (
+					<>
+						<ToolOption label="Points">
+							<ShapePointsControl controller={controller} />
+						</ToolOption>
+						<ToolOption label="Inner radius">
+							<ShapeInnerRatioSlider controller={controller} />
+						</ToolOption>
+					</>
+				)}
+				{isBox && (
+					<ToolOption label="Look">
+						<Segmented
+							accessibilityLabel="Fill mode"
+							options={shapeFillModes.map((mode) => ({
+								title: FILL_MODE_LABELS[mode],
+							}))}
+							selected={shapeFillModes.indexOf(settings.fillMode)}
+							onSelect={(index) => {
+								const next = shapeFillModes[index];
+								if (next && next !== settings.fillMode) {
+									change({ ...settings, fillMode: next });
 								}
 							}}
-						>
-							{(ink) => <StrokeStyleGlyph style={style} color={ink} />}
-						</RingChoice>
-					))}
-				</ToolChoices>
-			</ToolOption>
-			<ToolOption label="Size">
-				<ShapeSizeOptions controller={controller} />
-			</ToolOption>
-			{hasCorners && (
-				<ToolOption label="Corner radius">
-					<ShapeCornerRadiusSlider controller={controller} />
+						/>
+					</ToolOption>
+				)}
+				<ToolOption label={hasFill ? "Stroke" : "Color"}>
+					<ColorOptions
+						value={settings.color}
+						customColor={strokeColor.customColor}
+						onPick={(c) => c && change({ ...settings, color: c })}
+						onPickCustom={strokeColor.onPickCustom}
+						onEyedropper={strokeColor.onEyedropper}
+					/>
 				</ToolOption>
-			)}
+				{hasFill && (
+					<ToolOption label="Fill">
+						<ColorOptions
+							value={settings.fillColor}
+							noneLabel="Match stroke"
+							customColor={fillColor.customColor}
+							onPick={(c) => change({ ...settings, fillColor: c })}
+							onPickCustom={fillColor.onPickCustom}
+							onEyedropper={fillColor.onEyedropper}
+						/>
+					</ToolOption>
+				)}
+				<ToolOption label="Style">
+					<ToolChoices>
+						{shapeStrokeStyles.map((style) => (
+							<RingChoice
+								key={style}
+								variant="highlight"
+								label={STROKE_STYLE_LABELS[style]}
+								selected={settings.strokeStyle === style}
+								onPress={() => {
+									if (style !== settings.strokeStyle) {
+										change({ ...settings, strokeStyle: style });
+									}
+								}}
+							>
+								{(ink) => <StrokeStyleGlyph style={style} color={ink} />}
+							</RingChoice>
+						))}
+					</ToolChoices>
+				</ToolOption>
+				<ToolOption label="Size">
+					<ShapeSizeOptions controller={controller} />
+				</ToolOption>
+				{hasCorners && (
+					<ToolOption label="Corner radius">
+						<ShapeCornerRadiusSlider controller={controller} />
+					</ToolOption>
+				)}
+			</ScrollView>
 		</ToolOptions>
 	);
 }
@@ -840,9 +946,16 @@ const styles = StyleSheet.create({
 		marginHorizontal: 8,
 		backgroundColor: colors.border,
 	},
+	barPopover: {
+		gap: space.xxs,
+		minWidth: 220,
+	},
 	dockPopover: {
 		gap: space.sm,
 		minWidth: 240,
+	},
+	trayScroll: {
+		gap: 6,
 	},
 	dockPopoverSection: {
 		gap: space.xxs,

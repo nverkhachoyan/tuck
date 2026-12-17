@@ -8,6 +8,7 @@ import {
 	shapeArrowHeadPath,
 	shapeNeedsArrowHead,
 	shapeNeedsStroke,
+	shapeStrokeIsFilled,
 	shapeStrokePath,
 	shapeStyledFillPath,
 } from "../../layers/shape/ShapeLayerView";
@@ -15,6 +16,7 @@ import {
 	type BoxShapeKind,
 	isLineShape,
 	type ShapeStrokeStyle,
+	supportsCornerRadius,
 	TINT_FILL_OPACITY,
 } from "../../layers/shape/shape";
 import {
@@ -47,7 +49,9 @@ function LiveNewShape({
 		: (style.fillMode ?? "outline");
 	const fillColor = fillMode === "outline" ? null : (style.fill ?? style.color);
 	const strokeStyle: ShapeStrokeStyle = style.strokeStyle ?? "solid";
-	const cornerRadius = shape === "rectangle" ? (style.cornerRadius ?? 0) : 0;
+	const cornerRadius = supportsCornerRadius(shape)
+		? (style.cornerRadius ?? 0)
+		: 0;
 	const needsFill = !isLineShape(shape) && fillColor !== null;
 	const needsStroke = shapeNeedsStroke(
 		shape,
@@ -57,15 +61,17 @@ function LiveNewShape({
 		strokeStyle,
 	);
 	const needsHead = shapeNeedsArrowHead(shape, strokeStyle);
+	const filledStroke = shapeStrokeIsFilled(shape, strokeStyle);
 
 	return (
 		<LiveNewShapePaths
-			key={`${strokeStyle}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsHead ? 1 : 0}`}
+			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsHead ? 1 : 0}`}
 			stroke={stroke}
 			tool={tool}
 			fillColor={fillColor}
 			fillOpacity={fillMode === "tinted" ? TINT_FILL_OPACITY : 1}
 			strokeStyle={strokeStyle}
+			filledStroke={filledStroke}
 			roughSeed={style.roughSeed ?? 1}
 			cornerRadius={cornerRadius}
 			needsFill={needsFill}
@@ -81,6 +87,7 @@ function LiveNewShapePaths({
 	fillColor,
 	fillOpacity,
 	strokeStyle,
+	filledStroke,
 	roughSeed,
 	cornerRadius,
 	needsFill,
@@ -92,6 +99,7 @@ function LiveNewShapePaths({
 	fillColor: string | null;
 	fillOpacity: number;
 	strokeStyle: ShapeStrokeStyle;
+	filledStroke: boolean;
 	roughSeed: number;
 	cornerRadius: number;
 	needsFill: boolean;
@@ -128,6 +136,7 @@ function LiveNewShapePaths({
 				cornerRadius,
 				strokeStyle,
 				roughSeed,
+				style,
 			),
 		);
 	});
@@ -162,6 +171,7 @@ function LiveNewShapePaths({
 				needsStroke ? inset / 2 : 0,
 				strokeStyle,
 				roughSeed,
+				style,
 			),
 		);
 	});
@@ -190,7 +200,7 @@ function LiveNewShapePaths({
 				/>
 			)}
 			{needsStroke &&
-				(strokeStyle === "solid" ? (
+				(filledStroke ? (
 					<Path
 						path={strokePathVal as DerivedValue<SkPath>}
 						color={style.color}
