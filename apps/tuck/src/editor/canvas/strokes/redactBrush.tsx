@@ -71,7 +71,12 @@ function LiveRedactionStrokes({
 export const redactBrushStrokeRenderer: StrokeRenderer<RedactBrushTool> = {
 	renderInLayer: ({ layer, stroke, tool }) =>
 		layer.type === "redaction" && layer.shape === "strokes" ? (
-			<LiveRedactionStrokes layer={layer} stroke={stroke} tool={tool} />
+			<LiveRedactionStrokes
+				key={stroke.landedId}
+				layer={layer}
+				stroke={stroke}
+				tool={tool}
+			/>
 		) : null,
 	renderNewLayer: (stroke, tool) =>
 		tool.brush.type === "pen" ? (

@@ -62,6 +62,15 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Fix:** Write each member's updated document transform to `live.groupMembers` in the same layout-effect sync that resets the delta, and read both from shared values.
 - **Rule:** Never mix React-closure values with shared values written in `useLayoutEffect` inside a `useDerivedValue`; move both halves to shared values and update them together.
 
+## A joined stroke jumped for a frame on release
+
+*In `editor/canvas/SceneLayer.tsx` and `editor/canvas/LiveLayerContent.tsx` ([#474](https://github.com/nverkhachoyan/tuck/issues/474)).*
+
+- **Symptom:** When a new Pen stroke joined the previous mark (`continuesMark` or `openedFromLayer`), the mark jumped opposite the direction the stroke grew its bounding box for one frame on pointer release, then snapped back. Standalone strokes did not.
+- **Cause:** `addStroke` → `recenterDrawing` keeps the layer's `id` while shifting `layer.transform` by `+(centerX, centerY)` and shifting every stroke's points by `-(centerX, centerY)`. `<Canvas>` commits the updated `<Picture>` and queues Frame 1 inside `useLayoutEffect`, while `SceneLayer` stayed mounted and its `useDerivedValue` only updated its `layer.transform` closure in a passive `useEffect` — drawing the recentered picture at the previous transform for one frame.
+- **Fix:** Initialize a fresh `makeMutable` synchronously from `layer.transform` whenever its coordinates change (`useLayerTransformList` in `SceneLayer.tsx`, and the committed picture mutable in `LiveFilteredStrokes`), driving live drags with `startMapper` and skipping writes when `live` moves an unrelated layer.
+- **Rule:** Never drive a Skia prop that must stay atomic with a React-committed `<Picture>` from a long-lived `useDerivedValue` that closes over the React prop; either start a fresh mutable when that prop changes or key the leaf component.
+
 ## A second finger counted as a tap
 
 *In `editor/canvas/input/useCanvasTap.ts` ([#271](https://github.com/nverkhachoyan/tuck/issues/271)).*

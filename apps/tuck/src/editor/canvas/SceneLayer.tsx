@@ -1,15 +1,64 @@
-import type { ReactNode } from "react";
-import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
+import { type ReactNode, useEffect, useMemo } from "react";
+import {
+	type DerivedValue,
+	makeMutable,
+	type SharedValue,
+	startMapper,
+	stopMapper,
+} from "react-native-reanimated";
 import { Group } from "react-native-skia";
+import type { Transform } from "../document/geometry";
 import { assertNever } from "../document/values";
 import type { ColorMatrix } from "../layers/image/adjustments";
 import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
-import { toTransformList } from "../layers/layerTransform";
+import { type TransformList, toTransformList } from "../layers/layerTransform";
 import { LiveRedaction, LiveShape } from "./LiveLayerContent";
 import { type LiveTransform, liveTransformOf } from "./selection/liveTransform";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";
+
+// Starts a fresh mutable when the resting transform changes so Skia's
+// layout-effect commit reads the new transform on frame 1 instead of waiting
+// for a `useDerivedValue` passive effect (e.g. `recenterDrawing`), while
+// skipping writes when `live` moves an unrelated layer.
+export function useLayerTransformList(
+	live: LiveTransform,
+	id: string,
+	resting: Transform,
+): DerivedValue<TransformList> {
+	const { x, y, scaleX, scaleY, rotation } = resting;
+	const value = useMemo(
+		() => makeMutable(toTransformList({ x, y, scaleX, scaleY, rotation })),
+		[x, y, scaleX, scaleY, rotation],
+	);
+	useEffect(() => {
+		const fallback: Transform = { x, y, scaleX, scaleY, rotation };
+		const mapperId = startMapper(
+			() => {
+				"worklet";
+				const next = liveTransformOf(live, id, fallback);
+				const shown = value.value;
+				if (
+					shown[0].translateX === next.x &&
+					shown[1].translateY === next.y &&
+					shown[2].rotate === next.rotation &&
+					shown[3].scaleX === next.scaleX &&
+					shown[4].scaleY === next.scaleY
+				) {
+					return;
+				}
+				value.value = toTransformList(next);
+			},
+			[live],
+			[value as unknown as SharedValue],
+		);
+		return () => {
+			stopMapper(mapperId);
+		};
+	}, [live, id, x, y, scaleX, scaleY, rotation, value]);
+	return value;
+}
 
 export function SceneLayer({
 	layer,
@@ -32,14 +81,7 @@ export function SceneLayer({
 	dimmed?: boolean;
 	onImageError: (error: unknown) => void;
 }) {
-	const current = useDerivedValue(
-		() => liveTransformOf(live, layer.id, layer.transform),
-		[layer.id, layer.transform],
-	);
-	const transform = useDerivedValue(
-		() => toTransformList(current.value),
-		[current],
-	);
+	const transform = useLayerTransformList(live, layer.id, layer.transform);
 
 	const activeStroke = stroke?.previewsInLayer(layer) ? stroke : null;
 	const inLayer =

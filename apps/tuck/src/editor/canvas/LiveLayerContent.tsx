@@ -1,5 +1,12 @@
-import { useMemo } from "react";
-import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
+import { useEffect, useMemo } from "react";
+import {
+	type DerivedValue,
+	makeMutable,
+	type SharedValue,
+	startMapper,
+	stopMapper,
+	useDerivedValue,
+} from "react-native-reanimated";
 import {
 	BackdropFilter,
 	Group,
@@ -229,17 +236,26 @@ function LiveFilteredStrokes({
 	const marks = maskMarks(layer.strokes);
 	const box = drawingBox(layer);
 	const built = useBuilt();
-	const current = useDerivedValue(
-		() => liveTransformOf(live, id, transform),
-		[id, transform],
-	);
-	const picture = useDerivedValue(
-		() =>
-			transformsEqual(current.value, transform)
-				? committed
-				: noted(built, recordLayerStrokes(effect, marks, box, current.value)),
-		[layer, current],
-	);
+	// Fresh mutable per committed picture so a recentered stroke layer never
+	// replays the prior recording for a frame behind `SceneLayer`'s transform.
+	const picture = useMemo(() => makeMutable(committed), [committed]);
+	useEffect(() => {
+		const mapperId = startMapper(
+			() => {
+				"worklet";
+				const next = liveTransformOf(live, id, transform);
+				const wanted = transformsEqual(next, transform)
+					? committed
+					: noted(built, recordLayerStrokes(effect, marks, box, next));
+				if (picture.value !== wanted) picture.value = wanted;
+			},
+			[live],
+			[picture as unknown as SharedValue],
+		);
+		return () => {
+			stopMapper(mapperId);
+		};
+	}, [live, id, transform, committed, effect, marks, box, built, picture]);
 	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }
