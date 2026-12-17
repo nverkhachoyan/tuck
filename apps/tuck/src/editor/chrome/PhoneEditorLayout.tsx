@@ -1,6 +1,7 @@
 import { type ComponentProps, useCallback } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import { ScreenHeader } from "@/ui/controls/ScreenHeader";
+import type { Size } from "../document/geometry";
 import {
 	type EditorModeAction,
 	type EditorModeState,
@@ -9,7 +10,7 @@ import {
 } from "../editorMode";
 import { Dock, DockFooter } from "./Dock";
 import { EditorStage, type EditorStageContent } from "./EditorStage";
-import { phoneDockEntries } from "./editorChrome";
+import { phoneDockEntries, phoneHeaderMeta } from "./editorChrome";
 import { HeaderActions } from "./HeaderActions";
 import { LayersPanel, type layerListProps } from "./layersPanel/LayersPanel";
 import { DockContent, type PanelContext, ToolTrays } from "./PanelViews";
@@ -27,6 +28,10 @@ export function PhoneEditorLayout({
 	layout,
 	modeState,
 	dispatchMode,
+	title,
+	documentSize,
+	zoomPercent,
+	layerCount,
 	onBack,
 	headerActions,
 	stage,
@@ -37,6 +42,10 @@ export function PhoneEditorLayout({
 	layout: EditorLayout;
 	modeState: EditorModeState;
 	dispatchMode: (action: EditorModeAction) => void;
+	title: string;
+	documentSize: Size;
+	zoomPercent: number | null;
+	layerCount: number;
 	onBack: () => void;
 	headerActions: Omit<ComponentProps<typeof HeaderActions>, "layers">;
 	stage: EditorStageContent;
@@ -49,6 +58,7 @@ export function PhoneEditorLayout({
 	const { activeChromePanel, modeActions, selectionAction } = panel;
 	const { sections, busy, hasImage, startTool } = toolbox;
 	const tool = toolIn(mode);
+	const draftOpen = takesKeys(mode);
 	const atRest = activeChromePanel === "idle";
 	const layersOpen = sheet === "layers";
 	const toolsOpen = sheet === "tools" && atRest;
@@ -65,7 +75,7 @@ export function PhoneEditorLayout({
 			{...layerList}
 			layout={layersBeside ? "sidebar" : "sheet"}
 			open={layersOpen}
-			inert={takesKeys(mode)}
+			inert={draftOpen}
 		/>
 	);
 	const dockTools = (
@@ -80,19 +90,21 @@ export function PhoneEditorLayout({
 	return (
 		<>
 			<ScreenHeader
+				title={title}
+				subtitle={phoneHeaderMeta(documentSize, zoomPercent)}
+				titleAlign="leading"
+				subtitleNumerals
 				backLabel="Back to projects"
 				onBack={onBack}
 				action={
 					<HeaderActions
 						{...headerActions}
-						layers={
-							!tool || layersBeside
-								? {
-										open: layersOpen,
-										onToggle: () => dispatchMode({ type: "toggleLayers" }),
-									}
-								: undefined
-						}
+						layers={{
+							open: layersOpen,
+							count: layerCount,
+							disabled: draftOpen,
+							onToggle: () => dispatchMode({ type: "toggleLayers" }),
+						}}
 					/>
 				}
 			/>

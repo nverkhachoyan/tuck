@@ -6,7 +6,7 @@ import { StageNotices } from "./StageNotices";
 import type { EditorLayout } from "./useEditorLayout";
 
 export type EditorStageContent = {
-	canvas: Omit<ComponentProps<typeof EditorCanvas>, "insets">;
+	canvas: Omit<ComponentProps<typeof EditorCanvas>, "insets" | "rightInset">;
 	notices: Omit<ComponentProps<typeof StageNotices>, "saveErrorRightInset">;
 };
 
@@ -36,6 +36,7 @@ export function EditorStage({
 			<EditorCanvas
 				{...canvas}
 				insets={{ bottom: coveredBottom, tray: trayInset }}
+				rightInset={coveredRight}
 			/>
 			{activeTool?.renderStage?.(coveredBottom)}
 			{trays}

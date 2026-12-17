@@ -17,6 +17,7 @@ import {
 } from "./selection/liveTransform";
 import { SelectionBarFrame } from "./selection/SelectionBarFrame";
 import { FitButton } from "./viewport/FitButton";
+import { OriginalCompareButton } from "./viewport/OriginalCompareButton";
 import type { CanvasInsets, CanvasView } from "./viewport/useCanvasViewport";
 import {
 	type DocumentViewport,
@@ -42,8 +43,10 @@ export function CanvasOverlays({
 	view: { size, documentSize, frame, viewport, shownViewport, zoom, zoomView },
 	interaction: { editText, selection, liveBrushSize, sizesByAltDrag },
 	insets,
+	rightInset = 0,
 	brushSizing,
 	selectionBar,
+	originalCompare,
 	rulers,
 	onToggleRulers,
 }: {
@@ -51,8 +54,10 @@ export function CanvasOverlays({
 	view: CanvasView;
 	interaction: CanvasInteraction;
 	insets: CanvasInsets;
+	rightInset?: number;
 	brushSizing?: BrushSizing | null;
 	selectionBar?: ReactNode;
+	originalCompare?: { active: boolean; onChange: (active: boolean) => void };
 	rulers: boolean;
 	onToggleRulers?: () => void;
 }) {
@@ -124,20 +129,39 @@ export function CanvasOverlays({
 					/>
 				</View>
 			) : (
-				// The text being edited sits right above the panel, where Fit is.
-				zoom &&
+				// The text being edited sits right above the panel, where Fit and Original sit.
 				!editText && (
-					<View
-						style={[
-							styles.zoom,
-							{
-								left: space.sm,
-								bottom: insets.bottom + space.sm,
-							},
-						]}
-					>
-						<FitButton onPress={() => zoomView("fit")} />
-					</View>
+					<>
+						{zoom && (
+							<View
+								style={[
+									styles.zoom,
+									{
+										left: space.sm,
+										bottom: insets.bottom + space.sm,
+									},
+								]}
+							>
+								<FitButton onPress={() => zoomView("fit")} />
+							</View>
+						)}
+						{originalCompare && (
+							<View
+								style={[
+									styles.zoom,
+									{
+										right: Math.max(space.sm, rightInset),
+										bottom: insets.bottom + space.sm,
+									},
+								]}
+							>
+								<OriginalCompareButton
+									active={originalCompare.active}
+									onChange={originalCompare.onChange}
+								/>
+							</View>
+						)}
+					</>
 				)
 			)}
 		</>

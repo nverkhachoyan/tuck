@@ -1,6 +1,7 @@
 import {
 	type RefObject,
 	useCallback,
+	useEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -33,7 +34,11 @@ import { useEditorLayout } from "./chrome/useEditorLayout";
 import { WideEditorLayout } from "./chrome/WideEditorLayout";
 import { isCustomColor } from "./controls/ColorControls";
 import { TrayHeight } from "./controls/ToolTray";
-import { type EditorDocument, findLayer } from "./document/document";
+import {
+	type EditorDocument,
+	findLayer,
+	originalCompareDocument,
+} from "./document/document";
 import type { Point, Size } from "./document/geometry";
 import type { EditorHost } from "./editorHost";
 import {
@@ -44,6 +49,7 @@ import {
 	toolIn,
 } from "./editorMode";
 import { useLayerClipboard } from "./layerClipboard";
+import type { Layer } from "./layers/layer";
 import { supportsShapeLabel } from "./layers/shape/shape";
 import { useRedrawn } from "./render/fonts";
 import { sampleColor } from "./render/renderDocument";
@@ -72,6 +78,7 @@ import {
 } from "./useEditorShortcuts";
 
 const parseCustomColor = (saved: unknown) => (isHexColor(saved) ? saved : null);
+const NO_LAYERS: readonly Layer[] = [];
 
 // What tools there are never changes while the editor is open.
 function buildStaticToolbox() {
@@ -217,6 +224,25 @@ export function EditorWorkspace({
 		toolsOpen: sheet === "tools",
 	});
 	const { wide, dockInset } = layout;
+	const [phoneZoomPercent, setPhoneZoomPercent] = useState<number | null>(null);
+	const [comparingOriginal, setComparingOriginal] = useState(false);
+	// Cut puts an empty preview mask on an uncut photo as it opens; ignore that
+	// opening state so an unedited photo doesn't offer Original compare.
+	const compareSource = useStore((state) =>
+		state.toolSession?.previews && state.document === state.toolSession.opened
+			? state.toolSession.document
+			: null,
+	);
+	const compareDocument = useMemo(
+		() => originalCompareDocument(compareSource ?? shownDocument),
+		[compareSource, shownDocument],
+	);
+	const canCompareOriginal =
+		!wide && !draftOpen && eyedropper === null && compareDocument !== null;
+	const showingOriginal = comparingOriginal && canCompareOriginal;
+	useEffect(() => {
+		if (!canCompareOriginal && comparingOriginal) setComparingOriginal(false);
+	}, [canCompareOriginal, comparingOriginal]);
 	// The last color picked from a picker, shared by every custom swatch.
 	const [customColor, setCustomColor] = usePreference(
 		"customColor",
@@ -360,13 +386,16 @@ export function EditorWorkspace({
 	const stage: EditorStageContent = {
 		canvas: {
 			ref: canvasRef,
-			document: shownDocument,
+			document: showingOriginal ? compareDocument : shownDocument,
 			live: liveTransform,
-			selectedLayers: shownSelection,
+			selectedLayers: showingOriginal ? NO_LAYERS : shownSelection,
 			input: canvasInput,
 			brushSizing: eyedropper ? null : activeTool?.brushSizing,
 			draft: activeTool?.draft,
-			adjusting: activeTool?.adjusting ?? inspectorAdjusting,
+			adjusting: showingOriginal
+				? null
+				: (activeTool?.adjusting ?? inspectorAdjusting),
+			comparingOriginal: showingOriginal,
 			keepFocus: typing,
 			spacePans: !draftOpen,
 			previewUri,
@@ -395,7 +424,14 @@ export function EditorWorkspace({
 					},
 			...(wide
 				? { rulers: rulersShown, onToggleRulers: toggleRulers }
-				: { selectionBar: selectionActions, behindPanel: sheet !== null }),
+				: {
+						selectionBar: showingOriginal ? undefined : selectionActions,
+						originalCompare: canCompareOriginal
+							? { active: showingOriginal, onChange: setComparingOriginal }
+							: undefined,
+						onZoomChange: setPhoneZoomPercent,
+						behindPanel: sheet !== null,
+					}),
 		},
 		notices: {
 			eyedropper: eyedropper !== null,
@@ -477,6 +513,10 @@ export function EditorWorkspace({
 							layout={layout}
 							modeState={modeState}
 							dispatchMode={dispatchMode}
+							title={host.title}
+							documentSize={documentSize}
+							zoomPercent={phoneZoomPercent}
+							layerCount={document.layers.length}
 							onBack={leave}
 							headerActions={{
 								...headerActions,

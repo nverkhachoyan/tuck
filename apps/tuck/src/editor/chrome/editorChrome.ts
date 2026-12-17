@@ -1,6 +1,7 @@
 // Plain TypeScript so phone and wide chrome decisions can be tested in Node.
 
 import { isOwnTool, TOOLS, type ToolEntry } from "../controls/toolList";
+import type { Size } from "../document/geometry";
 import type { Layer } from "../layers/layer";
 import { TOOL_KEYS } from "../shortcuts";
 import {
@@ -35,6 +36,16 @@ export function phoneDockEntries(
 ): readonly ToolEntry[] {
 	if (!hasSections) return entries;
 	return entries.filter(({ id }) => id !== "find");
+}
+
+/** Narrow-numeral subtitle for the phone header: zoom when zoomed, else dimensions. */
+export function phoneHeaderMeta(
+	documentSize: Size,
+	zoomPercent: number | null,
+): string {
+	return zoomPercent !== null
+		? `${zoomPercent}%`
+		: `${documentSize.width} × ${documentSize.height}`;
 }
 
 export function layerActionsFor(
