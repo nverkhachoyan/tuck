@@ -5,7 +5,7 @@
 		"backgroundColor": "#F7F7F5",
 		"orientation": "portrait",
 		"icon": "./assets/icon.png",
-		"version": "0.5.0",
+		"version": "0.5.1",
 		"ios": {
 			"bundleIdentifier": "com.nverk.tuck",
 			"supportsTablet": true,
