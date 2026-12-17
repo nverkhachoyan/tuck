@@ -16,6 +16,7 @@ import {
 	StrokeJoin,
 } from "react-native-skia";
 import type { Box, Point, Rect, Size } from "../../document/geometry";
+import { splitEmojiRuns } from "../../render/emojiRuns";
 import {
 	fallbackFonts,
 	fallbackFontsVersion,
@@ -257,21 +258,32 @@ function buildParagraph(
 		{ textAlign: skTextAlign[layer.align] },
 		getFontProvider(),
 	);
-	builder.pushStyle(
-		{
-			color: Skia.Color(layer.color),
-			// Each font is registered in the one weight it's drawn in;
-			// asking for bold would only get a synthesized, smeared copy.
-			fontFamilies: [
-				TEXT_FONTS[layer.font].family,
-				...fallbackFonts(layer).families,
-			],
-			fontSize: layer.fontSize,
-		},
-		...paints,
-	);
+	const { families, emojiFamily } = fallbackFonts(layer);
+	const baseFamily = TEXT_FONTS[layer.font].family;
+	const baseStyle = {
+		color: Skia.Color(layer.color),
+		// Each font is registered in the one weight it's drawn in;
+		// asking for bold would only get a synthesized, smeared copy.
+		fontFamilies: [baseFamily, ...families],
+		fontSize: layer.fontSize,
+	};
 	// An empty layer still needs a line's height to stay selectable.
-	const paragraph = builder.addText(text || " ").build();
+	const content = text || " ";
+	if (emojiFamily) {
+		const emojiStyle = {
+			...baseStyle,
+			fontFamilies: [emojiFamily, baseFamily, ...families],
+		};
+		for (const run of splitEmojiRuns(content)) {
+			builder.pushStyle(run.emoji ? emojiStyle : baseStyle, ...paints);
+			builder.addText(run.text);
+			builder.pop();
+		}
+	} else {
+		builder.pushStyle(baseStyle, ...paints);
+		builder.addText(content);
+	}
+	const paragraph = builder.build();
 	// Skia 3.9's native ParagraphBuilder has no `dispose`; only web's does.
 	builder.dispose?.();
 	for (const paint of paints) paint.dispose();

@@ -17,6 +17,7 @@
 			"@src/*": ["../tuck/src/*"],
 			// The app's own alias, which its rendering code imports through.
 			"@/*": ["../tuck/src/*"],
+			"emoji-font": ["../tuck/modules/emoji-font"],
 			// One React's types for the docs and the app's code alike.
 			"react": ["./node_modules/@types/react"],
 			"react/*": ["./node_modules/@types/react/*"]

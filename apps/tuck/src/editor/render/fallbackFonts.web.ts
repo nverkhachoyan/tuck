@@ -28,11 +28,13 @@ const listeners = new Set<() => void>();
 
 export function fallbackFonts({ text, font }: FontText): FallbackFonts {
 	if (last?.text === text && last.font === font && last.version === version) {
-		return { families: last.families, loading: null };
+		return { families: last.families, emojiFamily: null, loading: null };
 	}
 	const clusters = undrawnClusters(text, textFontDraws(font));
-	if (clusters.length === 0) return { families: [], loading: null };
-	if (!slices) return { families: [], loading: loadIndex() };
+	if (clusters.length === 0) {
+		return { families: [], emojiFamily: null, loading: null };
+	}
+	if (!slices) return { families: [], emojiFamily: null, loading: loadIndex() };
 	const needed = slicesFor(clusters, slices, {
 		text,
 		languages: navigator.languages,
@@ -42,9 +44,11 @@ export function fallbackFonts({ text, font }: FontText): FallbackFonts {
 	const families = needed
 		.filter((slice) => loaded.has(slice))
 		.map(({ file }) => file);
-	if (missing.length > 0) return { families, loading: loadSlices(missing) };
+	if (missing.length > 0) {
+		return { families, emojiFamily: null, loading: loadSlices(missing) };
+	}
 	last = { text, font, version, families };
-	return { families, loading: null };
+	return { families, emojiFamily: null, loading: null };
 }
 
 export async function loadFallbackFonts(

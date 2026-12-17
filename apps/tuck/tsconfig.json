@@ -5,6 +5,7 @@
 		"allowImportingTsExtensions": true,
 		"paths": {
 			"@/*": ["./src/*"],
+			"emoji-font": ["./modules/emoji-font"],
 			"image-analysis": ["./modules/image-analysis"],
 			"process-memory": ["./modules/process-memory"]
 		}

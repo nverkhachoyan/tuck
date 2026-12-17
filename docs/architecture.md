@@ -31,6 +31,7 @@ Autolinked without `package.json` entries:
 - `modules/image-analysis/` (imported as `image-analysis`) — on-device face, text, subject, and object detection; see [on-device-detection.md](./on-device-detection.md).
 - `modules/share-target/` — iOS Share Extension and Android `ShareActivity`.
 - `modules/process-memory/` (imported as `process-memory`) — iOS process memory footprint for the Dev HUD.
+- `modules/emoji-font/` (imported as `emoji-font`) — Android EmojiCompat font loader from Google Play services for Skia text.
 
 ## Import Boundaries & Platform Files
 

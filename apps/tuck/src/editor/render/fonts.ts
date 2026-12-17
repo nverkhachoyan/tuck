@@ -10,7 +10,7 @@ import { Skia, type SkTypefaceFontProvider } from "react-native-skia";
 import type { EditorDocument } from "../document/document";
 import type { Layer } from "../layers/layer";
 import type { TextFont } from "../layers/text/text";
-// On web that file imports this one back, so neither may use the other at its
+// That file imports this one back, so neither may use the other at its
 // top level, only inside functions.
 import {
 	fallbackFontsVersion,
