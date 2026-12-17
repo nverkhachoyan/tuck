@@ -320,7 +320,6 @@ export function FontPicker({
 							<Text
 								style={[
 									styles.fontLabel,
-									selected && styles.fontLabelSelected,
 									{ fontFamily: TEXT_FONTS[font].family },
 								]}
 							>
@@ -405,8 +404,5 @@ const styles = StyleSheet.create({
 	fontLabel: {
 		fontSize: 16,
 		color: colors.textPrimary,
-	},
-	fontLabelSelected: {
-		color: colors.onHighlight,
 	},
 });

@@ -8,7 +8,6 @@ import {
 	View,
 } from "react-native";
 import { Button } from "@/ui/controls/Button";
-import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
@@ -196,13 +195,16 @@ function Wordmark({ size }: { size: number }) {
 	const anton = useFontReady(fonts.display);
 	return (
 		<View accessibilityRole="header">
-			<Highlight
-				style={{
-					top: size * 0.16,
-					bottom: size * 0.06,
-					left: -size * 0.12,
-					right: -size * 0.16,
-				}}
+			<View
+				style={[
+					styles.wordmarkSwipe,
+					{
+						top: size * 0.16,
+						bottom: size * 0.06,
+						left: -size * 0.12,
+						right: -size * 0.16,
+					},
+				]}
 			/>
 			<Text
 				key={String(anton)}
@@ -350,6 +352,15 @@ const styles = StyleSheet.create({
 	},
 	flex: {
 		flex: 1,
+	},
+	wordmarkSwipe: {
+		position: "absolute",
+		backgroundColor: colors.highlight,
+		borderTopLeftRadius: 4,
+		borderTopRightRadius: 10,
+		borderBottomRightRadius: 5,
+		borderBottomLeftRadius: 12,
+		transform: [{ rotate: "-2deg" }],
 	},
 	wordmarkText: {
 		fontFamily: fonts.display,

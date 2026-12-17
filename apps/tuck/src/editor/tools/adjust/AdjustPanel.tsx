@@ -309,14 +309,8 @@ function AdjustmentChoice({
 			hitSlop={{ top: 7, bottom: 7, left: 2, right: 2 }}
 			frameStyle={styles.choice}
 		>
-			<Text
-				style={[styles.choiceLabel, selected && styles.choiceLabelSelected]}
-			>
-				{label}
-			</Text>
-			{changed && (
-				<View style={[styles.changed, selected && styles.changedSelected]} />
-			)}
+			<Text style={styles.choiceLabel}>{label}</Text>
+			{changed && <View style={styles.changed} />}
 		</Chip>
 	);
 }
@@ -374,18 +368,11 @@ const styles = StyleSheet.create({
 		...typography.label,
 		color: colors.textPrimary,
 	},
-	// The same weight as the rest, so choosing one doesn't shift the row.
-	choiceLabelSelected: {
-		color: colors.onHighlight,
-	},
 	changed: {
 		width: 6,
 		height: 6,
 		borderRadius: 3,
 		backgroundColor: colors.primary,
-	},
-	changedSelected: {
-		backgroundColor: colors.onHighlight,
 	},
 	rows: {
 		paddingHorizontal: 20,

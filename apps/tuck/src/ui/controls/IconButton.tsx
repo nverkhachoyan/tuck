@@ -38,9 +38,7 @@ export function IconButton({
 		? colors.textTertiary
 		: tone === "danger"
 			? colors.danger
-			: selected
-				? colors.onHighlight
-				: colors.textPrimary;
+			: colors.textPrimary;
 	return (
 		<>
 			<Pressable

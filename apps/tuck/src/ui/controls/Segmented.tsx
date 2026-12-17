@@ -63,20 +63,11 @@ export function Segmented({
 							}}
 						>
 							{chosen && <Highlight />}
-							<Text
-								numberOfLines={1}
-								style={[styles.title, chosen && styles.titleChosen]}
-							>
+							<Text numberOfLines={1} style={styles.title}>
 								{title}
 							</Text>
 							{detail && (
-								<Text
-									style={[
-										styles.detail,
-										numericDetails && numerals,
-										chosen && styles.detailChosen,
-									]}
-								>
+								<Text style={[styles.detail, numericDetails && numerals]}>
 									{detail}
 								</Text>
 							)}
@@ -123,17 +114,10 @@ const styles = StyleSheet.create({
 		...typography.labelStrong,
 		color: colors.textPrimary,
 	},
-	titleChosen: {
-		color: colors.onHighlight,
-	},
 	detail: {
 		...typography.caption,
 		fontVariant: ["tabular-nums"],
 		color: colors.textSecondary,
 		textAlign: "center",
-	},
-	detailChosen: {
-		color: colors.onHighlight,
-		opacity: 0.6,
 	},
 });

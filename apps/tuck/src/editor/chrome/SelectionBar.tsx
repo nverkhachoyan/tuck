@@ -462,11 +462,7 @@ function BarButton({
 	onPress: () => void;
 }) {
 	const { anchor, tooltip } = useTooltip(label, shortcut);
-	const color = danger
-		? colors.danger
-		: selected
-			? colors.onHighlight
-			: colors.textPrimary;
+	const color = danger ? colors.danger : colors.textPrimary;
 	return (
 		<>
 			<Pressable

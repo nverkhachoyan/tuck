@@ -237,13 +237,8 @@ function NewCanvasForm({
 								accessibilityLabel={`${option.name}, ${option.width} by ${option.height}`}
 								frameStyle={styles.chip}
 							>
-								<Text style={[styles.chipName, selected && styles.onHighlight]}>
-									{option.name}
-								</Text>
-								<Text
-									key={String(numeralsReady)}
-									style={[styles.chipDetail, selected && styles.onHighlight]}
-								>
+								<Text style={styles.chipName}>{option.name}</Text>
+								<Text key={String(numeralsReady)} style={styles.chipDetail}>
 									{option.width} × {option.height}
 								</Text>
 							</Chip>
@@ -255,9 +250,7 @@ function NewCanvasForm({
 						accessibilityLabel="Custom size"
 						frameStyle={styles.chip}
 					>
-						<Text style={[styles.chipName, !preset && styles.onHighlight]}>
-							Custom
-						</Text>
+						<Text style={styles.chipName}>Custom</Text>
 					</Chip>
 				</View>
 			</View>
@@ -531,9 +524,6 @@ const styles = StyleSheet.create({
 		...typography.caption,
 		...numerals,
 		color: colors.textSecondary,
-	},
-	onHighlight: {
-		color: colors.onHighlight,
 	},
 	sides: {
 		flexDirection: "row",

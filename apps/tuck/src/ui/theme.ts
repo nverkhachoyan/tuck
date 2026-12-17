@@ -64,8 +64,11 @@ const day = {
 	// Drop target and confirmation tint.
 	highlightSoft: "rgba(255, 210, 31, 0.28)",
 	highlightBorder: "#E5BA00",
+	// Selected options and controls (chips, segments, active tool options).
+	selectedFill: "#E4E5E1",
+	selectedBorder: "#C9CBC6",
 	// The selected layer's row.
-	rowSelected: "rgba(255, 210, 31, 0.34)",
+	rowSelected: "rgba(24, 25, 26, 0.08)",
 	// The selected layer, and anything else drawn over the photo.
 	selection: "#2F6BFF",
 	selectionSoft: "rgba(47, 107, 255, 0.16)",
@@ -118,7 +121,8 @@ const night: typeof day = {
 	onHighlight: "#18191A",
 	highlightSoft: "rgba(255, 210, 31, 0.16)",
 	highlightBorder: "rgba(255, 210, 31, 0.6)",
-	// A yellow row reads as olive at night.
+	selectedFill: "#323436",
+	selectedBorder: "#4A4C4F",
 	rowSelected: "rgba(255, 255, 255, 0.08)",
 	selection: "#5B8CFF",
 	selectionSoft: "rgba(91, 140, 255, 0.18)",
