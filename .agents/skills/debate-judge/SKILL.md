@@ -85,5 +85,5 @@ Anything important none of the agents raised (keep this short).
 
 The judgments inform a decision; they don't make it. Once the person decides,
 the decisions go in a direction document (in the debate's folder), which
-`plan-from-direction` turns into an implementation plan. This skill is the
-third of Brainstorm -> Debate -> Judge -> Plan from direction.
+`epic-plan` (or `issue-plan` for single-PR work) turns into tracked GitHub
+issues. This skill is the third of Brainstorm -> Debate -> Judge -> Epic Plan.

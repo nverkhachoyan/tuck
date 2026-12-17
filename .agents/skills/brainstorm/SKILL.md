@@ -8,7 +8,7 @@ description: >-
   decided direction. Writes Markdown only, in a brainstorming folder. Use when
   the user asks to brainstorm, explore options, or think through how something
   should work before deciding. First step of Brainstorm -> Debate -> Judge ->
-  Plan from direction.
+  Epic Plan (or Issue Plan).
 disable-model-invocation: true
 ---
 
@@ -24,7 +24,7 @@ It's the first of four skills that run in order:
 1. **brainstorm** (this one): the options and a recommendation.
 2. **structured-debate**: three positions argued against weighted criteria, when the recommendation is contested.
 3. **debate-judge**: independent rulings on the debate.
-4. **plan-from-direction**: an implementation plan from the direction the person decides on.
+4. **epic-plan** (or **issue-plan**): a GitHub Epic + linked sub-issues (or a single issue) from the direction the person decides on.
 
 ## 1. Inputs
 
@@ -77,7 +77,7 @@ changed the details, and what was declined, with why.
 Finish the README's short answer, then tell the person which way it goes next:
 
 - **Contested**: if reviewers or the evidence leave two or three credible positions, name them (two contrasting scopes and a disciplined minimal option is a good default) and suggest `structured-debate` with this folder as the debate directory.
-- **Settled**: if one answer clearly wins, say so and suggest the person write, or ask for, a direction document (the decisions they're making, in this folder), which `plan-from-direction`, `epic-plan`, or `issue-plan` turns into an actionable plan.
+- **Settled**: if one answer clearly wins, say so and suggest the person write, or ask for, a direction document (the decisions they're making, in this folder), which `epic-plan` or `issue-plan` turns into an actionable plan.
 
 The direction is the person's decision. Don't write one as if it were made.
 

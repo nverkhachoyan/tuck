@@ -104,4 +104,4 @@ Write `<debate-dir>/synthesis.md` containing:
 ## 4. Next
 
 Suggest `debate-judge` for an independent ruling. This skill is the second of
-Brainstorm -> Debate -> Judge -> Plan from direction.
+Brainstorm -> Debate -> Judge -> Epic Plan (or Issue Plan).
