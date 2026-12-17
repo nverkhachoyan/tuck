@@ -32,8 +32,10 @@ import {
 	type ShapeFillMode,
 	type ShapeKind,
 	type ShapeLayer,
+	type ShapeStrokeStyle,
 	shapeFillModes,
 	shapeKinds,
+	shapeStrokeStyles,
 	supportsCornerRadius,
 	TINT_FILL_OPACITY,
 } from "../../layers/shape/shape";
@@ -60,6 +62,60 @@ const FILL_MODE_LABELS: Record<ShapeFillMode, string> = {
 	filled: "Filled",
 	tinted: "Tinted",
 };
+
+const STROKE_STYLE_LABELS: Record<ShapeStrokeStyle, string> = {
+	solid: "Solid",
+	dashed: "Dashed",
+	dotted: "Dotted",
+	rough: "Sketchy",
+};
+
+function StrokeStyleGlyph({
+	style,
+	color,
+}: {
+	style: ShapeStrokeStyle;
+	color: string;
+}) {
+	if (style === "solid") {
+		return (
+			<View style={styles.strokeGlyph}>
+				<View style={[styles.glyphSolid, { backgroundColor: color }]} />
+			</View>
+		);
+	}
+	if (style === "dashed") {
+		return (
+			<View style={styles.strokeGlyph}>
+				<View style={[styles.glyphDash, { backgroundColor: color }]} />
+				<View style={[styles.glyphDash, { backgroundColor: color }]} />
+				<View style={[styles.glyphDash, { backgroundColor: color }]} />
+			</View>
+		);
+	}
+	if (style === "dotted") {
+		return (
+			<View style={styles.strokeGlyph}>
+				<View style={[styles.glyphDot, { backgroundColor: color }]} />
+				<View style={[styles.glyphDot, { backgroundColor: color }]} />
+				<View style={[styles.glyphDot, { backgroundColor: color }]} />
+				<View style={[styles.glyphDot, { backgroundColor: color }]} />
+			</View>
+		);
+	}
+	return (
+		<View style={styles.strokeGlyph}>
+			<MaterialCommunityIcons name="tilde" size={18} color={color} />
+		</View>
+	);
+}
+
+function strokeStyleOptions() {
+	return shapeStrokeStyles.map((style) => ({
+		title: STROKE_STYLE_LABELS[style],
+		glyph: (ink: string) => <StrokeStyleGlyph style={style} color={ink} />,
+	}));
+}
 
 function shapeDotSize(share: number): number {
 	return dotSizeFor(
@@ -282,6 +338,20 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 				)}
 			</BarGroup>
 			<BarGroup>
+				<OptionSegments
+					label="Stroke style"
+					iconsOnly
+					options={strokeStyleOptions()}
+					selected={shapeStrokeStyles.indexOf(settings.strokeStyle)}
+					onSelect={(index) => {
+						const next = shapeStrokeStyles[index];
+						if (next && next !== settings.strokeStyle) {
+							change({ ...settings, strokeStyle: next });
+						}
+					}}
+				/>
+			</BarGroup>
+			<BarGroup>
 				<BarChip
 					label="Stroke width"
 					text={`${px} px`}
@@ -398,6 +468,21 @@ export function ShapeProperties({
 					/>
 				</PropertyRow>
 			)}
+			<PropertyRow label="Style">
+				<OptionSegments
+					label="Stroke style"
+					iconsOnly
+					variant="track"
+					options={strokeStyleOptions()}
+					selected={shapeStrokeStyles.indexOf(settings.strokeStyle)}
+					onSelect={(index) => {
+						const next = shapeStrokeStyles[index];
+						if (next && next !== settings.strokeStyle) {
+							change({ ...settings, strokeStyle: next });
+						}
+					}}
+				/>
+			</PropertyRow>
 			<PropertyRow label="Stroke width" stacked>
 				<ShapeSizeOptions controller={controller} showPresets={false} />
 			</PropertyRow>
@@ -450,7 +535,39 @@ export function ShapeStyleDock({
 				</ToolChoices>
 				<View style={styles.dockRule} />
 				<BarChip
+					label="Stroke style"
+					placement="above"
+					glyph={
+						<StrokeStyleGlyph
+							style={settings.strokeStyle}
+							color={colors.textPrimary}
+						/>
+					}
+				>
+					{(close) => (
+						<ToolChoices nowrap>
+							{shapeStrokeStyles.map((style) => (
+								<RingChoice
+									key={style}
+									variant="highlight"
+									label={STROKE_STYLE_LABELS[style]}
+									selected={settings.strokeStyle === style}
+									onPress={() => {
+										if (style !== settings.strokeStyle) {
+											change({ ...settings, strokeStyle: style });
+										}
+										close();
+									}}
+								>
+									{(ink) => <StrokeStyleGlyph style={style} color={ink} />}
+								</RingChoice>
+							))}
+						</ToolChoices>
+					)}
+				</BarChip>
+				<BarChip
 					label="Stroke width"
+					placement="above"
 					glyph={
 						<SizeDot
 							size={shapeDotSize(settings.size)}
@@ -469,6 +586,7 @@ export function ShapeStyleDock({
 				{isBox && (
 					<BarChip
 						label="Fill and corners"
+						placement="above"
 						text={FILL_MODE_LABELS[settings.fillMode]}
 					>
 						<View style={styles.dockPopover}>
@@ -636,6 +754,25 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 					/>
 				</ToolOption>
 			)}
+			<ToolOption label="Style">
+				<ToolChoices>
+					{shapeStrokeStyles.map((style) => (
+						<RingChoice
+							key={style}
+							variant="highlight"
+							label={STROKE_STYLE_LABELS[style]}
+							selected={settings.strokeStyle === style}
+							onPress={() => {
+								if (style !== settings.strokeStyle) {
+									change({ ...settings, strokeStyle: style });
+								}
+							}}
+						>
+							{(ink) => <StrokeStyleGlyph style={style} color={ink} />}
+						</RingChoice>
+					))}
+				</ToolChoices>
+			</ToolOption>
 			<ToolOption label="Size">
 				<ShapeSizeOptions controller={controller} />
 			</ToolOption>
@@ -652,13 +789,19 @@ function StyleGlyph({ settings }: { settings: ShapeSettings }) {
 	const isBox = !isLineShape(settings.shape);
 	const fillMode = isBox ? settings.fillMode : "outline";
 	const fill = settings.fillColor ?? settings.color;
+	const borderStyle =
+		settings.strokeStyle === "dashed"
+			? "dashed"
+			: settings.strokeStyle === "dotted"
+				? "dotted"
+				: "solid";
 	return (
 		<View
 			style={[
 				styles.colorTile,
 				fillMode === "outline"
-					? { borderWidth: 2.5, borderColor: settings.color }
-					: { borderWidth: 2, borderColor: settings.color },
+					? { borderWidth: 2.5, borderColor: settings.color, borderStyle }
+					: { borderWidth: 2, borderColor: settings.color, borderStyle },
 			]}
 		>
 			{fillMode !== "outline" && (
@@ -715,5 +858,28 @@ const styles = StyleSheet.create({
 		overflow: "hidden",
 		borderWidth: 1,
 		borderColor: colors.swatchRing,
+	},
+	strokeGlyph: {
+		width: 18,
+		height: 18,
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "center",
+		gap: 2,
+	},
+	glyphSolid: {
+		width: 16,
+		height: 2.5,
+		borderRadius: 1.25,
+	},
+	glyphDash: {
+		width: 4,
+		height: 2.5,
+		borderRadius: 1.25,
+	},
+	glyphDot: {
+		width: 3,
+		height: 3,
+		borderRadius: 1.5,
 	},
 });

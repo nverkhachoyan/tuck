@@ -10,17 +10,26 @@ import { adjustmentMatrix } from "@src/editor/layers/image/adjustments.ts";
 import type { ImageLayer } from "@src/editor/layers/image/image.ts";
 import type { Layer } from "@src/editor/layers/layer.ts";
 import {
+	type RoughOp,
+	roughShapeFillOps,
+	roughShapeStrokeOps,
+	roughStrokeWidth,
+} from "@src/editor/layers/shape/roughPath.ts";
+import {
 	clampedCornerRadius,
 	isLine,
 	type ShapeLayer,
 	shapeFillColor,
 	shapeFillMode,
+	shapeRoughSeed,
+	shapeStrokeStyle,
 	TINT_FILL_OPACITY,
 } from "@src/editor/layers/shape/shape.ts";
 import {
 	arrowHead,
 	outlineThickness,
 	shapeBox,
+	strokeDashIntervals,
 } from "@src/editor/layers/shape/shapeGeometry.ts";
 import { drawingBox } from "@src/editor/layers/strokes.ts";
 import type { TextLayer } from "@src/editor/layers/text/text.ts";
@@ -231,12 +240,83 @@ function TextView({ layer }: { layer: TextLayer }) {
 	);
 }
 
+function roughOpsToSvgD(ops: readonly RoughOp[]): string {
+	let d = "";
+	for (const op of ops) {
+		if (op.op === "move") {
+			d += `${d ? " " : ""}M${op.x},${op.y}`;
+		} else if (op.op === "line") {
+			d += ` L${op.x},${op.y}`;
+		} else if (op.op === "cubic") {
+			d += ` C${op.cp1x},${op.cp1y} ${op.cp2x},${op.cp2y} ${op.x},${op.y}`;
+		} else {
+			d += " Z";
+		}
+	}
+	return d;
+}
+
 function ShapeView({ layer }: { layer: ShapeLayer }) {
 	const { color, strokeWidth } = layer;
 	const box = shapeBox(layer);
+	const strokeStyle = shapeStrokeStyle(layer);
+	const roughSeed = shapeRoughSeed(layer);
+
 	if (isLine(layer)) {
 		const half = box.halfWidth;
 		const reach = strokeWidth / 2;
+		if (strokeStyle === "rough") {
+			const d = roughOpsToSvgD(
+				roughShapeStrokeOps(
+					layer.shape,
+					half,
+					box.halfHeight,
+					strokeWidth,
+					0,
+					roughSeed,
+				),
+			);
+			return (
+				<path
+					d={d}
+					fill="none"
+					stroke={color}
+					strokeWidth={roughStrokeWidth(strokeWidth)}
+					strokeLinecap="round"
+					strokeLinejoin="round"
+					opacity={layer.opacity}
+				/>
+			);
+		}
+		const dash = strokeDashIntervals(strokeStyle, strokeWidth);
+		if (dash) {
+			const head =
+				layer.shape === "arrow" ? arrowHead(strokeWidth, layer.length) : null;
+			const startX = head ? -half + reach : Math.min(0, -half + reach);
+			const endX = head ? half - head.length : Math.max(0, half - reach);
+			return (
+				<g opacity={layer.opacity}>
+					{(!head || endX > startX) && (
+						<line
+							x1={startX}
+							y1={0}
+							x2={endX}
+							y2={0}
+							stroke={color}
+							strokeWidth={strokeWidth}
+							strokeLinecap="round"
+							strokeDasharray={`${dash[0]} ${dash[1]}`}
+						/>
+					)}
+					{head && (
+						<polygon
+							points={`${half},0 ${half - head.length},${head.halfWidth} ${half - head.length},${-head.halfWidth}`}
+							fill={color}
+						/>
+					)}
+				</g>
+			);
+		}
 		let end = half;
 		let head = null;
 		if (layer.shape === "arrow") {
@@ -251,7 +331,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			end = base + length / 2;
 		}
 		return (
-			<g>
+			<g opacity={layer.opacity}>
 				<rect
 					x={-half}
 					y={-reach}
@@ -279,6 +359,50 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 	const a = box.halfWidth - thickness / 2;
 	const b = box.halfHeight - thickness / 2;
 	const midRadius = Math.max(0, cornerRadius - thickness / 2);
+	const fillOpacity = fillMode === "tinted" ? TINT_FILL_OPACITY : 1;
+
+	if (strokeStyle === "rough") {
+		const inset = Math.min(strokeWidth, box.halfWidth, box.halfHeight);
+		const strokeCoversAll = box.halfWidth <= inset || box.halfHeight <= inset;
+		const fillD =
+			fillColor !== null && !strokeCoversAll
+				? roughOpsToSvgD(
+						roughShapeFillOps(
+							layer.shape,
+							box.halfWidth,
+							box.halfHeight,
+							cornerRadius,
+							inset / 2,
+							roughSeed,
+						),
+					)
+				: null;
+		const strokeD = roughOpsToSvgD(
+			roughShapeStrokeOps(
+				layer.shape,
+				box.halfWidth,
+				box.halfHeight,
+				strokeWidth,
+				cornerRadius,
+				roughSeed,
+			),
+		);
+		return (
+			<g opacity={layer.opacity}>
+				{fillD && fillColor && (
+					<path d={fillD} fill={fillColor} fillOpacity={fillOpacity} />
+				)}
+				<path
+					d={strokeD}
+					fill="none"
+					stroke={color}
+					strokeWidth={roughStrokeWidth(thickness)}
+					strokeLinecap="round"
+					strokeLinejoin="round"
+				/>
+			</g>
+		);
+	}
 
 	if (fillMode === "filled" && fillColor === color) {
 		return layer.shape === "rectangle" ? (
@@ -301,7 +425,8 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 		);
 	}
 
-	const fillOpacity = fillMode === "tinted" ? TINT_FILL_OPACITY : 1;
+	const dash = strokeDashIntervals(strokeStyle, thickness);
+	const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
 	const fillNode =
 		fillColor !== null && a > 0 && b > 0 ? (
 			layer.shape === "rectangle" ? (
@@ -330,6 +455,9 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 				fill="none"
 				stroke={color}
 				strokeWidth={thickness}
+				strokeLinecap={dashArray ? "round" : undefined}
+				strokeLinejoin={dashArray ? "round" : undefined}
+				strokeDasharray={dashArray}
 			/>
 		) : (
 			<ellipse
@@ -338,6 +466,9 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 				fill="none"
 				stroke={color}
 				strokeWidth={thickness}
+				strokeLinecap={dashArray ? "round" : undefined}
+				strokeLinejoin={dashArray ? "round" : undefined}
+				strokeDasharray={dashArray}
 			/>
 		);
 

@@ -9,6 +9,7 @@ import {
 } from "react-native-reanimated";
 import {
 	BackdropFilter,
+	DashPathEffect,
 	Group,
 	ImageFilter,
 	Paint,
@@ -28,16 +29,26 @@ import type {
 	RedactionMask,
 	RedactionStrokes,
 } from "../layers/redaction/redaction";
-import { shapeFillPath, shapePath } from "../layers/shape/ShapeLayerView";
+import { roughClipMargin, roughStrokeWidth } from "../layers/shape/roughPath";
+import {
+	shapeArrowHeadPath,
+	shapeNeedsArrowHead,
+	shapeNeedsStroke,
+	shapeStrokePath,
+	shapeStyledFillPath,
+} from "../layers/shape/ShapeLayerView";
 import {
 	type BoxShapeKind,
 	isLine,
 	type ShapeLayer,
+	type ShapeStrokeStyle,
 	shapeFillColor,
 	shapeFillMode,
+	shapeRoughSeed,
+	shapeStrokeStyle,
 	TINT_FILL_OPACITY,
 } from "../layers/shape/shape";
-import { shapeBox } from "../layers/shape/shapeGeometry";
+import { shapeBox, strokeDashIntervals } from "../layers/shape/shapeGeometry";
 import { drawingBox } from "../layers/strokes";
 import {
 	blurFilter,
@@ -204,19 +215,28 @@ export function LiveShape({
 }) {
 	const fillMode = shapeFillMode(layer);
 	const fillColor = shapeFillColor(layer);
+	const strokeStyle = shapeStrokeStyle(layer);
 	const needsFill = !isLine(layer) && fillColor !== null;
-	const needsStroke =
-		isLine(layer) || fillMode !== "filled" || fillColor !== layer.color;
+	const needsStroke = shapeNeedsStroke(
+		layer.shape,
+		fillMode,
+		fillColor,
+		layer.color,
+		strokeStyle,
+	);
+	const needsHead = shapeNeedsArrowHead(layer.shape, strokeStyle);
 	return (
 		<LiveShapePaths
-			key={`${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}`}
+			key={`${strokeStyle}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsHead ? 1 : 0}`}
 			layer={layer}
 			live={live}
 			opacity={opacity}
 			fillColor={fillColor}
 			fillOpacity={fillMode === "tinted" ? TINT_FILL_OPACITY : 1}
+			strokeStyle={strokeStyle}
 			needsFill={needsFill}
 			needsStroke={needsStroke}
+			needsHead={needsHead}
 		/>
 	);
 }
@@ -227,22 +247,26 @@ function LiveShapePaths({
 	opacity,
 	fillColor,
 	fillOpacity,
+	strokeStyle,
 	needsFill,
 	needsStroke,
+	needsHead,
 }: {
 	layer: ShapeLayer;
 	live: LiveTransform;
 	opacity: number | DerivedValue<number>;
 	fillColor: string | null;
 	fillOpacity: number;
+	strokeStyle: ShapeStrokeStyle;
 	needsFill: boolean;
 	needsStroke: boolean;
+	needsHead: boolean;
 }) {
 	const { id, shape, strokeWidth } = layer;
+	const line = isLine(layer);
+	const roughSeed = shapeRoughSeed(layer);
 	const cornerRadius =
-		!isLine(layer) && layer.shape === "rectangle"
-			? (layer.cornerRadius ?? 0)
-			: 0;
+		!line && layer.shape === "rectangle" ? (layer.cornerRadius ?? 0) : 0;
 	const { halfWidth, halfHeight } = shapeBox(layer);
 	const restingBox = useMemo(
 		() => ({ halfWidth, halfHeight }),
@@ -262,18 +286,33 @@ function LiveShapePaths({
 			needsStroke
 				? noted(
 						built,
-						shapePath(
+						shapeStrokePath(
 							shape,
 							halfW.value,
 							halfH.value,
 							strokeWidth,
 							cornerRadius,
+							strokeStyle,
+							roughSeed,
 						),
 					)
 				: null,
-		[needsStroke, shape, strokeWidth, cornerRadius, halfW, halfH],
+		[
+			needsStroke,
+			shape,
+			strokeWidth,
+			cornerRadius,
+			strokeStyle,
+			roughSeed,
+			halfW,
+			halfH,
+		],
 	);
-	const fillPathVal = useDerivedValue<SkPath | null>(() => {
+	// `needsFill` (boxes) and `needsHead` (dashed/dotted arrows) are mutually exclusive.
+	const secondaryPathVal = useDerivedValue<SkPath | null>(() => {
+		if (needsHead) {
+			return noted(built, shapeArrowHeadPath(halfW.value, strokeWidth));
+		}
 		if (!needsFill) return null;
 		const w = halfW.value;
 		const h = halfH.value;
@@ -283,41 +322,107 @@ function LiveShapePaths({
 		}
 		return noted(
 			built,
-			shapeFillPath(
+			shapeStyledFillPath(
 				shape as BoxShapeKind,
 				w,
 				h,
 				cornerRadius,
 				needsStroke ? inset / 2 : 0,
+				strokeStyle,
+				roughSeed,
 			),
 		);
-	}, [needsFill, needsStroke, shape, strokeWidth, cornerRadius, halfW, halfH]);
-	useFreeReplaced(built, strokePathVal, fillPathVal);
+	}, [
+		needsFill,
+		needsHead,
+		needsStroke,
+		shape,
+		strokeWidth,
+		cornerRadius,
+		strokeStyle,
+		roughSeed,
+		halfW,
+		halfH,
+	]);
+	useFreeReplaced(built, strokePathVal, secondaryPathVal);
+
+	const paintedStrokeWidth = useDerivedValue(() => {
+		const thickness = line
+			? strokeWidth
+			: Math.min(strokeWidth, halfW.value * 2, halfH.value * 2);
+		return strokeStyle === "rough" ? roughStrokeWidth(thickness) : thickness;
+	}, [line, strokeWidth, strokeStyle, halfW, halfH]);
+	const dashIntervals = useMemo(
+		() => strokeDashIntervals(strokeStyle, strokeWidth),
+		[strokeStyle, strokeWidth],
+	);
 
 	const layerOpacity = layer.opacity ?? 1;
+	const clipPad = strokeStyle === "rough" ? roughClipMargin(strokeWidth) : 1;
 	const clipRect = useDerivedValue<SkRect>(() => {
 		const w = halfW.value;
 		const h = halfH.value;
-		return rect(-w - 1, -h - 1, w * 2 + 2, h * 2 + 2);
-	}, [halfW, halfH]);
+		return rect(
+			-w - clipPad,
+			-h - clipPad,
+			w * 2 + clipPad * 2,
+			h * 2 + clipPad * 2,
+		);
+	}, [halfW, halfH, clipPad]);
 	const combinedOpacity = useDerivedValue(
 		() =>
 			(typeof opacity === "number" ? opacity : opacity.value) * layerOpacity,
 		[opacity, layerOpacity],
 	);
 
-	if (needsFill && needsStroke && fillColor) {
-		const content = (
-			<>
-				<Path
-					path={fillPathVal as DerivedValue<SkPath>}
-					color={fillColor}
-					opacity={fillOpacity}
-				/>
+	const renderStroke = (strokeOpacity?: number) => {
+		if (strokeStyle === "solid") {
+			return (
 				<Path
 					path={strokePathVal as DerivedValue<SkPath>}
 					color={layer.color}
+					opacity={strokeOpacity}
 				/>
+			);
+		}
+		return (
+			<Path
+				path={strokePathVal as DerivedValue<SkPath>}
+				color={layer.color}
+				opacity={strokeOpacity}
+				style="stroke"
+				strokeWidth={paintedStrokeWidth}
+				strokeCap="round"
+				strokeJoin="round"
+			>
+				{dashIntervals && (
+					<DashPathEffect intervals={dashIntervals} phase={0} />
+				)}
+			</Path>
+		);
+	};
+
+	const hasPair =
+		(needsFill && needsStroke && fillColor !== null) ||
+		(needsStroke && needsHead);
+
+	if (hasPair) {
+		const content = (
+			<>
+				{needsFill && fillColor && (
+					<Path
+						path={secondaryPathVal as DerivedValue<SkPath>}
+						color={fillColor}
+						opacity={fillOpacity}
+					/>
+				)}
+				{renderStroke()}
+				{needsHead && (
+					<Path
+						path={secondaryPathVal as DerivedValue<SkPath>}
+						color={layer.color}
+					/>
+				)}
 			</>
 		);
 		if (typeof opacity === "number" && opacity * layerOpacity === 1) {
@@ -334,7 +439,7 @@ function LiveShapePaths({
 		return (
 			<Group opacity={opacity}>
 				<Path
-					path={fillPathVal as DerivedValue<SkPath>}
+					path={secondaryPathVal as DerivedValue<SkPath>}
 					color={fillColor}
 					opacity={layerOpacity * fillOpacity}
 				/>
@@ -342,15 +447,7 @@ function LiveShapePaths({
 		);
 	}
 
-	return (
-		<Group opacity={opacity}>
-			<Path
-				path={strokePathVal as DerivedValue<SkPath>}
-				color={layer.color}
-				opacity={layer.opacity}
-			/>
-		</Group>
-	);
+	return <Group opacity={opacity}>{renderStroke(layer.opacity)}</Group>;
 }
 
 // A blur or pixelation is sized in document pixels, so it's recorded again for the

@@ -29,6 +29,26 @@ describe("shapeStyleFor", () => {
 		assert.equal(style.fillMode, undefined);
 		assert.equal(style.fill, undefined);
 		assert.equal(style.cornerRadius, undefined);
+		assert.equal(style.strokeStyle, undefined);
+		assert.equal(style.roughSeed, undefined);
+	});
+
+	test("includes strokeStyle on boxes and lines, passing roughSeed only for rough", () => {
+		const dashedLine = shapeStyleFor(
+			{ ...defaultShapeSettings, shape: "line", strokeStyle: "dashed" },
+			{ width: 1000, height: 1000 },
+			999,
+		);
+		assert.equal(dashedLine.strokeStyle, "dashed");
+		assert.equal(dashedLine.roughSeed, undefined);
+
+		const roughBox = shapeStyleFor(
+			{ ...defaultShapeSettings, strokeStyle: "rough" },
+			{ width: 1000, height: 1000 },
+			999,
+		);
+		assert.equal(roughBox.strokeStyle, "rough");
+		assert.equal(roughBox.roughSeed, 999);
 	});
 
 	test("includes fillMode, fill, and cornerRadius on boxes, omitting them on lines", () => {
@@ -99,6 +119,7 @@ describe("withSelectedShape", () => {
 				fillMode: "filled",
 				fill: "#FFFFFF",
 				cornerRadius: 24,
+				strokeStyle: "dotted",
 			},
 		);
 		const size = { width: 1000, height: 1000 };
@@ -109,6 +130,17 @@ describe("withSelectedShape", () => {
 		assert.equal(settings.fillMode, "filled");
 		assert.equal(settings.fillColor, "#FFFFFF");
 		assert.equal(settings.cornerRadius, 24);
+		assert.equal(settings.strokeStyle, "dotted");
+
+		const roughLine = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 0 },
+			{ color: "#18191A", strokeWidth: 10, strokeStyle: "rough" },
+		);
+		assert.equal(
+			withSelectedShape(defaultShapeSettings, roughLine, size).strokeStyle,
+			"rough",
+		);
 	});
 });
 
@@ -123,6 +155,7 @@ describe("shapePatch", () => {
 			fillMode: "tinted" as const,
 			fillColor: "#FFFFFF",
 			cornerRadius: 12,
+			strokeStyle: "dashed" as const,
 		};
 		const size = { width: 1000, height: 1000 };
 		const patch = shapePatch(before, after, size, 1);
@@ -132,6 +165,7 @@ describe("shapePatch", () => {
 		assert.equal(patch.fillMode, "tinted");
 		assert.equal(patch.fill, "#FFFFFF");
 		assert.equal(patch.cornerRadius, 12);
+		assert.equal(patch.strokeStyle, "dashed");
 	});
 });
 
@@ -153,12 +187,14 @@ describe("parseShapeSettings", () => {
 		assert.equal(legacyIndex.fillMode, "outline");
 		assert.equal(legacyIndex.fillColor, null);
 		assert.equal(legacyIndex.cornerRadius, 0);
+		assert.equal(legacyIndex.strokeStyle, "solid");
 
 		const legacyBrush = parseShapeSettings({ sizes: { shape: 0 } });
 		assert.equal(legacyBrush.size, SHAPE_SIZES[0]);
+		assert.equal(legacyBrush.strokeStyle, "solid");
 	});
 
-	test("restores new continuous size, fillMode, fillColor, and cornerRadius", () => {
+	test("restores new continuous size, fillMode, fillColor, cornerRadius, and strokeStyle", () => {
 		const parsed = parseShapeSettings({
 			shape: "rectangle",
 			color: "#0A84FF",
@@ -166,10 +202,16 @@ describe("parseShapeSettings", () => {
 			fillMode: "tinted",
 			fillColor: "#FFD60A",
 			cornerRadius: 22,
+			strokeStyle: "rough",
 		});
 		assert.equal(parsed.size, 0.0175);
 		assert.equal(parsed.fillMode, "tinted");
 		assert.equal(parsed.fillColor, "#FFD60A");
 		assert.equal(parsed.cornerRadius, 22);
+		assert.equal(parsed.strokeStyle, "rough");
+		assert.equal(
+			parseShapeSettings({ strokeStyle: "wavy" }).strokeStyle,
+			"solid",
+		);
 	});
 });

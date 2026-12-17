@@ -1,14 +1,18 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { duplicateLayer } from "../../layer";
 import {
 	clampedCornerRadius,
 	convertShape,
 	createShapeLayer,
 	isShapeLayer,
 	restyleShape,
+	seedFromId,
 	shapeFillColor,
 	shapeFillMode,
+	shapeRoughSeed,
+	shapeStrokeStyle,
 } from "../shape";
 
 const style = { color: "#FF3B30", strokeWidth: 12 };
@@ -247,5 +251,73 @@ describe("fill modes, corner radius, and validation", () => {
 		// Lines reject box-only fields.
 		assert.equal(isShapeLayer({ ...arrow(), fillMode: "filled" }), false);
 		assert.equal(isShapeLayer({ ...arrow(), cornerRadius: 8 }), false);
+	});
+
+	test("strokeStyle and roughSeed default cleanly, persist across edits, and validate", () => {
+		const solid = rectangle();
+		assert.equal("strokeStyle" in solid, false);
+		assert.equal("roughSeed" in solid, false);
+		assert.equal(shapeStrokeStyle(solid), "solid");
+		assert.equal(shapeRoughSeed(solid), seedFromId(solid.id));
+
+		const dashed = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 0 },
+			{ color: "#18191A", strokeWidth: 8, strokeStyle: "dashed" },
+		);
+		assert.equal(dashed.strokeStyle, "dashed");
+		assert.equal("roughSeed" in dashed, false);
+		assert.equal(isShapeLayer(dashed), true);
+
+		const rough = createShapeLayer(
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 160, height: 90 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 10,
+				strokeStyle: "rough",
+				roughSeed: 123456,
+			},
+		);
+		assert.equal(rough.strokeStyle, "rough");
+		assert.equal(rough.roughSeed, 123456);
+		assert.equal(shapeRoughSeed(rough), 123456);
+
+		// Preserved across restyle, geometry conversion, and duplication.
+		const recolored = restyleShape(rough, { color: "#0A84FF" });
+		assert.equal(recolored.strokeStyle, "rough");
+		assert.equal(recolored.roughSeed, 123456);
+
+		const asLine = convertShape(rough, { shape: "line" });
+		assert.equal(asLine.strokeStyle, "rough");
+		assert.equal(asLine.roughSeed, 123456);
+
+		const copy = duplicateLayer(rough);
+		assert.equal(copy.strokeStyle, "rough");
+		assert.equal(copy.roughSeed, 123456);
+
+		// Switching solid -> rough assigns a deterministic seed from layer.id.
+		const madeRough = restyleShape(solid, { strokeStyle: "rough" });
+		assert.equal(madeRough.strokeStyle, "rough");
+		assert.equal(madeRough.roughSeed, seedFromId(solid.id));
+
+		// Returning to solid omits both strokeStyle and roughSeed.
+		const backSolid = restyleShape(madeRough, { strokeStyle: "solid" });
+		assert.equal("strokeStyle" in backSolid, false);
+		assert.equal("roughSeed" in backSolid, false);
+		assert.equal(restyleShape(backSolid, { strokeStyle: "solid" }), backSolid);
+
+		// Validation accepts valid values and rejects invalid ones.
+		for (const strokeStyle of ["solid", "dashed", "dotted", "rough"] as const) {
+			assert.equal(isShapeLayer({ ...solid, strokeStyle }), true);
+			assert.equal(isShapeLayer({ ...arrow(), strokeStyle }), true);
+		}
+		assert.equal(isShapeLayer({ ...solid, strokeStyle: "wavy" }), false);
+		assert.equal(isShapeLayer({ ...arrow(), strokeStyle: 42 }), false);
+		assert.equal(isShapeLayer({ ...solid, roughSeed: 0 }), false);
+		assert.equal(isShapeLayer({ ...solid, roughSeed: -5 }), false);
+		assert.equal(isShapeLayer({ ...solid, roughSeed: 1.5 }), false);
+		assert.equal(isShapeLayer({ ...solid, roughSeed: Number.NaN }), false);
+		assert.equal(isShapeLayer({ ...solid, roughSeed: "123" }), false);
 	});
 });

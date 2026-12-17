@@ -16,6 +16,14 @@ export type BoxShapeKind = Exclude<ShapeKind, LineShapeKind>;
 export const shapeFillModes = ["outline", "filled", "tinted"] as const;
 export type ShapeFillMode = (typeof shapeFillModes)[number];
 
+export const shapeStrokeStyles = [
+	"solid",
+	"dashed",
+	"dotted",
+	"rough",
+] as const;
+export type ShapeStrokeStyle = (typeof shapeStrokeStyles)[number];
+
 export const TINT_FILL_OPACITY = 0.2;
 
 export const SHAPE_NAMES: Record<ShapeKind, string> = {
@@ -33,6 +41,10 @@ type ShapeBase = LayerBase & {
 	color: string;
 	// The outline's or the line's thickness, in the layer's own units.
 	strokeWidth: number;
+	// Absent defaults to "solid".
+	strokeStyle?: ShapeStrokeStyle;
+	// Deterministic PRNG seed for "rough" strokes; absent falls back to a hash of `id`.
+	roughSeed?: number;
 };
 
 // Outlined inside a `width` by `height` box centered on its origin so its
@@ -66,6 +78,8 @@ export type ShapeStyle = Pick<ShapeLayer, "color" | "strokeWidth"> & {
 	fill?: string | null;
 	fillMode?: ShapeFillMode;
 	cornerRadius?: number;
+	strokeStyle?: ShapeStrokeStyle;
+	roughSeed?: number;
 };
 
 // Restyling only changes `shape` within the same geometry: rectangle/ellipse
@@ -75,6 +89,8 @@ export type ShapeEdit = Partial<
 		fill: string | null;
 		fillMode: ShapeFillMode;
 		cornerRadius: number;
+		strokeStyle: ShapeStrokeStyle;
+		roughSeed: number;
 	}
 >;
 
@@ -124,6 +140,64 @@ export function clampedCornerRadius(
 	return Math.min(cornerRadius, halfWidth, halfHeight);
 }
 
+export function shapeStrokeStyle(
+	layer: Pick<ShapeLayer, "strokeStyle">,
+): ShapeStrokeStyle {
+	"worklet";
+	return layer.strokeStyle ?? "solid";
+}
+
+// Deterministic non-zero 31-bit seed derived from a layer id (FNV-1a + avalanche).
+export function seedFromId(id: string): number {
+	"worklet";
+	let h = 0x811c9dc5;
+	for (let i = 0; i < id.length; i++) {
+		h ^= id.charCodeAt(i);
+		h = Math.imul(h, 0x01000193);
+	}
+	h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+	h = (h ^ (h >>> 13)) & 0x7fffffff;
+	return h === 0 ? 1 : h;
+}
+
+export function createRoughSeed(): number {
+	return Math.floor(Math.random() * 0x7ffffffe) + 1;
+}
+
+export function shapeRoughSeed(
+	layer: Pick<ShapeLayer, "id" | "roughSeed">,
+): number {
+	"worklet";
+	const seed = layer.roughSeed;
+	if (typeof seed === "number" && Number.isInteger(seed) && seed > 0) {
+		return seed;
+	}
+	return seedFromId(layer.id);
+}
+
+function isValidRoughSeed(value: unknown): value is number {
+	return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
+function normalizeStrokeFields(
+	strokeStyle: ShapeStrokeStyle | undefined,
+	roughSeed: number | undefined,
+	fallbackId: string,
+): Pick<ShapeBase, "strokeStyle" | "roughSeed"> {
+	const nextStyle =
+		strokeStyle && strokeStyle !== "solid" ? strokeStyle : undefined;
+	const nextSeed =
+		nextStyle === "rough"
+			? isValidRoughSeed(roughSeed)
+				? roughSeed
+				: seedFromId(fallbackId)
+			: undefined;
+	return {
+		...(nextStyle !== undefined ? { strokeStyle: nextStyle } : {}),
+		...(nextSeed !== undefined ? { roughSeed: nextSeed } : {}),
+	};
+}
+
 function normalizeBoxFields(
 	fillMode: ShapeFillMode | undefined,
 	fill: string | null | undefined,
@@ -151,15 +225,17 @@ export function createShapeLayer(
 	style: ShapeStyle,
 ): ShapeLayer {
 	const { x, y, rotation, width, height } = placement;
+	const id = createLayerId("shape");
 	const base = {
-		type: "shape",
-		id: createLayerId("shape"),
+		type: "shape" as const,
+		id,
 		color: style.color,
 		strokeWidth: style.strokeWidth,
+		...normalizeStrokeFields(style.strokeStyle, style.roughSeed, id),
 		transform: { ...identityTransform, x, y, rotation },
 		hidden: false,
 		locked: false,
-	} as const;
+	};
 	if (isLineShape(shape)) {
 		return { ...base, shape, length: width };
 	}
@@ -181,15 +257,29 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			? edit.strokeWidth
 			: layer.strokeWidth;
 	const kind = isLineShape(shape) === isLine(layer) ? shape : layer.shape;
+	const strokeFields = normalizeStrokeFields(
+		edit.strokeStyle !== undefined ? edit.strokeStyle : layer.strokeStyle,
+		edit.roughSeed !== undefined ? edit.roughSeed : layer.roughSeed,
+		layer.id,
+	);
 	if (isLine(layer)) {
 		if (
 			kind === layer.shape &&
 			color === layer.color &&
-			strokeWidth === layer.strokeWidth
+			strokeWidth === layer.strokeWidth &&
+			strokeFields.strokeStyle === layer.strokeStyle &&
+			strokeFields.roughSeed === layer.roughSeed
 		) {
 			return layer;
 		}
-		return { ...layer, shape: kind as LineShapeKind, color, strokeWidth };
+		const { strokeStyle: _s, roughSeed: _seed, ...rest } = layer;
+		return {
+			...rest,
+			shape: kind as LineShapeKind,
+			color,
+			strokeWidth,
+			...strokeFields,
+		};
 	}
 	const boxFields = normalizeBoxFields(
 		edit.fillMode !== undefined ? edit.fillMode : layer.fillMode,
@@ -200,18 +290,28 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		kind === layer.shape &&
 		color === layer.color &&
 		strokeWidth === layer.strokeWidth &&
+		strokeFields.strokeStyle === layer.strokeStyle &&
+		strokeFields.roughSeed === layer.roughSeed &&
 		boxFields.fillMode === layer.fillMode &&
 		boxFields.fill === layer.fill &&
 		boxFields.cornerRadius === layer.cornerRadius
 	) {
 		return layer;
 	}
-	const { fill: _f, fillMode: _m, cornerRadius: _r, ...rest } = layer;
+	const {
+		fill: _f,
+		fillMode: _m,
+		cornerRadius: _r,
+		strokeStyle: _s,
+		roughSeed: _seed,
+		...rest
+	} = layer;
 	return {
 		...rest,
 		shape: kind as BoxShapeKind,
 		color,
 		strokeWidth,
+		...strokeFields,
 		...boxFields,
 	};
 }
@@ -232,11 +332,18 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 		return restyleShape(layer, patch);
 	}
 
+	const strokeFields = normalizeStrokeFields(
+		patch.strokeStyle !== undefined ? patch.strokeStyle : layer.strokeStyle,
+		patch.roughSeed !== undefined ? patch.roughSeed : layer.roughSeed,
+		layer.id,
+	);
+
 	const base = {
 		type: "shape" as const,
 		id: layer.id,
 		color,
 		strokeWidth,
+		...strokeFields,
 		transform: layer.transform,
 		hidden: layer.hidden,
 		locked: layer.locked,
@@ -270,7 +377,10 @@ export function isShapeLayer(value: unknown): boolean {
 	if (
 		shape === undefined ||
 		typeof value.color !== "string" ||
-		!isPositive(value.strokeWidth)
+		!isPositive(value.strokeWidth) ||
+		(value.strokeStyle !== undefined &&
+			!shapeStrokeStyles.some((style) => style === value.strokeStyle)) ||
+		(value.roughSeed !== undefined && !isValidRoughSeed(value.roughSeed))
 	) {
 		return false;
 	}
