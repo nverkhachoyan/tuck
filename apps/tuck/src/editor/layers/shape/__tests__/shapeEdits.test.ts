@@ -5,8 +5,8 @@ import {
 	createBlankDocument,
 	type EditorDocument,
 } from "../../../document/document";
-import type { ShapeLayer } from "../shape";
-import { addShape, setShapeStyle } from "../shapeEdits";
+import { SHAPE_SIZES, type ShapeLayer } from "../shape";
+import { addShape, setShapeSize, setShapeStyle } from "../shapeEdits";
 
 const blank = () => createBlankDocument(400, 300, "#ffffff");
 const style = { color: "#0000ff", strokeWidth: 4 };
@@ -49,5 +49,31 @@ describe("setShapeStyle", () => {
 			setShapeStyle(document, "gone", { color: "#00ff00" }),
 			document,
 		);
+	});
+
+	test("supports continuous strokeWidth, fillMode, fill, and cornerRadius edits", () => {
+		const document = addShape(blank(), "rectangle", place, style);
+		const { id } = top<ShapeLayer>(document);
+		const styled = setShapeStyle(document, id, {
+			strokeWidth: 7.5,
+			fillMode: "tinted",
+			fill: "#FFFFFF",
+			cornerRadius: 18,
+		});
+		const shape = top<ShapeLayer>(styled);
+		assert.equal(shape.strokeWidth, 7.5);
+		assert.equal(shape.shape === "rectangle" && shape.fillMode, "tinted");
+		assert.equal(shape.shape === "rectangle" && shape.fill, "#FFFFFF");
+		assert.equal(shape.shape === "rectangle" && shape.cornerRadius, 18);
+
+		// Quick-pick setShapeSize keeps multi-select compatibility and preserves fill/radius.
+		const sized = setShapeSize(styled, id, 3);
+		const afterSize = top<ShapeLayer>(sized);
+		assert.equal(afterSize.strokeWidth, SHAPE_SIZES[3] * 300);
+		assert.equal(
+			afterSize.shape === "rectangle" && afterSize.fillMode,
+			"tinted",
+		);
+		assert.equal(afterSize.shape === "rectangle" && afterSize.cornerRadius, 18);
 	});
 });

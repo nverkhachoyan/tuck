@@ -1,9 +1,15 @@
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMigratedPreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
-import type { Size } from "../../document/geometry";
-import type { ShapeLayer } from "../../layers/shape/shape";
+import type { EditorDocument } from "../../document/document";
+import { type Size, shortSide } from "../../document/geometry";
+import {
+	isLine,
+	type ShapeEdit,
+	type ShapeLayer,
+} from "../../layers/shape/shape";
+import { setShapeStyle as restyledShapeDocument } from "../../layers/shape/shapeEdits";
 import { useStore } from "../../store";
 import { selectSelectedShape } from "../../store/selectors";
 import type { ToolEnv } from "../toolEnv";
@@ -18,30 +24,87 @@ import {
 
 export type ShapeController = ReturnType<typeof useShapeTool>;
 
+export type ShapeStyleControls = {
+	settings: ShapeSettings;
+	change: (next: ShapeSettings) => void;
+	preview: (next: ShapeSettings) => void;
+	endPreview: () => void;
+	shortSide: number;
+	maxCornerRadius: number;
+};
+
 export const useShapeSettings = () =>
 	useMigratedPreference("shapeSettings", "brushSettings", parseShapeSettings);
 
+function maxCornerRadiusFor(
+	layer: ShapeLayer | null | undefined,
+	canvasShortSide: number,
+): number {
+	if (layer && !isLine(layer)) {
+		return Math.max(
+			1,
+			Math.round(
+				(Math.min(layer.width, layer.height) / 2) * layer.transform.scaleX,
+			),
+		);
+	}
+	return Math.max(40, Math.round(canvasShortSide * 0.15));
+}
+
 /** Restyles a selected shape layer directly (used in Properties and phone dock). */
-export function useSelectedShapeStyle(layer: ShapeLayer, documentSize: Size) {
+export function useSelectedShapeStyle(
+	layer: ShapeLayer,
+	documentSize: Size,
+	onRestylePreview?: (document: EditorDocument | null) => void,
+): ShapeStyleControls {
 	const { setShapeStyle } = useStore((state) => state.actions);
 	const [shapeSettings, setShapeSettings] = useShapeSettings();
 	const settings = useMemo(
 		() => withSelectedShape(shapeSettings, layer, documentSize),
 		[shapeSettings, layer, documentSize],
 	);
-	const restyle = (next: ShapeSettings) => {
+	const change = (next: ShapeSettings) => {
 		setShapeSettings(next);
 		setShapeStyle(
 			layer.id,
 			shapePatch(settings, next, documentSize, layer.transform.scaleX),
 		);
 	};
-	return { settings, restyle };
+	const preview = (next: ShapeSettings) => {
+		if (!onRestylePreview) return;
+		const document = useStore.getState().document;
+		if (!document) return;
+		onRestylePreview(
+			restyledShapeDocument(
+				document,
+				layer.id,
+				shapePatch(settings, next, documentSize, layer.transform.scaleX),
+			),
+		);
+	};
+	const endPreview = useCallback(
+		() => onRestylePreview?.(null),
+		[onRestylePreview],
+	);
+	useEffect(() => () => onRestylePreview?.(null), [onRestylePreview]);
+
+	const canvasShortSide = shortSide(documentSize);
+	return {
+		settings,
+		change,
+		preview,
+		endPreview,
+		shortSide: canvasShortSide,
+		maxCornerRadius: maxCornerRadiusFor(layer, canvasShortSide),
+	};
 }
 
 // While the tool is open, a new kind lets go of the shape just drawn and waits
-// for the next drag. Color and size still restyle it.
-export function useShapeTool({ documentSize }: Pick<ToolEnv, "documentSize">) {
+// for the next drag. Color, fill, corner radius, and size still restyle it.
+export function useShapeTool({
+	document,
+	documentSize,
+}: Pick<ToolEnv, "document" | "documentSize">) {
 	const selectedShape = useStore(selectSelectedShape);
 	const { setShapeStyle, addShape, selectLayer } = useStore(
 		(state) => state.actions,
@@ -55,6 +118,29 @@ export function useShapeTool({ documentSize }: Pick<ToolEnv, "documentSize">) {
 				: shapeSettings,
 		[shapeSettings, selectedShape, documentSize],
 	);
+
+	// Drawn but not saved until a slider's drag ends, so a drag is one undo step.
+	const [unsaved, setUnsaved] = useState<{
+		shapeId: string;
+		patch: ShapeEdit;
+	} | null>(null);
+	const restyling = useMemo(
+		() =>
+			unsaved &&
+			restyledShapeDocument(document, unsaved.shapeId, unsaved.patch),
+		[document, unsaved],
+	);
+	const preview = (next: ShapeSettings) => {
+		if (!selectedShape) return;
+		const patch = shapePatch(
+			settings,
+			next,
+			documentSize,
+			selectedShape.transform.scaleX,
+		);
+		setUnsaved({ shapeId: selectedShape.id, patch });
+	};
+	const endPreview = useCallback(() => setUnsaved(null), []);
 
 	const change = (next: ShapeSettings) => {
 		if (selectedShape && next.shape !== settings.shape) {
@@ -96,9 +182,16 @@ export function useShapeTool({ documentSize }: Pick<ToolEnv, "documentSize">) {
 		}
 	};
 
+	const canvasShortSide = shortSide(documentSize);
+
 	return {
 		settings,
 		change,
+		restyling,
+		preview,
+		endPreview,
+		shortSide: canvasShortSide,
+		maxCornerRadius: maxCornerRadiusFor(selectedShape, canvasShortSide),
 		stepSize,
 		canvasInput,
 		finishStroke,

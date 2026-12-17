@@ -255,7 +255,9 @@ export function ColorSwatchRow({
  */
 export function ColorChip({
 	label,
+	title,
 	value,
+	swatchColor,
 	customColor,
 	noneLabel,
 	mixed = false,
@@ -265,7 +267,10 @@ export function ColorChip({
 	restoreFocus,
 }: {
 	label: string;
+	title?: string;
 	value: string | null;
+	// Overrides the button's swatch color when `value` is null (e.g. "Match stroke").
+	swatchColor?: string | null;
 	// A null `value` is several colors rather than none.
 	mixed?: boolean;
 	customColor: string | null;
@@ -279,7 +284,8 @@ export function ColorChip({
 	return (
 		<SwatchChip
 			label={label}
-			value={value}
+			title={title}
+			value={swatchColor !== undefined ? swatchColor : value}
 			empty={mixed ? "mixed" : "none"}
 			restoreFocus={restoreFocus}
 		>

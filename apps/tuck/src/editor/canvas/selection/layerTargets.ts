@@ -3,10 +3,15 @@ import type { EditorDocument } from "../../document/document";
 import { assertNever } from "../../document/values";
 import type { Layer } from "../../layers/layer";
 import { isLine } from "../../layers/shape/shape";
-import { shapeOutline } from "../../layers/shape/shapeGeometry";
+import { isFilledShape, shapeOutline } from "../../layers/shape/shapeGeometry";
 import type { MaskStroke } from "../../layers/strokes";
 import type { ResizeMode } from "./handleGeometry";
-import { HIT_PADDING_PX, type LayerTarget, type Shared } from "./hitTest";
+import {
+	HIT_PADDING_PX,
+	type LayerTarget,
+	type ShapeFillHit,
+	type Shared,
+} from "./hitTest";
 import { layerBounds } from "./layerBounds";
 
 // `viewScale` is screen pixels per document unit and must be > 0.
@@ -25,6 +30,7 @@ export function layerTargets(
 				hitBox: layer.locked ? null : layerBounds(layer, hitPadding),
 				hitPadding,
 				strokes: layer.locked ? null : sharedStrokes(layer),
+				fillShape: layer.locked ? null : layerFillShape(layer),
 				clipped: isClippedToCanvas(layer),
 				resizeMode: resizeMode(layer),
 				anchored: isAnchored(layer),
@@ -95,6 +101,16 @@ function sharedStrokes(layer: Layer): Shared<MaskStroke[]> | null {
 	return strokes ? shareOnce(strokes) : null;
 }
 
+function layerFillShape(layer: Layer): ShapeFillHit | null {
+	if (layer.type !== "shape" || !isFilledShape(layer)) return null;
+	return {
+		shape: layer.shape,
+		halfWidth: layer.width / 2,
+		halfHeight: layer.height / 2,
+		cornerRadius: layer.shape === "rectangle" ? (layer.cornerRadius ?? 0) : 0,
+	};
+}
+
 function layerStrokes(layer: Layer): MaskStroke[] | null {
 	switch (layer.type) {
 		case "drawing":
@@ -102,7 +118,7 @@ function layerStrokes(layer: Layer): MaskStroke[] | null {
 		case "redaction":
 			return layer.shape === "strokes" ? layer.strokes : null;
 		case "shape":
-			return shapeOutline(layer);
+			return isFilledShape(layer) ? null : shapeOutline(layer);
 		case "image":
 		case "text":
 			return null;

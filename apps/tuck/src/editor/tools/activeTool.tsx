@@ -275,6 +275,7 @@ const TOOL_SESSIONS: Readonly<
 				const shape = nextOf(shapeKinds, (kind) => kind === settings.shape);
 				change({ ...settings, shape });
 			},
+			restyling: controller.restyling,
 			renderDock: () => <ShapePanel controller={controller} />,
 			renderTray: () => <ShapeTray controller={controller} />,
 			renderBar: () => <ShapeBar controller={controller} />,

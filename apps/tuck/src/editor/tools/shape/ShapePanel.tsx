@@ -1,8 +1,11 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { RingChoice } from "@/ui/controls/RingChoice";
-import { colors, space } from "@/ui/theme";
-import { BarGroup, BarSections } from "../../controls/BarControls";
+import { Segmented } from "@/ui/controls/Segmented";
+import { Text } from "@/ui/Text";
+import { colors, numerals, space, typography } from "@/ui/theme";
+import { BarChip, BarGroup, BarSections } from "../../controls/BarControls";
 import {
 	ColorChip,
 	ColorOptions,
@@ -10,28 +13,213 @@ import {
 } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
-import { SizeChip, SizeChoices } from "../../controls/SizeControls";
+import {
+	dotSizeFor,
+	SIZE_DOTS,
+	SizeDot,
+	ToolSlider,
+	useSliderDraft,
+} from "../../controls/SizeControls";
 import { SHAPE_ICONS } from "../../controls/shapeIcons";
 import { ToolButton, ToolRow } from "../../controls/ToolButton";
 import { ToolChoices, ToolOption, ToolOptions } from "../../controls/ToolTray";
+import type { EditorDocument } from "../../document/document";
 import type { Size } from "../../document/geometry";
 import {
+	isLineShape,
 	SHAPE_NAMES,
+	SHAPE_SIZES,
+	type ShapeFillMode,
 	type ShapeKind,
 	type ShapeLayer,
+	shapeFillModes,
 	shapeKinds,
+	supportsCornerRadius,
+	TINT_FILL_OPACITY,
 } from "../../layers/shape/shape";
 import { useColorTarget, useEditorContext } from "../editorContext";
-import { type ShapeController, useSelectedShapeStyle } from "./useShapeTool";
+import {
+	type ShapeSettings,
+	shapePresetIndex,
+	shapeSizePx,
+	shapeSizeToSlider,
+	sliderToShapeSize,
+	stepShapeSize,
+	withCornerRadius,
+	withShapeSize,
+	withShapeSizePx,
+} from "./shapeSettings";
+import {
+	type ShapeController,
+	type ShapeStyleControls,
+	useSelectedShapeStyle,
+} from "./useShapeTool";
 
-export function ShapeBar({
-	controller: { settings, change },
-}: {
-	controller: ShapeController;
-}) {
-	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
-		change({ ...settings, color }),
+const FILL_MODE_LABELS: Record<ShapeFillMode, string> = {
+	outline: "Outline",
+	filled: "Filled",
+	tinted: "Tinted",
+};
+
+function shapeDotSize(share: number): number {
+	return dotSizeFor(
+		shapeSizeToSlider(share),
+		shapeSizeToSlider(SHAPE_SIZES[0]),
+		shapeSizeToSlider(SHAPE_SIZES[SHAPE_SIZES.length - 1]),
 	);
+}
+
+function ShapeSizeOptions({
+	controller: { settings, change, preview, endPreview, shortSide },
+	nowrap = false,
+	showPresets = true,
+	onPickPreset,
+}: {
+	controller: ShapeStyleControls;
+	nowrap?: boolean;
+	showPresets?: boolean;
+	onPickPreset?: () => void;
+}) {
+	const saved = settings.size;
+	const sized = (along: number) =>
+		withShapeSize(settings, sliderToShapeSize(along));
+	const { draft, move, end } = useSliderDraft(
+		shapeSizeToSlider(saved),
+		(along) => preview(sized(along)),
+		endPreview,
+		(along) => change(sized(along)),
+	);
+	const [scrubPx, setScrubPx] = useState<number | null>(null);
+	const share =
+		scrubPx !== null
+			? withShapeSizePx(settings, scrubPx, shortSide).size
+			: draft === null
+				? saved
+				: sliderToShapeSize(draft);
+	const px = scrubPx ?? shapeSizePx(share, shortSide);
+	const chosen = shapePresetIndex(share);
+	return (
+		<View style={styles.sizeOptions}>
+			{showPresets && (
+				<ToolChoices nowrap={nowrap}>
+					{SHAPE_SIZES.map((preset, index) => (
+						<RingChoice
+							key={preset}
+							label={`Size ${index + 1} of ${SHAPE_SIZES.length}`}
+							selected={index === chosen}
+							onPress={() => {
+								change(withShapeSize(settings, preset));
+								onPickPreset?.();
+							}}
+						>
+							<SizeDot size={SIZE_DOTS[index]} color={settings.color} />
+						</RingChoice>
+					))}
+				</ToolChoices>
+			)}
+			<ToolSlider
+				label="Stroke width"
+				value={draft ?? shapeSizeToSlider(share)}
+				valueText={`${px} px`}
+				numeric={{
+					value: px,
+					unit: "px",
+					accessibilityLabel: "Stroke width in pixels",
+					min: 1,
+					max: shortSide,
+					onCommit: (nextPx) => {
+						const next = withShapeSizePx(settings, nextPx, shortSide);
+						if (next !== settings) change(next);
+					},
+					onScrub: (nextPx) => {
+						setScrubPx(nextPx);
+						preview(withShapeSizePx(settings, nextPx, shortSide));
+					},
+					onScrubEnd: () => {
+						setScrubPx(null);
+						endPreview();
+					},
+				}}
+				thumbColor={settings.color}
+				onMove={move}
+				onEnd={end}
+				onStep={(step) => {
+					const next = stepShapeSize(settings, step);
+					if (next !== settings) change(next);
+				}}
+			/>
+		</View>
+	);
+}
+
+function ShapeCornerRadiusSlider({
+	controller: { settings, change, preview, endPreview, maxCornerRadius },
+}: {
+	controller: ShapeStyleControls;
+}) {
+	const max = Math.max(1, maxCornerRadius);
+	const saved = Math.min(settings.cornerRadius, max);
+	const toRadius = (along: number) => Math.round(along * max);
+	const toAlong = (radius: number) => Math.min(1, Math.max(0, radius / max));
+	const { draft, move, end } = useSliderDraft(
+		toAlong(saved),
+		(along) => preview(withCornerRadius(settings, toRadius(along))),
+		endPreview,
+		(along) => change(withCornerRadius(settings, toRadius(along))),
+	);
+	const [scrubPx, setScrubPx] = useState<number | null>(null);
+	const px = scrubPx ?? (draft === null ? saved : toRadius(draft));
+	return (
+		<ToolSlider
+			label="Corner radius"
+			value={draft ?? toAlong(px)}
+			now={Math.round(toAlong(px) * 100)}
+			valueText={`${px} px`}
+			numeric={{
+				value: px,
+				unit: "px",
+				accessibilityLabel: "Corner radius in pixels",
+				min: 0,
+				max,
+				onCommit: (nextPx) => {
+					const next = withCornerRadius(settings, Math.min(max, nextPx));
+					if (next !== settings) change(next);
+				},
+				onScrub: (nextPx) => {
+					const clamped = Math.max(0, Math.min(max, nextPx));
+					setScrubPx(clamped);
+					preview(withCornerRadius(settings, clamped));
+				},
+				onScrubEnd: () => {
+					setScrubPx(null);
+					endPreview();
+				},
+			}}
+			thumbColor={settings.color}
+			onMove={move}
+			onEnd={end}
+			onStep={(step) => {
+				const delta = Math.max(1, Math.round(max * 0.05));
+				const next = withCornerRadius(
+					settings,
+					Math.min(max, Math.max(0, saved + step * delta)),
+				);
+				if (next !== settings) change(next);
+			}}
+		/>
+	);
+}
+
+export function ShapeBar({ controller }: { controller: ShapeController }) {
+	const { settings, change, shortSide } = controller;
+	const isBox = !isLineShape(settings.shape);
+	const hasFill = isBox && settings.fillMode !== "outline";
+	const hasCorners = supportsCornerRadius(settings.shape);
+	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
+	const fillColor = useColorTarget((color) =>
+		change({ ...settings, fillColor: color }),
+	);
+	const px = shapeSizePx(settings.size, shortSide);
 
 	return (
 		<BarSections>
@@ -51,19 +239,79 @@ export function ShapeBar({
 						}
 					}}
 				/>
+			</BarGroup>
+			{isBox && (
+				<BarGroup>
+					<OptionSegments
+						label="Fill mode"
+						options={shapeFillModes.map((mode) => ({
+							title: FILL_MODE_LABELS[mode],
+						}))}
+						selected={shapeFillModes.indexOf(settings.fillMode)}
+						onSelect={(index) => {
+							const next = shapeFillModes[index];
+							if (next && next !== settings.fillMode) {
+								change({ ...settings, fillMode: next });
+							}
+						}}
+					/>
+				</BarGroup>
+			)}
+			<BarGroup>
 				<ColorChip
-					label="Color"
+					label={hasFill ? "Stroke color" : "Color"}
+					title={hasFill ? "Stroke" : undefined}
 					value={settings.color}
-					customColor={customColor}
+					customColor={strokeColor.customColor}
 					onPick={(c) => c && change({ ...settings, color: c })}
-					onPickCustom={onPickCustom}
-					onEyedropper={onEyedropper}
+					onPickCustom={strokeColor.onPickCustom}
+					onEyedropper={strokeColor.onEyedropper}
 				/>
-				<SizeChip
-					index={settings.sizeIndex}
-					color={settings.color}
-					onPick={(sizeIndex) => change({ ...settings, sizeIndex })}
-				/>
+				{hasFill && (
+					<ColorChip
+						label="Fill color"
+						title="Fill"
+						value={settings.fillColor}
+						swatchColor={settings.fillColor ?? settings.color}
+						noneLabel="Match stroke"
+						customColor={fillColor.customColor}
+						onPick={(c) => change({ ...settings, fillColor: c })}
+						onPickCustom={fillColor.onPickCustom}
+						onEyedropper={fillColor.onEyedropper}
+					/>
+				)}
+			</BarGroup>
+			<BarGroup>
+				<BarChip
+					label="Stroke width"
+					text={`${px} px`}
+					textStyle={numerals}
+					shortcut="[ ]"
+					glyph={
+						<SizeDot
+							size={shapeDotSize(settings.size)}
+							color={colors.textPrimary}
+						/>
+					}
+				>
+					{(close) => (
+						<ShapeSizeOptions
+							controller={controller}
+							nowrap
+							onPickPreset={close}
+						/>
+					)}
+				</BarChip>
+				{hasCorners && (
+					<BarChip
+						label="Corner radius"
+						icon="rounded-corner"
+						text={`${settings.cornerRadius} px`}
+						textStyle={numerals}
+					>
+						<ShapeCornerRadiusSlider controller={controller} />
+					</BarChip>
+				)}
 			</BarGroup>
 		</BarSections>
 	);
@@ -72,13 +320,24 @@ export function ShapeBar({
 export function ShapeProperties({
 	layer,
 	documentSize,
+	onRestylePreview,
 }: {
 	layer: ShapeLayer;
 	documentSize: Size;
+	onRestylePreview?: (document: EditorDocument | null) => void;
 }) {
-	const { settings, restyle } = useSelectedShapeStyle(layer, documentSize);
-	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
-		restyle({ ...settings, color }),
+	const controller = useSelectedShapeStyle(
+		layer,
+		documentSize,
+		onRestylePreview,
+	);
+	const { settings, change } = controller;
+	const isBox = !isLineShape(settings.shape);
+	const hasFill = isBox && settings.fillMode !== "outline";
+	const hasCorners = supportsCornerRadius(settings.shape);
+	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
+	const fillColor = useColorTarget((color) =>
+		change({ ...settings, fillColor: color }),
 	);
 	return (
 		<PropertyRows>
@@ -94,27 +353,59 @@ export function ShapeProperties({
 					selected={shapeKinds.indexOf(settings.shape)}
 					onSelect={(index) => {
 						const shape = shapeKinds[index];
-						if (shape) restyle({ ...settings, shape });
+						if (shape) change({ ...settings, shape });
 					}}
 				/>
 			</PropertyRow>
-			<PropertyRow label="Color">
+			{isBox && (
+				<PropertyRow label="Look" stacked>
+					<Segmented
+						accessibilityLabel="Fill mode"
+						options={shapeFillModes.map((mode) => ({
+							title: FILL_MODE_LABELS[mode],
+						}))}
+						selected={shapeFillModes.indexOf(settings.fillMode)}
+						onSelect={(index) => {
+							const next = shapeFillModes[index];
+							if (next && next !== settings.fillMode) {
+								change({ ...settings, fillMode: next });
+							}
+						}}
+					/>
+				</PropertyRow>
+			)}
+			<PropertyRow label={hasFill ? "Stroke" : "Color"}>
 				<ColorChip
-					label="Color"
+					label={hasFill ? "Stroke color" : "Color"}
 					value={settings.color}
-					customColor={customColor}
-					onPick={(color) => color && restyle({ ...settings, color })}
-					onPickCustom={onPickCustom}
-					onEyedropper={onEyedropper}
+					customColor={strokeColor.customColor}
+					onPick={(color) => color && change({ ...settings, color })}
+					onPickCustom={strokeColor.onPickCustom}
+					onEyedropper={strokeColor.onEyedropper}
 				/>
 			</PropertyRow>
+			{hasFill && (
+				<PropertyRow label="Fill">
+					<ColorChip
+						label="Fill color"
+						value={settings.fillColor}
+						swatchColor={settings.fillColor ?? settings.color}
+						noneLabel="Match stroke"
+						customColor={fillColor.customColor}
+						onPick={(color) => change({ ...settings, fillColor: color })}
+						onPickCustom={fillColor.onPickCustom}
+						onEyedropper={fillColor.onEyedropper}
+					/>
+				</PropertyRow>
+			)}
 			<PropertyRow label="Stroke width" stacked>
-				<SizeChoices
-					index={settings.sizeIndex}
-					color={settings.color}
-					onPick={(sizeIndex) => restyle({ ...settings, sizeIndex })}
-				/>
+				<ShapeSizeOptions controller={controller} showPresets={false} />
 			</PropertyRow>
+			{hasCorners && (
+				<PropertyRow label="Corner radius" stacked>
+					<ShapeCornerRadiusSlider controller={controller} />
+				</PropertyRow>
+			)}
 		</PropertyRows>
 	);
 }
@@ -126,12 +417,14 @@ export function ShapeStyleDock({
 	layer: ShapeLayer;
 	documentSize: Size;
 }) {
-	const { settings, restyle: change } = useSelectedShapeStyle(
-		layer,
-		documentSize,
-	);
-	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
-		change({ ...settings, color }),
+	const controller = useSelectedShapeStyle(layer, documentSize);
+	const { settings, change } = controller;
+	const isBox = !isLineShape(settings.shape);
+	const hasFill = isBox && settings.fillMode !== "outline";
+	const hasCorners = supportsCornerRadius(settings.shape);
+	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
+	const fillColor = useColorTarget((color) =>
+		change({ ...settings, fillColor: color }),
 	);
 	return (
 		<View style={styles.dockColumn}>
@@ -156,19 +449,72 @@ export function ShapeStyleDock({
 					))}
 				</ToolChoices>
 				<View style={styles.dockRule} />
-				<SizeChip
-					index={settings.sizeIndex}
-					color={settings.color}
-					onPick={(sizeIndex) => change({ ...settings, sizeIndex })}
-				/>
+				<BarChip
+					label="Stroke width"
+					glyph={
+						<SizeDot
+							size={shapeDotSize(settings.size)}
+							color={colors.textPrimary}
+						/>
+					}
+				>
+					{(close) => (
+						<ShapeSizeOptions
+							controller={controller}
+							nowrap
+							onPickPreset={close}
+						/>
+					)}
+				</BarChip>
+				{isBox && (
+					<BarChip
+						label="Fill and corners"
+						text={FILL_MODE_LABELS[settings.fillMode]}
+					>
+						<View style={styles.dockPopover}>
+							<Segmented
+								accessibilityLabel="Fill mode"
+								options={shapeFillModes.map((mode) => ({
+									title: FILL_MODE_LABELS[mode],
+								}))}
+								selected={shapeFillModes.indexOf(settings.fillMode)}
+								onSelect={(index) => {
+									const next = shapeFillModes[index];
+									if (next && next !== settings.fillMode) {
+										change({ ...settings, fillMode: next });
+									}
+								}}
+							/>
+							{hasFill && (
+								<View style={styles.dockPopoverSection}>
+									<Text style={styles.dockPopoverLabel}>Fill</Text>
+									<ColorOptions
+										value={settings.fillColor}
+										noneLabel="Match stroke"
+										customColor={fillColor.customColor}
+										onPick={(c) => change({ ...settings, fillColor: c })}
+										onPickCustom={fillColor.onPickCustom}
+										onEyedropper={fillColor.onEyedropper}
+									/>
+								</View>
+							)}
+							{hasCorners && (
+								<View style={styles.dockPopoverSection}>
+									<Text style={styles.dockPopoverLabel}>Corner radius</Text>
+									<ShapeCornerRadiusSlider controller={controller} />
+								</View>
+							)}
+						</View>
+					</BarChip>
+				)}
 			</View>
 			<View style={styles.dockRow}>
 				<ColorSwatchRow
 					value={settings.color}
-					customColor={customColor}
+					customColor={strokeColor.customColor}
 					onPick={(color) => change({ ...settings, color })}
-					onPickCustom={onPickCustom}
-					onEyedropper={onEyedropper}
+					onPickCustom={strokeColor.onPickCustom}
+					onEyedropper={strokeColor.onEyedropper}
 				/>
 			</View>
 		</View>
@@ -204,7 +550,7 @@ export function ShapePanel({
 			<ToolButton
 				label="Style"
 				icon="palette-outline"
-				glyph={<ColorGlyph color={settings.color} />}
+				glyph={<StyleGlyph settings={settings} />}
 				open={trayOpen}
 				onPress={toggleTray}
 			/>
@@ -212,14 +558,15 @@ export function ShapePanel({
 	);
 }
 
-export function ShapeTray({
-	controller: { settings, change },
-}: {
-	controller: ShapeController;
-}) {
+export function ShapeTray({ controller }: { controller: ShapeController }) {
+	const { settings, change } = controller;
 	const { bottomInset, rightInset, closeTray } = useEditorContext();
-	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
-		change({ ...settings, color }),
+	const isBox = !isLineShape(settings.shape);
+	const hasFill = isBox && settings.fillMode !== "outline";
+	const hasCorners = supportsCornerRadius(settings.shape);
+	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
+	const fillColor = useColorTarget((color) =>
+		change({ ...settings, fillColor: color }),
 	);
 
 	return (
@@ -251,31 +598,88 @@ export function ShapeTray({
 					))}
 				</ToolChoices>
 			</ToolOption>
-			<ToolOption label="Color">
+			{isBox && (
+				<ToolOption label="Look">
+					<Segmented
+						accessibilityLabel="Fill mode"
+						options={shapeFillModes.map((mode) => ({
+							title: FILL_MODE_LABELS[mode],
+						}))}
+						selected={shapeFillModes.indexOf(settings.fillMode)}
+						onSelect={(index) => {
+							const next = shapeFillModes[index];
+							if (next && next !== settings.fillMode) {
+								change({ ...settings, fillMode: next });
+							}
+						}}
+					/>
+				</ToolOption>
+			)}
+			<ToolOption label={hasFill ? "Stroke" : "Color"}>
 				<ColorOptions
 					value={settings.color}
-					customColor={customColor}
+					customColor={strokeColor.customColor}
 					onPick={(c) => c && change({ ...settings, color: c })}
-					onPickCustom={onPickCustom}
-					onEyedropper={onEyedropper}
+					onPickCustom={strokeColor.onPickCustom}
+					onEyedropper={strokeColor.onEyedropper}
 				/>
 			</ToolOption>
+			{hasFill && (
+				<ToolOption label="Fill">
+					<ColorOptions
+						value={settings.fillColor}
+						noneLabel="Match stroke"
+						customColor={fillColor.customColor}
+						onPick={(c) => change({ ...settings, fillColor: c })}
+						onPickCustom={fillColor.onPickCustom}
+						onEyedropper={fillColor.onEyedropper}
+					/>
+				</ToolOption>
+			)}
 			<ToolOption label="Size">
-				<SizeChoices
-					index={settings.sizeIndex}
-					color={settings.color}
-					onPick={(sizeIndex) => change({ ...settings, sizeIndex })}
-				/>
+				<ShapeSizeOptions controller={controller} />
 			</ToolOption>
+			{hasCorners && (
+				<ToolOption label="Corner radius">
+					<ShapeCornerRadiusSlider controller={controller} />
+				</ToolOption>
+			)}
 		</ToolOptions>
 	);
 }
 
-function ColorGlyph({ color }: { color: string }) {
-	return <View style={[styles.colorTile, { backgroundColor: color }]} />;
+function StyleGlyph({ settings }: { settings: ShapeSettings }) {
+	const isBox = !isLineShape(settings.shape);
+	const fillMode = isBox ? settings.fillMode : "outline";
+	const fill = settings.fillColor ?? settings.color;
+	return (
+		<View
+			style={[
+				styles.colorTile,
+				fillMode === "outline"
+					? { borderWidth: 2.5, borderColor: settings.color }
+					: { borderWidth: 2, borderColor: settings.color },
+			]}
+		>
+			{fillMode !== "outline" && (
+				<View
+					style={[
+						StyleSheet.absoluteFill,
+						{
+							backgroundColor: fill,
+							opacity: fillMode === "tinted" ? TINT_FILL_OPACITY : 1,
+						},
+					]}
+				/>
+			)}
+		</View>
+	);
 }
 
 const styles = StyleSheet.create({
+	sizeOptions: {
+		gap: space.xxs,
+	},
 	dockColumn: {
 		flex: 1,
 		justifyContent: "center",
@@ -293,10 +697,22 @@ const styles = StyleSheet.create({
 		marginHorizontal: 8,
 		backgroundColor: colors.border,
 	},
+	dockPopover: {
+		gap: space.sm,
+		minWidth: 240,
+	},
+	dockPopoverSection: {
+		gap: space.xxs,
+	},
+	dockPopoverLabel: {
+		...typography.label,
+		color: colors.textSecondary,
+	},
 	colorTile: {
 		width: 22,
 		height: 22,
 		borderRadius: 6,
+		overflow: "hidden",
 		borderWidth: 1,
 		borderColor: colors.swatchRing,
 	},

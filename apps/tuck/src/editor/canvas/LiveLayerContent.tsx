@@ -11,11 +11,13 @@ import {
 	BackdropFilter,
 	Group,
 	ImageFilter,
+	Paint,
 	Path,
 	Picture,
 	Rect,
 	rect,
 	type SkImage,
+	type SkPath,
 	type SkRect,
 } from "react-native-skia";
 import { transformsEqual } from "../document/geometry";
@@ -26,8 +28,15 @@ import type {
 	RedactionMask,
 	RedactionStrokes,
 } from "../layers/redaction/redaction";
-import { shapePath } from "../layers/shape/ShapeLayerView";
-import type { ShapeLayer } from "../layers/shape/shape";
+import { shapeFillPath, shapePath } from "../layers/shape/ShapeLayerView";
+import {
+	type BoxShapeKind,
+	isLine,
+	type ShapeLayer,
+	shapeFillColor,
+	shapeFillMode,
+	TINT_FILL_OPACITY,
+} from "../layers/shape/shape";
 import { shapeBox } from "../layers/shape/shapeGeometry";
 import { drawingBox } from "../layers/strokes";
 import {
@@ -42,6 +51,7 @@ import {
 	recordMaskedRedaction,
 	strokesPicture,
 } from "../render/redactionPictures";
+import { strokePath } from "../render/strokePaths";
 import { useDecodedImage } from "../render/useDecodedImage";
 import {
 	type LiveTransform,
@@ -190,10 +200,49 @@ export function LiveShape({
 }: {
 	layer: ShapeLayer;
 	live: LiveTransform;
-	// A shape has no blend, so fading it as a group is safe.
 	opacity?: number | DerivedValue<number>;
 }) {
+	const fillMode = shapeFillMode(layer);
+	const fillColor = shapeFillColor(layer);
+	const needsFill = !isLine(layer) && fillColor !== null;
+	const needsStroke =
+		isLine(layer) || fillMode !== "filled" || fillColor !== layer.color;
+	return (
+		<LiveShapePaths
+			key={`${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}`}
+			layer={layer}
+			live={live}
+			opacity={opacity}
+			fillColor={fillColor}
+			fillOpacity={fillMode === "tinted" ? TINT_FILL_OPACITY : 1}
+			needsFill={needsFill}
+			needsStroke={needsStroke}
+		/>
+	);
+}
+
+function LiveShapePaths({
+	layer,
+	live,
+	opacity,
+	fillColor,
+	fillOpacity,
+	needsFill,
+	needsStroke,
+}: {
+	layer: ShapeLayer;
+	live: LiveTransform;
+	opacity: number | DerivedValue<number>;
+	fillColor: string | null;
+	fillOpacity: number;
+	needsFill: boolean;
+	needsStroke: boolean;
+}) {
 	const { id, shape, strokeWidth } = layer;
+	const cornerRadius =
+		!isLine(layer) && layer.shape === "rectangle"
+			? (layer.cornerRadius ?? 0)
+			: 0;
 	const { halfWidth, halfHeight } = shapeBox(layer);
 	const restingBox = useMemo(
 		() => ({ halfWidth, halfHeight }),
@@ -208,14 +257,98 @@ export function LiveShape({
 		() => liveBoxOf(live, id, restingBox).halfHeight,
 		[id, restingBox],
 	);
-	const path = useDerivedValue(
-		() => noted(built, shapePath(shape, halfW.value, halfH.value, strokeWidth)),
-		[shape, strokeWidth, halfW, halfH],
+	const strokePathVal = useDerivedValue<SkPath | null>(
+		() =>
+			needsStroke
+				? noted(
+						built,
+						shapePath(
+							shape,
+							halfW.value,
+							halfH.value,
+							strokeWidth,
+							cornerRadius,
+						),
+					)
+				: null,
+		[needsStroke, shape, strokeWidth, cornerRadius, halfW, halfH],
 	);
-	useFreeReplaced(built, path);
+	const fillPathVal = useDerivedValue<SkPath | null>(() => {
+		if (!needsFill) return null;
+		const w = halfW.value;
+		const h = halfH.value;
+		const inset = needsStroke ? Math.min(strokeWidth, w, h) : 0;
+		if (needsStroke && (w <= inset || h <= inset)) {
+			return noted(built, strokePath([]));
+		}
+		return noted(
+			built,
+			shapeFillPath(
+				shape as BoxShapeKind,
+				w,
+				h,
+				cornerRadius,
+				needsStroke ? inset / 2 : 0,
+			),
+		);
+	}, [needsFill, needsStroke, shape, strokeWidth, cornerRadius, halfW, halfH]);
+	useFreeReplaced(built, strokePathVal, fillPathVal);
+
+	const layerOpacity = layer.opacity ?? 1;
+	const clipRect = useDerivedValue<SkRect>(() => {
+		const w = halfW.value;
+		const h = halfH.value;
+		return rect(-w - 1, -h - 1, w * 2 + 2, h * 2 + 2);
+	}, [halfW, halfH]);
+	const combinedOpacity = useDerivedValue(
+		() =>
+			(typeof opacity === "number" ? opacity : opacity.value) * layerOpacity,
+		[opacity, layerOpacity],
+	);
+
+	if (needsFill && needsStroke && fillColor) {
+		const content = (
+			<>
+				<Path
+					path={fillPathVal as DerivedValue<SkPath>}
+					color={fillColor}
+					opacity={fillOpacity}
+				/>
+				<Path
+					path={strokePathVal as DerivedValue<SkPath>}
+					color={layer.color}
+				/>
+			</>
+		);
+		if (typeof opacity === "number" && opacity * layerOpacity === 1) {
+			return content;
+		}
+		return (
+			<Group clip={clipRect}>
+				<Group layer={<Paint opacity={combinedOpacity} />}>{content}</Group>
+			</Group>
+		);
+	}
+
+	if (needsFill && fillColor) {
+		return (
+			<Group opacity={opacity}>
+				<Path
+					path={fillPathVal as DerivedValue<SkPath>}
+					color={fillColor}
+					opacity={layerOpacity * fillOpacity}
+				/>
+			</Group>
+		);
+	}
+
 	return (
 		<Group opacity={opacity}>
-			<Path path={path} color={layer.color} opacity={layer.opacity} />
+			<Path
+				path={strokePathVal as DerivedValue<SkPath>}
+				color={layer.color}
+				opacity={layer.opacity}
+			/>
 		</Group>
 	);
 }

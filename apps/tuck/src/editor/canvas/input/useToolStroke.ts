@@ -31,6 +31,7 @@ export function useToolStroke({
 	selectedLayer,
 	lookups,
 	shiftHeld,
+	altHeld,
 	shouldTakeDrag,
 	onToolStroke,
 	onSelectLayer,
@@ -47,6 +48,7 @@ export function useToolStroke({
 	selectedLayer: Layer | undefined;
 	lookups: CanvasLookups;
 	shiftHeld: SharedValue<boolean>;
+	altHeld: SharedValue<boolean>;
 	// Worklet; returns true when this gesture owns the touch-down point.
 	shouldTakeDrag?: (screenX: number, screenY: number) => boolean;
 	onToolStroke?: (stroke: ToolStroke) => void;
@@ -77,6 +79,7 @@ export function useToolStroke({
 				documentSize,
 				{ startedAt, endedAt },
 				shares,
+				{ shift: shiftHeld.value, alt: altHeld.value },
 			);
 			switch (intent.type) {
 				case "finish":
@@ -105,6 +108,8 @@ export function useToolStroke({
 			scale,
 			targets,
 			document,
+			shiftHeld,
+			altHeld,
 		],
 	);
 	const { onSegment, fields: eraseFields } = useEraseTracking({
@@ -149,6 +154,8 @@ export function useToolStroke({
 			previewsInLayer: (layer: Layer) =>
 				behavior.previewsInLayer?.(tool, layer, appendLayerId) ?? false,
 			previewsNewLayer: behavior.previewsNewLayer?.(appendLayerId) ?? false,
+			shiftHeld,
+			altHeld,
 			...eraseFields,
 		};
 	}, [
@@ -158,6 +165,8 @@ export function useToolStroke({
 		strokeId,
 		landedStrokeId,
 		selectedLayer,
+		shiftHeld,
+		altHeld,
 		eraseFields,
 	]);
 	return { paintGesture, liveStroke };

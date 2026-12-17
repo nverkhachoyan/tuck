@@ -8,6 +8,8 @@ import {
 	toDocumentSpace,
 	toLayerSpace,
 } from "../../document/geometry";
+import type { BoxShapeKind } from "../../layers/shape/shape";
+import { pointInBoxShape } from "../../layers/shape/shapeGeometry";
 import {
 	erasedAt,
 	hitTestDrawing,
@@ -22,6 +24,13 @@ export const HIT_PADDING_PX = 14;
 // reads them by reference instead of copying every stroke on each document change.
 export type Shared<T> = { readonly value: T };
 
+export type ShapeFillHit = {
+	shape: BoxShapeKind;
+	halfWidth: number;
+	halfHeight: number;
+	cornerRadius: number;
+};
+
 export type LayerTarget = {
 	id: string;
 	transform: Transform;
@@ -29,8 +38,10 @@ export type LayerTarget = {
 	// Null when the layer is locked and cannot be selected.
 	hitBox: Box | null;
 	hitPadding: number;
-	// Non-null for stroke layers (drawing, brushed redaction, shape) hit by ink.
+	// Non-null for stroke layers (drawing, brushed redaction, hollow shape) hit by ink.
 	strokes: Shared<MaskStroke[]> | null;
+	// Non-null for filled/tinted shapes hit anywhere inside their exact silhouette.
+	fillShape?: ShapeFillHit | null;
 	clipped: boolean;
 	resizeMode: ResizeMode;
 	// Redactions only move when dragged from on themselves, never from empty space.
@@ -38,7 +49,7 @@ export type LayerTarget = {
 };
 
 // A layer of strokes is hit only near its ink, so a tap inside a drawn circle
-// reaches what's under it.
+// reaches what's under it. Filled shapes test their exact interior silhouette.
 export function findLayerAt(
 	targets: readonly LayerTarget[],
 	point: Point,
@@ -48,6 +59,21 @@ export function findLayerAt(
 		const target = targets[i];
 		if (!target.hitBox || !hitTestBox(target.transform, target.hitBox, point))
 			continue;
+		if (target.fillShape) {
+			if (
+				pointInBoxShape(
+					target.fillShape.shape,
+					target.fillShape.halfWidth,
+					target.fillShape.halfHeight,
+					target.fillShape.cornerRadius,
+					toLayerSpace(target.transform, point),
+					target.hitPadding,
+				)
+			) {
+				return target;
+			}
+			continue;
+		}
 		if (
 			!target.strokes ||
 			hitTestDrawing(
@@ -346,6 +372,39 @@ export function layersInRect(
 			continue;
 		}
 		if (!target.strokes) {
+			const fill = target.fillShape;
+			if (fill) {
+				const inFill = (point: Point) => {
+					"worklet";
+					return pointInBoxShape(
+						fill.shape,
+						fill.halfWidth,
+						fill.halfHeight,
+						fill.cornerRadius,
+						point,
+					);
+				};
+				// Skip if the marquee is strictly enclosed inside the filled shape.
+				if (inFill(c0) && inFill(c1) && inFill(c2) && inFill(c3)) {
+					continue;
+				}
+				// Closest point of the layer-space marquee extent to the shape's origin
+				// rejects marquees sitting solely in the empty corner outside an ellipse or rounded corner.
+				const closest = {
+					x: Math.min(Math.max(0, minX), maxX),
+					y: Math.min(Math.max(0, minY), maxY),
+				};
+				if (
+					inFill(closest) ||
+					inFill(c0) ||
+					inFill(c1) ||
+					inFill(c2) ||
+					inFill(c3)
+				) {
+					caught.push(target.id);
+				}
+				continue;
+			}
 			if (
 				minX >= -checkBox.halfWidth &&
 				maxX <= checkBox.halfWidth &&

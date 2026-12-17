@@ -6,50 +6,109 @@ import {
 	defaultShapeSettings,
 	parseShapeSettings,
 	shapePatch,
+	shapePresetIndex,
+	shapeSizePx,
+	shapeSizeToSlider,
 	shapeStyleFor,
+	sliderToShapeSize,
 	stepShapeSize,
+	withCornerRadius,
 	withSelectedShape,
+	withShapeSize,
+	withShapeSizePx,
 } from "../shapeSettings";
 
 describe("shapeStyleFor", () => {
-	test("calculates stroke width by shorter canvas side", () => {
+	test("calculates stroke width by shorter canvas side and omits outline defaults", () => {
 		const style = shapeStyleFor(defaultShapeSettings, {
 			width: 2000,
 			height: 1000,
 		});
 		assert.equal(style.color, defaultShapeSettings.color);
-		assert.equal(
-			style.strokeWidth,
-			SHAPE_SIZES[defaultShapeSettings.sizeIndex] * 1000,
+		assert.equal(style.strokeWidth, defaultShapeSettings.size * 1000);
+		assert.equal(style.fillMode, undefined);
+		assert.equal(style.fill, undefined);
+		assert.equal(style.cornerRadius, undefined);
+	});
+
+	test("includes fillMode, fill, and cornerRadius on boxes, omitting them on lines", () => {
+		const boxStyle = shapeStyleFor(
+			{
+				...defaultShapeSettings,
+				fillMode: "tinted",
+				fillColor: "#FFFFFF",
+				cornerRadius: 16,
+			},
+			{ width: 1000, height: 1000 },
 		);
+		assert.equal(boxStyle.fillMode, "tinted");
+		assert.equal(boxStyle.fill, "#FFFFFF");
+		assert.equal(boxStyle.cornerRadius, 16);
+
+		const lineStyle = shapeStyleFor(
+			{
+				...defaultShapeSettings,
+				shape: "arrow",
+				fillMode: "filled",
+				fillColor: "#FFFFFF",
+				cornerRadius: 16,
+			},
+			{ width: 1000, height: 1000 },
+		);
+		assert.equal(lineStyle.fillMode, undefined);
+		assert.equal(lineStyle.fill, undefined);
+		assert.equal(lineStyle.cornerRadius, undefined);
 	});
 });
 
-describe("stepShapeSize", () => {
-	test("steps size index clamped to range", () => {
-		const atMin = { ...defaultShapeSettings, sizeIndex: 0 };
-		assert.equal(stepShapeSize(atMin, -1).sizeIndex, 0);
-		assert.equal(stepShapeSize(atMin, 1).sizeIndex, 1);
+describe("continuous size helpers", () => {
+	test("round-trips slider positions and detects quick-pick presets", () => {
+		const along = shapeSizeToSlider(SHAPE_SIZES[2]);
+		const back = sliderToShapeSize(along);
+		assert.ok(Math.abs(back - SHAPE_SIZES[2]) < 1e-4);
+		assert.equal(shapePresetIndex(SHAPE_SIZES[0]), 0);
+		assert.equal(shapePresetIndex(SHAPE_SIZES[4]), 4);
+		assert.equal(shapePresetIndex(0.016), -1);
+	});
 
-		const maxIdx = SHAPE_SIZES.length - 1;
-		const atMax = { ...defaultShapeSettings, sizeIndex: maxIdx };
-		assert.equal(stepShapeSize(atMax, 1).sizeIndex, maxIdx);
-		assert.equal(stepShapeSize(atMax, -1).sizeIndex, maxIdx - 1);
+	test("steps size multiplicatively and converts px values cleanly", () => {
+		const bigger = stepShapeSize(defaultShapeSettings, 1);
+		assert.ok(bigger.size > defaultShapeSettings.size);
+		const smaller = stepShapeSize(defaultShapeSettings, -1);
+		assert.ok(smaller.size < defaultShapeSettings.size);
+
+		const exact = withShapeSizePx(defaultShapeSettings, 25, 1000);
+		assert.equal(shapeSizePx(exact.size, 1000), 25);
+		assert.equal(
+			withShapeSize(defaultShapeSettings, Number.NaN),
+			defaultShapeSettings,
+		);
+		assert.equal(withCornerRadius(defaultShapeSettings, -10).cornerRadius, 0);
+		assert.equal(withCornerRadius(defaultShapeSettings, 18.6).cornerRadius, 19);
 	});
 });
 
 describe("withSelectedShape", () => {
-	test("reflects shape kind, color, and closest stroke width", () => {
+	test("reflects shape kind, color, continuous size, fillMode, fill, and cornerRadius", () => {
 		const layer = createShapeLayer(
-			"ellipse",
-			{ x: 0, y: 0, rotation: 0, width: 100, height: 100 },
-			{ color: "#00FF00", strokeWidth: 13 },
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 100 },
+			{
+				color: "#00FF00",
+				strokeWidth: 15,
+				fillMode: "filled",
+				fill: "#FFFFFF",
+				cornerRadius: 24,
+			},
 		);
 		const size = { width: 1000, height: 1000 };
 		const settings = withSelectedShape(defaultShapeSettings, layer, size);
-		assert.equal(settings.shape, "ellipse");
+		assert.equal(settings.shape, "rectangle");
 		assert.equal(settings.color, "#00FF00");
-		assert.equal(settings.sizeIndex, 2); // 13 / 1000 = 0.013 -> index 2
+		assert.equal(settings.size, 0.015);
+		assert.equal(settings.fillMode, "filled");
+		assert.equal(settings.fillColor, "#FFFFFF");
+		assert.equal(settings.cornerRadius, 24);
 	});
 });
 
@@ -58,15 +117,21 @@ describe("shapePatch", () => {
 		const before = defaultShapeSettings;
 		const after = {
 			...before,
-			shape: "arrow" as const,
+			shape: "ellipse" as const,
 			color: "#0000FF",
-			sizeIndex: 0,
+			size: SHAPE_SIZES[0],
+			fillMode: "tinted" as const,
+			fillColor: "#FFFFFF",
+			cornerRadius: 12,
 		};
 		const size = { width: 1000, height: 1000 };
 		const patch = shapePatch(before, after, size, 1);
-		assert.equal(patch.shape, "arrow");
+		assert.equal(patch.shape, "ellipse");
 		assert.equal(patch.color, "#0000FF");
 		assert.equal(patch.strokeWidth, SHAPE_SIZES[0] * 1000);
+		assert.equal(patch.fillMode, "tinted");
+		assert.equal(patch.fill, "#FFFFFF");
+		assert.equal(patch.cornerRadius, 12);
 	});
 });
 
@@ -76,11 +141,35 @@ describe("parseShapeSettings", () => {
 		assert.deepEqual(parseShapeSettings({}), defaultShapeSettings);
 	});
 
-	test("restores valid saved settings", () => {
-		const saved = { shape: "line", color: "#123456", sizeIndex: 4 };
-		const parsed = parseShapeSettings(saved);
-		assert.equal(parsed.shape, "line");
-		assert.equal(parsed.color, "#123456");
-		assert.equal(parsed.sizeIndex, 4);
+	test("migrates legacy sizeIndex and brushSettings.sizes.shape preferences", () => {
+		const legacyIndex = parseShapeSettings({
+			shape: "line",
+			color: "#123456",
+			sizeIndex: 4,
+		});
+		assert.equal(legacyIndex.shape, "line");
+		assert.equal(legacyIndex.color, "#123456");
+		assert.equal(legacyIndex.size, SHAPE_SIZES[4]);
+		assert.equal(legacyIndex.fillMode, "outline");
+		assert.equal(legacyIndex.fillColor, null);
+		assert.equal(legacyIndex.cornerRadius, 0);
+
+		const legacyBrush = parseShapeSettings({ sizes: { shape: 0 } });
+		assert.equal(legacyBrush.size, SHAPE_SIZES[0]);
+	});
+
+	test("restores new continuous size, fillMode, fillColor, and cornerRadius", () => {
+		const parsed = parseShapeSettings({
+			shape: "rectangle",
+			color: "#0A84FF",
+			size: 0.0175,
+			fillMode: "tinted",
+			fillColor: "#FFD60A",
+			cornerRadius: 22,
+		});
+		assert.equal(parsed.size, 0.0175);
+		assert.equal(parsed.fillMode, "tinted");
+		assert.equal(parsed.fillColor, "#FFD60A");
+		assert.equal(parsed.cornerRadius, 22);
 	});
 });
