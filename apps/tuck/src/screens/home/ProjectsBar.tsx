@@ -63,7 +63,7 @@ type SelectionBar = {
 
 /**
  * The strip over Home's projects: how many there are, a search field when
- * `onSearch` is given, and the select, sort, and grid or list choices.
+ * `onSearch` is given, and a single options menu for selecting, view, and sort.
  * Swaps in-place for selection actions while selecting projects.
  */
 export function ProjectsBar({
@@ -196,46 +196,13 @@ export function ProjectsBar({
 			</Text>
 			{onSearch && <SearchField value={search ?? ""} onChange={onSearch} />}
 			<View style={styles.spacer} />
-			{selection && (
-				<Pressable
-					disabled={!selection.canSelect || selection.disabled}
-					onPress={selection.onStart}
-					accessibilityRole="button"
-					accessibilityLabel="Select projects"
-					style={(state) => {
-						const { pressed, hovered } = interaction(state);
-						return [
-							styles.chip,
-							webTransition,
-							hovered && styles.hovered,
-							pressed && styles.pressed,
-							(!selection.canSelect || selection.disabled) &&
-								styles.chipDisabled,
-						];
-					}}
-				>
-					<Text style={styles.chipLabel}>Select</Text>
-				</Pressable>
-			)}
-			<SortChip sort={sort} onSort={onSort} />
-			<View
-				style={styles.views}
-				accessibilityRole="radiogroup"
-				accessibilityLabel="View"
-			>
-				<ViewChoice
-					icon="grid-outline"
-					label="Grid"
-					chosen={view === "grid"}
-					onPress={() => onView("grid")}
-				/>
-				<ViewChoice
-					icon="list-outline"
-					label="List"
-					chosen={view === "list"}
-					onPress={() => onView("list")}
-				/>
-			</View>
+			<OptionsMenu
+				sort={sort}
+				onSort={onSort}
+				view={view}
+				onView={onView}
+				selection={selection}
+			/>
 		</View>
 	);
 }
@@ -294,47 +261,94 @@ export function SearchField({
 	);
 }
 
-function SortChip({
+function OptionsMenu({
 	sort,
 	onSort,
+	view,
+	onView,
+	selection,
 }: {
 	sort: HomeSort;
 	onSort: (sort: HomeSort) => void;
+	view: HomeView;
+	onView: (view: HomeView) => void;
+	selection?: SelectionBar;
 }) {
 	const [open, setOpen] = useState(false);
 	const anchorRef = useRef<ViewInstance>(null);
-	const chosen = SORTS.find((option) => option.sort === sort) ?? SORTS[0];
+	const { anchor, tooltip } = useTooltip("View options");
 	return (
 		<>
-			<Pressable
-				ref={anchorRef}
-				onPress={() => setOpen(true)}
-				accessibilityRole="button"
-				accessibilityLabel={`Sort by ${chosen.label}`}
-				accessibilityState={{ expanded: open }}
-				aria-expanded={open}
-				aria-haspopup="menu"
-				style={(state) => {
-					const { pressed, hovered } = interaction(state);
-					return [
-						styles.chip,
-						webTransition,
-						(hovered || open) && styles.hovered,
-						pressed && styles.pressed,
-					];
-				}}
-			>
-				<Text style={styles.chipLabel}>{chosen.label}</Text>
-				<Ionicons name="chevron-down" size={14} color={colors.textPrimary} />
-			</Pressable>
+			<View ref={anchorRef}>
+				<Pressable
+					{...anchor}
+					hitSlop={6}
+					onPress={() => setOpen((current) => !current)}
+					accessibilityRole="button"
+					accessibilityLabel="View options"
+					accessibilityState={{ expanded: open }}
+					aria-expanded={open}
+					aria-haspopup="menu"
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.optionsButton,
+							webTransition,
+							(hovered || open) && styles.hovered,
+							pressed && styles.pressed,
+						];
+					}}
+				>
+					<Ionicons
+						name="options-outline"
+						size={17}
+						color={colors.textPrimary}
+					/>
+				</Pressable>
+			</View>
+			{!open && tooltip}
 			<Popover
 				anchor={anchorRef}
 				open={open}
 				onClose={() => setOpen(false)}
-				label="Sort by"
+				label="View options"
 				padding="compact"
 			>
 				<MenuList>
+					{selection && (
+						<>
+							<MenuRow
+								icon="checkmark-circle-outline"
+								label="Select"
+								disabled={!selection.canSelect || selection.disabled}
+								onPress={() => {
+									setOpen(false);
+									selection.onStart();
+								}}
+							/>
+							<View style={styles.menuDivider} />
+						</>
+					)}
+					<View
+						style={styles.viewSegment}
+						accessibilityRole="radiogroup"
+						accessibilityLabel="View"
+					>
+						<ViewSegmentOption
+							icon="grid-outline"
+							label="Grid"
+							chosen={view === "grid"}
+							onPress={() => onView("grid")}
+						/>
+						<ViewSegmentOption
+							icon="list-outline"
+							label="List"
+							chosen={view === "list"}
+							onPress={() => onView("list")}
+						/>
+					</View>
+					<View style={styles.menuDivider} />
+					<Text style={styles.menuSectionLabel}>Sort by</Text>
 					{SORTS.map((option) => (
 						<MenuRow
 							key={option.sort}
@@ -353,7 +367,7 @@ function SortChip({
 	);
 }
 
-function ViewChoice({
+function ViewSegmentOption({
 	icon,
 	label,
 	chosen,
@@ -364,39 +378,38 @@ function ViewChoice({
 	chosen: boolean;
 	onPress: () => void;
 }) {
-	const { anchor, tooltip } = useTooltip(label);
 	return (
-		<>
-			<Pressable
-				{...anchor}
-				onPress={onPress}
-				accessibilityRole="radio"
-				accessibilityLabel={label}
-				accessibilityState={{ checked: chosen }}
-				aria-checked={chosen}
-				style={(state) => {
-					const { pressed, hovered } = interaction(state);
-					return [
-						styles.choice,
-						webTransition,
-						chosen
-							? [
-									styles.choiceChosen,
-									hovered && styles.choiceChosenHovered,
-									pressed && styles.choiceChosenPressed,
-								]
-							: [hovered && styles.hovered, pressed && styles.pressed],
-					];
-				}}
+		<Pressable
+			onPress={onPress}
+			accessibilityRole="radio"
+			accessibilityLabel={label}
+			accessibilityState={{ checked: chosen }}
+			aria-checked={chosen}
+			style={(state) => {
+				const { pressed, hovered } = interaction(state);
+				return [
+					styles.viewSegmentOption,
+					webTransition,
+					chosen
+						? styles.viewSegmentChosen
+						: [hovered && styles.hovered, pressed && styles.pressed],
+				];
+			}}
+		>
+			<Ionicons
+				name={icon}
+				size={14}
+				color={chosen ? colors.textPrimary : colors.textSecondary}
+			/>
+			<Text
+				style={[
+					styles.viewSegmentLabel,
+					!chosen && styles.viewSegmentLabelMuted,
+				]}
 			>
-				<Ionicons
-					name={icon}
-					size={17}
-					color={chosen ? colors.onPrimary : colors.textPrimary}
-				/>
-			</Pressable>
-			{tooltip}
-		</>
+				{label}
+			</Text>
+		</Pressable>
 	);
 }
 
@@ -489,24 +502,51 @@ const styles = StyleSheet.create({
 	pressed: {
 		backgroundColor: colors.pressedOverlay,
 	},
-	views: {
-		flexDirection: "row",
-		gap: 2,
-	},
-	choice: {
+	optionsButton: {
 		width: ITEM_HEIGHT + 4,
 		height: ITEM_HEIGHT,
 		alignItems: "center",
 		justifyContent: "center",
 		borderRadius: radii.small,
 	},
-	choiceChosen: {
-		backgroundColor: colors.primary,
+	menuDivider: {
+		height: StyleSheet.hairlineWidth,
+		marginVertical: space.xxs,
+		marginHorizontal: space.xs,
+		backgroundColor: colors.border,
 	},
-	choiceChosenHovered: {
-		backgroundColor: colors.primaryHover,
+	menuSectionLabel: {
+		...typography.caption,
+		color: colors.textTertiary,
+		paddingHorizontal: space.xs,
+		paddingTop: 2,
+		paddingBottom: 2,
 	},
-	choiceChosenPressed: {
-		backgroundColor: colors.primaryPressed,
+	viewSegment: {
+		flexDirection: "row",
+		gap: 3,
+		padding: 3,
+		marginHorizontal: space.xxs,
+		borderRadius: radii.small,
+		backgroundColor: colors.chrome2,
+	},
+	viewSegmentOption: {
+		flex: 1,
+		height: compactControls ? 26 : 30,
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "center",
+		gap: 5,
+		borderRadius: 6,
+	},
+	viewSegmentChosen: {
+		backgroundColor: colors.selectedFill,
+	},
+	viewSegmentLabel: {
+		...typography.labelStrong,
+		color: colors.textPrimary,
+	},
+	viewSegmentLabelMuted: {
+		color: colors.textSecondary,
 	},
 });
