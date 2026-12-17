@@ -309,15 +309,13 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.primaryPressed,
 	},
 	compactSecondary: {
-		backgroundColor: colors.surface,
-		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		backgroundColor: colors.controlFill,
 	},
 	compactSecondaryHovered: {
-		backgroundColor: colors.surfaceHover,
+		backgroundColor: colors.controlFillHover,
 	},
 	compactSecondaryPressed: {
-		backgroundColor: colors.surfacePressed,
+		backgroundColor: colors.controlFillPressed,
 	},
 	compactLabel: {
 		...typography.labelStrong,
@@ -384,8 +382,8 @@ const styles = StyleSheet.create({
 		gap: 12,
 		padding: 16,
 		borderRadius: radii.medium,
-		borderWidth: 1,
-		borderColor: colors.border,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
 		backgroundColor: colors.surface,
 	},
 	noticeBody: {

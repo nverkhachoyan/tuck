@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
 		padding: 20,
 		borderRadius: radii.medium,
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 		backgroundColor: colors.surface,
 		boxShadow: floatingShadow,
 		animationKeyframes: [

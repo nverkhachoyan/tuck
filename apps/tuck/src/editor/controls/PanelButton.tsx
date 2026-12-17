@@ -11,7 +11,6 @@ import {
 	typography,
 	webTransition,
 } from "@/ui/theme";
-import { barItemStyles } from "./BarControls";
 import { ToolGlyph } from "./ToolGlyph";
 import type { ToolIcon } from "./toolList";
 
@@ -60,8 +59,8 @@ export function PanelButton({
 						styles.button,
 						webTransition,
 						inactive && styles.inactive,
-						hovered && !inactive && barItemStyles.hovered,
-						pressed && !inactive && barItemStyles.pressed,
+						hovered && !inactive && styles.buttonHovered,
+						pressed && !inactive && styles.buttonPressed,
 					];
 				}}
 			>
@@ -106,8 +105,13 @@ const styles = StyleSheet.create({
 		gap: 6,
 		paddingHorizontal: space.xs,
 		borderRadius: radii.small,
-		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		backgroundColor: colors.controlFill,
+	},
+	buttonHovered: {
+		backgroundColor: colors.controlFillHover,
+	},
+	buttonPressed: {
+		backgroundColor: colors.controlFillPressed,
 	},
 	inactive: {
 		opacity: 0.4,

@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
 		borderTopRightRadius: radii.medium,
 		borderCurve: "continuous",
 		borderBottomWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 		boxShadow: floatingShadow,
 	},
 	options: {

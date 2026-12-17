@@ -493,7 +493,7 @@ const styles = StyleSheet.create({
 	},
 	printEdged: {
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 	},
 	settings: {
 		flex: 1,
@@ -544,7 +544,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: space.xs,
 		borderRadius: radii.small,
 		borderWidth: 1,
-		borderColor: colors.borderStrong,
+		borderColor: "transparent",
 		backgroundColor: colors.field,
 		color: colors.textPrimary,
 		...numerals,

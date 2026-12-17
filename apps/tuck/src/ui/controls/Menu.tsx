@@ -429,7 +429,7 @@ const styles = StyleSheet.create({
 		borderRadius: radii.medium,
 		borderCurve: "continuous",
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 		backgroundColor: colors.surface,
 		boxShadow: floatingShadow,
 	},

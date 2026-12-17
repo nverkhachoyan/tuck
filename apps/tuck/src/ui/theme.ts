@@ -36,15 +36,21 @@ const day = {
 	// The mat: the table behind the canvas and home's prints.
 	canvasWell: "#C8CBC7",
 	// Trays, sheets, and cards floating over the canvas.
-	surface: "#F7F7F5",
-	surfaceHover: "#EDEEEA",
-	surfacePressed: "#E3E4E0",
+	surface: "#F9F9F7",
+	surfaceHover: "#EFEFEA",
+	surfacePressed: "#E5E6E1",
+	// Tonal fill for borderless secondary buttons and panel actions.
+	controlFill: "#EAEBE7",
+	controlFillHover: "#E0E1DD",
+	controlFillPressed: "#D6D8D3",
 	// Text fields, and what stands for an empty color or canvas.
-	field: "#FFFFFF",
+	field: "#ECECE8",
 	// Translucent overlay for borderless controls over any background.
 	hoverOverlay: "rgba(24, 25, 26, 0.06)",
 	pressedOverlay: "rgba(24, 25, 26, 0.11)",
-	border: "#DFE0DC",
+	border: "rgba(24, 25, 26, 0.08)",
+	// Whisper edge for floating cards, popovers, dialogs, and prints.
+	cardEdge: "rgba(24, 25, 26, 0.08)",
 	borderStrong: "#C9CBC6",
 	textPrimary: "#18191A",
 	textSecondary: "#5A5E5B",
@@ -65,8 +71,7 @@ const day = {
 	highlightSoft: "rgba(255, 210, 31, 0.28)",
 	highlightBorder: "#E5BA00",
 	// Selected options and controls (chips, segments, active tool options).
-	selectedFill: "#E4E5E1",
-	selectedBorder: "#C9CBC6",
+	selectedFill: "#E5E6E2",
 	// The selected layer's row.
 	rowSelected: "rgba(24, 25, 26, 0.08)",
 	// The selected layer, and anything else drawn over the photo.
@@ -101,13 +106,17 @@ const night: typeof day = {
 	background: "#1E1F20",
 	chrome2: "#1A1B1C",
 	canvasWell: "#2B2D2C",
-	surface: "#1E1F20",
-	surfaceHover: "#28292A",
-	surfacePressed: "#323335",
-	field: "#262728",
+	surface: "#222325",
+	surfaceHover: "#2C2E30",
+	surfacePressed: "#353739",
+	controlFill: "#2C2E30",
+	controlFillHover: "#353739",
+	controlFillPressed: "#3D3F42",
+	field: "#2C2E30",
 	hoverOverlay: "rgba(255, 255, 255, 0.07)",
 	pressedOverlay: "rgba(255, 255, 255, 0.13)",
-	border: "#2F3032",
+	border: "rgba(255, 255, 255, 0.07)",
+	cardEdge: "rgba(255, 255, 255, 0.06)",
 	borderStrong: "#444648",
 	textPrimary: "#EDEEEB",
 	textSecondary: "#A6A9A6",
@@ -121,8 +130,7 @@ const night: typeof day = {
 	onHighlight: "#18191A",
 	highlightSoft: "rgba(255, 210, 31, 0.16)",
 	highlightBorder: "rgba(255, 210, 31, 0.6)",
-	selectedFill: "#323436",
-	selectedBorder: "#4A4C4F",
+	selectedFill: "#343638",
 	rowSelected: "rgba(255, 255, 255, 0.08)",
 	selection: "#5B8CFF",
 	selectionSoft: "rgba(91, 140, 255, 0.18)",
@@ -195,8 +203,8 @@ export const typography = {
 
 export const floatingShadow =
 	colorScheme === "dark"
-		? "0 4px 14px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.22)"
-		: "0 4px 12px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.05)";
+		? "0 8px 24px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.28)"
+		: "0 6px 20px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06)";
 // Lighter shadow for compact floating chrome (tooltips, pills, readouts, toasts).
 export const subtleShadow =
 	colorScheme === "dark"

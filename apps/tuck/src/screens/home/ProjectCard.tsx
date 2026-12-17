@@ -555,8 +555,8 @@ const styles = StyleSheet.create({
 		boxShadow: `0 1px 1.5px ${colors.shadow}, 0 8px 18px -6px ${colors.shadow}`,
 	},
 	printNight: {
-		borderWidth: 1,
-		borderColor: colors.borderStrong,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
 	},
 	printLifted: {
 		transform: [{ translateY: -2 }],
@@ -578,7 +578,7 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 		backgroundColor: colors.surface,
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 	},
 	caption: {
 		gap: 2,
@@ -609,7 +609,7 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 		backgroundColor: colors.surface,
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 	},
 	moreButtonFlat: {
 		backgroundColor: "transparent",

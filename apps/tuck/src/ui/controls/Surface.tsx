@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
 		overflow: "hidden",
 		borderCurve: "continuous",
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 		backgroundColor: colors.surface,
 	},
 });

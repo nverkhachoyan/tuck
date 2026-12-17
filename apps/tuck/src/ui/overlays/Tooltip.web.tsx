@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
 		paddingVertical: 5,
 		borderRadius: radii.small,
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 		backgroundColor: colors.surfaceHover,
 		boxShadow: subtleShadow,
 		pointerEvents: "none",

@@ -112,12 +112,9 @@ const TONES = {
 		pressed: { backgroundColor: colors.primaryPressed },
 	}),
 	secondary: StyleSheet.create({
-		rest: { backgroundColor: colors.surface, borderColor: colors.border },
-		hovered: {
-			backgroundColor: colors.surfaceHover,
-			borderColor: colors.borderStrong,
-		},
-		pressed: { backgroundColor: colors.surfacePressed },
+		rest: { backgroundColor: colors.controlFill },
+		hovered: { backgroundColor: colors.controlFillHover },
+		pressed: { backgroundColor: colors.controlFillPressed },
 	}),
 	danger: StyleSheet.create({
 		rest: { backgroundColor: colors.danger },

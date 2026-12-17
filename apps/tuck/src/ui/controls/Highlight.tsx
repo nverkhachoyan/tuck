@@ -46,8 +46,6 @@ const styles = StyleSheet.create({
 		borderRadius: radii.small,
 		borderCurve: "continuous",
 		backgroundColor: colors.selectedFill,
-		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.selectedBorder,
 	},
 	under: {
 		bottom: 1,
