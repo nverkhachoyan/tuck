@@ -33,11 +33,13 @@ import type { Size } from "../document/geometry";
 import { assertNever } from "../document/values";
 import type { ImageLayer } from "../layers/image/image";
 import { canStretch, type Layer, layerKindName } from "../layers/layer";
+import { type ShapeLayer, shapeHasLabel } from "../layers/shape/shape";
 import { useStore } from "../store";
 import { AdjustPropertySection } from "../tools/adjust/AdjustPanel";
 import { CutProperties } from "../tools/cut/CutProperties";
 import { PenProperties } from "../tools/pen/PenProperties";
 import { RedactProperties } from "../tools/redact/RedactPanel";
+import { ShapeLabelProperties } from "../tools/shape/ShapeLabelControls";
 import { ShapeProperties } from "../tools/shape/ShapePanel";
 import { TextProperties } from "../tools/text/TextProperties";
 import { InertArea } from "./InertArea";
@@ -112,6 +114,7 @@ export type PropertiesPanelCallbacks = {
 	onRestylePreview: (document: EditorDocument | null) => void;
 	onEditCut: (image: ImageLayer) => void;
 	onRemoveBg: (image: ImageLayer) => void;
+	onEditShapeLabel: (shape: ShapeLayer) => void;
 };
 
 /**
@@ -178,15 +181,27 @@ function LayerPropertySections({
 			);
 		case "shape":
 			return (
-				<PanelSection key={`shape ${layer.id}`} title="Style">
-					<InertArea inert={layer.locked}>
-						<ShapeProperties
-							layer={layer}
-							documentSize={callbacks.documentSize}
-							onRestylePreview={callbacks.onRestylePreview}
-						/>
-					</InertArea>
-				</PanelSection>
+				<>
+					<PanelSection key={`shape ${layer.id}`} title="Style">
+						<InertArea inert={layer.locked}>
+							<ShapeProperties
+								layer={layer}
+								documentSize={callbacks.documentSize}
+								onRestylePreview={callbacks.onRestylePreview}
+							/>
+						</InertArea>
+					</PanelSection>
+					{shapeHasLabel(layer) && (
+						<PanelSection key={`shape-label ${layer.id}`} title="Text">
+							<InertArea inert={layer.locked}>
+								<ShapeLabelProperties
+									layer={layer}
+									onEditText={() => callbacks.onEditShapeLabel(layer)}
+								/>
+							</InertArea>
+						</PanelSection>
+					)}
+				</>
 			);
 		case "redaction":
 			return (

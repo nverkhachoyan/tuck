@@ -19,6 +19,12 @@ import { findLayer } from "../../document/document";
 import type { Point, Rect } from "../../document/geometry";
 import type { InitialTextEdit } from "../../editorMode";
 import {
+	type ShapeLabelStyleEdit,
+	type ShapeLayer,
+	supportsShapeLabel,
+} from "../../layers/shape/shape";
+import { shapeVisualBox } from "../../layers/shape/shapeGeometry";
+import {
 	createTextLayer,
 	type TextLayer,
 	type TextLayerEdit,
@@ -32,27 +38,50 @@ import {
 	textVisualLineRange,
 } from "../../layers/text/textLayerLayout";
 import { onFallbackFonts } from "../../render/fallbackFonts";
+import {
+	shapeDraftLabelLayout,
+	shapeLabelCaretLayout,
+	shapeLabelCaretRect,
+	shapeLabelHitTest,
+	shapeLabelSelectionRects,
+	shapeLabelVisualLineRange,
+} from "../../render/shapeLabel";
 import { useStore } from "../../store";
 import type { ToolEnv } from "../toolEnv";
 import {
+	applyShapeLabelStyleDraft,
 	parseTextStyle,
+	shapeLabelCommitEdit,
 	type TextColorKey,
 	withTextEdit,
 } from "./textSettings";
 
 export type TextController = ReturnType<typeof useTextTool>;
 
+const SHAPE_LABEL_PLACEHOLDER = "Text";
+
+type TextEditTarget =
+	| {
+			kind: "text";
+			layer: TextLayer;
+			// Not in the document until editing ends.
+			isNew: boolean;
+			// New text is placed in the part of the photo in view when it began.
+			area?: Rect;
+	  }
+	| {
+			kind: "shape";
+			// Draft copy of the shape with its live `label` and `labelStyle`.
+			layer: ShapeLayer;
+	  };
+
 export type TextEditState = {
-	layer: TextLayer;
-	// Not in the document until editing ends.
-	isNew: boolean;
+	target: TextEditTarget;
 	selection: TextSelection;
 	focused: boolean;
 	composition: CompositionRange | null;
 	// Where the caret starts, once the input first has focus.
 	initialSelection: TextSelection;
-	// New text is placed in the part of the photo in view when it began.
-	area?: Rect;
 };
 
 const isTouchDevice =
@@ -79,9 +108,13 @@ export function useTextTool({
 }: Pick<ToolEnv, "document" | "close" | "view"> & {
 	initialTextEdit?: InitialTextEdit;
 }) {
-	const { addTextLayer, updateTextLayer, deleteLayer, selectLayer } = useStore(
-		(state) => state.actions,
-	);
+	const {
+		addTextLayer,
+		updateTextLayer,
+		setShapeStyle,
+		deleteLayer,
+		selectLayer,
+	} = useStore((state) => state.actions);
 	// New text starts in the style text was last given.
 	const [textStyle, setTextStyle] = useTextStylePreference();
 	const inputRef = useRef<HiddenTextInputHandle>(null);
@@ -90,11 +123,24 @@ export function useTextTool({
 		const existing = initialTextEdit
 			? findLayer(document, initialTextEdit.layerId)
 			: undefined;
+		if (existing?.type === "shape" && supportsShapeLabel(existing.shape)) {
+			const label = existing.label ?? "";
+			const at = initialTextEdit?.cursorIndex ?? label.length;
+			return {
+				target: {
+					kind: "shape",
+					layer: { ...existing, label },
+				},
+				selection: { start: at, end: at },
+				initialSelection: { start: at, end: at },
+				focused: false,
+				composition: null,
+			};
+		}
 		if (existing?.type === "text") {
 			const at = initialTextEdit?.cursorIndex ?? existing.text.length;
 			return {
-				layer: existing,
-				isNew: false,
+				target: { kind: "text", layer: existing, isNew: false },
 				selection: { start: at, end: at },
 				initialSelection: { start: at, end: at },
 				focused: false,
@@ -104,13 +150,16 @@ export function useTextTool({
 		const area = view.visibleArea();
 		const start = { start: 0, end: 0 };
 		return {
-			layer: createTextLayer(document, "", textStyle, area),
-			isNew: true,
+			target: {
+				kind: "text",
+				layer: createTextLayer(document, "", textStyle, area),
+				isNew: true,
+				area,
+			},
 			selection: start,
 			initialSelection: start,
 			focused: false,
 			composition: null,
-			area,
 		};
 	});
 	const [draggingHandle, setDraggingHandle] = useState(false);
@@ -122,24 +171,95 @@ export function useTextTool({
 			setEdit((current) => ({ ...current, ...patch })),
 		[],
 	);
-	const updateLayer = useCallback(
+	const updateTextDraft = useCallback(
 		(patch: TextLayerEdit) =>
-			setEdit((current) => ({
-				...current,
-				layer: { ...current.layer, ...patch },
-			})),
+			setEdit((current) => {
+				if (current.target.kind !== "text") return current;
+				return {
+					...current,
+					target: {
+						...current.target,
+						layer: { ...current.target.layer, ...patch },
+					},
+				};
+			}),
+		[],
+	);
+	const updateShapeLabelText = useCallback(
+		(label: string) =>
+			setEdit((current) => {
+				if (current.target.kind !== "shape") return current;
+				return {
+					...current,
+					target: {
+						kind: "shape",
+						layer: { ...current.target.layer, label },
+					},
+				};
+			}),
+		[],
+	);
+	const updateShapeLabelStyle = useCallback(
+		(patch: ShapeLabelStyleEdit) =>
+			setEdit((current) => {
+				if (current.target.kind !== "shape") return current;
+				const nextStyle = applyShapeLabelStyleDraft(
+					current.target.layer.labelStyle,
+					patch,
+				);
+				const { labelStyle: _prev, ...rest } = current.target.layer;
+				return {
+					...current,
+					target: {
+						kind: "shape",
+						layer: nextStyle ? { ...rest, labelStyle: nextStyle } : rest,
+					},
+				};
+			}),
 		[],
 	);
 
 	// A new object, so it's measured again with the fonts that loaded.
-	useEffect(() => onFallbackFonts(() => updateLayer({})), [updateLayer]);
+	useEffect(
+		() =>
+			onFallbackFonts(() =>
+				setEdit((current) =>
+					current.target.kind === "text"
+						? {
+								...current,
+								target: {
+									...current.target,
+									layer: { ...current.target.layer },
+								},
+							}
+						: {
+								...current,
+								target: {
+									kind: "shape",
+									layer: { ...current.target.layer },
+								},
+							},
+				),
+			),
+		[],
+	);
 
 	// New text is left unselected, so Text is still in the dock for the next
-	// caption.
+	// caption. Shape labels commit onto the shape in one undo step without
+	// deleting the shape when cleared.
 	const commit = () => {
 		if (committed.current) return;
 		committed.current = true;
-		const { layer, isNew, area } = edit;
+		const { target } = edit;
+		if (target.kind === "shape") {
+			const shape = target.layer;
+			setShapeStyle(
+				shape.id,
+				shapeLabelCommitEdit(shape.label ?? "", shape.labelStyle),
+			);
+			return;
+		}
+		const { layer, isNew, area } = target;
 		const text = layer.text.trim();
 		const { font, color, outlineColor, backgroundColor, align } = layer;
 		const style = { font, color, outlineColor, backgroundColor, align };
@@ -162,7 +282,11 @@ export function useTextTool({
 	// takes the keyboard back.
 	const style = (patch: TextLayerEdit) => {
 		setTextStyle((current) => withTextEdit(current, patch));
-		updateLayer(patch);
+		updateTextDraft(patch);
+		if (Platform.OS === "web") inputRef.current?.focus();
+	};
+	const styleShapeLabel = (patch: ShapeLabelStyleEdit) => {
+		updateShapeLabelStyle(patch);
 		if (Platform.OS === "web") inputRef.current?.focus();
 	};
 	// Reported back through `changeSelection`.
@@ -171,17 +295,30 @@ export function useTextTool({
 		[],
 	);
 
+	const target = edit.target;
+	const editedText =
+		target.kind === "shape" ? (target.layer.label ?? "") : target.layer.text;
+	const isNew = target.kind === "text" && target.isNew;
+
 	// Empty, the text is placed and outlined with its placeholder.
-	const editedLayer = edit.layer;
-	const displayLayer = useMemo(
-		() => withPlaceholder(editedLayer),
-		[editedLayer],
+	const displayLayer = useMemo(() => {
+		if (target.kind === "text") return withPlaceholder(target.layer);
+		return editedText === ""
+			? { ...target.layer, label: SHAPE_LABEL_PLACEHOLDER }
+			: target.layer;
+	}, [target, editedText]);
+
+	const layout = useMemo(
+		() =>
+			target.kind === "text"
+				? textCaretLayout(target.layer)
+				: shapeLabelCaretLayout(target.layer),
+		[target],
 	);
-	const layout = useMemo(() => textCaretLayout(editedLayer), [editedLayer]);
 
 	const clampedSelection = useMemo(
-		() => clampSelection(edit.selection, editedLayer.text),
-		[editedLayer.text, edit.selection],
+		() => clampSelection(edit.selection, editedText),
+		[editedText, edit.selection],
 	);
 	const hasRangeSelection = clampedSelection.start !== clampedSelection.end;
 	const showHandles = Boolean(
@@ -189,8 +326,11 @@ export function useTextTool({
 	);
 
 	const changeText = useCallback(
-		(text: string) => updateLayer({ text }),
-		[updateLayer],
+		(text: string) => {
+			if (target.kind === "shape") updateShapeLabelText(text);
+			else updateTextDraft({ text });
+		},
+		[target.kind, updateShapeLabelText, updateTextDraft],
 	);
 	const applyEdit = useCallback(
 		(nextText: string, nextSelection: TextSelection) => {
@@ -208,7 +348,7 @@ export function useTextTool({
 	}, []);
 
 	const menu = useEditMenu({
-		value: editedLayer.text,
+		value: editedText,
 		selection: clampedSelection,
 		editable: true,
 		multiline: true,
@@ -221,17 +361,19 @@ export function useTextTool({
 
 	const handleLocalPoints = useMemo(() => {
 		if (!showHandles || !hasRangeSelection) return null;
-		const startRect = textCaretRect(editedLayer, clampedSelection.start);
-		const endRect = textCaretRect(
-			editedLayer,
-			clampedSelection.end,
-			"upstream",
-		);
+		const startRect =
+			target.kind === "text"
+				? textCaretRect(target.layer, clampedSelection.start)
+				: shapeLabelCaretRect(target.layer, clampedSelection.start);
+		const endRect =
+			target.kind === "text"
+				? textCaretRect(target.layer, clampedSelection.end, "upstream")
+				: shapeLabelCaretRect(target.layer, clampedSelection.end, "upstream");
 		return {
 			start: { x: startRect.x, y: startRect.y },
 			end: { x: endRect.x, y: endRect.y + endRect.height },
 		};
-	}, [showHandles, editedLayer, hasRangeSelection, clampedSelection]);
+	}, [showHandles, target, hasRangeSelection, clampedSelection]);
 
 	const editMenu = useMemo((): EditTextMenu | null => {
 		if (
@@ -244,7 +386,10 @@ export function useTextTool({
 		) {
 			return null;
 		}
-		const rects = textSelectionRects(editedLayer, clampedSelection);
+		const rects =
+			target.kind === "text"
+				? textSelectionRects(target.layer, clampedSelection)
+				: shapeLabelSelectionRects(target.layer, clampedSelection);
 		if (rects.length === 0) return null;
 		let minX = Number.POSITIVE_INFINITY;
 		let minY = Number.POSITIVE_INFINITY;
@@ -270,7 +415,7 @@ export function useTextTool({
 		hasRangeSelection,
 		draggingHandle,
 		menuDismissed,
-		editedLayer,
+		target,
 		menu.actions,
 		clampedSelection,
 	]);
@@ -283,13 +428,26 @@ export function useTextTool({
 		(): CanvasInput => ({
 			type: "editText",
 			layer: displayLayer,
-			text: editedLayer.text,
+			text: editedText,
 			selection: clampedSelection,
 			indexAt: (point, padding) =>
-				textHitIn(editedLayer, point, padding)?.index ?? null,
-			hitTest: (point, padding) => textHitIn(editedLayer, point, padding),
+				(target.kind === "text"
+					? textHitIn(target.layer, point, padding)
+					: shapeHitIn(target.layer, displayLayer as ShapeLayer, point, padding)
+				)?.index ?? null,
+			hitTest: (point, padding) =>
+				target.kind === "text"
+					? textHitIn(target.layer, point, padding)
+					: shapeHitIn(
+							target.layer,
+							displayLayer as ShapeLayer,
+							point,
+							padding,
+						),
 			lineRangeAt: (index, affinity) =>
-				textVisualLineRange(editedLayer, index, affinity),
+				target.kind === "text"
+					? textVisualLineRange(target.layer, index, affinity)
+					: shapeLabelVisualLineRange(target.layer, index, affinity),
 			handleLocalPoints,
 			editMenu,
 			onDraggingHandle: setDraggingHandle,
@@ -298,11 +456,20 @@ export function useTextTool({
 			onTap: () => inputRef.current?.focus(),
 			onDone: () => latestCallbacksRef.current.finish(),
 		}),
-		[editedLayer, displayLayer, clampedSelection, handleLocalPoints, editMenu],
+		[
+			target,
+			displayLayer,
+			editedText,
+			clampedSelection,
+			handleLocalPoints,
+			editMenu,
+		],
 	);
 
 	return {
 		edit,
+		editedText,
+		isNew,
 		displayLayer,
 		layout,
 		showHandles,
@@ -311,7 +478,9 @@ export function useTextTool({
 		commit,
 		finish,
 		style,
-		preview: updateLayer,
+		preview: updateTextDraft,
+		styleShapeLabel,
+		previewShapeLabel: updateShapeLabelStyle,
 		select,
 		canvasInput,
 		openPicker: (key: TextColorKey) => {
@@ -361,4 +530,24 @@ function textHitIn(
 		}
 	}
 	return textHitTest(layer, point);
+}
+
+function shapeHitIn(
+	editedLayer: ShapeLayer,
+	displayLayer: ShapeLayer,
+	point: Point,
+	padding: number | null,
+): HitTestResult | null {
+	if (padding !== null) {
+		const box = shapeVisualBox(editedLayer);
+		const labelBounds = shapeDraftLabelLayout(displayLayer).bounds;
+		const minX = Math.min(-box.halfWidth, labelBounds.minX) - padding;
+		const maxX = Math.max(box.halfWidth, labelBounds.maxX) + padding;
+		const minY = Math.min(-box.halfHeight, labelBounds.minY) - padding;
+		const maxY = Math.max(box.halfHeight, labelBounds.maxY) + padding;
+		if (point.x < minX || point.x > maxX || point.y < minY || point.y > maxY) {
+			return null;
+		}
+	}
+	return shapeLabelHitTest(editedLayer, point);
 }

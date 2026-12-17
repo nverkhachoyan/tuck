@@ -1,22 +1,30 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Chip } from "@/ui/controls/Chip";
-import { FadeRow, MeasuredItem } from "@/ui/controls/FadeRow";
+import { FadeRow } from "@/ui/controls/FadeRow";
 import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
 import { colors, typography, webTransition } from "@/ui/theme";
 import { ColorSwatches, customSwatch } from "../../controls/ColorControls";
+import { ToolSlider, useSliderDraft } from "../../controls/SizeControls";
+import { FontPicker } from "../../controls/TextControls";
 import {
-	type TextAlign,
-	type TextFont,
-	type TextLayer,
-	type TextLayerEdit,
-	textFonts,
+	MAX_SHAPE_LABEL_FONT_SIZE,
+	MIN_SHAPE_LABEL_FONT_SIZE,
+	type ShapeLabelStyleEdit,
+	type ShapeLayer,
+	shapeLabelAlign,
+	shapeLabelColor,
+	shapeLabelFont,
+	shapeLabelFontSize,
+} from "../../layers/shape/shape";
+import type {
+	TextAlign,
+	TextLayer,
+	TextLayerEdit,
 } from "../../layers/text/text";
-import { TEXT_FONTS } from "../../render/fonts";
 import { useStore } from "../../store";
 import { useEditorContext } from "../editorContext";
 import { InlineTextColorPicker } from "./InlineTextColorPicker";
@@ -35,15 +43,8 @@ const TARGET = 44;
 const TAB_HEIGHT = 30;
 const PADDING = 16;
 
-export const FONT_LABELS: Record<TextFont, string> = {
-	classic: "Classic",
-	modern: "Modern",
-	serif: "Serif",
-	marker: "Marker",
-	typewriter: "Typewriter",
-};
-
 type Tab = "font" | "color" | "outline" | "background";
+type ShapeLabelTab = "font" | "color" | "size";
 
 // Short, so every tab fits across a phone.
 const TABS: { tab: Tab; label: string }[] = [
@@ -53,16 +54,177 @@ const TABS: { tab: Tab; label: string }[] = [
 	{ tab: "background", label: "Box" },
 ];
 
+const SHAPE_LABEL_TABS: { tab: ShapeLabelTab; label: string }[] = [
+	{ tab: "font", label: "Font" },
+	{ tab: "color", label: "Color" },
+	{ tab: "size", label: "Size" },
+];
+
+const LABEL_SLIDER_MIN = 12;
+const LABEL_SLIDER_MAX = 96;
+const noop = () => {};
+
 export function TextDock({ controller: text }: { controller: TextController }) {
+	if (text.edit.target.kind === "shape") {
+		return (
+			<ShapeLabelDock
+				layer={text.edit.target.layer}
+				onChange={text.styleShapeLabel}
+				onPreview={text.previewShapeLabel}
+				pickerOpen={text.picker === "color"}
+				onOpenPicker={() => text.openPicker("color")}
+				onClosePicker={text.closePicker}
+			/>
+		);
+	}
 	return (
 		<TextStylePanel
-			layer={text.edit.layer}
+			layer={text.edit.target.layer}
 			onChange={text.style}
 			onPreview={text.preview}
 			pickerKey={text.picker}
 			onOpenPicker={text.openPicker}
 			onClosePicker={text.closePicker}
 		/>
+	);
+}
+
+function ShapeLabelDock({
+	layer,
+	onChange,
+	onPreview,
+	pickerOpen,
+	onOpenPicker,
+	onClosePicker,
+}: {
+	layer: ShapeLayer;
+	onChange: (patch: ShapeLabelStyleEdit) => void;
+	onPreview: (patch: ShapeLabelStyleEdit) => void;
+	pickerOpen: boolean;
+	onOpenPicker: () => void;
+	onClosePicker: () => void;
+}) {
+	const { customColor } = useEditorContext();
+	const [tab, setTab] = useState<ShapeLabelTab>("font");
+	const align = shapeLabelAlign(layer);
+	const font = shapeLabelFont(layer);
+	const fontSize = shapeLabelFontSize(layer);
+	const resolvedColor = shapeLabelColor(layer);
+	const explicitColor = layer.labelStyle?.color ?? null;
+	const toAlong = (size: number) =>
+		Math.min(
+			1,
+			Math.max(
+				0,
+				(size - LABEL_SLIDER_MIN) / (LABEL_SLIDER_MAX - LABEL_SLIDER_MIN),
+			),
+		);
+	const toSize = (along: number) =>
+		Math.round(
+			LABEL_SLIDER_MIN + along * (LABEL_SLIDER_MAX - LABEL_SLIDER_MIN),
+		);
+	const { draft, move, end } = useSliderDraft(
+		toAlong(fontSize),
+		(along) => onPreview({ fontSize: toSize(along) }),
+		noop,
+		(along) => onChange({ fontSize: toSize(along) }),
+	);
+	const shownSize = draft === null ? fontSize : toSize(draft);
+
+	if (pickerOpen) {
+		return (
+			<InlineTextColorPicker
+				layer={{
+					type: "text",
+					id: layer.id,
+					text: layer.label ?? "",
+					font,
+					fontSize,
+					color: resolvedColor,
+					outlineColor: null,
+					backgroundColor: null,
+					align,
+					maxWidth: 100,
+					transform: layer.transform,
+					hidden: false,
+					locked: false,
+				}}
+				colorKey="color"
+				onChange={(patch) => {
+					if (patch.color) onChange({ color: patch.color });
+				}}
+				onPreview={(patch) => {
+					if (patch.color) onPreview({ color: patch.color });
+				}}
+				onClose={onClosePicker}
+			/>
+		);
+	}
+
+	return (
+		<View style={styles.container}>
+			<View style={styles.tabsHeader}>
+				<View style={styles.tabs} accessibilityRole="tablist">
+					{SHAPE_LABEL_TABS.map(({ tab: value, label }) => (
+						<Tab
+							key={value}
+							label={label}
+							active={tab === value}
+							onPress={() => setTab(value)}
+						/>
+					))}
+				</View>
+				<AlignButton
+					align={align}
+					onPress={() => onChange({ align: NEXT_ALIGN[align] })}
+				/>
+			</View>
+			<View style={styles.content}>
+				{tab === "font" && (
+					<FontPicker
+						key="font"
+						value={font}
+						onPick={(next) => onChange({ font: next })}
+					/>
+				)}
+				{tab === "color" && (
+					<SwatchRow key="color">
+						<ColorSwatches
+							value={explicitColor}
+							noneLabel="Auto"
+							custom={customSwatch(
+								explicitColor,
+								customColor,
+								(color) => onChange({ color }),
+								onOpenPicker,
+							)}
+							onPick={(color) => onChange({ color })}
+						/>
+					</SwatchRow>
+				)}
+				{tab === "size" && (
+					<View key="size" style={styles.sizeRow}>
+						<ToolSlider
+							label="Text size"
+							value={draft ?? toAlong(fontSize)}
+							valueText={`${shownSize} px`}
+							numeric={{
+								value: shownSize,
+								unit: "px",
+								accessibilityLabel: "Text size in pixels",
+								min: MIN_SHAPE_LABEL_FONT_SIZE,
+								max: MAX_SHAPE_LABEL_FONT_SIZE,
+								onCommit: (next) => onChange({ fontSize: next }),
+							}}
+							thumbColor={colors.textPrimary}
+							onMove={move}
+							onEnd={end}
+							onStep={(step) => onChange({ fontSize: fontSize + step * 2 })}
+						/>
+					</View>
+				)}
+			</View>
+		</View>
 	);
 }
 
@@ -295,44 +457,6 @@ function Tab({
 	);
 }
 
-export function FontPicker({
-	value,
-	onPick,
-}: {
-	value: TextFont;
-	onPick: (font: TextFont) => void;
-}) {
-	return (
-		<FadeRow style={styles.bleed} contentStyle={styles.fonts}>
-			{textFonts.map((font) => {
-				const selected = font === value;
-				return (
-					<MeasuredItem key={font}>
-						<Chip
-							selected={selected}
-							onPress={() => onPick(font)}
-							accessibilityLabel={FONT_LABELS[font]}
-							// Half the gap between chips, so neighbors' targets meet.
-							hitSlop={4}
-							style={styles.target}
-							frameStyle={styles.fontChip}
-						>
-							<Text
-								style={[
-									styles.fontLabel,
-									{ fontFamily: TEXT_FONTS[font].family },
-								]}
-							>
-								{FONT_LABELS[font]}
-							</Text>
-						</Chip>
-					</MeasuredItem>
-				);
-			})}
-		</FadeRow>
-	);
-}
-
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
@@ -388,21 +512,14 @@ const styles = StyleSheet.create({
 		height: TARGET,
 		justifyContent: "center",
 	},
+	sizeRow: {
+		flex: 1,
+		justifyContent: "center",
+	},
 	bleed: {
 		marginHorizontal: -PADDING,
 	},
-	fonts: {
-		gap: 8,
-		paddingHorizontal: PADDING,
-	},
 	swatches: {
 		paddingHorizontal: PADDING,
-	},
-	fontChip: {
-		height: 34,
-	},
-	fontLabel: {
-		fontSize: 16,
-		color: colors.textPrimary,
 	},
 });

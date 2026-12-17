@@ -44,6 +44,7 @@ import {
 	toolIn,
 } from "./editorMode";
 import { useLayerClipboard } from "./layerClipboard";
+import { supportsShapeLabel } from "./layers/shape/shape";
 import { useRedrawn } from "./render/fonts";
 import { sampleColor } from "./render/renderDocument";
 import { shortcutGroups, toolsByKey, withoutLayersKey } from "./shortcuts";
@@ -185,8 +186,25 @@ export function EditorWorkspace({
 		selectedLayer?.type === "text" && !selectedLayer.locked
 			? selectedLayer
 			: null;
+	const editableShape =
+		selectedLayer?.type === "shape" &&
+		!selectedLayer.locked &&
+		supportsShapeLabel(selectedLayer.shape)
+			? selectedLayer
+			: null;
 	const editSelected = (point?: Point) => {
 		if (editableText) tools.editTextLayer(editableText, point);
+		else if (editableShape) tools.editShapeLabel(editableShape, point);
+	};
+	const handleDoubleTapLayer = (id: string, point: Point) => {
+		const layer = findLayer(document, id);
+		if (
+			layer?.type === "shape" &&
+			!layer.locked &&
+			supportsShapeLabel(layer.shape)
+		) {
+			tools.editShapeLabel(layer, point);
+		}
 	};
 	const deleteSelected = () => {
 		const ids = selectedLayers.flatMap(({ id, locked }) => (locked ? [] : id));
@@ -262,7 +280,7 @@ export function EditorWorkspace({
 			? "drawn"
 			: selectedLayers.length > 1
 				? "many"
-				: editableText
+				: editableText || editableShape
 					? "editable"
 					: selectedLayer
 						? "layer"
@@ -321,7 +339,9 @@ export function EditorWorkspace({
 				document={document}
 				layers={selectedLayers}
 				inBar={wide}
-				onEdit={editableText ? () => editSelected() : undefined}
+				onEdit={
+					editableText || editableShape ? () => editSelected() : undefined
+				}
 				onCopy={clipboard.copy}
 				onDelete={deleteSelected}
 			/>
@@ -355,6 +375,7 @@ export function EditorWorkspace({
 			onSelectLayers: actions.selectLayers,
 			onToggleSelectLayers: actions.toggleLayersSelected,
 			onTapSelectedLayer: editableText ? editSelected : undefined,
+			onDoubleTapLayer: handleDoubleTapLayer,
 			onCommitTransform: actions.transformLayer,
 			onCommitGroupTransform: actions.transformSelectedLayers,
 			onResizeBox: actions.resizeBox,
@@ -446,6 +467,7 @@ export function EditorWorkspace({
 									onRestylePreview: setInspectorRestyling,
 									onEditCut: (image) => tools.startToolOnImage("cut", image),
 									onRemoveBg: (image) => void tools.removeBg.run(image),
+									onEditShapeLabel: (shape) => tools.editShapeLabel(shape),
 								},
 							}}
 							layerList={layerList}

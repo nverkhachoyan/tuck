@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
-import type { Size } from "../../document/geometry";
+import type { Point, Size } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
 import { findLayerAt, type LayerTarget } from "../selection/hitTest";
 import {
@@ -35,6 +35,7 @@ export function useToolStroke({
 	shouldTakeDrag,
 	onToolStroke,
 	onSelectLayer,
+	onTapLayer,
 	onToolInteractionEnd,
 	hover = null,
 	enabled = true,
@@ -53,6 +54,7 @@ export function useToolStroke({
 	shouldTakeDrag?: (screenX: number, screenY: number) => boolean;
 	onToolStroke?: (stroke: ToolStroke) => void;
 	onSelectLayer?: (id: string | null) => void;
+	onTapLayer?: (id: string, point: Point) => void;
 	onToolInteractionEnd?: () => void;
 	hover?: CanvasHover | null;
 	enabled?: boolean;
@@ -93,6 +95,7 @@ export function useToolStroke({
 					const tapped = document.layers.find((layer) => layer.id === hit?.id);
 					if (tapped?.type === intent.kind) {
 						onSelectLayer?.(tapped.id);
+						onTapLayer?.(tapped.id, intent.point);
 					} else if (intent.fallbackStroke) {
 						onToolStroke?.(intent.fallbackStroke);
 					} else {
@@ -109,6 +112,7 @@ export function useToolStroke({
 			onToolStroke,
 			onToolInteractionEnd,
 			onSelectLayer,
+			onTapLayer,
 			lookups,
 			documentSize,
 			scale,

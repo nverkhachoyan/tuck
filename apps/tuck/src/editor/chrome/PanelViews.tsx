@@ -4,6 +4,7 @@ import type { LayerAction } from "../controls/toolList";
 import type { Size } from "../document/geometry";
 import { type EditorModeState, openTray } from "../editorMode";
 import type { Layer } from "../layers/layer";
+import type { ShapeLayer } from "../layers/shape/shape";
 import type { ActiveTool } from "../tools/activeTool";
 import { RedactStyleDock } from "../tools/redact/RedactPanel";
 import { ShapeStyleDock } from "../tools/shape/ShapePanel";
@@ -24,6 +25,7 @@ export type PanelContext = {
 	documentSize: Size;
 	layerActions: ComponentProps<typeof LayerActionsPanel> | undefined;
 	selectionAction: LayerAction | undefined;
+	onEditShapeLabel?: (shape: ShapeLayer) => void;
 };
 
 /** The card over the phone's dock: the open tool's tray, or else its results. */
@@ -94,6 +96,7 @@ export function DockContent({
 		selectedLayer,
 		documentSize,
 		layerActions,
+		onEditShapeLabel,
 	},
 	idle,
 }: {
@@ -107,7 +110,15 @@ export function DockContent({
 	if (activeTool?.id === activeChromePanel) return activeTool.renderDock();
 	// Closed-tool layer styling in the phone dock.
 	if (activeChromePanel === "shape" && selectedLayer?.type === "shape") {
-		return <ShapeStyleDock layer={selectedLayer} documentSize={documentSize} />;
+		return (
+			<ShapeStyleDock
+				layer={selectedLayer}
+				documentSize={documentSize}
+				onEditText={
+					onEditShapeLabel ? () => onEditShapeLabel(selectedLayer) : undefined
+				}
+			/>
+		);
 	}
 	if (activeChromePanel === "redact" && selectedLayer?.type === "redaction") {
 		return (

@@ -2,10 +2,10 @@ import { NumberField } from "@/ui/controls/NumberField";
 import { ColorChip } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
+import { FontChip } from "../../controls/TextControls";
 import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
 import { useStore } from "../../store";
 import { useEditorContext } from "../editorContext";
-import { FontChip } from "./TextToolBar";
 import {
 	ALIGN_ICONS,
 	ALIGN_NAMES,

@@ -1,4 +1,4 @@
-import type { Box, Point } from "../../document/geometry";
+import type { Box, Point, Rect } from "../../document/geometry";
 import {
 	hitTestDrawing,
 	type MaskStroke,
@@ -13,6 +13,7 @@ import {
 	clampedCornerRadius,
 	isLegacyStraightLine,
 	isLine,
+	isLineShape,
 	isPolygonShape,
 	type LineParams,
 	type LineRouting,
@@ -22,11 +23,14 @@ import {
 	lineEndTip,
 	lineRouting,
 	lineStartTip,
+	type ShapeKind,
 	type ShapeLayer,
 	type ShapeParams,
 	type ShapeStrokeStyle,
 	shapeFillMode,
+	shapeHasLabel,
 	shapeInnerRatio,
+	shapeLabelFontSize,
 	shapePoints,
 	shapeSides,
 	supportsCornerRadius,
@@ -924,14 +928,182 @@ export function shapeBox(layer: ShapeLayer): Box {
 }
 
 /**
+ * Layer-space midpoint of a line/arrow shaft: `(0, 0)` for straight lines, and
+ * `(0, bend)` for both curved (quadratic Bezier apex at `t = 0.5`) and elbow
+ * connectors (center of the horizontal detour span).
+ */
+export function lineMidpoint(params?: LineParams | null): Point {
+	"worklet";
+	const routing = lineRouting(params);
+	if (routing === "straight") return { x: 0, y: 0 };
+	const bend = lineBend(params);
+	return { x: 0, y: Math.abs(bend) >= 0.01 ? bend : 0 };
+}
+
+/** Pill padding around a line/arrow label text block, in layer units. */
+export function lineLabelPillPadding(fontSize: number): {
+	x: number;
+	y: number;
+	radius: number;
+} {
+	"worklet";
+	return {
+		x: Math.max(8, fontSize * 0.42),
+		y: Math.max(4, fontSize * 0.22),
+		radius: Math.max(6, fontSize * 0.45),
+	};
+}
+
+/**
+ * Computes the safe interior text rectangle (layer-local space) for any shape
+ * geometry: inset bubble body for rectangle/callout (avoiding callout tail),
+ * inscribed interior box for ellipse/diamond/triangle/polygon/star, and a
+ * midpoint pill box for straight/curved/elbow lines and arrows.
+ */
+export function shapeLabelBoxFor(
+	shape: ShapeKind,
+	halfWidth: number,
+	halfHeight: number,
+	strokeWidth: number,
+	params?: ShapeParams | null,
+): Rect {
+	"worklet";
+	if (isLineShape(shape)) {
+		const mid = lineMidpoint(params);
+		const length = Math.max(0, halfWidth * 2);
+		const width = Math.max(120, Math.min(Math.max(length * 0.85, 120), 420));
+		const height = Math.max(40, strokeWidth * 5);
+		return {
+			x: mid.x - width / 2,
+			y: mid.y - height / 2,
+			width,
+			height,
+		};
+	}
+	const strokeInset = Math.min(strokeWidth, halfWidth * 0.4, halfHeight * 0.4);
+	const a = Math.max(4, halfWidth - strokeInset);
+	const b = Math.max(4, halfHeight - strokeInset);
+
+	if (shape === "rectangle" || shape === "callout" || shape === "badge") {
+		const padX = Math.max(6, Math.min(a * 0.14, 18));
+		const padY = Math.max(4, Math.min(b * 0.14, 14));
+		const hw = Math.max(8, a - padX);
+		const hh = Math.max(8, b - padY);
+		return { x: -hw, y: -hh, width: hw * 2, height: hh * 2 };
+	}
+	if (shape === "ellipse") {
+		// Maximum axis-aligned rectangle inscribed in an ellipse is (a/sqrt2, b/sqrt2).
+		const scale = 0.665;
+		const hw = Math.max(8, a * scale);
+		const hh = Math.max(8, b * scale);
+		return { x: -hw, y: -hh, width: hw * 2, height: hh * 2 };
+	}
+	if (shape === "diamond") {
+		// Maximum axis-aligned rectangle inscribed in |x|/a + |y|/b <= 1 is (a/2, b/2).
+		const scale = 0.48;
+		const hw = Math.max(8, a * scale);
+		const hh = Math.max(8, b * scale);
+		return { x: -hw, y: -hh, width: hw * 2, height: hh * 2 };
+	}
+	if (shape === "triangle") {
+		// Shifted down toward the wider base so top corners stay inside the sloped sides.
+		const hw = Math.max(8, a * 0.44);
+		const hh = Math.max(8, b * 0.4);
+		const cy = b * 0.34;
+		return { x: -hw, y: cy - hh, width: hw * 2, height: hh * 2 };
+	}
+	if (shape === "polygon") {
+		const sides = shapeSides(params);
+		// Inscribed rectangle inside the regular n-gon's incircle (r = cos(pi/n)).
+		const scale = Math.cos(Math.PI / sides) * 0.68;
+		const hw = Math.max(8, a * scale);
+		const hh = Math.max(8, b * scale);
+		return { x: -hw, y: -hh, width: hw * 2, height: hh * 2 };
+	}
+	// "star": fit inside the inner star vertices' inscribed box.
+	const ratio = shapeInnerRatio(params);
+	const scale = Math.max(0.24, ratio * 0.72);
+	const hw = Math.max(8, a * scale);
+	const hh = Math.max(8, b * scale);
+	return { x: -hw, y: -hh, width: hw * 2, height: hh * 2 };
+}
+
+/** Safe interior text box for `layer` in layer-local coordinates. */
+export function shapeLabelBox(layer: ShapeLayer): Rect {
+	"worklet";
+	if (isLine(layer)) {
+		return shapeLabelBoxFor(
+			layer.shape,
+			layer.length / 2,
+			layer.strokeWidth / 2,
+			layer.strokeWidth,
+			layer,
+		);
+	}
+	return shapeLabelBoxFor(
+		layer.shape,
+		layer.width / 2,
+		layer.height / 2,
+		layer.strokeWidth,
+		layer,
+	);
+}
+
+// Conservative layer-space estimate for a line/arrow label pill (plain TS, no Skia)
+// used for visual bounds, marquee intersection, and hit-test coverage.
+function estimateLineLabelPill(layer: ShapeLayer): Rect | null {
+	"worklet";
+	if (!isLine(layer) || !shapeHasLabel(layer)) return null;
+	const label = layer.label ?? "";
+	const fontSize = shapeLabelFontSize(layer);
+	const box = shapeLabelBox(layer);
+	const pad = lineLabelPillPadding(fontSize);
+	const paragraphs = label.split("\n");
+	let longestChars = 1;
+	let estLines = 0;
+	const charsPerLine = Math.max(1, Math.floor(box.width / (fontSize * 0.56)));
+	for (let i = 0; i < paragraphs.length; i++) {
+		const len = paragraphs[i].length;
+		if (len > longestChars) longestChars = len;
+		estLines += Math.max(1, Math.ceil(len / charsPerLine));
+	}
+	const estW = Math.min(
+		box.width,
+		Math.max(fontSize, longestChars * fontSize * 0.65),
+	);
+	const estH = estLines * fontSize * 1.25;
+	const w = estW + pad.x * 2;
+	const h = estH + pad.y * 2;
+	const mid = lineMidpoint(layer);
+	return { x: mid.x - w / 2, y: mid.y - h / 2, width: w, height: h };
+}
+
+/**
  * Symmetric layer-space box covering every pixel a shape draws, including a
- * callout tail extending outside the bubble body (used for hit-testing,
- * marquee bounds, and sticker trimming while resize handles stay on `shapeBox`).
+ * callout tail extending outside the bubble body or a line/arrow label pill
+ * (used for hit-testing, marquee bounds, and sticker trimming while resize
+ * handles stay on `shapeBox`).
  */
 export function shapeVisualBox(layer: ShapeLayer): Box {
 	"worklet";
 	const box = shapeBox(layer);
-	if (isLine(layer) || layer.shape !== "callout") return box;
+	if (isLine(layer)) {
+		const pill = estimateLineLabelPill(layer);
+		if (!pill) return box;
+		return {
+			halfWidth: Math.max(
+				box.halfWidth,
+				Math.abs(pill.x),
+				Math.abs(pill.x + pill.width),
+			),
+			halfHeight: Math.max(
+				box.halfHeight,
+				Math.abs(pill.y),
+				Math.abs(pill.y + pill.height),
+			),
+		};
+	}
+	if (layer.shape !== "callout") return box;
 	const tail = calloutTail(box.halfWidth, box.halfHeight, layer);
 	const pad = layer.strokeWidth / 2;
 	return {
@@ -1381,6 +1553,22 @@ function outlineStrokes(layer: ShapeLayer): MaskStroke[] {
 	const box = shapeBox(layer);
 	const { strokeWidth } = layer;
 	if (isLine(layer)) {
+		const labelPill = estimateLineLabelPill(layer);
+		const labelStroke: MaskStroke | null = labelPill
+			? {
+					type: "pen",
+					width: labelPill.height,
+					points: [
+						labelPill.x + labelPill.height / 2,
+						labelPill.y + labelPill.height / 2,
+						Math.max(
+							labelPill.x + labelPill.height / 2,
+							labelPill.x + labelPill.width - labelPill.height / 2,
+						),
+						labelPill.y + labelPill.height / 2,
+					],
+				}
+			: null;
 		if (isLegacyStraightLine(layer.shape, layer)) {
 			const end = Math.max(0, box.halfWidth - strokeWidth / 2);
 			const line: MaskStroke = {
@@ -1388,17 +1576,18 @@ function outlineStrokes(layer: ShapeLayer): MaskStroke[] {
 				width: strokeWidth,
 				points: [-end, 0, end, 0],
 			};
-			if (layer.shape === "line") return [line];
-			const head = arrowHead(strokeWidth, layer.length);
-			const tip = box.halfWidth;
-			return [
-				line,
-				{
+			const base: MaskStroke[] = [line];
+			if (layer.shape === "arrow") {
+				const head = arrowHead(strokeWidth, layer.length);
+				const tip = box.halfWidth;
+				base.push({
 					type: "pen",
 					width: head.halfWidth * 2,
 					points: [tip - head.length, 0, tip, 0],
-				},
-			];
+				});
+			}
+			if (labelStroke) base.push(labelStroke);
+			return base;
 		}
 		const halfLen = layer.length / 2;
 		const geo = lineEndGeometry(layer.shape, halfLen, strokeWidth, layer);
@@ -1435,6 +1624,7 @@ function outlineStrokes(layer: ShapeLayer): MaskStroke[] {
 			strokeWidth,
 			geo.endMetrics,
 		);
+		if (labelStroke) strokes.push(labelStroke);
 		return strokes;
 	}
 	const thickness = outlineThickness(box, strokeWidth);
@@ -1486,7 +1676,27 @@ function outlineStrokes(layer: ShapeLayer): MaskStroke[] {
 			points.push(a * Math.cos(angle), b * Math.sin(angle));
 		}
 	}
-	return [{ type: "pen", width: thickness, points }];
+	const strokes: MaskStroke[] = [{ type: "pen", width: thickness, points }];
+	// Labeled hollow shapes also hit across their rendered label text so users
+	// can click or double-click the text directly; unlabeled hollow shapes stay
+	// click-through.
+	if (shapeHasLabel(layer)) {
+		const labelBox = shapeLabelBox(layer);
+		const cy = labelBox.y + labelBox.height / 2;
+		const hitH = Math.max(
+			shapeLabelFontSize(layer) * 1.3,
+			labelBox.height * 0.45,
+		);
+		const r = hitH / 2;
+		const x0 = labelBox.x + Math.min(r, labelBox.width / 2);
+		const x1 = labelBox.x + labelBox.width - Math.min(r, labelBox.width / 2);
+		strokes.push({
+			type: "pen",
+			width: Math.min(hitH, labelBox.height),
+			points: [x0, cy, Math.max(x0, x1), cy],
+		});
+	}
+	return strokes;
 }
 
 /**

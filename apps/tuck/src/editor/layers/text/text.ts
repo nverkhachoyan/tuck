@@ -9,7 +9,8 @@ import {
 
 export type TextAlign = "left" | "center" | "right";
 
-// Named for how they look; `editor/render/fonts.ts` maps each to its bundled font.
+// Named for how they look; `editor/render/fonts.ts` registers each bundled font
+// under `TEXT_FONT_FAMILIES[font]`.
 export const textFonts = [
 	"classic",
 	"modern",
@@ -18,6 +19,22 @@ export const textFonts = [
 	"typewriter",
 ] as const;
 export type TextFont = (typeof textFonts)[number];
+
+export const TEXT_FONT_FAMILIES: Record<TextFont, string> = {
+	classic: "Anton",
+	modern: "Montserrat-ExtraBold",
+	serif: "PlayfairDisplay-Bold",
+	marker: "PermanentMarker",
+	typewriter: "CourierPrime-Bold",
+};
+
+export const TEXT_FONT_LABELS: Record<TextFont, string> = {
+	classic: "Classic",
+	modern: "Modern",
+	serif: "Serif",
+	marker: "Marker",
+	typewriter: "Typewriter",
+};
 
 // transform.x/y is the center of the text block in document space. Lines wrap
 // at `maxWidth` (in the layer's own, unscaled space), and `\n` breaks a line.

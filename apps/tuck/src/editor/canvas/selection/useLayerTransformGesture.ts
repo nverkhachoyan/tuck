@@ -82,6 +82,7 @@ export function useLayerTransformGesture({
 	onHoverEnd,
 	shouldTakeDrag,
 	dragOnly = false,
+	tapWhileDragging = false,
 	enabled = true,
 }: {
 	live: LiveTransform;
@@ -109,6 +110,8 @@ export function useLayerTransformGesture({
 	shouldTakeDrag?: (screenX: number, screenY: number) => boolean;
 	// One finger only: no tap, pinch, or rotate, and no picking up another layer.
 	dragOnly?: boolean;
+	// Keeps tap active during `dragOnly` so double-taps on the selected shape work.
+	tapWhileDragging?: boolean;
 	enabled?: boolean;
 }) {
 	// Gesture-start state must be shared values: a worklet copies the `let`s it
@@ -389,7 +392,7 @@ export function useLayerTransformGesture({
 
 	const tap = useCanvasTap(onTap, alone, {
 		maxDistance: 10,
-		enabled: enabled && !dragOnly,
+		enabled: enabled && (!dragOnly || tapWhileDragging),
 	});
 
 	// Starts on activation (not touch-down) so a tap on an unselected layer stays

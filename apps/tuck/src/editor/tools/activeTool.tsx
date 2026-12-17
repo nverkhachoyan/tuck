@@ -378,7 +378,7 @@ const TOOL_SESSIONS: Readonly<
 		commit: controller.commit,
 		draft: {
 			layer: controller.displayLayer,
-			isNew: controller.edit.isNew,
+			isNew: controller.isNew,
 			render: (viewScale) => (
 				<TextDraft controller={controller} viewScale={viewScale} />
 			),

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { hitTestDrawing } from "../../strokes";
-import { createShapeLayer, type ShapeKind } from "../shape";
+import { createShapeLayer, isLine, type ShapeKind } from "../shape";
 import {
 	arrowHead,
 	calloutPathOps,
@@ -11,12 +11,14 @@ import {
 	erasesShape,
 	isFilledShape,
 	lineEndGeometry,
+	lineMidpoint,
 	lineShaftOps,
 	lineTipPaths,
 	outlineThickness,
 	pointInBoxShape,
 	roundedPolygonOps,
 	shapeBox,
+	shapeLabelBox,
 	shapeOutline,
 	shapeVertices,
 	shapeVisualBox,
@@ -582,5 +584,134 @@ describe("curved and elbow lines: bounds, tangents, tips, hit-testing, and erasi
 			pointInBoxShape("badge", 100, 50, 0, { x: 95, y: 45 }, 0),
 			false,
 		);
+	});
+});
+
+describe("shapeLabelBox and labeled visual/hit bounds", () => {
+	test("keeps closed shape label boxes strictly inside each shape silhouette", () => {
+		const kinds = [
+			"rectangle",
+			"ellipse",
+			"diamond",
+			"triangle",
+			"polygon",
+			"star",
+			"callout",
+		] as const;
+		for (const kind of kinds) {
+			const layer = createShapeLayer(
+				kind,
+				{ x: 0, y: 0, rotation: 0, width: 240, height: 180 },
+				{
+					color: "#18191A",
+					strokeWidth: 8,
+					...(kind === "callout" ? { tail: { x: -40, y: 180 } } : {}),
+				},
+			);
+			const box = shapeLabelBox(layer);
+			assert.ok(
+				box.width > 20 && box.height > 20,
+				`${kind} has usable label box`,
+			);
+			// Every corner of the label box must lie inside the shape silhouette
+			// (and for callout, inside the bubble body, avoiding the tail!).
+			const corners = [
+				{ x: box.x, y: box.y },
+				{ x: box.x + box.width, y: box.y },
+				{ x: box.x + box.width, y: box.y + box.height },
+				{ x: box.x, y: box.y + box.height },
+			];
+			for (const corner of corners) {
+				assert.equal(
+					pointInBoxShape(kind, 120, 90, 0, corner, 0, layer),
+					true,
+					`${kind} label corner (${corner.x}, ${corner.y}) inside silhouette`,
+				);
+				if (kind === "callout") {
+					assert.ok(
+						Math.abs(corner.x) < 120 && Math.abs(corner.y) < 90,
+						"callout label box stays inside bubble body, away from tail",
+					);
+				}
+			}
+		}
+
+		// Triangle label box is shifted down into the wider lower portion.
+		const tri = createShapeLayer(
+			"triangle",
+			{ x: 0, y: 0, rotation: 0, width: 240, height: 180 },
+			{ color: "#18191A", strokeWidth: 8 },
+		);
+		const triBox = shapeLabelBox(tri);
+		assert.ok(triBox.y + triBox.height / 2 > 15);
+	});
+
+	test("positions line/arrow label box on midpoint and expands visual bounds only when labeled", () => {
+		const straight = createShapeLayer(
+			"arrow",
+			{ x: 300, y: 300, rotation: 0, width: 300, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 8 },
+		);
+		assert.ok(isLine(straight));
+		assert.deepEqual(lineMidpoint(straight), { x: 0, y: 0 });
+		assert.deepEqual(shapeVisualBox(straight), shapeBox(straight));
+		const straightLabelBox = shapeLabelBox(straight);
+		assert.equal(straightLabelBox.x + straightLabelBox.width / 2, 0);
+		assert.equal(straightLabelBox.y + straightLabelBox.height / 2, 0);
+
+		const curvedLabeled = createShapeLayer(
+			"arrow",
+			{ x: 300, y: 300, rotation: 0, width: 300, height: 0 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 8,
+				routing: "curved",
+				bend: -80,
+				label: "Step 1",
+			},
+		);
+		assert.ok(isLine(curvedLabeled));
+		assert.deepEqual(lineMidpoint(curvedLabeled), { x: 0, y: -80 });
+		const curvedBox = shapeLabelBox(curvedLabeled);
+		assert.equal(curvedBox.x + curvedBox.width / 2, 0);
+		assert.equal(curvedBox.y + curvedBox.height / 2, -80);
+		assert.ok(
+			shapeVisualBox(curvedLabeled).halfHeight >
+				shapeBox(curvedLabeled).halfHeight,
+			"labeled curved arrow expands visual box to cover midpoint pill",
+		);
+
+		const elbowLabeled = createShapeLayer(
+			"line",
+			{ x: 300, y: 300, rotation: 0, width: 260, height: 0 },
+			{
+				color: "#0A84FF",
+				strokeWidth: 6,
+				routing: "elbow",
+				bend: 70,
+				label: "Connector",
+			},
+		);
+		assert.ok(isLine(elbowLabeled));
+		assert.deepEqual(lineMidpoint(elbowLabeled), { x: 0, y: 70 });
+		const elbowBox = shapeLabelBox(elbowLabeled);
+		assert.equal(elbowBox.y + elbowBox.height / 2, 70);
+		assert.ok(shapeOutline(elbowLabeled).length >= 2);
+	});
+
+	test("keeps unlabeled hollow shapes click-through while labeled hollow shapes hit on their label", () => {
+		const hollow = createShapeLayer(
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 300, height: 200 },
+			{ color: "#FF3B30", strokeWidth: 8 },
+		);
+		assert.equal(shapeOutline(hollow).length, 1);
+
+		const labeledHollow = createShapeLayer(
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 300, height: 200 },
+			{ color: "#FF3B30", strokeWidth: 8, label: "Click me" },
+		);
+		assert.equal(shapeOutline(labeledHollow).length, 2);
 	});
 });

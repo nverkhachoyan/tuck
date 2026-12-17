@@ -14,8 +14,14 @@ import { type Point, type Size, toLayerSpace } from "../document/geometry";
 import type { EditorHost } from "../editorHost";
 import { type EditorMode, type EditorModeAction, toolIn } from "../editorMode";
 import type { ImageLayer } from "../layers/image/image";
+import {
+	type ShapeLayer,
+	shapeHasLabel,
+	supportsShapeLabel,
+} from "../layers/shape/shape";
 import type { TextLayer } from "../layers/text/text";
 import { textIndexAt } from "../layers/text/textLayerLayout";
+import { shapeLabelIndexAt } from "../render/shapeLabel";
 import { useStore } from "../store";
 import { selectSelectedLayer } from "../store/selectors";
 import type { ActiveToolStore } from "./activeTool";
@@ -217,6 +223,25 @@ export function useEditorTools({
 		});
 	};
 
+	const editShapeLabel = (layer: ShapeLayer, point?: Point) => {
+		if (!supportsShapeLabel(layer.shape)) return;
+		if (tool && tool !== "text") putDownTool();
+		selectLayer(layer.id);
+		const at =
+			point && shapeHasLabel(layer)
+				? toLayerSpace(layer.transform, point)
+				: null;
+		const cursorIndex = at ? shapeLabelIndexAt(layer, at) : undefined;
+		dispatchMode({
+			type: "startTool",
+			start: {
+				tool: "text",
+				layerId: null,
+				initialTextEdit: { layerId: layer.id, cursorIndex },
+			},
+		});
+	};
+
 	const onBack = useEffectEvent(putDownTool);
 	useEffect(() => {
 		if (!tool || isDefaultTool || Platform.OS !== "android") return;
@@ -289,6 +314,7 @@ export function useEditorTools({
 		layerStarters,
 		busyTools,
 		editTextLayer,
+		editShapeLabel,
 		done: finishTool,
 		cancel: cancelTool,
 		putDownTool,

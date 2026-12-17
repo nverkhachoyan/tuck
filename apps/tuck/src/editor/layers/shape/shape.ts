@@ -5,6 +5,7 @@ import {
 	type LayerBase,
 	nearestSize,
 } from "../base";
+import { type TextAlign, type TextFont, textFonts } from "../text/text";
 
 // Outlines the draw tool drags out. Named for how they look; `ShapeLayerView`
 // draws each.
@@ -30,6 +31,10 @@ export type BadgeSequence = (typeof badgeSequences)[number];
 export const DEFAULT_BADGE_SEQUENCE: BadgeSequence = "numbers";
 export const DEFAULT_CALLOUT_CORNER_RADIUS = 16;
 export const MAX_BADGE_TEXT_LENGTH = 6;
+export const DEFAULT_SHAPE_LABEL_FONT: TextFont = "modern";
+export const DEFAULT_SHAPE_LABEL_ALIGN: TextAlign = "center";
+export const MIN_SHAPE_LABEL_FONT_SIZE = 8;
+export const MAX_SHAPE_LABEL_FONT_SIZE = 400;
 
 export const shapeFillModes = ["outline", "filled", "tinted"] as const;
 export type ShapeFillMode = (typeof shapeFillModes)[number];
@@ -99,6 +104,22 @@ export type ShapeParams = LineParams & {
 	badgeSequence?: BadgeSequence;
 };
 
+export type ShapeLabelStyle = {
+	font?: TextFont;
+	color?: string;
+	fontSize?: number;
+	align?: TextAlign;
+};
+
+export type ShapeLabelStyleEdit = {
+	font?: TextFont;
+	// Null clears an explicit color override back to WCAG auto-contrast.
+	color?: string | null;
+	// Null clears an explicit font size back to shape-scaled auto sizing.
+	fontSize?: number | null;
+	align?: TextAlign;
+};
+
 type ShapeBase = LayerBase & {
 	type: "shape";
 	color: string;
@@ -108,6 +129,10 @@ type ShapeBase = LayerBase & {
 	strokeStyle?: ShapeStrokeStyle;
 	// Deterministic PRNG seed for "rough" strokes; absent falls back to a hash of `id`.
 	roughSeed?: number;
+	// Optional embedded label (absent/empty draws no text; unused on "badge").
+	label?: string;
+	// Optional embedded label overrides; omitted fields use sensible auto-defaults.
+	labelStyle?: ShapeLabelStyle;
 };
 
 // Outlined inside a `width` by `height` box centered on its origin so its
@@ -166,6 +191,8 @@ export type ShapeStyle = Pick<ShapeLayer, "color" | "strokeWidth"> &
 		cornerRadius?: number;
 		strokeStyle?: ShapeStrokeStyle;
 		roughSeed?: number;
+		label?: string;
+		labelStyle?: ShapeLabelStyle;
 	};
 
 // Restyling only changes `shape` within the same geometry: boxes or lines.
@@ -176,6 +203,8 @@ export type ShapeEdit = Partial<
 		cornerRadius: number;
 		strokeStyle: ShapeStrokeStyle;
 		roughSeed: number;
+		label: string | null;
+		labelStyle: ShapeLabelStyleEdit | null;
 		sides: number;
 		points: number;
 		innerRatio: number;
@@ -504,6 +533,86 @@ export function shapeFillColor(layer: ShapeLayer): string | null {
 	return layer.fill ?? layer.color;
 }
 
+export function supportsShapeLabel(shape: ShapeKind): boolean {
+	"worklet";
+	return shape !== "badge";
+}
+
+export function shapeHasLabel(
+	layer: Pick<ShapeLayer, "shape" | "label">,
+): boolean {
+	"worklet";
+	return (
+		supportsShapeLabel(layer.shape) &&
+		typeof layer.label === "string" &&
+		layer.label.trim().length > 0
+	);
+}
+
+export function shapeLabelFont(
+	layer: Pick<ShapeLayer, "labelStyle">,
+): TextFont {
+	"worklet";
+	return layer.labelStyle?.font ?? DEFAULT_SHAPE_LABEL_FONT;
+}
+
+export function shapeLabelAlign(
+	layer: Pick<ShapeLayer, "labelStyle">,
+): TextAlign {
+	"worklet";
+	return layer.labelStyle?.align ?? DEFAULT_SHAPE_LABEL_ALIGN;
+}
+
+export function shapeLabelColor(layer: ShapeLayer): string {
+	"worklet";
+	if (layer.labelStyle?.color) return layer.labelStyle.color;
+	if (isLine(layer)) {
+		return badgeTextColor("filled", layer.color, layer.color);
+	}
+	return badgeTextColor(
+		shapeFillMode(layer),
+		layer.color,
+		shapeFillColor(layer),
+	);
+}
+
+export function clampShapeLabelFontSize(size: number): number {
+	"worklet";
+	if (!Number.isFinite(size)) return 24;
+	return Math.min(
+		MAX_SHAPE_LABEL_FONT_SIZE,
+		Math.max(MIN_SHAPE_LABEL_FONT_SIZE, Math.round(size)),
+	);
+}
+
+function defaultShapeLabelFontSize(layer: ShapeLayer): number {
+	"worklet";
+	if (isLine(layer)) {
+		const byStroke = Math.max(20, layer.strokeWidth * 3);
+		const byLength = Math.max(16, layer.length * 0.14);
+		return clampShapeLabelFontSize(Math.min(byStroke, byLength));
+	}
+	const minSide = Math.min(layer.width, layer.height);
+	const factor =
+		layer.shape === "diamond" ||
+		layer.shape === "triangle" ||
+		layer.shape === "star"
+			? 0.12
+			: layer.shape === "ellipse" || layer.shape === "polygon"
+				? 0.15
+				: 0.18;
+	return clampShapeLabelFontSize(Math.max(14, minSide * factor));
+}
+
+export function shapeLabelFontSize(layer: ShapeLayer): number {
+	"worklet";
+	const custom = layer.labelStyle?.fontSize;
+	if (typeof custom === "number" && Number.isFinite(custom) && custom > 0) {
+		return clampShapeLabelFontSize(custom);
+	}
+	return defaultShapeLabelFontSize(layer);
+}
+
 export function clampedCornerRadius(
 	halfWidth: number,
 	halfHeight: number,
@@ -551,6 +660,82 @@ export function shapeRoughSeed(
 
 function isValidRoughSeed(value: unknown): value is number {
 	return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
+function labelStylesEqual(
+	a: ShapeLabelStyle | undefined,
+	b: ShapeLabelStyle | undefined,
+): boolean {
+	if (a === b) return true;
+	if (!a || !b) return false;
+	return (
+		a.font === b.font &&
+		a.color === b.color &&
+		a.fontSize === b.fontSize &&
+		a.align === b.align
+	);
+}
+
+function normalizeLabelFields(
+	shape: ShapeKind,
+	label: string | null | undefined,
+	baseStyle: ShapeLabelStyle | undefined,
+	stylePatch: ShapeLabelStyleEdit | null | undefined,
+): Pick<ShapeBase, "label" | "labelStyle"> {
+	if (!supportsShapeLabel(shape) || typeof label !== "string") return {};
+	const trimmed = label.trim();
+	if (trimmed.length === 0) return {};
+	const merged: ShapeLabelStyle =
+		stylePatch === null
+			? {}
+			: {
+					...(baseStyle ?? {}),
+					...(stylePatch?.font !== undefined ? { font: stylePatch.font } : {}),
+					...(stylePatch?.align !== undefined
+						? { align: stylePatch.align }
+						: {}),
+					...(stylePatch?.color === null
+						? { color: undefined }
+						: stylePatch?.color !== undefined
+							? { color: stylePatch.color }
+							: {}),
+					...(stylePatch?.fontSize === null
+						? { fontSize: undefined }
+						: stylePatch?.fontSize !== undefined
+							? { fontSize: stylePatch.fontSize }
+							: {}),
+				};
+	const nextStyle: ShapeLabelStyle = {};
+	if (
+		merged.font !== undefined &&
+		merged.font !== DEFAULT_SHAPE_LABEL_FONT &&
+		textFonts.some((f) => f === merged.font)
+	) {
+		nextStyle.font = merged.font;
+	}
+	if (typeof merged.color === "string" && merged.color.length > 0) {
+		nextStyle.color = merged.color;
+	}
+	if (
+		typeof merged.fontSize === "number" &&
+		Number.isFinite(merged.fontSize) &&
+		merged.fontSize > 0
+	) {
+		nextStyle.fontSize = clampShapeLabelFontSize(merged.fontSize);
+	}
+	if (
+		merged.align !== undefined &&
+		merged.align !== DEFAULT_SHAPE_LABEL_ALIGN &&
+		(merged.align === "left" ||
+			merged.align === "center" ||
+			merged.align === "right")
+	) {
+		nextStyle.align = merged.align;
+	}
+	return {
+		label: trimmed,
+		...(Object.keys(nextStyle).length > 0 ? { labelStyle: nextStyle } : {}),
+	};
 }
 
 function normalizeStrokeFields(
@@ -725,6 +910,7 @@ export function createShapeLayer(
 		color: style.color,
 		strokeWidth: style.strokeWidth,
 		...normalizeStrokeFields(style.strokeStyle, style.roughSeed, id),
+		...normalizeLabelFields(shape, style.label, style.labelStyle, undefined),
 		transform: { ...identityTransform, x, y, rotation },
 		hidden: false,
 		locked: false,
@@ -784,6 +970,12 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		edit.roughSeed !== undefined ? edit.roughSeed : layer.roughSeed,
 		layer.id,
 	);
+	const labelFields = normalizeLabelFields(
+		kind,
+		edit.label !== undefined ? edit.label : layer.label,
+		layer.labelStyle,
+		edit.labelStyle,
+	);
 	if (isLine(layer)) {
 		const lineKind = kind as LineShapeKind;
 		const lineFields = normalizeLineFields(
@@ -799,6 +991,8 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			strokeWidth === layer.strokeWidth &&
 			strokeFields.strokeStyle === layer.strokeStyle &&
 			strokeFields.roughSeed === layer.roughSeed &&
+			labelFields.label === layer.label &&
+			labelStylesEqual(labelFields.labelStyle, layer.labelStyle) &&
 			lineFields.startTip === layer.startTip &&
 			lineFields.endTip === layer.endTip &&
 			lineFields.routing === layer.routing &&
@@ -809,6 +1003,8 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		const {
 			strokeStyle: _s,
 			roughSeed: _seed,
+			label: _label,
+			labelStyle: _labelStyle,
 			startTip: _st,
 			endTip: _et,
 			routing: _rt,
@@ -821,6 +1017,7 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			color,
 			strokeWidth,
 			...strokeFields,
+			...labelFields,
 			...lineFields,
 		};
 	}
@@ -843,6 +1040,8 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		strokeWidth === layer.strokeWidth &&
 		strokeFields.strokeStyle === layer.strokeStyle &&
 		strokeFields.roughSeed === layer.roughSeed &&
+		labelFields.label === layer.label &&
+		labelStylesEqual(labelFields.labelStyle, layer.labelStyle) &&
 		boxFields.fillMode === layer.fillMode &&
 		boxFields.fill === layer.fill &&
 		boxFields.cornerRadius === layer.cornerRadius &&
@@ -867,6 +1066,8 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		badgeSequence: _badgeSequence,
 		strokeStyle: _s,
 		roughSeed: _seed,
+		label: _label,
+		labelStyle: _labelStyle,
 		...rest
 	} = layer;
 	return {
@@ -875,6 +1076,7 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		color,
 		strokeWidth,
 		...strokeFields,
+		...labelFields,
 		...boxFields,
 	};
 }
@@ -900,6 +1102,12 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 		patch.roughSeed !== undefined ? patch.roughSeed : layer.roughSeed,
 		layer.id,
 	);
+	const labelFields = normalizeLabelFields(
+		nextShape,
+		patch.label !== undefined ? patch.label : layer.label,
+		layer.labelStyle,
+		patch.labelStyle,
+	);
 
 	const base = {
 		type: "shape" as const,
@@ -907,6 +1115,7 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 		color,
 		strokeWidth,
 		...strokeFields,
+		...labelFields,
 		transform: layer.transform,
 		hidden: layer.hidden,
 		locked: layer.locked,
@@ -980,6 +1189,21 @@ function isValidTail(value: unknown): boolean {
 	);
 }
 
+function isValidLabelStyle(value: unknown): boolean {
+	if (!isFields(value)) return false;
+	return (
+		(value.font === undefined ||
+			textFonts.some((font) => font === value.font)) &&
+		(value.color === undefined ||
+			(typeof value.color === "string" && value.color.length > 0)) &&
+		(value.fontSize === undefined || isPositive(value.fontSize)) &&
+		(value.align === undefined ||
+			value.align === "left" ||
+			value.align === "center" ||
+			value.align === "right")
+	);
+}
+
 export function isShapeLayer(value: unknown): boolean {
 	if (!isFields(value) || value.type !== "shape") return false;
 	const shape = shapeKinds.find((kind) => kind === value.shape);
@@ -989,7 +1213,11 @@ export function isShapeLayer(value: unknown): boolean {
 		!isPositive(value.strokeWidth) ||
 		(value.strokeStyle !== undefined &&
 			!shapeStrokeStyles.some((style) => style === value.strokeStyle)) ||
-		(value.roughSeed !== undefined && !isValidRoughSeed(value.roughSeed))
+		(value.roughSeed !== undefined && !isValidRoughSeed(value.roughSeed)) ||
+		(value.label !== undefined &&
+			(!supportsShapeLabel(shape) || typeof value.label !== "string")) ||
+		(value.labelStyle !== undefined &&
+			(!supportsShapeLabel(shape) || !isValidLabelStyle(value.labelStyle)))
 	) {
 		return false;
 	}

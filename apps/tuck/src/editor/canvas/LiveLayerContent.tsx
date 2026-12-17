@@ -61,6 +61,11 @@ import {
 	shapeBadgeText,
 	shapeFillColor,
 	shapeFillMode,
+	shapeHasLabel,
+	shapeLabelAlign,
+	shapeLabelColor,
+	shapeLabelFont,
+	shapeLabelFontSize,
 	shapeRoughSeed,
 	shapeStrokeStyle,
 	supportsCornerRadius,
@@ -73,7 +78,11 @@ import {
 	strokeDashIntervals,
 } from "../layers/shape/shapeGeometry";
 import { drawingBox } from "../layers/strokes";
-import { getBadgeFallbackTypeface, getBadgeTypeface } from "../render/fonts";
+import {
+	getBadgeFallbackTypeface,
+	getBadgeTypeface,
+	getTextTypeface,
+} from "../render/fonts";
 import {
 	blurFilter,
 	type FilterEffect,
@@ -86,6 +95,7 @@ import {
 	recordMaskedRedaction,
 	strokesPicture,
 } from "../render/redactionPictures";
+import { layoutShapeLabel, shapeLabelLivePicture } from "../render/shapeLabel";
 import { strokePath } from "../render/strokePaths";
 import { useDecodedImage } from "../render/useDecodedImage";
 import {
@@ -272,9 +282,10 @@ export function LiveShape({
 		!line &&
 		layer.shape === "badge" &&
 		(getBadgeTypeface() !== null || getBadgeFallbackTypeface() !== null);
+	const needsTextLabel = shapeHasLabel(layer);
 	return (
 		<LiveShapePaths
-			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}-${needsBadgeLabel ? 1 : 0}`}
+			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}-${needsBadgeLabel ? 1 : 0}-${needsTextLabel ? 1 : 0}`}
 			layer={layer}
 			live={live}
 			opacity={opacity}
@@ -288,6 +299,7 @@ export function LiveShape({
 			needsFilledTips={needsFilledTips}
 			needsStrokedTips={needsStrokedTips}
 			needsBadgeLabel={needsBadgeLabel}
+			needsTextLabel={needsTextLabel}
 		/>
 	);
 }
@@ -315,6 +327,7 @@ function LiveShapePaths({
 	needsFilledTips,
 	needsStrokedTips,
 	needsBadgeLabel,
+	needsTextLabel,
 }: {
 	layer: ShapeLayer;
 	live: LiveTransform;
@@ -329,6 +342,7 @@ function LiveShapePaths({
 	needsFilledTips: boolean;
 	needsStrokedTips: boolean;
 	needsBadgeLabel: boolean;
+	needsTextLabel: boolean;
 }) {
 	const { id, shape, strokeWidth } = layer;
 	const line = isLine(layer);
@@ -346,6 +360,16 @@ function LiveShapePaths({
 	const badgeLabel = !line && shape === "badge" ? shapeBadgeText(layer) : "";
 	const badgeFace = needsBadgeLabel ? getBadgeTypeface() : null;
 	const badgeFallback = needsBadgeLabel ? getBadgeFallbackTypeface() : null;
+	const restingLabelLayout = needsTextLabel ? layoutShapeLabel(layer) : null;
+	const restingLabelPic = restingLabelLayout?.picture ?? null;
+	const restingLabelBounds = restingLabelLayout?.bounds ?? null;
+	const labelText = needsTextLabel ? (layer.label ?? "") : "";
+	const labelFontSize = needsTextLabel ? shapeLabelFontSize(layer) : 0;
+	const labelColor = needsTextLabel ? shapeLabelColor(layer) : "";
+	const labelAlign = needsTextLabel ? shapeLabelAlign(layer) : "center";
+	const labelFace = needsTextLabel
+		? getTextTypeface(shapeLabelFont(layer))
+		: null;
 	const startTip = line ? lineStartTip(layer) : "none";
 	const endTip = line ? lineEndTip(layer.shape, layer) : "none";
 	const routing = line ? lineRouting(layer) : "straight";
@@ -563,38 +587,91 @@ function LiveShapePaths({
 		halfLen,
 		liveBendVal,
 	]);
-	const badgePictureVal = useDerivedValue<SkPicture | null>(() => {
-		if (!needsBadgeLabel) return null;
-		const pic = badgeLabelPicture(
-			badgeLabel,
-			halfW.value,
+	const labelPictureVal = useDerivedValue<SkPicture | null>(() => {
+		if (needsBadgeLabel) {
+			const pic = badgeLabelPicture(
+				badgeLabel,
+				halfW.value,
+				halfH.value,
+				strokeWidth,
+				fillMode,
+				layer.color,
+				fillColor,
+				badgeFace,
+				badgeFallback,
+			);
+			return noted(built, pic ?? emptyPicture());
+		}
+		if (!needsTextLabel) return null;
+		const atRest = line
+			? Math.abs(halfLen.value - restingHalfLength) < 0.5 &&
+				Math.abs(liveBendVal.value - restingBend) < 0.5
+			: Math.abs(halfW.value - restingBox.halfWidth) < 0.5 &&
+				Math.abs(halfH.value - restingBox.halfHeight) < 0.5;
+		if (atRest && restingLabelPic) {
+			return restingLabelPic;
+		}
+		const liveParams = line
+			? {
+					startTip,
+					endTip,
+					routing:
+						routing === "straight" && Math.abs(liveBendVal.value) >= 0.01
+							? ("curved" as const)
+							: routing,
+					bend: liveBendVal.value,
+				}
+			: boxParams;
+		const pic = shapeLabelLivePicture(
+			labelText,
+			shape,
+			line ? halfLen.value : halfW.value,
 			halfH.value,
 			strokeWidth,
-			fillMode,
+			liveParams,
+			labelFontSize,
+			labelColor,
+			labelAlign,
 			layer.color,
-			fillColor,
-			badgeFace,
-			badgeFallback,
+			labelFace,
 		);
 		return noted(built, pic ?? emptyPicture());
 	}, [
 		needsBadgeLabel,
+		needsTextLabel,
 		badgeLabel,
+		labelText,
+		shape,
+		line,
 		halfW,
 		halfH,
+		halfLen,
+		liveBendVal,
+		restingBox,
+		restingHalfLength,
+		restingBend,
+		restingLabelPic,
 		strokeWidth,
 		fillMode,
 		layer.color,
 		fillColor,
 		badgeFace,
 		badgeFallback,
+		boxParams,
+		startTip,
+		endTip,
+		routing,
+		labelFontSize,
+		labelColor,
+		labelAlign,
+		labelFace,
 	]);
 	useFreeReplaced(
 		built,
 		strokePathVal,
 		secondaryPathVal,
 		strokedTipsPathVal,
-		badgePictureVal,
+		labelPictureVal,
 	);
 
 	const paintedStrokeWidth = useDerivedValue(() => {
@@ -611,6 +688,10 @@ function LiveShapePaths({
 	const layerOpacity = layer.opacity ?? 1;
 	const clipPad = strokeStyle === "rough" ? roughClipMargin(strokeWidth) : 1;
 	const clipRect = useDerivedValue<SkRect>(() => {
+		let minX: number;
+		let minY: number;
+		let maxX: number;
+		let maxY: number;
 		if (line) {
 			const bend = liveBendVal.value;
 			const effectiveRouting =
@@ -621,34 +702,49 @@ function LiveShapePaths({
 				strokeWidth,
 				{ startTip, endTip, routing: effectiveRouting, bend },
 			);
-			return rect(
-				-bounds.halfWidth - clipPad,
-				-bounds.halfHeight - clipPad,
-				bounds.halfWidth * 2 + clipPad * 2,
-				bounds.halfHeight * 2 + clipPad * 2,
-			);
-		}
-		const w = halfW.value;
-		const h = halfH.value;
-		if (isCallout) {
-			const bounds = calloutVisualBounds(
-				w,
-				h,
-				strokeWidth,
-				liveTailVal.value ?? defaultCalloutTail(w, h),
-			);
-			return rect(
-				bounds.minX - clipPad,
-				bounds.minY - clipPad,
-				bounds.maxX - bounds.minX + clipPad * 2,
-				bounds.maxY - bounds.minY + clipPad * 2,
-			);
+			minX = -bounds.halfWidth;
+			minY = -bounds.halfHeight;
+			maxX = bounds.halfWidth;
+			maxY = bounds.halfHeight;
+			if (needsTextLabel && restingLabelBounds) {
+				const dy = bend - restingBend;
+				minX = Math.min(minX, restingLabelBounds.minX);
+				minY = Math.min(minY, restingLabelBounds.minY + dy);
+				maxX = Math.max(maxX, restingLabelBounds.maxX);
+				maxY = Math.max(maxY, restingLabelBounds.maxY + dy);
+			}
+		} else {
+			const w = halfW.value;
+			const h = halfH.value;
+			if (isCallout) {
+				const bounds = calloutVisualBounds(
+					w,
+					h,
+					strokeWidth,
+					liveTailVal.value ?? defaultCalloutTail(w, h),
+				);
+				minX = bounds.minX;
+				minY = bounds.minY;
+				maxX = bounds.maxX;
+				maxY = bounds.maxY;
+			} else {
+				minX = -w;
+				minY = -h;
+				maxX = w;
+				maxY = h;
+			}
+			if (needsTextLabel && restingLabelBounds) {
+				minX = Math.min(minX, restingLabelBounds.minX);
+				minY = Math.min(minY, restingLabelBounds.minY);
+				maxX = Math.max(maxX, restingLabelBounds.maxX);
+				maxY = Math.max(maxY, restingLabelBounds.maxY);
+			}
 		}
 		return rect(
-			-w - clipPad,
-			-h - clipPad,
-			w * 2 + clipPad * 2,
-			h * 2 + clipPad * 2,
+			minX - clipPad,
+			minY - clipPad,
+			maxX - minX + clipPad * 2,
+			maxY - minY + clipPad * 2,
 		);
 	}, [
 		line,
@@ -662,7 +758,10 @@ function LiveShapePaths({
 		halfH,
 		halfLen,
 		liveBendVal,
+		restingBend,
 		liveTailVal,
+		needsTextLabel,
+		restingLabelBounds,
 		clipPad,
 	]);
 	const combinedOpacity = useDerivedValue(
@@ -711,12 +810,13 @@ function LiveShapePaths({
 			/>
 		);
 
+	const hasLabel = needsBadgeLabel || needsTextLabel;
 	const partCount =
 		(needsFill && fillColor !== null ? 1 : 0) +
 		(needsStroke ? 1 : 0) +
 		(needsFilledTips ? 1 : 0) +
 		(needsStrokedTips ? 1 : 0) +
-		(needsBadgeLabel ? 1 : 0);
+		(hasLabel ? 1 : 0);
 
 	if (partCount > 1) {
 		const content = (
@@ -736,8 +836,8 @@ function LiveShapePaths({
 					/>
 				)}
 				{renderStrokedTips()}
-				{needsBadgeLabel && (
-					<Picture picture={badgePictureVal as DerivedValue<SkPicture>} />
+				{hasLabel && (
+					<Picture picture={labelPictureVal as DerivedValue<SkPicture>} />
 				)}
 			</>
 		);
