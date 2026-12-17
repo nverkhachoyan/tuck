@@ -16,6 +16,7 @@ import {
 } from "@src/editor/layers/shape/roughPath.ts";
 import {
 	clampedCornerRadius,
+	isLegacyStraightLine,
 	isLine,
 	isPolygonShape,
 	type ShapeLayer,
@@ -28,6 +29,8 @@ import {
 } from "@src/editor/layers/shape/shape.ts";
 import {
 	arrowHead,
+	lineShaftOps,
+	lineTipPaths,
 	outlineThickness,
 	type PathOp,
 	roundedPolygonOps,
@@ -267,7 +270,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 	const roughSeed = shapeRoughSeed(layer);
 
 	if (isLine(layer)) {
-		const half = box.halfWidth;
+		const half = layer.length / 2;
 		const reach = strokeWidth / 2;
 		if (strokeStyle === "rough") {
 			const d = pathOpsToSvgD(
@@ -278,6 +281,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 					strokeWidth,
 					0,
 					roughSeed,
+					layer,
 				),
 			);
 			return (
@@ -292,59 +296,66 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 				/>
 			);
 		}
-		const dash = strokeDashIntervals(strokeStyle, strokeWidth);
-		if (dash) {
-			const head =
-				layer.shape === "arrow" ? arrowHead(strokeWidth, layer.length) : null;
-			const startX = head ? -half + reach : Math.min(0, -half + reach);
-			const endX = head ? half - head.length : Math.max(0, half - reach);
+		if (strokeStyle === "solid" && isLegacyStraightLine(layer.shape, layer)) {
+			let end = half;
+			let head = null;
+			if (layer.shape === "arrow") {
+				const { length, halfWidth } = arrowHead(strokeWidth, layer.length);
+				const base = half - length;
+				head = (
+					<polygon
+						points={`${half},0 ${base},${halfWidth} ${base},${-halfWidth}`}
+						fill={color}
+					/>
+				);
+				end = base + length / 2;
+			}
 			return (
 				<g opacity={layer.opacity}>
-					{(!head || endX > startX) && (
-						<line
-							x1={startX}
-							y1={0}
-							x2={endX}
-							y2={0}
-							stroke={color}
-							strokeWidth={strokeWidth}
-							strokeLinecap="round"
-							strokeDasharray={`${dash[0]} ${dash[1]}`}
-						/>
-					)}
-					{head && (
-						<polygon
-							points={`${half},0 ${half - head.length},${head.halfWidth} ${half - head.length},${-head.halfWidth}`}
-							fill={color}
-						/>
-					)}
+					<rect
+						x={-half}
+						y={-reach}
+						width={Math.max(end + half, strokeWidth)}
+						height={reach * 2}
+						rx={reach}
+						fill={color}
+					/>
+					{head}
 				</g>
 			);
 		}
-		let end = half;
-		let head = null;
-		if (layer.shape === "arrow") {
-			const { length, halfWidth } = arrowHead(strokeWidth, layer.length);
-			const base = half - length;
-			head = (
-				<polygon
-					points={`${half},0 ${base},${halfWidth} ${base},${-halfWidth}`}
-					fill={color}
-				/>
-			);
-			end = base + length / 2;
-		}
+		const dash = strokeDashIntervals(strokeStyle, strokeWidth);
+		const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
+		const shaftD = pathOpsToSvgD(
+			lineShaftOps(layer.shape, half, strokeWidth, strokeStyle, layer),
+		);
+		const tips = lineTipPaths(layer.shape, half, strokeWidth, layer);
+		const filledTipsD = pathOpsToSvgD(tips.filled);
+		const strokedTipsD = pathOpsToSvgD(tips.stroked);
 		return (
 			<g opacity={layer.opacity}>
-				<rect
-					x={-half}
-					y={-reach}
-					width={Math.max(end + half, strokeWidth)}
-					height={reach * 2}
-					rx={reach}
-					fill={color}
-				/>
-				{head}
+				{shaftD !== "" && (
+					<path
+						d={shaftD}
+						fill="none"
+						stroke={color}
+						strokeWidth={strokeWidth}
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						strokeDasharray={dashArray}
+					/>
+				)}
+				{filledTipsD !== "" && <path d={filledTipsD} fill={color} />}
+				{strokedTipsD !== "" && (
+					<path
+						d={strokedTipsD}
+						fill="none"
+						stroke={color}
+						strokeWidth={strokeWidth}
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
+				)}
 			</g>
 		);
 	}

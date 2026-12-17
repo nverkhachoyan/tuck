@@ -5,16 +5,21 @@ import { identityTransform } from "../../layers/base";
 import { toTransformList } from "../../layers/layerTransform";
 import { roughStrokeWidth } from "../../layers/shape/roughPath";
 import {
-	shapeArrowHeadPath,
-	shapeNeedsArrowHead,
+	shapeFilledTipsPath,
+	shapeNeedsFilledTips,
 	shapeNeedsStroke,
+	shapeNeedsStrokedTips,
+	shapeStrokedTipsPath,
 	shapeStrokeIsFilled,
 	shapeStrokePath,
 	shapeStyledFillPath,
 } from "../../layers/shape/ShapeLayerView";
 import {
 	type BoxShapeKind,
+	defaultBendForLength,
 	isLineShape,
+	type LineShapeKind,
+	lineRouting,
 	type ShapeStrokeStyle,
 	supportsCornerRadius,
 	TINT_FILL_OPACITY,
@@ -44,15 +49,14 @@ function LiveNewShape({
 	tool: DrawShapeTool;
 }) {
 	const { shape, style } = tool;
-	const fillMode = isLineShape(shape)
-		? "outline"
-		: (style.fillMode ?? "outline");
+	const line = isLineShape(shape);
+	const fillMode = line ? "outline" : (style.fillMode ?? "outline");
 	const fillColor = fillMode === "outline" ? null : (style.fill ?? style.color);
 	const strokeStyle: ShapeStrokeStyle = style.strokeStyle ?? "solid";
 	const cornerRadius = supportsCornerRadius(shape)
 		? (style.cornerRadius ?? 0)
 		: 0;
-	const needsFill = !isLineShape(shape) && fillColor !== null;
+	const needsFill = !line && fillColor !== null;
 	const needsStroke = shapeNeedsStroke(
 		shape,
 		fillMode,
@@ -60,12 +64,25 @@ function LiveNewShape({
 		style.color,
 		strokeStyle,
 	);
-	const needsHead = shapeNeedsArrowHead(shape, strokeStyle);
-	const filledStroke = shapeStrokeIsFilled(shape, strokeStyle);
+	const filledStroke = shapeStrokeIsFilled(
+		shape,
+		strokeStyle,
+		line ? style : null,
+	);
+	const needsFilledTips = shapeNeedsFilledTips(
+		shape,
+		strokeStyle,
+		line ? style : null,
+	);
+	const needsStrokedTips = shapeNeedsStrokedTips(
+		shape,
+		strokeStyle,
+		line ? style : null,
+	);
 
 	return (
 		<LiveNewShapePaths
-			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsHead ? 1 : 0}`}
+			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}`}
 			stroke={stroke}
 			tool={tool}
 			fillColor={fillColor}
@@ -76,7 +93,8 @@ function LiveNewShape({
 			cornerRadius={cornerRadius}
 			needsFill={needsFill}
 			needsStroke={needsStroke}
-			needsHead={needsHead}
+			needsFilledTips={needsFilledTips}
+			needsStrokedTips={needsStrokedTips}
 		/>
 	);
 }
@@ -92,7 +110,8 @@ function LiveNewShapePaths({
 	cornerRadius,
 	needsFill,
 	needsStroke,
-	needsHead,
+	needsFilledTips,
+	needsStrokedTips,
 }: {
 	stroke: LiveStroke;
 	tool: DrawShapeTool;
@@ -104,10 +123,12 @@ function LiveNewShapePaths({
 	cornerRadius: number;
 	needsFill: boolean;
 	needsStroke: boolean;
-	needsHead: boolean;
+	needsFilledTips: boolean;
+	needsStrokedTips: boolean;
 }) {
 	const { shape, style } = tool;
 	const line = isLineShape(shape);
+	const routing = line ? lineRouting(style) : "straight";
 	const placement = useDerivedValue(() => {
 		const points = unlanded(stroke);
 		if (points.length === 0) return null;
@@ -126,6 +147,12 @@ function LiveNewShapePaths({
 		if (!needsStroke) return null;
 		const shown = placement.value;
 		if (!shown || shown.width === 0) return noted(built, strokePath([]));
+		const params = line
+			? {
+					...style,
+					bend: style.bend ?? defaultBendForLength(routing, shown.width),
+				}
+			: style;
 		return noted(
 			built,
 			shapeStrokePath(
@@ -136,18 +163,27 @@ function LiveNewShapePaths({
 				cornerRadius,
 				strokeStyle,
 				roughSeed,
-				style,
+				params,
 			),
 		);
 	});
-	// `needsFill` (boxes) and `needsHead` (dashed/dotted arrows) are mutually exclusive.
+	// `needsFill` (boxes) and `needsFilledTips` (lines) are mutually exclusive.
 	const secondaryPathVal = useDerivedValue<SkPath | null>(() => {
-		if (needsHead) {
+		if (needsFilledTips && line) {
 			const shown = placement.value;
 			if (!shown || shown.width === 0) return noted(built, strokePath([]));
+			const params = {
+				...style,
+				bend: style.bend ?? defaultBendForLength(routing, shown.width),
+			};
 			return noted(
 				built,
-				shapeArrowHeadPath(shown.width / 2, style.strokeWidth),
+				shapeFilledTipsPath(
+					shape as LineShapeKind,
+					shown.width / 2,
+					style.strokeWidth,
+					params,
+				),
 			);
 		}
 		if (!needsFill) return null;
@@ -175,7 +211,25 @@ function LiveNewShapePaths({
 			),
 		);
 	});
-	useFreeReplaced(built, strokePathVal, secondaryPathVal);
+	const strokedTipsPathVal = useDerivedValue<SkPath | null>(() => {
+		if (!needsStrokedTips || !line) return null;
+		const shown = placement.value;
+		if (!shown || shown.width === 0) return noted(built, strokePath([]));
+		const params = {
+			...style,
+			bend: style.bend ?? defaultBendForLength(routing, shown.width),
+		};
+		return noted(
+			built,
+			shapeStrokedTipsPath(
+				shape as LineShapeKind,
+				shown.width / 2,
+				style.strokeWidth,
+				params,
+			),
+		);
+	});
+	useFreeReplaced(built, strokePathVal, secondaryPathVal, strokedTipsPathVal);
 
 	const paintedStrokeWidth = useDerivedValue(() => {
 		const shown = placement.value;
@@ -219,10 +273,20 @@ function LiveNewShapePaths({
 						)}
 					</Path>
 				))}
-			{needsHead && (
+			{needsFilledTips && (
 				<Path
 					path={secondaryPathVal as DerivedValue<SkPath>}
 					color={style.color}
+				/>
+			)}
+			{needsStrokedTips && (
+				<Path
+					path={strokedTipsPathVal as DerivedValue<SkPath>}
+					color={style.color}
+					style="stroke"
+					strokeWidth={style.strokeWidth}
+					strokeCap="round"
+					strokeJoin="round"
 				/>
 			)}
 		</Group>

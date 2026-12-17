@@ -7,10 +7,13 @@ import {
 	type Handle,
 	handleAt,
 	handlePosition,
+	handleUnderMetrics,
 	resizeByDrag,
 	resizeLockedByDrag,
 	rotateByDrag,
 	scaleByDrag,
+	shownHandlesFor,
+	TOUCH_HANDLE_METRICS,
 } from "../handleGeometry";
 
 const near = (actual: number, expected: number) =>
@@ -216,5 +219,88 @@ describe("rotateByDrag", () => {
 			rotateByDrag(center, { x: 0, y: -10 }, { x: 10, y: 0 }, 0.1),
 			0.1 + Math.PI / 2,
 		);
+	});
+});
+
+describe("custom control handle and endpoints", () => {
+	const transform: Transform = {
+		x: 200,
+		y: 100,
+		scaleX: 1,
+		scaleY: 1,
+		rotation: 0,
+	};
+	// Curved/elbow line with length 200 (endpointHalfLength = 100), widened box halfWidth = 125.
+	const box = { halfWidth: 125, halfHeight: 85 };
+	const extras = {
+		controlMode: "bend" as const,
+		control: { x: 0, y: -80 },
+		endpointHalfLength: 100,
+	};
+
+	test("places endpoint handles on endpointHalfLength and control handle at (0, bend)", () => {
+		near(handlePosition(transform, box, "left", 22, extras).x, 100);
+		near(handlePosition(transform, box, "left", 22, extras).y, 100);
+		near(handlePosition(transform, box, "right", 22, extras).x, 300);
+		near(handlePosition(transform, box, "right", 22, extras).y, 100);
+		near(handlePosition(transform, box, "control", 22, extras).x, 200);
+		near(handlePosition(transform, box, "control", 22, extras).y, 20);
+	});
+
+	test("shows and hit-tests the control handle with 44pt touch target", () => {
+		const shown = shownHandlesFor(box, 1, 1, 1, "endpoints", 22, extras);
+		assert.deepEqual(shown, ["left", "right", "control"]);
+		// Touch hitRadius is 22pt (44pt diameter): 20pt away from (200, 20) still hits "control".
+		assert.equal(
+			handleUnderMetrics(
+				transform,
+				box,
+				"endpoints",
+				{ x: 200, y: 40 },
+				1,
+				TOUCH_HANDLE_METRICS,
+				extras,
+			),
+			"control",
+		);
+		// 25pt away misses.
+		assert.equal(
+			handleUnderMetrics(
+				transform,
+				box,
+				"endpoints",
+				{ x: 200, y: 45 },
+				1,
+				TOUCH_HANDLE_METRICS,
+				extras,
+			),
+			null,
+		);
+	});
+
+	test("supports free 2D point control handles on box shapes (reusable by callouts)", () => {
+		const boxExtras = {
+			controlMode: "point" as const,
+			control: { x: -40, y: 120 },
+		};
+		const shown = shownHandlesFor(
+			{ halfWidth: 80, halfHeight: 50 },
+			1,
+			1,
+			1,
+			"box",
+			8,
+			boxExtras,
+		);
+		assert.equal(shown.includes("control"), true);
+		const pos = handlePosition(
+			transform,
+			{ halfWidth: 80, halfHeight: 50 },
+			"control",
+			22,
+			boxExtras,
+		);
+		near(pos.x, 160);
+		near(pos.y, 220);
 	});
 });

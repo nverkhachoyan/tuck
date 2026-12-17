@@ -31,9 +31,12 @@ import type {
 } from "../layers/redaction/redaction";
 import { roughClipMargin, roughStrokeWidth } from "../layers/shape/roughPath";
 import {
-	shapeArrowHeadPath,
-	shapeNeedsArrowHead,
+	shapeFilledTipsPath,
+	shapeMidlinePath,
+	shapeNeedsFilledTips,
 	shapeNeedsStroke,
+	shapeNeedsStrokedTips,
+	shapeStrokedTipsPath,
 	shapeStrokeIsFilled,
 	shapeStrokePath,
 	shapeStyledFillPath,
@@ -41,6 +44,11 @@ import {
 import {
 	type BoxShapeKind,
 	isLine,
+	type LineShapeKind,
+	lineBend,
+	lineEndTip,
+	lineRouting,
+	lineStartTip,
 	type ShapeLayer,
 	type ShapeStrokeStyle,
 	shapeFillColor,
@@ -50,7 +58,11 @@ import {
 	supportsCornerRadius,
 	TINT_FILL_OPACITY,
 } from "../layers/shape/shape";
-import { shapeBox, strokeDashIntervals } from "../layers/shape/shapeGeometry";
+import {
+	lineBounds,
+	shapeBox,
+	strokeDashIntervals,
+} from "../layers/shape/shapeGeometry";
 import { drawingBox } from "../layers/strokes";
 import {
 	blurFilter,
@@ -69,6 +81,8 @@ import { useDecodedImage } from "../render/useDecodedImage";
 import {
 	type LiveTransform,
 	liveBoxOf,
+	liveControlYOf,
+	liveEndpointHalfLengthOf,
 	liveTransformOf,
 } from "./selection/liveTransform";
 import { noted, useBuilt, useFreeReplaced } from "./useFreeReplaced";
@@ -215,10 +229,11 @@ export function LiveShape({
 	live: LiveTransform;
 	opacity?: number | DerivedValue<number>;
 }) {
+	const line = isLine(layer);
 	const fillMode = shapeFillMode(layer);
 	const fillColor = shapeFillColor(layer);
 	const strokeStyle = shapeStrokeStyle(layer);
-	const needsFill = !isLine(layer) && fillColor !== null;
+	const needsFill = !line && fillColor !== null;
 	const needsStroke = shapeNeedsStroke(
 		layer.shape,
 		fillMode,
@@ -226,11 +241,26 @@ export function LiveShape({
 		layer.color,
 		strokeStyle,
 	);
-	const needsHead = shapeNeedsArrowHead(layer.shape, strokeStyle);
-	const filledStroke = shapeStrokeIsFilled(layer.shape, strokeStyle);
+	// Live lines always render as stroked shaft + separate tips so dragging a
+	// straight line's midpoint control handle bends it at 60fps on the UI thread
+	// without switching Skia path modes mid-gesture.
+	const filledStroke = line
+		? false
+		: shapeStrokeIsFilled(layer.shape, strokeStyle);
+	const needsFilledTips = shapeNeedsFilledTips(
+		layer.shape,
+		strokeStyle,
+		line ? layer : null,
+		false,
+	);
+	const needsStrokedTips = shapeNeedsStrokedTips(
+		layer.shape,
+		strokeStyle,
+		line ? layer : null,
+	);
 	return (
 		<LiveShapePaths
-			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsHead ? 1 : 0}`}
+			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}`}
 			layer={layer}
 			live={live}
 			opacity={opacity}
@@ -240,7 +270,8 @@ export function LiveShape({
 			filledStroke={filledStroke}
 			needsFill={needsFill}
 			needsStroke={needsStroke}
-			needsHead={needsHead}
+			needsFilledTips={needsFilledTips}
+			needsStrokedTips={needsStrokedTips}
 		/>
 	);
 }
@@ -255,7 +286,8 @@ function LiveShapePaths({
 	filledStroke,
 	needsFill,
 	needsStroke,
-	needsHead,
+	needsFilledTips,
+	needsStrokedTips,
 }: {
 	layer: ShapeLayer;
 	live: LiveTransform;
@@ -266,7 +298,8 @@ function LiveShapePaths({
 	filledStroke: boolean;
 	needsFill: boolean;
 	needsStroke: boolean;
-	needsHead: boolean;
+	needsFilledTips: boolean;
+	needsStrokedTips: boolean;
 }) {
 	const { id, shape, strokeWidth } = layer;
 	const line = isLine(layer);
@@ -276,10 +309,15 @@ function LiveShapePaths({
 	const sides = line ? undefined : layer.sides;
 	const points = line ? undefined : layer.points;
 	const innerRatio = line ? undefined : layer.innerRatio;
-	const params = useMemo(
+	const boxParams = useMemo(
 		() => (line ? null : { sides, points, innerRatio }),
 		[line, sides, points, innerRatio],
 	);
+	const startTip = line ? lineStartTip(layer) : "none";
+	const endTip = line ? lineEndTip(layer.shape, layer) : "none";
+	const routing = line ? lineRouting(layer) : "straight";
+	const restingBend = line ? lineBend(layer) : 0;
+	const restingHalfLength = line ? layer.length / 2 : 0;
 	const { halfWidth, halfHeight } = shapeBox(layer);
 	const restingBox = useMemo(
 		() => ({ halfWidth, halfHeight }),
@@ -294,39 +332,102 @@ function LiveShapePaths({
 		() => liveBoxOf(live, id, restingBox).halfHeight,
 		[id, restingBox],
 	);
-	const strokePathVal = useDerivedValue<SkPath | null>(
+	const halfLen = useDerivedValue(
 		() =>
-			needsStroke
-				? noted(
-						built,
-						shapeStrokePath(
+			line
+				? liveEndpointHalfLengthOf(live, id, restingHalfLength)
+				: restingHalfLength,
+		[line, id, restingHalfLength],
+	);
+	const liveBendVal = useDerivedValue(
+		() => (line ? liveControlYOf(live, id, restingBend) : 0),
+		[line, id, restingBend],
+	);
+	const strokePathVal = useDerivedValue<SkPath | null>(() => {
+		if (!needsStroke) return null;
+		if (line) {
+			const bend = liveBendVal.value;
+			const effectiveRouting =
+				routing === "straight" && Math.abs(bend) >= 0.01 ? "curved" : routing;
+			const lineParams = {
+				startTip,
+				endTip,
+				routing: effectiveRouting,
+				bend,
+			};
+			const builtPath =
+				strokeStyle === "rough"
+					? shapeStrokePath(
 							shape,
-							halfW.value,
+							halfLen.value,
 							halfH.value,
 							strokeWidth,
-							cornerRadius,
-							strokeStyle,
+							0,
+							"rough",
 							roughSeed,
-							params,
-						),
-					)
-				: null,
-		[
-			needsStroke,
-			shape,
-			strokeWidth,
-			cornerRadius,
-			strokeStyle,
-			roughSeed,
-			params,
-			halfW,
-			halfH,
-		],
-	);
-	// `needsFill` (boxes) and `needsHead` (dashed/dotted arrows) are mutually exclusive.
+							lineParams,
+						)
+					: shapeMidlinePath(
+							shape,
+							halfLen.value,
+							halfH.value,
+							strokeWidth,
+							0,
+							strokeStyle,
+							lineParams,
+						);
+			return noted(built, builtPath);
+		}
+		return noted(
+			built,
+			shapeStrokePath(
+				shape,
+				halfW.value,
+				halfH.value,
+				strokeWidth,
+				cornerRadius,
+				strokeStyle,
+				roughSeed,
+				boxParams,
+			),
+		);
+	}, [
+		needsStroke,
+		line,
+		shape,
+		strokeWidth,
+		cornerRadius,
+		strokeStyle,
+		roughSeed,
+		boxParams,
+		startTip,
+		endTip,
+		routing,
+		halfW,
+		halfH,
+		halfLen,
+		liveBendVal,
+	]);
+	// `needsFill` (boxes) and `needsFilledTips` (lines) are mutually exclusive.
 	const secondaryPathVal = useDerivedValue<SkPath | null>(() => {
-		if (needsHead) {
-			return noted(built, shapeArrowHeadPath(halfW.value, strokeWidth));
+		if (needsFilledTips && line) {
+			const bend = liveBendVal.value;
+			const effectiveRouting =
+				routing === "straight" && Math.abs(bend) >= 0.01 ? "curved" : routing;
+			return noted(
+				built,
+				shapeFilledTipsPath(
+					shape as LineShapeKind,
+					halfLen.value,
+					strokeWidth,
+					{
+						startTip,
+						endTip,
+						routing: effectiveRouting,
+						bend,
+					},
+				),
+			);
 		}
 		if (!needsFill) return null;
 		const w = halfW.value;
@@ -345,23 +446,54 @@ function LiveShapePaths({
 				needsStroke ? inset / 2 : 0,
 				strokeStyle,
 				roughSeed,
-				params,
+				boxParams,
 			),
 		);
 	}, [
 		needsFill,
-		needsHead,
+		needsFilledTips,
 		needsStroke,
+		line,
 		shape,
 		strokeWidth,
 		cornerRadius,
 		strokeStyle,
 		roughSeed,
-		params,
+		boxParams,
+		startTip,
+		endTip,
+		routing,
 		halfW,
 		halfH,
+		halfLen,
+		liveBendVal,
 	]);
-	useFreeReplaced(built, strokePathVal, secondaryPathVal);
+	const strokedTipsPathVal = useDerivedValue<SkPath | null>(() => {
+		if (!needsStrokedTips || !line) return null;
+		const bend = liveBendVal.value;
+		const effectiveRouting =
+			routing === "straight" && Math.abs(bend) >= 0.01 ? "curved" : routing;
+		return noted(
+			built,
+			shapeStrokedTipsPath(shape as LineShapeKind, halfLen.value, strokeWidth, {
+				startTip,
+				endTip,
+				routing: effectiveRouting,
+				bend,
+			}),
+		);
+	}, [
+		needsStrokedTips,
+		line,
+		shape,
+		strokeWidth,
+		startTip,
+		endTip,
+		routing,
+		halfLen,
+		liveBendVal,
+	]);
+	useFreeReplaced(built, strokePathVal, secondaryPathVal, strokedTipsPathVal);
 
 	const paintedStrokeWidth = useDerivedValue(() => {
 		const thickness = line
@@ -377,6 +509,23 @@ function LiveShapePaths({
 	const layerOpacity = layer.opacity ?? 1;
 	const clipPad = strokeStyle === "rough" ? roughClipMargin(strokeWidth) : 1;
 	const clipRect = useDerivedValue<SkRect>(() => {
+		if (line) {
+			const bend = liveBendVal.value;
+			const effectiveRouting =
+				routing === "straight" && Math.abs(bend) >= 0.01 ? "curved" : routing;
+			const bounds = lineBounds(
+				shape as LineShapeKind,
+				halfLen.value,
+				strokeWidth,
+				{ startTip, endTip, routing: effectiveRouting, bend },
+			);
+			return rect(
+				-bounds.halfWidth - clipPad,
+				-bounds.halfHeight - clipPad,
+				bounds.halfWidth * 2 + clipPad * 2,
+				bounds.halfHeight * 2 + clipPad * 2,
+			);
+		}
 		const w = halfW.value;
 		const h = halfH.value;
 		return rect(
@@ -385,7 +534,19 @@ function LiveShapePaths({
 			w * 2 + clipPad * 2,
 			h * 2 + clipPad * 2,
 		);
-	}, [halfW, halfH, clipPad]);
+	}, [
+		line,
+		shape,
+		strokeWidth,
+		startTip,
+		endTip,
+		routing,
+		halfW,
+		halfH,
+		halfLen,
+		liveBendVal,
+		clipPad,
+	]);
 	const combinedOpacity = useDerivedValue(
 		() =>
 			(typeof opacity === "number" ? opacity : opacity.value) * layerOpacity,
@@ -419,11 +580,26 @@ function LiveShapePaths({
 		);
 	};
 
-	const hasPair =
-		(needsFill && needsStroke && fillColor !== null) ||
-		(needsStroke && needsHead);
+	const renderStrokedTips = (tipOpacity?: number) =>
+		needsStrokedTips && (
+			<Path
+				path={strokedTipsPathVal as DerivedValue<SkPath>}
+				color={layer.color}
+				opacity={tipOpacity}
+				style="stroke"
+				strokeWidth={strokeWidth}
+				strokeCap="round"
+				strokeJoin="round"
+			/>
+		);
 
-	if (hasPair) {
+	const partCount =
+		(needsFill && fillColor !== null ? 1 : 0) +
+		(needsStroke ? 1 : 0) +
+		(needsFilledTips ? 1 : 0) +
+		(needsStrokedTips ? 1 : 0);
+
+	if (partCount > 1) {
 		const content = (
 			<>
 				{needsFill && fillColor && (
@@ -433,13 +609,14 @@ function LiveShapePaths({
 						opacity={fillOpacity}
 					/>
 				)}
-				{renderStroke()}
-				{needsHead && (
+				{needsStroke && renderStroke()}
+				{needsFilledTips && (
 					<Path
 						path={secondaryPathVal as DerivedValue<SkPath>}
 						color={layer.color}
 					/>
 				)}
+				{renderStrokedTips()}
 			</>
 		);
 		if (typeof opacity === "number" && opacity * layerOpacity === 1) {
@@ -462,6 +639,22 @@ function LiveShapePaths({
 				/>
 			</Group>
 		);
+	}
+
+	if (needsFilledTips) {
+		return (
+			<Group opacity={opacity}>
+				<Path
+					path={secondaryPathVal as DerivedValue<SkPath>}
+					color={layer.color}
+					opacity={layer.opacity}
+				/>
+			</Group>
+		);
+	}
+
+	if (needsStrokedTips) {
+		return <Group opacity={opacity}>{renderStrokedTips(layer.opacity)}</Group>;
 	}
 
 	return <Group opacity={opacity}>{renderStroke(layer.opacity)}</Group>;

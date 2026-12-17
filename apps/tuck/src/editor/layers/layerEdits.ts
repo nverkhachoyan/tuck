@@ -10,6 +10,7 @@ import {
 	type Box,
 	boundingBox,
 	type GroupTransformChange,
+	type Point,
 	type Transform,
 	transformsEqual,
 } from "../document/geometry";
@@ -19,6 +20,7 @@ import {
 	type Layer,
 	reorderLayer,
 	resizeLayerBox,
+	setLayerControl,
 	transformLayerAbout,
 } from "./layer";
 
@@ -253,6 +255,18 @@ export function resizeBox(
 	const resized = target && resizeLayerBox(target, transform, width, height);
 	if (!target || !resized) return document;
 	return replaceLayer(document, target, resized);
+}
+
+/** Commits a layer's custom on-canvas control handle (`point` in layer units). */
+export function setControlPoint(
+	document: EditorDocument,
+	id: string,
+	point: Point,
+): EditorDocument {
+	const target = findUnlockedLayer(document, id);
+	const updated = target && setLayerControl(target, point);
+	if (!target || !updated) return document;
+	return replaceLayer(document, target, updated);
 }
 
 export function setLayerResizable(

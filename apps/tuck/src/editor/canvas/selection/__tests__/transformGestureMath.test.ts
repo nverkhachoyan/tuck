@@ -13,6 +13,7 @@ import { shapeBox } from "../../../layers/shape/shapeGeometry";
 import type { AxisLines } from "../snapping";
 import {
 	clampScale,
+	computeControlDrag,
 	computeLineEndDrag,
 	computeResizedFrame,
 	computeScaledPair,
@@ -193,13 +194,13 @@ describe("computeLineEndDrag", () => {
 		scaleY: 2,
 		rotation: 0,
 	};
-	// With scaleX = 2 and halfWidth = 25, endpoints are at x = 50 (tail) and x = 150 (head).
-	const lineBox: Box = { halfWidth: 25, halfHeight: 0 };
+	// With scaleX = 2 and halfLength = 25, endpoints are at x = 50 (tail) and x = 150 (head).
+	const halfLength = 25;
 
 	it("drags the right (head) end while keeping the tail fixed", () => {
 		const res = computeLineEndDrag(
 			lineStart,
-			lineBox,
+			halfLength,
 			"right",
 			{ x: 150, y: 100 },
 			{ x: 250, y: 100 },
@@ -216,7 +217,7 @@ describe("computeLineEndDrag", () => {
 	it("drags the left (tail) end while keeping the head fixed and leaves non-quarter angle unsnapped", () => {
 		const res = computeLineEndDrag(
 			lineStart,
-			lineBox,
+			halfLength,
 			"left",
 			{ x: 50, y: 100 },
 			{ x: 50, y: 200 },
@@ -234,13 +235,64 @@ describe("computeLineEndDrag", () => {
 		// At viewScale = 2, MIN_BOX_PX = 12 -> min length = 6 doc units -> halfWidth = 6 / 2 / 2 = 1.5.
 		const res = computeLineEndDrag(
 			lineStart,
-			lineBox,
+			halfLength,
 			"right",
 			{ x: 150, y: 100 },
 			{ x: 51, y: 100 },
 			2,
 		);
 		close(res.halfWidth, 1.5);
+	});
+});
+
+describe("computeControlDrag", () => {
+	const horizontal: Transform = {
+		x: 200,
+		y: 100,
+		scaleX: 1,
+		scaleY: 1,
+		rotation: 0,
+	};
+
+	it("constrains bend control drags to x = 0 and snaps cleanly to 0 within SNAP_PX", () => {
+		// 5 screen px at viewScale = 1 is within SNAP_PX (8) -> snaps to 0.
+		assert.deepEqual(
+			computeControlDrag(horizontal, "bend", { x: 245, y: 95 }, 1),
+			{ x: 0, y: 0, snapped: true },
+		);
+		// Outside SNAP_PX -> keeps exact layer-local y and ignores x drift.
+		const bent = computeControlDrag(horizontal, "bend", { x: 245, y: 40 }, 1);
+		close(bent.x, 0);
+		close(bent.y, -60);
+		assert.equal(bent.snapped, false);
+	});
+
+	it("accounts for layer rotation and viewScale when computing bend and snap tolerance", () => {
+		// Rotated 90° CW: layer +x points down, layer +y points left (-docX).
+		const vertical: Transform = {
+			x: 200,
+			y: 100,
+			scaleX: 1,
+			scaleY: 1,
+			rotation: Math.PI / 2,
+		};
+		// Moving 50px left in doc space = +50 along layer +y.
+		const bent = computeControlDrag(vertical, "bend", { x: 150, y: 120 }, 1);
+		close(bent.x, 0);
+		close(bent.y, 50);
+		assert.equal(bent.snapped, false);
+
+		// At viewScale = 2, snap tolerance is 4 doc units -> 6 doc units does not snap.
+		const zoomed = computeControlDrag(horizontal, "bend", { x: 200, y: 94 }, 2);
+		close(zoomed.y, -6);
+		assert.equal(zoomed.snapped, false);
+	});
+
+	it("returns unconstrained layer-space coordinates for free point mode", () => {
+		const pt = computeControlDrag(horizontal, "point", { x: 240, y: 165 }, 1);
+		close(pt.x, 40);
+		close(pt.y, 65);
+		assert.equal(pt.snapped, false);
 	});
 });
 

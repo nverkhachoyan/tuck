@@ -47,6 +47,13 @@ import {
 } from "../../layers/shape/shape";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import {
+	LineDockChip,
+	LineEndsChip,
+	LinePropertyRows,
+	LineRoutingSegments,
+	LineTrayOptions,
+} from "./LineStyleControls";
+import {
 	isQuickShape,
 	QUICK_SHAPES,
 	ShapeInnerRatioSlider,
@@ -63,6 +70,7 @@ import {
 	sliderToShapeSize,
 	stepShapeSize,
 	withCornerRadius,
+	withShapeKind,
 	withShapeSize,
 	withShapeSizePx,
 } from "./shapeSettings";
@@ -307,7 +315,7 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 					onSelect={(index) => {
 						const next = QUICK_SHAPES[index];
 						if (next && next !== settings.shape) {
-							change({ ...settings, shape: next });
+							change(withShapeKind(settings, next));
 						}
 					}}
 				/>
@@ -318,9 +326,15 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 						quickIndex === -1 ? SHAPE_ICONS[settings.shape] : "shape-outline"
 					}
 					text={quickIndex === -1 ? SHAPE_NAMES[settings.shape] : undefined}
-					onSelect={(shape) => change({ ...settings, shape })}
+					onSelect={(shape) => change(withShapeKind(settings, shape))}
 				/>
 			</BarGroup>
+			{!isBox && (
+				<BarGroup>
+					<LineRoutingSegments controller={controller} />
+					<LineEndsChip controller={controller} />
+				</BarGroup>
+			)}
 			{isBox && (
 				<BarGroup>
 					<OptionSegments
@@ -472,9 +486,10 @@ export function ShapeProperties({
 				<ShapePickerChip
 					selected={settings.shape}
 					text={SHAPE_NAMES[settings.shape]}
-					onSelect={(shape) => change({ ...settings, shape })}
+					onSelect={(shape) => change(withShapeKind(settings, shape))}
 				/>
 			</PropertyRow>
+			{!isBox && <LinePropertyRows controller={controller} />}
 			{settings.shape === "polygon" && (
 				<PropertyRow label="Sides" stacked>
 					<ShapeSidesControl controller={controller} />
@@ -581,7 +596,7 @@ export function ShapeStyleDock({
 					selected={settings.shape}
 					text={SHAPE_NAMES[settings.shape]}
 					placement="above"
-					onSelect={(shape) => change({ ...settings, shape })}
+					onSelect={(shape) => change(withShapeKind(settings, shape))}
 				/>
 				<View style={styles.dockRule} />
 				<BarChip
@@ -633,6 +648,7 @@ export function ShapeStyleDock({
 						/>
 					)}
 				</BarChip>
+				{!isBox && <LineDockChip controller={controller} />}
 				{isBox && (
 					<BarChip
 						label="Fill and geometry"
@@ -721,7 +737,7 @@ export function ShapePanel({
 		if (settings.shape === shape) {
 			toggleTray();
 		} else {
-			change({ ...settings, shape });
+			change(withShapeKind(settings, shape));
 		}
 	};
 
@@ -764,7 +780,8 @@ export function ShapePanel({
 					compact
 					selected={settings.shape}
 					onSelect={(shape) => {
-						if (shape !== settings.shape) change({ ...settings, shape });
+						if (shape !== settings.shape)
+							change(withShapeKind(settings, shape));
 						setPickerOpen(false);
 					}}
 				/>
@@ -802,10 +819,12 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 					<ShapePickerGrid
 						selected={settings.shape}
 						onSelect={(shape) => {
-							if (shape !== settings.shape) change({ ...settings, shape });
+							if (shape !== settings.shape)
+								change(withShapeKind(settings, shape));
 						}}
 					/>
 				</ToolOption>
+				{!isBox && <LineTrayOptions controller={controller} />}
 				{settings.shape === "polygon" && (
 					<ToolOption label="Sides">
 						<ShapeSidesControl controller={controller} />

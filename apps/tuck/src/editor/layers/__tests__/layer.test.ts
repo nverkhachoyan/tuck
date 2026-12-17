@@ -15,6 +15,7 @@ import {
 	layerKindName,
 	reorderLayer,
 	resizeLayerBox,
+	setLayerControl,
 	sharedStyle,
 	transformLayerAbout,
 } from "../layer";
@@ -171,6 +172,15 @@ describe("transformLayerAbout", () => {
 		assert.equal(line.transform.scaleX, 1);
 		assert.equal(line.transform.rotation, Math.PI / 4);
 
+		const curvedArrow = createShapeLayer(
+			"arrow",
+			{ x: 500, y: 300, rotation: 0, width: 400, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 12, routing: "curved", bend: -80 },
+		);
+		const scaledCurved = transformLayerAbout(curvedArrow, half) as ShapeLayer;
+		assert.equal(scaledCurved.shape === "arrow" && scaledCurved.length, 200);
+		assert.equal(scaledCurved.shape === "arrow" && scaledCurved.bend, -40);
+
 		const redaction = transformLayerAbout(
 			createRedactionBox(
 				{ x: 0, y: 0, width: 40, height: 20 },
@@ -207,6 +217,37 @@ describe("transformLayerAbout", () => {
 			transformLayerAbout(shape, { ...half, dx: 0, scale: 1 }),
 			shape,
 		);
+	});
+});
+
+describe("setLayerControl", () => {
+	test("promotes a straight line to curved on non-zero bend and preserves elbow routing", () => {
+		const straight = arrow();
+		const bent = setLayerControl(straight, { x: 15, y: -48 }) as ShapeLayer;
+		assert.ok(bent && bent.shape === "arrow");
+		assert.equal(bent.routing, "curved");
+		assert.equal(bent.bend, -48);
+
+		// Snapping back to 0 clears bend cleanly.
+		const flattened = setLayerControl(bent, { x: 0, y: 0 }) as ShapeLayer;
+		assert.ok(flattened && flattened.shape === "arrow");
+		assert.equal("bend" in flattened, false);
+		// No-op returns null.
+		assert.equal(setLayerControl(flattened, { x: 0, y: 0 }), null);
+
+		// Elbow keeps routing = "elbow" when bent.
+		const elbow = createShapeLayer(
+			"line",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 8, routing: "elbow", bend: -40 },
+		);
+		const adjusted = setLayerControl(elbow, { x: 0, y: 65 }) as ShapeLayer;
+		assert.ok(adjusted && adjusted.shape === "line");
+		assert.equal(adjusted.routing, "elbow");
+		assert.equal(adjusted.bend, 65);
+
+		// Non-line layers without control handles return null.
+		assert.equal(setLayerControl(rectangle(), { x: 10, y: 10 }), null);
 	});
 });
 

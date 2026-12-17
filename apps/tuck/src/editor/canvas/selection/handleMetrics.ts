@@ -3,6 +3,7 @@ import type { Box, Point, Transform } from "../../document/geometry";
 import {
 	FINE_HANDLE_METRICS,
 	type Handle,
+	type HandleExtras,
 	type HandleMetrics,
 	handleUnderMetrics,
 	type ResizeMode,
@@ -25,6 +26,7 @@ export function shownHandles(
 	scaleY: number,
 	viewScale: number,
 	mode: ResizeMode,
+	extras?: HandleExtras,
 ): readonly Handle[] {
 	"worklet";
 	return shownHandlesFor(
@@ -34,6 +36,7 @@ export function shownHandles(
 		viewScale,
 		mode,
 		handleMetrics.hitRadius,
+		extras,
 	);
 }
 
@@ -43,6 +46,7 @@ export function handleUnder(
 	mode: ResizeMode,
 	point: Point,
 	viewScale: number,
+	extras?: HandleExtras,
 ): Handle | null {
 	"worklet";
 	return handleUnderMetrics(
@@ -52,5 +56,6 @@ export function handleUnder(
 		point,
 		viewScale,
 		handleMetrics,
+		extras,
 	);
 }

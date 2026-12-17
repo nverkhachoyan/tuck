@@ -70,6 +70,12 @@ export function useCanvasDragRouter({
 								transform: readLiveTransform(live),
 								box: readLiveBox(live),
 								resizeMode: live.resizeMode.value,
+								controlMode: live.controlMode.value,
+								control: { x: live.controlX.value, y: live.controlY.value },
+								endpointHalfLength:
+									live.resizeMode.value === "endpoints"
+										? live.endpointHalfLength.value
+										: undefined,
 							};
 				return dragOwnerAt(
 					policy,

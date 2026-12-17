@@ -24,7 +24,7 @@ import {
 	type MaskStroke,
 	segmentDistanceSquared,
 } from "../../layers/strokes";
-import type { ResizeMode } from "./handleGeometry";
+import type { ControlMode, ResizeMode } from "./handleGeometry";
 
 export const HIT_PADDING_PX = 14;
 
@@ -55,6 +55,9 @@ export type LayerTarget = {
 	fillShape?: ShapeFillHit | null;
 	clipped: boolean;
 	resizeMode: ResizeMode;
+	controlMode?: ControlMode;
+	control?: Point;
+	endpointHalfLength?: number;
 	// Redactions only move when dragged from on themselves, never from empty space.
 	anchored: boolean;
 };

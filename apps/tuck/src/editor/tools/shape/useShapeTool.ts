@@ -68,7 +68,7 @@ export function useSelectedShapeStyle(
 		setShapeSettings(next);
 		setShapeStyle(
 			layer.id,
-			shapePatch(settings, next, documentSize, layer.transform.scaleX),
+			shapePatch(settings, next, documentSize, layer.transform.scaleX, layer),
 		);
 	};
 	const preview = (next: ShapeSettings) => {
@@ -79,7 +79,7 @@ export function useSelectedShapeStyle(
 			restyledShapeDocument(
 				document,
 				layer.id,
-				shapePatch(settings, next, documentSize, layer.transform.scaleX),
+				shapePatch(settings, next, documentSize, layer.transform.scaleX, layer),
 			),
 		);
 	};
@@ -138,6 +138,7 @@ export function useShapeTool({
 			next,
 			documentSize,
 			selectedShape.transform.scaleX,
+			selectedShape,
 		);
 		setUnsaved({ shapeId: selectedShape.id, patch });
 	};
@@ -156,6 +157,7 @@ export function useShapeTool({
 			next,
 			documentSize,
 			selectedShape.transform.scaleX,
+			selectedShape,
 		);
 		setShapeStyle(selectedShape.id, edit);
 	};

@@ -8,6 +8,7 @@ import { metaOf, TIPS } from "./pen/PenPanel";
 import type { PenTipChoice } from "./pen/penSettings";
 import { usePenSettings } from "./pen/usePenTool";
 import { SHAPE_CATEGORIES } from "./shape/ShapePicker";
+import { withShapeKind } from "./shape/shapeSettings";
 import { useShapeSettings } from "./shape/useShapeTool";
 import { BUILT_IN_SPECS } from "./toolSpecs";
 
@@ -77,7 +78,7 @@ export function useToolVariants(): Record<
 			activeVariant: shapeSettings.shape,
 			variants: SHAPE_VARIANTS,
 			selectVariant: (kind) =>
-				setShapeSettings({ ...shapeSettings, shape: kind as ShapeKind }),
+				setShapeSettings(withShapeKind(shapeSettings, kind as ShapeKind)),
 		},
 		eraser: {
 			// The tile keeps its short name ("Stroke eraser" would wrap in the rail)

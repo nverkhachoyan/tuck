@@ -6,7 +6,13 @@ import {
 	clampedCornerRadius,
 	convertShape,
 	createShapeLayer,
+	isLegacyStraightLine,
 	isShapeLayer,
+	type LineShape,
+	lineBend,
+	lineEndTip,
+	lineRouting,
+	lineStartTip,
 	restyleShape,
 	seedFromId,
 	shapeFillColor,
@@ -419,5 +425,100 @@ describe("fill modes, corner radius, and validation", () => {
 		assert.equal(isShapeLayer({ ...arrow(), sides: 6 }), false);
 		assert.equal(isShapeLayer({ ...arrow(), points: 5 }), false);
 		assert.equal(isShapeLayer({ ...arrow(), innerRatio: 0.45 }), false);
+	});
+
+	test("line routing, bend, and independent tips normalize, omit legacy defaults, and validate", () => {
+		const legacyLine = createShapeLayer(
+			"line",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 0 },
+			{ color: "#18191A", strokeWidth: 8 },
+		) as LineShape;
+		const legacyArrow = arrow() as LineShape;
+
+		assert.equal(isLegacyStraightLine(legacyLine.shape, legacyLine), true);
+		assert.equal(isLegacyStraightLine(legacyArrow.shape, legacyArrow), true);
+		assert.equal("startTip" in legacyLine, false);
+		assert.equal("endTip" in legacyLine, false);
+		assert.equal("routing" in legacyLine, false);
+		assert.equal("bend" in legacyLine, false);
+		assert.equal(lineStartTip(legacyLine), "none");
+		assert.equal(lineEndTip("line", legacyLine), "none");
+		assert.equal(lineEndTip("arrow", legacyArrow), "arrow");
+		assert.equal(lineRouting(legacyArrow), "straight");
+		assert.equal(lineBend(legacyArrow), 0);
+
+		const curved = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 300, height: 0 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 8,
+				routing: "curved",
+				bend: -60,
+				startTip: "dot",
+				endTip: "chevron",
+			},
+		) as LineShape;
+		assert.equal(isLegacyStraightLine(curved.shape, curved), false);
+		assert.equal(curved.routing, "curved");
+		assert.equal(curved.bend, -60);
+		assert.equal(curved.startTip, "dot");
+		assert.equal(curved.endTip, "chevron");
+		assert.equal(isShapeLayer(curved), true);
+
+		// Creating a curved/elbow line without explicit bend seeds a non-zero default.
+		const autoElbow = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 250, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 8, routing: "elbow" },
+		) as LineShape;
+		assert.equal(autoElbow.routing, "elbow");
+		assert.ok((autoElbow.bend ?? 0) < 0);
+		assert.equal(isShapeLayer(autoElbow), true);
+
+		// Resetting back to straight + default tips omits all optional fields.
+		const reset = restyleShape(curved, {
+			routing: "straight",
+			startTip: "none",
+			endTip: "arrow",
+		});
+		assert.equal("routing" in reset, false);
+		assert.equal("bend" in reset, false);
+		assert.equal("startTip" in reset, false);
+		assert.equal("endTip" in reset, false);
+		assert.equal(restyleShape(reset, { routing: "straight" }), reset);
+
+		// Converting box -> line carries routing/tips cleanly.
+		const fromBox = convertShape(rectangle(), {
+			shape: "line",
+			routing: "elbow",
+			startTip: "bar",
+			endTip: "bar",
+		}) as LineShape;
+		assert.equal(fromBox.shape, "line");
+		assert.equal(fromBox.routing, "elbow");
+		assert.equal(fromBox.startTip, "bar");
+		assert.equal(fromBox.endTip, "bar");
+		assert.ok((fromBox.bend ?? 0) < 0);
+
+		// Validation accepts all 5 tips & 3 routings, rejects invalid values & box-attached line fields.
+		for (const tip of ["none", "arrow", "chevron", "dot", "bar"] as const) {
+			assert.equal(
+				isShapeLayer({ ...legacyArrow, startTip: tip, endTip: tip }),
+				true,
+			);
+		}
+		for (const routing of ["straight", "curved", "elbow"] as const) {
+			assert.equal(isShapeLayer({ ...legacyArrow, routing, bend: 45 }), true);
+		}
+		assert.equal(isShapeLayer({ ...legacyArrow, startTip: "diamond" }), false);
+		assert.equal(isShapeLayer({ ...legacyArrow, endTip: "star" }), false);
+		assert.equal(isShapeLayer({ ...legacyArrow, routing: "bezier" }), false);
+		assert.equal(isShapeLayer({ ...legacyArrow, bend: Number.NaN }), false);
+		assert.equal(isShapeLayer({ ...legacyArrow, bend: Infinity }), false);
+		assert.equal(isShapeLayer({ ...rectangle(), routing: "curved" }), false);
+		assert.equal(isShapeLayer({ ...rectangle(), bend: 20 }), false);
+		assert.equal(isShapeLayer({ ...rectangle(), startTip: "arrow" }), false);
+		assert.equal(isShapeLayer({ ...rectangle(), endTip: "bar" }), false);
 	});
 });

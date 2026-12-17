@@ -12,13 +12,16 @@ import {
 	shapeStyleFor,
 	sliderToShapeSize,
 	stepShapeSize,
+	withBothLineTips,
 	withCornerRadius,
 	withPolygonSides,
 	withSelectedShape,
+	withShapeKind,
 	withShapeSize,
 	withShapeSizePx,
 	withStarInnerRatio,
 	withStarPoints,
+	withSwappedLineTips,
 } from "../shapeSettings";
 
 describe("shapeStyleFor", () => {
@@ -293,5 +296,75 @@ describe("parseShapeSettings", () => {
 		assert.equal(clamped.sides, 12);
 		assert.equal(clamped.points, 3);
 		assert.equal(clamped.innerRatio, 0.85);
+	});
+
+	test("handles line routing, independent tips, legacy line preference fallback, and swap/both helpers", () => {
+		// Legacy saved preference with shape: "line" and no tip fields falls back to none/none.
+		const legacyLinePrefs = parseShapeSettings({ shape: "line" });
+		assert.equal(legacyLinePrefs.lineRouting, "straight");
+		assert.equal(legacyLinePrefs.startTip, "none");
+		assert.equal(legacyLinePrefs.endTip, "none");
+
+		// Switching between line and arrow adjusts default endTip intuitively.
+		const asArrow = withShapeKind(legacyLinePrefs, "arrow");
+		assert.equal(asArrow.endTip, "arrow");
+		const backToLine = withShapeKind(asArrow, "line");
+		assert.equal(backToLine.endTip, "none");
+
+		// Swap and Both helpers.
+		const swapped = withSwappedLineTips(asArrow);
+		assert.equal(swapped.startTip, "arrow");
+		assert.equal(swapped.endTip, "none");
+		const doubled = withBothLineTips(asArrow);
+		assert.equal(doubled.startTip, "arrow");
+		assert.equal(doubled.endTip, "arrow");
+		// Toggling Both again returns to single end.
+		const singleAgain = withBothLineTips(doubled);
+		assert.equal(singleAgain.startTip, "none");
+		assert.equal(singleAgain.endTip, "arrow");
+
+		// shapeStyleFor carries custom routing/tips and omits defaults.
+		const customStyle = shapeStyleFor(
+			{
+				...asArrow,
+				lineRouting: "elbow",
+				startTip: "bar",
+				endTip: "chevron",
+			},
+			{ width: 1000, height: 1000 },
+		);
+		assert.equal(customStyle.routing, "elbow");
+		assert.equal(customStyle.startTip, "bar");
+		assert.equal(customStyle.endTip, "chevron");
+
+		// shapePatch seeds default bend when switching a straight line to curved/elbow and clears on straight.
+		const straightLayer = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 250, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 8 },
+		);
+		const synced = withSelectedShape(defaultShapeSettings, straightLayer, {
+			width: 1000,
+			height: 1000,
+		});
+		const toCurved = shapePatch(
+			synced,
+			{ ...synced, lineRouting: "curved" },
+			{ width: 1000, height: 1000 },
+			1,
+			straightLayer,
+		);
+		assert.equal(toCurved.routing, "curved");
+		assert.ok((toCurved.bend ?? 0) < 0);
+
+		const toStraight = shapePatch(
+			{ ...synced, lineRouting: "curved" },
+			synced,
+			{ width: 1000, height: 1000 },
+			1,
+			straightLayer,
+		);
+		assert.equal(toStraight.routing, "straight");
+		assert.equal(toStraight.bend, 0);
 	});
 });

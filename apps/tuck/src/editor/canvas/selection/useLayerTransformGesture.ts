@@ -46,11 +46,13 @@ import {
 	type LiveTransform,
 	liveGroupChange,
 	readLiveBox,
+	readLiveHandleExtras,
 	readLiveTransform,
 	SELECTION_GROUP_ID,
 } from "./liveTransform";
 import { type AxisLines, snapLinesFor } from "./snapping";
 import {
+	computeControlDrag,
 	computeLineEndDrag,
 	computeResizedFrame,
 	computeScaledPair,
@@ -75,6 +77,7 @@ export function useLayerTransformGesture({
 	onCommit,
 	onCommitGroup,
 	onResize,
+	onCommitControl,
 	onHover,
 	onHoverEnd,
 	shouldTakeDrag,
@@ -98,6 +101,8 @@ export function useLayerTransformGesture({
 	onCommitGroup?: (change: GroupTransformChange) => void;
 	// `box` is in layer-space units.
 	onResize: (id: string, transform: Transform, box: Box) => void;
+	// `point` is in layer-space units.
+	onCommitControl?: (id: string, point: Point) => void;
 	onHover: (screenX: number, screenY: number) => void;
 	onHoverEnd: () => void;
 	// Worklet; returns true when this gesture owns the touch-down point.
@@ -120,14 +125,24 @@ export function useLayerTransformGesture({
 	);
 	const dragHandle = useSharedValue<Handle | null>(null);
 	// Assign `panStart` whole: Reanimated does not track nested field writes.
-	const panStart = useSharedValue<{ transform: Transform; box: Box }>({
+	const panStart = useSharedValue<{
+		transform: Transform;
+		box: Box;
+		endpointHalfLength: number;
+		controlX: number;
+		controlY: number;
+	}>({
 		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
 		box: { halfWidth: 0, halfHeight: 0 },
+		endpointHalfLength: 0,
+		controlX: 0,
+		controlY: 0,
 	});
 	// How many of pan, pinch, and rotate are running; the last to end commits.
 	const activeCount = useSharedValue(0);
 	const moved = useSharedValue(false);
 	const resizedBox = useSharedValue(false);
+	const controlMoved = useSharedValue(false);
 	const snapLines = useSharedValue({ x: NO_LINES, y: NO_LINES });
 	const ownsDrag = useSharedValue(false);
 	const pinned = useSharedValue(false);
@@ -212,20 +227,45 @@ export function useLayerTransformGesture({
 
 	const dragEndTo = (handle: ResizeHandle, from: Point, to: Point) => {
 		"worklet";
-		const { transform: start, box } = panStart.value;
+		const { transform: start, box, endpointHalfLength } = panStart.value;
 		const line = computeLineEndDrag(
 			start,
-			box,
+			endpointHalfLength,
 			handle,
 			from,
 			to,
 			viewport.scale,
 		);
+		const extraX = Math.max(0, box.halfWidth - endpointHalfLength);
 		settle(live.rotation, line.rotation, line.snappedRotation);
 		live.x.value = line.x;
 		live.y.value = line.y;
-		live.halfWidth.value = line.halfWidth;
+		live.endpointHalfLength.value = line.halfWidth;
+		live.halfWidth.value = line.halfWidth + extraX;
 		resizedBox.value = true;
+	};
+
+	const dragControlTo = (to: Point) => {
+		"worklet";
+		const { transform: start, box, controlY } = panStart.value;
+		const mode = live.controlMode.value;
+		const next = computeControlDrag(start, mode, to, viewport.scale);
+		if (mode === "bend") {
+			if (next.snapped && live.controlY.value !== 0) {
+				scheduleOnRN(hapticTick);
+			}
+			live.controlX.value = 0;
+			live.controlY.value = next.y;
+			const basePad = Math.max(4, box.halfHeight - Math.abs(controlY));
+			live.halfHeight.value = Math.max(
+				basePad,
+				Math.abs(next.y) + Math.min(basePad, 16),
+			);
+		} else if (mode === "point") {
+			live.controlX.value = next.x;
+			live.controlY.value = next.y;
+		}
+		controlMoved.value = true;
 	};
 
 	const dragHandleBy = (handle: Handle, dx: number, dy: number) => {
@@ -234,7 +274,9 @@ export function useLayerTransformGesture({
 		const center = { x: start.x, y: start.y };
 		const from = toDocument(downX.value, downY.value);
 		const to = toDocument(downX.value + dx, downY.value + dy);
-		if (handle === "rotate") {
+		if (handle === "control") {
+			dragControlTo(to);
+		} else if (handle === "rotate") {
 			rotateTo(rotateByDrag(center, from, to, start.rotation));
 		} else if (live.resizeMode.value === "endpoints") {
 			dragEndTo(handle, from, to);
@@ -254,6 +296,7 @@ export function useLayerTransformGesture({
 		if (activeCount.value === 0) {
 			moved.value = false;
 			resizedBox.value = false;
+			controlMoved.value = false;
 			live.heldId.value = live.activeId.value;
 		}
 		activeCount.value += 1;
@@ -270,13 +313,28 @@ export function useLayerTransformGesture({
 		activeCount.value = Math.max(0, activeCount.value - 1);
 		if (activeCount.value > 0) return;
 		const id = live.heldId.value;
+		live.controlActive.value = false;
 		if (moved.value && id !== null && holding()) {
 			if (id === SELECTION_GROUP_ID) {
 				if (onCommitGroup) {
 					scheduleOnRN(onCommitGroup, liveGroupChange(live));
 				}
+			} else if (controlMoved.value) {
+				if (onCommitControl) {
+					scheduleOnRN(onCommitControl, id, {
+						x: live.controlX.value,
+						y: live.controlY.value,
+					});
+				}
 			} else if (resizedBox.value) {
-				scheduleOnRN(onResize, id, readLiveTransform(live), readLiveBox(live));
+				const commitBox =
+					live.resizeMode.value === "endpoints"
+						? {
+								halfWidth: live.endpointHalfLength.value,
+								halfHeight: live.halfHeight.value,
+							}
+						: readLiveBox(live);
+				scheduleOnRN(onResize, id, readLiveTransform(live), commitBox);
 			} else {
 				scheduleOnRN(onCommit, id, readLiveTransform(live));
 			}
@@ -353,6 +411,7 @@ export function useLayerTransformGesture({
 							live.resizeMode.value,
 							toDocument(event.x, event.y),
 							viewport.scale,
+							readLiveHandleExtras(live),
 						);
 		},
 		onActivate: (event) => {
@@ -360,6 +419,9 @@ export function useLayerTransformGesture({
 			if (!ownsDrag.value) return;
 			gestureStarted();
 			pinned.value = false;
+			if (dragHandle.value === "control") {
+				live.controlActive.value = true;
+			}
 			// Unless it grabbed a handle or more than one finger is at work.
 			if (
 				dragHandle.value === null &&
@@ -371,6 +433,9 @@ export function useLayerTransformGesture({
 			panStart.value = {
 				transform: readLiveTransform(live),
 				box: readLiveBox(live),
+				endpointHalfLength: live.endpointHalfLength.value,
+				controlX: live.controlX.value,
+				controlY: live.controlY.value,
 			};
 			const held = live.heldId.value;
 			const heldGroup =
@@ -404,6 +469,7 @@ export function useLayerTransformGesture({
 		onFinalize: () => {
 			ownsDrag.value = false;
 			dragHandle.value = null;
+			live.controlActive.value = false;
 			live.guideX.value = null;
 			live.guideY.value = null;
 		},

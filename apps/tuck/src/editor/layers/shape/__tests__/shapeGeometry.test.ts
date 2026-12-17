@@ -7,6 +7,9 @@ import {
 	arrowHead,
 	erasesShape,
 	isFilledShape,
+	lineEndGeometry,
+	lineShaftOps,
+	lineTipPaths,
 	outlineThickness,
 	pointInBoxShape,
 	roundedPolygonOps,
@@ -338,5 +341,143 @@ describe("shapeVertices, roundedPolygonOps, and polygonal outlines/erasing", () 
 		);
 		assert.equal(erasesShape(filledTriangle, [0, 20], 4), true);
 		assert.equal(erasesShape(filledTriangle, [-90, -90], 4), false);
+	});
+});
+
+describe("curved and elbow lines: bounds, tangents, tips, hit-testing, and erasing", () => {
+	test("computes exact outward tangent angles at both ends for straight, curved, and elbow paths", () => {
+		const straight = lineEndGeometry("arrow", 100, 10, {
+			routing: "straight",
+			bend: 0,
+		});
+		assert.deepEqual(straight.startTangent, { x: -1, y: 0 });
+		assert.deepEqual(straight.endTangent, { x: 1, y: 0 });
+
+		// Curved arc bowing upward (bend = -50, halfLength = 100):
+		// Quadratic control point is (0, -100), so outward end tangent is along (100, +100) = +45°
+		// and outward start tangent is along (-100, +100) = +135°.
+		const curved = lineEndGeometry("arrow", 100, 10, {
+			routing: "curved",
+			bend: -50,
+			startTip: "arrow",
+			endTip: "arrow",
+		});
+		assert.ok(Math.abs(curved.endTangent.x - Math.SQRT1_2) < 1e-9);
+		assert.ok(Math.abs(curved.endTangent.y - Math.SQRT1_2) < 1e-9);
+		assert.ok(Math.abs(curved.startTangent.x + Math.SQRT1_2) < 1e-9);
+		assert.ok(Math.abs(curved.startTangent.y - Math.SQRT1_2) < 1e-9);
+
+		// Elbow bowing upward (bend = -80): both vertical legs descend into y = 0, so both tips point +y (0, 1).
+		const elbowUp = lineEndGeometry("arrow", 100, 10, {
+			routing: "elbow",
+			bend: -80,
+		});
+		assert.deepEqual(elbowUp.startTangent, { x: 0, y: 1 });
+		assert.deepEqual(elbowUp.endTangent, { x: 0, y: 1 });
+
+		// Elbow bowing downward (bend = +80): both tips point -y (0, -1).
+		const elbowDown = lineEndGeometry("arrow", 100, 10, {
+			routing: "elbow",
+			bend: 80,
+		});
+		assert.deepEqual(elbowDown.startTangent, { x: 0, y: -1 });
+		assert.deepEqual(elbowDown.endTangent, { x: 0, y: -1 });
+	});
+
+	test("expands shapeBox to cover curved/elbow apex and angled tip spreads without clipping", () => {
+		const curved = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 0 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 10,
+				routing: "curved",
+				bend: -90,
+				startTip: "bar",
+				endTip: "arrow",
+			},
+		);
+		const cBox = shapeBox(curved);
+		// Must cover apex at |y| = 90 + strokeWidth/2 = 95.
+		assert.ok(cBox.halfHeight >= 95);
+		// Angled arrowhead & bar extend past ±100 along x.
+		assert.ok(cBox.halfWidth > 100);
+
+		const elbow = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 0 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 10,
+				routing: "elbow",
+				bend: -80,
+				endTip: "arrow",
+			},
+		);
+		const eBox = shapeBox(elbow);
+		// Vertical leg arrowhead wings extend ±25 past x = +100 -> halfWidth = 125.
+		assert.ok(Math.abs(eBox.halfWidth - 125) < 1e-6);
+		// Horizontal bar at y = -80 + strokeWidth/2 -> halfHeight = 85.
+		assert.ok(Math.abs(eBox.halfHeight - 85) < 1e-6);
+	});
+
+	test("generates shaft and tip ops for all 5 tips across straight, curved, and elbow paths", () => {
+		for (const routing of ["straight", "curved", "elbow"] as const) {
+			const bend = routing === "straight" ? 0 : -70;
+			const shaft = lineShaftOps("arrow", 120, 10, "solid", { routing, bend });
+			assert.ok(shaft.length >= 2);
+			for (const tip of ["none", "arrow", "chevron", "dot", "bar"] as const) {
+				const tips = lineTipPaths("arrow", 120, 10, {
+					routing,
+					bend,
+					startTip: tip,
+					endTip: tip,
+				});
+				if (tip === "none") {
+					assert.equal(tips.filled.length, 0);
+					assert.equal(tips.stroked.length, 0);
+				} else if (tip === "arrow" || tip === "dot") {
+					assert.ok(tips.filled.length > 0);
+					assert.equal(tips.stroked.length, 0);
+				} else {
+					assert.equal(tips.filled.length, 0);
+					assert.ok(tips.stroked.length > 0);
+				}
+			}
+		}
+	});
+
+	test("hit-tests and erases along the actual curved/elbow path rather than the empty straight chord", () => {
+		const curved = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 10, routing: "curved", bend: -80 },
+		);
+		const curvedOutline = { strokes: shapeOutline(curved) };
+		// Curve apex at (0, -80) hits; empty chord center (0, 0) misses.
+		assert.equal(hitTestDrawing(curvedOutline, { x: 0, y: -80 }, 0), true);
+		assert.equal(hitTestDrawing(curvedOutline, { x: 0, y: 0 }, 0), false);
+		assert.equal(erasesShape(curved, [0, -80], 4), true);
+		assert.equal(erasesShape(curved, [0, 0], 4), false);
+
+		const elbow = createShapeLayer(
+			"line",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 0 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 10,
+				routing: "elbow",
+				bend: 80,
+				startTip: "bar",
+				endTip: "dot",
+			},
+		);
+		const elbowOutline = { strokes: shapeOutline(elbow) };
+		// Horizontal elbow bar at (0, 80) and vertical leg at (-100, 40) hit; empty chord (0, 0) misses.
+		assert.equal(hitTestDrawing(elbowOutline, { x: 0, y: 80 }, 0), true);
+		assert.equal(hitTestDrawing(elbowOutline, { x: -100, y: 40 }, 0), true);
+		assert.equal(hitTestDrawing(elbowOutline, { x: 0, y: 0 }, 0), false);
+		assert.equal(erasesShape(elbow, [0, 80], 4), true);
+		assert.equal(erasesShape(elbow, [0, 0], 4), false);
 	});
 });

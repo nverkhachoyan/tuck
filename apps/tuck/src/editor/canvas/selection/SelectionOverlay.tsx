@@ -28,6 +28,7 @@ import {
 	liveBoxOf,
 	liveFrame,
 	liveTransformOf,
+	readLiveHandleExtras,
 } from "./liveTransform";
 import type { LiveMarquee } from "./useMarqueeGesture";
 
@@ -200,6 +201,7 @@ export function SelectionHandles({
 	const shapes = useDerivedValue(() => {
 		const lines = Skia.PathBuilder.Make();
 		const handles = Skia.PathBuilder.Make();
+		const control = Skia.PathBuilder.Make();
 		const { box, transform: current } = frame.value;
 		const w = box.halfWidth * current.scaleX;
 		const h = box.halfHeight * current.scaleY;
@@ -208,14 +210,28 @@ export function SelectionHandles({
 		const radius = (handleMetrics.size / scale) * 0.6;
 		const long = radius * 3.2;
 		const short = radius * 1.5;
+		const extras = readLiveHandleExtras(live);
 		const shown = shownHandles(
 			box,
 			current.scaleX,
 			current.scaleY,
 			scale,
 			live.resizeMode.value,
+			extras,
 		);
 		for (const handle of shown) {
+			if (handle === "control") {
+				const cx = live.controlX.value * current.scaleX;
+				const cy = live.controlY.value * current.scaleY;
+				const d = radius * 1.15;
+				control
+					.moveTo(cx, cy - d)
+					.lineTo(cx + d, cy)
+					.lineTo(cx, cy + d)
+					.lineTo(cx - d, cy)
+					.close();
+				continue;
+			}
 			if (handle === "rotate") {
 				const knobY = -h - handleMetrics.knobOffset / scale;
 				handles.addCircle(0, knobY, radius);
@@ -224,8 +240,11 @@ export function SelectionHandles({
 				continue;
 			}
 			const sides = handleSides(handle);
-			const x = sides.x * w;
-			const y = sides.y * h;
+			const x =
+				live.resizeMode.value === "endpoints"
+					? sides.x * live.endpointHalfLength.value * current.scaleX
+					: sides.x * w;
+			const y = live.resizeMode.value === "endpoints" ? 0 : sides.y * h;
 			if (
 				(sides.x !== 0 && sides.y !== 0) ||
 				live.resizeMode.value === "endpoints"
@@ -246,11 +265,13 @@ export function SelectionHandles({
 		return {
 			lines: noted(built, buildPath(lines)),
 			handles: noted(built, buildPath(handles)),
+			control: noted(built, buildPath(control)),
 		};
 	}, [viewScale]);
 	const lines = useDerivedValue(() => shapes.value.lines);
 	const handles = useDerivedValue(() => shapes.value.handles);
-	useFreeReplaced(built, lines, handles);
+	const control = useDerivedValue(() => shapes.value.control);
+	useFreeReplaced(built, lines, handles, control);
 
 	return (
 		<Group transform={transform}>
@@ -277,6 +298,26 @@ export function SelectionHandles({
 			<Path
 				path={handles}
 				color={colors.selection}
+				style="stroke"
+				strokeWidth={outline}
+			/>
+			<Path
+				path={control}
+				color={SELECTION_HALO}
+				style="stroke"
+				strokeWidth={halo}
+			/>
+			<Path path={control} color={colors.selection}>
+				<Shadow
+					dx={0}
+					dy={shadowOffset}
+					blur={shadowBlur}
+					color="rgba(0, 0, 0, 0.4)"
+				/>
+			</Path>
+			<Path
+				path={control}
+				color="#FFFFFF"
 				style="stroke"
 				strokeWidth={outline}
 			/>

@@ -358,6 +358,7 @@ export function EditorWorkspace({
 			onCommitTransform: actions.transformLayer,
 			onCommitGroupTransform: actions.transformSelectedLayers,
 			onResizeBox: actions.resizeBox,
+			onCommitControl: actions.setControlPoint,
 			onNudgeSelection: actions.nudgeSelectedLayers,
 			onToolStroke: finishStroke,
 			onToolInteractionEnd: () => dispatchMode({ type: "closeToolOptions" }),
