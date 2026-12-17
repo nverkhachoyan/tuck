@@ -13,7 +13,8 @@ import {
 } from "react-native-skia";
 import type { EditorDocument } from "../document/document";
 import type { Layer } from "../layers/layer";
-import type { TextFont } from "../layers/text/text";
+import { shapeHasLabel, shapeLabelFont } from "../layers/shape/shape";
+import { TEXT_FONT_FAMILIES, type TextFont } from "../layers/text/text";
 // That file imports this one back, so neither may use the other at its
 // top level, only inside functions.
 import {
@@ -26,12 +27,24 @@ import {
 // CanvasKit on web has none. Skia and React Native both know it as `family`.
 export const TEXT_FONTS: Record<TextFont, { family: string; source: number }> =
 	{
-		classic: { family: "Anton", source: Anton_400Regular },
-		modern: { family: "Montserrat-ExtraBold", source: Montserrat_800ExtraBold },
-		serif: { family: "PlayfairDisplay-Bold", source: PlayfairDisplay_700Bold },
+		classic: { family: TEXT_FONT_FAMILIES.classic, source: Anton_400Regular },
+		modern: {
+			family: TEXT_FONT_FAMILIES.modern,
+			source: Montserrat_800ExtraBold,
+		},
+		serif: {
+			family: TEXT_FONT_FAMILIES.serif,
+			source: PlayfairDisplay_700Bold,
+		},
 		// Apache 2.0, where the others are under the SIL Open Font License.
-		marker: { family: "PermanentMarker", source: PermanentMarker_400Regular },
-		typewriter: { family: "CourierPrime-Bold", source: CourierPrime_700Bold },
+		marker: {
+			family: TEXT_FONT_FAMILIES.marker,
+			source: PermanentMarker_400Regular,
+		},
+		typewriter: {
+			family: TEXT_FONT_FAMILIES.typewriter,
+			source: CourierPrime_700Bold,
+		},
 	};
 
 // Basic Latin Archivo Narrow SemiBold, bundled for crisp step badge numerals.
@@ -41,6 +54,7 @@ const BADGE_FONT_SOURCE =
 let fontProvider: SkTypefaceFontProvider | null = null;
 let badgeTypeface: SkTypeface | null = null;
 let badgeFallbackTypeface: SkTypeface | null = null;
+const textTypefaces: Partial<Record<TextFont, SkTypeface>> = {};
 let fontsPromise: Promise<void> | null = null;
 let fontsFailed = false;
 
@@ -82,6 +96,7 @@ async function loadSkiaFonts() {
 				throw new Error(`Could not load the ${family} font`);
 			}
 			provider.registerFont(typeface, family);
+			textTypefaces[key as TextFont] = typeface;
 			if (key === "modern") modernFace = typeface;
 		}),
 		(async () => {
@@ -120,6 +135,10 @@ export function getBadgeFallbackTypeface(): SkTypeface | null {
 	return badgeFallbackTypeface;
 }
 
+export function getTextTypeface(font: TextFont): SkTypeface | null {
+	return textTypefaces[font] ?? badgeFallbackTypeface;
+}
+
 // Text layout is synchronous, so the fonts must exist before any editor UI
 // mounts. Offscreen renders await `loadLayerFonts` instead.
 export function LoadFonts() {
@@ -137,13 +156,24 @@ export function LoadFonts() {
  */
 export async function loadLayerFonts(layers: readonly Layer[]): Promise<void> {
 	const texts = layers.filter((layer) => layer.type === "text");
+	const labeledShapes = layers.filter(
+		(layer): layer is Extract<Layer, { type: "shape" }> =>
+			layer.type === "shape" && shapeHasLabel(layer),
+	);
 	const hasBadge = layers.some(
 		(layer) => layer.type === "shape" && layer.shape === "badge",
 	);
-	if (texts.length === 0 && !hasBadge) return;
+	if (texts.length === 0 && labeledShapes.length === 0 && !hasBadge) return;
 	await loadFonts();
-	if (texts.length > 0) {
-		await loadFallbackFonts(texts);
+	const fontTexts = [
+		...texts,
+		...labeledShapes.map((shape) => ({
+			text: shape.label ?? "",
+			font: shapeLabelFont(shape),
+		})),
+	];
+	if (fontTexts.length > 0) {
+		await loadFallbackFonts(fontTexts);
 	}
 }
 

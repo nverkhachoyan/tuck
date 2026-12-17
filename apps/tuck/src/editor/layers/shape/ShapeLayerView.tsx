@@ -12,6 +12,7 @@ import {
 	type SkTypeface,
 } from "react-native-skia";
 import { getBadgeFallbackTypeface, getBadgeTypeface } from "../../render/fonts";
+import { layoutShapeLabel } from "../../render/shapeLabel";
 import { freeWhenCollected } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
 import {
@@ -41,6 +42,7 @@ import {
 	shapeBadgeText,
 	shapeFillColor,
 	shapeFillMode,
+	shapeHasLabel,
 	shapeRoughSeed,
 	shapeStrokeStyle,
 	supportsCornerRadius,
@@ -681,12 +683,15 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 			/>
 		);
 
+	const textLabel = shapeHasLabel(layer) ? layoutShapeLabel(layer) : null;
+
 	const partCount =
 		(built.fill !== null && fillColor !== null ? 1 : 0) +
 		(built.stroke !== null ? 1 : 0) +
 		(built.filledTips !== null ? 1 : 0) +
 		(built.strokedTips !== null ? 1 : 0) +
-		(built.badgeLabel !== null ? 1 : 0);
+		(built.badgeLabel !== null ? 1 : 0) +
+		(textLabel !== null ? 1 : 0);
 
 	if (partCount > 1) {
 		const content = (
@@ -700,12 +705,13 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 				)}
 				{renderStrokedTips()}
 				{built.badgeLabel && <Picture picture={built.badgeLabel} />}
+				{textLabel && <Picture picture={textLabel.picture} />}
 			</>
 		);
 		if (opacity === 1) return content;
 		// Isolate multi-path shapes before applying layer opacity so stroke/tips/
-		// badge numerals occlude cleanly without double-darkening overlap.
-		const clipBox =
+		// badge numerals/embedded labels occlude cleanly without double-darkening.
+		const baseClip =
 			!line && layer.shape === "callout"
 				? calloutVisualBounds(
 						halfWidth,
@@ -719,6 +725,14 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 						maxX: halfWidth,
 						maxY: halfHeight,
 					};
+		const clipBox = textLabel
+			? {
+					minX: Math.min(baseClip.minX, textLabel.bounds.minX),
+					minY: Math.min(baseClip.minY, textLabel.bounds.minY),
+					maxX: Math.max(baseClip.maxX, textLabel.bounds.maxX),
+					maxY: Math.max(baseClip.maxY, textLabel.bounds.maxY),
+				}
+			: baseClip;
 		return (
 			<Group
 				clip={rect(

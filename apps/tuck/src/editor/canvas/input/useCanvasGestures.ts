@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { Platform } from "react-native";
 import { useSimultaneousGestures } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
@@ -31,7 +31,7 @@ import {
 } from "../selection/useSelectionFrame";
 import type { CanvasView } from "../viewport/useCanvasViewport";
 import { useViewGesture } from "../viewport/useViewGesture";
-import { viewPointToDocument } from "../viewport/viewport";
+import { documentPointToView, viewPointToDocument } from "../viewport/viewport";
 import type { BrushSizing } from "./brushSizing";
 import { type CanvasInput, inputRules, spacePanRules } from "./canvasInput";
 import type { CanvasLookups, ToolStroke } from "./canvasTool";
@@ -53,6 +53,8 @@ import { useEditTextGesture } from "./useEditTextGesture";
 import { useToolStroke } from "./useToolStroke";
 
 const ignore = () => {};
+const DOUBLE_TAP_MS = 400;
+const DOUBLE_TAP_DISTANCE_PX = 28;
 
 export type CanvasGestureProps = {
 	document: EditorDocument;
@@ -71,6 +73,8 @@ export type CanvasGestureProps = {
 	onToggleSelectLayers: (ids: readonly string[]) => void;
 	// Point is in document space.
 	onTapSelectedLayer?: (point: Point) => void;
+	// Double-tap / double-click on a layer (e.g. to edit a shape's label).
+	onDoubleTapLayer?: (id: string, point: Point) => void;
 	onCommitTransform: (id: string, transform: Transform) => void;
 	onCommitGroupTransform: (change: GroupTransformChange) => void;
 	onResizeBox: (
@@ -109,6 +113,7 @@ export function useCanvasGestures(
 		onSelectLayers,
 		onToggleSelectLayers,
 		onTapSelectedLayer,
+		onDoubleTapLayer,
 		onCommitTransform,
 		onCommitGroupTransform,
 		onResizeBox,
@@ -240,6 +245,32 @@ export function useCanvasGestures(
 		};
 	}, [viewport, selectionFrame, targets, onTapAway, selectAt]);
 
+	const lastTapRef = useRef<{
+		id: string;
+		x: number;
+		y: number;
+		time: number;
+	} | null>(null);
+
+	const checkDoubleTap = useCallback(
+		(id: string, screenX: number, screenY: number): boolean => {
+			const now = Date.now();
+			const prev = lastTapRef.current;
+			if (
+				prev &&
+				prev.id === id &&
+				now - prev.time <= DOUBLE_TAP_MS &&
+				Math.hypot(screenX - prev.x, screenY - prev.y) <= DOUBLE_TAP_DISTANCE_PX
+			) {
+				lastTapRef.current = null;
+				return true;
+			}
+			lastTapRef.current = { id, x: screenX, y: screenY, time: now };
+			return false;
+		},
+		[],
+	);
+
 	const handleTap = useCallback(
 		(screenX: number, screenY: number, byMouse: boolean) => {
 			// A click on a handle that did not become a drag keeps the selection.
@@ -252,22 +283,41 @@ export function useCanvasGestures(
 						: idsToToggle(groups, layerId, selectedLayerIds),
 				);
 			if (shiftHeld.value) {
+				lastTapRef.current = null;
 				if (id !== null) toggle(id);
 				return;
 			}
 			tapOnNothing(id === null ? { x: screenX, y: screenY } : null);
 			if (id !== null && isMarquee && !byMouse) {
+				lastTapRef.current = null;
 				toggle(id);
 			} else if (id !== null && !isMarquee && id === selectedLayerId) {
-				onTapSelectedLayer?.(lookups.toDocument(screenX, screenY));
+				const docPoint = lookups.toDocument(screenX, screenY);
+				if (onTapSelectedLayer) {
+					lastTapRef.current = null;
+					onTapSelectedLayer(docPoint);
+				} else if (checkDoubleTap(id, screenX, screenY)) {
+					onDoubleTapLayer?.(id, docPoint);
+				}
+			} else if (id !== null && !isMarquee) {
+				const docPoint = lookups.toDocument(screenX, screenY);
+				if (checkDoubleTap(id, screenX, screenY)) {
+					selectAt(id);
+					onDoubleTapLayer?.(id, docPoint);
+				} else {
+					selectAt(id);
+				}
 			} else {
+				lastTapRef.current = null;
 				selectAt(id);
 			}
 		},
 		[
+			checkDoubleTap,
 			groups,
 			isMarquee,
 			lookups,
+			onDoubleTapLayer,
 			onTapSelectedLayer,
 			onToggleSelectLayers,
 			scale,
@@ -278,6 +328,30 @@ export function useCanvasGestures(
 			singleHeld,
 			tapOnNothing,
 		],
+	);
+
+	// Double-tap on a selected layer while a drawing tool (e.g. Shape) is open.
+	const handleToolSelectedTap = useCallback(
+		(screenX: number, screenY: number) => {
+			if (scale === 0 || !onDoubleTapLayer || !selectedLayerId) return;
+			if (lookups.handleAt(screenX, screenY)) return;
+			const id = lookups.layerAt(screenX, screenY);
+			if (id !== selectedLayerId) return;
+			if (checkDoubleTap(id, screenX, screenY)) {
+				onDoubleTapLayer(id, lookups.toDocument(screenX, screenY));
+			}
+		},
+		[checkDoubleTap, lookups, onDoubleTapLayer, scale, selectedLayerId],
+	);
+
+	const handleToolTapLayer = useCallback(
+		(id: string, point: Point) => {
+			const viewPoint = documentPointToView(viewport, point);
+			if (checkDoubleTap(id, viewPoint.x, viewPoint.y)) {
+				onDoubleTapLayer?.(id, point);
+			}
+		},
+		[checkDoubleTap, onDoubleTapLayer, viewport],
 	);
 	const handleMarquee = useCallback(
 		(caught: readonly string[], replace: boolean) => {
@@ -348,7 +422,7 @@ export function useCanvasGestures(
 		viewport,
 		documentSize,
 		alone: loneFinger.alone,
-		onTap: handleTap,
+		onTap: dragsSelection ? handleToolSelectedTap : handleTap,
 		onSelect: isMarquee ? undefined : onSelectLayer,
 		onSelectGroup: onSelectLayers,
 		onCommit: onCommitTransform,
@@ -359,6 +433,7 @@ export function useCanvasGestures(
 		onHoverEnd: handleHoverEnd,
 		shouldTakeDrag: shouldTakeTransform,
 		dragOnly: dragsSelection,
+		tapWhileDragging: dragsSelection && onDoubleTapLayer !== undefined,
 		enabled: isSelect || dragsSelection,
 	});
 	const { marqueeGesture, marqueeBox } = useMarqueeGesture({
@@ -386,6 +461,7 @@ export function useCanvasGestures(
 		shouldTakeDrag: shouldTakeStroke,
 		onToolStroke,
 		onSelectLayer,
+		onTapLayer: onDoubleTapLayer ? handleToolTapLayer : undefined,
 		onToolInteractionEnd,
 		hover: ring,
 		enabled: isTool,

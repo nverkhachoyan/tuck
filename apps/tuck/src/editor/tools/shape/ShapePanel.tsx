@@ -41,6 +41,7 @@ import {
 	type ShapeLayer,
 	type ShapeStrokeStyle,
 	shapeFillModes,
+	shapeHasLabel,
 	shapeStrokeStyles,
 	supportsCornerRadius,
 	TINT_FILL_OPACITY,
@@ -60,6 +61,7 @@ import {
 	LineRoutingSegments,
 	LineTrayOptions,
 } from "./LineStyleControls";
+import { ShapeLabelDockChip } from "./ShapeLabelControls";
 import {
 	isQuickShape,
 	QUICK_SHAPES,
@@ -592,9 +594,11 @@ export function ShapeProperties({
 export function ShapeStyleDock({
 	layer,
 	documentSize,
+	onEditText,
 }: {
 	layer: ShapeLayer;
 	documentSize: Size;
+	onEditText?: () => void;
 }) {
 	const controller = useSelectedShapeStyle(layer, documentSize);
 	const { settings, change } = controller;
@@ -667,6 +671,9 @@ export function ShapeStyleDock({
 				{!isBox && <LineDockChip controller={controller} />}
 				{settings.shape === "badge" && (
 					<BadgeDockChip controller={controller} />
+				)}
+				{shapeHasLabel(layer) && (
+					<ShapeLabelDockChip layer={layer} onEditText={onEditText} />
 				)}
 				{isBox && (
 					<BarChip

@@ -1,13 +1,19 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { duplicateLayer } from "../../layer";
+import {
+	duplicateLayer,
+	resizeLayerBox,
+	transformLayerAbout,
+} from "../../layer";
 import {
 	badgeTextColor,
 	calloutTail,
 	clampedCornerRadius,
 	convertShape,
 	createShapeLayer,
+	DEFAULT_SHAPE_LABEL_ALIGN,
+	DEFAULT_SHAPE_LABEL_FONT,
 	defaultCalloutTail,
 	formatBadgeSequenceValue,
 	incrementBadgeText,
@@ -26,12 +32,18 @@ import {
 	shapeBadgeText,
 	shapeFillColor,
 	shapeFillMode,
+	shapeHasLabel,
 	shapeInnerRatio,
+	shapeLabelAlign,
+	shapeLabelColor,
+	shapeLabelFont,
+	shapeLabelFontSize,
 	shapePoints,
 	shapeRoughSeed,
 	shapeSides,
 	shapeStrokeStyle,
 	supportsCornerRadius,
+	supportsShapeLabel,
 } from "../shape";
 
 const style = { color: "#FF3B30", strokeWidth: 12 };
@@ -678,5 +690,198 @@ describe("fill modes, corner radius, and validation", () => {
 		assert.equal(badgeTextColor("filled", "#18191A", "#FFD60A"), "#18191A");
 		assert.equal(badgeTextColor("outline", "#FF3B30", null), "#FF3B30");
 		assert.equal(badgeTextColor("tinted", "#0A84FF", "#0A84FF"), "#0A84FF");
+	});
+});
+
+describe("embedded shape labels", () => {
+	test("defaults, WCAG auto-contrast, and badge exclusion", () => {
+		const rect = rectangle();
+		assert.equal(shapeHasLabel(rect), false);
+		assert.equal(supportsShapeLabel("rectangle"), true);
+		assert.equal(supportsShapeLabel("callout"), true);
+		assert.equal(supportsShapeLabel("arrow"), true);
+		assert.equal(supportsShapeLabel("badge"), false);
+		assert.equal(shapeLabelFont(rect), DEFAULT_SHAPE_LABEL_FONT);
+		assert.equal(shapeLabelAlign(rect), DEFAULT_SHAPE_LABEL_ALIGN);
+		assert.equal(shapeLabelColor(rect), "#FF3B30");
+
+		const filledRed = restyleShape(rect, {
+			fillMode: "filled",
+			label: "Alert",
+		});
+		assert.equal(shapeHasLabel(filledRed), true);
+		assert.equal(filledRed.label, "Alert");
+		assert.equal(filledRed.labelStyle, undefined);
+		assert.equal(shapeLabelColor(filledRed), "#FFFFFF");
+
+		const filledYellow = restyleShape(filledRed, { fill: "#FFD60A" });
+		assert.equal(shapeLabelColor(filledYellow), "#18191A");
+
+		const customColor = restyleShape(filledYellow, {
+			labelStyle: {
+				color: "#0A84FF",
+				font: "serif",
+				fontSize: 32,
+				align: "left",
+			},
+		});
+		assert.equal(shapeLabelColor(customColor), "#0A84FF");
+		assert.equal(shapeLabelFont(customColor), "serif");
+		assert.equal(shapeLabelFontSize(customColor), 32);
+		assert.equal(shapeLabelAlign(customColor), "left");
+
+		// Resetting color to null restores WCAG auto-contrast.
+		const resetColor = restyleShape(customColor, {
+			labelStyle: { color: null },
+		});
+		assert.equal(resetColor.labelStyle?.color, undefined);
+		assert.equal(shapeLabelColor(resetColor), "#18191A");
+
+		// Line/arrow auto-contrast matches its backdrop pill color.
+		const yellowArrow = createShapeLayer(
+			"arrow",
+			{ x: 300, y: 300, rotation: 0, width: 320, height: 0 },
+			{ color: "#FFD60A", strokeWidth: 8, label: "Next" },
+		);
+		assert.equal(shapeHasLabel(yellowArrow), true);
+		assert.equal(shapeLabelColor(yellowArrow), "#18191A");
+		assert.equal(
+			shapeLabelColor(restyleShape(yellowArrow, { color: "#0A84FF" })),
+			"#FFFFFF",
+		);
+	});
+
+	test("preserves label and labelStyle across restyle, convert, resize, group transform, and duplicate", () => {
+		const labeled = createShapeLayer(
+			"callout",
+			{ x: 400, y: 300, rotation: 0, width: 260, height: 140 },
+			{
+				color: "#18191A",
+				fillMode: "filled",
+				fill: "#FFFFFF",
+				strokeWidth: 6,
+				label: "Look here",
+				labelStyle: {
+					font: "marker",
+					align: "left",
+					fontSize: 24,
+					color: "#FF3B30",
+				},
+			},
+		);
+		assert.equal(isShapeLayer(labeled), true);
+
+		// Preserved across box restyle and box-to-line convert.
+		const asDiamond = restyleShape(labeled, { shape: "diamond" });
+		assert.equal(asDiamond.label, "Look here");
+		assert.deepEqual(asDiamond.labelStyle, labeled.labelStyle);
+
+		const asArrow = convertShape(labeled, {
+			shape: "arrow",
+			routing: "curved",
+		});
+		assert.equal(asArrow.shape, "arrow");
+		assert.equal(asArrow.label, "Look here");
+		assert.deepEqual(asArrow.labelStyle, labeled.labelStyle);
+
+		// Converting to badge drops multiline label cleanly.
+		const asBadge = restyleShape(labeled, { shape: "badge" });
+		assert.equal(asBadge.label, undefined);
+		assert.equal(asBadge.labelStyle, undefined);
+		assert.equal(isShapeLayer(asBadge), true);
+
+		// Preserved across resizeLayerBox, transformLayerAbout, and duplicateLayer.
+		const resized = resizeLayerBox(labeled, labeled.transform, 340, 180);
+		assert.ok(resized && resized.type === "shape");
+		assert.equal(resized.label, "Look here");
+		assert.deepEqual(resized.labelStyle, labeled.labelStyle);
+
+		const transformed = transformLayerAbout(labeled, {
+			pivot: { x: 0, y: 0 },
+			dx: 50,
+			dy: -20,
+			scale: 1.5,
+			rotation: 0.2,
+		});
+		assert.ok(transformed.type === "shape");
+		assert.equal(transformed.label, "Look here");
+
+		const copy = duplicateLayer(labeled);
+		assert.equal(copy.label, "Look here");
+		assert.deepEqual(copy.labelStyle, labeled.labelStyle);
+
+		// Clearing label omits both label and labelStyle and is idempotent.
+		const cleared = restyleShape(labeled, { label: "   " });
+		assert.equal("label" in cleared, false);
+		assert.equal("labelStyle" in cleared, false);
+		assert.equal(
+			restyleShape(cleared, { label: null, labelStyle: null }),
+			cleared,
+		);
+	});
+
+	test("isShapeLayer validates label and labelStyle and keeps legacy shapes valid", () => {
+		const legacy = rectangle();
+		assert.equal("label" in legacy, false);
+		assert.equal(isShapeLayer(legacy), true);
+
+		assert.equal(isShapeLayer({ ...legacy, label: "Valid" }), true);
+		assert.equal(
+			isShapeLayer({
+				...legacy,
+				label: "Styled",
+				labelStyle: {
+					font: "typewriter",
+					color: "#FFFFFF",
+					fontSize: 20,
+					align: "right",
+				},
+			}),
+			true,
+		);
+		assert.equal(isShapeLayer({ ...legacy, label: 42 }), false);
+		assert.equal(
+			isShapeLayer({
+				...legacy,
+				label: "Bad font",
+				labelStyle: { font: "comic" },
+			}),
+			false,
+		);
+		assert.equal(
+			isShapeLayer({
+				...legacy,
+				label: "Bad size",
+				labelStyle: { fontSize: 0 },
+			}),
+			false,
+		);
+		assert.equal(
+			isShapeLayer({
+				...legacy,
+				label: "Bad align",
+				labelStyle: { align: "justify" },
+			}),
+			false,
+		);
+		assert.equal(
+			isShapeLayer({
+				...legacy,
+				label: "Bad color",
+				labelStyle: { color: "" },
+			}),
+			false,
+		);
+
+		const badge = createShapeLayer(
+			"badge",
+			{ x: 0, y: 0, rotation: 0, width: 64, height: 64 },
+			{ color: "#FF3B30", strokeWidth: 6 },
+		);
+		assert.equal(isShapeLayer({ ...badge, label: "Nope" }), false);
+		assert.equal(
+			isShapeLayer({ ...badge, labelStyle: { font: "serif" } }),
+			false,
+		);
 	});
 });

@@ -163,6 +163,7 @@ export function useEditorChrome({
 			documentSize,
 			layerActions,
 			selectionAction,
+			onEditShapeLabel: tools.editShapeLabel,
 		},
 		toolbox: {
 			entries: toolEntries,

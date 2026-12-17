@@ -1,12 +1,28 @@
 import { isHexColor } from "../../../ui/color/color";
 import {
+	ALIGN_ICONS,
+	ALIGN_NAMES,
+	ALIGNS,
+	alignLabel,
+	NEXT_ALIGN,
+} from "../../controls/TextControls";
+import {
+	clampShapeLabelFontSize,
+	DEFAULT_SHAPE_LABEL_ALIGN,
+	DEFAULT_SHAPE_LABEL_FONT,
+	type ShapeEdit,
+	type ShapeLabelStyle,
+	type ShapeLabelStyleEdit,
+} from "../../layers/shape/shape";
+import {
 	defaultTextStyle,
-	type TextAlign,
 	type TextLayer,
 	type TextLayerEdit,
 	type TextLayerStyle,
 	textFonts,
 } from "../../layers/text/text";
+
+export { ALIGN_ICONS, ALIGN_NAMES, ALIGNS, alignLabel, NEXT_ALIGN };
 
 export type TextColorKey = "color" | "outlineColor" | "backgroundColor";
 
@@ -19,30 +35,6 @@ export const COLOR_NAMES: Record<TextColorKey, string> = {
 // In document pixels, as the layer is scaled.
 export function textSize(layer: Pick<TextLayer, "fontSize" | "transform">) {
 	return layer.fontSize * Math.abs(layer.transform.scaleY);
-}
-
-export const ALIGNS: TextAlign[] = ["left", "center", "right"];
-
-export const NEXT_ALIGN: Record<TextAlign, TextAlign> = {
-	left: "center",
-	center: "right",
-	right: "left",
-};
-
-export const ALIGN_ICONS = {
-	left: "format-align-left",
-	center: "format-align-center",
-	right: "format-align-right",
-} as const satisfies Record<TextAlign, string>;
-
-export const ALIGN_NAMES: Record<TextAlign, string> = {
-	left: "Left",
-	center: "Center",
-	right: "Right",
-};
-
-export function alignLabel(align: TextAlign) {
-	return `Alignment: ${ALIGN_NAMES[align]}`;
 }
 
 // Each part an older build or a damaged save got wrong is the default's. An
@@ -77,4 +69,55 @@ export function withTextEdit(
 		if (value !== undefined) Object.assign(next, { [key]: value });
 	}
 	return next;
+}
+
+/** Merges a live style edit into an in-place shape label draft (preserving overrides even while empty). */
+export function applyShapeLabelStyleDraft(
+	current: ShapeLabelStyle | undefined,
+	patch: ShapeLabelStyleEdit,
+): ShapeLabelStyle | undefined {
+	const next: ShapeLabelStyle = { ...(current ?? {}) };
+	if (patch.font !== undefined) {
+		if (patch.font === DEFAULT_SHAPE_LABEL_FONT) delete next.font;
+		else next.font = patch.font;
+	}
+	if (patch.align !== undefined) {
+		if (patch.align === DEFAULT_SHAPE_LABEL_ALIGN) delete next.align;
+		else next.align = patch.align;
+	}
+	if (patch.color === null) {
+		delete next.color;
+	} else if (patch.color !== undefined) {
+		next.color = patch.color;
+	}
+	if (patch.fontSize === null) {
+		delete next.fontSize;
+	} else if (
+		patch.fontSize !== undefined &&
+		Number.isFinite(patch.fontSize) &&
+		patch.fontSize > 0
+	) {
+		next.fontSize = clampShapeLabelFontSize(patch.fontSize);
+	}
+	return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/** Converts an in-place shape label draft into one atomic `ShapeEdit` on commit. */
+export function shapeLabelCommitEdit(
+	text: string,
+	labelStyle: ShapeLabelStyle | undefined,
+): ShapeEdit {
+	const trimmed = text.trim();
+	if (trimmed.length === 0) {
+		return { label: null, labelStyle: null };
+	}
+	return {
+		label: trimmed,
+		labelStyle: {
+			font: labelStyle?.font ?? DEFAULT_SHAPE_LABEL_FONT,
+			align: labelStyle?.align ?? DEFAULT_SHAPE_LABEL_ALIGN,
+			color: labelStyle?.color ?? null,
+			fontSize: labelStyle?.fontSize ?? null,
+		},
+	};
 }

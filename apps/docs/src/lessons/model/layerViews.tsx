@@ -25,6 +25,11 @@ import {
 	shapeBadgeText,
 	shapeFillColor,
 	shapeFillMode,
+	shapeHasLabel,
+	shapeLabelAlign,
+	shapeLabelColor,
+	shapeLabelFont,
+	shapeLabelFontSize,
 	shapeRoughSeed,
 	shapeStrokeStyle,
 	supportsCornerRadius,
@@ -33,17 +38,23 @@ import {
 import {
 	arrowHead,
 	calloutPathOps,
+	lineLabelPillPadding,
+	lineMidpoint,
 	lineShaftOps,
 	lineTipPaths,
 	outlineThickness,
 	type PathOp,
 	roundedPolygonOps,
 	shapeBox,
+	shapeLabelBox,
 	shapeVertices,
 	strokeDashIntervals,
 } from "@src/editor/layers/shape/shapeGeometry.ts";
 import { drawingBox } from "@src/editor/layers/strokes.ts";
-import type { TextLayer } from "@src/editor/layers/text/text.ts";
+import {
+	TEXT_FONT_FAMILIES,
+	type TextLayer,
+} from "@src/editor/layers/text/text.ts";
 import { type ReactNode, useId } from "react";
 import { antonLoaded } from "../../ui/fonts.ts";
 import { Photo } from "../../ui/Photo.tsx";
@@ -267,11 +278,88 @@ function pathOpsToSvgD(ops: readonly PathOp[]): string {
 	return d;
 }
 
+function ShapeLabelSvg({ layer }: { layer: ShapeLayer }) {
+	if (!shapeHasLabel(layer)) return null;
+	const text = layer.label ?? "";
+	const box = shapeLabelBox(layer);
+	const fontSize = shapeLabelFontSize(layer);
+	const color = shapeLabelColor(layer);
+	const align = shapeLabelAlign(layer);
+	const family = `${TEXT_FONT_FAMILIES[shapeLabelFont(layer)]}, system-ui, sans-serif`;
+	const lineHeight = fontSize * LINE_HEIGHT;
+	const lines = text.split("\n");
+	const totalH = lines.length * lineHeight;
+	const line = isLine(layer);
+	const cx = line ? lineMidpoint(layer).x : box.x + box.width / 2;
+	const cy = line ? lineMidpoint(layer).y : box.y + box.height / 2;
+	const anchor =
+		align === "left" ? "start" : align === "right" ? "end" : "middle";
+	const textX = line
+		? cx
+		: align === "left"
+			? box.x
+			: align === "right"
+				? box.x + box.width
+				: cx;
+	const startY = cy - totalH / 2 + lineHeight / 2;
+
+	let pill: ReactNode = null;
+	if (line) {
+		const longestChars = Math.max(1, ...lines.map((each) => each.length));
+		const estW = Math.min(
+			box.width,
+			Math.max(fontSize, longestChars * fontSize * 0.6),
+		);
+		const pad = lineLabelPillPadding(fontSize);
+		const pillW = estW + pad.x * 2;
+		const pillH = totalH + pad.y * 2;
+		const radius = Math.min(pillH / 2, pad.radius);
+		pill = (
+			<rect
+				x={cx - pillW / 2}
+				y={cy - pillH / 2}
+				width={pillW}
+				height={pillH}
+				rx={radius}
+				fill={layer.color}
+			/>
+		);
+	}
+
+	return (
+		<g>
+			{pill}
+			<text
+				x={textX}
+				y={startY}
+				textAnchor={anchor}
+				dominantBaseline="central"
+				fill={color}
+				fontFamily={family}
+				fontSize={fontSize}
+			>
+				{lines.map((content, index) => (
+					<tspan
+						key={`${index}-${content}`}
+						x={textX}
+						dy={index === 0 ? 0 : lineHeight}
+					>
+						{content || " "}
+					</tspan>
+				))}
+			</text>
+		</g>
+	);
+}
+
 function ShapeView({ layer }: { layer: ShapeLayer }) {
 	const { color, strokeWidth } = layer;
 	const box = shapeBox(layer);
 	const strokeStyle = shapeStrokeStyle(layer);
 	const roughSeed = shapeRoughSeed(layer);
+	const shapeLabelNode = shapeHasLabel(layer) ? (
+		<ShapeLabelSvg layer={layer} />
+	) : null;
 
 	if (isLine(layer)) {
 		const half = layer.length / 2;
@@ -288,7 +376,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 					layer,
 				),
 			);
-			return (
+			const roughStroke = (
 				<path
 					d={d}
 					fill="none"
@@ -296,8 +384,20 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 					strokeWidth={roughStrokeWidth(strokeWidth)}
 					strokeLinecap="round"
 					strokeLinejoin="round"
-					opacity={layer.opacity}
 				/>
+			);
+			if (!shapeLabelNode) {
+				return layer.opacity !== undefined ? (
+					<g opacity={layer.opacity}>{roughStroke}</g>
+				) : (
+					roughStroke
+				);
+			}
+			return (
+				<g opacity={layer.opacity}>
+					{roughStroke}
+					{shapeLabelNode}
+				</g>
 			);
 		}
 		if (strokeStyle === "solid" && isLegacyStraightLine(layer.shape, layer)) {
@@ -325,6 +425,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 						fill={color}
 					/>
 					{head}
+					{shapeLabelNode}
 				</g>
 			);
 		}
@@ -360,6 +461,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 						strokeLinejoin="round"
 					/>
 				)}
+				{shapeLabelNode}
 			</g>
 		);
 	}
@@ -400,6 +502,8 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 				{shapeBadgeText(layer)}
 			</text>
 		) : null;
+
+	const labelOverlay = badgeLabelNode ?? shapeLabelNode;
 
 	if (strokeStyle === "rough") {
 		const inset = Math.min(strokeWidth, box.halfWidth, box.halfHeight);
@@ -442,7 +546,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 					strokeLinecap="round"
 					strokeLinejoin="round"
 				/>
-				{badgeLabelNode}
+				{labelOverlay}
 			</g>
 		);
 	}
@@ -453,7 +557,14 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			const d = pathOpsToSvgD(
 				calloutPathOps(box.halfWidth, box.halfHeight, cornerRadius, tail),
 			);
-			return <path d={d} fill={color} opacity={layer.opacity} />;
+			if (!labelOverlay)
+				return <path d={d} fill={color} opacity={layer.opacity} />;
+			return (
+				<g opacity={layer.opacity}>
+					<path d={d} fill={color} />
+					{labelOverlay}
+				</g>
+			);
 		}
 		const dash = strokeDashIntervals(strokeStyle, thickness);
 		const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
@@ -471,7 +582,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 				strokeDasharray={dashArray}
 			/>
 		);
-		if (fillColor === null || a <= 0 || b <= 0) {
+		if ((fillColor === null || a <= 0 || b <= 0) && !labelOverlay) {
 			return layer.opacity !== undefined ? (
 				<g opacity={layer.opacity}>{strokeNode}</g>
 			) : (
@@ -480,8 +591,11 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 		}
 		return (
 			<g opacity={layer.opacity}>
-				<path d={midD} fill={fillColor} fillOpacity={fillOpacity} />
+				{fillColor !== null && a > 0 && b > 0 && (
+					<path d={midD} fill={fillColor} fillOpacity={fillOpacity} />
+				)}
 				{strokeNode}
+				{labelOverlay}
 			</g>
 		);
 	}
@@ -494,7 +608,14 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 					cornerRadius,
 				),
 			);
-			return <path d={d} fill={color} opacity={layer.opacity} />;
+			if (!labelOverlay)
+				return <path d={d} fill={color} opacity={layer.opacity} />;
+			return (
+				<g opacity={layer.opacity}>
+					<path d={d} fill={color} />
+					{labelOverlay}
+				</g>
+			);
 		}
 		const dash = strokeDashIntervals(strokeStyle, thickness);
 		const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
@@ -514,7 +635,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 				strokeDasharray={dashArray}
 			/>
 		);
-		if (fillColor === null || a <= 0 || b <= 0) {
+		if ((fillColor === null || a <= 0 || b <= 0) && !labelOverlay) {
 			return layer.opacity !== undefined ? (
 				<g opacity={layer.opacity}>{strokeNode}</g>
 			) : (
@@ -523,8 +644,11 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 		}
 		return (
 			<g opacity={layer.opacity}>
-				<path d={midD} fill={fillColor} fillOpacity={fillOpacity} />
+				{fillColor !== null && a > 0 && b > 0 && (
+					<path d={midD} fill={fillColor} fillOpacity={fillOpacity} />
+				)}
 				{strokeNode}
+				{labelOverlay}
 			</g>
 		);
 	}
@@ -550,7 +674,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			) : (
 				<ellipse rx={box.halfWidth} ry={box.halfHeight} fill={color} />
 			);
-		if (!badgeLabelNode) {
+		if (!labelOverlay) {
 			return layer.opacity !== undefined ? (
 				<g opacity={layer.opacity}>{body}</g>
 			) : (
@@ -560,7 +684,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 		return (
 			<g opacity={layer.opacity}>
 				{body}
-				{badgeLabelNode}
+				{labelOverlay}
 			</g>
 		);
 	}
@@ -612,7 +736,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			/>
 		);
 
-	if (!fillNode && !badgeLabelNode) {
+	if (!fillNode && !labelOverlay) {
 		return layer.opacity !== undefined ? (
 			<g opacity={layer.opacity}>{strokeNode}</g>
 		) : (
@@ -623,7 +747,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 		<g opacity={layer.opacity}>
 			{fillNode}
 			{strokeNode}
-			{badgeLabelNode}
+			{labelOverlay}
 		</g>
 	);
 }
