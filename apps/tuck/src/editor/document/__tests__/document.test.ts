@@ -12,9 +12,11 @@ import { createTextLayer } from "../../layers/text/text";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
+	createLayerGroup,
 	type EditorDocument,
 	hasEdits,
 	hasTransparency,
+	originalCompareDocument,
 } from "../document";
 
 const landscape = () =>
@@ -197,5 +199,123 @@ describe("hasTransparency", () => {
 		document.layers = [text, { ...photo, id: "copy" }, photo];
 		document.layers[2].hidden = true;
 		assert.equal(hasTransparency(document), false);
+	});
+});
+
+describe("originalCompareDocument", () => {
+	test("returns null when there is no base photo or no visible edits", () => {
+		assert.equal(originalCompareDocument(landscape()), null);
+		assert.equal(
+			originalCompareDocument(createBlankDocument(1080, 1080, "#FFFFFF")),
+			null,
+		);
+
+		const textOnly = createBlankDocument(1080, 1080, null);
+		textOnly.layers.push(createTextLayer(textOnly, "Hello"));
+		assert.equal(originalCompareDocument(textOnly), null);
+
+		const stickerBase = landscape();
+		(stickerBase.layers[0] as ImageLayer).sticker = true;
+		stickerBase.layers.push(createTextLayer(stickerBase, "Over sticker"));
+		assert.equal(originalCompareDocument(stickerBase), null);
+
+		const hiddenExtra = landscape();
+		const hiddenText = createTextLayer(hiddenExtra, "Hidden");
+		hiddenText.hidden = true;
+		hiddenExtra.layers.push(hiddenText);
+		assert.equal(originalCompareDocument(hiddenExtra), null);
+	});
+
+	test("derives a single unedited base photo without mutating input or changing canvas size", () => {
+		const document = landscape();
+		document.width = 2000;
+		document.height = 1500;
+		document.background = "#18191A";
+		const base = document.layers[0] as ImageLayer;
+		base.transform = { x: 1100, y: 800, scaleX: 1, scaleY: 1, rotation: 0.1 };
+		base.flipped = true;
+		base.hidden = true;
+		base.fills = [
+			{ uri: "file:///fill.png", x: 10, y: 20, width: 100, height: 80 },
+		];
+		document.layers[0] = withMask(
+			withAdjustments(base, { ...neutralAdjustments, brightness: 0.4 }),
+			"file:///mask.png",
+		);
+		const text = createTextLayer(document, "Label");
+		document.layers.push(text);
+		document.groups = [createLayerGroup("Group", [base.id, text.id])];
+
+		const compare = originalCompareDocument(document);
+		assert.ok(compare);
+		assert.equal(compare.width, 2000);
+		assert.equal(compare.height, 1500);
+		assert.equal(compare.background, null);
+		assert.deepEqual(compare.groups, []);
+		assert.equal(compare.layers.length, 1);
+
+		const compareBase = compare.layers[0] as ImageLayer;
+		assert.equal(compareBase.id, base.id);
+		assert.equal(compareBase.uri, base.uri);
+		assert.deepEqual(compareBase.transform, base.transform);
+		assert.equal(compareBase.hidden, false);
+		assert.equal(compareBase.flipped, false);
+		assert.equal(compareBase.adjustments, undefined);
+		assert.equal(compareBase.mask, undefined);
+		assert.equal(compareBase.maskStrokes, undefined);
+		assert.equal(compareBase.fills, undefined);
+
+		// Original document stays untouched.
+		assert.equal(document.layers.length, 2);
+		assert.equal(document.background, "#18191A");
+		assert.equal((document.layers[0] as ImageLayer).flipped, true);
+		assert.equal((document.layers[0] as ImageLayer).hidden, true);
+		assert.ok((document.layers[0] as ImageLayer).adjustments);
+		assert.ok((document.layers[0] as ImageLayer).mask);
+		assert.ok((document.layers[0] as ImageLayer).fills);
+	});
+
+	test("detects each individual visible edit on the base photo", () => {
+		const cases: ((document: EditorDocument) => void)[] = [
+			(document) => {
+				document.layers.push(createTextLayer(document, "Note"));
+			},
+			(document) => {
+				document.layers[0] = withAdjustments(document.layers[0] as ImageLayer, {
+					...neutralAdjustments,
+					contrast: 0.3,
+				});
+			},
+			(document) => {
+				document.layers[0] = withMask(
+					document.layers[0] as ImageLayer,
+					"file:///mask.png",
+				);
+			},
+			(document) => {
+				(document.layers[0] as ImageLayer).maskStrokes = [
+					{ type: "pen", width: 20, points: [0, 0, 10, 10] },
+				];
+			},
+			(document) => {
+				(document.layers[0] as ImageLayer).fills = [
+					{ uri: "file:///fill.png", x: 0, y: 0, width: 20, height: 20 },
+				];
+			},
+			(document) => {
+				(document.layers[0] as ImageLayer).flipped = true;
+			},
+			(document) => {
+				document.layers[0].hidden = true;
+			},
+			(document) => {
+				document.background = "#FFFFFF";
+			},
+		];
+		for (const applyEdit of cases) {
+			const document = landscape();
+			applyEdit(document);
+			assert.ok(originalCompareDocument(document));
+		}
 	});
 });

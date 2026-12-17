@@ -147,8 +147,18 @@ export function editorModeReducer(
 				(!action.eyedropper || action.eyedropper === state.eyedropper)
 				? { ...state, eyedropper: null }
 				: state;
-		case "toggleLayers":
-			return { ...state, sheet: state.sheet === "layers" ? null : "layers" };
+		case "toggleLayers": {
+			if (takesKeys(mode)) return state;
+			const opening = state.sheet !== "layers";
+			return {
+				...state,
+				mode:
+					opening && mode.type === "tool" && mode.optionsOpen
+						? { ...mode, optionsOpen: false }
+						: mode,
+				sheet: opening ? "layers" : null,
+			};
+		}
 		case "closeLayers":
 			return state.sheet === "layers" ? { ...state, sheet: null } : state;
 		case "openTools":

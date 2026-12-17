@@ -1,4 +1,5 @@
 import { centeredTransform, createLayerId } from "../layers/base";
+import { isNeutral } from "../layers/image/adjustments";
 import { isCutOut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
 import { hitTestBox, transformsEqual } from "./geometry";
@@ -139,6 +140,50 @@ export function hasEdits(document: EditorDocument): boolean {
 			centeredTransform(first.width, first.height),
 		)
 	);
+}
+
+/**
+ * Derives a transient compare document showing only the unedited base photo, or
+ * null when there is no base photo or no visible edits over it. Keeps canvas
+ * dimensions and the base layer's id, uri, and transform so swapping into
+ * `EditorCanvas` never resets zoom/pan or re-decodes the image.
+ */
+export function originalCompareDocument(
+	document: EditorDocument,
+): EditorDocument | null {
+	const base = document.layers[0];
+	if (base?.type !== "image" || base.sticker) return null;
+	const hasOverlayLayers = document.layers.some(
+		(layer, index) => index > 0 && !layer.hidden,
+	);
+	const hasAdjustment =
+		base.adjustments !== undefined && !isNeutral(base.adjustments);
+	const hasMask = isCutOut(base);
+	const hasFills = base.fills !== undefined && base.fills.length > 0;
+	if (
+		!hasOverlayLayers &&
+		!base.hidden &&
+		!base.flipped &&
+		!hasAdjustment &&
+		!hasMask &&
+		!hasFills &&
+		document.background === null
+	) {
+		return null;
+	}
+	const {
+		adjustments: _adjustments,
+		mask: _mask,
+		maskStrokes: _maskStrokes,
+		fills: _fills,
+		...plainBase
+	} = base;
+	return {
+		...document,
+		background: null,
+		groups: [],
+		layers: [{ ...plainBase, hidden: false, flipped: false }],
+	};
 }
 
 // In image pixels: a smaller gap at the canvas's edge is floating-point error.

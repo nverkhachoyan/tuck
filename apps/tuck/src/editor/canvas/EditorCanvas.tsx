@@ -2,6 +2,7 @@ import {
 	type ReactNode,
 	type Ref,
 	useCallback,
+	useEffect,
 	useImperativeHandle,
 	useRef,
 	useState,
@@ -49,12 +50,16 @@ const DIRECT_TOUCH = "allowsDirectInteraction" as AccessibilityRole;
 type EditorCanvasProps = CanvasGestureProps & {
 	ref?: Ref<EditorCanvasHandle>;
 	insets: CanvasInsets;
+	rightInset?: number;
 	draft?: SceneDraft | null;
 	adjusting?: LiveAdjustment | null;
 	keepFocus: boolean;
 	previewUri?: (uri: string) => string | null;
 	previewLongSide?: number;
 	selectionBar?: ReactNode;
+	comparingOriginal?: boolean;
+	originalCompare?: { active: boolean; onChange: (active: boolean) => void };
+	onZoomChange?: (zoomPercent: number | null) => void;
 	// VoiceOver goes by position, so a canvas left under a panel comes up between
 	// the panel's rows.
 	behindPanel?: boolean;
@@ -77,12 +82,16 @@ export type EditorCanvasHandle = {
 export function EditorCanvas({
 	ref,
 	insets,
+	rightInset = 0,
 	draft = null,
 	adjusting = null,
 	keepFocus,
 	previewUri,
 	previewLongSide,
 	selectionBar,
+	comparingOriginal = false,
+	originalCompare,
+	onZoomChange,
 	behindPanel = false,
 	rulers = false,
 	onToggleRulers,
@@ -102,13 +111,21 @@ export function EditorCanvas({
 	const { size, documentSize, shownViewport, zoom } = view;
 	const { zoomView, zoomToArea, visibleArea } = view;
 	const { scale } = view.viewport;
+	const committedZoomPercent =
+		zoom !== null && scale > 0 ? Math.round(scale * 100) : null;
+	useEffect(() => {
+		onZoomChange?.(committedZoomPercent);
+	}, [onZoomChange, committedZoomPercent]);
 	const interaction = useCanvasGestures(gestureProps, view);
 	const { nudgeSelection, tool, selection, liveStroke } = interaction;
 	const { showsBox, marqueeBox, sharedTargets } = interaction;
-	const outlinedLayer = outlinedLayerFor(input, {
-		layers: document.layers,
-		selectedLayer: selectedLayers.length === 1 ? selectedLayers[0] : undefined,
-	});
+	const outlinedLayer = comparingOriginal
+		? null
+		: outlinedLayerFor(input, {
+				layers: document.layers,
+				selectedLayer:
+					selectedLayers.length === 1 ? selectedLayers[0] : undefined,
+			});
 
 	const [imageFailed, setImageFailed] = useState(false);
 	const handleImageError = useCallback((error: unknown) => {
@@ -154,10 +171,12 @@ export function EditorCanvas({
 									groupMembers={selection.members}
 									marquee={marqueeBox}
 									adjusting={adjusting}
-									cuttingOutId={cutImageId(tool)}
-									dimExcept={dimExceptId(tool)}
+									cuttingOutId={comparingOriginal ? null : cutImageId(tool)}
+									dimExcept={comparingOriginal ? null : dimExceptId(tool)}
 									regions={
-										input.type === "regions" ? input.regions : NO_REGIONS
+										!comparingOriginal && input.type === "regions"
+											? input.regions
+											: NO_REGIONS
 									}
 									onImageError={handleImageError}
 									previewUri={previewUri}
@@ -173,6 +192,7 @@ export function EditorCanvas({
 							</Group>
 						)}
 						{tool &&
+							!comparingOriginal &&
 							strokeRendererOf(tool).renderOverlay?.({
 								tool,
 								ring: interaction.ring,
@@ -238,8 +258,10 @@ export function EditorCanvas({
 				view={view}
 				interaction={interaction}
 				insets={insets}
+				rightInset={rightInset}
 				brushSizing={brushSizing}
 				selectionBar={selectionBar}
+				originalCompare={originalCompare}
 				rulers={rulers}
 				onToggleRulers={onToggleRulers}
 			/>

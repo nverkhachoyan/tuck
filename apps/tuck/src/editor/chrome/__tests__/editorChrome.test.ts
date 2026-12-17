@@ -21,6 +21,7 @@ import {
 	type PhoneChromeInput,
 	phoneChrome,
 	phoneDockEntries,
+	phoneHeaderMeta,
 	toolbarEntries,
 	type WideChromeInput,
 	wideChrome,
@@ -501,5 +502,16 @@ describe("tool specs", () => {
 			"cut",
 			"find",
 		]);
+	});
+});
+
+describe("phoneHeaderMeta", () => {
+	test("shows document dimensions at fit and zoom percent when zoomed", () => {
+		assert.equal(
+			phoneHeaderMeta({ width: 1200, height: 900 }, null),
+			"1200 × 900",
+		);
+		assert.equal(phoneHeaderMeta({ width: 1200, height: 900 }, 150), "150%");
+		assert.equal(phoneHeaderMeta({ width: 4032, height: 3024 }, 50), "50%");
 	});
 });

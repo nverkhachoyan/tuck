@@ -168,13 +168,14 @@ describe("editorModeReducer", () => {
 		);
 	});
 
-	test("typing and cropping close the layers sheet", () => {
+	test("typing and cropping close the layers sheet and ignore toggleLayers", () => {
 		const layers = run(initialEditorMode, { type: "toggleLayers" });
 		const typing = run(layers, {
 			type: "startTool",
 			start: { tool: "text", layerId: null },
 		});
 		assert.equal(typing.sheet, null);
+		assert.equal(run(typing, { type: "toggleLayers" }), typing);
 		const cropping = run(layers, {
 			type: "startTool",
 			start: { tool: "crop", layerId: "photo" },
@@ -190,6 +191,43 @@ describe("editorModeReducer", () => {
 			isDefaultTool: false,
 		});
 		assert.equal(cropping.sheet, null);
+		assert.equal(run(cropping, { type: "toggleLayers" }), cropping);
+	});
+
+	test("toggleLayers works while non-draft tools are open and closes any open tray", () => {
+		const openTrayPen = run(drawing, { type: "toggleToolOptions" });
+		assert.equal(openTray(openTrayPen.mode), "pen");
+
+		const withLayers = run(openTrayPen, { type: "toggleLayers" });
+		assert.equal(withLayers.sheet, "layers");
+		assert.equal(openTray(withLayers.mode), null);
+		assert.equal(
+			withLayers.mode.type === "tool" && withLayers.mode.tool,
+			"pen",
+		);
+
+		const closed = run(withLayers, { type: "toggleLayers" });
+		assert.equal(closed.sheet, null);
+		assert.equal(closed.mode.type === "tool" && closed.mode.tool, "pen");
+
+		for (const tool of [
+			"shape",
+			"redact",
+			"adjust",
+			"cut",
+			"fill",
+			"eraser",
+			"find",
+			"select",
+		] as const satisfies readonly ToolId[]) {
+			const started = run(initialEditorMode, {
+				type: "startTool",
+				start: { tool, layerId: "photo" },
+			});
+			const opened = run(started, { type: "toggleLayers" });
+			assert.equal(opened.sheet, "layers", tool);
+			assert.equal(opened.mode.type === "tool" && opened.mode.tool, tool);
+		}
 	});
 
 	test("ending a tool stops the eyedropper", () => {
@@ -378,6 +416,30 @@ describe("settle", () => {
 			},
 		);
 		assert.equal(settle(drawing, targets({ hasPhoto: false })), drawing);
+	});
+
+	test("closes target-image tools when Layers hides or deletes their image, keeping Layers open", () => {
+		for (const tool of ["adjust", "cut", "fill"] as const) {
+			const state = run(
+				initialEditorMode,
+				{ type: "startTool", start: { tool, layerId: "photo" } },
+				{ type: "toggleLayers" },
+			);
+			const settled = settle(
+				state,
+				targets({ isAdjustable: (id) => id !== "photo" }),
+			);
+			assert.deepEqual(settled.mode, { type: "idle" }, tool);
+			assert.equal(settled.sheet, "layers", tool);
+		}
+		const finding = run(
+			initialEditorMode,
+			{ type: "startTool", start: { tool: "find", layerId: null } },
+			{ type: "toggleLayers" },
+		);
+		const settledFind = settle(finding, targets({ hasPhoto: false }));
+		assert.deepEqual(settledFind.mode, { type: "idle" });
+		assert.equal(settledFind.sheet, "layers");
 	});
 });
 
