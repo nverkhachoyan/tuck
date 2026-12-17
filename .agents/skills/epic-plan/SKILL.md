@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 # Epic Plan
 
-Turns a codebase audit, refactor goal, or agreed direction into a GitHub Epic with concrete, ordered sub-issues that fresh agent sessions can execute one PR at a time via `epic-step`.
+Turns a codebase audit, refactor goal, or agreed direction into a GitHub Epic with concrete, ordered sub-issues that fresh agent sessions can execute one PR at a time via `issue-ship`. (For single-PR work, use `issue-plan` instead.)
 
 **Plans only. Never edit source code in this session.**
 
@@ -53,7 +53,7 @@ Follow the repo's issue template headings (e.g., `### What`, `### Done when`, `#
 
 End your reply with:
 - A compact list of the created Epic and sub-issue links.
-- A self-contained, ready-to-paste prompt for a fresh session to implement **Sub-issue 1** using the `epic-step` workflow:
+- A self-contained, ready-to-paste prompt for a fresh session to implement **Sub-issue 1** using the `issue-ship` workflow:
   - Read the epic and Sub-issue 1 only (don't burn context on unrelated closed epics).
   - Branch off `main` → implement → full local CI → PR (`Closes #<sub1>`) → wait for green CI → squash merge → delete branch & sync `main` → check off epic & comment with PR + deltas.
   - **Relay rule:** If open sub-issues remain on the epic, end with a ready-to-paste prompt for the next sub-issue; on the final sub-issue, post the full wrap-up and close the epic.

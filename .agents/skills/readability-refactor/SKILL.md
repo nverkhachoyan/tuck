@@ -43,8 +43,8 @@ Measure `HEAD` before pitching changes:
 ## Phase 2: Pitch & scope
 
 - Present a concise phased plan with target file/line reductions, proposed folder renames/merges, and any genuine tradeoffs (1–2 questions max).
-- For multi-PR passes, pair with `epic-plan` (file a GitHub Epic + linked sub-issues) and execute one phase per session via `epic-step`.
-- For smaller scoped passes, execute directly once aligned.
+- For multi-PR passes, pair with `epic-plan` (file a GitHub Epic + linked sub-issues) and execute one phase per session via `issue-ship`.
+- For single-PR tracked passes, pair with `issue-plan` and execute via `issue-ship` (or execute directly once aligned).
 
 ## Phase 3: Verify & walk through
 

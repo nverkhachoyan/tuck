@@ -77,7 +77,7 @@ changed the details, and what was declined, with why.
 Finish the README's short answer, then tell the person which way it goes next:
 
 - **Contested**: if reviewers or the evidence leave two or three credible positions, name them (two contrasting scopes and a disciplined minimal option is a good default) and suggest `structured-debate` with this folder as the debate directory.
-- **Settled**: if one answer clearly wins, say so and suggest the person write, or ask for, a direction document (the decisions they're making, in this folder), which `plan-from-direction` or `epic-plan` turns into an actionable plan.
+- **Settled**: if one answer clearly wins, say so and suggest the person write, or ask for, a direction document (the decisions they're making, in this folder), which `plan-from-direction`, `epic-plan`, or `issue-plan` turns into an actionable plan.
 
 The direction is the person's decision. Don't write one as if it were made.
 

@@ -56,7 +56,7 @@ boundaries come from there.
 
 ### Option A — GitHub Epic + linked sub-issues (default when no `docs/plans/` exists)
 
-Follow `epic-plan` for issue formatting, native GitHub sub-issue linking, and emitting the first-session `epic-step` handoff prompt, carrying every detail below into the epic body (direction commit, "Decided while planning", step table, open questions, compatibility) and each sub-issue body (settle first, visible effect, exact edits by file/function/type at HEAD, tests, docs, checks, manual checks, size).
+Follow `epic-plan` for issue formatting, native GitHub sub-issue linking, and emitting the first-session `issue-ship` handoff prompt, carrying every detail below into the epic body (direction commit, "Decided while planning", step table, open questions, compatibility) and each sub-issue body (settle first, visible effect, exact edits by file/function/type at HEAD, tests, docs, checks, manual checks, size).
 
 ### Option B — Markdown files (when `docs/plans/` is used or requested)
 
