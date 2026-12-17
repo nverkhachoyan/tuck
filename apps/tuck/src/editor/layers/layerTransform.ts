@@ -1,11 +1,19 @@
 import type { Transform } from "../document/geometry";
 
+export type TransformList = [
+	{ translateX: number },
+	{ translateY: number },
+	{ rotate: number },
+	{ scaleX: number },
+	{ scaleY: number },
+];
+
 /**
  * Skia's transform list for a layer's document-space transform. A worklet,
  * so a `useDerivedValue` can build it from live gesture values on the UI
  * thread.
  */
-export function toTransformList(t: Transform) {
+export function toTransformList(t: Transform): TransformList {
 	"worklet";
 	return [
 		{ translateX: t.x },
