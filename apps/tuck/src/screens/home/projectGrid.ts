@@ -69,6 +69,60 @@ function startOfDay(date: Date) {
 	).getTime();
 }
 
+const MASONRY_COLUMNS = 2;
+export const MIN_PRINT_ASPECT = 0.55;
+export const MAX_PRINT_ASPECT = 1.65;
+// Caption + vertical gap estimate for balancing masonry column heights.
+const MASONRY_CAPTION_HEIGHT = 60;
+
+/** Aspect ratio (width / height) clamped so tall screenshots stay recognizable without dominating. */
+export function printAspectRatio(project: ProjectSummary): number {
+	if (project.status !== "ready") return 1;
+	return Math.min(
+		MAX_PRINT_ASPECT,
+		Math.max(MIN_PRINT_ASPECT, project.width / project.height),
+	);
+}
+
+export function printHeight(
+	project: ProjectSummary,
+	cardWidth: number,
+): number {
+	return Math.round(cardWidth / printAspectRatio(project));
+}
+
+export function masonryCardWidth(
+	width: number,
+	columns = MASONRY_COLUMNS,
+): number {
+	const inner = Math.max(0, width - GRID_PADDING * 2);
+	const count = Math.max(1, columns);
+	const available = Math.max(0, inner - GRID_GAP * (count - 1) - 0.5);
+	return available / count;
+}
+
+/** Places projects into columns greedily by shortest running height. */
+export function masonryColumns(
+	projects: readonly ProjectSummary[],
+	cardWidth: number,
+	columnCount = MASONRY_COLUMNS,
+): ProjectSummary[][] {
+	const count = Math.max(1, columnCount);
+	const columns: ProjectSummary[][] = Array.from({ length: count }, () => []);
+	const heights = Array.from({ length: count }, () => 0);
+	for (const project of projects) {
+		let shortest = 0;
+		for (let i = 1; i < count; i++) {
+			if (heights[i] < heights[shortest]) shortest = i;
+		}
+		columns[shortest].push(project);
+		heights[shortest] +=
+			printHeight(project, cardWidth) + MASONRY_CAPTION_HEIGHT;
+	}
+	return columns;
+}
+
+export type HomeFilter = "all" | "photo" | "canvas";
 export type HomeSort = "edited" | "created" | "name";
 export type HomeView = "grid" | "list";
 export const HOME_SORT_PREFERENCE = "homeSort";
@@ -83,18 +137,26 @@ export function parseHomeView(saved: unknown): HomeView {
 }
 
 /**
- * The projects matching `search` by name, ignoring case and accents, in the
- * chosen order: newest edit or creation first, or by name. Projects this
- * version can't open have no name, so they go last, and a search leaves them out.
+ * The projects matching `search` by name (ignoring case and accents) and `filter`
+ * by kind, in the chosen order: newest edit or creation first, or by name. Projects
+ * this version can't open have no name or kind, so they go last and are left out
+ * while searching or filtering.
  */
 export function queryProjects(
 	projects: readonly ProjectSummary[],
-	{ search, sort }: { search: string; sort: HomeSort },
+	{
+		search,
+		sort,
+		filter = "all",
+	}: { search: string; sort: HomeSort; filter?: HomeFilter },
 ): ProjectSummary[] {
 	const query = foldText(search.trim());
 	const ready = projects.filter(
 		(project) =>
 			project.status === "ready" &&
+			(filter === "all" ||
+				(filter === "photo" && project.kind === "Photo") ||
+				(filter === "canvas" && project.kind === "Canvas")) &&
 			(!query || foldText(displayLabel(project.label)).includes(query)),
 	) as Extract<ProjectSummary, { status: "ready" }>[];
 	// Hermes has no `toSorted`; `filter` already made a copy.
@@ -111,9 +173,10 @@ export function queryProjects(
 		}
 		return b.updatedAt - a.updatedAt;
 	});
-	const unavailable = query
-		? []
-		: projects.filter((project) => project.status === "unavailable");
+	const unavailable =
+		query || filter !== "all"
+			? []
+			: projects.filter((project) => project.status === "unavailable");
 	return [...ready, ...unavailable];
 }
 

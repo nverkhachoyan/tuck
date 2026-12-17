@@ -19,7 +19,6 @@ import {
 import { CheckerFill } from "@/ui/color/CheckerFill";
 import { NameField } from "@/ui/controls/NameField";
 import { interaction, isMac } from "@/ui/interaction";
-import { showAlert } from "@/ui/overlays/showAlert";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
 import {
@@ -29,6 +28,7 @@ import {
 	numerals,
 	radii,
 	space,
+	subtleShadow,
 	typography,
 	webTransition,
 } from "@/ui/theme";
@@ -47,6 +47,8 @@ type ProjectItemProps = {
 	disabled: boolean;
 	selecting: boolean;
 	selected: boolean;
+	alwaysShowMore?: boolean;
+	useSheet?: boolean;
 	onOpen: (id: string) => void;
 	onRename: (id: string, name: string) => void;
 	onDuplicate: (id: string) => void;
@@ -63,14 +65,27 @@ type ProjectItemProps = {
 		y: number,
 		returnTo: RefObject<ViewInstance | null>,
 	) => void;
+	onActionSheet: (project: ProjectSummary) => void;
 };
 
 export function ProjectCard({
 	width,
+	height,
+	showLayerCount = false,
 	...props
-}: ProjectItemProps & { width: number }) {
+}: ProjectItemProps & {
+	width: number;
+	height?: number;
+	showLayerCount?: boolean;
+}) {
 	const item = useProjectItem(props);
 	const { project, opening, renaming, selected } = props;
+	const frameHeight = height ?? width;
+	const numeralsReady = useFontReady(NUMERAL_FAMILY);
+	const layerCount =
+		showLayerCount && project.status === "ready" && project.layerCount > 1
+			? project.layerCount
+			: null;
 	return (
 		<View {...item.rootProps} style={{ width }}>
 			<Pressable {...item.pressProps} style={styles.card}>
@@ -81,7 +96,7 @@ export function ProjectCard({
 							<View
 								style={[
 									styles.print,
-									{ height: width },
+									{ height: frameHeight },
 									nightPrint && styles.printNight,
 									webTransition,
 									item.lifted && styles.printLifted,
@@ -91,8 +106,28 @@ export function ProjectCard({
 								<ProjectThumbnail
 									url={project.status === "ready" ? project.thumbnail : null}
 									unavailable={item.unavailable}
-									size={width}
+									width={width}
+									height={frameHeight}
 								/>
+								{layerCount !== null && (
+									<View
+										pointerEvents="none"
+										style={[styles.layerPill, { maxWidth: width - 12 }]}
+									>
+										<Ionicons
+											name="layers-outline"
+											size={11}
+											color={colors.textSecondary}
+										/>
+										<Text
+											key={String(numeralsReady)}
+											numberOfLines={1}
+											style={styles.layerPillText}
+										>
+											<Text style={numerals}>{layerCount}</Text> layers
+										</Text>
+									</View>
+								)}
 								{selected && (
 									<View pointerEvents="none" style={styles.printSelectedRing} />
 								)}
@@ -194,7 +229,8 @@ export function ProjectRow(props: ProjectItemProps) {
 								<ProjectThumbnail
 									url={project.status === "ready" ? project.thumbnail : null}
 									unavailable={item.unavailable}
-									size={ROW_PRINT}
+									width={ROW_PRINT}
+									height={ROW_PRINT}
 								/>
 								{opening && (
 									<View style={styles.openingOverlay}>
@@ -249,11 +285,13 @@ export function ProjectRow(props: ProjectItemProps) {
 function ProjectThumbnail({
 	url,
 	unavailable,
-	size,
+	width,
+	height,
 }: {
 	url: string | null;
 	unavailable: boolean;
-	size: number;
+	width: number;
+	height: number;
 }) {
 	const [failed, setFailed] = useState(false);
 	if (!url || failed) {
@@ -269,7 +307,11 @@ function ProjectThumbnail({
 		<>
 			{/* Thumbnails are PNGs only where the canvas is see-through. */}
 			{url.startsWith("data:image/png") && (
-				<CheckerFill width={size} height={size} cell={Math.max(4, size / 24)} />
+				<CheckerFill
+					width={width}
+					height={height}
+					cell={Math.max(4, Math.min(width, height) / 24)}
+				/>
 			)}
 			<Image
 				source={{ uri: url }}
@@ -292,17 +334,17 @@ function useProjectItem({
 	disabled,
 	selecting,
 	selected,
+	alwaysShowMore = false,
+	useSheet = false,
 	onOpen,
 	onRename,
-	onDuplicate,
-	onDelete,
 	onToggleSelect,
 	onRangeSelect,
-	onEnterSelect,
 	onStartRename,
 	onFinishRename,
 	onFocusChange,
 	onContextMenu,
+	onActionSheet,
 }: ProjectItemProps) {
 	// Tracked around the item and its buttons together, so moving onto them
 	// doesn't hide them.
@@ -327,7 +369,9 @@ function useProjectItem({
 	const size = unavailable ? null : `${project.width} × ${project.height}`;
 	const spokenSize = unavailable
 		? ""
-		: `, ${project.width} by ${project.height}`;
+		: `, ${project.width} by ${project.height}${
+				project.layerCount > 1 ? `, ${project.layerCount} layers` : ""
+			}`;
 
 	const webFocusProps = (
 		Platform.OS === "web"
@@ -379,48 +423,9 @@ function useProjectItem({
 			: {}
 	) as object;
 
-	const showActions = () => {
-		// Android shows only the first three buttons, so Cancel (and Select for
-		// ready projects, which have Select in the top bar) stays off Android's
-		// three-button cap.
-		showAlert(
-			label,
-			date,
-			[
-				...(Platform.OS === "ios" || unavailable
-					? [
-							{
-								text: "Select",
-								onPress: () => onEnterSelect(project.id),
-							},
-						]
-					: []),
-				...(unavailable
-					? []
-					: [
-							{
-								text: "Rename",
-								onPress: onStartRename,
-							},
-							{
-								text: "Duplicate",
-								onPress: () => onDuplicate(project.id),
-							},
-						]),
-				{
-					text: "Delete",
-					style: "destructive",
-					onPress: () => onDelete(project.id),
-				},
-				{ text: "Cancel", style: "cancel" },
-			],
-			{ cancelable: true },
-		);
-	};
-
 	const openMore = () => {
-		if (Platform.OS !== "web") {
-			showActions();
+		if (useSheet) {
+			onActionSheet(project);
 			return;
 		}
 		const node = moreRef.current as unknown as HTMLElement | null;
@@ -490,19 +495,19 @@ function useProjectItem({
 		},
 		onLongPress: () => {
 			if (selecting) return;
-			if (Platform.OS === "web") {
-				if (pointerOver) return;
-				const node = buttonRef.current as unknown as HTMLElement | null;
-				const rect = node?.getBoundingClientRect();
-				onContextMenu(
-					project,
-					(rect?.left ?? 0) + (rect?.width ?? 0) / 2,
-					(rect?.bottom ?? 0) - 8,
-					buttonRef,
-				);
+			if (useSheet) {
+				onActionSheet(project);
 				return;
 			}
-			showActions();
+			if (pointerOver) return;
+			const node = buttonRef.current as unknown as HTMLElement | null;
+			const rect = node?.getBoundingClientRect();
+			onContextMenu(
+				project,
+				(rect?.left ?? 0) + (rect?.width ?? 0) / 2,
+				(rect?.bottom ?? 0) - 8,
+				buttonRef,
+			);
 		},
 		...webContextMenuProps,
 		accessibilityRole: (selecting ? "checkbox" : "button") as
@@ -555,7 +560,10 @@ function useProjectItem({
 		showCheckbox:
 			!disabled && !isNaming && (selecting || selected || pointerOver),
 		showMore:
-			(pointerOver || keyboardFocused) && !disabled && !isNaming && !selecting,
+			(alwaysShowMore || pointerOver || keyboardFocused) &&
+			!disabled &&
+			!isNaming &&
+			!selecting,
 		openMore,
 		pressCheckbox: (event: { nativeEvent: unknown }) => {
 			if (Platform.OS === "web") {
@@ -584,7 +592,7 @@ function SelectCheckbox({
 }) {
 	return (
 		<Pressable
-			hitSlop={8}
+			hitSlop={11}
 			onPress={onPress}
 			accessibilityRole="checkbox"
 			accessibilityLabel={`Select ${label}`}
@@ -636,7 +644,7 @@ function MoreButton({
 			<View ref={item.moreRef}>
 				<Pressable
 					{...anchor}
-					hitSlop={6}
+					hitSlop={8}
 					onPress={item.openMore}
 					accessibilityRole="button"
 					accessibilityLabel={`${item.label} actions`}
@@ -694,6 +702,27 @@ const styles = StyleSheet.create({
 		borderRadius: 3,
 		borderWidth: 2,
 		borderColor: colors.selection,
+	},
+	layerPill: {
+		position: "absolute",
+		bottom: 6,
+		left: 6,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 3,
+		paddingHorizontal: 6,
+		paddingVertical: 2,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		backgroundColor: colors.surface,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
+		boxShadow: subtleShadow,
+	},
+	layerPillText: {
+		...typography.caption,
+		color: colors.textPrimary,
+		flexShrink: 1,
 	},
 	openingOverlay: {
 		...StyleSheet.absoluteFill,

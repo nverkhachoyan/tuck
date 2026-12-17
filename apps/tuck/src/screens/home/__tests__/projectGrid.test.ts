@@ -2,13 +2,23 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "@jest/globals";
-import type { ProjectSummary } from "../../../projects/projectFile";
+import type {
+	ProjectKind,
+	ProjectSummary,
+} from "../../../projects/projectFile";
 import {
 	displayLabel,
 	formatDate,
 	GRID_GAP,
 	GRID_PADDING,
 	gridLayout,
+	type HomeFilter,
+	MAX_PRINT_ASPECT,
+	MIN_PRINT_ASPECT,
+	masonryCardWidth,
+	masonryColumns,
+	printAspectRatio,
+	printHeight,
 	queryProjects,
 } from "../projectGrid";
 
@@ -47,32 +57,49 @@ describe("queryProjects", () => {
 		label: string,
 		createdAt: number,
 		updatedAt: number,
+		kind: ProjectKind = "Photo",
+		size: { width: number; height: number } = { width: 1080, height: 1080 },
 	): ProjectSummary => ({
 		id,
 		status: "ready",
 		label,
 		createdAt,
 		updatedAt,
-		width: 1080,
-		height: 1080,
+		width: size.width,
+		height: size.height,
+		kind,
+		layerCount: 1,
 		thumbnail: null,
 		thumbnailOutdated: false,
 	});
 	const projects: ProjectSummary[] = [
 		{ id: "old", status: "unavailable" },
-		ready("cafe", "Café menu", 1, 50),
-		ready("trip", "TRIP TO ROME", 3, 10),
-		ready("beach", "beach day 10", 2, 30),
-		ready("beach2", "Beach day 9", 4, 20),
+		ready("cafe", "Café menu", 1, 50, "Canvas"),
+		ready("trip", "TRIP TO ROME", 3, 10, "Photo"),
+		ready("beach", "beach day 10", 2, 30, "Photo"),
+		ready("beach2", "Beach day 9", 4, 20, "Canvas"),
 	];
-	const ids = (search: string, sort: "edited" | "created" | "name") =>
-		queryProjects(projects, { search, sort }).map((project) => project.id);
+	const ids = (
+		search: string,
+		sort: "edited" | "created" | "name",
+		filter: HomeFilter = "all",
+	) =>
+		queryProjects(projects, { search, sort, filter }).map(
+			(project) => project.id,
+		);
 
 	it("search ignores case and accents", () => {
 		assert.deepEqual(ids("CAFE", "edited"), ["cafe"]);
 		assert.deepEqual(ids("  café ", "edited"), ["cafe"]);
 		assert.deepEqual(ids("trip to", "edited"), ["trip"]);
 		assert.deepEqual(ids("nothing", "edited"), []);
+	});
+
+	it("filters by kind and excludes unavailable projects when filtered", () => {
+		assert.deepEqual(ids("", "edited", "photo"), ["beach", "trip"]);
+		assert.deepEqual(ids("", "edited", "canvas"), ["cafe", "beach2"]);
+		assert.deepEqual(ids("beach", "edited", "photo"), ["beach"]);
+		assert.deepEqual(ids("beach", "edited", "canvas"), ["beach2"]);
 	});
 
 	it("sorts by last edited, created, or name", () => {
@@ -104,6 +131,55 @@ describe("queryProjects", () => {
 			assert.equal(ids("", sort).at(-1), "old");
 		}
 		assert.ok(!ids("day", "edited").includes("old"));
+	});
+});
+
+describe("masonry layout", () => {
+	const sized = (
+		id: string,
+		width: number,
+		height: number,
+	): ProjectSummary => ({
+		id,
+		status: "ready",
+		label: id,
+		createdAt: 1,
+		updatedAt: 1,
+		width,
+		height,
+		kind: "Photo",
+		layerCount: 1,
+		thumbnail: null,
+		thumbnailOutdated: false,
+	});
+
+	it("clamps extreme aspect ratios and falls back to square for unavailable", () => {
+		assert.equal(printAspectRatio(sized("tall", 1179, 2556)), MIN_PRINT_ASPECT);
+		assert.equal(printAspectRatio(sized("wide", 3840, 1080)), MAX_PRINT_ASPECT);
+		assert.equal(printAspectRatio(sized("portrait", 300, 400)), 0.75);
+		assert.equal(printAspectRatio({ id: "u", status: "unavailable" }), 1);
+		assert.equal(printHeight(sized("portrait", 300, 400), 150), 200);
+	});
+
+	it("fits 2 columns within container width and balances column heights", () => {
+		const cardWidth = masonryCardWidth(390);
+		assert.ok(cardWidth * 2 + GRID_GAP <= 390 - GRID_PADDING * 2);
+
+		// First item is tall, second is short, so the third should join the shorter column 2.
+		const items = [
+			sized("tall", 1000, 2000),
+			sized("wide", 1600, 1000),
+			sized("square", 1000, 1000),
+		];
+		const [left, right] = masonryColumns(items, cardWidth);
+		assert.deepEqual(
+			left.map((item) => item.id),
+			["tall"],
+		);
+		assert.deepEqual(
+			right.map((item) => item.id),
+			["wide", "square"],
+		);
 	});
 });
 

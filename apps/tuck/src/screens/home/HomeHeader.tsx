@@ -19,13 +19,16 @@ import {
 	colors,
 	compactControls,
 	HEADER_HEIGHT,
+	NUMERAL_FAMILY,
 	radii,
 	space,
 	typography,
 	webTransition,
 } from "@/ui/theme";
+import { useFontReady } from "@/ui/useFontReady";
 import { useWindowButtonsInset } from "@/ui/useWindowButtonsInset";
-import { SearchField } from "./ProjectsBar";
+import { OptionsMenu, SearchField } from "./ProjectsBar";
+import type { HomeSort, HomeView } from "./projectGrid";
 
 type HeaderSearch = {
 	open: boolean;
@@ -33,6 +36,13 @@ type HeaderSearch = {
 	onChange: (value: string) => void;
 	onOpen: () => void;
 	onCancel: () => void;
+};
+
+type HeaderOptions = {
+	sort: HomeSort;
+	onSort: (sort: HomeSort) => void;
+	view: HomeView;
+	onView: (view: HomeView) => void;
 };
 
 export type HomeNewProjectActions = {
@@ -44,18 +54,25 @@ export type HomeNewProjectActions = {
 
 const PHOTO_LABEL = Platform.OS === "web" ? "Upload photo" : "Open photo";
 
-/** Home's header: Tuck mark menu, title, and compact + menu on wide screens (or Search on narrow). */
+/** Home's header: Tuck mark menu, title, and wide + menu (or phone count, Search, Options, Settings). */
 export function HomeHeader({
+	count,
 	search,
+	options,
 	newProject,
 	showPlus = false,
+	showSettings = false,
 }: {
+	count?: number;
 	search?: HeaderSearch;
+	options?: HeaderOptions;
 	newProject: HomeNewProjectActions;
 	showPlus?: boolean;
+	showSettings?: boolean;
 }) {
 	const router = useRouter();
 	const windowButtons = useWindowButtonsInset();
+	const numeralsReady = useFontReady(NUMERAL_FAMILY);
 	const newItems: MenuEntry[] = [
 		{
 			icon: "images-outline",
@@ -136,18 +153,55 @@ export function HomeHeader({
 				</>
 			) : (
 				<>
-					<Text style={styles.title} accessibilityRole="header">
-						Projects
-					</Text>
+					<View style={styles.titleGroup}>
+						<Text
+							style={styles.title}
+							numberOfLines={1}
+							accessibilityRole="header"
+						>
+							Projects
+						</Text>
+						{count !== undefined && count > 0 && (
+							<View
+								style={styles.countBadge}
+								accessible
+								accessibilityLabel={`${count} ${count === 1 ? "project" : "projects"}`}
+							>
+								<Text key={String(numeralsReady)} style={styles.countText}>
+									{count}
+								</Text>
+							</View>
+						)}
+					</View>
 					<View style={styles.spacer} />
-					{search ? (
-						<IconButton
-							icon="search"
-							label="Search projects"
-							onPress={search.onOpen}
-						/>
-					) : showPlus ? (
+					{showPlus ? (
 						<PlusMenuButton actions={newProject} />
+					) : search || options || showSettings ? (
+						<View style={styles.actions}>
+							{search && (
+								<IconButton
+									icon="search"
+									label="Search projects"
+									onPress={search.onOpen}
+								/>
+							)}
+							{options && (
+								<OptionsMenu
+									variant="header"
+									sort={options.sort}
+									onSort={options.onSort}
+									view={options.view}
+									onView={options.onView}
+								/>
+							)}
+							{showSettings && (
+								<IconButton
+									icon="settings-outline"
+									label="Settings"
+									onPress={() => router.push("/settings")}
+								/>
+							)}
+						</View>
 					) : null}
 				</>
 			)}
@@ -244,13 +298,40 @@ const styles = StyleSheet.create({
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: colors.border,
 	},
+	titleGroup: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xs,
+		flexShrink: 1,
+		marginLeft: 6,
+	},
 	title: {
 		...typography.bodyStrong,
 		color: colors.textPrimary,
-		marginLeft: 6,
+		flexShrink: 1,
+	},
+	countBadge: {
+		minWidth: 22,
+		height: 20,
+		paddingHorizontal: 6,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		backgroundColor: colors.controlFill,
+		alignItems: "center",
+		justifyContent: "center",
+	},
+	countText: {
+		...typography.numeral,
+		color: colors.textSecondary,
 	},
 	spacer: {
 		flex: 1,
+	},
+	actions: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 20,
+		paddingHorizontal: 6,
 	},
 	plus: {
 		height: compactControls ? 30 : 34,

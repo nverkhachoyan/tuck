@@ -33,10 +33,11 @@ import { HomeHeader } from "./HomeHeader";
 import { HomeHero, Notice, prerendering } from "./HomeHero";
 import { HomeSheet, NewCanvasDialog, NewCanvasSheet } from "./NewCanvas";
 import { ProjectList } from "./ProjectList";
-import { ProjectsBar } from "./ProjectsBar";
+import { HomeFilterStrip, ProjectsBar } from "./ProjectsBar";
 import {
 	HOME_SORT_PREFERENCE,
 	HOME_VIEW_PREFERENCE,
+	type HomeFilter,
 	parseHomeSort,
 	parseHomeView,
 	queryProjects,
@@ -85,11 +86,15 @@ export default function HomeScreen() {
 	const { bottom } = useSafeAreaInsets();
 	const [sort, setSort] = usePreference(HOME_SORT_PREFERENCE, parseHomeSort);
 	const [view, setView] = usePreference(HOME_VIEW_PREFERENCE, parseHomeView);
+	const [filter, setFilter] = useState<HomeFilter>("all");
 	const [search, setSearch] = useState("");
 	const [searching, setSearching] = useState(false);
+	const activeSearch = wide || searching ? search : "";
+	const activeFilter: HomeFilter = wide ? "all" : filter;
 	const shown = queryProjects(projects, {
-		search: wide || searching ? search : "",
+		search: activeSearch,
 		sort,
+		filter: activeFilter,
 	});
 	const [newCanvas, setNewCanvas] = useState<{ chosen: Size | null } | null>(
 		null,
@@ -306,13 +311,20 @@ export default function HomeScreen() {
 			<Announcement message={announcement} />
 
 			<HomeHeader
+				count={!wide && hasProjects ? projects.length : undefined}
 				showPlus={wide && hasProjects}
+				showSettings={!wide}
 				newProject={{
 					disabled: blocked,
 					onChoosePhoto: choosePhoto,
 					onPaste: pasteImage,
 					onEmptyCanvas: openEmptyCanvas,
 				}}
+				options={
+					!wide && hasProjects
+						? { sort, onSort: setSort, view, onView: setView }
+						: undefined
+				}
 				search={
 					!wide && hasProjects
 						? {
@@ -328,7 +340,7 @@ export default function HomeScreen() {
 
 			<View style={[styles.mat, matGrid]}>
 				{notices}
-				{hasProjects && (
+				{hasProjects && (wide || isSelecting) && (
 					<ProjectsBar
 						count={projects.length}
 						search={search}
@@ -350,10 +362,20 @@ export default function HomeScreen() {
 						}}
 					/>
 				)}
+				{hasProjects && !wide && !isSelecting && (
+					<HomeFilterStrip
+						filter={filter}
+						onFilter={setFilter}
+						canSelect={shownIds.length > 0}
+						disabled={blocked}
+						onSelect={() => setSelecting(true)}
+					/>
+				)}
 				{hasProjects ? (
 					shown.length > 0 ? (
 						<ProjectList
 							projects={shown}
+							wide={wide}
 							disabled={blocked}
 							keysEnabled={active}
 							openingProjectId={openingProjectId}
@@ -374,7 +396,13 @@ export default function HomeScreen() {
 						/>
 					) : (
 						<Text style={styles.noMatch}>
-							No projects match “{search.trim()}”.
+							{activeSearch.trim()
+								? `No projects match “${activeSearch.trim()}”.`
+								: activeFilter === "photo"
+									? "No photos yet."
+									: activeFilter === "canvas"
+										? "No canvases yet."
+										: "No projects."}
 						</Text>
 					)
 				) : (
@@ -396,8 +424,10 @@ export default function HomeScreen() {
 					!isSelecting &&
 					!keyboardShown && (
 						<NewProjectButton
+							busyAction={busyAction}
 							disabled={blocked}
-							onPress={() => setStartOpen(true)}
+							onChoosePhoto={choosePhoto}
+							onOpenMore={() => setStartOpen(true)}
 						/>
 					)}
 			</View>
@@ -432,7 +462,6 @@ export default function HomeScreen() {
 							busyAction={busyAction}
 							blocked={blocked}
 							onClose={closeSheets}
-							onChoosePhoto={() => fromStartSheet(choosePhoto)}
 							onPaste={() => fromStartSheet(pasteImage)}
 							onEmptyCanvas={openEmptyCanvas}
 						/>
