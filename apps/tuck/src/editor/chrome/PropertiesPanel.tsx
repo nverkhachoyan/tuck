@@ -183,6 +183,7 @@ function LayerPropertySections({
 						<ShapeProperties
 							layer={layer}
 							documentSize={callbacks.documentSize}
+							onRestylePreview={callbacks.onRestylePreview}
 						/>
 					</InertArea>
 				</PanelSection>

@@ -27,6 +27,87 @@ describe("shapeFromDrag", () => {
 		near(line.y, 200);
 		near(line.rotation, Math.atan2(400, 300));
 	});
+
+	test("Shift locks box shapes to 1:1 squares and circles", () => {
+		const sq = shapeFromDrag(
+			"rectangle",
+			{ x: 100, y: 100 },
+			{ x: 250, y: 140 },
+			{ shift: true },
+		);
+		assert.deepEqual(sq, {
+			x: 175,
+			y: 175,
+			rotation: 0,
+			width: 150,
+			height: 150,
+		});
+		// Works when dragging up-left too.
+		const upLeft = shapeFromDrag(
+			"ellipse",
+			{ x: 200, y: 200 },
+			{ x: 160, y: 80 },
+			{ shift: true },
+		);
+		assert.deepEqual(upLeft, {
+			x: 140,
+			y: 140,
+			rotation: 0,
+			width: 120,
+			height: 120,
+		});
+	});
+
+	test("Alt draws box shapes symmetrically from start center", () => {
+		const centered = shapeFromDrag(
+			"rectangle",
+			{ x: 200, y: 150 },
+			{ x: 260, y: 190 },
+			{ alt: true },
+		);
+		assert.deepEqual(centered, {
+			x: 200,
+			y: 150,
+			rotation: 0,
+			width: 120,
+			height: 80,
+		});
+	});
+
+	test("Shift + Alt draws 1:1 box shapes symmetrically from start center", () => {
+		const both = shapeFromDrag(
+			"ellipse",
+			{ x: 200, y: 150 },
+			{ x: 260, y: 170 },
+			{ shift: true, alt: true },
+		);
+		assert.deepEqual(both, {
+			x: 200,
+			y: 150,
+			rotation: 0,
+			width: 120,
+			height: 120,
+		});
+	});
+
+	test("Shift snaps lines and arrows to 15° increments", () => {
+		// ~40° snaps to 45° (Math.PI / 4).
+		const diag = shapeFromDrag(
+			"arrow",
+			{ x: 0, y: 0 },
+			{ x: 100, y: 84 },
+			{ shift: true },
+		);
+		near(diag.rotation, Math.PI / 4);
+		// ~20° snaps to 15° (Math.PI / 12).
+		const shallow = shapeFromDrag(
+			"line",
+			{ x: 0, y: 0 },
+			{ x: 100, y: 36 },
+			{ shift: true },
+		);
+		near(shallow.rotation, Math.PI / 12);
+	});
 });
 
 describe("lineBetween", () => {

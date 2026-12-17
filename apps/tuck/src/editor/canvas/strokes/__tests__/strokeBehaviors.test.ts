@@ -433,11 +433,25 @@ describe("strokeIntent", () => {
 		});
 	});
 
-	test("drops a box too thin to show, but keeps a line", () => {
+	test("drops a box too thin to show, but keeps a line and Shift-constrained square", () => {
 		const flat = [100, 100, 300, 103];
 		assert.deepEqual(strokeIntent(redactBox, flat, 1, size), { type: "none" });
 		assert.deepEqual(strokeIntent(drawShape, flat, 1, size), { type: "none" });
 		assert.equal(strokeIntent(arrowShape, flat, 1, size).type, "finish");
+		const squared = strokeIntent(
+			drawShape,
+			flat,
+			1,
+			size,
+			{ startedAt: 0, endedAt: 0 },
+			[],
+			{ shift: true },
+		);
+		assert.equal(squared.type, "finish");
+		if (squared.type === "finish" && squared.stroke.type === "drawShape") {
+			assert.equal(squared.stroke.placement.width, 200);
+			assert.equal(squared.stroke.placement.height, 200);
+		}
 	});
 
 	test("takes a short drag as a tap that selects a box to restyle", () => {

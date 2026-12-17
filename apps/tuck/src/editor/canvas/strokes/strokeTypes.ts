@@ -27,6 +27,8 @@ export type LiveStroke = {
 	crossed: SharedValue<string[]> | null;
 	crossedStrokes: SharedValue<Record<string, number[]>> | null;
 	hoveredStroke: DerivedValue<HoveredStroke | null> | null;
+	shiftHeld?: SharedValue<boolean>;
+	altHeld?: SharedValue<boolean>;
 };
 
 export type HoveredStroke = { id: string; index: number };

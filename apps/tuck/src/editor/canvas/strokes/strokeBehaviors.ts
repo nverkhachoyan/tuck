@@ -10,7 +10,7 @@ import { isLineShape } from "../../layers/shape/shape";
 import type { CanvasTool, ToolStroke } from "../input/canvasTool";
 import { TAP_SLOP_PX } from "../input/pointerTravel";
 import { HIT_PADDING_PX } from "../selection/hitTest";
-import { shapeFromDrag } from "../selection/shapeDrag";
+import { type ShapeDragModifiers, shapeFromDrag } from "../selection/shapeDrag";
 
 // Subject boxes smaller than this on either side are dropped as slipped taps.
 const SUBJECT_BOX_MIN_PX = 24;
@@ -31,6 +31,7 @@ type GestureEndContext = {
 	// A tapered pen's share of its width at each point, or none.
 	shares: number[];
 	times: { startedAt: number; endedAt: number };
+	modifiers?: ShapeDragModifiers;
 };
 
 export type OutlinedLayerContext = {
@@ -165,20 +166,21 @@ export const STROKE_BEHAVIORS: {
 		dragsSelectedLayer: true,
 		restylesLayerType: "shape",
 		previewsNewLayer: () => true,
-		resolveGestureEnd: (tool, { start, end, scale }) => {
+		resolveGestureEnd: (tool, { start, end, scale, modifiers }) => {
 			const box = rectFromCorners(start, end);
 			if (Math.max(box.width, box.height) * scale < TAP_SLOP_PX) {
 				return { type: "select", point: start, kind: "shape" };
 			}
+			const placement = shapeFromDrag(tool.shape, start, end, modifiers);
 			if (
 				!isLineShape(tool.shape) &&
-				Math.min(box.width, box.height) * scale < TAP_SLOP_PX
+				Math.min(placement.width, placement.height) * scale < TAP_SLOP_PX
 			) {
 				return { type: "none" };
 			}
 			return {
 				type: "finish",
-				stroke: { ...tool, placement: shapeFromDrag(tool.shape, start, end) },
+				stroke: { ...tool, placement },
 			};
 		},
 	},
@@ -300,6 +302,7 @@ export function strokeIntent(
 	documentSize: Size,
 	times: { startedAt: number; endedAt: number } = { startedAt: 0, endedAt: 0 },
 	shares: number[] = [],
+	modifiers?: ShapeDragModifiers,
 ): StrokeIntent {
 	const start = { x: points[0], y: points[1] };
 	const end = { x: points[points.length - 2], y: points[points.length - 1] };
@@ -318,6 +321,7 @@ export function strokeIntent(
 		scale,
 		shares,
 		times,
+		modifiers,
 	});
 }
 

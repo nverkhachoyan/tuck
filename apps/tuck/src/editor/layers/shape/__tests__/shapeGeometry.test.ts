@@ -6,7 +6,9 @@ import { createShapeLayer, type ShapeKind } from "../shape";
 import {
 	arrowHead,
 	erasesShape,
+	isFilledShape,
 	outlineThickness,
+	pointInBoxShape,
 	shapeBox,
 	shapeOutline,
 } from "../shapeGeometry";
@@ -118,5 +120,73 @@ describe("erasesShape", () => {
 		// Turned upright and doubled, it runs from y = 100 to 900 at x = 500.
 		assert.equal(erasesShape(line, [400, 850, 600, 850], 4), true);
 		assert.equal(erasesShape(line, [400, 950, 600, 950], 4), false);
+	});
+
+	test("erases filled and tinted shapes when crossing their interior, respecting ellipse and corner geometry", () => {
+		const filledRect = createShapeLayer(
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 100 },
+			{ color: "#FF3B30", strokeWidth: 10, fillMode: "filled" },
+		);
+		const tintedEllipse = createShapeLayer(
+			"ellipse",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 100 },
+			{ color: "#FF3B30", strokeWidth: 10, fillMode: "tinted" },
+		);
+		const roundedRect = createShapeLayer(
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 100 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 10,
+				fillMode: "filled",
+				cornerRadius: 40,
+			},
+		);
+
+		assert.equal(isFilledShape(filledRect), true);
+		assert.equal(isFilledShape(tintedEllipse), true);
+		assert.equal(isFilledShape(shape("rectangle", 200, 100)), false);
+		assert.equal(isFilledShape(shape("arrow", 200, 0)), false);
+
+		// Center interior hit erases filled and tinted shapes.
+		assert.equal(erasesShape(filledRect, [0, 0], 4), true);
+		assert.equal(erasesShape(tintedEllipse, [0, 0], 4), true);
+		// Bounding-box corner outside the oval does not erase the filled ellipse.
+		assert.equal(erasesShape(tintedEllipse, [95, 45], 4), false);
+		// Corner outside a large cornerRadius does not erase the rounded rect.
+		assert.equal(erasesShape(roundedRect, [98, 48], 2), false);
+		assert.equal(erasesShape(roundedRect, [0, 0], 2), true);
+	});
+});
+
+describe("pointInBoxShape", () => {
+	test("checks exact rectangle, rounded rectangle, and ellipse interiors", () => {
+		assert.equal(
+			pointInBoxShape("rectangle", 100, 50, 0, { x: 99, y: 49 }),
+			true,
+		);
+		assert.equal(
+			pointInBoxShape("rectangle", 100, 50, 0, { x: 101, y: 0 }),
+			false,
+		);
+		// Rounded corner: corner arc center is at (60, 10) with radius 40.
+		assert.equal(
+			pointInBoxShape("rectangle", 100, 50, 40, { x: 98, y: 48 }),
+			false,
+		);
+		assert.equal(
+			pointInBoxShape("rectangle", 100, 50, 40, { x: 85, y: 35 }),
+			true,
+		);
+		// Ellipse: (90/100)^2 + (45/50)^2 = 0.81 + 0.81 = 1.62 > 1 -> outside.
+		assert.equal(
+			pointInBoxShape("ellipse", 100, 50, 0, { x: 90, y: 45 }),
+			false,
+		);
+		assert.equal(
+			pointInBoxShape("ellipse", 100, 50, 0, { x: 70, y: 35 }),
+			true,
+		);
 	});
 });

@@ -501,9 +501,30 @@ describe("parseSavedProject", () => {
 		assert.deepEqual(project?.document, saved);
 	});
 
-	test("reads shapes: boxes and lines", () => {
+	test("reads shapes: legacy hollow boxes, lines, and styled filled/tinted/rounded boxes", () => {
 		const document = documentWithText();
-		document.layers.push(shapeLayer("rectangle"), shapeLayer("arrow"));
+		const filled = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 120, rotation: 0, width: 240, height: 140 },
+			{
+				color: "#18191A",
+				strokeWidth: 10,
+				fillMode: "filled",
+				fill: "#FFFFFF",
+				cornerRadius: 20,
+			},
+		);
+		const tinted = createShapeLayer(
+			"ellipse",
+			{ x: 300, y: 200, rotation: 0, width: 180, height: 120 },
+			{ color: "#FF3B30", strokeWidth: 8, fillMode: "tinted" },
+		);
+		document.layers.push(
+			shapeLayer("rectangle"),
+			shapeLayer("arrow"),
+			filled,
+			tinted,
+		);
 		const saved = mapImageUris(document, () => "original.jpg");
 		const project = parseSavedProject(savedJson({ document: saved }));
 		assert.deepEqual(project?.document, saved);
@@ -665,6 +686,9 @@ describe("parseSavedProject", () => {
 				{ color: null },
 				{ strokeWidth: 0 },
 				{ width: 0 },
+				{ fillMode: "solid" },
+				{ fill: 42 },
+				{ cornerRadius: -4 },
 				// A line needs a length, not a box.
 				{ shape: "line" },
 			].map((patch) =>

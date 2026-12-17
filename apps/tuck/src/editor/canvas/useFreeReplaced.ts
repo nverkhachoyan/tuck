@@ -33,8 +33,8 @@ export function useBuilt(): Freeable[] {
 // reaction misses the first, and only those are freed: a value may also be cached.
 export function useFreeReplaced(
 	built: Freeable[],
-	value: Pick<DerivedValue<Freeable>, "value">,
-	secondValue = value,
+	value: Pick<DerivedValue<Freeable | null>, "value">,
+	secondValue: Pick<DerivedValue<Freeable | null>, "value"> = value,
 ) {
 	useAnimatedReaction(
 		() => (web ? [value.value, secondValue.value] : null),

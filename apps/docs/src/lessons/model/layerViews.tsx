@@ -9,7 +9,14 @@ import type { Stroke } from "@src/editor/layers/drawing/drawing.ts";
 import { adjustmentMatrix } from "@src/editor/layers/image/adjustments.ts";
 import type { ImageLayer } from "@src/editor/layers/image/image.ts";
 import type { Layer } from "@src/editor/layers/layer.ts";
-import { isLine, type ShapeLayer } from "@src/editor/layers/shape/shape.ts";
+import {
+	clampedCornerRadius,
+	isLine,
+	type ShapeLayer,
+	shapeFillColor,
+	shapeFillMode,
+	TINT_FILL_OPACITY,
+} from "@src/editor/layers/shape/shape.ts";
 import {
 	arrowHead,
 	outlineThickness,
@@ -257,22 +264,95 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			</g>
 		);
 	}
-	// A ring whose outer edge is the box's.
+	// A ring whose outer edge is the box's, with optional interior fill and corner radius.
+	const fillMode = shapeFillMode(layer);
+	const fillColor = shapeFillColor(layer);
+	const cornerRadius =
+		layer.shape === "rectangle"
+			? clampedCornerRadius(
+					box.halfWidth,
+					box.halfHeight,
+					layer.cornerRadius ?? 0,
+				)
+			: 0;
 	const thickness = outlineThickness(box, strokeWidth);
 	const a = box.halfWidth - thickness / 2;
 	const b = box.halfHeight - thickness / 2;
-	return layer.shape === "rectangle" ? (
-		<rect
-			x={-a}
-			y={-b}
-			width={a * 2}
-			height={b * 2}
-			fill="none"
-			stroke={color}
-			strokeWidth={thickness}
-		/>
-	) : (
-		<ellipse rx={a} ry={b} fill="none" stroke={color} strokeWidth={thickness} />
+	const midRadius = Math.max(0, cornerRadius - thickness / 2);
+
+	if (fillMode === "filled" && fillColor === color) {
+		return layer.shape === "rectangle" ? (
+			<rect
+				x={-box.halfWidth}
+				y={-box.halfHeight}
+				width={box.halfWidth * 2}
+				height={box.halfHeight * 2}
+				rx={cornerRadius > 0 ? cornerRadius : undefined}
+				fill={color}
+				opacity={layer.opacity}
+			/>
+		) : (
+			<ellipse
+				rx={box.halfWidth}
+				ry={box.halfHeight}
+				fill={color}
+				opacity={layer.opacity}
+			/>
+		);
+	}
+
+	const fillOpacity = fillMode === "tinted" ? TINT_FILL_OPACITY : 1;
+	const fillNode =
+		fillColor !== null && a > 0 && b > 0 ? (
+			layer.shape === "rectangle" ? (
+				<rect
+					x={-a}
+					y={-b}
+					width={a * 2}
+					height={b * 2}
+					rx={midRadius > 0 ? midRadius : undefined}
+					fill={fillColor}
+					fillOpacity={fillOpacity}
+				/>
+			) : (
+				<ellipse rx={a} ry={b} fill={fillColor} fillOpacity={fillOpacity} />
+			)
+		) : null;
+
+	const strokeNode =
+		layer.shape === "rectangle" ? (
+			<rect
+				x={-a}
+				y={-b}
+				width={a * 2}
+				height={b * 2}
+				rx={midRadius > 0 ? midRadius : undefined}
+				fill="none"
+				stroke={color}
+				strokeWidth={thickness}
+			/>
+		) : (
+			<ellipse
+				rx={a}
+				ry={b}
+				fill="none"
+				stroke={color}
+				strokeWidth={thickness}
+			/>
+		);
+
+	if (!fillNode) {
+		return layer.opacity !== undefined ? (
+			<g opacity={layer.opacity}>{strokeNode}</g>
+		) : (
+			strokeNode
+		);
+	}
+	return (
+		<g opacity={layer.opacity}>
+			{fillNode}
+			{strokeNode}
+		</g>
 	);
 }
 

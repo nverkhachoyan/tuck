@@ -268,7 +268,7 @@ export function ToolSlider({
 						onMove: numeric.onScrub,
 						onEnd: numeric.onScrubEnd,
 					}}
-					style={[styles.sliderField, showLabel && styles.sliderFieldInTray]}
+					style={styles.sliderField}
 					inputStyle={styles.sliderInput}
 				/>
 			) : (
@@ -373,17 +373,14 @@ const styles = StyleSheet.create({
 	sliderValueInTray: {
 		minWidth: FIELD_WIDTH,
 	},
+	// React Native Web ignores an undefined `flex`, so fix the basis explicitly.
 	sliderField: {
-		flex: undefined,
-		width: FIELD_WIDTH,
-		gap: 3,
-		paddingHorizontal: 6,
-	},
-	// React Native Web ignores an undefined `flex`, so the field would grow.
-	sliderFieldInTray: {
 		flexGrow: 0,
 		flexShrink: 0,
 		flexBasis: FIELD_WIDTH,
+		width: FIELD_WIDTH,
+		gap: 3,
+		paddingHorizontal: 6,
 	},
 	sliderInput: {
 		textAlign: "right",

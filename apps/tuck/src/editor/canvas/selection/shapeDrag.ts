@@ -13,18 +13,30 @@ import { ROTATION_SNAP, snapAngle } from "./snapping";
 
 type LinePlacement = ShapePlacement & { snapped: boolean };
 
-// Turns about `pivot`, snapping to quarter turns and clamping length to `minLength`.
+export type ShapeDragModifiers = {
+	shift?: boolean;
+	alt?: boolean;
+};
+
+// 15° increments when Shift constrains a line or arrow drag (includes 45° and 90°).
+const SHIFT_ANGLE_STEP = Math.PI / 12;
+
+// Turns about `pivot`, snapping to quarter turns (or 15° steps when `constrainAngle`
+// is set) and clamping length to `minLength`.
 export function lineBetween(
 	tail: Point,
 	head: Point,
 	pivot: "tail" | "head",
 	minLength = 0,
+	constrainAngle = false,
 ): LinePlacement {
 	"worklet";
 	const dx = head.x - tail.x;
 	const dy = head.y - tail.y;
 	const angle = Math.atan2(dy, dx);
-	const snapped = snapAngle(angle, Math.PI / 2, ROTATION_SNAP);
+	const snapped = constrainAngle
+		? Math.round(angle / SHIFT_ANGLE_STEP) * SHIFT_ANGLE_STEP
+		: snapAngle(angle, Math.PI / 2, ROTATION_SNAP);
 	const rotation = snapped ?? angle;
 	const length = Math.max(Math.hypot(dx, dy), minLength);
 	const halfX = (Math.cos(rotation) * length) / 2;
@@ -47,10 +59,29 @@ export function shapeFromDrag(
 	shape: ShapeKind,
 	start: Point,
 	end: Point,
+	modifiers?: ShapeDragModifiers,
 ): ShapePlacement {
 	"worklet";
-	if (isLineShape(shape)) return lineBetween(start, end, "tail");
-	const rect = rectFromCorners(start, end);
+	const shift = modifiers?.shift === true;
+	const alt = modifiers?.alt === true;
+	if (isLineShape(shape)) return lineBetween(start, end, "tail", 0, shift);
+	let dx = end.x - start.x;
+	let dy = end.y - start.y;
+	if (shift) {
+		const side = Math.max(Math.abs(dx), Math.abs(dy));
+		dx = (dx < 0 ? -1 : 1) * side;
+		dy = (dy < 0 ? -1 : 1) * side;
+	}
+	if (alt) {
+		return {
+			x: start.x,
+			y: start.y,
+			rotation: 0,
+			width: Math.abs(dx) * 2,
+			height: Math.abs(dy) * 2,
+		};
+	}
+	const rect = rectFromCorners(start, { x: start.x + dx, y: start.y + dy });
 	return {
 		x: rect.x + rect.width / 2,
 		y: rect.y + rect.height / 2,

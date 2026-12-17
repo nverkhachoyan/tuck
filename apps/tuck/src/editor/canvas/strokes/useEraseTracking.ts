@@ -11,6 +11,7 @@ import { hapticTick } from "@/platform/haptics";
 import type { EditorDocument } from "../../document/document";
 import type { Point } from "../../document/geometry";
 import { visibleReach } from "../../layers/drawing/drawing";
+import { pointInBoxShape } from "../../layers/shape/shapeGeometry";
 import {
 	hitTestDrawing,
 	segmentsNear,
@@ -90,19 +91,36 @@ export function useEraseTracking({
 				: [],
 		[tool, targets, document],
 	);
-	// A locked layer's target has no strokes, so the Eraser can't cross it.
-	const crossable = useMemo(
-		() =>
-			tool?.type === "erase" && tool.scope === null
-				? targets.flatMap((target) => {
-						const layer = document.layers.find((each) => each.id === target.id);
-						return layer?.type === "shape" && target.strokes
-							? [{ ...target, strokes: target.strokes }]
-							: [];
-					})
-				: [],
-		[tool, targets, document],
-	);
+	// A locked layer's target has neither strokes nor fillShape, so the Eraser can't cross it.
+	const crossable = useMemo(() => {
+		if (tool?.type !== "erase" || tool.scope !== null) return [];
+		const list: Array<{
+			id: string;
+			transform: LayerTarget["transform"];
+			strokes: LayerTarget["strokes"];
+			fillShape: NonNullable<LayerTarget["fillShape"]> | null;
+		}> = [];
+		for (const target of targets) {
+			const layer = document.layers.find((each) => each.id === target.id);
+			if (layer?.type !== "shape") continue;
+			if (target.fillShape) {
+				list.push({
+					id: target.id,
+					transform: target.transform,
+					strokes: null,
+					fillShape: target.fillShape,
+				});
+			} else if (target.strokes) {
+				list.push({
+					id: target.id,
+					transform: target.transform,
+					strokes: target.strokes,
+					fillShape: null,
+				});
+			}
+		}
+		return list;
+	}, [tool, targets, document]);
 	const strokeTargets = useMemo(
 		() =>
 			tool?.type === "erase" && tool.mode === "stroke"
@@ -193,11 +211,26 @@ export function useEraseTracking({
 			for (const target of crossable) {
 				if (crossed.value.includes(target.id)) continue;
 				const reach = eraserWidth / 2 / target.transform.scaleX;
-				const outline = { strokes: target.strokes.value };
-				const near = (point: Point) => {
-					"worklet";
-					return hitTestDrawing(outline, point, reach);
-				};
+				const fill = target.fillShape;
+				const outline = target.strokes
+					? { strokes: target.strokes.value }
+					: null;
+				const near = fill
+					? (point: Point) => {
+							"worklet";
+							return pointInBoxShape(
+								fill.shape,
+								fill.halfWidth,
+								fill.halfHeight,
+								fill.cornerRadius,
+								point,
+								reach,
+							);
+						}
+					: (point: Point) => {
+							"worklet";
+							return outline ? hitTestDrawing(outline, point, reach) : false;
+						};
 				if (segmentsNear(points, target.transform, reach, near)) {
 					hits.push(target.id);
 				}

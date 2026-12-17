@@ -96,6 +96,73 @@ describe("findLayerAt", () => {
 		assert.equal(findLayerAt(targets, { x: -30, y: 0 })?.id, "photo");
 		assert.equal(findLayerAt(targets, { x: 30, y: 0 })?.id, "redaction");
 	});
+
+	test("hits filled/tinted shapes inside their exact silhouette while hollow shapes click through", () => {
+		const photo = target("photo", 0, 0, { halfSize: 200 });
+		const hollowRect = createShapeLayer(
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 100 },
+			{ color: "#FF3B30", strokeWidth: 8 },
+		);
+		const hollowTarget: LayerTarget = {
+			...target("hollow", 0, 0),
+			box: { halfWidth: 100, halfHeight: 50 },
+			hitBox: { halfWidth: 100, halfHeight: 50 },
+			strokes: { value: shapeOutline(hollowRect) },
+		};
+		// Hollow center clicks through to the photo underneath.
+		assert.equal(
+			findLayerAt([photo, hollowTarget], { x: 0, y: 0 })?.id,
+			"photo",
+		);
+		assert.equal(
+			findLayerAt([photo, hollowTarget], { x: 96, y: 0 })?.id,
+			"hollow",
+		);
+
+		const filledEllipse: LayerTarget = {
+			...target("ellipse", 0, 0),
+			box: { halfWidth: 100, halfHeight: 50 },
+			hitBox: { halfWidth: 100, halfHeight: 50 },
+			strokes: null,
+			fillShape: {
+				shape: "ellipse",
+				halfWidth: 100,
+				halfHeight: 50,
+				cornerRadius: 0,
+			},
+		};
+		// Center hits filled ellipse; empty bounding-box corner misses and clicks through.
+		assert.equal(
+			findLayerAt([photo, filledEllipse], { x: 0, y: 0 })?.id,
+			"ellipse",
+		);
+		assert.equal(
+			findLayerAt([photo, filledEllipse], { x: 92, y: 46 })?.id,
+			"photo",
+		);
+
+		const roundedRect: LayerTarget = {
+			...target("rounded", 0, 0),
+			box: { halfWidth: 100, halfHeight: 50 },
+			hitBox: { halfWidth: 100, halfHeight: 50 },
+			strokes: null,
+			fillShape: {
+				shape: "rectangle",
+				halfWidth: 100,
+				halfHeight: 50,
+				cornerRadius: 40,
+			},
+		};
+		assert.equal(
+			findLayerAt([photo, roundedRect], { x: 0, y: 0 })?.id,
+			"rounded",
+		);
+		assert.equal(
+			findLayerAt([photo, roundedRect], { x: 98, y: 48 })?.id,
+			"photo",
+		);
+	});
 });
 
 describe("findLayerAbove", () => {
@@ -358,6 +425,28 @@ describe("layersInRect", () => {
 		assert.deepEqual(
 			layersInRect([drawing], { x: 20, y: -15, width: 25, height: 30 }),
 			["drawing"],
+		);
+	});
+
+	test("a marquee in the empty corner of a filled ellipse does not falsely catch it", () => {
+		const filledEllipse: LayerTarget = {
+			...boxTarget("ellipse", at(0, 0), { halfWidth: 100, halfHeight: 100 }),
+			fillShape: {
+				shape: "ellipse",
+				halfWidth: 100,
+				halfHeight: 100,
+				cornerRadius: 0,
+			},
+		};
+		// Top-right corner outside the circle of radius 100 (distance > 100 from origin).
+		assert.deepEqual(
+			layersInRect([filledEllipse], { x: 80, y: 80, width: 20, height: 20 }),
+			[],
+		);
+		// Crossing the right edge of the ellipse catches it.
+		assert.deepEqual(
+			layersInRect([filledEllipse], { x: 80, y: -10, width: 40, height: 20 }),
+			["ellipse"],
 		);
 	});
 });

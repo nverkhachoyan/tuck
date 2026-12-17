@@ -373,6 +373,7 @@ export function useCanvasGestures(
 		selectedLayer,
 		lookups,
 		shiftHeld,
+		altHeld,
 		shouldTakeDrag: shouldTakeStroke,
 		onToolStroke,
 		onSelectLayer,
