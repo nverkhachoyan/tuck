@@ -10,6 +10,7 @@ import {
 } from "../../document/geometry";
 import {
 	type BoxShapeKind,
+	type CalloutTail,
 	clampedCornerRadius,
 	isPolygonShape,
 } from "../../layers/shape/shape";
@@ -40,12 +41,15 @@ export type ShapeFillHit = {
 	sides?: number;
 	points?: number;
 	innerRatio?: number;
+	tail?: CalloutTail;
 };
 
 export type LayerTarget = {
 	id: string;
 	transform: Transform;
 	box: Box;
+	// Full visual bounds when content extends past `box` (e.g. callout tail).
+	visualBox?: Box;
 	// Null when the layer is locked and cannot be selected.
 	hitBox: Box | null;
 	hitPadding: number;
@@ -419,7 +423,8 @@ export function layersInRect(
 	const bottom = rect.y + rect.height;
 	for (const target of targets) {
 		if (!target.hitBox) continue;
-		const { transform, box: checkBox } = target;
+		const { transform } = target;
+		const checkBox = target.visualBox ?? target.box;
 		const extent = boundingBox(transform, checkBox);
 		if (
 			transform.x + extent.halfWidth < rect.x ||
@@ -448,7 +453,7 @@ export function layersInRect(
 		if (!target.strokes) {
 			const fill = target.fillShape;
 			if (fill) {
-				if (isPolygonShape(fill.shape)) {
+				if (isPolygonShape(fill.shape) || fill.shape === "callout") {
 					if (
 						polygonFillRelation(fill, transform, rect, c0, c1, c2, c3) ===
 						"intersects"

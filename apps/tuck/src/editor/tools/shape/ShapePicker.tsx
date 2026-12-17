@@ -51,6 +51,11 @@ export const SHAPE_CATEGORIES: readonly ShapeCategory[] = [
 		title: "Lines",
 		shapes: ["line", "arrow"],
 	},
+	{
+		id: "annotation",
+		title: "Annotation",
+		shapes: ["callout", "badge"],
+	},
 ];
 
 // Everyday favorites shown directly in concise top-level strips (ShapeBar, ShapePanel).

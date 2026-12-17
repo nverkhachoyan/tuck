@@ -8,6 +8,8 @@ import {
 import {
 	type BoxShape,
 	type BoxShapeKind,
+	type CalloutTail,
+	calloutTail,
 	clampedCornerRadius,
 	isLegacyStraightLine,
 	isLine,
@@ -707,12 +709,235 @@ export function lineBounds(
 	return { halfWidth: bounds.maxX, halfHeight: bounds.maxY };
 }
 
+export type CalloutEdge = "top" | "right" | "bottom" | "left";
+
+/**
+ * Which bubble edge a callout tail attaches to, or `null` when the tail tip
+ * rests inside the bubble body (so the perimeter collapses to a rounded rect).
+ */
+export function calloutTailEdge(
+	halfWidth: number,
+	halfHeight: number,
+	tail: CalloutTail,
+): CalloutEdge | null {
+	"worklet";
+	if (halfWidth <= 0 || halfHeight <= 0) return null;
+	if (Math.abs(tail.x) <= halfWidth + 1 && Math.abs(tail.y) <= halfHeight + 1) {
+		return null;
+	}
+	const nx = tail.x / halfWidth;
+	const ny = tail.y / halfHeight;
+	if (Math.abs(ny) >= Math.abs(nx)) {
+		return ny >= 0 ? "bottom" : "top";
+	}
+	return nx >= 0 ? "right" : "left";
+}
+
+function clampBetween(value: number, min: number, max: number): number {
+	"worklet";
+	if (min > max) return (min + max) / 2;
+	return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * Builds a single closed, seamless CW contour combining a rounded-rect speech
+ * bubble (`[-halfWidth, halfWidth] x [-halfHeight, halfHeight]`) with its tail
+ * tip so strokes run continuously around bubble and tail with zero internal seam.
+ */
+export function calloutPathOps(
+	halfWidth: number,
+	halfHeight: number,
+	cornerRadius: number,
+	tail: CalloutTail,
+): PathOp[] {
+	"worklet";
+	if (halfWidth <= 0 || halfHeight <= 0) return [];
+	// Cap corner radius at 85% of each half-side so every edge retains a clean
+	// straight span for the tail base even at maximum corner rounding.
+	const r = Math.min(
+		Math.max(0, Number.isFinite(cornerRadius) ? cornerRadius : 0),
+		halfWidth * 0.85,
+		halfHeight * 0.85,
+	);
+	const h = r * CIRCLE_KAPPA;
+	const edge = calloutTailEdge(halfWidth, halfHeight, tail);
+	const horizSpan = Math.max(0, 2 * (halfWidth - r));
+	const vertSpan = Math.max(0, 2 * (halfHeight - r));
+	const activeSpan =
+		edge === "top" || edge === "bottom"
+			? horizSpan
+			: edge === "left" || edge === "right"
+				? vertSpan
+				: 0;
+	const desiredBase = Math.min(
+		Math.max(Math.min(halfWidth, halfHeight) * 0.56, 20),
+		68,
+	);
+	const halfBase = Math.min(desiredBase, activeSpan * 0.58) / 2;
+	const activeEdge = edge !== null && halfBase >= 1 ? edge : null;
+
+	const ops: PathOp[] = [{ op: "move", x: -halfWidth + r, y: -halfHeight }];
+
+	// Top edge: (-halfWidth + r, -halfHeight) -> (halfWidth - r, -halfHeight)
+	if (activeEdge === "top") {
+		const cx = clampBetween(
+			tail.x,
+			-halfWidth + r + halfBase,
+			halfWidth - r - halfBase,
+		);
+		ops.push(
+			{ op: "line", x: cx - halfBase, y: -halfHeight },
+			{ op: "line", x: tail.x, y: tail.y },
+			{ op: "line", x: cx + halfBase, y: -halfHeight },
+		);
+	}
+	ops.push({ op: "line", x: halfWidth - r, y: -halfHeight });
+
+	// Top-right corner
+	if (r > 0.25) {
+		ops.push({
+			op: "cubic",
+			cp1x: halfWidth - r + h,
+			cp1y: -halfHeight,
+			cp2x: halfWidth,
+			cp2y: -halfHeight + r - h,
+			x: halfWidth,
+			y: -halfHeight + r,
+		});
+	}
+
+	// Right edge: (halfWidth, -halfHeight + r) -> (halfWidth, halfHeight - r)
+	if (activeEdge === "right") {
+		const cy = clampBetween(
+			tail.y,
+			-halfHeight + r + halfBase,
+			halfHeight - r - halfBase,
+		);
+		ops.push(
+			{ op: "line", x: halfWidth, y: cy - halfBase },
+			{ op: "line", x: tail.x, y: tail.y },
+			{ op: "line", x: halfWidth, y: cy + halfBase },
+		);
+	}
+	ops.push({ op: "line", x: halfWidth, y: halfHeight - r });
+
+	// Bottom-right corner
+	if (r > 0.25) {
+		ops.push({
+			op: "cubic",
+			cp1x: halfWidth,
+			cp1y: halfHeight - r + h,
+			cp2x: halfWidth - r + h,
+			cp2y: halfHeight,
+			x: halfWidth - r,
+			y: halfHeight,
+		});
+	}
+
+	// Bottom edge: (halfWidth - r, halfHeight) -> (-halfWidth + r, halfHeight)
+	if (activeEdge === "bottom") {
+		const cx = clampBetween(
+			tail.x,
+			-halfWidth + r + halfBase,
+			halfWidth - r - halfBase,
+		);
+		ops.push(
+			{ op: "line", x: cx + halfBase, y: halfHeight },
+			{ op: "line", x: tail.x, y: tail.y },
+			{ op: "line", x: cx - halfBase, y: halfHeight },
+		);
+	}
+	ops.push({ op: "line", x: -halfWidth + r, y: halfHeight });
+
+	// Bottom-left corner
+	if (r > 0.25) {
+		ops.push({
+			op: "cubic",
+			cp1x: -halfWidth + r - h,
+			cp1y: halfHeight,
+			cp2x: -halfWidth,
+			cp2y: halfHeight - r + h,
+			x: -halfWidth,
+			y: halfHeight - r,
+		});
+	}
+
+	// Left edge: (-halfWidth, halfHeight - r) -> (-halfWidth, -halfHeight + r)
+	if (activeEdge === "left") {
+		const cy = clampBetween(
+			tail.y,
+			-halfHeight + r + halfBase,
+			halfHeight - r - halfBase,
+		);
+		ops.push(
+			{ op: "line", x: -halfWidth, y: cy + halfBase },
+			{ op: "line", x: tail.x, y: tail.y },
+			{ op: "line", x: -halfWidth, y: cy - halfBase },
+		);
+	}
+	ops.push({ op: "line", x: -halfWidth, y: -halfHeight + r });
+
+	// Top-left corner
+	if (r > 0.25) {
+		ops.push({
+			op: "cubic",
+			cp1x: -halfWidth,
+			cp1y: -halfHeight + r - h,
+			cp2x: -halfWidth + r - h,
+			cp2y: -halfHeight,
+			x: -halfWidth + r,
+			y: -halfHeight,
+		});
+	}
+
+	ops.push({ op: "close" });
+	return ops;
+}
+
+/**
+ * Asymmetric layer-space bounding rectangle covering both a callout's bubble
+ * body and its extended tail tip (including stroke reach), so saved-layer clips
+ * never truncate the tail at any opacity.
+ */
+export function calloutVisualBounds(
+	halfWidth: number,
+	halfHeight: number,
+	strokeWidth: number,
+	tail: CalloutTail,
+): { minX: number; minY: number; maxX: number; maxY: number } {
+	"worklet";
+	const pad = strokeWidth / 2;
+	return {
+		minX: Math.min(-halfWidth, tail.x - pad),
+		minY: Math.min(-halfHeight, tail.y - pad),
+		maxX: Math.max(halfWidth, tail.x + pad),
+		maxY: Math.max(halfHeight, tail.y + pad),
+	};
+}
+
 /** The box a shape covers in its own space, centered on its origin. */
 export function shapeBox(layer: ShapeLayer): Box {
 	"worklet";
 	return isLine(layer)
 		? lineBounds(layer.shape, layer.length / 2, layer.strokeWidth, layer)
 		: { halfWidth: layer.width / 2, halfHeight: layer.height / 2 };
+}
+
+/**
+ * Symmetric layer-space box covering every pixel a shape draws, including a
+ * callout tail extending outside the bubble body (used for hit-testing,
+ * marquee bounds, and sticker trimming while resize handles stay on `shapeBox`).
+ */
+export function shapeVisualBox(layer: ShapeLayer): Box {
+	"worklet";
+	const box = shapeBox(layer);
+	if (isLine(layer) || layer.shape !== "callout") return box;
+	const tail = calloutTail(box.halfWidth, box.halfHeight, layer);
+	const pad = layer.strokeWidth / 2;
+	return {
+		halfWidth: Math.max(box.halfWidth, Math.abs(tail.x) + pad),
+		halfHeight: Math.max(box.halfHeight, Math.abs(tail.y) + pad),
+	};
 }
 
 /**
@@ -883,22 +1108,11 @@ export function roundedPolygonOps(
 	return ops;
 }
 
-/**
- * Samples a closed polygon (optionally with rounded corners) into flat
- * `[x0, y0, ...]` contour points for outline hit-testing and point-in-polygon checks.
- */
-export function shapeContourPoints(
-	shape: BoxShapeKind,
-	halfWidth: number,
-	halfHeight: number,
-	cornerRadius = 0,
-	params?: ShapeParams | null,
-	segmentsPerCorner = CORNER_SEGMENTS,
+function samplePathOps(
+	ops: readonly PathOp[],
+	cubicSegments: number,
 ): number[] {
 	"worklet";
-	const verts = shapeVertices(shape, halfWidth, halfHeight, params);
-	if (verts.length < 6 || cornerRadius <= 0.25) return verts;
-	const ops = roundedPolygonOps(verts, cornerRadius);
 	const out: number[] = [];
 	let curX = 0;
 	let curY = 0;
@@ -909,7 +1123,7 @@ export function shapeContourPoints(
 			curY = op.y;
 			out.push(curX, curY);
 		} else if (op.op === "line") {
-			if (Math.hypot(op.x - curX, op.y - curY) > 0.05) {
+			if (Math.hypot(op.x - curX, op.y - curY) > 0.05 || out.length === 2) {
 				out.push(op.x, op.y);
 			}
 			curX = op.x;
@@ -917,8 +1131,8 @@ export function shapeContourPoints(
 		} else if (op.op === "cubic") {
 			const x0 = curX;
 			const y0 = curY;
-			for (let s = 1; s <= segmentsPerCorner; s++) {
-				const t = s / segmentsPerCorner;
+			for (let s = 1; s <= cubicSegments; s++) {
+				const t = s / cubicSegments;
 				const mt = 1 - t;
 				const px =
 					mt * mt * mt * x0 +
@@ -937,6 +1151,35 @@ export function shapeContourPoints(
 		}
 	}
 	return out;
+}
+
+/**
+ * Samples a closed polygon (optionally with rounded corners) or callout contour
+ * into flat `[x0, y0, ...]` contour points for outline hit-testing and
+ * point-in-polygon checks.
+ */
+export function shapeContourPoints(
+	shape: BoxShapeKind,
+	halfWidth: number,
+	halfHeight: number,
+	cornerRadius = 0,
+	params?: ShapeParams | null,
+	segmentsPerCorner = CORNER_SEGMENTS,
+): number[] {
+	"worklet";
+	if (shape === "callout") {
+		const tail = calloutTail(halfWidth, halfHeight, params);
+		return samplePathOps(
+			calloutPathOps(halfWidth, halfHeight, cornerRadius, tail),
+			segmentsPerCorner,
+		);
+	}
+	const verts = shapeVertices(shape, halfWidth, halfHeight, params);
+	if (verts.length < 6 || cornerRadius <= 0.25) return verts;
+	return samplePathOps(
+		roundedPolygonOps(verts, cornerRadius),
+		segmentsPerCorner,
+	);
 }
 
 /**
@@ -983,7 +1226,7 @@ export function pointInPolygon(
 /**
  * Whether a layer-space `point` lies inside or within `padding` of a box
  * shape's exact silhouette (rectangle, rounded rectangle, ellipse, triangle,
- * diamond, polygon, or star).
+ * diamond, polygon, star, callout, or step badge).
  */
 export function pointInBoxShape(
 	shape: BoxShapeKind,
@@ -1000,6 +1243,22 @@ export function pointInBoxShape(
 	if (hw <= 0 || hh <= 0) return false;
 	const ax = Math.abs(point.x);
 	const ay = Math.abs(point.y);
+	if (shape === "callout") {
+		const tail = calloutTail(halfWidth, halfHeight, params);
+		const maxW = Math.max(halfWidth, Math.abs(tail.x)) + padding;
+		const maxH = Math.max(halfHeight, Math.abs(tail.y)) + padding;
+		if (ax > maxW || ay > maxH) return false;
+		const r = clampedCornerRadius(halfWidth, halfHeight, cornerRadius);
+		const contour = shapeContourPoints(
+			shape,
+			halfWidth,
+			halfHeight,
+			r,
+			params,
+			4,
+		);
+		return pointInPolygon(contour, point, padding);
+	}
 	if (ax > hw || ay > hh) return false;
 	if (shape === "ellipse") {
 		const nx = ax / hw;
@@ -1018,7 +1277,10 @@ export function pointInBoxShape(
 		);
 		return pointInPolygon(contour, point, padding);
 	}
-	const r = clampedCornerRadius(halfWidth, halfHeight, cornerRadius);
+	const r =
+		shape === "badge"
+			? Math.min(halfWidth, halfHeight)
+			: clampedCornerRadius(halfWidth, halfHeight, cornerRadius);
 	if (r <= 0) return true;
 	const cx = halfWidth - r;
 	const cy = halfHeight - r;
@@ -1050,50 +1312,6 @@ function pushRoundedRectOutline(
 		}
 	}
 	points.push(points[0], points[1]);
-}
-
-function samplePathOps(
-	ops: readonly PathOp[],
-	cubicSegments: number,
-): number[] {
-	const out: number[] = [];
-	let curX = 0;
-	let curY = 0;
-	for (let i = 0; i < ops.length; i++) {
-		const op = ops[i];
-		if (op.op === "move") {
-			curX = op.x;
-			curY = op.y;
-			out.push(curX, curY);
-		} else if (op.op === "line") {
-			if (Math.hypot(op.x - curX, op.y - curY) > 0.05 || out.length === 2) {
-				out.push(op.x, op.y);
-			}
-			curX = op.x;
-			curY = op.y;
-		} else if (op.op === "cubic") {
-			const x0 = curX;
-			const y0 = curY;
-			for (let s = 1; s <= cubicSegments; s++) {
-				const t = s / cubicSegments;
-				const mt = 1 - t;
-				const px =
-					mt * mt * mt * x0 +
-					3 * mt * mt * t * op.cp1x +
-					3 * mt * t * t * op.cp2x +
-					t * t * t * op.x;
-				const py =
-					mt * mt * mt * y0 +
-					3 * mt * mt * t * op.cp1y +
-					3 * mt * t * t * op.cp2y +
-					t * t * t * op.y;
-				out.push(px, py);
-			}
-			curX = op.x;
-			curY = op.y;
-		}
-	}
-	return out;
 }
 
 function pushTipOutlineStrokes(
@@ -1223,18 +1441,35 @@ function outlineStrokes(layer: ShapeLayer): MaskStroke[] {
 	const a = box.halfWidth - thickness / 2;
 	const b = box.halfHeight - thickness / 2;
 	const points: number[] = [];
-	if (layer.shape === "rectangle") {
-		const r = clampedCornerRadius(
-			box.halfWidth,
-			box.halfHeight,
-			layer.cornerRadius ?? 0,
-		);
+	if (layer.shape === "rectangle" || layer.shape === "badge") {
+		const r =
+			layer.shape === "badge"
+				? Math.min(box.halfWidth, box.halfHeight)
+				: clampedCornerRadius(
+						box.halfWidth,
+						box.halfHeight,
+						layer.cornerRadius ?? 0,
+					);
 		const midRadius = Math.max(0, r - thickness / 2);
 		if (midRadius > 0) {
 			pushRoundedRectOutline(points, a, b, midRadius);
 		} else {
 			points.push(-a, -b, a, -b, a, b, -a, b, -a, -b);
 		}
+	} else if (layer.shape === "callout") {
+		const r = clampedCornerRadius(
+			box.halfWidth,
+			box.halfHeight,
+			layer.cornerRadius ?? 0,
+		);
+		const midRadius = Math.max(0, r - thickness / 2);
+		const tail = calloutTail(box.halfWidth, box.halfHeight, layer);
+		const contour = samplePathOps(
+			calloutPathOps(a, b, midRadius, tail),
+			CORNER_SEGMENTS,
+		);
+		for (let i = 0; i < contour.length; i++) points.push(contour[i]);
+		if (contour.length >= 2) points.push(contour[0], contour[1]);
 	} else if (isPolygonShape(layer.shape)) {
 		const r = clampedCornerRadius(
 			box.halfWidth,

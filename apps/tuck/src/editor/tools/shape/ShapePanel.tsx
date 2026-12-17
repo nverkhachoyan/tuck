@@ -47,6 +47,13 @@ import {
 } from "../../layers/shape/shape";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import {
+	BadgeDockChip,
+	BadgePropertyRows,
+	BadgeSequenceSegments,
+	BadgeTrayOptions,
+	BadgeValueChip,
+} from "./BadgeControls";
+import {
 	LineDockChip,
 	LineEndsChip,
 	LinePropertyRows,
@@ -335,6 +342,12 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 					<LineEndsChip controller={controller} />
 				</BarGroup>
 			)}
+			{settings.shape === "badge" && (
+				<BarGroup>
+					<BadgeSequenceSegments controller={controller} />
+					<BadgeValueChip controller={controller} />
+				</BarGroup>
+			)}
 			{isBox && (
 				<BarGroup>
 					<OptionSegments
@@ -490,6 +503,9 @@ export function ShapeProperties({
 				/>
 			</PropertyRow>
 			{!isBox && <LinePropertyRows controller={controller} />}
+			{settings.shape === "badge" && (
+				<BadgePropertyRows controller={controller} />
+			)}
 			{settings.shape === "polygon" && (
 				<PropertyRow label="Sides" stacked>
 					<ShapeSidesControl controller={controller} />
@@ -649,6 +665,9 @@ export function ShapeStyleDock({
 					)}
 				</BarChip>
 				{!isBox && <LineDockChip controller={controller} />}
+				{settings.shape === "badge" && (
+					<BadgeDockChip controller={controller} />
+				)}
 				{isBox && (
 					<BarChip
 						label="Fill and geometry"
@@ -825,6 +844,9 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 					/>
 				</ToolOption>
 				{!isBox && <LineTrayOptions controller={controller} />}
+				{settings.shape === "badge" && (
+					<BadgeTrayOptions controller={controller} />
+				)}
 				{settings.shape === "polygon" && (
 					<ToolOption label="Sides">
 						<ShapeSidesControl controller={controller} />

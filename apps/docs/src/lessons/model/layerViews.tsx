@@ -15,11 +15,14 @@ import {
 	roughStrokeWidth,
 } from "@src/editor/layers/shape/roughPath.ts";
 import {
+	badgeTextColor,
+	calloutTail,
 	clampedCornerRadius,
 	isLegacyStraightLine,
 	isLine,
 	isPolygonShape,
 	type ShapeLayer,
+	shapeBadgeText,
 	shapeFillColor,
 	shapeFillMode,
 	shapeRoughSeed,
@@ -29,6 +32,7 @@ import {
 } from "@src/editor/layers/shape/shape.ts";
 import {
 	arrowHead,
+	calloutPathOps,
 	lineShaftOps,
 	lineTipPaths,
 	outlineThickness,
@@ -375,6 +379,28 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 	const midRadius = Math.max(0, cornerRadius - thickness / 2);
 	const fillOpacity = fillMode === "tinted" ? TINT_FILL_OPACITY : 1;
 
+	const badgeLabelNode =
+		layer.shape === "badge" ? (
+			<text
+				x={0}
+				y={0}
+				textAnchor="middle"
+				dominantBaseline="central"
+				fill={badgeTextColor(fillMode, color, fillColor)}
+				fontFamily="Archivo Narrow, system-ui, sans-serif"
+				fontWeight={600}
+				fontSize={Math.max(
+					8,
+					Math.round(
+						Math.min(box.halfWidth, box.halfHeight) *
+							(shapeBadgeText(layer).length > 2 ? 0.85 : 1.15),
+					),
+				)}
+			>
+				{shapeBadgeText(layer)}
+			</text>
+		) : null;
+
 	if (strokeStyle === "rough") {
 		const inset = Math.min(strokeWidth, box.halfWidth, box.halfHeight);
 		const strokeCoversAll = box.halfWidth <= inset || box.halfHeight <= inset;
@@ -416,6 +442,46 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 					strokeLinecap="round"
 					strokeLinejoin="round"
 				/>
+				{badgeLabelNode}
+			</g>
+		);
+	}
+
+	if (layer.shape === "callout") {
+		const tail = calloutTail(box.halfWidth, box.halfHeight, layer);
+		if (fillMode === "filled" && fillColor === color) {
+			const d = pathOpsToSvgD(
+				calloutPathOps(box.halfWidth, box.halfHeight, cornerRadius, tail),
+			);
+			return <path d={d} fill={color} opacity={layer.opacity} />;
+		}
+		const dash = strokeDashIntervals(strokeStyle, thickness);
+		const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
+		const ca = Math.max(0.25, a);
+		const cb = Math.max(0.25, b);
+		const midD = pathOpsToSvgD(calloutPathOps(ca, cb, midRadius, tail));
+		const strokeNode = (
+			<path
+				d={midD}
+				fill="none"
+				stroke={color}
+				strokeWidth={thickness}
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				strokeDasharray={dashArray}
+			/>
+		);
+		if (fillColor === null || a <= 0 || b <= 0) {
+			return layer.opacity !== undefined ? (
+				<g opacity={layer.opacity}>{strokeNode}</g>
+			) : (
+				strokeNode
+			);
+		}
+		return (
+			<g opacity={layer.opacity}>
+				<path d={midD} fill={fillColor} fillOpacity={fillOpacity} />
+				{strokeNode}
 			</g>
 		);
 	}
@@ -463,24 +529,39 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 		);
 	}
 
+	const effectiveRadius =
+		layer.shape === "badge"
+			? Math.min(box.halfWidth, box.halfHeight)
+			: cornerRadius;
+	const effectiveMidRadius =
+		layer.shape === "badge" ? Math.min(a, b) : midRadius;
+
 	if (fillMode === "filled" && fillColor === color) {
-		return layer.shape === "rectangle" ? (
-			<rect
-				x={-box.halfWidth}
-				y={-box.halfHeight}
-				width={box.halfWidth * 2}
-				height={box.halfHeight * 2}
-				rx={cornerRadius > 0 ? cornerRadius : undefined}
-				fill={color}
-				opacity={layer.opacity}
-			/>
-		) : (
-			<ellipse
-				rx={box.halfWidth}
-				ry={box.halfHeight}
-				fill={color}
-				opacity={layer.opacity}
-			/>
+		const body =
+			layer.shape === "rectangle" || layer.shape === "badge" ? (
+				<rect
+					x={-box.halfWidth}
+					y={-box.halfHeight}
+					width={box.halfWidth * 2}
+					height={box.halfHeight * 2}
+					rx={effectiveRadius > 0 ? effectiveRadius : undefined}
+					fill={color}
+				/>
+			) : (
+				<ellipse rx={box.halfWidth} ry={box.halfHeight} fill={color} />
+			);
+		if (!badgeLabelNode) {
+			return layer.opacity !== undefined ? (
+				<g opacity={layer.opacity}>{body}</g>
+			) : (
+				body
+			);
+		}
+		return (
+			<g opacity={layer.opacity}>
+				{body}
+				{badgeLabelNode}
+			</g>
 		);
 	}
 
@@ -488,13 +569,13 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 	const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
 	const fillNode =
 		fillColor !== null && a > 0 && b > 0 ? (
-			layer.shape === "rectangle" ? (
+			layer.shape === "rectangle" || layer.shape === "badge" ? (
 				<rect
 					x={-a}
 					y={-b}
 					width={a * 2}
 					height={b * 2}
-					rx={midRadius > 0 ? midRadius : undefined}
+					rx={effectiveMidRadius > 0 ? effectiveMidRadius : undefined}
 					fill={fillColor}
 					fillOpacity={fillOpacity}
 				/>
@@ -504,13 +585,13 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 		) : null;
 
 	const strokeNode =
-		layer.shape === "rectangle" ? (
+		layer.shape === "rectangle" || layer.shape === "badge" ? (
 			<rect
 				x={-a}
 				y={-b}
 				width={a * 2}
 				height={b * 2}
-				rx={midRadius > 0 ? midRadius : undefined}
+				rx={effectiveMidRadius > 0 ? effectiveMidRadius : undefined}
 				fill="none"
 				stroke={color}
 				strokeWidth={thickness}
@@ -531,7 +612,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			/>
 		);
 
-	if (!fillNode) {
+	if (!fillNode && !badgeLabelNode) {
 		return layer.opacity !== undefined ? (
 			<g opacity={layer.opacity}>{strokeNode}</g>
 		) : (
@@ -542,6 +623,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 		<g opacity={layer.opacity}>
 			{fillNode}
 			{strokeNode}
+			{badgeLabelNode}
 		</g>
 	);
 }

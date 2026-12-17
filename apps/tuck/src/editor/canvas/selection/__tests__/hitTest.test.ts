@@ -5,7 +5,11 @@ import type { Box, Transform } from "../../../document/geometry";
 import type { DrawingLayer } from "../../../layers/drawing/drawing";
 import type { RedactionStrokes } from "../../../layers/redaction/redaction";
 import { createShapeLayer } from "../../../layers/shape/shape";
-import { shapeBox, shapeOutline } from "../../../layers/shape/shapeGeometry";
+import {
+	shapeBox,
+	shapeOutline,
+	shapeVisualBox,
+} from "../../../layers/shape/shapeGeometry";
 import {
 	findLayerAbove,
 	findLayerAt,
@@ -594,6 +598,44 @@ describe("layersInRect", () => {
 		assert.deepEqual(
 			layersInRect([elbowTarget], { x: -20, y: 70, width: 40, height: 20 }),
 			["elbow"],
+		);
+	});
+
+	test("hit-tests and marquee-selects a filled callout's extended tail outside its bubble box", () => {
+		const callout = createShapeLayer(
+			"callout",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 120 },
+			{
+				color: "#18191A",
+				strokeWidth: 8,
+				cornerRadius: 16,
+				fillMode: "filled",
+				tail: { x: 0, y: 200 },
+			},
+		);
+		const calloutTarget: LayerTarget = {
+			...boxTarget("callout", at(0, 0), shapeBox(callout)),
+			visualBox: shapeVisualBox(callout),
+			hitBox: shapeVisualBox(callout),
+			fillShape: {
+				shape: "callout",
+				halfWidth: 100,
+				halfHeight: 60,
+				cornerRadius: 16,
+				tail: { x: 0, y: 200 },
+			},
+		};
+		// Tap on the extended tail tip hits; tap off to the side of the tail misses.
+		assert.equal(findLayerAt([calloutTarget], { x: 0, y: 170 })?.id, "callout");
+		assert.equal(findLayerAt([calloutTarget], { x: 80, y: 170 }), null);
+		// Marquee intersecting the extended tail catches the callout; beside it misses.
+		assert.deepEqual(
+			layersInRect([calloutTarget], { x: -15, y: 140, width: 30, height: 30 }),
+			["callout"],
+		);
+		assert.deepEqual(
+			layersInRect([calloutTarget], { x: 70, y: 140, width: 30, height: 30 }),
+			[],
 		);
 	});
 });

@@ -36,9 +36,13 @@ export function useFreeReplaced(
 	value: Pick<DerivedValue<Freeable | null>, "value">,
 	secondValue: Pick<DerivedValue<Freeable | null>, "value"> = value,
 	thirdValue: Pick<DerivedValue<Freeable | null>, "value"> = value,
+	fourthValue: Pick<DerivedValue<Freeable | null>, "value"> = value,
 ) {
 	useAnimatedReaction(
-		() => (web ? [value.value, secondValue.value, thirdValue.value] : null),
+		() =>
+			web
+				? [value.value, secondValue.value, thirdValue.value, fourthValue.value]
+				: null,
 		(now) => {
 			if (!now) return;
 			const stale = built.filter((each) => !now.includes(each));

@@ -172,6 +172,59 @@ describe("roughPath determinism and stability", () => {
 		assert.equal(roughStrokeWidth(0.5), 1);
 	});
 
+	test("roughShapeStrokeOps and roughShapeFillOps handle callout and badge deterministically", () => {
+		const calloutParams = { tail: { x: -45, y: 140 } };
+		const cStrokeA = roughShapeStrokeOps(
+			"callout",
+			100,
+			60,
+			8,
+			16,
+			4242,
+			calloutParams,
+		);
+		const cStrokeB = roughShapeStrokeOps(
+			"callout",
+			100,
+			60,
+			8,
+			16,
+			4242,
+			calloutParams,
+		);
+		assert.deepEqual(cStrokeA, cStrokeB);
+		assert.ok(cStrokeA.length > 8);
+		for (const n of coordsOf(cStrokeA)) assert.ok(Number.isFinite(n));
+
+		const cFill = roughShapeFillOps(
+			"callout",
+			100,
+			60,
+			16,
+			4,
+			4242,
+			calloutParams,
+		);
+		assert.equal(cFill[0].op, "move");
+		assert.equal(cFill[cFill.length - 1].op, "close");
+
+		// Circular badge (50x50) and pill badge (90x40) both emit finite deterministic ops.
+		for (const [hw, hh] of [
+			[50, 50],
+			[90, 40],
+		] as const) {
+			const bStrokeA = roughShapeStrokeOps("badge", hw, hh, 8, 0, 5150);
+			const bStrokeB = roughShapeStrokeOps("badge", hw, hh, 8, 0, 5150);
+			assert.deepEqual(bStrokeA, bStrokeB);
+			assert.ok(bStrokeA.length > 4);
+			const bFill = roughShapeFillOps("badge", hw, hh, 0, 4, 5150);
+			assert.ok(bFill.length > 4);
+			for (const n of [...coordsOf(bStrokeA), ...coordsOf(bFill)]) {
+				assert.ok(Number.isFinite(n));
+			}
+		}
+	});
+
 	test("roughShapeStrokeOps handles curved and elbow lines with all 5 tips deterministically", () => {
 		for (const routing of ["straight", "curved", "elbow"] as const) {
 			for (const tip of ["none", "arrow", "chevron", "dot", "bar"] as const) {
