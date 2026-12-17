@@ -2,7 +2,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ComponentProps, useEffect, useState } from "react";
 import { Image, PixelRatio, StyleSheet, View } from "react-native";
 import { colors, compactControls, radii } from "@/ui/theme";
-import { SHAPE_ICONS } from "../../controls/shapeIcons";
+import { ShapeGlyph } from "../../controls/ShapeGlyph";
 import { assertNever } from "../../document/values";
 import type { DrawingLayer } from "../../layers/drawing/drawing";
 import { type Layer, layerKindName } from "../../layers/layer";
@@ -26,7 +26,16 @@ export function LayerThumbnail({ layer }: { layer: Layer }) {
 		case "redaction":
 			return <IconThumbnail icon={REDACTION_ICONS[layer.effect.type]} />;
 		case "shape":
-			return <IconThumbnail icon={SHAPE_ICONS[layer.shape]} />;
+			return (
+				<View style={styles.thumbnail}>
+					<ShapeGlyph
+						shape={layer.shape}
+						color={layer.color}
+						ink={colors.textPrimary}
+						size={compactControls ? 16 : 20}
+					/>
+				</View>
+			);
 		default:
 			return assertNever(layer);
 	}
