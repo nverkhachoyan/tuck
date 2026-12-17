@@ -120,18 +120,16 @@ export function ToolButton({
 		: inked
 			? colors.onPrimary
 			: swiped
-				? colors.onHighlight
+				? colors.textPrimary
 				: iconOnly
 					? colors.textSecondary
 					: colors.textPrimary;
 
 	const markerInk = inked
 		? colors.onPrimary
-		: swiped
-			? colors.onHighlight
-			: chosen
-				? colors.textPrimary
-				: colors.textTertiary;
+		: swiped || chosen
+			? colors.textPrimary
+			: colors.textTertiary;
 
 	const handlePress = () => {
 		if (hasFlyout && onFlyout && chosen) {
@@ -554,7 +552,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 0,
 	},
 	labelSelected: {
-		color: colors.onHighlight,
+		color: colors.textPrimary,
 	},
 	labelOpen: {
 		fontWeight: "700",

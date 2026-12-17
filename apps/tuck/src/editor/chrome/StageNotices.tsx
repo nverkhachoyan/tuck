@@ -40,15 +40,17 @@ export function StageNotices({
 		<>
 			{eyedropper && (
 				<View style={styles.area}>
-					<Surface style={styles.hint} contentStyle={styles.hintContent}>
+					<Surface
+						elevation="subtle"
+						style={styles.hint}
+						contentStyle={styles.hintContent}
+					>
 						<Ionicons
 							name="eyedrop-outline"
 							size={18}
 							color={colors.textPrimary}
 						/>
-						<Text style={styles.hintText}>
-							Tap the canvas to pick its color
-						</Text>
+						<Text style={styles.hintText}>Tap canvas to pick color</Text>
 						<Button label="Cancel" size="small" onPress={onCancelEyedropper} />
 					</Surface>
 				</View>
@@ -61,7 +63,11 @@ export function StageNotices({
 					style={[styles.area, { right: saveErrorRight(saveErrorRightInset) }]}
 				>
 					<Announcement message={saveProblem} />
-					<Surface style={styles.banner} contentStyle={styles.bannerContent}>
+					<Surface
+						elevation="subtle"
+						style={styles.banner}
+						contentStyle={styles.bannerContent}
+					>
 						<Ionicons
 							name="alert-circle-outline"
 							size={20}

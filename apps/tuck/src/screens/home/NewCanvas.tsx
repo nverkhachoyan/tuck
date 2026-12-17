@@ -66,7 +66,7 @@ export function NewCanvasDialog({
 	onCreate: (size: Size, fill: CanvasFill) => void;
 }) {
 	return (
-		<Dialog open={open} title="New canvas" onClose={onClose}>
+		<Dialog open={open} title="Empty canvas" onClose={onClose}>
 			{open && (
 				<NewCanvasForm
 					wide
@@ -90,7 +90,7 @@ export function NewCanvasSheet({
 	onCreate: (size: Size, fill: CanvasFill) => void;
 }) {
 	return (
-		<BottomSheet title="New canvas" closeLabel="Close" onClose={onClose}>
+		<BottomSheet title="Empty canvas" closeLabel="Close" onClose={onClose}>
 			<NewCanvasForm
 				wide={false}
 				chosen={chosen}
@@ -237,13 +237,8 @@ function NewCanvasForm({
 								accessibilityLabel={`${option.name}, ${option.width} by ${option.height}`}
 								frameStyle={styles.chip}
 							>
-								<Text style={[styles.chipName, selected && styles.onHighlight]}>
-									{option.name}
-								</Text>
-								<Text
-									key={String(numeralsReady)}
-									style={[styles.chipDetail, selected && styles.onHighlight]}
-								>
+								<Text style={styles.chipName}>{option.name}</Text>
+								<Text key={String(numeralsReady)} style={styles.chipDetail}>
 									{option.width} × {option.height}
 								</Text>
 							</Chip>
@@ -255,12 +250,7 @@ function NewCanvasForm({
 						accessibilityLabel="Custom size"
 						frameStyle={styles.chip}
 					>
-						<Text style={[styles.chipName, !preset && styles.onHighlight]}>
-							Custom
-						</Text>
-						<Text style={[styles.chipDetail, !preset && styles.onHighlight]}>
-							Any size
-						</Text>
+						<Text style={styles.chipName}>Custom</Text>
 					</Chip>
 				</View>
 			</View>
@@ -299,18 +289,16 @@ function NewCanvasForm({
 						onSubmit={create}
 					/>
 				</View>
-				<View style={styles.problemRow}>
-					{shownProblem !== null && (
+				{shownProblem !== null && (
+					<View style={styles.problemRow}>
 						<Ionicons
 							name="alert-circle-outline"
 							size={14}
 							color={colors.danger}
 						/>
-					)}
-					<Text style={[styles.meta, shownProblem !== null && styles.problem]}>
-						{shownProblem ?? SIDES}
-					</Text>
-				</View>
+						<Text style={[styles.meta, styles.problem]}>{shownProblem}</Text>
+					</View>
+				)}
 				<Announcement message={shownProblem} />
 			</View>
 
@@ -505,7 +493,7 @@ const styles = StyleSheet.create({
 	},
 	printEdged: {
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 	},
 	settings: {
 		flex: 1,
@@ -537,9 +525,6 @@ const styles = StyleSheet.create({
 		...numerals,
 		color: colors.textSecondary,
 	},
-	onHighlight: {
-		color: colors.onHighlight,
-	},
 	sides: {
 		flexDirection: "row",
 		alignItems: "flex-end",
@@ -559,7 +544,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: space.xs,
 		borderRadius: radii.small,
 		borderWidth: 1,
-		borderColor: colors.borderStrong,
+		borderColor: "transparent",
 		backgroundColor: colors.field,
 		color: colors.textPrimary,
 		...numerals,

@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 8,
 		borderRadius: radii.small,
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.border,
+		borderColor: "transparent",
 		backgroundColor: colors.field,
 	},
 	focused: {

@@ -33,8 +33,17 @@ describe("homeShortcut", () => {
 		);
 	});
 
-	it("renames with F2 and deletes with either delete key", () => {
+	it("renames with F2, selects all with mod+A, clears with Escape, and deletes with either delete key", () => {
 		assert.equal(homeShortcut(press("F2"), true), "rename");
+		assert.equal(
+			homeShortcut(press("a", { metaKey: true }), true),
+			"selectAll",
+		);
+		assert.equal(
+			homeShortcut(press("a", { ctrlKey: true }), false),
+			"selectAll",
+		);
+		assert.equal(homeShortcut(press("Escape"), true), "clearSelection");
 		assert.equal(homeShortcut(press("Backspace"), true), "delete");
 		assert.equal(homeShortcut(press("Delete"), false), "delete");
 	});

@@ -7,20 +7,37 @@ import { Text } from "@/ui/Text";
 import {
 	CHECKER_CELL,
 	colors,
-	floatingShadow,
 	radii,
 	space,
+	subtleShadow,
 	typography,
 } from "@/ui/theme";
 import type { RenderState } from "./useRenderedDocument";
 
 const PREVIEW_INSET = space.md;
 
-export function DoneLabel({ label }: { label: string }) {
+export function DoneLabel({
+	label,
+	size = "medium",
+}: {
+	label: string;
+	size?: "medium" | "large";
+}) {
 	return (
-		<View style={styles.done} accessibilityLiveRegion="polite">
-			<Ionicons name="checkmark-circle" size={22} color={colors.textPrimary} />
-			<Text style={styles.doneLabel}>{label}</Text>
+		<View
+			style={[styles.done, size === "large" && styles.doneLarge]}
+			accessibilityLiveRegion="polite"
+		>
+			<Ionicons
+				name="checkmark"
+				size={size === "large" ? 20 : 18}
+				color={colors.textPrimary}
+			/>
+			<Text
+				style={[styles.doneLabel, size === "large" && styles.doneLabelLarge]}
+			>
+				{label}
+			</Text>
 		</View>
 	);
 }
@@ -86,12 +103,12 @@ export function ExportPreview({
 			{state.status === "rendering" && (
 				<View style={[styles.status, preview && styles.statusOver]}>
 					<ActivityIndicator color={colors.textSecondary} />
-					<Text style={styles.statusText}>Preparing the image…</Text>
+					<Text style={styles.statusText}>Preparing…</Text>
 				</View>
 			)}
 			{state.status === "failed" && (
 				<View style={styles.status}>
-					<Text style={styles.statusText}>Couldn't render the image.</Text>
+					<Text style={styles.statusText}>Couldn't render preview.</Text>
 					<Button label="Try again" size="small" onPress={onRetry} />
 				</View>
 			)}
@@ -148,8 +165,10 @@ const styles = StyleSheet.create({
 		paddingHorizontal: space.sm,
 		paddingVertical: space.xs,
 		borderRadius: radii.medium,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
 		backgroundColor: colors.surface,
-		boxShadow: floatingShadow,
+		boxShadow: subtleShadow,
 	},
 	statusText: {
 		...typography.label,
@@ -157,18 +176,22 @@ const styles = StyleSheet.create({
 	},
 	// Where the button was, the same size, so nothing shifts.
 	done: {
-		height: 56,
+		height: 44,
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "center",
 		gap: space.xs,
 		borderRadius: radii.medium,
-		borderWidth: 1,
-		borderColor: colors.highlightBorder,
-		backgroundColor: colors.highlightSoft,
+		backgroundColor: colors.controlFill,
+	},
+	doneLarge: {
+		height: 56,
 	},
 	doneLabel: {
-		...typography.title,
+		...typography.bodyStrong,
 		color: colors.textPrimary,
+	},
+	doneLabelLarge: {
+		...typography.title,
 	},
 });

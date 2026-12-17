@@ -10,7 +10,7 @@ import Animated, {
 import { IconButton } from "../controls/IconButton";
 import { TextButton } from "../controls/TextButton";
 import { Text } from "../Text";
-import { colors, floatingShadow, radii, space, typography } from "../theme";
+import { colors, radii, space, subtleShadow, typography } from "../theme";
 
 const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };
 
@@ -83,9 +83,9 @@ const styles = StyleSheet.create({
 		borderRadius: radii.medium,
 		borderCurve: "continuous",
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 		backgroundColor: colors.surface,
-		boxShadow: floatingShadow,
+		boxShadow: subtleShadow,
 	},
 	message: {
 		...typography.label,

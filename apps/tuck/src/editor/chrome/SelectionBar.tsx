@@ -462,11 +462,7 @@ function BarButton({
 	onPress: () => void;
 }) {
 	const { anchor, tooltip } = useTooltip(label, shortcut);
-	const color = danger
-		? colors.danger
-		: selected
-			? colors.onHighlight
-			: colors.textPrimary;
+	const color = danger ? colors.danger : colors.textPrimary;
 	return (
 		<>
 			<Pressable
@@ -548,7 +544,6 @@ const styles = StyleSheet.create({
 	moves: {
 		flexDirection: "row",
 		gap: 2,
-		padding: space.xs,
 	},
 	styleRows: {
 		gap: 2,

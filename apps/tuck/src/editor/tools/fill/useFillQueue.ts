@@ -151,7 +151,7 @@ export function useFillQueue(addImage: EditorHost["addImage"]) {
 			if (error instanceof NothingToFillFrom) {
 				showAlert(
 					"Nothing to fill from",
-					"Leave more of the photo around what you brush over.",
+					"Leave more of the photo around the brush area.",
 				);
 			} else {
 				showAlert("Couldn't fill that", errorMessage(error));
@@ -189,7 +189,7 @@ export function useFillQueue(addImage: EditorHost["addImage"]) {
 	const busyNotice: ToolBusy | null = filling
 		? {
 				message: "Filling…",
-				detail: "This can take a moment the first time.",
+				detail: "First run may take a moment.",
 				delayMs: 200,
 			}
 		: null;

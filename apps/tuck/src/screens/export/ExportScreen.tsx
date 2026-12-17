@@ -18,8 +18,7 @@ import { useRouteDocument } from "@/session/useProjectSession";
 import { Button } from "@/ui/controls/Button";
 import { Segmented } from "@/ui/controls/Segmented";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
-import { Text } from "@/ui/Text";
-import { colors, space, typography } from "@/ui/theme";
+import { colors, space } from "@/ui/theme";
 import { DoneLabel, ExportPreview } from "./ExportPreview";
 import {
 	type ExportFormat,
@@ -152,9 +151,9 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 										value === "png"
 											? transparent
 												? "Keeps transparency"
-												: "Sharper text"
+												: "Lossless"
 											: transparent
-												? "Fills transparency black"
+												? "No transparency"
 												: "Smaller file",
 								}))}
 								selected={format === "jpeg" ? 0 : 1}
@@ -164,7 +163,7 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 								}}
 							/>
 							{saved ? (
-								<DoneLabel label={saveLabels.done} />
+								<DoneLabel label={saveLabels.done} size="large" />
 							) : (
 								<Button
 									label={busy === "saving" ? saveLabels.busy : saveLabels.idle}
@@ -181,7 +180,6 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 										<Button
 											label={busy === "sharing" ? "Opening…" : "Share"}
 											icon="share-outline"
-											size="large"
 											disabled={!ready || busy !== null}
 											onPress={handleShare}
 										/>
@@ -194,22 +192,17 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 										<Button
 											label={busy === "copying" ? "Copying…" : "Copy"}
 											icon="copy-outline"
-											size="large"
 											disabled={!ready || busy !== null}
 											onPress={handleCopy}
 										/>
 									)}
 								</View>
 							</View>
-							<Text style={styles.note}>
-								Exports leave out the photo's location and camera details.
-							</Text>
 							{/* Saved, the edit is finished: straight back to the projects,
 							    which ends the session, rather than through the editor. */}
 							{saved && (
 								<Button
 									label="Back to projects"
-									size="large"
 									onPress={() => router.dismissTo("/")}
 								/>
 							)}
@@ -249,11 +242,6 @@ const styles = StyleSheet.create({
 		paddingHorizontal: space.md,
 		paddingTop: space.md,
 		paddingBottom: space.lg,
-	},
-	note: {
-		...typography.caption,
-		color: colors.textSecondary,
-		textAlign: "center",
 	},
 	secondaryActions: {
 		flexDirection: "row",

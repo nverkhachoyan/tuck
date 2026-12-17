@@ -214,11 +214,7 @@ export function RedactLookOptions<T extends RedactLook>({
 							selected={effect === choice}
 							onPress={() => onChange({ ...settings, effect: choice })}
 						>
-							<EffectGlyph
-								settings={settings}
-								effect={choice}
-								color={effect === choice ? colors.onHighlight : undefined}
-							/>
+							<EffectGlyph settings={settings} effect={choice} />
 						</EffectChoice>
 					))}
 				</ToolChoices>
@@ -344,11 +340,7 @@ function EffectChoice({
 		>
 			{selected && <Highlight />}
 			{children}
-			<Text
-				style={[styles.effectLabel, selected && styles.effectLabelSelected]}
-			>
-				{label}
-			</Text>
+			<Text style={styles.effectLabel}>{label}</Text>
 		</Pressable>
 	);
 }
@@ -392,9 +384,6 @@ const styles = StyleSheet.create({
 	effectLabel: {
 		...typography.caption,
 		color: colors.textPrimary,
-	},
-	effectLabelSelected: {
-		color: colors.onHighlight,
 	},
 	halo: {
 		alignItems: "center",

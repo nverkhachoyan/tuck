@@ -14,9 +14,7 @@ export function CutResults({ controller }: { controller: CutController }) {
 	return (
 		<>
 			{!controller.apply.newLayer && (
-				<Text style={styles.hint}>
-					Select part of the photo, then choose what to do with it.
-				</Text>
+				<Text style={styles.hint}>Select an area to act on.</Text>
 			)}
 			<PanelButtons>{applyButtons(controller, PanelButton)}</PanelButtons>
 		</>

@@ -13,9 +13,7 @@ export function DropOverlay({ label }: { label: string }) {
 			style={styles.overlay}
 		>
 			<View style={styles.frame}>
-				<View style={styles.badge}>
-					<Ionicons name="image-outline" size={28} color={colors.textPrimary} />
-				</View>
+				<Ionicons name="image-outline" size={28} color={colors.textPrimary} />
 				<Text style={styles.label}>{label}</Text>
 			</View>
 		</Animated.View>
@@ -34,19 +32,11 @@ const styles = StyleSheet.create({
 		flex: 1,
 		alignItems: "center",
 		justifyContent: "center",
-		gap: 14,
-		borderRadius: radii.large,
-		borderWidth: 2,
+		gap: space.sm,
+		borderRadius: radii.medium,
+		borderWidth: 1.5,
 		borderStyle: "dashed",
 		borderColor: colors.highlightBorder,
-		backgroundColor: colors.highlightSoft,
-	},
-	badge: {
-		width: 64,
-		height: 64,
-		borderRadius: 32,
-		alignItems: "center",
-		justifyContent: "center",
 		backgroundColor: colors.highlightSoft,
 	},
 	label: {

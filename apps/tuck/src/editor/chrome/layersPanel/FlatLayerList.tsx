@@ -78,11 +78,7 @@ export function FlatLayerList({
 					/>
 				))}
 			</View>
-			{rows.length === 0 && (
-				<Text style={styles.empty}>
-					Text, drawings, photos, and stickers you add appear here.
-				</Text>
-			)}
+			{rows.length === 0 && <Text style={styles.empty}>No layers yet.</Text>}
 			{footer}
 		</ScrollView>
 	);

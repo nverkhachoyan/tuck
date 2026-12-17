@@ -136,10 +136,7 @@ export function useCutOut({
 			const subject = await subjectMaskOf(key, layer.uri, storeImage);
 			if (subject === null) {
 				setAnnouncement(null);
-				showAlert(
-					"Nothing to select",
-					"There's no clear subject in front of the background.",
-				);
+				showAlert("Nothing to select", "No clear subject found.");
 				return;
 			}
 			const current = getCurrentImage(layer.id);
@@ -228,8 +225,8 @@ export function useCutOut({
 				showAlert(
 					"Nothing to select",
 					"point" in prompt
-						? "There's no clear subject where you tapped. Try the middle of it, or paint the selection with Paint in and Paint out."
-						: "There's no clear subject in that box. Try a box closer around it, or paint the selection with Paint in and Paint out.",
+						? "No subject found there. Try another spot or paint the mask."
+						: "No subject found in that box. Try a tighter box or paint the mask.",
 				);
 				return;
 			}

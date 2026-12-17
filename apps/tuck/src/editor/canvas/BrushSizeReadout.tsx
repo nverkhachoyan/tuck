@@ -72,7 +72,11 @@ export function BrushSizeReadout({
 			style={[styles.readout, place]}
 		>
 			{text !== "" && (
-				<Surface style={styles.readoutPill} contentStyle={styles.readoutText}>
+				<Surface
+					elevation="subtle"
+					style={styles.readoutPill}
+					contentStyle={styles.readoutText}
+				>
 					<Text style={styles.readoutLabel}>{text}</Text>
 				</Surface>
 			)}

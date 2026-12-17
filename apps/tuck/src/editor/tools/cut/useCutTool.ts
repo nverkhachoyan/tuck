@@ -53,11 +53,11 @@ type CutAction = "remove" | "fill" | "redact" | "saveSticker" | "removeBg";
 const DETECTING_NOTICES: Record<"all" | "one", ToolBusy> = {
 	all: {
 		message: "Finding subjects…",
-		detail: "This can take a moment the first time.",
+		detail: "First run may take a moment.",
 	},
 	one: {
 		message: "Finding object…",
-		detail: "This can take a moment the first time.",
+		detail: "First run may take a moment.",
 		delayMs: 200,
 	},
 };
@@ -66,7 +66,7 @@ const APPLYING_NOTICES: Record<Exclude<CutAction, "removeBg">, ToolBusy> = {
 	remove: { message: "Removing selection…", delayMs: 200 },
 	fill: {
 		message: "Filling selection…",
-		detail: "This can take a moment the first time.",
+		detail: "First run may take a moment.",
 		delayMs: 200,
 	},
 	redact: { message: "Redacting selection…", delayMs: 200 },
@@ -280,7 +280,7 @@ export function useCutTool({
 				if (!(error instanceof NothingToFillFrom)) throw error;
 				showAlert(
 					"Nothing to fill from",
-					"Leave more of the photo unselected, so there's something to fill from.",
+					"Leave more of the photo unselected to sample from.",
 				);
 			}
 		});

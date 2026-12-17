@@ -197,10 +197,7 @@ export function useHomeProjects() {
 			async () => {
 				const uri = await pasteClipboardImage();
 				if (!uri) {
-					showAlert(
-						"No image to paste",
-						"Copy a photo or screenshot first, then tap Paste.",
-					);
+					showAlert("No image to paste", "Copy an image first.");
 					return null;
 				}
 				try {
@@ -248,13 +245,27 @@ export function useHomeProjects() {
 			{ action: "project", projectId: id },
 		);
 
-	const confirmDeleteProject = (id: string) => {
-		const target = projects.find((project) => project.id === id);
-		const name =
-			target?.status === "ready" ? displayLabel(target.label) : "project";
+	const confirmDeleteProjects = (
+		ids: readonly string[],
+		onDeleted?: () => void,
+	) => {
+		const unique = [...new Set(ids)];
+		if (unique.length === 0) return;
+		const singleTarget =
+			unique.length === 1
+				? projects.find((project) => project.id === unique[0])
+				: undefined;
+		const singleName =
+			singleTarget?.status === "ready"
+				? displayLabel(singleTarget.label)
+				: "project";
 		showAlert(
-			"Delete project?",
-			"Its photos and edits will be removed from this device.",
+			unique.length === 1
+				? "Delete project?"
+				: `Delete ${unique.length} projects?`,
+			unique.length === 1
+				? "Photos and edits in this project will be deleted."
+				: "Photos and edits in these projects will be deleted.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{
@@ -263,20 +274,43 @@ export function useHomeProjects() {
 					onPress: () =>
 						run("loading", async () => {
 							setAnnouncement(null);
-							let deleted = false;
-							try {
-								await projectService.deleteProject(id);
-								deleted = true;
-							} catch (error) {
-								showAlert("Couldn't delete project", errorMessage(error));
+							let deletedCount = 0;
+							let firstError: unknown = null;
+							for (const id of unique) {
+								try {
+									await projectService.deleteProject(id);
+									deletedCount += 1;
+								} catch (error) {
+									firstError ??= error;
+								}
 							}
 							await refreshProjects();
-							if (deleted) setAnnouncement(`Deleted ${name}`);
+							if (firstError !== null) {
+								showAlert(
+									unique.length === 1
+										? "Couldn't delete project"
+										: "Couldn't delete all projects",
+									errorMessage(firstError),
+								);
+							} else if (deletedCount > 0) {
+								onDeleted?.();
+							}
+							if (deletedCount > 0) {
+								setAnnouncement(
+									unique.length === 1
+										? `Deleted ${singleName}`
+										: deletedCount === 1
+											? "Deleted 1 project"
+											: `Deleted ${deletedCount} projects`,
+								);
+							}
 						}),
 				},
 			],
 		);
 	};
+
+	const confirmDeleteProject = (id: string) => confirmDeleteProjects([id]);
 
 	const changeProject = (failure: string, change: () => Promise<void>) =>
 		run("saving", async () => {
@@ -326,6 +360,7 @@ export function useHomeProjects() {
 		renameProject: renameSavedProject,
 		duplicateProject: duplicateSavedProject,
 		deleteProject: confirmDeleteProject,
+		deleteProjects: confirmDeleteProjects,
 	};
 }
 

@@ -1,7 +1,15 @@
-import { StyleSheet, View } from "react-native";
-import { Button } from "@/ui/controls/Button";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Pressable, StyleSheet, View } from "react-native";
 import { IconButton } from "@/ui/controls/IconButton";
-import { space } from "@/ui/theme";
+import { interaction } from "@/ui/interaction";
+import { useTooltip } from "@/ui/overlays/Tooltip";
+import {
+	colors,
+	compactControls,
+	radii,
+	space,
+	webTransition,
+} from "@/ui/theme";
 import { LAYERS_KEY } from "../shortcuts";
 
 /**
@@ -63,17 +71,42 @@ export function HeaderActions({
 			)}
 			{onExport && (
 				<View style={compact ? styles.compactExport : styles.export}>
-					<Button
-						label="Export"
-						icon="share-outline"
-						variant="primary"
-						size="small"
-						shortcut="mod+E"
-						onPress={onExport}
-					/>
+					<ExportButton onPress={onExport} />
 				</View>
 			)}
 		</View>
+	);
+}
+
+function ExportButton({ onPress }: { onPress: () => void }) {
+	const { anchor, tooltip } = useTooltip("Export", "mod+E");
+	return (
+		<>
+			<Pressable
+				{...anchor}
+				hitSlop={6}
+				onPress={onPress}
+				accessibilityRole="button"
+				accessibilityLabel="Export"
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.exportBtn,
+						webTransition,
+						hovered && styles.exportBtnHovered,
+						pressed && styles.exportBtnPressed,
+					];
+				}}
+			>
+				<Ionicons
+					name="share-outline"
+					size={18}
+					color={colors.onPrimary}
+					style={styles.exportIcon}
+				/>
+			</Pressable>
+			{tooltip}
+		</>
 	);
 }
 
@@ -91,5 +124,24 @@ const styles = StyleSheet.create({
 	},
 	compactExport: {
 		marginLeft: space.xs,
+	},
+	exportBtn: {
+		width: compactControls ? 32 : 36,
+		height: compactControls ? 30 : 34,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		alignItems: "center",
+		justifyContent: "center",
+		backgroundColor: colors.primary,
+	},
+	exportBtnHovered: {
+		backgroundColor: colors.primaryHover,
+	},
+	exportBtnPressed: {
+		backgroundColor: colors.primaryPressed,
+		transform: [{ scale: 0.96 }],
+	},
+	exportIcon: {
+		marginTop: -1,
 	},
 });

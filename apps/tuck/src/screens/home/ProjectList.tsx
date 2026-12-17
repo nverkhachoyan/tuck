@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
 	type LayoutChangeEvent,
@@ -24,9 +24,6 @@ import {
 } from "./projectGrid";
 import { useHomeShortcuts } from "./useHomeShortcuts";
 
-// Cards after this many appear together, so a long list doesn't trickle in.
-const STAGGERED = 8;
-
 type ContextMenuState = {
 	project: ProjectSummary;
 	x: number;
@@ -43,13 +40,17 @@ type ProjectListProps = {
 	scrollTopKey: number;
 	bottomInset?: number;
 	view: HomeView;
+	selecting: boolean;
+	selectedIds: readonly string[];
 	onOpen: (id: string) => void;
 	onRename: (id: string, name: string) => void;
 	onDuplicate: (id: string) => void;
 	onDelete: (id: string) => void;
+	onToggleSelect: (id: string) => void;
+	onRangeSelect: (id: string, additive: boolean) => void;
+	onEnterSelect: (id: string) => void;
+	onDeleteSelected: () => void;
 	onRenamingChange?: (renaming: boolean) => void;
-	// Under the last row, the width of the grid.
-	footer?: ReactNode;
 };
 
 /**
@@ -68,12 +69,17 @@ export function ProjectList({
 	scrollTopKey,
 	bottomInset = 0,
 	view,
+	selecting,
+	selectedIds,
 	onOpen,
 	onRename,
 	onDuplicate,
 	onDelete,
+	onToggleSelect,
+	onRangeSelect,
+	onEnterSelect,
+	onDeleteSelected,
 	onRenamingChange,
-	footer,
 }: ProjectListProps) {
 	const scrollRef = useRef<ScrollViewInstance>(null);
 	const [width, setWidth] = useState(0);
@@ -96,20 +102,24 @@ export function ProjectList({
 	}, [renamingId, onRenamingChange]);
 
 	useEffect(() => {
-		if (disabled) {
+		if (disabled || selecting) {
 			setRenamingId(null);
 			setMenu(null);
 		}
-	}, [disabled]);
+	}, [disabled, selecting]);
 
+	const selectedSet = new Set(selectedIds);
 	// Looked up each time, since a deleted card never reports its blur.
 	const focused = projects.find((project) => project.id === focusedId);
 	const focusedAvailable = focused && focused.status !== "unavailable";
-	useHomeShortcuts(keysEnabled && !!focused && !renamingId && !menu, {
-		rename: focusedAvailable ? () => setRenamingId(focused.id) : undefined,
-		duplicate: focusedAvailable ? () => onDuplicate(focused.id) : undefined,
-		delete: focused ? () => onDelete(focused.id) : undefined,
-	});
+	useHomeShortcuts(
+		keysEnabled && !selecting && !!focused && !renamingId && !menu,
+		{
+			rename: focusedAvailable ? () => setRenamingId(focused.id) : undefined,
+			duplicate: focusedAvailable ? () => onDuplicate(focused.id) : undefined,
+			delete: focused ? () => onDelete(focused.id) : undefined,
+		},
+	);
 
 	const { cardWidth } = gridLayout(width);
 
@@ -155,17 +165,21 @@ export function ProjectList({
 					}
 				>
 					{width > 0 &&
-						projects.map((project, index) => {
+						projects.map((project) => {
 							const item = {
 								project,
-								order: Math.min(index, STAGGERED),
 								renaming: renamingId === project.id,
 								opening: openingProjectId === project.id,
 								disabled,
+								selecting,
+								selected: selectedSet.has(project.id),
 								onOpen,
 								onRename,
 								onDuplicate,
 								onDelete,
+								onToggleSelect,
+								onRangeSelect,
+								onEnterSelect,
 								onStartRename: () => setRenamingId(project.id),
 								onFinishRename: () =>
 									setRenamingId((current) =>
@@ -183,7 +197,6 @@ export function ProjectList({
 								<ProjectCard key={project.id} width={cardWidth} {...item} />
 							);
 						})}
-					{width > 0 && footer && <View style={styles.footer}>{footer}</View>}
 				</View>
 			</ScrollView>
 			{Platform.OS === "web" && menu && (
@@ -191,6 +204,7 @@ export function ProjectList({
 					anchor={menuAnchorRef}
 					open={true}
 					onClose={closeContextMenu}
+					padding="compact"
 					label={`${
 						menu.project.status === "unavailable"
 							? "Unavailable project"
@@ -205,46 +219,82 @@ export function ProjectList({
 					}}
 				>
 					<MenuList>
-						{menu.project.status !== "unavailable" && (
+						{selectedSet.has(menu.project.id) && selectedIds.length > 1 ? (
 							<>
 								<MenuRow
-									icon="create-outline"
-									label="Rename"
-									shortcut="F2"
+									icon="close-circle-outline"
+									label="Deselect"
 									onPress={() => {
 										const id = menu.project.id;
-										skipMenuRestoreRef.current = true;
 										closeContextMenu();
-										setRenamingId(id);
+										onToggleSelect(id);
 									}}
 								/>
 								<MenuRow
-									icon="copy-outline"
-									label="Duplicate"
-									shortcut={formatShortcut("mod+D")}
+									icon="trash-outline"
+									label={`Delete ${selectedIds.length} projects`}
+									shortcut={formatShortcut("Delete")}
+									danger
+									onPress={() => {
+										skipMenuRestoreRef.current = true;
+										closeContextMenu();
+										onDeleteSelected();
+									}}
+								/>
+							</>
+						) : (
+							<>
+								<MenuRow
+									icon="checkmark-circle-outline"
+									label="Select"
 									onPress={() => {
 										const id = menu.project.id;
 										closeContextMenu();
-										onDuplicate(id);
+										onEnterSelect(id);
+									}}
+								/>
+								{menu.project.status !== "unavailable" && (
+									<>
+										<MenuRow
+											icon="create-outline"
+											label="Rename"
+											shortcut="F2"
+											onPress={() => {
+												const id = menu.project.id;
+												skipMenuRestoreRef.current = true;
+												closeContextMenu();
+												setRenamingId(id);
+											}}
+										/>
+										<MenuRow
+											icon="copy-outline"
+											label="Duplicate"
+											shortcut={formatShortcut("mod+D")}
+											onPress={() => {
+												const id = menu.project.id;
+												closeContextMenu();
+												onDuplicate(id);
+											}}
+										/>
+									</>
+								)}
+								<MenuRow
+									icon="trash-outline"
+									label="Delete"
+									shortcut={formatShortcut("Delete")}
+									danger
+									onPress={() => {
+										const id = menu.project.id;
+										const cardNode = menu.returnTo
+											.current as unknown as HTMLElement | null;
+										skipMenuRestoreRef.current = true;
+										cardNode?.focus();
+										closeContextMenu();
+										onDelete(id);
 									}}
 								/>
 							</>
 						)}
-						<MenuRow
-							icon="trash-outline"
-							label="Delete"
-							shortcut={formatShortcut("Delete")}
-							danger
-							onPress={() => {
-								const id = menu.project.id;
-								const cardNode = menu.returnTo
-									.current as unknown as HTMLElement | null;
-								skipMenuRestoreRef.current = true;
-								cardNode?.focus();
-								closeContextMenu();
-								onDelete(id);
-							}}
-						/>
 					</MenuList>
 				</Popover>
 			)}
@@ -267,9 +317,5 @@ const styles = StyleSheet.create({
 	list: {
 		width: "100%",
 		padding: GRID_PADDING - space.xs,
-	},
-	footer: {
-		width: "100%",
-		paddingTop: space.sm,
 	},
 });

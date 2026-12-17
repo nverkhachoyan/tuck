@@ -14,8 +14,7 @@ export default function LicensesScreen() {
 			description="The open-source software and fonts in Tuck, and their licenses."
 		>
 			<Paragraph>
-				Tuck is built with fonts, images, and software that others made and
-				share under the licenses below. Thank you to everyone behind them.
+				Open-source software, fonts, and assets used in Tuck.
 			</Paragraph>
 
 			{creditGroups.map((group) => (

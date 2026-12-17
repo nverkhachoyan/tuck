@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
 		paddingVertical: 0,
 		borderRadius: radii.small,
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: "transparent",
 		backgroundColor: colors.field,
 	},
 	nameFieldFocused: {

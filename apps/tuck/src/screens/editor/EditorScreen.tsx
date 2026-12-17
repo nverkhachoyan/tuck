@@ -8,16 +8,22 @@ import {
 	LoadFonts,
 } from "@/editor";
 import type { EditorDocument } from "@/editor/core";
-import { importPhoto, pickPhoto } from "@/photos/photoImport";
+import {
+	importPhoto,
+	pasteClipboardImage,
+	pickPhoto,
+} from "@/photos/photoImport";
 import { PREVIEW_LONG_SIDE } from "@/photos/photoScale";
+import { deleteTemporaryFile } from "@/platform/temporaryFile";
 import { NAME_MAX_LENGTH, projectName } from "@/projects/projectFile";
-import { exportHref } from "@/projects/projectRoute";
+import { editorHref, exportHref } from "@/projects/projectRoute";
 import {
 	addImage,
 	end,
 	previewUri,
 	rename,
 	title as sessionTitle,
+	startFromPhoto,
 } from "@/session/appSession";
 import { useAutosave } from "@/session/useAutosave";
 import {
@@ -27,6 +33,8 @@ import {
 } from "@/session/useProjectSession";
 import { Button } from "@/ui/controls/Button";
 import { ScreenHeader } from "@/ui/controls/ScreenHeader";
+import { errorMessage } from "@/ui/errorMessage";
+import { showAlert } from "@/ui/overlays/showAlert";
 import { colors, space, typography } from "@/ui/theme";
 import { EditorOpening, leaveEditor } from "./EditorOpening";
 
@@ -56,11 +64,11 @@ export default function EditorScreen() {
 			/>
 			<View style={styles.status}>
 				<Text style={styles.statusTitle}>
-					{session.gone ? "This project wasn't kept" : "Couldn't open project"}
+					{session.gone ? "Project not found" : "Couldn't open project"}
 				</Text>
 				<Text style={styles.statusMessage}>
 					{session.gone
-						? "A photo left without edits isn't saved as a project, and a deleted one is gone."
+						? "This project was deleted or closed without edits."
 						: session.message}
 				</Text>
 				<View style={styles.statusActions}>
@@ -96,6 +104,21 @@ function OpenProject({ document }: { document: EditorDocument }) {
 		() => sessionTitle(projectId, document),
 		[projectId, document, named],
 	);
+	const startNewPhoto = async (
+		failure: string,
+		load: () => Promise<Awaited<ReturnType<typeof importPhoto>> | null>,
+	) => {
+		try {
+			const photo = await load();
+			if (!photo) return;
+			await end();
+			const opened = await startFromPhoto(photo);
+			if (opened) router.replace(editorHref(opened.id));
+		} catch (error) {
+			showAlert(failure, errorMessage(error));
+		}
+	};
+
 	const host: EditorHost = {
 		pickPhoto,
 		importPhoto,
@@ -115,21 +138,44 @@ function OpenProject({ document }: { document: EditorDocument }) {
 						maxLength: NAME_MAX_LENGTH,
 					}
 				: undefined,
-		saveProblem:
-			projectId === null
-				? "This project couldn't be saved, so your edits won't be kept."
-				: error,
+		saveProblem: projectId === null ? "Changes can't be saved." : error,
 		retrySave: projectId !== null ? retry : undefined,
 		focused,
 		leave: () => leaveEditor(router),
 		openExport: () => router.push(exportHref(projectId)),
-		// Home, under the editor, opens the settings once it has ended this
-		// session; their Create starts nothing while one is open.
-		newProject: () => {
-			router.dismissTo("/?new=canvas");
-			end().catch((error) => console.warn("Couldn't close the project", error));
+		newProject: {
+			photo: () =>
+				void startNewPhoto("Couldn't open photo", async () => {
+					const result = await pickPhoto();
+					return result.status === "picked" ? result.photo : null;
+				}),
+			clipboard: () =>
+				void startNewPhoto("Couldn't paste image", async () => {
+					const uri = await pasteClipboardImage();
+					if (!uri) {
+						showAlert("No image to paste", "Copy an image first.");
+						return null;
+					}
+					try {
+						return await importPhoto(uri);
+					} finally {
+						deleteTemporaryFile(uri);
+					}
+				}),
+			// Home, under the editor, opens Empty canvas once this session ends.
+			canvas: () => {
+				router.dismissTo("/?new=canvas");
+				end().catch((error) =>
+					console.warn("Couldn't close the project", error),
+				);
+			},
 		},
 		openSettings: () => router.push("/settings"),
+		help: {
+			support: () => router.push("/support"),
+			privacy: () => router.push("/privacy"),
+			licenses: () => router.push("/licenses"),
+		},
 		previewUri:
 			projectId !== null
 				? (uri: string) => previewUri(projectId, uri)

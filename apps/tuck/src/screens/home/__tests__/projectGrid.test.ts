@@ -10,7 +10,6 @@ import {
 	GRID_PADDING,
 	gridLayout,
 	queryProjects,
-	START_PANEL_WIDTH,
 } from "../projectGrid";
 
 describe("gridLayout", () => {
@@ -29,8 +28,8 @@ describe("gridLayout", () => {
 		}
 	});
 
-	it("six columns in the wide main column at 1280", () => {
-		assert.equal(gridLayout(1280 - START_PANEL_WIDTH).columns, 6);
+	it("eight columns across a full-width 1280 window", () => {
+		assert.equal(gridLayout(1280).columns, 8);
 	});
 
 	it("two columns at 390", () => {

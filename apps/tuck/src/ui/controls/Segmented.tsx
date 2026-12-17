@@ -3,6 +3,7 @@ import { interaction } from "../interaction";
 import { Text } from "../Text";
 import {
 	colors,
+	compactControls,
 	numerals,
 	radii,
 	space,
@@ -28,6 +29,7 @@ export function Segmented({
 	disabled?: boolean;
 	onSelect: (index: number) => void;
 }) {
+	const hasDetails = options.some((option) => Boolean(option.detail));
 	return (
 		<View
 			style={styles.segmented}
@@ -53,6 +55,7 @@ export function Segmented({
 								const { pressed, hovered } = interaction(state);
 								return [
 									styles.segment,
+									hasDetails && styles.segmentTall,
 									webTransition,
 									hovered && styles.segmentHovered,
 									pressed && styles.segmentPressed,
@@ -60,20 +63,11 @@ export function Segmented({
 							}}
 						>
 							{chosen && <Highlight />}
-							<Text
-								numberOfLines={1}
-								style={[styles.title, chosen && styles.titleChosen]}
-							>
+							<Text numberOfLines={1} style={styles.title}>
 								{title}
 							</Text>
 							{detail && (
-								<Text
-									style={[
-										styles.detail,
-										numericDetails && numerals,
-										chosen && styles.detailChosen,
-									]}
-								>
+								<Text style={[styles.detail, numericDetails && numerals]}>
 									{detail}
 								</Text>
 							)}
@@ -99,13 +93,16 @@ const styles = StyleSheet.create({
 	},
 	segment: {
 		flex: 1,
-		minHeight: 52,
+		minHeight: compactControls ? 36 : 42,
 		paddingHorizontal: space.xs,
 		paddingVertical: space.xs,
 		borderRadius: radii.small,
 		alignItems: "center",
 		justifyContent: "center",
 		gap: 2,
+	},
+	segmentTall: {
+		minHeight: 52,
 	},
 	segmentHovered: {
 		backgroundColor: colors.hoverOverlay,
@@ -117,17 +114,10 @@ const styles = StyleSheet.create({
 		...typography.labelStrong,
 		color: colors.textPrimary,
 	},
-	titleChosen: {
-		color: colors.onHighlight,
-	},
 	detail: {
 		...typography.caption,
 		fontVariant: ["tabular-nums"],
 		color: colors.textSecondary,
 		textAlign: "center",
-	},
-	detailChosen: {
-		color: colors.onHighlight,
-		opacity: 0.6,
 	},
 });

@@ -246,9 +246,7 @@ export function AspectChoice({
 			style={[styles.target, style]}
 			frameStyle={styles.chip}
 		>
-			<Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>
-				{label}
-			</Text>
+			<Text style={styles.chipLabel}>{label}</Text>
 		</Chip>
 	);
 }
@@ -294,7 +292,7 @@ function ActionButton({
 							<MaterialCommunityIcons
 								name={icon}
 								size={22}
-								color={selected ? colors.onHighlight : colors.textPrimary}
+								color={colors.textPrimary}
 							/>
 						</View>
 						<Text style={styles.actionLabel}>{label}</Text>
@@ -335,9 +333,6 @@ const styles = StyleSheet.create({
 		fontVariant: ["tabular-nums"],
 		textAlign: "center",
 		color: colors.textPrimary,
-	},
-	chipLabelSelected: {
-		color: colors.onHighlight,
 	},
 	actions: {
 		flexDirection: "row",

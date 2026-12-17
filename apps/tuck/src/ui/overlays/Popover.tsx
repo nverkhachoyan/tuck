@@ -29,12 +29,15 @@ import {
 	placePopover,
 } from "./popoverPlacement";
 
+export type PopoverPadding = "default" | "compact" | "none";
+
 export type PopoverProps = {
 	anchor: RefObject<ViewInstance | null>;
 	open: boolean;
 	onClose: () => void;
 	label: string;
 	placement?: PopoverPlacement;
+	padding?: PopoverPadding;
 	restoreFocus?: () => void;
 	onDismiss?: () => void;
 	children: ReactNode;
@@ -49,6 +52,7 @@ export function Popover({
 	onClose,
 	label,
 	placement = "below",
+	padding = "default",
 	restoreFocus,
 	onDismiss,
 	children,
@@ -68,6 +72,7 @@ export function Popover({
 				label={label}
 				onClose={onClose}
 				placement={placement}
+				padding={padding}
 				restoreFocus={restoreFocus}
 			>
 				{children}
@@ -90,6 +95,7 @@ function PopoverFrame({
 	label,
 	onClose,
 	placement,
+	padding,
 	restoreFocus,
 	children,
 }: {
@@ -97,6 +103,7 @@ function PopoverFrame({
 	label: string;
 	onClose: () => void;
 	placement: PopoverPlacement;
+	padding: PopoverPadding;
 	restoreFocus?: () => void;
 	children: ReactNode;
 }) {
@@ -169,6 +176,8 @@ function PopoverFrame({
 				role="dialog"
 				style={[
 					styles.card,
+					padding === "compact" && styles.cardCompact,
+					padding === "none" && styles.cardFlush,
 					position ?? styles.measuring,
 					position ? animatedStyle : null,
 				]}
@@ -187,12 +196,18 @@ const styles = StyleSheet.create({
 		position: "absolute",
 		maxWidth: "100%",
 		padding: space.sm,
-		borderRadius: radii.large,
+		borderRadius: radii.medium,
 		borderCurve: "continuous",
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 		backgroundColor: colors.surface,
 		boxShadow: floatingShadow,
+	},
+	cardCompact: {
+		padding: space.xxs,
+	},
+	cardFlush: {
+		padding: 0,
 	},
 	// Measured once drawn, still invisible, then placed.
 	measuring: {

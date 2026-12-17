@@ -403,15 +403,26 @@ export function EditorWorkspace({
 								saved: !saveProblem,
 								rename: host.rename,
 								onBack: leave,
-								onNewProject:
-									host.newProject &&
-									(() => {
+								newProject: host.newProject && {
+									photo: () => {
 										tools.leaveTool();
-										host.newProject?.();
-									}),
+										host.newProject?.photo();
+									},
+									clipboard: () => {
+										tools.leaveTool();
+										host.newProject?.clipboard();
+									},
+									canvas: () => {
+										tools.leaveTool();
+										host.newProject?.canvas();
+									},
+								},
+								onExport: headerActions.onExport,
+								onZoom: (target) => canvasRef.current?.zoom(target),
+								rulers: { shown: rulersShown, toggle: toggleRulers },
 								onShortcuts: openShortcuts,
 								onSettings: host.openSettings,
-								rulers: { shown: rulersShown, toggle: toggleRulers },
+								help: host.help,
 							}}
 							headerActions={headerActions}
 							stage={stage}

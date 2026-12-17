@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
 	},
 	sidebarCard: {
 		flexShrink: 1,
-		borderRadius: radii.large,
+		borderRadius: radii.medium,
 	},
 	shrink: {
 		flexShrink: 1,
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		marginHorizontal: 8,
 		paddingLeft: 12,
-		borderRadius: radii.medium,
+		borderRadius: radii.small,
 		borderWidth: 1,
 		borderColor: "transparent",
 	},

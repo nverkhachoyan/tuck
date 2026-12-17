@@ -1,9 +1,17 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import { chosenOnWeb, interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
 import { Text } from "@/ui/Text";
-import { colors, radii, space, typography, webTransition } from "@/ui/theme";
+import {
+	colors,
+	compactControls,
+	radii,
+	space,
+	typography,
+	webTransition,
+} from "@/ui/theme";
 import { ToolButton, ToolGrid, ToolRow } from "../controls/ToolButton";
 import { ToolGlyph } from "../controls/ToolGlyph";
 import type {
@@ -123,6 +131,7 @@ export function ToolsPanel({
 					onClose={() => setFlyoutOpenId(null)}
 					label={`${activeFlyoutEntry.label} options`}
 					placement={vertical ? "beside" : "above"}
+					padding="compact"
 				>
 					<View style={styles.flyoutList}>
 						{activeFlyoutEntry.variants.map((variant) => {
@@ -135,6 +144,7 @@ export function ToolsPanel({
 										return [
 											styles.flyoutItem,
 											webTransition,
+											isSelected && styles.flyoutItemSelected,
 											hovered && styles.flyoutItemHovered,
 											pressed && styles.flyoutItemPressed,
 										];
@@ -147,18 +157,11 @@ export function ToolsPanel({
 									accessibilityState={{ selected: isSelected }}
 									{...chosenOnWeb(isSelected)}
 								>
-									<View
-										style={[
-											styles.flyoutIcon,
-											isSelected && styles.flyoutIconSelected,
-										]}
-									>
-										<ToolGlyph
-											icon={variant.icon}
-											size={18}
-											color={isSelected ? colors.onPrimary : colors.textPrimary}
-										/>
-									</View>
+									<ToolGlyph
+										icon={variant.icon}
+										size={17}
+										color={colors.textPrimary}
+									/>
 									<Text
 										style={[
 											styles.flyoutLabel,
@@ -171,6 +174,13 @@ export function ToolsPanel({
 										<Text style={styles.flyoutShortcut}>
 											{variant.shortcut}
 										</Text>
+									)}
+									{isSelected && (
+										<Ionicons
+											name="checkmark"
+											size={15}
+											color={colors.textPrimary}
+										/>
 									)}
 								</Pressable>
 							);
@@ -201,37 +211,27 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.border,
 	},
 	flyoutList: {
-		paddingVertical: 4,
-		minWidth: 140,
+		minWidth: 148,
 		gap: 2,
 	},
 	flyoutItem: {
 		flexDirection: "row",
 		alignItems: "center",
-		paddingLeft: space.xs,
-		paddingRight: space.sm,
-		paddingVertical: 4,
+		minHeight: compactControls ? 30 : 36,
+		paddingHorizontal: space.xs,
+		paddingVertical: compactControls ? 4 : 6,
 		gap: space.xs,
 		borderRadius: radii.small,
 		borderCurve: "continuous",
+	},
+	flyoutItemSelected: {
+		backgroundColor: colors.rowSelected,
 	},
 	flyoutItemHovered: {
 		backgroundColor: colors.hoverOverlay,
 	},
 	flyoutItemPressed: {
 		backgroundColor: colors.pressedOverlay,
-	},
-	// Every row's icon sits in the tile's box, so the labels line up.
-	flyoutIcon: {
-		width: 28,
-		height: 28,
-		borderRadius: radii.small,
-		borderCurve: "continuous",
-		alignItems: "center",
-		justifyContent: "center",
-	},
-	flyoutIconSelected: {
-		backgroundColor: colors.primary,
 	},
 	flyoutLabel: {
 		...typography.label,
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
 		...typography.labelStrong,
 	},
 	flyoutShortcut: {
-		...typography.caption,
+		...typography.numeral,
 		color: colors.textTertiary,
 		marginLeft: space.sm,
 	},

@@ -24,7 +24,7 @@ export function RingChoice({
 	children: ReactNode | ((ink: string) => ReactNode);
 }) {
 	const highlight = variant === "highlight";
-	const ink = highlight && selected ? colors.onHighlight : colors.textPrimary;
+	const ink = colors.textPrimary;
 	const { anchor, tooltip } = useTooltip(label);
 	return (
 		<>

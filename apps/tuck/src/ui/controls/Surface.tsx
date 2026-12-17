@@ -1,30 +1,29 @@
 import type { ReactNode } from "react";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
-import { colors, floatingShadow, restingShadow } from "../theme";
+import { colors, floatingShadow, subtleShadow } from "../theme";
 
-// Opaque, as a frosted panel would take on the photo's colors. A `resting` one
-// lies beside the canvas rather than over it.
+// Opaque, as a frosted panel would take on the photo's colors. Compact pills
+// and readouts pass `elevation="subtle"` for a lighter shadow.
 export function Surface({
-	resting = false,
+	elevation = "floating",
 	style,
 	contentStyle,
 	children,
 }: {
-	resting?: boolean;
+	elevation?: "floating" | "subtle";
 	style?: StyleProp<ViewStyle>;
 	contentStyle?: StyleProp<ViewStyle>;
 	children?: ReactNode;
 }) {
 	return (
-		<View style={[styles.shadow, resting && styles.restingShadow, style]}>
-			<View
-				style={[
-					styles.surface,
-					resting && styles.resting,
-					cornersOf(style),
-					contentStyle,
-				]}
-			>
+		<View
+			style={[
+				styles.shadow,
+				elevation === "subtle" && styles.subtleShadow,
+				style,
+			]}
+		>
+			<View style={[styles.surface, cornersOf(style), contentStyle]}>
 				{children}
 			</View>
 		</View>
@@ -55,19 +54,15 @@ const styles = StyleSheet.create({
 		borderCurve: "continuous",
 		boxShadow: floatingShadow,
 	},
-	restingShadow: {
-		boxShadow: restingShadow,
+	subtleShadow: {
+		boxShadow: subtleShadow,
 	},
 	surface: {
 		flexGrow: 1,
 		overflow: "hidden",
 		borderCurve: "continuous",
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.borderStrong,
+		borderColor: colors.cardEdge,
 		backgroundColor: colors.surface,
-	},
-	resting: {
-		borderColor: colors.border,
-		backgroundColor: colors.background,
 	},
 });

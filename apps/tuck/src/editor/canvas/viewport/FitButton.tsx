@@ -10,7 +10,7 @@ export function FitButton({ onPress }: { onPress: () => void }) {
 	const { anchor, tooltip } = useTooltip("Zoom to fit", "mod+0");
 	return (
 		<>
-			<Surface style={styles.fitPill}>
+			<Surface elevation="subtle" style={styles.fitPill}>
 				<Pressable
 					{...anchor}
 					hitSlop={8}

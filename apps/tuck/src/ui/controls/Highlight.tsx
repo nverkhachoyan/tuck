@@ -7,16 +7,11 @@ import Animated, {
 	useSharedValue,
 	withTiming,
 } from "react-native-reanimated";
-import { colors } from "../theme";
+import { colors, radii } from "../theme";
 
-const TILT = "-2deg";
-const SWIPE = { duration: 120, easing: Easing.out(Easing.cubic) };
-// How far across the swipe starts, so the ink over it is legible before
-// Reanimated begins, a frame or two late on web.
-const SWIPE_START = 0.6;
+const FADE = { duration: 100, easing: Easing.out(Easing.cubic) };
 
-// Must be the control's first child, under content in `colors.onHighlight`. On web,
-// an entering animation would land misplaced inside a sheet that's animating in.
+// Must be the control's first child, under content in `colors.textPrimary`.
 export function Highlight({
 	under = false,
 	style,
@@ -25,47 +20,37 @@ export function Highlight({
 	style?: StyleProp<ViewStyle>;
 }) {
 	const reduceMotion = useReducedMotion();
-	const progress = useSharedValue(reduceMotion ? 1 : 0);
+	const opacity = useSharedValue(reduceMotion ? 1 : 0);
 	useEffect(() => {
-		progress.value = withTiming(1, SWIPE);
-	}, [progress]);
-	// On web the first frame can be stamped before the swipe started, which the
-	// easing turns into a step backward.
-	const swiped = useAnimatedStyle(() => ({
-		transform: [
-			{ rotate: TILT },
-			{
-				scaleX: SWIPE_START + Math.max(0, progress.value) * (1 - SWIPE_START),
-			},
-		],
+		opacity.value = withTiming(1, FADE);
+	}, [opacity]);
+	const shown = useAnimatedStyle(() => ({
+		opacity: opacity.value,
 	}));
 	return (
 		<Animated.View
-			style={[styles.swipe, under ? styles.under : styles.fill, style, swiped]}
+			style={[styles.base, under ? styles.under : styles.fill, style, shown]}
 		/>
 	);
 }
 
 const styles = StyleSheet.create({
-	swipe: {
+	base: {
 		position: "absolute",
 		left: 0,
 		right: 0,
-		backgroundColor: colors.highlight,
-		transformOrigin: "left center",
 	},
 	fill: {
 		top: 0,
 		bottom: 0,
-		borderTopLeftRadius: 4,
-		borderTopRightRadius: 10,
-		borderBottomRightRadius: 5,
-		borderBottomLeftRadius: 12,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		backgroundColor: colors.selectedFill,
 	},
 	under: {
 		bottom: 1,
-		height: 4,
-		marginHorizontal: -2,
-		borderRadius: 2,
+		height: 2,
+		borderRadius: 1,
+		backgroundColor: colors.textPrimary,
 	},
 });

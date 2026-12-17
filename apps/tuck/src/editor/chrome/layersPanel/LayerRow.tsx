@@ -205,7 +205,7 @@ export function LayerRow({
 					onMove={move}
 					{...actions}
 				>
-					<LayerRowContent layer={layer} label={label} selected={selected} />
+					<LayerRowContent layer={layer} label={label} />
 				</RowBody>
 			</RowHovered.Provider>
 			<GestureDetector gesture={pan}>
@@ -255,7 +255,7 @@ export function StaticLayerRow({
 				onPress={(event) => onPress([id], event)}
 				{...actions}
 			>
-				<LayerRowContent layer={layer} label={label} selected={selected} />
+				<LayerRowContent layer={layer} label={label} />
 			</RowBody>
 		</StaticRow>
 	);
@@ -286,21 +286,10 @@ export function StaticRow({
 	);
 }
 
-function LayerRowContent({
-	layer,
-	label,
-	selected,
-}: {
-	layer: Layer;
-	label: string;
-	selected: boolean;
-}) {
+function LayerRowContent({ layer, label }: { layer: Layer; label: string }) {
 	return (
 		<>
-			<View>
-				<LayerThumbnail layer={layer} />
-				{selected && <View style={styles.thumbnailRing} />}
-			</View>
+			<LayerThumbnail layer={layer} />
 			<Text style={styles.label} numberOfLines={1}>
 				{label}
 			</Text>
@@ -430,7 +419,7 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		marginHorizontal: 8,
 		paddingLeft: 12,
-		borderRadius: radii.medium,
+		borderRadius: radii.small,
 		borderWidth: 1,
 		borderColor: "transparent",
 	},
@@ -485,16 +474,6 @@ const styles = StyleSheet.create({
 		marginLeft: 0,
 		opacity: 0,
 		overflow: "hidden",
-	},
-	thumbnailRing: {
-		position: "absolute",
-		top: -2,
-		right: -2,
-		bottom: -2,
-		left: -2,
-		borderRadius: radii.small + 2,
-		borderWidth: 2,
-		borderColor: colors.highlight,
 	},
 	trailing: {
 		width: 60,

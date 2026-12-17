@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
 	},
 	card: {
 		flexShrink: 1,
-		borderRadius: radii.large,
+		borderRadius: radii.medium,
 	},
 	shrink: {
 		flexShrink: 1,
