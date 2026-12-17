@@ -9,6 +9,7 @@ module.exports = {
 	testMatch: ["<rootDir>/{src,modules}/**/__tests__/*.test.{ts,tsx}"],
 	moduleNameMapper: {
 		"^@/(.*)$": "<rootDir>/src/$1",
+		"^emoji-font$": "<rootDir>/modules/emoji-font",
 		"^image-analysis$": "<rootDir>/modules/image-analysis",
 		"^process-memory$": "<rootDir>/modules/process-memory",
 	},
