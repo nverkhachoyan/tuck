@@ -123,6 +123,7 @@ export function StickerSheetOverlay({
 				label="Stickers"
 				open={open}
 				placement="beside"
+				padding="none"
 				onClose={close}
 				onDismiss={handleDismiss}
 			>

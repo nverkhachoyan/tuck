@@ -15,7 +15,7 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { colors, floatingShadow, radii, space } from "../theme";
-import type { PopoverProps } from "./Popover";
+import type { PopoverPadding, PopoverProps } from "./Popover";
 import { type PopoverPlacement, placePopover } from "./popoverPlacement";
 
 // React Native Web pressables render as `role="button"` rather than `<button>`.
@@ -39,6 +39,7 @@ export function Popover({
 	onClose,
 	label,
 	placement = "below",
+	padding = "default",
 	restoreFocus,
 	onDismiss,
 	children,
@@ -55,6 +56,7 @@ export function Popover({
 			label={label}
 			onClose={onClose}
 			placement={placement}
+			padding={padding}
 			restoreFocus={restoreFocus}
 		>
 			{children}
@@ -67,6 +69,7 @@ function PopoverFrame({
 	label,
 	onClose,
 	placement,
+	padding,
 	restoreFocus,
 	children,
 }: {
@@ -74,6 +77,7 @@ function PopoverFrame({
 	label: string;
 	onClose: () => void;
 	placement: PopoverPlacement;
+	padding: PopoverPadding;
 	restoreFocus?: () => void;
 	children: ReactNode;
 }) {
@@ -223,7 +227,14 @@ function PopoverFrame({
 				aria-label={label}
 				tabIndex={-1}
 				onLayout={() => placeRef.current()}
-				style={[styles.card, fixed, position, animatedStyle]}
+				style={[
+					styles.card,
+					padding === "compact" && styles.cardCompact,
+					padding === "none" && styles.cardFlush,
+					fixed,
+					position,
+					animatedStyle,
+				]}
 			>
 				{children}
 			</View>
@@ -251,12 +262,18 @@ const styles = StyleSheet.create({
 	card: {
 		maxWidth: "100%",
 		padding: space.sm,
-		borderRadius: radii.large,
+		borderRadius: radii.medium,
 		borderCurve: "continuous",
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.borderStrong,
 		backgroundColor: colors.surface,
 		boxShadow: floatingShadow,
+	},
+	cardCompact: {
+		padding: space.xxs,
+	},
+	cardFlush: {
+		padding: 0,
 	},
 	measuring: {
 		top: 0,

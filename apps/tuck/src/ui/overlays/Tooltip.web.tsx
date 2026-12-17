@@ -18,10 +18,10 @@ import { isMac } from "../interaction";
 import { Text } from "../Text";
 import {
 	colors,
-	floatingShadow,
 	numerals,
 	radii,
 	space,
+	subtleShadow,
 	typography,
 } from "../theme";
 import type { TooltipAnchorProps, TooltipSide } from "./Tooltip";
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.borderStrong,
 		backgroundColor: colors.surfaceHover,
-		boxShadow: floatingShadow,
+		boxShadow: subtleShadow,
 		pointerEvents: "none",
 	} as unknown as ViewStyle,
 	measuring: {

@@ -135,15 +135,21 @@ function TapModifierPillContent({
 			onLayout={(event) => setHeight(event.nativeEvent.layout.height + 8)}
 		>
 			{!canCommit && finding === null && (
-				<Surface style={styles.pill} contentStyle={styles.hintContent}>
+				<Surface
+					elevation="subtle"
+					style={styles.pill}
+					contentStyle={styles.hintContent}
+				>
 					<Text style={styles.hint}>
-						{findAll
-							? "Tap or drag around what to cut out, or choose Subjects"
-							: "Tap what to cut out, or drag a box around it"}
+						{findAll ? "Tap, drag, or choose Subjects" : "Tap or drag a box"}
 					</Text>
 				</Surface>
 			)}
-			<Surface style={styles.pill} contentStyle={styles.pillContent}>
+			<Surface
+				elevation="subtle"
+				style={styles.pill}
+				contentStyle={styles.pillContent}
+			>
 				<OptionSegments
 					label="Tap mode"
 					options={TAP_MODES}
@@ -243,7 +249,7 @@ const styles = StyleSheet.create({
 		zIndex: 5,
 	},
 	pill: {
-		borderRadius: radii.large,
+		borderRadius: radii.medium,
 	},
 	// A Surface fills its box, which in a column held up only by `bottom`
 	// grows each pill tall on native: these hug their content instead.

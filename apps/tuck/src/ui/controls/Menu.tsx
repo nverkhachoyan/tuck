@@ -9,7 +9,14 @@ import {
 } from "react-native";
 import { interaction } from "../interaction";
 import { Text } from "../Text";
-import { colors, radii, space, typography, webTransition } from "../theme";
+import {
+	colors,
+	compactControls,
+	radii,
+	space,
+	typography,
+	webTransition,
+} from "../theme";
 
 /** A popover's list of commands. On web, the arrow keys move between them. */
 export function MenuList({ children }: { children: ReactNode }) {
@@ -77,26 +84,26 @@ export function MenuRow({
 				];
 			}}
 		>
-			<Ionicons name={icon} size={17} color={ink} />
+			<Ionicons name={icon} size={16} color={ink} />
 			<Text style={[styles.label, danger && styles.labelDanger]}>{label}</Text>
 			{shortcut && <Text style={styles.shortcut}>{shortcut}</Text>}
-			{checked && <Ionicons name="checkmark" size={17} color={ink} />}
+			{checked && <Ionicons name="checkmark" size={16} color={ink} />}
 		</Pressable>
 	);
 }
 
 const styles = StyleSheet.create({
 	list: {
-		minWidth: 152,
+		minWidth: 164,
 		gap: 2,
 	},
 	row: {
 		flexDirection: "row",
 		alignItems: "center",
 		gap: space.xs,
-		minHeight: 36,
-		paddingHorizontal: space.sm,
-		paddingVertical: 6,
+		minHeight: compactControls ? 30 : 36,
+		paddingHorizontal: space.xs,
+		paddingVertical: compactControls ? 4 : 6,
 		borderRadius: radii.small,
 	},
 	rowHovered: {
@@ -119,5 +126,6 @@ const styles = StyleSheet.create({
 	shortcut: {
 		...typography.numeral,
 		color: colors.textTertiary,
+		marginLeft: space.sm,
 	},
 });

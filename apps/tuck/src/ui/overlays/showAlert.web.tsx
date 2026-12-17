@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { Button } from "../controls/Button";
 import { Text } from "../Text";
-import { colors, radii, space, typography } from "../theme";
+import { colors, floatingShadow, radii, space, typography } from "../theme";
 
 // React Native Web's `Alert.alert` does nothing, so this mounts its own dialog.
 export function showAlert(
@@ -174,19 +174,19 @@ const styles = StyleSheet.create({
 	card: {
 		width: "100%",
 		maxWidth: 360,
-		padding: 22,
-		borderRadius: radii.large,
-		borderWidth: 1,
+		padding: 20,
+		borderRadius: radii.medium,
+		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.borderStrong,
 		backgroundColor: colors.surface,
-		boxShadow: `0 24px 60px ${colors.shadow}`,
+		boxShadow: floatingShadow,
 		animationKeyframes: [
 			{
-				from: { opacity: 0, transform: "scale(0.96) translateY(6px)" },
-				to: { opacity: 1, transform: "scale(1) translateY(0)" },
+				from: { opacity: 0, transform: "translateY(4px)" },
+				to: { opacity: 1, transform: "translateY(0)" },
 			},
 		],
-		animationDuration: "180ms",
+		animationDuration: "140ms",
 		animationTimingFunction: "cubic-bezier(0.2, 0, 0, 1)",
 	} as unknown as ViewStyle,
 	title: {
@@ -201,8 +201,8 @@ const styles = StyleSheet.create({
 	},
 	buttons: {
 		flexDirection: "row",
-		gap: 10,
-		marginTop: 22,
+		gap: space.xs,
+		marginTop: space.md,
 	},
 	buttonsStacked: {
 		flexDirection: "column",

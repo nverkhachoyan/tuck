@@ -9,7 +9,7 @@ import { useEditorContext } from "../editorContext";
 import type { SelectController } from "./useSelectTool";
 
 const statusLabel = (count: number) =>
-	count > 0 ? `${count} selected` : "Tap or drag over layers";
+	count > 0 ? `${count} selected` : "Nothing selected";
 
 /**
  * Reads out the selection count to a screen reader each time it changes
@@ -55,13 +55,6 @@ export function SelectBar({
 				<PasteButton />
 				<CountAnnouncement count={count} />
 			</BarGroup>
-			{count === 0 && (
-				<BarGroup>
-					<Text style={styles.barStatus} numberOfLines={1}>
-						{statusLabel(count)}
-					</Text>
-				</BarGroup>
-			)}
 		</BarSections>
 	);
 }
@@ -115,12 +108,6 @@ export function SelectPanel({
 }
 
 const styles = StyleSheet.create({
-	barStatus: {
-		...typography.label,
-		color: colors.textSecondary,
-		fontVariant: ["tabular-nums"],
-		paddingHorizontal: space.xs,
-	},
 	dock: {
 		flex: 1,
 		flexDirection: "row",

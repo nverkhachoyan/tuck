@@ -189,7 +189,7 @@ export default function HomeScreen() {
 					icon="warning-outline"
 					color={colors.danger}
 					urgent
-					message="Your edits are still open. Retry saving or return to the editor."
+					message="Edits couldn't be saved."
 				>
 					<Button label="Retry save" onPress={finishSession} />
 					<Button
@@ -202,7 +202,7 @@ export default function HomeScreen() {
 				<Notice
 					icon="arrow-up-circle-outline"
 					color={colors.textPrimary}
-					message="A new version of Tuck is ready."
+					message="Update ready."
 				>
 					<Button label="Reload" onPress={applyUpdate} />
 				</Notice>

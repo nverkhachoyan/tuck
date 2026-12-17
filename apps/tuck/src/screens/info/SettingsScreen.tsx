@@ -41,9 +41,6 @@ export default function SettingsScreen() {
 					disabled={sessionOpen}
 					onSelect={(index) => choose(THEMES[index].value)}
 				/>
-				<Paragraph muted>
-					System follows your device's light or dark setting.
-				</Paragraph>
 			</Section>
 			{__DEV__ && <DebugInfoSection />}
 		</InfoPage>

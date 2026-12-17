@@ -8,11 +8,8 @@ export default function NotFoundScreen() {
 	const router = useRouter();
 	return (
 		<InfoPage title="Not found" noindex>
-			<Section title="There's nothing here">
-				<Paragraph>
-					This address isn't a page of Tuck. The link may be mistyped, or the
-					page may have moved.
-				</Paragraph>
+			<Section title="Page not found">
+				<Paragraph>This page doesn't exist.</Paragraph>
 				<View style={styles.action}>
 					<Button
 						label="Open Tuck"

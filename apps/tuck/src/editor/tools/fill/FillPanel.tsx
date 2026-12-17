@@ -6,9 +6,7 @@ import { SizeChip, SizeChoices } from "../../controls/SizeControls";
 import type { FillController } from "./useFillTool";
 
 const hint = ({ canFill }: FillController) =>
-	canFill
-		? "Brush over what you want gone"
-		: "An image with see-through parts can't be filled";
+	canFill ? "Brush over area to remove" : "Transparent images can't be filled";
 
 export function FillBar({ controller }: { controller: FillController }) {
 	const { settings, pickSize } = controller;

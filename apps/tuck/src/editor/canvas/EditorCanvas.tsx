@@ -17,7 +17,7 @@ import { GestureDetector } from "react-native-gesture-handler";
 import { Canvas, Group } from "react-native-skia";
 import { Surface } from "@/ui/controls/Surface";
 import { Text } from "@/ui/Text";
-import { colors, typography } from "@/ui/theme";
+import { colors, radii, typography } from "@/ui/theme";
 import type { Rect } from "../document/geometry";
 import { CanvasOverlays } from "./CanvasOverlays";
 import { EditorScene, type SceneDraft } from "./EditorScene";
@@ -208,6 +208,7 @@ export function EditorCanvas({
 							style={[styles.failure, { bottom: insets.bottom + PHOTO_INSET }]}
 						>
 							<Surface
+								elevation="subtle"
 								style={styles.failurePill}
 								contentStyle={styles.failurePillContent}
 							>
@@ -264,7 +265,7 @@ const styles = StyleSheet.create({
 		pointerEvents: "none",
 	},
 	failurePill: {
-		borderRadius: 18,
+		borderRadius: radii.medium,
 	},
 	failurePillContent: {
 		paddingHorizontal: 14,

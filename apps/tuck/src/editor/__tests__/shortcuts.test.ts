@@ -252,8 +252,8 @@ describe("shortcutGroups", () => {
 				"L",
 			],
 		);
-		assert.equal(toolGroup.items[10].action, "Remove the background");
-		assert.equal(toolGroup.items[7].action, "Find faces or text to redact");
+		assert.equal(toolGroup.items[10].action, "Remove background");
+		assert.equal(toolGroup.items[7].action, "Find faces or text");
 	});
 
 	test("a window whose layers always show lists no layers key", () => {

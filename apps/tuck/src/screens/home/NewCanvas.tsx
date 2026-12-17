@@ -258,9 +258,6 @@ function NewCanvasForm({
 						<Text style={[styles.chipName, !preset && styles.onHighlight]}>
 							Custom
 						</Text>
-						<Text style={[styles.chipDetail, !preset && styles.onHighlight]}>
-							Any size
-						</Text>
 					</Chip>
 				</View>
 			</View>
@@ -299,18 +296,16 @@ function NewCanvasForm({
 						onSubmit={create}
 					/>
 				</View>
-				<View style={styles.problemRow}>
-					{shownProblem !== null && (
+				{shownProblem !== null && (
+					<View style={styles.problemRow}>
 						<Ionicons
 							name="alert-circle-outline"
 							size={14}
 							color={colors.danger}
 						/>
-					)}
-					<Text style={[styles.meta, shownProblem !== null && styles.problem]}>
-						{shownProblem ?? SIDES}
-					</Text>
-				</View>
+						<Text style={[styles.meta, styles.problem]}>{shownProblem}</Text>
+					</View>
+				)}
 				<Announcement message={shownProblem} />
 			</View>
 

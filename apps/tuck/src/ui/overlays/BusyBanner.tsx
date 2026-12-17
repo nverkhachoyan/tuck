@@ -13,7 +13,7 @@ import Animated, {
 	withTiming,
 } from "react-native-reanimated";
 import { Text } from "../Text";
-import { colors, floatingShadow, radii, space, typography } from "../theme";
+import { colors, radii, space, subtleShadow, typography } from "../theme";
 import { Announcement } from "./Announcement";
 
 const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.borderStrong,
 		backgroundColor: colors.surface,
-		boxShadow: floatingShadow,
+		boxShadow: subtleShadow,
 	},
 	copy: {
 		flexShrink: 1,

@@ -3,6 +3,7 @@ import { interaction } from "../interaction";
 import { Text } from "../Text";
 import {
 	colors,
+	compactControls,
 	numerals,
 	radii,
 	space,
@@ -28,6 +29,7 @@ export function Segmented({
 	disabled?: boolean;
 	onSelect: (index: number) => void;
 }) {
+	const hasDetails = options.some((option) => Boolean(option.detail));
 	return (
 		<View
 			style={styles.segmented}
@@ -53,6 +55,7 @@ export function Segmented({
 								const { pressed, hovered } = interaction(state);
 								return [
 									styles.segment,
+									hasDetails && styles.segmentTall,
 									webTransition,
 									hovered && styles.segmentHovered,
 									pressed && styles.segmentPressed,
@@ -99,13 +102,16 @@ const styles = StyleSheet.create({
 	},
 	segment: {
 		flex: 1,
-		minHeight: 52,
+		minHeight: compactControls ? 36 : 42,
 		paddingHorizontal: space.xs,
 		paddingVertical: space.xs,
 		borderRadius: radii.small,
 		alignItems: "center",
 		justifyContent: "center",
 		gap: 2,
+	},
+	segmentTall: {
+		minHeight: 52,
 	},
 	segmentHovered: {
 		backgroundColor: colors.hoverOverlay,

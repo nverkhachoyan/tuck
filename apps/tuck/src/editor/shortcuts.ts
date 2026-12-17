@@ -207,7 +207,7 @@ export function shortcutGroups(
 							]
 						: []),
 				]),
-				{ keys: LAYERS_KEY, action: "Show or hide layers" },
+				{ keys: LAYERS_KEY, action: "Toggle layers" },
 			],
 		},
 		...EDITING_GROUPS,
@@ -228,8 +228,8 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "mod+Z", action: "Undo" },
 			{ keys: "mod+shift+Z", action: "Redo" },
 			{ keys: "mod+E", action: "Export" },
-			{ keys: "mod+C", action: "Copy, in Export" },
-			{ keys: "Enter", action: "Download, in Export" },
+			{ keys: "mod+C", action: "Copy (Export)" },
+			{ keys: "Enter", action: "Download (Export)" },
 			{ keys: "mod+A", action: "Select all" },
 			{ keys: "mod+D", action: "Duplicate" },
 			{ keys: "mod+C", action: "Copy layers" },
@@ -240,15 +240,15 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "mod+]", action: "Bring forward" },
 			{ keys: "mod+[", action: "Send backward" },
 			{ keys: "Delete", action: "Delete" },
-			{ keys: "Enter", action: "Done, or edit selected" },
-			{ keys: "←↑→↓", action: "Nudge, with Shift for more" },
+			{ keys: "Enter", action: "Confirm / edit" },
+			{ keys: "←↑→↓", action: "Nudge (Shift: larger)" },
 			{ keys: "[", action: "Smaller brush" },
 			{ keys: "]", action: "Larger brush" },
 			{
 				keys: "alt+Drag",
-				action: "Size the Pen or Eraser; up or down, opacity",
+				action: "Brush size / opacity",
 			},
-			{ keys: "Escape", action: "Put the tool down, or deselect" },
+			{ keys: "Escape", action: "Done / deselect" },
 		],
 	},
 	{
@@ -258,12 +258,12 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "mod+-", action: "Zoom out" },
 			{ keys: "mod+0", action: "Zoom to fit" },
 			{ keys: "shift+0", action: "Zoom to 100%" },
-			{ keys: "shift+R", action: "Show or hide rulers" },
+			{ keys: "shift+R", action: "Toggle rulers" },
 		],
 	},
 ];
 
 const HELP_GROUP: ShortcutGroup = {
 	title: "Help",
-	items: [{ keys: "?", action: "Show these shortcuts" }],
+	items: [{ keys: "?", action: "Keyboard shortcuts" }],
 };

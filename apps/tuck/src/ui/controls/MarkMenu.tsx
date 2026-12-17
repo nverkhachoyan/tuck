@@ -50,7 +50,13 @@ export function MarkMenu({ rows }: { rows: MarkMenuRow[] }) {
 				<Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
 			</Pressable>
 			{!open && tooltip}
-			<Popover anchor={anchorRef} open={open} onClose={close} label="Menu">
+			<Popover
+				anchor={anchorRef}
+				open={open}
+				onClose={close}
+				label="Menu"
+				padding="compact"
+			>
 				<MenuList>
 					{rows.map(({ icon, label, shortcut, onPress }) => (
 						<MenuRow

@@ -11,7 +11,6 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
 import {
 	NAME_MAX_LENGTH,
 	type ProjectSummary,
@@ -43,7 +42,6 @@ const ROW_PRINT = 40;
 
 type ProjectItemProps = {
 	project: ProjectSummary;
-	order: number;
 	renaming: boolean;
 	opening: boolean;
 	disabled: boolean;
@@ -67,13 +65,9 @@ export function ProjectCard({
 	...props
 }: ProjectItemProps & { width: number }) {
 	const item = useProjectItem(props);
-	const { project, order, opening, renaming } = props;
+	const { project, opening, renaming } = props;
 	return (
-		<Animated.View
-			{...item.rootProps}
-			entering={FadeInDown.delay(order * 45).duration(420)}
-			style={{ width }}
-		>
+		<View {...item.rootProps} style={{ width }}>
 			<Pressable {...item.pressProps} style={styles.card}>
 				{(state) => {
 					const { pressed } = interaction(state);
@@ -130,17 +124,17 @@ export function ProjectCard({
 				</View>
 			)}
 			{item.showMore && (
-				<Animated.View entering={ZoomIn.duration(160)} style={styles.badges}>
+				<View style={styles.badges}>
 					<MoreButton item={item} />
-				</Animated.View>
+				</View>
 			)}
-		</Animated.View>
+		</View>
 	);
 }
 
 export function ProjectRow(props: ProjectItemProps) {
 	const item = useProjectItem(props);
-	const { project, order, opening, disabled, renaming } = props;
+	const { project, opening, disabled, renaming } = props;
 	const numeralsReady = useFontReady(NUMERAL_FAMILY);
 	const size = item.size && (
 		<Text key={String(numeralsReady)} style={styles.rowSize} numberOfLines={1}>
@@ -148,9 +142,8 @@ export function ProjectRow(props: ProjectItemProps) {
 		</Text>
 	);
 	return (
-		<Animated.View
+		<View
 			{...item.rootProps}
-			entering={FadeInDown.delay(order * 30).duration(320)}
 			style={[styles.row, webTransition, item.lifted && styles.rowHovered]}
 		>
 			<Pressable
@@ -216,9 +209,9 @@ export function ProjectRow(props: ProjectItemProps) {
 				</>
 			)}
 			<View style={styles.rowMore}>
-				{!disabled && !item.isNaming && <MoreButton item={item} />}
+				{!disabled && !item.isNaming && <MoreButton item={item} flat />}
 			</View>
-		</Animated.View>
+		</View>
 	);
 }
 
@@ -506,7 +499,13 @@ function Detail({ item }: { item: ProjectItem }) {
 	);
 }
 
-function MoreButton({ item }: { item: ProjectItem }) {
+function MoreButton({
+	item,
+	flat = false,
+}: {
+	item: ProjectItem;
+	flat?: boolean;
+}) {
 	const { anchor, tooltip } = useTooltip("More");
 	return (
 		<>
@@ -521,8 +520,12 @@ function MoreButton({ item }: { item: ProjectItem }) {
 						const { pressed, hovered } = interaction(state);
 						return [
 							styles.moreButton,
+							flat && styles.moreButtonFlat,
 							webTransition,
-							(hovered || pressed) && styles.moreButtonHovered,
+							(hovered || pressed) &&
+								(flat
+									? styles.moreButtonFlatHovered
+									: styles.moreButtonHovered),
 						];
 					}}
 				>
@@ -570,7 +573,7 @@ const styles = StyleSheet.create({
 	openingBadge: {
 		width: 34,
 		height: 34,
-		borderRadius: 17,
+		borderRadius: radii.small,
 		alignItems: "center",
 		justifyContent: "center",
 		backgroundColor: colors.surface,
@@ -599,17 +602,24 @@ const styles = StyleSheet.create({
 		right: 8,
 	},
 	moreButton: {
-		width: 30,
-		height: 30,
-		borderRadius: 15,
+		width: 28,
+		height: 28,
+		borderRadius: radii.small,
 		alignItems: "center",
 		justifyContent: "center",
 		backgroundColor: colors.surface,
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.borderStrong,
 	},
+	moreButtonFlat: {
+		backgroundColor: "transparent",
+		borderWidth: 0,
+	},
 	moreButtonHovered: {
 		backgroundColor: colors.surfacePressed,
+	},
+	moreButtonFlatHovered: {
+		backgroundColor: colors.hoverOverlay,
 	},
 	row: {
 		width: "100%",

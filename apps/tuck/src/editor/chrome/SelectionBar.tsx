@@ -548,7 +548,6 @@ const styles = StyleSheet.create({
 	moves: {
 		flexDirection: "row",
 		gap: 2,
-		padding: space.xs,
 	},
 	styleRows: {
 		gap: 2,

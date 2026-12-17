@@ -136,7 +136,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 		label: "Find",
 		icon: "image-search-outline",
 		key: "F",
-		shortcut: "Find faces or text to redact",
+		shortcut: "Find faces or text",
 		target: "photo",
 		actsOn: isShownPhoto,
 		tray: true,
@@ -162,7 +162,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 		label: "Fill",
 		icon: "bandage",
 		key: "J",
-		shortcut: "Brush something away",
+		shortcut: "Fill (remove)",
 		target: "image",
 		// What's behind a transparent image is the canvas, so it has nothing to fill.
 		actsOn: (layer) =>
@@ -192,7 +192,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 		label: "Remove BG",
 		icon: "auto-fix",
 		key: "G",
-		shortcut: "Remove the background",
+		shortcut: "Remove background",
 		target: "image",
 		actsOn: isShownPhoto,
 		model: "cutOut",

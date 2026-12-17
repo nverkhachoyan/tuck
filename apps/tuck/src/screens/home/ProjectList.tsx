@@ -24,9 +24,6 @@ import {
 } from "./projectGrid";
 import { useHomeShortcuts } from "./useHomeShortcuts";
 
-// Cards after this many appear together, so a long list doesn't trickle in.
-const STAGGERED = 8;
-
 type ContextMenuState = {
 	project: ProjectSummary;
 	x: number;
@@ -155,10 +152,9 @@ export function ProjectList({
 					}
 				>
 					{width > 0 &&
-						projects.map((project, index) => {
+						projects.map((project) => {
 							const item = {
 								project,
-								order: Math.min(index, STAGGERED),
 								renaming: renamingId === project.id,
 								opening: openingProjectId === project.id,
 								disabled,
@@ -191,6 +187,7 @@ export function ProjectList({
 					anchor={menuAnchorRef}
 					open={true}
 					onClose={closeContextMenu}
+					padding="compact"
 					label={`${
 						menu.project.status === "unavailable"
 							? "Unavailable project"

@@ -197,10 +197,7 @@ export function useHomeProjects() {
 			async () => {
 				const uri = await pasteClipboardImage();
 				if (!uri) {
-					showAlert(
-						"No image to paste",
-						"Copy a photo or screenshot first, then tap Paste.",
-					);
+					showAlert("No image to paste", "Copy an image first.");
 					return null;
 				}
 				try {
@@ -254,7 +251,7 @@ export function useHomeProjects() {
 			target?.status === "ready" ? displayLabel(target.label) : "project";
 		showAlert(
 			"Delete project?",
-			"Its photos and edits will be removed from this device.",
+			"Photos and edits in this project will be deleted.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{

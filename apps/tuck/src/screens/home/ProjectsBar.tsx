@@ -199,6 +199,7 @@ function SortChip({
 				open={open}
 				onClose={() => setOpen(false)}
 				label="Sort by"
+				padding="compact"
 			>
 				<MenuList>
 					{SORTS.map((option) => (

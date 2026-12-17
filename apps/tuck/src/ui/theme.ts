@@ -189,12 +189,15 @@ export const typography = {
 	numeralSmall: { fontSize: 10, fontWeight: "600", ...numerals },
 } satisfies Record<string, TextStyle>;
 
-export const floatingShadow = `0 10px 28px ${colors.shadow}`;
-// Fainter shadow for panels resting beside the canvas (rail and inspector).
-export const restingShadow =
+export const floatingShadow =
 	colorScheme === "dark"
-		? "0 8px 24px rgba(0, 0, 0, 0.35)"
-		: "0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.06)";
+		? "0 4px 14px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.22)"
+		: "0 4px 12px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.05)";
+// Lighter shadow for compact floating chrome (tooltips, pills, readouts, toasts).
+export const subtleShadow =
+	colorScheme === "dark"
+		? "0 2px 8px rgba(0, 0, 0, 0.22)"
+		: "0 1px 4px rgba(0, 0, 0, 0.08)";
 
 // Sizes controls for a mouse, read once at load so styles can use it. An iPad
 // reports a coarse pointer even with a trackpad.

@@ -1,11 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps, ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
 import { Button } from "@/ui/controls/Button";
 import { Highlight } from "@/ui/controls/Highlight";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
-import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
+import { Text } from "@/ui/Text";
 import { colors, fonts, radii, space, typography } from "@/ui/theme";
 import { useFontReady } from "@/ui/useFontReady";
 import { HOME_MAX_WIDTH } from "./projectGrid";
@@ -70,11 +69,7 @@ export function HomeHero({
 						</View>
 					</View>
 				</View>
-				{pasteHint && (
-					<Text style={styles.hint}>
-						Or paste a screenshot, or drop an image anywhere.
-					</Text>
-				)}
+				{pasteHint && <Text style={styles.hint}>Drop an image anywhere</Text>}
 			</View>
 		</View>
 	);
@@ -87,11 +82,11 @@ export function DropSlot() {
 			<View style={styles.slot}>
 				<Wordmark size={48} />
 				<Tagline onMat />
-				<Text style={styles.slotHint}>
-					{Platform.OS === "web"
-						? `Drop an image here, or paste one with ${formatShortcut("mod+V")}`
-						: "Open a photo or start a blank canvas."}
-				</Text>
+				{Platform.OS === "web" && (
+					<Text style={styles.slotHint}>
+						{`Drop an image or press ${formatShortcut("mod+V")}`}
+					</Text>
+				)}
 			</View>
 		</View>
 	);
@@ -130,14 +125,9 @@ function Wordmark({ size }: { size: number }) {
 
 function Tagline({ onMat = false }: { onMat?: boolean }) {
 	return (
-		<Animated.Text
-			// Reanimated hides a view until it enters.
-			entering={prerendering ? undefined : FadeIn.delay(160).duration(400)}
-			maxFontSizeMultiplier={MAX_TEXT_SCALE}
-			style={[styles.tagline, onMat && styles.taglineOnMat]}
-		>
-			The last touch for photos and screenshots.{"\n"}No account, no waiting.
-		</Animated.Text>
+		<Text style={[styles.tagline, onMat && styles.taglineOnMat]}>
+			The last touch for photos and screenshots.
+		</Text>
 	);
 }
 
@@ -223,16 +213,11 @@ const styles = StyleSheet.create({
 	},
 	slot: {
 		width: "100%",
-		maxWidth: 560,
+		maxWidth: 420,
 		alignSelf: "center",
 		alignItems: "center",
 		gap: space.sm,
-		paddingVertical: 56,
-		paddingHorizontal: space.lg,
-		borderRadius: radii.medium,
-		borderWidth: 1.5,
-		borderStyle: "dashed",
-		borderColor: colors.textTertiary,
+		padding: space.lg,
 	},
 	slotHint: {
 		...typography.label,

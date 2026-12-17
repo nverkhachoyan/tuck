@@ -56,11 +56,11 @@ export default function EditorScreen() {
 			/>
 			<View style={styles.status}>
 				<Text style={styles.statusTitle}>
-					{session.gone ? "This project wasn't kept" : "Couldn't open project"}
+					{session.gone ? "Project not found" : "Couldn't open project"}
 				</Text>
 				<Text style={styles.statusMessage}>
 					{session.gone
-						? "A photo left without edits isn't saved as a project, and a deleted one is gone."
+						? "This project was deleted or closed without edits."
 						: session.message}
 				</Text>
 				<View style={styles.statusActions}>
@@ -115,10 +115,7 @@ function OpenProject({ document }: { document: EditorDocument }) {
 						maxLength: NAME_MAX_LENGTH,
 					}
 				: undefined,
-		saveProblem:
-			projectId === null
-				? "This project couldn't be saved, so your edits won't be kept."
-				: error,
+		saveProblem: projectId === null ? "Changes can't be saved." : error,
 		retrySave: projectId !== null ? retry : undefined,
 		focused,
 		leave: () => leaveEditor(router),

@@ -34,7 +34,7 @@ export async function subjectMaskOf(
 
 export const REMOVING_BACKGROUND: ToolBusy = {
 	message: "Removing background…",
-	detail: "This can take a moment the first time.",
+	detail: "First run may take a moment.",
 };
 
 /**
@@ -60,10 +60,7 @@ export async function removeBackground(
 			addImage(uri, false),
 		);
 		if (mask === null) {
-			showAlert(
-				"Nothing to remove",
-				"There's no clear subject in front of the background.",
-			);
+			showAlert("Nothing to remove", "No clear subject found.");
 			return;
 		}
 		if (!readyForMask()) return;

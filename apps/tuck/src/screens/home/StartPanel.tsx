@@ -44,7 +44,7 @@ export const NEW_PROJECT_CLEARANCE = PLUS_SIZE + space.md * 2;
 
 const FOOT_NOTE =
 	Platform.OS === "web"
-		? "Drop an image anywhere to open it. Projects stay in this browser."
+		? "Projects stay in this browser."
 		: "Projects stay on this device.";
 
 /** Home's ways to start, docked left from 768 pt. */
@@ -210,7 +210,7 @@ export function StartSheet({
 								color={colors.textPrimary}
 							/>
 						}
-						label="Custom size and fill…"
+						label="Custom size…"
 						disabled={blocked}
 						onPress={onCustomSize}
 					/>

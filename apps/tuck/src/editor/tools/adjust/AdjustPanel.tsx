@@ -275,7 +275,11 @@ function ChangingValue({
 	return (
 		<View style={styles.changingArea}>
 			<Animated.View style={style}>
-				<Surface style={styles.changingPill} contentStyle={styles.changing}>
+				<Surface
+					elevation="subtle"
+					style={styles.changingPill}
+					contentStyle={styles.changing}
+				>
 					<Text style={styles.changingLabel}>{label}</Text>
 					<Text style={styles.changingValue}>{signed(steps)}</Text>
 				</Surface>

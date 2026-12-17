@@ -197,14 +197,14 @@ function FindBody({
 				{state.status === "idle" && (
 					<Status
 						title="Find faces or text"
-						message="Pick what to look for, then tap what's found to choose what to redact."
+						message="Choose a scope to scan."
 					/>
 				)}
 				{state.status === "working" && (
 					<Status
 						busy
 						title={`Finding ${scopeName(state.scope)}…`}
-						message="This can take a moment the first time."
+						message="First run may take a moment."
 						action="Stop"
 						onAction={reset}
 					/>
@@ -231,7 +231,7 @@ function FindBody({
 					) : (
 						<Status
 							title={`No ${scopeName(state.scope)} found`}
-							message="Draw a box over it with Redact instead."
+							message="Use Redact to cover it manually."
 							action="Close"
 							onAction={onCancel}
 						/>
@@ -298,12 +298,12 @@ function Found({
 				{issue && <Text style={styles.note}>{issue}</Text>}
 				<Text style={styles.message}>
 					{count === 0
-						? "The detector found regions, but none are inside the canvas."
+						? "Nothing inside the canvas crop."
 						: selected === 0
-							? "Tap what to hide, or All. Detection can miss some."
+							? "Tap regions to redact. Detection may miss some."
 							: canNarrow
-								? "Tap a chosen line again to hide only a word. Detection can miss some."
-								: "Detection can miss some. Check the photo, then ✓ to redact."}
+								? "Tap a line again to pick a word. Detection may miss some."
+								: "Review the photo — detection may miss some."}
 				</Text>
 			</View>
 			{count > 0 && (
@@ -435,7 +435,7 @@ function IncludeSwitch({
 						<MaterialCommunityIcons
 							name={included ? "checkbox-marked" : "checkbox-blank-outline"}
 							size={20}
-							color={included ? colors.selection : colors.textPrimary}
+							color={colors.textPrimary}
 						/>
 						<Text style={styles.includeLabel}>Include</Text>
 					</View>

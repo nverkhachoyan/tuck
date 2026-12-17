@@ -30,7 +30,7 @@ export function ZoomPill({
 }) {
 	const percent = `${Math.round(scale * 100)}%`;
 	return (
-		<Surface style={styles.pill}>
+		<Surface elevation="subtle" style={styles.pill}>
 			<View style={styles.row}>
 				<PillButton
 					tip="Zoom out"
