@@ -42,6 +42,12 @@ import {
 	queryProjects,
 } from "./projectGrid";
 import {
+	allShownSelected,
+	pruneSelectedProjects,
+	selectProjectRange,
+	toggleProjectSelection,
+} from "./projectSelection";
+import {
 	NEW_PROJECT_CLEARANCE,
 	NewProjectButton,
 	StartSheet,
@@ -71,6 +77,7 @@ export default function HomeScreen() {
 		renameProject,
 		duplicateProject,
 		deleteProject,
+		deleteProjects,
 	} = useHomeProjects();
 	const applyUpdate = useUpdateReady();
 	const { width } = useWindowDimensions();
@@ -89,6 +96,9 @@ export default function HomeScreen() {
 	);
 	const [startOpen, setStartOpen] = useState(false);
 	const [renaming, setRenaming] = useState(false);
+	const [selecting, setSelecting] = useState(false);
+	const [selectedIds, setSelectedIds] = useState<string[]>([]);
+	const anchorIdRef = useRef<string | null>(null);
 	const keyboardShown = useKeyboardShown();
 	const afterSheet = useRef<(() => void) | null>(null);
 	const [, setCustomSize] = usePreference(
@@ -99,6 +109,77 @@ export default function HomeScreen() {
 		CANVAS_FILL_PREFERENCE,
 		parseCanvasFill,
 	);
+
+	const isSelecting = selecting || selectedIds.length > 0;
+	const shownIds = shown.map((project) => project.id);
+	const allSelected = allShownSelected(selectedIds, shownIds);
+
+	const clearSelection = () => {
+		setSelecting(false);
+		setSelectedIds([]);
+		anchorIdRef.current = null;
+	};
+	const toggleSelect = (id: string) => {
+		setSelectedIds((current) => {
+			const next = toggleProjectSelection(current, id);
+			anchorIdRef.current = next.anchorId;
+			return next.selectedIds;
+		});
+	};
+	const rangeSelect = (id: string, additive: boolean) => {
+		setSelectedIds((current) => {
+			const next = selectProjectRange(
+				shownIds,
+				current,
+				anchorIdRef.current,
+				id,
+				additive,
+			);
+			anchorIdRef.current = next.anchorId;
+			return next.selectedIds;
+		});
+	};
+	const enterSelect = (id: string) => {
+		setSelecting(true);
+		setSelectedIds((current) =>
+			current.includes(id) ? current : [...current, id],
+		);
+		anchorIdRef.current = id;
+	};
+	const toggleSelectAll = () => {
+		setSelecting(true);
+		if (allSelected) {
+			const hidden = new Set(shownIds);
+			setSelectedIds((current) => current.filter((id) => !hidden.has(id)));
+			anchorIdRef.current = null;
+			return;
+		}
+		setSelectedIds((current) => {
+			const seen = new Set(current);
+			const merged = [...current];
+			for (const id of shownIds) {
+				if (!seen.has(id)) {
+					seen.add(id);
+					merged.push(id);
+				}
+			}
+			return merged;
+		});
+		anchorIdRef.current = shownIds[0] ?? null;
+	};
+	const deleteSelected = () => deleteProjects(selectedIds, clearSelection);
+
+	useEffect(() => {
+		const validIds = projects.map((project) => project.id);
+		setSelectedIds((current) => {
+			const next = pruneSelectedProjects(current, validIds);
+			return next.length === current.length ? current : next;
+		});
+		if (projects.length === 0) {
+			setSelecting(false);
+			anchorIdRef.current = null;
+		}
+	}, [projects]);
 
 	// On web, an image pasted or dropped here opens like a chosen one. Only
 	// while this screen is in front: it stays mounted under the editor.
@@ -111,7 +192,19 @@ export default function HomeScreen() {
 			await openImage(uri);
 		},
 	});
-	useHomeShortcuts(active, { openPhoto: choosePhoto });
+	useHomeShortcuts(active, {
+		openPhoto: choosePhoto,
+		selectAll:
+			shownIds.length > 0 && !renaming
+				? () => {
+						setSelecting(true);
+						setSelectedIds(shownIds);
+						anchorIdRef.current = shownIds[0] ?? null;
+					}
+				: undefined,
+		clearSelection: isSelecting ? clearSelection : undefined,
+		delete: selectedIds.length > 0 ? deleteSelected : undefined,
+	});
 
 	// `/?new=canvas`, from the editor's Empty canvas… or an old /create link.
 	const { new: openNew } = useLocalSearchParams<{ new?: string }>();
@@ -152,10 +245,16 @@ export default function HomeScreen() {
 		setSearching(false);
 		setSearch("");
 	};
-	const onBack = useEffectEvent(cancelSearch);
-	const backClosesSearch = focused && searching && !wide;
+	const onBack = useEffectEvent(() => {
+		if (isSelecting) {
+			clearSelection();
+			return;
+		}
+		cancelSearch();
+	});
+	const backHandled = focused && (isSelecting || (searching && !wide));
 	useEffect(() => {
-		if (!backClosesSearch || Platform.OS !== "android") return;
+		if (!backHandled || Platform.OS !== "android") return;
 		const subscription = BackHandler.addEventListener(
 			"hardwareBackPress",
 			() => {
@@ -164,7 +263,7 @@ export default function HomeScreen() {
 			},
 		);
 		return () => subscription.remove();
-	}, [backClosesSearch]);
+	}, [backHandled]);
 	const createCanvas = (size: Size, fill: CanvasFill) => {
 		setNewCanvas(null);
 		setCustomSize(size);
@@ -237,6 +336,17 @@ export default function HomeScreen() {
 						onSort={setSort}
 						view={view}
 						onView={setView}
+						selection={{
+							active: isSelecting,
+							selectedCount: selectedIds.length,
+							allSelected,
+							canSelect: shownIds.length > 0,
+							disabled: blocked,
+							onStart: () => setSelecting(true),
+							onToggleAll: toggleSelectAll,
+							onDelete: deleteSelected,
+							onDone: clearSelection,
+						}}
 					/>
 				)}
 				{hasProjects ? (
@@ -249,10 +359,16 @@ export default function HomeScreen() {
 							scrollTopKey={scrollTopKey}
 							bottomInset={bottom + (wide ? 0 : NEW_PROJECT_CLEARANCE)}
 							view={view}
+							selecting={isSelecting}
+							selectedIds={selectedIds}
 							onOpen={openProject}
 							onRename={renameProject}
 							onDuplicate={handleDuplicate}
 							onDelete={deleteProject}
+							onToggleSelect={toggleSelect}
+							onRangeSelect={rangeSelect}
+							onEnterSelect={enterSelect}
+							onDeleteSelected={deleteSelected}
 							onRenamingChange={setRenaming}
 						/>
 					) : (
@@ -272,12 +388,17 @@ export default function HomeScreen() {
 						/>
 					)
 				)}
-				{!wide && hasProjects && !renaming && !searching && !keyboardShown && (
-					<NewProjectButton
-						disabled={blocked}
-						onPress={() => setStartOpen(true)}
-					/>
-				)}
+				{!wide &&
+					hasProjects &&
+					!renaming &&
+					!searching &&
+					!isSelecting &&
+					!keyboardShown && (
+						<NewProjectButton
+							disabled={blocked}
+							onPress={() => setStartOpen(true)}
+						/>
+					)}
 			</View>
 
 			{wide ? (

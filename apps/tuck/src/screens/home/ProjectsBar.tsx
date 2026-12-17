@@ -21,6 +21,7 @@ import {
 	colors,
 	compactControls,
 	NUMERAL_FAMILY,
+	numerals,
 	OPTIONS_BAR_HEIGHT,
 	radii,
 	space,
@@ -48,9 +49,22 @@ const noOutline =
 		? ({ outlineStyle: "none" } as unknown as TextStyle)
 		: null;
 
+type SelectionBar = {
+	active: boolean;
+	selectedCount: number;
+	allSelected: boolean;
+	canSelect: boolean;
+	disabled: boolean;
+	onStart: () => void;
+	onToggleAll: () => void;
+	onDelete: () => void;
+	onDone: () => void;
+};
+
 /**
  * The strip over Home's projects: how many there are, a search field when
- * `onSearch` is given, and the sort and grid or list choices.
+ * `onSearch` is given, and the select, sort, and grid or list choices.
+ * Swaps in-place for selection actions while selecting projects.
  */
 export function ProjectsBar({
 	count,
@@ -60,6 +74,7 @@ export function ProjectsBar({
 	onSort,
 	view,
 	onView,
+	selection,
 }: {
 	count: number;
 	search?: string;
@@ -68,8 +83,105 @@ export function ProjectsBar({
 	onSort: (sort: HomeSort) => void;
 	view: HomeView;
 	onView: (view: HomeView) => void;
+	selection?: SelectionBar;
 }) {
 	const numeralsReady = useFontReady(NUMERAL_FAMILY);
+	if (selection?.active) {
+		const deleteEnabled = selection.selectedCount > 0 && !selection.disabled;
+		return (
+			<View style={styles.bar}>
+				{selection.selectedCount > 0 ? (
+					<Text
+						key={String(numeralsReady)}
+						style={styles.title}
+						accessibilityRole="header"
+					>
+						<Text style={numerals}>{selection.selectedCount}</Text> selected
+					</Text>
+				) : (
+					<Text style={styles.selectionPrompt} accessibilityRole="header">
+						Select projects
+					</Text>
+				)}
+				<View style={styles.spacer} />
+				<Pressable
+					disabled={!selection.canSelect || selection.disabled}
+					onPress={selection.onToggleAll}
+					accessibilityRole="button"
+					accessibilityLabel={
+						selection.allSelected ? "Clear selection" : "Select all projects"
+					}
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.chip,
+							webTransition,
+							hovered && styles.hovered,
+							pressed && styles.pressed,
+							(!selection.canSelect || selection.disabled) &&
+								styles.chipDisabled,
+						];
+					}}
+				>
+					<Text style={styles.chipLabel}>
+						{selection.allSelected ? "Clear" : "Select all"}
+					</Text>
+				</Pressable>
+				<Pressable
+					disabled={!deleteEnabled}
+					onPress={selection.onDelete}
+					accessibilityRole="button"
+					accessibilityLabel={
+						selection.selectedCount === 1
+							? "Delete 1 project"
+							: `Delete ${selection.selectedCount} projects`
+					}
+					accessibilityState={{ disabled: !deleteEnabled }}
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.chip,
+							webTransition,
+							deleteEnabled && hovered && styles.hovered,
+							deleteEnabled && pressed && styles.pressed,
+							!deleteEnabled && styles.chipDisabled,
+						];
+					}}
+				>
+					<Ionicons
+						name="trash-outline"
+						size={15}
+						color={deleteEnabled ? colors.danger : colors.textTertiary}
+					/>
+					<Text
+						style={[
+							styles.chipLabel,
+							deleteEnabled ? styles.dangerLabel : styles.disabledLabel,
+						]}
+					>
+						Delete
+					</Text>
+				</Pressable>
+				<Pressable
+					onPress={selection.onDone}
+					accessibilityRole="button"
+					accessibilityLabel="Done selecting"
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.chip,
+							styles.doneChip,
+							webTransition,
+							hovered && styles.doneChipHovered,
+							pressed && styles.doneChipPressed,
+						];
+					}}
+				>
+					<Text style={styles.chipLabel}>Done</Text>
+				</Pressable>
+			</View>
+		);
+	}
 	return (
 		<View style={styles.bar}>
 			<Text style={styles.title} accessibilityRole="header">
@@ -84,6 +196,27 @@ export function ProjectsBar({
 			</Text>
 			{onSearch && <SearchField value={search ?? ""} onChange={onSearch} />}
 			<View style={styles.spacer} />
+			{selection && (
+				<Pressable
+					disabled={!selection.canSelect || selection.disabled}
+					onPress={selection.onStart}
+					accessibilityRole="button"
+					accessibilityLabel="Select projects"
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.chip,
+							webTransition,
+							hovered && styles.hovered,
+							pressed && styles.pressed,
+							(!selection.canSelect || selection.disabled) &&
+								styles.chipDisabled,
+						];
+					}}
+				>
+					<Text style={styles.chipLabel}>Select</Text>
+				</Pressable>
+			)}
 			<SortChip sort={sort} onSort={onSort} />
 			<View
 				style={styles.views}
@@ -282,6 +415,10 @@ const styles = StyleSheet.create({
 		...typography.labelStrong,
 		color: colors.textPrimary,
 	},
+	selectionPrompt: {
+		...typography.labelStrong,
+		color: colors.textSecondary,
+	},
 	count: {
 		...typography.numeral,
 		color: colors.textTertiary,
@@ -327,6 +464,24 @@ const styles = StyleSheet.create({
 	chipLabel: {
 		...typography.labelStrong,
 		color: colors.textPrimary,
+	},
+	chipDisabled: {
+		opacity: 0.45,
+	},
+	dangerLabel: {
+		color: colors.danger,
+	},
+	disabledLabel: {
+		color: colors.textTertiary,
+	},
+	doneChip: {
+		backgroundColor: colors.controlFill,
+	},
+	doneChipHovered: {
+		backgroundColor: colors.surfacePressed,
+	},
+	doneChipPressed: {
+		backgroundColor: colors.pressedOverlay,
 	},
 	hovered: {
 		backgroundColor: colors.hoverOverlay,

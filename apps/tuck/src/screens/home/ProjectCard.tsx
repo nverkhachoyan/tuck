@@ -18,7 +18,7 @@ import {
 } from "@/projects/projectFile";
 import { CheckerFill } from "@/ui/color/CheckerFill";
 import { NameField } from "@/ui/controls/NameField";
-import { interaction } from "@/ui/interaction";
+import { interaction, isMac } from "@/ui/interaction";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
@@ -45,10 +45,15 @@ type ProjectItemProps = {
 	renaming: boolean;
 	opening: boolean;
 	disabled: boolean;
+	selecting: boolean;
+	selected: boolean;
 	onOpen: (id: string) => void;
 	onRename: (id: string, name: string) => void;
 	onDuplicate: (id: string) => void;
 	onDelete: (id: string) => void;
+	onToggleSelect: (id: string) => void;
+	onRangeSelect: (id: string, additive: boolean) => void;
+	onEnterSelect: (id: string) => void;
 	onStartRename: () => void;
 	onFinishRename: () => void;
 	onFocusChange: (focused: boolean) => void;
@@ -65,7 +70,7 @@ export function ProjectCard({
 	...props
 }: ProjectItemProps & { width: number }) {
 	const item = useProjectItem(props);
-	const { project, opening, renaming } = props;
+	const { project, opening, renaming, selected } = props;
 	return (
 		<View {...item.rootProps} style={{ width }}>
 			<Pressable {...item.pressProps} style={styles.card}>
@@ -88,6 +93,9 @@ export function ProjectCard({
 									unavailable={item.unavailable}
 									size={width}
 								/>
+								{selected && (
+									<View pointerEvents="none" style={styles.printSelectedRing} />
+								)}
 								{opening && (
 									<View style={styles.openingOverlay}>
 										<View style={styles.openingBadge}>
@@ -123,6 +131,16 @@ export function ProjectCard({
 					<Detail item={item} />
 				</View>
 			)}
+			{item.showCheckbox && (
+				<View style={styles.selectBadge}>
+					<SelectCheckbox
+						selected={selected}
+						label={item.label}
+						onSurface
+						onPress={item.pressCheckbox}
+					/>
+				</View>
+			)}
 			{item.showMore && (
 				<View style={styles.badges}>
 					<MoreButton item={item} />
@@ -134,7 +152,7 @@ export function ProjectCard({
 
 export function ProjectRow(props: ProjectItemProps) {
 	const item = useProjectItem(props);
-	const { project, opening, disabled, renaming } = props;
+	const { project, opening, disabled, renaming, selecting, selected } = props;
 	const numeralsReady = useFontReady(NUMERAL_FAMILY);
 	const size = item.size && (
 		<Text key={String(numeralsReady)} style={styles.rowSize} numberOfLines={1}>
@@ -144,8 +162,19 @@ export function ProjectRow(props: ProjectItemProps) {
 	return (
 		<View
 			{...item.rootProps}
-			style={[styles.row, webTransition, item.lifted && styles.rowHovered]}
+			style={[
+				styles.row,
+				webTransition,
+				selected ? styles.rowSelected : item.lifted && styles.rowHovered,
+			]}
 		>
+			{selecting && (
+				<SelectCheckbox
+					selected={selected}
+					label={item.label}
+					onPress={item.pressCheckbox}
+				/>
+			)}
 			<Pressable
 				{...item.pressProps}
 				style={[styles.rowButton, renaming && styles.rowButtonNaming]}
@@ -208,9 +237,11 @@ export function ProjectRow(props: ProjectItemProps) {
 					{size}
 				</>
 			)}
-			<View style={styles.rowMore}>
-				{!disabled && !item.isNaming && <MoreButton item={item} flat />}
-			</View>
+			{!selecting && (
+				<View style={styles.rowMore}>
+					{!disabled && !item.isNaming && <MoreButton item={item} flat />}
+				</View>
+			)}
 		</View>
 	);
 }
@@ -259,10 +290,15 @@ function useProjectItem({
 	renaming,
 	opening,
 	disabled,
+	selecting,
+	selected,
 	onOpen,
 	onRename,
 	onDuplicate,
 	onDelete,
+	onToggleSelect,
+	onRangeSelect,
+	onEnterSelect,
 	onStartRename,
 	onFinishRename,
 	onFocusChange,
@@ -344,12 +380,21 @@ function useProjectItem({
 	) as object;
 
 	const showActions = () => {
-		// Android shows only the first three buttons, so Cancel is
-		// dropped there. Back or a tap outside closes the menu instead.
+		// Android shows only the first three buttons, so Cancel (and Select for
+		// ready projects, which have Select in the top bar) stays off Android's
+		// three-button cap.
 		showAlert(
 			label,
 			date,
 			[
+				...(Platform.OS === "ios" || unavailable
+					? [
+							{
+								text: "Select",
+								onPress: () => onEnterSelect(project.id),
+							},
+						]
+					: []),
 				...(unavailable
 					? []
 					: [
@@ -415,17 +460,36 @@ function useProjectItem({
 		...webFocusProps,
 	};
 
+	const pressDisabled = disabled || (!selecting && unavailable);
+
 	const pressProps = {
 		ref: buttonRef,
-		disabled: disabled || unavailable,
+		disabled: pressDisabled,
 		onPress: (event: { nativeEvent: unknown }) => {
 			if (isNaming) {
 				nameInputRef.current?.focus();
 				return;
 			}
+			if (Platform.OS === "web") {
+				const click = event.nativeEvent as MouseEvent;
+				const mod = isMac ? click.metaKey : click.ctrlKey;
+				if (click.shiftKey) {
+					onRangeSelect(project.id, mod);
+					return;
+				}
+				if (mod) {
+					onToggleSelect(project.id);
+					return;
+				}
+			}
+			if (selecting) {
+				onToggleSelect(project.id);
+				return;
+			}
 			if (!pressName(event)) onOpen(project.id);
 		},
 		onLongPress: () => {
+			if (selecting) return;
 			if (Platform.OS === "web") {
 				if (pointerOver) return;
 				const node = buttonRef.current as unknown as HTMLElement | null;
@@ -441,12 +505,20 @@ function useProjectItem({
 			showActions();
 		},
 		...webContextMenuProps,
-		accessibilityRole: "button" as const,
+		accessibilityRole: (selecting ? "checkbox" : "button") as
+			| "checkbox"
+			| "button",
 		accessibilityLabel: `${label}, ${date}${spokenSize}`,
-		accessibilityState: { disabled: disabled || unavailable, busy: opening },
+		accessibilityState: selecting
+			? { checked: selected, disabled: pressDisabled, busy: opening }
+			: { disabled: pressDisabled, busy: opening },
 		accessibilityHint: isNaming
 			? "Edits the project name"
-			: "Opens the project",
+			: selecting
+				? selected
+					? "Deselects the project"
+					: "Selects the project"
+				: "Opens the project",
 	};
 
 	const nameField = unavailable ? (
@@ -478,10 +550,62 @@ function useProjectItem({
 		size,
 		unavailable,
 		isNaming,
-		lifted: pointerOver && !isNaming && !unavailable && !disabled,
-		showMore: (pointerOver || keyboardFocused) && !disabled && !isNaming,
+		lifted:
+			pointerOver && !isNaming && (!unavailable || selecting) && !disabled,
+		showCheckbox:
+			!disabled && !isNaming && (selecting || selected || pointerOver),
+		showMore:
+			(pointerOver || keyboardFocused) && !disabled && !isNaming && !selecting,
 		openMore,
+		pressCheckbox: (event: { nativeEvent: unknown }) => {
+			if (Platform.OS === "web") {
+				const click = event.nativeEvent as MouseEvent;
+				if (click.shiftKey) {
+					const mod = isMac ? click.metaKey : click.ctrlKey;
+					onRangeSelect(project.id, mod);
+					return;
+				}
+			}
+			onToggleSelect(project.id);
+		},
 	};
+}
+
+function SelectCheckbox({
+	selected,
+	label,
+	onSurface = false,
+	onPress,
+}: {
+	selected: boolean;
+	label: string;
+	onSurface?: boolean;
+	onPress: (event: { nativeEvent: unknown }) => void;
+}) {
+	return (
+		<Pressable
+			hitSlop={8}
+			onPress={onPress}
+			accessibilityRole="checkbox"
+			accessibilityLabel={`Select ${label}`}
+			accessibilityState={{ checked: selected }}
+			aria-checked={selected}
+			style={(state) => {
+				const { pressed, hovered } = interaction(state);
+				return [
+					styles.checkbox,
+					onSurface && styles.checkboxOnSurface,
+					webTransition,
+					selected && styles.checkboxSelected,
+					!selected && (hovered || pressed) && styles.checkboxHovered,
+				];
+			}}
+		>
+			{selected && (
+				<Ionicons name="checkmark" size={14} color={colors.onSelection} />
+			)}
+		</Pressable>
+	);
 }
 
 function Detail({ item }: { item: ProjectItem }) {
@@ -565,6 +689,12 @@ const styles = StyleSheet.create({
 	printPressed: {
 		opacity: 0.8,
 	},
+	printSelectedRing: {
+		...StyleSheet.absoluteFill,
+		borderRadius: 3,
+		borderWidth: 2,
+		borderColor: colors.selection,
+	},
 	openingOverlay: {
 		...StyleSheet.absoluteFill,
 		alignItems: "center",
@@ -595,6 +725,32 @@ const styles = StyleSheet.create({
 	// Where the caption sits in the card, with room for the field's padding.
 	editingCaption: {
 		marginTop: 6,
+	},
+	selectBadge: {
+		position: "absolute",
+		top: 8,
+		left: 8,
+	},
+	checkbox: {
+		width: 22,
+		height: 22,
+		borderRadius: 6,
+		alignItems: "center",
+		justifyContent: "center",
+		borderWidth: 1.5,
+		borderColor: colors.textTertiary,
+		backgroundColor: "transparent",
+	},
+	checkboxOnSurface: {
+		backgroundColor: colors.surface,
+		boxShadow: `0 1px 3px ${colors.shadow}`,
+	},
+	checkboxHovered: {
+		borderColor: colors.textPrimary,
+	},
+	checkboxSelected: {
+		borderWidth: 0,
+		backgroundColor: colors.selection,
 	},
 	badges: {
 		position: "absolute",
@@ -631,6 +787,9 @@ const styles = StyleSheet.create({
 	},
 	rowHovered: {
 		backgroundColor: colors.hoverOverlay,
+	},
+	rowSelected: {
+		backgroundColor: colors.rowSelected,
 	},
 	rowButton: {
 		flexGrow: 1,

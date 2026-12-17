@@ -2,7 +2,13 @@ import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import { isMac } from "@/ui/interaction";
 
-type HomeShortcut = "openPhoto" | "rename" | "duplicate" | "delete";
+type HomeShortcut =
+	| "openPhoto"
+	| "selectAll"
+	| "clearSelection"
+	| "rename"
+	| "duplicate"
+	| "delete";
 
 type KeyPress = Pick<
 	KeyboardEvent,
@@ -43,9 +49,11 @@ export function homeShortcut(
 	if (event.shiftKey || event.altKey || other) return null;
 	if (mod) {
 		if (keyIs(event, "o")) return "openPhoto";
+		if (keyIs(event, "a")) return "selectAll";
 		if (keyIs(event, "d")) return "duplicate";
 		return null;
 	}
+	if (event.key === "Escape") return "clearSelection";
 	if (event.key === "F2") return "rename";
 	if (event.key === "Backspace" || event.key === "Delete") return "delete";
 	return null;
