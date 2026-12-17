@@ -17,11 +17,14 @@ import {
 	type ToolSpec,
 } from "../../tools/toolSpecs";
 import {
+	isSpotlightTool,
 	layerActionsFor,
 	type PhoneChromeInput,
 	phoneChrome,
-	phoneDockEntries,
+	phoneDockSections,
+	phoneDockTabMode,
 	phoneHeaderMeta,
+	resolvePhoneDockTab,
 	toolbarEntries,
 	type WideChromeInput,
 	wideChrome,
@@ -271,19 +274,6 @@ describe("toolbarEntries", () => {
 		assert.deepEqual(waiting, ["find", "fill", "cut", "adjust"]);
 	});
 
-	test("the phone's rows hide Find when sections exist, and keep it otherwise", () => {
-		const entries = toolbarEntries(BUILT_IN_TOOLBAR);
-		const withSections = phoneDockEntries(entries, true).map(({ id }) => id);
-		assert.equal(withSections.length, 12);
-		assert.equal(withSections.includes("find"), false);
-		assert.equal(withSections.includes("fill"), true);
-
-		const withoutSections = phoneDockEntries(entries, false).map(
-			({ id }) => id,
-		);
-		assert.equal(withoutSections.includes("find"), true);
-	});
-
 	test("every group's first tool is in the toolbar", () => {
 		for (const id of BUILT_IN_TOOL_GROUPS) {
 			assert.ok(BUILT_IN_TOOLBAR.includes(id), id);
@@ -291,12 +281,102 @@ describe("toolbarEntries", () => {
 		assert.equal(BUILT_IN_TOOL_GROUPS[0], BUILT_IN_TOOLBAR[0]);
 	});
 
-	test("the sections hold every tool once", () => {
+	test("the sections hold every tool once under crisp mobile intent labels", () => {
+		assert.deepEqual(
+			BUILT_IN_TOOL_SECTIONS.map(({ title }) => title),
+			["Mark up", "Privacy", "Cut & Fill", "Tune"],
+		);
 		const ids = BUILT_IN_TOOL_SECTIONS.flatMap(({ tools }) => tools);
 		assert.deepEqual(
 			[...ids].sort(),
 			[...Object.keys(BUILT_IN_SPECS), "photo"].sort(),
 		);
+	});
+
+	test("phoneDockSections drops Select, surfaces Find and Remove BG, and filters empty tabs without an image", () => {
+		const rawSections = BUILT_IN_TOOL_SECTIONS.map((section) => ({
+			title: section.title,
+			tools: toolbarEntries(section.tools),
+		}));
+
+		const withImage = phoneDockSections(rawSections, true);
+		assert.deepEqual(
+			withImage.map((section) => [
+				section.title,
+				section.tools.map((entry) => entry.id),
+			]),
+			[
+				["Mark up", ["pen", "shape", "text", "eraser", "sticker"]],
+				["Privacy", ["redact", "find"]],
+				["Cut & Fill", ["cut", "removeBg", "fill"]],
+				["Tune", ["crop", "adjust", "photo"]],
+			],
+		);
+
+		const withoutImage = phoneDockSections(rawSections, false);
+		assert.deepEqual(
+			withoutImage.map((section) => [
+				section.title,
+				section.tools.map((entry) => entry.id),
+			]),
+			[
+				["Mark up", ["pen", "shape", "text", "eraser", "sticker"]],
+				["Privacy", ["redact"]],
+				["Tune", ["crop", "photo"]],
+			],
+		);
+	});
+
+	test("phoneDockSections overlays live variant metadata from entriesById", () => {
+		const rawSections = BUILT_IN_TOOL_SECTIONS.map((section) => ({
+			title: section.title,
+			tools: toolbarEntries(section.tools),
+		}));
+		const penEntry = toolbarEntries(["pen"])[0];
+		const enrichedPen: ToolEntry = {
+			...penEntry,
+			label: "Highlighter",
+			activeVariant: "marker",
+		};
+		const resolved = phoneDockSections(
+			rawSections,
+			true,
+			new Map([["pen", enrichedPen]]),
+		);
+		assert.equal(resolved[0].tools[0].label, "Highlighter");
+		assert.equal(resolved[0].tools[0].activeVariant, "marker");
+	});
+
+	test("phoneDockTabMode uses fixed segments up to 4 sections and auto-upgrades to scrollable pills above 4", () => {
+		assert.equal(phoneDockTabMode(0), "segmented");
+		assert.equal(phoneDockTabMode(3), "segmented");
+		assert.equal(phoneDockTabMode(4), "segmented");
+		assert.equal(phoneDockTabMode(5), "scrollable");
+		assert.equal(phoneDockTabMode(8), "scrollable");
+	});
+
+	test("resolvePhoneDockTab persists the selected tab and resets to Mark up when a tab becomes empty", () => {
+		const rawSections = BUILT_IN_TOOL_SECTIONS.map((section) => ({
+			title: section.title,
+			tools: toolbarEntries(section.tools),
+		}));
+		const withImage = phoneDockSections(rawSections, true);
+		const withoutImage = phoneDockSections(rawSections, false);
+
+		assert.equal(resolvePhoneDockTab(withImage, null), "Mark up");
+		assert.equal(resolvePhoneDockTab(withImage, "Privacy"), "Privacy");
+		assert.equal(resolvePhoneDockTab(withImage, "Cut & Fill"), "Cut & Fill");
+		assert.equal(resolvePhoneDockTab(withoutImage, "Cut & Fill"), "Mark up");
+		assert.equal(resolvePhoneDockTab(withoutImage, "Tune"), "Tune");
+		assert.equal(resolvePhoneDockTab([], "Mark up"), null);
+	});
+
+	test("isSpotlightTool spotlights only Find and Remove BG", () => {
+		assert.equal(isSpotlightTool("find"), true);
+		assert.equal(isSpotlightTool("removeBg"), true);
+		assert.equal(isSpotlightTool("pen"), false);
+		assert.equal(isSpotlightTool("cut"), false);
+		assert.equal(isSpotlightTool("redact"), false);
 	});
 
 	test("filters out tools that are unavailable", () => {

@@ -122,16 +122,48 @@ export function ToolsPanel({
 	});
 
 	const activeFlyoutEntry = entries.find((e) => e.id === flyoutOpenId);
-	const flyoutGroups = activeFlyoutEntry?.variants
-		? groupVariants(activeFlyoutEntry.variants)
-		: null;
-	const useTwoColFlyout =
-		activeFlyoutEntry?.variants !== undefined &&
-		activeFlyoutEntry.variants.length > 5;
+
+	return (
+		<>
+			{vertical ? (
+				<ToolRow vertical>
+					{tools}
+					{after && <View style={styles.groupRule} />}
+					{after}
+				</ToolRow>
+			) : (
+				<ToolGrid>{tools}</ToolGrid>
+			)}
+			{activeFlyoutEntry && (
+				<ToolFlyoutPopover
+					entry={activeFlyoutEntry}
+					anchor={getRef(activeFlyoutEntry.id)}
+					placement={vertical ? "beside" : "above"}
+					onClose={() => setFlyoutOpenId(null)}
+				/>
+			)}
+		</>
+	);
+}
+
+/** Subtool picker popover shared by the wide rail and the phone hybrid dock. */
+export function ToolFlyoutPopover({
+	entry,
+	anchor,
+	placement,
+	onClose,
+}: {
+	entry: ToolEntry;
+	anchor: RefObject<ViewInstance | null>;
+	placement: "beside" | "above";
+	onClose: () => void;
+}) {
+	if (!entry.variants || entry.variants.length === 0) return null;
+	const flyoutGroups = groupVariants(entry.variants);
+	const useTwoColFlyout = entry.variants.length > 5;
 
 	const renderFlyoutItem = (variant: ToolVariant) => {
-		if (!activeFlyoutEntry) return null;
-		const isSelected = variant.id === activeFlyoutEntry.activeVariant;
+		const isSelected = variant.id === entry.activeVariant;
 		return (
 			<Pressable
 				key={variant.id}
@@ -147,8 +179,8 @@ export function ToolsPanel({
 					];
 				}}
 				onPress={() => {
-					setFlyoutOpenId(null);
-					activeFlyoutEntry.onSelectVariant?.(variant.id);
+					onClose();
+					entry.onSelectVariant?.(variant.id);
 				}}
 				accessibilityRole="button"
 				accessibilityState={{ selected: isSelected }}
@@ -182,45 +214,30 @@ export function ToolsPanel({
 	};
 
 	return (
-		<>
-			{vertical ? (
-				<ToolRow vertical>
-					{tools}
-					{after && <View style={styles.groupRule} />}
-					{after}
-				</ToolRow>
-			) : (
-				<ToolGrid>{tools}</ToolGrid>
-			)}
-			{activeFlyoutEntry?.variants && flyoutGroups && (
-				<Popover
-					anchor={getRef(activeFlyoutEntry.id)}
-					open={true}
-					onClose={() => setFlyoutOpenId(null)}
-					label={`${activeFlyoutEntry.label} options`}
-					placement={vertical ? "beside" : "above"}
-					padding="compact"
-				>
+		<Popover
+			anchor={anchor}
+			open={true}
+			onClose={onClose}
+			label={`${entry.label} options`}
+			placement={placement}
+			padding="compact"
+		>
+			<View style={[styles.flyoutList, useTwoColFlyout && styles.flyoutWide]}>
+				{flyoutGroups.map((section, sectionIndex) => (
 					<View
-						style={[styles.flyoutList, useTwoColFlyout && styles.flyoutWide]}
+						key={section.title ?? `group-${sectionIndex}`}
+						style={styles.flyoutGroup}
 					>
-						{flyoutGroups.map((section, sectionIndex) => (
-							<View
-								key={section.title ?? `group-${sectionIndex}`}
-								style={styles.flyoutGroup}
-							>
-								{section.title && (
-									<Text style={styles.flyoutGroupTitle}>{section.title}</Text>
-								)}
-								<View style={useTwoColFlyout ? styles.flyoutGrid : undefined}>
-									{section.items.map(renderFlyoutItem)}
-								</View>
-							</View>
-						))}
+						{section.title && (
+							<Text style={styles.flyoutGroupTitle}>{section.title}</Text>
+						)}
+						<View style={useTwoColFlyout ? styles.flyoutGrid : undefined}>
+							{section.items.map(renderFlyoutItem)}
+						</View>
 					</View>
-				</Popover>
-			)}
-		</>
+				))}
+			</View>
+		</Popover>
 	);
 }
 

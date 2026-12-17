@@ -50,7 +50,7 @@ export type EditorModeState = {
 	defaultTool: ToolId | null;
 	// Waits over any mode and can be open alongside a tool's tray.
 	eyedropper: Eyedropper | null;
-	// "tools" is a phone's dock pulled up to show every tool.
+	// "tools" is the phone's All Tools sheet (used when > 4 tool sections exist).
 	sheet: "layers" | "tools" | null;
 	shortcutsOpen: boolean;
 };

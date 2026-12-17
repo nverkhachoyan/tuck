@@ -69,6 +69,8 @@ export function ToolButton({
 	open,
 	busy = false,
 	compact = false,
+	singleLine = false,
+	spotlight = false,
 	buttonRef,
 	hasFlyout = false,
 	large = false,
@@ -89,6 +91,9 @@ export function ToolButton({
 	open?: boolean;
 	busy?: boolean;
 	compact?: boolean;
+	singleLine?: boolean;
+	// Subtle tonal fill (`colors.selectedFill`) for high-value tools (e.g. Find, Remove BG).
+	spotlight?: boolean;
 	buttonRef?: RefObject<ViewInstance | null>;
 	hasFlyout?: boolean;
 	// Fits a `PenGlyph`, with its label only for a screen reader.
@@ -216,11 +221,17 @@ export function ToolButton({
 												lit && styles.tileInkHovered,
 												!inactive && pressed && styles.tileInkPressed,
 											]
-										: [
-												lit &&
-													(danger ? styles.tileDanger : styles.tileHovered),
-												!inactive && pressed && styles.tilePressed,
-											],
+										: spotlight
+											? [
+													styles.tileSpotlight,
+													lit && styles.tileSpotlightHovered,
+													!inactive && pressed && styles.tileSpotlightPressed,
+												]
+											: [
+													lit &&
+														(danger ? styles.tileDanger : styles.tileHovered),
+													!inactive && pressed && styles.tilePressed,
+												],
 								]}
 							>
 								{busy ? (
@@ -272,10 +283,10 @@ export function ToolButton({
 							)}
 							{!iconOnly && !large && (
 								<Text
-									{...(compact && oneLine)}
+									{...((compact || singleLine) && oneLine)}
 									style={[
 										styles.label,
-										compact && unwrapped,
+										(compact || singleLine) && unwrapped,
 										compact && styles.compactLabel,
 										inRail && styles.railLabel,
 										small && styles.smallLabel,
@@ -465,6 +476,16 @@ const styles = StyleSheet.create({
 	},
 	tilePressed: {
 		backgroundColor: colors.pressedOverlay,
+		transform: [{ scale: 0.92 }],
+	},
+	tileSpotlight: {
+		backgroundColor: colors.selectedFill,
+	},
+	tileSpotlightHovered: {
+		backgroundColor: colors.controlFillHover,
+	},
+	tileSpotlightPressed: {
+		backgroundColor: colors.controlFillPressed,
 		transform: [{ scale: 0.92 }],
 	},
 	tileInk: {

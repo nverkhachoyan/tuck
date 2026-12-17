@@ -25,6 +25,37 @@ export function editorFrame(windowWidth: number) {
 	};
 }
 
+/**
+ * Phone canvas insets: `coveredBottom - trayInset` stays strictly equal to
+ * `barInset` so switching idle tabs, selecting layers, or opening tool trays
+ * never shifts the fitted photo.
+ */
+export function phoneLayoutInsets({
+	barInset,
+	trayHeight,
+	layersBeside,
+	layersOpen,
+}: {
+	barInset: number;
+	trayHeight: number;
+	layersBeside: boolean;
+	layersOpen: boolean;
+}) {
+	const coveredBottom = barInset + trayHeight;
+	const coveredRight = layersBeside && layersOpen ? LAYERS_SIDEBAR_INSET : 0;
+	return {
+		dockInset: barInset,
+		trayInset: trayHeight,
+		coveredBottom,
+		coveredRight,
+		windowInset: {
+			left: 0,
+			right: coveredRight,
+			bottom: coveredBottom,
+		},
+	};
+}
+
 export type EditorLayout = ReturnType<typeof useEditorLayout>;
 
 /** Whether the window takes the wide editor's layout. */
@@ -37,17 +68,14 @@ export function useWideWindow(): boolean {
  * they cover. A wide window's rail and inspector sit beside the stage, so
  * they cover none of it, and no tool changes the canvas's frame there.
  * - `layersOpen`: whether the layers sidebar covers the canvas's right side (900–1023 points).
- * - `toolsOpen`: whether the phone's dock is pulled up, which the document fits above.
  * - `typing`: fits the document above the keyboard (`stageRef`), floating the phone's dock above it too.
  */
 export function useEditorLayout({
 	typing,
 	layersOpen,
-	toolsOpen,
 }: {
 	typing: boolean;
 	layersOpen: boolean;
-	toolsOpen: boolean;
 }) {
 	const { width: windowWidth } = useWindowDimensions();
 	const { bottom: safeBottom } = useSafeAreaInsets();
@@ -58,8 +86,6 @@ export function useEditorLayout({
 	// An open tray's height on a phone. The photo holds still under it rather
 	// than refitting (`trayInset`), while notices and canvas controls sit above it.
 	const [trayHeight, setTrayHeight] = useState(0);
-	// How far the pulled-up phone dock rises over its usual height.
-	const [toolsRise, setToolsRise] = useState(0);
 
 	if (wide) {
 		const coveredBottom = Math.max(
@@ -73,7 +99,6 @@ export function useEditorLayout({
 			keyboardOverlap,
 			dockInset: 0,
 			setTrayHeight,
-			setToolsRise,
 			trayInset: 0,
 			coveredBottom,
 			coveredRight: 0,
@@ -86,26 +111,18 @@ export function useEditorLayout({
 		};
 	}
 
-	const coveredBottom = barInset + trayHeight + (toolsOpen ? toolsRise : 0);
-	const sidebarRight = layersBeside && layersOpen ? LAYERS_SIDEBAR_INSET : 0;
+	const insets = phoneLayoutInsets({
+		barInset,
+		trayHeight,
+		layersBeside,
+		layersOpen,
+	});
 	return {
 		wide,
 		layersBeside,
 		stageRef,
 		keyboardOverlap,
-		dockInset: barInset,
 		setTrayHeight,
-		setToolsRise,
-		// The part of `coveredBottom` that the photo's fit ignores.
-		trayInset: trayHeight,
-		coveredBottom,
-		// What covers the canvas's right edge inside the stage (an open layers
-		// sidebar at 900–1023 pt), which stage notices and trays keep clear of.
-		coveredRight: sidebarRight,
-		windowInset: {
-			left: 0,
-			right: sidebarRight,
-			bottom: coveredBottom,
-		},
+		...insets,
 	};
 }

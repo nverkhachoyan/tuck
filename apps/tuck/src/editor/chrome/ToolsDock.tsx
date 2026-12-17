@@ -1,338 +1,517 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import {
 	BackHandler,
 	Platform,
 	Pressable,
 	ScrollView,
 	StyleSheet,
-	useWindowDimensions,
+	type TextStyle,
 	View,
 	type ViewInstance,
 } from "react-native";
-import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
-import Animated, {
-	Easing,
-	interpolate,
-	type SharedValue,
-	useAnimatedStyle,
-	useSharedValue,
-	withTiming,
-} from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { scheduleOnRN } from "react-native-worklets";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { FadeRow, MeasuredItem } from "@/ui/controls/FadeRow";
 import { interaction } from "@/ui/interaction";
+import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Text } from "@/ui/Text";
-import { colors, space, typography, webTransition } from "@/ui/theme";
-import { ToolGlyph } from "../controls/ToolGlyph";
 import {
-	DOCK_MAX_WIDTH,
-	dockBottom,
-	PANEL_IN,
-	PANEL_OUT,
-	useDockHeights,
-} from "./Dock";
-import { InertArea } from "./InertArea";
+	colors,
+	radii,
+	space,
+	thumbShadow,
+	typography,
+	webTransition,
+} from "@/ui/theme";
+import { PenGlyph } from "../controls/PenGlyph";
+import { ToolButton } from "../controls/ToolButton";
+import { ToolGlyph } from "../controls/ToolGlyph";
+import type { ToolSection, ToolStarters } from "../controls/toolList";
+import { isSpotlightTool, phoneDockTabMode } from "./editorChrome";
+import { LayersButton, type LayersToggle } from "./HeaderActions";
+import { ToolSections } from "./ToolSections";
+import { ToolFlyoutPopover } from "./ToolsPanel";
 
-// Of the window, so some of the photo always shows above. The rest scrolls.
-const MAX_SHARE = 0.6;
-// The canvas's own easing, so the photo shrinks in step (`shownViewport.ts`).
-const SETTLE = { duration: 250, easing: Easing.bezier(0.2, 0, 0, 1) };
-// How long, in seconds, a released drag is carried on at its speed.
-const MOMENTUM = 0.15;
-// How far a drag has to go to open or close the dock, of the whole way.
-const COMMIT = 0.3;
+const oneLineTab =
+	Platform.OS === "web"
+		? undefined
+		: ({
+				adjustsFontSizeToFit: true,
+				minimumFontScale: 0.8,
+			} as const);
+const unwrapped =
+	Platform.OS === "web"
+		? ({ whiteSpace: "nowrap" } as unknown as TextStyle)
+		: null;
 
 /**
- * The phone's dock with no tool open: its everyday tools (`children`) over a
- * Tools handle. Dragged up, or by its handle, it shows `sections` instead.
+ * Fixed-height hybrid idle dock for narrow windows (< 1024 pt):
+ * - Category row: recessed `segmentTrack` + lifted `segmentThumb` with a 2.5 px
+ *   `#FFD21F` active underline when `sections.length <= 4`, auto-upgrading to a
+ *   scrollable `FadeRow` pill strip + pinned `⊞` All Tools sheet button above 4.
+ * - Tool row: horizontally scrollable `FadeRow` of >= 48 pt tool tiles (with
+ *   tonal `colors.selectedFill` spotlighting on Find and Remove BG) beside a
+ *   hairline divider and pinned thumb-arc `Layers (N)` button on `< 900 pt`.
  */
 export function ToolsDock({
-	open,
-	onOpenChange,
-	onRise,
 	sections,
-	rightInset = 0,
-	children,
+	activeTab,
+	onSelectTab,
+	busy,
+	startTool,
+	layers,
+	onOpenAllTools,
+}: {
+	sections: readonly ToolSection[];
+	activeTab: string | null;
+	onSelectTab: (title: string) => void;
+	busy: readonly string[];
+	startTool: ToolStarters;
+	layers?: LayersToggle;
+	onOpenAllTools?: () => void;
+}) {
+	const [flyoutOpenId, setFlyoutOpenId] = useState<string | null>(null);
+	const localRefs = useRef<Record<string, RefObject<ViewInstance | null>>>({});
+
+	const getRef = (id: string): RefObject<ViewInstance | null> => {
+		if (!localRefs.current[id]) {
+			localRefs.current[id] = { current: null };
+		}
+		return localRefs.current[id];
+	};
+
+	const activeSection =
+		sections.find((section) => section.title === activeTab) ??
+		sections[0] ??
+		null;
+	const tabMode = phoneDockTabMode(sections.length);
+	const activeFlyoutEntry = activeSection?.tools.find(
+		(entry) => entry.id === flyoutOpenId,
+	);
+	const selectTab = (title: string) => {
+		setFlyoutOpenId(null);
+		onSelectTab(title);
+	};
+
+	return (
+		<View style={styles.dock}>
+			{sections.length > 0 && (
+				<View style={styles.tabRow}>
+					{tabMode === "segmented" ? (
+						<View
+							style={styles.segmentTrack}
+							accessibilityRole="tablist"
+							accessibilityLabel="Tool categories"
+						>
+							{sections.map((section) => {
+								const selected = section.title === activeSection?.title;
+								return (
+									<Pressable
+										key={section.title}
+										hitSlop={{ top: 6, bottom: 6 }}
+										onPress={() => selectTab(section.title)}
+										accessibilityRole="tab"
+										accessibilityLabel={section.title}
+										accessibilityState={{ selected }}
+										aria-selected={selected}
+										style={(state) => {
+											const { hovered, pressed } = interaction(state);
+											return [
+												styles.segmentTab,
+												webTransition,
+												selected
+													? styles.segmentTabActive
+													: [
+															hovered && styles.tabHovered,
+															pressed && styles.tabPressed,
+														],
+											];
+										}}
+									>
+										<Text
+											numberOfLines={1}
+											{...oneLineTab}
+											style={[
+												styles.tabLabel,
+												selected && styles.tabLabelActive,
+											]}
+										>
+											{section.title}
+										</Text>
+										{selected && (
+											<View pointerEvents="none" style={styles.tabUnderline} />
+										)}
+									</Pressable>
+								);
+							})}
+						</View>
+					) : (
+						<View style={styles.scrollableTabsRow}>
+							<FadeRow
+								style={styles.pillStrip}
+								contentStyle={styles.pillStripContent}
+							>
+								{sections.map((section) => {
+									const selected = section.title === activeSection?.title;
+									return (
+										<MeasuredItem key={section.title}>
+											<Pressable
+												hitSlop={{ top: 6, bottom: 6 }}
+												onPress={() => selectTab(section.title)}
+												accessibilityRole="tab"
+												accessibilityLabel={section.title}
+												accessibilityState={{ selected }}
+												aria-selected={selected}
+												style={(state) => {
+													const { hovered, pressed } = interaction(state);
+													return [
+														styles.pillTab,
+														webTransition,
+														selected
+															? styles.pillTabActive
+															: [
+																	hovered && styles.pillTabHovered,
+																	pressed && styles.pillTabPressed,
+																],
+													];
+												}}
+											>
+												<Text
+													numberOfLines={1}
+													style={[
+														styles.tabLabel,
+														unwrapped,
+														selected && styles.tabLabelActive,
+													]}
+												>
+													{section.title}
+												</Text>
+												{selected && (
+													<View
+														pointerEvents="none"
+														style={styles.tabUnderline}
+													/>
+												)}
+											</Pressable>
+										</MeasuredItem>
+									);
+								})}
+							</FadeRow>
+							{onOpenAllTools && (
+								<Pressable
+									hitSlop={6}
+									onPress={onOpenAllTools}
+									accessibilityRole="button"
+									accessibilityLabel="All tools"
+									style={(state) => {
+										const { hovered, pressed } = interaction(state);
+										return [
+											styles.allToolsBtn,
+											webTransition,
+											hovered && styles.allToolsHovered,
+											pressed && styles.allToolsPressed,
+										];
+									}}
+								>
+									<ToolGlyph
+										icon="view-grid-outline"
+										size={18}
+										color={colors.textPrimary}
+									/>
+								</Pressable>
+							)}
+						</View>
+					)}
+				</View>
+			)}
+
+			<View style={styles.toolRow}>
+				<FadeRow
+					key={activeSection?.title ?? "empty"}
+					style={styles.toolStrip}
+					contentStyle={styles.toolStripContent}
+				>
+					{(activeSection?.tools ?? []).map((entry) => {
+						const hasFlyout = Boolean(
+							entry.variants && entry.variants.length > 0,
+						);
+						const penGlyph = entry.penGlyph;
+						return (
+							<MeasuredItem key={entry.id}>
+								<ToolButton
+									label={entry.label}
+									icon={entry.icon}
+									glyph={
+										penGlyph
+											? (ink) => <PenGlyph {...penGlyph} ink={ink} size={22} />
+											: undefined
+									}
+									shortcut={entry.key}
+									singleLine
+									spotlight={isSpotlightTool(entry.id)}
+									open={hasFlyout ? flyoutOpenId === entry.id : undefined}
+									busy={busy.includes(entry.id)}
+									buttonRef={getRef(entry.id)}
+									hasFlyout={hasFlyout}
+									chosenFill="ink"
+									onFlyout={
+										hasFlyout ? () => setFlyoutOpenId(entry.id) : undefined
+									}
+									onPress={startTool[entry.id]}
+								/>
+							</MeasuredItem>
+						);
+					})}
+				</FadeRow>
+
+				{layers && (
+					<View style={styles.layersSlot}>
+						<View style={styles.divider} />
+						<LayersButton {...layers} variant="tile" />
+					</View>
+				)}
+			</View>
+
+			{activeFlyoutEntry && (
+				<ToolFlyoutPopover
+					entry={activeFlyoutEntry}
+					anchor={getRef(activeFlyoutEntry.id)}
+					placement="above"
+					onClose={() => setFlyoutOpenId(null)}
+				/>
+			)}
+		</View>
+	);
+}
+
+/**
+ * BottomSheet fallback displaying every category via `ToolSections` when more
+ * than 4 sections exist and the user taps the pinned `⊞` All Tools button.
+ */
+export function AllToolsSheet({
+	open,
+	sections,
+	busy,
+	hasImage,
+	onPick,
+	onClose,
 }: {
 	open: boolean;
-	// Stable, or each render rebuilds the drag.
-	onOpenChange: (open: boolean) => void;
-	// How much taller it is open than at rest.
-	onRise: (rise: number) => void;
-	sections: ReactNode;
-	rightInset?: number;
-	children: ReactNode;
+	sections: readonly ToolSection[];
+	busy: readonly string[];
+	hasImage: boolean;
+	onPick: (id: string) => void;
+	onClose: () => void;
 }) {
-	const { height: windowHeight } = useWindowDimensions();
-	const bottom = dockBottom(useSafeAreaInsets().bottom);
-	const { toolRows: restHeight, handle } = useDockHeights();
-	const [contentHeight, setContentHeight] = useState(0);
-	const panelHeight = Math.max(
-		restHeight,
-		Math.min(contentHeight, windowHeight * MAX_SHARE),
-	);
-	const scrolls = contentHeight > panelHeight;
-	const rise = panelHeight - restHeight;
-	useEffect(() => onRise(rise), [onRise, rise]);
-
-	const progress = useSharedValue(open ? 1 : 0);
-	useEffect(() => {
-		progress.value = withTiming(open ? 1 : 0, SETTLE);
-	}, [open, progress]);
-
 	useEffect(() => {
 		if (!open || Platform.OS !== "android") return;
 		const subscription = BackHandler.addEventListener(
 			"hardwareBackPress",
 			() => {
-				onOpenChange(false);
+				onClose();
 				return true;
 			},
 		);
 		return () => subscription.remove();
-	}, [open, onOpenChange]);
+	}, [open, onClose]);
 
-	const { ref, onDrag } = useDragWithoutClick();
-	const drag = { open, rise, progress, onDrag, onOpenChange };
-	const panelDrag = useDockDrag({
-		...drag,
-		// The open list's own scroll takes the drag instead.
-		enabled: !(open && scrolls),
-	});
-	const handleDrag = useDockDrag(drag);
-
-	const risen = useAnimatedStyle(() => ({
-		transform: [{ translateY: (1 - progress.value) * rise }],
-	}));
-	const restFade = useAnimatedStyle(() => ({
-		opacity: interpolate(progress.value, [0, 0.4], [1, 0], "clamp"),
-	}));
-	const sectionsFade = useAnimatedStyle(() => ({
-		opacity: interpolate(progress.value, [0.2, 0.7], [0, 1], "clamp"),
-	}));
-
-	const handleHeight = handle + bottom;
 	return (
-		// As tall as what shows: any taller at rest, it would take the canvas's
-		// presses, and any shorter open, Android wouldn't deliver its own.
-		<Animated.View
-			ref={ref}
-			entering={PANEL_IN}
-			exiting={PANEL_OUT}
-			style={[
-				styles.dock,
-				{ height: (open ? panelHeight : restHeight) + handleHeight },
-			]}
-		>
-			<GestureDetector gesture={panelDrag}>
+		<View style={styles.sheetArea} accessibilityViewIsModal={open}>
+			{open && (
 				<Animated.View
-					style={[
-						styles.panel,
-						{ bottom: handleHeight, height: panelHeight },
-						{ paddingRight: rightInset },
-						risen,
-					]}
-				>
-					<View style={styles.column}>
-						{/* Each inert area is outside its fade, so the hidden one, over the
-						    other, lets presses through. */}
-						<InertArea inert={!open} dimmed={false} style={styles.fill}>
-							<Animated.View style={[styles.fill, sectionsFade]}>
-								<ScrollView
-									scrollEnabled={scrolls}
-									showsVerticalScrollIndicator={scrolls}
-									onContentSizeChange={(_, height) => setContentHeight(height)}
-									contentContainerStyle={styles.sections}
-								>
-									{sections}
-								</ScrollView>
-							</Animated.View>
-						</InertArea>
-						<InertArea
-							inert={open}
-							dimmed={false}
-							style={{ ...styles.rest, height: restHeight }}
-						>
-							<Animated.View style={[styles.restRows, restFade]}>
-								{children}
-							</Animated.View>
-						</InertArea>
-					</View>
-				</Animated.View>
-			</GestureDetector>
-			<GestureDetector gesture={handleDrag}>
-				<View
-					style={[
-						styles.handleArea,
-						{ height: handleHeight, paddingRight: rightInset },
-					]}
+					entering={FadeIn.duration(200)}
+					exiting={FadeOut.duration(150)}
+					style={StyleSheet.absoluteFill}
 				>
 					<Pressable
-						onPress={() => onOpenChange(!open)}
-						accessibilityRole="button"
-						accessibilityLabel={open ? "Close tools" : "Tools"}
-						accessibilityState={{ expanded: open }}
-						aria-expanded={open}
-						style={styles.handle}
+						style={[StyleSheet.absoluteFill, styles.scrim]}
+						onPress={onClose}
+						accessibilityLabel="Close all tools"
+					/>
+				</Animated.View>
+			)}
+			<View style={styles.sheetColumn}>
+				{open && (
+					<BottomSheet
+						title="All tools"
+						closeLabel="Close all tools"
+						onClose={onClose}
 					>
-						{(state) => {
-							const { hovered, pressed } = interaction(state);
-							return (
-								<View
-									style={[
-										styles.handleLabel,
-										webTransition,
-										hovered && styles.handleHovered,
-										pressed && styles.handlePressed,
-									]}
-								>
-									<ToolGlyph
-										icon={open ? "chevron-down" : "chevron-up"}
-										size={18}
-										color={colors.textPrimary}
-									/>
-									<Text style={styles.handleText}>
-										{open ? "Close" : "Tools"}
-									</Text>
-								</View>
-							);
-						}}
-					</Pressable>
-				</View>
-			</GestureDetector>
-		</Animated.View>
+						<ScrollView
+							showsVerticalScrollIndicator={false}
+							contentContainerStyle={styles.sheetContent}
+						>
+							<ToolSections
+								sections={sections}
+								busy={busy}
+								hasImage={hasImage}
+								onPick={onPick}
+							/>
+						</ScrollView>
+					</BottomSheet>
+				)}
+			</View>
+		</View>
 	);
-}
-
-function useDockDrag({
-	open,
-	rise,
-	progress,
-	onDrag,
-	onOpenChange,
-	enabled = true,
-}: {
-	open: boolean;
-	rise: number;
-	progress: SharedValue<number>;
-	onDrag: () => void;
-	onOpenChange: (open: boolean) => void;
-	enabled?: boolean;
-}) {
-	const start = useSharedValue(0);
-	return usePanGesture({
-		enabled: enabled && rise > 0,
-		activeOffsetY: [-8, 8],
-		onActivate: () => {
-			start.value = progress.value;
-			scheduleOnRN(onDrag);
-		},
-		onUpdate: (event) => {
-			const moved = start.value - event.translationY / rise;
-			progress.value = Math.min(1, Math.max(0, moved));
-		},
-		onDeactivate: (event) => {
-			const coasted =
-				start.value - (event.translationY + event.velocityY * MOMENTUM) / rise;
-			const next = event.canceled
-				? open
-				: coasted > (open ? 1 - COMMIT : COMMIT);
-			progress.value = withTiming(next ? 1 : 0, SETTLE);
-			if (next !== open) scheduleOnRN(onOpenChange, next);
-		},
-	});
-}
-
-// On web, a mouse drag ends in a click on what it started on, which would press
-// it. React Native Web passes no capture props on, so this listens itself.
-function useDragWithoutClick() {
-	const ref = useRef<ViewInstance>(null);
-	const dragged = useRef(false);
-	const [onDrag] = useState(() => () => {
-		dragged.current = true;
-	});
-	useEffect(() => {
-		if (Platform.OS !== "web") return;
-		const node = ref.current as unknown as HTMLElement | null;
-		const press = () => {
-			dragged.current = false;
-		};
-		const click = (event: MouseEvent) => {
-			if (dragged.current) event.stopPropagation();
-		};
-		node?.addEventListener("pointerdown", press, true);
-		node?.addEventListener("click", click, true);
-		return () => {
-			node?.removeEventListener("pointerdown", press, true);
-			node?.removeEventListener("click", click, true);
-		};
-	}, []);
-	return { ref, onDrag };
 }
 
 const styles = StyleSheet.create({
 	dock: {
-		position: "absolute",
-		left: 0,
-		right: 0,
-		bottom: 0,
-	},
-	panel: {
-		position: "absolute",
-		left: 0,
-		right: 0,
-		backgroundColor: colors.background,
-	},
-	column: {
 		flex: 1,
-		width: "100%",
-		maxWidth: DOCK_MAX_WIDTH,
-		alignSelf: "center",
+		justifyContent: "space-between",
 	},
-	fill: {
+	tabRow: {
+		paddingTop: space.xs,
+		paddingHorizontal: space.sm,
+	},
+	segmentTrack: {
+		flexDirection: "row",
+		gap: 3,
+		padding: 3,
+		borderRadius: radii.small + 2,
+		borderCurve: "continuous",
+		backgroundColor: colors.segmentTrack,
+	},
+	segmentTab: {
 		flex: 1,
+		minWidth: 0,
+		minHeight: 32,
+		paddingHorizontal: space.xxs,
+		paddingTop: 4,
+		paddingBottom: 6,
+		borderRadius: radii.small - 1,
+		borderCurve: "continuous",
+		alignItems: "center",
+		justifyContent: "center",
 	},
-	sections: {
-		paddingTop: space.xxs,
-		paddingBottom: space.xs,
-		paddingHorizontal: space.xs,
+	segmentTabActive: {
+		backgroundColor: colors.segmentThumb,
+		boxShadow: thumbShadow,
 	},
-	rest: {
+	tabHovered: {
+		backgroundColor: colors.hoverOverlay,
+	},
+	tabPressed: {
+		backgroundColor: colors.pressedOverlay,
+	},
+	tabLabel: {
+		...typography.caption,
+		color: colors.textSecondary,
+		textAlign: "center",
+	},
+	tabLabelActive: {
+		fontWeight: "600",
+		color: colors.textPrimary,
+	},
+	// One Marker Rule: highlighter yellow lives on the active category underline.
+	tabUnderline: {
 		position: "absolute",
-		left: 0,
-		right: 0,
-		top: 0,
+		left: 8,
+		right: 8,
+		bottom: 1,
+		height: 2.5,
+		borderRadius: 1.5,
+		backgroundColor: colors.highlight,
 	},
-	restRows: {
+	scrollableTabsRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xs,
+	},
+	pillStrip: {
+		flex: 1,
+		minWidth: 0,
+	},
+	pillStripContent: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 6,
+		paddingVertical: 3,
+	},
+	pillTab: {
+		minHeight: 32,
+		paddingHorizontal: space.sm,
+		paddingTop: 4,
+		paddingBottom: 6,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		backgroundColor: colors.segmentTrack,
+		alignItems: "center",
+		justifyContent: "center",
+	},
+	pillTabActive: {
+		backgroundColor: colors.segmentThumb,
+		boxShadow: thumbShadow,
+	},
+	pillTabHovered: {
+		backgroundColor: colors.controlFillHover,
+	},
+	pillTabPressed: {
+		backgroundColor: colors.controlFillPressed,
+	},
+	allToolsBtn: {
+		width: 36,
+		height: 32,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		backgroundColor: colors.controlFill,
+		alignItems: "center",
+		justifyContent: "center",
+		flexShrink: 0,
+	},
+	allToolsHovered: {
+		backgroundColor: colors.controlFillHover,
+	},
+	allToolsPressed: {
+		backgroundColor: colors.controlFillPressed,
+		transform: [{ scale: 0.94 }],
+	},
+	toolRow: {
 		flex: 1,
 		flexDirection: "row",
-	},
-	// Over the panel, which slides down behind it.
-	handleArea: {
-		position: "absolute",
-		left: 0,
-		right: 0,
-		bottom: 0,
 		alignItems: "center",
-		backgroundColor: colors.background,
 	},
-	handle: {
+	toolStrip: {
 		flex: 1,
-		minWidth: 120,
+		minWidth: 0,
+	},
+	toolStripContent: {
+		flexDirection: "row",
 		alignItems: "center",
+		gap: space.xs,
+		paddingHorizontal: space.sm,
+		paddingVertical: space.xxs,
 	},
-	handleLabel: {
+	layersSlot: {
+		flexDirection: "row",
 		alignItems: "center",
+		flexShrink: 0,
+		paddingRight: space.xs,
 	},
-	handleText: {
-		...typography.labelStrong,
-		color: colors.textPrimary,
-		marginTop: -space.xxs,
+	divider: {
+		width: StyleSheet.hairlineWidth,
+		height: 44,
+		marginRight: space.xs,
+		backgroundColor: colors.borderStrong,
 	},
-	handleHovered: {
-		opacity: 0.7,
+	sheetArea: {
+		...StyleSheet.absoluteFill,
+		justifyContent: "flex-end",
+		pointerEvents: "box-none",
 	},
-	handlePressed: {
-		opacity: 0.5,
+	scrim: {
+		backgroundColor: colors.sheetScrim,
+	},
+	sheetColumn: {
+		maxHeight: "70%",
+		justifyContent: "flex-end",
+		pointerEvents: "box-none",
+	},
+	sheetContent: {
+		width: "100%",
+		maxWidth: 560,
+		alignSelf: "center",
+		paddingHorizontal: space.xs,
+		paddingTop: space.xxs,
+		paddingBottom: space.md,
 	},
 });

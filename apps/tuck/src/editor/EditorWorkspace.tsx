@@ -221,7 +221,6 @@ export function EditorWorkspace({
 	const layout = useEditorLayout({
 		typing,
 		layersOpen: sheet === "layers",
-		toolsOpen: sheet === "tools",
 	});
 	const { wide, dockInset } = layout;
 	const [phoneZoomPercent, setPhoneZoomPercent] = useState<number | null>(null);
