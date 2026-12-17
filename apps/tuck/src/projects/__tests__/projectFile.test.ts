@@ -517,13 +517,25 @@ describe("parseSavedProject", () => {
 		const tinted = createShapeLayer(
 			"ellipse",
 			{ x: 300, y: 200, rotation: 0, width: 180, height: 120 },
-			{ color: "#FF3B30", strokeWidth: 8, fillMode: "tinted" },
+			{
+				color: "#FF3B30",
+				strokeWidth: 8,
+				fillMode: "tinted",
+				strokeStyle: "rough",
+				roughSeed: 54321,
+			},
+		);
+		const dashedArrow = createShapeLayer(
+			"arrow",
+			{ x: 250, y: 260, rotation: 0.3, width: 220, height: 0 },
+			{ color: "#0A84FF", strokeWidth: 10, strokeStyle: "dashed" },
 		);
 		document.layers.push(
 			shapeLayer("rectangle"),
 			shapeLayer("arrow"),
 			filled,
 			tinted,
+			dashedArrow,
 		);
 		const saved = mapImageUris(document, () => "original.jpg");
 		const project = parseSavedProject(savedJson({ document: saved }));

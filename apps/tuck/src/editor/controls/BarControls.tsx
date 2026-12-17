@@ -18,7 +18,7 @@ import {
 } from "react-native";
 import { FadeGroup, Unmeasured } from "@/ui/controls/FadeRow";
 import { interaction } from "@/ui/interaction";
-import { Popover } from "@/ui/overlays/Popover";
+import { Popover, type PopoverProps } from "@/ui/overlays/Popover";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
 import {
@@ -127,6 +127,7 @@ export function BarChip({
 	text,
 	shortcut,
 	textStyle,
+	placement,
 	restoreFocus,
 	children,
 }: {
@@ -136,6 +137,7 @@ export function BarChip({
 	text?: string;
 	shortcut?: string;
 	textStyle?: StyleProp<TextStyle>;
+	placement?: PopoverProps["placement"];
 	restoreFocus?: () => void;
 	children: ReactNode | ((close: () => void) => ReactNode);
 }) {
@@ -184,6 +186,7 @@ export function BarChip({
 				open={open}
 				onClose={close}
 				label={label}
+				placement={placement}
 				restoreFocus={restoreFocus}
 			>
 				{/* Choices aren't options in the row. Measuring them would

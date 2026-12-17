@@ -9,10 +9,13 @@ import {
 	type ShapeFillMode,
 	type ShapeKind,
 	type ShapeLayer,
+	type ShapeStrokeStyle,
 	type ShapeStyle,
 	shapeFillMode,
 	shapeFillModes,
 	shapeKinds,
+	shapeStrokeStyle,
+	shapeStrokeStyles,
 	supportsCornerRadius,
 } from "../../layers/shape/shape";
 
@@ -26,6 +29,7 @@ export type ShapeSettings = {
 	fillColor: string | null;
 	// Box corner radius in document pixels (0 = sharp corners).
 	cornerRadius: number;
+	strokeStyle: ShapeStrokeStyle;
 };
 
 // The size slider's ends, past the quick picks both ways.
@@ -53,6 +57,7 @@ export const defaultShapeSettings: ShapeSettings = {
 	fillMode: "outline",
 	fillColor: null,
 	cornerRadius: 0,
+	strokeStyle: "solid",
 };
 
 export function shapeSizeToSlider(share: number): number {
@@ -149,6 +154,7 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 		fillMode,
 		fillColor,
 		cornerRadius,
+		strokeStyle,
 	} = saved as Record<string, unknown>;
 	const savedSizes = (
 		typeof sizes === "object" && sizes !== null ? sizes : {}
@@ -168,13 +174,26 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 			cornerRadius >= 0
 				? Math.round(cornerRadius)
 				: defaultShapeSettings.cornerRadius,
+		strokeStyle:
+			shapeStrokeStyles.find((style) => style === strokeStyle) ??
+			defaultShapeSettings.strokeStyle,
 	};
 }
 
-export function shapeStyleFor(settings: ShapeSettings, size: Size): ShapeStyle {
+export function shapeStyleFor(
+	settings: ShapeSettings,
+	size: Size,
+	roughSeed?: number,
+): ShapeStyle {
 	const base: ShapeStyle = {
 		color: settings.color,
 		strokeWidth: settings.size * shortSide(size),
+		...(settings.strokeStyle !== "solid"
+			? { strokeStyle: settings.strokeStyle }
+			: {}),
+		...(settings.strokeStyle === "rough" && roughSeed !== undefined
+			? { roughSeed }
+			: {}),
 	};
 	if (isLineShape(settings.shape)) return base;
 	return {
@@ -207,7 +226,12 @@ export function withSelectedShape(
 ): ShapeSettings {
 	const share = (layer.strokeWidth * layer.transform.scaleX) / shortSide(size);
 	const sized = withShapeSize(
-		{ ...settings, shape: layer.shape, color: layer.color },
+		{
+			...settings,
+			shape: layer.shape,
+			color: layer.color,
+			strokeStyle: shapeStrokeStyle(layer),
+		},
 		share,
 	);
 	if (isLine(layer)) return sized;
@@ -233,6 +257,9 @@ export function shapePatch(
 	if (after.color !== before.color) edit.color = after.color;
 	if (after.size !== before.size) {
 		edit.strokeWidth = (after.size * shortSide(size)) / layerScale;
+	}
+	if (after.strokeStyle !== before.strokeStyle) {
+		edit.strokeStyle = after.strokeStyle;
 	}
 	if (after.fillMode !== before.fillMode) {
 		edit.fillMode = after.fillMode;

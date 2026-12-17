@@ -5,6 +5,7 @@ import type { ToolStroke } from "../../canvas/input/canvasTool";
 import type { EditorDocument } from "../../document/document";
 import { type Size, shortSide } from "../../document/geometry";
 import {
+	createRoughSeed,
 	isLine,
 	type ShapeEdit,
 	type ShapeLayer,
@@ -164,21 +165,28 @@ export function useShapeTool({
 		if (next !== settings) change(next);
 	};
 
+	// Kept stable across one rough drag so live preview and committed layer match,
+	// then rotated on finish so consecutive rough shapes vary organically.
+	const [nextRoughSeed, setNextRoughSeed] = useState(createRoughSeed);
+
 	const canvasInput = useMemo(
 		(): CanvasInput => ({
 			type: "tool",
 			tool: {
 				type: "drawShape",
 				shape: settings.shape,
-				style: shapeStyleFor(settings, documentSize),
+				style: shapeStyleFor(settings, documentSize, nextRoughSeed),
 			},
 		}),
-		[settings, documentSize],
+		[settings, documentSize, nextRoughSeed],
 	);
 
 	const finishStroke = (stroke: ToolStroke) => {
 		if (stroke.type === "drawShape") {
 			addShape(stroke.shape, stroke.placement, stroke.style);
+			if (stroke.style.strokeStyle === "rough") {
+				setNextRoughSeed(createRoughSeed());
+			}
 		}
 	};
 

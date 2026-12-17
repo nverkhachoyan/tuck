@@ -7,6 +7,7 @@ import {
 	isLine,
 	type LineShapeKind,
 	type ShapeLayer,
+	type ShapeStrokeStyle,
 	shapeFillMode,
 } from "./shape";
 
@@ -64,6 +65,23 @@ export function shapeBox(layer: ShapeLayer): Box {
 export function outlineThickness(box: Box, strokeWidth: number): number {
 	"worklet";
 	return Math.min(strokeWidth, box.halfWidth * 2, box.halfHeight * 2);
+}
+
+/**
+ * Dash `[on, off]` intervals scaled to `strokeWidth`, shared between Skia's
+ * `DashPathEffect` and SVG's `strokeDasharray` in `apps/docs`.
+ */
+export function strokeDashIntervals(
+	strokeStyle: ShapeStrokeStyle,
+	strokeWidth: number,
+): [number, number] | null {
+	"worklet";
+	const w = Math.max(1, strokeWidth);
+	if (strokeStyle === "dashed") return [w * 2.5, w * 2.2];
+	// Tiny positive dash instead of 0 avoids CanvasKit/WebGL zero-dash quirks
+	// while still drawing circular dots with round caps.
+	if (strokeStyle === "dotted") return [Math.max(0.01, w * 0.01), w * 2.2];
+	return null;
 }
 
 // A layer's outline never changes in place, and hit testing asks for it on

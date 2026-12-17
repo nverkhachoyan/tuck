@@ -1,14 +1,26 @@
+import { useMemo } from "react";
 import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
-import { Group, Path, type SkPath } from "react-native-skia";
+import { DashPathEffect, Group, Path, type SkPath } from "react-native-skia";
 import { identityTransform } from "../../layers/base";
 import { toTransformList } from "../../layers/layerTransform";
-import { shapeFillPath, shapePath } from "../../layers/shape/ShapeLayerView";
+import { roughStrokeWidth } from "../../layers/shape/roughPath";
+import {
+	shapeArrowHeadPath,
+	shapeNeedsArrowHead,
+	shapeNeedsStroke,
+	shapeStrokePath,
+	shapeStyledFillPath,
+} from "../../layers/shape/ShapeLayerView";
 import {
 	type BoxShapeKind,
 	isLineShape,
+	type ShapeStrokeStyle,
 	TINT_FILL_OPACITY,
 } from "../../layers/shape/shape";
-import { lineReach } from "../../layers/shape/shapeGeometry";
+import {
+	lineReach,
+	strokeDashIntervals,
+} from "../../layers/shape/shapeGeometry";
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
 import { shapeFromDrag } from "../selection/shapeDrag";
@@ -34,21 +46,31 @@ function LiveNewShape({
 		? "outline"
 		: (style.fillMode ?? "outline");
 	const fillColor = fillMode === "outline" ? null : (style.fill ?? style.color);
+	const strokeStyle: ShapeStrokeStyle = style.strokeStyle ?? "solid";
 	const cornerRadius = shape === "rectangle" ? (style.cornerRadius ?? 0) : 0;
 	const needsFill = !isLineShape(shape) && fillColor !== null;
-	const needsStroke =
-		isLineShape(shape) || fillMode !== "filled" || fillColor !== style.color;
+	const needsStroke = shapeNeedsStroke(
+		shape,
+		fillMode,
+		fillColor,
+		style.color,
+		strokeStyle,
+	);
+	const needsHead = shapeNeedsArrowHead(shape, strokeStyle);
 
 	return (
 		<LiveNewShapePaths
-			key={`${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}`}
+			key={`${strokeStyle}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsHead ? 1 : 0}`}
 			stroke={stroke}
 			tool={tool}
 			fillColor={fillColor}
 			fillOpacity={fillMode === "tinted" ? TINT_FILL_OPACITY : 1}
+			strokeStyle={strokeStyle}
+			roughSeed={style.roughSeed ?? 1}
 			cornerRadius={cornerRadius}
 			needsFill={needsFill}
 			needsStroke={needsStroke}
+			needsHead={needsHead}
 		/>
 	);
 }
@@ -58,19 +80,26 @@ function LiveNewShapePaths({
 	tool,
 	fillColor,
 	fillOpacity,
+	strokeStyle,
+	roughSeed,
 	cornerRadius,
 	needsFill,
 	needsStroke,
+	needsHead,
 }: {
 	stroke: LiveStroke;
 	tool: DrawShapeTool;
 	fillColor: string | null;
 	fillOpacity: number;
+	strokeStyle: ShapeStrokeStyle;
+	roughSeed: number;
 	cornerRadius: number;
 	needsFill: boolean;
 	needsStroke: boolean;
+	needsHead: boolean;
 }) {
 	const { shape, style } = tool;
+	const line = isLineShape(shape);
 	const placement = useDerivedValue(() => {
 		const points = unlanded(stroke);
 		if (points.length === 0) return null;
@@ -91,18 +120,27 @@ function LiveNewShapePaths({
 		if (!shown || shown.width === 0) return noted(built, strokePath([]));
 		return noted(
 			built,
-			shapePath(
+			shapeStrokePath(
 				shape,
 				shown.width / 2,
-				isLineShape(shape)
-					? lineReach(shape, style.strokeWidth)
-					: shown.height / 2,
+				line ? lineReach(shape, style.strokeWidth) : shown.height / 2,
 				style.strokeWidth,
 				cornerRadius,
+				strokeStyle,
+				roughSeed,
 			),
 		);
 	});
-	const fillPathVal = useDerivedValue<SkPath | null>(() => {
+	// `needsFill` (boxes) and `needsHead` (dashed/dotted arrows) are mutually exclusive.
+	const secondaryPathVal = useDerivedValue<SkPath | null>(() => {
+		if (needsHead) {
+			const shown = placement.value;
+			if (!shown || shown.width === 0) return noted(built, strokePath([]));
+			return noted(
+				built,
+				shapeArrowHeadPath(shown.width / 2, style.strokeWidth),
+			);
+		}
 		if (!needsFill) return null;
 		const shown = placement.value;
 		if (!shown || shown.width === 0 || shown.height === 0) {
@@ -116,28 +154,64 @@ function LiveNewShapePaths({
 		}
 		return noted(
 			built,
-			shapeFillPath(
+			shapeStyledFillPath(
 				shape as BoxShapeKind,
 				halfW,
 				halfH,
 				cornerRadius,
 				needsStroke ? inset / 2 : 0,
+				strokeStyle,
+				roughSeed,
 			),
 		);
 	});
-	useFreeReplaced(built, strokePathVal, fillPathVal);
+	useFreeReplaced(built, strokePathVal, secondaryPathVal);
+
+	const paintedStrokeWidth = useDerivedValue(() => {
+		const shown = placement.value;
+		const thickness =
+			line || !shown
+				? style.strokeWidth
+				: Math.min(style.strokeWidth, shown.width, shown.height);
+		return strokeStyle === "rough" ? roughStrokeWidth(thickness) : thickness;
+	});
+	const dashIntervals = useMemo(
+		() => strokeDashIntervals(strokeStyle, style.strokeWidth),
+		[strokeStyle, style.strokeWidth],
+	);
+
 	return (
 		<Group transform={transform}>
 			{needsFill && fillColor && (
 				<Path
-					path={fillPathVal as DerivedValue<SkPath>}
+					path={secondaryPathVal as DerivedValue<SkPath>}
 					color={fillColor}
 					opacity={fillOpacity}
 				/>
 			)}
-			{needsStroke && (
+			{needsStroke &&
+				(strokeStyle === "solid" ? (
+					<Path
+						path={strokePathVal as DerivedValue<SkPath>}
+						color={style.color}
+					/>
+				) : (
+					<Path
+						path={strokePathVal as DerivedValue<SkPath>}
+						color={style.color}
+						style="stroke"
+						strokeWidth={paintedStrokeWidth}
+						strokeCap="round"
+						strokeJoin="round"
+					>
+						{dashIntervals && (
+							<DashPathEffect intervals={dashIntervals} phase={0} />
+						)}
+					</Path>
+				))}
+			{needsHead && (
 				<Path
-					path={strokePathVal as DerivedValue<SkPath>}
+					path={secondaryPathVal as DerivedValue<SkPath>}
 					color={style.color}
 				/>
 			)}
