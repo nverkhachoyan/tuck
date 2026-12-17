@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		flexWrap: "wrap",
 		gap: space.xs,
-		paddingHorizontal: 20,
+		paddingHorizontal: space.md,
 	},
 	button: {
 		flexGrow: 1,

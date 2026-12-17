@@ -3,6 +3,7 @@ import {
 	Platform,
 	StyleSheet,
 	TextInput,
+	type TextStyle,
 	View,
 	type ViewInstance,
 	type ViewProps,
@@ -178,6 +179,11 @@ function FieldSliders({
 	);
 }
 
+const noOutline =
+	Platform.OS === "web"
+		? ({ outlineStyle: "none" } as unknown as TextStyle)
+		: null;
+
 function HexField({
 	color,
 	onPick,
@@ -186,6 +192,7 @@ function HexField({
 	onPick: (hex: string) => void;
 }) {
 	const [typed, setTyped] = useState<string | null>(null);
+	const [focused, setFocused] = useState(false);
 	const pick = () => {
 		if (typed === null) return;
 		const hex = parseTypedHex(typed);
@@ -197,15 +204,19 @@ function HexField({
 			maxFontSizeMultiplier={MAX_TEXT_SCALE}
 			value={typed ?? color}
 			onChangeText={setTyped}
+			onFocus={() => setFocused(true)}
 			onSubmitEditing={pick}
-			onBlur={pick}
+			onBlur={() => {
+				setFocused(false);
+				pick();
+			}}
 			selectTextOnFocus
 			autoCapitalize="characters"
 			autoCorrect={false}
 			spellCheck={false}
 			maxLength={7}
 			accessibilityLabel="Hex color"
-			style={styles.hex}
+			style={[styles.hex, focused && styles.hexFocused, noOutline]}
 		/>
 	);
 }
@@ -289,8 +300,13 @@ const styles = StyleSheet.create({
 		height: 30,
 		paddingHorizontal: 8,
 		borderRadius: radii.small,
-		backgroundColor: colors.surfaceHover,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
+		backgroundColor: colors.field,
 		color: colors.textPrimary,
 		textAlign: "center",
+	},
+	hexFocused: {
+		borderColor: colors.textPrimary,
 	},
 });

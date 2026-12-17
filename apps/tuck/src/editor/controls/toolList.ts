@@ -7,10 +7,15 @@ export type ToolIcon =
 	| ComponentProps<typeof MaterialCommunityIcons>["name"]
 	| `entypo:${ComponentProps<typeof Entypo>["name"]}`;
 
+export type ToolPenGlyph =
+	| { icon: "pen" | "marker" | "ink" | "neon"; color: string }
+	| { icon: "eraser" | "strokeEraser"; color?: undefined };
+
 export type ToolVariant = {
 	id: string;
 	label: string;
 	icon: ToolIcon;
+	penGlyph?: ToolPenGlyph;
 	shortcut?: string;
 };
 
@@ -20,6 +25,7 @@ export type ToolEntry = {
 	id: string;
 	label: string;
 	icon: ToolIcon;
+	penGlyph?: ToolPenGlyph;
 	// The letter that picks it up; `shortcut` is its line in the shortcuts list.
 	key: string;
 	shortcut: string;

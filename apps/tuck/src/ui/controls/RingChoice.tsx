@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { chosenOnWeb, interaction } from "../interaction";
 import { useTooltip } from "../overlays/Tooltip";
-import { colors, radii, webTransition } from "../theme";
+import { colors, compactControls, radii, webTransition } from "../theme";
 import { Highlight } from "./Highlight";
 
-export const RING_TARGET = 44;
-const RING = 36;
+export const RING_TARGET = compactControls ? 36 : 44;
+const RING = compactControls ? 30 : 36;
 
 // Colors are ringed when chosen, and icons take the `highlight` variant, with
 // `children` a function of the color to draw the icon in.
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 	},
 	ringHovered: {
-		borderColor: colors.borderStrong,
+		backgroundColor: colors.hoverOverlay,
 	},
 	ringSelected: {
 		borderColor: colors.chosen,

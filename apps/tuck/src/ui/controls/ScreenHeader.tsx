@@ -96,6 +96,9 @@ const styles = StyleSheet.create({
 		justifyContent: "space-between",
 		alignItems: "center",
 		paddingHorizontal: space.md,
+		backgroundColor: colors.background,
+		borderBottomWidth: StyleSheet.hairlineWidth,
+		borderBottomColor: colors.border,
 	},
 	// Centered across the full bar rather than the space beside Back.
 	titleContainer: {

@@ -193,9 +193,11 @@ export function WideEditorHeader({
 			<MarkMenu items={items} />
 			<View style={styles.document}>
 				<DocumentName title={title} rename={rename} />
-				<Text style={styles.saved} numberOfLines={1}>
-					{saved ? "Saved" : "Not saved"}
-				</Text>
+				{!saved && (
+					<Text style={styles.saved} numberOfLines={1}>
+						Not saved
+					</Text>
+				)}
 			</View>
 			<View style={styles.spacer} />
 			{children}

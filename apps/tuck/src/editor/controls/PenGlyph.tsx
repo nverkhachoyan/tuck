@@ -1,5 +1,6 @@
 import createIconSet from "@expo/vector-icons/createIconSet";
 import { View } from "react-native";
+import type { ToolPenGlyph } from "./toolList";
 
 // Drawn by `scripts/build-pen-icons.py`, each tip's fill apart from its ink.
 const INK = {
@@ -26,32 +27,35 @@ export function preloadPenIcons() {
 	void InkIcon.loadFont().catch(() => {});
 }
 
-const HEIGHT = 60;
-const WIDTH = (HEIGHT * 36) / 52;
+const DEFAULT_HEIGHT = 60;
+const ASPECT = 36 / 52;
 
-type PenGlyphProps = { ink: string } & (
-	| { icon: keyof typeof TIP; color: string }
-	| { icon: "eraser" | "strokeEraser"; color?: undefined }
-);
+type PenGlyphProps = { ink: string; size?: number } & ToolPenGlyph;
 
 /** A pen or eraser standing tip up, its tip filled with `color`. */
-export function PenGlyph({ ink, icon, color }: PenGlyphProps) {
+export function PenGlyph({
+	ink,
+	icon,
+	color,
+	size = DEFAULT_HEIGHT,
+}: PenGlyphProps) {
+	const height = size;
+	const width = Math.round(height * ASPECT * 2) / 2;
+	const layer = {
+		position: "absolute" as const,
+		top: 0,
+		left: 0,
+		width,
+		height,
+		lineHeight: height,
+		includeFontPadding: false,
+	};
 	return (
-		<View style={{ width: WIDTH, height: HEIGHT }}>
+		<View style={{ width, height }}>
 			{color !== undefined && (
-				<TipIcon name={icon} size={HEIGHT} color={color} style={layer} />
+				<TipIcon name={icon} size={height} color={color} style={layer} />
 			)}
-			<InkIcon name={icon} size={HEIGHT} color={ink} style={layer} />
+			<InkIcon name={icon} size={height} color={ink} style={layer} />
 		</View>
 	);
 }
-
-const layer = {
-	position: "absolute",
-	top: 0,
-	left: 0,
-	width: WIDTH,
-	height: HEIGHT,
-	lineHeight: HEIGHT,
-	includeFontPadding: false,
-} as const;

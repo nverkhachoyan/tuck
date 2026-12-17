@@ -114,6 +114,7 @@ export function useEditorChrome({
 				...entry,
 				label: config.label,
 				icon: config.icon,
+				penGlyph: config.penGlyph,
 				activeVariant: config.activeVariant,
 				variants: config.variants,
 				onSelectVariant: (variantId) => {

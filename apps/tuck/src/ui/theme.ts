@@ -32,7 +32,7 @@ const day = {
 	// `app.json` repeats it, and night's.
 	background: "#F7F7F5",
 	// Second-tier chrome, such as a bar under the header.
-	chrome2: "#F1F1EE",
+	chrome2: "#F0F0EC",
 	// The mat: the table behind the canvas and home's prints.
 	canvasWell: "#C8CBC7",
 	// Trays, sheets, and cards floating over the canvas.
@@ -43,14 +43,21 @@ const day = {
 	controlFill: "#EAEBE7",
 	controlFillHover: "#E0E1DD",
 	controlFillPressed: "#D6D8D3",
+	// Recessed segmented-control track and raised paper thumb.
+	segmentTrack: "#E8E9E5",
+	segmentThumb: "#FFFFFF",
+	// Secondary buttons sitting straight on the mat, lifting cleanly off `canvasWell`.
+	matSurface: "#F7F7F5",
+	matSurfaceHover: "#EFEFEA",
+	matSurfacePressed: "#E5E6E1",
 	// Text fields, and what stands for an empty color or canvas.
-	field: "#ECECE8",
+	field: "#FFFFFF",
 	// Translucent overlay for borderless controls over any background.
 	hoverOverlay: "rgba(24, 25, 26, 0.06)",
 	pressedOverlay: "rgba(24, 25, 26, 0.11)",
 	border: "rgba(24, 25, 26, 0.08)",
-	// Whisper edge for floating cards, popovers, dialogs, and prints.
-	cardEdge: "rgba(24, 25, 26, 0.08)",
+	// Whisper edge for floating cards, popovers, dialogs, fields, and prints.
+	cardEdge: "rgba(24, 25, 26, 0.09)",
 	borderStrong: "#C9CBC6",
 	textPrimary: "#18191A",
 	textSecondary: "#5A5E5B",
@@ -70,10 +77,10 @@ const day = {
 	// Drop target and confirmation tint.
 	highlightSoft: "rgba(255, 210, 31, 0.28)",
 	highlightBorder: "#E5BA00",
-	// Selected options and controls (chips, segments, active tool options).
-	selectedFill: "#E5E6E2",
+	// Selected options and controls (chips, active tool options).
+	selectedFill: "#E2E4DF",
 	// The selected layer's row.
-	rowSelected: "rgba(24, 25, 26, 0.08)",
+	rowSelected: "rgba(24, 25, 26, 0.1)",
 	// The selected layer, and anything else drawn over the photo.
 	selection: "#2F6BFF",
 	selectionSoft: "rgba(47, 107, 255, 0.16)",
@@ -107,16 +114,21 @@ const night: typeof day = {
 	chrome2: "#1A1B1C",
 	canvasWell: "#2B2D2C",
 	surface: "#222325",
-	surfaceHover: "#2C2E30",
-	surfacePressed: "#353739",
-	controlFill: "#2C2E30",
-	controlFillHover: "#353739",
-	controlFillPressed: "#3D3F42",
-	field: "#2C2E30",
-	hoverOverlay: "rgba(255, 255, 255, 0.07)",
-	pressedOverlay: "rgba(255, 255, 255, 0.13)",
+	surfaceHover: "#2A2C2E",
+	surfacePressed: "#333538",
+	controlFill: "#2D2F31",
+	controlFillHover: "#36383B",
+	controlFillPressed: "#3F4145",
+	segmentTrack: "#161718",
+	segmentThumb: "#35373A",
+	matSurface: "#383A3D",
+	matSurfaceHover: "#424448",
+	matSurfacePressed: "#4B4E52",
+	field: "#27292B",
+	hoverOverlay: "rgba(255, 255, 255, 0.06)",
+	pressedOverlay: "rgba(255, 255, 255, 0.12)",
 	border: "rgba(255, 255, 255, 0.07)",
-	cardEdge: "rgba(255, 255, 255, 0.06)",
+	cardEdge: "rgba(255, 255, 255, 0.08)",
 	borderStrong: "#444648",
 	textPrimary: "#EDEEEB",
 	textSecondary: "#A6A9A6",
@@ -130,8 +142,8 @@ const night: typeof day = {
 	onHighlight: "#18191A",
 	highlightSoft: "rgba(255, 210, 31, 0.16)",
 	highlightBorder: "rgba(255, 210, 31, 0.6)",
-	selectedFill: "#343638",
-	rowSelected: "rgba(255, 255, 255, 0.08)",
+	selectedFill: "#36383B",
+	rowSelected: "rgba(255, 255, 255, 0.11)",
 	selection: "#5B8CFF",
 	selectionSoft: "rgba(91, 140, 255, 0.18)",
 	selectionBorder: "rgba(91, 140, 255, 0.6)",
@@ -210,6 +222,11 @@ export const subtleShadow =
 	colorScheme === "dark"
 		? "0 2px 8px rgba(0, 0, 0, 0.22)"
 		: "0 1px 4px rgba(0, 0, 0, 0.08)";
+// Whisper lift for raised segmented thumbs on recessed tracks.
+export const thumbShadow =
+	colorScheme === "dark"
+		? "0 1px 2px rgba(0, 0, 0, 0.35)"
+		: "0 1px 2px rgba(0, 0, 0, 0.08)";
 
 // Sizes controls for a mouse, read once at load so styles can use it. An iPad
 // reports a coarse pointer even with a trackpad.

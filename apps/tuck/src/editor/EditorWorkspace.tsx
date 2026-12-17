@@ -11,6 +11,7 @@ import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
 import { finishTypingNumber } from "@/ui/controls/NumberField";
+import { compactControls } from "@/ui/theme";
 import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
 import {
 	canvasInputFor,
@@ -454,7 +455,13 @@ export function EditorWorkspace({
 							modeState={modeState}
 							dispatchMode={dispatchMode}
 							onBack={leave}
-							headerActions={{ ...headerActions, onShortcuts: openShortcuts }}
+							headerActions={{
+								...headerActions,
+								onShortcuts:
+									compactControls && layout.layersBeside
+										? openShortcuts
+										: undefined,
+							}}
 							stage={stage}
 							panel={panel}
 							toolbox={toolbox}

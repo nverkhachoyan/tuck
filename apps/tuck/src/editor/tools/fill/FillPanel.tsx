@@ -5,11 +5,10 @@ import { BarGroup, BarSections } from "../../controls/BarControls";
 import { SizeChip, SizeChoices } from "../../controls/SizeControls";
 import type { FillController } from "./useFillTool";
 
-const hint = ({ canFill }: FillController) =>
-	canFill ? "Brush over area to remove" : "Transparent images can't be filled";
+const UNSUPPORTED_MESSAGE = "Transparent images can't be filled";
 
 export function FillBar({ controller }: { controller: FillController }) {
-	const { settings, pickSize } = controller;
+	const { settings, canFill, pickSize } = controller;
 	return (
 		<BarSections>
 			<BarGroup>
@@ -19,17 +18,19 @@ export function FillBar({ controller }: { controller: FillController }) {
 					onPick={pickSize}
 				/>
 			</BarGroup>
-			<BarGroup>
-				<Text style={styles.barHint} numberOfLines={1}>
-					{hint(controller)}
-				</Text>
-			</BarGroup>
+			{!canFill && (
+				<BarGroup>
+					<Text style={styles.barHint} numberOfLines={1}>
+						{UNSUPPORTED_MESSAGE}
+					</Text>
+				</BarGroup>
+			)}
 		</BarSections>
 	);
 }
 
 export function FillPanel({ controller }: { controller: FillController }) {
-	const { settings, pickSize } = controller;
+	const { settings, canFill, pickSize } = controller;
 	return (
 		<View style={styles.dock}>
 			<SizeChoices
@@ -38,9 +39,11 @@ export function FillPanel({ controller }: { controller: FillController }) {
 				nowrap
 				onPick={pickSize}
 			/>
-			<Text style={styles.dockHint} numberOfLines={2}>
-				{hint(controller)}
-			</Text>
+			{!canFill && (
+				<Text style={styles.dockHint} numberOfLines={2}>
+					{UNSUPPORTED_MESSAGE}
+				</Text>
+			)}
 		</View>
 	);
 }

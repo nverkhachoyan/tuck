@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
 		maxWidth: MAX_WIDTH,
 		alignSelf: "center",
 		paddingHorizontal: space.md,
-		paddingTop: space.xs,
+		paddingTop: space.md,
 		gap: space.lg,
 	},
 	section: {

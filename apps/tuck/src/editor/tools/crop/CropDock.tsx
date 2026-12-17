@@ -229,24 +229,36 @@ function TabControls({ controller }: { controller: CropController }) {
 export function AspectChoice({
 	label,
 	selected,
+	variant = "plain",
 	onPress,
 	style,
 }: {
 	label: string;
 	selected: boolean;
+	variant?: "plain" | "track";
 	onPress: () => void;
 	style?: StyleProp<ViewStyle>;
 }) {
+	const inTrack = variant === "track";
 	return (
 		<Chip
 			selected={selected}
+			variant={variant}
 			onPress={onPress}
 			accessibilityLabel={`Aspect ratio ${label}`}
 			hitSlop={4}
 			style={[styles.target, style]}
-			frameStyle={styles.chip}
+			frameStyle={[styles.chip, inTrack && styles.chipInTrack]}
 		>
-			<Text style={styles.chipLabel}>{label}</Text>
+			<Text
+				style={[
+					styles.chipLabel,
+					inTrack && !selected && styles.chipLabelMuted,
+					inTrack && selected && styles.chipLabelSelected,
+				]}
+			>
+				{label}
+			</Text>
 		</Chip>
 	);
 }
@@ -328,11 +340,21 @@ const styles = StyleSheet.create({
 	chip: {
 		height: 32,
 	},
+	chipInTrack: {
+		height: 28,
+		paddingHorizontal: 6,
+	},
 	chipLabel: {
 		...typography.label,
 		fontVariant: ["tabular-nums"],
 		textAlign: "center",
 		color: colors.textPrimary,
+	},
+	chipLabelMuted: {
+		color: colors.textSecondary,
+	},
+	chipLabelSelected: {
+		...typography.labelStrong,
 	},
 	actions: {
 		flexDirection: "row",

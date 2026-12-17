@@ -102,15 +102,18 @@ export function RedactProperties({
 	const { effect } = settings;
 	return (
 		<PropertyRows>
-			<OptionSegments
-				label="Effect"
-				options={effectSegments(settings.color)}
-				selected={EFFECTS.findIndex((choice) => choice.effect === effect)}
-				onSelect={(index) => {
-					const next = EFFECTS[index]?.effect;
-					if (next && next !== effect) change({ ...settings, effect: next });
-				}}
-			/>
+			<PropertyRow label="Effect" stacked>
+				<OptionSegments
+					label="Effect"
+					variant="track"
+					options={effectSegments(settings.color)}
+					selected={EFFECTS.findIndex((choice) => choice.effect === effect)}
+					onSelect={(index) => {
+						const next = EFFECTS[index]?.effect;
+						if (next && next !== effect) change({ ...settings, effect: next });
+					}}
+				/>
+			</PropertyRow>
 			{effect === "solid" ? (
 				<PropertyRow label="Color">
 					<ColorChip

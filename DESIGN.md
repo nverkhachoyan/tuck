@@ -194,8 +194,8 @@ All UI colors come from `colors` in `apps/tuck/src/ui/theme.ts`.
 | Role | `ui/theme.ts` key(s) | Usage |
 |---|---|---|
 | Highlighter | `highlight`, `onHighlight`, `highlightSoft`, `highlightBorder` | Wordmark band, header mark, drop target tint, ruler selection band. |
-| Selected | `selectedFill`, `rowSelected` | Borderless muted tonal fill behind chosen controls (`ui/controls/Highlight.tsx`) and selected rows; labels stay `textPrimary` and secondary readouts stay `textSecondary`. |
-| Controls & Fields | `controlFill`, `controlFillHover`, `controlFillPressed`, `field` | Borderless tonal fills for secondary buttons, panel actions, and resting text/number fields (fields add a `textPrimary` border on focus and `danger` when invalid). |
+| Selected & Segmented | `selectedFill`, `rowSelected`, `segmentTrack`, `segmentThumb` | Borderless muted tonal fill (`selectedFill`, `rowSelected`) for standalone chosen controls and selected rows; recessed `segmentTrack` with lifted paper `segmentThumb` for segmented controls and inspector choice groups. Secondary readouts stay `textSecondary`. |
+| Controls & Fields | `controlFill`, `controlFillHover`, `controlFillPressed`, `matSurface`, `field` | Borderless tonal fills for secondary buttons and panel actions (`matSurface` + `cardEdge` when sitting straight on `canvasWell`), and paper `field` + `cardEdge` for resting text/number inputs (focus switches border to `textPrimary`, invalid to `danger`). |
 | Floating Card Edge | `cardEdge` | Whisper edge (`6–8%` alpha) on dialogs, popovers, menus, and prints instead of high-contrast grey outlines. |
 | Ink | `primary`, `primaryHover`, `primaryPressed`, `onPrimary`, `textPrimary` | Primary action fill, labels, icons. |
 | Secondary / Tertiary Ink | `textSecondary`, `textOnMat`, `textTertiary` | Metadata/hints (`textSecondary`, darker `textOnMat` over the mat), disabled/decorative only (`textTertiary`). |
@@ -210,7 +210,7 @@ All UI colors come from `colors` in `apps/tuck/src/ui/theme.ts`.
 Document drawing swatches (`swatch-*` plus white/black) are photo content and never change with the palette.
 
 ### Color Rules
-- **One Marker Rule:** Yellow in chrome means *chosen* (plus the wordmark and ruler selection band) — never yellow buttons, badges, or decoration.
+- **One Marker Rule:** Yellow belongs on the T mark, wordmark swipe, drop target tint, and ruler selection band — never yellow buttons, badges, or decoration.
 - **Off-Limits Photo Rule:** Chrome never tints or frosts the photo. Only selection blue draws over it (exceptions, both temporary: Cut's green/red mask preview, and the ink filling a brush as it's sized).
 - **Same Mark Rule:** Highlighter yellow and its black ink are identical in day and night palettes.
 
@@ -230,7 +230,7 @@ Caption fonts (Anton, Montserrat ExtraBold, Playfair Display Bold, Permanent Mar
 
 ### Typography Rules
 - **Poster Only Rule:** Anton is for the wordmark and Home headings only. Literal font sizes are allowed only for Anton, font previews, and the hidden 16 px text input.
-- **No Gray Label Rule:** Interactive labels use ink, never secondary gray (which reads disabled).
+- **No Gray Label Rule:** Standalone interactive labels use ink, never secondary gray (which reads disabled). Inside a recessed `segmentTrack`, unselected labels may step down to `textSecondary` so the active paper `segmentThumb` reads at a glance.
 - **Capped Text Rule:** Controls have fixed sizes, so the editor, Home, and Export use `Text` from `ui/Text.tsx`, which stops growing at 1.35× (iOS's largest size before the accessibility ones). Reading pages (Support, Privacy, Licenses) use React Native's, which grows to any size.
 - **Figures Only Rule:** Archivo Narrow sets numeric/shortcut readouts; words and sentences stay in the system font.
 
@@ -256,10 +256,10 @@ Caption fonts (Anton, Montserrat ExtraBold, Playfair Display Bold, Permanent Mar
 
 - **Buttons:** One primary solid-ink bar per screen (`44pt`, or `56pt` for Home's Open a photo). Home's floating + is the one round ink action: `60pt` with `18pt` corners. Secondary and inspector panel buttons use borderless tonal fills (`controlFill` / `controlFillHover` / `controlFillPressed`). Danger uses solid `danger` red for destructive confirmations only. Press scales to `0.98`; disabled is 40% opacity.
 - **Tools & subtools:** Dock uses borderless tiles (icon + caption), 48 pt in a tool's row and 44 × 38 pt in the two rows at rest and under the headings; rail uses icon-only tiles with shortcut letters. Armed tools fill with `ink` / `on-ink` (not highlighter, avoiding clash with the wordmark). Tools with subtool variants show a `◢` corner indicator and open a flyout popover on right-click, long-press, or re-tap.
-- **Pens & erasers (phone):** Each tip in the Pen and Eraser docks is a flat pen standing tip up, 60 pt tall in ink, its tip filled with its own color. The tiles are all 64 × 76 pt with no labels: the footer names the chosen one. A small triangle on it shows that tapping it again opens its color, size, and opacity, in a card floating 10 pt clear of the dock (`12px` corners, floating shadow). Ends and Smoothing wait under More. The wide editor keeps the small line icons.
-- **Panel buttons:** Actions in the right inspector are `seam-strong` outlined buttons (30 pt, 36 pt touch), two to a line. Layer rows show their buttons on hover or focus (on touch, once selected), leaving the room to the name; a hidden layer keeps its eye and a locked one its lock.
-- **Chosen state:** Options use `<Highlight />` (borderless muted `selectedFill`, or a `2px` ink underline under chosen tabs), keeping primary text in `textPrimary` and secondary readouts/sizes in `textSecondary`. Armed tools and wide context-bar segments use solid `ink` fill; color swatches use a 2 px ink ring (`RingChoice`).
-- **Sheets, toasts & banners:** Opaque `chrome` paper with `seam-strong` edge and floating shadow. Bottom sheets use a `22%` canvas scrim; dialogs (alerts, the wide New canvas card, the keyboard shortcuts) and crop outside areas use `45%`. Toasts and non-blocking `BusyBanner`s share the bottom-center slot above the dock.
+- **Pens & erasers:** Each pen and eraser tip is a flat standing glyph in ink (`PenGlyph`), its tip filled with its own color — `60 pt` tall on the phone dock (64 × 76 pt unlabeled tiles; tapping the chosen one opens its color, size, and opacity card 10 pt clear of the dock, with Ends and Smoothing under More) and scaled to `20–22 pt` across the wide rail, flyout, options bar, and inspector so mobile and web share the exact same icon language.
+- **Panel buttons & inspector density:** Actions in the right inspector are borderless `controlFill` buttons (`30 pt` compact, `36 pt` touch), two to a line, with `16 pt` horizontal panel padding. Desktop layer rows tighten to `38 pt` (`26 pt` thumbnails, `13 px` labels); hover or focus reveals their action icons, leaving room for the name. Sliders in the inspector are flat and shadow-free (`4 px` neutral track or `6 px` gradient track).
+- **Chosen state:** Segmented controls and inspector choice groups sit inside a recessed `segmentTrack` with a lifted `segmentThumb` (`thumbShadow`). Standalone chosen controls use `<Highlight />` (`selectedFill`, or a `2 px` ink underline under chosen tabs); armed tools and wide context-bar segments use solid `ink` fill; color swatches use a `2 px` ink ring (`RingChoice`, hovering with `hoverOverlay` instead of a grey ring).
+- **Sheets, dialogs, toasts & banners:** Opaque `surface` paper with `cardEdge` whisper border and floating shadow. Export uses a centered split dialog on wide screens (`≥ 720 pt`) and a bottom sheet on phones. Bottom sheets use a `22%` canvas scrim; dialogs and crop outside areas use `45%`. Toasts and non-blocking `BusyBanner`s share the bottom-center slot above the dock.
 - **Project prints:** 3 px thumbnails with print shadows, name (`labelStrong`), and date · size (`caption` on the mat, the size in narrow numerals). List view shows rows instead: a 40 pt print, name over date, the size, and ⋯. Rename edits in place, by double-clicking the name, F2, or the ⋯ menu (long-press on touch).
 - **Brush size on the canvas:** With a mouse, Alt + drag changes the Pen's or Eraser's size sideways and its opacity up and down. The brush shows where the drag began, as a `selection-blue` outline filled with its ink, over a paper readout in narrow numerals.
 - **Canvas selection:** `1.5px` `selection-blue` outline over a `3.5px` dark halo (`1px` / `2.5px` per member in multi-selection), with touch- or pointer-sized handles.
@@ -270,7 +270,7 @@ Caption fonts (Anton, Montserrat ExtraBold, Playfair Display Bold, Permanent Mar
 
 ### Do
 - Pull all colors from `colors`, type from `typography`, radii from `radii`, and spacing from `space`.
-- Use `<Highlight />` with `on-highlighter` ink for chosen options (except armed tools, wide segments, and swatches).
+- Use recessed `segmentTrack` + `segmentThumb` for segmented controls and `<Highlight />` (`selectedFill`) for standalone chosen options.
 - Keep one primary ink button per screen and test changes in both day and night palettes.
 - Give tappable controls ≥ 44 pt targets via `hitSlop` (36 pt allowed for fine-pointer desktop controls).
 - Draw over-photo indicators in `selection-blue` with a dark halo, and keep rulers/grid strictly on the mat.

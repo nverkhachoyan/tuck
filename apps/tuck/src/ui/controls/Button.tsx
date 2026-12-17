@@ -22,6 +22,8 @@ type ButtonProps = Omit<PressableProps, "style" | "children"> & {
 	iconPosition?: "start" | "end";
 	variant?: ButtonVariant;
 	size?: ButtonSize;
+	// Uses `matSurface` + whisper edge so secondary buttons lift off `canvasWell`.
+	onMat?: boolean;
 	// Shows a spinner and blocks presses without dimming opacity like `disabled`.
 	busy?: boolean;
 	shortcut?: string;
@@ -33,6 +35,7 @@ export function Button({
 	iconPosition = "start",
 	variant = "secondary",
 	size = "medium",
+	onMat = false,
 	busy = false,
 	disabled = false,
 	shortcut,
@@ -44,7 +47,7 @@ export function Button({
 		variant === "primary" || variant === "danger"
 			? colors.onPrimary
 			: colors.textPrimary;
-	const tone = TONES[variant];
+	const tone = onMat && variant === "secondary" ? MAT_TONE : TONES[variant];
 
 	const iconElement = busy ? (
 		<ActivityIndicator size="small" color={labelColor} />
@@ -53,7 +56,7 @@ export function Button({
 			<View style={styles.icon}>
 				<Ionicons
 					name={icon}
-					size={size === "large" ? 20 : 18}
+					size={size === "large" ? 20 : size === "small" ? 15 : 18}
 					color={labelColor}
 				/>
 			</View>
@@ -66,6 +69,7 @@ export function Button({
 			style={[
 				styles.label,
 				size === "large" && styles.labelLarge,
+				size === "small" && styles.labelSmall,
 				{ color: labelColor },
 			]}
 		>
@@ -123,14 +127,23 @@ const TONES = {
 	}),
 };
 
+const MAT_TONE = StyleSheet.create({
+	rest: {
+		backgroundColor: colors.matSurface,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
+	},
+	hovered: { backgroundColor: colors.matSurfaceHover },
+	pressed: { backgroundColor: colors.matSurfacePressed },
+});
+
 const styles = StyleSheet.create({
 	base: {
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "center",
 		gap: space.xs,
-		borderWidth: 1,
-		borderColor: "transparent",
+		borderCurve: "continuous",
 	},
 	large: {
 		height: 56,
@@ -143,9 +156,9 @@ const styles = StyleSheet.create({
 		borderRadius: radii.medium,
 	},
 	small: {
-		height: 34,
-		paddingHorizontal: 14,
-		borderRadius: 17,
+		height: 32,
+		paddingHorizontal: 12,
+		borderRadius: radii.small,
 	},
 	pressed: {
 		transform: [{ scale: 0.98 }],
@@ -162,5 +175,8 @@ const styles = StyleSheet.create({
 	},
 	labelLarge: {
 		...typography.title,
+	},
+	labelSmall: {
+		...typography.labelStrong,
 	},
 });

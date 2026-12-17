@@ -7,6 +7,7 @@ import { Text } from "@/ui/Text";
 import {
 	CHECKER_CELL,
 	colors,
+	numerals,
 	radii,
 	space,
 	subtleShadow,
@@ -48,6 +49,7 @@ export function ExportPreview({
 	state,
 	aspect,
 	height,
+	caption,
 	onBlack,
 	checkered,
 	onRetry,
@@ -56,9 +58,10 @@ export function ExportPreview({
 	state: RenderState;
 	// Width over height.
 	aspect: number;
-	height: number;
+	height?: number;
+	caption?: string;
 	// Where the strip starts in the sheet: the height of the header above it.
-	onHeaderHeight: (height: number) => void;
+	onHeaderHeight?: (height: number) => void;
 	onBlack: boolean;
 	checkered: boolean;
 	onRetry: () => void;
@@ -70,15 +73,22 @@ export function ExportPreview({
 			: state.status === "rendering"
 				? state.previous
 				: null;
+	const captionRoom = caption ? 24 : 0;
 	const fitted =
-		preview && size.width > 0 ? fitInto(aspect, size.width, size.height) : null;
+		preview && size.width > 0
+			? fitInto(aspect, size.width, Math.max(1, size.height - captionRoom))
+			: null;
 	return (
 		<View
-			style={[styles.preview, { height }, onBlack && styles.previewOnBlack]}
+			style={[
+				styles.preview,
+				height !== undefined ? { height } : styles.previewFlex,
+				onBlack && styles.previewOnBlack,
+			]}
 			onLayout={(event) => {
-				const { y, width, height } = event.nativeEvent.layout;
-				setSize({ width, height });
-				onHeaderHeight(y);
+				const { y, width, height: measuredHeight } = event.nativeEvent.layout;
+				setSize({ width, height: measuredHeight });
+				onHeaderHeight?.(y);
 			}}
 		>
 			{preview && fitted && (
@@ -100,6 +110,14 @@ export function ExportPreview({
 					</View>
 				</View>
 			)}
+			{caption && (
+				<Text
+					style={[styles.caption, onBlack && styles.captionOnBlack]}
+					numberOfLines={1}
+				>
+					{caption}
+				</Text>
+			)}
 			{state.status === "rendering" && (
 				<View style={[styles.status, preview && styles.statusOver]}>
 					<ActivityIndicator color={colors.textSecondary} />
@@ -108,7 +126,7 @@ export function ExportPreview({
 			)}
 			{state.status === "failed" && (
 				<View style={styles.status}>
-					<Text style={styles.statusText}>Couldn't render preview.</Text>
+					<Text style={styles.statusText}>Couldn't render preview</Text>
 					<Button label="Try again" size="small" onPress={onRetry} />
 				</View>
 			)}
@@ -135,8 +153,20 @@ const styles = StyleSheet.create({
 	preview: {
 		alignItems: "center",
 		justifyContent: "center",
+		gap: space.xs,
 		backgroundColor: colors.canvasWell,
 		overflow: "hidden",
+	},
+	previewFlex: {
+		flex: 1,
+	},
+	caption: {
+		...typography.caption,
+		...numerals,
+		color: colors.textOnMat,
+	},
+	captionOnBlack: {
+		color: colors.textTertiary,
 	},
 	// What a JPEG fills transparency with: the file's black, not a palette's.
 	previewOnBlack: {
@@ -182,7 +212,7 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 		gap: space.xs,
 		borderRadius: radii.medium,
-		backgroundColor: colors.controlFill,
+		backgroundColor: colors.rowSelected,
 	},
 	doneLarge: {
 		height: 56,

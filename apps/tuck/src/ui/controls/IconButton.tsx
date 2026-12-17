@@ -63,7 +63,7 @@ export function IconButton({
 					];
 				}}
 			>
-				{selected && <Highlight />}
+				{selected && <Highlight style={styles.selected} />}
 				<Ionicons name={icon} size={ICON_SIZE} color={color} />
 			</Pressable>
 			{tooltip}
@@ -79,6 +79,9 @@ const styles = StyleSheet.create({
 		borderRadius: HALO / 2,
 		alignItems: "center",
 		justifyContent: "center",
+	},
+	selected: {
+		borderRadius: HALO / 2,
 	},
 	hovered: {
 		backgroundColor: colors.hoverOverlay,

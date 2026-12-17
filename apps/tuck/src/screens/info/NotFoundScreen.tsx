@@ -2,13 +2,13 @@ import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { Button } from "@/ui/controls/Button";
 import { space } from "@/ui/theme";
-import { InfoPage, Paragraph, Section } from "./InfoPage";
+import { InfoPage, Paragraph } from "./InfoPage";
 
 export default function NotFoundScreen() {
 	const router = useRouter();
 	return (
 		<InfoPage title="Not found" noindex>
-			<Section title="Page not found">
+			<View style={styles.body}>
 				<Paragraph>This page doesn't exist.</Paragraph>
 				<View style={styles.action}>
 					<Button
@@ -17,14 +17,16 @@ export default function NotFoundScreen() {
 						onPress={() => router.replace("/")}
 					/>
 				</View>
-			</Section>
+			</View>
 		</InfoPage>
 	);
 }
 
 const styles = StyleSheet.create({
+	body: {
+		gap: space.sm,
+	},
 	action: {
 		alignSelf: "flex-start",
-		marginTop: space.xxs,
 	},
 });

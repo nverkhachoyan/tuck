@@ -1,10 +1,17 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
-import { ColorSliderBar } from "@/ui/color/ColorSliderBar";
 import { NumberField } from "@/ui/controls/NumberField";
 import { RingChoice } from "@/ui/controls/RingChoice";
+import { Slider } from "@/ui/controls/Slider";
 import { Text } from "@/ui/Text";
-import { colors, numerals, space, typography } from "@/ui/theme";
+import {
+	colors,
+	compactControls,
+	numerals,
+	space,
+	thumbShadow,
+	typography,
+} from "@/ui/theme";
 import type { PenEnds, PenTip } from "../layers/drawing/drawing";
 import { BarChip } from "./BarControls";
 import { ToolChoices } from "./ToolTray";
@@ -152,7 +159,7 @@ export function SizeDot({
 				{ width: size, height: size, borderRadius: size / 2 },
 				color === null
 					? styles.eraserDot
-					: { backgroundColor: color, borderColor: colors.borderStrong },
+					: { backgroundColor: color, borderColor: colors.swatchRing },
 				squared && { borderRadius: corner },
 				color !== null &&
 					(opacity !== undefined
@@ -206,6 +213,8 @@ export function ToolSlider({
 	onEnd: () => void;
 	onStep: (step: 1 | -1) => void;
 }) {
+	const clamped = Math.min(1, Math.max(0, value));
+	const hasGradient = Boolean(track);
 	return (
 		<View style={styles.slider}>
 			{showLabel && <Text style={styles.sliderLabel}>{label}</Text>}
@@ -216,21 +225,36 @@ export function ToolSlider({
 					showLabel && styles.sliderBarInTray,
 				]}
 			>
-				<ColorSliderBar
-					value={value}
-					thumbColor={thumbColor}
-					background={[styles.track, track]}
+				<Slider
+					value={clamped}
 					onMove={onMove}
 					onEnd={onEnd}
+					onStep={onStep}
 					accessibilityLabel={label}
 					accessibilityValue={{
 						min,
 						max: 100,
-						now: now ?? Math.round(value * 100),
+						now: now ?? Math.round(clamped * 100),
 						text: valueText,
 					}}
-					onStep={onStep}
-				/>
+					trackStyle={styles.sliderTrackHit}
+					thumbStyle={[
+						styles.sliderThumb,
+						hasGradient
+							? [styles.sliderThumbSwatch, { backgroundColor: thumbColor }]
+							: styles.sliderThumbInk,
+					]}
+					thumbSize={SLIDER_THUMB}
+				>
+					{hasGradient ? (
+						<View style={[styles.gradientLine, track]} />
+					) : (
+						<>
+							<View style={styles.flatLine} />
+							<View style={[styles.flatFill, { width: `${clamped * 100}%` }]} />
+						</>
+					)}
+				</Slider>
 			</View>
 			{numeric ? (
 				<NumberField
@@ -258,6 +282,11 @@ export function ToolSlider({
 	);
 }
 
+const SLIDER_THUMB = compactControls ? 14 : 18;
+const SLIDER_HIT = compactControls ? 24 : 30;
+const FLAT_LINE = 4;
+const GRADIENT_LINE = 6;
+
 const styles = StyleSheet.create({
 	chipChoices: {
 		gap: space.sm,
@@ -272,27 +301,61 @@ const styles = StyleSheet.create({
 	slider: {
 		flexDirection: "row",
 		alignItems: "center",
-		gap: space.md,
-		minHeight: 36,
+		gap: space.sm,
+		minHeight: compactControls ? 30 : 36,
 	},
 	// It grows to fill a tray, and keeps a usable width in a popover, which
 	// is only as wide as its content.
 	sliderBar: {
 		flexGrow: 1,
-		minWidth: 180,
+		minWidth: 150,
 	},
 	sliderBarWithField: {
 		flexShrink: 1,
-		minWidth: 140,
+		minWidth: 120,
 	},
 	sliderBarInTray: {
 		flexShrink: 1,
-		minWidth: 120,
+		minWidth: 110,
 	},
-	track: {
-		backgroundColor: colors.surfaceHover,
+	sliderTrackHit: {
+		height: SLIDER_HIT,
+		justifyContent: "center",
+	},
+	flatLine: {
+		height: FLAT_LINE,
+		borderRadius: FLAT_LINE / 2,
+		backgroundColor: colors.segmentTrack,
+	},
+	flatFill: {
+		position: "absolute",
+		left: 0,
+		top: (SLIDER_HIT - FLAT_LINE) / 2,
+		height: FLAT_LINE,
+		borderRadius: FLAT_LINE / 2,
+		backgroundColor: colors.textPrimary,
+	},
+	gradientLine: {
+		height: GRADIENT_LINE,
+		borderRadius: GRADIENT_LINE / 2,
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.border,
+		borderColor: colors.cardEdge,
+	},
+	sliderThumb: {
+		position: "absolute",
+		width: SLIDER_THUMB,
+		height: SLIDER_THUMB,
+		marginLeft: -SLIDER_THUMB / 2,
+		marginTop: -SLIDER_THUMB / 2,
+		borderRadius: SLIDER_THUMB / 2,
+		borderWidth: 2,
+		borderColor: colors.background,
+	},
+	sliderThumbInk: {
+		backgroundColor: colors.textPrimary,
+	},
+	sliderThumbSwatch: {
+		boxShadow: thumbShadow,
 	},
 	// The same for every slider, so their tracks line up.
 	sliderLabel: {

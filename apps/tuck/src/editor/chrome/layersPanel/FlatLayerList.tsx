@@ -10,7 +10,7 @@ import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { type NativeGesture, ScrollView } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
 import { Text } from "@/ui/Text";
-import { colors, typography } from "@/ui/theme";
+import { colors, space, typography } from "@/ui/theme";
 import type { Layer } from "../../layers/layer";
 import { LayerRow, type LayerRowActions, ROW_HEIGHT } from "./LayerRow";
 
@@ -78,7 +78,7 @@ export function FlatLayerList({
 					/>
 				))}
 			</View>
-			{rows.length === 0 && <Text style={styles.empty}>No layers yet.</Text>}
+			{rows.length === 0 && <Text style={styles.empty}>No layers</Text>}
 			{footer}
 		</ScrollView>
 	);
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
 		minHeight: ROW_HEIGHT,
 		lineHeight: 18,
 		paddingVertical: (ROW_HEIGHT - 18) / 2,
-		paddingHorizontal: 20,
+		paddingHorizontal: space.md,
 		color: colors.textSecondary,
 	},
 });

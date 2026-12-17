@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ComponentProps, useEffect, useState } from "react";
 import { Image, PixelRatio, StyleSheet, View } from "react-native";
-import { colors, radii } from "@/ui/theme";
+import { colors, compactControls, radii } from "@/ui/theme";
 import { SHAPE_ICONS } from "../../controls/shapeIcons";
 import { assertNever } from "../../document/values";
 import type { DrawingLayer } from "../../layers/drawing/drawing";
@@ -45,7 +45,7 @@ function IconThumbnail({ icon }: { icon: IconName }) {
 		<View style={styles.thumbnail}>
 			<MaterialCommunityIcons
 				name={icon}
-				size={20}
+				size={compactControls ? 15 : 20}
 				color={colors.textPrimary}
 			/>
 		</View>
@@ -89,11 +89,13 @@ export function layerLabel(layer: Layer): string {
 	return layerKindName(layer);
 }
 
+const THUMB_SIZE = compactControls ? 26 : 36;
+
 const styles = StyleSheet.create({
 	thumbnail: {
-		width: 36,
-		height: 36,
-		borderRadius: radii.small,
+		width: THUMB_SIZE,
+		height: THUMB_SIZE,
+		borderRadius: compactControls ? 6 : radii.small,
 		alignItems: "center",
 		justifyContent: "center",
 		backgroundColor: colors.surfaceHover,

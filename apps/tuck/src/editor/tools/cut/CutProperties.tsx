@@ -1,6 +1,3 @@
-import { StyleSheet } from "react-native";
-import { Text } from "@/ui/Text";
-import { colors, typography } from "@/ui/theme";
 import { PanelButton, PanelButtons } from "../../controls/PanelButton";
 import { isCutOutAvailable } from "../../detection/subjectDetection";
 import type { ImageLayer } from "../../layers/image/image";
@@ -11,14 +8,7 @@ import { applyButtons } from "./CutBar";
 import type { CutController } from "./useCutTool";
 
 export function CutResults({ controller }: { controller: CutController }) {
-	return (
-		<>
-			{!controller.apply.newLayer && (
-				<Text style={styles.hint}>Select an area to act on.</Text>
-			)}
-			<PanelButtons>{applyButtons(controller, PanelButton)}</PanelButtons>
-		</>
-	);
+	return <PanelButtons>{applyButtons(controller, PanelButton)}</PanelButtons>;
 }
 
 export function CutProperties({
@@ -73,11 +63,3 @@ export function CutProperties({
 		</PanelButtons>
 	);
 }
-
-const styles = StyleSheet.create({
-	hint: {
-		...typography.label,
-		color: colors.textSecondary,
-		paddingHorizontal: 20,
-	},
-});

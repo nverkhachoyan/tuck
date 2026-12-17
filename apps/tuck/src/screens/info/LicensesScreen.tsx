@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { interaction } from "@/ui/interaction";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { creditGroups, type LicenseId, licenses } from "./credits";
-import { InfoPage, Paragraph, Section } from "./InfoPage";
+import { InfoPage, Section } from "./InfoPage";
 
 export default function LicensesScreen() {
 	return (
@@ -13,10 +13,6 @@ export default function LicensesScreen() {
 			path="/licenses"
 			description="The open-source software and fonts in Tuck, and their licenses."
 		>
-			<Paragraph>
-				Open-source software, fonts, and assets used in Tuck.
-			</Paragraph>
-
 			{creditGroups.map((group) => (
 				<Section key={group.title} title={group.title}>
 					{group.credits.map((credit) => (
@@ -90,9 +86,9 @@ const styles = StyleSheet.create({
 		color: colors.textSecondary,
 	},
 	license: {
-		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.border,
 		borderRadius: radii.medium,
+		borderCurve: "continuous",
+		backgroundColor: colors.controlFill,
 		overflow: "hidden",
 	},
 	licenseToggle: {

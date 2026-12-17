@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { ColorChip } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
+import { PenGlyph } from "../../controls/PenGlyph";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
 import type { EditorDocument } from "../../document/document";
 import { type Size, shortSide } from "../../document/geometry";
@@ -80,7 +81,18 @@ export function PenProperties({
 				<OptionSegments
 					label="Pen tip"
 					iconsOnly
-					options={TIPS.map(({ title, icon }) => ({ title, icon }))}
+					variant="track"
+					options={TIPS.map(({ tip, title }) => ({
+						title,
+						glyph: (ink) => (
+							<PenGlyph
+								icon={tip}
+								color={settings.colors[tip]}
+								ink={ink}
+								size={20}
+							/>
+						),
+					}))}
 					selected={TIPS.findIndex(({ tip }) => tip === settings.tip)}
 					onSelect={(index) => {
 						const tip = TIPS[index]?.tip;
@@ -103,6 +115,7 @@ export function PenProperties({
 					<OptionSegments
 						label="Ends"
 						iconsOnly
+						variant="track"
 						options={ENDS.map(({ title, icon }) => ({ title, icon }))}
 						selected={ENDS.findIndex((each) => each.ends === ends)}
 						onSelect={(index) => {
@@ -113,10 +126,10 @@ export function PenProperties({
 				</PropertyRow>
 			)}
 			<PropertyRow label="Size" stacked>
-				<PenSizeOptions controller={style} />
+				<PenSizeOptions controller={style} showPresets={false} />
 			</PropertyRow>
 			{penOpacity(settings) !== null && (
-				<PropertyRow label="Stroke opacity" stacked>
+				<PropertyRow label="Opacity" stacked>
 					<PenOpacitySlider controller={style} />
 				</PropertyRow>
 			)}

@@ -105,11 +105,13 @@ export function PenSizeOptions({
 	controller: { settings, change, preview, endPreview, shortSide },
 	nowrap = false,
 	inCard = false,
+	showPresets = true,
 	onPickPreset,
 }: {
 	controller: PenStyle;
 	nowrap?: boolean;
 	inCard?: boolean;
+	showPresets?: boolean;
 	onPickPreset?: () => void;
 }) {
 	const { tip } = settings;
@@ -134,21 +136,23 @@ export function PenSizeOptions({
 	const style = dotStyle(settings);
 	return (
 		<View style={styles.sizeOptions}>
-			<ToolChoices nowrap={nowrap} spread={inCard}>
-				{PEN_SIZES[tip].map((preset, index) => (
-					<RingChoice
-						key={preset}
-						label={`Size ${index + 1} of ${PEN_SIZES[tip].length}`}
-						selected={index === chosen}
-						onPress={() => {
-							change(withPenSize(settings, preset));
-							onPickPreset?.();
-						}}
-					>
-						<SizeDot size={SIZE_DOTS[index]} {...style} />
-					</RingChoice>
-				))}
-			</ToolChoices>
+			{showPresets && (
+				<ToolChoices nowrap={nowrap} spread={inCard}>
+					{PEN_SIZES[tip].map((preset, index) => (
+						<RingChoice
+							key={preset}
+							label={`Size ${index + 1} of ${PEN_SIZES[tip].length}`}
+							selected={index === chosen}
+							onPress={() => {
+								change(withPenSize(settings, preset));
+								onPickPreset?.();
+							}}
+						>
+							<SizeDot size={SIZE_DOTS[index]} {...style} />
+						</RingChoice>
+					))}
+				</ToolChoices>
+			)}
 			<ToolSlider
 				label="Size"
 				showLabel={inCard}

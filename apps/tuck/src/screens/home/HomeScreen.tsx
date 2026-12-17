@@ -280,9 +280,10 @@ export default function HomeScreen() {
 					urgent
 					message="Edits couldn't be saved."
 				>
-					<Button label="Retry save" onPress={finishSession} />
+					<Button label="Retry save" size="small" onPress={finishSession} />
 					<Button
 						label="Return to editor"
+						size="small"
 						onPress={() => router.push(editorHref(openSessionKey()))}
 					/>
 				</Notice>
@@ -293,7 +294,7 @@ export default function HomeScreen() {
 					color={colors.textPrimary}
 					message="Update ready."
 				>
-					<Button label="Reload" onPress={applyUpdate} />
+					<Button label="Reload" size="small" onPress={applyUpdate} />
 				</Notice>
 			)}
 		</>
@@ -305,7 +306,7 @@ export default function HomeScreen() {
 			<Announcement message={announcement} />
 
 			<HomeHeader
-				showPlus={wide}
+				showPlus={wide && hasProjects}
 				newProject={{
 					disabled: blocked,
 					onChoosePhoto: choosePhoto,

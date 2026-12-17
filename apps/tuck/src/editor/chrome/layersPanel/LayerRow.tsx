@@ -25,11 +25,17 @@ import { hapticTick } from "@/platform/haptics";
 import { IconButton } from "@/ui/controls/IconButton";
 import { chosenOnWeb } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
-import { colors, radii, typography, webTransition } from "@/ui/theme";
+import {
+	colors,
+	compactControls,
+	radii,
+	typography,
+	webTransition,
+} from "@/ui/theme";
 import type { Layer } from "../../layers/layer";
 import { LayerThumbnail, layerLabel } from "./LayerThumbnail";
 
-export const ROW_HEIGHT = 52;
+export const ROW_HEIGHT = compactControls ? 38 : 52;
 const SETTLE = { duration: 160 };
 
 // Where a mouse can hover, a row's buttons wait for it, leaving their room to the
@@ -219,7 +225,7 @@ export function LayerRow({
 				>
 					<Ionicons
 						name="reorder-three-outline"
-						size={24}
+						size={compactControls ? 18 : 24}
 						color={colors.textSecondary}
 					/>
 				</View>
@@ -418,13 +424,11 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		marginHorizontal: 8,
-		paddingLeft: 12,
+		paddingLeft: compactControls ? 8 : 12,
 		borderRadius: radii.small,
-		borderWidth: 1,
-		borderColor: "transparent",
 	},
 	staticRow: {
-		paddingRight: 12,
+		paddingRight: compactControls ? 8 : 12,
 	},
 	stackedRow: {
 		position: "absolute",
@@ -442,7 +446,7 @@ const styles = StyleSheet.create({
 		flex: 1,
 		flexDirection: "row",
 		alignItems: "center",
-		gap: 12,
+		gap: compactControls ? 8 : 12,
 		alignSelf: "stretch",
 		userSelect: "none",
 	},
@@ -455,7 +459,7 @@ const styles = StyleSheet.create({
 		opacity: 0.4,
 	},
 	label: {
-		...typography.body,
+		...(compactControls ? typography.label : typography.body),
 		flex: 1,
 		color: colors.textPrimary,
 	},
@@ -466,7 +470,7 @@ const styles = StyleSheet.create({
 		marginLeft: 22,
 	},
 	compactAction: {
-		marginLeft: 14,
+		marginLeft: compactControls ? 10 : 14,
 	},
 	// Still there for the keyboard to reach, which shows it.
 	quiet: {
@@ -482,6 +486,6 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 	},
 	compactTrailing: {
-		width: 44,
+		width: compactControls ? 32 : 44,
 	},
 });

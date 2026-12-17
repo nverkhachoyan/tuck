@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { NumberField } from "@/ui/controls/NumberField";
-import { space } from "@/ui/theme";
+import { colors, compactControls, radii, space } from "@/ui/theme";
 import { PanelButton, PanelButtons } from "../../controls/PanelButton";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
 import {
@@ -33,21 +33,24 @@ export function CropPanel({ controller }: { controller: CropController }) {
 			</View>
 			<PropertyRows>
 				<PropertyRow label="Ratio" stacked>
-					{ASPECT_ROWS.map((row) => (
-						<View key={row.join()} style={styles.aspects}>
-							{ASPECTS.filter(({ id }) => row.includes(id)).map(
-								({ id, label }) => (
-									<AspectChoice
-										key={id}
-										label={label}
-										selected={id === aspect}
-										onPress={() => pickAspect(id)}
-										style={styles.aspect}
-									/>
-								),
-							)}
-						</View>
-					))}
+					<View style={styles.ratioTrack}>
+						{ASPECT_ROWS.map((row) => (
+							<View key={row.join()} style={styles.aspects}>
+								{ASPECTS.filter(({ id }) => row.includes(id)).map(
+									({ id, label }) => (
+										<AspectChoice
+											key={id}
+											label={label}
+											variant="track"
+											selected={id === aspect}
+											onPress={() => pickAspect(id)}
+											style={styles.aspect}
+										/>
+									),
+								)}
+							</View>
+						))}
+					</View>
 				</PropertyRow>
 				{anchor.layer && (
 					<PropertyRow label="Straighten" stacked>
@@ -71,14 +74,21 @@ const styles = StyleSheet.create({
 	size: {
 		flexDirection: "row",
 		gap: space.xs,
-		paddingHorizontal: 20,
+		paddingHorizontal: space.md,
+	},
+	ratioTrack: {
+		padding: 3,
+		gap: 3,
+		borderRadius: radii.small + 2,
+		borderCurve: "continuous",
+		backgroundColor: colors.segmentTrack,
 	},
 	aspects: {
 		flexDirection: "row",
-		gap: 4,
+		gap: 3,
 	},
 	aspect: {
 		flex: 1,
-		height: 36,
+		height: compactControls ? 28 : 32,
 	},
 });

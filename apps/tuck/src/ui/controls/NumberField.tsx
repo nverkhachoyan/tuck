@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 8,
 		borderRadius: radii.small,
 		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: "transparent",
+		borderColor: colors.cardEdge,
 		backgroundColor: colors.field,
 	},
 	focused: {
@@ -281,11 +281,12 @@ const styles = StyleSheet.create({
 	},
 	readOnly: {
 		backgroundColor: "transparent",
+		borderColor: "transparent",
 	},
 	label: {
 		...typography.caption,
 		minWidth: 12,
-		color: colors.textTertiary,
+		color: colors.textSecondary,
 	},
 	input: {
 		...typography.numeral,
@@ -299,6 +300,6 @@ const styles = StyleSheet.create({
 	},
 	unit: {
 		...typography.caption,
-		color: colors.textTertiary,
+		color: colors.textSecondary,
 	},
 });

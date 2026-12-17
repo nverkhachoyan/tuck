@@ -18,8 +18,8 @@ import {
 	SELECTION_GROUP_ID,
 } from "../canvas/selection/liveTransform";
 import { groupMemberPose } from "../canvas/selection/transformGestureMath";
-import { BarButton } from "../controls/BarControls";
 import { ColorChip } from "../controls/ColorControls";
+import { PanelButton } from "../controls/PanelButton";
 import {
 	PanelSection,
 	PropertyRow,
@@ -456,7 +456,7 @@ function PropertyFields({
 						<MaterialCommunityIcons
 							name="rotate-right"
 							size={13}
-							color={colors.textTertiary}
+							color={colors.textSecondary}
 						/>
 					}
 					accessibilityLabel="Rotation"
@@ -469,24 +469,14 @@ function PropertyFields({
 						}
 					}}
 				/>
-				<View style={styles.between}>
-					{single?.type === "image" && (
-						<BarButton
-							label="Flip horizontal"
-							icon="flip-horizontal"
-							iconOnly
-							disabled={readOnly && single.id !== anchorId}
-							onPress={() => flipImage(single.id, layerBounds)}
-						/>
-					)}
-				</View>
+				<View style={styles.between} />
 				{fading.length > 0 ? (
 					<NumberField
 						label={
 							<MaterialCommunityIcons
 								name="circle-half-full"
 								size={13}
-								color={colors.textTertiary}
+								color={colors.textSecondary}
 							/>
 						}
 						accessibilityLabel="Layer opacity"
@@ -504,14 +494,28 @@ function PropertyFields({
 					<View style={styles.spacer} />
 				)}
 			</View>
+			{single?.type === "image" && (
+				<View style={styles.flipRow}>
+					<PanelButton
+						label="Flip horizontal"
+						text="Flip horizontal"
+						icon="flip-horizontal"
+						disabled={readOnly && single.id !== anchorId}
+						onPress={() => flipImage(single.id, layerBounds)}
+					/>
+				</View>
+			)}
 		</View>
 	);
 }
 
 const styles = StyleSheet.create({
 	fields: {
-		paddingHorizontal: 20,
+		paddingHorizontal: space.md,
 		gap: space.xs,
+	},
+	flipRow: {
+		flexDirection: "row",
 	},
 	row: {
 		flexDirection: "row",

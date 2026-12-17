@@ -6,7 +6,7 @@ import { SwatchChip } from "@/ui/color/SwatchChip";
 import { FadeGroup } from "@/ui/controls/FadeRow";
 import { RING_TARGET, RingChoice } from "@/ui/controls/RingChoice";
 import { Popover } from "@/ui/overlays/Popover";
-import { colors } from "@/ui/theme";
+import { colors, compactControls } from "@/ui/theme";
 
 /** The colors every color picker offers first, with their names. */
 const SWATCHES = [
@@ -24,9 +24,9 @@ export function swatchName(color: string): string | null {
 	return SWATCHES.find((swatch) => swatch.color === upper)?.name ?? null;
 }
 
-const SWATCH_SIZE = 26;
+const SWATCH_SIZE = compactControls ? 22 : 26;
 // The custom color's dot, inside the custom swatch's rainbow.
-const CUSTOM_DOT = 14;
+const CUSTOM_DOT = compactControls ? 12 : 14;
 
 export function isCustomColor(value: string | null): value is string {
 	return value !== null && !SWATCHES.some((swatch) => swatch.color === value);

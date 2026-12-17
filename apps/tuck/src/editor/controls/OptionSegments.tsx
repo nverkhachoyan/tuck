@@ -4,7 +4,13 @@ import { MeasuredItem } from "@/ui/controls/FadeRow";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
-import { colors, radii, typography, webTransition } from "@/ui/theme";
+import {
+	colors,
+	radii,
+	thumbShadow,
+	typography,
+	webTransition,
+} from "@/ui/theme";
 import { BAR_ITEM_HEIGHT, BAR_ITEM_SLOP, barItemStyles } from "./BarControls";
 import { ToolGlyph } from "./ToolGlyph";
 import type { ToolIcon } from "./toolList";
@@ -22,19 +28,26 @@ export function OptionSegments({
 	options,
 	selected,
 	iconsOnly = false,
+	variant = "ink",
 	onSelect,
 }: {
 	label: string;
 	options: readonly SegmentOption[];
 	selected: number;
 	iconsOnly?: boolean;
+	variant?: "ink" | "track";
 	onSelect: (index: number) => void;
 }) {
+	const track = variant === "track";
 	return (
 		<View
 			accessibilityRole="radiogroup"
 			accessibilityLabel={label}
-			style={styles.segments}
+			style={[
+				styles.segments,
+				track && styles.track,
+				track && iconsOnly && styles.trackFill,
+			]}
 		>
 			{options.map((option, index) => (
 				<Segment
@@ -42,6 +55,7 @@ export function OptionSegments({
 					option={option}
 					chosen={index === selected}
 					iconOnly={iconsOnly}
+					track={track}
 					onPress={() => onSelect(index)}
 				/>
 			))}
@@ -53,18 +67,26 @@ function Segment({
 	option,
 	chosen,
 	iconOnly,
+	track,
 	onPress,
 }: {
 	option: SegmentOption;
 	chosen: boolean;
 	iconOnly: boolean;
+	track: boolean;
 	onPress: () => void;
 }) {
 	const { anchor, tooltip } = useTooltip(option.title);
 	const busy = option.busy === true;
-	const ink = chosen ? colors.onPrimary : colors.textPrimary;
-	return (
-		<MeasuredItem>
+	const ink = track
+		? chosen
+			? colors.textPrimary
+			: colors.textSecondary
+		: chosen
+			? colors.onPrimary
+			: colors.textPrimary;
+	const content = (
+		<>
 			<Pressable
 				{...(iconOnly ? anchor : undefined)}
 				accessibilityRole="radio"
@@ -78,14 +100,18 @@ function Segment({
 					const { pressed, hovered } = interaction(state);
 					return [
 						styles.segment,
-						iconOnly && barItemStyles.iconOnly,
+						track && styles.trackSegment,
+						track && iconOnly && styles.trackSegmentEqual,
+						iconOnly && !track && barItemStyles.iconOnly,
 						webTransition,
 						chosen
-							? [
-									styles.segmentChosen,
-									hovered && !busy && styles.segmentChosenHovered,
-									pressed && !busy && styles.segmentChosenPressed,
-								]
+							? track
+								? styles.trackChosen
+								: [
+										styles.segmentChosen,
+										hovered && !busy && styles.segmentChosenHovered,
+										pressed && !busy && styles.segmentChosenPressed,
+									]
 							: [
 									hovered && !busy && barItemStyles.hovered,
 									pressed && !busy && barItemStyles.pressed,
@@ -99,13 +125,19 @@ function Segment({
 					<>
 						{option.glyph?.(ink)}
 						{!option.glyph && option.icon && (
-							<ToolGlyph icon={option.icon} size={18} color={ink} />
+							<ToolGlyph
+								icon={option.icon}
+								size={track ? 16 : 18}
+								color={ink}
+							/>
 						)}
 						{!iconOnly && (
 							<Text
+								numberOfLines={1}
 								style={[
 									styles.segmentLabel,
-									chosen && styles.segmentLabelChosen,
+									track && !chosen && styles.trackLabelMuted,
+									!track && chosen && styles.segmentLabelChosen,
 								]}
 							>
 								{option.title}
@@ -115,8 +147,9 @@ function Segment({
 				)}
 			</Pressable>
 			{iconOnly && tooltip}
-		</MeasuredItem>
+		</>
 	);
+	return track ? content : <MeasuredItem>{content}</MeasuredItem>;
 }
 
 const styles = StyleSheet.create({
@@ -126,6 +159,16 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: 2,
 	},
+	track: {
+		padding: 2,
+		gap: 2,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		backgroundColor: colors.segmentTrack,
+	},
+	trackFill: {
+		flex: 1,
+	},
 	segment: {
 		height: BAR_ITEM_HEIGHT,
 		flexDirection: "row",
@@ -133,6 +176,26 @@ const styles = StyleSheet.create({
 		gap: 6,
 		paddingHorizontal: 10,
 		borderRadius: radii.small,
+	},
+	trackSegment: {
+		flexShrink: 0,
+		height: BAR_ITEM_HEIGHT - 4,
+		justifyContent: "center",
+		paddingHorizontal: 10,
+		borderRadius: 6,
+		borderCurve: "continuous",
+	},
+	trackSegmentEqual: {
+		flex: 1,
+		paddingHorizontal: 6,
+	},
+	trackChosen: {
+		backgroundColor: colors.segmentThumb,
+		boxShadow: thumbShadow,
+	},
+	trackLabelMuted: {
+		fontWeight: "500",
+		color: colors.textSecondary,
 	},
 	segmentLabel: {
 		...typography.labelStrong,

@@ -86,6 +86,7 @@ export function ShapeProperties({
 				<OptionSegments
 					label="Shape"
 					iconsOnly
+					variant="track"
 					options={shapeKinds.map((kind) => ({
 						title: SHAPE_NAMES[kind],
 						icon: SHAPE_ICONS[kind],
@@ -287,10 +288,10 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 	},
 	dockRule: {
-		width: 1,
-		height: 24,
-		marginHorizontal: 10,
-		backgroundColor: colors.borderStrong,
+		width: StyleSheet.hairlineWidth,
+		height: 18,
+		marginHorizontal: 8,
+		backgroundColor: colors.border,
 	},
 	colorTile: {
 		width: 22,

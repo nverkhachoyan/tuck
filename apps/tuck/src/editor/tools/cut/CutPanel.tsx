@@ -3,8 +3,7 @@ import { useContext, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { RingChoice } from "@/ui/controls/RingChoice";
 import { Surface } from "@/ui/controls/Surface";
-import { Text } from "@/ui/Text";
-import { colors, radii, space, typography } from "@/ui/theme";
+import { colors, radii, space } from "@/ui/theme";
 import { BarButton } from "../../controls/BarControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { SizeChoices } from "../../controls/SizeControls";
@@ -122,8 +121,7 @@ function TapModifierPillContent({
 }) {
 	const setHeight = useContext(TrayHeight);
 	useEffect(() => () => setHeight(0), [setHeight]);
-	const { settings, setTapMode, resize, canCommit, findAll, finding } =
-		controller;
+	const { settings, setTapMode, resize } = controller;
 
 	return (
 		<View
@@ -134,17 +132,6 @@ function TapModifierPillContent({
 			pointerEvents="box-none"
 			onLayout={(event) => setHeight(event.nativeEvent.layout.height + 8)}
 		>
-			{!canCommit && finding === null && (
-				<Surface
-					elevation="subtle"
-					style={styles.pill}
-					contentStyle={styles.hintContent}
-				>
-					<Text style={styles.hint}>
-						{findAll ? "Tap, drag, or choose Subjects" : "Tap or drag a box"}
-					</Text>
-				</Surface>
-			)}
 			<Surface
 				elevation="subtle"
 				style={styles.pill}
@@ -251,17 +238,6 @@ const styles = StyleSheet.create({
 	pill: {
 		borderRadius: radii.medium,
 	},
-	// A Surface fills its box, which in a column held up only by `bottom`
-	// grows each pill tall on native: these hug their content instead.
-	hintContent: {
-		flexGrow: 0,
-		paddingHorizontal: space.sm,
-		paddingVertical: space.xs,
-	},
-	hint: {
-		...typography.label,
-		color: colors.textSecondary,
-	},
 	pillContent: {
 		flexGrow: 0,
 		flexDirection: "row",
@@ -271,9 +247,9 @@ const styles = StyleSheet.create({
 		gap: 4,
 	},
 	divider: {
-		width: 1,
-		height: 20,
-		backgroundColor: colors.borderStrong,
+		width: StyleSheet.hairlineWidth,
+		height: 18,
+		backgroundColor: colors.border,
 		marginHorizontal: 4,
 	},
 	actions: {
