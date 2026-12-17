@@ -6,6 +6,15 @@ import { Announcement } from "@/ui/overlays/Announcement";
 import { Text } from "@/ui/Text";
 import { colors, radii, typography } from "@/ui/theme";
 
+const NOTICE_MARGIN = 12;
+
+// `rightInset` is measured from the stage's right edge (e.g.
+// `LAYERS_SIDEBAR_INSET`, which already includes the sidebar's margins), so
+// keep at least `NOTICE_MARGIN` when no sidebar is open.
+export function saveErrorRight(rightInset = 0): number {
+	return Math.max(NOTICE_MARGIN, rightInset);
+}
+
 /**
  * Notices pinned inside `CanvasStage`, shared by both phone and wide layouts:
  * that the eyedropper is waiting for a tap, with a way out, and why edits
@@ -48,7 +57,9 @@ export function StageNotices({
 				<Announcement key={id} message={message} />
 			))}
 			{saveProblem && (
-				<View style={[styles.area, { right: saveErrorRightInset }]}>
+				<View
+					style={[styles.area, { right: saveErrorRight(saveErrorRightInset) }]}
+				>
 					<Announcement message={saveProblem} />
 					<Surface style={styles.banner} contentStyle={styles.bannerContent}>
 						<Ionicons
@@ -72,9 +83,9 @@ const styles = StyleSheet.create({
 	// the canvas mid-gesture. It doesn't take the canvas's touches.
 	area: {
 		position: "absolute",
-		top: 12,
-		left: 12,
-		right: 12,
+		top: NOTICE_MARGIN,
+		left: NOTICE_MARGIN,
+		right: NOTICE_MARGIN,
 		alignItems: "center",
 		pointerEvents: "box-none",
 	},
