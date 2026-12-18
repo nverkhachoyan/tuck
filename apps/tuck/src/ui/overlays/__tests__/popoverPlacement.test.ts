@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { placePopover } from "../popoverPlacement";
+import { placePopover, popoverMaxHeight } from "../popoverPlacement";
 
 const viewport = { width: 800, height: 600 };
 const card = { width: 200, height: 120 };
@@ -109,5 +109,54 @@ describe("placePopover", () => {
 			placePopover({ x: 4, y: 540, width: 44, height: 80 }, card, viewport),
 			{ left: 8, top: 412 },
 		);
+	});
+
+	test("lifts an above-dock popover clear of the soft keyboard", () => {
+		// Phone dock chip at y=639 on an 807 pt screen with a 340 pt keyboard:
+		// usable bottom is 807 - 340 - 8 = 459, so a 120 pt card rises to 339.
+		assert.deepEqual(
+			placePopover(
+				{ x: 240, y: 639, width: 52, height: 36 },
+				{ width: 280, height: 120 },
+				{ width: 393, height: 807 },
+				"above",
+				{ top: 24, bottom: 340 },
+			),
+			{ left: 105, top: 339 },
+		);
+	});
+
+	test("respects safe top inset when keyboard pushes a tall popover upward", () => {
+		// Usable bottom is 807 - 340 - 8 = 459; 459 - 420 = 39 clamps to safeTop + 8 = 56.
+		assert.deepEqual(
+			placePopover(
+				{ x: 100, y: 600, width: 44, height: 44 },
+				{ width: 260, height: 420 },
+				{ width: 393, height: 807 },
+				"above",
+				{ top: 48, bottom: 340 },
+			),
+			{ left: 8, top: 56 },
+		);
+	});
+
+	test("flips a below-anchored inspector popover above the keyboard", () => {
+		assert.deepEqual(
+			placePopover(
+				{ x: 1120, y: 520, width: 44, height: 36 },
+				{ width: 220, height: 160 },
+				{ width: 1366, height: 1024 },
+				"below",
+				{ top: 24, bottom: 420 },
+			),
+			{ left: 1120, top: 352 },
+		);
+	});
+});
+
+describe("popoverMaxHeight", () => {
+	test("subtracts top and bottom insets plus both outer margins", () => {
+		assert.equal(popoverMaxHeight(807, { top: 24, bottom: 340 }), 427);
+		assert.equal(popoverMaxHeight(300, { top: 200, bottom: 200 }), 0);
 	});
 });
