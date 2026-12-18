@@ -1,9 +1,10 @@
 import * as Clipboard from "expo-clipboard";
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import { ImageFormat, type SkImage } from "react-native-skia";
+import { exportFileName } from "./exportEstimate";
 import { type ExportFormat, encodeImage, exportFormats } from "./exportFormat";
 
 // `saveImage.web.ts` implements the same API for browsers.
@@ -12,12 +13,20 @@ export type SaveImageResult =
 	| { status: "saved" }
 	| { status: "permission-denied" };
 
+export type SaveImageOptions = {
+	cachedBytes?: Uint8Array;
+	quality?: number;
+	fileName?: string;
+};
+
 // Android saves to the gallery (`DCIM/`): its Photos is Google's app, which
 // may not be installed.
 export const saveLabels =
 	Platform.OS === "android"
 		? { idle: "Save to gallery", busy: "Saving…", done: "Saved to gallery" }
 		: { idle: "Save to Photos", busy: "Saving…", done: "Saved to Photos" };
+
+const exportDirectory = new Directory(Paths.cache, "exports");
 
 /**
  * Asks only for add-only access: saving never needs to read the library.
@@ -27,7 +36,7 @@ export const saveLabels =
 export async function saveImage(
 	image: SkImage,
 	format: ExportFormat,
-	cachedBytes?: Uint8Array,
+	options?: SaveImageOptions,
 ): Promise<SaveImageResult> {
 	const permission = await MediaLibrary.requestPermissionsAsync(true, [
 		"photo",
@@ -37,7 +46,7 @@ export async function saveImage(
 	}
 
 	await MediaLibrary.Asset.create(
-		(await writeImage(image, format, cachedBytes)).uri,
+		(await writeImage(image, format, options)).uri,
 	);
 	return { status: "saved" };
 }
@@ -51,12 +60,12 @@ export function canShareImages(): boolean {
 export async function shareImage(
 	image: SkImage,
 	format: ExportFormat,
-	cachedBytes?: Uint8Array,
+	options?: SaveImageOptions,
 ): Promise<boolean> {
 	if (!(await Sharing.isAvailableAsync())) return false;
 
 	const { mimeType, uti } = exportFormats[format];
-	await Sharing.shareAsync((await writeImage(image, format, cachedBytes)).uri, {
+	await Sharing.shareAsync((await writeImage(image, format, options)).uri, {
 		mimeType,
 		UTI: uti,
 	});
@@ -69,19 +78,26 @@ export async function copyImage(image: SkImage): Promise<void> {
 }
 
 // Earlier exports are done with by the next one: saved into the library, or read
-// by the app they were shared to.
+// by the app they were shared to. Custom filenames live in their own cache
+// subfolder so cleanup never touches unrelated files in `Paths.cache`.
 async function writeImage(
 	image: SkImage,
 	format: ExportFormat,
-	cachedBytes?: Uint8Array,
+	options: SaveImageOptions = {},
 ): Promise<File> {
 	for (const entry of Paths.cache.list()) {
 		if (entry instanceof File && isExportFile(entry.name)) entry.delete();
 	}
-	const { extension } = exportFormats[format];
-	const file = new File(Paths.cache, `export-${Date.now()}.${extension}`);
+	exportDirectory.create({ intermediates: true, idempotent: true });
+	for (const entry of exportDirectory.list()) {
+		if (entry instanceof File) entry.delete();
+	}
+	const targetName = exportFileName(options.fileName ?? "", format);
+	const file = new File(exportDirectory, targetName);
 	file.create({ overwrite: true });
-	file.writeSync(cachedBytes ?? (await encodeImage(image, format)));
+	file.writeSync(
+		options.cachedBytes ?? (await encodeImage(image, format, options.quality)),
+	);
 	return file;
 }
 

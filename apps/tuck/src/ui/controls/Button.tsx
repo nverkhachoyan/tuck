@@ -27,6 +27,8 @@ type ButtonProps = Omit<PressableProps, "style" | "children"> & {
 	// Shows a spinner and blocks presses without dimming opacity like `disabled`.
 	busy?: boolean;
 	shortcut?: string;
+	// Subtle inline shortcut keycap in narrow numerals (desktop web dialogs).
+	shortcutHint?: string;
 };
 
 export function Button({
@@ -39,6 +41,7 @@ export function Button({
 	busy = false,
 	disabled = false,
 	shortcut,
+	shortcutHint,
 	...props
 }: ButtonProps) {
 	const { anchor, tooltip } = useTooltip(label, shortcut);
@@ -103,6 +106,19 @@ export function Button({
 				{iconPosition === "start" && iconElement}
 				{labelElement}
 				{iconPosition === "end" && iconElement}
+				{shortcutHint && !busy && (
+					<Text
+						accessible={false}
+						style={[
+							styles.shortcutHint,
+							variant === "primary" || variant === "danger"
+								? styles.shortcutHintOnPrimary
+								: styles.shortcutHintSecondary,
+						]}
+					>
+						{shortcutHint}
+					</Text>
+				)}
 			</Pressable>
 			{tooltip}
 		</>
@@ -178,5 +194,15 @@ const styles = StyleSheet.create({
 	},
 	labelSmall: {
 		...typography.labelStrong,
+	},
+	shortcutHint: {
+		...typography.numeral,
+	},
+	shortcutHintOnPrimary: {
+		color: colors.onPrimary,
+		opacity: 0.65,
+	},
+	shortcutHintSecondary: {
+		color: colors.textSecondary,
 	},
 });

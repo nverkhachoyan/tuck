@@ -84,6 +84,62 @@ export function useRenderedDocument(document: EditorDocument, scale: number) {
 	return { state, retry };
 }
 
+/**
+ * Renders the unedited compare document once at preview resolution into a PNG
+ * data URL and disposes the temporary `SkImage` immediately in `finally`, so
+ * holding Original swaps cleanly with zero retained GPU memory.
+ */
+export function useOriginalPreview(
+	document: EditorDocument | null,
+	enabled: boolean,
+): string | null {
+	const [entry, setEntry] = useState<{
+		document: EditorDocument;
+		uri: string;
+	} | null>(null);
+	const running = useRef<Promise<void>>(Promise.resolve());
+	const hasCurrent = Boolean(document && entry?.document === document);
+
+	useEffect(() => {
+		if (!document || !enabled || hasCurrent) return;
+		let cancelled = false;
+
+		running.current = running.current.then(async () => {
+			if (cancelled) return;
+			const scale = Math.min(
+				1,
+				PREVIEW_MAX.width / document.width,
+				PREVIEW_MAX.height / document.height,
+			);
+			try {
+				const image = await renderDocument(document, scale);
+				try {
+					if (cancelled) return;
+					const base64 = await measurePerfSpan("tuck:export-encode", () =>
+						image.encodeToBase64(ImageFormat.PNG),
+					);
+					if (!cancelled) {
+						setEntry({
+							document,
+							uri: `data:image/png;base64,${base64}`,
+						});
+					}
+				} finally {
+					image.dispose();
+				}
+			} catch {
+				// Leave original preview unavailable on failure; edited preview stays intact.
+			}
+		});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [document, enabled, hasCurrent]);
+
+	return document && entry?.document === document ? entry.uri : null;
+}
+
 // A copy of `image` no larger than `PREVIEW_MAX`, as a PNG data URL, which
 // keeps transparency for the sheet to show as the file will.
 async function previewOf(

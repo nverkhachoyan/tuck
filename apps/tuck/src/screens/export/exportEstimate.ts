@@ -3,6 +3,21 @@ import type { ExportFormat } from "./exportFormat";
 const KB = 1024;
 const MB = 1024 * 1024;
 const IMAGE_EXTENSION = /\.(?:jpe?g|png)$/i;
+// Control chars and path/filename reserved characters across macOS, Windows, iOS, and Android.
+const UNSAFE_FILENAME_CHARS = /[/\\:*?"<>|\p{Cc}]+/gu;
+const MAX_EXPORT_STEM_LENGTH = 80;
+
+export const MIN_JPEG_QUALITY = 60;
+export const MAX_JPEG_QUALITY = 100;
+export const DEFAULT_JPEG_QUALITY = 95;
+
+export function clampJpegQuality(quality: number): number {
+	if (!Number.isFinite(quality)) return DEFAULT_JPEG_QUALITY;
+	return Math.min(
+		MAX_JPEG_QUALITY,
+		Math.max(MIN_JPEG_QUALITY, Math.round(quality)),
+	);
+}
 
 // Native Skia encodes on a background thread (8 MP caps JS buffer memory).
 // Web CanvasKit encodes synchronously on the main thread, so capping cached
@@ -35,8 +50,20 @@ export function formatFileSize(bytes: number): string {
 	return `${(bytes / MB).toFixed(1)} MB`;
 }
 
+export function exportFileStem(title: string): string {
+	const cleaned = title
+		.trim()
+		.replace(IMAGE_EXTENSION, "")
+		.replace(UNSAFE_FILENAME_CHARS, "-")
+		.replace(/\s+/g, " ")
+		.replace(/^[.\s-]+|[.\s-]+$/g, "")
+		.slice(0, MAX_EXPORT_STEM_LENGTH)
+		.replace(/^[.\s-]+|[.\s-]+$/g, "");
+	return cleaned || "export";
+}
+
 export function exportFileName(title: string, format: ExportFormat): string {
-	const stem = title.trim().replace(IMAGE_EXTENSION, "").trim() || "export";
+	const stem = exportFileStem(title);
 	const extension = format === "png" ? "png" : "jpg";
 	return `${stem}.${extension}`;
 }
@@ -81,10 +108,14 @@ export function estimatePngBytes(
 	return Math.round(preview.pngBytes * (outputPixels / previewPixels));
 }
 
+// Memory stays bounded to at most one JPEG buffer (for the latest quality)
+// plus one PNG buffer per rendered `SkImage`.
 export type EncodedCacheSnapshot<TImage extends object> = {
 	image: TImage;
-	entries: Partial<Record<ExportFormat, Uint8Array>>;
-	failed: Partial<Record<ExportFormat, true>>;
+	jpeg?: { quality: number; bytes: Uint8Array };
+	jpegFailedQuality?: number;
+	png?: Uint8Array;
+	pngFailed?: true;
 };
 
 export function cacheEncodedBytes<TImage extends object>(
@@ -92,32 +123,48 @@ export function cacheEncodedBytes<TImage extends object>(
 	image: TImage,
 	format: ExportFormat,
 	bytes: Uint8Array,
+	quality = DEFAULT_JPEG_QUALITY,
 ): EncodedCacheSnapshot<TImage> {
-	if (previous?.image === image) {
-		const failed = { ...previous.failed };
-		delete failed[format];
+	const base: EncodedCacheSnapshot<TImage> =
+		previous?.image === image ? previous : { image };
+	if (format === "jpeg") {
 		return {
 			image,
-			entries: { ...previous.entries, [format]: bytes },
-			failed,
+			jpeg: { quality: clampJpegQuality(quality), bytes },
+			png: base.png,
+			pngFailed: base.pngFailed,
 		};
 	}
-	return { image, entries: { [format]: bytes }, failed: {} };
+	return {
+		image,
+		jpeg: base.jpeg,
+		jpegFailedQuality: base.jpegFailedQuality,
+		png: bytes,
+	};
 }
 
 export function cacheEncodeFailure<TImage extends object>(
 	previous: EncodedCacheSnapshot<TImage> | null,
 	image: TImage,
 	format: ExportFormat,
+	quality = DEFAULT_JPEG_QUALITY,
 ): EncodedCacheSnapshot<TImage> {
-	if (previous?.image === image) {
+	const base: EncodedCacheSnapshot<TImage> =
+		previous?.image === image ? previous : { image };
+	if (format === "jpeg") {
 		return {
 			image,
-			entries: previous.entries,
-			failed: { ...previous.failed, [format]: true },
+			jpegFailedQuality: clampJpegQuality(quality),
+			png: base.png,
+			pngFailed: base.pngFailed,
 		};
 	}
-	return { image, entries: {}, failed: { [format]: true } };
+	return {
+		image,
+		jpeg: base.jpeg,
+		jpegFailedQuality: base.jpegFailedQuality,
+		pngFailed: true,
+	};
 }
 
 export function resolveExportEstimate<TImage extends object>(params: {
@@ -126,6 +173,7 @@ export function resolveExportEstimate<TImage extends object>(params: {
 	height: number;
 	previewMeta: PreviewSizeMeta | null;
 	format: ExportFormat;
+	quality?: number;
 	isWeb: boolean;
 	snapshot: EncodedCacheSnapshot<TImage> | null;
 	renderFailed: boolean;
@@ -136,6 +184,7 @@ export function resolveExportEstimate<TImage extends object>(params: {
 		height,
 		previewMeta,
 		format,
+		quality = DEFAULT_JPEG_QUALITY,
 		isWeb,
 		snapshot,
 		renderFailed,
@@ -144,17 +193,31 @@ export function resolveExportEstimate<TImage extends object>(params: {
 	if (!image) return { status: "pending" };
 
 	if (snapshot?.image === image) {
-		const cached = snapshot.entries[format];
-		if (cached !== undefined) {
-			return {
-				status: "ready",
-				bytes: cached.byteLength,
-				exact: true,
-				cachedBytes: cached,
-			};
-		}
-		if (snapshot.failed[format]) {
-			return { status: "unavailable" };
+		if (format === "jpeg") {
+			const targetQuality = clampJpegQuality(quality);
+			if (snapshot.jpeg && snapshot.jpeg.quality === targetQuality) {
+				return {
+					status: "ready",
+					bytes: snapshot.jpeg.bytes.byteLength,
+					exact: true,
+					cachedBytes: snapshot.jpeg.bytes,
+				};
+			}
+			if (snapshot.jpegFailedQuality === targetQuality) {
+				return { status: "unavailable" };
+			}
+		} else {
+			if (snapshot.png !== undefined) {
+				return {
+					status: "ready",
+					bytes: snapshot.png.byteLength,
+					exact: true,
+					cachedBytes: snapshot.png,
+				};
+			}
+			if (snapshot.pngFailed) {
+				return { status: "unavailable" };
+			}
 		}
 	}
 

@@ -5,6 +5,7 @@ import { measurePerfSpan } from "@/platform/perf";
 import {
 	cacheEncodedBytes,
 	cacheEncodeFailure,
+	clampJpegQuality,
 	type EncodedCacheSnapshot,
 	type ExportEstimate,
 	resolveExportEstimate,
@@ -14,29 +15,39 @@ import { type ExportFormat, encodeImage } from "./exportFormat";
 import type { RenderState } from "./useRenderedDocument";
 
 /**
- * Lazily encodes and caches export bytes for `(state.image, format)` on a
- * deferred tick after the preview settles, invalidating whenever the rendered
- * `SkImage` is replaced or unmounted. Large PNGs skip background encoding and
- * resolve immediately to a pixel-area heuristic from the preview PNG.
+ * Lazily encodes and caches export bytes for `(state.image, format, quality)`
+ * on a deferred tick after the preview settles, invalidating whenever the
+ * rendered `SkImage` is replaced or unmounted and keeping at most one JPEG +
+ * one PNG buffer in memory. Large PNGs skip background encoding and resolve
+ * immediately to a pixel-area heuristic from the preview PNG.
  */
 export function useEncodedExport(
 	state: RenderState,
 	format: ExportFormat,
+	quality: number,
 	deferOpeningMs = 0,
+	debounceMs = 0,
 ): ExportEstimate {
 	const [snapshot, setSnapshot] =
 		useState<EncodedCacheSnapshot<SkImage> | null>(null);
 	const mountedAtRef = useRef(Date.now());
 	const isWeb = Platform.OS === "web";
+	const clampedQuality = clampJpegQuality(quality);
 
 	const readyImage = state.status === "ready" ? state.image : null;
 	const cachedForCurrent =
 		readyImage && snapshot?.image === readyImage
-			? snapshot.entries[format]
+			? format === "jpeg"
+				? snapshot.jpeg?.quality === clampedQuality
+					? snapshot.jpeg.bytes
+					: undefined
+				: snapshot.png
 			: undefined;
 	const failedForCurrent =
 		readyImage && snapshot?.image === readyImage
-			? snapshot.failed[format] === true
+			? format === "jpeg"
+				? snapshot.jpegFailedQuality === clampedQuality
+				: snapshot.pngFailed === true
 			: false;
 
 	useEffect(() => {
@@ -62,36 +73,42 @@ export function useEncodedExport(
 			deferOpeningMs > 0
 				? Math.max(0, deferOpeningMs - (Date.now() - mountedAtRef.current))
 				: 0;
+		const delayMs = Math.max(
+			remainingOpenMs,
+			format === "jpeg" ? debounceMs : 0,
+		);
 		let rafId: number | null = null;
 		let timerId: ReturnType<typeof setTimeout> | null = null;
 
 		const run = () => {
 			if (cancelled) return;
 			void measurePerfSpan("tuck:export-encode-bytes", () =>
-				encodeImage(readyImage, format),
+				encodeImage(readyImage, format, clampedQuality),
 			)
 				.then((bytes) => {
 					if (cancelled) return;
 					setSnapshot((prev) =>
-						cacheEncodedBytes(prev, readyImage, format, bytes),
+						cacheEncodedBytes(prev, readyImage, format, bytes, clampedQuality),
 					);
 				})
 				.catch(() => {
 					if (cancelled) return;
-					setSnapshot((prev) => cacheEncodeFailure(prev, readyImage, format));
+					setSnapshot((prev) =>
+						cacheEncodeFailure(prev, readyImage, format, clampedQuality),
+					);
 				});
 		};
 
 		// Defer past at least one paint frame (and any remaining sheet opening
-		// animation) so full-size encoding never blocks preview paint or slide-in.
+		// animation or slider drag debounce) so encoding never blocks paint.
 		if (typeof requestAnimationFrame === "function") {
 			rafId = requestAnimationFrame(() => {
 				rafId = null;
 				if (cancelled) return;
-				timerId = setTimeout(run, remainingOpenMs);
+				timerId = setTimeout(run, delayMs);
 			});
 		} else {
-			timerId = setTimeout(run, remainingOpenMs);
+			timerId = setTimeout(run, delayMs);
 		}
 
 		return () => {
@@ -104,8 +121,10 @@ export function useEncodedExport(
 	}, [
 		readyImage,
 		format,
+		clampedQuality,
 		isWeb,
 		deferOpeningMs,
+		debounceMs,
 		cachedForCurrent,
 		failedForCurrent,
 	]);
@@ -116,6 +135,7 @@ export function useEncodedExport(
 		height: readyImage ? readyImage.height() : 0,
 		previewMeta: state.status === "ready" ? state.previewMeta : null,
 		format,
+		quality: clampedQuality,
 		isWeb,
 		snapshot,
 		renderFailed: state.status === "failed",

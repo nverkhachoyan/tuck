@@ -1,17 +1,28 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
-import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+	ActivityIndicator,
+	Image,
+	Platform,
+	Pressable,
+	StyleSheet,
+	View,
+} from "react-native";
+import { hapticTick } from "@/platform/haptics";
 import { CheckerFill } from "@/ui/color/CheckerFill";
 import { Button } from "@/ui/controls/Button";
+import { chosenOnWeb, interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
 import {
 	CHECKER_CELL,
 	colors,
+	compactControls,
 	numerals,
 	radii,
 	space,
 	subtleShadow,
 	typography,
+	webTransition,
 } from "@/ui/theme";
 import { type ExportEstimate, formatFileSize } from "./exportEstimate";
 import type { RenderState } from "./useRenderedDocument";
@@ -174,6 +185,8 @@ export function ExportPreview({
 	caption,
 	onBlack,
 	checkered,
+	canCompareOriginal = false,
+	originalPreview = null,
 	onRetry,
 }: {
 	state: RenderState;
@@ -182,18 +195,33 @@ export function ExportPreview({
 	caption?: string;
 	onBlack: boolean;
 	checkered: boolean;
+	canCompareOriginal?: boolean;
+	originalPreview?: string | null;
 	onRetry: () => void;
 }) {
 	const [size, setSize] = useState({ width: 0, height: 0 });
+	const [comparing, setComparing] = useState(false);
+
+	useEffect(() => {
+		if (Platform.OS !== "web" || !comparing) return;
+		const release = () => setComparing(false);
+		window.addEventListener("blur", release);
+		return () => window.removeEventListener("blur", release);
+	}, [comparing]);
+
 	const preview =
 		state.status === "ready"
 			? state.preview
 			: state.status === "rendering"
 				? state.previous
 				: null;
-	const captionRoom = caption ? 24 : 0;
+	const showingOriginal = Boolean(
+		comparing && originalPreview && canCompareOriginal,
+	);
+	const shownPreview = showingOriginal ? originalPreview : preview;
+	const captionRoom = caption || canCompareOriginal ? 34 : 0;
 	const fitted =
-		preview && size.width > 0
+		shownPreview && size.width > 0
 			? fitInto(
 					aspect,
 					size.width,
@@ -213,11 +241,11 @@ export function ExportPreview({
 				setSize({ width, height });
 			}}
 		>
-			{preview && fitted && (
+			{shownPreview && fitted && (
 				<View style={[styles.print, fitted]}>
 					{/* The print casts the shadow, and this clips what's on it. */}
 					<View style={styles.printFace}>
-						{checkered && (
+						{checkered && !showingOriginal && (
 							<CheckerFill
 								width={fitted.width}
 								height={fitted.height}
@@ -225,20 +253,36 @@ export function ExportPreview({
 							/>
 						)}
 						<Image
-							source={{ uri: preview }}
+							source={{ uri: shownPreview }}
 							style={StyleSheet.absoluteFill}
-							accessibilityLabel="Preview of the exported image"
+							accessibilityLabel={
+								showingOriginal
+									? "Original unedited image"
+									: "Preview of the exported image"
+							}
 						/>
 					</View>
 				</View>
 			)}
-			{caption && (
-				<Text
-					style={[styles.caption, onBlack && styles.captionOnBlack]}
-					numberOfLines={1}
-				>
-					{caption}
-				</Text>
+			{(caption || canCompareOriginal) && (
+				<View style={styles.previewFooter}>
+					{caption && (
+						<Text
+							style={[styles.caption, onBlack && styles.captionOnBlack]}
+							numberOfLines={1}
+						>
+							{caption}
+						</Text>
+					)}
+					{canCompareOriginal && (
+						<ExportOriginalButton
+							active={showingOriginal}
+							disabled={!originalPreview}
+							onBlack={onBlack}
+							onChange={setComparing}
+						/>
+					)}
+				</View>
 			)}
 			{state.status === "rendering" && (
 				<View style={[styles.status, preview && styles.statusOver]}>
@@ -253,6 +297,58 @@ export function ExportPreview({
 				</View>
 			)}
 		</View>
+	);
+}
+
+function ExportOriginalButton({
+	active,
+	disabled,
+	onBlack,
+	onChange,
+}: {
+	active: boolean;
+	disabled: boolean;
+	onBlack: boolean;
+	onChange: (active: boolean) => void;
+}) {
+	return (
+		<Pressable
+			hitSlop={8}
+			disabled={disabled}
+			onPressIn={() => {
+				hapticTick();
+				onChange(true);
+			}}
+			onPressOut={() => onChange(false)}
+			accessibilityRole="button"
+			accessibilityLabel="Hold to compare with original"
+			accessibilityHint="Press and hold to view the unedited photo"
+			accessibilityState={{ selected: active, disabled }}
+			{...chosenOnWeb(active)}
+			style={(state) => {
+				const { hovered } = interaction(state);
+				return [
+					styles.compareButton,
+					onBlack && styles.compareButtonOnBlack,
+					webTransition,
+					!disabled && hovered && !active && styles.compareButtonHovered,
+					active && styles.compareButtonActive,
+					disabled && styles.compareButtonDisabled,
+				];
+			}}
+		>
+			<Ionicons
+				name={active ? "eye" : "eye-outline"}
+				size={14}
+				color={active ? colors.onPrimary : colors.textPrimary}
+			/>
+			<Text
+				selectable={false}
+				style={[styles.compareLabel, active && styles.compareLabelActive]}
+			>
+				Original
+			</Text>
+		</Pressable>
 	);
 }
 
@@ -367,13 +463,55 @@ const styles = StyleSheet.create({
 	previewFlex: {
 		flex: 1,
 	},
+	previewFooter: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "center",
+		flexWrap: "wrap",
+		gap: space.xs,
+		paddingHorizontal: space.sm,
+	},
 	caption: {
 		...typography.caption,
 		...numerals,
 		color: colors.textOnMat,
+		flexShrink: 1,
 	},
 	captionOnBlack: {
 		color: colors.textTertiary,
+	},
+	compareButton: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xxs,
+		minHeight: compactControls ? 24 : 28,
+		paddingHorizontal: space.xs,
+		paddingVertical: 3,
+		borderRadius: radii.small,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
+		backgroundColor: colors.matSurface,
+		boxShadow: subtleShadow,
+	},
+	compareButtonOnBlack: {
+		backgroundColor: colors.surface,
+	},
+	compareButtonHovered: {
+		backgroundColor: colors.matSurfaceHover,
+	},
+	compareButtonActive: {
+		backgroundColor: colors.primary,
+		borderColor: colors.primary,
+	},
+	compareButtonDisabled: {
+		opacity: 0.45,
+	},
+	compareLabel: {
+		...typography.caption,
+		color: colors.textPrimary,
+	},
+	compareLabelActive: {
+		color: colors.onPrimary,
 	},
 	// What a JPEG fills transparency with: the file's black, not a palette's.
 	previewOnBlack: {
