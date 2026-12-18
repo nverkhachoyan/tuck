@@ -68,9 +68,10 @@ export default function Layout() {
 		]).catch(() => {});
 		void loadSkia()
 			.then(() => import("@/editor"))
-			.then(({ preloadFonts, preloadPenIcons }) => {
+			.then(({ preloadFonts, preloadPenIcons, preloadToolIcons }) => {
 				preloadFonts();
 				preloadPenIcons();
+				preloadToolIcons();
 			})
 			.catch(() => {});
 	}, []);

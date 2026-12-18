@@ -61,7 +61,7 @@ const isShownPhoto = (layer: Layer) =>
 export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	select: {
 		label: "Select",
-		icon: "entypo:mouse-pointer",
+		icon: "tuck:select",
 		key: "V",
 		shortcut: "Select layers",
 		target: "none",
@@ -72,7 +72,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	text: {
 		label: "Text",
-		icon: "format-text",
+		icon: "ion:text-outline",
 		key: "T",
 		shortcut: "Add text",
 		target: "none",
@@ -95,7 +95,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	shape: {
 		label: "Shape",
-		icon: "shape-outline",
+		icon: "tuck:shapes",
 		key: "S",
 		shortcut: "Shape",
 		target: "none",
@@ -122,7 +122,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	redact: {
 		label: "Redact",
-		icon: "blur",
+		icon: "tuck:redact",
 		key: "R",
 		shortcut: "Redact",
 		target: "none",
@@ -134,7 +134,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	find: {
 		label: "Find",
-		icon: "image-search-outline",
+		icon: "ion:scan-outline",
 		key: "F",
 		shortcut: "Find faces or text",
 		target: "photo",
@@ -150,7 +150,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	sticker: {
 		label: "Sticker",
-		icon: "sticker-emoji",
+		icon: "ion:happy-outline",
 		key: "A",
 		shortcut: "Add a sticker",
 		target: "none",
@@ -160,7 +160,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	fill: {
 		label: "Heal",
-		icon: "bandage",
+		icon: "ion:bandage-outline",
 		key: "J",
 		shortcut: "Heal",
 		target: "image",
@@ -174,7 +174,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	cut: {
 		label: "Cut",
-		icon: "scissors-cutting",
+		icon: "ion:cut-outline",
 		key: "B",
 		shortcut: "Cut",
 		target: "image",
@@ -190,7 +190,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	// Done in one step, opening nothing.
 	removeBg: {
 		label: "Remove BG",
-		icon: "auto-fix",
+		icon: "ion:sparkles-outline",
 		key: "G",
 		shortcut: "Remove background",
 		target: "image",
@@ -215,7 +215,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	adjust: {
 		label: "Adjust",
-		icon: "tune-variant",
+		icon: "ion:options-outline",
 		// A is the stickers'.
 		key: "E",
 		shortcut: "Adjust",

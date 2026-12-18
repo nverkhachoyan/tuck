@@ -387,7 +387,7 @@ describe("toolbarEntries", () => {
 				{
 					id: "photo",
 					label: "Add photo",
-					icon: "image-plus-outline",
+					icon: "ion:image-outline",
 					key: "P",
 					shortcut: "Add a photo",
 					needsImage: false,

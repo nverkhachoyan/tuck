@@ -213,7 +213,7 @@ export function ToolsDock({
 									}}
 								>
 									<ToolGlyph
-										icon="view-grid-outline"
+										icon="ion:grid-outline"
 										size={18}
 										color={colors.textPrimary}
 									/>

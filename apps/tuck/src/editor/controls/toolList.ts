@@ -1,13 +1,13 @@
-import type Entypo from "@expo/vector-icons/Entypo";
 import type Ionicons from "@expo/vector-icons/Ionicons";
 import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ComponentProps } from "react";
+import type { TuckIconName } from "./ToolGlyph";
 
-// A Material Community Icons name, or an Entypo / Ionicons one behind its prefix.
+// A Material Community Icons name, or an Ionicons / custom Tuck icon behind its prefix.
 export type ToolIcon =
 	| ComponentProps<typeof MaterialCommunityIcons>["name"]
-	| `entypo:${ComponentProps<typeof Entypo>["name"]}`
-	| `ion:${ComponentProps<typeof Ionicons>["name"]}`;
+	| `ion:${ComponentProps<typeof Ionicons>["name"]}`
+	| `tuck:${TuckIconName}`;
 
 export type ToolPenGlyph =
 	| { icon: "pen" | "marker" | "ink" | "neon"; color: string }
@@ -61,7 +61,7 @@ export const TOOLS: Record<
 > = {
 	photo: {
 		label: "Add photo",
-		icon: "image-plus-outline",
+		icon: "ion:image-outline",
 		shortcut: "Add a photo",
 	},
 };

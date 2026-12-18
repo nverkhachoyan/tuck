@@ -1,4 +1,5 @@
 export { preloadPenIcons } from "./controls/PenGlyph";
+export { preloadToolIcons } from "./controls/ToolGlyph";
 export { Editor } from "./Editor";
 export type { EditorHost } from "./editorHost";
 export { drawOffscreen } from "./render/drawOffscreen";
