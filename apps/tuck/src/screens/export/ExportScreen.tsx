@@ -14,13 +14,18 @@ import {
 import {
 	Platform,
 	Pressable,
+	ScrollView,
 	StyleSheet,
 	useWindowDimensions,
 	View,
 } from "react-native";
 import { type EditorDocument, hasTransparency } from "@/editor/core";
 import { editorHref } from "@/projects/projectRoute";
-import { useRouteDocument } from "@/session/useProjectSession";
+import { title as sessionTitle } from "@/session/appSession";
+import {
+	useRouteDocument,
+	useSessionProjectId,
+} from "@/session/useProjectSession";
 import { Button } from "@/ui/controls/Button";
 import { IconButton } from "@/ui/controls/IconButton";
 import { Segmented } from "@/ui/controls/Segmented";
@@ -28,7 +33,13 @@ import { Surface } from "@/ui/controls/Surface";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Text } from "@/ui/Text";
 import { colors, numerals, radii, space, typography } from "@/ui/theme";
-import { DoneLabel, ExportPreview } from "./ExportPreview";
+import {
+	DoneLabel,
+	ExportPreview,
+	ExportSummaryCard,
+	FileSizeBadge,
+} from "./ExportPreview";
+import { exportFileName } from "./exportEstimate";
 import {
 	type ExportFormat,
 	exportFormatFor,
@@ -36,6 +47,7 @@ import {
 } from "./exportFormat";
 import { type ExportSize, exportSizes } from "./exportSizes";
 import { canShareImages, saveLabels } from "./saveImage";
+import { useEncodedExport } from "./useEncodedExport";
 import { useExportActions, useSheetFit } from "./useExportActions";
 import { useRenderedDocument } from "./useRenderedDocument";
 
@@ -54,11 +66,18 @@ export default function ExportScreen() {
 }
 
 const WIDE_EXPORT_MIN_WIDTH = 720;
+// Matches BottomSheet's entering slide duration so web encoding never stalls opening.
+const SHEET_OPEN_ANIMATION_MS = 280;
 
 function ScreenContent({ document }: { document: EditorDocument }) {
 	const router = useRouter();
 	const { width: windowWidth } = useWindowDimensions();
 	const wide = windowWidth >= WIDE_EXPORT_MIN_WIDTH;
+	const projectId = useSessionProjectId();
+	const projectTitle = useMemo(
+		() => sessionTitle(projectId, document),
+		[projectId, document],
+	);
 	const sizes = useMemo(() => exportSizes(document), [document]);
 	const [sizeIndex, setSizeIndex] = useState(0);
 	const exportSize = sizes[Math.min(sizeIndex, sizes.length - 1)];
@@ -67,11 +86,18 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 		exportFormatFor(document),
 	);
 	const { state, retry } = useRenderedDocument(document, exportSize.scale);
+	const estimate = useEncodedExport(
+		state,
+		format,
+		wide ? 0 : SHEET_OPEN_ANIMATION_MS,
+	);
+	const cachedBytes =
+		estimate.status === "ready" ? estimate.cachedBytes : undefined;
 	const [canShare] = useState(canShareImages);
 	const close = useCallback(() => router.back(), [router]);
 
 	const { busy, saved, copied, changed, handleSave, handleShare, handleCopy } =
-		useExportActions(state, format);
+		useExportActions(state, format, cachedBytes);
 	const ready = state.status === "ready";
 
 	// On web, Escape closes, Enter saves unless a control has focus (which
@@ -114,6 +140,9 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 				? "No transparency"
 				: "Smaller file";
 	const dimensions = `${exportSize.width} × ${exportSize.height}`;
+	const fileName = exportFileName(projectTitle, format);
+	const formatStatus = `${exportFormats[format].label} · ${formatHint}`;
+	const sizeBadge = <FileSizeBadge estimate={estimate} />;
 
 	const controls = (
 		<View style={styles.controlsGroup}>
@@ -232,9 +261,12 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 					<View style={styles.dialogControls}>
 						<View style={styles.dialogTop}>
 							<View style={styles.dialogHeader}>
-								<Text style={styles.dialogTitle} accessibilityRole="header">
-									Export
-								</Text>
+								<View style={styles.dialogTitleRow}>
+									<Text style={styles.dialogTitle} accessibilityRole="header">
+										Export
+									</Text>
+									{sizeBadge}
+								</View>
 								<IconButton icon="close" label="Close" onPress={close} />
 							</View>
 							{controls}
@@ -262,25 +294,30 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 			/>
 			{sheet.measured && (
 				<View style={styles.column}>
-					<BottomSheet title="Export" closeLabel="Close" onClose={close}>
-						<ExportPreview
-							state={state}
-							aspect={document.width / document.height}
-							height={sheet.previewHeight}
-							onHeaderHeight={sheet.setHeaderHeight}
-							onBlack={format === "jpeg" && transparent}
-							checkered={format === "png" && transparent}
-							onRetry={retry}
-						/>
-						<View
-							style={styles.content}
-							onLayout={(event) =>
-								sheet.setOptionsHeight(event.nativeEvent.layout.height)
-							}
+					<BottomSheet
+						title="Export"
+						headerBadge={sizeBadge}
+						closeLabel="Close"
+						onClose={close}
+					>
+						<ScrollView
+							bounces={false}
+							showsVerticalScrollIndicator={false}
+							contentContainerStyle={styles.content}
 						>
+							<ExportSummaryCard
+								state={state}
+								aspect={document.width / document.height}
+								fileName={fileName}
+								dimensions={dimensions}
+								formatStatus={formatStatus}
+								onBlack={format === "jpeg" && transparent}
+								checkered={format === "png" && transparent}
+								onRetry={retry}
+							/>
 							{controls}
 							{actions}
-						</View>
+						</ScrollView>
 					</BottomSheet>
 				</View>
 			)}
@@ -347,6 +384,13 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "space-between",
+		gap: space.xs,
+	},
+	dialogTitleRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xs,
+		flexShrink: 1,
 	},
 	dialogTitle: {
 		...typography.title,

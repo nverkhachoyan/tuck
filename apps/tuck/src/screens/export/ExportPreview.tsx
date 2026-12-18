@@ -13,9 +13,12 @@ import {
 	subtleShadow,
 	typography,
 } from "@/ui/theme";
+import { type ExportEstimate, formatFileSize } from "./exportEstimate";
 import type { RenderState } from "./useRenderedDocument";
 
 const PREVIEW_INSET = space.md;
+const THUMB_BOX = { width: 72, height: 64 };
+const THUMB_INSET = 4;
 
 export function DoneLabel({
 	label,
@@ -43,25 +46,140 @@ export function DoneLabel({
 	);
 }
 
+export function FileSizeBadge({ estimate }: { estimate: ExportEstimate }) {
+	if (estimate.status === "unavailable") return null;
+	if (estimate.status === "pending") {
+		return (
+			<View style={styles.sizeBadge} accessibilityLiveRegion="polite">
+				<Text
+					style={[styles.sizeBadgeText, styles.sizeBadgePending]}
+					numberOfLines={1}
+				>
+					≈ …
+				</Text>
+			</View>
+		);
+	}
+	const formatted = formatFileSize(estimate.bytes);
+	return (
+		<View
+			style={styles.sizeBadge}
+			accessibilityLiveRegion="polite"
+			accessibilityLabel={`Estimated file size, about ${formatted}`}
+		>
+			<Text style={styles.sizeBadgeText} numberOfLines={1}>
+				≈ {formatted}
+			</Text>
+		</View>
+	);
+}
+
+// Compact phone summary row: natural-aspect proof thumbnail beside filename,
+// dimensions + sRGB, and format/transparency status. Holds no Skia image.
+export function ExportSummaryCard({
+	state,
+	aspect,
+	fileName,
+	dimensions,
+	formatStatus,
+	onBlack,
+	checkered,
+	onRetry,
+}: {
+	state: RenderState;
+	aspect: number;
+	fileName: string;
+	dimensions: string;
+	formatStatus: string;
+	onBlack: boolean;
+	checkered: boolean;
+	onRetry: () => void;
+}) {
+	const preview =
+		state.status === "ready"
+			? state.preview
+			: state.status === "rendering"
+				? state.previous
+				: null;
+	const fitted = fitInto(
+		aspect,
+		THUMB_BOX.width,
+		THUMB_BOX.height,
+		THUMB_INSET,
+	);
+
+	return (
+		<View style={styles.summaryCard}>
+			<View style={[styles.thumbWell, onBlack && styles.previewOnBlack]}>
+				{preview && (
+					<View style={[styles.thumbPrint, fitted]}>
+						<View style={styles.thumbFace}>
+							{checkered && (
+								<CheckerFill
+									width={fitted.width}
+									height={fitted.height}
+									cell={CHECKER_CELL}
+								/>
+							)}
+							<Image
+								source={{ uri: preview }}
+								style={StyleSheet.absoluteFill}
+								accessibilityLabel="Preview of the exported image"
+							/>
+						</View>
+					</View>
+				)}
+				{state.status === "rendering" && (
+					<View style={[styles.thumbStatus, preview && styles.thumbStatusOver]}>
+						<ActivityIndicator
+							size="small"
+							color={onBlack ? colors.textTertiary : colors.textSecondary}
+						/>
+					</View>
+				)}
+			</View>
+			{state.status === "failed" ? (
+				<View style={styles.summaryFailed}>
+					<Text style={styles.summaryTitle}>Couldn't render preview</Text>
+					<View style={styles.retryWrap}>
+						<Button label="Try again" size="small" onPress={onRetry} />
+					</View>
+				</View>
+			) : (
+				<View style={styles.summaryMeta}>
+					<Text
+						style={styles.summaryTitle}
+						numberOfLines={1}
+						ellipsizeMode="middle"
+					>
+						{fileName}
+					</Text>
+					<Text style={styles.summaryDimensions} numberOfLines={1}>
+						{dimensions} · sRGB
+					</Text>
+					<Text style={styles.summaryStatus} numberOfLines={1}>
+						{formatStatus}
+					</Text>
+				</View>
+			)}
+		</View>
+	);
+}
+
 // It shows the render's own small copy (see `useRenderedDocument`), so it holds
-// no Skia image.
+// no Skia image. Used by the wide split Export dialog.
 export function ExportPreview({
 	state,
 	aspect,
-	height,
 	caption,
 	onBlack,
 	checkered,
 	onRetry,
-	onHeaderHeight,
 }: {
 	state: RenderState;
 	// Width over height.
 	aspect: number;
-	height?: number;
 	caption?: string;
-	// Where the strip starts in the sheet: the height of the header above it.
-	onHeaderHeight?: (height: number) => void;
 	onBlack: boolean;
 	checkered: boolean;
 	onRetry: () => void;
@@ -76,19 +194,23 @@ export function ExportPreview({
 	const captionRoom = caption ? 24 : 0;
 	const fitted =
 		preview && size.width > 0
-			? fitInto(aspect, size.width, Math.max(1, size.height - captionRoom))
+			? fitInto(
+					aspect,
+					size.width,
+					Math.max(1, size.height - captionRoom),
+					PREVIEW_INSET,
+				)
 			: null;
 	return (
 		<View
 			style={[
 				styles.preview,
-				height !== undefined ? { height } : styles.previewFlex,
+				styles.previewFlex,
 				onBlack && styles.previewOnBlack,
 			]}
 			onLayout={(event) => {
-				const { y, width, height: measuredHeight } = event.nativeEvent.layout;
-				setSize({ width, height: measuredHeight });
-				onHeaderHeight?.(y);
+				const { width, height } = event.nativeEvent.layout;
+				setSize({ width, height });
 			}}
 		>
 			{preview && fitted && (
@@ -134,15 +256,16 @@ export function ExportPreview({
 	);
 }
 
-function fitInto(aspect: number, width: number, height: number) {
+function fitInto(aspect: number, width: number, height: number, inset: number) {
+	const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
 	const room = {
-		width: width - PREVIEW_INSET * 2,
-		height: height - PREVIEW_INSET * 2,
+		width: Math.max(1, width - inset * 2),
+		height: Math.max(1, height - inset * 2),
 	};
 	const fitted =
-		room.width / room.height > aspect
-			? { width: room.height * aspect, height: room.height }
-			: { width: room.width, height: room.width / aspect };
+		room.width / room.height > safeAspect
+			? { width: room.height * safeAspect, height: room.height }
+			: { width: room.width, height: room.width / safeAspect };
 	return {
 		width: Math.max(1, Math.round(fitted.width)),
 		height: Math.max(1, Math.round(fitted.height)),
@@ -150,6 +273,90 @@ function fitInto(aspect: number, width: number, height: number) {
 }
 
 const styles = StyleSheet.create({
+	sizeBadge: {
+		paddingHorizontal: space.xs,
+		paddingVertical: 3,
+		borderRadius: radii.small,
+		backgroundColor: colors.controlFill,
+		flexShrink: 0,
+	},
+	sizeBadgeText: {
+		...typography.numeral,
+		color: colors.textSecondary,
+	},
+	sizeBadgePending: {
+		color: colors.textTertiary,
+	},
+	summaryCard: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.sm,
+		padding: space.sm,
+		borderRadius: radii.medium,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.border,
+		backgroundColor: colors.chrome2,
+	},
+	thumbWell: {
+		width: THUMB_BOX.width,
+		height: THUMB_BOX.height,
+		borderRadius: radii.small,
+		backgroundColor: colors.canvasWell,
+		alignItems: "center",
+		justifyContent: "center",
+		overflow: "hidden",
+		flexShrink: 0,
+	},
+	thumbPrint: {
+		borderRadius: 3,
+		boxShadow: `0 1px 1.5px ${colors.shadow}, 0 4px 8px ${colors.shadow}`,
+	},
+	thumbFace: {
+		position: "absolute",
+		top: 0,
+		right: 0,
+		bottom: 0,
+		left: 0,
+		borderRadius: 3,
+		overflow: "hidden",
+	},
+	thumbStatus: {
+		alignItems: "center",
+		justifyContent: "center",
+	},
+	thumbStatusOver: {
+		position: "absolute",
+		top: 0,
+		right: 0,
+		bottom: 0,
+		left: 0,
+		backgroundColor: colors.sheetScrim,
+	},
+	summaryMeta: {
+		flex: 1,
+		minWidth: 0,
+		gap: 2,
+	},
+	summaryFailed: {
+		flex: 1,
+		minWidth: 0,
+		gap: space.xs,
+	},
+	retryWrap: {
+		alignSelf: "flex-start",
+	},
+	summaryTitle: {
+		...typography.bodyStrong,
+		color: colors.textPrimary,
+	},
+	summaryDimensions: {
+		...typography.numeral,
+		color: colors.textSecondary,
+	},
+	summaryStatus: {
+		...typography.caption,
+		color: colors.textSecondary,
+	},
 	preview: {
 		alignItems: "center",
 		justifyContent: "center",

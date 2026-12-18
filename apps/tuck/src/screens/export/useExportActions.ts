@@ -5,7 +5,6 @@ import {
 	useWindowDimensions,
 	type ViewInstance,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SkImage } from "react-native-skia";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
@@ -15,14 +14,11 @@ import type { RenderState } from "./useRenderedDocument";
 
 type Busy = "saving" | "sharing" | "copying";
 
-const PREVIEW_HEIGHT = 180;
-const WIDE_PREVIEW_HEIGHT = 220;
-const MIN_PREVIEW_HEIGHT = 120;
-const WIDE_MIN_WIDTH = 1024;
-// Must match ExportScreen's `styles.column.maxHeight` ("90%").
-const SHEET_MAX_SHARE = 0.9;
-
-export function useExportActions(state: RenderState, format: ExportFormat) {
+export function useExportActions(
+	state: RenderState,
+	format: ExportFormat,
+	cachedBytes?: Uint8Array,
+) {
 	const [busy, setBusy] = useState<Busy | null>(null);
 	const [saved, setSaved] = useState(false);
 	const [copied, setCopied] = useState(false);
@@ -52,7 +48,7 @@ export function useExportActions(state: RenderState, format: ExportFormat) {
 
 	const handleSave = () =>
 		runAction("saving", "Save failed", async (image) => {
-			const result = await saveImage(image, format);
+			const result = await saveImage(image, format, cachedBytes);
 			if (result.status === "saved") {
 				setSaved(true);
 			} else {
@@ -73,7 +69,7 @@ export function useExportActions(state: RenderState, format: ExportFormat) {
 
 	const handleShare = () =>
 		runAction("sharing", "Share failed", async (image) => {
-			if (!(await shareImage(image, format))) {
+			if (!(await shareImage(image, format, cachedBytes))) {
 				showAlert("Sharing unavailable", "This device can't share files.");
 			}
 		});
@@ -102,24 +98,6 @@ export function useSheetFit() {
 	const containerRef = useRef<ViewInstance>(null);
 	const [measuredOriginY, setOriginY] = useState<number | null>(null);
 	const originY = measuredOriginY ?? 0;
-	// On a short window the preview gives way first, down to its least height.
-	// Shrinking the sheet's content instead fought its entering slide on web.
-	const { bottom } = useSafeAreaInsets();
-	const [headerHeight, setHeaderHeight] = useState(0);
-	const [optionsHeight, setOptionsHeight] = useState(0);
-	const nominalPreview =
-		screenSize.width >= WIDE_MIN_WIDTH ? WIDE_PREVIEW_HEIGHT : PREVIEW_HEIGHT;
-	const room =
-		(screenSize.height - originY) * SHEET_MAX_SHARE -
-		headerHeight -
-		optionsHeight -
-		bottom;
-	const previewHeight =
-		optionsHeight === 0
-			? nominalPreview
-			: Math.round(
-					Math.min(nominalPreview, Math.max(MIN_PREVIEW_HEIGHT, room)),
-				);
 
 	return {
 		containerRef,
@@ -129,8 +107,5 @@ export function useSheetFit() {
 		measured: measuredOriginY !== null,
 		measure: () =>
 			containerRef.current?.measureInWindow((_x, y) => setOriginY(y)),
-		previewHeight,
-		setHeaderHeight,
-		setOptionsHeight,
 	};
 }
