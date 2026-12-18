@@ -38,6 +38,19 @@ export {
 	createRedactionBox,
 	createRedactionStrokes,
 } from "./layers/redaction/redaction";
+export {
+	crispShadow,
+	isLayerShadow,
+	type LayerShadow,
+	matchingShadowPreset,
+	SHADOW_PRESETS,
+	type ShadowPreset,
+	type ShadowReach,
+	shadowPresets,
+	shadowReach,
+	shadowsEqual,
+	softShadow,
+} from "./layers/shadow";
 export { createShapeLayer } from "./layers/shape/shape";
 export type { MaskStroke } from "./layers/strokes";
 export { createTextLayer } from "./layers/text/text";

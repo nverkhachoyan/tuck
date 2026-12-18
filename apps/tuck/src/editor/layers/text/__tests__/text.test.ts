@@ -2,25 +2,48 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { createDocumentFromImage } from "../../../document/document";
+import { crispShadow, softShadow } from "../../shadow";
 import {
 	createTextLayer,
 	defaultTextFontWeight,
 	defaultTextStyle,
+	displayToSourceIndex,
+	formatDisplayText,
 	initialFontSize,
+	isTextBackgroundStyle,
+	isTextCase,
 	isTextFontWeight,
 	isTextLayer,
 	isTextWidthMode,
 	MIN_TEXT_WIDTH_EM,
+	mapDisplayText,
 	minTextWidth,
 	resolveTextFontWeight,
+	sourceToDisplayIndex,
 	supportsFontWeight,
+	TEXT_BG_OPACITY_RANGE,
+	TEXT_BG_RADIUS_RANGE,
+	TEXT_BOX_RADIUS,
 	TEXT_FONT_FAMILIES,
 	TEXT_FONT_LABELS,
+	TEXT_LETTER_SPACING_RANGE,
+	TEXT_LINE_HEIGHT_RANGE,
+	TEXT_OUTLINE_WIDTH,
+	TEXT_OUTLINE_WIDTH_RANGE,
 	TEXT_PLACEHOLDER,
+	textBackgroundOpacity,
+	textBackgroundRadius,
+	textBackgroundStyle,
+	textBackgroundStyles,
+	textCaseOf,
+	textCases,
 	textFontFamily,
 	textFonts,
 	textFontWeights,
+	textLetterSpacing,
+	textLineHeight,
 	textMaxWidthFromHalfWidth,
+	textOutlineWidth,
 	textSelectionPadding,
 	textWidthMode,
 	textWidthModes,
@@ -280,5 +303,237 @@ describe("widthMode validation, defaults, and minTextWidth", () => {
 		assert.equal(textMaxWidthFromHalfWidth(220, 40, true), 400);
 		// Below minimum clamps to minTextWidth(40) = 60.
 		assert.equal(textMaxWidthFromHalfWidth(20, 40, false), 60);
+	});
+});
+
+describe("Phase 3 style fields, resolvers, normalization, and validation", () => {
+	test("exposes expected ranges, enum tuples, and fallback resolvers for legacy layers", () => {
+		assert.deepEqual(textBackgroundStyles, ["lines", "block"]);
+		assert.deepEqual(textCases, ["none", "uppercase"]);
+		assert.deepEqual(TEXT_OUTLINE_WIDTH_RANGE, { min: 0.05, max: 0.4 });
+		assert.deepEqual(TEXT_BG_RADIUS_RANGE, { min: 0, max: 0.6 });
+		assert.deepEqual(TEXT_BG_OPACITY_RANGE, { min: 0.1, max: 1 });
+		assert.deepEqual(TEXT_LINE_HEIGHT_RANGE, { min: 0.85, max: 2.2 });
+		assert.deepEqual(TEXT_LETTER_SPACING_RANGE, { min: -0.05, max: 0.3 });
+
+		assert.equal(isTextBackgroundStyle("lines"), true);
+		assert.equal(isTextBackgroundStyle("block"), true);
+		assert.equal(isTextBackgroundStyle("pill"), false);
+		assert.equal(isTextCase("none"), true);
+		assert.equal(isTextCase("uppercase"), true);
+		assert.equal(isTextCase("lowercase"), false);
+
+		const legacy = createTextLayer(landscape(), "Caption", { font: "serif" });
+		assert.equal(textOutlineWidth(legacy), TEXT_OUTLINE_WIDTH.serif);
+		assert.equal(textBackgroundStyle(legacy), "lines");
+		assert.equal(textBackgroundRadius(legacy), TEXT_BOX_RADIUS);
+		assert.equal(textBackgroundOpacity(legacy), 1);
+		assert.equal(textLineHeight(legacy), undefined);
+		assert.equal(textLetterSpacing(legacy), 0);
+		assert.equal(textCaseOf(legacy), "none");
+	});
+
+	test("omits default values and clamps out-of-range overrides in createTextLayer", () => {
+		const document = landscape();
+		const atDefaults = createTextLayer(document, "Clean JSON", {
+			font: "classic",
+			shadow: null,
+			outlineWidth: TEXT_OUTLINE_WIDTH.classic,
+			backgroundStyle: "lines",
+			backgroundRadius: TEXT_BOX_RADIUS,
+			backgroundOpacity: 1,
+			lineHeight: undefined,
+			letterSpacing: 0,
+			textCase: "none",
+		});
+		for (const key of [
+			"shadow",
+			"outlineWidth",
+			"backgroundStyle",
+			"backgroundRadius",
+			"backgroundOpacity",
+			"lineHeight",
+			"letterSpacing",
+			"textCase",
+		]) {
+			assert.equal(key in atDefaults, false, `${key} should be omitted`);
+		}
+		assert.equal(isTextLayer(atDefaults), true);
+
+		const clamped = createTextLayer(document, "Styled", {
+			font: "sans",
+			fontWeight: "bold",
+			shadow: softShadow(),
+			outlineWidth: 0.9,
+			backgroundColor: "#18191A",
+			backgroundStyle: "block",
+			backgroundRadius: 1.5,
+			backgroundOpacity: 0.02,
+			lineHeight: 0.4,
+			letterSpacing: -0.5,
+			textCase: "uppercase",
+		});
+		assert.deepEqual(clamped.shadow, softShadow());
+		assert.equal(clamped.outlineWidth, TEXT_OUTLINE_WIDTH_RANGE.max);
+		assert.equal(clamped.backgroundStyle, "block");
+		assert.equal(clamped.backgroundRadius, TEXT_BG_RADIUS_RANGE.max);
+		assert.equal(clamped.backgroundOpacity, TEXT_BG_OPACITY_RANGE.min);
+		assert.equal(clamped.lineHeight, TEXT_LINE_HEIGHT_RANGE.min);
+		assert.equal(clamped.letterSpacing, TEXT_LETTER_SPACING_RANGE.min);
+		assert.equal(clamped.textCase, "uppercase");
+		assert.equal(clamped.text, "Styled");
+		assert.equal(isTextLayer(clamped), true);
+	});
+
+	test("isTextLayer validates every Phase 3 optional field and rejects invalid values", () => {
+		const base = createTextLayer(landscape(), "Valid");
+		assert.equal(
+			isTextLayer({
+				...base,
+				shadow: crispShadow(),
+				outlineWidth: 0.05,
+				backgroundStyle: "block",
+				backgroundRadius: 0,
+				backgroundOpacity: 0.85,
+				lineHeight: 1.35,
+				letterSpacing: 0.08,
+				textCase: "uppercase",
+			}),
+			true,
+		);
+		assert.equal(isTextLayer({ ...base, shadow: null }), true);
+
+		const invalidPatches: Record<string, unknown>[] = [
+			{ shadow: "soft" },
+			{ shadow: { color: "#000000", blur: -1, offsetX: 0, offsetY: 0 } },
+			{
+				shadow: { color: "#000000", blur: Number.NaN, offsetX: 0, offsetY: 0 },
+			},
+			{ outlineWidth: 0.04 },
+			{ outlineWidth: 0.41 },
+			{ outlineWidth: Number.NaN },
+			{ outlineWidth: Number.POSITIVE_INFINITY },
+			{ outlineWidth: null },
+			{ backgroundStyle: "pill" },
+			{ backgroundStyle: null },
+			{ backgroundRadius: -0.01 },
+			{ backgroundRadius: 0.61 },
+			{ backgroundRadius: Number.NaN },
+			{ backgroundRadius: null },
+			{ backgroundOpacity: 0.05 },
+			{ backgroundOpacity: 1.01 },
+			{ backgroundOpacity: Number.NaN },
+			{ backgroundOpacity: null },
+			{ lineHeight: 0.84 },
+			{ lineHeight: 2.21 },
+			{ lineHeight: Number.NEGATIVE_INFINITY },
+			{ lineHeight: null },
+			{ letterSpacing: -0.06 },
+			{ letterSpacing: 0.31 },
+			{ letterSpacing: Number.NaN },
+			{ letterSpacing: null },
+			{ textCase: "capitalize" },
+			{ textCase: null },
+		];
+		for (const patch of invalidPatches) {
+			assert.equal(
+				isTextLayer({ ...base, ...patch }),
+				false,
+				JSON.stringify(patch),
+			);
+		}
+	});
+});
+
+describe("Unicode uppercase display text and bidirectional UTF-16 index mapping", () => {
+	test("leaves text unchanged in none mode with identity index mapping", () => {
+		const source = "straße 😀 café i\u0301";
+		assert.equal(formatDisplayText(source), source);
+		assert.equal(formatDisplayText(source, "none"), source);
+		const map = mapDisplayText(source, "none");
+		assert.equal(map.text, source);
+		for (let i = 0; i <= source.length; i++) {
+			assert.equal(sourceToDisplayIndex(map, i), i);
+			assert.equal(displayToSourceIndex(map, i), i);
+			assert.equal(sourceToDisplayIndex(source, i, "none"), i);
+			assert.equal(displayToSourceIndex(source, i, "none"), i);
+		}
+	});
+
+	test("maps UTF-16 expansion cleanly for German ß -> SS", () => {
+		// "straße": s(0) t(1) r(2) a(3) ß(4) e(5), end=6
+		// "STRASSE": S(0) T(1) R(2) A(3) S(4) S(5) E(6), end=7
+		const source = "straße";
+		assert.equal(formatDisplayText(source, "uppercase"), "STRASSE");
+		const map = mapDisplayText(source, "uppercase");
+		assert.equal(map.text, "STRASSE");
+		assert.deepEqual(map.toDisplay, [0, 1, 2, 3, 4, 6, 7]);
+		assert.deepEqual(map.toSource, [0, 1, 2, 3, 4, 4, 5, 6]);
+
+		// Selecting "ß" [4, 5) highlights "SS" [4, 6).
+		assert.equal(
+			map.text.slice(
+				sourceToDisplayIndex(map, 4),
+				sourceToDisplayIndex(map, 5),
+			),
+			"SS",
+		);
+		// Every source boundary round-trips through displayToSourceIndex.
+		for (let s = 0; s <= source.length; s++) {
+			assert.equal(displayToSourceIndex(map, sourceToDisplayIndex(map, s)), s);
+		}
+		// Tapping between the two S's (display index 5) snaps safely to source index 4.
+		assert.equal(displayToSourceIndex(source, 5), 4);
+		assert.equal(displayToSourceIndex(source, 6), 5);
+	});
+
+	test("preserves surrogate-pair emoji, ZWJ sequences, accented é, combining marks, and locale-neutral i", () => {
+		const source = "ß😀é e\u0301 i i\u0301 ☀️ 👨‍👩‍👧‍👦\nok";
+		const expected = "SS😀É E\u0301 I I\u0301 ☀️ 👨‍👩‍👧‍👦\nOK";
+		assert.equal(formatDisplayText(source, "uppercase"), expected);
+
+		const map = mapDisplayText(source, "uppercase");
+		assert.equal(map.text, expected);
+		assert.equal(sourceToDisplayIndex(map, 0), 0);
+		// After "ß" (source 1 -> display 2, before "😀").
+		assert.equal(sourceToDisplayIndex(map, 1), 2);
+		// After "😀" (2 UTF-16 units: source 3 -> display 4, before "É").
+		assert.equal(sourceToDisplayIndex(map, 3), 4);
+		assert.equal(map.text.slice(2, 4), "😀");
+		// Precomposed "é" -> "É" (source 3..4 -> display 4..5).
+		assert.equal(
+			map.text.slice(
+				sourceToDisplayIndex(map, 3),
+				sourceToDisplayIndex(map, 4),
+			),
+			"É",
+		);
+		// Decomposed "e\u0301" -> "E\u0301" (source 5..7 -> display 6..8).
+		assert.equal(
+			map.text.slice(
+				sourceToDisplayIndex(map, 5),
+				sourceToDisplayIndex(map, 7),
+			),
+			"E\u0301",
+		);
+		// Plain "i" -> locale-independent "I" (1 UTF-16 unit, never dotted İ).
+		assert.equal(
+			map.text.slice(
+				sourceToDisplayIndex(map, 8),
+				sourceToDisplayIndex(map, 9),
+			),
+			"I",
+		);
+		// End of string maps to display end and back.
+		assert.equal(sourceToDisplayIndex(map, source.length), expected.length);
+		assert.equal(displayToSourceIndex(map, expected.length), source.length);
+
+		// Clamps out-of-range and NaN indices safely without throwing.
+		assert.equal(sourceToDisplayIndex(map, -5), 0);
+		assert.equal(sourceToDisplayIndex(map, 999), expected.length);
+		assert.equal(sourceToDisplayIndex(map, Number.NaN), 0);
+		assert.equal(displayToSourceIndex(map, -5), 0);
+		assert.equal(displayToSourceIndex(map, 999), source.length);
+		assert.equal(displayToSourceIndex(map, Number.NaN), 0);
 	});
 });

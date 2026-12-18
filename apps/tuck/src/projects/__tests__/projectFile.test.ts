@@ -11,9 +11,20 @@ import {
 	createShapeLayer,
 	createStickerLayer,
 	createTextLayer,
+	crispShadow,
 	type EditorDocument,
 	type ImageLayer,
+	isLayerShadow,
+	type LayerShadow,
 	type MaskStroke,
+	matchingShadowPreset,
+	SHADOW_PRESETS,
+	type ShadowPreset,
+	type ShadowReach,
+	shadowPresets,
+	shadowReach,
+	shadowsEqual,
+	softShadow,
 	withAdjustments,
 	withMask,
 } from "@/editor/core";
@@ -579,6 +590,51 @@ describe("parseSavedProject", () => {
 		assert.deepEqual(project?.document, saved);
 	});
 
+	test("reads legacy text layers untouched and round-trips Phase 3 text styles and shadows", () => {
+		const document = documentWithText("Legacy caption");
+		const legacyText = document.layers[1];
+		const shadow: LayerShadow = softShadow();
+		const preset: ShadowPreset | null = matchingShadowPreset(shadow);
+		const reach: ShadowReach = shadowReach(shadow, 100);
+		assert.equal(preset, shadowPresets[0]);
+		assert.equal(isLayerShadow(SHADOW_PRESETS.soft), true);
+		assert.equal(shadowsEqual(shadow, softShadow()), true);
+		assert.equal(reach.bottom > 0, true);
+
+		const styledPill = createTextLayer(document, "straße", {
+			font: "sans",
+			fontWeight: "bold",
+			color: "#18191A",
+			outlineColor: null,
+			backgroundColor: "#FFD21F",
+			backgroundStyle: "block",
+			backgroundRadius: 0.45,
+			backgroundOpacity: 0.9,
+			shadow,
+			align: "left",
+			lineHeight: 1.3,
+			letterSpacing: 0.06,
+			textCase: "uppercase",
+		});
+		const styledOutline = createTextLayer(document, "Crisp callout", {
+			font: "mono",
+			outlineColor: "#000000",
+			outlineWidth: 0.28,
+			shadow: crispShadow("#18191A"),
+		});
+		document.layers.push(styledPill, styledOutline);
+
+		const saved = mapImageUris(document, () => "original.jpg");
+		const project = parseSavedProject(savedJson({ document: saved }));
+		assert.deepEqual(project?.document, saved);
+
+		const loadedLegacy = project?.document.layers[1];
+		assert.deepEqual(loadedLegacy, legacyText);
+		assert.equal(loadedLegacy && "shadow" in loadedLegacy, false);
+		assert.equal(loadedLegacy && "backgroundStyle" in loadedLegacy, false);
+		assert.equal(loadedLegacy && "textCase" in loadedLegacy, false);
+	});
+
 	test("marks Find's groups from before they were, by name and layers", () => {
 		const boxes = ["a", "b"].map((id) => ({
 			...createRedactionBox(
@@ -651,6 +707,27 @@ describe("parseSavedProject", () => {
 					],
 				},
 			} as unknown as Partial<SavedProject>),
+			...[
+				{ shadow: "soft" },
+				{ shadow: { color: "#000000", blur: -0.1, offsetX: 0, offsetY: 0 } },
+				{ outlineWidth: 0.01 },
+				{ backgroundStyle: "pill" },
+				{ backgroundRadius: 0.9 },
+				{ backgroundOpacity: 0 },
+				{ lineHeight: 3 },
+				{ letterSpacing: 0.5 },
+				{ textCase: "lowercase" },
+			].map((patch) =>
+				savedJson({
+					document: {
+						...photo,
+						layers: [
+							...photo.layers,
+							{ ...documentWithText("TEXT").layers[1], ...patch },
+						],
+					},
+				} as unknown as Partial<SavedProject>),
+			),
 			savedJson({
 				document: { ...photo, layers: [...photo.layers, { type: "sticker" }] },
 			} as unknown as Partial<SavedProject>),

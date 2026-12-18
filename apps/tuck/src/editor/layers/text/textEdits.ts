@@ -5,9 +5,11 @@ import {
 	replaceLayer,
 } from "../../document/document";
 import type { Rect } from "../../document/geometry";
+import { shadowsEqual } from "../shadow";
 import {
 	createTextLayer,
-	supportsFontWeight,
+	normalizeTextLayer,
+	type TextLayer,
 	type TextLayerEdit,
 	type TextLayerStyle,
 } from "./text";
@@ -22,6 +24,26 @@ export function addTextLayer(
 	return addLayerOnTop(document, createTextLayer(document, text, style, area));
 }
 
+function textEditsEqual(a: TextLayer, b: TextLayer): boolean {
+	return (
+		a.text === b.text &&
+		a.font === b.font &&
+		a.fontWeight === b.fontWeight &&
+		a.color === b.color &&
+		a.outlineColor === b.outlineColor &&
+		a.outlineWidth === b.outlineWidth &&
+		a.backgroundColor === b.backgroundColor &&
+		a.backgroundStyle === b.backgroundStyle &&
+		a.backgroundRadius === b.backgroundRadius &&
+		a.backgroundOpacity === b.backgroundOpacity &&
+		a.align === b.align &&
+		a.lineHeight === b.lineHeight &&
+		a.letterSpacing === b.letterSpacing &&
+		a.textCase === b.textCase &&
+		shadowsEqual(a.shadow, b.shadow)
+	);
+}
+
 export function updateTextLayer(
 	document: EditorDocument,
 	id: string,
@@ -29,15 +51,9 @@ export function updateTextLayer(
 ): EditorDocument {
 	const target = findLayer(document, id);
 	if (target?.type !== "text") return document;
-	const next = { ...target, ...patch };
-	if (next.fontWeight === undefined || !supportsFontWeight(next.font)) {
-		delete next.fontWeight;
-	}
-	const keys = Object.keys(patch) as (keyof TextLayerEdit)[];
-	if (
-		keys.every((key) => target[key] === next[key]) &&
-		target.fontWeight === next.fontWeight
-	) {
+	if (Object.keys(patch).length === 0) return document;
+	const next = normalizeTextLayer({ ...target, ...patch });
+	if (textEditsEqual(target, next)) {
 		return document;
 	}
 	return replaceLayer(document, target, next);
