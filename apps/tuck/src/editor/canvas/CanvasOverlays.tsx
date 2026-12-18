@@ -20,7 +20,7 @@ import {
 	type DocumentViewport,
 	documentPointToView,
 } from "./viewport/viewport";
-import { ZoomPill } from "./viewport/ZoomPill";
+import { ZOOM_PILL_HEIGHT, ZoomPill } from "./viewport/ZoomPill";
 
 const EDIT_MENU_THEME: EditMenuTheme = {
 	backgroundColor: colors.surface,
@@ -86,6 +86,7 @@ export function CanvasOverlays({
 	const original = originalCompare && (
 		<OriginalCompareButton
 			active={originalCompare.active}
+			height={onToggleRulers ? ZOOM_PILL_HEIGHT : undefined}
 			onChange={originalCompare.onChange}
 		/>
 	);
@@ -120,14 +121,16 @@ export function CanvasOverlays({
 			)}
 			{onToggleRulers ? (
 				<View
+					pointerEvents="box-none"
 					style={[
 						styles.zoom,
 						{
-							right: space.sm,
+							right: effectiveRight,
 							bottom: insets.bottom + space.sm,
 						},
 					]}
 				>
+					{original}
 					<ZoomPill
 						scale={scale}
 						zoomed={zoom !== null}
@@ -228,6 +231,9 @@ function editMenuAnchors(
 const styles = StyleSheet.create({
 	zoom: {
 		position: "absolute",
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xs,
 	},
 	phoneBottom: {
 		position: "absolute",

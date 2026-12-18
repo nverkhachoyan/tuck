@@ -239,6 +239,7 @@ export type ShortcutCommand =
 	| { type: "closeShortcuts" }
 	| { type: "stopEyedropper" }
 	| { type: "closeTools" }
+	| { type: "closeInspector" }
 	| { type: "putDownTool" }
 	| { type: "putDownAndSelectAll" }
 	| { type: "doneWithTool" }
@@ -248,16 +249,28 @@ export type ShortcutCommand =
 // shape in Shape, a mark in Pen), "layer" any other one, and "many" several.
 export type ShortcutSelection = "editable" | "drawn" | "layer" | "many" | null;
 
+export type ShortcutLayout = {
+	// Whether the layers sheet can be toggled with L (phone layout).
+	layersToggle?: boolean;
+	// Whether wide view shortcuts (Zen mode, Inspector) are available.
+	wide?: boolean;
+	// Whether the 744–1023 pt floating inspector is open and closes on Escape.
+	floatingInspectorOpen?: boolean;
+};
+
 // "held" is a key used up doing nothing, and null is one left to the browser.
 // The screen doesn't ask while Crop or Text is open (`takesKeys`).
 export function shortcutCommand(
 	state: EditorModeState,
 	selection: ShortcutSelection,
 	shortcut: Shortcut,
-	// Whether the layers can be shown and hidden, which a wide window's
-	// panel always shows.
-	layersToggle = true,
+	layout: ShortcutLayout = {},
 ): ShortcutCommand | "held" | null {
+	const {
+		layersToggle = true,
+		wide = false,
+		floatingInspectorOpen = false,
+	} = layout;
 	// The list of shortcuts closes with its own key or Escape, and holds the
 	// rest back.
 	if (state.shortcutsOpen) {
@@ -276,6 +289,9 @@ export function shortcutCommand(
 	) {
 		return shortcut;
 	}
+	if (shortcut.type === "zen" || shortcut.type === "inspector") {
+		return wide ? shortcut : null;
+	}
 	if (state.sheet === "tools" && shortcut.type === "deselect") {
 		return { type: "closeTools" };
 	}
@@ -287,7 +303,9 @@ export function shortcutCommand(
 	// The default tool answers as idle does, but its own key and an Escape with
 	// nothing to let go of are used up rather than putting it down.
 	if (state.mode.type === "tool" && state.mode.isDefaultTool) {
-		if (shortcut.type === "deselect" && selection === null) return "held";
+		if (shortcut.type === "deselect" && selection === null) {
+			return floatingInspectorOpen ? { type: "closeInspector" } : "held";
+		}
 		if (shortcut.type === "tool" && shortcut.tool === state.mode.tool) {
 			return "held";
 		}

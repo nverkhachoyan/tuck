@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { toolbarEntries } from "../chrome/editorChrome";
 import {
+	isCompareKeyPress,
 	type KeyPress,
 	shortcutFor as shortcutForTools,
 	shortcutGroups,
@@ -207,6 +208,44 @@ describe("shortcutFor", () => {
 		});
 	});
 
+	test("toggles Zen mode with mod+\\ without hijacking Shift+mod+\\ or bare Tab", () => {
+		assert.deepEqual(shortcutFor(press("\\", { metaKey: true })), {
+			type: "zen",
+		});
+		assert.deepEqual(shortcutFor(press("\\", { ctrlKey: true })), {
+			type: "zen",
+		});
+		assert.deepEqual(
+			shortcutFor(press("¥", { metaKey: true, code: "Backslash" })),
+			{ type: "zen" },
+		);
+		assert.equal(
+			shortcutFor(
+				press("|", { metaKey: true, shiftKey: true, code: "Backslash" }),
+			),
+			null,
+		);
+		assert.equal(shortcutFor(press("Tab")), null);
+	});
+
+	test("toggles the inspector with plain I, and leaves modified I alone", () => {
+		assert.deepEqual(shortcutFor(press("i")), { type: "inspector" });
+		assert.deepEqual(shortcutFor(press("I")), { type: "inspector" });
+		assert.equal(shortcutFor(press("I", { shiftKey: true })), null);
+		assert.equal(shortcutFor(press("i", { metaKey: true })), null);
+		assert.equal(shortcutFor(press("i", { altKey: true })), null);
+	});
+
+	test("recognizes bare backslash for hold-to-compare Original", () => {
+		assert.equal(isCompareKeyPress(press("\\")), true);
+		assert.equal(isCompareKeyPress(press("¥", { code: "Backslash" })), true);
+		assert.equal(isCompareKeyPress(press("\\", { metaKey: true })), false);
+		assert.equal(isCompareKeyPress(press("\\", { ctrlKey: true })), false);
+		assert.equal(isCompareKeyPress(press("|", { shiftKey: true })), false);
+		assert.equal(isCompareKeyPress(press("\\", { altKey: true })), false);
+		assert.equal(isCompareKeyPress(press("Tab")), false);
+	});
+
 	test("ignores other keys, unbound letters, and Option/Alt combinations", () => {
 		assert.equal(shortcutFor(press("q")), null);
 		assert.equal(shortcutFor(press("z")), null);
@@ -221,6 +260,30 @@ describe("shortcutFor", () => {
 });
 
 describe("toolsByKey", () => {
+	test("lists Zen, Inspector, and Original compare under View and keeps them after withoutLayersKey", () => {
+		const view = (groups: ReturnType<typeof shortcutGroups>) =>
+			groups.find((group) => group.title === "View")?.items;
+		const fullView = view(shortcutGroups(entries));
+		const wideView = view(withoutLayersKey(shortcutGroups(entries)));
+		assert.deepEqual(wideView, fullView);
+		assert.ok(
+			fullView?.some(
+				(item) => item.keys === "I" && item.action === "Toggle inspector",
+			),
+		);
+		assert.ok(
+			fullView?.some(
+				(item) => item.keys === "mod+\\" && item.action === "Zen mode",
+			),
+		);
+		assert.ok(
+			fullView?.some(
+				(item) =>
+					item.keys === "\\" && item.action === "Hold to compare original",
+			),
+		);
+	});
+
 	test("leaves out grouped tools that are unavailable", () => {
 		const withoutRemoveBg = toolsByKey(entries, (id) => id !== "removeBg");
 		assert.equal(withoutRemoveBg.has("G"), false);
@@ -263,6 +326,30 @@ describe("shortcutGroups", () => {
 			false,
 		);
 		assert.equal(toolGroup.items.length, 14);
+	});
+
+	test("lists Zen, Inspector, and Original compare under View and keeps them after withoutLayersKey", () => {
+		const view = (groups: ReturnType<typeof shortcutGroups>) =>
+			groups.find((group) => group.title === "View")?.items;
+		const fullView = view(shortcutGroups(entries));
+		const wideView = view(withoutLayersKey(shortcutGroups(entries)));
+		assert.deepEqual(wideView, fullView);
+		assert.ok(
+			fullView?.some(
+				(item) => item.keys === "I" && item.action === "Toggle inspector",
+			),
+		);
+		assert.ok(
+			fullView?.some(
+				(item) => item.keys === "mod+\\" && item.action === "Zen mode",
+			),
+		);
+		assert.ok(
+			fullView?.some(
+				(item) =>
+					item.keys === "\\" && item.action === "Hold to compare original",
+			),
+		);
 	});
 
 	test("leaves out grouped tools that are unavailable", () => {

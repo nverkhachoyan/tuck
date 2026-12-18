@@ -11,6 +11,9 @@ const NUDGE_FAR_PX = 10;
 // editor's own entry's. P opens the photo picker.
 export const TOOL_KEYS: Record<OwnTool, string> = { photo: "P" };
 export const LAYERS_KEY = "L";
+export const INSPECTOR_KEY = "I";
+export const ZEN_SHORTCUT = "mod+\\";
+export const COMPARE_KEY = "\\";
 
 /** Each tool's or entry's id, by the letter that picks it up. */
 export function toolsByKey(
@@ -48,6 +51,8 @@ export type Shortcut =
 	| { type: "brushSize"; step: 1 | -1 }
 	| { type: "tool"; tool: string }
 	| { type: "layers" }
+	| { type: "inspector" }
+	| { type: "zen" }
 	| { type: "rulers" }
 	| { type: "export" }
 	| { type: "help" };
@@ -112,8 +117,20 @@ export function shortcutFor(
 	if (press.key === "]") return { type: "brushSize", step: 1 };
 	const letter = press.key.toUpperCase();
 	if (letter === LAYERS_KEY) return { type: "layers" };
+	if (letter === INSPECTOR_KEY) return { type: "inspector" };
 	const tool = tools.get(letter);
 	return tool ? { type: "tool", tool } : null;
+}
+
+/** Whether a key press is bare `\` (without modifiers) to hold Original compare. */
+export function isCompareKeyPress(press: KeyPress): boolean {
+	return (
+		!press.metaKey &&
+		!press.ctrlKey &&
+		!press.altKey &&
+		!press.shiftKey &&
+		(press.key === COMPARE_KEY || press.code === "Backslash")
+	);
 }
 
 /** The command for a key pressed with ⌘ or Ctrl, or null. */
@@ -150,6 +167,12 @@ function modifiedShortcut(press: KeyPress): Shortcut | null {
 		case "0":
 			return { type: "zoom", to: "fit" };
 		default:
+			if (
+				!press.shiftKey &&
+				(press.key === COMPARE_KEY || press.code === "Backslash")
+			) {
+				return { type: "zen" };
+			}
 			return null;
 	}
 }
@@ -259,6 +282,9 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "mod+0", action: "Zoom to fit" },
 			{ keys: "shift+0", action: "Zoom to 100%" },
 			{ keys: "shift+R", action: "Toggle rulers" },
+			{ keys: INSPECTOR_KEY, action: "Toggle inspector" },
+			{ keys: ZEN_SHORTCUT, action: "Zen mode" },
+			{ keys: COMPARE_KEY, action: "Hold to compare original" },
 		],
 	},
 ];

@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
 	Platform,
 	Pressable,
@@ -19,7 +20,7 @@ import {
 	typography,
 	webTransition,
 } from "@/ui/theme";
-import { LAYERS_KEY } from "../shortcuts";
+import { INSPECTOR_KEY, LAYERS_KEY, ZEN_SHORTCUT } from "../shortcuts";
 
 const LAYERS_ICON_SIZE = 22;
 const LAYERS_HALO = 36;
@@ -36,40 +37,43 @@ export type LayersToggle = {
 	onToggle: () => void;
 };
 
+export type InspectorToggle = {
+	open: boolean;
+	count?: number;
+	showBadge?: boolean;
+	onToggle: () => void;
+};
+
+export type ZenToggle = {
+	active: boolean;
+	onToggle: () => void;
+};
+
 /**
- * The header's actions: optional layers toggle, undo and redo, optional
- * keyboard shortcuts help, and Export. `compact` tightens spacing for the wide
- * header and keeps its icon-only Export button.
+ * The header's actions: undo and redo, optional wide Zen and Inspector toggles,
+ * and Export. `compact` keeps the wide header's icon-only Export button.
  */
 export function HeaderActions({
 	compact = false,
-	layers,
 	canUndo,
 	canRedo,
 	onUndo,
 	onRedo,
-	onShortcuts,
+	zen,
+	inspector,
 	onExport,
 }: {
 	compact?: boolean;
-	layers?: LayersToggle;
 	canUndo: boolean;
 	canRedo: boolean;
 	onUndo: () => void;
 	onRedo: () => void;
-	onShortcuts?: () => void;
+	zen?: ZenToggle;
+	inspector?: InspectorToggle;
 	onExport?: () => void;
 }) {
 	return (
 		<View style={[styles.actions, compact && styles.compactActions]}>
-			{layers && (
-				<LayersButton
-					open={layers.open}
-					count={layers.count}
-					disabled={layers.disabled}
-					onToggle={layers.onToggle}
-				/>
-			)}
 			<IconButton
 				icon="arrow-undo-outline"
 				label="Undo"
@@ -84,14 +88,17 @@ export function HeaderActions({
 				disabled={!canRedo}
 				onPress={onRedo}
 			/>
-			{onShortcuts && (
+			{(zen || inspector) && <View style={styles.divider} />}
+			{zen && (
 				<IconButton
-					icon="help-circle-outline"
-					label="Keyboard shortcuts"
-					shortcut="?"
-					onPress={onShortcuts}
+					icon={zen.active ? "contract-outline" : "expand-outline"}
+					label={zen.active ? "Exit Zen mode" : "Zen mode"}
+					shortcut={ZEN_SHORTCUT}
+					selected={zen.active}
+					onPress={zen.onToggle}
 				/>
 			)}
+			{inspector && <InspectorButton {...inspector} />}
 			{onExport && (
 				<View style={compact ? styles.compactExport : styles.export}>
 					<ExportButton compact={compact} onPress={onExport} />
@@ -102,18 +109,74 @@ export function HeaderActions({
 }
 
 /**
+ * Borderless wide header toggle for the right Inspector, with a subtle
+ * selected highlight when open and a solid-ink layer count badge when collapsed
+ * or on narrow tablet widths (744–1023 pt).
+ */
+function InspectorButton({
+	open,
+	count,
+	showBadge,
+	onToggle,
+}: InspectorToggle) {
+	const tip = open ? "Hide inspector" : "Show inspector";
+	const { anchor, tooltip } = useTooltip(tip, INSPECTOR_KEY);
+	const label =
+		showBadge && count !== undefined ? `${tip}, ${count} layers` : tip;
+	return (
+		<>
+			<Pressable
+				{...anchor}
+				hitSlop={4}
+				onPress={onToggle}
+				accessibilityRole="button"
+				accessibilityLabel={label}
+				accessibilityState={{ selected: open, expanded: open }}
+				aria-expanded={open}
+				{...chosenOnWeb(open)}
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.layersHalo,
+						styles.headerHalo,
+						webTransition,
+						hovered && styles.layersHovered,
+						pressed && styles.layersPressed,
+					];
+				}}
+			>
+				{open && <Highlight style={styles.layersSelected} />}
+				<MaterialCommunityIcons
+					name="dock-right"
+					size={LAYERS_ICON_SIZE}
+					color={colors.textPrimary}
+				/>
+				{showBadge && count !== undefined && (
+					<View
+						pointerEvents="none"
+						style={[styles.badge, open && styles.badgeOnSelected]}
+					>
+						<Text style={styles.badgeText}>{count > 99 ? "99+" : count}</Text>
+					</View>
+				)}
+			</Pressable>
+			{tooltip}
+		</>
+	);
+}
+
+/**
  * Layers toggle with a solid-ink count badge (preserving the One Marker Rule):
- * - `"header"`: 900–1023 pt sidebar toggle in `HeaderActions`.
- * - `"dock"`: compact footer toggle in active tools / layer selection (< 900 pt).
- * - `"tile"`: 48 pt captioned thumb-arc tile in the idle phone dock (< 900 pt).
+ * - `"dock"`: compact footer toggle in active tools / layer selection (< 744 pt).
+ * - `"tile"`: 48 pt captioned thumb-arc tile in the idle phone dock (< 744 pt).
  */
 export function LayersButton({
 	open,
 	count,
 	disabled = false,
-	variant = "header",
+	variant = "dock",
 	onToggle,
-}: LayersToggle & { variant?: "header" | "dock" | "tile" }) {
+}: LayersToggle & { variant?: "dock" | "tile" }) {
 	const { anchor, tooltip } = useTooltip("Layers", LAYERS_KEY);
 	const selected = open && !disabled;
 	const iconColor = disabled ? colors.textTertiary : colors.textPrimary;
@@ -178,7 +241,7 @@ export function LayersButton({
 		<>
 			<Pressable
 				{...anchor}
-				hitSlop={variant === "dock" ? 6 : 4}
+				hitSlop={6}
 				disabled={disabled}
 				onPress={onToggle}
 				accessibilityRole="button"
@@ -189,7 +252,6 @@ export function LayersButton({
 					const { pressed, hovered } = interaction(state);
 					return [
 						styles.layersHalo,
-						variant === "header" && styles.layersHeaderHalo,
 						webTransition,
 						hovered && !disabled && styles.layersHovered,
 						pressed && styles.layersPressed,
@@ -260,7 +322,12 @@ const styles = StyleSheet.create({
 		gap: space.md,
 	},
 	compactActions: {
-		gap: space.xxs,
+		gap: space.md,
+	},
+	divider: {
+		width: StyleSheet.hairlineWidth,
+		height: 18,
+		backgroundColor: colors.borderStrong,
 	},
 	layersHalo: {
 		width: LAYERS_HALO,
@@ -269,7 +336,7 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "center",
 	},
-	layersHeaderHalo: {
+	headerHalo: {
 		margin: -LAYERS_HALO_INSET,
 	},
 	layersSelected: {
@@ -341,7 +408,7 @@ const styles = StyleSheet.create({
 		marginLeft: space.xxs,
 	},
 	compactExport: {
-		marginLeft: space.xs,
+		marginLeft: space.xxs,
 	},
 	exportIconBtn: {
 		width: compactControls ? 32 : 36,
