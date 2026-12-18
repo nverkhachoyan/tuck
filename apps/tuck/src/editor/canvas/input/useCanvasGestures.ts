@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { Platform } from "react-native";
 import { useSimultaneousGestures } from "react-native-gesture-handler";
-import { useSharedValue } from "react-native-reanimated";
+import { useDerivedValue, useSharedValue } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
 import type {
 	GroupTransformChange,
@@ -447,7 +447,7 @@ export function useCanvasGestures(
 		enabled: showsBox,
 	});
 	const ring = useBrushRing();
-	const { paintGesture, liveStroke } = useToolStroke({
+	const { paintGesture, liveStroke, painting } = useToolStroke({
 		tool,
 		viewport,
 		scale,
@@ -500,7 +500,7 @@ export function useCanvasGestures(
 		lookups,
 		alone: loneFinger.alone,
 	});
-	const viewGesture = useViewGesture({
+	const { gesture: viewGesture, active: viewing } = useViewGesture({
 		shown: shownViewport,
 		frame,
 		live,
@@ -509,6 +509,13 @@ export function useCanvasGestures(
 		onCommit: commitViewport,
 	});
 	const undoGesture = useTwoFingerTap(onUndo ?? ignore, onUndo !== undefined);
+	const interacting = useDerivedValue(
+		() =>
+			painting.value ||
+			viewing.value ||
+			live.heldId.value !== null ||
+			marqueeBox.active.value,
+	);
 
 	// Keep the gesture list constant so RNGH v3 does not warn about changing
 	// memo dependency counts on web; inactive gestures stay disabled.
@@ -536,6 +543,7 @@ export function useCanvasGestures(
 		tool,
 		editText,
 		liveStroke,
+		interacting,
 		ring,
 		liveBrushSize,
 		sizesByAltDrag,

@@ -20,7 +20,7 @@ import {
 	typography,
 	webTransition,
 } from "@/ui/theme";
-import { INSPECTOR_KEY, LAYERS_KEY, ZEN_SHORTCUT } from "../shortcuts";
+import { INSPECTOR_KEY, LAYERS_KEY } from "../shortcuts";
 
 const LAYERS_ICON_SIZE = 22;
 const LAYERS_HALO = 36;
@@ -44,13 +44,8 @@ export type InspectorToggle = {
 	onToggle: () => void;
 };
 
-export type ZenToggle = {
-	active: boolean;
-	onToggle: () => void;
-};
-
 /**
- * The header's actions: undo and redo, optional wide Zen and Inspector toggles,
+ * The header's actions: undo and redo, optional wide Inspector toggle,
  * and Export. `compact` keeps the wide header's icon-only Export button.
  */
 export function HeaderActions({
@@ -59,7 +54,6 @@ export function HeaderActions({
 	canRedo,
 	onUndo,
 	onRedo,
-	zen,
 	inspector,
 	onExport,
 }: {
@@ -68,7 +62,6 @@ export function HeaderActions({
 	canRedo: boolean;
 	onUndo: () => void;
 	onRedo: () => void;
-	zen?: ZenToggle;
 	inspector?: InspectorToggle;
 	onExport?: () => void;
 }) {
@@ -88,17 +81,12 @@ export function HeaderActions({
 				disabled={!canRedo}
 				onPress={onRedo}
 			/>
-			{(zen || inspector) && <View style={styles.divider} />}
-			{zen && (
-				<IconButton
-					icon={zen.active ? "contract-outline" : "expand-outline"}
-					label={zen.active ? "Exit Zen mode" : "Zen mode"}
-					shortcut={ZEN_SHORTCUT}
-					selected={zen.active}
-					onPress={zen.onToggle}
-				/>
+			{inspector && (
+				<>
+					<View style={styles.divider} />
+					<InspectorButton {...inspector} />
+				</>
 			)}
-			{inspector && <InspectorButton {...inspector} />}
 			{onExport && (
 				<View style={compact ? styles.compactExport : styles.export}>
 					<ExportButton compact={compact} onPress={onExport} />

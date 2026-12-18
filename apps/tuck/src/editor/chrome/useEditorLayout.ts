@@ -3,8 +3,8 @@ import { useWindowDimensions, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { compactControls } from "@/ui/theme";
 import { useKeyboardOverlap } from "@/ui/useKeyboardOverlap";
-import { ZOOM_PILL_CLEARANCE } from "../canvas/viewport/ZoomPill";
 import { PANEL_GAP, useDockInset } from "./Dock";
+import { STATUS_BAR_HEIGHT } from "./WideStatusBar";
 
 // Icon tiles with room around them; smaller where controls are sized for a
 // mouse.
@@ -64,31 +64,40 @@ export function phoneLayoutInsets({
 
 /**
  * Wide canvas insets (≥ 744 pt): window-level notices clear the rail (when not
- * in Zen), the docked or floating inspector (when open), and the bottom zoom
- * pill. Only the floating 744–1023 pt inspector covers the stage itself
- * (`coveredRight`), leaving the fitted photo still.
+ * in Zen), the docked or floating inspector (when open), and the docked status
+ * bar below the stage (when not in Zen). Only the floating 744–1023 pt
+ * inspector covers the stage itself (`coveredRight`), leaving the fitted photo
+ * still.
  */
 export function wideLayoutInsets({
 	inspectorDocked,
 	inspectorOpen,
 	zen,
-	coveredBottom,
+	safeBottom,
+	keyboardOverlap,
 }: {
 	inspectorDocked: boolean;
 	inspectorOpen: boolean;
 	zen: boolean;
-	coveredBottom: number;
+	safeBottom: number;
+	keyboardOverlap: number;
 }) {
 	const showRail = !zen;
 	const showDockedInspector = !zen && inspectorDocked && inspectorOpen;
 	const showFloatingInspector = !zen && !inspectorDocked && inspectorOpen;
 	const coveredRight = showFloatingInspector ? FLOATING_INSPECTOR_INSET : 0;
+	const keyboardInset = keyboardOverlap > 0 ? keyboardOverlap + PANEL_GAP : 0;
+	const coveredBottom = zen
+		? Math.max(safeBottom, keyboardInset)
+		: keyboardInset;
+	const statusBarHeight = zen ? 0 : STATUS_BAR_HEIGHT + safeBottom;
 	return {
+		coveredBottom,
 		coveredRight,
 		windowInset: {
 			left: showRail ? RAIL_WIDTH : 0,
 			right: showDockedInspector ? INSPECTOR_WIDTH : coveredRight,
-			bottom: coveredBottom + ZOOM_PILL_CLEARANCE,
+			bottom: coveredBottom + statusBarHeight,
 		},
 	};
 }
@@ -138,15 +147,12 @@ export function useEditorLayout({
 	const [trayHeight, setTrayHeight] = useState(0);
 
 	if (wide) {
-		const coveredBottom = Math.max(
-			safeBottom,
-			dockKeyboardOverlap > 0 ? dockKeyboardOverlap + PANEL_GAP : 0,
-		);
 		const wideInsets = wideLayoutInsets({
 			inspectorDocked,
 			inspectorOpen,
 			zen,
-			coveredBottom,
+			safeBottom,
+			keyboardOverlap: dockKeyboardOverlap,
 		});
 		return {
 			wide,
@@ -158,7 +164,6 @@ export function useEditorLayout({
 			dockInset: 0,
 			setTrayHeight,
 			trayInset: 0,
-			coveredBottom,
 			...wideInsets,
 		};
 	}

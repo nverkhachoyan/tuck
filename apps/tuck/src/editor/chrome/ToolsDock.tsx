@@ -405,11 +405,11 @@ const styles = StyleSheet.create({
 	// One Marker Rule: highlighter yellow lives on the active category underline.
 	tabUnderline: {
 		position: "absolute",
-		left: 8,
-		right: 8,
-		bottom: 1,
+		bottom: 2,
+		width: 22,
 		height: 2.5,
 		borderRadius: 1.5,
+		alignSelf: "center",
 		backgroundColor: colors.highlight,
 	},
 	scrollableTabsRow: {

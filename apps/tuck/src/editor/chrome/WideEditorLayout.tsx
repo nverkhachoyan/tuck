@@ -60,6 +60,7 @@ import {
 	INSPECTOR_WIDTH,
 } from "./useEditorLayout";
 import { WideEditorHeader } from "./WideEditorHeader";
+import { WideStatusBar } from "./WideStatusBar";
 
 const SPLITTER_HEIGHT = compactControls ? 10 : 14;
 
@@ -108,6 +109,7 @@ export function WideEditorLayout({
 	header,
 	headerActions,
 	stage,
+	statusBar,
 	panel,
 	selectionActions,
 	rail,
@@ -125,6 +127,7 @@ export function WideEditorLayout({
 	header: Omit<ComponentProps<typeof WideEditorHeader>, "children">;
 	headerActions: Omit<ComponentProps<typeof HeaderActions>, "compact">;
 	stage: EditorStageContent;
+	statusBar: Omit<ComponentProps<typeof WideStatusBar>, "zoomDisabled">;
 	panel: PanelContext;
 	selectionActions: ReactNode;
 	rail: Omit<ComponentProps<typeof EditorRail>, "tool">;
@@ -399,37 +402,45 @@ export function WideEditorLayout({
 			)}
 			<View style={styles.body}>
 				{!zen && <EditorRail {...rail} tool={tool} />}
-				<EditorStage
-					layout={layout}
-					activeTool={panel.activeTool}
-					content={stage}
-					frameless
-				>
-					{/* Plain outer wrapper because Reanimated's inline styles drop
-					    `box-none` on web; stays mounted so exit animations finish. */}
-					<View
-						pointerEvents="box-none"
-						style={[
-							styles.floatingArea,
-							{ bottom: inspectorBottomInset + FLOATING_INSPECTOR_MARGIN },
-						]}
+				<View style={styles.stageColumn}>
+					<EditorStage
+						layout={layout}
+						activeTool={panel.activeTool}
+						content={stage}
+						frameless
 					>
-						{showFloatingInspector && (
-							<Animated.View
-								entering={INSPECTOR_IN}
-								exiting={INSPECTOR_OUT}
-								style={styles.floatingFrame}
-							>
-								<Surface
-									style={styles.floatingCard}
-									contentStyle={styles.floatingCardContent}
+						{/* Plain outer wrapper because Reanimated's inline styles drop
+						    `box-none` on web; stays mounted so exit animations finish. */}
+						<View
+							pointerEvents="box-none"
+							style={[
+								styles.floatingArea,
+								{ bottom: keyboardOverlap + FLOATING_INSPECTOR_MARGIN },
+							]}
+						>
+							{showFloatingInspector && (
+								<Animated.View
+									entering={INSPECTOR_IN}
+									exiting={INSPECTOR_OUT}
+									style={styles.floatingFrame}
 								>
-									{inspectorContent}
-								</Surface>
-							</Animated.View>
-						)}
-					</View>
-				</EditorStage>
+									<Surface
+										style={styles.floatingCard}
+										contentStyle={styles.floatingCardContent}
+									>
+										{inspectorContent}
+									</Surface>
+								</Animated.View>
+							)}
+						</View>
+					</EditorStage>
+					{!zen && (
+						<WideStatusBar
+							{...statusBar}
+							zoomDisabled={Boolean(panel.activeTool?.renderStage)}
+						/>
+					)}
+				</View>
 				{showDockedInspector && (
 					<View
 						style={[styles.inspector, { paddingBottom: inspectorBottomInset }]}
@@ -455,6 +466,10 @@ const styles = StyleSheet.create({
 	body: {
 		flex: 1,
 		flexDirection: "row",
+	},
+	stageColumn: {
+		flex: 1,
+		minWidth: 0,
 	},
 	inspector: {
 		width: INSPECTOR_WIDTH,

@@ -31,6 +31,7 @@ export function usePaintGesture({
 	shiftHeld = null,
 	nib = null,
 	onSegment = null,
+	active = null,
 	enabled = true,
 }: {
 	viewport: DocumentViewport;
@@ -56,6 +57,8 @@ export function usePaintGesture({
 	nib?: PenNib | null;
 	// Worklet; receives [] on reset/cancel, [x, y] on first point, or [x0, y0, x1, y1].
 	onSegment?: ((points: number[]) => void) | null;
+	// Set true once a stroke drags past touch-down; cleared on cancel or finalize.
+	active?: SharedValue<boolean> | null;
 	enabled?: boolean;
 }) {
 	const cancelled = useSharedValue(false);
@@ -83,6 +86,7 @@ export function usePaintGesture({
 	const cancel = () => {
 		"worklet";
 		cancelled.value = true;
+		if (active) active.value = false;
 		generation.value += 1;
 		points.value = [];
 		nib?.clear();
@@ -182,6 +186,7 @@ export function usePaintGesture({
 		},
 		onBegin: (event) => {
 			ownsDrag.value = shouldTakeDrag?.(event.x, event.y) ?? true;
+			if (active) active.value = false;
 			straight.value = false;
 			moved.value = false;
 			strayed.value = false;
@@ -207,6 +212,7 @@ export function usePaintGesture({
 		onUpdate: (event) => {
 			if (event.numberOfPointers > 1) cancel();
 			if (cancelled.value || !ownsDrag.value) return;
+			if (active) active.value = true;
 			const [x, y] = toDocument(event.x, event.y);
 			fingerX.value = x;
 			fingerY.value = y;
@@ -224,6 +230,7 @@ export function usePaintGesture({
 			if (straighten) restartStillness(event.x, event.y);
 		},
 		onFinalize: () => {
+			if (active) active.value = false;
 			generation.value += 1;
 			if (!cancelled.value && ownsDrag.value) {
 				if (smoothing > 0 && !straight.value && points.value.length > 0) {

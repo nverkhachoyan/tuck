@@ -1,6 +1,12 @@
 import { EditMenu, type EditMenuTheme } from "@tuck/skia-text-input";
 import { Fragment, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import Animated, {
+	Easing,
+	useAnimatedStyle,
+	useReducedMotion,
+	withTiming,
+} from "react-native-reanimated";
 import { colors, radii, space, typography } from "@/ui/theme";
 import {
 	type Point,
@@ -20,7 +26,6 @@ import {
 	type DocumentViewport,
 	documentPointToView,
 } from "./viewport/viewport";
-import { ZOOM_PILL_HEIGHT, ZoomPill } from "./viewport/ZoomPill";
 
 const EDIT_MENU_THEME: EditMenuTheme = {
 	backgroundColor: colors.surface,
@@ -37,25 +42,40 @@ const EDIT_MENU_THEME: EditMenuTheme = {
  */
 export function CanvasOverlays({
 	view: { size, frame, viewport, shownViewport, zoom, zoomView },
-	interaction: { editText, selection, liveBrushSize, sizesByAltDrag },
+	interaction: {
+		editText,
+		selection,
+		liveBrushSize,
+		sizesByAltDrag,
+		interacting,
+	},
 	insets,
 	rightInset = 0,
 	brushSizing,
+	showPhoneControls = false,
 	selectionBar,
 	originalCompare,
-	rulers,
-	onToggleRulers,
 }: {
 	view: CanvasView;
 	interaction: CanvasInteraction;
 	insets: CanvasInsets;
 	rightInset?: number;
 	brushSizing?: BrushSizing | null;
+	showPhoneControls?: boolean;
 	selectionBar?: ReactNode;
 	originalCompare?: { active: boolean; onChange: (active: boolean) => void };
-	rulers: boolean;
-	onToggleRulers?: () => void;
 }) {
+	const reduceMotion = useReducedMotion();
+	const originalStyle = useAnimatedStyle(() => {
+		const hidden = interacting.value;
+		if (reduceMotion) return { opacity: hidden ? 0 : 1 };
+		return {
+			opacity: withTiming(hidden ? 0 : 1, {
+				duration: hidden ? 120 : 180,
+				easing: Easing.out(Easing.cubic),
+			}),
+		};
+	}, [reduceMotion]);
 	const { scale } = viewport;
 	const uncovered = {
 		width: size.width,
@@ -78,17 +98,18 @@ export function CanvasOverlays({
 		hasOriginal: Boolean(originalCompare),
 	});
 	const showPhoneBottom =
-		!onToggleRulers &&
+		showPhoneControls &&
 		!editText &&
 		(showSelectionBar || zoom !== null || Boolean(originalCompare));
 
 	const fit = zoom !== null && <FitButton onPress={() => zoomView("fit")} />;
 	const original = originalCompare && (
-		<OriginalCompareButton
-			active={originalCompare.active}
-			height={onToggleRulers ? ZOOM_PILL_HEIGHT : undefined}
-			onChange={originalCompare.onChange}
-		/>
+		<Animated.View style={originalStyle}>
+			<OriginalCompareButton
+				active={originalCompare.active}
+				onChange={originalCompare.onChange}
+			/>
+		</Animated.View>
 	);
 	const anchoredSelectionBar = showSelectionBar && (
 		<Fragment key={selectionKey}>{selectionBar}</Fragment>
@@ -119,76 +140,58 @@ export function CanvasOverlays({
 					area={uncovered}
 				/>
 			)}
-			{onToggleRulers ? (
+			{/* The text being edited sits right above the panel, where Fit, the
+			    selection strip, and Original sit. Keeping one constant `bottom`
+			    offset ensures Original never jumps on select/deselect. */}
+			{showPhoneBottom && (
 				<View
 					pointerEvents="box-none"
 					style={[
-						styles.zoom,
+						styles.phoneBottom,
 						{
+							left: space.sm,
 							right: effectiveRight,
-							bottom: insets.bottom + space.sm,
+							bottom: insets.bottom + space.xs,
 						},
 					]}
 				>
-					{original}
-					<ZoomPill
-						scale={scale}
-						zoomed={zoom !== null}
-						onZoom={zoomView}
-						rulers={rulers}
-						onToggleRulers={onToggleRulers}
-					/>
-				</View>
-			) : (
-				// The text being edited sits right above the panel, where Fit, the
-				// selection strip, and Original sit. Keeping one constant `bottom`
-				// offset ensures Original never jumps on select/deselect.
-				showPhoneBottom && (
-					<View
-						pointerEvents="box-none"
-						style={[
-							styles.phoneBottom,
-							{
-								left: space.sm,
-								right: effectiveRight,
-								bottom: insets.bottom + space.xs,
-							},
-						]}
-					>
-						{bottomLayout.fitPlacement === "above" && (
-							<View pointerEvents="box-none" style={styles.fitAboveRow}>
+					{bottomLayout.fitPlacement === "above" && (
+						<View pointerEvents="box-none" style={styles.fitAboveRow}>
+							{fit}
+						</View>
+					)}
+					{bottomLayout.rowMode === "three-slot" ? (
+						<View pointerEvents="box-none" style={styles.bottomRow}>
+							<View pointerEvents="box-none" style={styles.slotStart}>
 								{fit}
 							</View>
-						)}
-						{bottomLayout.rowMode === "three-slot" ? (
-							<View pointerEvents="box-none" style={styles.bottomRow}>
-								<View pointerEvents="box-none" style={styles.slotStart}>
-									{fit}
-								</View>
-								<View pointerEvents="box-none" style={styles.slotCenter}>
-									{anchoredSelectionBar}
-								</View>
-								<View pointerEvents="box-none" style={styles.slotEnd}>
-									{original}
-								</View>
-							</View>
-						) : bottomLayout.rowMode === "centered" ? (
-							<View pointerEvents="box-none" style={styles.bottomRowCentered}>
+							<View pointerEvents="box-none" style={styles.slotCenter}>
 								{anchoredSelectionBar}
 							</View>
-						) : bottomLayout.rowMode === "split" ? (
-							<View pointerEvents="box-none" style={styles.bottomRowSplit}>
-								{anchoredSelectionBar}
-								<View style={styles.originalSlot}>{original}</View>
+							<View pointerEvents="box-none" style={styles.slotEnd}>
+								{original}
 							</View>
-						) : (
-							<View pointerEvents="box-none" style={styles.bottomRowSplit}>
-								<View pointerEvents="box-none">{fit}</View>
-								<View style={styles.originalSlot}>{original}</View>
+						</View>
+					) : bottomLayout.rowMode === "centered" ? (
+						<View pointerEvents="box-none" style={styles.bottomRowCentered}>
+							{anchoredSelectionBar}
+						</View>
+					) : bottomLayout.rowMode === "split" ? (
+						<View pointerEvents="box-none" style={styles.bottomRowSplit}>
+							{anchoredSelectionBar}
+							<View pointerEvents="box-none" style={styles.originalSlot}>
+								{original}
 							</View>
-						)}
-					</View>
-				)
+						</View>
+					) : (
+						<View pointerEvents="box-none" style={styles.bottomRowSplit}>
+							<View pointerEvents="box-none">{fit}</View>
+							<View pointerEvents="box-none" style={styles.originalSlot}>
+								{original}
+							</View>
+						</View>
+					)}
+				</View>
 			)}
 		</>
 	);
@@ -229,12 +232,6 @@ function editMenuAnchors(
 }
 
 const styles = StyleSheet.create({
-	zoom: {
-		position: "absolute",
-		flexDirection: "row",
-		alignItems: "center",
-		gap: space.xs,
-	},
 	phoneBottom: {
 		position: "absolute",
 		gap: space.xs,
