@@ -62,7 +62,11 @@ export function PhoneEditorLayout({
 	toolbox: Toolbox;
 	layerList: ReturnType<typeof layerListProps>;
 }) {
-	const { layersBeside, keyboardOverlap, coveredRight: rightInset } = layout;
+	const {
+		layersBeside,
+		dockKeyboardOverlap,
+		coveredRight: rightInset,
+	} = layout;
 	const { mode, sheet } = modeState;
 	const { activeChromePanel, modeActions, selectionAction } = panel;
 	const { entries, sections, busy, hasImage, startTool } = toolbox;
@@ -153,7 +157,7 @@ export function PhoneEditorLayout({
 							/>
 						) : undefined
 					}
-					keyboardOverlap={keyboardOverlap}
+					keyboardOverlap={dockKeyboardOverlap}
 					rightInset={rightInset}
 					keepFocus={tool === "text"}
 				>

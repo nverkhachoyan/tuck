@@ -10,13 +10,35 @@ export type PopoverRect = {
 
 export type PopoverPlacement = "below" | "above" | "beside";
 
+export type PopoverInsets = {
+	top?: number;
+	bottom?: number;
+};
+
+/** Maximum popover height that fits inside the viewport and its insets. */
+export function popoverMaxHeight(
+	viewportHeight: number,
+	insets?: PopoverInsets,
+): number {
+	return Math.max(
+		0,
+		viewportHeight -
+			(insets?.top ?? 0) -
+			(insets?.bottom ?? 0) -
+			POPOVER_MARGIN * 2,
+	);
+}
+
 // `below` and `above` flip where they don't fit, and `beside` slides up.
 export function placePopover(
 	anchor: PopoverRect,
 	card: { width: number; height: number },
 	viewport: { width: number; height: number },
 	placement: PopoverPlacement = "below",
+	insets?: PopoverInsets,
 ): { left: number; top: number } {
+	const minTop = (insets?.top ?? 0) + POPOVER_MARGIN;
+	const maxBottom = viewport.height - (insets?.bottom ?? 0) - POPOVER_MARGIN;
 	if (placement === "beside") {
 		return {
 			left: clamp(
@@ -24,14 +46,14 @@ export function placePopover(
 				card.width,
 				viewport.width,
 			),
-			top: clamp(anchor.y, card.height, viewport.height),
+			top: clampBetween(anchor.y, minTop, maxBottom - card.height),
 		};
 	}
 	if (placement === "above") {
 		const above = anchor.y - POPOVER_GAP - card.height;
 		const below = anchor.y + anchor.height + POPOVER_GAP;
-		const fitsAbove = above >= POPOVER_MARGIN;
-		const fitsBelow = below + card.height <= viewport.height - POPOVER_MARGIN;
+		const fitsAbove = above >= minTop;
+		const fitsBelow = below + card.height <= maxBottom;
 		const rawTop = !fitsAbove && fitsBelow ? below : above;
 		return {
 			left: clamp(
@@ -39,19 +61,22 @@ export function placePopover(
 				card.width,
 				viewport.width,
 			),
-			top: clamp(rawTop, card.height, viewport.height),
+			top: clampBetween(rawTop, minTop, maxBottom - card.height),
 		};
 	}
 	const below = anchor.y + anchor.height + POPOVER_GAP;
-	const fitsBelow = below + card.height <= viewport.height - POPOVER_MARGIN;
+	const fitsBelow = below + card.height <= maxBottom;
 	const rawTop = fitsBelow ? below : anchor.y - POPOVER_GAP - card.height;
 	return {
 		left: clamp(anchor.x, card.width, viewport.width),
-		top: clamp(rawTop, card.height, viewport.height),
+		top: clampBetween(rawTop, minTop, maxBottom - card.height),
 	};
 }
 
 function clamp(start: number, size: number, viewport: number) {
-	const max = Math.max(POPOVER_MARGIN, viewport - POPOVER_MARGIN - size);
-	return Math.min(Math.max(POPOVER_MARGIN, start), max);
+	return clampBetween(start, POPOVER_MARGIN, viewport - POPOVER_MARGIN - size);
+}
+
+function clampBetween(start: number, min: number, max: number) {
+	return Math.min(Math.max(min, start), Math.max(min, max));
 }

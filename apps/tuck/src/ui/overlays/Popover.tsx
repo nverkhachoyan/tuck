@@ -10,6 +10,8 @@ import {
 	Modal,
 	Platform,
 	Pressable,
+	ScrollView,
+	type ScrollViewInstance,
 	StyleSheet,
 	useWindowDimensions,
 	View,
@@ -22,11 +24,18 @@ import Animated, {
 	useSharedValue,
 	withTiming,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { finishTypingNumber } from "../controls/NumberField";
 import { colors, floatingShadow, radii, space } from "../theme";
+import {
+	useKeyboardOverlap,
+	useScrollFocusedIntoView,
+} from "../useKeyboardOverlap";
 import {
 	type PopoverPlacement,
 	type PopoverRect,
 	placePopover,
+	popoverMaxHeight,
 } from "./popoverPlacement";
 
 export type PopoverPadding = "default" | "compact" | "none";
@@ -68,6 +77,7 @@ export function Popover({
 			statusBarTranslucent
 		>
 			<PopoverFrame
+				open={open}
 				anchor={anchor}
 				label={label}
 				onClose={onClose}
@@ -91,6 +101,7 @@ function useDismissElsewhere(open: boolean, onDismiss?: () => void) {
 }
 
 function PopoverFrame({
+	open,
 	anchor,
 	label,
 	onClose,
@@ -99,6 +110,7 @@ function PopoverFrame({
 	restoreFocus,
 	children,
 }: {
+	open: boolean;
 	anchor: RefObject<ViewInstance | null>;
 	label: string;
 	onClose: () => void;
@@ -107,7 +119,21 @@ function PopoverFrame({
 	restoreFocus?: () => void;
 	children: ReactNode;
 }) {
-	const viewport = useWindowDimensions();
+	const windowSize = useWindowDimensions();
+	const { top: safeTop } = useSafeAreaInsets();
+	const frameRef = useRef<ViewInstance>(null);
+	const scrollRef = useRef<ScrollViewInstance>(null);
+	const contentRef = useRef<ViewInstance>(null);
+	const [frameSize, setFrameSize] = useState<{
+		width: number;
+		height: number;
+	} | null>(null);
+	const keyboardOverlap = useKeyboardOverlap(frameRef, open);
+	const scrollFocus = useScrollFocusedIntoView(
+		scrollRef,
+		contentRef,
+		keyboardOverlap,
+	);
 	const [anchorRect, setAnchorRect] = useState<PopoverRect | null>(null);
 	const [cardSize, setCardSize] = useState<{ width: number; height: number }>();
 	useLayoutEffect(() => {
@@ -122,9 +148,21 @@ function PopoverFrame({
 		return () => restoreRef.current?.();
 	}, []);
 
+	const viewport = frameSize ?? windowSize;
+	const insets = { top: safeTop, bottom: keyboardOverlap };
+	const cardPadding =
+		padding === "none" ? 0 : padding === "compact" ? space.xxs : space.sm;
+	const scrollMaxHeight =
+		keyboardOverlap > 0
+			? Math.max(
+					48,
+					popoverMaxHeight(viewport.height, insets) - cardPadding * 2 - 2,
+				)
+			: undefined;
+
 	const position =
 		anchorRect && cardSize
-			? placePopover(anchorRect, cardSize, viewport, placement)
+			? placePopover(anchorRect, cardSize, viewport, placement, insets)
 			: undefined;
 
 	const reduceMotion = useReducedMotion();
@@ -155,7 +193,19 @@ function PopoverFrame({
 	});
 
 	return (
-		<View style={styles.frame}>
+		<View
+			ref={frameRef}
+			style={styles.frame}
+			onTouchStart={finishTypingNumber}
+			onLayout={(event) => {
+				const { width, height } = event.nativeEvent.layout;
+				setFrameSize((size) =>
+					size?.width === width && size.height === height
+						? size
+						: { width, height },
+				);
+			}}
+		>
 			{/* Behind the card, not around it, so a press on the card doesn't close it. */}
 			<Pressable
 				style={StyleSheet.absoluteFill}
@@ -182,7 +232,23 @@ function PopoverFrame({
 					position ? animatedStyle : null,
 				]}
 			>
-				{children}
+				<ScrollView
+					ref={scrollRef}
+					style={
+						scrollMaxHeight !== undefined
+							? [styles.scroll, { maxHeight: scrollMaxHeight }]
+							: styles.scroll
+					}
+					scrollEnabled={scrollMaxHeight !== undefined}
+					showsVerticalScrollIndicator={false}
+					keyboardShouldPersistTaps="handled"
+					bounces={false}
+					onScroll={scrollFocus.onScroll}
+					scrollEventThrottle={16}
+					onLayout={scrollFocus.onLayout}
+				>
+					<View ref={contentRef}>{children}</View>
+				</ScrollView>
 			</Animated.View>
 		</View>
 	);
@@ -202,6 +268,9 @@ const styles = StyleSheet.create({
 		borderColor: colors.cardEdge,
 		backgroundColor: colors.surface,
 		boxShadow: floatingShadow,
+	},
+	scroll: {
+		flexGrow: 0,
 	},
 	cardCompact: {
 		padding: space.xxs,

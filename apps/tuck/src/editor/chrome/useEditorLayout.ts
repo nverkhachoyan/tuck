@@ -81,8 +81,12 @@ export function useEditorLayout({
 	const { bottom: safeBottom } = useSafeAreaInsets();
 	const { wide, layersBeside } = editorFrame(windowWidth);
 	const stageRef = useRef<ViewInstance>(null);
-	const keyboardOverlap = useKeyboardOverlap(stageRef, typing);
-	const barInset = useDockInset(keyboardOverlap);
+	const keyboardOverlap = useKeyboardOverlap(stageRef, true);
+	// Only canvas text editing lifts the phone dock and refits the photo above
+	// the keyboard; tray and inspector fields avoid the keyboard on their own so
+	// the photo holds still behind them.
+	const dockKeyboardOverlap = typing ? keyboardOverlap : 0;
+	const barInset = useDockInset(dockKeyboardOverlap);
 	// An open tray's height on a phone. The photo holds still under it rather
 	// than refitting (`trayInset`), while notices and canvas controls sit above it.
 	const [trayHeight, setTrayHeight] = useState(0);
@@ -90,13 +94,14 @@ export function useEditorLayout({
 	if (wide) {
 		const coveredBottom = Math.max(
 			safeBottom,
-			keyboardOverlap > 0 ? keyboardOverlap + PANEL_GAP : 0,
+			dockKeyboardOverlap > 0 ? dockKeyboardOverlap + PANEL_GAP : 0,
 		);
 		return {
 			wide,
 			layersBeside,
 			stageRef,
 			keyboardOverlap,
+			dockKeyboardOverlap,
 			dockInset: 0,
 			setTrayHeight,
 			trayInset: 0,
@@ -122,6 +127,7 @@ export function useEditorLayout({
 		layersBeside,
 		stageRef,
 		keyboardOverlap,
+		dockKeyboardOverlap,
 		setTrayHeight,
 		...insets,
 	};

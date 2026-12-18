@@ -33,7 +33,7 @@ import { useEditorChrome } from "./chrome/useEditorChrome";
 import { useEditorLayout } from "./chrome/useEditorLayout";
 import { WideEditorLayout } from "./chrome/WideEditorLayout";
 import { isCustomColor } from "./controls/ColorControls";
-import { TrayHeight } from "./controls/ToolTray";
+import { TrayHeight, TrayKeyboardOverlap } from "./controls/ToolTray";
 import {
 	type EditorDocument,
 	findLayer,
@@ -446,117 +446,119 @@ export function EditorWorkspace({
 
 	return (
 		<TrayHeight.Provider value={layout.setTrayHeight}>
-			<EditorContext.Provider value={editorContext}>
-				<View
-					ref={rootRef}
-					style={styles.container}
-					onTouchStart={finishTypingNumber}
-				>
-					{wide ? (
-						<WideEditorLayout
-							layout={layout}
-							mode={mode}
-							header={{
-								title: host.title,
-								saved: !saveProblem,
-								rename: host.rename,
-								onBack: leave,
-								newProject: host.newProject && {
-									photo: () => {
-										tools.leaveTool();
-										host.newProject?.photo();
-									},
-									clipboard: () => {
-										tools.leaveTool();
-										host.newProject?.clipboard();
-									},
-									canvas: () => {
-										tools.leaveTool();
-										host.newProject?.canvas();
-									},
-								},
-								onExport: headerActions.onExport,
-								onZoom: (target) => canvasRef.current?.zoom(target),
-								rulers: { shown: rulersShown, toggle: toggleRulers },
-								onShortcuts: openShortcuts,
-								onSettings: host.openSettings,
-								help: host.help,
-							}}
-							headerActions={headerActions}
-							stage={stage}
-							panel={panel}
-							selectionActions={selectionActions}
-							rail={{
-								toolbox,
-								putDownTool: tools.putDownTool,
-								stickerAnchor,
-							}}
-							properties={{
-								layers: selectedLayers,
-								live: liveTransform,
-								callbacks: {
-									documentSize,
-									adjustReveal: tools.adjustReveal,
-									takeAdjustReveal: tools.takeAdjustReveal,
-									onAdjusting: setInspectorAdjusting,
-									onRestylePreview: setInspectorRestyling,
-									onEditCut: (image) => tools.startToolOnImage("cut", image),
-									onRemoveBg: (image) => void tools.removeBg.run(image),
-									onEditShapeLabel: (shape) => tools.editShapeLabel(shape),
-								},
-							}}
-							layerList={layerList}
-						/>
-					) : (
-						<PhoneEditorLayout
-							layout={layout}
-							modeState={modeState}
-							dispatchMode={dispatchMode}
-							title={host.title}
-							documentSize={documentSize}
-							zoomPercent={phoneZoomPercent}
-							layerCount={document.layers.length}
-							onBack={leave}
-							headerActions={{
-								...headerActions,
-								onShortcuts:
-									compactControls && layout.layersBeside
-										? openShortcuts
-										: undefined,
-							}}
-							stage={stage}
-							panel={panel}
-							toolbox={toolbox}
-							layerList={layerList}
-						/>
-					)}
-					<EditorOverlays
-						busyNotice={
-							activeTool?.busyNotice ??
-							tools.removeBg.busyNotice ??
-							tools.fillQueue.busyNotice
-						}
-						editNotice={editNotice}
-						bannerInset={layout.windowInset}
-						stickerAnchor={stickerAnchor}
-						tool={tool}
-						wide={wide}
-						putDownTool={tools.putDownTool}
-						addLayerImage={addImage.addLayerImage}
-						pickPhoto={host.pickPhoto}
-						dragging={addImage.dragging}
-						shortcutsOpen={modeState.shortcutsOpen}
-						shortcutGroups={
-							wide
-								? withoutLayersKey(staticToolbox.shortcutGroups)
-								: staticToolbox.shortcutGroups
-						}
-						onCloseShortcuts={() => dispatchMode({ type: "closeShortcuts" })}
+			<TrayKeyboardOverlap.Provider value={layout.keyboardOverlap}>
+				<EditorContext.Provider value={editorContext}>
+					<View
+						ref={rootRef}
+						style={styles.container}
+						onTouchStart={finishTypingNumber}
 					>
-						{activeTool?.renderOverlay?.()}
-					</EditorOverlays>
-				</View>
-			</EditorContext.Provider>
+						{wide ? (
+							<WideEditorLayout
+								layout={layout}
+								mode={mode}
+								header={{
+									title: host.title,
+									saved: !saveProblem,
+									rename: host.rename,
+									onBack: leave,
+									newProject: host.newProject && {
+										photo: () => {
+											tools.leaveTool();
+											host.newProject?.photo();
+										},
+										clipboard: () => {
+											tools.leaveTool();
+											host.newProject?.clipboard();
+										},
+										canvas: () => {
+											tools.leaveTool();
+											host.newProject?.canvas();
+										},
+									},
+									onExport: headerActions.onExport,
+									onZoom: (target) => canvasRef.current?.zoom(target),
+									rulers: { shown: rulersShown, toggle: toggleRulers },
+									onShortcuts: openShortcuts,
+									onSettings: host.openSettings,
+									help: host.help,
+								}}
+								headerActions={headerActions}
+								stage={stage}
+								panel={panel}
+								selectionActions={selectionActions}
+								rail={{
+									toolbox,
+									putDownTool: tools.putDownTool,
+									stickerAnchor,
+								}}
+								properties={{
+									layers: selectedLayers,
+									live: liveTransform,
+									callbacks: {
+										documentSize,
+										adjustReveal: tools.adjustReveal,
+										takeAdjustReveal: tools.takeAdjustReveal,
+										onAdjusting: setInspectorAdjusting,
+										onRestylePreview: setInspectorRestyling,
+										onEditCut: (image) => tools.startToolOnImage("cut", image),
+										onRemoveBg: (image) => void tools.removeBg.run(image),
+										onEditShapeLabel: (shape) => tools.editShapeLabel(shape),
+									},
+								}}
+								layerList={layerList}
+							/>
+						) : (
+							<PhoneEditorLayout
+								layout={layout}
+								modeState={modeState}
+								dispatchMode={dispatchMode}
+								title={host.title}
+								documentSize={documentSize}
+								zoomPercent={phoneZoomPercent}
+								layerCount={document.layers.length}
+								onBack={leave}
+								headerActions={{
+									...headerActions,
+									onShortcuts:
+										compactControls && layout.layersBeside
+											? openShortcuts
+											: undefined,
+								}}
+								stage={stage}
+								panel={panel}
+								toolbox={toolbox}
+								layerList={layerList}
+							/>
+						)}
+						<EditorOverlays
+							busyNotice={
+								activeTool?.busyNotice ??
+								tools.removeBg.busyNotice ??
+								tools.fillQueue.busyNotice
+							}
+							editNotice={editNotice}
+							bannerInset={layout.windowInset}
+							stickerAnchor={stickerAnchor}
+							tool={tool}
+							wide={wide}
+							putDownTool={tools.putDownTool}
+							addLayerImage={addImage.addLayerImage}
+							pickPhoto={host.pickPhoto}
+							dragging={addImage.dragging}
+							shortcutsOpen={modeState.shortcutsOpen}
+							shortcutGroups={
+								wide
+									? withoutLayersKey(staticToolbox.shortcutGroups)
+									: staticToolbox.shortcutGroups
+							}
+							onCloseShortcuts={() => dispatchMode({ type: "closeShortcuts" })}
+						>
+							{activeTool?.renderOverlay?.()}
+						</EditorOverlays>
+					</View>
+				</EditorContext.Provider>
+			</TrayKeyboardOverlap.Provider>
 		</TrayHeight.Provider>
 	);
 }
