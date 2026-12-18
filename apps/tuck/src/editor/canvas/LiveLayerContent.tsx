@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import {
 	type DerivedValue,
 	makeMutable,
@@ -79,10 +79,17 @@ import {
 } from "../layers/shape/shapeGeometry";
 import { drawingBox } from "../layers/strokes";
 import {
+	minTextWidth,
+	type TextLayer,
+	textSelectionPadding,
+} from "../layers/text/text";
+import { layoutTextLayer } from "../layers/text/textLayerLayout";
+import {
 	getBadgeFallbackTypeface,
 	getBadgeTypeface,
 	getTextTypeface,
 } from "../render/fonts";
+import { liveTextPicture } from "../render/liveText";
 import {
 	blurFilter,
 	type FilterEffect,
@@ -972,4 +979,242 @@ function LiveMaskedPicture({
 	);
 	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
+}
+
+/**
+ * Draws a text layer from its committed `SkParagraph` layout at rest (and
+ * during move, rotate, or corner scale) with zero extra Skia allocations,
+ * switching to a Paragraph-free worklet `SkPicture` only while dragging its
+ * left/right width handles.
+ */
+export function LiveText({
+	layer,
+	live,
+}: {
+	layer: TextLayer;
+	live: LiveTransform;
+}) {
+	const {
+		id,
+		text,
+		font,
+		fontWeight,
+		fontSize,
+		color,
+		outlineColor,
+		backgroundColor,
+		align,
+	} = layer;
+	const layout = layoutTextLayer(layer);
+	const committedText = layout.text;
+	const restingBg = layout.background;
+	const { x: padX, y: padY } = textSelectionPadding(
+		fontSize,
+		backgroundColor !== null,
+	);
+	const restingHalfWidth = layout.width / 2 + padX;
+	const restingHalfHeight = layout.height / 2 + padY;
+	const {
+		lineHeight,
+		lineCount,
+		height: restingHeight,
+		ascent,
+		descent,
+		firstBaseline,
+	} = layout;
+	const typeface = getTextTypeface(font, fontWeight);
+	const built = useBuilt();
+
+	// Fresh mutables per committed layout so releasing a width drag lands on the
+	// new SkParagraph picture on the same frame as `SceneLayer`'s transform.
+	const { picture, restingBgOpacity, lastLiveWidth } = useMemo(
+		() => ({
+			picture: makeMutable(committedText),
+			restingBgOpacity: makeMutable(1),
+			lastLiveWidth: makeMutable(-1),
+		}),
+		[committedText],
+	);
+
+	useEffect(() => {
+		const mapperId = startMapper(
+			() => {
+				"worklet";
+				const resizing =
+					live.activeId.value === id &&
+					live.resizeMode.value === "textWidth" &&
+					Math.abs(live.halfWidth.value - restingHalfWidth) > 0.01;
+				if (!resizing) {
+					if (picture.value !== committedText) picture.value = committedText;
+					if (restingBgOpacity.value !== 1) restingBgOpacity.value = 1;
+					lastLiveWidth.value = -1;
+					return;
+				}
+				const maxWidth = Math.max(
+					minTextWidth(fontSize),
+					(live.halfWidth.value - padX) * 2,
+				);
+				if (
+					lastLiveWidth.value >= 0 &&
+					Math.abs(maxWidth - lastLiveWidth.value) < 0.25
+				) {
+					return;
+				}
+				const livePic = liveTextPicture({
+					text,
+					font,
+					fontSize,
+					maxWidth,
+					color,
+					outlineColor,
+					backgroundColor,
+					align,
+					lineHeight,
+					lineCount,
+					restingHeight,
+					ascent,
+					descent,
+					firstBaseline,
+					typeface,
+				});
+				if (!livePic) return;
+				lastLiveWidth.value = maxWidth;
+				restingBgOpacity.value = 0;
+				picture.value = noted(built, livePic);
+			},
+			[live.activeId, live.resizeMode, live.halfWidth],
+			[
+				picture as unknown as SharedValue,
+				restingBgOpacity as unknown as SharedValue,
+				lastLiveWidth as unknown as SharedValue,
+			],
+		);
+		return () => {
+			stopMapper(mapperId);
+		};
+	}, [
+		live.activeId,
+		live.resizeMode,
+		live.halfWidth,
+		id,
+		text,
+		font,
+		fontSize,
+		color,
+		outlineColor,
+		backgroundColor,
+		align,
+		padX,
+		restingHalfWidth,
+		lineHeight,
+		lineCount,
+		restingHeight,
+		ascent,
+		descent,
+		firstBaseline,
+		typeface,
+		committedText,
+		built,
+		picture,
+		restingBgOpacity,
+		lastLiveWidth,
+	]);
+	useFreeReplaced(built, picture);
+
+	const opacity = layer.opacity ?? 1;
+	const content = (
+		<>
+			{restingBg && backgroundColor && (
+				<Path
+					path={restingBg}
+					color={backgroundColor}
+					opacity={restingBgOpacity}
+				/>
+			)}
+			<Picture picture={picture} />
+		</>
+	);
+	if (opacity === 1) return content;
+
+	return (
+		<LiveFadedText
+			id={id}
+			live={live}
+			restingHalfWidth={restingHalfWidth}
+			restingHalfHeight={restingHalfHeight}
+			opacity={opacity}
+		>
+			{content}
+		</LiveFadedText>
+	);
+}
+
+function LiveFadedText({
+	id,
+	live,
+	restingHalfWidth,
+	restingHalfHeight,
+	opacity,
+	children,
+}: {
+	id: string;
+	live: LiveTransform;
+	restingHalfWidth: number;
+	restingHalfHeight: number;
+	opacity: number;
+	children: ReactNode;
+}) {
+	const clipRect = useMemo(
+		() =>
+			makeMutable<SkRect>(
+				rect(
+					-restingHalfWidth,
+					-restingHalfHeight,
+					restingHalfWidth * 2,
+					restingHalfHeight * 2,
+				),
+			),
+		[restingHalfWidth, restingHalfHeight],
+	);
+	useEffect(() => {
+		const mapperId = startMapper(
+			() => {
+				"worklet";
+				const w =
+					live.activeId.value === id ? live.halfWidth.value : restingHalfWidth;
+				const h =
+					live.activeId.value === id
+						? live.halfHeight.value
+						: restingHalfHeight;
+				const shown = clipRect.value;
+				if (
+					shown.x === -w &&
+					shown.y === -h &&
+					shown.width === w * 2 &&
+					shown.height === h * 2
+				) {
+					return;
+				}
+				clipRect.value = rect(-w, -h, w * 2, h * 2);
+			},
+			[live.activeId, live.halfWidth, live.halfHeight],
+			[clipRect as unknown as SharedValue],
+		);
+		return () => {
+			stopMapper(mapperId);
+		};
+	}, [
+		live.activeId,
+		live.halfWidth,
+		live.halfHeight,
+		id,
+		restingHalfWidth,
+		restingHalfHeight,
+		clipRect,
+	]);
+	return (
+		<Group clip={clipRect}>
+			<Group layer={<Paint opacity={opacity} />}>{children}</Group>
+		</Group>
+	);
 }

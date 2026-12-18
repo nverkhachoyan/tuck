@@ -4,10 +4,12 @@ import { describe, test } from "@jest/globals";
 import type { Box, Transform } from "../../document/geometry";
 import {
 	groupPropertiesOf,
+	isHeightReadOnly,
 	movedTo,
 	propertiesOf,
 	resizedCenter,
 	sizeFor,
+	textMaxWidthForTypedWidth,
 	turnedTo,
 } from "../properties";
 
@@ -124,5 +126,49 @@ describe("groupPropertiesOf", () => {
 
 	test("nothing selected has no box", () => {
 		assert.equal(groupPropertiesOf([]), null);
+	});
+});
+
+describe("textWidth Properties helpers", () => {
+	test("textMaxWidthForTypedWidth removes selection padding and clamps to minWidth without inflating", () => {
+		// fontSize = 40, no bg -> padX = 8, minTextWidth = 60.
+		// Displayed W for maxWidth = 400 at scaleX = 1 is 400 + 16 = 416.
+		close(textMaxWidthForTypedWidth(416, 1, 8, 60), 400);
+		// With background -> padX = 20, displayed W at scaleX = 2 is (400 + 40) * 2 = 880.
+		close(textMaxWidthForTypedWidth(880, 2, 20, 60), 400);
+		// Below minimum clamps cleanly to minWidth.
+		close(textMaxWidthForTypedWidth(40, 1, 8, 60), 60);
+		close(textMaxWidthForTypedWidth(100, -2, 8, 60), 60);
+	});
+
+	test("isHeightReadOnly marks textWidth and endpoints as read-only", () => {
+		assert.equal(isHeightReadOnly("textWidth"), true);
+		assert.equal(isHeightReadOnly("endpoints"), true);
+		assert.equal(isHeightReadOnly("box"), false);
+		assert.equal(isHeightReadOnly("stretch"), false);
+		assert.equal(isHeightReadOnly("none"), false);
+	});
+
+	test("resizedCenter keeps top-left anchored when narrowing W makes a text box taller", () => {
+		const startTransform: Transform = {
+			x: 300,
+			y: 200,
+			scaleX: 1,
+			scaleY: 1,
+			rotation: 0,
+		};
+		const startBox: Box = { halfWidth: 108, halfHeight: 33 };
+		const before = propertiesOf(startTransform, startBox);
+		// Narrower W (120) wraps taller H (116).
+		const nextBox: Box = { halfWidth: 60, halfHeight: 58 };
+		const nextCenter = resizedCenter(startTransform, startBox, {
+			width: 120,
+			height: 116,
+		});
+		const after = propertiesOf({ ...startTransform, ...nextCenter }, nextBox);
+		close(after.x, before.x);
+		close(after.y, before.y);
+		close(after.width, 120);
+		close(after.height, 116);
 	});
 });

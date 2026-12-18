@@ -6,12 +6,14 @@ import {
 	type Box,
 	groupBounds,
 	type Transform,
+	toDocumentSpace,
 } from "../../../document/geometry";
 import { transformLayerAbout } from "../../../layers/layer";
 import { createShapeLayer } from "../../../layers/shape/shape";
 import { shapeBox } from "../../../layers/shape/shapeGeometry";
 import type { AxisLines } from "../snapping";
 import {
+	anchorTopEdge,
 	clampScale,
 	computeControlDrag,
 	computeLineEndDrag,
@@ -183,6 +185,144 @@ describe("computeResizedFrame", () => {
 		);
 		close(res.box.halfWidth, 100);
 		close(res.box.halfHeight, 60);
+	});
+
+	it("anchors opposite edge on textWidth side drags across rotation, scale, and aspectLocked", () => {
+		const rotated: Transform = {
+			x: 200,
+			y: 150,
+			scaleX: 2,
+			scaleY: 1.5,
+			rotation: Math.PI / 6,
+		};
+		const textBox: Box = { halfWidth: 60, halfHeight: 24 };
+		const noLines = {
+			x: { edges: [], centers: [] },
+			y: { edges: [], centers: [] },
+		};
+		const startLeftEdge = toDocumentSpace(rotated, {
+			x: -textBox.halfWidth,
+			y: 0,
+		});
+		const startRightEdge = toDocumentSpace(rotated, {
+			x: textBox.halfWidth,
+			y: 0,
+		});
+		const dragToRight = toDocumentSpace(rotated, { x: 90, y: 12 });
+		// Even with aspectLocked true, textWidth side drags only adjust width.
+		const widened = computeResizedFrame(
+			rotated,
+			textBox,
+			"right",
+			startRightEdge,
+			dragToRight,
+			noLines,
+			1,
+			true,
+			"textWidth",
+			40,
+		);
+		assert.equal(widened.resizedBox, true);
+		close(widened.box.halfWidth, 75);
+		close(widened.box.halfHeight, textBox.halfHeight);
+		const afterLeftEdge = toDocumentSpace(widened.transform, {
+			x: -widened.box.halfWidth,
+			y: 0,
+		});
+		close(afterLeftEdge.x, startLeftEdge.x);
+		close(afterLeftEdge.y, startLeftEdge.y);
+
+		// Dragging left handle keeps the right edge anchored.
+		const dragToLeft = toDocumentSpace(rotated, { x: -30, y: -5 });
+		const narrowed = computeResizedFrame(
+			rotated,
+			textBox,
+			"left",
+			startLeftEdge,
+			dragToLeft,
+			noLines,
+			1,
+			false,
+			"textWidth",
+			40,
+		);
+		close(narrowed.box.halfWidth, 45);
+		const afterRightEdge = toDocumentSpace(narrowed.transform, {
+			x: narrowed.box.halfWidth,
+			y: 0,
+		});
+		close(afterRightEdge.x, startRightEdge.x);
+		close(afterRightEdge.y, startRightEdge.y);
+	});
+
+	it("clamps textWidth drags to minBoxWidth and clears horizontal snap guide when clamped", () => {
+		const res = computeResizedFrame(
+			UNIT,
+			BOX,
+			"right",
+			{ x: 150, y: 100 },
+			{ x: 55, y: 100 },
+			LINES,
+			1,
+			false,
+			"textWidth",
+			76,
+		);
+		close(res.box.halfWidth, 38);
+		close(res.transform.x, 88);
+		assert.equal(res.guideX, null);
+		assert.equal(res.resizedBox, true);
+
+		// A narrow auto-width text box (< minBoxWidth) still clamps cleanly without shifting the opposite edge.
+		const tinyAutoBox: Box = { halfWidth: 20, halfHeight: 16 };
+		const clampedTiny = computeResizedFrame(
+			UNIT,
+			tinyAutoBox,
+			"right",
+			{ x: 120, y: 100 },
+			{ x: 125, y: 100 },
+			{ x: { edges: [], centers: [] }, y: { edges: [], centers: [] } },
+			1,
+			false,
+			"textWidth",
+			76,
+		);
+		close(clampedTiny.box.halfWidth, 38);
+		// Left edge started at 100 - 20 = 80; new center must be 80 + 38 = 118.
+		close(clampedTiny.transform.x, 118);
+	});
+});
+
+describe("anchorTopEdge", () => {
+	it("keeps the top edge fixed in document space across scale and rotation when height changes", () => {
+		const upright: Transform = {
+			x: 200,
+			y: 100,
+			scaleX: 1,
+			scaleY: 1.5,
+			rotation: 0,
+		};
+		const grown = anchorTopEdge(upright, 20, 45);
+		// Top edge started at 100 - 20 * 1.5 = 70; center shifts down by (45 - 20) * 1.5 = 37.5.
+		close(grown.x, 200);
+		close(grown.y, 137.5);
+		close(toDocumentSpace(grown, { x: 0, y: -45 }).y, 70);
+
+		const turned: Transform = {
+			x: 300,
+			y: 250,
+			scaleX: 2,
+			scaleY: 1.5,
+			rotation: Math.PI / 3,
+		};
+		const topBefore = toDocumentSpace(turned, { x: 0, y: -30 });
+		const shifted = anchorTopEdge(turned, 30, 52);
+		const topAfter = toDocumentSpace(shifted, { x: 0, y: -52 });
+		close(topAfter.x, topBefore.x);
+		close(topAfter.y, topBefore.y);
+
+		// Unchanged halfHeight returns the same transform object.
+		assert.equal(anchorTopEdge(turned, 30, 30), turned);
 	});
 });
 

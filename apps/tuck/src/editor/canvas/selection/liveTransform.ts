@@ -8,6 +8,7 @@ import type {
 	Point,
 	Transform,
 } from "../../document/geometry";
+import type { LiveTextMetrics } from "../../render/liveText";
 import type { GroupFrame } from "./groupSelection";
 import type { ControlMode, HandleExtras, ResizeMode } from "./handleGeometry";
 import {
@@ -51,6 +52,8 @@ export type LiveTransform = {
 	// Chord half-length (`layer.length / 2`) for `"endpoints"` layers, separate
 	// from `halfWidth` which may widen for angled curved/elbow tips.
 	endpointHalfLength: SharedValue<number>;
+	// Calibrated metrics for live UI-thread text reflow when `resizeMode === "textWidth"`.
+	textMetrics: SharedValue<LiveTextMetrics | null>;
 	// The document's lines a drag has snapped onto, vertical at x = `guideX`.
 	guideX: SharedValue<number | null>;
 	guideY: SharedValue<number | null>;
@@ -77,6 +80,7 @@ export function useLiveTransform(): LiveTransform {
 	const controlY = useSharedValue(0);
 	const controlActive = useSharedValue(false);
 	const endpointHalfLength = useSharedValue(0);
+	const textMetrics = useSharedValue<LiveTextMetrics | null>(null);
 	const guideX = useSharedValue<number | null>(null);
 	const guideY = useSharedValue<number | null>(null);
 	return useMemo(
@@ -101,6 +105,7 @@ export function useLiveTransform(): LiveTransform {
 			controlY,
 			controlActive,
 			endpointHalfLength,
+			textMetrics,
 			guideX,
 			guideY,
 		}),
@@ -125,6 +130,7 @@ export function useLiveTransform(): LiveTransform {
 			controlY,
 			controlActive,
 			endpointHalfLength,
+			textMetrics,
 			guideX,
 			guideY,
 		],
@@ -138,6 +144,7 @@ export type LiveLayerState = {
 	controlMode?: ControlMode;
 	control?: Point;
 	endpointHalfLength?: number;
+	textMetrics?: LiveTextMetrics | null;
 };
 
 function writeLayer(live: LiveTransform, layer: LiveLayerState) {
@@ -156,6 +163,7 @@ function writeLayer(live: LiveTransform, layer: LiveLayerState) {
 	live.controlActive.value = false;
 	live.endpointHalfLength.value =
 		layer.endpointHalfLength ?? layer.box.halfWidth;
+	live.textMetrics.value = layer.textMetrics ?? null;
 }
 
 function clearGroup(live: LiveTransform) {

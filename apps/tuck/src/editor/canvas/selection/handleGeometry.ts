@@ -11,8 +11,9 @@ export type Handle = Corner | Side | "rotate" | "control";
 export type ResizeHandle = Corner | Side;
 
 // `box` resizes box dimensions, `stretch` scales scaleX/scaleY, `endpoints`
-// drags either end of a line independently.
-export type ResizeMode = "none" | "box" | "stretch" | "endpoints";
+// drags either end of a line independently, `textWidth` scales from corners
+// and resizes wrap width from left/right sides.
+export type ResizeMode = "none" | "box" | "stretch" | "endpoints" | "textWidth";
 
 // How the custom on-canvas `"control"` handle moves in layer-local space:
 // - "none": layer has no custom control handle
@@ -167,11 +168,13 @@ export function shownHandlesFor(
 		}
 		return handles;
 	}
-	const resizable = mode !== "none";
+	const hasVerticalSides = mode === "box" || mode === "stretch";
+	const hasHorizontalSides =
+		mode === "box" || mode === "stretch" || mode === "textWidth";
 	const handles: Handle[] =
 		Math.min(width, height) >= target ? [...CORNERS_AND_KNOB] : [];
-	if (resizable && height >= target * 2) handles.push("top", "bottom");
-	if (resizable && width >= target * 2) handles.push("left", "right");
+	if (hasVerticalSides && height >= target * 2) handles.push("top", "bottom");
+	if (hasHorizontalSides && width >= target * 2) handles.push("left", "right");
 	if (hasControl) handles.push("control");
 	return handles;
 }

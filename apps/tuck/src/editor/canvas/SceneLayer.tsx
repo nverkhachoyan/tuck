@@ -13,7 +13,7 @@ import type { ColorMatrix } from "../layers/image/adjustments";
 import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
 import { type TransformList, toTransformList } from "../layers/layerTransform";
-import { LiveRedaction, LiveShape } from "./LiveLayerContent";
+import { LiveRedaction, LiveShape, LiveText } from "./LiveLayerContent";
 import { type LiveTransform, liveTransformOf } from "./selection/liveTransform";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";
@@ -142,8 +142,9 @@ function renderBaseLayer(
 					opacity={dimmed ? DIMMED_OPACITY : 1}
 				/>
 			);
-		case "image":
 		case "text":
+			return <LiveText layer={layer} live={live} />;
+		case "image":
 		case "drawing":
 			return (
 				<LayerContent

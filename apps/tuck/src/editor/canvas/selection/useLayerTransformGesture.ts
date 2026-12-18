@@ -16,6 +16,8 @@ import type {
 	Size,
 	Transform,
 } from "../../document/geometry";
+import { minTextWidth } from "../../layers/text/text";
+import { measureLiveTextHalfHeight } from "../../render/liveText";
 import {
 	continueTravel,
 	type PointerTravel,
@@ -52,6 +54,7 @@ import {
 } from "./liveTransform";
 import { type AxisLines, snapLinesFor } from "./snapping";
 import {
+	anchorTopEdge,
 	computeControlDrag,
 	computeLineEndDrag,
 	computeResizedFrame,
@@ -197,6 +200,11 @@ export function useLayerTransformGesture({
 	const resizeTo = (handle: ResizeHandle, from: Point, to: Point) => {
 		"worklet";
 		const { transform: start, box } = panStart.value;
+		const mode = live.resizeMode.value;
+		const textMetrics = mode === "textWidth" ? live.textMetrics.value : null;
+		const minBoxWidth = textMetrics
+			? minTextWidth(textMetrics.fontSize) + textMetrics.padX * 2
+			: undefined;
 		const next = computeResizedFrame(
 			start,
 			box,
@@ -206,8 +214,23 @@ export function useLayerTransformGesture({
 			snapLines.value,
 			viewport.scale,
 			aspectLocked.value,
-			live.resizeMode.value,
+			mode,
+			minBoxWidth,
 		);
+		let nextTransform = next.transform;
+		let nextHalfHeight = next.box.halfHeight;
+		if (textMetrics) {
+			const maxWidth = Math.max(
+				minTextWidth(textMetrics.fontSize),
+				(next.box.halfWidth - textMetrics.padX) * 2,
+			);
+			nextHalfHeight = measureLiveTextHalfHeight(textMetrics, maxWidth);
+			nextTransform = anchorTopEdge(
+				next.transform,
+				box.halfHeight,
+				nextHalfHeight,
+			);
+		}
 		if (
 			(next.guideX !== null && next.guideX !== live.guideX.value) ||
 			(next.guideY !== null && next.guideY !== live.guideY.value)
@@ -216,14 +239,14 @@ export function useLayerTransformGesture({
 		}
 		live.guideX.value = next.guideX;
 		live.guideY.value = next.guideY;
-		live.x.value = next.transform.x;
-		live.y.value = next.transform.y;
-		if (live.resizeMode.value === "stretch") {
-			live.scaleX.value = next.transform.scaleX;
-			live.scaleY.value = next.transform.scaleY;
+		live.x.value = nextTransform.x;
+		live.y.value = nextTransform.y;
+		if (mode === "stretch") {
+			live.scaleX.value = nextTransform.scaleX;
+			live.scaleY.value = nextTransform.scaleY;
 		} else {
 			live.halfWidth.value = next.box.halfWidth;
-			live.halfHeight.value = next.box.halfHeight;
+			live.halfHeight.value = nextHalfHeight;
 		}
 		resizedBox.value = next.resizedBox;
 	};
@@ -283,6 +306,16 @@ export function useLayerTransformGesture({
 			rotateTo(rotateByDrag(center, from, to, start.rotation));
 		} else if (live.resizeMode.value === "endpoints") {
 			dragEndTo(handle, from, to);
+		} else if (
+			live.resizeMode.value === "textWidth" &&
+			handle !== "left" &&
+			handle !== "right"
+		) {
+			scaleTo(
+				scaleByDrag(center, from, to, start.scaleX),
+				start.scaleX,
+				start.scaleY,
+			);
 		} else if (live.resizeMode.value !== "none") {
 			resizeTo(handle, from, to);
 		} else {

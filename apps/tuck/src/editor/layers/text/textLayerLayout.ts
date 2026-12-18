@@ -25,10 +25,14 @@ import { getFontProvider } from "../../render/fonts";
 import { freeWhenCollected } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
 import {
+	TEXT_BOX_PADDING,
+	TEXT_BOX_RADIUS,
+	TEXT_OUTLINE_WIDTH,
 	type TextAlign,
-	type TextFont,
 	type TextLayer,
 	textFontFamily,
+	textSelectionPadding,
+	textWidthMode,
 } from "./text";
 
 export type TextLayerLayout = {
@@ -40,13 +44,14 @@ export type TextLayerLayout = {
 	// The laid-out text block in the layer's local space, centered on the origin.
 	width: number;
 	height: number;
+	// Calibrated line metrics from SkParagraph so live UI-thread reflow matches
+	// committed vertical rhythm without running Paragraph on the UI thread.
+	lineHeight: number;
+	lineCount: number;
+	ascent: number;
+	descent: number;
+	firstBaseline: number;
 };
-
-// In font sizes: how far a background box reaches past each line's text,
-// how round its corners are, and the gap from what's drawn to the selection.
-const BOX_PADDING = { x: 0.3, y: 0.08 };
-const BOX_RADIUS = 0.2;
-const SELECTION_GAP = 0.2;
 
 const skTextAlign: Record<TextAlign, SkTextAlign> = {
 	left: SkTextAlign.Left,
@@ -83,18 +88,32 @@ export const layoutTextLayer = oncePerLayer((layer): TextLayerLayout => {
 			? null
 			: buildParagraph(layer, layer.text, layer.outlineColor);
 
-	// Wrap at maxWidth, then shrink the box to the longest line so the block's
-	// center is the text's center (alignment then applies between lines).
-	// `ceil` keeps the re-layout from wrapping a line that exactly fit.
-	fill.layout(layer.maxWidth);
-	const width = Math.min(Math.ceil(fill.getLongestLine()), layer.maxWidth);
+	// In `"auto"` mode, wrap at maxWidth then shrink the box to the longest line
+	// so the block's center is the text's center (`ceil` keeps the re-layout from
+	// wrapping a line that exactly fit). In `"fixed"` mode, keep the full column
+	// width so left/center/right align against the fixed edges.
+	let width = layer.maxWidth;
 	fill.layout(width);
+	if (textWidthMode(layer) === "auto") {
+		width = Math.min(Math.ceil(fill.getLongestLine()), layer.maxWidth);
+		fill.layout(width);
+	}
 	outline?.layout(width);
 	const height = fill.getHeight();
+	const lineMetrics = fill.getLineMetrics();
+	const lineCount = Math.max(1, lineMetrics.length);
+	const firstLine = lineMetrics[0];
+	const lineHeight =
+		height > 0
+			? height / lineCount
+			: (firstLine?.height ?? layer.fontSize * 1.18);
+	const ascent = firstLine?.ascent ?? layer.fontSize * 0.8;
+	const descent = firstLine?.descent ?? layer.fontSize * 0.2;
+	const firstBaseline = firstLine?.baseline ?? ascent;
 	const background =
 		layer.backgroundColor === null
 			? null
-			: lineBoxes(layer, fill, width, height);
+			: lineBoxes(layer, lineMetrics, width, height);
 
 	const text = recordText(outline ? [outline, fill] : [fill], layer, {
 		width,
@@ -102,7 +121,17 @@ export const layoutTextLayer = oncePerLayer((layer): TextLayerLayout => {
 	});
 	outline?.dispose();
 	fill.dispose();
-	return { background, text, width, height };
+	return {
+		background,
+		text,
+		width,
+		height,
+		lineHeight,
+		lineCount,
+		ascent,
+		descent,
+		firstBaseline,
+	};
 });
 
 function recordText(
@@ -124,7 +153,7 @@ function recordText(
 	for (const paragraph of paragraphs) {
 		paragraph.paint(canvas, -width / 2, -height / 2);
 	}
-	const picture = recorder.finishRecordingAsPicture();
+	const picture = freeWhenCollected(recorder.finishRecordingAsPicture());
 	recorder.dispose();
 	return picture;
 }
@@ -132,24 +161,27 @@ function recordText(
 /** A text layer's laid-out text, and box if any, plus padding; see `layerBounds`. */
 export function textLayerBounds(layer: TextLayer, minPadding = 0): Box {
 	const { width, height } = layoutTextLayer(layer);
-	const box = layer.backgroundColor === null ? { x: 0, y: 0 } : BOX_PADDING;
-	const padX = Math.max((box.x + SELECTION_GAP) * layer.fontSize, minPadding);
-	const padY = Math.max((box.y + SELECTION_GAP) * layer.fontSize, minPadding);
+	const pad = textSelectionPadding(
+		layer.fontSize,
+		layer.backgroundColor !== null,
+	);
+	const padX = Math.max(pad.x, minPadding);
+	const padY = Math.max(pad.y, minPadding);
 	return { halfWidth: width / 2 + padX, halfHeight: height / 2 + padY };
 }
 
 // One path, so neighboring lines' boxes fill once where they overlap.
 function lineBoxes(
 	layer: TextLayer,
-	paragraph: SkParagraph,
+	lines: ReturnType<SkParagraph["getLineMetrics"]>,
 	width: number,
 	height: number,
 ): SkPath {
-	const padX = BOX_PADDING.x * layer.fontSize;
-	const padY = BOX_PADDING.y * layer.fontSize;
-	const radius = BOX_RADIUS * layer.fontSize;
+	const padX = TEXT_BOX_PADDING.x * layer.fontSize;
+	const padY = TEXT_BOX_PADDING.y * layer.fontSize;
+	const radius = TEXT_BOX_RADIUS * layer.fontSize;
 	const builder = Skia.PathBuilder.Make();
-	for (const line of paragraph.getLineMetrics()) {
+	for (const line of lines) {
 		if (line.width < 1) continue;
 		const rect = Skia.XYWHRect(
 			line.left - padX - width / 2,
@@ -227,27 +259,11 @@ export function textVisualLineRange(
 	return textCaretLayout(layer).visualLineRange(index, affinity);
 }
 
-// The outline's stroke, as a share of the font size. The fill covers its
-// inner half, so a tenth of the size shows: enough to read on a busy photo,
-// short of merging Anton's close-set letters. Playfair's hairlines and the
-// lighter regular/medium markup stems clot at that, so their strokes are
-// narrower.
-const OUTLINE_WIDTH: Record<TextFont, number> = {
-	classic: 0.2,
-	modern: 0.2,
-	serif: 0.14,
-	marker: 0.2,
-	typewriter: 0.2,
-	sans: 0.15,
-	rounded: 0.16,
-	mono: 0.15,
-};
-
 function outlinePaints(layer: TextLayer, color: string): [SkPaint, SkPaint] {
 	const stroke = Skia.Paint();
 	stroke.setAntiAlias(true);
 	stroke.setStyle(PaintStyle.Stroke);
-	stroke.setStrokeWidth(layer.fontSize * OUTLINE_WIDTH[layer.font]);
+	stroke.setStrokeWidth(layer.fontSize * TEXT_OUTLINE_WIDTH[layer.font]);
 	stroke.setStrokeJoin(StrokeJoin.Round);
 	stroke.setColor(Skia.Color(color));
 	// Without one, `pushStyle` makes its own on web and never frees it.

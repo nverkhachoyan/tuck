@@ -34,7 +34,7 @@ import {
 	shapeSizeIndex,
 } from "./shape/shape";
 import { drawingBox, type MaskStroke } from "./strokes";
-import { isTextLayer, type TextLayer } from "./text/text";
+import { isTextLayer, minTextWidth, type TextLayer } from "./text/text";
 
 export type Layer =
 	| ImageLayer
@@ -117,10 +117,10 @@ export function layerFiles(layer: Layer): string[] {
 }
 
 /**
- * A layer with a box its handles resize, resized to `width` by `height` with
- * its center (and, for a line, its angle) moved to `transform`: a
- * redaction's box, or a shape, whose length as a line is `width`. Null when
- * it has no such box, or nothing would change.
+ * A layer with a box or wrap column its handles resize, resized to `width` by
+ * `height` with its center (and, for a line, its angle) moved to `transform`:
+ * a redaction's box, a shape (whose length as a line is `width`), or a text
+ * layer's fixed wrap width. Null when it has no such box, or nothing would change.
  */
 export function resizeLayerBox(
 	layer: Layer,
@@ -130,6 +130,12 @@ export function resizeLayerBox(
 ): Layer | null {
 	if (width <= 0 || height <= 0) return null;
 	const moved = !transformsEqual(layer.transform, transform);
+	if (layer.type === "text") {
+		const maxWidth = Math.max(minTextWidth(layer.fontSize), width);
+		return moved || layer.maxWidth !== maxWidth || layer.widthMode !== "fixed"
+			? { ...layer, transform, maxWidth, widthMode: "fixed" }
+			: null;
+	}
 	if (layer.type === "shape" && isLine(layer)) {
 		return moved || layer.length !== width
 			? { ...layer, transform, length: width }
@@ -194,7 +200,7 @@ export function setLayerControl(layer: Layer, point: Point): Layer | null {
 
 /** Whether `resizable` can free a layer's proportions. Boxes always have side handles. */
 export function canStretch(layer: Layer): boolean {
-	return layer.type === "text" || (layer.type === "image" && !layer.sticker);
+	return layer.type === "image" && !layer.sticker;
 }
 
 /** A photo or a redaction mirrored in its own space. Others stay as they are. */
