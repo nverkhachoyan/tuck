@@ -27,7 +27,7 @@ export const NEW_PROJECT_CLEARANCE = PILL_HEIGHT + space.md * 2;
 
 const PHOTO_LABEL = Platform.OS === "web" ? "Upload photo" : "Open photo";
 
-/** Secondary start actions under 768 pt, in the sheet opened from the split pill's chevron. */
+/** Secondary start actions under 744 pt, in the sheet opened from the split pill's chevron. */
 export function StartSheet({
 	busyAction,
 	blocked,

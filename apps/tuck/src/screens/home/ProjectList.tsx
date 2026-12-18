@@ -27,24 +27,21 @@ import {
 	webTransition,
 } from "@/ui/theme";
 import { HomeSheet } from "./NewCanvas";
-import { ProjectCard, ProjectRow } from "./ProjectCard";
+import { ProjectCard, type ProjectMenuAnchor, ProjectRow } from "./ProjectCard";
 import {
 	displayLabel,
 	GRID_GAP,
 	GRID_PADDING,
-	gridLayout,
 	type HomeView,
-	masonryCardWidth,
 	masonryColumns,
+	masonryLayout,
 	printHeight,
 } from "./projectGrid";
 import { useHomeShortcuts } from "./useHomeShortcuts";
 
 type ContextMenuState = {
 	project: ProjectSummary;
-	x: number;
-	y: number;
-	returnTo: RefObject<ViewInstance | null>;
+	anchor: RefObject<ViewInstance | null>;
 };
 
 type ProjectListProps = {
@@ -75,7 +72,8 @@ type ProjectListProps = {
  * was last changed, which open them.
  * - Long-pressing (or tapping ⋯ on touch, right-clicking on web) offers Select,
  *   Rename, Duplicate, and Delete.
- * - Under 768 pt, grid prints render at natural aspect ratios in a 2-column masonry.
+ * - Grid prints render at natural aspect ratios in a responsive multi-column masonry
+ *   (2 columns under 744 pt; 4–8 columns on wide).
  * - On the web, hovering or tabbing to a card reveals a ⋯ button with the same menu,
  *   and F2, ⌘D, and ⌫ act on the focused card.
  * - Rename edits that card's name inline; on the web a double-click on the name does too.
@@ -107,8 +105,11 @@ export function ProjectList({
 	const [focusedId, setFocusedId] = useState<string | null>(null);
 	const [menu, setMenu] = useState<ContextMenuState | null>(null);
 	const [actionSheet, setActionSheet] = useState<ProjectSummary | null>(null);
-	const menuAnchorRef = useRef<ViewInstance | null>(null);
+	const emptyAnchorRef = useRef<ViewInstance | null>(null);
+	const pointAnchorRef = useRef<ViewInstance | null>(null);
+	const menuReturnToRef = useRef<RefObject<ViewInstance | null> | null>(null);
 	const skipMenuRestoreRef = useRef(false);
+	const afterMenu = useRef<(() => void) | null>(null);
 	const afterSheet = useRef<(() => void) | null>(null);
 
 	useEffect(() => {
@@ -149,34 +150,51 @@ export function ProjectList({
 		},
 	);
 
-	const useSheet = Platform.OS !== "web" || !wide;
-	const isMasonry = !wide && view === "grid";
+	const useSheet = !wide;
+	const isMasonry = view === "grid";
 	const alwaysShowMore = !wide || !compactControls;
-	const cardWidth = isMasonry
-		? masonryCardWidth(width)
-		: gridLayout(width).cardWidth;
+	const { columns: columnCount, cardWidth } = masonryLayout(width, wide);
 	const columns =
-		isMasonry && width > 0 ? masonryColumns(projects, cardWidth) : null;
+		isMasonry && width > 0
+			? masonryColumns(projects, cardWidth, columnCount)
+			: null;
 
 	const openContextMenu = (
 		project: ProjectSummary,
-		x: number,
-		y: number,
+		anchor: ProjectMenuAnchor,
 		returnTo: RefObject<ViewInstance | null>,
 	) => {
-		menuAnchorRef.current = {
-			getBoundingClientRect: () => ({
-				left: x,
-				top: y,
-				width: 0,
-				height: 0,
-			}),
-		} as unknown as ViewInstance;
+		let resolvedAnchor: RefObject<ViewInstance | null>;
+		if (anchor.type === "point") {
+			pointAnchorRef.current = {
+				getBoundingClientRect: () => ({
+					left: anchor.x,
+					top: anchor.y,
+					width: 0,
+					height: 0,
+				}),
+			} as unknown as ViewInstance;
+			resolvedAnchor = pointAnchorRef;
+		} else {
+			resolvedAnchor = anchor.ref;
+		}
+		menuReturnToRef.current = returnTo;
 		skipMenuRestoreRef.current = false;
-		setMenu({ project, x, y, returnTo });
+		setMenu({ project, anchor: resolvedAnchor });
 	};
 
 	const closeContextMenu = () => setMenu(null);
+
+	const runAfterMenu = (
+		action: () => void,
+		{ skipRestore = false }: { skipRestore?: boolean } = {},
+	) => {
+		if (skipRestore) skipMenuRestoreRef.current = true;
+		setMenu(null);
+		// Wait for iOS Popover Modal dismissal before alerts or inline rename focus.
+		if (Platform.OS === "ios") afterMenu.current = action;
+		else action();
+	};
 
 	const runAfterSheet = (action: () => void) => {
 		setActionSheet(null);
@@ -229,13 +247,7 @@ export function ProjectList({
 			>
 				{/* Measured inside ScrollView so web scrollbar width never wraps a row. */}
 				<View
-					style={
-						view === "list"
-							? styles.list
-							: isMasonry
-								? styles.masonry
-								: styles.grid
-					}
+					style={view === "list" ? styles.list : styles.masonry}
 					onLayout={(event: LayoutChangeEvent) =>
 						setWidth(event.nativeEvent.layout.width)
 					}
@@ -244,7 +256,7 @@ export function ProjectList({
 						(columns
 							? columns.map((column, columnIndex) => (
 									<View
-										// biome-ignore lint/suspicious/noArrayIndexKey: fixed 2-column masonry
+										// biome-ignore lint/suspicious/noArrayIndexKey: positional masonry column slots
 										key={columnIndex}
 										style={[styles.masonryColumn, { width: cardWidth }]}
 									>
@@ -259,113 +271,133 @@ export function ProjectList({
 										))}
 									</View>
 								))
-							: projects.map((project) => {
-									const item = itemPropsFor(project);
-									return view === "list" ? (
-										<ProjectRow key={project.id} {...item} />
-									) : (
-										<ProjectCard key={project.id} width={cardWidth} {...item} />
-									);
-								}))}
+							: projects.map((project) => (
+									<ProjectRow key={project.id} {...itemPropsFor(project)} />
+								)))}
 				</View>
 			</ScrollView>
-			{Platform.OS === "web" && menu && (
+			{!useSheet && (
 				<Popover
-					anchor={menuAnchorRef}
-					open={true}
+					anchor={menu?.anchor ?? emptyAnchorRef}
+					open={menu !== null}
 					onClose={closeContextMenu}
-					padding="compact"
-					label={`${
-						menu.project.status === "unavailable"
-							? "Unavailable project"
-							: displayLabel(menu.project.label)
-					} actions`}
-					restoreFocus={() => {
-						if (skipMenuRestoreRef.current) {
-							skipMenuRestoreRef.current = false;
-							return;
-						}
-						(menu.returnTo.current as unknown as HTMLElement | null)?.focus();
+					onDismiss={() => {
+						const action = afterMenu.current;
+						afterMenu.current = null;
+						action?.();
 					}}
+					padding="compact"
+					label={
+						menu
+							? `${
+									menu.project.status === "unavailable"
+										? "Unavailable project"
+										: displayLabel(menu.project.label)
+								} actions`
+							: "Project actions"
+					}
+					restoreFocus={
+						Platform.OS === "web"
+							? () => {
+									if (skipMenuRestoreRef.current) {
+										skipMenuRestoreRef.current = false;
+										return;
+									}
+									(
+										menuReturnToRef.current
+											?.current as unknown as HTMLElement | null
+									)?.focus();
+								}
+							: undefined
+					}
 				>
-					<MenuList>
-						{selectedSet.has(menu.project.id) && selectedIds.length > 1 ? (
-							<>
-								<MenuRow
-									icon="close-circle-outline"
-									label="Deselect"
-									onPress={() => {
-										const id = menu.project.id;
-										closeContextMenu();
-										onToggleSelect(id);
-									}}
-								/>
-								<MenuRow
-									icon="trash-outline"
-									label={`Delete ${selectedIds.length} projects`}
-									shortcut={formatShortcut("Delete")}
-									danger
-									onPress={() => {
-										skipMenuRestoreRef.current = true;
-										closeContextMenu();
-										onDeleteSelected();
-									}}
-								/>
-							</>
-						) : (
-							<>
-								<MenuRow
-									icon="checkmark-circle-outline"
-									label="Select"
-									onPress={() => {
-										const id = menu.project.id;
-										closeContextMenu();
-										onEnterSelect(id);
-									}}
-								/>
-								{menu.project.status !== "unavailable" && (
-									<>
-										<MenuRow
-											icon="create-outline"
-											label="Rename"
-											shortcut="F2"
-											onPress={() => {
-												const id = menu.project.id;
-												skipMenuRestoreRef.current = true;
-												closeContextMenu();
-												setRenamingId(id);
-											}}
-										/>
-										<MenuRow
-											icon="copy-outline"
-											label="Duplicate"
-											shortcut={formatShortcut("mod+D")}
-											onPress={() => {
-												const id = menu.project.id;
-												closeContextMenu();
-												onDuplicate(id);
-											}}
-										/>
-									</>
-								)}
-								<MenuRow
-									icon="trash-outline"
-									label="Delete"
-									shortcut={formatShortcut("Delete")}
-									danger
-									onPress={() => {
-										const id = menu.project.id;
-										const cardNode = menu.returnTo
-											.current as unknown as HTMLElement | null;
-										skipMenuRestoreRef.current = true;
-										cardNode?.focus();
-										closeContextMenu();
-										onDelete(id);
-									}}
-								/>
-							</>
-						)}
-					</MenuList>
+					{menu && (
+						<MenuList>
+							{selectedSet.has(menu.project.id) && selectedIds.length > 1 ? (
+								<>
+									<MenuRow
+										icon="close-circle-outline"
+										label="Deselect"
+										onPress={() => {
+											const id = menu.project.id;
+											runAfterMenu(() => onToggleSelect(id));
+										}}
+									/>
+									<MenuRow
+										icon="trash-outline"
+										label={`Delete ${selectedIds.length} projects`}
+										shortcut={
+											Platform.OS === "web"
+												? formatShortcut("Delete")
+												: undefined
+										}
+										danger
+										onPress={() =>
+											runAfterMenu(onDeleteSelected, { skipRestore: true })
+										}
+									/>
+								</>
+							) : (
+								<>
+									<MenuRow
+										icon="checkmark-circle-outline"
+										label="Select"
+										onPress={() => {
+											const id = menu.project.id;
+											runAfterMenu(() => onEnterSelect(id));
+										}}
+									/>
+									{menu.project.status !== "unavailable" && (
+										<>
+											<MenuRow
+												icon="create-outline"
+												label="Rename"
+												shortcut={Platform.OS === "web" ? "F2" : undefined}
+												onPress={() => {
+													const id = menu.project.id;
+													runAfterMenu(() => setRenamingId(id), {
+														skipRestore: true,
+													});
+												}}
+											/>
+											<MenuRow
+												icon="copy-outline"
+												label="Duplicate"
+												shortcut={
+													Platform.OS === "web"
+														? formatShortcut("mod+D")
+														: undefined
+												}
+												onPress={() => {
+													const id = menu.project.id;
+													runAfterMenu(() => onDuplicate(id));
+												}}
+											/>
+										</>
+									)}
+									<MenuRow
+										icon="trash-outline"
+										label="Delete"
+										shortcut={
+											Platform.OS === "web"
+												? formatShortcut("Delete")
+												: undefined
+										}
+										danger
+										onPress={() => {
+											const id = menu.project.id;
+											if (Platform.OS === "web") {
+												const cardNode = menuReturnToRef.current
+													?.current as unknown as HTMLElement | null;
+												cardNode?.focus();
+											}
+											runAfterMenu(() => onDelete(id), { skipRestore: true });
+										}}
+									/>
+								</>
+							)}
+						</MenuList>
+					)}
 				</Popover>
 			)}
 			{useSheet && (
@@ -496,14 +528,6 @@ function ActionSheetRow({
 const styles = StyleSheet.create({
 	scroll: {
 		flex: 1,
-	},
-	grid: {
-		width: "100%",
-		flexDirection: "row",
-		flexWrap: "wrap",
-		columnGap: GRID_GAP,
-		rowGap: 20,
-		padding: GRID_PADDING,
 	},
 	masonry: {
 		width: "100%",

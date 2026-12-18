@@ -17,6 +17,7 @@ import {
 	MIN_PRINT_ASPECT,
 	masonryCardWidth,
 	masonryColumns,
+	masonryLayout,
 	printAspectRatio,
 	printHeight,
 	queryProjects,
@@ -46,8 +47,8 @@ describe("gridLayout", () => {
 		assert.equal(gridLayout(390).columns, 2);
 	});
 
-	it("keeps to four columns under 768", () => {
-		assert.equal(gridLayout(767).columns, 4);
+	it("fits 4 columns at 744 pt iPad mini portrait", () => {
+		assert.equal(gridLayout(744).columns, 4);
 	});
 });
 
@@ -179,6 +180,42 @@ describe("masonry layout", () => {
 		assert.deepEqual(
 			right.map((item) => item.id),
 			["wide", "square"],
+		);
+	});
+
+	it("keeps 2 columns on phone and scales responsively up to 8 columns on wide", () => {
+		assert.equal(masonryLayout(390, false).columns, 2);
+		assert.equal(masonryLayout(743, false).columns, 2);
+		assert.equal(masonryLayout(744, true).columns, 4);
+		assert.equal(masonryLayout(820, true).columns, 5);
+		assert.equal(masonryLayout(1024, true).columns, 6);
+		assert.equal(masonryLayout(1133, true).columns, 7);
+		assert.equal(masonryLayout(1280, true).columns, 8);
+		assert.equal(masonryLayout(1600, true).columns, 8);
+
+		for (const width of [744, 820, 1024, 1133, 1280, 1440]) {
+			const { columns, cardWidth } = masonryLayout(width, true);
+			const inner = width - GRID_PADDING * 2;
+			assert.ok(columns * cardWidth + GRID_GAP * (columns - 1) <= inner);
+		}
+
+		// 4-column wide masonry places the 5th item in the shortest column (wide print).
+		const { columns: wideCount, cardWidth: wideWidth } = masonryLayout(
+			744,
+			true,
+		);
+		const wideItems = [
+			sized("a", 1000, 1800),
+			sized("b", 1600, 1000),
+			sized("c", 1000, 1200),
+			sized("d", 1000, 1400),
+			sized("e", 1000, 1000),
+		];
+		const placed = masonryColumns(wideItems, wideWidth, wideCount);
+		assert.equal(placed.length, 4);
+		assert.deepEqual(
+			placed.map((column) => column.map((item) => item.id)),
+			[["a"], ["b", "e"], ["c"], ["d"]],
 		);
 	});
 });

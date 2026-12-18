@@ -76,17 +76,19 @@ export function Popover({
 			onDismiss={onDismiss}
 			statusBarTranslucent
 		>
-			<PopoverFrame
-				open={open}
-				anchor={anchor}
-				label={label}
-				onClose={onClose}
-				placement={placement}
-				padding={padding}
-				restoreFocus={restoreFocus}
-			>
-				{children}
-			</PopoverFrame>
+			{open && (
+				<PopoverFrame
+					open={open}
+					anchor={anchor}
+					label={label}
+					onClose={onClose}
+					placement={placement}
+					padding={padding}
+					restoreFocus={restoreFocus}
+				>
+					{children}
+				</PopoverFrame>
+			)}
 		</Modal>
 	);
 }

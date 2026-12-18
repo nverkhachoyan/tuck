@@ -40,6 +40,10 @@ const nightPrint = colorScheme === "dark";
 const DOUBLE_CLICK_MS = 300;
 const ROW_PRINT = 40;
 
+export type ProjectMenuAnchor =
+	| { type: "ref"; ref: RefObject<ViewInstance | null> }
+	| { type: "point"; x: number; y: number };
+
 type ProjectItemProps = {
 	project: ProjectSummary;
 	renaming: boolean;
@@ -61,8 +65,7 @@ type ProjectItemProps = {
 	onFocusChange: (focused: boolean) => void;
 	onContextMenu: (
 		project: ProjectSummary,
-		x: number,
-		y: number,
+		anchor: ProjectMenuAnchor,
 		returnTo: RefObject<ViewInstance | null>,
 	) => void;
 	onActionSheet: (project: ProjectSummary) => void;
@@ -417,7 +420,7 @@ function useProjectItem({
 							event.clientY && event.clientY > 0
 								? event.clientY
 								: (rect?.top ?? 0) + 32;
-						onContextMenu(project, x, y, buttonRef);
+						onContextMenu(project, { type: "point", x, y }, buttonRef);
 					},
 				}
 			: {}
@@ -428,9 +431,7 @@ function useProjectItem({
 			onActionSheet(project);
 			return;
 		}
-		const node = moreRef.current as unknown as HTMLElement | null;
-		const rect = node?.getBoundingClientRect();
-		onContextMenu(project, rect?.left ?? 0, (rect?.bottom ?? 0) + 4, buttonRef);
+		onContextMenu(project, { type: "ref", ref: moreRef }, buttonRef);
 	};
 
 	// On the web a double-click on the name renames, so a single click there
@@ -500,14 +501,7 @@ function useProjectItem({
 				return;
 			}
 			if (pointerOver) return;
-			const node = buttonRef.current as unknown as HTMLElement | null;
-			const rect = node?.getBoundingClientRect();
-			onContextMenu(
-				project,
-				(rect?.left ?? 0) + (rect?.width ?? 0) / 2,
-				(rect?.bottom ?? 0) - 8,
-				buttonRef,
-			);
+			onContextMenu(project, { type: "ref", ref: buttonRef }, buttonRef);
 		},
 		...webContextMenuProps,
 		accessibilityRole: (selecting ? "checkbox" : "button") as

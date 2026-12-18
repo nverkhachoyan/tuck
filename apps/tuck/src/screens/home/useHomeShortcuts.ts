@@ -4,6 +4,7 @@ import { isMac } from "@/ui/interaction";
 
 type HomeShortcut =
 	| "openPhoto"
+	| "focusSearch"
 	| "selectAll"
 	| "clearSelection"
 	| "rename"
@@ -49,10 +50,12 @@ export function homeShortcut(
 	if (event.shiftKey || event.altKey || other) return null;
 	if (mod) {
 		if (keyIs(event, "o")) return "openPhoto";
+		if (keyIs(event, "k")) return "focusSearch";
 		if (keyIs(event, "a")) return "selectAll";
 		if (keyIs(event, "d")) return "duplicate";
 		return null;
 	}
+	if (event.key === "/") return "focusSearch";
 	if (event.key === "Escape") return "clearSelection";
 	if (event.key === "F2") return "rename";
 	if (event.key === "Backspace" || event.key === "Delete") return "delete";
