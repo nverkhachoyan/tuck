@@ -3,6 +3,7 @@ import { Image, ImageFormat, type SkImage } from "react-native-skia";
 import { drawOffscreen, renderDocument } from "@/editor";
 import type { EditorDocument } from "@/editor/core";
 import { measurePerfSpan } from "@/platform/perf";
+import { decodedBase64Length, type PreviewSizeMeta } from "./exportEstimate";
 
 // The largest the preview's own copy is, in pixels: the export sheet's strip
 // at 3x.
@@ -11,7 +12,12 @@ const PREVIEW_MAX = { width: 1400, height: 700 };
 export type RenderState =
 	// `previous` is the last render's preview, shown while this one runs.
 	| { status: "rendering"; previous: string | null }
-	| { status: "ready"; image: SkImage; preview: string }
+	| {
+			status: "ready";
+			image: SkImage;
+			preview: string;
+			previewMeta: PreviewSizeMeta;
+	  }
 	| { status: "failed"; error: unknown };
 
 /**
@@ -56,7 +62,12 @@ export function useRenderedDocument(document: EditorDocument, scale: number) {
 					return;
 				}
 				rendered = image;
-				setState({ status: "ready", image, preview });
+				setState({
+					status: "ready",
+					image,
+					preview: preview.uri,
+					previewMeta: preview.meta,
+				});
 			} catch (error) {
 				if (!cancelled) setState({ status: "failed", error });
 			}
@@ -75,7 +86,9 @@ export function useRenderedDocument(document: EditorDocument, scale: number) {
 
 // A copy of `image` no larger than `PREVIEW_MAX`, as a PNG data URL, which
 // keeps transparency for the sheet to show as the file will.
-async function previewOf(image: SkImage): Promise<string | null> {
+async function previewOf(
+	image: SkImage,
+): Promise<{ uri: string; meta: PreviewSizeMeta } | null> {
 	const fit = Math.min(
 		1,
 		PREVIEW_MAX.width / image.width(),
@@ -92,7 +105,14 @@ async function previewOf(image: SkImage): Promise<string | null> {
 		const base64 = await measurePerfSpan("tuck:export-encode", () =>
 			small.encodeToBase64(ImageFormat.PNG),
 		);
-		return `data:image/png;base64,${base64}`;
+		return {
+			uri: `data:image/png;base64,${base64}`,
+			meta: {
+				width,
+				height,
+				pngBytes: decodedBase64Length(base64),
+			},
+		};
 	} finally {
 		small.dispose();
 	}

@@ -18,7 +18,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { IconButton } from "../controls/IconButton";
 import { Surface } from "../controls/Surface";
 import { Text } from "../Text";
-import { colors, radii, typography } from "../theme";
+import { colors, radii, space, typography } from "../theme";
 
 const DECELERATE = Easing.bezier(0.2, 0, 0, 1);
 const ACCELERATE = Easing.bezier(0.3, 0, 1, 1);
@@ -33,11 +33,13 @@ const SWIPE_SETTLE = { duration: 200, easing: DECELERATE };
 // inside the view that slides in and out, so they don't fight over a transform.
 export function BottomSheet({
 	title,
+	headerBadge,
 	closeLabel,
 	onClose,
 	children,
 }: {
 	title: string;
+	headerBadge?: ReactNode;
 	closeLabel: string;
 	onClose: () => void;
 	children: ReactNode;
@@ -88,6 +90,7 @@ export function BottomSheet({
 				>
 					<PanelHeader
 						title={title}
+						headerBadge={headerBadge}
 						closeLabel={closeLabel}
 						onClose={onClose}
 						swipe={swipe}
@@ -101,11 +104,13 @@ export function BottomSheet({
 
 export function PanelHeader({
 	title,
+	headerBadge,
 	closeLabel,
 	onClose,
 	swipe,
 }: {
 	title: string;
+	headerBadge?: ReactNode;
 	closeLabel: string;
 	onClose: () => void;
 	swipe?: PanGesture;
@@ -117,9 +122,12 @@ export function PanelHeader({
 					<View style={styles.grabber} />
 				</View>
 			)}
-			<Text style={styles.title} numberOfLines={1} accessibilityRole="header">
-				{title}
-			</Text>
+			<View style={styles.titleRow}>
+				<Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+					{title}
+				</Text>
+				{headerBadge}
+			</View>
 			<IconButton icon="close" label={closeLabel} onPress={onClose} />
 		</View>
 	);
@@ -177,10 +185,16 @@ const styles = StyleSheet.create({
 		borderRadius: 2.5,
 		backgroundColor: colors.borderStrong,
 	},
+	titleRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xs,
+		flexShrink: 1,
+		marginRight: 12,
+	},
 	title: {
 		...typography.bodyStrong,
 		color: colors.textPrimary,
 		flexShrink: 1,
-		marginRight: 12,
 	},
 });

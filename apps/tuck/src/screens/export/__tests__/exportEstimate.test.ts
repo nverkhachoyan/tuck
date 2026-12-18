@@ -1,0 +1,293 @@
+/// <reference types="node" />
+import assert from "node:assert/strict";
+import { describe, test } from "@jest/globals";
+import {
+	cacheEncodedBytes,
+	cacheEncodeFailure,
+	decodedBase64Length,
+	estimatePngBytes,
+	exportFileName,
+	formatFileSize,
+	MAX_CACHED_PNG_PIXELS_NATIVE,
+	MAX_CACHED_PNG_PIXELS_WEB,
+	resolveExportEstimate,
+	shouldCacheEncodedBytes,
+} from "../exportEstimate";
+
+describe("formatFileSize", () => {
+	test("handles zero, negative, and non-finite inputs", () => {
+		assert.equal(formatFileSize(0), "0 KB");
+		assert.equal(formatFileSize(-128), "0 KB");
+		assert.equal(formatFileSize(Number.NaN), "0 KB");
+		assert.equal(formatFileSize(Number.POSITIVE_INFINITY), "0 KB");
+	});
+
+	test("formats sub-megabyte sizes in rounded KB and promotes boundary to 1.0 MB", () => {
+		assert.equal(formatFileSize(1), "1 KB");
+		assert.equal(formatFileSize(512), "1 KB");
+		assert.equal(formatFileSize(1024), "1 KB");
+		assert.equal(formatFileSize(423_020), "413 KB");
+		assert.equal(formatFileSize(1023 * 1024), "1023 KB");
+		// 1023.6 KB would round to "1024 KB" without promotion.
+		assert.equal(formatFileSize(Math.round(1023.6 * 1024)), "1.0 MB");
+	});
+
+	test("formats megabyte sizes with one decimal place", () => {
+		assert.equal(formatFileSize(1024 * 1024), "1.0 MB");
+		assert.equal(formatFileSize(1_493_607), "1.4 MB");
+		assert.equal(formatFileSize(5_745_119), "5.5 MB");
+		assert.equal(formatFileSize(20_779_512), "19.8 MB");
+	});
+});
+
+describe("exportFileName", () => {
+	test("appends the format extension and strips any existing image extension", () => {
+		assert.equal(exportFileName("Trip to Rome", "jpeg"), "Trip to Rome.jpg");
+		assert.equal(exportFileName("Trip to Rome", "png"), "Trip to Rome.png");
+		assert.equal(exportFileName("scan.PNG", "jpeg"), "scan.jpg");
+		assert.equal(exportFileName("photo.jpeg", "png"), "photo.png");
+		assert.equal(exportFileName("   ", "jpeg"), "export.jpg");
+		assert.equal(exportFileName(".png", "png"), "export.png");
+	});
+});
+
+describe("decodedBase64Length", () => {
+	test("computes exact decoded byte length for all padding cases", () => {
+		assert.equal(decodedBase64Length(""), 0);
+		assert.equal(decodedBase64Length(Buffer.from([1]).toString("base64")), 1);
+		assert.equal(
+			decodedBase64Length(Buffer.from([1, 2]).toString("base64")),
+			2,
+		);
+		assert.equal(
+			decodedBase64Length(Buffer.from([1, 2, 3]).toString("base64")),
+			3,
+		);
+		assert.equal(
+			decodedBase64Length(Buffer.alloc(1234).toString("base64")),
+			1234,
+		);
+	});
+});
+
+describe("shouldCacheEncodedBytes", () => {
+	test("always caches JPEG regardless of pixel count or platform", () => {
+		assert.equal(shouldCacheEncodedBytes("jpeg", 4032, 3024, false), true);
+		assert.equal(shouldCacheEncodedBytes("jpeg", 4032, 3024, true), true);
+		assert.equal(shouldCacheEncodedBytes("jpeg", 5712, 4284, true), true);
+	});
+
+	test("caps PNG caching by platform pixel threshold", () => {
+		assert.equal(shouldCacheEncodedBytes("png", 2048, 1536, false), true);
+		assert.equal(
+			shouldCacheEncodedBytes("png", MAX_CACHED_PNG_PIXELS_NATIVE, 1, false),
+			true,
+		);
+		assert.equal(shouldCacheEncodedBytes("png", 4032, 3024, false), false);
+
+		assert.equal(shouldCacheEncodedBytes("png", 1080, 810, true), true);
+		assert.equal(
+			shouldCacheEncodedBytes("png", MAX_CACHED_PNG_PIXELS_WEB, 1, true),
+			true,
+		);
+		assert.equal(shouldCacheEncodedBytes("png", 2048, 1536, true), false);
+		assert.equal(shouldCacheEncodedBytes("png", 4032, 3024, true), false);
+	});
+});
+
+describe("estimatePngBytes", () => {
+	test("scales preview PNG byte size by pixel area", () => {
+		const estimate = estimatePngBytes(4032, 3024, {
+			width: 933,
+			height: 700,
+			pngBytes: 1_086_453,
+		});
+		assert.equal(estimate, 20_283_064);
+	});
+
+	test("returns preview bytes directly when output is no larger than preview", () => {
+		assert.equal(
+			estimatePngBytes(800, 600, {
+				width: 800,
+				height: 600,
+				pngBytes: 120_000,
+			}),
+			120_000,
+		);
+	});
+
+	test("returns null for invalid dimensions or preview bytes", () => {
+		assert.equal(
+			estimatePngBytes(0, 600, { width: 600, height: 600, pngBytes: 100 }),
+			null,
+		);
+		assert.equal(
+			estimatePngBytes(800, 600, { width: 800, height: 600, pngBytes: 0 }),
+			null,
+		);
+	});
+});
+
+describe("resolveExportEstimate and cache transitions", () => {
+	const previewMeta = { width: 933, height: 700, pngBytes: 1_086_453 };
+
+	test("returns cached bytes per (image, format) and invalidates when image changes", () => {
+		const imageA = { id: "a" };
+		const imageB = { id: "b" };
+		const jpegBytes = new Uint8Array(500_000);
+		const pngBytes = new Uint8Array(1_200_000);
+
+		let snapshot = cacheEncodedBytes(null, imageA, "jpeg", jpegBytes);
+		snapshot = cacheEncodedBytes(snapshot, imageA, "png", pngBytes);
+
+		const hitJpeg = resolveExportEstimate({
+			image: imageA,
+			width: 1080,
+			height: 810,
+			previewMeta,
+			format: "jpeg",
+			isWeb: true,
+			snapshot,
+			renderFailed: false,
+		});
+		assert.deepEqual(hitJpeg, {
+			status: "ready",
+			bytes: 500_000,
+			exact: true,
+			cachedBytes: jpegBytes,
+		});
+
+		const hitPng = resolveExportEstimate({
+			image: imageA,
+			width: 1080,
+			height: 810,
+			previewMeta,
+			format: "png",
+			isWeb: true,
+			snapshot,
+			renderFailed: false,
+		});
+		assert.deepEqual(hitPng, {
+			status: "ready",
+			bytes: 1_200_000,
+			exact: true,
+			cachedBytes: pngBytes,
+		});
+
+		// Replacing the rendered image invalidates previous cached bytes.
+		const missAfterReplace = resolveExportEstimate({
+			image: imageB,
+			width: 1080,
+			height: 810,
+			previewMeta,
+			format: "jpeg",
+			isWeb: true,
+			snapshot,
+			renderFailed: false,
+		});
+		assert.deepEqual(missAfterReplace, { status: "pending" });
+	});
+
+	test("falls back immediately to heuristic estimate for large PNGs without cached bytes", () => {
+		const image = { id: "12mp" };
+		const result = resolveExportEstimate({
+			image,
+			width: 4032,
+			height: 3024,
+			previewMeta,
+			format: "png",
+			isWeb: false,
+			snapshot: null,
+			renderFailed: false,
+		});
+		assert.deepEqual(result, {
+			status: "ready",
+			bytes: 20_283_064,
+			exact: false,
+		});
+	});
+
+	test("reports pending while rendering and unavailable on render or encode failure", () => {
+		const image = { id: "a" };
+		assert.deepEqual(
+			resolveExportEstimate({
+				image: null,
+				width: 0,
+				height: 0,
+				previewMeta: null,
+				format: "jpeg",
+				isWeb: false,
+				snapshot: null,
+				renderFailed: false,
+			}),
+			{ status: "pending" },
+		);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image: null,
+				width: 0,
+				height: 0,
+				previewMeta: null,
+				format: "jpeg",
+				isWeb: false,
+				snapshot: null,
+				renderFailed: true,
+			}),
+			{ status: "unavailable" },
+		);
+
+		const failed = cacheEncodeFailure(null, image, "jpeg");
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "jpeg",
+				isWeb: true,
+				snapshot: failed,
+				renderFailed: false,
+			}),
+			{ status: "unavailable" },
+		);
+
+		// Failure in one format does not poison the other format.
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "png",
+				isWeb: true,
+				snapshot: failed,
+				renderFailed: false,
+			}),
+			{ status: "pending" },
+		);
+
+		// Subsequent cache write clears the failure entry.
+		const recovered = cacheEncodedBytes(
+			failed,
+			image,
+			"jpeg",
+			new Uint8Array(12_345),
+		);
+		const ready = resolveExportEstimate({
+			image,
+			width: 1080,
+			height: 810,
+			previewMeta,
+			format: "jpeg",
+			isWeb: true,
+			snapshot: recovered,
+			renderFailed: false,
+		});
+		assert.equal(ready.status, "ready");
+		if (ready.status === "ready") {
+			assert.equal(ready.bytes, 12_345);
+			assert.equal(ready.exact, true);
+		}
+	});
+});

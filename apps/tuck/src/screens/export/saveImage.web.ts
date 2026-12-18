@@ -20,9 +20,14 @@ export const saveLabels = {
 export async function saveImage(
 	image: SkImage,
 	format: ExportFormat,
+	cachedBytes?: Uint8Array,
 ): Promise<SaveImageResult> {
+	const bytes =
+		cachedBytes !== undefined
+			? toBlobBytes(cachedBytes)
+			: await encode(image, format);
 	const url = URL.createObjectURL(
-		new Blob([await encode(image, format)], {
+		new Blob([bytes], {
 			type: exportFormats[format].mimeType,
 		}),
 	);
@@ -46,9 +51,14 @@ export function canShareImages(): boolean {
 export async function shareImage(
 	image: SkImage,
 	format: ExportFormat,
+	cachedBytes?: Uint8Array,
 ): Promise<boolean> {
 	if (!canShareImages()) return false;
-	const file = new File([await encode(image, format)], fileName(format), {
+	const bytes =
+		cachedBytes !== undefined
+			? toBlobBytes(cachedBytes)
+			: await encode(image, format);
+	const file = new File([bytes], fileName(format), {
 		type: exportFormats[format].mimeType,
 	});
 	try {
@@ -78,10 +88,14 @@ export function copyImage(image: SkImage): Promise<void> {
 	return navigator.clipboard.write([item]);
 }
 
-async function encode(image: SkImage, format: ExportFormat) {
+function toBlobBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
 	// CanvasKit copies the bytes into a plain ArrayBuffer; Skia's type only
 	// says ArrayBufferLike, which Blob won't take since it could be shared.
-	return (await encodeImage(image, format)) as Uint8Array<ArrayBuffer>;
+	return bytes as Uint8Array<ArrayBuffer>;
+}
+
+async function encode(image: SkImage, format: ExportFormat) {
+	return toBlobBytes(await encodeImage(image, format));
 }
 
 function fileName(format: ExportFormat) {
