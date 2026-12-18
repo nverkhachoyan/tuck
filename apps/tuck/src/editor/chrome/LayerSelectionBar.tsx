@@ -31,9 +31,8 @@ export function useAlignSelected(layers: readonly Layer[]) {
 	};
 }
 
-// `inBar` gives the wide header's group instead of the bar that floats by the
-// selection, without Style, Align, and Free resize, which are in Properties
-// there.
+// `inBar` gives the wide header's group instead of the phone's dock-anchored
+// strip, without Style, Align, and Free resize, which are in Properties there.
 export function LayerSelectionBar({
 	document,
 	layers,

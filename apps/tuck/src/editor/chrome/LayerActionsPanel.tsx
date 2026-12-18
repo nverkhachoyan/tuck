@@ -17,7 +17,7 @@ type LayerActionsProps = {
 /**
  * What only the selected photo, drawing, shape, or redaction can do, in
  * place of the tools, as the text panel is for text; the actions every
- * layer shares float by it (see `SelectionBar`). It's moved and sized on
+ * layer shares sit in the strip above the dock (see `SelectionBar`). It's moved and sized on
  * the canvas, and tapping the canvas off it deselects it. `tools` are the
  * tools the layer offers (see `layerActionsFor`), spinning while in `busy`.
  */

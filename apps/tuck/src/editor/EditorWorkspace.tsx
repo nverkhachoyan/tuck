@@ -356,7 +356,7 @@ export function EditorWorkspace({
 		paste: clipboard.paste,
 	};
 
-	// In the options bar on a wide window, or floating beside the selection on phone.
+	// In the options bar on a wide window, or anchored above the dock on phone.
 	const selectionActions = selectedLayers.length > 0 &&
 		!draftOpen &&
 		canvasInput.type === "select" && (

@@ -1,9 +1,18 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { type ComponentProps, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { Highlight } from "@/ui/controls/Highlight";
+import { type ComponentProps, useCallback, useRef, useState } from "react";
+import {
+	Modal,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	useWindowDimensions,
+	View,
+	type ViewInstance,
+} from "react-native";
 import { Surface } from "@/ui/controls/Surface";
 import { interaction } from "@/ui/interaction";
+import { BottomSheet } from "@/ui/overlays/BottomSheet";
+import { Popover } from "@/ui/overlays/Popover";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
@@ -12,7 +21,8 @@ import {
 	BarGroup,
 	BarButton as HeaderButton,
 } from "../controls/BarControls";
-import { ColorSwatchRow } from "../controls/ColorControls";
+import { ColorOptions } from "../controls/ColorControls";
+import { OptionSegments } from "../controls/OptionSegments";
 import { EFFECTS, StrengthChoices } from "../controls/redactStyle";
 import { SizeChoices } from "../controls/SizeControls";
 import type {
@@ -23,6 +33,10 @@ import type {
 import type { SharedStyle } from "./useSharedStyle";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+// Below this width, `Edit` drops its text label so the strip still clears
+// `Original` at 1.35× text scale without clipping.
+const EDIT_LABEL_MIN_WIDTH = 360;
 
 type SelectionActions = {
 	canMoveForward: boolean;
@@ -107,6 +121,43 @@ const ALIGN_COLUMNS: readonly (readonly [AlignItem, AlignItem])[] = [
 	],
 ];
 
+const ALIGN_GRID_ROWS: readonly (readonly {
+	alignment: Alignment;
+	label: string;
+	icon: IconName;
+}[])[] = [
+	[
+		{ alignment: "left", label: "Left", icon: "align-horizontal-left" },
+		{ alignment: "center", label: "Center", icon: "align-horizontal-center" },
+		{ alignment: "right", label: "Right", icon: "align-horizontal-right" },
+	],
+	[
+		{ alignment: "top", label: "Top", icon: "align-vertical-top" },
+		{ alignment: "middle", label: "Middle", icon: "align-vertical-center" },
+		{ alignment: "bottom", label: "Bottom", icon: "align-vertical-bottom" },
+	],
+];
+
+const DISTRIBUTE_ITEMS: readonly {
+	axis: DistributeAxis;
+	label: string;
+	shortLabel: string;
+	icon: IconName;
+}[] = [
+	{
+		axis: "horizontal",
+		label: "Distribute horizontally",
+		shortLabel: "Horizontal",
+		icon: "distribute-horizontal-center",
+	},
+	{
+		axis: "vertical",
+		label: "Distribute vertically",
+		shortLabel: "Vertical",
+		icon: "distribute-vertical-center",
+	},
+];
+
 export function AlignRow({
 	onAlign,
 	onDistribute,
@@ -148,8 +199,12 @@ function alignPress(
 		: { disabled: false, onPress: () => onAlign(item.alignment) };
 }
 
-// The phone's, which the canvas floats by the selection (`EditorCanvas`). A wide
-// window puts the same actions in the header (`SelectionBarItems`).
+/**
+ * Slim dock-anchored selection strip for phone layouts (`< 1024 pt`), matching
+ * `OriginalCompareButton`'s crisp paper styling. Secondary actions open via a
+ * compact `Popover` (`Arrange`) or `BottomSheet` (`Style`, `More`) with ≥ 44 pt
+ * touch targets rather than nested subviews. Wide windows use `SelectionBarItems`.
+ */
 export function SelectionBar({
 	color,
 	effect,
@@ -174,211 +229,307 @@ export function SelectionBar({
 		onToggleStretch?: () => void;
 		onCopy: () => void;
 	}) {
-	const [view, setView] = useState<
-		"actions" | "arrange" | "align" | "style" | "more"
-	>("actions");
+	const { width: windowWidth } = useWindowDimensions();
+	const arrangeRef = useRef<ViewInstance>(null);
+	const [arrangeOpen, setArrangeOpen] = useState(false);
+	const [sheet, setSheet] = useState<"more" | "style" | null>(null);
+	const closeSheet = useCallback(() => setSheet(null), []);
+
 	const hasStyle = Boolean(color || effect || width);
 	const canArrange = canMoveForward || canMoveBackward;
-	// Overflow secondary actions into a subview so the floating bar never clips
-	// on 375-390 pt phones even at larger text sizes.
-	const secondaryActions = (
-		<>
-			{onToggleStretch && (
-				<BarButton
-					icon="arrow-expand-horizontal"
-					label="Free resize"
-					selected={stretched}
-					onPress={onToggleStretch}
-				/>
-			)}
-			{onSeparate && (
-				<BarButton icon="call-split" label="Separate" onPress={onSeparate} />
-			)}
-			{onAlign && (
-				<BarButton
-					icon="align-horizontal-left"
-					label="Align"
-					onPress={() => setView("align")}
-				/>
-			)}
-			{onGroup && (
-				<BarButton
-					icon="group"
-					label="Group"
-					shortcut="mod+G"
-					onPress={onGroup}
-				/>
-			)}
-			{onUngroup && (
-				<BarButton
-					icon="ungroup"
-					label="Ungroup"
-					shortcut="mod+shift+G"
-					onPress={onUngroup}
-				/>
-			)}
-			<BarButton
-				icon="content-copy"
-				label="Copy"
-				shortcut="mod+C"
-				onPress={onCopy}
-			/>
-		</>
-	);
-	const secondaryCount =
-		Number(Boolean(onToggleStretch)) +
-		Number(Boolean(onSeparate)) +
-		Number(Boolean(onAlign)) +
-		Number(Boolean(onGroup)) +
-		Number(Boolean(onUngroup)) +
-		1; // Copy
-	const primaryCount =
-		Number(Boolean(onEdit)) + Number(hasStyle) + Number(canArrange) + 1; // Duplicate
-	const collapseSecondary = primaryCount + secondaryCount > 4;
-	const back = (
-		<>
-			<BarButton
-				icon="chevron-left"
-				label="Back"
-				onPress={() => setView("actions")}
-			/>
-			<View style={styles.divider} />
-		</>
-	);
+	const showEditLabel = windowWidth >= EDIT_LABEL_MIN_WIDTH;
+	const modalOpen = sheet === "more" || (sheet === "style" && hasStyle);
+
 	return (
-		<Surface style={styles.bar} contentStyle={styles.content}>
-			{view === "style" && hasStyle ? (
-				<>
-					{back}
-					<View style={styles.styleRows}>
-						{color && (
-							<View style={styles.swatches}>
-								<ColorSwatchRow
-									value={color.value}
-									customColor={color.customColor}
-									onPick={color.onPick}
-									onPickCustom={color.onPickCustom}
-									onEyedropper={color.onEyedropper}
-								/>
-							</View>
-						)}
-						{effect && (
-							<View style={styles.effects}>
-								{EFFECTS.map(({ effect: choice, title, icon }) => (
-									<BarButton
-										key={choice}
-										icon={icon}
-										label={title}
-										selected={effect.value?.effect === choice}
-										onPress={() => effect.onPick({ effect: choice })}
-									/>
-								))}
-								{effect.value && effect.value.effect !== "solid" && (
-									<>
-										<View style={styles.divider} />
-										<StrengthChoices
-											nowrap
-											effect={effect.value.effect}
-											strength={effect.value.strength}
-											onPick={(strength) => effect.onPick({ strength })}
-										/>
-									</>
-								)}
-							</View>
-						)}
-						{width && (
-							<View style={styles.swatches}>
-								<SizeChoices
-									nowrap
-									index={width.value ?? -1}
-									color={color?.value ?? colors.textPrimary}
-									onPick={width.onPick}
-								/>
-							</View>
-						)}
+		<>
+			<Surface
+				elevation="subtle"
+				style={styles.strip}
+				contentStyle={styles.stripContent}
+			>
+				{onEdit && (
+					<StripButton
+						icon="cursor-text"
+						label="Edit"
+						text={showEditLabel ? "Edit" : undefined}
+						onPress={onEdit}
+					/>
+				)}
+				{hasStyle && (
+					<StripButton
+						icon="palette-outline"
+						label="Style"
+						expanded={sheet === "style"}
+						onPress={() => {
+							setArrangeOpen(false);
+							setSheet("style");
+						}}
+					/>
+				)}
+				{canArrange && (
+					<View ref={arrangeRef} collapsable={false}>
+						<StripButton
+							icon="arrange-bring-forward"
+							label="Arrange"
+							expanded={arrangeOpen}
+							onPress={() => {
+								setSheet(null);
+								setArrangeOpen((open) => !open);
+							}}
+						/>
 					</View>
-				</>
-			) : view === "align" && onAlign ? (
-				<>
-					{back}
-					{ALIGN_COLUMNS.map((column) => (
-						<View key={column[0].label} style={styles.column}>
-							{column.map((item) => (
-								<BarButton
-									key={item.label}
-									icon={item.icon}
-									label={item.label}
-									text={"axis" in item ? "Distribute" : item.label}
-									{...alignPress(item, onAlign, onDistribute)}
-								/>
-							))}
-						</View>
-					))}
-				</>
-			) : view === "arrange" ? (
-				<>
-					{back}
-					{ARRANGE_MOVES.map(({ move, label, icon, shortcut, forward }) => (
-						<BarButton
+				)}
+				<StripButton
+					icon="content-duplicate"
+					label="Duplicate"
+					shortcut="mod+D"
+					onPress={onDuplicate}
+				/>
+				<StripButton
+					icon="dots-horizontal"
+					label="More"
+					expanded={sheet === "more"}
+					onPress={() => {
+						setArrangeOpen(false);
+						setSheet("more");
+					}}
+				/>
+				<View style={styles.divider} />
+				<StripButton
+					icon="trash-can-outline"
+					label="Delete"
+					shortcut="Delete"
+					danger
+					onPress={onDelete}
+				/>
+			</Surface>
+
+			{/* Arrange's popover stays open so a layer can step several places. */}
+			<Popover
+				anchor={arrangeRef}
+				open={arrangeOpen && canArrange}
+				onClose={() => setArrangeOpen(false)}
+				label="Arrange"
+				placement="above"
+				padding="compact"
+			>
+				<View style={styles.arrangeList}>
+					{ARRANGE_MOVES.map(({ move, label, icon, forward }) => (
+						<SheetRow
 							key={move}
 							icon={icon}
 							label={label}
-							shortcut={shortcut}
 							disabled={forward ? !canMoveForward : !canMoveBackward}
+							compact
 							onPress={() => onArrange(move)}
 						/>
 					))}
-				</>
-			) : view === "more" ? (
-				<>
-					{back}
-					{secondaryActions}
-				</>
-			) : (
-				<>
-					{onEdit && (
-						<BarButton icon="cursor-text" label="Edit" onPress={onEdit} />
-					)}
-					{hasStyle && (
-						<BarButton
-							icon="palette-outline"
-							label="Style"
-							onPress={() => setView("style")}
-						/>
-					)}
-					{canArrange && (
-						<BarButton
-							icon="arrange-bring-forward"
-							label="Arrange"
-							onPress={() => setView("arrange")}
-						/>
-					)}
-					<BarButton
-						icon="content-duplicate"
-						label="Duplicate"
-						shortcut="mod+D"
-						onPress={onDuplicate}
+				</View>
+			</Popover>
+
+			<Modal
+				transparent
+				visible={modalOpen}
+				animationType="none"
+				onRequestClose={closeSheet}
+				statusBarTranslucent
+				supportedOrientations={["portrait", "landscape"]}
+			>
+				<View style={styles.sheetHost}>
+					{/* Behind the sheet, not around it: on web, a click on the sheet
+					    would bubble up to it and close the sheet. */}
+					<Pressable
+						style={[StyleSheet.absoluteFill, styles.sheetScrim]}
+						focusable={false}
+						accessible={false}
+						onPress={closeSheet}
 					/>
-					{collapseSecondary ? (
-						<BarButton
-							icon="dots-horizontal"
-							label="More"
-							onPress={() => setView("more")}
-						/>
-					) : (
-						secondaryActions
+					{sheet === "more" && (
+						<View accessibilityViewIsModal style={styles.sheetColumn}>
+							<BottomSheet
+								title="More"
+								closeLabel="Close more actions"
+								onClose={closeSheet}
+							>
+								<ScrollView
+									showsVerticalScrollIndicator={false}
+									contentContainerStyle={styles.sheetBody}
+								>
+									{onAlign && (
+										<>
+											<View style={styles.sheetSection}>
+												<Text style={styles.sectionLabel}>Align</Text>
+												<View style={styles.alignGrid}>
+													{ALIGN_GRID_ROWS.map((row) => (
+														<View
+															key={row[0].alignment}
+															style={styles.alignGridRow}
+														>
+															{row.map((item) => (
+																<AlignTile
+																	key={item.alignment}
+																	icon={item.icon}
+																	label={item.label}
+																	accessibilityLabel={`Align ${item.label.toLowerCase()}`}
+																	onPress={() => onAlign(item.alignment)}
+																/>
+															))}
+														</View>
+													))}
+												</View>
+												<Text style={[styles.sectionLabel, styles.subSection]}>
+													Distribute
+												</Text>
+												<View style={styles.alignGridRow}>
+													{DISTRIBUTE_ITEMS.map((item) => (
+														<AlignTile
+															key={item.axis}
+															icon={item.icon}
+															label={item.shortLabel}
+															accessibilityLabel={item.label}
+															disabled={!onDistribute}
+															onPress={() => onDistribute?.(item.axis)}
+														/>
+													))}
+												</View>
+											</View>
+											<View style={styles.sheetDivider} />
+										</>
+									)}
+									<View style={styles.sheetRows}>
+										{onGroup && (
+											<SheetRow
+												icon="group"
+												label="Group"
+												onPress={() => {
+													closeSheet();
+													onGroup();
+												}}
+											/>
+										)}
+										{onUngroup && (
+											<SheetRow
+												icon="ungroup"
+												label="Ungroup"
+												onPress={() => {
+													closeSheet();
+													onUngroup();
+												}}
+											/>
+										)}
+										{onToggleStretch && (
+											<SheetRow
+												icon="arrow-expand-horizontal"
+												label="Free resize"
+												checked={stretched}
+												onPress={() => {
+													closeSheet();
+													onToggleStretch();
+												}}
+											/>
+										)}
+										{onSeparate && (
+											<SheetRow
+												icon="call-split"
+												label="Separate"
+												onPress={() => {
+													closeSheet();
+													onSeparate();
+												}}
+											/>
+										)}
+										<SheetRow
+											icon="content-copy"
+											label="Copy"
+											onPress={() => {
+												closeSheet();
+												onCopy();
+											}}
+										/>
+									</View>
+								</ScrollView>
+							</BottomSheet>
+						</View>
 					)}
-					<View style={styles.divider} />
-					<BarButton
-						icon="trash-can-outline"
-						label="Delete"
-						shortcut="Delete"
-						danger
-						onPress={onDelete}
-					/>
-				</>
-			)}
-		</Surface>
+					{sheet === "style" && hasStyle && (
+						<View accessibilityViewIsModal style={styles.sheetColumn}>
+							<BottomSheet
+								title="Style"
+								closeLabel="Close style"
+								onClose={closeSheet}
+							>
+								<ScrollView
+									showsVerticalScrollIndicator={false}
+									contentContainerStyle={styles.styleSheetBody}
+								>
+									{color && (
+										<View style={styles.sheetSection}>
+											<Text style={styles.sectionLabel}>Color</Text>
+											<ColorOptions
+												value={color.value}
+												customColor={color.customColor}
+												onPick={(picked) => {
+													if (picked) color.onPick(picked);
+												}}
+												onPickCustom={color.onPickCustom}
+												onEyedropper={() => {
+													closeSheet();
+													color.onEyedropper();
+												}}
+											/>
+										</View>
+									)}
+									{effect && (
+										<View style={styles.sheetSection}>
+											<Text style={styles.sectionLabel}>Effect</Text>
+											<View style={styles.effectTrack}>
+												<OptionSegments
+													label="Redaction effect"
+													variant="track"
+													options={EFFECTS.map(({ title, icon }) => ({
+														title,
+														icon,
+													}))}
+													selected={EFFECTS.findIndex(
+														(choice) => choice.effect === effect.value?.effect,
+													)}
+													onSelect={(index) => {
+														const next = EFFECTS[index]?.effect;
+														if (next) effect.onPick({ effect: next });
+													}}
+												/>
+											</View>
+											{effect.value && effect.value.effect !== "solid" && (
+												<View style={styles.subSectionBlock}>
+													<Text style={styles.sectionLabel}>Strength</Text>
+													<StrengthChoices
+														nowrap
+														effect={effect.value.effect}
+														strength={effect.value.strength}
+														onPick={(strength) => effect.onPick({ strength })}
+													/>
+												</View>
+											)}
+										</View>
+									)}
+									{width && (
+										<View style={styles.sheetSection}>
+											<Text style={styles.sectionLabel}>Size</Text>
+											<SizeChoices
+												nowrap
+												index={width.value ?? -1}
+												color={color?.value ?? colors.textPrimary}
+												onPick={width.onPick}
+											/>
+										</View>
+									)}
+								</ScrollView>
+							</BottomSheet>
+						</View>
+					)}
+				</View>
+			</Modal>
+		</>
 	);
 }
 
@@ -472,23 +623,21 @@ export function SelectionBarItems({
 	);
 }
 
-function BarButton({
+function StripButton({
 	icon,
 	label,
-	text = label,
+	text,
 	shortcut,
-	selected,
+	expanded,
 	danger = false,
-	disabled = false,
 	onPress,
 }: {
 	icon: IconName;
 	label: string;
 	text?: string;
 	shortcut?: string;
-	selected?: boolean;
+	expanded?: boolean;
 	danger?: boolean;
-	disabled?: boolean;
 	onPress: () => void;
 }) {
 	const { anchor, tooltip } = useTooltip(label, shortcut);
@@ -496,75 +645,306 @@ function BarButton({
 	return (
 		<>
 			<Pressable
-				{...(shortcut ? anchor : undefined)}
-				hitSlop={4}
-				disabled={disabled}
+				{...anchor}
+				hitSlop={{ top: 6, bottom: 6, left: 5, right: 5 }}
 				onPress={onPress}
-				accessibilityRole={selected === undefined ? "button" : "switch"}
+				accessibilityRole="button"
 				accessibilityLabel={label}
-				accessibilityState={
-					selected === undefined
-						? { disabled }
-						: { disabled, checked: selected }
-				}
-				aria-checked={selected}
+				accessibilityState={expanded !== undefined ? { expanded } : undefined}
+				aria-expanded={expanded}
 				style={(state) => {
 					const { pressed, hovered } = interaction(state);
 					return [
-						styles.button,
+						styles.stripButton,
+						text !== undefined && styles.stripButtonLabeled,
 						webTransition,
-						!disabled && hovered && styles.hovered,
-						!disabled && pressed && styles.pressed,
-						disabled && styles.disabled,
+						expanded && styles.stripButtonExpanded,
+						hovered && (danger ? styles.dangerHovered : styles.hovered),
+						pressed && (danger ? styles.dangerPressed : styles.pressed),
 					];
 				}}
 			>
-				{selected && <Highlight />}
-				<MaterialCommunityIcons name={icon} size={20} color={color} />
-				<Text style={[styles.label, { color }]} numberOfLines={1}>
-					{text}
-				</Text>
+				<MaterialCommunityIcons
+					name={icon}
+					size={text !== undefined ? 18 : 19}
+					color={color}
+				/>
+				{text !== undefined && (
+					<Text style={[styles.stripLabel, { color }]} numberOfLines={1}>
+						{text}
+					</Text>
+				)}
 			</Pressable>
 			{tooltip}
 		</>
 	);
 }
 
+function SheetRow({
+	icon,
+	label,
+	checked,
+	disabled = false,
+	compact = false,
+	onPress,
+}: {
+	icon: IconName;
+	label: string;
+	checked?: boolean;
+	disabled?: boolean;
+	compact?: boolean;
+	onPress: () => void;
+}) {
+	const isSwitch = checked !== undefined;
+	return (
+		<Pressable
+			disabled={disabled}
+			onPress={onPress}
+			accessibilityRole={isSwitch ? "switch" : "button"}
+			accessibilityLabel={label}
+			accessibilityState={isSwitch ? { disabled, checked } : { disabled }}
+			aria-checked={isSwitch ? checked : undefined}
+			aria-disabled={disabled}
+			style={(state) => {
+				const { pressed, hovered } = interaction(state);
+				return [
+					styles.sheetRow,
+					compact && styles.sheetRowCompact,
+					checked && styles.sheetRowChecked,
+					webTransition,
+					!disabled && hovered && styles.hovered,
+					!disabled && pressed && styles.pressed,
+					disabled && styles.disabled,
+				];
+			}}
+		>
+			<MaterialCommunityIcons
+				name={icon}
+				size={20}
+				color={colors.textPrimary}
+			/>
+			<Text
+				style={[styles.sheetRowLabel, compact && styles.sheetRowLabelCompact]}
+				numberOfLines={1}
+			>
+				{label}
+			</Text>
+			{checked && (
+				<MaterialCommunityIcons
+					name="check"
+					size={18}
+					color={colors.textPrimary}
+				/>
+			)}
+		</Pressable>
+	);
+}
+
+function AlignTile({
+	icon,
+	label,
+	accessibilityLabel,
+	disabled = false,
+	onPress,
+}: {
+	icon: IconName;
+	label: string;
+	accessibilityLabel: string;
+	disabled?: boolean;
+	onPress: () => void;
+}) {
+	return (
+		<Pressable
+			disabled={disabled}
+			onPress={onPress}
+			accessibilityRole="button"
+			accessibilityLabel={accessibilityLabel}
+			accessibilityState={{ disabled }}
+			aria-disabled={disabled}
+			style={(state) => {
+				const { pressed, hovered } = interaction(state);
+				return [
+					styles.alignTile,
+					webTransition,
+					!disabled && hovered && styles.alignTileHovered,
+					!disabled && pressed && styles.alignTilePressed,
+					disabled && styles.disabled,
+				];
+			}}
+		>
+			<MaterialCommunityIcons
+				name={icon}
+				size={18}
+				color={colors.textPrimary}
+			/>
+			<Text style={styles.alignTileLabel} numberOfLines={1}>
+				{label}
+			</Text>
+		</Pressable>
+	);
+}
+
 const styles = StyleSheet.create({
-	bar: {
+	strip: {
 		borderRadius: radii.medium,
+		flexShrink: 1,
 	},
-	content: {
+	stripContent: {
 		flexDirection: "row",
 		alignItems: "center",
-		padding: 4,
+		paddingHorizontal: 3,
+		paddingVertical: 2,
 		gap: 2,
 	},
-	// Narrow enough for seven actions, with labels, across a 375pt phone.
-	button: {
-		minWidth: 46,
-		height: 48,
-		paddingHorizontal: 4,
+	stripButton: {
+		minWidth: 34,
+		minHeight: 32,
 		borderRadius: radii.small,
+		borderCurve: "continuous",
+		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "center",
-		gap: 2,
+		gap: 4,
+	},
+	stripButtonLabeled: {
+		paddingHorizontal: space.xs,
+	},
+	stripButtonExpanded: {
+		backgroundColor: colors.selectedFill,
+	},
+	stripLabel: {
+		...typography.labelStrong,
 	},
 	hovered: {
 		backgroundColor: colors.hoverOverlay,
 	},
 	pressed: {
 		backgroundColor: colors.pressedOverlay,
-		transform: [{ scale: 0.94 }],
+		transform: [{ scale: 0.96 }],
+	},
+	dangerHovered: {
+		backgroundColor: colors.dangerSoft,
+	},
+	dangerPressed: {
+		backgroundColor: colors.dangerSoft,
+		transform: [{ scale: 0.96 }],
 	},
 	disabled: {
 		opacity: 0.35,
 	},
-	label: {
-		...typography.caption,
+	divider: {
+		width: StyleSheet.hairlineWidth,
+		alignSelf: "stretch",
+		marginVertical: 7,
+		marginHorizontal: 2,
+		backgroundColor: colors.border,
 	},
-	column: {
+	arrangeList: {
+		minWidth: 164,
 		gap: 2,
+	},
+	sheetHost: {
+		flex: 1,
+		justifyContent: "flex-end",
+		alignItems: "center",
+	},
+	sheetScrim: {
+		backgroundColor: colors.sheetScrim,
+	},
+	sheetColumn: {
+		width: "100%",
+		maxWidth: 560,
+		maxHeight: "82%",
+	},
+	sheetBody: {
+		paddingTop: space.xs,
+		paddingBottom: space.sm,
+	},
+	styleSheetBody: {
+		paddingVertical: space.md,
+		gap: space.md,
+	},
+	sheetSection: {
+		paddingHorizontal: space.md,
+		gap: space.xs,
+	},
+	subSection: {
+		marginTop: space.xs,
+	},
+	subSectionBlock: {
+		marginTop: space.xs,
+		gap: space.xs,
+	},
+	effectTrack: {
+		alignSelf: "flex-start",
+	},
+	sectionLabel: {
+		...typography.label,
+		color: colors.textSecondary,
+	},
+	alignGrid: {
+		gap: space.xs,
+	},
+	alignGridRow: {
+		flexDirection: "row",
+		gap: space.xs,
+	},
+	alignTile: {
+		flex: 1,
+		minHeight: 44,
+		paddingHorizontal: space.xs,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		backgroundColor: colors.controlFill,
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "center",
+		gap: 6,
+	},
+	alignTileHovered: {
+		backgroundColor: colors.controlFillHover,
+	},
+	alignTilePressed: {
+		backgroundColor: colors.controlFillPressed,
+		transform: [{ scale: 0.98 }],
+	},
+	alignTileLabel: {
+		...typography.labelStrong,
+		color: colors.textPrimary,
+		flexShrink: 1,
+	},
+	sheetDivider: {
+		height: StyleSheet.hairlineWidth,
+		marginVertical: space.sm,
+		marginHorizontal: space.md,
+		backgroundColor: colors.border,
+	},
+	sheetRows: {
+		paddingHorizontal: space.sm,
+		gap: 2,
+	},
+	sheetRow: {
+		minHeight: 46,
+		paddingHorizontal: space.sm,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.sm,
+	},
+	sheetRowCompact: {
+		minHeight: 44,
+	},
+	sheetRowChecked: {
+		backgroundColor: colors.selectedFill,
+	},
+	sheetRowLabel: {
+		...typography.bodyStrong,
+		color: colors.textPrimary,
+		flex: 1,
+	},
+	sheetRowLabelCompact: {
+		...typography.labelStrong,
 	},
 	alignRow: {
 		flexDirection: "row",
@@ -574,22 +954,5 @@ const styles = StyleSheet.create({
 	moves: {
 		flexDirection: "row",
 		gap: 2,
-	},
-	styleRows: {
-		gap: 2,
-	},
-	swatches: {
-		paddingHorizontal: space.xs,
-	},
-	effects: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 2,
-	},
-	divider: {
-		width: StyleSheet.hairlineWidth,
-		alignSelf: "stretch",
-		marginVertical: 10,
-		backgroundColor: colors.border,
 	},
 });

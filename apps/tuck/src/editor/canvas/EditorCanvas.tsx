@@ -254,7 +254,6 @@ export function EditorCanvas({
 				</View>
 			</GestureDetector>
 			<CanvasOverlays
-				live={live}
 				view={view}
 				interaction={interaction}
 				insets={insets}
