@@ -39,6 +39,47 @@ describe("updateTextLayer", () => {
 		assert.equal(top(next).align, "left");
 	});
 
+	test("updates and clears optional fontWeight on markup fonts", () => {
+		const document = addTextLayer(blank(), "Callout", {
+			font: "sans",
+			fontWeight: "bold",
+		});
+		const initial = top(document);
+		assert.equal(initial.font, "sans");
+		assert.equal(initial.fontWeight, "bold");
+		assert.equal(
+			updateTextLayer(document, initial.id, { fontWeight: "bold" }),
+			document,
+		);
+
+		const regular = updateTextLayer(document, initial.id, {
+			fontWeight: "regular",
+		});
+		assert.equal(top(regular).fontWeight, "regular");
+
+		const cleared = updateTextLayer(regular, initial.id, {
+			fontWeight: undefined,
+		});
+		assert.equal(top(cleared).fontWeight, undefined);
+		assert.equal("fontWeight" in top(cleared), false);
+		assert.equal(
+			updateTextLayer(cleared, initial.id, { fontWeight: undefined }),
+			cleared,
+		);
+
+		const switchedToClassic = updateTextLayer(document, initial.id, {
+			font: "classic",
+		});
+		assert.equal(top(switchedToClassic).font, "classic");
+		assert.equal("fontWeight" in top(switchedToClassic), false);
+
+		const switchedToRounded = updateTextLayer(document, initial.id, {
+			font: "rounded",
+		});
+		assert.equal(top(switchedToRounded).font, "rounded");
+		assert.equal(top(switchedToRounded).fontWeight, "bold");
+	});
+
 	test("leaves the document be when nothing would change", () => {
 		const document = addTextLayer(blank(), "Hello");
 		const { id, text, color } = top(document);

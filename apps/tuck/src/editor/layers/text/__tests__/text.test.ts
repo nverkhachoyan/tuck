@@ -4,9 +4,19 @@ import { describe, test } from "@jest/globals";
 import { createDocumentFromImage } from "../../../document/document";
 import {
 	createTextLayer,
+	defaultTextFontWeight,
 	defaultTextStyle,
 	initialFontSize,
+	isTextFontWeight,
+	isTextLayer,
+	resolveTextFontWeight,
+	supportsFontWeight,
+	TEXT_FONT_FAMILIES,
+	TEXT_FONT_LABELS,
 	TEXT_PLACEHOLDER,
+	textFontFamily,
+	textFonts,
+	textFontWeights,
 	withPlaceholder,
 } from "../text";
 
@@ -79,5 +89,144 @@ describe("withPlaceholder", () => {
 	test("leaves text that has something, and keeps the same layer", () => {
 		const layer = { id: "a", text: " " };
 		assert.equal(withPlaceholder(layer), layer);
+	});
+});
+
+describe("font roster and static weight resolution", () => {
+	test("preserves the 5 legacy font keys in order and appends sans, rounded, mono", () => {
+		assert.deepEqual(textFonts, [
+			"classic",
+			"modern",
+			"serif",
+			"marker",
+			"typewriter",
+			"sans",
+			"rounded",
+			"mono",
+		]);
+		assert.deepEqual(textFontWeights, ["regular", "bold"]);
+		assert.deepEqual(defaultTextStyle, {
+			font: "classic",
+			color: "#FFFFFF",
+			outlineColor: "#000000",
+			backgroundColor: null,
+			align: "center",
+		});
+		assert.equal(TEXT_FONT_FAMILIES.classic, "Anton");
+		assert.equal(TEXT_FONT_FAMILIES.modern, "Montserrat-ExtraBold");
+		assert.equal(TEXT_FONT_FAMILIES.serif, "PlayfairDisplay-Bold");
+		assert.equal(TEXT_FONT_FAMILIES.marker, "PermanentMarker");
+		assert.equal(TEXT_FONT_FAMILIES.typewriter, "CourierPrime-Bold");
+		assert.equal(TEXT_FONT_FAMILIES.sans, "Inter-Regular");
+		assert.equal(TEXT_FONT_FAMILIES.rounded, "Nunito-Regular");
+		assert.equal(TEXT_FONT_FAMILIES.mono, "JetBrainsMono-Medium");
+		assert.equal(TEXT_FONT_LABELS.sans, "Sans");
+		assert.equal(TEXT_FONT_LABELS.rounded, "Rounded");
+		assert.equal(TEXT_FONT_LABELS.mono, "Mono");
+	});
+
+	test("supportsFontWeight is true only for dual-weight markup fonts", () => {
+		for (const legacy of [
+			"classic",
+			"modern",
+			"serif",
+			"marker",
+			"typewriter",
+		] as const) {
+			assert.equal(supportsFontWeight(legacy), false);
+		}
+		for (const markup of ["sans", "rounded", "mono"] as const) {
+			assert.equal(supportsFontWeight(markup), true);
+		}
+	});
+
+	test("resolves exact static family names without synthesizing bold on single-weight fonts", () => {
+		assert.equal(textFontFamily("sans"), "Inter-Regular");
+		assert.equal(textFontFamily("sans", "regular"), "Inter-Regular");
+		assert.equal(textFontFamily("sans", "bold"), "Inter-Bold");
+
+		assert.equal(textFontFamily("rounded"), "Nunito-Regular");
+		assert.equal(textFontFamily("rounded", "regular"), "Nunito-Regular");
+		assert.equal(textFontFamily("rounded", "bold"), "Nunito-Bold");
+
+		assert.equal(textFontFamily("mono"), "JetBrainsMono-Medium");
+		assert.equal(textFontFamily("mono", "regular"), "JetBrainsMono-Medium");
+		assert.equal(textFontFamily("mono", "bold"), "JetBrainsMono-Bold");
+
+		for (const legacy of [
+			"classic",
+			"modern",
+			"serif",
+			"marker",
+			"typewriter",
+		] as const) {
+			assert.equal(textFontFamily(legacy), TEXT_FONT_FAMILIES[legacy]);
+			assert.equal(
+				textFontFamily(legacy, "regular"),
+				TEXT_FONT_FAMILIES[legacy],
+			);
+			assert.equal(textFontFamily(legacy, "bold"), TEXT_FONT_FAMILIES[legacy]);
+		}
+	});
+
+	test("defaultTextFontWeight and resolveTextFontWeight reflect each font's natural face", () => {
+		assert.equal(defaultTextFontWeight("classic"), "regular");
+		assert.equal(defaultTextFontWeight("modern"), "bold");
+		assert.equal(defaultTextFontWeight("serif"), "bold");
+		assert.equal(defaultTextFontWeight("marker"), "regular");
+		assert.equal(defaultTextFontWeight("typewriter"), "bold");
+		assert.equal(defaultTextFontWeight("sans"), "regular");
+		assert.equal(defaultTextFontWeight("rounded"), "regular");
+		assert.equal(defaultTextFontWeight("mono"), "regular");
+
+		assert.equal(resolveTextFontWeight("classic", "bold"), "regular");
+		assert.equal(resolveTextFontWeight("modern", "regular"), "bold");
+		assert.equal(resolveTextFontWeight("sans"), "regular");
+		assert.equal(resolveTextFontWeight("sans", "bold"), "bold");
+		assert.equal(resolveTextFontWeight("mono", "regular"), "regular");
+	});
+});
+
+describe("isTextLayer and fontWeight validation", () => {
+	test("accepts legacy 5-font layers with omitted fontWeight", () => {
+		const document = landscape();
+		for (const font of [
+			"classic",
+			"modern",
+			"serif",
+			"marker",
+			"typewriter",
+		] as const) {
+			const layer = createTextLayer(document, "Legacy", { font });
+			assert.equal("fontWeight" in layer, false);
+			assert.equal(isTextLayer(JSON.parse(JSON.stringify(layer))), true);
+		}
+	});
+
+	test("accepts new fonts with omitted, regular, or bold fontWeight and rejects unknown weights", () => {
+		const document = landscape();
+		const plain = createTextLayer(document, "Note", { font: "sans" });
+		const regular = createTextLayer(document, "Note", {
+			font: "rounded",
+			fontWeight: "regular",
+		});
+		const bold = createTextLayer(document, "code()", {
+			font: "mono",
+			fontWeight: "bold",
+		});
+		assert.equal("fontWeight" in plain, false);
+		assert.equal(regular.fontWeight, "regular");
+		assert.equal(bold.fontWeight, "bold");
+		assert.equal(isTextLayer(plain), true);
+		assert.equal(isTextLayer(regular), true);
+		assert.equal(isTextLayer(bold), true);
+
+		assert.equal(isTextFontWeight("regular"), true);
+		assert.equal(isTextFontWeight("bold"), true);
+		assert.equal(isTextFontWeight("semibold"), false);
+		assert.equal(isTextLayer({ ...plain, fontWeight: null }), false);
+		assert.equal(isTextLayer({ ...plain, fontWeight: "semibold" }), false);
+		assert.equal(isTextLayer({ ...plain, fontWeight: 700 }), false);
+		assert.equal(isTextLayer({ ...plain, font: "unknown" }), false);
 	});
 });

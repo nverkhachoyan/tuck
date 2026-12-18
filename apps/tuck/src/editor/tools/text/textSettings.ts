@@ -16,6 +16,9 @@ import {
 } from "../../layers/shape/shape";
 import {
 	defaultTextStyle,
+	isTextFontWeight,
+	supportsFontWeight,
+	type TextFont,
 	type TextLayer,
 	type TextLayerEdit,
 	type TextLayerStyle,
@@ -37,18 +40,29 @@ export function textSize(layer: Pick<TextLayer, "fontSize" | "transform">) {
 	return layer.fontSize * Math.abs(layer.transform.scaleY);
 }
 
+// Clears `fontWeight` when switching to a single-weight display face so stale
+// weights never linger on the layer or reactivate on a later font switch.
+export function fontEdit(font: TextFont): TextLayerEdit {
+	return supportsFontWeight(font) ? { font } : { font, fontWeight: undefined };
+}
+
 // Each part an older build or a damaged save got wrong is the default's. An
 // outline or box saved as off stays off.
 export function parseTextStyle(saved: unknown): TextLayerStyle {
 	if (typeof saved !== "object" || saved === null) return defaultTextStyle;
-	const { font, color, outlineColor, backgroundColor, align } = saved as Record<
-		string,
-		unknown
-	>;
+	const { font, fontWeight, color, outlineColor, backgroundColor, align } =
+		saved as Record<string, unknown>;
 	const optionalColor = (value: unknown, fallback: string | null) =>
 		value === null || isHexColor(value) ? value : fallback;
+	const parsedFont =
+		textFonts.find((each) => each === font) ?? defaultTextStyle.font;
+	const parsedWeight =
+		supportsFontWeight(parsedFont) && isTextFontWeight(fontWeight)
+			? fontWeight
+			: undefined;
 	return {
-		font: textFonts.find((each) => each === font) ?? defaultTextStyle.font,
+		font: parsedFont,
+		...(parsedWeight !== undefined ? { fontWeight: parsedWeight } : {}),
 		color: isHexColor(color) ? color : defaultTextStyle.color,
 		outlineColor: optionalColor(outlineColor, defaultTextStyle.outlineColor),
 		backgroundColor: optionalColor(
@@ -59,14 +73,32 @@ export function parseTextStyle(saved: unknown): TextLayerStyle {
 	};
 }
 
+const TEXT_STYLE_KEYS = [
+	"font",
+	"color",
+	"outlineColor",
+	"backgroundColor",
+	"align",
+] as const;
+
 export function withTextEdit(
 	style: TextLayerStyle,
 	edit: TextLayerEdit,
 ): TextLayerStyle {
-	const next = { ...style };
-	for (const key of Object.keys(style) as (keyof TextLayerStyle)[]) {
+	const next: TextLayerStyle = { ...style };
+	for (const key of TEXT_STYLE_KEYS) {
 		const value = edit[key];
 		if (value !== undefined) Object.assign(next, { [key]: value });
+	}
+	if ("fontWeight" in edit) {
+		if (edit.fontWeight !== undefined && isTextFontWeight(edit.fontWeight)) {
+			next.fontWeight = edit.fontWeight;
+		} else {
+			delete next.fontWeight;
+		}
+	}
+	if (!supportsFontWeight(next.font)) {
+		delete next.fontWeight;
 	}
 	return next;
 }

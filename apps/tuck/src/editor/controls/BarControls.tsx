@@ -150,7 +150,9 @@ export function BarChip({
 	text,
 	shortcut,
 	textStyle,
+	flexible = false,
 	placement,
+	padding,
 	restoreFocus,
 	children,
 }: {
@@ -160,7 +162,9 @@ export function BarChip({
 	text?: string;
 	shortcut?: string;
 	textStyle?: StyleProp<TextStyle>;
+	flexible?: boolean;
 	placement?: PopoverProps["placement"];
+	padding?: PopoverProps["padding"];
 	restoreFocus?: () => void;
 	children: ReactNode | ((close: () => void) => ReactNode);
 }) {
@@ -184,6 +188,7 @@ export function BarChip({
 					const { pressed, hovered } = interaction(state);
 					return [
 						styles.action,
+						flexible && styles.actionFlexible,
 						webTransition,
 						hovered && barItemStyles.hovered,
 						pressed && barItemStyles.pressed,
@@ -195,7 +200,16 @@ export function BarChip({
 						<ToolGlyph icon={icon} size={18} color={colors.textPrimary} />
 					))}
 				{text !== undefined && (
-					<Text style={[styles.actionLabel, textStyle]}>{text}</Text>
+					<Text
+						numberOfLines={1}
+						style={[
+							styles.actionLabel,
+							flexible && styles.actionLabelFlexible,
+							textStyle,
+						]}
+					>
+						{text}
+					</Text>
 				)}
 				<MaterialCommunityIcons
 					name="chevron-down"
@@ -210,6 +224,7 @@ export function BarChip({
 				onClose={close}
 				label={label}
 				placement={placement}
+				padding={padding}
 				restoreFocus={restoreFocus}
 			>
 				{/* Choices aren't options in the row. Measuring them would
@@ -265,9 +280,16 @@ const styles = StyleSheet.create({
 		paddingHorizontal: 12,
 		borderRadius: radii.small,
 	},
+	actionFlexible: {
+		flexShrink: 1,
+		minWidth: 0,
+	},
 	actionLabel: {
 		...typography.labelStrong,
 		color: colors.textPrimary,
+	},
+	actionLabelFlexible: {
+		flexShrink: 1,
 	},
 	actionDanger: {
 		color: colors.danger,

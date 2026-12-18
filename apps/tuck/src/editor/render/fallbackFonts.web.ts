@@ -1,6 +1,10 @@
 import { Skia, type SkTypeface } from "react-native-skia";
-import type { TextFont } from "../layers/text/text";
-import type { FallbackFonts } from "./fallbackFonts";
+import {
+	type TextFont,
+	type TextFontWeight,
+	textFontFamily,
+} from "../layers/text/text";
+import type { FallbackFonts, FontText } from "./fallbackFonts";
 import {
 	type FontIndex,
 	type FontSlice,
@@ -8,9 +12,8 @@ import {
 	slicesFor,
 	undrawnClusters,
 } from "./fallbackSlices";
-import { getFontProvider, TEXT_FONTS } from "./fonts";
+import { getFontProvider, getTextTypeface } from "./fonts";
 
-type FontText = { text: string; font: TextFont };
 type Draws = (codePoint: number) => boolean;
 
 // Cut by `subset-fallback-fonts.mjs`. The service worker keeps what's used.
@@ -18,19 +21,33 @@ const FOLDER = "/fallback-fonts";
 
 let slices: FontSlice[] | null = null;
 let loadingIndex: Promise<void> | null = null;
-const textFonts = new Map<TextFont, Draws>();
+const textFonts = new Map<string, Draws>();
 const loaded = new Map<FontSlice, Draws>();
 const loading = new Map<FontSlice, Promise<void>>();
 let version = 0;
 // Laying a text out asks about it several times over.
-let last: (FontText & { version: number; families: string[] }) | null = null;
+let last: {
+	text: string;
+	family: string;
+	version: number;
+	families: string[];
+} | null = null;
 const listeners = new Set<() => void>();
 
-export function fallbackFonts({ text, font }: FontText): FallbackFonts {
-	if (last?.text === text && last.font === font && last.version === version) {
+export function fallbackFonts({
+	text,
+	font,
+	fontWeight,
+}: FontText): FallbackFonts {
+	const family = textFontFamily(font, fontWeight);
+	if (
+		last?.text === text &&
+		last.family === family &&
+		last.version === version
+	) {
 		return { families: last.families, emojiFamily: null, loading: null };
 	}
-	const clusters = undrawnClusters(text, textFontDraws(font));
+	const clusters = undrawnClusters(text, textFontDraws(font, fontWeight));
 	if (clusters.length === 0) {
 		return { families: [], emojiFamily: null, loading: null };
 	}
@@ -47,7 +64,7 @@ export function fallbackFonts({ text, font }: FontText): FallbackFonts {
 	if (missing.length > 0) {
 		return { families, emojiFamily: null, loading: loadSlices(missing) };
 	}
-	last = { text, font, version, families };
+	last = { text, family, version, families };
 	return { families, emojiFamily: null, loading: null };
 }
 
@@ -115,7 +132,12 @@ async function loadSlices(needed: FontSlice[]): Promise<void> {
 async function loadSlice(slice: FontSlice): Promise<boolean> {
 	try {
 		const data = await Skia.Data.fromURI(`${FOLDER}/${slice.file}`);
-		const typeface = Skia.Typeface.MakeFromData(data);
+		let typeface: SkTypeface | null;
+		try {
+			typeface = Skia.Typeface.MakeFromData(data);
+		} finally {
+			data.dispose();
+		}
 		if (!typeface) throw new Error("Not a font");
 		// Each is a family of its own, for a paragraph to try them in turn.
 		getFontProvider().registerFont(typeface, slice.file);
@@ -127,12 +149,15 @@ async function loadSlice(slice: FontSlice): Promise<boolean> {
 	}
 }
 
-function textFontDraws(font: TextFont): Draws {
-	let draws = textFonts.get(font);
+function textFontDraws(font: TextFont, fontWeight?: TextFontWeight): Draws {
+	const family = textFontFamily(font, fontWeight);
+	let draws = textFonts.get(family);
 	if (!draws) {
-		const { family } = TEXT_FONTS[font];
-		draws = drawsWith(getFontProvider().matchFamilyStyle(family, {}));
-		textFonts.set(font, draws);
+		const typeface =
+			getTextTypeface(font, fontWeight) ??
+			getFontProvider().matchFamilyStyle(family, {});
+		draws = drawsWith(typeface);
+		textFonts.set(family, draws);
 	}
 	return draws;
 }

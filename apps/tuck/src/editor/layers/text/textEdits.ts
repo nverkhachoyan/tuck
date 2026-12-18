@@ -7,6 +7,7 @@ import {
 import type { Rect } from "../../document/geometry";
 import {
 	createTextLayer,
+	supportsFontWeight,
 	type TextLayerEdit,
 	type TextLayerStyle,
 } from "./text";
@@ -28,7 +29,16 @@ export function updateTextLayer(
 ): EditorDocument {
 	const target = findLayer(document, id);
 	if (target?.type !== "text") return document;
+	const next = { ...target, ...patch };
+	if (next.fontWeight === undefined || !supportsFontWeight(next.font)) {
+		delete next.fontWeight;
+	}
 	const keys = Object.keys(patch) as (keyof TextLayerEdit)[];
-	if (keys.every((key) => target[key] === patch[key])) return document;
-	return replaceLayer(document, target, { ...target, ...patch });
+	if (
+		keys.every((key) => target[key] === next[key]) &&
+		target.fontWeight === next.fontWeight
+	) {
+		return document;
+	}
+	return replaceLayer(document, target, next);
 }

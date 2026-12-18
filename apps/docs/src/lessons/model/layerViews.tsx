@@ -52,8 +52,10 @@ import {
 } from "@src/editor/layers/shape/shapeGeometry.ts";
 import { drawingBox } from "@src/editor/layers/strokes.ts";
 import {
-	TEXT_FONT_FAMILIES,
+	type TextFont,
+	type TextFontWeight,
 	type TextLayer,
+	textFontFamily,
 } from "@src/editor/layers/text/text.ts";
 import { type ReactNode, useId } from "react";
 import { antonLoaded } from "../../ui/fonts.ts";
@@ -62,6 +64,21 @@ import { Photo } from "../../ui/Photo.tsx";
 function svgMatrix(transform: Transform): string {
 	const { a, b, c, d, tx, ty } = transformMatrix(transform);
 	return `matrix(${a} ${b} ${c} ${d} ${tx} ${ty})`;
+}
+
+const SVG_FONT_FALLBACKS: Record<TextFont, string> = {
+	classic: "sans-serif",
+	modern: "system-ui, sans-serif",
+	serif: "Georgia, serif",
+	marker: "cursive, sans-serif",
+	typewriter: "ui-monospace, monospace",
+	sans: "system-ui, sans-serif",
+	rounded: "system-ui, sans-serif",
+	mono: "ui-monospace, monospace",
+};
+
+function svgFontFamily(font: TextFont, weight?: TextFontWeight): string {
+	return `${textFontFamily(font, weight)}, ${SVG_FONT_FALLBACKS[font]}`;
 }
 
 // The app lays text out with Skia (`textLayerLayout.ts`), which needs CanvasKit.
@@ -82,7 +99,7 @@ function layoutText(layer: TextLayer): TextLayout {
 	measuring ??= document.createElement("canvas").getContext("2d");
 	const context = measuring;
 	if (!context) return { lines: [layer.text], width: 0, height: 0 };
-	context.font = `${layer.fontSize}px Anton, sans-serif`;
+	context.font = `${layer.fontSize}px ${svgFontFamily(layer.font, layer.fontWeight)}`;
 	const measure = (text: string) => context.measureText(text).width;
 
 	const lines: string[] = [];
@@ -231,11 +248,12 @@ function TextView({ layer }: { layer: TextLayer }) {
 			: layer.align === "right"
 				? "end"
 				: "middle";
+	const family = svgFontFamily(layer.font, layer.fontWeight);
 	const text = (outline: boolean) => (
 		<text
 			x={x}
 			textAnchor={anchor}
-			fontFamily="Anton, sans-serif"
+			fontFamily={family}
 			fontSize={layer.fontSize}
 			fill={outline ? "none" : layer.color}
 			stroke={outline ? (layer.outlineColor ?? undefined) : undefined}
@@ -285,7 +303,7 @@ function ShapeLabelSvg({ layer }: { layer: ShapeLayer }) {
 	const fontSize = shapeLabelFontSize(layer);
 	const color = shapeLabelColor(layer);
 	const align = shapeLabelAlign(layer);
-	const family = `${TEXT_FONT_FAMILIES[shapeLabelFont(layer)]}, system-ui, sans-serif`;
+	const family = svgFontFamily(shapeLabelFont(layer));
 	const lineHeight = fontSize * LINE_HEIGHT;
 	const lines = text.split("\n");
 	const totalH = lines.length * lineHeight;

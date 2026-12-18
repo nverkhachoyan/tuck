@@ -11,6 +11,7 @@ import { addShape, setShapeStyle } from "../../../layers/shape/shapeEdits";
 import { defaultTextStyle } from "../../../layers/text/text";
 import {
 	applyShapeLabelStyleDraft,
+	fontEdit,
 	NEXT_ALIGN,
 	parseTextStyle,
 	shapeLabelCommitEdit,
@@ -53,9 +54,65 @@ describe("parseTextStyle", () => {
 			defaultTextStyle,
 		);
 	});
+
+	test("persists valid fontWeight on dual-weight fonts and strips it on legacy or single-weight saves", () => {
+		const legacy = parseTextStyle({
+			font: "classic",
+			color: "#FFFFFF",
+			outlineColor: "#000000",
+			backgroundColor: null,
+			align: "center",
+		});
+		assert.deepEqual(legacy, defaultTextStyle);
+		assert.equal("fontWeight" in legacy, false);
+
+		const boldSans = parseTextStyle({
+			font: "sans",
+			fontWeight: "bold",
+			color: "#18191A",
+			outlineColor: null,
+			backgroundColor: "#FFFFFF",
+			align: "left",
+		});
+		assert.equal(boldSans.font, "sans");
+		assert.equal(boldSans.fontWeight, "bold");
+
+		const regularMono = parseTextStyle({
+			font: "mono",
+			fontWeight: "regular",
+			color: "#FFFFFF",
+			outlineColor: null,
+			backgroundColor: null,
+			align: "right",
+		});
+		assert.equal(regularMono.font, "mono");
+		assert.equal(regularMono.fontWeight, "regular");
+
+		const invalidWeight = parseTextStyle({
+			font: "rounded",
+			fontWeight: "semibold",
+			color: "#FFFFFF",
+			outlineColor: null,
+			backgroundColor: null,
+			align: "center",
+		});
+		assert.equal(invalidWeight.font, "rounded");
+		assert.equal("fontWeight" in invalidWeight, false);
+
+		const singleWeightStale = parseTextStyle({
+			font: "marker",
+			fontWeight: "bold",
+			color: "#FFFFFF",
+			outlineColor: null,
+			backgroundColor: null,
+			align: "center",
+		});
+		assert.equal(singleWeightStale.font, "marker");
+		assert.equal("fontWeight" in singleWeightStale, false);
+	});
 });
 
-describe("withTextEdit", () => {
+describe("withTextEdit and fontEdit", () => {
 	test("takes the style an edit changed, but not its text", () => {
 		const style = withTextEdit(defaultTextStyle, {
 			text: "hello",
@@ -69,18 +126,44 @@ describe("withTextEdit", () => {
 		});
 		assert.equal("text" in style, false);
 	});
+
+	test("adds fontWeight starting from defaultTextStyle, preserves across markup fonts, and clears on single-weight switch", () => {
+		const sans = withTextEdit(defaultTextStyle, fontEdit("sans"));
+		assert.equal(sans.font, "sans");
+		assert.equal("fontWeight" in sans, false);
+
+		const boldSans = withTextEdit(sans, { fontWeight: "bold" });
+		assert.equal(boldSans.font, "sans");
+		assert.equal(boldSans.fontWeight, "bold");
+
+		const boldRounded = withTextEdit(boldSans, fontEdit("rounded"));
+		assert.equal(boldRounded.font, "rounded");
+		assert.equal(boldRounded.fontWeight, "bold");
+
+		const backToClassic = withTextEdit(boldRounded, { font: "classic" });
+		assert.equal(backToClassic.font, "classic");
+		assert.equal("fontWeight" in backToClassic, false);
+		assert.deepEqual(fontEdit("classic"), {
+			font: "classic",
+			fontWeight: undefined,
+		});
+
+		const unbolded = withTextEdit(boldSans, { fontWeight: undefined });
+		assert.equal(unbolded.font, "sans");
+		assert.equal("fontWeight" in unbolded, false);
+	});
 });
 
 describe("shape label draft commit and mode contract", () => {
 	test("applyShapeLabelStyleDraft preserves overrides and clears defaults cleanly", () => {
 		const styled = applyShapeLabelStyleDraft(undefined, {
-			font: "serif",
+			font: "mono",
 			color: "#FFFFFF",
 			fontSize: 28,
 			align: "left",
 		});
 		assert.deepEqual(styled, {
-			font: "serif",
+			font: "mono",
 			color: "#FFFFFF",
 			fontSize: 28,
 			align: "left",

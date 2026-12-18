@@ -8,7 +8,7 @@ import {
 } from "../../controls/BarControls";
 import { ColorChip } from "../../controls/ColorControls";
 import { ToolSlider, useSliderDraft } from "../../controls/SizeControls";
-import { FontChip } from "../../controls/TextControls";
+import { BoldButton, FontChip } from "../../controls/TextControls";
 import {
 	MAX_SHAPE_LABEL_FONT_SIZE,
 	MIN_SHAPE_LABEL_FONT_SIZE,
@@ -25,6 +25,7 @@ import {
 	ALIGN_ICONS,
 	alignLabel,
 	COLOR_NAMES,
+	fontEdit,
 	NEXT_ALIGN,
 	type TextColorKey,
 } from "./textSettings";
@@ -204,8 +205,14 @@ function TextBar({
 			<BarGroup>
 				<FontChip
 					font={layer.font}
-					onPick={(font) => onChange({ font })}
+					fontWeight={layer.fontWeight}
+					onPick={(font) => onChange(fontEdit(font))}
 					restoreFocus={restoreFocus}
+				/>
+				<BoldButton
+					font={layer.font}
+					fontWeight={layer.fontWeight}
+					onChange={(fontWeight) => onChange({ fontWeight })}
 				/>
 			</BarGroup>
 			<BarGroup>
