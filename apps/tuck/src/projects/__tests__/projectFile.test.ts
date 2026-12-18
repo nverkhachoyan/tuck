@@ -32,6 +32,7 @@ import {
 	projectName,
 	type SavedProject,
 	summarize,
+	TEXT_TITLE_MAX_LENGTH,
 } from "../projectFile";
 
 function documentWithText(...texts: string[]): EditorDocument {
@@ -789,6 +790,27 @@ describe("projectLabel", () => {
 		document.layers.push(createTextLayer(document, "ONLY"));
 		assert.equal(projectLabel(document, createdAt), "ONLY");
 	});
+
+	test("caps long text-layer titles at a word boundary without breaking surrogate pairs", () => {
+		const longSentence = documentWithText(
+			"Today we went to the farmers market in Pasadena and picked up fresh peaches",
+		);
+		const sentenceTitle = projectLabel(longSentence, createdAt);
+		assert.equal(sentenceTitle, "Today we went to the farmers market in");
+		assert.ok(sentenceTitle.length <= TEXT_TITLE_MAX_LENGTH);
+
+		const longWord = documentWithText("a".repeat(100));
+		assert.equal(
+			projectLabel(longWord, createdAt),
+			"a".repeat(TEXT_TITLE_MAX_LENGTH),
+		);
+
+		const boundaryEmoji = documentWithText(`${"a".repeat(39)}😀😀`);
+		assert.equal(projectLabel(boundaryEmoji, createdAt), "a".repeat(39));
+
+		const manualName = "a".repeat(55);
+		assert.equal(projectLabel(longWord, createdAt, manualName), manualName);
+	});
 });
 
 describe("projectName", () => {
@@ -858,7 +880,7 @@ describe("summarize and listedProject", () => {
 			updatedAt: 200,
 			document: photoDoc,
 		});
-		assert.equal(JSON.parse(photoSummary).version, "6.2");
+		assert.equal(JSON.parse(photoSummary).version, "6.3");
 		const listedPhoto = listedProject("p1", photoSummary);
 		assert.ok(listedPhoto && listedPhoto.status === "ready");
 		assert.equal(listedPhoto.kind, "Photo");
