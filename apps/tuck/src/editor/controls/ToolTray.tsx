@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext, useEffect } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { Text } from "@/ui/Text";
 import { colors, floatingShadow, radii, typography } from "@/ui/theme";
@@ -76,17 +76,30 @@ export function Tray({
 export function ToolOptions({
 	closeLabel,
 	onClose,
+	maxHeight,
 	children,
 	...tray
 }: Omit<TrayProps, "dismissLabel" | "onDismiss"> & {
 	closeLabel: string;
 	onClose: () => void;
+	maxHeight?: number;
 }) {
+	const options = [styles.options, tray.card && styles.cardOptions];
 	return (
 		<Tray {...tray} dismissLabel={closeLabel} onDismiss={onClose}>
-			<View style={[styles.options, tray.card && styles.cardOptions]}>
-				{children}
-			</View>
+			{maxHeight == null ? (
+				<View style={options}>{children}</View>
+			) : (
+				// The padding goes inside the scroll view, which clips, so rows
+				// that bleed into it (`ToolChoices`, swatches) keep their rings.
+				<ScrollView
+					style={{ maxHeight }}
+					contentContainerStyle={options}
+					showsVerticalScrollIndicator={false}
+				>
+					{children}
+				</ScrollView>
+			)}
 		</Tray>
 	);
 }
