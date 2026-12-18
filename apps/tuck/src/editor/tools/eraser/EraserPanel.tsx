@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { RingChoice } from "@/ui/controls/RingChoice";
+import { Segmented } from "@/ui/controls/Segmented";
 import { colors, numerals, space } from "@/ui/theme";
 import { BarChip, BarGroup, BarSections } from "../../controls/BarControls";
 import { OptionSegments } from "../../controls/OptionSegments";
@@ -12,7 +13,6 @@ import {
 	ToolSlider,
 	useSliderDraft,
 } from "../../controls/SizeControls";
-import { ToolButton, ToolRow } from "../../controls/ToolButton";
 import { ToolChoices, ToolOptions } from "../../controls/ToolTray";
 import type { ToolIcon } from "../../controls/toolList";
 import { useEditorContext } from "../editorContext";
@@ -175,51 +175,9 @@ export function EraserBar({ controller }: { controller: EraserController }) {
 	);
 }
 
-export function EraserPanel({
-	controller: { settings, setMode },
-}: {
-	controller: EraserController;
-}) {
-	const { trayOpen, toggleTray, closeTray } = useEditorContext();
-	const selectMode = (mode: EraserMode) => {
-		if (settings.mode === mode) {
-			if (mode === "eraser") toggleTray();
-			return;
-		}
-		if (mode === "stroke" && trayOpen) closeTray();
-		setMode(mode);
-	};
-	return (
-		<ToolRow>
-			{ERASER_MODES.map(({ mode, title, icon }) => {
-				const opensCard = settings.mode === mode && mode === "eraser";
-				return (
-					<ToolButton
-						key={mode}
-						label={title}
-						icon={icon}
-						glyph={(ink) => (
-							<PenGlyph
-								icon={mode === "stroke" ? "strokeEraser" : "eraser"}
-								ink={ink}
-							/>
-						)}
-						large
-						selected={settings.mode === mode}
-						opensCard={opensCard}
-						open={opensCard ? trayOpen : undefined}
-						onPress={() => selectMode(mode)}
-					/>
-				);
-			})}
-		</ToolRow>
-	);
-}
-
 export function EraserCard({ controller }: { controller: EraserController }) {
-	const { settings } = controller;
+	const { settings, setMode } = controller;
 	const { bottomInset, rightInset, closeTray } = useEditorContext();
-	if (settings.mode !== "eraser") return null;
 	return (
 		<ToolOptions
 			card
@@ -229,7 +187,15 @@ export function EraserCard({ controller }: { controller: EraserController }) {
 			onClose={closeTray}
 			dismissOnOutsidePress={false}
 		>
-			<EraserSizeOptions controller={controller} inCard />
+			<Segmented
+				accessibilityLabel="Eraser mode"
+				options={[{ title: "Pixel" }, { title: "Stroke" }]}
+				selected={settings.mode === "stroke" ? 1 : 0}
+				onSelect={(index) => setMode(index === 1 ? "stroke" : "eraser")}
+			/>
+			{settings.mode === "eraser" && (
+				<EraserSizeOptions controller={controller} inCard />
+			)}
 		</ToolOptions>
 	);
 }

@@ -17,11 +17,11 @@ import { CutBar } from "./cut/CutBar";
 import { CutOptions, CutPanel, TapModifierPill } from "./cut/CutPanel";
 import { CutResults } from "./cut/CutProperties";
 import { useCutTool } from "./cut/useCutTool";
+import { DrawingDock } from "./DrawingDock";
 import {
 	ERASER_MODES,
 	EraserBar,
 	EraserCard,
-	EraserPanel,
 	eraserModeOf,
 } from "./eraser/EraserPanel";
 import { useEraserTool } from "./eraser/useEraserTool";
@@ -38,7 +38,7 @@ import {
 import { findDoneLabel } from "./find/findResults";
 import { useFindTool } from "./find/useFindTool";
 import { PenBar } from "./pen/PenBar";
-import { metaOf, PenCard, PenPanel, TIPS } from "./pen/PenPanel";
+import { metaOf, PenCard, TIPS } from "./pen/PenPanel";
 import { usePenTool } from "./pen/usePenTool";
 import { RedactBar, RedactOptions, RedactPanel } from "./redact/RedactPanel";
 import { useRedactTool } from "./redact/useRedactTool";
@@ -191,7 +191,7 @@ function ToolSession<Controller>({
 	describe,
 }: SessionProps & {
 	useController: (env: SessionEnv) => Controller;
-	describe: (controller: Controller) => ActiveToolController;
+	describe: (controller: Controller, env: SessionEnv) => ActiveToolController;
 }) {
 	const { tool: id, sessionId } = mode;
 	// MUST run before `useController`, so `beginToolSession` runs ahead of Cut's
@@ -200,8 +200,8 @@ function ToolSession<Controller>({
 	const controller = useController(env);
 	// Kept while the hook returns the same controller, which publishes nothing new.
 	const active = useMemo<ActiveTool>(
-		() => ({ ...describe(controller), id, sessionId }),
-		[describe, controller, id, sessionId],
+		() => ({ ...describe(controller, env), id, sessionId }),
+		[describe, controller, env, id, sessionId],
 	);
 	useLayoutEffect(() => store.publish(active), [store, active]);
 	useLayoutEffect(() => () => store.clear(sessionId), [store, sessionId]);
@@ -212,7 +212,7 @@ function ToolSession<Controller>({
 // own tool's controller.
 function session<Controller>(
 	useController: (env: SessionEnv) => Controller,
-	describe: (controller: Controller) => ActiveToolController,
+	describe: (controller: Controller, env: SessionEnv) => ActiveToolController,
 ) {
 	return (props: SessionProps) => (
 		<ToolSession
@@ -246,7 +246,7 @@ const TOOL_SESSIONS: Readonly<
 		renderBar: () => <SelectBar controller={controller} />,
 	})),
 
-	pen: session(usePenTool, (controller) => {
+	pen: session(usePenTool, (controller, env) => {
 		const { settings, change } = controller;
 		return {
 			canvasInput: controller.canvasInput,
@@ -259,7 +259,13 @@ const TOOL_SESSIONS: Readonly<
 			},
 			phoneTitle: metaOf(settings.tip).title,
 			restyling: controller.restyling,
-			renderDock: () => <PenPanel controller={controller} />,
+			renderDock: () => (
+				<DrawingDock
+					active="pen"
+					pen={controller}
+					onSwitchToEraser={() => env.switchTool("eraser")}
+				/>
+			),
 			renderTray: () => <PenCard controller={controller} />,
 			renderBar: () => <PenBar controller={controller} />,
 		};
@@ -282,7 +288,7 @@ const TOOL_SESSIONS: Readonly<
 		};
 	}),
 
-	eraser: session(useEraserTool, (controller) => {
+	eraser: session(useEraserTool, (controller, env) => {
 		const { settings, setMode } = controller;
 		return {
 			canvasInput: controller.canvasInput,
@@ -295,7 +301,12 @@ const TOOL_SESSIONS: Readonly<
 				),
 			phoneTitle: eraserModeOf(settings.mode).title,
 			announcement: controller.announcement,
-			renderDock: () => <EraserPanel controller={controller} />,
+			renderDock: () => (
+				<DrawingDock
+					active="eraser"
+					onSwitchToPen={() => env.switchTool("pen", null)}
+				/>
+			),
 			renderTray: () => <EraserCard controller={controller} />,
 			renderBar: () => <EraserBar controller={controller} />,
 		};

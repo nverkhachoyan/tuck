@@ -48,4 +48,7 @@ export type ToolEnv = {
 		image: ImageLayer,
 		options?: { absorbsLastStep?: boolean },
 	) => void;
+	// Switches directly to another tool (committing the current session); preserves
+	// `openedFromLayer` unless `openedFromLayerId` is passed explicitly.
+	switchTool: (tool: ToolId, openedFromLayerId?: string | null) => void;
 };

@@ -42,9 +42,10 @@ export function isSpotlightTool(id: string): boolean {
 
 /**
  * Resolves the phone idle dock's category tabs from the single-source tool
- * sections: drops redundant idle `select` (tapping canvas selects layers),
- * omits image-dependent tools when `!hasImage`, drops sections that become
- * empty, and overlays live variant metadata from `entriesById` when provided.
+ * sections: drops redundant idle `select` (tapping canvas selects layers) and
+ * `eraser` (which lives beside the pens in `DrawingDock` on phones), omits
+ * image-dependent tools when `!hasImage`, drops sections that become empty,
+ * and overlays live variant metadata from `entriesById` when provided.
  */
 export function phoneDockSections(
 	sections: readonly ToolSection[],
@@ -54,7 +55,10 @@ export function phoneDockSections(
 	return sections.flatMap(({ title, tools }) => {
 		const shown = tools
 			.filter(
-				(entry) => entry.id !== "select" && (!entry.needsImage || hasImage),
+				(entry) =>
+					entry.id !== "select" &&
+					entry.id !== "eraser" &&
+					(!entry.needsImage || hasImage),
 			)
 			.map((entry) => entriesById?.get(entry.id) ?? entry);
 		return shown.length > 0 ? [{ title, tools: shown }] : [];

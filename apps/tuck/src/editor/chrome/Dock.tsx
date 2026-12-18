@@ -91,6 +91,10 @@ export function Dock({
 	const { dock: height } = useDockHeights();
 	const dockRef = useRef<ViewInstance>(null);
 	useKeepTextFocus(dockRef, keepFocus);
+	const panelKey =
+		activeChromePanel === "pen" || activeChromePanel === "eraser"
+			? "draw"
+			: activeChromePanel;
 	return (
 		<View
 			ref={dockRef}
@@ -106,7 +110,7 @@ export function Dock({
 			<View style={[styles.column, { height }]}>
 				<View style={styles.content}>
 					<Animated.View
-						key={activeChromePanel}
+						key={panelKey}
 						entering={PANEL_IN}
 						exiting={PANEL_OUT}
 						style={[StyleSheet.absoluteFill, styles.panel]}

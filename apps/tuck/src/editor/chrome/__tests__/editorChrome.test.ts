@@ -294,7 +294,7 @@ describe("toolbarEntries", () => {
 		);
 	});
 
-	test("phoneDockSections drops Select, surfaces Find and Remove BG, and filters empty tabs without an image", () => {
+	test("phoneDockSections drops Select and Eraser, surfaces Find and Remove BG, and filters empty tabs without an image", () => {
 		const rawSections = BUILT_IN_TOOL_SECTIONS.map((section) => ({
 			title: section.title,
 			tools: toolbarEntries(section.tools),
@@ -307,7 +307,7 @@ describe("toolbarEntries", () => {
 				section.tools.map((entry) => entry.id),
 			]),
 			[
-				["Mark up", ["pen", "shape", "text", "eraser", "sticker"]],
+				["Mark up", ["pen", "shape", "text", "sticker"]],
 				["Privacy", ["redact", "find"]],
 				["Cut & Heal", ["cut", "removeBg", "fill"]],
 				["Tune", ["crop", "adjust", "photo"]],
@@ -321,7 +321,7 @@ describe("toolbarEntries", () => {
 				section.tools.map((entry) => entry.id),
 			]),
 			[
-				["Mark up", ["pen", "shape", "text", "eraser", "sticker"]],
+				["Mark up", ["pen", "shape", "text", "sticker"]],
 				["Privacy", ["redact"]],
 				["Tune", ["crop", "photo"]],
 			],
