@@ -1,20 +1,39 @@
-import type { ComponentProps } from "react";
-import { StyleSheet } from "react-native";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { type ComponentProps, useEffect, useRef } from "react";
+import {
+	Platform,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	View,
+	type ViewInstance,
+} from "react-native";
 import { Chip } from "@/ui/controls/Chip";
 import { FadeRow, MeasuredItem } from "@/ui/controls/FadeRow";
+import { interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
-import { colors } from "@/ui/theme";
 import {
-	TEXT_FONT_FAMILIES,
+	colors,
+	compactControls,
+	radii,
+	space,
+	webTransition,
+} from "@/ui/theme";
+import {
+	resolveTextFontWeight,
+	supportsFontWeight,
 	TEXT_FONT_LABELS,
 	type TextAlign,
 	type TextFont,
+	type TextFontWeight,
+	textFontFamily,
 	textFonts,
 } from "../layers/text/text";
-import { BarChip } from "./BarControls";
+import { BarButton, BarChip } from "./BarControls";
 
 const TARGET = 44;
 const PADDING = 16;
+const MENU_ROW_HEIGHT = compactControls ? 32 : 36;
 
 export const ALIGNS: TextAlign[] = ["left", "center", "right"];
 
@@ -68,10 +87,8 @@ export function FontPicker({
 							frameStyle={styles.fontChip}
 						>
 							<Text
-								style={[
-									styles.fontLabel,
-									{ fontFamily: TEXT_FONT_FAMILIES[font] },
-								]}
+								numberOfLines={1}
+								style={[styles.fontLabel, { fontFamily: textFontFamily(font) }]}
 							>
 								{TEXT_FONT_LABELS[font]}
 							</Text>
@@ -83,29 +100,115 @@ export function FontPicker({
 	);
 }
 
+function FontMenu({
+	value,
+	keepFocus,
+	onPick,
+}: {
+	value: TextFont;
+	keepFocus: boolean;
+	onPick: (font: TextFont) => void;
+}) {
+	const menuRef = useRef<ViewInstance>(null);
+	useEffect(() => {
+		if (Platform.OS !== "web" || !keepFocus) return;
+		const node = menuRef.current as unknown as HTMLElement | null;
+		const holdFocus = (event: MouseEvent) => event.preventDefault();
+		node?.addEventListener("mousedown", holdFocus, true);
+		return () => node?.removeEventListener("mousedown", holdFocus, true);
+	}, [keepFocus]);
+	return (
+		<ScrollView
+			style={styles.menuScroll}
+			showsVerticalScrollIndicator={false}
+			keyboardShouldPersistTaps="handled"
+			bounces={false}
+		>
+			<View
+				ref={menuRef}
+				accessibilityRole="radiogroup"
+				accessibilityLabel="Font"
+				style={styles.menu}
+			>
+				{textFonts.map((item) => {
+					const selected = item === value;
+					return (
+						<Pressable
+							key={item}
+							accessibilityRole="radio"
+							accessibilityLabel={TEXT_FONT_LABELS[item]}
+							accessibilityState={{ checked: selected }}
+							aria-checked={selected}
+							onPress={() => onPick(item)}
+							style={(state) => {
+								const { hovered, pressed } = interaction(state);
+								return [
+									styles.menuRow,
+									webTransition,
+									selected && styles.menuRowSelected,
+									!selected && hovered && styles.menuRowHovered,
+									pressed &&
+										(selected
+											? styles.menuRowSelectedPressed
+											: styles.menuRowPressed),
+								];
+							}}
+						>
+							<Text
+								numberOfLines={1}
+								style={[styles.menuLabel, { fontFamily: textFontFamily(item) }]}
+							>
+								{TEXT_FONT_LABELS[item]}
+							</Text>
+							{selected ? (
+								<MaterialCommunityIcons
+									name="check"
+									size={16}
+									color={colors.textPrimary}
+								/>
+							) : (
+								<View style={styles.checkSpacer} />
+							)}
+						</Pressable>
+					);
+				})}
+			</View>
+		</ScrollView>
+	);
+}
+
 export function FontChip({
 	font,
+	fontWeight,
+	showIcon = true,
+	flexible = false,
 	onPick,
 	restoreFocus,
 	placement,
 }: {
 	font: TextFont;
+	fontWeight?: TextFontWeight;
+	showIcon?: boolean;
+	flexible?: boolean;
 	onPick: (font: TextFont) => void;
 	restoreFocus?: () => void;
 	placement?: ComponentProps<typeof BarChip>["placement"];
 }) {
 	return (
 		<BarChip
-			label={TEXT_FONT_LABELS[font]}
-			icon="format-font"
+			label={`Font: ${TEXT_FONT_LABELS[font]}`}
+			icon={showIcon ? "format-font" : undefined}
 			text={TEXT_FONT_LABELS[font]}
-			textStyle={{ fontFamily: TEXT_FONT_FAMILIES[font] }}
+			textStyle={{ fontFamily: textFontFamily(font, fontWeight) }}
+			flexible={flexible}
+			padding="compact"
 			restoreFocus={restoreFocus}
 			placement={placement}
 		>
 			{(close) => (
-				<FontPicker
+				<FontMenu
 					value={font}
+					keepFocus={Boolean(restoreFocus)}
 					onPick={(picked) => {
 						onPick(picked);
 						close();
@@ -113,6 +216,30 @@ export function FontChip({
 				/>
 			)}
 		</BarChip>
+	);
+}
+
+export function BoldButton({
+	font,
+	fontWeight,
+	onChange,
+}: {
+	font: TextFont;
+	fontWeight?: TextFontWeight;
+	onChange: (fontWeight: TextFontWeight | undefined) => void;
+}) {
+	const canToggle = supportsFontWeight(font);
+	const isBold = resolveTextFontWeight(font, fontWeight) === "bold";
+	return (
+		<BarButton
+			label="Bold"
+			icon="format-bold"
+			iconOnly
+			checked={isBold}
+			spotlight={canToggle && isBold}
+			disabled={!canToggle}
+			onPress={() => onChange(isBold ? undefined : "bold")}
+		/>
 	);
 }
 
@@ -126,11 +253,11 @@ const styles = StyleSheet.create({
 		marginHorizontal: -PADDING,
 	},
 	fonts: {
-		gap: 8,
+		gap: space.xs,
 		paddingHorizontal: PADDING,
 	},
 	fontsInline: {
-		gap: 8,
+		gap: space.xs,
 	},
 	fontChip: {
 		height: 34,
@@ -138,5 +265,42 @@ const styles = StyleSheet.create({
 	fontLabel: {
 		fontSize: 16,
 		color: colors.textPrimary,
+	},
+	menuScroll: {
+		maxHeight: 320,
+	},
+	menu: {
+		minWidth: 196,
+		gap: 2,
+	},
+	menuRow: {
+		height: MENU_ROW_HEIGHT,
+		paddingHorizontal: space.sm,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		gap: space.sm,
+	},
+	menuRowSelected: {
+		backgroundColor: colors.selectedFill,
+	},
+	menuRowSelectedPressed: {
+		backgroundColor: colors.controlFillPressed,
+	},
+	menuRowHovered: {
+		backgroundColor: colors.hoverOverlay,
+	},
+	menuRowPressed: {
+		backgroundColor: colors.pressedOverlay,
+	},
+	menuLabel: {
+		fontSize: 15,
+		color: colors.textPrimary,
+	},
+	checkSpacer: {
+		width: 16,
+		height: 16,
 	},
 });

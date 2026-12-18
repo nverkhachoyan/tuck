@@ -1,6 +1,10 @@
 import { Anton_400Regular } from "@expo-google-fonts/anton/400Regular";
 import { CourierPrime_700Bold } from "@expo-google-fonts/courier-prime/700Bold";
+import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono/500Medium";
+import { JetBrainsMono_700Bold } from "@expo-google-fonts/jetbrains-mono/700Bold";
 import { Montserrat_800ExtraBold } from "@expo-google-fonts/montserrat/800ExtraBold";
+import { Nunito_400Regular } from "@expo-google-fonts/nunito/400Regular";
+import { Nunito_700Bold } from "@expo-google-fonts/nunito/700Bold";
 import { PermanentMarker_400Regular } from "@expo-google-fonts/permanent-marker/400Regular";
 import { PlayfairDisplay_700Bold } from "@expo-google-fonts/playfair-display/700Bold";
 import { Asset } from "expo-asset";
@@ -14,7 +18,12 @@ import {
 import type { EditorDocument } from "../document/document";
 import type { Layer } from "../layers/layer";
 import { shapeHasLabel, shapeLabelFont } from "../layers/shape/shape";
-import { TEXT_FONT_FAMILIES, type TextFont } from "../layers/text/text";
+import {
+	TEXT_FONT_FAMILIES,
+	type TextFont,
+	type TextFontWeight,
+	textFontFamily,
+} from "../layers/text/text";
 // That file imports this one back, so neither may use the other at its
 // top level, only inside functions.
 import {
@@ -23,29 +32,69 @@ import {
 	onFallbackFonts,
 } from "./fallbackFonts";
 
+type BundledFontFace = { family: string; source: number };
+type BundledTextFont = BundledFontFace & { bold?: BundledFontFace };
+
+// Subset static Latin Inter faces (`hb-subset`, no `fvar`) to stay under the
+// web/native font bundle budget; non-Latin scripts load via `fallbackFonts`.
+const INTER_REGULAR_SOURCE =
+	require("../../../assets/fonts/Inter-Regular.ttf") as number;
+const INTER_BOLD_SOURCE =
+	require("../../../assets/fonts/Inter-Bold.ttf") as number;
+
 // Bundled so a document exports the same everywhere: system fonts differ, and
-// CanvasKit on web has none. Skia and React Native both know it as `family`.
-export const TEXT_FONTS: Record<TextFont, { family: string; source: number }> =
-	{
-		classic: { family: TEXT_FONT_FAMILIES.classic, source: Anton_400Regular },
-		modern: {
-			family: TEXT_FONT_FAMILIES.modern,
-			source: Montserrat_800ExtraBold,
+// CanvasKit on web has none. Skia and React Native both know each face by its
+// own `family` so weights never fall back to faux bold.
+const TEXT_FONTS: Record<TextFont, BundledTextFont> = {
+	classic: { family: TEXT_FONT_FAMILIES.classic, source: Anton_400Regular },
+	modern: {
+		family: TEXT_FONT_FAMILIES.modern,
+		source: Montserrat_800ExtraBold,
+	},
+	serif: {
+		family: TEXT_FONT_FAMILIES.serif,
+		source: PlayfairDisplay_700Bold,
+	},
+	// Apache 2.0, where the others are under the SIL Open Font License.
+	marker: {
+		family: TEXT_FONT_FAMILIES.marker,
+		source: PermanentMarker_400Regular,
+	},
+	typewriter: {
+		family: TEXT_FONT_FAMILIES.typewriter,
+		source: CourierPrime_700Bold,
+	},
+	sans: {
+		family: TEXT_FONT_FAMILIES.sans,
+		source: INTER_REGULAR_SOURCE,
+		bold: {
+			family: textFontFamily("sans", "bold"),
+			source: INTER_BOLD_SOURCE,
 		},
-		serif: {
-			family: TEXT_FONT_FAMILIES.serif,
-			source: PlayfairDisplay_700Bold,
+	},
+	rounded: {
+		family: TEXT_FONT_FAMILIES.rounded,
+		source: Nunito_400Regular,
+		bold: { family: textFontFamily("rounded", "bold"), source: Nunito_700Bold },
+	},
+	mono: {
+		family: TEXT_FONT_FAMILIES.mono,
+		source: JetBrainsMono_500Medium,
+		bold: {
+			family: textFontFamily("mono", "bold"),
+			source: JetBrainsMono_700Bold,
 		},
-		// Apache 2.0, where the others are under the SIL Open Font License.
-		marker: {
-			family: TEXT_FONT_FAMILIES.marker,
-			source: PermanentMarker_400Regular,
-		},
-		typewriter: {
-			family: TEXT_FONT_FAMILIES.typewriter,
-			source: CourierPrime_700Bold,
-		},
-	};
+	},
+};
+
+function bundledTextFaces(): BundledFontFace[] {
+	const faces: BundledFontFace[] = [];
+	for (const entry of Object.values(TEXT_FONTS)) {
+		faces.push({ family: entry.family, source: entry.source });
+		if (entry.bold) faces.push(entry.bold);
+	}
+	return faces;
+}
 
 // Basic Latin Archivo Narrow SemiBold, bundled for crisp step badge numerals.
 const BADGE_FONT_SOURCE =
@@ -54,17 +103,17 @@ const BADGE_FONT_SOURCE =
 let fontProvider: SkTypefaceFontProvider | null = null;
 let badgeTypeface: SkTypeface | null = null;
 let badgeFallbackTypeface: SkTypeface | null = null;
-const textTypefaces: Partial<Record<TextFont, SkTypeface>> = {};
+const textTypefaces = new Map<string, SkTypeface>();
 let fontsPromise: Promise<void> | null = null;
 let fontsFailed = false;
 
 // Registers the text fonts with Skia and React Native. Safe to call repeatedly.
 function loadFonts(): Promise<void> {
-	const fonts = Object.values(TEXT_FONTS);
+	const faces = bundledTextFaces();
 	fontsPromise ??= Promise.all([
-		loadSkiaFonts(),
+		loadSkiaFonts(faces),
 		Font.loadAsync(
-			Object.fromEntries(fonts.map(({ family, source }) => [family, source])),
+			Object.fromEntries(faces.map(({ family, source }) => [family, source])),
 		),
 	])
 		.then(() => undefined)
@@ -83,33 +132,46 @@ export function resetFailedFonts() {
 	fontsPromise = null;
 }
 
-async function loadSkiaFonts() {
+async function loadSkiaFonts(faces: readonly BundledFontFace[]) {
 	const provider = Skia.TypefaceFontProvider.Make();
-	let modernFace: SkTypeface | null = null;
+	const loadedFaces = new Map<string, SkTypeface>();
 	await Promise.all([
-		...Object.entries(TEXT_FONTS).map(async ([key, { family, source }]) => {
+		...faces.map(async ({ family, source }) => {
 			const asset = Asset.fromModule(source);
 			await asset.downloadAsync();
 			const data = await Skia.Data.fromURI(asset.localUri ?? asset.uri);
-			const typeface = Skia.Typeface.MakeFromData(data);
+			let typeface: SkTypeface | null;
+			try {
+				typeface = Skia.Typeface.MakeFromData(data);
+			} finally {
+				data.dispose();
+			}
 			if (!typeface) {
 				throw new Error(`Could not load the ${family} font`);
 			}
 			provider.registerFont(typeface, family);
-			textTypefaces[key as TextFont] = typeface;
-			if (key === "modern") modernFace = typeface;
+			loadedFaces.set(family, typeface);
 		}),
 		(async () => {
 			const asset = Asset.fromModule(BADGE_FONT_SOURCE);
 			await asset.downloadAsync();
 			const data = await Skia.Data.fromURI(asset.localUri ?? asset.uri);
-			const typeface = Skia.Typeface.MakeFromData(data);
+			let typeface: SkTypeface | null;
+			try {
+				typeface = Skia.Typeface.MakeFromData(data);
+			} finally {
+				data.dispose();
+			}
 			if (typeface) {
 				badgeTypeface = typeface;
 			}
 		})(),
 	]);
-	badgeFallbackTypeface = modernFace;
+	textTypefaces.clear();
+	for (const [family, typeface] of loadedFaces) {
+		textTypefaces.set(family, typeface);
+	}
+	badgeFallbackTypeface = loadedFaces.get(TEXT_FONT_FAMILIES.modern) ?? null;
 	fontProvider = provider;
 }
 
@@ -135,8 +197,15 @@ export function getBadgeFallbackTypeface(): SkTypeface | null {
 	return badgeFallbackTypeface;
 }
 
-export function getTextTypeface(font: TextFont): SkTypeface | null {
-	return textTypefaces[font] ?? badgeFallbackTypeface;
+export function getTextTypeface(
+	font: TextFont,
+	weight?: TextFontWeight,
+): SkTypeface | null {
+	return (
+		textTypefaces.get(textFontFamily(font, weight)) ??
+		textTypefaces.get(TEXT_FONT_FAMILIES[font]) ??
+		badgeFallbackTypeface
+	);
 }
 
 // Text layout is synchronous, so the fonts must exist before any editor UI

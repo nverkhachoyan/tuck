@@ -26,8 +26,10 @@ import {
 import { shapeVisualBox } from "../../layers/shape/shapeGeometry";
 import {
 	createTextLayer,
+	supportsFontWeight,
 	type TextLayer,
 	type TextLayerEdit,
+	type TextLayerStyle,
 	withPlaceholder,
 } from "../../layers/text/text";
 import {
@@ -175,11 +177,21 @@ export function useTextTool({
 		(patch: TextLayerEdit) =>
 			setEdit((current) => {
 				if (current.target.kind !== "text") return current;
+				const nextLayer: TextLayer = {
+					...current.target.layer,
+					...patch,
+				};
+				if (
+					nextLayer.fontWeight === undefined ||
+					!supportsFontWeight(nextLayer.font)
+				) {
+					delete nextLayer.fontWeight;
+				}
 				return {
 					...current,
 					target: {
 						...current.target,
-						layer: { ...current.target.layer, ...patch },
+						layer: nextLayer,
 					},
 				};
 			}),
@@ -262,14 +274,22 @@ export function useTextTool({
 		const { layer, isNew, area } = target;
 		const text = layer.text.trim();
 		const { font, color, outlineColor, backgroundColor, align } = layer;
-		const style = { font, color, outlineColor, backgroundColor, align };
+		const fontWeight = supportsFontWeight(font) ? layer.fontWeight : undefined;
+		const style: TextLayerStyle = {
+			font,
+			...(fontWeight !== undefined ? { fontWeight } : {}),
+			color,
+			outlineColor,
+			backgroundColor,
+			align,
+		};
 		if (isNew) {
 			if (text) {
 				addTextLayer(text, style, area);
 				selectLayer(null);
 			}
 		} else if (text) {
-			updateTextLayer(layer.id, { text, ...style });
+			updateTextLayer(layer.id, { text, ...style, fontWeight });
 		} else {
 			deleteLayer(layer.id);
 		}

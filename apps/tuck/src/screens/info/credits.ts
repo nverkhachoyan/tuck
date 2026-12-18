@@ -28,6 +28,18 @@ export const creditGroups: { title: string; credits: Credit[] }[] = [
 				license: "OFL-1.1",
 			},
 			{
+				name: "Inter",
+				notice:
+					"Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)",
+				license: "OFL-1.1",
+			},
+			{
+				name: "JetBrains Mono",
+				notice:
+					"Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)",
+				license: "OFL-1.1",
+			},
+			{
 				name: "Montserrat",
 				notice:
 					"Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)",
@@ -48,6 +60,12 @@ export const creditGroups: { title: string; credits: Credit[] }[] = [
 				name: "Noto Sans JP, KR, SC and TC",
 				notice:
 					"Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'",
+				license: "OFL-1.1",
+			},
+			{
+				name: "Nunito",
+				notice:
+					"Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)",
 				license: "OFL-1.1",
 			},
 			{

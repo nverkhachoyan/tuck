@@ -9,16 +9,22 @@ import {
 
 export type TextAlign = "left" | "center" | "right";
 
-// Named for how they look; `editor/render/fonts.ts` registers each bundled font
-// under `TEXT_FONT_FAMILIES[font]`.
+// Named for how they look; `editor/render/fonts.ts` registers each static face
+// under `textFontFamily(font, weight)`.
 export const textFonts = [
 	"classic",
 	"modern",
 	"serif",
 	"marker",
 	"typewriter",
+	"sans",
+	"rounded",
+	"mono",
 ] as const;
 export type TextFont = (typeof textFonts)[number];
+
+export const textFontWeights = ["regular", "bold"] as const;
+export type TextFontWeight = (typeof textFontWeights)[number];
 
 export const TEXT_FONT_FAMILIES: Record<TextFont, string> = {
 	classic: "Anton",
@@ -26,6 +32,28 @@ export const TEXT_FONT_FAMILIES: Record<TextFont, string> = {
 	serif: "PlayfairDisplay-Bold",
 	marker: "PermanentMarker",
 	typewriter: "CourierPrime-Bold",
+	sans: "Inter-Regular",
+	rounded: "Nunito-Regular",
+	mono: "JetBrainsMono-Medium",
+};
+
+// Only fonts with a real bundled bold `.ttf` have an entry, so Skia never
+// synthesizes faux bold for single-weight display fonts.
+const BOLD_FONT_FAMILIES: Partial<Record<TextFont, string>> = {
+	sans: "Inter-Bold",
+	rounded: "Nunito-Bold",
+	mono: "JetBrainsMono-Bold",
+};
+
+const NATURAL_FONT_WEIGHTS: Record<TextFont, TextFontWeight> = {
+	classic: "regular",
+	modern: "bold",
+	serif: "bold",
+	marker: "regular",
+	typewriter: "bold",
+	sans: "regular",
+	rounded: "regular",
+	mono: "regular",
 };
 
 export const TEXT_FONT_LABELS: Record<TextFont, string> = {
@@ -34,7 +62,40 @@ export const TEXT_FONT_LABELS: Record<TextFont, string> = {
 	serif: "Serif",
 	marker: "Marker",
 	typewriter: "Typewriter",
+	sans: "Sans",
+	rounded: "Rounded",
+	mono: "Mono",
 };
+
+export function isTextFontWeight(value: unknown): value is TextFontWeight {
+	return value === "regular" || value === "bold";
+}
+
+export function supportsFontWeight(font: TextFont): boolean {
+	return BOLD_FONT_FAMILIES[font] !== undefined;
+}
+
+export function defaultTextFontWeight(font: TextFont): TextFontWeight {
+	return NATURAL_FONT_WEIGHTS[font];
+}
+
+export function resolveTextFontWeight(
+	font: TextFont,
+	weight?: TextFontWeight,
+): TextFontWeight {
+	if (!supportsFontWeight(font)) return NATURAL_FONT_WEIGHTS[font];
+	return weight ?? NATURAL_FONT_WEIGHTS[font];
+}
+
+export function textFontFamily(
+	font: TextFont,
+	weight?: TextFontWeight,
+): string {
+	if (weight === "bold") {
+		return BOLD_FONT_FAMILIES[font] ?? TEXT_FONT_FAMILIES[font];
+	}
+	return TEXT_FONT_FAMILIES[font];
+}
 
 // transform.x/y is the center of the text block in document space. Lines wrap
 // at `maxWidth` (in the layer's own, unscaled space), and `\n` breaks a line.
@@ -42,6 +103,7 @@ export type TextLayer = LayerBase & {
 	type: "text";
 	text: string;
 	font: TextFont;
+	fontWeight?: TextFontWeight;
 	fontSize: number;
 	color: string;
 	outlineColor: string | null;
@@ -58,7 +120,13 @@ export type TextLayer = LayerBase & {
 export type TextLayerEdit = Partial<
 	Pick<
 		TextLayer,
-		"text" | "align" | "font" | "color" | "outlineColor" | "backgroundColor"
+		| "text"
+		| "align"
+		| "font"
+		| "fontWeight"
+		| "color"
+		| "outlineColor"
+		| "backgroundColor"
 	>
 >;
 
@@ -83,7 +151,7 @@ export function withPlaceholder<T extends { text: string }>(layer: T): T {
 
 export type TextLayerStyle = Pick<
 	TextLayer,
-	"font" | "color" | "outlineColor" | "backgroundColor" | "align"
+	"font" | "fontWeight" | "color" | "outlineColor" | "backgroundColor" | "align"
 >;
 
 export const defaultTextStyle = {
@@ -100,13 +168,15 @@ export function createTextLayer(
 	style: Partial<TextLayerStyle> = {},
 	area: Rect = canvasArea(canvas),
 ): TextLayer {
+	const { fontWeight, ...restStyle } = style;
 	return {
 		type: "text",
 		id: createLayerId("text"),
 		text,
 		fontSize: initialFontSize(area),
 		...defaultTextStyle,
-		...style,
+		...restStyle,
+		...(fontWeight !== undefined ? { fontWeight } : {}),
 		// Meme captions span most of the photo before wrapping.
 		maxWidth: area.width * 0.9,
 		transform: areaTransform(area),
@@ -121,6 +191,7 @@ export function isTextLayer(value: unknown): boolean {
 		value.type === "text" &&
 		typeof value.text === "string" &&
 		textFonts.some((font) => font === value.font) &&
+		(value.fontWeight === undefined || isTextFontWeight(value.fontWeight)) &&
 		isPositive(value.fontSize) &&
 		isPositive(value.maxWidth) &&
 		typeof value.color === "string" &&

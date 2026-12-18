@@ -20,10 +20,14 @@ import {
 	shapeLabelFont,
 	shapeLabelFontSize,
 } from "../../layers/shape/shape";
-import type {
-	TextAlign,
-	TextLayer,
-	TextLayerEdit,
+import {
+	resolveTextFontWeight,
+	supportsFontWeight,
+	type TextAlign,
+	type TextFont,
+	type TextFontWeight,
+	type TextLayer,
+	type TextLayerEdit,
 } from "../../layers/text/text";
 import { useStore } from "../../store";
 import { useEditorContext } from "../editorContext";
@@ -31,6 +35,7 @@ import { InlineTextColorPicker } from "./InlineTextColorPicker";
 import {
 	ALIGN_ICONS,
 	alignLabel,
+	fontEdit,
 	NEXT_ALIGN,
 	type TextColorKey,
 	withTextEdit,
@@ -174,10 +179,12 @@ function ShapeLabelDock({
 						/>
 					))}
 				</View>
-				<AlignButton
-					align={align}
-					onPress={() => onChange({ align: NEXT_ALIGN[align] })}
-				/>
+				<View style={styles.headerActions}>
+					<AlignButton
+						align={align}
+						onPress={() => onChange({ align: NEXT_ALIGN[align] })}
+					/>
+				</View>
 			</View>
 			<View style={styles.content}>
 				{tab === "font" && (
@@ -299,10 +306,17 @@ function TextStylePanel({
 						/>
 					))}
 				</View>
-				<AlignButton
-					align={layer.align}
-					onPress={() => onChange({ align: NEXT_ALIGN[layer.align] })}
-				/>
+				<View style={styles.headerActions}>
+					<DockBoldButton
+						font={layer.font}
+						fontWeight={layer.fontWeight}
+						onChange={(fontWeight) => onChange({ fontWeight })}
+					/>
+					<AlignButton
+						align={layer.align}
+						onPress={() => onChange({ align: NEXT_ALIGN[layer.align] })}
+					/>
+				</View>
 			</View>
 
 			<View style={styles.content}>
@@ -344,7 +358,10 @@ function TabContent({
 	switch (tab) {
 		case "font":
 			return (
-				<FontPicker value={layer.font} onPick={(font) => onChange({ font })} />
+				<FontPicker
+					value={layer.font}
+					onPick={(font) => onChange(fontEdit(font))}
+				/>
 			);
 		// Text always has a fill; only outline and background can be off.
 		case "color":
@@ -390,6 +407,60 @@ function SwatchRow({ children }: { children: ReactNode }) {
 	);
 }
 
+function DockBoldButton({
+	font,
+	fontWeight,
+	onChange,
+}: {
+	font: TextFont;
+	fontWeight?: TextFontWeight;
+	onChange: (fontWeight: TextFontWeight | undefined) => void;
+}) {
+	const canToggle = supportsFontWeight(font);
+	const isBold = resolveTextFontWeight(font, fontWeight) === "bold";
+	const { anchor, tooltip } = useTooltip("Bold");
+	return (
+		<>
+			<Pressable
+				{...anchor}
+				accessibilityRole="switch"
+				accessibilityLabel="Bold"
+				accessibilityState={{
+					disabled: !canToggle,
+					checked: isBold,
+				}}
+				aria-checked={isBold}
+				hitSlop={4}
+				disabled={!canToggle}
+				onPress={() => onChange(isBold ? undefined : "bold")}
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					const active = canToggle && isBold;
+					return [
+						styles.headerIconButton,
+						webTransition,
+						active && styles.headerIconActive,
+						!canToggle && styles.headerIconDisabled,
+						canToggle &&
+							hovered &&
+							(active ? styles.headerIconActiveHovered : styles.tabHovered),
+						canToggle &&
+							pressed &&
+							(active ? styles.headerIconActivePressed : styles.tabPressed),
+					];
+				}}
+			>
+				<MaterialCommunityIcons
+					name="format-bold"
+					size={20}
+					color={colors.textPrimary}
+				/>
+			</Pressable>
+			{tooltip}
+		</>
+	);
+}
+
 function AlignButton({
 	align,
 	onPress,
@@ -404,12 +475,12 @@ function AlignButton({
 				{...anchor}
 				accessibilityRole="button"
 				accessibilityLabel={alignLabel(align)}
-				hitSlop={6}
+				hitSlop={4}
 				onPress={onPress}
 				style={(state) => {
 					const { pressed, hovered } = interaction(state);
 					return [
-						styles.alignCycleButton,
+						styles.headerIconButton,
 						webTransition,
 						hovered && styles.tabHovered,
 						pressed && styles.tabPressed,
@@ -460,6 +531,7 @@ function Tab({
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
+		minWidth: 0,
 		justifyContent: "center",
 		paddingHorizontal: PADDING,
 		gap: 2,
@@ -471,15 +543,33 @@ const styles = StyleSheet.create({
 	},
 	tabs: {
 		flex: 1,
+		minWidth: 0,
 		flexDirection: "row",
 	},
-	alignCycleButton: {
+	headerActions: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 2,
+		marginLeft: 4,
+	},
+	headerIconButton: {
 		width: 36,
 		height: 36,
 		borderRadius: 18,
 		alignItems: "center",
 		justifyContent: "center",
-		marginLeft: 4,
+	},
+	headerIconActive: {
+		backgroundColor: colors.selectedFill,
+	},
+	headerIconActiveHovered: {
+		backgroundColor: colors.controlFillHover,
+	},
+	headerIconActivePressed: {
+		backgroundColor: colors.controlFillPressed,
+	},
+	headerIconDisabled: {
+		opacity: 0.4,
 	},
 	// Rounded so a browser's focus ring hugs what's drawn inside.
 	target: {

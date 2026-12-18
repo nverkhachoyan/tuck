@@ -21,10 +21,15 @@ import {
 	fallbackFonts,
 	fallbackFontsVersion,
 } from "../../render/fallbackFonts";
-import { getFontProvider, TEXT_FONTS } from "../../render/fonts";
+import { getFontProvider } from "../../render/fonts";
 import { freeWhenCollected } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
-import type { TextAlign, TextFont, TextLayer } from "./text";
+import {
+	type TextAlign,
+	type TextFont,
+	type TextLayer,
+	textFontFamily,
+} from "./text";
 
 export type TextLayerLayout = {
 	// Drawn first, behind the text: a box around each line; null when disabled.
@@ -224,14 +229,18 @@ export function textVisualLineRange(
 
 // The outline's stroke, as a share of the font size. The fill covers its
 // inner half, so a tenth of the size shows: enough to read on a busy photo,
-// short of merging Anton's close-set letters. Playfair's hairlines and
-// serifs clot at that, so Serif's is lighter.
+// short of merging Anton's close-set letters. Playfair's hairlines and the
+// lighter regular/medium markup stems clot at that, so their strokes are
+// narrower.
 const OUTLINE_WIDTH: Record<TextFont, number> = {
 	classic: 0.2,
 	modern: 0.2,
 	serif: 0.14,
 	marker: 0.2,
 	typewriter: 0.2,
+	sans: 0.15,
+	rounded: 0.16,
+	mono: 0.15,
 };
 
 function outlinePaints(layer: TextLayer, color: string): [SkPaint, SkPaint] {
@@ -259,11 +268,11 @@ function buildParagraph(
 		getFontProvider(),
 	);
 	const { families, emojiFamily } = fallbackFonts(layer);
-	const baseFamily = TEXT_FONTS[layer.font].family;
+	const baseFamily = textFontFamily(layer.font, layer.fontWeight);
 	const baseStyle = {
 		color: Skia.Color(layer.color),
-		// Each font is registered in the one weight it's drawn in;
-		// asking for bold would only get a synthesized, smeared copy.
+		// Each static face is registered under its own family name;
+		// asking Skia for bold would only get a synthesized, smeared copy.
 		fontFamilies: [baseFamily, ...families],
 		fontSize: layer.fontSize,
 	};

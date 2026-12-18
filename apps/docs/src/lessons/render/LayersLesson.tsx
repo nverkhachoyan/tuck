@@ -191,7 +191,7 @@ export default function LayersLesson() {
 			body: (
 				<p>
 					Select the caption and pick another font. Text is a Skia paragraph
-					laid out with the app's five bundled fonts, registered in{" "}
+					laid out with the app's bundled fonts, registered in{" "}
 					<code>fonts.ts</code>: CanvasKit has no system fonts, and bundling
 					them is what makes an export look the same everywhere.
 				</p>

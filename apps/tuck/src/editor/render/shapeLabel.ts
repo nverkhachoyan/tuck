@@ -32,10 +32,14 @@ import {
 	shapeLabelBox,
 	shapeLabelBoxFor,
 } from "../layers/shape/shapeGeometry";
-import type { TextAlign, TextFont } from "../layers/text/text";
+import {
+	type TextAlign,
+	type TextFont,
+	textFontFamily,
+} from "../layers/text/text";
 import { splitEmojiRuns } from "./emojiRuns";
 import { fallbackFonts, fallbackFontsVersion } from "./fallbackFonts";
-import { getFontProvider, TEXT_FONTS } from "./fonts";
+import { getFontProvider } from "./fonts";
 import { freeWhenCollected } from "./skiaMemory";
 
 type ShapeLabelBounds = {
@@ -95,7 +99,7 @@ function buildLabelParagraph(
 		getFontProvider(),
 	);
 	const { families, emojiFamily } = fallbackFonts({ text, font });
-	const baseFamily = TEXT_FONTS[font].family;
+	const baseFamily = textFontFamily(font);
 	const baseStyle = {
 		color: Skia.Color(color),
 		fontFamilies: [baseFamily, ...families],

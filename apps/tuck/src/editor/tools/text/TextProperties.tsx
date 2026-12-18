@@ -1,8 +1,10 @@
+import { StyleSheet, View } from "react-native";
 import { NumberField } from "@/ui/controls/NumberField";
+import { space } from "@/ui/theme";
 import { ColorChip } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
-import { FontChip } from "../../controls/TextControls";
+import { BoldButton, FontChip } from "../../controls/TextControls";
 import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
 import { useStore } from "../../store";
 import { useEditorContext } from "../editorContext";
@@ -11,6 +13,7 @@ import {
 	ALIGN_NAMES,
 	ALIGNS,
 	COLOR_NAMES,
+	fontEdit,
 	type TextColorKey,
 	textSize,
 	withTextEdit,
@@ -62,7 +65,20 @@ export function TextProperties({ layer }: { layer: TextLayer }) {
 	return (
 		<PropertyRows>
 			<PropertyRow label="Font">
-				<FontChip font={layer.font} onPick={(font) => style({ font })} />
+				<View style={styles.fontControls}>
+					<FontChip
+						font={layer.font}
+						fontWeight={layer.fontWeight}
+						showIcon={false}
+						flexible
+						onPick={(font) => style(fontEdit(font))}
+					/>
+					<BoldButton
+						font={layer.font}
+						fontWeight={layer.fontWeight}
+						onChange={(fontWeight) => style({ fontWeight })}
+					/>
+				</View>
 			</PropertyRow>
 			<PropertyRow label="Size">
 				<NumberField
@@ -91,3 +107,13 @@ export function TextProperties({ layer }: { layer: TextLayer }) {
 		</PropertyRows>
 	);
 }
+
+const styles = StyleSheet.create({
+	fontControls: {
+		flex: 1,
+		minWidth: 0,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xxs,
+	},
+});

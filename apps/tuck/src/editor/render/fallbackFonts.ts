@@ -1,12 +1,16 @@
 import { loadAndroidEmojiFont } from "emoji-font";
 import { Platform } from "react-native";
 import { Skia } from "react-native-skia";
-import type { TextFont } from "../layers/text/text";
+import type { TextFont, TextFontWeight } from "../layers/text/text";
 import { hasEmojiRun } from "./emojiRuns";
 // `fonts.ts` imports this file back, so call `getFontProvider` only inside functions.
 import { getFontProvider } from "./fonts";
 
-type FontText = { text: string; font: TextFont };
+export type FontText = {
+	text: string;
+	font: TextFont;
+	fontWeight?: TextFontWeight;
+};
 
 export type FallbackFonts = {
 	families: readonly string[];

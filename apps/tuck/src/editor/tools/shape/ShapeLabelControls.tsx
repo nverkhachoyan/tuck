@@ -81,6 +81,8 @@ export function ShapeLabelProperties({
 			<PropertyRow label="Font">
 				<FontChip
 					font={font}
+					showIcon={false}
+					flexible
 					onPick={(next) => updateLabelStyle({ font: next })}
 				/>
 			</PropertyRow>
