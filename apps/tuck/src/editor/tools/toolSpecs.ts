@@ -159,12 +159,12 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 		sized: false,
 	},
 	fill: {
-		label: "Fill",
+		label: "Heal",
 		icon: "bandage",
 		key: "J",
-		shortcut: "Fill (remove)",
+		shortcut: "Heal",
 		target: "image",
-		// What's behind a transparent image is the canvas, so it has nothing to fill.
+		// What's behind a transparent image is the canvas, so it has nothing to heal.
 		actsOn: (layer) =>
 			layer.type === "image" && layer.opaque && isShownPhoto(layer),
 		model: "fill",
@@ -275,7 +275,7 @@ export const BUILT_IN_TOOL_SECTIONS: readonly {
 }[] = [
 	{ title: "Mark up", tools: ["pen", "shape", "text", "eraser", "sticker"] },
 	{ title: "Privacy", tools: ["redact", "find"] },
-	{ title: "Cut & Fill", tools: ["cut", "removeBg", "fill"] },
+	{ title: "Cut & Heal", tools: ["cut", "removeBg", "fill"] },
 	{ title: "Tune", tools: ["crop", "adjust", "photo", "select"] },
 ];
 

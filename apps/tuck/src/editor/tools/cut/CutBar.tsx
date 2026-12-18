@@ -55,7 +55,7 @@ const APPLY_ACTIONS = [
 	{ action: "newLayer", title: "New layer", icon: "layers-plus" },
 	{ action: "adjust", title: "Adjust", icon: "tune-variant" },
 	{ action: "remove", title: "Remove", icon: "selection-remove" },
-	{ action: "fill", title: "Fill", icon: "bandage" },
+	{ action: "fill", title: "Heal", icon: "bandage" },
 	{ action: "redact", title: "Redact", icon: "blur" },
 	{
 		action: "saveSticker",
@@ -64,7 +64,7 @@ const APPLY_ACTIONS = [
 	},
 	{
 		action: "removeFills",
-		title: "Remove fills",
+		title: "Remove heals",
 		icon: "image-refresh-outline",
 	},
 ] as const satisfies readonly {

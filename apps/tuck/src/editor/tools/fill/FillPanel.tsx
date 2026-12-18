@@ -5,7 +5,7 @@ import { BarGroup, BarSections } from "../../controls/BarControls";
 import { SizeChip, SizeChoices } from "../../controls/SizeControls";
 import type { FillController } from "./useFillTool";
 
-const UNSUPPORTED_MESSAGE = "Transparent images can't be filled";
+const UNSUPPORTED_MESSAGE = "Transparent images can't be healed";
 
 export function FillBar({ controller }: { controller: FillController }) {
 	const { settings, canFill, pickSize } = controller;

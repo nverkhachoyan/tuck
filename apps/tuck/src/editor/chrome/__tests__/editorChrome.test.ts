@@ -53,7 +53,7 @@ const TOOLS: [ToolId, string, boolean][] = [
 	["sticker", "Sticker", false],
 	["text", "Text", false],
 	["find", "Find", true],
-	["fill", "Fill", false],
+	["fill", "Heal", false],
 	["adjust", "Adjust", true],
 	["cut", "Cut", true],
 	["crop", "Crop", true],
@@ -258,7 +258,7 @@ describe("toolbarEntries", () => {
 				["eraser", "Eraser", "X"],
 				["redact", "Redact", "R"],
 				["find", "Find", "F"],
-				["fill", "Fill", "J"],
+				["fill", "Heal", "J"],
 				["cut", "Cut", "B"],
 				["removeBg", "Remove BG", "G"],
 				["adjust", "Adjust", "E"],
@@ -285,7 +285,7 @@ describe("toolbarEntries", () => {
 	test("the sections hold every tool once under crisp mobile intent labels", () => {
 		assert.deepEqual(
 			BUILT_IN_TOOL_SECTIONS.map(({ title }) => title),
-			["Mark up", "Privacy", "Cut & Fill", "Tune"],
+			["Mark up", "Privacy", "Cut & Heal", "Tune"],
 		);
 		const ids = BUILT_IN_TOOL_SECTIONS.flatMap(({ tools }) => tools);
 		assert.deepEqual(
@@ -309,7 +309,7 @@ describe("toolbarEntries", () => {
 			[
 				["Mark up", ["pen", "shape", "text", "eraser", "sticker"]],
 				["Privacy", ["redact", "find"]],
-				["Cut & Fill", ["cut", "removeBg", "fill"]],
+				["Cut & Heal", ["cut", "removeBg", "fill"]],
 				["Tune", ["crop", "adjust", "photo"]],
 			],
 		);
@@ -366,8 +366,8 @@ describe("toolbarEntries", () => {
 
 		assert.equal(resolvePhoneDockTab(withImage, null), "Mark up");
 		assert.equal(resolvePhoneDockTab(withImage, "Privacy"), "Privacy");
-		assert.equal(resolvePhoneDockTab(withImage, "Cut & Fill"), "Cut & Fill");
-		assert.equal(resolvePhoneDockTab(withoutImage, "Cut & Fill"), "Mark up");
+		assert.equal(resolvePhoneDockTab(withImage, "Cut & Heal"), "Cut & Heal");
+		assert.equal(resolvePhoneDockTab(withoutImage, "Cut & Heal"), "Mark up");
 		assert.equal(resolvePhoneDockTab(withoutImage, "Tune"), "Tune");
 		assert.equal(resolvePhoneDockTab([], "Mark up"), null);
 	});

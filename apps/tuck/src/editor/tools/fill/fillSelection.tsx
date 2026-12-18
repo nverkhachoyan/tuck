@@ -281,7 +281,7 @@ async function encodePatch(pixels: Uint8Array): Promise<Uint8Array> {
 		Skia.Data.fromBytes(pixels),
 		FILL_SIDE * 4,
 	);
-	if (!image) throw new Error("Couldn't save the fill");
+	if (!image) throw new Error("Couldn't save the heal");
 	try {
 		return await image.encodeToBytes(ImageFormat.PNG);
 	} finally {
