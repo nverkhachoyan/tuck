@@ -9,6 +9,7 @@ import type { Stroke } from "@src/editor/layers/drawing/drawing.ts";
 import { adjustmentMatrix } from "@src/editor/layers/image/adjustments.ts";
 import type { ImageLayer } from "@src/editor/layers/image/image.ts";
 import type { Layer } from "@src/editor/layers/layer.ts";
+import { shadowOpacity, shadowReach } from "@src/editor/layers/shadow.ts";
 import {
 	roughShapeFillOps,
 	roughShapeStrokeOps,
@@ -52,10 +53,19 @@ import {
 } from "@src/editor/layers/shape/shapeGeometry.ts";
 import { drawingBox } from "@src/editor/layers/strokes.ts";
 import {
+	formatDisplayText,
+	TEXT_BOX_PADDING,
 	type TextFont,
 	type TextFontWeight,
 	type TextLayer,
+	textBackgroundOpacity,
+	textBackgroundRadius,
+	textBackgroundStyle,
+	textCaseOf,
 	textFontFamily,
+	textLetterSpacing,
+	textLineHeight,
+	textOutlineWidth,
 	textWidthMode,
 } from "@src/editor/layers/text/text.ts";
 import { type ReactNode, useId } from "react";
@@ -90,40 +100,56 @@ antonLoaded.then(() => {
 	layouts = new WeakMap();
 });
 
-type TextLayout = { lines: string[]; width: number; height: number };
+type TextLayoutLine = { text: string; width: number };
+type TextLayout = {
+	lines: TextLayoutLine[];
+	width: number;
+	height: number;
+	lineHeight: number;
+};
 
 let measuring: CanvasRenderingContext2D | null = null;
 
 function layoutText(layer: TextLayer): TextLayout {
 	const cached = layouts.get(layer);
 	if (cached) return cached;
+	const displayText = formatDisplayText(layer.text, textCaseOf(layer));
+	const lineHeight = layer.fontSize * (textLineHeight(layer) ?? LINE_HEIGHT);
+	const trackingPx = textLetterSpacing(layer) * layer.fontSize;
 	measuring ??= document.createElement("canvas").getContext("2d");
 	const context = measuring;
 	if (!context) {
 		return {
-			lines: [layer.text],
+			lines: [{ text: displayText, width: 0 }],
 			width: textWidthMode(layer) === "fixed" ? layer.maxWidth : 0,
-			height: 0,
+			height: lineHeight,
+			lineHeight,
 		};
 	}
 	context.font = `${layer.fontSize}px ${svgFontFamily(layer.font, layer.fontWeight)}`;
-	const measure = (text: string) => context.measureText(text).width;
+	const measure = (text: string) => {
+		if (text.length === 0) return 0;
+		const glyphCount = Array.from(text).length;
+		const tracking = glyphCount > 1 ? (glyphCount - 1) * trackingPx : 0;
+		return Math.max(0, context.measureText(text).width + tracking);
+	};
 
-	const lines: string[] = [];
-	for (const paragraph of layer.text.split("\n")) {
+	const rawLines: string[] = [];
+	for (const paragraph of displayText.split("\n")) {
 		let line = "";
 		for (const word of paragraph.split(" ")) {
 			const next = line ? `${line} ${word}` : word;
 			if (line && measure(next) > layer.maxWidth) {
-				lines.push(line);
+				rawLines.push(line);
 				line = word;
 			} else {
 				line = next;
 			}
 		}
-		lines.push(line);
+		rawLines.push(line);
 	}
-	const longest = Math.max(...lines.map(measure));
+	const lines = rawLines.map((text) => ({ text, width: measure(text) }));
+	const longest = Math.max(0, ...lines.map((line) => line.width));
 	const width =
 		textWidthMode(layer) === "fixed"
 			? layer.maxWidth
@@ -131,7 +157,8 @@ function layoutText(layer: TextLayer): TextLayout {
 	const layout = {
 		lines,
 		width,
-		height: lines.length * layer.fontSize * LINE_HEIGHT,
+		height: lines.length * lineHeight,
+		lineHeight,
 	};
 	layouts.set(layer, layout);
 	return layout;
@@ -245,8 +272,8 @@ export function StrokesView({ strokes }: { strokes: Stroke[] }) {
 }
 
 function TextView({ layer }: { layer: TextLayer }) {
-	const { lines, width, height } = layoutText(layer);
-	const lineHeight = layer.fontSize * LINE_HEIGHT;
+	const filterId = useId();
+	const { lines, width, height, lineHeight } = layoutText(layer);
 	const x =
 		layer.align === "left"
 			? -width / 2
@@ -260,15 +287,69 @@ function TextView({ layer }: { layer: TextLayer }) {
 				? "end"
 				: "middle";
 	const family = svgFontFamily(layer.font, layer.fontWeight);
+	const trackingPx = textLetterSpacing(layer) * layer.fontSize;
+	const outlineStrokeWidth = layer.fontSize * textOutlineWidth(layer);
+	const shadow = layer.shadow ?? null;
+	const reach = shadowReach(shadow, layer.fontSize);
+	const filterPad = layer.fontSize * 2;
+
+	let backgroundNode: ReactNode = null;
+	if (layer.backgroundColor !== null) {
+		const padX = TEXT_BOX_PADDING.x * layer.fontSize;
+		const padY = TEXT_BOX_PADDING.y * layer.fontSize;
+		const radius = textBackgroundRadius(layer) * layer.fontSize;
+		const bgOpacity = textBackgroundOpacity(layer);
+		if (textBackgroundStyle(layer) === "block") {
+			backgroundNode = (
+				<rect
+					x={-width / 2 - padX}
+					y={-height / 2 - padY}
+					width={width + padX * 2}
+					height={height + padY * 2}
+					rx={radius > 0 ? radius : undefined}
+					fill={layer.backgroundColor}
+					fillOpacity={bgOpacity < 1 ? bgOpacity : undefined}
+				/>
+			);
+		} else {
+			backgroundNode = (
+				<g opacity={bgOpacity < 1 ? bgOpacity : undefined}>
+					{lines.map((line, index) => {
+						if (line.width < 1) return null;
+						const lineX =
+							layer.align === "left"
+								? -width / 2
+								: layer.align === "right"
+									? width / 2 - line.width
+									: -line.width / 2;
+						const centerY = -height / 2 + (index + 0.5) * lineHeight;
+						return (
+							<rect
+								key={index}
+								x={lineX - padX}
+								y={centerY - layer.fontSize / 2 - padY}
+								width={line.width + padX * 2}
+								height={layer.fontSize + padY * 2}
+								rx={radius > 0 ? radius : undefined}
+								fill={layer.backgroundColor ?? undefined}
+							/>
+						);
+					})}
+				</g>
+			);
+		}
+	}
+
 	const text = (outline: boolean) => (
 		<text
 			x={x}
 			textAnchor={anchor}
 			fontFamily={family}
 			fontSize={layer.fontSize}
+			letterSpacing={trackingPx !== 0 ? trackingPx : undefined}
 			fill={outline ? "none" : layer.color}
 			stroke={outline ? (layer.outlineColor ?? undefined) : undefined}
-			strokeWidth={outline ? layer.fontSize * 0.16 : undefined}
+			strokeWidth={outline ? outlineStrokeWidth : undefined}
 			strokeLinejoin="round"
 		>
 			{lines.map((line, index) => (
@@ -278,15 +359,39 @@ function TextView({ layer }: { layer: TextLayer }) {
 					y={-height / 2 + (index + 0.5) * lineHeight}
 					dominantBaseline="central"
 				>
-					{line}
+					{line.text}
 				</tspan>
 			))}
 		</text>
 	);
 	return (
-		<g>
-			{layer.outlineColor !== null && text(true)}
-			{text(false)}
+		<g opacity={layer.opacity}>
+			{shadow && (
+				<defs>
+					<filter
+						id={filterId}
+						filterUnits="userSpaceOnUse"
+						x={-width / 2 - filterPad - reach.left}
+						y={-height / 2 - filterPad - reach.top}
+						width={width + filterPad * 2 + reach.left + reach.right}
+						height={height + filterPad * 2 + reach.top + reach.bottom}
+						colorInterpolationFilters="sRGB"
+					>
+						<feDropShadow
+							dx={shadow.offsetX * layer.fontSize}
+							dy={shadow.offsetY * layer.fontSize}
+							stdDeviation={shadow.blur * layer.fontSize}
+							floodColor={shadow.color}
+							floodOpacity={shadowOpacity(shadow)}
+						/>
+					</filter>
+				</defs>
+			)}
+			<g filter={shadow ? `url(#${filterId})` : undefined}>
+				{backgroundNode}
+				{layer.outlineColor !== null && text(true)}
+				{text(false)}
+			</g>
 		</g>
 	);
 }

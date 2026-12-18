@@ -19,9 +19,11 @@ import type { EditorDocument } from "../document/document";
 import type { Layer } from "../layers/layer";
 import { shapeHasLabel, shapeLabelFont } from "../layers/shape/shape";
 import {
+	formatDisplayText,
 	TEXT_FONT_FAMILIES,
 	type TextFont,
 	type TextFontWeight,
+	textCaseOf,
 	textFontFamily,
 } from "../layers/text/text";
 // That file imports this one back, so neither may use the other at its
@@ -235,7 +237,16 @@ export async function loadLayerFonts(layers: readonly Layer[]): Promise<void> {
 	if (texts.length === 0 && labeledShapes.length === 0 && !hasBadge) return;
 	await loadFonts();
 	const fontTexts = [
-		...texts,
+		...texts.map((layer) => {
+			const textCase = textCaseOf(layer);
+			return textCase === "none"
+				? layer
+				: {
+						text: formatDisplayText(layer.text, textCase),
+						font: layer.font,
+						fontWeight: layer.fontWeight,
+					};
+		}),
 		...labeledShapes.map((shape) => ({
 			text: shape.label ?? "",
 			font: shapeLabelFont(shape),

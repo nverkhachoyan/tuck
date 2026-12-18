@@ -11,6 +11,8 @@ import {
 import type { Layer } from "../../layers/layer";
 import { groupsSelectedWhole } from "../../layers/layerEdits";
 import {
+	textCaseOf,
+	textLetterSpacing,
 	textMaxWidthFromHalfWidth,
 	textSelectionPadding,
 } from "../../layers/text/text";
@@ -136,6 +138,8 @@ export function useSelectionFrame({
 					lineHeight: layout.lineHeight,
 					lineCount: layout.lineCount,
 					restingHeight: layout.height,
+					letterSpacing: textLetterSpacing(only),
+					textCase: textCaseOf(only),
 					typeface: getTextTypeface(only.font, only.fontWeight),
 				};
 			}

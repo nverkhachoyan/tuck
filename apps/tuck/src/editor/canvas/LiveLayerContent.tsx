@@ -31,6 +31,7 @@ import type {
 	RedactionMask,
 	RedactionStrokes,
 } from "../layers/redaction/redaction";
+import { type ShadowReach, shadowReach } from "../layers/shadow";
 import { roughClipMargin, roughStrokeWidth } from "../layers/shape/roughPath";
 import {
 	badgeLabelPicture,
@@ -81,9 +82,18 @@ import { drawingBox } from "../layers/strokes";
 import {
 	minTextWidth,
 	type TextLayer,
+	textBackgroundOpacity,
+	textBackgroundRadius,
+	textBackgroundStyle,
+	textCaseOf,
+	textLetterSpacing,
+	textOutlineWidth,
 	textSelectionPadding,
 } from "../layers/text/text";
-import { layoutTextLayer } from "../layers/text/textLayerLayout";
+import {
+	hasLayerShadow,
+	layoutTextLayer,
+} from "../layers/text/textLayerLayout";
 import {
 	getBadgeFallbackTypeface,
 	getBadgeTypeface,
@@ -1005,9 +1015,20 @@ export function LiveText({
 		backgroundColor,
 		align,
 	} = layer;
+	const outlineWidth = textOutlineWidth(layer);
+	const backgroundStyle = textBackgroundStyle(layer);
+	const backgroundRadius = textBackgroundRadius(layer);
+	const backgroundOpacity = textBackgroundOpacity(layer);
+	const letterSpacing = textLetterSpacing(layer);
+	const textCase = textCaseOf(layer);
+	const shadow = hasLayerShadow(layer.shadow) ? layer.shadow : null;
+	const reach = useMemo(
+		() => shadowReach(shadow, fontSize),
+		[shadow, fontSize],
+	);
 	const layout = layoutTextLayer(layer);
 	const committedText = layout.text;
-	const restingBg = layout.background;
+	const restingBg = shadow ? null : layout.background;
 	const { x: padX, y: padY } = textSelectionPadding(
 		fontSize,
 		backgroundColor !== null,
@@ -1030,10 +1051,10 @@ export function LiveText({
 	const { picture, restingBgOpacity, lastLiveWidth } = useMemo(
 		() => ({
 			picture: makeMutable(committedText),
-			restingBgOpacity: makeMutable(1),
+			restingBgOpacity: makeMutable(backgroundOpacity),
 			lastLiveWidth: makeMutable(-1),
 		}),
-		[committedText],
+		[committedText, backgroundOpacity],
 	);
 
 	useEffect(() => {
@@ -1046,7 +1067,9 @@ export function LiveText({
 					Math.abs(live.halfWidth.value - restingHalfWidth) > 0.01;
 				if (!resizing) {
 					if (picture.value !== committedText) picture.value = committedText;
-					if (restingBgOpacity.value !== 1) restingBgOpacity.value = 1;
+					if (restingBgOpacity.value !== backgroundOpacity) {
+						restingBgOpacity.value = backgroundOpacity;
+					}
 					lastLiveWidth.value = -1;
 					return;
 				}
@@ -1067,7 +1090,12 @@ export function LiveText({
 					maxWidth,
 					color,
 					outlineColor,
+					outlineWidth,
 					backgroundColor,
+					backgroundStyle,
+					backgroundRadius,
+					backgroundOpacity,
+					shadow,
 					align,
 					lineHeight,
 					lineCount,
@@ -1075,6 +1103,8 @@ export function LiveText({
 					ascent,
 					descent,
 					firstBaseline,
+					letterSpacing,
+					textCase,
 					typeface,
 				});
 				if (!livePic) return;
@@ -1102,7 +1132,12 @@ export function LiveText({
 		fontSize,
 		color,
 		outlineColor,
+		outlineWidth,
 		backgroundColor,
+		backgroundStyle,
+		backgroundRadius,
+		backgroundOpacity,
+		shadow,
 		align,
 		padX,
 		restingHalfWidth,
@@ -1112,6 +1147,8 @@ export function LiveText({
 		ascent,
 		descent,
 		firstBaseline,
+		letterSpacing,
+		textCase,
 		typeface,
 		committedText,
 		built,
@@ -1142,6 +1179,7 @@ export function LiveText({
 			live={live}
 			restingHalfWidth={restingHalfWidth}
 			restingHalfHeight={restingHalfHeight}
+			reach={reach}
 			opacity={opacity}
 		>
 			{content}
@@ -1154,6 +1192,7 @@ function LiveFadedText({
 	live,
 	restingHalfWidth,
 	restingHalfHeight,
+	reach,
 	opacity,
 	children,
 }: {
@@ -1161,6 +1200,7 @@ function LiveFadedText({
 	live: LiveTransform;
 	restingHalfWidth: number;
 	restingHalfHeight: number;
+	reach: ShadowReach;
 	opacity: number;
 	children: ReactNode;
 }) {
@@ -1168,13 +1208,13 @@ function LiveFadedText({
 		() =>
 			makeMutable<SkRect>(
 				rect(
-					-restingHalfWidth,
-					-restingHalfHeight,
-					restingHalfWidth * 2,
-					restingHalfHeight * 2,
+					-restingHalfWidth - reach.left,
+					-restingHalfHeight - reach.top,
+					restingHalfWidth * 2 + reach.left + reach.right,
+					restingHalfHeight * 2 + reach.top + reach.bottom,
 				),
 			),
-		[restingHalfWidth, restingHalfHeight],
+		[restingHalfWidth, restingHalfHeight, reach],
 	);
 	useEffect(() => {
 		const mapperId = startMapper(
@@ -1186,16 +1226,20 @@ function LiveFadedText({
 					live.activeId.value === id
 						? live.halfHeight.value
 						: restingHalfHeight;
+				const x = -w - reach.left;
+				const y = -h - reach.top;
+				const width = w * 2 + reach.left + reach.right;
+				const height = h * 2 + reach.top + reach.bottom;
 				const shown = clipRect.value;
 				if (
-					shown.x === -w &&
-					shown.y === -h &&
-					shown.width === w * 2 &&
-					shown.height === h * 2
+					shown.x === x &&
+					shown.y === y &&
+					shown.width === width &&
+					shown.height === height
 				) {
 					return;
 				}
-				clipRect.value = rect(-w, -h, w * 2, h * 2);
+				clipRect.value = rect(x, y, width, height);
 			},
 			[live.activeId, live.halfWidth, live.halfHeight],
 			[clipRect as unknown as SharedValue],
@@ -1210,6 +1254,7 @@ function LiveFadedText({
 		id,
 		restingHalfWidth,
 		restingHalfHeight,
+		reach,
 		clipRect,
 	]);
 	return (

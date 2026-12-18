@@ -5,7 +5,8 @@ import {
 	createBlankDocument,
 	type EditorDocument,
 } from "../../../document/document";
-import type { TextLayer } from "../text";
+import { crispShadow, softShadow } from "../../shadow";
+import { TEXT_BOX_RADIUS, TEXT_OUTLINE_WIDTH, type TextLayer } from "../text";
 import { addTextLayer, updateTextLayer } from "../textEdits";
 
 const blank = () => createBlankDocument(400, 300, "#ffffff");
@@ -86,5 +87,85 @@ describe("updateTextLayer", () => {
 		assert.equal(updateTextLayer(document, id, { text, color }), document);
 		assert.equal(updateTextLayer(document, id, {}), document);
 		assert.equal(updateTextLayer(document, "gone", { text: "Bye" }), document);
+	});
+
+	test("applies, clamps, normalizes defaults, and deep-compares shadow on Phase 3 fields", () => {
+		const initial = addTextLayer(blank(), "straße");
+		const id = top(initial).id;
+
+		// Setting fields already at their defaults is a strict no-op.
+		assert.equal(
+			updateTextLayer(initial, id, {
+				shadow: null,
+				outlineWidth: TEXT_OUTLINE_WIDTH.classic,
+				backgroundStyle: "lines",
+				backgroundRadius: TEXT_BOX_RADIUS,
+				backgroundOpacity: 1,
+				letterSpacing: 0,
+				textCase: "none",
+			}),
+			initial,
+		);
+
+		// Applying Phase 3 overrides stores non-default fields and preserves source text casing.
+		const styled = updateTextLayer(initial, id, {
+			shadow: softShadow(),
+			outlineWidth: 0.3,
+			backgroundColor: "#18191A",
+			backgroundStyle: "block",
+			backgroundRadius: 0.45,
+			backgroundOpacity: 0.85,
+			lineHeight: 1.4,
+			letterSpacing: 0.1,
+			textCase: "uppercase",
+		});
+		const styledLayer = top(styled);
+		assert.equal(styledLayer.text, "straße");
+		assert.deepEqual(styledLayer.shadow, softShadow());
+		assert.equal(styledLayer.outlineWidth, 0.3);
+		assert.equal(styledLayer.backgroundStyle, "block");
+		assert.equal(styledLayer.backgroundRadius, 0.45);
+		assert.equal(styledLayer.backgroundOpacity, 0.85);
+		assert.equal(styledLayer.lineHeight, 1.4);
+		assert.equal(styledLayer.letterSpacing, 0.1);
+		assert.equal(styledLayer.textCase, "uppercase");
+
+		// Passing a distinct shadow object with equal fields is a strict no-op.
+		assert.equal(updateTextLayer(styled, id, { shadow: softShadow() }), styled);
+
+		// Changing shadow preset updates the document.
+		const crisp = updateTextLayer(styled, id, { shadow: crispShadow() });
+		assert.notEqual(crisp, styled);
+		assert.deepEqual(top(crisp).shadow, crispShadow());
+
+		// Resetting every Phase 3 field back to its default omits the properties.
+		const reset = updateTextLayer(crisp, id, {
+			shadow: null,
+			outlineWidth: undefined,
+			backgroundStyle: "lines",
+			backgroundRadius: TEXT_BOX_RADIUS,
+			backgroundOpacity: 1,
+			lineHeight: undefined,
+			letterSpacing: 0,
+			textCase: "none",
+		});
+		const resetLayer = top(reset);
+		assert.equal(resetLayer.text, "straße");
+		for (const key of [
+			"shadow",
+			"outlineWidth",
+			"backgroundStyle",
+			"backgroundRadius",
+			"backgroundOpacity",
+			"lineHeight",
+			"letterSpacing",
+			"textCase",
+		]) {
+			assert.equal(key in resetLayer, false, `${key} should be omitted`);
+		}
+		assert.equal(
+			updateTextLayer(reset, id, { shadow: null, textCase: "none" }),
+			reset,
+		);
 	});
 });
