@@ -37,6 +37,7 @@ export function useEditorShortcuts({
 	openExport,
 	toggleRulers,
 	toggleInspector,
+	toggleWideLayers,
 	closeInspector,
 	toggleZen,
 	editSelected,
@@ -55,6 +56,7 @@ export function useEditorShortcuts({
 	openExport: () => void;
 	toggleRulers: () => void;
 	toggleInspector: () => void;
+	toggleWideLayers: () => void;
 	closeInspector: () => void;
 	toggleZen: () => void;
 	editSelected: () => void;
@@ -129,7 +131,8 @@ export function useEditorShortcuts({
 				tools.startTool[command.tool]();
 				break;
 			case "layers":
-				dispatchMode({ type: "toggleLayers" });
+				if (wide) toggleWideLayers();
+				else dispatchMode({ type: "toggleLayers" });
 				break;
 			case "edit":
 				editSelected();

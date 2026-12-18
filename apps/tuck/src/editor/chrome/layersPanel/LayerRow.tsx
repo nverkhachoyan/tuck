@@ -38,12 +38,54 @@ import { LayerThumbnail, layerLabel } from "./LayerThumbnail";
 export const ROW_HEIGHT = compactControls ? 38 : 52;
 const SETTLE = { duration: 160 };
 
-// Where a mouse can hover, a row's buttons wait for it, leaving their room to the
-// name. On a touch screen, a narrow panel's wait for the row to be selected.
+// Where a mouse can hover, a row's buttons wait for it, leaving their room to
+// the name. On a touch wide inspector, Eye and Lock stay subtly visible while
+// Delete waits for selection to avoid accidental taps.
 const REVEAL_ON_HOVER =
 	Platform.OS === "web" &&
 	typeof matchMedia === "function" &&
 	matchMedia("(hover: hover)").matches;
+
+export type RowActionState = "shown" | "subtle" | "quiet";
+
+export function rowActionVisibility({
+	revealOnHover,
+	compact,
+	selected,
+	hovered,
+	focused,
+	hidden,
+	locked,
+}: {
+	revealOnHover: boolean;
+	compact: boolean;
+	selected: boolean;
+	hovered: boolean;
+	focused: boolean;
+	hidden: boolean;
+	locked: boolean;
+}): {
+	eye: RowActionState;
+	lock: RowActionState;
+	delete: RowActionState;
+} {
+	if (revealOnHover) {
+		const revealed = focused || hovered;
+		return {
+			eye: revealed || hidden ? "shown" : "quiet",
+			lock: revealed || locked ? "shown" : "quiet",
+			delete: revealed ? "shown" : "quiet",
+		};
+	}
+	if (!compact || selected || focused) {
+		return { eye: "shown", lock: "shown", delete: "shown" };
+	}
+	return {
+		eye: hidden ? "shown" : "subtle",
+		lock: locked ? "shown" : "subtle",
+		delete: "quiet",
+	};
+}
 
 const RowHovered = createContext(false);
 
@@ -340,12 +382,20 @@ export function RowBody({
 		onFocus: () => setFocused(true),
 		onBlur: () => setFocused(false),
 	};
-	const revealed =
-		focused || (REVEAL_ON_HOVER ? hovered : selected || !compact);
-	const button = (shown: boolean) => [
+	const visibility = rowActionVisibility({
+		revealOnHover: REVEAL_ON_HOVER,
+		compact,
+		selected,
+		hovered,
+		focused,
+		hidden,
+		locked,
+	});
+	const button = (state: RowActionState) => [
 		compact ? styles.compactAction : styles.action,
 		webTransition,
-		!shown && styles.quiet,
+		state === "subtle" && styles.subtle,
+		state === "quiet" && styles.quiet,
 	];
 	return (
 		<>
@@ -382,21 +432,21 @@ export function RowBody({
 				// React Native Web passes focus events through; native has no focus.
 				{...(focus as object)}
 			>
-				<View style={button(revealed || hidden)}>
+				<View style={button(visibility.eye)}>
 					<IconButton
 						icon={hidden ? "eye-off-outline" : "eye-outline"}
 						label={hidden ? `Show ${label}` : `Hide ${label}`}
 						onPress={() => onSetHidden(id, !hidden)}
 					/>
 				</View>
-				<View style={button(revealed || locked)}>
+				<View style={button(visibility.lock)}>
 					<IconButton
 						icon={locked ? "lock-closed-outline" : "lock-open-outline"}
 						label={locked ? `Unlock ${label}` : `Lock ${label}`}
 						onPress={() => onSetLocked(id, !locked)}
 					/>
 				</View>
-				<View style={button(revealed)}>
+				<View style={button(visibility.delete)}>
 					<IconButton
 						icon="trash-outline"
 						label={`Delete ${label}`}
@@ -471,6 +521,9 @@ const styles = StyleSheet.create({
 	},
 	compactAction: {
 		marginLeft: compactControls ? 10 : 14,
+	},
+	subtle: {
+		opacity: 0.45,
 	},
 	// Still there for the keyboard to reach, which shows it.
 	quiet: {

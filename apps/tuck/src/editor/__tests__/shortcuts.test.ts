@@ -8,7 +8,6 @@ import {
 	shortcutFor as shortcutForTools,
 	shortcutGroups,
 	toolsByKey,
-	withoutLayersKey,
 } from "../shortcuts";
 import { BUILT_IN_TOOLBAR } from "../tools/toolSpecs";
 
@@ -260,30 +259,6 @@ describe("shortcutFor", () => {
 });
 
 describe("toolsByKey", () => {
-	test("lists Zen, Inspector, and Original compare under View and keeps them after withoutLayersKey", () => {
-		const view = (groups: ReturnType<typeof shortcutGroups>) =>
-			groups.find((group) => group.title === "View")?.items;
-		const fullView = view(shortcutGroups(entries));
-		const wideView = view(withoutLayersKey(shortcutGroups(entries)));
-		assert.deepEqual(wideView, fullView);
-		assert.ok(
-			fullView?.some(
-				(item) => item.keys === "I" && item.action === "Toggle inspector",
-			),
-		);
-		assert.ok(
-			fullView?.some(
-				(item) => item.keys === "mod+\\" && item.action === "Zen mode",
-			),
-		);
-		assert.ok(
-			fullView?.some(
-				(item) =>
-					item.keys === "\\" && item.action === "Hold to compare original",
-			),
-		);
-	});
-
 	test("leaves out grouped tools that are unavailable", () => {
 		const withoutRemoveBg = toolsByKey(entries, (id) => id !== "removeBg");
 		assert.equal(withoutRemoveBg.has("G"), false);
@@ -319,33 +294,22 @@ describe("shortcutGroups", () => {
 		assert.equal(toolGroup.items[7].action, "Find faces or text");
 	});
 
-	test("a window whose layers always show lists no layers key", () => {
-		const [toolGroup] = withoutLayersKey(shortcutGroups(entries));
-		assert.equal(
-			toolGroup.items.some((item) => item.keys === "L"),
-			false,
-		);
-		assert.equal(toolGroup.items.length, 14);
-	});
-
-	test("lists Zen, Inspector, and Original compare under View and keeps them after withoutLayersKey", () => {
-		const view = (groups: ReturnType<typeof shortcutGroups>) =>
-			groups.find((group) => group.title === "View")?.items;
-		const fullView = view(shortcutGroups(entries));
-		const wideView = view(withoutLayersKey(shortcutGroups(entries)));
-		assert.deepEqual(wideView, fullView);
+	test("lists Zen, Inspector, and Original compare under View", () => {
+		const view = shortcutGroups(entries).find(
+			(group) => group.title === "View",
+		)?.items;
 		assert.ok(
-			fullView?.some(
+			view?.some(
 				(item) => item.keys === "I" && item.action === "Toggle inspector",
 			),
 		);
 		assert.ok(
-			fullView?.some(
+			view?.some(
 				(item) => item.keys === "mod+\\" && item.action === "Zen mode",
 			),
 		);
 		assert.ok(
-			fullView?.some(
+			view?.some(
 				(item) =>
 					item.keys === "\\" && item.action === "Hold to compare original",
 			),

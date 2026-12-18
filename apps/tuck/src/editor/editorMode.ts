@@ -289,7 +289,11 @@ export function shortcutCommand(
 	) {
 		return shortcut;
 	}
-	if (shortcut.type === "zen" || shortcut.type === "inspector") {
+	if (
+		shortcut.type === "zen" ||
+		shortcut.type === "inspector" ||
+		(wide && shortcut.type === "layers")
+	) {
 		return wide ? shortcut : null;
 	}
 	if (state.sheet === "tools" && shortcut.type === "deselect") {

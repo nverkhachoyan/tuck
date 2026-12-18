@@ -719,7 +719,7 @@ describe("shortcutCommand", () => {
 		);
 	});
 
-	test("Zen and Inspector shortcuts run over tools on wide windows and pass on narrow ones", () => {
+	test("Zen, Inspector, and wide Layers shortcuts run over tools on wide windows", () => {
 		const zen: Shortcut = { type: "zen" };
 		const inspector: Shortcut = { type: "inspector" };
 		for (const state of [initialEditorMode, drawing, stickers, picking]) {
@@ -734,6 +734,13 @@ describe("shortcutCommand", () => {
 				}),
 				inspector,
 			);
+			assert.equal(
+				shortcutCommand(state, null, layers, {
+					wide: true,
+					layersToggle: false,
+				}),
+				layers,
+			);
 			assert.equal(shortcutCommand(state, null, zen, { wide: false }), null);
 			assert.equal(
 				shortcutCommand(state, null, inspector, { wide: false }),
@@ -742,6 +749,13 @@ describe("shortcutCommand", () => {
 		}
 		assert.equal(
 			shortcutCommand(listOpen, null, zen, { wide: true, layersToggle: false }),
+			"held",
+		);
+		assert.equal(
+			shortcutCommand(listOpen, null, layers, {
+				wide: true,
+				layersToggle: false,
+			}),
 			"held",
 		);
 	});

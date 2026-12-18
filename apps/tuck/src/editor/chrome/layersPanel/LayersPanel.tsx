@@ -33,6 +33,7 @@ export function LayersPanel({
 	open,
 	onClose,
 	inert = false,
+	showTitle = true,
 	...list
 }: LayerListProps & {
 	layout: "sheet" | "inspector";
@@ -40,13 +41,18 @@ export function LayersPanel({
 	open: boolean;
 	onClose: () => void;
 	inert?: boolean;
+	showTitle?: boolean;
 }) {
 	if (layout === "inspector") {
 		return (
-			<View style={styles.inspector}>
-				<Text style={styles.inspectorTitle} accessibilityRole="header">
-					Layers
-				</Text>
+			<View
+				style={[styles.inspector, !showTitle && styles.inspectorWithoutTitle]}
+			>
+				{showTitle && (
+					<Text style={styles.inspectorTitle} accessibilityRole="header">
+						Layers
+					</Text>
+				)}
 				<LayerList {...list} compact inspector />
 			</View>
 		);
@@ -203,6 +209,9 @@ const styles = StyleSheet.create({
 	inspector: {
 		flex: 1,
 		paddingTop: 12,
+	},
+	inspectorWithoutTitle: {
+		paddingTop: 4,
 	},
 	inspectorTitle: {
 		...typography.labelStrong,
