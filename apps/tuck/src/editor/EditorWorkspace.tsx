@@ -12,7 +12,6 @@ import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
 import { finishTypingNumber } from "@/ui/controls/NumberField";
-import { compactControls } from "@/ui/theme";
 import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
 import {
 	canvasInputFor,
@@ -30,7 +29,11 @@ import { LayerSelectionBar } from "./chrome/LayerSelectionBar";
 import { layerListProps } from "./chrome/layersPanel/LayersPanel";
 import { PhoneEditorLayout } from "./chrome/PhoneEditorLayout";
 import { useEditorChrome } from "./chrome/useEditorChrome";
-import { useEditorLayout } from "./chrome/useEditorLayout";
+import {
+	INSPECTOR_OPEN_KEY,
+	parseInspectorOpen,
+	useEditorLayout,
+} from "./chrome/useEditorLayout";
 import { WideEditorLayout } from "./chrome/WideEditorLayout";
 import { isCustomColor } from "./controls/ColorControls";
 import { TrayHeight, TrayKeyboardOverlap } from "./controls/ToolTray";
@@ -74,6 +77,7 @@ import type { useEditNotice } from "./useEditNotice";
 import {
 	offersShortcutsHelp,
 	useEditorShortcuts,
+	useOriginalCompareKey,
 	useToolKeys,
 } from "./useEditorShortcuts";
 
@@ -218,11 +222,56 @@ export function EditorWorkspace({
 		if (ids.length > 0) editNotice.deleteLayers(ids);
 	};
 
+	const [zen, setZen] = useState(false);
+	const [dockedInspectorOpen, setDockedInspectorOpen] = usePreference(
+		INSPECTOR_OPEN_KEY,
+		parseInspectorOpen,
+	);
+	const [floatingInspectorOpen, setFloatingInspectorOpen] = useState(false);
 	const layout = useEditorLayout({
 		typing,
-		layersOpen: sheet === "layers",
+		dockedInspectorOpen,
+		floatingInspectorOpen,
+		zen,
 	});
-	const { wide, dockInset } = layout;
+	const { wide, inspectorDocked, inspectorOpen, dockInset } = layout;
+	const inspectorVisible = wide && !zen && inspectorOpen;
+	const floatingInspectorVisible =
+		wide && !zen && !inspectorDocked && floatingInspectorOpen;
+
+	// Reveal the right inspector (and leave Zen) when opening a tool whose
+	// controls live in the inspector's right panel (Crop, Cut, Find, Adjust), or
+	// leave Zen when opening Stickers so its rail popover anchor is mounted.
+	const toolSessionKey =
+		mode.type === "tool" ? `${mode.tool}-${mode.sessionId}` : null;
+	const prevToolSessionRef = useRef<string | null>(toolSessionKey);
+	useEffect(() => {
+		if (toolSessionKey === prevToolSessionRef.current) return;
+		prevToolSessionRef.current = toolSessionKey;
+		if (!wide || tool === null) return;
+		if (tool === "sticker") {
+			setZen(false);
+			return;
+		}
+		if (BUILT_IN_SPECS[tool].rightPanel !== true) return;
+		setZen(false);
+		if (inspectorDocked) setDockedInspectorOpen(true);
+		else setFloatingInspectorOpen(true);
+	}, [toolSessionKey, wide, tool, inspectorDocked, setDockedInspectorOpen]);
+
+	const toggleZen = () => setZen((active) => !active);
+	const toggleInspector = () => {
+		if (zen) {
+			setZen(false);
+			if (inspectorDocked) setDockedInspectorOpen(true);
+			else setFloatingInspectorOpen(true);
+			return;
+		}
+		if (inspectorDocked) setDockedInspectorOpen((open) => !open);
+		else setFloatingInspectorOpen((open) => !open);
+	};
+	const closeFloatingInspector = () => setFloatingInspectorOpen(false);
+
 	const [phoneZoomPercent, setPhoneZoomPercent] = useState<number | null>(null);
 	const [comparingOriginal, setComparingOriginal] = useState(false);
 	// Cut puts an empty preview mask on an uncut photo as it opens; ignore that
@@ -237,18 +286,30 @@ export function EditorWorkspace({
 		[compareSource, shownDocument],
 	);
 	const canCompareOriginal =
-		!wide && !draftOpen && eyedropper === null && compareDocument !== null;
+		!draftOpen && eyedropper === null && compareDocument !== null;
 	const showingOriginal = comparingOriginal && canCompareOriginal;
 	useEffect(() => {
 		if (!canCompareOriginal && comparingOriginal) setComparingOriginal(false);
 	}, [canCompareOriginal, comparingOriginal]);
+	useOriginalCompareKey(
+		focused && canCompareOriginal && !modeState.shortcutsOpen,
+		setComparingOriginal,
+	);
 	// The last color picked from a picker, shared by every custom swatch.
 	const [customColor, setCustomColor] = usePreference(
 		"customColor",
 		parseCustomColor,
 	);
 	const [rulersShown, setRulersShown] = usePreference(RULERS_KEY, parseRulers);
-	const toggleRulers = () => setRulersShown((shown) => !shown);
+	const effectiveRulers = wide && !zen && rulersShown;
+	const toggleRulers = () => {
+		if (zen) {
+			setZen(false);
+			setRulersShown(true);
+			return;
+		}
+		setRulersShown((shown) => !shown);
+	};
 
 	const canvasInput = canvasInputFor({
 		eyedropper: eyedropper !== null,
@@ -299,8 +360,8 @@ export function EditorWorkspace({
 		// The shortcuts list takes the keys over any tool.
 		enabled: focused && (!draftOpen || modeState.shortcutsOpen),
 		modeState,
-		// A wide window's panel always shows the layers.
-		layersToggle: !wide,
+		wide,
+		floatingInspectorOpen: floatingInspectorVisible,
 		selection: drawnSelected
 			? "drawn"
 			: selectedLayers.length > 1
@@ -316,6 +377,9 @@ export function EditorWorkspace({
 		clipboard,
 		openExport: host.openExport,
 		toggleRulers,
+		toggleInspector,
+		closeInspector: closeFloatingInspector,
+		toggleZen,
 		editSelected,
 		deleteSelected,
 	});
@@ -350,7 +414,7 @@ export function EditorWorkspace({
 		bottomInset: dockInset,
 		rightInset: layout.coveredRight,
 		wide,
-		rulers: wide && rulersShown,
+		rulers: effectiveRulers,
 		cancel: tools.cancel,
 		previewUri,
 		paste: clipboard.paste,
@@ -421,13 +485,13 @@ export function EditorWorkspace({
 						actions.undo();
 						hapticTick();
 					},
+			originalCompare: canCompareOriginal
+				? { active: showingOriginal, onChange: setComparingOriginal }
+				: undefined,
 			...(wide
-				? { rulers: rulersShown, onToggleRulers: toggleRulers }
+				? { rulers: effectiveRulers, onToggleRulers: toggleRulers }
 				: {
 						selectionBar: showingOriginal ? undefined : selectionActions,
-						originalCompare: canCompareOriginal
-							? { active: showingOriginal, onChange: setComparingOriginal }
-							: undefined,
 						onZoomChange: setPhoneZoomPercent,
 						behindPanel: sheet !== null,
 					}),
@@ -457,8 +521,11 @@ export function EditorWorkspace({
 							<WideEditorLayout
 								layout={layout}
 								mode={mode}
+								zen={zen}
+								inspectorOpen={inspectorOpen}
 								header={{
 									title: host.title,
+									documentSize,
 									saved: !saveProblem,
 									rename: host.rename,
 									onBack: leave,
@@ -478,12 +545,26 @@ export function EditorWorkspace({
 									},
 									onExport: headerActions.onExport,
 									onZoom: (target) => canvasRef.current?.zoom(target),
-									rulers: { shown: rulersShown, toggle: toggleRulers },
+									rulers: { shown: effectiveRulers, toggle: toggleRulers },
+									inspector: {
+										open: inspectorVisible,
+										toggle: toggleInspector,
+									},
+									zen: { active: zen, toggle: toggleZen },
 									onShortcuts: openShortcuts,
 									onSettings: host.openSettings,
 									help: host.help,
 								}}
-								headerActions={headerActions}
+								headerActions={{
+									...headerActions,
+									zen: { active: zen, onToggle: toggleZen },
+									inspector: {
+										open: inspectorVisible,
+										count: document.layers.length,
+										showBadge: !inspectorVisible || !inspectorDocked,
+										onToggle: toggleInspector,
+									},
+								}}
 								stage={stage}
 								panel={panel}
 								selectionActions={selectionActions}
@@ -518,13 +599,7 @@ export function EditorWorkspace({
 								zoomPercent={phoneZoomPercent}
 								layerCount={document.layers.length}
 								onBack={leave}
-								headerActions={{
-									...headerActions,
-									onShortcuts:
-										compactControls && layout.layersBeside
-											? openShortcuts
-											: undefined,
-								}}
+								headerActions={headerActions}
 								stage={stage}
 								panel={panel}
 								toolbox={toolbox}

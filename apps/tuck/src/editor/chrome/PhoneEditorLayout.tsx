@@ -28,10 +28,9 @@ import type { Toolbox } from "./ToolsPanel";
 import type { EditorLayout } from "./useEditorLayout";
 
 /**
- * Editor layout for narrow windows (< 1024 pt): header, canvas stage with
+ * Editor layout for phone windows (< 744 pt): header, canvas stage with
  * floating trays and fixed-height bottom dock (tabbed hybrid `ToolsDock` at
- * rest), and Layers as a bottom sheet accessed from the dock's right thumb-arc
- * (< 900 pt) or a right sidebar toggled from the header (900–1023 pt).
+ * rest), and Layers as a bottom sheet accessed from the dock's right thumb-arc.
  */
 export function PhoneEditorLayout({
 	layout,
@@ -56,17 +55,13 @@ export function PhoneEditorLayout({
 	zoomPercent: number | null;
 	layerCount: number;
 	onBack: () => void;
-	headerActions: Omit<ComponentProps<typeof HeaderActions>, "layers">;
+	headerActions: ComponentProps<typeof HeaderActions>;
 	stage: EditorStageContent;
 	panel: PanelContext;
 	toolbox: Toolbox;
 	layerList: ReturnType<typeof layerListProps>;
 }) {
-	const {
-		layersBeside,
-		dockKeyboardOverlap,
-		coveredRight: rightInset,
-	} = layout;
+	const { dockKeyboardOverlap, coveredRight: rightInset } = layout;
 	const { mode, sheet } = modeState;
 	const { activeChromePanel, modeActions, selectionAction } = panel;
 	const { entries, sections, busy, hasImage, startTool } = toolbox;
@@ -111,15 +106,6 @@ export function PhoneEditorLayout({
 		onToggle: () => dispatchMode({ type: "toggleLayers" }),
 	};
 
-	const layers = (
-		<LayersPanel
-			{...layerList}
-			layout={layersBeside ? "sidebar" : "sheet"}
-			open={layersOpen}
-			inert={draftOpen}
-		/>
-	);
-
 	return (
 		<>
 			<ScreenHeader
@@ -129,12 +115,7 @@ export function PhoneEditorLayout({
 				subtitleNumerals
 				backLabel="Back to projects"
 				onBack={onBack}
-				action={
-					<HeaderActions
-						{...headerActions}
-						layers={layersBeside ? layersToggle : undefined}
-					/>
-				}
+				action={<HeaderActions {...headerActions} />}
 			/>
 			<EditorStage
 				layout={layout}
@@ -142,8 +123,6 @@ export function PhoneEditorLayout({
 				content={stage}
 				trays={<ToolTrays context={panel} modeState={modeState} />}
 			>
-				{layersBeside && layers}
-
 				{/* Rendered after the trays so taps on the dock reach it rather
 				    than dismissing an open tray. */}
 				<Dock
@@ -153,7 +132,7 @@ export function PhoneEditorLayout({
 							<DockFooter
 								{...modeActions}
 								selectionAction={selectionAction}
-								layers={layersBeside ? undefined : layersToggle}
+								layers={layersToggle}
 							/>
 						) : undefined
 					}
@@ -170,14 +149,19 @@ export function PhoneEditorLayout({
 								onSelectTab={setPreferredTab}
 								busy={busy}
 								startTool={startTool}
-								layers={layersBeside ? undefined : layersToggle}
+								layers={layersToggle}
 								onOpenAllTools={openAllTools}
 							/>
 						}
 					/>
 				</Dock>
 			</EditorStage>
-			{!layersBeside && layers}
+			<LayersPanel
+				{...layerList}
+				layout="sheet"
+				open={layersOpen}
+				inert={draftOpen}
+			/>
 			<AllToolsSheet
 				open={toolsOpen}
 				sections={dockSections}

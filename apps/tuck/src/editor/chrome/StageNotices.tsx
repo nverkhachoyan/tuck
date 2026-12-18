@@ -9,8 +9,8 @@ import { colors, radii, typography } from "@/ui/theme";
 const NOTICE_MARGIN = 12;
 
 // `rightInset` is measured from the stage's right edge (e.g.
-// `LAYERS_SIDEBAR_INSET`, which already includes the sidebar's margins), so
-// keep at least `NOTICE_MARGIN` when no sidebar is open.
+// `FLOATING_INSPECTOR_INSET`, which already includes the card's margins), so
+// keep at least `NOTICE_MARGIN` when no floating inspector is open.
 export function saveErrorRight(rightInset = 0): number {
 	return Math.max(NOTICE_MARGIN, rightInset);
 }
@@ -36,10 +36,11 @@ export function StageNotices({
 	// Keeps the save error clear of a sidebar along the canvas's right edge.
 	saveErrorRightInset?: number;
 }) {
+	const right = saveErrorRight(saveErrorRightInset);
 	return (
 		<>
 			{eyedropper && (
-				<View style={styles.area}>
+				<View style={[styles.area, { right }]}>
 					<Surface
 						elevation="subtle"
 						style={styles.hint}
@@ -59,9 +60,7 @@ export function StageNotices({
 				<Announcement key={id} message={message} />
 			))}
 			{saveProblem && (
-				<View
-					style={[styles.area, { right: saveErrorRight(saveErrorRightInset) }]}
-				>
+				<View style={[styles.area, { right }]}>
 					<Announcement message={saveProblem} />
 					<Surface
 						elevation="subtle"

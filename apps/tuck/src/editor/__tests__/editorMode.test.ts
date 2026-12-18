@@ -707,10 +707,42 @@ describe("shortcutCommand", () => {
 	});
 
 	test("L is left to the browser where the layers always show", () => {
-		assert.equal(shortcutCommand(initialEditorMode, null, layers, false), null);
 		assert.equal(
-			shortcutCommand(initialEditorMode, "layer", layers, false),
+			shortcutCommand(initialEditorMode, null, layers, { layersToggle: false }),
 			null,
+		);
+		assert.equal(
+			shortcutCommand(initialEditorMode, "layer", layers, {
+				layersToggle: false,
+			}),
+			null,
+		);
+	});
+
+	test("Zen and Inspector shortcuts run over tools on wide windows and pass on narrow ones", () => {
+		const zen: Shortcut = { type: "zen" };
+		const inspector: Shortcut = { type: "inspector" };
+		for (const state of [initialEditorMode, drawing, stickers, picking]) {
+			assert.equal(
+				shortcutCommand(state, null, zen, { wide: true, layersToggle: false }),
+				zen,
+			);
+			assert.equal(
+				shortcutCommand(state, null, inspector, {
+					wide: true,
+					layersToggle: false,
+				}),
+				inspector,
+			);
+			assert.equal(shortcutCommand(state, null, zen, { wide: false }), null);
+			assert.equal(
+				shortcutCommand(state, null, inspector, { wide: false }),
+				null,
+			);
+		}
+		assert.equal(
+			shortcutCommand(listOpen, null, zen, { wide: true, layersToggle: false }),
+			"held",
 		);
 	});
 
@@ -869,11 +901,26 @@ describe("the default tool", () => {
 		assert.ok(isDefaultSelect(settled));
 	});
 
-	test("Escape with nothing selected is held, and with a selection deselects", () => {
+	test("Escape with nothing selected closes a floating inspector when open, otherwise is held", () => {
 		assert.equal(command(withDefault, null, { type: "deselect" }), "held");
-		assert.deepEqual(command(withDefault, "layer", { type: "deselect" }), {
-			type: "deselect",
-		});
+		assert.deepEqual(
+			shortcutCommand(
+				withDefault,
+				null,
+				{ type: "deselect" },
+				{ wide: true, layersToggle: false, floatingInspectorOpen: true },
+			),
+			{ type: "closeInspector" },
+		);
+		assert.deepEqual(
+			shortcutCommand(
+				withDefault,
+				"layer",
+				{ type: "deselect" },
+				{ wide: true, layersToggle: false, floatingInspectorOpen: true },
+			),
+			{ type: "deselect" },
+		);
 	});
 
 	test("its own key is held, and another tool's starts that tool", () => {

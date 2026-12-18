@@ -22,16 +22,19 @@ import {
 } from "@/ui/theme";
 import { useWindowButtonsInset } from "@/ui/useWindowButtonsInset";
 import type { ZoomTarget } from "../canvas/viewport/viewport";
+import type { Size } from "../document/geometry";
 import type { EditorHelp, EditorNewProject, EditorRename } from "../editorHost";
+import { INSPECTOR_KEY, ZEN_SHORTCUT } from "../shortcuts";
 
 const PHOTO_LABEL = Platform.OS === "web" ? "Upload photo" : "Open photo";
 
 /**
- * The wide editor's header: the Tuck mark menu, editable document name, saved
- * indicator, and header actions.
+ * The wide editor's header: the Tuck mark menu, editable document name,
+ * persistent dimensions readout, saved indicator, and header actions.
  */
 export function WideEditorHeader({
 	title,
+	documentSize,
 	saved,
 	rename,
 	onBack,
@@ -39,12 +42,15 @@ export function WideEditorHeader({
 	onExport,
 	onZoom,
 	rulers,
+	inspector,
+	zen,
 	onShortcuts,
 	onSettings,
 	help,
 	children,
 }: {
 	title: string;
+	documentSize: Size;
 	saved: boolean;
 	rename?: EditorRename;
 	onBack: () => void;
@@ -52,6 +58,8 @@ export function WideEditorHeader({
 	onExport?: () => void;
 	onZoom?: (target: ZoomTarget) => void;
 	rulers?: { shown: boolean; toggle: () => void };
+	inspector?: { open: boolean; toggle: () => void };
+	zen?: { active: boolean; toggle: () => void };
 	onShortcuts?: () => void;
 	onSettings?: () => void;
 	help?: EditorHelp;
@@ -98,7 +106,7 @@ export function WideEditorHeader({
 		}
 	}
 
-	if (onZoom || rulers) {
+	if (onZoom || rulers || inspector || zen) {
 		const viewItems: MenuEntry[] = [];
 		if (onZoom) {
 			viewItems.push(
@@ -124,7 +132,7 @@ export function WideEditorHeader({
 				},
 			);
 		}
-		if (onZoom && rulers) {
+		if (onZoom && (rulers || inspector || zen)) {
 			viewItems.push({ type: "divider" });
 		}
 		if (rulers) {
@@ -132,6 +140,20 @@ export function WideEditorHeader({
 				label: rulers.shown ? "Hide rulers" : "Show rulers",
 				shortcut: formatShortcut("shift+R"),
 				onPress: rulers.toggle,
+			});
+		}
+		if (inspector) {
+			viewItems.push({
+				label: inspector.open ? "Hide inspector" : "Show inspector",
+				shortcut: formatShortcut(INSPECTOR_KEY),
+				onPress: inspector.toggle,
+			});
+		}
+		if (zen) {
+			viewItems.push({
+				label: zen.active ? "Exit Zen mode" : "Zen mode",
+				shortcut: formatShortcut(ZEN_SHORTCUT),
+				onPress: zen.toggle,
 			});
 		}
 		items.push(
@@ -193,6 +215,14 @@ export function WideEditorHeader({
 			<MarkMenu items={items} />
 			<View style={styles.document}>
 				<DocumentName title={title} rename={rename} />
+				<View
+					style={styles.dimensions}
+					accessibilityLabel={`${documentSize.width} by ${documentSize.height} pixels`}
+				>
+					<Text style={styles.dimensionsText} numberOfLines={1}>
+						{documentSize.width} × {documentSize.height}
+					</Text>
+				</View>
 				{!saved && (
 					<Text style={styles.saved} numberOfLines={1}>
 						Not saved
@@ -294,6 +324,17 @@ const styles = StyleSheet.create({
 	},
 	nameField: {
 		minWidth: 220,
+	},
+	dimensions: {
+		flexShrink: 0,
+		paddingHorizontal: space.xs,
+		paddingVertical: 3,
+		borderRadius: radii.small,
+		backgroundColor: colors.controlFill,
+	},
+	dimensionsText: {
+		...typography.numeral,
+		color: colors.textSecondary,
 	},
 	saved: {
 		...typography.caption,

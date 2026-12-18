@@ -11,8 +11,10 @@ import type { ZoomTarget } from "./viewport";
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 const BUTTON_HEIGHT = 30;
+/** Inner height of `ZoomPill` so companion pills (Original compare) align with it. */
+export const ZOOM_PILL_HEIGHT = BUTTON_HEIGHT + space.xxs * 2;
 /** How far the pill rises from the canvas's bottom, with its margin, so notices sit above it. */
-export const ZOOM_PILL_CLEARANCE = BUTTON_HEIGHT + space.xxs * 2 + space.sm;
+export const ZOOM_PILL_CLEARANCE = ZOOM_PILL_HEIGHT + space.sm;
 
 /** The wide canvas's view: zoom out, the percentage (to 100%), in, Fit, and rulers. */
 export function ZoomPill({

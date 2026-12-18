@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useEffectEvent } from "react";
+import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
 import { Platform } from "react-native";
 import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
 import { assertNever } from "./document/values";
@@ -10,7 +10,7 @@ import {
 	shortcutCommand,
 } from "./editorMode";
 import type { useLayerClipboard } from "./layerClipboard";
-import { type Shortcut, shortcutFor } from "./shortcuts";
+import { isCompareKeyPress, type Shortcut, shortcutFor } from "./shortcuts";
 import { useStore } from "./store";
 import type { EditorTools } from "./tools/useEditorTools";
 
@@ -27,7 +27,8 @@ export function useEditorShortcuts({
 	toolsByKey,
 	enabled,
 	modeState,
-	layersToggle,
+	wide,
+	floatingInspectorOpen,
 	selection,
 	dispatchMode,
 	tools,
@@ -35,13 +36,17 @@ export function useEditorShortcuts({
 	clipboard,
 	openExport,
 	toggleRulers,
+	toggleInspector,
+	closeInspector,
+	toggleZen,
 	editSelected,
 	deleteSelected,
 }: {
 	toolsByKey: ReadonlyMap<string, string>;
 	enabled: boolean;
 	modeState: EditorModeState;
-	layersToggle: boolean;
+	wide: boolean;
+	floatingInspectorOpen: boolean;
 	selection: ShortcutSelection;
 	dispatchMode: (action: EditorModeAction) => void;
 	tools: EditorTools;
@@ -49,6 +54,9 @@ export function useEditorShortcuts({
 	clipboard: ReturnType<typeof useLayerClipboard>;
 	openExport: () => void;
 	toggleRulers: () => void;
+	toggleInspector: () => void;
+	closeInspector: () => void;
+	toggleZen: () => void;
 	editSelected: () => void;
 	deleteSelected: () => void;
 }) {
@@ -63,12 +71,11 @@ export function useEditorShortcuts({
 		arrangeSelectedLayers,
 	} = useStore((state) => state.actions);
 	const handleShortcut = (shortcut: Shortcut): boolean => {
-		const command = shortcutCommand(
-			modeState,
-			selection,
-			shortcut,
-			layersToggle,
-		);
+		const command = shortcutCommand(modeState, selection, shortcut, {
+			layersToggle: !wide,
+			wide,
+			floatingInspectorOpen,
+		});
 		if (command === null) return false;
 		if (command !== "held") runShortcut(command);
 		return true;
@@ -95,6 +102,15 @@ export function useEditorShortcuts({
 				break;
 			case "rulers":
 				toggleRulers();
+				break;
+			case "inspector":
+				toggleInspector();
+				break;
+			case "closeInspector":
+				closeInspector();
+				break;
+			case "zen":
+				toggleZen();
 				break;
 			case "putDownTool":
 				tools.putDownTool();
@@ -162,7 +178,13 @@ export function useEditorShortcuts({
 	useEffect(() => {
 		if (Platform.OS !== "web" || !enabled) return;
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.isComposing || isEditable(event.target)) return;
+			if (
+				event.defaultPrevented ||
+				event.isComposing ||
+				isEditable(event.target)
+			) {
+				return;
+			}
 			const shortcut = shortcutFor(event, toolsByKey);
 			// Pasted from the paste event, which an image on the system
 			// clipboard takes instead (`useAddImage`).
@@ -188,6 +210,61 @@ export function useEditorShortcuts({
 			window.removeEventListener("paste", handlePaste);
 		};
 	}, [enabled, toolsByKey]);
+}
+
+/**
+ * Holds bare `\` on web to compare with the original photo, releasing on keyup,
+ * window blur, or when `enabled` turns false (entering a draft, opening
+ * shortcuts, or losing focus).
+ */
+export function useOriginalCompareKey(
+	enabled: boolean,
+	onChange: (active: boolean) => void,
+) {
+	const setComparing = useEffectEvent(onChange);
+	const held = useRef(false);
+	useEffect(() => {
+		if (Platform.OS !== "web" || !enabled) {
+			if (held.current) {
+				held.current = false;
+				setComparing(false);
+			}
+			return;
+		}
+		const release = () => {
+			if (!held.current) return;
+			held.current = false;
+			setComparing(false);
+		};
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (
+				event.defaultPrevented ||
+				event.isComposing ||
+				isEditable(event.target)
+			) {
+				return;
+			}
+			if (!isCompareKeyPress(event)) return;
+			event.preventDefault();
+			if (!held.current) {
+				held.current = true;
+				setComparing(true);
+			}
+		};
+		const handleKeyUp = (event: KeyboardEvent) => {
+			if (event.key !== "\\" && event.code !== "Backslash") return;
+			release();
+		};
+		window.addEventListener("keydown", handleKeyDown);
+		window.addEventListener("keyup", handleKeyUp);
+		window.addEventListener("blur", release);
+		return () => {
+			window.removeEventListener("keydown", handleKeyDown);
+			window.removeEventListener("keyup", handleKeyUp);
+			window.removeEventListener("blur", release);
+			release();
+		};
+	}, [enabled]);
 }
 
 function carriesImage(data: DataTransfer | null) {

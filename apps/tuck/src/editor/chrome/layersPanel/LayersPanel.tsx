@@ -1,14 +1,8 @@
 import { useRef } from "react";
 import { type GestureResponderEvent, StyleSheet, View } from "react-native";
-import Animated, {
-	Easing,
-	FadeInRight,
-	FadeOutRight,
-} from "react-native-reanimated";
 import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
-import { Surface } from "@/ui/controls/Surface";
 import { isMac } from "@/ui/interaction";
-import { BottomSheet, PanelHeader } from "@/ui/overlays/BottomSheet";
+import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Text } from "@/ui/Text";
 import { colors, radii, typography } from "@/ui/theme";
 import type { EditorDocument, LayerGroup } from "../../document/document";
@@ -19,17 +13,6 @@ import { FlatLayerList } from "./FlatLayerList";
 import { GroupedLayerList } from "./GroupedLayerList";
 import { type LayerRowActions, ROW_HEIGHT } from "./LayerRow";
 import { layerRange } from "./layerListEntries";
-
-const SIDEBAR_WIDTH = 340;
-const SIDEBAR_MARGIN = 12;
-// `webTransition`'s curve, for arriving, and its mirror for leaving.
-const DECELERATE = Easing.bezier(0.2, 0, 0, 1);
-const ACCELERATE = Easing.bezier(0.3, 0, 1, 1);
-const SIDEBAR_IN = FadeInRight.duration(200).easing(DECELERATE);
-const SIDEBAR_OUT = FadeOutRight.duration(150).easing(ACCELERATE);
-
-// How far from the right an overlay beside the open sidebar should stop.
-export const LAYERS_SIDEBAR_INSET = SIDEBAR_WIDTH + SIDEBAR_MARGIN * 2;
 
 type LayerListProps = Omit<LayerRowActions, "onPress" | "selectsLocked"> & {
 	layers: Layer[];
@@ -45,17 +28,14 @@ type LayerListProps = Omit<LayerRowActions, "onPress" | "selectsLocked"> & {
 	onRenameGroup: (id: string, name: string) => void;
 };
 
-// Stays mounted while closed so the card can animate out. The outer area is a
-// plain View because Reanimated's inline styles drop `box-none` on web.
 export function LayersPanel({
 	layout,
-	bottomInset,
 	open,
 	onClose,
 	inert = false,
 	...list
 }: LayerListProps & {
-	layout: "sidebar" | "sheet" | "inspector";
+	layout: "sheet" | "inspector";
 	bottomInset: number;
 	open: boolean;
 	onClose: () => void;
@@ -71,42 +51,12 @@ export function LayersPanel({
 			</View>
 		);
 	}
-	if (layout === "sheet") {
-		return (
-			<InertArea inert={inert} dimmed={false} style={styles.sheetArea}>
-				{open && (
-					<BottomSheet
-						title="Layers"
-						closeLabel="Close layers"
-						onClose={onClose}
-					>
-						<LayerList {...list} compact={false} />
-					</BottomSheet>
-				)}
-			</InertArea>
-		);
-	}
 	return (
-		<InertArea
-			inert={inert}
-			dimmed={false}
-			style={[styles.sidebarArea, { bottom: bottomInset + SIDEBAR_MARGIN }]}
-		>
+		<InertArea inert={inert} dimmed={false} style={styles.sheetArea}>
 			{open && (
-				<Animated.View
-					entering={SIDEBAR_IN}
-					exiting={SIDEBAR_OUT}
-					style={styles.sidebar}
-				>
-					<Surface style={styles.sidebarCard} contentStyle={styles.shrink}>
-						<PanelHeader
-							title="Layers"
-							closeLabel="Close layers"
-							onClose={onClose}
-						/>
-						<LayerList {...list} compact />
-					</Surface>
-				</Animated.View>
+				<BottomSheet title="Layers" closeLabel="Close layers" onClose={onClose}>
+					<LayerList {...list} compact={false} />
+				</BottomSheet>
 			)}
 		</InertArea>
 	);
@@ -250,13 +200,6 @@ export function layerListProps({
 }
 
 const styles = StyleSheet.create({
-	sidebarArea: {
-		position: "absolute",
-		top: SIDEBAR_MARGIN,
-		right: SIDEBAR_MARGIN,
-		width: SIDEBAR_WIDTH,
-		pointerEvents: "box-none",
-	},
 	inspector: {
 		flex: 1,
 		paddingTop: 12,
@@ -275,18 +218,6 @@ const styles = StyleSheet.create({
 		bottom: 0,
 		justifyContent: "flex-end",
 		pointerEvents: "box-none",
-	},
-	// Sized to the list until it fills the area, then scrolls: every view
-	// down to the list gives way.
-	sidebar: {
-		maxHeight: "100%",
-	},
-	sidebarCard: {
-		flexShrink: 1,
-		borderRadius: radii.medium,
-	},
-	shrink: {
-		flexShrink: 1,
 	},
 	column: {
 		width: "100%",
