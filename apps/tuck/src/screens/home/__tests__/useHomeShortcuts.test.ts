@@ -33,6 +33,26 @@ describe("homeShortcut", () => {
 		);
 	});
 
+	it("focuses search with mod+K or / and reads KeyK on non-Latin layouts", () => {
+		assert.equal(
+			homeShortcut(press("k", { metaKey: true }), true),
+			"focusSearch",
+		);
+		assert.equal(
+			homeShortcut(press("k", { ctrlKey: true }), false),
+			"focusSearch",
+		);
+		assert.equal(
+			homeShortcut(press("л", { code: "KeyK", metaKey: true }), true),
+			"focusSearch",
+		);
+		assert.equal(homeShortcut(press("/"), true), "focusSearch");
+		assert.equal(homeShortcut(press("/"), false), "focusSearch");
+		assert.equal(homeShortcut(press("k", { ctrlKey: true }), true), null);
+		assert.equal(homeShortcut(press("/", { metaKey: true }), true), null);
+		assert.equal(homeShortcut(press("/", { shiftKey: true }), true), null);
+	});
+
 	it("renames with F2, selects all with mod+A, clears with Escape, and deletes with either delete key", () => {
 		assert.equal(homeShortcut(press("F2"), true), "rename");
 		assert.equal(

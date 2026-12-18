@@ -26,8 +26,7 @@ export function gridLayout(width: number): {
 			Math.floor((inner + GRID_GAP) / (MIN_CARD_WIDTH + GRID_GAP)),
 		),
 	);
-	const available = Math.max(0, inner - GRID_GAP * (columns - 1) - 0.5);
-	return { columns, cardWidth: available / columns };
+	return { columns, cardWidth: masonryCardWidth(width, columns) };
 }
 
 /**
@@ -99,6 +98,18 @@ export function masonryCardWidth(
 	const count = Math.max(1, columns);
 	const available = Math.max(0, inner - GRID_GAP * (count - 1) - 0.5);
 	return available / count;
+}
+
+/** Column count and card width for masonry: 2 on phone, responsive up to MAX_COLUMNS on wide. */
+export function masonryLayout(
+	width: number,
+	wide: boolean,
+): { columns: number; cardWidth: number } {
+	if (wide) return gridLayout(width);
+	return {
+		columns: MASONRY_COLUMNS,
+		cardWidth: masonryCardWidth(width, MASONRY_COLUMNS),
+	};
 }
 
 /** Places projects into columns greedily by shortest running height. */

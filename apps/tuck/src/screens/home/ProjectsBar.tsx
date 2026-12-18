@@ -1,5 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import {
+	type ComponentProps,
+	type RefObject,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import {
 	Platform,
 	Pressable,
@@ -63,168 +69,124 @@ const noOutline =
 		? ({ outlineStyle: "none" } as unknown as TextStyle)
 		: null;
 
-type SelectionBar = {
-	active: boolean;
+/** Selection actions strip over Home's projects while multi-selecting. */
+export function ProjectsSelectionBar({
+	selectedCount,
+	allSelected,
+	canSelect,
+	disabled,
+	onToggleAll,
+	onDelete,
+	onDone,
+}: {
 	selectedCount: number;
 	allSelected: boolean;
 	canSelect: boolean;
 	disabled: boolean;
-	onStart: () => void;
 	onToggleAll: () => void;
 	onDelete: () => void;
 	onDone: () => void;
-};
-
-/**
- * The strip over Home's projects: how many there are, a search field when
- * `onSearch` is given, and a single options menu for selecting, view, and sort.
- * Swaps in-place for selection actions while selecting projects.
- */
-export function ProjectsBar({
-	count,
-	search,
-	onSearch,
-	sort,
-	onSort,
-	view,
-	onView,
-	selection,
-}: {
-	count: number;
-	search?: string;
-	onSearch?: (search: string) => void;
-	sort: HomeSort;
-	onSort: (sort: HomeSort) => void;
-	view: HomeView;
-	onView: (view: HomeView) => void;
-	selection?: SelectionBar;
 }) {
 	const numeralsReady = useFontReady(NUMERAL_FAMILY);
-	if (selection?.active) {
-		const deleteEnabled = selection.selectedCount > 0 && !selection.disabled;
-		return (
-			<View style={styles.bar}>
-				{selection.selectedCount > 0 ? (
-					<Text
-						key={String(numeralsReady)}
-						numberOfLines={1}
-						style={[styles.title, styles.selectionTitle]}
-						accessibilityRole="header"
-					>
-						<Text style={numerals}>{selection.selectedCount}</Text> selected
-					</Text>
-				) : (
-					<Text
-						numberOfLines={1}
-						style={[styles.selectionPrompt, styles.selectionTitle]}
-						accessibilityRole="header"
-					>
-						Select
-					</Text>
-				)}
-				<View style={styles.spacer} />
-				<Pressable
-					hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-					disabled={!selection.canSelect || selection.disabled}
-					onPress={selection.onToggleAll}
-					accessibilityRole="button"
-					accessibilityLabel={
-						selection.allSelected ? "Clear selection" : "Select all projects"
-					}
-					style={(state) => {
-						const { pressed, hovered } = interaction(state);
-						return [
-							styles.chip,
-							webTransition,
-							hovered && styles.hovered,
-							pressed && styles.pressed,
-							(!selection.canSelect || selection.disabled) &&
-								styles.chipDisabled,
-						];
-					}}
-				>
-					<Text style={styles.chipLabel}>
-						{selection.allSelected ? "Clear" : "Select all"}
-					</Text>
-				</Pressable>
-				<Pressable
-					hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-					disabled={!deleteEnabled}
-					onPress={selection.onDelete}
-					accessibilityRole="button"
-					accessibilityLabel={
-						selection.selectedCount === 1
-							? "Delete 1 project"
-							: `Delete ${selection.selectedCount} projects`
-					}
-					accessibilityState={{ disabled: !deleteEnabled }}
-					style={(state) => {
-						const { pressed, hovered } = interaction(state);
-						return [
-							styles.chip,
-							webTransition,
-							deleteEnabled && hovered && styles.hovered,
-							deleteEnabled && pressed && styles.pressed,
-							!deleteEnabled && styles.chipDisabled,
-						];
-					}}
-				>
-					<Ionicons
-						name="trash-outline"
-						size={15}
-						color={deleteEnabled ? colors.danger : colors.textTertiary}
-					/>
-					<Text
-						style={[
-							styles.chipLabel,
-							deleteEnabled ? styles.dangerLabel : styles.disabledLabel,
-						]}
-					>
-						Delete
-					</Text>
-				</Pressable>
-				<Pressable
-					hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-					onPress={selection.onDone}
-					accessibilityRole="button"
-					accessibilityLabel="Done selecting"
-					style={(state) => {
-						const { pressed, hovered } = interaction(state);
-						return [
-							styles.chip,
-							styles.doneChip,
-							webTransition,
-							hovered && styles.doneChipHovered,
-							pressed && styles.doneChipPressed,
-						];
-					}}
-				>
-					<Text style={styles.chipLabel}>Done</Text>
-				</Pressable>
-			</View>
-		);
-	}
+	const deleteEnabled = selectedCount > 0 && !disabled;
 	return (
 		<View style={styles.bar}>
-			<Text style={styles.title} accessibilityRole="header">
-				{SORT_TITLES[sort]}
-			</Text>
-			<Text
-				key={String(numeralsReady)}
-				style={styles.count}
-				accessibilityLabel={`${count} ${count === 1 ? "project" : "projects"}`}
-			>
-				{count}
-			</Text>
-			{onSearch && <SearchField value={search ?? ""} onChange={onSearch} />}
+			{selectedCount > 0 ? (
+				<Text
+					key={String(numeralsReady)}
+					numberOfLines={1}
+					style={[styles.title, styles.selectionTitle]}
+					accessibilityRole="header"
+				>
+					<Text style={numerals}>{selectedCount}</Text> selected
+				</Text>
+			) : (
+				<Text
+					numberOfLines={1}
+					style={[styles.selectionPrompt, styles.selectionTitle]}
+					accessibilityRole="header"
+				>
+					Select
+				</Text>
+			)}
 			<View style={styles.spacer} />
-			<OptionsMenu
-				sort={sort}
-				onSort={onSort}
-				view={view}
-				onView={onView}
-				selection={selection}
-			/>
+			<Pressable
+				hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+				disabled={!canSelect || disabled}
+				onPress={onToggleAll}
+				accessibilityRole="button"
+				accessibilityLabel={
+					allSelected ? "Clear selection" : "Select all projects"
+				}
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.chip,
+						webTransition,
+						hovered && styles.hovered,
+						pressed && styles.pressed,
+						(!canSelect || disabled) && styles.chipDisabled,
+					];
+				}}
+			>
+				<Text style={styles.chipLabel}>
+					{allSelected ? "Clear" : "Select all"}
+				</Text>
+			</Pressable>
+			<Pressable
+				hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+				disabled={!deleteEnabled}
+				onPress={onDelete}
+				accessibilityRole="button"
+				accessibilityLabel={
+					selectedCount === 1
+						? "Delete 1 project"
+						: `Delete ${selectedCount} projects`
+				}
+				accessibilityState={{ disabled: !deleteEnabled }}
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.chip,
+						webTransition,
+						deleteEnabled && hovered && styles.hovered,
+						deleteEnabled && pressed && styles.pressed,
+						!deleteEnabled && styles.chipDisabled,
+					];
+				}}
+			>
+				<Ionicons
+					name="trash-outline"
+					size={15}
+					color={deleteEnabled ? colors.danger : colors.textTertiary}
+				/>
+				<Text
+					style={[
+						styles.chipLabel,
+						deleteEnabled ? styles.dangerLabel : styles.disabledLabel,
+					]}
+				>
+					Delete
+				</Text>
+			</Pressable>
+			<Pressable
+				hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+				onPress={onDone}
+				accessibilityRole="button"
+				accessibilityLabel="Done selecting"
+				style={(state) => {
+					const { pressed, hovered } = interaction(state);
+					return [
+						styles.chip,
+						styles.doneChip,
+						webTransition,
+						hovered && styles.doneChipHovered,
+						pressed && styles.doneChipPressed,
+					];
+				}}
+			>
+				<Text style={styles.chipLabel}>Done</Text>
+			</Pressable>
 		</View>
 	);
 }
@@ -233,20 +195,26 @@ export function SearchField({
 	value,
 	onChange,
 	autoFocus = false,
+	inputRef: externalRef,
+	shortcutHint,
 	style,
 }: {
 	value: string;
 	onChange: (value: string) => void;
 	autoFocus?: boolean;
+	inputRef?: RefObject<TextInputInstance | null>;
+	shortcutHint?: string;
 	style?: StyleProp<ViewStyle>;
 }) {
 	const [focused, setFocused] = useState(false);
-	const inputRef = useRef<TextInputInstance>(null);
+	const internalRef = useRef<TextInputInstance>(null);
+	const inputRef = externalRef ?? internalRef;
+	const numeralsReady = useFontReady(NUMERAL_FAMILY);
 	// Web's own `autoFocus` skips `onFocus`. Native's is the one that opens the
 	// keyboard: on Android this effect runs before the field is on screen.
 	useEffect(() => {
 		if (Platform.OS === "web" && autoFocus) inputRef.current?.focus();
-	}, [autoFocus]);
+	}, [autoFocus, inputRef]);
 	return (
 		<View style={[styles.field, focused && styles.fieldFocused, style]}>
 			<Ionicons name="search" size={15} color={colors.textSecondary} />
@@ -259,7 +227,10 @@ export function SearchField({
 				onFocus={() => setFocused(true)}
 				onBlur={() => setFocused(false)}
 				onKeyPress={(event) => {
-					if (event.nativeEvent.key === "Escape" && value) onChange("");
+					if (event.nativeEvent.key === "Escape") {
+						if (value) onChange("");
+						else inputRef.current?.blur();
+					}
 				}}
 				placeholder="Search"
 				placeholderTextColor={colors.textTertiary}
@@ -269,7 +240,7 @@ export function SearchField({
 				returnKeyType="search"
 				style={[styles.input, noOutline]}
 			/>
-			{value !== "" && (
+			{value !== "" ? (
 				<Pressable
 					hitSlop={8}
 					onPress={() => onChange("")}
@@ -278,7 +249,15 @@ export function SearchField({
 				>
 					<Ionicons name="close-circle" size={16} color={colors.textTertiary} />
 				</Pressable>
-			)}
+			) : shortcutHint && !focused ? (
+				<Text
+					key={String(numeralsReady)}
+					accessible={false}
+					style={styles.shortcutHint}
+				>
+					{shortcutHint}
+				</Text>
+			) : null}
 		</View>
 	);
 }
@@ -289,21 +268,34 @@ const FILTERS: { filter: HomeFilter; label: string }[] = [
 	{ filter: "canvas", label: "Canvases" },
 ];
 
-/** Compact phone mat strip: All / Photos / Canvases filter chips + Select. */
+type WideViewControls = {
+	sort: HomeSort;
+	onSort: (sort: HomeSort) => void;
+	view: HomeView;
+	onView: (view: HomeView) => void;
+};
+
+/**
+ * Mat ribbon over Home's projects: `All | Photos | Canvases` filter on the left,
+ * `Select` (plus inline `Sort ▾` and `Grid | List` on wide) on the right.
+ */
 export function HomeFilterStrip({
 	filter,
 	onFilter,
 	canSelect,
 	disabled,
 	onSelect,
+	viewControls,
 }: {
 	filter: HomeFilter;
 	onFilter: (filter: HomeFilter) => void;
 	canSelect: boolean;
 	disabled: boolean;
 	onSelect: () => void;
+	viewControls?: WideViewControls;
 }) {
 	const selectDisabled = !canSelect || disabled;
+	const compact = Boolean(viewControls) && compactControls;
 	return (
 		<View style={styles.filterStrip}>
 			<ScrollView
@@ -332,6 +324,7 @@ export function HomeFilterStrip({
 									const { pressed, hovered } = interaction(state);
 									return [
 										styles.filterOption,
+										compact && styles.ribbonOptionCompact,
 										webTransition,
 										chosen
 											? styles.viewSegmentChosen
@@ -353,29 +346,142 @@ export function HomeFilterStrip({
 					})}
 				</View>
 			</ScrollView>
-			<Pressable
-				hitSlop={4}
-				disabled={selectDisabled}
-				onPress={onSelect}
-				accessibilityRole="button"
-				accessibilityLabel="Select projects"
-				accessibilityState={{ disabled: selectDisabled }}
-				style={(state) => {
-					const { pressed, hovered } = interaction(state);
-					return [
-						styles.selectButton,
-						webTransition,
-						!selectDisabled && hovered && styles.selectButtonHovered,
-						!selectDisabled && pressed && styles.selectButtonPressed,
-						selectDisabled && styles.chipDisabled,
-					];
-				}}
-			>
-				<Text numberOfLines={1} style={styles.chipLabel}>
-					Select
-				</Text>
-			</Pressable>
+			<View style={styles.ribbonControls}>
+				{viewControls && (
+					<>
+						<SortMenuButton
+							sort={viewControls.sort}
+							onSort={viewControls.onSort}
+							compact={compact}
+						/>
+						<View
+							style={styles.filterTrack}
+							accessibilityRole="radiogroup"
+							accessibilityLabel="View"
+						>
+							<ViewSegmentOption
+								icon="grid-outline"
+								label="Grid"
+								chosen={viewControls.view === "grid"}
+								compact={compact}
+								inline
+								onPress={() => viewControls.onView("grid")}
+							/>
+							<ViewSegmentOption
+								icon="list-outline"
+								label="List"
+								chosen={viewControls.view === "list"}
+								compact={compact}
+								inline
+								onPress={() => viewControls.onView("list")}
+							/>
+						</View>
+					</>
+				)}
+				<Pressable
+					hitSlop={4}
+					disabled={selectDisabled}
+					onPress={onSelect}
+					accessibilityRole="button"
+					accessibilityLabel="Select projects"
+					accessibilityState={{ disabled: selectDisabled }}
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.selectButton,
+							compact && styles.ribbonButtonCompact,
+							webTransition,
+							!selectDisabled && hovered && styles.selectButtonHovered,
+							!selectDisabled && pressed && styles.selectButtonPressed,
+							selectDisabled && styles.chipDisabled,
+						];
+					}}
+				>
+					<Text numberOfLines={1} style={styles.chipLabel}>
+						Select
+					</Text>
+				</Pressable>
+			</View>
 		</View>
+	);
+}
+
+function SortMenuButton({
+	sort,
+	onSort,
+	compact,
+}: {
+	sort: HomeSort;
+	onSort: (sort: HomeSort) => void;
+	compact: boolean;
+}) {
+	const [open, setOpen] = useState(false);
+	const anchorRef = useRef<ViewInstance>(null);
+	const { anchor, tooltip } = useTooltip("Sort projects");
+	const currentLabel =
+		SORTS.find((option) => option.sort === sort)?.label ?? SORT_TITLES[sort];
+	return (
+		<>
+			<View ref={anchorRef}>
+				<Pressable
+					{...anchor}
+					hitSlop={4}
+					onPress={() => setOpen((current) => !current)}
+					accessibilityRole="button"
+					accessibilityLabel={`Sort projects, ${currentLabel}`}
+					accessibilityState={{ expanded: open }}
+					aria-expanded={open}
+					aria-haspopup="menu"
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.sortButton,
+							compact && styles.ribbonButtonCompact,
+							webTransition,
+							(hovered || open) && styles.selectButtonHovered,
+							pressed && styles.selectButtonPressed,
+						];
+					}}
+				>
+					<Ionicons
+						name="swap-vertical-outline"
+						size={14}
+						color={colors.textSecondary}
+					/>
+					<Text numberOfLines={1} style={styles.chipLabel}>
+						{SORT_TITLES[sort]}
+					</Text>
+					<Ionicons
+						name="chevron-down"
+						size={12}
+						color={colors.textSecondary}
+					/>
+				</Pressable>
+			</View>
+			{!open && tooltip}
+			<Popover
+				anchor={anchorRef}
+				open={open}
+				onClose={() => setOpen(false)}
+				label="Sort projects"
+				padding="compact"
+			>
+				<MenuList>
+					{SORTS.map((option) => (
+						<MenuRow
+							key={option.sort}
+							icon={option.icon}
+							label={option.label}
+							checked={option.sort === sort}
+							onPress={() => {
+								setOpen(false);
+								onSort(option.sort);
+							}}
+						/>
+					))}
+				</MenuList>
+			</Popover>
+		</>
 	);
 }
 
@@ -384,58 +490,24 @@ export function OptionsMenu({
 	onSort,
 	view,
 	onView,
-	selection,
-	variant = "bar",
 }: {
 	sort: HomeSort;
 	onSort: (sort: HomeSort) => void;
 	view: HomeView;
 	onView: (view: HomeView) => void;
-	selection?: SelectionBar;
-	variant?: "bar" | "header";
 }) {
 	const [open, setOpen] = useState(false);
 	const anchorRef = useRef<ViewInstance>(null);
-	const { anchor, tooltip } = useTooltip("View options");
 	return (
 		<>
 			<View ref={anchorRef}>
-				{variant === "header" ? (
-					<IconButton
-						icon="options-outline"
-						label="View options"
-						expanded={open}
-						onPress={() => setOpen((current) => !current)}
-					/>
-				) : (
-					<Pressable
-						{...anchor}
-						hitSlop={6}
-						onPress={() => setOpen((current) => !current)}
-						accessibilityRole="button"
-						accessibilityLabel="View options"
-						accessibilityState={{ expanded: open }}
-						aria-expanded={open}
-						aria-haspopup="menu"
-						style={(state) => {
-							const { pressed, hovered } = interaction(state);
-							return [
-								styles.optionsButton,
-								webTransition,
-								(hovered || open) && styles.hovered,
-								pressed && styles.pressed,
-							];
-						}}
-					>
-						<Ionicons
-							name="options-outline"
-							size={17}
-							color={colors.textPrimary}
-						/>
-					</Pressable>
-				)}
+				<IconButton
+					icon="options-outline"
+					label="View options"
+					expanded={open}
+					onPress={() => setOpen((current) => !current)}
+				/>
 			</View>
-			{variant === "bar" && !open && tooltip}
 			<Popover
 				anchor={anchorRef}
 				open={open}
@@ -444,20 +516,6 @@ export function OptionsMenu({
 				padding="compact"
 			>
 				<MenuList>
-					{selection && (
-						<>
-							<MenuRow
-								icon="checkmark-circle-outline"
-								label="Select"
-								disabled={!selection.canSelect || selection.disabled}
-								onPress={() => {
-									setOpen(false);
-									selection.onStart();
-								}}
-							/>
-							<View style={styles.menuDivider} />
-						</>
-					)}
 					<View
 						style={styles.viewSegment}
 						accessibilityRole="radiogroup"
@@ -500,15 +558,20 @@ function ViewSegmentOption({
 	icon,
 	label,
 	chosen,
+	compact = compactControls,
+	inline = false,
 	onPress,
 }: {
 	icon: ComponentProps<typeof Ionicons>["name"];
 	label: string;
 	chosen: boolean;
+	compact?: boolean;
+	inline?: boolean;
 	onPress: () => void;
 }) {
 	return (
 		<Pressable
+			hitSlop={inline ? { top: 6, bottom: 6, left: 2, right: 2 } : undefined}
 			onPress={onPress}
 			accessibilityRole="radio"
 			accessibilityLabel={label}
@@ -518,6 +581,10 @@ function ViewSegmentOption({
 				const { pressed, hovered } = interaction(state);
 				return [
 					styles.viewSegmentOption,
+					inline
+						? styles.viewSegmentOptionInline
+						: styles.viewSegmentOptionMenu,
+					compact && styles.ribbonOptionCompact,
 					webTransition,
 					chosen
 						? styles.viewSegmentChosen
@@ -531,6 +598,7 @@ function ViewSegmentOption({
 				color={chosen ? colors.textPrimary : colors.textSecondary}
 			/>
 			<Text
+				numberOfLines={1}
 				style={[
 					styles.viewSegmentLabel,
 					!chosen && styles.viewSegmentLabelMuted,
@@ -564,17 +632,13 @@ const styles = StyleSheet.create({
 	selectionTitle: {
 		flexShrink: 1,
 	},
-	count: {
-		...typography.numeral,
-		color: colors.textSecondary,
-		marginRight: space.sm,
-	},
 	spacer: {
 		flex: 1,
 	},
 	field: {
 		width: 220,
 		flexShrink: 1,
+		minWidth: 130,
 		height: ITEM_HEIGHT,
 		flexDirection: "row",
 		alignItems: "center",
@@ -597,6 +661,10 @@ const styles = StyleSheet.create({
 		paddingVertical: 0,
 		paddingHorizontal: 0,
 		color: colors.textPrimary,
+	},
+	shortcutHint: {
+		...typography.numeral,
+		color: colors.textTertiary,
 	},
 	chip: {
 		height: ITEM_HEIGHT,
@@ -634,13 +702,6 @@ const styles = StyleSheet.create({
 	pressed: {
 		backgroundColor: colors.pressedOverlay,
 	},
-	optionsButton: {
-		width: ITEM_HEIGHT + 4,
-		height: ITEM_HEIGHT,
-		alignItems: "center",
-		justifyContent: "center",
-		borderRadius: radii.small,
-	},
 	menuDivider: {
 		height: StyleSheet.hairlineWidth,
 		marginVertical: space.xxs,
@@ -663,13 +724,19 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.segmentTrack,
 	},
 	viewSegmentOption: {
-		flex: 1,
-		height: compactControls ? 26 : 30,
+		height: 30,
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "center",
 		gap: 5,
 		borderRadius: 6,
+		borderCurve: "continuous",
+	},
+	viewSegmentOptionMenu: {
+		flex: 1,
+	},
+	viewSegmentOptionInline: {
+		paddingHorizontal: 10,
 	},
 	viewSegmentChosen: {
 		backgroundColor: colors.segmentThumb,
@@ -715,6 +782,26 @@ const styles = StyleSheet.create({
 		borderRadius: 6,
 		borderCurve: "continuous",
 	},
+	ribbonOptionCompact: {
+		height: 26,
+	},
+	ribbonControls: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xs,
+	},
+	sortButton: {
+		height: 36,
+		paddingHorizontal: 10,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
+		backgroundColor: colors.matSurface,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 5,
+	},
 	selectButton: {
 		height: 36,
 		paddingHorizontal: space.sm,
@@ -725,6 +812,9 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.matSurface,
 		alignItems: "center",
 		justifyContent: "center",
+	},
+	ribbonButtonCompact: {
+		height: 32,
 	},
 	selectButtonHovered: {
 		backgroundColor: colors.matSurfaceHover,

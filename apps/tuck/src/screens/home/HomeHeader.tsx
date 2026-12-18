@@ -1,10 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import {
+	ActivityIndicator,
 	Platform,
 	Pressable,
 	StyleSheet,
+	type TextInputInstance,
 	View,
 	type ViewInstance,
 } from "react-native";
@@ -29,6 +31,7 @@ import { useFontReady } from "@/ui/useFontReady";
 import { useWindowButtonsInset } from "@/ui/useWindowButtonsInset";
 import { OptionsMenu, SearchField } from "./ProjectsBar";
 import type { HomeSort, HomeView } from "./projectGrid";
+import type { HomeBusyAction } from "./useHomeProjects";
 
 type HeaderSearch = {
 	open: boolean;
@@ -36,6 +39,12 @@ type HeaderSearch = {
 	onChange: (value: string) => void;
 	onOpen: () => void;
 	onCancel: () => void;
+};
+
+type HeaderInlineSearch = {
+	value: string;
+	onChange: (value: string) => void;
+	inputRef?: RefObject<TextInputInstance | null>;
 };
 
 type HeaderOptions = {
@@ -46,6 +55,7 @@ type HeaderOptions = {
 };
 
 export type HomeNewProjectActions = {
+	busyAction?: HomeBusyAction;
 	disabled?: boolean;
 	onChoosePhoto: () => void;
 	onPaste: () => void;
@@ -53,11 +63,16 @@ export type HomeNewProjectActions = {
 };
 
 const PHOTO_LABEL = Platform.OS === "web" ? "Upload photo" : "Open photo";
+const SPLIT_HEIGHT = compactControls ? 30 : 34;
 
-/** Home's header: Tuck mark menu, title, and wide + menu (or phone count, Search, Options, Settings). */
+/**
+ * Home's header: Tuck mark menu, `Projects` + count badge, and either wide inline
+ * search + 1-click split photo CTA, or phone Search, Options, and Settings.
+ */
 export function HomeHeader({
 	count,
 	search,
+	inlineSearch,
 	options,
 	newProject,
 	showPlus = false,
@@ -65,6 +80,7 @@ export function HomeHeader({
 }: {
 	count?: number;
 	search?: HeaderSearch;
+	inlineSearch?: HeaderInlineSearch;
 	options?: HeaderOptions;
 	newProject: HomeNewProjectActions;
 	showPlus?: boolean;
@@ -174,8 +190,21 @@ export function HomeHeader({
 						)}
 					</View>
 					<View style={styles.spacer} />
-					{showPlus ? (
-						<PlusMenuButton actions={newProject} />
+					{showPlus || inlineSearch ? (
+						<View style={styles.wideActions}>
+							{inlineSearch && (
+								<SearchField
+									value={inlineSearch.value}
+									onChange={inlineSearch.onChange}
+									inputRef={inlineSearch.inputRef}
+									shortcutHint={
+										Platform.OS === "web" ? formatShortcut("mod+K") : undefined
+									}
+									style={styles.inlineSearch}
+								/>
+							)}
+							{showPlus && <SplitNewProjectButton actions={newProject} />}
+						</View>
 					) : search || options || showSettings ? (
 						<View style={styles.actions}>
 							{search && (
@@ -187,7 +216,6 @@ export function HomeHeader({
 							)}
 							{options && (
 								<OptionsMenu
-									variant="header"
 									sort={options.sort}
 									onSort={options.onSort}
 									view={options.view}
@@ -209,44 +237,94 @@ export function HomeHeader({
 	);
 }
 
-function PlusMenuButton({ actions }: { actions: HomeNewProjectActions }) {
+function SplitNewProjectButton({
+	actions,
+}: {
+	actions: HomeNewProjectActions;
+}) {
 	const anchorRef = useRef<ViewInstance>(null);
+	const afterPopover = useRef<(() => void) | null>(null);
 	const [open, setOpen] = useState(false);
-	const { anchor, tooltip } = useTooltip("New project");
-	const close = () => setOpen(false);
+	const primaryTip = useTooltip(PHOTO_LABEL, "mod+O");
+	const moreTip = useTooltip("More ways to start");
 	const disabled = Boolean(actions.disabled);
+	const choosing = actions.busyAction === "choose";
+
+	const runFromMenu = (action: () => void) => {
+		setOpen(false);
+		// Wait for iOS Popover Modal dismissal before presenting a picker, alert, or dialog.
+		if (Platform.OS === "ios") afterPopover.current = action;
+		else action();
+	};
+
 	return (
 		<>
-			<Pressable
-				{...anchor}
+			<View
 				ref={anchorRef}
-				disabled={disabled}
-				hitSlop={6}
-				onPress={() => setOpen((current) => !current)}
-				accessibilityRole="button"
-				accessibilityLabel="New project"
-				aria-expanded={open}
-				aria-haspopup="menu"
-				accessibilityState={{ expanded: open, disabled }}
-				style={(state) => {
-					const { pressed, hovered } = interaction(state);
-					return [
-						styles.plus,
-						webTransition,
-						!disabled && (hovered || open) && styles.plusHovered,
-						!disabled && pressed && styles.plusPressed,
-						disabled && styles.plusDisabled,
-					];
-				}}
+				style={[styles.split, disabled && !choosing && styles.splitDisabled]}
 			>
-				<Ionicons name="add" size={17} color={colors.onPrimary} />
-				<Ionicons name="chevron-down" size={12} color={colors.onPrimary} />
-			</Pressable>
-			{!open && tooltip}
+				<Pressable
+					{...primaryTip.anchor}
+					disabled={disabled}
+					hitSlop={{ top: 6, bottom: 6, left: 4, right: 0 }}
+					onPress={actions.onChoosePhoto}
+					accessibilityRole="button"
+					accessibilityLabel={PHOTO_LABEL}
+					accessibilityState={{ disabled, busy: choosing }}
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.splitMain,
+							webTransition,
+							!disabled && hovered && styles.splitHovered,
+							!disabled && pressed && styles.splitPressed,
+						];
+					}}
+				>
+					{choosing ? (
+						<ActivityIndicator size="small" color={colors.onPrimary} />
+					) : (
+						<Ionicons name="add" size={16} color={colors.onPrimary} />
+					)}
+					<Text numberOfLines={1} style={styles.splitLabel}>
+						{PHOTO_LABEL}
+					</Text>
+				</Pressable>
+				<View style={styles.splitDivider} />
+				<Pressable
+					{...moreTip.anchor}
+					disabled={disabled}
+					hitSlop={{ top: 6, bottom: 6, left: 0, right: 6 }}
+					onPress={() => setOpen((current) => !current)}
+					accessibilityRole="button"
+					accessibilityLabel="More ways to start"
+					aria-expanded={open}
+					aria-haspopup="menu"
+					accessibilityState={{ expanded: open, disabled }}
+					style={(state) => {
+						const { pressed, hovered } = interaction(state);
+						return [
+							styles.splitMore,
+							webTransition,
+							!disabled && (hovered || open) && styles.splitHovered,
+							!disabled && pressed && styles.splitPressed,
+						];
+					}}
+				>
+					<Ionicons name="chevron-down" size={13} color={colors.onPrimary} />
+				</Pressable>
+			</View>
+			{primaryTip.tooltip}
+			{!open && moreTip.tooltip}
 			<Popover
 				anchor={anchorRef}
 				open={open}
-				onClose={close}
+				onClose={() => setOpen(false)}
+				onDismiss={() => {
+					const action = afterPopover.current;
+					afterPopover.current = null;
+					action?.();
+				}}
 				label="New project"
 				padding="compact"
 			>
@@ -257,10 +335,7 @@ function PlusMenuButton({ actions }: { actions: HomeNewProjectActions }) {
 						shortcut={
 							Platform.OS === "web" ? formatShortcut("mod+O") : undefined
 						}
-						onPress={() => {
-							close();
-							actions.onChoosePhoto();
-						}}
+						onPress={() => runFromMenu(actions.onChoosePhoto)}
 					/>
 					<MenuRow
 						icon="clipboard-outline"
@@ -268,18 +343,12 @@ function PlusMenuButton({ actions }: { actions: HomeNewProjectActions }) {
 						shortcut={
 							Platform.OS === "web" ? formatShortcut("mod+V") : undefined
 						}
-						onPress={() => {
-							close();
-							actions.onPaste();
-						}}
+						onPress={() => runFromMenu(actions.onPaste)}
 					/>
 					<MenuRow
 						icon="square-outline"
 						label="Empty canvas…"
-						onPress={() => {
-							close();
-							actions.onEmptyCanvas();
-						}}
+						onPress={() => runFromMenu(actions.onEmptyCanvas)}
 					/>
 				</MenuList>
 			</Popover>
@@ -333,25 +402,62 @@ const styles = StyleSheet.create({
 		gap: 20,
 		paddingHorizontal: 6,
 	},
-	plus: {
-		height: compactControls ? 30 : 34,
-		paddingLeft: 9,
-		paddingRight: 7,
+	wideActions: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xs,
+		flexShrink: 1,
+	},
+	inlineSearch: {
+		height: SPLIT_HEIGHT,
+	},
+	split: {
+		height: SPLIT_HEIGHT,
 		borderRadius: radii.small,
 		borderCurve: "continuous",
 		flexDirection: "row",
 		alignItems: "center",
-		gap: 2,
 		backgroundColor: colors.primary,
+		flexShrink: 0,
 	},
-	plusHovered: {
+	splitMain: {
+		height: SPLIT_HEIGHT,
+		paddingLeft: 9,
+		paddingRight: 10,
+		borderTopLeftRadius: radii.small,
+		borderBottomLeftRadius: radii.small,
+		borderCurve: "continuous",
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 5,
+	},
+	splitLabel: {
+		...typography.labelStrong,
+		color: colors.onPrimary,
+	},
+	splitDivider: {
+		width: StyleSheet.hairlineWidth,
+		height: compactControls ? 16 : 18,
+		backgroundColor: colors.onPrimary,
+		opacity: 0.22,
+	},
+	splitMore: {
+		width: compactControls ? 26 : 30,
+		height: SPLIT_HEIGHT,
+		borderTopRightRadius: radii.small,
+		borderBottomRightRadius: radii.small,
+		borderCurve: "continuous",
+		alignItems: "center",
+		justifyContent: "center",
+	},
+	splitHovered: {
 		backgroundColor: colors.primaryHover,
 	},
-	plusPressed: {
+	splitPressed: {
 		backgroundColor: colors.primaryPressed,
 		transform: [{ scale: 0.98 }],
 	},
-	plusDisabled: {
+	splitDisabled: {
 		opacity: 0.4,
 	},
 	search: {

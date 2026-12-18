@@ -4,6 +4,7 @@ import {
 	BackHandler,
 	Platform,
 	StyleSheet,
+	type TextInputInstance,
 	useWindowDimensions,
 	View,
 	type ViewStyle,
@@ -33,7 +34,7 @@ import { HomeHeader } from "./HomeHeader";
 import { HomeHero, Notice, prerendering } from "./HomeHero";
 import { HomeSheet, NewCanvasDialog, NewCanvasSheet } from "./NewCanvas";
 import { ProjectList } from "./ProjectList";
-import { HomeFilterStrip, ProjectsBar } from "./ProjectsBar";
+import { HomeFilterStrip, ProjectsSelectionBar } from "./ProjectsBar";
 import {
 	HOME_SORT_PREFERENCE,
 	HOME_VIEW_PREFERENCE,
@@ -56,9 +57,9 @@ import {
 import { useHomeProjects } from "./useHomeProjects";
 import { useHomeShortcuts } from "./useHomeShortcuts";
 
-// From here Home shows the header + menu and inline search; narrower, a
-// floating + opens the Start sheet and search expands in the header.
-const WIDE_MIN_WIDTH = 768;
+// Matches Editor's wide threshold so iPad mini portrait (744 pt) and 2/3 Split
+// View get wide Home + wide Editor consistently.
+const WIDE_MIN_WIDTH = 744;
 
 export default function HomeScreen() {
 	const router = useRouter();
@@ -90,12 +91,13 @@ export default function HomeScreen() {
 	const [search, setSearch] = useState("");
 	const [searching, setSearching] = useState(false);
 	const activeSearch = wide || searching ? search : "";
-	const activeFilter: HomeFilter = wide ? "all" : filter;
 	const shown = queryProjects(projects, {
 		search: activeSearch,
 		sort,
-		filter: activeFilter,
+		filter,
 	});
+	const hasProjects = projects.length > 0;
+	const searchInputRef = useRef<TextInputInstance>(null);
 	const [newCanvas, setNewCanvas] = useState<{ chosen: Size | null } | null>(
 		null,
 	);
@@ -199,6 +201,10 @@ export default function HomeScreen() {
 	});
 	useHomeShortcuts(active, {
 		openPhoto: choosePhoto,
+		focusSearch:
+			wide && hasProjects && !renaming
+				? () => searchInputRef.current?.focus()
+				: undefined,
 		selectAll:
 			shownIds.length > 0 && !renaming
 				? () => {
@@ -219,7 +225,6 @@ export default function HomeScreen() {
 		router.setParams({ new: undefined });
 	}, [openNew, focused, status, router]);
 
-	const hasProjects = projects.length > 0;
 	// Empty-only chrome waits until `listed` so returning users don't see a
 	// flash of hero actions before their projects mount.
 	const showEmpty = !hasProjects && (listed || prerendering);
@@ -311,15 +316,25 @@ export default function HomeScreen() {
 			<Announcement message={announcement} />
 
 			<HomeHeader
-				count={!wide && hasProjects ? projects.length : undefined}
+				count={hasProjects ? projects.length : undefined}
 				showPlus={wide && hasProjects}
 				showSettings={!wide}
 				newProject={{
+					busyAction,
 					disabled: blocked,
 					onChoosePhoto: choosePhoto,
 					onPaste: pasteImage,
 					onEmptyCanvas: openEmptyCanvas,
 				}}
+				inlineSearch={
+					wide && hasProjects
+						? {
+								value: search,
+								onChange: setSearch,
+								inputRef: searchInputRef,
+							}
+						: undefined
+				}
 				options={
 					!wide && hasProjects
 						? { sort, onSort: setSort, view, onView: setView }
@@ -340,35 +355,29 @@ export default function HomeScreen() {
 
 			<View style={[styles.mat, matGrid]}>
 				{notices}
-				{hasProjects && (wide || isSelecting) && (
-					<ProjectsBar
-						count={projects.length}
-						search={search}
-						onSearch={wide ? setSearch : undefined}
-						sort={sort}
-						onSort={setSort}
-						view={view}
-						onView={setView}
-						selection={{
-							active: isSelecting,
-							selectedCount: selectedIds.length,
-							allSelected,
-							canSelect: shownIds.length > 0,
-							disabled: blocked,
-							onStart: () => setSelecting(true),
-							onToggleAll: toggleSelectAll,
-							onDelete: deleteSelected,
-							onDone: clearSelection,
-						}}
+				{hasProjects && isSelecting && (
+					<ProjectsSelectionBar
+						selectedCount={selectedIds.length}
+						allSelected={allSelected}
+						canSelect={shownIds.length > 0}
+						disabled={blocked}
+						onToggleAll={toggleSelectAll}
+						onDelete={deleteSelected}
+						onDone={clearSelection}
 					/>
 				)}
-				{hasProjects && !wide && !isSelecting && (
+				{hasProjects && !isSelecting && (
 					<HomeFilterStrip
 						filter={filter}
 						onFilter={setFilter}
 						canSelect={shownIds.length > 0}
 						disabled={blocked}
 						onSelect={() => setSelecting(true)}
+						viewControls={
+							wide
+								? { sort, onSort: setSort, view, onView: setView }
+								: undefined
+						}
 					/>
 				)}
 				{hasProjects ? (
@@ -398,9 +407,9 @@ export default function HomeScreen() {
 						<Text style={styles.noMatch}>
 							{activeSearch.trim()
 								? `No projects match “${activeSearch.trim()}”.`
-								: activeFilter === "photo"
+								: filter === "photo"
 									? "No photos yet."
-									: activeFilter === "canvas"
+									: filter === "canvas"
 										? "No canvases yet."
 										: "No projects."}
 						</Text>
