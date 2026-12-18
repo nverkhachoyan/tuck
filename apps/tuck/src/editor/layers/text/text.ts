@@ -26,6 +26,33 @@ export type TextFont = (typeof textFonts)[number];
 export const textFontWeights = ["regular", "bold"] as const;
 export type TextFontWeight = (typeof textFontWeights)[number];
 
+export const textWidthModes = ["auto", "fixed"] as const;
+export type TextWidthMode = (typeof textWidthModes)[number];
+
+export const MIN_TEXT_WIDTH_EM = 1.5;
+
+// In font sizes: how far a background box reaches past each line's text,
+// how round its corners are, and the gap from what's drawn to the selection.
+export const TEXT_BOX_PADDING = { x: 0.3, y: 0.08 } as const;
+export const TEXT_BOX_RADIUS = 0.2;
+const TEXT_SELECTION_GAP = 0.2;
+
+// The outline's stroke, as a share of the font size. The fill covers its
+// inner half, so a tenth of the size shows: enough to read on a busy photo,
+// short of merging Anton's close-set letters. Playfair's hairlines and the
+// lighter regular/medium markup stems clot at that, so their strokes are
+// narrower.
+export const TEXT_OUTLINE_WIDTH: Record<TextFont, number> = {
+	classic: 0.2,
+	modern: 0.2,
+	serif: 0.14,
+	marker: 0.2,
+	typewriter: 0.2,
+	sans: 0.15,
+	rounded: 0.16,
+	mono: 0.15,
+};
+
 export const TEXT_FONT_FAMILIES: Record<TextFont, string> = {
 	classic: "Anton",
 	modern: "Montserrat-ExtraBold",
@@ -71,6 +98,46 @@ export function isTextFontWeight(value: unknown): value is TextFontWeight {
 	return value === "regular" || value === "bold";
 }
 
+export function isTextWidthMode(value: unknown): value is TextWidthMode {
+	return value === "auto" || value === "fixed";
+}
+
+export function textWidthMode(
+	layer: Pick<TextLayer, "widthMode">,
+): TextWidthMode {
+	return layer.widthMode ?? "auto";
+}
+
+export function minTextWidth(fontSize: number): number {
+	"worklet";
+	return fontSize * MIN_TEXT_WIDTH_EM;
+}
+
+/** Horizontal and vertical padding added around a text block's selection box. */
+export function textSelectionPadding(
+	fontSize: number,
+	hasBackground: boolean,
+): { x: number; y: number } {
+	"worklet";
+	const boxX = hasBackground ? TEXT_BOX_PADDING.x : 0;
+	const boxY = hasBackground ? TEXT_BOX_PADDING.y : 0;
+	return {
+		x: (boxX + TEXT_SELECTION_GAP) * fontSize,
+		y: (boxY + TEXT_SELECTION_GAP) * fontSize,
+	};
+}
+
+/** Converts a text selection box `halfWidth` back into a clamped wrap `maxWidth`. */
+export function textMaxWidthFromHalfWidth(
+	halfWidth: number,
+	fontSize: number,
+	hasBackground: boolean,
+): number {
+	"worklet";
+	const padX = textSelectionPadding(fontSize, hasBackground).x;
+	return Math.max(minTextWidth(fontSize), (halfWidth - padX) * 2);
+}
+
 export function supportsFontWeight(font: TextFont): boolean {
 	return BOLD_FONT_FAMILIES[font] !== undefined;
 }
@@ -111,6 +178,7 @@ export type TextLayer = LayerBase & {
 	backgroundColor: string | null;
 	align: TextAlign;
 	maxWidth: number;
+	widthMode?: TextWidthMode;
 };
 
 /**
@@ -192,6 +260,7 @@ export function isTextLayer(value: unknown): boolean {
 		typeof value.text === "string" &&
 		textFonts.some((font) => font === value.font) &&
 		(value.fontWeight === undefined || isTextFontWeight(value.fontWeight)) &&
+		(value.widthMode === undefined || isTextWidthMode(value.widthMode)) &&
 		isPositive(value.fontSize) &&
 		isPositive(value.maxWidth) &&
 		typeof value.color === "string" &&

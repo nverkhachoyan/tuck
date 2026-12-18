@@ -10,6 +10,7 @@ import { identityTransform } from "../base";
 import { createDrawingLayer } from "../drawing/drawing";
 import type { ImageLayer } from "../image/image";
 import {
+	canStretch,
 	duplicateLayer,
 	isLayer,
 	layerKindName,
@@ -25,7 +26,7 @@ import {
 	type RedactionEffect,
 } from "../redaction/redaction";
 import { createShapeLayer, type ShapeLayer } from "../shape/shape";
-import { createTextLayer } from "../text/text";
+import { createTextLayer, type TextLayer } from "../text/text";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);
@@ -135,12 +136,73 @@ describe("resizeLayerBox", () => {
 		assert.equal(line.transform.rotation, 1);
 	});
 
+	test("resizes a text layer's wrap column to fixed mode and clamps to 1.5x fontSize", () => {
+		const text = createTextLayer(landscape(), "Hello world");
+		const resized = resizeLayerBox(text, moved, 500, 120) as TextLayer;
+		assert.ok(resized);
+		assert.deepEqual(resized.transform, moved);
+		assert.equal(resized.maxWidth, 500);
+		assert.equal(resized.widthMode, "fixed");
+
+		// Clamps narrow widths to fontSize * 1.5 (240 * 1.5 = 360).
+		const clamped = resizeLayerBox(text, moved, 40, 120) as TextLayer;
+		assert.ok(clamped);
+		assert.equal(clamped.maxWidth, text.fontSize * 1.5);
+		assert.equal(clamped.widthMode, "fixed");
+
+		// Calling again on an already-fixed layer with identical width and transform is null.
+		assert.equal(resizeLayerBox(resized, moved, 500, 80), null);
+		// Transitioning an auto layer to fixed at its existing maxWidth and transform still commits.
+		const pinnedAtSameWidth = resizeLayerBox(
+			text,
+			text.transform,
+			text.maxWidth,
+			120,
+		) as TextLayer;
+		assert.ok(pinnedAtSameWidth);
+		assert.equal(pinnedAtSameWidth.widthMode, "fixed");
+		assert.equal(pinnedAtSameWidth.maxWidth, text.maxWidth);
+	});
+
 	test("is null for no change, an empty box, or a layer without a box", () => {
 		const shape = rectangle();
 		assert.equal(resizeLayerBox(shape, shape.transform, 200, 100), null);
 		assert.equal(resizeLayerBox(shape, moved, 0, 100), null);
 		const text = createTextLayer(landscape(), "text");
-		assert.equal(resizeLayerBox(text, moved, 200, 100), null);
+		assert.equal(resizeLayerBox(text, moved, 0, 100), null);
+		assert.equal(resizeLayerBox(text, moved, 200, 0), null);
+		const photo = landscape().layers[0];
+		assert.equal(resizeLayerBox(photo, moved, 200, 100), null);
+		const drawing = createDrawingLayer({
+			type: "pen",
+			color: "#FF3B30",
+			width: 10,
+			points: [0, 0, 50, 50],
+		});
+		assert.equal(resizeLayerBox(drawing, moved, 200, 100), null);
+	});
+});
+
+describe("canStretch and legacy resizable text compatibility", () => {
+	test("allows free stretch only for non-sticker image layers while keeping legacy stretched text readable", () => {
+		const doc = landscape();
+		const photo = doc.layers[0] as ImageLayer;
+		const sticker: ImageLayer = {
+			...photo,
+			id: "s1",
+			locked: false,
+			sticker: true,
+		};
+		const text = createTextLayer(doc, "caption");
+		const legacyStretchedText: TextLayer = { ...text, resizable: true };
+
+		assert.equal(canStretch(photo), true);
+		assert.equal(canStretch(sticker), false);
+		assert.equal(canStretch(text), false);
+		assert.equal(canStretch(legacyStretchedText), false);
+		assert.equal(canStretch(rectangle()), false);
+
+		assert.equal(isLayer(legacyStretchedText), true);
 	});
 });
 

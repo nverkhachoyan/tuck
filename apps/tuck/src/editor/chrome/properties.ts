@@ -1,3 +1,4 @@
+import type { ResizeMode } from "../canvas/selection/handleGeometry";
 import {
 	type Box,
 	groupBounds,
@@ -107,4 +108,25 @@ export function resizedCenter(
 		x: transform.x + dx * cos - dy * sin,
 		y: transform.y + dx * sin + dy * cos,
 	};
+}
+
+/**
+ * Converts a document-pixel `W` typed into Properties for a text layer into its
+ * layer-local wrap `maxWidth`, subtracting selection padding and clamping to
+ * `minWidth` so `maxWidth` never inflates by `2 * padX`.
+ */
+export function textMaxWidthForTypedWidth(
+	typedWidth: number,
+	scaleX: number,
+	padX: number,
+	minWidth: number,
+): number {
+	const absScaleX = Math.abs(scaleX);
+	if (!(absScaleX > 0)) return minWidth;
+	return Math.max(minWidth, typedWidth / absScaleX - padX * 2);
+}
+
+/** Whether `H` in Properties is derived from layout rather than directly editable. */
+export function isHeightReadOnly(mode: ResizeMode): boolean {
+	return mode === "endpoints" || mode === "textWidth";
 }

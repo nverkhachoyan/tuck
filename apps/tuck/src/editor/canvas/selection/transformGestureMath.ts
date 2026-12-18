@@ -5,6 +5,7 @@ import {
 	groupBounds,
 	type Point,
 	type Transform,
+	toDocumentSpace,
 	toLayerSpace,
 	transformAbout,
 } from "../../document/geometry";
@@ -92,6 +93,23 @@ export function computeSnappedRotation(angle: number): number | null {
 	return snapAngle(angle, Math.PI / 2, ROTATION_SNAP);
 }
 
+/**
+ * Shifts `transform`'s center along its rotated local +Y axis so the box's top
+ * edge (`y = -halfHeight` in layer space) stays anchored in document space when
+ * `halfHeight` changes from `fromHalfHeight` to `toHalfHeight`.
+ */
+export function anchorTopEdge(
+	transform: Transform,
+	fromHalfHeight: number,
+	toHalfHeight: number,
+): Transform {
+	"worklet";
+	const dy = toHalfHeight - fromHalfHeight;
+	if (dy === 0) return transform;
+	const center = toDocumentSpace(transform, { x: 0, y: dy });
+	return { ...transform, x: center.x, y: center.y };
+}
+
 export function computeResizedFrame(
 	start: Transform,
 	box: Box,
@@ -102,6 +120,7 @@ export function computeResizedFrame(
 	viewScale: number,
 	aspectLocked: boolean,
 	mode: ResizeMode,
+	minBoxWidth?: number,
 ): {
 	transform: Transform;
 	box: Box;
@@ -114,6 +133,8 @@ export function computeResizedFrame(
 		MIN_BOX_PX / (viewScale * Math.min(start.scaleX, start.scaleY));
 	const a = toLayerSpace(start, from);
 	const b = toLayerSpace(start, to);
+	const effectiveMin =
+		mode === "textWidth" && minBoxWidth !== undefined ? minBoxWidth : minSize;
 	const { offset, guideX, guideY } = snapSides(
 		start,
 		box,
@@ -121,8 +142,35 @@ export function computeResizedFrame(
 		{ x: b.x - a.x, y: b.y - a.y },
 		lines,
 		SNAP_PX / viewScale,
-		minSize,
+		effectiveMin,
 	);
+	if (mode === "textWidth") {
+		const side = handleSides(handle).x;
+		if (side === 0) {
+			return {
+				transform: start,
+				box,
+				guideX: null,
+				guideY: null,
+				resizedBox: false,
+			};
+		}
+		const rawLength = box.halfWidth * 2 + side * offset.x;
+		const clamped = rawLength < effectiveMin;
+		const length = clamped ? effectiveMin : rawLength;
+		const halfWidth = length / 2;
+		const center = toDocumentSpace(start, {
+			x: side * (halfWidth - box.halfWidth),
+			y: 0,
+		});
+		return {
+			transform: { ...start, x: center.x, y: center.y },
+			box: { halfWidth, halfHeight: box.halfHeight },
+			guideX: clamped ? null : guideX,
+			guideY: null,
+			resizedBox: true,
+		};
+	}
 	const next = aspectLocked
 		? resizeLockedByDrag(start, box, handle, offset, minSize)
 		: resizeByDrag(start, box, handle, offset, minSize);

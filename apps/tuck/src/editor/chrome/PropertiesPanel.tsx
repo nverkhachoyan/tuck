@@ -34,6 +34,8 @@ import { assertNever } from "../document/values";
 import type { ImageLayer } from "../layers/image/image";
 import { canStretch, type Layer, layerKindName } from "../layers/layer";
 import { type ShapeLayer, shapeHasLabel } from "../layers/shape/shape";
+import { minTextWidth, textSelectionPadding } from "../layers/text/text";
+import { textLayerBounds } from "../layers/text/textLayerLayout";
 import { useStore } from "../store";
 import { AdjustPropertySection } from "../tools/adjust/AdjustPanel";
 import { CutProperties } from "../tools/cut/CutProperties";
@@ -46,11 +48,13 @@ import { InertArea } from "./InertArea";
 import { useAlignSelected } from "./LayerSelectionBar";
 import {
 	groupPropertiesOf,
+	isHeightReadOnly,
 	movedTo,
 	type Properties,
 	propertiesOf,
 	resizedCenter,
 	sizeFor,
+	textMaxWidthForTypedWidth,
 	turnedTo,
 } from "./properties";
 import { AlignRow } from "./SelectionBar";
@@ -396,6 +400,36 @@ function PropertyFields({
 			});
 			return;
 		}
+		if (mode === "textWidth" && single.type === "text") {
+			if (typed.width === undefined || !(typed.width > 0)) return;
+			const { transform } = single;
+			const box = items[0].box;
+			const pad = textSelectionPadding(
+				single.fontSize,
+				single.backgroundColor !== null,
+			);
+			const nextMaxWidth = textMaxWidthForTypedWidth(
+				typed.width,
+				transform.scaleX,
+				pad.x,
+				minTextWidth(single.fontSize),
+			);
+			const nextBox = textLayerBounds({
+				...single,
+				maxWidth: nextMaxWidth,
+				widthMode: "fixed",
+			});
+			const nextSize = {
+				width: nextBox.halfWidth * 2 * Math.abs(transform.scaleX),
+				height: nextBox.halfHeight * 2 * Math.abs(transform.scaleY),
+			};
+			const moved = {
+				...transform,
+				...resizedCenter(transform, box, nextSize),
+			};
+			resizeBox(single.id, moved, nextMaxWidth, nextBox.halfHeight * 2);
+			return;
+		}
 		const keepRatio = mode !== "endpoints" && !ratioFree;
 		const size = sizeFor(current, typed, keepRatio);
 		if (size.width < MIN_SIZE || size.height < MIN_SIZE) return;
@@ -462,7 +496,7 @@ function PropertyFields({
 					label="H"
 					accessibilityLabel="Height"
 					value={fields.height}
-					readOnly={readOnly || mode === "endpoints"}
+					readOnly={readOnly || isHeightReadOnly(mode)}
 					onCommit={(height) => resize({ height })}
 				/>
 			</View>

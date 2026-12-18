@@ -304,3 +304,74 @@ describe("custom control handle and endpoints", () => {
 		near(pos.y, 220);
 	});
 });
+
+describe("textWidth handle visibility and hit-testing", () => {
+	const transform: Transform = {
+		x: 300,
+		y: 200,
+		scaleX: 1,
+		scaleY: 1,
+		rotation: 0,
+	};
+
+	test("shows corners, rotate knob, and left/right handles while hiding top/bottom", () => {
+		const tallTextBox = { halfWidth: 120, halfHeight: 90 };
+		const shown = shownHandlesFor(tallTextBox, 1, 1, 1, "textWidth", 22);
+		assert.deepEqual(shown, [...CORNERS, "rotate", "left", "right"]);
+		assert.equal(shown.includes("top"), false);
+		assert.equal(shown.includes("bottom"), false);
+
+		// Hit-tests left, right, corners, and rotate, while top/bottom midpoints miss.
+		assert.equal(
+			handleUnderMetrics(
+				transform,
+				tallTextBox,
+				"textWidth",
+				{ x: 180, y: 200 },
+				1,
+				TOUCH_HANDLE_METRICS,
+			),
+			"left",
+		);
+		assert.equal(
+			handleUnderMetrics(
+				transform,
+				tallTextBox,
+				"textWidth",
+				{ x: 420, y: 200 },
+				1,
+				TOUCH_HANDLE_METRICS,
+			),
+			"right",
+		);
+		assert.equal(
+			handleUnderMetrics(
+				transform,
+				tallTextBox,
+				"textWidth",
+				{ x: 300, y: 110 },
+				1,
+				TOUCH_HANDLE_METRICS,
+			),
+			null,
+		);
+		assert.equal(
+			handleUnderMetrics(
+				transform,
+				tallTextBox,
+				"textWidth",
+				{ x: 300, y: 290 },
+				1,
+				TOUCH_HANDLE_METRICS,
+			),
+			null,
+		);
+	});
+
+	test("hides left and right side handles when text box is narrower than 2 touch targets", () => {
+		// Touch hitRadius = 22 -> target = 44, side handles require width >= 88.
+		const narrowBox = { halfWidth: 30, halfHeight: 30 };
+		const shown = shownHandlesFor(narrowBox, 1, 1, 1, "textWidth", 22);
+		assert.deepEqual(shown, [...CORNERS, "rotate"]);
+	});
+});

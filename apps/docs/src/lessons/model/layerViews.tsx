@@ -56,6 +56,7 @@ import {
 	type TextFontWeight,
 	type TextLayer,
 	textFontFamily,
+	textWidthMode,
 } from "@src/editor/layers/text/text.ts";
 import { type ReactNode, useId } from "react";
 import { antonLoaded } from "../../ui/fonts.ts";
@@ -98,7 +99,13 @@ function layoutText(layer: TextLayer): TextLayout {
 	if (cached) return cached;
 	measuring ??= document.createElement("canvas").getContext("2d");
 	const context = measuring;
-	if (!context) return { lines: [layer.text], width: 0, height: 0 };
+	if (!context) {
+		return {
+			lines: [layer.text],
+			width: textWidthMode(layer) === "fixed" ? layer.maxWidth : 0,
+			height: 0,
+		};
+	}
 	context.font = `${layer.fontSize}px ${svgFontFamily(layer.font, layer.fontWeight)}`;
 	const measure = (text: string) => context.measureText(text).width;
 
@@ -117,9 +124,13 @@ function layoutText(layer: TextLayer): TextLayout {
 		lines.push(line);
 	}
 	const longest = Math.max(...lines.map(measure));
+	const width =
+		textWidthMode(layer) === "fixed"
+			? layer.maxWidth
+			: Math.min(Math.ceil(longest), layer.maxWidth);
 	const layout = {
 		lines,
-		width: Math.min(Math.ceil(longest), layer.maxWidth),
+		width,
 		height: lines.length * layer.fontSize * LINE_HEIGHT,
 	};
 	layouts.set(layer, layout);

@@ -40,6 +40,7 @@ import {
 import { splitEmojiRuns } from "./emojiRuns";
 import { fallbackFonts, fallbackFontsVersion } from "./fallbackFonts";
 import { getFontProvider } from "./fonts";
+import { wrapWorkletLines } from "./liveText";
 import { freeWhenCollected } from "./skiaMemory";
 
 type ShapeLabelBounds = {
@@ -297,93 +298,6 @@ export function shapeLabelVisualLineRange(
 	affinity?: CaretAffinity,
 ): TextSelection {
 	return cachedCaretLayout(layer).visualLineRange(index, affinity);
-}
-
-function measureWidth(
-	font: ReturnType<typeof Skia.Font>,
-	text: string,
-): number {
-	"worklet";
-	if (text.length === 0) return 0;
-	const widths = font.getGlyphWidths(font.getGlyphIDs(text));
-	let sum = 0;
-	for (let i = 0; i < widths.length; i++) sum += widths[i];
-	return sum > 0 ? sum : font.measureText(text).width;
-}
-
-function wrapWorkletLines(
-	font: ReturnType<typeof Skia.Font>,
-	text: string,
-	maxWidth: number,
-): { text: string; width: number }[] {
-	"worklet";
-	const out: { text: string; width: number }[] = [];
-	const paragraphs = text.split("\n");
-	for (let p = 0; p < paragraphs.length; p++) {
-		const para = paragraphs[p];
-		if (para.length === 0) {
-			out.push({ text: "", width: 0 });
-			continue;
-		}
-		const words = para.split(" ");
-		let current = "";
-		let currentW = 0;
-		for (let w = 0; w < words.length; w++) {
-			const word = words[w];
-			const candidate = current.length === 0 ? word : `${current} ${word}`;
-			const candW = measureWidth(font, candidate);
-			if (candW <= maxWidth || current.length === 0) {
-				if (candW <= maxWidth) {
-					current = candidate;
-					currentW = candW;
-				} else {
-					// Single word wider than maxWidth: break by character so it stays inside.
-					let chunk = "";
-					let chunkW = 0;
-					for (let c = 0; c < word.length; c++) {
-						const next = chunk + word[c];
-						const nextW = measureWidth(font, next);
-						if (nextW > maxWidth && chunk.length > 0) {
-							out.push({ text: chunk, width: chunkW });
-							chunk = word[c];
-							chunkW = measureWidth(font, chunk);
-						} else {
-							chunk = next;
-							chunkW = nextW;
-						}
-					}
-					current = chunk;
-					currentW = chunkW;
-				}
-			} else {
-				out.push({ text: current, width: currentW });
-				const wordW = measureWidth(font, word);
-				if (wordW <= maxWidth) {
-					current = word;
-					currentW = wordW;
-				} else {
-					let chunk = "";
-					let chunkW = 0;
-					for (let c = 0; c < word.length; c++) {
-						const next = chunk + word[c];
-						const nextW = measureWidth(font, next);
-						if (nextW > maxWidth && chunk.length > 0) {
-							out.push({ text: chunk, width: chunkW });
-							chunk = word[c];
-							chunkW = measureWidth(font, chunk);
-						} else {
-							chunk = next;
-							chunkW = nextW;
-						}
-					}
-					current = chunk;
-					currentW = chunkW;
-				}
-			}
-		}
-		out.push({ text: current, width: currentW });
-	}
-	return out;
 }
 
 /**

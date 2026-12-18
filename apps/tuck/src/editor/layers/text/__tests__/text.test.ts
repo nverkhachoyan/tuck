@@ -9,6 +9,9 @@ import {
 	initialFontSize,
 	isTextFontWeight,
 	isTextLayer,
+	isTextWidthMode,
+	MIN_TEXT_WIDTH_EM,
+	minTextWidth,
 	resolveTextFontWeight,
 	supportsFontWeight,
 	TEXT_FONT_FAMILIES,
@@ -17,6 +20,10 @@ import {
 	textFontFamily,
 	textFonts,
 	textFontWeights,
+	textMaxWidthFromHalfWidth,
+	textSelectionPadding,
+	textWidthMode,
+	textWidthModes,
 	withPlaceholder,
 } from "../text";
 
@@ -228,5 +235,50 @@ describe("isTextLayer and fontWeight validation", () => {
 		assert.equal(isTextLayer({ ...plain, fontWeight: "semibold" }), false);
 		assert.equal(isTextLayer({ ...plain, fontWeight: 700 }), false);
 		assert.equal(isTextLayer({ ...plain, font: "unknown" }), false);
+	});
+});
+
+describe("widthMode validation, defaults, and minTextWidth", () => {
+	test("defaults omitted widthMode to auto for legacy layers and validates auto/fixed", () => {
+		const document = landscape();
+		const legacy = createTextLayer(document, "Legacy caption");
+		assert.equal("widthMode" in legacy, false);
+		assert.equal(textWidthMode(legacy), "auto");
+		assert.deepEqual(textWidthModes, ["auto", "fixed"]);
+
+		const legacyJson = JSON.parse(JSON.stringify(legacy));
+		assert.equal(isTextLayer(legacyJson), true);
+		assert.equal(isTextLayer({ ...legacy, widthMode: "auto" }), true);
+		assert.equal(isTextLayer({ ...legacy, widthMode: "fixed" }), true);
+		assert.equal(textWidthMode({ widthMode: "auto" }), "auto");
+		assert.equal(textWidthMode({ widthMode: "fixed" }), "fixed");
+
+		assert.equal(isTextWidthMode("auto"), true);
+		assert.equal(isTextWidthMode("fixed"), true);
+		assert.equal(isTextWidthMode("stretch"), false);
+		assert.equal(isTextWidthMode(undefined), false);
+		assert.equal(isTextLayer({ ...legacy, widthMode: null }), false);
+		assert.equal(isTextLayer({ ...legacy, widthMode: "stretch" }), false);
+		assert.equal(isTextLayer({ ...legacy, widthMode: 100 }), false);
+	});
+
+	test("computes minimum text wrap width at 1.5x fontSize", () => {
+		assert.equal(MIN_TEXT_WIDTH_EM, 1.5);
+		assert.equal(minTextWidth(40), 60);
+		assert.equal(minTextWidth(240), 360);
+	});
+
+	test("converts selection halfWidth to maxWidth without padding inflation", () => {
+		assert.deepEqual(textSelectionPadding(40, false), { x: 8, y: 8 });
+		const withBg = textSelectionPadding(40, true);
+		assert.ok(Math.abs(withBg.x - 20) < 1e-9);
+		assert.ok(Math.abs(withBg.y - 11.2) < 1e-9);
+
+		// Selection halfWidth = 400 / 2 + 8 = 208 -> maxWidth = 400 (no +16 inflation).
+		assert.equal(textMaxWidthFromHalfWidth(208, 40, false), 400);
+		// With background: halfWidth = 400 / 2 + 20 = 220 -> maxWidth = 400.
+		assert.equal(textMaxWidthFromHalfWidth(220, 40, true), 400);
+		// Below minimum clamps to minTextWidth(40) = 60.
+		assert.equal(textMaxWidthFromHalfWidth(20, 40, false), 60);
 	});
 });

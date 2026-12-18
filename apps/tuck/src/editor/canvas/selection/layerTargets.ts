@@ -108,8 +108,9 @@ export function resizeMode(layer: Layer): ResizeMode {
 		case "shape":
 			return isLine(layer) ? "endpoints" : "box";
 		case "image":
-		case "text":
 			return layer.resizable ? "stretch" : "none";
+		case "text":
+			return layer.resizable ? "stretch" : "textWidth";
 		case "drawing":
 			return "none";
 		default:
