@@ -4,12 +4,17 @@ import { describe, test } from "@jest/globals";
 import {
 	cacheEncodedBytes,
 	cacheEncodeFailure,
+	clampJpegQuality,
+	DEFAULT_JPEG_QUALITY,
 	decodedBase64Length,
 	estimatePngBytes,
 	exportFileName,
+	exportFileStem,
 	formatFileSize,
 	MAX_CACHED_PNG_PIXELS_NATIVE,
 	MAX_CACHED_PNG_PIXELS_WEB,
+	MAX_JPEG_QUALITY,
+	MIN_JPEG_QUALITY,
 	resolveExportEstimate,
 	shouldCacheEncodedBytes,
 } from "../exportEstimate";
@@ -40,7 +45,22 @@ describe("formatFileSize", () => {
 	});
 });
 
-describe("exportFileName", () => {
+describe("clampJpegQuality", () => {
+	test("clamps and rounds JPEG quality to 60–100 and falls back to 95 for non-finite inputs", () => {
+		assert.equal(MIN_JPEG_QUALITY, 60);
+		assert.equal(MAX_JPEG_QUALITY, 100);
+		assert.equal(DEFAULT_JPEG_QUALITY, 95);
+		assert.equal(clampJpegQuality(0), 60);
+		assert.equal(clampJpegQuality(59.4), 60);
+		assert.equal(clampJpegQuality(72.6), 73);
+		assert.equal(clampJpegQuality(95), 95);
+		assert.equal(clampJpegQuality(120), 100);
+		assert.equal(clampJpegQuality(Number.NaN), 95);
+		assert.equal(clampJpegQuality(Number.POSITIVE_INFINITY), 95);
+	});
+});
+
+describe("exportFileStem and exportFileName", () => {
 	test("appends the format extension and strips any existing image extension", () => {
 		assert.equal(exportFileName("Trip to Rome", "jpeg"), "Trip to Rome.jpg");
 		assert.equal(exportFileName("Trip to Rome", "png"), "Trip to Rome.png");
@@ -48,6 +68,20 @@ describe("exportFileName", () => {
 		assert.equal(exportFileName("photo.jpeg", "png"), "photo.png");
 		assert.equal(exportFileName("   ", "jpeg"), "export.jpg");
 		assert.equal(exportFileName(".png", "png"), "export.png");
+	});
+
+	test("sanitizes unsafe path characters, control chars, and dot-only stems", () => {
+		assert.equal(exportFileStem("../secret/photo.jpg"), "secret-photo");
+		assert.equal(exportFileStem('2026:12:17 *?"<>|'), "2026-12-17");
+		assert.equal(exportFileStem("a\u0000b\nc"), "a-b-c");
+		assert.equal(exportFileStem("..."), "export");
+		assert.equal(exportFileStem("///"), "export");
+		assert.equal(exportFileStem("  my-photo  "), "my-photo");
+		assert.equal(exportFileStem("a".repeat(120)).length, 80);
+		assert.equal(
+			exportFileName("summer/2026:beach.JPG", "jpeg"),
+			"summer-2026-beach.jpg",
+		);
 	});
 });
 
@@ -186,6 +220,128 @@ describe("resolveExportEstimate and cache transitions", () => {
 			renderFailed: false,
 		});
 		assert.deepEqual(missAfterReplace, { status: "pending" });
+	});
+
+	test("tracks JPEG quality per entry and evicts prior JPEG quality while keeping PNG cached", () => {
+		const image = { id: "a" };
+		const jpeg95 = new Uint8Array(500_000);
+		const jpeg75 = new Uint8Array(210_000);
+		const pngBytes = new Uint8Array(1_200_000);
+
+		let snapshot = cacheEncodedBytes(null, image, "jpeg", jpeg95, 95);
+		snapshot = cacheEncodedBytes(snapshot, image, "png", pngBytes);
+
+		// Different quality misses without returning stale 95% bytes.
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "jpeg",
+				quality: 75,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{ status: "pending" },
+		);
+
+		// Caching quality 75 replaces quality 95 (single JPEG entry) while preserving PNG.
+		snapshot = cacheEncodedBytes(snapshot, image, "jpeg", jpeg75, 75);
+		assert.equal(snapshot.jpeg?.quality, 75);
+		assert.equal(snapshot.jpeg?.bytes, jpeg75);
+		assert.equal(snapshot.png, pngBytes);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "jpeg",
+				quality: 75,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{
+				status: "ready",
+				bytes: 210_000,
+				exact: true,
+				cachedBytes: jpeg75,
+			},
+		);
+
+		// Prior quality 95 was evicted so memory stays bounded to one JPEG buffer.
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "jpeg",
+				quality: 95,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{ status: "pending" },
+		);
+
+		// PNG entry survived the JPEG quality replacement.
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "png",
+				quality: 75,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{
+				status: "ready",
+				bytes: 1_200_000,
+				exact: true,
+				cachedBytes: pngBytes,
+			},
+		);
+	});
+
+	test("isolates JPEG encode failure to the failed quality", () => {
+		const image = { id: "a" };
+		const failed = cacheEncodeFailure(null, image, "jpeg", 80);
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "jpeg",
+				quality: 80,
+				isWeb: true,
+				snapshot: failed,
+				renderFailed: false,
+			}),
+			{ status: "unavailable" },
+		);
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "jpeg",
+				quality: 90,
+				isWeb: true,
+				snapshot: failed,
+				renderFailed: false,
+			}),
+			{ status: "pending" },
+		);
 	});
 
 	test("falls back immediately to heuristic estimate for large PNGs without cached bytes", () => {

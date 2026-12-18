@@ -9,6 +9,7 @@ import {
 	useEffect,
 	useEffectEvent,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import {
@@ -16,10 +17,17 @@ import {
 	Pressable,
 	ScrollView,
 	StyleSheet,
+	TextInput,
+	type TextInputInstance,
+	type TextStyle,
 	useWindowDimensions,
 	View,
 } from "react-native";
-import { type EditorDocument, hasTransparency } from "@/editor/core";
+import {
+	type EditorDocument,
+	hasTransparency,
+	originalCompareDocument,
+} from "@/editor/core";
 import { editorHref } from "@/projects/projectRoute";
 import { title as sessionTitle } from "@/session/appSession";
 import {
@@ -29,17 +37,33 @@ import {
 import { Button } from "@/ui/controls/Button";
 import { IconButton } from "@/ui/controls/IconButton";
 import { Segmented } from "@/ui/controls/Segmented";
+import { Slider } from "@/ui/controls/Slider";
 import { Surface } from "@/ui/controls/Surface";
+import { isMac } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
-import { Text } from "@/ui/Text";
-import { colors, numerals, radii, space, typography } from "@/ui/theme";
+import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
+import {
+	colors,
+	compactControls,
+	numerals,
+	radii,
+	space,
+	typography,
+} from "@/ui/theme";
 import {
 	DoneLabel,
 	ExportPreview,
 	ExportSummaryCard,
 	FileSizeBadge,
 } from "./ExportPreview";
-import { exportFileName } from "./exportEstimate";
+import {
+	clampJpegQuality,
+	DEFAULT_JPEG_QUALITY,
+	exportFileName,
+	exportFileStem,
+	MAX_JPEG_QUALITY,
+	MIN_JPEG_QUALITY,
+} from "./exportEstimate";
 import {
 	type ExportFormat,
 	exportFormatFor,
@@ -49,7 +73,7 @@ import { type ExportSize, exportSizes } from "./exportSizes";
 import { canShareImages, saveLabels } from "./saveImage";
 import { useEncodedExport } from "./useEncodedExport";
 import { useExportActions, useSheetFit } from "./useExportActions";
-import { useRenderedDocument } from "./useRenderedDocument";
+import { useOriginalPreview, useRenderedDocument } from "./useRenderedDocument";
 
 export default function ExportScreen() {
 	const { id } = useLocalSearchParams<{ id: string }>();
@@ -68,6 +92,28 @@ export default function ExportScreen() {
 const WIDE_EXPORT_MIN_WIDTH = 720;
 // Matches BottomSheet's entering slide duration so web encoding never stalls opening.
 const SHEET_OPEN_ANIMATION_MS = 280;
+// Debounces JPEG re-encoding while dragging the quality slider so dragging stays 60 fps.
+const QUALITY_DEBOUNCE_MS = 120;
+const QUALITY_STEP = 5;
+const SLIDER_THUMB = compactControls ? 14 : 18;
+const SLIDER_HIT = compactControls ? 24 : 30;
+const FLAT_LINE = 4;
+
+const noOutline =
+	Platform.OS === "web"
+		? ({ outlineStyle: "none" } as unknown as TextStyle)
+		: null;
+
+function isEditableTarget(target: EventTarget | null): boolean {
+	if (typeof HTMLElement === "undefined" || !(target instanceof HTMLElement)) {
+		return false;
+	}
+	return (
+		target.tagName === "INPUT" ||
+		target.tagName === "TEXTAREA" ||
+		target.isContentEditable
+	);
+}
 
 function ScreenContent({ document }: { document: EditorDocument }) {
 	const router = useRouter();
@@ -78,6 +124,15 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 		() => sessionTitle(projectId, document),
 		[projectId, document],
 	);
+	const defaultStem = useMemo(
+		() => exportFileStem(projectTitle),
+		[projectTitle],
+	);
+	const [fileStem, setFileStem] = useState(defaultStem);
+	const [filenameFocused, setFilenameFocused] = useState(false);
+	const filenameFocusedRef = useRef(false);
+	const filenameInputRef = useRef<TextInputInstance>(null);
+
 	const sizes = useMemo(() => exportSizes(document), [document]);
 	const [sizeIndex, setSizeIndex] = useState(0);
 	const exportSize = sizes[Math.min(sizeIndex, sizes.length - 1)];
@@ -85,34 +140,62 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 	const [format, setFormat] = useState<ExportFormat>(() =>
 		exportFormatFor(document),
 	);
+	const [quality, setQuality] = useState(DEFAULT_JPEG_QUALITY);
+	const [draggingQuality, setDraggingQuality] = useState(false);
+
 	const { state, retry } = useRenderedDocument(document, exportSize.scale);
+	const [hasRenderedOnce, setHasRenderedOnce] = useState(false);
+	useEffect(() => {
+		if (state.status === "ready") setHasRenderedOnce(true);
+	}, [state.status]);
+	const compareDocument = useMemo(
+		() => originalCompareDocument(document),
+		[document],
+	);
+	const originalPreview = useOriginalPreview(
+		compareDocument,
+		wide && hasRenderedOnce,
+	);
+
 	const estimate = useEncodedExport(
 		state,
 		format,
+		quality,
 		wide ? 0 : SHEET_OPEN_ANIMATION_MS,
+		draggingQuality ? QUALITY_DEBOUNCE_MS : 0,
 	);
 	const cachedBytes =
 		estimate.status === "ready" ? estimate.cachedBytes : undefined;
 	const [canShare] = useState(canShareImages);
 	const close = useCallback(() => router.back(), [router]);
 
+	const fileName = exportFileName(fileStem.trim() || defaultStem, format);
 	const { busy, saved, copied, changed, handleSave, handleShare, handleCopy } =
-		useExportActions(state, format, cachedBytes);
+		useExportActions(state, format, { cachedBytes, quality, fileName });
 	const ready = state.status === "ready";
 
-	// On web, Escape closes, Enter saves unless a control has focus (which
-	// Enter presses), and ⌘/Ctrl+C copies unless text is selected.
+	// On web, Escape blurs an active filename input or closes Export, Enter saves
+	// unless a control or filename input has focus, and ⌘/Ctrl+C copies the image
+	// unless editing text or text is selected.
 	const onKey = useEffectEvent((event: KeyboardEvent) => {
+		const inField =
+			filenameFocusedRef.current || isEditableTarget(event.target);
 		if (event.key === "Escape") {
+			if (inField) {
+				event.preventDefault();
+				filenameInputRef.current?.blur();
+				return;
+			}
 			close();
 			return;
 		}
 		const idle = ready && busy === null;
 		const onPage = event.target === window.document.body;
-		if (event.key === "Enter" && onPage && !saved) {
+		if (event.key === "Enter" && onPage && !inField && !saved) {
 			event.preventDefault();
 			if (idle) handleSave();
 		} else if (
+			!inField &&
 			event.key.toLowerCase() === "c" &&
 			(event.metaKey || event.ctrlKey) &&
 			!event.shiftKey &&
@@ -140,12 +223,60 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 				? "No transparency"
 				: "Smaller file";
 	const dimensions = `${exportSize.width} × ${exportSize.height}`;
-	const fileName = exportFileName(projectTitle, format);
 	const formatStatus = `${exportFormats[format].label} · ${formatHint}`;
 	const sizeBadge = <FileSizeBadge estimate={estimate} />;
+	const showShortcutHints = Platform.OS === "web" && compactControls;
 
 	const controls = (
 		<View style={styles.controlsGroup}>
+			{wide && (
+				<View style={styles.field}>
+					<View style={styles.fieldHeader}>
+						<Text style={styles.fieldLabel}>File name</Text>
+					</View>
+					<View
+						style={[
+							styles.filenameRow,
+							filenameFocused && styles.filenameRowFocused,
+							busy !== null && styles.fieldDisabled,
+						]}
+					>
+						<TextInput
+							ref={filenameInputRef}
+							maxFontSizeMultiplier={MAX_TEXT_SCALE}
+							value={fileStem}
+							editable={busy === null}
+							placeholder={defaultStem}
+							placeholderTextColor={colors.textTertiary}
+							accessibilityLabel="File name"
+							autoCapitalize="none"
+							autoCorrect={false}
+							returnKeyType="done"
+							maxLength={80}
+							onFocus={() => {
+								filenameFocusedRef.current = true;
+								setFilenameFocused(true);
+							}}
+							onBlur={() => {
+								filenameFocusedRef.current = false;
+								setFilenameFocused(false);
+								setFileStem((current) =>
+									current.trim() ? exportFileStem(current) : "",
+								);
+							}}
+							onChangeText={(next) => {
+								setFileStem(next);
+								changed();
+							}}
+							onSubmitEditing={() => filenameInputRef.current?.blur()}
+							style={[styles.filenameInput, noOutline]}
+						/>
+						<Text style={styles.filenameExtension} accessible={false}>
+							.{exportFormats[format].extension}
+						</Text>
+					</View>
+				</View>
+			)}
 			<View style={styles.field}>
 				<View style={styles.fieldHeader}>
 					<Text style={styles.fieldLabel}>Format</Text>
@@ -164,6 +295,24 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 					}}
 				/>
 			</View>
+			{format === "jpeg" && (
+				<View style={styles.field}>
+					<View style={styles.fieldHeader}>
+						<Text style={styles.fieldLabel}>Quality</Text>
+						<Text style={[styles.fieldMeta, numerals]}>{quality}%</Text>
+					</View>
+					<QualitySlider
+						value={quality}
+						disabled={busy !== null}
+						onBegin={() => setDraggingQuality(true)}
+						onChange={(next) => {
+							setQuality(next);
+							changed();
+						}}
+						onEnd={() => setDraggingQuality(false)}
+					/>
+				</View>
+			)}
 			{sizes.length > 1 && (
 				<View style={styles.field}>
 					<View style={styles.fieldHeader}>
@@ -197,6 +346,7 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 					label={busy === "saving" ? saveLabels.busy : saveLabels.idle}
 					icon="download-outline"
 					variant="primary"
+					shortcutHint={showShortcutHints ? "↵" : undefined}
 					disabled={!ready || busy !== null}
 					onPress={handleSave}
 				/>
@@ -219,6 +369,9 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 						<Button
 							label={busy === "copying" ? "Copying…" : "Copy"}
 							icon="copy-outline"
+							shortcutHint={
+								showShortcutHints ? (isMac ? "⌘C" : "Ctrl+C") : undefined
+							}
 							disabled={!ready || busy !== null}
 							onPress={handleCopy}
 						/>
@@ -252,9 +405,11 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 						<ExportPreview
 							state={state}
 							aspect={document.width / document.height}
-							caption={`${dimensions} · ${exportFormats[format].label}`}
+							caption={`${dimensions} · sRGB · ${exportFormats[format].label}`}
 							onBlack={format === "jpeg" && transparent}
 							checkered={format === "png" && transparent}
+							canCompareOriginal={compareDocument !== null}
+							originalPreview={originalPreview}
 							onRetry={retry}
 						/>
 					</View>
@@ -302,6 +457,7 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 					>
 						<ScrollView
 							bounces={false}
+							keyboardShouldPersistTaps="handled"
 							showsVerticalScrollIndicator={false}
 							contentContainerStyle={styles.content}
 						>
@@ -321,6 +477,54 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 					</BottomSheet>
 				</View>
 			)}
+		</View>
+	);
+}
+
+function QualitySlider({
+	value,
+	disabled,
+	onBegin,
+	onChange,
+	onEnd,
+}: {
+	value: number;
+	disabled: boolean;
+	onBegin: () => void;
+	onChange: (quality: number) => void;
+	onEnd: () => void;
+}) {
+	const range = MAX_JPEG_QUALITY - MIN_JPEG_QUALITY;
+	const fraction = Math.min(1, Math.max(0, (value - MIN_JPEG_QUALITY) / range));
+	return (
+		<View
+			style={[styles.sliderWrap, disabled && styles.fieldDisabled]}
+			pointerEvents={disabled ? "none" : "auto"}
+		>
+			<Slider
+				value={fraction}
+				onBegin={onBegin}
+				onMove={(next) =>
+					onChange(clampJpegQuality(MIN_JPEG_QUALITY + next * range))
+				}
+				onEnd={onEnd}
+				onStep={(step) =>
+					onChange(clampJpegQuality(value + step * QUALITY_STEP))
+				}
+				accessibilityLabel="JPEG quality"
+				accessibilityValue={{
+					min: MIN_JPEG_QUALITY,
+					max: MAX_JPEG_QUALITY,
+					now: value,
+					text: `${value}%`,
+				}}
+				trackStyle={styles.sliderTrackHit}
+				thumbStyle={styles.sliderThumb}
+				thumbSize={SLIDER_THUMB}
+			>
+				<View style={styles.sliderTrack} />
+				<View style={[styles.sliderFill, { width: `${fraction * 100}%` }]} />
+			</Slider>
 		</View>
 	);
 }
@@ -357,14 +561,14 @@ const styles = StyleSheet.create({
 	},
 	dialog: {
 		width: "100%",
-		maxWidth: 600,
-		minHeight: 360,
+		maxWidth: 660,
+		minHeight: 380,
 		maxHeight: "88%",
 		borderRadius: radii.medium + 2,
 	},
 	dialogContent: {
 		flexDirection: "row",
-		minHeight: 360,
+		minHeight: 380,
 	},
 	dialogPreview: {
 		flex: 1.05,
@@ -426,6 +630,71 @@ const styles = StyleSheet.create({
 	fieldMeta: {
 		...typography.caption,
 		color: colors.textSecondary,
+	},
+	fieldDisabled: {
+		opacity: 0.4,
+	},
+	filenameRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		height: compactControls ? 32 : 36,
+		paddingHorizontal: space.sm - 2,
+		gap: space.xxs,
+		borderRadius: radii.small,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
+		backgroundColor: colors.field,
+	},
+	filenameRowFocused: {
+		borderWidth: 1.5,
+		borderColor: colors.textPrimary,
+		paddingHorizontal: space.sm - 3,
+	},
+	filenameInput: {
+		...typography.label,
+		flex: 1,
+		minWidth: 0,
+		height: "100%",
+		// Android pads a TextInput vertically, which cuts the text at this height.
+		paddingVertical: 0,
+		paddingHorizontal: 0,
+		color: colors.textPrimary,
+	},
+	filenameExtension: {
+		...typography.numeral,
+		color: colors.textSecondary,
+		flexShrink: 0,
+	},
+	sliderWrap: {
+		paddingHorizontal: SLIDER_THUMB / 2,
+	},
+	sliderTrackHit: {
+		height: SLIDER_HIT,
+		justifyContent: "center",
+	},
+	sliderTrack: {
+		height: FLAT_LINE,
+		borderRadius: FLAT_LINE / 2,
+		backgroundColor: colors.segmentTrack,
+	},
+	sliderFill: {
+		position: "absolute",
+		left: 0,
+		top: (SLIDER_HIT - FLAT_LINE) / 2,
+		height: FLAT_LINE,
+		borderRadius: FLAT_LINE / 2,
+		backgroundColor: colors.textPrimary,
+	},
+	sliderThumb: {
+		position: "absolute",
+		width: SLIDER_THUMB,
+		height: SLIDER_THUMB,
+		marginLeft: -SLIDER_THUMB / 2,
+		marginTop: -SLIDER_THUMB / 2,
+		borderRadius: SLIDER_THUMB / 2,
+		borderWidth: 2,
+		borderColor: colors.surface,
+		backgroundColor: colors.textPrimary,
 	},
 	actionsGroup: {
 		gap: space.xs,

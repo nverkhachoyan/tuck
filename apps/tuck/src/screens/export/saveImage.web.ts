@@ -1,6 +1,7 @@
 import type { SkImage } from "react-native-skia";
+import { exportFileName } from "./exportEstimate";
 import { type ExportFormat, encodeImage, exportFormats } from "./exportFormat";
-import type { SaveImageResult } from "./saveImage";
+import type { SaveImageOptions, SaveImageResult } from "./saveImage";
 
 // Browsers can't reach the photo library or write files, so saving downloads
 // the image and sharing hands the Web Share API a file.
@@ -20,12 +21,12 @@ export const saveLabels = {
 export async function saveImage(
 	image: SkImage,
 	format: ExportFormat,
-	cachedBytes?: Uint8Array,
+	options: SaveImageOptions = {},
 ): Promise<SaveImageResult> {
 	const bytes =
-		cachedBytes !== undefined
-			? toBlobBytes(cachedBytes)
-			: await encode(image, format);
+		options.cachedBytes !== undefined
+			? toBlobBytes(options.cachedBytes)
+			: await encode(image, format, options.quality);
 	const url = URL.createObjectURL(
 		new Blob([bytes], {
 			type: exportFormats[format].mimeType,
@@ -33,7 +34,7 @@ export async function saveImage(
 	);
 	const link = window.document.createElement("a");
 	link.href = url;
-	link.download = fileName(format);
+	link.download = exportFileName(options.fileName ?? "", format);
 	link.click();
 	// The download has taken its copy once the click has been handled.
 	setTimeout(() => URL.revokeObjectURL(url), 0);
@@ -51,16 +52,20 @@ export function canShareImages(): boolean {
 export async function shareImage(
 	image: SkImage,
 	format: ExportFormat,
-	cachedBytes?: Uint8Array,
+	options: SaveImageOptions = {},
 ): Promise<boolean> {
 	if (!canShareImages()) return false;
 	const bytes =
-		cachedBytes !== undefined
-			? toBlobBytes(cachedBytes)
-			: await encode(image, format);
-	const file = new File([bytes], fileName(format), {
-		type: exportFormats[format].mimeType,
-	});
+		options.cachedBytes !== undefined
+			? toBlobBytes(options.cachedBytes)
+			: await encode(image, format, options.quality);
+	const file = new File(
+		[bytes],
+		exportFileName(options.fileName ?? "", format),
+		{
+			type: exportFormats[format].mimeType,
+		},
+	);
 	try {
 		await navigator.share({ files: [file] });
 	} catch (error) {
@@ -94,10 +99,6 @@ function toBlobBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
 	return bytes as Uint8Array<ArrayBuffer>;
 }
 
-async function encode(image: SkImage, format: ExportFormat) {
-	return toBlobBytes(await encodeImage(image, format));
-}
-
-function fileName(format: ExportFormat) {
-	return `photo-${Date.now()}.${exportFormats[format].extension}`;
+async function encode(image: SkImage, format: ExportFormat, quality?: number) {
+	return toBlobBytes(await encodeImage(image, format, quality));
 }

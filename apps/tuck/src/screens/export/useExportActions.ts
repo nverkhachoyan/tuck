@@ -17,7 +17,11 @@ type Busy = "saving" | "sharing" | "copying";
 export function useExportActions(
 	state: RenderState,
 	format: ExportFormat,
-	cachedBytes?: Uint8Array,
+	options: {
+		cachedBytes?: Uint8Array;
+		quality: number;
+		fileName: string;
+	},
 ) {
 	const [busy, setBusy] = useState<Busy | null>(null);
 	const [saved, setSaved] = useState(false);
@@ -48,7 +52,7 @@ export function useExportActions(
 
 	const handleSave = () =>
 		runAction("saving", "Save failed", async (image) => {
-			const result = await saveImage(image, format, cachedBytes);
+			const result = await saveImage(image, format, options);
 			if (result.status === "saved") {
 				setSaved(true);
 			} else {
@@ -69,7 +73,7 @@ export function useExportActions(
 
 	const handleShare = () =>
 		runAction("sharing", "Share failed", async (image) => {
-			if (!(await shareImage(image, format, cachedBytes))) {
+			if (!(await shareImage(image, format, options))) {
 				showAlert("Sharing unavailable", "This device can't share files.");
 			}
 		});

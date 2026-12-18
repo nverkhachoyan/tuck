@@ -12,6 +12,7 @@ export {
 	createDocumentFromImage,
 	hasEdits,
 	hasTransparency,
+	originalCompareDocument,
 } from "./document/document";
 export type { Size } from "./document/geometry";
 export {
