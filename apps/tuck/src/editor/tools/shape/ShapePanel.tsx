@@ -1,12 +1,12 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useRef, useState } from "react";
 import {
-	ScrollView,
 	StyleSheet,
 	useWindowDimensions,
 	View,
 	type ViewInstance,
 } from "react-native";
+import { FadeRow } from "@/ui/controls/FadeRow";
 import { RingChoice } from "@/ui/controls/RingChoice";
 import { Segmented } from "@/ui/controls/Segmented";
 import { Popover } from "@/ui/overlays/Popover";
@@ -611,131 +611,139 @@ export function ShapeStyleDock({
 	);
 	return (
 		<View style={styles.dockColumn}>
-			<View style={styles.dockRow}>
-				<ShapePickerChip
-					selected={settings.shape}
-					text={SHAPE_NAMES[settings.shape]}
-					placement="above"
-					onSelect={(shape) => change(withShapeKind(settings, shape))}
-				/>
-				<View style={styles.dockRule} />
-				<BarChip
-					label="Stroke style"
-					placement="above"
-					glyph={
-						<StrokeStyleGlyph
-							style={settings.strokeStyle}
-							color={colors.textPrimary}
+			{/* Scrolls once a label's chip and a line's chips crowd a phone's width. */}
+			<FadeRow style={styles.dockChips} contentStyle={styles.dockChipsContent}>
+				<BarSections>
+					<BarGroup>
+						<ShapePickerChip
+							selected={settings.shape}
+							text={SHAPE_NAMES[settings.shape]}
+							placement="above"
+							onSelect={(shape) => change(withShapeKind(settings, shape))}
 						/>
-					}
-				>
-					{(close) => (
-						<ToolChoices nowrap>
-							{shapeStrokeStyles.map((style) => (
-								<RingChoice
-									key={style}
-									variant="highlight"
-									label={STROKE_STYLE_LABELS[style]}
-									selected={settings.strokeStyle === style}
-									onPress={() => {
-										if (style !== settings.strokeStyle) {
-											change({ ...settings, strokeStyle: style });
-										}
-										close();
-									}}
-								>
-									{(ink) => <StrokeStyleGlyph style={style} color={ink} />}
-								</RingChoice>
-							))}
-						</ToolChoices>
-					)}
-				</BarChip>
-				<BarChip
-					label="Stroke width"
-					placement="above"
-					glyph={
-						<SizeDot
-							size={shapeDotSize(settings.size)}
-							color={colors.textPrimary}
-						/>
-					}
-				>
-					{(close) => (
-						<ShapeSizeOptions
-							controller={controller}
-							nowrap
-							onPickPreset={close}
-						/>
-					)}
-				</BarChip>
-				{!isBox && <LineDockChip controller={controller} />}
-				{settings.shape === "badge" && (
-					<BadgeDockChip controller={controller} />
-				)}
-				{shapeHasLabel(layer) && (
-					<ShapeLabelDockChip layer={layer} onEditText={onEditText} />
-				)}
-				{isBox && (
-					<BarChip
-						label="Fill and geometry"
-						placement="above"
-						text={FILL_MODE_LABELS[settings.fillMode]}
-					>
-						<View style={styles.dockPopover}>
-							<Segmented
-								accessibilityLabel="Fill mode"
-								options={shapeFillModes.map((mode) => ({
-									title: FILL_MODE_LABELS[mode],
-								}))}
-								selected={shapeFillModes.indexOf(settings.fillMode)}
-								onSelect={(index) => {
-									const next = shapeFillModes[index];
-									if (next && next !== settings.fillMode) {
-										change({ ...settings, fillMode: next });
-									}
-								}}
-							/>
-							{hasFill && (
-								<View style={styles.dockPopoverSection}>
-									<Text style={styles.dockPopoverLabel}>Fill</Text>
-									<ColorOptions
-										value={settings.fillColor}
-										noneLabel="Match stroke"
-										customColor={fillColor.customColor}
-										onPick={(c) => change({ ...settings, fillColor: c })}
-										onPickCustom={fillColor.onPickCustom}
-										onEyedropper={fillColor.onEyedropper}
+					</BarGroup>
+					<BarGroup>
+						<BarChip
+							label="Stroke style"
+							placement="above"
+							glyph={
+								<StrokeStyleGlyph
+									style={settings.strokeStyle}
+									color={colors.textPrimary}
+								/>
+							}
+						>
+							{(close) => (
+								<ToolChoices nowrap>
+									{shapeStrokeStyles.map((style) => (
+										<RingChoice
+											key={style}
+											variant="highlight"
+											label={STROKE_STYLE_LABELS[style]}
+											selected={settings.strokeStyle === style}
+											onPress={() => {
+												if (style !== settings.strokeStyle) {
+													change({ ...settings, strokeStyle: style });
+												}
+												close();
+											}}
+										>
+											{(ink) => <StrokeStyleGlyph style={style} color={ink} />}
+										</RingChoice>
+									))}
+								</ToolChoices>
+							)}
+						</BarChip>
+						<BarChip
+							label="Stroke width"
+							placement="above"
+							glyph={
+								<SizeDot
+									size={shapeDotSize(settings.size)}
+									color={colors.textPrimary}
+								/>
+							}
+						>
+							{(close) => (
+								<ShapeSizeOptions
+									controller={controller}
+									nowrap
+									onPickPreset={close}
+								/>
+							)}
+						</BarChip>
+						{!isBox && <LineDockChip controller={controller} />}
+						{settings.shape === "badge" && (
+							<BadgeDockChip controller={controller} />
+						)}
+						{shapeHasLabel(layer) && (
+							<ShapeLabelDockChip layer={layer} onEditText={onEditText} />
+						)}
+						{isBox && (
+							<BarChip
+								label="Fill and geometry"
+								placement="above"
+								text={FILL_MODE_LABELS[settings.fillMode]}
+							>
+								<View style={styles.dockPopover}>
+									<Segmented
+										accessibilityLabel="Fill mode"
+										options={shapeFillModes.map((mode) => ({
+											title: FILL_MODE_LABELS[mode],
+										}))}
+										selected={shapeFillModes.indexOf(settings.fillMode)}
+										onSelect={(index) => {
+											const next = shapeFillModes[index];
+											if (next && next !== settings.fillMode) {
+												change({ ...settings, fillMode: next });
+											}
+										}}
 									/>
+									{hasFill && (
+										<View style={styles.dockPopoverSection}>
+											<Text style={styles.dockPopoverLabel}>Fill</Text>
+											<ColorOptions
+												value={settings.fillColor}
+												noneLabel="Match stroke"
+												customColor={fillColor.customColor}
+												onPick={(c) => change({ ...settings, fillColor: c })}
+												onPickCustom={fillColor.onPickCustom}
+												onEyedropper={fillColor.onEyedropper}
+											/>
+										</View>
+									)}
+									{settings.shape === "polygon" && (
+										<View style={styles.dockPopoverSection}>
+											<Text style={styles.dockPopoverLabel}>Sides</Text>
+											<ShapeSidesControl controller={controller} />
+										</View>
+									)}
+									{settings.shape === "star" && (
+										<>
+											<View style={styles.dockPopoverSection}>
+												<Text style={styles.dockPopoverLabel}>Points</Text>
+												<ShapePointsControl controller={controller} />
+											</View>
+											<View style={styles.dockPopoverSection}>
+												<Text style={styles.dockPopoverLabel}>
+													Inner radius
+												</Text>
+												<ShapeInnerRatioSlider controller={controller} />
+											</View>
+										</>
+									)}
+									{hasCorners && (
+										<View style={styles.dockPopoverSection}>
+											<Text style={styles.dockPopoverLabel}>Corner radius</Text>
+											<ShapeCornerRadiusSlider controller={controller} />
+										</View>
+									)}
 								</View>
-							)}
-							{settings.shape === "polygon" && (
-								<View style={styles.dockPopoverSection}>
-									<Text style={styles.dockPopoverLabel}>Sides</Text>
-									<ShapeSidesControl controller={controller} />
-								</View>
-							)}
-							{settings.shape === "star" && (
-								<>
-									<View style={styles.dockPopoverSection}>
-										<Text style={styles.dockPopoverLabel}>Points</Text>
-										<ShapePointsControl controller={controller} />
-									</View>
-									<View style={styles.dockPopoverSection}>
-										<Text style={styles.dockPopoverLabel}>Inner radius</Text>
-										<ShapeInnerRatioSlider controller={controller} />
-									</View>
-								</>
-							)}
-							{hasCorners && (
-								<View style={styles.dockPopoverSection}>
-									<Text style={styles.dockPopoverLabel}>Corner radius</Text>
-									<ShapeCornerRadiusSlider controller={controller} />
-								</View>
-							)}
-						</View>
-					</BarChip>
-				)}
-			</View>
+							</BarChip>
+						)}
+					</BarGroup>
+				</BarSections>
+			</FadeRow>
 			<View style={styles.dockRow}>
 				<ColorSwatchRow
 					value={settings.color}
@@ -835,106 +843,101 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 			rightInset={rightInset}
 			onClose={closeTray}
 			dismissOnOutsidePress={false}
+			maxHeight={Math.round(windowHeight * 0.56)}
 		>
-			<ScrollView
-				style={{ maxHeight: Math.round(windowHeight * 0.56) }}
-				contentContainerStyle={styles.trayScroll}
-				showsVerticalScrollIndicator={false}
-			>
-				<ToolOption label="Shape">
-					<ShapePickerGrid
-						selected={settings.shape}
-						onSelect={(shape) => {
-							if (shape !== settings.shape)
-								change(withShapeKind(settings, shape));
+			<ToolOption label="Shape">
+				<ShapePickerGrid
+					selected={settings.shape}
+					onSelect={(shape) => {
+						if (shape !== settings.shape)
+							change(withShapeKind(settings, shape));
+					}}
+				/>
+			</ToolOption>
+			{!isBox && <LineTrayOptions controller={controller} />}
+			{settings.shape === "badge" && (
+				<BadgeTrayOptions controller={controller} />
+			)}
+			{settings.shape === "polygon" && (
+				<ToolOption label="Sides">
+					<ShapeSidesControl controller={controller} />
+				</ToolOption>
+			)}
+			{settings.shape === "star" && (
+				<>
+					<ToolOption label="Points">
+						<ShapePointsControl controller={controller} />
+					</ToolOption>
+					<ToolOption label="Inner radius">
+						<ShapeInnerRatioSlider controller={controller} />
+					</ToolOption>
+				</>
+			)}
+			{isBox && (
+				<ToolOption label="Look">
+					<Segmented
+						accessibilityLabel="Fill mode"
+						options={shapeFillModes.map((mode) => ({
+							title: FILL_MODE_LABELS[mode],
+						}))}
+						selected={shapeFillModes.indexOf(settings.fillMode)}
+						onSelect={(index) => {
+							const next = shapeFillModes[index];
+							if (next && next !== settings.fillMode) {
+								change({ ...settings, fillMode: next });
+							}
 						}}
 					/>
 				</ToolOption>
-				{!isBox && <LineTrayOptions controller={controller} />}
-				{settings.shape === "badge" && (
-					<BadgeTrayOptions controller={controller} />
-				)}
-				{settings.shape === "polygon" && (
-					<ToolOption label="Sides">
-						<ShapeSidesControl controller={controller} />
-					</ToolOption>
-				)}
-				{settings.shape === "star" && (
-					<>
-						<ToolOption label="Points">
-							<ShapePointsControl controller={controller} />
-						</ToolOption>
-						<ToolOption label="Inner radius">
-							<ShapeInnerRatioSlider controller={controller} />
-						</ToolOption>
-					</>
-				)}
-				{isBox && (
-					<ToolOption label="Look">
-						<Segmented
-							accessibilityLabel="Fill mode"
-							options={shapeFillModes.map((mode) => ({
-								title: FILL_MODE_LABELS[mode],
-							}))}
-							selected={shapeFillModes.indexOf(settings.fillMode)}
-							onSelect={(index) => {
-								const next = shapeFillModes[index];
-								if (next && next !== settings.fillMode) {
-									change({ ...settings, fillMode: next });
-								}
-							}}
-						/>
-					</ToolOption>
-				)}
-				<ToolOption label={hasFill ? "Stroke" : "Color"}>
+			)}
+			<ToolOption label={hasFill ? "Stroke" : "Color"}>
+				<ColorOptions
+					value={settings.color}
+					customColor={strokeColor.customColor}
+					onPick={(c) => c && change({ ...settings, color: c })}
+					onPickCustom={strokeColor.onPickCustom}
+					onEyedropper={strokeColor.onEyedropper}
+				/>
+			</ToolOption>
+			{hasFill && (
+				<ToolOption label="Fill">
 					<ColorOptions
-						value={settings.color}
-						customColor={strokeColor.customColor}
-						onPick={(c) => c && change({ ...settings, color: c })}
-						onPickCustom={strokeColor.onPickCustom}
-						onEyedropper={strokeColor.onEyedropper}
+						value={settings.fillColor}
+						noneLabel="Match stroke"
+						customColor={fillColor.customColor}
+						onPick={(c) => change({ ...settings, fillColor: c })}
+						onPickCustom={fillColor.onPickCustom}
+						onEyedropper={fillColor.onEyedropper}
 					/>
 				</ToolOption>
-				{hasFill && (
-					<ToolOption label="Fill">
-						<ColorOptions
-							value={settings.fillColor}
-							noneLabel="Match stroke"
-							customColor={fillColor.customColor}
-							onPick={(c) => change({ ...settings, fillColor: c })}
-							onPickCustom={fillColor.onPickCustom}
-							onEyedropper={fillColor.onEyedropper}
-						/>
-					</ToolOption>
-				)}
-				<ToolOption label="Style">
-					<ToolChoices>
-						{shapeStrokeStyles.map((style) => (
-							<RingChoice
-								key={style}
-								variant="highlight"
-								label={STROKE_STYLE_LABELS[style]}
-								selected={settings.strokeStyle === style}
-								onPress={() => {
-									if (style !== settings.strokeStyle) {
-										change({ ...settings, strokeStyle: style });
-									}
-								}}
-							>
-								{(ink) => <StrokeStyleGlyph style={style} color={ink} />}
-							</RingChoice>
-						))}
-					</ToolChoices>
+			)}
+			<ToolOption label="Style">
+				<ToolChoices>
+					{shapeStrokeStyles.map((style) => (
+						<RingChoice
+							key={style}
+							variant="highlight"
+							label={STROKE_STYLE_LABELS[style]}
+							selected={settings.strokeStyle === style}
+							onPress={() => {
+								if (style !== settings.strokeStyle) {
+									change({ ...settings, strokeStyle: style });
+								}
+							}}
+						>
+							{(ink) => <StrokeStyleGlyph style={style} color={ink} />}
+						</RingChoice>
+					))}
+				</ToolChoices>
+			</ToolOption>
+			<ToolOption label="Size">
+				<ShapeSizeOptions controller={controller} />
+			</ToolOption>
+			{hasCorners && (
+				<ToolOption label="Corner radius">
+					<ShapeCornerRadiusSlider controller={controller} />
 				</ToolOption>
-				<ToolOption label="Size">
-					<ShapeSizeOptions controller={controller} />
-				</ToolOption>
-				{hasCorners && (
-					<ToolOption label="Corner radius">
-						<ShapeCornerRadiusSlider controller={controller} />
-					</ToolOption>
-				)}
-			</ScrollView>
+			)}
 		</ToolOptions>
 	);
 }
@@ -988,11 +991,15 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "center",
 	},
-	dockRule: {
-		width: StyleSheet.hairlineWidth,
-		height: 18,
-		marginHorizontal: 8,
-		backgroundColor: colors.border,
+	dockChips: {
+		alignSelf: "stretch",
+	},
+	// Grows to the row's width so the chips stay centered until they overflow.
+	dockChipsContent: {
+		flexGrow: 1,
+		justifyContent: "center",
+		alignItems: "center",
+		paddingHorizontal: space.sm,
 	},
 	barPopover: {
 		gap: space.xxs,
@@ -1001,9 +1008,6 @@ const styles = StyleSheet.create({
 	dockPopover: {
 		gap: space.sm,
 		minWidth: 240,
-	},
-	trayScroll: {
-		gap: 6,
 	},
 	dockPopoverSection: {
 		gap: space.xxs,
