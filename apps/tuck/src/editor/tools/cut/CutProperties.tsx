@@ -55,7 +55,7 @@ export function CutProperties({
 			)}
 			{shown && layer.fills && (
 				<PanelButton
-					label="Remove fills"
+					label="Remove heals"
 					icon="image-refresh-outline"
 					onPress={() => removeFills(layer.id)}
 				/>

@@ -1,8 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { ZOOM_PILL_CLEARANCE } from "../../canvas/viewport/ZoomPill";
-import { dockHeights } from "../Dock";
+import { dockHeights, PANEL_GAP } from "../Dock";
 import {
 	editorFrame,
 	FLOATING_INSPECTOR_INSET,
@@ -12,6 +11,7 @@ import {
 	RAIL_WIDTH,
 	wideLayoutInsets,
 } from "../useEditorLayout";
+import { STATUS_BAR_HEIGHT } from "../WideStatusBar";
 
 describe("editorFrame", () => {
 	test("a phone (< 744 pt) keeps the bottom dock", () => {
@@ -88,33 +88,53 @@ describe("phoneLayoutInsets", () => {
 });
 
 describe("wideLayoutInsets", () => {
-	test("docked open inspector reserves rail and inspector widths without covering the stage", () => {
+	test("docked open inspector reserves rail, inspector, and docked status bar without covering the stage", () => {
 		const insets = wideLayoutInsets({
 			inspectorDocked: true,
 			inspectorOpen: true,
 			zen: false,
-			coveredBottom: 0,
+			safeBottom: 0,
+			keyboardOverlap: 0,
 		});
+		assert.equal(insets.coveredBottom, 0);
 		assert.equal(insets.coveredRight, 0);
 		assert.deepEqual(insets.windowInset, {
 			left: RAIL_WIDTH,
 			right: INSPECTOR_WIDTH,
-			bottom: ZOOM_PILL_CLEARANCE,
+			bottom: STATUS_BAR_HEIGHT,
 		});
 	});
 
-	test("collapsed docked inspector drops the right window inset", () => {
+	test("collapsed docked inspector drops the right window inset and clears safe area + status bar", () => {
 		const insets = wideLayoutInsets({
 			inspectorDocked: true,
 			inspectorOpen: false,
 			zen: false,
-			coveredBottom: 16,
+			safeBottom: 16,
+			keyboardOverlap: 0,
 		});
+		assert.equal(insets.coveredBottom, 0);
 		assert.equal(insets.coveredRight, 0);
 		assert.deepEqual(insets.windowInset, {
 			left: RAIL_WIDTH,
 			right: 0,
-			bottom: 16 + ZOOM_PILL_CLEARANCE,
+			bottom: 16 + STATUS_BAR_HEIGHT,
+		});
+	});
+
+	test("keyboard overlap lifts stage bottom and window notices above the docked status bar", () => {
+		const insets = wideLayoutInsets({
+			inspectorDocked: true,
+			inspectorOpen: true,
+			zen: false,
+			safeBottom: 16,
+			keyboardOverlap: 180,
+		});
+		assert.equal(insets.coveredBottom, 180 + PANEL_GAP);
+		assert.deepEqual(insets.windowInset, {
+			left: RAIL_WIDTH,
+			right: INSPECTOR_WIDTH,
+			bottom: 180 + PANEL_GAP + 16 + STATUS_BAR_HEIGHT,
 		});
 	});
 
@@ -123,42 +143,46 @@ describe("wideLayoutInsets", () => {
 			inspectorDocked: false,
 			inspectorOpen: false,
 			zen: false,
-			coveredBottom: 0,
+			safeBottom: 0,
+			keyboardOverlap: 0,
 		});
 		assert.equal(closed.coveredRight, 0);
 		assert.deepEqual(closed.windowInset, {
 			left: RAIL_WIDTH,
 			right: 0,
-			bottom: ZOOM_PILL_CLEARANCE,
+			bottom: STATUS_BAR_HEIGHT,
 		});
 
 		const open = wideLayoutInsets({
 			inspectorDocked: false,
 			inspectorOpen: true,
 			zen: false,
-			coveredBottom: 0,
+			safeBottom: 0,
+			keyboardOverlap: 0,
 		});
 		assert.equal(open.coveredRight, FLOATING_INSPECTOR_INSET);
 		assert.deepEqual(open.windowInset, {
 			left: RAIL_WIDTH,
 			right: FLOATING_INSPECTOR_INSET,
-			bottom: ZOOM_PILL_CLEARANCE,
+			bottom: STATUS_BAR_HEIGHT,
 		});
 	});
 
-	test("Zen mode clears both rail and inspector insets on docked and floating widths", () => {
+	test("Zen mode clears rail, inspector, and docked status bar while keeping safe-area bottom", () => {
 		for (const inspectorDocked of [true, false]) {
 			const insets = wideLayoutInsets({
 				inspectorDocked,
 				inspectorOpen: true,
 				zen: true,
-				coveredBottom: 0,
+				safeBottom: 16,
+				keyboardOverlap: 0,
 			});
+			assert.equal(insets.coveredBottom, 16);
 			assert.equal(insets.coveredRight, 0);
 			assert.deepEqual(insets.windowInset, {
 				left: 0,
 				right: 0,
-				bottom: ZOOM_PILL_CLEARANCE,
+				bottom: 16,
 			});
 		}
 	});

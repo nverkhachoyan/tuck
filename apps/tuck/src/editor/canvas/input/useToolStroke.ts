@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
 import type { Point, Size } from "../../document/geometry";
@@ -61,8 +61,13 @@ export function useToolStroke({
 }) {
 	const strokePoints = useSharedValue<number[]>([]);
 	const strokeId = useSharedValue(0);
+	const painting = useSharedValue(false);
 	const nib = usePenNib();
 	const [landedStrokeId, setLandedStrokeId] = useState(0);
+	const paintEnabled = enabled && Boolean(tool);
+	useEffect(() => {
+		if (!paintEnabled) painting.value = false;
+	}, [paintEnabled, painting]);
 	const handleStroke = useCallback(
 		(
 			points: number[],
@@ -148,7 +153,8 @@ export function useToolStroke({
 		shiftHeld,
 		nib: paintOptions?.tapered ? nib : null,
 		onSegment,
-		enabled: enabled && Boolean(tool),
+		active: painting,
+		enabled: paintEnabled,
 	});
 	const liveStroke = useMemo<LiveStroke | null>(() => {
 		if (!tool) return null;
@@ -179,5 +185,5 @@ export function useToolStroke({
 		altHeld,
 		eraseFields,
 	]);
-	return { paintGesture, liveStroke };
+	return { paintGesture, liveStroke, painting };
 }

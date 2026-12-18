@@ -149,7 +149,7 @@ export function ShapePickerChip({
 	onSelect: (shape: ShapeKind) => void;
 	label?: string;
 	text?: string;
-	icon?: (typeof SHAPE_ICONS)[ShapeKind] | "shape-outline";
+	icon?: (typeof SHAPE_ICONS)[ShapeKind] | "tuck:shapes";
 	placement?: PopoverProps["placement"];
 }) {
 	return (

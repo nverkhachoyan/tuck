@@ -53,10 +53,10 @@ const APPLY_ACTIONS = [
 		icon: BUILT_IN_SPECS.removeBg.icon,
 	},
 	{ action: "newLayer", title: "New layer", icon: "layers-plus" },
-	{ action: "adjust", title: "Adjust", icon: "tune-variant" },
+	{ action: "adjust", title: "Adjust", icon: BUILT_IN_SPECS.adjust.icon },
 	{ action: "remove", title: "Remove", icon: "selection-remove" },
-	{ action: "fill", title: "Fill", icon: "bandage" },
-	{ action: "redact", title: "Redact", icon: "blur" },
+	{ action: "fill", title: "Heal", icon: BUILT_IN_SPECS.fill.icon },
+	{ action: "redact", title: "Redact", icon: BUILT_IN_SPECS.redact.icon },
 	{
 		action: "saveSticker",
 		title: "Add to stickers",
@@ -64,7 +64,7 @@ const APPLY_ACTIONS = [
 	},
 	{
 		action: "removeFills",
-		title: "Remove fills",
+		title: "Remove heals",
 		icon: "image-refresh-outline",
 	},
 ] as const satisfies readonly {

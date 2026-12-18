@@ -50,6 +50,7 @@ export function useViewGesture({
 	const ownsOneFingerDrag = useSharedValue(false);
 	const activeCount = useSharedValue(0);
 	const moved = useSharedValue(false);
+	const active = useSharedValue(false);
 
 	const started = () => {
 		"worklet";
@@ -59,14 +60,18 @@ export function useViewGesture({
 	const ended = () => {
 		"worklet";
 		activeCount.value = Math.max(0, activeCount.value - 1);
-		if (activeCount.value === 0 && moved.value) {
-			scheduleOnRN(onCommit, readShownViewport(shown));
+		if (activeCount.value === 0) {
+			active.value = false;
+			if (moved.value) {
+				scheduleOnRN(onCommit, readShownViewport(shown));
+			}
 		}
 	};
 	const show = (viewport: DocumentViewport) => {
 		"worklet";
 		showViewport(shown, viewport);
 		moved.value = true;
+		active.value = true;
 	};
 
 	const pinch = usePinchGesture({
@@ -121,5 +126,5 @@ export function useViewGesture({
 		onDeactivate: ended,
 	});
 
-	return useSimultaneousGestures(pinch, pan);
+	return { gesture: useSimultaneousGestures(pinch, pan), active };
 }

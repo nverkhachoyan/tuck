@@ -12,7 +12,10 @@ import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
 import { finishTypingNumber } from "@/ui/controls/NumberField";
-import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
+import type {
+	CanvasZoomState,
+	EditorCanvasHandle,
+} from "./canvas/EditorCanvas";
 import {
 	canvasInputFor,
 	type LiveAdjustment,
@@ -326,7 +329,10 @@ export function EditorWorkspace({
 	};
 	const closeFloatingInspector = () => setFloatingInspectorOpen(false);
 
-	const [phoneZoomPercent, setPhoneZoomPercent] = useState<number | null>(null);
+	const [canvasZoom, setCanvasZoom] = useState<CanvasZoomState>({
+		percent: 0,
+		zoomed: false,
+	});
 	const [comparingOriginal, setComparingOriginal] = useState(false);
 	// Cut puts an empty preview mask on an uncut photo as it opens; ignore that
 	// opening state so an unedited photo doesn't offer Original compare.
@@ -549,14 +555,15 @@ export function EditorWorkspace({
 						actions.undo();
 						hapticTick();
 					},
-			originalCompare: canCompareOriginal
-				? { active: showingOriginal, onChange: setComparingOriginal }
-				: undefined,
+			onZoomChange: setCanvasZoom,
 			...(wide
-				? { rulers: effectiveRulers, onToggleRulers: toggleRulers }
+				? { rulers: effectiveRulers }
 				: {
+						showPhoneControls: true,
+						originalCompare: canCompareOriginal
+							? { active: showingOriginal, onChange: setComparingOriginal }
+							: undefined,
 						selectionBar: showingOriginal ? undefined : selectionActions,
-						onZoomChange: setPhoneZoomPercent,
 						behindPanel: sheet !== null,
 					}),
 		},
@@ -625,7 +632,6 @@ export function EditorWorkspace({
 								}}
 								headerActions={{
 									...headerActions,
-									zen: { active: zen, onToggle: toggleZen },
 									inspector: {
 										open: inspectorVisible,
 										count: document.layers.length,
@@ -634,6 +640,19 @@ export function EditorWorkspace({
 									},
 								}}
 								stage={stage}
+								statusBar={{
+									zoomPercent: canvasZoom.percent,
+									zoomed: canvasZoom.zoomed,
+									onZoom: (target) => canvasRef.current?.zoom(target),
+									rulers: effectiveRulers,
+									onToggleRulers: toggleRulers,
+									originalCompare: canCompareOriginal
+										? {
+												active: showingOriginal,
+												onChange: setComparingOriginal,
+											}
+										: undefined,
+								}}
 								panel={panel}
 								selectionActions={selectionActions}
 								rail={{
@@ -664,7 +683,11 @@ export function EditorWorkspace({
 								dispatchMode={dispatchMode}
 								title={host.title}
 								documentSize={documentSize}
-								zoomPercent={phoneZoomPercent}
+								zoomPercent={
+									canvasZoom.zoomed && canvasZoom.percent > 0
+										? canvasZoom.percent
+										: null
+								}
 								layerCount={document.layers.length}
 								onBack={leave}
 								headerActions={headerActions}

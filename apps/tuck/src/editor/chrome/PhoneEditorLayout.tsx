@@ -83,7 +83,7 @@ export function PhoneEditorLayout({
 	const activeTab = resolvePhoneDockTab(dockSections, preferredTab);
 
 	// Reset the session's remembered tab to Mark up if its category became empty
-	// (for example Cut & Fill after removing the last photo).
+	// (for example Cut & Heal after removing the last photo).
 	useEffect(() => {
 		if (preferredTab !== null && activeTab !== preferredTab) {
 			setPreferredTab(activeTab);

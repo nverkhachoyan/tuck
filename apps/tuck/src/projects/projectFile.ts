@@ -14,7 +14,7 @@ export const PROJECT_VERSION = 6;
 
 // Bump when `summarize` changes, or when a build saves something older ones list
 // as unavailable without bumping PROJECT_VERSION: they'd trust its summary.
-const SUMMARY_VERSION = `${PROJECT_VERSION}.2`;
+const SUMMARY_VERSION = `${PROJECT_VERSION}.3`;
 
 export const PHOTO_FILE = "original.jpg";
 
@@ -162,6 +162,7 @@ export function parseSavedProject(json: string): SavedProject | null {
 }
 
 export const NAME_MAX_LENGTH = 60;
+export const TEXT_TITLE_MAX_LENGTH = 40;
 
 export function projectName(text: string): string | null {
 	const name = text
@@ -197,11 +198,29 @@ export function projectLabel(
 	);
 }
 
+function truncateTextTitle(text: string): string {
+	if (text.length <= TEXT_TITLE_MAX_LENGTH) return text;
+	let end = TEXT_TITLE_MAX_LENGTH;
+	// Avoid splitting a UTF-16 surrogate pair at the boundary.
+	const lastCode = text.charCodeAt(end - 1);
+	if (lastCode >= 0xd800 && lastCode <= 0xdbff) end -= 1;
+	const head = text.slice(0, end);
+	// Keep whole words when a space sits in the latter half of the budget.
+	if (text[end] !== " ") {
+		const lastSpace = head.lastIndexOf(" ");
+		if (lastSpace >= Math.floor(TEXT_TITLE_MAX_LENGTH / 2)) {
+			return head.slice(0, lastSpace).trimEnd();
+		}
+	}
+	return head.trimEnd();
+}
+
 function projectText(document: EditorDocument): string | null {
 	for (let i = document.layers.length - 1; i >= 0; i--) {
 		const layer = document.layers[i];
-		const text = layer.type === "text" ? layer.text.replace(/\s+/g, " ") : "";
-		if (!layer.hidden && text.trim()) return text.trim();
+		const text =
+			layer.type === "text" ? layer.text.replace(/\s+/g, " ").trim() : "";
+		if (!layer.hidden && text) return truncateTextTitle(text);
 	}
 	return null;
 }

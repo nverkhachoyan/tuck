@@ -47,6 +47,11 @@ const NO_REGIONS: readonly CanvasRegion[] = [];
 // this iOS trait through, but its types leave it out.
 const DIRECT_TOUCH = "allowsDirectInteraction" as AccessibilityRole;
 
+export type CanvasZoomState = {
+	percent: number;
+	zoomed: boolean;
+};
+
 type EditorCanvasProps = CanvasGestureProps & {
 	ref?: Ref<EditorCanvasHandle>;
 	insets: CanvasInsets;
@@ -56,18 +61,16 @@ type EditorCanvasProps = CanvasGestureProps & {
 	keepFocus: boolean;
 	previewUri?: (uri: string) => string | null;
 	previewLongSide?: number;
+	showPhoneControls?: boolean;
 	selectionBar?: ReactNode;
 	comparingOriginal?: boolean;
 	originalCompare?: { active: boolean; onChange: (active: boolean) => void };
-	onZoomChange?: (zoomPercent: number | null) => void;
+	onZoomChange?: (zoom: CanvasZoomState) => void;
 	// VoiceOver goes by position, so a canvas left under a panel comes up between
 	// the panel's rows.
 	behindPanel?: boolean;
 	// Rulers along the top and left, and the grid on the mat.
 	rulers?: boolean;
-	// Set on a wide window, whose pill has the zoom and the rulers' toggle in place
-	// of the phone's Fit.
-	onToggleRulers?: () => void;
 };
 
 export type EditorCanvasHandle = {
@@ -88,13 +91,13 @@ export function EditorCanvas({
 	keepFocus,
 	previewUri,
 	previewLongSide,
+	showPhoneControls = false,
 	selectionBar,
 	comparingOriginal = false,
 	originalCompare,
 	onZoomChange,
 	behindPanel = false,
 	rulers = false,
-	onToggleRulers,
 	...gestureProps
 }: EditorCanvasProps) {
 	const { document, live, input, selectedLayers, brushSizing } = gestureProps;
@@ -111,11 +114,11 @@ export function EditorCanvas({
 	const { size, documentSize, shownViewport, zoom } = view;
 	const { zoomView, zoomToArea, visibleArea } = view;
 	const { scale } = view.viewport;
-	const committedZoomPercent =
-		zoom !== null && scale > 0 ? Math.round(scale * 100) : null;
+	const zoomPercent = scale > 0 ? Math.round(scale * 100) : 0;
+	const zoomed = zoom !== null;
 	useEffect(() => {
-		onZoomChange?.(committedZoomPercent);
-	}, [onZoomChange, committedZoomPercent]);
+		onZoomChange?.({ percent: zoomPercent, zoomed });
+	}, [onZoomChange, zoomPercent, zoomed]);
 	const interaction = useCanvasGestures(gestureProps, view);
 	const { nudgeSelection, tool, selection, liveStroke } = interaction;
 	const { showsBox, marqueeBox, sharedTargets } = interaction;
@@ -259,10 +262,9 @@ export function EditorCanvas({
 				insets={insets}
 				rightInset={rightInset}
 				brushSizing={brushSizing}
+				showPhoneControls={showPhoneControls}
 				selectionBar={selectionBar}
 				originalCompare={originalCompare}
-				rulers={rulers}
-				onToggleRulers={onToggleRulers}
 			/>
 		</View>
 	);

@@ -36,7 +36,7 @@ import {
 	stretched,
 } from "./fillSelection";
 
-const FILLED = "Filled";
+const HEALED = "Healed";
 
 // Long enough for the canvas to take its own hold on a new fill's image.
 const HOLD_MS = 1000;
@@ -130,7 +130,7 @@ export function useFillQueue(addImage: EditorHost["addImage"]) {
 				addFill(imageId, fill, mask);
 				// Only changed text is read out, so a repeat gets a trailing space.
 				setAnnouncement((last) =>
-					last === FILLED ? `${FILLED}\u00a0` : FILLED,
+					last === HEALED ? `${HEALED}\u00a0` : HEALED,
 				);
 			}
 			dequeueBatch();
@@ -150,11 +150,11 @@ export function useFillQueue(addImage: EditorHost["addImage"]) {
 			if (gone) return;
 			if (error instanceof NothingToFillFrom) {
 				showAlert(
-					"Nothing to fill from",
+					"Nothing to heal from",
 					"Leave more of the photo around the brush area.",
 				);
 			} else {
-				showAlert("Couldn't fill that", errorMessage(error));
+				showAlert("Couldn't heal that", errorMessage(error));
 			}
 		} finally {
 			runningRef.current = false;
@@ -188,7 +188,7 @@ export function useFillQueue(addImage: EditorHost["addImage"]) {
 	const filling = marks.length > 0;
 	const busyNotice: ToolBusy | null = filling
 		? {
-				message: "Filling…",
+				message: "Healing…",
 				detail: "First run may take a moment.",
 				delayMs: 200,
 			}

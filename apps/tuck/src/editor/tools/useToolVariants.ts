@@ -73,8 +73,10 @@ export function useToolVariants(): Record<
 				setPenSettings({ ...penSettings, tip: tipId as PenTipChoice }),
 		},
 		shape: {
-			label: SHAPE_NAMES[shapeSettings.shape],
-			icon: SHAPE_ICONS[shapeSettings.shape],
+			// Keep a static Shapes icon and label in the toolbar rather than swapping
+			// to whichever shape kind was last picked; flyout still switches kinds.
+			label: BUILT_IN_SPECS.shape.label,
+			icon: BUILT_IN_SPECS.shape.icon,
 			activeVariant: shapeSettings.shape,
 			variants: SHAPE_VARIANTS,
 			selectVariant: (kind) =>

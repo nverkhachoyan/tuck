@@ -61,7 +61,7 @@ const isShownPhoto = (layer: Layer) =>
 export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	select: {
 		label: "Select",
-		icon: "entypo:mouse-pointer",
+		icon: "tuck:select",
 		key: "V",
 		shortcut: "Select layers",
 		target: "none",
@@ -72,7 +72,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	text: {
 		label: "Text",
-		icon: "format-text",
+		icon: "ion:text-outline",
 		key: "T",
 		shortcut: "Add text",
 		target: "none",
@@ -95,7 +95,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	shape: {
 		label: "Shape",
-		icon: "shape-outline",
+		icon: "tuck:shapes",
 		key: "S",
 		shortcut: "Shape",
 		target: "none",
@@ -122,7 +122,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	redact: {
 		label: "Redact",
-		icon: "blur",
+		icon: "tuck:redact",
 		key: "R",
 		shortcut: "Redact",
 		target: "none",
@@ -134,7 +134,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	find: {
 		label: "Find",
-		icon: "image-search-outline",
+		icon: "ion:scan-outline",
 		key: "F",
 		shortcut: "Find faces or text",
 		target: "photo",
@@ -150,7 +150,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	sticker: {
 		label: "Sticker",
-		icon: "sticker-emoji",
+		icon: "ion:happy-outline",
 		key: "A",
 		shortcut: "Add a sticker",
 		target: "none",
@@ -159,12 +159,12 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 		sized: false,
 	},
 	fill: {
-		label: "Fill",
-		icon: "bandage",
+		label: "Heal",
+		icon: "ion:bandage-outline",
 		key: "J",
-		shortcut: "Fill (remove)",
+		shortcut: "Heal",
 		target: "image",
-		// What's behind a transparent image is the canvas, so it has nothing to fill.
+		// What's behind a transparent image is the canvas, so it has nothing to heal.
 		actsOn: (layer) =>
 			layer.type === "image" && layer.opaque && isShownPhoto(layer),
 		model: "fill",
@@ -174,7 +174,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	cut: {
 		label: "Cut",
-		icon: "scissors-cutting",
+		icon: "ion:cut-outline",
 		key: "B",
 		shortcut: "Cut",
 		target: "image",
@@ -190,7 +190,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	// Done in one step, opening nothing.
 	removeBg: {
 		label: "Remove BG",
-		icon: "auto-fix",
+		icon: "ion:sparkles-outline",
 		key: "G",
 		shortcut: "Remove background",
 		target: "image",
@@ -202,7 +202,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	// Works on the canvas whether or not it has a photo.
 	crop: {
 		label: "Crop",
-		icon: "crop-rotate",
+		icon: "ion:crop",
 		key: "C",
 		shortcut: "Crop",
 		target: "none",
@@ -215,7 +215,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	},
 	adjust: {
 		label: "Adjust",
-		icon: "tune-variant",
+		icon: "ion:options-outline",
 		// A is the stickers'.
 		key: "E",
 		shortcut: "Adjust",
@@ -275,7 +275,7 @@ export const BUILT_IN_TOOL_SECTIONS: readonly {
 }[] = [
 	{ title: "Mark up", tools: ["pen", "shape", "text", "eraser", "sticker"] },
 	{ title: "Privacy", tools: ["redact", "find"] },
-	{ title: "Cut & Fill", tools: ["cut", "removeBg", "fill"] },
+	{ title: "Cut & Heal", tools: ["cut", "removeBg", "fill"] },
 	{ title: "Tune", tools: ["crop", "adjust", "photo", "select"] },
 ];
 

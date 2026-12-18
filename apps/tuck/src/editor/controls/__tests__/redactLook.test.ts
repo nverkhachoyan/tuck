@@ -14,8 +14,16 @@ import {
 const photo = { width: 4000, height: 3000 };
 
 describe("redactionEffect", () => {
-	test("covers with the chosen color by default", () => {
+	test("blurs at medium strength by default", () => {
 		assert.deepEqual(redactionEffect(defaultRedactLook, photo), {
+			type: "blur",
+			radius: BLUR_STRENGTHS[1] * 3000,
+		});
+	});
+
+	test("covers with the chosen solid color", () => {
+		const look = { ...defaultRedactLook, effect: "solid" as const };
+		assert.deepEqual(redactionEffect(look, photo), {
 			type: "solid",
 			color: "#000000",
 		});
@@ -76,11 +84,11 @@ describe("withEffect", () => {
 
 describe("sameEffect", () => {
 	test("ignores the other effect's settings", () => {
-		const solid = defaultRedactLook;
+		const solid = { ...defaultRedactLook, effect: "solid" as const };
 		assert.ok(sameEffect(solid, { ...solid, strength: 0 }));
 		assert.ok(!sameEffect(solid, { ...solid, color: "#FFFFFF" }));
 		assert.ok(!sameEffect(solid, { ...solid, effect: "blur" }));
-		const blur = { ...solid, effect: "blur" as const };
+		const blur = defaultRedactLook;
 		assert.ok(sameEffect(blur, { ...blur, color: "#FFFFFF" }));
 		assert.ok(!sameEffect(blur, { ...blur, strength: 2 }));
 		assert.ok(!sameEffect(blur, { ...blur, effect: "pixelate" }));

@@ -56,7 +56,7 @@ export function EditorRail({
 					sections.length > 0 && (
 						<ToolButton
 							label="All tools"
-							icon="view-grid-outline"
+							icon="ion:grid-outline"
 							open={allOpen}
 							buttonRef={allRef}
 							onPress={() => setAllOpen(true)}

@@ -209,6 +209,18 @@ export function useEditorTools({
 		startTool(next, image, null, options?.absorbsLastStep ?? false);
 	};
 
+	const switchTool = (
+		next: ToolId,
+		nextOpenedFromLayerId: string | null = openedFromLayerId,
+	) => {
+		if (tool === next) return;
+		if (tool) {
+			activeToolStore.getSnapshot()?.commit?.();
+			commitToolSession();
+		}
+		startTool(next, undefined, nextOpenedFromLayerId);
+	};
+
 	const editTextLayer = (layer: TextLayer, point?: Point) => {
 		if (tool && tool !== "text") putDownTool();
 		const at = point ? toLayerSpace(layer.transform, point) : null;
@@ -294,6 +306,7 @@ export function useEditorTools({
 		pickPhoto: host.pickPhoto,
 		importPhoto: host.importPhoto,
 		startToolOnImage,
+		switchTool,
 	};
 
 	const stepToolSize = (step: 1 | -1) =>

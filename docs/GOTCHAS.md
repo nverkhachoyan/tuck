@@ -124,7 +124,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 
 *In `modules/image-analysis/src/web/onnxWorker.js` ([#411](https://github.com/nverkhachoyan/tuck/issues/411)).*
 
-- **Symptom:** Running Fill strokes on a 12 MP photo in Safari 27.2 peaked at 3.7–4.8 GB (and over 11 GB when ending MobileSAM's worker between strokes), even though the models total under 60 MB.
+- **Symptom:** Running Heal strokes on a 12 MP photo in Safari 27.2 peaked at 3.7–4.8 GB (and over 11 GB when ending MobileSAM's worker between strokes), even though the models total under 60 MB.
 - **Cause:** Two compounding costs. First, `ort.webgpu.bundle.min.mjs` uses `ort-wasm-simd-threaded.asyncify.wasm` (28.7 MB), whose Emscripten Asyncify control-flow rewrites bloat JavaScriptCore's WASM compiler (`WebKit Malloc` + `Untagged` reached ~1.5–2.2 GB across two workers). Second, running MobileSAM and MI-GAN in separate workers duplicated the WASM runtime, WebGPU device, and GPU buffer bucket pool (~0.5 GB extra even without Asyncify).
 - **Fix:** Share one ONNX Runtime worker across MobileSAM, MI-GAN, and U²-Net-p, and load the JSPI build (`ort.jspi.bundle.min.mjs` + `ort-wasm-simd-threaded.jspi.wasm`, 17.9 MB) where `WebAssembly.Suspending` exists, falling back to JSEP (`ort.bundle.min.mjs` + `ort-wasm-simd-threaded.jsep.wasm`) rather than Asyncify.
 - **Rule:** Never ship an Asyncify-instrumented ONNX Runtime WASM build to Safari, and keep WebGPU ONNX models in one shared worker.

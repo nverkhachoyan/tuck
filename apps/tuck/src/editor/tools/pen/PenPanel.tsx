@@ -8,14 +8,12 @@ import { interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { ColorOptions } from "../../controls/ColorControls";
-import { PenGlyph } from "../../controls/PenGlyph";
 import {
 	SIZE_DOTS,
 	SizeDot,
 	ToolSlider,
 	useSliderDraft,
 } from "../../controls/SizeControls";
-import { ToolButton, ToolRow } from "../../controls/ToolButton";
 import { ToolChoices, ToolOptions } from "../../controls/ToolTray";
 import {
 	MIN_OPACITY,
@@ -226,38 +224,6 @@ export function PenOpacitySlider({
 				if (next !== settings) change(next);
 			}}
 		/>
-	);
-}
-
-export function PenPanel({
-	controller: { settings, change },
-}: {
-	controller: PenController;
-}) {
-	const { trayOpen, toggleTray } = useEditorContext();
-	return (
-		<ToolRow>
-			{TIPS.map(({ tip, title, icon }) => {
-				const selected = settings.tip === tip;
-				return (
-					<ToolButton
-						key={tip}
-						label={title}
-						icon={icon}
-						glyph={(ink) => (
-							<PenGlyph icon={tip} ink={ink} color={settings.colors[tip]} />
-						)}
-						large
-						selected={selected}
-						opensCard={selected}
-						open={selected ? trayOpen : undefined}
-						onPress={() =>
-							selected ? toggleTray() : change({ ...settings, tip })
-						}
-					/>
-				);
-			})}
-		</ToolRow>
 	);
 }
 

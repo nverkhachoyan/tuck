@@ -331,9 +331,7 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 				<ShapePickerChip
 					selected={settings.shape}
 					label={quickIndex === -1 ? "Choose shape" : "More shapes"}
-					icon={
-						quickIndex === -1 ? SHAPE_ICONS[settings.shape] : "shape-outline"
-					}
+					icon={quickIndex === -1 ? SHAPE_ICONS[settings.shape] : "tuck:shapes"}
 					text={quickIndex === -1 ? SHAPE_NAMES[settings.shape] : undefined}
 					onSelect={(shape) => change(withShapeKind(settings, shape))}
 				/>
@@ -790,7 +788,7 @@ export function ShapePanel({
 				<ToolButton
 					buttonRef={moreRef}
 					label={nonQuick ? SHAPE_NAMES[settings.shape] : "More"}
-					icon={nonQuick ? SHAPE_ICONS[settings.shape] : "shape-outline"}
+					icon={nonQuick ? SHAPE_ICONS[settings.shape] : "tuck:shapes"}
 					selected={nonQuick}
 					open={pickerOpen}
 					onPress={() => setPickerOpen((open) => !open)}

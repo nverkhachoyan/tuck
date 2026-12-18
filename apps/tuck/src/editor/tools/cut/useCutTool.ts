@@ -65,7 +65,7 @@ const DETECTING_NOTICES: Record<"all" | "one", ToolBusy> = {
 const APPLYING_NOTICES: Record<Exclude<CutAction, "removeBg">, ToolBusy> = {
 	remove: { message: "Removing selection…", delayMs: 200 },
 	fill: {
-		message: "Filling selection…",
+		message: "Healing selection…",
 		detail: "First run may take a moment.",
 		delayMs: 200,
 	},
@@ -259,7 +259,7 @@ export function useCutTool({
 			close();
 		});
 	const fill = (baseCutout: ImageLayer | null, selectionImage: ImageLayer) =>
-		runAction("fill", "Couldn't fill the selection", async () => {
+		runAction("fill", "Couldn't heal the selection", async () => {
 			try {
 				const { fill, mask } = await withHoleFiller((paint) =>
 					fillFiles(baseCutout, selectionImage, paint, storeImage),
@@ -267,10 +267,10 @@ export function useCutTool({
 				if (activeLayerIdRef.current !== selectionImage.id) return;
 				cancelToolSession();
 				addFill(selectionImage.id, fill, mask);
-				notify("Selection filled");
+				notify("Selection healed");
 				close();
 			} catch (error) {
-				// Filling let go of what Tap read.
+				// Healing let go of what Tap read.
 				if (
 					activeLayerIdRef.current === selectionImage.id &&
 					settings.tool === "tap"
@@ -279,7 +279,7 @@ export function useCutTool({
 				}
 				if (!(error instanceof NothingToFillFrom)) throw error;
 				showAlert(
-					"Nothing to fill from",
+					"Nothing to heal from",
 					"Leave more of the photo unselected to sample from.",
 				);
 			}
@@ -311,7 +311,7 @@ export function useCutTool({
 	const removeLayerFills = (id: string) => {
 		cancelToolSession();
 		removeFills(id);
-		notify("Fills removed");
+		notify("Heals removed");
 		close();
 	};
 	const saveAsSticker = (selectionImage: ImageLayer) =>
