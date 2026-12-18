@@ -202,7 +202,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 	// Works on the canvas whether or not it has a photo.
 	crop: {
 		label: "Crop",
-		icon: "crop-rotate",
+		icon: "ion:crop",
 		key: "C",
 		shortcut: "Crop",
 		target: "none",

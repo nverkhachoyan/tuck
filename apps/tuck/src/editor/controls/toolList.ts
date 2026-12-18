@@ -1,11 +1,13 @@
 import type Entypo from "@expo/vector-icons/Entypo";
+import type Ionicons from "@expo/vector-icons/Ionicons";
 import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ComponentProps } from "react";
 
-// A Material Community Icons name, or an Entypo one behind `entypo:`.
+// A Material Community Icons name, or an Entypo / Ionicons one behind its prefix.
 export type ToolIcon =
 	| ComponentProps<typeof MaterialCommunityIcons>["name"]
-	| `entypo:${ComponentProps<typeof Entypo>["name"]}`;
+	| `entypo:${ComponentProps<typeof Entypo>["name"]}`
+	| `ion:${ComponentProps<typeof Ionicons>["name"]}`;
 
 export type ToolPenGlyph =
 	| { icon: "pen" | "marker" | "ink" | "neon"; color: string }
