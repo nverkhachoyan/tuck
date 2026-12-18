@@ -21,6 +21,7 @@ import type {
 	ToolStarters,
 	ToolVariant,
 } from "../controls/toolList";
+import { isSpotlightTool } from "./editorChrome";
 
 /** Every tool the editor offers, and how to start each. */
 export type Toolbox = {
@@ -107,6 +108,7 @@ export function ToolsPanel({
 				}
 				shortcut={entry.key}
 				compact={compact}
+				spotlight={isSpotlightTool(entry.id)}
 				selected={vertical ? undefined : open}
 				marked={vertical ? open : undefined}
 				open={hasFlyout ? flyoutOpenId === entry.id : undefined}
@@ -126,10 +128,8 @@ export function ToolsPanel({
 	return (
 		<>
 			{vertical ? (
-				<ToolRow vertical>
+				<ToolRow vertical footer={after}>
 					{tools}
-					{after && <View style={styles.groupRule} />}
-					{after}
 				</ToolRow>
 			) : (
 				<ToolGrid>{tools}</ToolGrid>

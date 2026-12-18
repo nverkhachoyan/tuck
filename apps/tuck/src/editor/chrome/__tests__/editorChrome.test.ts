@@ -260,6 +260,7 @@ describe("toolbarEntries", () => {
 				["find", "Find", "F"],
 				["fill", "Fill", "J"],
 				["cut", "Cut", "B"],
+				["removeBg", "Remove BG", "G"],
 				["adjust", "Adjust", "E"],
 				["sticker", "Sticker", "A"],
 				["photo", "Add photo", "P"],
@@ -271,7 +272,7 @@ describe("toolbarEntries", () => {
 		const waiting = toolbarEntries(BUILT_IN_TOOLBAR)
 			.filter((entry) => entry.needsImage)
 			.map((entry) => entry.id);
-		assert.deepEqual(waiting, ["find", "fill", "cut", "adjust"]);
+		assert.deepEqual(waiting, ["find", "fill", "cut", "removeBg", "adjust"]);
 	});
 
 	test("every group's first tool is in the toolbar", () => {

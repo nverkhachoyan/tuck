@@ -18,6 +18,7 @@ import {
 	type ViewInstance,
 } from "react-native";
 import { hapticTick } from "@/platform/haptics";
+import { fadeTo } from "@/ui/color/gradient";
 import { Highlight } from "@/ui/controls/Highlight";
 import { chosenOnWeb, interaction, pressAtOnce } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
@@ -109,6 +110,7 @@ export function ToolButton({
 	// The rail shows icons alone, each with its key letter in a corner; the
 	// label is for the tooltip and a screen reader.
 	const iconOnly = inRail;
+	const hasTooltip = Boolean(shortcut || iconOnly);
 	const { anchor, tooltip } = useTooltip(
 		label,
 		shortcut,
@@ -161,10 +163,10 @@ export function ToolButton({
 	return (
 		<>
 			<Pressable
-				{...(shortcut ? anchor : undefined)}
+				{...(hasTooltip ? anchor : undefined)}
 				// The tooltip's anchor and a popover's share this pressable.
 				ref={(node: ViewInstance | null) => {
-					if (shortcut && anchor.ref) anchor.ref.current = node;
+					if (hasTooltip && anchor.ref) anchor.ref.current = node;
 					if (buttonRef) buttonRef.current = node;
 				}}
 				{...pressAtOnce}
@@ -249,7 +251,13 @@ export function ToolButton({
 									<Text
 										style={[
 											styles.railKey,
-											{ color: highlighted ? ink : colors.textTertiary },
+											{
+												color: highlighted
+													? ink
+													: spotlight
+														? colors.textSecondary
+														: colors.textTertiary,
+											},
 										]}
 										accessible={false}
 									>
@@ -301,7 +309,7 @@ export function ToolButton({
 					);
 				}}
 			</Pressable>
-			{shortcut && tooltip}
+			{hasTooltip && tooltip}
 		</>
 	);
 }
@@ -323,24 +331,85 @@ export function ToolGrid({ children }: { children: ReactNode }) {
 	);
 }
 
+export function railOverflowFades({
+	viewportHeight,
+	contentHeight,
+	scrollY,
+}: {
+	viewportHeight: number;
+	contentHeight: number;
+	scrollY: number;
+}): { top: boolean; bottom: boolean } {
+	if (viewportHeight <= 0 || contentHeight <= viewportHeight + 2) {
+		return { top: false, bottom: false };
+	}
+	return {
+		top: scrollY > 2,
+		bottom: contentHeight - viewportHeight - scrollY > 2,
+	};
+}
+
 export function ToolRow({
 	vertical = false,
+	footer,
 	children,
 }: {
 	vertical?: boolean;
+	// Pinned below the vertical rail's scroll area behind a hairline rule.
+	footer?: ReactNode;
 	children: ReactNode;
 }) {
 	const [width, setWidth] = useState(0);
 	const [tilesWidth, setTilesWidth] = useState(0);
+	const [viewportHeight, setViewportHeight] = useState(0);
+	const [contentHeight, setContentHeight] = useState(0);
+	const [scrollY, setScrollY] = useState(0);
 	if (vertical) {
+		const fades = railOverflowFades({
+			viewportHeight,
+			contentHeight,
+			scrollY,
+		});
 		return (
 			<InRail.Provider value={true}>
-				<ScrollView
-					showsVerticalScrollIndicator={false}
-					contentContainerStyle={styles.column}
-				>
-					{children}
-				</ScrollView>
+				<View style={styles.rail}>
+					<View style={styles.railScrollWrap}>
+						<ScrollView
+							style={styles.railScroll}
+							showsVerticalScrollIndicator={false}
+							contentContainerStyle={styles.column}
+							scrollEventThrottle={16}
+							onLayout={(event) => {
+								const next = event.nativeEvent.layout.height;
+								setViewportHeight((prev) =>
+									Math.abs(prev - next) < 1 ? prev : next,
+								);
+							}}
+							onContentSizeChange={(_w, next) =>
+								setContentHeight((prev) =>
+									Math.abs(prev - next) < 1 ? prev : next,
+								)
+							}
+							onScroll={(event) =>
+								setScrollY(event.nativeEvent.contentOffset.y)
+							}
+						>
+							{children}
+						</ScrollView>
+						{fades.top && (
+							<View pointerEvents="none" style={styles.railFadeTop} />
+						)}
+						{fades.bottom && (
+							<View pointerEvents="none" style={styles.railFadeBottom} />
+						)}
+					</View>
+					{footer && (
+						<View style={styles.railFooter}>
+							<View style={styles.railFooterRule} />
+							{footer}
+						</View>
+					)}
+				</View>
 			</InRail.Provider>
 		);
 	}
@@ -372,9 +441,50 @@ export function ToolRow({
 	);
 }
 
+const RAIL_FADE_HEIGHT = 24;
+
 const styles = StyleSheet.create({
 	rowScroll: {
 		flex: 1,
+	},
+	rail: {
+		flex: 1,
+		minHeight: 0,
+	},
+	railScrollWrap: {
+		flex: 1,
+		minHeight: 0,
+		overflow: "hidden",
+	},
+	railScroll: {
+		flex: 1,
+	},
+	railFadeTop: {
+		position: "absolute",
+		top: 0,
+		left: 0,
+		right: 0,
+		height: RAIL_FADE_HEIGHT,
+		...fadeTo("top", colors.background),
+	},
+	railFadeBottom: {
+		position: "absolute",
+		bottom: 0,
+		left: 0,
+		right: 0,
+		height: RAIL_FADE_HEIGHT,
+		...fadeTo("bottom", colors.background),
+	},
+	railFooter: {
+		alignItems: "center",
+		paddingBottom: space.xs,
+		gap: space.xxs,
+	},
+	railFooterRule: {
+		alignSelf: "stretch",
+		height: StyleSheet.hairlineWidth,
+		marginHorizontal: space.xs,
+		backgroundColor: colors.border,
 	},
 	column: {
 		alignItems: "center",

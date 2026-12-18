@@ -250,6 +250,7 @@ export const BUILT_IN_TOOLBAR: readonly BuiltInToolbarItem[] = [
 	"find",
 	"fill",
 	"cut",
+	"removeBg",
 	"adjust",
 	"sticker",
 	"photo",
@@ -266,8 +267,7 @@ export const BUILT_IN_TOOL_GROUPS: readonly BuiltInToolbarItem[] = [
 
 /**
  * Every tool by what it's for, driving both the phone's hybrid dock intent
- * tabs and the wide rail's All tools card. It holds the toolbar's tools and
- * those without a rail button (`removeBg`).
+ * tabs and the wide rail's All tools card.
  */
 export const BUILT_IN_TOOL_SECTIONS: readonly {
 	title: string;

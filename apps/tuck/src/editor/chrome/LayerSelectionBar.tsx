@@ -98,7 +98,7 @@ export function LayerSelectionBar({
 		);
 	}
 	return inBar ? (
-		<SelectionBarItems {...actions} />
+		<SelectionBarItems {...actions} onCopy={onCopy} />
 	) : (
 		<SelectionBar
 			{...actions}

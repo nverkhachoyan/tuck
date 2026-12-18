@@ -3,6 +3,7 @@ import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
 import { ToolButton } from "../controls/ToolButton";
 import type { ToolSection } from "../controls/toolList";
+import { isSpotlightTool } from "./editorChrome";
 
 const COLUMNS = 5;
 
@@ -36,6 +37,7 @@ export function ToolSections({
 								icon={entry.icon}
 								shortcut={entry.key}
 								compact
+								spotlight={isSpotlightTool(entry.id)}
 								selected={entry.id === chosen}
 								chosenFill="ink"
 								busy={busy.includes(entry.id)}

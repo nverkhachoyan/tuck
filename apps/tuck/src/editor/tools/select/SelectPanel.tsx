@@ -6,6 +6,7 @@ import { colors, numerals, space, typography } from "@/ui/theme";
 import { BarButton, BarGroup, BarSections } from "../../controls/BarControls";
 import { ToolButton } from "../../controls/ToolButton";
 import { useEditorContext } from "../editorContext";
+import { BUILT_IN_SPECS } from "../toolSpecs";
 import type { SelectController } from "./useSelectTool";
 
 const statusLabel = (count: number) =>
@@ -26,35 +27,69 @@ function CountAnnouncement({ count }: { count: number }) {
 	return <Announcement message={message} />;
 }
 
-// Icons, and no count once something's selected, so the selection's actions
-// fit beside them at 1024 points.
+// Labeled actions plus quick photo shortcuts while idle on wide so the options
+// bar stays useful; icon-only once something's selected so selection actions fit.
 export function SelectBar({
 	controller: { count, canSelectAll, selectAll, selectNone },
 }: {
 	controller: SelectController;
 }) {
+	const { paste, quickPhotoActions } = useEditorContext();
+	const idle = count === 0;
 	return (
 		<BarSections>
-			<BarGroup>
+			<BarGroup key="select">
 				<BarButton
 					label="Select all"
 					icon="select-all"
 					shortcut="mod+A"
-					iconOnly
+					iconOnly={!idle}
 					disabled={!canSelectAll}
 					onPress={selectAll}
 				/>
-				<BarButton
-					label="Select none"
-					icon="select-off"
-					shortcut="Escape"
-					iconOnly
-					disabled={count === 0}
-					onPress={selectNone}
-				/>
-				<PasteButton />
+				{!idle && (
+					<BarButton
+						label="Select none"
+						icon="select-off"
+						shortcut="Escape"
+						iconOnly
+						onPress={selectNone}
+					/>
+				)}
+				{idle ? (
+					<BarButton
+						label="Paste"
+						icon="content-paste"
+						shortcut="mod+V"
+						disabled={!paste}
+						onPress={() => void paste?.()}
+					/>
+				) : (
+					<PasteButton />
+				)}
 				<CountAnnouncement count={count} />
 			</BarGroup>
+			{idle && quickPhotoActions && (
+				<BarGroup key="quick-photo">
+					<BarButton
+						label={BUILT_IN_SPECS.find.label}
+						icon={BUILT_IN_SPECS.find.icon}
+						shortcut={BUILT_IN_SPECS.find.key}
+						spotlight
+						onPress={quickPhotoActions.find}
+					/>
+					{quickPhotoActions.removeBg && (
+						<BarButton
+							label={BUILT_IN_SPECS.removeBg.label}
+							icon={BUILT_IN_SPECS.removeBg.icon}
+							shortcut={BUILT_IN_SPECS.removeBg.key}
+							spotlight
+							busy={quickPhotoActions.removeBgBusy}
+							onPress={quickPhotoActions.removeBg}
+						/>
+					)}
+				</BarGroup>
+			)}
 		</BarSections>
 	);
 }

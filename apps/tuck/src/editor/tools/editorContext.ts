@@ -16,6 +16,12 @@ import { createContext, useContext } from "react";
  *   is one, for a tool's `renderStage` (Crop's).
  * - `paste`: pastes the copied layers, or null while none are copied.
  */
+type QuickPhotoActions = {
+	find: () => void;
+	removeBg?: () => void;
+	removeBgBusy: boolean;
+};
+
 export type EditorContextValue = {
 	customColor: string | null;
 	setCustomColor: (color: string) => void;
@@ -30,6 +36,7 @@ export type EditorContextValue = {
 	cancel: () => void;
 	previewUri?: (uri: string) => string | null;
 	paste: (() => Promise<void>) | null;
+	quickPhotoActions: QuickPhotoActions | null;
 };
 
 export const EditorContext = createContext<EditorContextValue | null>(null);

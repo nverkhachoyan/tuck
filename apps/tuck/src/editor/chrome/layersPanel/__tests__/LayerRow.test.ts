@@ -1,7 +1,73 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { dragRow, layerIndexForSlot, moveItem } from "../LayerRow";
+import {
+	dragRow,
+	layerIndexForSlot,
+	moveItem,
+	rowActionVisibility,
+} from "../LayerRow";
+
+describe("rowActionVisibility", () => {
+	const base = {
+		revealOnHover: false,
+		compact: true,
+		selected: false,
+		hovered: false,
+		focused: false,
+		hidden: false,
+		locked: false,
+	};
+
+	test("keeps Eye and Lock subtly accessible on unselected touch inspector rows while gating Delete on selection", () => {
+		assert.deepEqual(rowActionVisibility(base), {
+			eye: "subtle",
+			lock: "subtle",
+			delete: "quiet",
+		});
+		assert.deepEqual(rowActionVisibility({ ...base, hidden: true }), {
+			eye: "shown",
+			lock: "subtle",
+			delete: "quiet",
+		});
+		assert.deepEqual(rowActionVisibility({ ...base, locked: true }), {
+			eye: "subtle",
+			lock: "shown",
+			delete: "quiet",
+		});
+		assert.deepEqual(rowActionVisibility({ ...base, selected: true }), {
+			eye: "shown",
+			lock: "shown",
+			delete: "shown",
+		});
+	});
+
+	test("preserves phone bottom-sheet full visibility when not compact", () => {
+		assert.deepEqual(rowActionVisibility({ ...base, compact: false }), {
+			eye: "shown",
+			lock: "shown",
+			delete: "shown",
+		});
+	});
+
+	test("preserves desktop hover-reveal behavior", () => {
+		const desktop = { ...base, revealOnHover: true };
+		assert.deepEqual(rowActionVisibility(desktop), {
+			eye: "quiet",
+			lock: "quiet",
+			delete: "quiet",
+		});
+		assert.deepEqual(
+			rowActionVisibility({ ...desktop, hidden: true, locked: true }),
+			{ eye: "shown", lock: "shown", delete: "quiet" },
+		);
+		assert.deepEqual(rowActionVisibility({ ...desktop, hovered: true }), {
+			eye: "shown",
+			lock: "shown",
+			delete: "shown",
+		});
+	});
+});
 
 describe("moveItem", () => {
 	test("moves an item down or up, leaving the input alone", () => {

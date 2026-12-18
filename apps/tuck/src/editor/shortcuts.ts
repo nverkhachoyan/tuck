@@ -1,6 +1,6 @@
 import type { ZoomTarget } from "./canvas/viewport/viewport";
 import type { OwnTool, ToolEntry } from "./controls/toolList";
-import { BUILT_IN_SPECS, type ToolId } from "./tools/toolSpecs";
+import { BUILT_IN_SPECS, isToolId, type ToolId } from "./tools/toolSpecs";
 
 // Nudge distances in screen pixels, so a nudge looks the same at any zoom.
 const NUDGE_PX = 1;
@@ -20,10 +20,13 @@ export function toolsByKey(
 	tools: readonly Pick<ToolEntry, "id" | "key">[],
 	isAvailable?: (id: ToolId) => boolean,
 ): ReadonlyMap<string, string> {
-	const map = new Map(tools.map((tool) => [tool.key, tool.id]));
-	// Remove BG has no toolbar button of its own, so its shortcut follows Cut.
+	const available = tools.filter(
+		(tool) => !isAvailable || !isToolId(tool.id) || isAvailable(tool.id),
+	);
+	const map = new Map(available.map((tool) => [tool.key, tool.id]));
+	// Keep Remove BG's shortcut beside Cut even if a custom toolbar omits it.
 	if (
-		tools.some((tool) => tool.id === "cut") &&
+		available.some((tool) => tool.id === "cut") &&
 		(!isAvailable || isAvailable("removeBg"))
 	) {
 		const { key } = BUILT_IN_SPECS.removeBg;
@@ -177,14 +180,6 @@ function modifiedShortcut(press: KeyPress): Shortcut | null {
 	}
 }
 
-/** `groups` without the layers' key, for a window whose layers always show. */
-export function withoutLayersKey(groups: ShortcutGroup[]): ShortcutGroup[] {
-	return groups.map((group) => ({
-		...group,
-		items: group.items.filter((item) => item.keys !== LAYERS_KEY),
-	}));
-}
-
 /**
  * Every shortcut, as the help overlay lists them, in the notation tooltips
  * take ("mod+shift+Z"), with a line for each of `tools` (and Remove BG beside
@@ -194,8 +189,11 @@ export function shortcutGroups(
 	tools: readonly ToolEntry[],
 	isAvailable?: (id: ToolId) => boolean,
 ): ShortcutGroup[] {
+	const available = tools.filter(
+		(tool) => !isAvailable || !isToolId(tool.id) || isAvailable(tool.id),
+	);
 	const removeBgAvailable = !isAvailable || isAvailable("removeBg");
-	const toolIds = new Set(tools.map((tool) => tool.id));
+	const toolIds = new Set(available.map((tool) => tool.id));
 	const modalGroups: ShortcutGroup[] = [];
 	if (toolIds.has("crop")) {
 		modalGroups.push({
@@ -219,9 +217,9 @@ export function shortcutGroups(
 		{
 			title: "Tools",
 			items: [
-				...tools.flatMap((tool) => [
+				...available.flatMap((tool) => [
 					{ keys: tool.key, action: tool.shortcut },
-					...(tool.id === "cut" && removeBgAvailable
+					...(tool.id === "cut" && removeBgAvailable && !toolIds.has("removeBg")
 						? [
 								{
 									keys: BUILT_IN_SPECS.removeBg.key,

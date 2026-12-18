@@ -130,12 +130,8 @@ export function useEditorChrome({
 	const busy = useMemo(() => {
 		const ids: string[] = [...busyTools];
 		if (addBusy) ids.push("photo");
-		// On wide screens Remove BG has no rail button of its own, so its work spins Cut.
-		if (wide && busyTools.includes("removeBg") && !ids.includes("cut")) {
-			ids.push("cut");
-		}
 		return ids;
-	}, [busyTools, addBusy, wide]);
+	}, [busyTools, addBusy]);
 
 	const layerTools =
 		selectedLayer &&

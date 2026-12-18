@@ -59,6 +59,8 @@ export function BarButton({
 	label,
 	icon,
 	shortcut,
+	tone = "default",
+	spotlight = false,
 	busy = false,
 	disabled = false,
 	checked,
@@ -68,6 +70,8 @@ export function BarButton({
 	label: string;
 	icon: ToolIcon;
 	shortcut?: string;
+	tone?: "default" | "danger";
+	spotlight?: boolean;
 	busy?: boolean;
 	disabled?: boolean;
 	// Makes it a switch, whose icon shows whether it's on.
@@ -78,6 +82,8 @@ export function BarButton({
 	const { anchor, tooltip } = useTooltip(label, shortcut);
 	const inactive = busy || disabled;
 	const toggle = checked !== undefined;
+	const danger = tone === "danger";
+	const ink = danger ? colors.danger : colors.textPrimary;
 	return (
 		<>
 			<Pressable
@@ -100,18 +106,35 @@ export function BarButton({
 						styles.action,
 						iconOnly && barItemStyles.iconOnly,
 						webTransition,
+						spotlight && !danger && styles.actionSpotlight,
 						inactive && styles.actionInactive,
-						hovered && !inactive && barItemStyles.hovered,
-						pressed && !inactive && barItemStyles.pressed,
+						hovered &&
+							!inactive &&
+							(danger
+								? barItemStyles.dangerHovered
+								: spotlight
+									? styles.actionSpotlightHovered
+									: barItemStyles.hovered),
+						pressed &&
+							!inactive &&
+							(danger
+								? barItemStyles.dangerPressed
+								: spotlight
+									? styles.actionSpotlightPressed
+									: barItemStyles.pressed),
 					];
 				}}
 			>
 				{busy ? (
-					<ActivityIndicator color={colors.textPrimary} />
+					<ActivityIndicator color={ink} />
 				) : (
-					<ToolGlyph icon={icon} size={18} color={colors.textPrimary} />
+					<ToolGlyph icon={icon} size={18} color={ink} />
 				)}
-				{!iconOnly && <Text style={styles.actionLabel}>{label}</Text>}
+				{!iconOnly && (
+					<Text style={[styles.actionLabel, danger && styles.actionDanger]}>
+						{label}
+					</Text>
+				)}
 			</Pressable>
 			{tooltip}
 		</>
@@ -206,6 +229,12 @@ export const barItemStyles = StyleSheet.create({
 	pressed: {
 		backgroundColor: colors.pressedOverlay,
 	},
+	dangerHovered: {
+		backgroundColor: colors.dangerSoft,
+	},
+	dangerPressed: {
+		backgroundColor: colors.dangerSoft,
+	},
 	iconOnly: {
 		width: BAR_ITEM_HEIGHT,
 		paddingHorizontal: 0,
@@ -239,6 +268,18 @@ const styles = StyleSheet.create({
 	actionLabel: {
 		...typography.labelStrong,
 		color: colors.textPrimary,
+	},
+	actionDanger: {
+		color: colors.danger,
+	},
+	actionSpotlight: {
+		backgroundColor: colors.selectedFill,
+	},
+	actionSpotlightHovered: {
+		backgroundColor: colors.controlFillHover,
+	},
+	actionSpotlightPressed: {
+		backgroundColor: colors.controlFillPressed,
 	},
 	actionInactive: {
 		opacity: 0.4,

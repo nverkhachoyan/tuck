@@ -25,6 +25,14 @@ import { EditorOverlays } from "./chrome/EditorOverlays";
 import type { EditorStageContent } from "./chrome/EditorStage";
 import { toolbarEntries } from "./chrome/editorChrome";
 import { useInert } from "./chrome/InertArea";
+import {
+	INSPECTOR_SPLIT_KEY,
+	INSPECTOR_TAB_KEY,
+	inspectorTabForRightPanel,
+	parseInspectorSplitRatio,
+	parseInspectorTab,
+	wideInspectorForLayersKey,
+} from "./chrome/inspectorLayout";
 import { LayerSelectionBar } from "./chrome/LayerSelectionBar";
 import { layerListProps } from "./chrome/layersPanel/LayersPanel";
 import { PhoneEditorLayout } from "./chrome/PhoneEditorLayout";
@@ -56,7 +64,7 @@ import type { Layer } from "./layers/layer";
 import { supportsShapeLabel } from "./layers/shape/shape";
 import { useRedrawn } from "./render/fonts";
 import { sampleColor } from "./render/renderDocument";
-import { shortcutGroups, toolsByKey, withoutLayersKey } from "./shortcuts";
+import { shortcutGroups, toolsByKey } from "./shortcuts";
 import { useStore } from "./store";
 import {
 	selectCanRedo,
@@ -228,6 +236,14 @@ export function EditorWorkspace({
 		parseInspectorOpen,
 	);
 	const [floatingInspectorOpen, setFloatingInspectorOpen] = useState(false);
+	const [inspectorTab, setInspectorTab] = usePreference(
+		INSPECTOR_TAB_KEY,
+		parseInspectorTab,
+	);
+	const [inspectorSplitRatio, setInspectorSplitRatio] = usePreference(
+		INSPECTOR_SPLIT_KEY,
+		parseInspectorSplitRatio,
+	);
 	const layout = useEditorLayout({
 		typing,
 		dockedInspectorOpen,
@@ -239,9 +255,9 @@ export function EditorWorkspace({
 	const floatingInspectorVisible =
 		wide && !zen && !inspectorDocked && floatingInspectorOpen;
 
-	// Reveal the right inspector (and leave Zen) when opening a tool whose
-	// controls live in the inspector's right panel (Crop, Cut, Find, Adjust), or
-	// leave Zen when opening Stickers so its rail popover anchor is mounted.
+	// Reveal the right inspector (and leave Zen / Layers-only) when opening a
+	// tool whose controls live in the inspector's right panel (Crop, Cut, Find,
+	// Adjust), or leave Zen when opening Stickers so its rail anchor is mounted.
 	const toolSessionKey =
 		mode.type === "tool" ? `${mode.tool}-${mode.sessionId}` : null;
 	const prevToolSessionRef = useRef<string | null>(toolSessionKey);
@@ -257,7 +273,34 @@ export function EditorWorkspace({
 		setZen(false);
 		if (inspectorDocked) setDockedInspectorOpen(true);
 		else setFloatingInspectorOpen(true);
-	}, [toolSessionKey, wide, tool, inspectorDocked, setDockedInspectorOpen]);
+		setInspectorTab(inspectorTabForRightPanel);
+	}, [
+		toolSessionKey,
+		wide,
+		tool,
+		inspectorDocked,
+		setDockedInspectorOpen,
+		setInspectorTab,
+	]);
+
+	// Wide Adjust opens in PropertiesPanel rather than a tool mode; ensure the
+	// inspector is visible and not parked on Layers-only.
+	const prevAdjustRevealRef = useRef(tools.adjustReveal);
+	useEffect(() => {
+		if (tools.adjustReveal === prevAdjustRevealRef.current) return;
+		prevAdjustRevealRef.current = tools.adjustReveal;
+		if (!wide) return;
+		setZen(false);
+		if (inspectorDocked) setDockedInspectorOpen(true);
+		else setFloatingInspectorOpen(true);
+		setInspectorTab(inspectorTabForRightPanel);
+	}, [
+		tools.adjustReveal,
+		wide,
+		inspectorDocked,
+		setDockedInspectorOpen,
+		setInspectorTab,
+	]);
 
 	const toggleZen = () => setZen((active) => !active);
 	const toggleInspector = () => {
@@ -269,6 +312,17 @@ export function EditorWorkspace({
 		}
 		if (inspectorDocked) setDockedInspectorOpen((open) => !open);
 		else setFloatingInspectorOpen((open) => !open);
+	};
+	const toggleWideLayers = () => {
+		const next = wideInspectorForLayersKey({
+			zen,
+			inspectorOpen,
+			tab: inspectorTab,
+		});
+		setZen(next.zen);
+		if (inspectorDocked) setDockedInspectorOpen(next.inspectorOpen);
+		else setFloatingInspectorOpen(next.inspectorOpen);
+		setInspectorTab(next.tab);
 	};
 	const closeFloatingInspector = () => setFloatingInspectorOpen(false);
 
@@ -378,6 +432,7 @@ export function EditorWorkspace({
 		openExport: host.openExport,
 		toggleRulers,
 		toggleInspector,
+		toggleWideLayers,
 		closeInspector: closeFloatingInspector,
 		toggleZen,
 		editSelected,
@@ -418,6 +473,15 @@ export function EditorWorkspace({
 		cancel: tools.cancel,
 		previewUri,
 		paste: clipboard.paste,
+		quickPhotoActions: tools.hasImage
+			? {
+					find: tools.startTool.find,
+					removeBg: isToolAvailable("removeBg")
+						? tools.startTool.removeBg
+						: undefined,
+					removeBgBusy: tools.removeBg.busy,
+				}
+			: null,
 	};
 
 	// In the options bar on a wide window, or anchored above the dock on phone.
@@ -523,6 +587,10 @@ export function EditorWorkspace({
 								mode={mode}
 								zen={zen}
 								inspectorOpen={inspectorOpen}
+								inspectorTab={inspectorTab}
+								onSelectInspectorTab={setInspectorTab}
+								inspectorSplitRatio={inspectorSplitRatio}
+								onChangeInspectorSplitRatio={setInspectorSplitRatio}
 								header={{
 									title: host.title,
 									documentSize,
@@ -622,11 +690,7 @@ export function EditorWorkspace({
 							pickPhoto={host.pickPhoto}
 							dragging={addImage.dragging}
 							shortcutsOpen={modeState.shortcutsOpen}
-							shortcutGroups={
-								wide
-									? withoutLayersKey(staticToolbox.shortcutGroups)
-									: staticToolbox.shortcutGroups
-							}
+							shortcutGroups={staticToolbox.shortcutGroups}
 							onCloseShortcuts={() => dispatchMode({ type: "closeShortcuts" })}
 						>
 							{activeTool?.renderOverlay?.()}

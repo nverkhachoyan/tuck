@@ -35,7 +35,7 @@ export function toolbarEntries(
 
 const PHONE_FIXED_TAB_LIMIT = 4;
 
-/** Highlighted with a subtle tonal tile fill (`colors.selectedFill`) in the phone dock. */
+/** Highlighted with a subtle tonal tile fill (`colors.selectedFill`) in the phone dock, wide rail, and options bar. */
 export function isSpotlightTool(id: string): boolean {
 	return id === "find" || id === "removeBg";
 }
@@ -98,11 +98,12 @@ export function layerActionsFor(
 	toolbar: readonly BuiltInToolbarItem[],
 	isAvailable?: (id: ToolId) => boolean,
 ): ToolId[] {
+	const hasRemoveBg = toolbar.includes("removeBg");
 	return toolbar
 		.flatMap((id): readonly ToolId[] => {
 			if (!isToolId(id)) return [];
-			// Remove BG has no toolbar button of its own, so its layer action follows Cut.
-			return id === "cut" ? ["cut", "removeBg"] : [id];
+			// Keep Remove BG beside Cut when a custom toolbar omits it.
+			return id === "cut" && !hasRemoveBg ? ["cut", "removeBg"] : [id];
 		})
 		.filter((id) => BUILT_IN_SPECS[id].actsOn(layer))
 		.filter((id) => (isAvailable ? isAvailable(id) : true));

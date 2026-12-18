@@ -19,6 +19,7 @@ import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import {
 	BarChip,
 	BarGroup,
+	BarSections,
 	BarButton as HeaderButton,
 } from "../controls/BarControls";
 import { ColorOptions } from "../controls/ColorControls";
@@ -542,84 +543,99 @@ export function SelectionBarItems({
 	onArrange,
 	onGroup,
 	onUngroup,
+	onCopy,
 	onDuplicate,
 	onDelete,
-}: Omit<SelectionActions, "onAlign" | "onDistribute">) {
+}: Omit<SelectionActions, "onAlign" | "onDistribute"> & {
+	onCopy: () => void;
+}) {
 	return (
-		<BarGroup>
-			{onEdit && (
+		<BarSections>
+			<BarGroup key="selection-actions">
+				{onEdit && (
+					<HeaderButton
+						icon="cursor-text"
+						label="Edit"
+						iconOnly
+						onPress={onEdit}
+					/>
+				)}
+				{onSeparate && (
+					<HeaderButton
+						icon="call-split"
+						label="Separate"
+						iconOnly
+						onPress={onSeparate}
+					/>
+				)}
+				{canMoveForward || canMoveBackward ? (
+					<BarChip label="Arrange" icon="arrange-bring-forward">
+						<View style={styles.moves}>
+							{ARRANGE_MOVES.map(({ move, label, icon, shortcut, forward }) => (
+								<HeaderButton
+									key={move}
+									icon={icon}
+									label={label}
+									shortcut={shortcut}
+									disabled={forward ? !canMoveForward : !canMoveBackward}
+									onPress={() => onArrange(move)}
+								/>
+							))}
+						</View>
+					</BarChip>
+				) : (
+					<HeaderButton
+						icon="arrange-bring-forward"
+						label="Arrange"
+						disabled
+						iconOnly
+						onPress={() => {}}
+					/>
+				)}
+				{onGroup && (
+					<HeaderButton
+						icon="group"
+						label="Group"
+						shortcut="mod+G"
+						iconOnly
+						onPress={onGroup}
+					/>
+				)}
+				{onUngroup && (
+					<HeaderButton
+						icon="ungroup"
+						label="Ungroup"
+						shortcut="mod+shift+G"
+						iconOnly
+						onPress={onUngroup}
+					/>
+				)}
 				<HeaderButton
-					icon="cursor-text"
-					label="Edit"
+					icon="content-copy"
+					label="Copy"
+					shortcut="mod+C"
 					iconOnly
-					onPress={onEdit}
+					onPress={onCopy}
 				/>
-			)}
-			{onSeparate && (
 				<HeaderButton
-					icon="call-split"
-					label="Separate"
+					icon="content-duplicate"
+					label="Duplicate"
+					shortcut="mod+D"
 					iconOnly
-					onPress={onSeparate}
+					onPress={onDuplicate}
 				/>
-			)}
-			{canMoveForward || canMoveBackward ? (
-				<BarChip label="Arrange" icon="arrange-bring-forward">
-					<View style={styles.moves}>
-						{ARRANGE_MOVES.map(({ move, label, icon, shortcut, forward }) => (
-							<HeaderButton
-								key={move}
-								icon={icon}
-								label={label}
-								shortcut={shortcut}
-								disabled={forward ? !canMoveForward : !canMoveBackward}
-								onPress={() => onArrange(move)}
-							/>
-						))}
-					</View>
-				</BarChip>
-			) : (
+			</BarGroup>
+			<BarGroup key="selection-delete">
 				<HeaderButton
-					icon="arrange-bring-forward"
-					label="Arrange"
-					disabled
+					icon="trash-can-outline"
+					label="Delete"
+					shortcut="Delete"
+					tone="danger"
 					iconOnly
-					onPress={() => {}}
+					onPress={onDelete}
 				/>
-			)}
-			{onGroup && (
-				<HeaderButton
-					icon="group"
-					label="Group"
-					shortcut="mod+G"
-					iconOnly
-					onPress={onGroup}
-				/>
-			)}
-			{onUngroup && (
-				<HeaderButton
-					icon="ungroup"
-					label="Ungroup"
-					shortcut="mod+shift+G"
-					iconOnly
-					onPress={onUngroup}
-				/>
-			)}
-			<HeaderButton
-				icon="content-duplicate"
-				label="Duplicate"
-				shortcut="mod+D"
-				iconOnly
-				onPress={onDuplicate}
-			/>
-			<HeaderButton
-				icon="trash-can-outline"
-				label="Delete"
-				shortcut="Delete"
-				iconOnly
-				onPress={onDelete}
-			/>
-		</BarGroup>
+			</BarGroup>
+		</BarSections>
 	);
 }
 
