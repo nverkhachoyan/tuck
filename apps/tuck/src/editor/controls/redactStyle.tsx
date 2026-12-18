@@ -72,9 +72,9 @@ function EffectFill({
 }
 
 export const EFFECTS = [
-	{ title: "Solid", effect: "solid", icon: "format-color-fill" },
 	{ title: "Blur", effect: "blur", icon: "blur" },
 	{ title: "Pixelate", effect: "pixelate", icon: "checkerboard" },
+	{ title: "Solid", effect: "solid", icon: "format-color-fill" },
 ] as const;
 
 /** The effects as segments, each shown by its fill; a null color fills Solid with ink. */

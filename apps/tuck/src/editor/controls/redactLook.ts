@@ -14,9 +14,8 @@ export type RedactLook = {
 	strength: number;
 };
 
-// Solid black: the one nothing can be read back from.
 export const defaultRedactLook: RedactLook = {
-	effect: "solid",
+	effect: "blur",
 	color: "#000000",
 	strength: 1,
 };
@@ -28,7 +27,7 @@ export const defaultRedactLook: RedactLook = {
 export const BLUR_STRENGTHS = [0.008, 0.016, 0.03];
 export const PIXEL_SIZES = [0.02, 0.035, 0.055];
 
-const EFFECT_TYPES: RedactLook["effect"][] = ["solid", "blur", "pixelate"];
+const EFFECT_TYPES: RedactLook["effect"][] = ["blur", "pixelate", "solid"];
 
 /** Whether `value` is an index into a list of `count`. */
 export function isIndex(value: unknown, count: number): value is number {
