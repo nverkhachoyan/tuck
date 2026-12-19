@@ -130,3 +130,30 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Rule:** Never ship an Asyncify-instrumented ONNX Runtime WASM build to Safari, and keep WebGPU ONNX models in one shared worker.
 
 **How to trace WebKit process memory on macOS:** Run `footprint -p <pid>` on `com.apple.WebKit.WebContent` and `com.apple.WebKit.GPU` (no sudo required for your own processes) to separate `Owned physical footprint (unmapped) (graphics)` (WebGPU/WebGL buffers) from `WebKit Malloc` (JSC/WASM compiler) and `WebAssembly Memory`.
+
+## `SkFont.drawText` ignores letter spacing in worklet previews
+
+*In `editor/render/liveText.ts`.*
+
+- **Symptom:** Tracked text (`letterSpacing !== 0`) rendered without tracking during 60fps width-handle drags, then jumped to the tracked spacing on release when `SkParagraph` took over.
+- **Cause:** `canvas.drawText` and `SkFont` do not apply `letterSpacing`.
+- **Fix:** When `trackingPx !== 0`, resolve glyph IDs and advances (`font.getGlyphIDs`, `font.getGlyphWidths`), accumulate `x` offsets with `+ trackingPx` per glyph, and call `canvas.drawGlyphs`.
+- **Rule:** Use `canvas.drawGlyphs` whenever drawing tracked text outside `SkParagraph`.
+
+## `TextDockPanel` needs `minWidth: 0` inside `Dock`'s row wrapper
+
+*In `editor/tools/text/TextDockPanel.tsx`.*
+
+- **Symptom:** On web, horizontal `FadeRow` strips inside `TextDockPanel` pushed the dock wider than the viewport instead of scrolling.
+- **Cause:** Inside `Dock`'s `flexDirection: "row"` container, `flex: 1` children default to `minWidth: "auto"` on RNW, so they expand to their intrinsic scroll content width rather than shrinking to the available slot.
+- **Fix:** Set `minWidth: 0` on `TextDockPanel`'s `flex: 1` container and scroll wrappers.
+- **Rule:** Any `flex: 1` child holding a horizontal scroll strip inside a row needs `minWidth: 0`.
+
+## Uppercase text expansion shifts UTF-16 caret offsets
+
+*In `editor/layers/text/text.ts` and `editor/layers/text/textLayerLayout.ts`.*
+
+- **Symptom:** With `textCase: "uppercase"`, characters whose uppercase form expands in UTF-16 length (such as `"ß"` → `"SS"`) misaligned caret positions, selection rects, and hit-testing against `layer.text`.
+- **Cause:** `SkParagraph` lays out the transformed display string, whose UTF-16 indices no longer match the stored source `layer.text`.
+- **Fix:** Build a bidirectional `DisplayTextMap` (`toDisplay` / `toSource`) alongside the uppercased string and wrap `CaretLayout` (`wrapMappedCaretLayout`) so all caret, selection, and hit-test indices translate transparently.
+- **Rule:** Never index a transformed display `SkParagraph` with raw source offsets; map both directions through `DisplayTextMap`.
