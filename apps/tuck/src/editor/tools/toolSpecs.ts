@@ -310,6 +310,7 @@ export function stylingToolFor(
 		case "text":
 			return "text";
 		case "spotlight":
+		case "loupe":
 			return "focus";
 		default:
 			return null;

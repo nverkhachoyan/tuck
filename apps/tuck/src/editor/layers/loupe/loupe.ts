@@ -60,7 +60,7 @@ export type LoupeStyle = {
 
 export type LoupeEdit = Partial<LoupeStyle>;
 
-const defaultLoupeStyle: LoupeStyle = {
+export const defaultLoupeStyle: LoupeStyle = {
 	shape: "circle",
 	cornerRadius: DEFAULT_LOUPE_CORNER_RADIUS,
 	zoom: DEFAULT_LOUPE_ZOOM,

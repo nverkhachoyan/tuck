@@ -108,7 +108,12 @@ export function useEditorChrome({
 
 	const toolEntries = useMemo(() => {
 		return baseEntries.map((entry): ToolEntry => {
-			if (entry.id !== "pen" && entry.id !== "shape" && entry.id !== "eraser") {
+			if (
+				entry.id !== "pen" &&
+				entry.id !== "shape" &&
+				entry.id !== "focus" &&
+				entry.id !== "eraser"
+			) {
 				return entry;
 			}
 			const config = variants[entry.id];
@@ -122,7 +127,9 @@ export function useEditorChrome({
 				variants: config.variants,
 				onSelectVariant: (variantId) => {
 					if (tool && tool !== id) putDownTool();
-					if (id === "shape" && tool === "shape") selectLayer(null);
+					if ((id === "shape" || id === "focus") && tool === id) {
+						selectLayer(null);
+					}
 					config.selectVariant(variantId);
 					startTool[id]?.();
 				},

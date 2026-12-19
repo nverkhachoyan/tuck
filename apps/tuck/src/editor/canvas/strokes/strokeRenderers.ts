@@ -1,6 +1,7 @@
 import type { CanvasTool } from "../input/canvasTool";
 import { cutBrushStrokeRenderer } from "./cutBrush";
 import { drawStrokeRenderer } from "./draw";
+import { drawLoupeStrokeRenderer } from "./drawLoupe";
 import { drawShapeStrokeRenderer } from "./drawShape";
 import { drawSpotlightStrokeRenderer } from "./drawSpotlight";
 import { eraseStrokeRenderer } from "./erase";
@@ -19,6 +20,7 @@ const STROKE_RENDERERS: {
 	redactBox: redactBoxStrokeRenderer,
 	drawShape: drawShapeStrokeRenderer,
 	drawSpotlight: drawSpotlightStrokeRenderer,
+	drawLoupe: drawLoupeStrokeRenderer,
 	cutBrush: cutBrushStrokeRenderer,
 	pickColor: {},
 	pickSubject: pickSubjectStrokeRenderer,

@@ -8,6 +8,7 @@ import type { Layer } from "../layers/layer";
 import type { ShapeLayer } from "../layers/shape/shape";
 import type { ActiveTool } from "../tools/activeTool";
 import { SpotlightStyleDock } from "../tools/focus/FocusPanel";
+import { LoupeStyleDock } from "../tools/focus/LoupeControls";
 import { RedactStyleDock } from "../tools/redact/RedactPanel";
 import { ShapeStyleDock } from "../tools/shape/ShapePanel";
 import { TextStyleDock } from "../tools/text/TextDockPanel";
@@ -147,6 +148,15 @@ export function DockContent({
 	if (activeChromePanel === "focus" && selectedLayer?.type === "spotlight") {
 		return (
 			<SpotlightStyleDock
+				layer={selectedLayer}
+				documentSize={documentSize}
+				onRestylePreview={onRestylePreview}
+			/>
+		);
+	}
+	if (activeChromePanel === "focus" && selectedLayer?.type === "loupe") {
+		return (
+			<LoupeStyleDock
 				layer={selectedLayer}
 				documentSize={documentSize}
 				onRestylePreview={onRestylePreview}

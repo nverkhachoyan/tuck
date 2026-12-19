@@ -27,16 +27,31 @@ import {
 	borderWidthToSlider,
 	cornerRadiusToSlider,
 	dimOpacityToSlider,
+	type FocusMode,
 	type FocusSettings,
 	sliderToBorderWidth,
 	sliderToCornerRadius,
 	sliderToDimOpacity,
 } from "./focusSettings";
+import { LoupeBarGroup, LoupeTrayOptions } from "./LoupeControls";
 import {
 	type FocusController,
 	type SpotlightStyleControls,
 	useSelectedSpotlightStyle,
 } from "./useFocusTool";
+
+export const FOCUS_MODE_OPTIONS = [
+	{
+		mode: "spotlight",
+		title: "Spotlight",
+		icon: "image-filter-center-focus",
+	},
+	{ mode: "loupe", title: "Loupe", icon: "magnify" },
+] as const satisfies readonly {
+	mode: FocusMode;
+	title: string;
+	icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
+}[];
 
 const SPOTLIGHT_SHAPE_OPTIONS = [
 	{ shape: "rect", title: "Rectangle", icon: "rectangle-outline" },
@@ -337,21 +352,21 @@ export function SpotlightProperties({
 
 /** Phone active-tool dock row for the Focus tool. */
 export function FocusPanel({ controller }: { controller: FocusController }) {
-	const { settings, change } = controller;
+	const { mode, setMode } = controller;
 	const { trayOpen, toggleTray } = useEditorContext();
-	const pickShape = (shape: SpotlightShape) => {
-		if (shape === settings.shape) toggleTray();
-		else change({ ...settings, shape });
+	const pickMode = (nextMode: FocusMode) => {
+		if (nextMode === mode) toggleTray();
+		else setMode(nextMode);
 	};
 	return (
 		<ToolRow>
-			{SPOTLIGHT_SHAPE_OPTIONS.map(({ shape, title, icon }) => (
+			{FOCUS_MODE_OPTIONS.map((option) => (
 				<ToolButton
-					key={shape}
-					label={title}
-					icon={icon}
-					selected={settings.shape === shape}
-					onPress={() => pickShape(shape)}
+					key={option.mode}
+					label={option.title}
+					icon={option.icon}
+					selected={mode === option.mode}
+					onPress={() => pickMode(option.mode)}
 				/>
 			))}
 			<ToolButton
@@ -364,21 +379,126 @@ export function FocusPanel({ controller }: { controller: FocusController }) {
 	);
 }
 
-/** Wide options bar for the Focus tool. */
-export function FocusBar({ controller }: { controller: FocusController }) {
-	const { settings, change } = controller;
+function SpotlightBarGroup({ controls }: { controls: SpotlightStyleControls }) {
+	const { settings, change } = controls;
 	const colorTargets = useSpotlightColors(settings, change);
 	const selectedShape = SPOTLIGHT_SHAPE_OPTIONS.findIndex(
 		(option) => option.shape === settings.shape,
 	);
 	const dimPercent = Math.round(settings.dimOpacity * 100);
 	return (
+		<BarGroup>
+			<OptionSegments
+				label="Spotlight shape"
+				options={SPOTLIGHT_SHAPE_OPTIONS}
+				selected={selectedShape}
+				onSelect={(index) => {
+					const next = SPOTLIGHT_SHAPE_OPTIONS[index]?.shape;
+					if (next && next !== settings.shape) {
+						change({ ...settings, shape: next });
+					}
+				}}
+			/>
+			<BarChip
+				label="Dim opacity and color"
+				icon="circle-half-full"
+				text={`Dim ${dimPercent}%`}
+			>
+				<View style={styles.popoverBody}>
+					<DimOpacitySlider controls={controls} showLabel />
+					<ColorSwatchRow
+						value={settings.dimColor}
+						customColor={colorTargets.dim.customColor}
+						onPick={(dimColor) => dimColor && change({ ...settings, dimColor })}
+						onPickCustom={colorTargets.dim.onPickCustom}
+						onEyedropper={colorTargets.dim.onEyedropper}
+					/>
+				</View>
+			</BarChip>
+			{settings.shape === "rect" && (
+				<BarChip
+					label="Corner radius"
+					icon="rounded-corner"
+					text={`${settings.cornerRadius}px`}
+				>
+					<View style={styles.popoverBody}>
+						<CornerRadiusSlider controls={controls} showLabel />
+					</View>
+				</BarChip>
+			)}
+			<BarChip
+				label="Highlight border"
+				icon="border-all-variant"
+				text={
+					settings.borderColor !== null
+						? `Border ${settings.borderWidth}px`
+						: "Border"
+				}
+			>
+				<View style={styles.popoverBody}>
+					<ColorOptions
+						value={settings.borderColor}
+						noneLabel="No border"
+						customColor={colorTargets.border.customColor}
+						onPick={(borderColor) => change({ ...settings, borderColor })}
+						onPickCustom={colorTargets.border.onPickCustom}
+						onEyedropper={colorTargets.border.onEyedropper}
+					/>
+					{settings.borderColor !== null && (
+						<BorderWidthSlider controls={controls} showLabel />
+					)}
+				</View>
+			</BarChip>
+		</BarGroup>
+	);
+}
+
+/** Wide options bar for the Focus tool. */
+export function FocusBar({ controller }: { controller: FocusController }) {
+	const { mode, setMode, spotlight, loupe } = controller;
+	const selectedMode = FOCUS_MODE_OPTIONS.findIndex(
+		(option) => option.mode === mode,
+	);
+	return (
 		<BarSections>
 			<BarGroup>
 				<OptionSegments
+					label="Focus mode"
+					options={FOCUS_MODE_OPTIONS}
+					selected={selectedMode}
+					onSelect={(index) => {
+						const next = FOCUS_MODE_OPTIONS[index]?.mode;
+						if (next && next !== mode) setMode(next);
+					}}
+				/>
+			</BarGroup>
+			{mode === "loupe" ? (
+				<LoupeBarGroup controls={loupe} />
+			) : (
+				<SpotlightBarGroup controls={spotlight} />
+			)}
+		</BarSections>
+	);
+}
+
+function SpotlightTrayOptions({
+	controls,
+}: {
+	controls: SpotlightStyleControls;
+}) {
+	const { settings, change } = controls;
+	const colorTargets = useSpotlightColors(settings, change);
+	return (
+		<>
+			<ToolOption label="Shape">
+				<OptionSegments
 					label="Spotlight shape"
+					variant="track"
+					stretch
 					options={SPOTLIGHT_SHAPE_OPTIONS}
-					selected={selectedShape}
+					selected={SPOTLIGHT_SHAPE_OPTIONS.findIndex(
+						(option) => option.shape === settings.shape,
+					)}
 					onSelect={(index) => {
 						const next = SPOTLIGHT_SHAPE_OPTIONS[index]?.shape;
 						if (next && next !== settings.shape) {
@@ -386,80 +506,9 @@ export function FocusBar({ controller }: { controller: FocusController }) {
 						}
 					}}
 				/>
-			</BarGroup>
-			<BarGroup>
-				<BarChip
-					label="Dim opacity and color"
-					icon="circle-half-full"
-					text={`Dim ${dimPercent}%`}
-				>
-					<View style={styles.popoverBody}>
-						<DimOpacitySlider controls={controller} showLabel />
-						<ColorSwatchRow
-							value={settings.dimColor}
-							customColor={colorTargets.dim.customColor}
-							onPick={(dimColor) =>
-								dimColor && change({ ...settings, dimColor })
-							}
-							onPickCustom={colorTargets.dim.onPickCustom}
-							onEyedropper={colorTargets.dim.onEyedropper}
-						/>
-					</View>
-				</BarChip>
-				{settings.shape === "rect" && (
-					<BarChip
-						label="Corner radius"
-						icon="rounded-corner"
-						text={`${settings.cornerRadius}px`}
-					>
-						<View style={styles.popoverBody}>
-							<CornerRadiusSlider controls={controller} showLabel />
-						</View>
-					</BarChip>
-				)}
-				<BarChip
-					label="Highlight border"
-					icon="border-all-variant"
-					text={
-						settings.borderColor !== null
-							? `Border ${settings.borderWidth}px`
-							: "Border"
-					}
-				>
-					<View style={styles.popoverBody}>
-						<ColorOptions
-							value={settings.borderColor}
-							noneLabel="No border"
-							customColor={colorTargets.border.customColor}
-							onPick={(borderColor) => change({ ...settings, borderColor })}
-							onPickCustom={colorTargets.border.onPickCustom}
-							onEyedropper={colorTargets.border.onEyedropper}
-						/>
-						{settings.borderColor !== null && (
-							<BorderWidthSlider controls={controller} showLabel />
-						)}
-					</View>
-				</BarChip>
-			</BarGroup>
-		</BarSections>
-	);
-}
-
-/** Phone options tray card above the Focus dock. */
-export function FocusTray({ controller }: { controller: FocusController }) {
-	const { settings, change } = controller;
-	const { bottomInset, rightInset, closeTray } = useEditorContext();
-	const colorTargets = useSpotlightColors(settings, change);
-	return (
-		<ToolOptions
-			closeLabel="Close spotlight style"
-			bottomInset={bottomInset}
-			rightInset={rightInset}
-			onClose={closeTray}
-			dismissOnOutsidePress={false}
-		>
+			</ToolOption>
 			<ToolOption label="Dim">
-				<DimOpacitySlider controls={controller} />
+				<DimOpacitySlider controls={controls} />
 			</ToolOption>
 			<ToolOption label="Dim color">
 				<ColorSwatchRow
@@ -472,7 +521,7 @@ export function FocusTray({ controller }: { controller: FocusController }) {
 			</ToolOption>
 			{settings.shape === "rect" && (
 				<ToolOption label="Corners">
-					<CornerRadiusSlider controls={controller} />
+					<CornerRadiusSlider controls={controls} />
 				</ToolOption>
 			)}
 			<ToolOption label="Border">
@@ -487,8 +536,31 @@ export function FocusTray({ controller }: { controller: FocusController }) {
 			</ToolOption>
 			{settings.borderColor !== null && (
 				<ToolOption label="Border width">
-					<BorderWidthSlider controls={controller} />
+					<BorderWidthSlider controls={controls} />
 				</ToolOption>
+			)}
+		</>
+	);
+}
+
+/** Phone options tray card above the Focus dock. */
+export function FocusTray({ controller }: { controller: FocusController }) {
+	const { mode, spotlight, loupe } = controller;
+	const { bottomInset, rightInset, closeTray } = useEditorContext();
+	return (
+		<ToolOptions
+			closeLabel={
+				mode === "loupe" ? "Close loupe style" : "Close spotlight style"
+			}
+			bottomInset={bottomInset}
+			rightInset={rightInset}
+			onClose={closeTray}
+			dismissOnOutsidePress={false}
+		>
+			{mode === "loupe" ? (
+				<LoupeTrayOptions controls={loupe} />
+			) : (
+				<SpotlightTrayOptions controls={spotlight} />
 			)}
 		</ToolOptions>
 	);
