@@ -6,8 +6,10 @@ import {
 	createImageLayer,
 	type ImageLayer,
 	withAdjustments,
+	withImageStyle,
 } from "../../layers/image/image";
 import { withMask } from "../../layers/image/mask";
+import { softShadow } from "../../layers/shadow";
 import { createTextLayer } from "../../layers/text/text";
 import {
 	createBlankDocument,
@@ -100,6 +102,22 @@ describe("hasEdits", () => {
 				photo(document).fills = [
 					{ uri: "file:///fill.png", x: 0, y: 0, width: 10, height: 10 },
 				];
+			},
+			(document) => {
+				document.layers[0] = withImageStyle(photo(document), {
+					cornerRadius: 32,
+				});
+			},
+			(document) => {
+				document.layers[0] = withImageStyle(photo(document), {
+					borderColor: "#FFFFFF",
+					borderWidth: 12,
+				});
+			},
+			(document) => {
+				document.layers[0] = withImageStyle(photo(document), {
+					shadow: softShadow(),
+				});
 			},
 		];
 		for (const edit of edits) {
@@ -200,6 +218,31 @@ describe("hasTransparency", () => {
 		document.layers[2].hidden = true;
 		assert.equal(hasTransparency(document), false);
 	});
+
+	test("is true when a base image has rounded corners on a transparent canvas", () => {
+		const document = landscape();
+		document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+			cornerRadius: 48,
+		});
+		assert.equal(hasTransparency(document), true);
+
+		// A filled backdrop covers the rounded corners.
+		document.background = "#FFFFFF";
+		assert.equal(hasTransparency(document), false);
+
+		// Cropping well inside the rounded photo leaves all 4 canvas corners covered.
+		document.background = null;
+		document.width = 1000;
+		document.height = 1000;
+		document.layers[0].transform = {
+			x: 500,
+			y: 500,
+			scaleX: 1,
+			scaleY: 1,
+			rotation: 0,
+		};
+		assert.equal(hasTransparency(document), false);
+	});
 });
 
 describe("originalCompareDocument", () => {
@@ -239,7 +282,15 @@ describe("originalCompareDocument", () => {
 			{ uri: "file:///fill.png", x: 10, y: 20, width: 100, height: 80 },
 		];
 		document.layers[0] = withMask(
-			withAdjustments(base, { ...neutralAdjustments, brightness: 0.4 }),
+			withImageStyle(
+				withAdjustments(base, { ...neutralAdjustments, brightness: 0.4 }),
+				{
+					cornerRadius: 40,
+					borderColor: "#FFFFFF",
+					borderWidth: 16,
+					shadow: softShadow("#18191A"),
+				},
+			),
 			"file:///mask.png",
 		);
 		const text = createTextLayer(document, "Label");
@@ -264,6 +315,10 @@ describe("originalCompareDocument", () => {
 		assert.equal(compareBase.mask, undefined);
 		assert.equal(compareBase.maskStrokes, undefined);
 		assert.equal(compareBase.fills, undefined);
+		assert.equal(compareBase.cornerRadius, undefined);
+		assert.equal(compareBase.borderColor, undefined);
+		assert.equal(compareBase.borderWidth, undefined);
+		assert.equal(compareBase.shadow, undefined);
 
 		// Original document stays untouched.
 		assert.equal(document.layers.length, 2);
@@ -310,6 +365,22 @@ describe("originalCompareDocument", () => {
 			},
 			(document) => {
 				document.background = "#FFFFFF";
+			},
+			(document) => {
+				document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+					cornerRadius: 24,
+				});
+			},
+			(document) => {
+				document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+					borderColor: "#FFFFFF",
+					borderWidth: 10,
+				});
+			},
+			(document) => {
+				document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+					shadow: softShadow(),
+				});
 			},
 		];
 		for (const applyEdit of cases) {

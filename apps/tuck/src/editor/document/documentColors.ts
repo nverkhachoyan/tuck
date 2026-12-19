@@ -1,4 +1,6 @@
+import { imageBorderWidth } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
+import { hasLayerShadow } from "../layers/shadow";
 import { isLine, shapeFillMode } from "../layers/shape/shape";
 import type { EditorDocument } from "./document";
 import { assertNever } from "./values";
@@ -66,6 +68,8 @@ function extractLayerColors(layer: Layer, push: (color: unknown) => void) {
 			if (layer.effect.type === "solid") push(layer.effect.color);
 			return;
 		case "image":
+			if (imageBorderWidth(layer) > 0) push(layer.borderColor);
+			if (hasLayerShadow(layer.shadow)) push(layer.shadow.color);
 			return;
 		default:
 			assertNever(layer);

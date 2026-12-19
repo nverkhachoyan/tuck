@@ -51,6 +51,7 @@ import { RedactProperties } from "../tools/redact/RedactPanel";
 import { ShapeLabelProperties } from "../tools/shape/ShapeLabelControls";
 import { ShapeProperties } from "../tools/shape/ShapePanel";
 import { TextProperties } from "../tools/text/TextProperties";
+import { ImageFramePropertySection } from "./ImageFrameControls";
 import { InertArea } from "./InertArea";
 import { useAlignSelected } from "./LayerSelectionBar";
 import {
@@ -237,9 +238,14 @@ function LayerPropertySections({
 				</PanelSection>
 			);
 		case "image":
-			// Photos are cut and adjusted even while locked, as the base photo starts.
+			// Photos are framed, cut, and adjusted even while locked, as the base photo starts.
 			return (
 				<>
+					<ImageFramePropertySection
+						key={`frame ${layer.id}`}
+						layer={layer}
+						onRestylePreview={callbacks.onRestylePreview}
+					/>
 					{!layer.sticker && (
 						<PanelSection key={`cut ${layer.id}`} title="Cutout">
 							<CutProperties

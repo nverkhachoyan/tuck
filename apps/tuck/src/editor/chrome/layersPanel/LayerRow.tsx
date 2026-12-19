@@ -246,7 +246,10 @@ export function LayerRow({
 					label={label}
 					hidden={hidden}
 					locked={locked}
-					disabled={hidden || (locked && !selectsLocked)}
+					// Locked images stay selectable on phones so Frame, Cut, and Adjust work on the base photo.
+					disabled={
+						hidden || (locked && !selectsLocked && layer.type !== "image")
+					}
 					selected={selected}
 					compact={compact}
 					onPress={(event) => onPress([id], event)}
@@ -297,7 +300,9 @@ export function StaticLayerRow({
 				label={label}
 				hidden={hidden}
 				locked={locked}
-				disabled={hidden || (locked && !selectsLocked)}
+				disabled={
+					hidden || (locked && !selectsLocked && layer.type !== "image")
+				}
 				selected={selected}
 				compact={compact}
 				onPress={(event) => onPress([id], event)}

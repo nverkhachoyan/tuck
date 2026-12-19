@@ -549,6 +549,7 @@ export function EditorWorkspace({
 				}
 				onCopy={clipboard.copy}
 				onDelete={deleteSelected}
+				onRestylePreview={setInspectorRestyling}
 			/>
 		);
 

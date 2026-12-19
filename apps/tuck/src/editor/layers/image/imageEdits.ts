@@ -9,7 +9,9 @@ import {
 	type CutStroke,
 	type ImageFill,
 	type ImageLayer,
+	type ImageStyleEdit,
 	withAdjustments,
+	withImageStyle,
 } from "./image";
 import { addMaskStroke, isCutOut, withInvertedCut, withMask } from "./mask";
 
@@ -21,6 +23,16 @@ export function setAdjustments(
 	const target = findLayer(document, id);
 	if (target?.type !== "image") return document;
 	return replaceLayer(document, target, withAdjustments(target, adjustments));
+}
+
+export function setImageStyle(
+	document: EditorDocument,
+	id: string,
+	patch: ImageStyleEdit,
+): EditorDocument {
+	const target = findLayer(document, id);
+	if (target?.type !== "image") return document;
+	return replaceLayer(document, target, withImageStyle(target, patch));
 }
 
 export function setMask(

@@ -2,7 +2,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { createDrawingLayer } from "../../layers/drawing/drawing";
-import { createImageLayer } from "../../layers/image/image";
+import {
+	createImageLayer,
+	createStickerLayer,
+	withImageStyle,
+} from "../../layers/image/image";
+import { withMask } from "../../layers/image/mask";
 import { createRedactionBox } from "../../layers/redaction/redaction";
 import { crispShadow, softShadow } from "../../layers/shadow";
 import { createShapeLayer } from "../../layers/shape/shape";
@@ -284,6 +289,54 @@ describe("documentColors", () => {
 				]),
 			),
 			["#2E7D32", "#5B3CC4"],
+		);
+	});
+
+	test("extracts custom border and shadow colors from visible image layers and stickers", () => {
+		const framedPhoto = withImageStyle(
+			createImageLayer(CANVAS, "file:///photo.jpg", 1200, 900, true),
+			{
+				cornerRadius: 24,
+				borderColor: "#e63946",
+				borderWidth: 12,
+				shadow: softShadow("#1d3557"),
+			},
+		);
+		const shadowedSticker = withImageStyle(
+			createStickerLayer(CANVAS, "file:///sticker.png", 512, 512, false),
+			{
+				shadow: crispShadow("#2a9d8f"),
+			},
+		);
+		// Cutout keeps its shadow color, while ignored border colors are skipped.
+		const cutImage = withMask(
+			withImageStyle(
+				createImageLayer(CANVAS, "file:///cut.jpg", 1000, 1000, true),
+				{
+					borderColor: "#998877",
+					borderWidth: 8,
+					shadow: softShadow("#f4a261"),
+				},
+			),
+			"file:///mask.png",
+		);
+		const hiddenFramed = {
+			...withImageStyle(
+				createImageLayer(CANVAS, "file:///hidden.jpg", 800, 600, true),
+				{
+					borderColor: "#abcdef",
+					borderWidth: 8,
+					shadow: softShadow("#fedcba"),
+				},
+			),
+			hidden: true,
+		};
+
+		assert.deepEqual(
+			documentColors(
+				docWith([framedPhoto, shadowedSticker, cutImage, hiddenFramed]),
+			),
+			["#F4A261", "#2A9D8F", "#E63946", "#1D3557"],
 		);
 	});
 });

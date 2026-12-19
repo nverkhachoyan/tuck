@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { space } from "@/ui/theme";
 import { BarButton } from "../controls/BarControls";
@@ -7,11 +8,16 @@ import type {
 	ToolEntry,
 	ToolStarters,
 } from "../controls/toolList";
+import type { EditorDocument } from "../document/document";
+import type { ImageLayer } from "../layers/image/image";
+import { ImageFrameSheetModal } from "./ImageFrameControls";
 
 type LayerActionsProps = {
 	tools: readonly ToolEntry[];
 	busy: readonly string[];
 	startTool: ToolStarters;
+	imageFrame?: ImageLayer;
+	onRestylePreview?: (document: EditorDocument | null) => void;
 };
 
 /**
@@ -25,19 +31,40 @@ export function LayerActionsPanel({
 	tools,
 	busy,
 	startTool,
+	imageFrame,
+	onRestylePreview,
 }: LayerActionsProps) {
+	const [frameOpen, setFrameOpen] = useState(false);
 	return (
-		<ToolRow>
-			{tools.map((entry) => (
-				<ToolButton
-					key={entry.id}
-					label={entry.label}
-					icon={entry.icon}
-					busy={busy.includes(entry.id)}
-					onPress={startTool[entry.id]}
+		<>
+			<ToolRow>
+				{imageFrame && (
+					<ToolButton
+						label="Frame"
+						icon="image-frame"
+						selected={frameOpen}
+						onPress={() => setFrameOpen(true)}
+					/>
+				)}
+				{tools.map((entry) => (
+					<ToolButton
+						key={entry.id}
+						label={entry.label}
+						icon={entry.icon}
+						busy={busy.includes(entry.id)}
+						onPress={startTool[entry.id]}
+					/>
+				))}
+			</ToolRow>
+			{imageFrame && (
+				<ImageFrameSheetModal
+					layer={imageFrame}
+					open={frameOpen}
+					onClose={() => setFrameOpen(false)}
+					onRestylePreview={onRestylePreview}
 				/>
-			))}
-		</ToolRow>
+			)}
+		</>
 	);
 }
 
