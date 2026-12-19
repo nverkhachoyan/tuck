@@ -20,6 +20,7 @@ import {
 	deleteLayers,
 	distributeLayers,
 	duplicateLayers,
+	duplicateLayersAt,
 	groupLayers,
 	groupOfLayers,
 	groupsSelectedWhole,
@@ -33,6 +34,7 @@ import {
 	renameLayerGroup,
 	resizeBox,
 	restyleLayers,
+	setControlPoint,
 	setLayerFlag,
 	setLayerGroupFlag,
 	setLayerResizable,
@@ -41,8 +43,10 @@ import {
 	transformLayers,
 	ungroupLayers,
 } from "../layerEdits";
+import { addLoupe } from "../loupe/loupeEdits";
 import { addRedactionBoxes } from "../redaction/redactionEdits";
 import { addShape } from "../shape/shapeEdits";
+import { addSpotlight } from "../spotlight/spotlightEdits";
 import type { TextLayer } from "../text/text";
 import { addTextLayer } from "../text/textEdits";
 
@@ -966,5 +970,139 @@ describe("restyleLayers", () => {
 			restyleLayers(classic, allIds, { font: "classic", align: "center" }),
 			classic,
 		);
+	});
+});
+
+describe("duplicateLayersAt", () => {
+	const shift = (dx: number, dy: number) => ({
+		pivot: { x: 0, y: 0 },
+		dx,
+		dy,
+		scale: 1,
+		rotation: 0,
+	});
+
+	test("clones a single unlocked layer at the exact delta with no diagonal offset and preserves custom name, flippedY, spotlight, and loupe fields", () => {
+		const base = document();
+		let start = renameLayer(base, textId(base), "Hero title");
+		const origText = text(start);
+		start = addSpotlight(
+			start,
+			{ x: 300, y: 225, width: 200, height: 150 },
+			{ shape: "ellipse" },
+		);
+		const spotId = start.layers.at(-1)?.id ?? "";
+		start = addLoupe(
+			start,
+			{ x: 510, y: 410, width: 180, height: 180 },
+			{ shape: "circle", zoom: 2.5 },
+		);
+		const loupeId = start.layers.at(-1)?.id ?? "";
+		start = setControlPoint(start, loupeId, { x: -40, y: 25 });
+		const unlockedPhoto: ImageLayer = {
+			...(start.layers[0] as ImageLayer),
+			id: "img-2",
+			locked: false,
+			flippedY: true,
+			name: "Sticker copy",
+		};
+		start = { ...start, layers: [...start.layers, unlockedPhoto] };
+
+		// Single text layer placed right above itself at exact (dx, dy).
+		const resText = duplicateLayersAt(start, [origText.id], shift(120, -45));
+		assert.equal(resText.copyIds.length, 1);
+		const copyText = resText.document.layers.find(
+			(layer) => layer.id === resText.copyIds[0],
+		);
+		assert.ok(copyText && copyText.type === "text");
+		assert.equal(copyText.name, "Hero title");
+		assert.equal(copyText.transform.x, origText.transform.x + 120);
+		assert.equal(copyText.transform.y, origText.transform.y - 45);
+		// Original remains untouched in place.
+		const keptOrig = resText.document.layers.find(
+			(layer) => layer.id === origText.id,
+		);
+		assert.deepEqual(keptOrig?.transform, origText.transform);
+
+		// Spotlight, Loupe (with detached source), and flippedY ImageLayer preserve all fields.
+		const resAll = duplicateLayersAt(
+			start,
+			[spotId, loupeId, unlockedPhoto.id],
+			shift(50, 75),
+		);
+		assert.equal(resAll.copyIds.length, 3);
+		const [copySpot, copyLoupe, copyImg] = resAll.copyIds.map((id) =>
+			resAll.document.layers.find((layer) => layer.id === id),
+		);
+		assert.ok(copySpot?.type === "spotlight");
+		assert.equal(copySpot.transform.x, 450);
+		assert.equal(copySpot.transform.y, 375);
+		assert.ok(copyLoupe?.type === "loupe");
+		assert.equal(copyLoupe.transform.x, 650);
+		assert.equal(copyLoupe.transform.y, 575);
+		assert.deepEqual(copyLoupe.source, { x: -40, y: 25 });
+		assert.ok(copyImg?.type === "image");
+		assert.equal(copyImg.flippedY, true);
+		assert.equal(copyImg.name, "Sticker copy");
+	});
+
+	test("preserves group membership when duplicating a whole group and skips grouping on partial selection", () => {
+		let start = addShape(
+			document(),
+			"rectangle",
+			{ x: 100, y: 100, width: 80, height: 60, rotation: 0 },
+			{ color: "#FF3B30", strokeWidth: 4 },
+		);
+		start = addShape(
+			start,
+			"ellipse",
+			{ x: 250, y: 150, width: 80, height: 60, rotation: 0 },
+			{ color: "#0A84FF", strokeWidth: 4 },
+		);
+		const shapes = start.layers.filter((layer) => layer.type === "shape");
+		const ids = shapes.map((layer) => layer.id);
+		const grouped = groupLayers(start, ids);
+		assert.ok(grouped.groupId);
+
+		// Whole group duplication creates a new group with the cloned member ids.
+		const whole = duplicateLayersAt(grouped.document, ids, shift(30, 40));
+		assert.equal(whole.copyIds.length, 2);
+		assert.equal(whole.document.groups?.length, 2);
+		const clonedGroup = whole.document.groups?.[1];
+		assert.equal(clonedGroup?.name, grouped.document.groups?.[0]?.name);
+		assert.deepEqual(clonedGroup?.layerIds, whole.copyIds);
+
+		// Partial group duplication clones only the selected member with no new group.
+		const partial = duplicateLayersAt(
+			grouped.document,
+			[ids[0]],
+			shift(30, 40),
+		);
+		assert.equal(partial.copyIds.length, 1);
+		assert.equal(partial.document.groups?.length, 1);
+	});
+
+	test("skips locked layers and performs zero mutation on zero movement or locked-only selection", () => {
+		const start = document();
+		const unlockedId = textId(start);
+
+		// Zero movement is a strict identity no-op.
+		const zero = duplicateLayersAt(start, [unlockedId], shift(0, 0));
+		assert.equal(zero.document, start);
+		assert.deepEqual(zero.copyIds, []);
+
+		// Locked-only selection is a strict identity no-op.
+		const lockedOnly = duplicateLayersAt(start, ["photo"], shift(50, 50));
+		assert.equal(lockedOnly.document, start);
+		assert.deepEqual(lockedOnly.copyIds, []);
+
+		// Mixed locked + unlocked clones only the unlocked layer.
+		const mixed = duplicateLayersAt(
+			start,
+			["photo", unlockedId],
+			shift(50, 50),
+		);
+		assert.equal(mixed.copyIds.length, 1);
+		assert.equal(mixed.document.layers.length, start.layers.length + 1);
 	});
 });

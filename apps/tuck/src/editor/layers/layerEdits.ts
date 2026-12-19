@@ -399,6 +399,70 @@ export function duplicateLayers(
 	};
 }
 
+/**
+ * Duplicates each unlocked layer in `ids` with `change` applied directly (no
+ * diagonal offset), preserving any group whose unlocked layers are all included.
+ * Copies are inserted immediately above the topmost selected layer. Returns the
+ * document itself when nothing would move or duplicate.
+ */
+export function duplicateLayersAt(
+	document: EditorDocument,
+	ids: readonly string[],
+	change: GroupTransformChange,
+): { document: EditorDocument; copyIds: string[] } {
+	if (
+		ids.length === 0 ||
+		(change.dx === 0 &&
+			change.dy === 0 &&
+			change.scale === 1 &&
+			change.rotation === 0)
+	) {
+		return { document, copyIds: [] };
+	}
+	const wanted = new Set(unlockedIds(document, ids));
+	if (wanted.size === 0) return { document, copyIds: [] };
+	const sources = document.layers.filter((layer) => wanted.has(layer.id));
+	const newIds = new Map(
+		sources.map((layer) => [layer.id, createLayerId(layer.type)]),
+	);
+	const copies = sources.map((layer) => {
+		const moved = transformLayerAbout(layer, change);
+		return {
+			...moved,
+			id: newIds.get(layer.id) ?? createLayerId(layer.type),
+		};
+	});
+	const copiedGroups = (document.groups ?? []).flatMap((group) => {
+		const whole = unlockedIds(document, group.layerIds);
+		return whole.length >= 2 && whole.every((id) => wanted.has(id))
+			? [
+					createLayerGroup(
+						group.name,
+						whole.flatMap((id) => newIds.get(id) ?? []),
+						group.from,
+					),
+				]
+			: [];
+	});
+	const topmost = document.layers.reduce(
+		(top, layer, i) => (wanted.has(layer.id) ? i : top),
+		-1,
+	);
+	const index = topmost === -1 ? document.layers.length : topmost + 1;
+	const layers = [
+		...document.layers.slice(0, index),
+		...copies,
+		...document.layers.slice(index),
+	];
+	return {
+		document: {
+			...withLayers(document, layers),
+			groups: [...(document.groups ?? []), ...copiedGroups],
+		},
+		copyIds: copies.map((copy) => copy.id),
+	};
+}
+
 /** Unlocked layers bottom to top, with each group whose unlocked layers all came along. */
 export type CopiedLayers = { layers: Layer[]; groups: LayerGroup[] };
 

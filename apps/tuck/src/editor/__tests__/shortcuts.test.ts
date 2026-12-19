@@ -391,5 +391,18 @@ describe("shortcutGroups", () => {
 				(item) => item.keys === "mod+A" && item.action === "Select all",
 			),
 		);
+		assert.ok(
+			items("Editing")?.some(
+				(item) =>
+					item.keys === "alt+Drag" &&
+					item.action === "Duplicate while dragging",
+			),
+		);
+		assert.ok(
+			items("Editing")?.some(
+				(item) =>
+					item.keys === "alt+Drag" && item.action === "Brush size / opacity",
+			),
+		);
 	});
 });

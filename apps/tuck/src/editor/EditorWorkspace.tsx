@@ -598,6 +598,7 @@ export function EditorWorkspace({
 			onDoubleTapLayer: handleDoubleTapLayer,
 			onCommitTransform: actions.transformLayer,
 			onCommitGroupTransform: actions.transformSelectedLayers,
+			onDuplicateLayersAt: actions.duplicateLayersAt,
 			onResizeBox: actions.resizeBox,
 			onCommitControl: actions.setControlPoint,
 			onNudgeSelection: actions.nudgeSelectedLayers,

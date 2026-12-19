@@ -6,6 +6,7 @@ export type CanvasCursor =
 	| "crosshair"
 	| "text"
 	| "move"
+	| "copy"
 	| "grab"
 	| "pointer"
 	| "ew-resize"

@@ -1,9 +1,15 @@
-import { Fragment, type ReactNode } from "react";
-import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
+import {
+	type DerivedValue,
+	useAnimatedReaction,
+	useDerivedValue,
+} from "react-native-reanimated";
 import { BlurMask, Fill, Group, Rect, rect } from "react-native-skia";
+import { scheduleOnRN } from "react-native-worklets";
 import { colorScheme, colors } from "@/ui/theme";
 import type { EditorDocument } from "../document/document";
 import { assertNever } from "../document/values";
+import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
 import { belowLoupeLayers } from "../layers/loupe/loupe";
@@ -13,7 +19,10 @@ import type { LiveAdjustment } from "./input/canvasInput";
 import { type CanvasRegion, RegionOutline } from "./RegionOutline";
 import { SceneLayer } from "./SceneLayer";
 import { isClippedToCanvas } from "./selection/layerTargets";
-import type { LiveTransform } from "./selection/liveTransform";
+import {
+	type LiveTransform,
+	SELECTION_GROUP_ID,
+} from "./selection/liveTransform";
 import {
 	GroupMemberOutlines,
 	SelectionHandles,
@@ -23,7 +32,7 @@ import {
 } from "./selection/SelectionOverlay";
 import type { LiveMarquee } from "./selection/useMarqueeGesture";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
-import type { LiveStroke } from "./strokes/strokeTypes";
+import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";
 
 // Canvas drop shadows in screen pixels; dark mode adds a hairline edge so a
 // black canvas stays visible.
@@ -95,33 +104,81 @@ export function EditorScene({
 	const selectionOpacity = useDerivedValue(() =>
 		marquee.active.value && marquee.replaces.value ? 0 : 1,
 	);
-	const renderLayer = (layer: Layer, loupeSubscene?: ReactNode) => (
-		<Group key={layer.id} clip={isClippedToCanvas(layer) ? canvas : undefined}>
-			<SceneLayer
-				layer={layer}
-				canvasSize={canvasSize}
-				uri={
-					layer.type === "image"
-						? fullImageIds?.has(layer.id)
-							? layer.uri
-							: (previewUri?.(layer.uri) ?? layer.uri)
-						: undefined
-				}
-				draft={draft && layer.id === draftId ? draft.render(viewScale) : null}
-				stroke={stroke}
-				live={live}
-				matrix={adjusting?.layerId === layer.id ? adjusting.matrix : undefined}
-				selectionColor={
-					cuttingOutId === layer.id ? colors.selection : undefined
-				}
-				dimmed={
-					dimExcept !== null && layer.id !== dimExcept && isDimmable(layer)
-				}
-				loupeSubscene={loupeSubscene}
-				onImageError={onImageError}
-			/>
-		</Group>
+	const [duplicatingPreview, setDuplicatingPreview] = useState(false);
+	useAnimatedReaction(
+		() => live.duplicating.value,
+		(now, before) => {
+			if (now !== (before ?? false)) scheduleOnRN(setDuplicatingPreview, now);
+		},
+		[live],
 	);
+	const restingOpacity = useDerivedValue(() =>
+		live.duplicating.value ? 1 : 0,
+	);
+	const movingIds = useMemo(() => {
+		if (!duplicatingPreview || selectedLayerId === null) return null;
+		if (selectedLayerId === SELECTION_GROUP_ID) {
+			return new Set(groupMembers.map((member) => member.id));
+		}
+		return new Set([selectedLayerId]);
+	}, [duplicatingPreview, selectedLayerId, groupMembers]);
+	const renderLayer = (layer: Layer, loupeSubscene?: ReactNode) => {
+		const uri =
+			layer.type === "image"
+				? fullImageIds?.has(layer.id)
+					? layer.uri
+					: (previewUri?.(layer.uri) ?? layer.uri)
+				: undefined;
+		const matrix =
+			adjusting?.layerId === layer.id ? adjusting.matrix : undefined;
+		const selectionColor =
+			cuttingOutId === layer.id ? colors.selection : undefined;
+		const dimmed =
+			dimExcept !== null && layer.id !== dimExcept && isDimmable(layer);
+		const clip = isClippedToCanvas(layer) ? canvas : undefined;
+		const liveNode = (
+			<Group clip={clip}>
+				<SceneLayer
+					layer={layer}
+					canvasSize={canvasSize}
+					uri={uri}
+					draft={draft && layer.id === draftId ? draft.render(viewScale) : null}
+					stroke={stroke}
+					live={live}
+					matrix={matrix}
+					selectionColor={selectionColor}
+					dimmed={dimmed}
+					loupeSubscene={loupeSubscene}
+					onImageError={onImageError}
+				/>
+			</Group>
+		);
+		if (!movingIds?.has(layer.id)) {
+			return <Fragment key={layer.id}>{liveNode}</Fragment>;
+		}
+		// Keeps the original visible at its starting transform while the live
+		// copy moves; `restingOpacity` drops synchronously with `syncLiveTransform`
+		// on commit so release has zero 1-frame flicker.
+		return (
+			<Fragment key={layer.id}>
+				<Group clip={clip} opacity={restingOpacity}>
+					<Group transform={toTransformList(layer.transform)}>
+						<LayerContent
+							layer={layer}
+							canvasSize={canvasSize}
+							uri={uri}
+							matrix={matrix}
+							selectionColor={selectionColor}
+							opacity={dimmed ? DIMMED_OPACITY : undefined}
+							loupeSubscene={loupeSubscene}
+							onImageError={onImageError}
+						/>
+					</Group>
+				</Group>
+				{liveNode}
+			</Fragment>
+		);
+	};
 
 	return (
 		<Group>

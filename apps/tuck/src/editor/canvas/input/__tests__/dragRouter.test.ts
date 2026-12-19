@@ -349,7 +349,7 @@ describe("dragOwnerAt: tool stroke modes", () => {
 });
 
 describe("dragOwnerAt: explicit marquee mode", () => {
-	test("handles win (even with Alt); inside selection transforms without Alt; everywhere else draws marquee", () => {
+	test("handles and inside selection transform (including with Alt to duplicate); everywhere else draws marquee", () => {
 		const policy = policyFrom(MARQUEE, { zoomed: true });
 
 		assert.equal(route(policy, ON_CORNER_HANDLE), "transform");
@@ -364,7 +364,7 @@ describe("dragOwnerAt: explicit marquee mode", () => {
 			route(policy, INSIDE_SELECTED, {
 				modifiers: { alt: true, shift: false },
 			}),
-			"marquee",
+			"transform",
 		);
 		// Outside the selection (even over another layer) draws a marquee, never pans or picks up.
 		assert.equal(route(policy, ON_OTHER_LAYER), "marquee");
@@ -377,7 +377,7 @@ describe("dragOwnerAt: explicit marquee mode", () => {
 });
 
 describe("dragOwnerAt: resting box select mode", () => {
-	test("moves layers and handles, draws marquee on empty canvas or Alt+drag off handles", () => {
+	test("moves or Alt-duplicates layers and handles, draws marquee on empty canvas", () => {
 		const policy = policyFrom(BOX, { zoomed: true });
 
 		assert.equal(route(policy, ON_CORNER_HANDLE), "transform");
@@ -391,10 +391,16 @@ describe("dragOwnerAt: resting box select mode", () => {
 		assert.equal(route(policy, ON_OTHER_LAYER), "transform");
 		assert.equal(route(policy, ON_EMPTY_CANVAS), "marquee");
 
-		// Alt+drag starts a replacement marquee even over the selection or another layer.
+		// Alt+drag over layers transforms (to duplicate), while empty canvas draws marquee.
 		const alt = { alt: true, shift: false };
-		assert.equal(route(policy, INSIDE_SELECTED, { modifiers: alt }), "marquee");
-		assert.equal(route(policy, ON_OTHER_LAYER, { modifiers: alt }), "marquee");
+		assert.equal(
+			route(policy, INSIDE_SELECTED, { modifiers: alt }),
+			"transform",
+		);
+		assert.equal(
+			route(policy, ON_OTHER_LAYER, { modifiers: alt }),
+			"transform",
+		);
 		assert.equal(route(policy, ON_EMPTY_CANVAS, { modifiers: alt }), "marquee");
 	});
 });
@@ -415,7 +421,7 @@ describe("dragOwnerAt: default select mode", () => {
 		assert.equal(route(zoomed, INSIDE_SELECTED, { selection: null }), "pan");
 	});
 
-	test("web Alt+drag draws marquee anywhere off handles, even when zoomed", () => {
+	test("web Alt+drag transforms layers (to duplicate) and draws marquee on empty canvas, even when zoomed", () => {
 		const alt = { alt: true, shift: false };
 		for (const zoomed of [false, true]) {
 			const policy = policyFrom(SELECT, { zoomed, isWeb: true });
@@ -425,11 +431,11 @@ describe("dragOwnerAt: default select mode", () => {
 			);
 			assert.equal(
 				route(policy, INSIDE_SELECTED, { modifiers: alt }),
-				"marquee",
+				"transform",
 			);
 			assert.equal(
 				route(policy, ON_OTHER_LAYER, { modifiers: alt }),
-				"marquee",
+				"transform",
 			);
 			assert.equal(
 				route(policy, ON_EMPTY_CANVAS, { modifiers: alt }),

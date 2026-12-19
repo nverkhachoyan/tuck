@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Size } from "../document/geometry";
 import { LayerView } from "../render/LayerView";
 import { canvasPhotos } from "../render/photoCaches";
 import { useDecodedFills, useDecodedImage } from "../render/useDecodedImage";
@@ -17,6 +18,7 @@ import type { RedactionMask } from "./redaction/redaction";
  */
 export function LayerContent({
 	layer,
+	canvasSize,
 	uri,
 	stroke,
 	matrix,
@@ -24,9 +26,11 @@ export function LayerContent({
 	opacity,
 	wrapStroke,
 	liveInside,
+	loupeSubscene,
 	onImageError,
 }: {
 	layer: Layer;
+	canvasSize?: Size;
 	uri?: string;
 	stroke?: ReactNode;
 	opacity?: number;
@@ -34,6 +38,7 @@ export function LayerContent({
 	liveInside?: boolean;
 	matrix?: { value: ColorMatrix };
 	selectionColor?: string;
+	loupeSubscene?: ReactNode;
 	onImageError: (error: unknown) => void;
 }) {
 	if (layer.type === "image") {
@@ -58,6 +63,8 @@ export function LayerContent({
 			opacity={opacity}
 			wrapStroke={wrapStroke}
 			liveInside={liveInside}
+			canvasSize={canvasSize}
+			loupeSubscene={loupeSubscene}
 		/>
 	);
 }

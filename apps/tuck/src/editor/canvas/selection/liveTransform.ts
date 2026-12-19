@@ -57,6 +57,8 @@ export type LiveTransform = {
 	// The document's lines a drag has snapped onto, vertical at x = `guideX`.
 	guideX: SharedValue<number | null>;
 	guideY: SharedValue<number | null>;
+	// True while an Alt-drag move is previewing a clone, leaving originals resting.
+	duplicating: SharedValue<boolean>;
 };
 
 export function useLiveTransform(): LiveTransform {
@@ -83,6 +85,7 @@ export function useLiveTransform(): LiveTransform {
 	const textMetrics = useSharedValue<LiveTextMetrics | null>(null);
 	const guideX = useSharedValue<number | null>(null);
 	const guideY = useSharedValue<number | null>(null);
+	const duplicating = useSharedValue(false);
 	return useMemo(
 		() => ({
 			activeId,
@@ -108,6 +111,7 @@ export function useLiveTransform(): LiveTransform {
 			textMetrics,
 			guideX,
 			guideY,
+			duplicating,
 		}),
 		[
 			activeId,
@@ -133,6 +137,7 @@ export function useLiveTransform(): LiveTransform {
 			textMetrics,
 			guideX,
 			guideY,
+			duplicating,
 		],
 	);
 }
@@ -193,6 +198,7 @@ function applySync(
 	const held =
 		id !== null && id === live.heldId.value && id === live.activeId.value;
 	if (!held) {
+		live.duplicating.value = false;
 		if (id && layer) {
 			if (id === SELECTION_GROUP_ID) {
 				writeGroup(live, {
