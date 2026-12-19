@@ -21,6 +21,15 @@ import {
 } from "@src/editor/layers/image/image.ts";
 import type { Layer } from "@src/editor/layers/layer.ts";
 import {
+	type LoupeLayer,
+	loupeConnectorEndpoints,
+	loupeCornerRadius,
+	loupeReticleRadius,
+	loupeShadowScale,
+	loupeShowsConnector,
+	loupeSource,
+} from "@src/editor/layers/loupe/loupe.ts";
+import {
 	hasLayerShadow,
 	shadowOpacity,
 	shadowReach,
@@ -206,6 +215,7 @@ export function layerBox(layer: Layer): Box {
 		case "shape":
 			return shapeBox(layer);
 		case "spotlight":
+		case "loupe":
 			return { halfWidth: layer.width / 2, halfHeight: layer.height / 2 };
 	}
 }
@@ -228,6 +238,8 @@ export function boxSource(layer: Layer): string {
 				: "shapeBox(layer): its width and height";
 		case "spotlight":
 			return "its focus cutout width and height";
+		case "loupe":
+			return "its magnifier lens width and height";
 	}
 }
 
@@ -1094,6 +1106,7 @@ function LayerContent({ layer }: { layer: Layer }) {
 			return <ShapeView layer={layer} />;
 		case "redaction":
 		case "spotlight":
+		case "loupe":
 			return null;
 	}
 }
@@ -1201,6 +1214,150 @@ function SpotlightView({
 	);
 }
 
+function LoupeView({ layer, below }: { layer: LoupeLayer; below: ReactNode }) {
+	const id = useId();
+	const opacity = layer.opacity ?? 1;
+	if (opacity <= 0) return null;
+	const halfWidth = layer.width / 2;
+	const halfHeight = layer.height / 2;
+	const radius = loupeCornerRadius(layer);
+	const source = loupeSource(layer);
+	const showConnector = loupeShowsConnector(layer, source);
+	const reticleR = loupeReticleRadius(halfWidth, halfHeight, layer.borderWidth);
+	const connectorStroke = Math.max(1.5, layer.borderWidth * 0.55);
+	const reticleStroke = Math.max(2, layer.borderWidth * 0.65);
+	const endpoints = showConnector
+		? loupeConnectorEndpoints(
+				layer.shape,
+				halfWidth,
+				halfHeight,
+				radius,
+				layer.borderWidth,
+				source,
+				reticleR,
+			)
+		: null;
+	const sourceDoc = toDocumentSpace(layer.transform, source);
+	const deg = (-layer.transform.rotation * 180) / Math.PI;
+	const sx =
+		Math.abs(layer.transform.scaleX) > 1e-6 ? 1 / layer.transform.scaleX : 1;
+	const sy =
+		Math.abs(layer.transform.scaleY) > 1e-6 ? 1 / layer.transform.scaleY : 1;
+	const subsceneTransform = `scale(${sx} ${sy}) rotate(${deg}) scale(${layer.zoom}) translate(${-sourceDoc.x} ${-sourceDoc.y})`;
+	const clipId = `${id}-loupe-clip`;
+	const shadow = hasLayerShadow(layer.shadow) ? layer.shadow : null;
+	const shadowId = `${id}-loupe-shadow`;
+	const shadowScale = loupeShadowScale(layer.width, layer.height);
+	const lensShape =
+		layer.shape === "circle" ? (
+			<ellipse cx={0} cy={0} rx={halfWidth} ry={halfHeight} />
+		) : (
+			<rect
+				x={-halfWidth}
+				y={-halfHeight}
+				width={layer.width}
+				height={layer.height}
+				rx={radius > 0 ? radius : undefined}
+			/>
+		);
+
+	return (
+		<g
+			transform={svgMatrix(layer.transform)}
+			opacity={opacity < 1 ? opacity : undefined}
+			filter={shadow ? `url(#${shadowId})` : undefined}
+		>
+			<defs>
+				<clipPath id={clipId}>{lensShape}</clipPath>
+				{shadow && (
+					<filter id={shadowId} x="-50%" y="-50%" width="200%" height="200%">
+						<feDropShadow
+							dx={shadow.offsetX * shadowScale}
+							dy={shadow.offsetY * shadowScale}
+							stdDeviation={Math.max(0, shadow.blur) * shadowScale}
+							floodColor={shadow.color}
+							floodOpacity={shadowOpacity(shadow)}
+						/>
+					</filter>
+				)}
+			</defs>
+			{showConnector && endpoints && (
+				<>
+					<line
+						x1={endpoints.from.x}
+						y1={endpoints.from.y}
+						x2={endpoints.to.x}
+						y2={endpoints.to.y}
+						stroke="rgba(0, 0, 0, 0.25)"
+						strokeWidth={connectorStroke + 2}
+						strokeLinecap="round"
+					/>
+					<line
+						x1={endpoints.from.x}
+						y1={endpoints.from.y}
+						x2={endpoints.to.x}
+						y2={endpoints.to.y}
+						stroke={layer.borderColor}
+						strokeWidth={connectorStroke}
+						strokeLinecap="round"
+					/>
+				</>
+			)}
+			{showConnector && (
+				<>
+					<circle
+						cx={source.x}
+						cy={source.y}
+						r={reticleR}
+						fill="none"
+						stroke="rgba(0, 0, 0, 0.28)"
+						strokeWidth={reticleStroke + 2}
+					/>
+					<circle
+						cx={source.x}
+						cy={source.y}
+						r={reticleR}
+						fill="none"
+						stroke={layer.borderColor}
+						strokeWidth={reticleStroke}
+					/>
+					<circle
+						cx={source.x}
+						cy={source.y}
+						r={Math.max(2, reticleStroke * 0.55)}
+						fill={layer.borderColor}
+					/>
+				</>
+			)}
+			<g clipPath={`url(#${clipId})`}>
+				<g transform={subsceneTransform}>{below}</g>
+			</g>
+			{layer.shape === "circle" ? (
+				<ellipse
+					cx={0}
+					cy={0}
+					rx={halfWidth}
+					ry={halfHeight}
+					fill="none"
+					stroke={layer.borderColor}
+					strokeWidth={layer.borderWidth}
+				/>
+			) : (
+				<rect
+					x={-halfWidth}
+					y={-halfHeight}
+					width={layer.width}
+					height={layer.height}
+					rx={radius > 0 ? radius : undefined}
+					fill="none"
+					stroke={layer.borderColor}
+					strokeWidth={layer.borderWidth}
+				/>
+			)}
+		</g>
+	);
+}
+
 // `below` is everything under this layer, which a blur redaction blurs like
 // the app's backdrop filter.
 function PlacedLayer({
@@ -1226,6 +1383,9 @@ function PlacedLayer({
 				canvasHeight={canvasHeight}
 			/>
 		);
+	}
+	if (layer.type === "loupe") {
+		return <LoupeView layer={layer} below={below} />;
 	}
 	return (
 		<g transform={svgMatrix(layer.transform)}>
@@ -1301,18 +1461,30 @@ export function DocumentScene({ document }: { document: EditorDocument }) {
 	let scene: ReactNode = (
 		<rect width={width} height={height} fill={backgroundFill} />
 	);
+	let nonLoupeScene: ReactNode = scene;
 	for (const layer of document.layers) {
+		const placed = (
+			<PlacedLayer
+				layer={layer}
+				below={layer.type === "loupe" ? nonLoupeScene : scene}
+				canvasWidth={width}
+				canvasHeight={height}
+			/>
+		);
 		scene = (
 			<>
 				{scene}
-				<PlacedLayer
-					layer={layer}
-					below={scene}
-					canvasWidth={width}
-					canvasHeight={height}
-				/>
+				{placed}
 			</>
 		);
+		if (layer.type !== "loupe") {
+			nonLoupeScene = (
+				<>
+					{nonLoupeScene}
+					{placed}
+				</>
+			);
+		}
 	}
 	return (
 		<>

@@ -80,6 +80,8 @@ function layerLabel(layer: Layer): string {
 			return `Shape · ${layer.shape}`;
 		case "spotlight":
 			return `Spotlight · ${layer.shape}`;
+		case "loupe":
+			return `Loupe · ${layer.shape}`;
 	}
 }
 
@@ -92,6 +94,7 @@ const layerFiles: Record<Layer["type"], SourceFile> = {
 	drawing: "src/editor/layers/drawing/drawing.ts",
 	shape: "src/editor/layers/shape/shape.ts",
 	spotlight: "src/editor/layers/spotlight/spotlight.ts",
+	loupe: "src/editor/layers/loupe/loupe.ts",
 	redaction: "src/editor/layers/redaction/redaction.ts",
 };
 
@@ -144,6 +147,11 @@ function declarations(layer: Layer): {
 			return {
 				type: { file, name: "SpotlightLayer" },
 				factory: { file, name: "createSpotlightLayer" },
+			};
+		case "loupe":
+			return {
+				type: { file, name: "LoupeLayer" },
+				factory: { file, name: "createLoupeLayer" },
 			};
 	}
 }

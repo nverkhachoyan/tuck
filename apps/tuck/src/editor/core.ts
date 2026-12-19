@@ -42,6 +42,7 @@ export {
 } from "./layers/image/image";
 export { withMask } from "./layers/image/mask";
 export { isLayer, layerFiles } from "./layers/layer";
+export { createLoupeLayer } from "./layers/loupe/loupe";
 export {
 	createMaskedRedaction,
 	createRedactionBox,

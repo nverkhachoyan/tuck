@@ -38,6 +38,8 @@ export function LayerThumbnail({ layer }: { layer: Layer }) {
 			);
 		case "spotlight":
 			return <IconThumbnail icon="image-filter-center-focus" />;
+		case "loupe":
+			return <IconThumbnail icon="magnify" />;
 		default:
 			return assertNever(layer);
 	}

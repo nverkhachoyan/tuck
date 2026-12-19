@@ -8,6 +8,7 @@ import { ImageLayerView } from "@src/editor/layers/image/ImageLayerView.tsx";
 import { withAdjustments } from "@src/editor/layers/image/image.ts";
 import type { Layer } from "@src/editor/layers/layer.ts";
 import { toTransformList } from "@src/editor/layers/layerTransform.ts";
+import { LoupeLayerView } from "@src/editor/layers/loupe/LoupeLayerView.tsx";
 import { RedactionLayerView } from "@src/editor/layers/redaction/RedactionLayerView.tsx";
 import type { RedactionEffect } from "@src/editor/layers/redaction/redaction.ts";
 import { ShapeLayerView } from "@src/editor/layers/shape/ShapeLayerView.tsx";
@@ -63,6 +64,8 @@ function SavedLayersScene({
 								layer={layer}
 								canvasSize={{ width: document.width, height: document.height }}
 							/>
+						) : layer.type === "loupe" ? (
+							<LoupeLayerView layer={layer} />
 						) : (
 							<ShapeLayerView layer={layer} />
 						)}

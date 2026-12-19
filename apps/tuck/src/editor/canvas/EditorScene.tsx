@@ -6,6 +6,8 @@ import type { EditorDocument } from "../document/document";
 import { assertNever } from "../document/values";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
+import { belowLoupeLayers } from "../layers/loupe/loupe";
+import { DocumentBackgroundFill } from "../render/DocumentRenderScene";
 import { CanvasBackground } from "./CanvasBackground";
 import type { LiveAdjustment } from "./input/canvasInput";
 import { type CanvasRegion, RegionOutline } from "./RegionOutline";
@@ -93,6 +95,34 @@ export function EditorScene({
 	const selectionOpacity = useDerivedValue(() =>
 		marquee.active.value && marquee.replaces.value ? 0 : 1,
 	);
+	const renderLayer = (layer: Layer, loupeSubscene?: ReactNode) => (
+		<Group key={layer.id} clip={isClippedToCanvas(layer) ? canvas : undefined}>
+			<SceneLayer
+				layer={layer}
+				canvasSize={canvasSize}
+				uri={
+					layer.type === "image"
+						? fullImageIds?.has(layer.id)
+							? layer.uri
+							: (previewUri?.(layer.uri) ?? layer.uri)
+						: undefined
+				}
+				draft={draft && layer.id === draftId ? draft.render(viewScale) : null}
+				stroke={stroke}
+				live={live}
+				matrix={adjusting?.layerId === layer.id ? adjusting.matrix : undefined}
+				selectionColor={
+					cuttingOutId === layer.id ? colors.selection : undefined
+				}
+				dimmed={
+					dimExcept !== null && layer.id !== dimExcept && isDimmable(layer)
+				}
+				loupeSubscene={loupeSubscene}
+				onImageError={onImageError}
+			/>
+		</Group>
+	);
+
 	return (
 		<Group>
 			<CanvasBackground
@@ -100,43 +130,25 @@ export function EditorScene({
 				background={document.background}
 				viewScale={settledScale}
 			/>
-			{document.layers.map((layer) =>
-				layer.hidden ? null : (
-					<Group
-						key={layer.id}
-						clip={isClippedToCanvas(layer) ? canvas : undefined}
-					>
-						<SceneLayer
-							layer={layer}
-							canvasSize={canvasSize}
-							uri={
-								layer.type === "image"
-									? fullImageIds?.has(layer.id)
-										? layer.uri
-										: (previewUri?.(layer.uri) ?? layer.uri)
-									: undefined
-							}
-							draft={
-								draft && layer.id === draftId ? draft.render(viewScale) : null
-							}
-							stroke={stroke}
-							live={live}
-							matrix={
-								adjusting?.layerId === layer.id ? adjusting.matrix : undefined
-							}
-							selectionColor={
-								cuttingOutId === layer.id ? colors.selection : undefined
-							}
-							dimmed={
-								dimExcept !== null &&
-								layer.id !== dimExcept &&
-								isDimmable(layer)
-							}
-							onImageError={onImageError}
-						/>
-					</Group>
-				),
-			)}
+			{document.layers.map((layer, index) => {
+				if (layer.hidden) return null;
+				const loupeSubscene =
+					layer.type === "loupe" ? (
+						<>
+							{document.background !== null && (
+								<DocumentBackgroundFill
+									width={document.width}
+									height={document.height}
+									background={document.background}
+								/>
+							)}
+							{belowLoupeLayers(document.layers, index).map((below) =>
+								renderLayer(below),
+							)}
+						</>
+					) : undefined;
+				return renderLayer(layer, loupeSubscene);
+			})}
 			{draft?.isNew && (
 				<Group transform={toTransformList(draft.layer.transform)}>
 					{draft.render(viewScale)}
@@ -223,6 +235,7 @@ function isDimmable(layer: Layer): boolean {
 		case "text":
 		case "redaction":
 		case "spotlight":
+		case "loupe":
 			return false;
 		default:
 			return assertNever(layer);

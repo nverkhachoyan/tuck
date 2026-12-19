@@ -14,6 +14,7 @@ import type { EditorDocument } from "../document/document";
 import type { Size } from "../document/geometry";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
+import { belowLoupeLayers } from "../layers/loupe/loupe";
 import { LayerView } from "./LayerView";
 
 /**
@@ -45,12 +46,13 @@ export function DocumentRenderScene({
 				layers={document.layers}
 				images={images}
 				canvasSize={{ width, height }}
+				background={background}
 			/>
 		</Group>
 	);
 }
 
-function DocumentBackgroundFill({
+export function DocumentBackgroundFill({
 	width,
 	height,
 	background,
@@ -77,16 +79,36 @@ export function LayersRenderScene({
 	layers,
 	images,
 	canvasSize,
+	background,
 }: {
 	layers: readonly Layer[];
 	images: Map<string, SkImage>;
 	canvasSize?: Size;
+	background?: DocumentBackground;
 }) {
 	const canvasClip = canvasSize
 		? rect(0, 0, canvasSize.width, canvasSize.height)
 		: undefined;
-	return layers.map((layer) =>
-		layer.hidden ? null : (
+	return layers.map((layer, index) => {
+		if (layer.hidden) return null;
+		const loupeSubscene =
+			layer.type === "loupe" ? (
+				<>
+					{background !== null && background !== undefined && canvasSize && (
+						<DocumentBackgroundFill
+							width={canvasSize.width}
+							height={canvasSize.height}
+							background={background}
+						/>
+					)}
+					<LayersRenderScene
+						layers={belowLoupeLayers(layers, index)}
+						images={images}
+						canvasSize={canvasSize}
+					/>
+				</>
+			) : undefined;
+		return (
 			<Group
 				key={layer.id}
 				clip={layer.type === "spotlight" ? canvasClip : undefined}
@@ -106,9 +128,10 @@ export function LayersRenderScene({
 						}
 						fillImages={images}
 						canvasSize={canvasSize}
+						loupeSubscene={loupeSubscene}
 					/>
 				</Group>
 			</Group>
-		),
-	);
+		);
+	});
 }

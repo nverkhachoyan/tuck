@@ -251,6 +251,8 @@ function LayerPropertySections({
 					</InertArea>
 				</PanelSection>
 			);
+		case "loupe":
+			return null;
 		case "text":
 			return (
 				<PanelSection key={`text ${layer.id}`} title="Style">

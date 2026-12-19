@@ -14,6 +14,7 @@ import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
 import { type TransformList, toTransformList } from "../layers/layerTransform";
 import {
+	LiveLoupe,
 	LiveRedaction,
 	LiveShape,
 	LiveSpotlight,
@@ -75,6 +76,7 @@ export function SceneLayer({
 	matrix,
 	selectionColor,
 	dimmed = false,
+	loupeSubscene,
 	onImageError,
 }: {
 	layer: Layer;
@@ -86,6 +88,7 @@ export function SceneLayer({
 	matrix?: DerivedValue<ColorMatrix>;
 	selectionColor: string | undefined;
 	dimmed?: boolean;
+	loupeSubscene?: ReactNode;
 	onImageError: (error: unknown) => void;
 }) {
 	const transform = useLayerTransformList(live, layer.id, layer.transform);
@@ -118,6 +121,7 @@ export function SceneLayer({
 					matrix,
 					selectionColor,
 					dimmed,
+					loupeSubscene,
 					onImageError,
 				)}
 		</Group>
@@ -132,6 +136,7 @@ function renderBaseLayer(
 	matrix?: { value: ColorMatrix },
 	selectionColor?: string,
 	dimmed?: boolean,
+	loupeSubscene?: ReactNode,
 	onImageError?: (error: unknown) => void,
 ) {
 	switch (layer.type) {
@@ -155,6 +160,8 @@ function renderBaseLayer(
 			return (
 				<LiveSpotlight layer={layer} live={live} canvasSize={canvasSize} />
 			);
+		case "loupe":
+			return <LiveLoupe layer={layer} live={live} subscene={loupeSubscene} />;
 		case "text":
 			return <LiveText layer={layer} live={live} />;
 		case "image":

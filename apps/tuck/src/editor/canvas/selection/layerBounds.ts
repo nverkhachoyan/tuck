@@ -1,6 +1,7 @@
 import type { Box } from "../../document/geometry";
 import { assertNever } from "../../document/values";
 import type { Layer } from "../../layers/layer";
+import { loupeVisualBounds } from "../../layers/loupe/loupe";
 import { shapeBox, shapeVisualBox } from "../../layers/shape/shapeGeometry";
 import { drawingBox } from "../../layers/strokes";
 import { textLayerBounds } from "../../layers/text/textLayerLayout";
@@ -27,6 +28,7 @@ export function layerBounds(layer: Layer, minPadding = 0): Box {
 		case "shape":
 			return padded(shapeBox(layer), minPadding);
 		case "spotlight":
+		case "loupe":
 			return padded(
 				{ halfWidth: layer.width / 2, halfHeight: layer.height / 2 },
 				minPadding,
@@ -43,6 +45,9 @@ export function layerBounds(layer: Layer, minPadding = 0): Box {
 export function layerVisualBounds(layer: Layer, minPadding = 0): Box {
 	if (layer.type === "shape") {
 		return padded(shapeVisualBox(layer), minPadding);
+	}
+	if (layer.type === "loupe") {
+		return padded(loupeVisualBounds(layer), minPadding);
 	}
 	return layerBounds(layer, minPadding);
 }

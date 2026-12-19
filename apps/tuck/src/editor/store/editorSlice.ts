@@ -72,6 +72,7 @@ import {
 	transformLayers,
 	ungroupLayers,
 } from "../layers/layerEdits";
+import { addLoupe, setLoupeStyle } from "../layers/loupe/loupeEdits";
 import type { RedactionEffect } from "../layers/redaction/redaction";
 import {
 	addMaskedRedaction,
@@ -253,6 +254,8 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		setShapeStyle: edit("editor/setShapeStyle", setShapeStyle),
 		addSpotlight: edit("editor/addSpotlight", addSpotlight),
 		setSpotlightStyle: edit("editor/setSpotlightStyle", setSpotlightStyle),
+		addLoupe: edit("editor/addLoupe", addLoupe),
+		setLoupeStyle: edit("editor/setLoupeStyle", setLoupeStyle),
 		restyleDrawing: edit("editor/restyleDrawing", restyleDrawing),
 		setAdjustments: edit("editor/setAdjustments", setAdjustments),
 		setImageStyle: edit("editor/setImageStyle", setImageStyle),

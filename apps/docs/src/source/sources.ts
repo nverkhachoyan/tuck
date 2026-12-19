@@ -14,6 +14,7 @@ import cutout from "@src/editor/layers/image/mask.ts?raw";
 import layerFile from "@src/editor/layers/layer.ts?raw";
 import layers from "@src/editor/layers/layerEdits.ts?raw";
 import layerTransform from "@src/editor/layers/layerTransform.ts?raw";
+import layerLoupe from "@src/editor/layers/loupe/loupe.ts?raw";
 import redactionLayerView from "@src/editor/layers/redaction/RedactionLayerView.tsx?raw";
 import layerRedaction from "@src/editor/layers/redaction/redaction.ts?raw";
 import layerShape from "@src/editor/layers/shape/shape.ts?raw";
@@ -55,6 +56,7 @@ export const sources = {
 	"src/editor/layers/redaction/redaction.ts": layerRedaction,
 	"src/editor/layers/shape/shape.ts": layerShape,
 	"src/editor/layers/spotlight/spotlight.ts": layerSpotlight,
+	"src/editor/layers/loupe/loupe.ts": layerLoupe,
 	"src/editor/layers/text/text.ts": layerText,
 	"src/editor/layers/shape/shapeGeometry.ts": shapes,
 	"src/editor/layers/strokes.ts": strokes,
