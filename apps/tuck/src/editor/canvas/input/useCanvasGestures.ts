@@ -22,7 +22,17 @@ import {
 	type LayerTarget,
 } from "../selection/hitTest";
 import { layerTargets } from "../selection/layerTargets";
-import type { LiveTransform } from "../selection/liveTransform";
+import {
+	type LiveTransform,
+	liveFrame,
+	NO_SPACING_GUIDES,
+	SELECTION_GROUP_ID,
+} from "../selection/liveTransform";
+import {
+	measureDistances,
+	type SpacingGuide,
+	snapRectFor,
+} from "../selection/snapping";
 import { useLayerTransformGesture } from "../selection/useLayerTransformGesture";
 import { useMarqueeGesture } from "../selection/useMarqueeGesture";
 import {
@@ -434,6 +444,25 @@ export function useCanvasGestures(
 		canAltDuplicate,
 	);
 
+	const hoverDocPoint = useSharedValue<Point | null>(null);
+	const canAltMeasure =
+		Platform.OS === "web" && isSelect && selectionFrame.id !== null;
+	const handleHoverTrack = useCallback(
+		(screenX: number, screenY: number) => {
+			if (Platform.OS === "web" && scale > 0) {
+				hoverDocPoint.value = lookups.toDocument(screenX, screenY);
+			}
+			handleHover(screenX, screenY);
+		},
+		[handleHover, hoverDocPoint, lookups, scale],
+	);
+	const handleHoverEndTrack = useCallback(() => {
+		if (Platform.OS === "web") {
+			hoverDocPoint.value = null;
+		}
+		handleHoverEnd();
+	}, [handleHoverEnd, hoverDocPoint]);
+
 	const loneFinger = useLoneFinger();
 	const transformGesture = useLayerTransformGesture({
 		live,
@@ -453,8 +482,8 @@ export function useCanvasGestures(
 		onDuplicateCommit: canAltDuplicate ? onDuplicateLayersAt : undefined,
 		onResize: handleResize,
 		onCommitControl,
-		onHover: handleHover,
-		onHoverEnd: handleHoverEnd,
+		onHover: handleHoverTrack,
+		onHoverEnd: handleHoverEndTrack,
 		shouldTakeDrag: shouldTakeTransform,
 		dragOnly: dragsSelection,
 		tapWhileDragging: dragsSelection && onDoubleTapLayer !== undefined,
@@ -541,6 +570,49 @@ export function useCanvasGestures(
 			marqueeBox.active.value,
 	);
 
+	const measureGuides = useDerivedValue<readonly SpacingGuide[]>(() => {
+		if (
+			!canAltMeasure ||
+			!altHeld.value ||
+			live.heldId.value !== null ||
+			marqueeBox.active.value ||
+			live.activeId.value === null
+		) {
+			return NO_SPACING_GUIDES;
+		}
+		const point = hoverDocPoint.value;
+		if (point === null) return NO_SPACING_GUIDES;
+		const frame = liveFrame(live);
+		const selectionRect = snapRectFor(documentSize, {
+			transform: frame.transform,
+			box: frame.box,
+			clipped: false,
+		});
+		if (!selectionRect) return NO_SPACING_GUIDES;
+		const hit = findLayerAt(sharedTargets.value, point);
+		const activeId = live.activeId.value;
+		const selectedIds =
+			activeId === SELECTION_GROUP_ID ? live.groupIds.value : [activeId];
+		if (hit !== null && !selectedIds.includes(hit.id)) {
+			const targetRect = snapRectFor(documentSize, hit);
+			return measureDistances(selectionRect, targetRect, documentSize);
+		}
+		return measureDistances(selectionRect, null, documentSize);
+	}, [canAltMeasure, documentSize]);
+
+	const selectForContextMenu = useCallback(
+		(screenX: number, screenY: number): "layer" | "canvas" => {
+			if (scale === 0) return "canvas";
+			const id = lookups.layerAt(screenX, screenY);
+			if (id === null) return "canvas";
+			if (!selectedLayerIds.includes(id)) {
+				selectAt(id);
+			}
+			return "layer";
+		},
+		[lookups, scale, selectAt, selectedLayerIds],
+	);
+
 	// Keep the gesture list constant so RNGH v3 does not warn about changing
 	// memo dependency counts on web; inactive gestures stay disabled.
 	const canvasGesture = useSimultaneousGestures(
@@ -578,6 +650,8 @@ export function useCanvasGestures(
 		showsBox,
 		marqueeBox,
 		sharedTargets,
+		measureGuides,
+		selectForContextMenu,
 		selection: {
 			// What the handles are on: a layer, `SELECTION_GROUP_ID`, or nothing.
 			id: selectionFrame.id,

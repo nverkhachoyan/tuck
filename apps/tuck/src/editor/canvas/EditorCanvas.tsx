@@ -4,6 +4,7 @@ import {
 	useCallback,
 	useEffect,
 	useImperativeHandle,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -20,7 +21,12 @@ import { Surface } from "@/ui/controls/Surface";
 import { Text } from "@/ui/Text";
 import { colors, radii, typography } from "@/ui/theme";
 import type { Rect } from "../document/geometry";
+import type { CanvasContextMenuState } from "./CanvasContextMenu";
 import { CanvasOverlays } from "./CanvasOverlays";
+import {
+	buildCanvasContextMenuEntries,
+	type CanvasContextMenuActions,
+} from "./canvasContextMenuActions";
 import { EditorScene, type SceneDraft } from "./EditorScene";
 import { cursorStyle } from "./input/canvasCursor";
 import { type LiveAdjustment, outlinedLayerFor } from "./input/canvasInput";
@@ -52,6 +58,13 @@ export type CanvasZoomState = {
 	zoomed: boolean;
 };
 
+type CanvasContextMenuConfig = {
+	wide: boolean;
+	rulersShown: boolean;
+	zen: boolean;
+	actions: CanvasContextMenuActions;
+};
+
 type EditorCanvasProps = CanvasGestureProps & {
 	ref?: Ref<EditorCanvasHandle>;
 	insets: CanvasInsets;
@@ -71,6 +84,8 @@ type EditorCanvasProps = CanvasGestureProps & {
 	behindPanel?: boolean;
 	// Rulers along the top and left, and the grid on the mat.
 	rulers?: boolean;
+	// Desktop/web right-click context menu; omit during modal/draft sessions.
+	contextMenu?: CanvasContextMenuConfig;
 };
 
 export type EditorCanvasHandle = {
@@ -98,6 +113,7 @@ export function EditorCanvas({
 	onZoomChange,
 	behindPanel = false,
 	rulers = false,
+	contextMenu,
 	...gestureProps
 }: EditorCanvasProps) {
 	const { document, live, input, selectedLayers, brushSizing } = gestureProps;
@@ -136,6 +152,53 @@ export function EditorCanvas({
 		setImageFailed(true);
 	}, []);
 
+	const [contextMenuState, setContextMenuState] =
+		useState<CanvasContextMenuState | null>(null);
+	const closeContextMenu = useCallback(() => setContextMenuState(null), []);
+	const contextMenuEnabled =
+		Platform.OS === "web" &&
+		contextMenu !== undefined &&
+		interaction.editText === null &&
+		!comparingOriginal;
+
+	useEffect(() => {
+		if (!contextMenuEnabled) {
+			setContextMenuState(null);
+			return;
+		}
+		const node = containerRef.current as unknown as HTMLElement | null;
+		if (!node) return;
+		const onContextMenu = (event: MouseEvent) => {
+			event.preventDefault();
+			event.stopPropagation();
+			const rect = node.getBoundingClientRect();
+			const target = interaction.selectForContextMenu(
+				event.clientX - rect.left,
+				event.clientY - rect.top,
+			);
+			setContextMenuState({
+				x: event.clientX,
+				y: event.clientY,
+				target,
+			});
+		};
+		node.addEventListener("contextmenu", onContextMenu);
+		return () => node.removeEventListener("contextmenu", onContextMenu);
+	}, [contextMenuEnabled, interaction.selectForContextMenu]);
+
+	const contextMenuItems = useMemo(() => {
+		if (!contextMenuState || !contextMenu) return [];
+		return buildCanvasContextMenuEntries({
+			target: contextMenuState.target,
+			document,
+			selectedLayers,
+			wide: contextMenu.wide,
+			rulersShown: contextMenu.rulersShown,
+			zen: contextMenu.zen,
+			actions: contextMenu.actions,
+		});
+	}, [contextMenuState, contextMenu, document, selectedLayers]);
+
 	useImperativeHandle(
 		ref,
 		() => ({ nudgeSelection, zoom: zoomView, zoomToArea, visibleArea }),
@@ -169,6 +232,9 @@ export function EditorCanvas({
 									viewScale={shownViewport.scale}
 									settledScale={scale}
 									live={live}
+									measureGuides={
+										comparingOriginal ? undefined : interaction.measureGuides
+									}
 									stroke={liveStroke}
 									outlinedLayer={outlinedLayer}
 									groupMembers={selection.members}
@@ -265,6 +331,15 @@ export function EditorCanvas({
 				showPhoneControls={showPhoneControls}
 				selectionBar={selectionBar}
 				originalCompare={originalCompare}
+				contextMenu={
+					contextMenuEnabled
+						? {
+								menu: contextMenuState,
+								items: contextMenuItems,
+								onClose: closeContextMenu,
+							}
+						: undefined
+				}
 			/>
 		</View>
 	);

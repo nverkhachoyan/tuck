@@ -3,8 +3,12 @@ import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import type { Transform } from "../../../document/geometry";
 import {
+	measureDistances,
+	type SnapRect,
 	snapAngle,
+	snapEqualSpacing,
 	snapLinesFor,
+	snapRectsFor,
 	snapSide,
 	snapSides,
 	snapSpan,
@@ -222,5 +226,173 @@ describe("snapSides", () => {
 			4,
 		);
 		assert.deepEqual(result.offset, { x: 19, y: 0 });
+	});
+});
+
+describe("snapEqualSpacing", () => {
+	const rect = (
+		left: number,
+		top: number,
+		width: number,
+		height: number,
+	): SnapRect => ({
+		left,
+		right: left + width,
+		top,
+		bottom: top + height,
+	});
+
+	test("Case 1: snaps centered between two horizontally aligned siblings", () => {
+		// [A: 0..40] —gap 20— [dragged: 60..100, center=80] —gap 20— [B: 120..160]
+		const siblings = [rect(0, 10, 40, 40), rect(120, 10, 40, 40)];
+		const snap = snapEqualSpacing("x", 83, 20, 10, 50, siblings, 8);
+		assert.ok(snap);
+		assert.equal(snap.center, 80);
+		assert.deepEqual(snap.guides, [
+			{ axis: "x", start: 40, end: 60, crossPosition: 30, gapPx: 20 },
+			{ axis: "x", start: 100, end: 120, crossPosition: 30, gapPx: 20 },
+		]);
+	});
+
+	test("Case 2: snaps after two horizontally aligned siblings", () => {
+		// [A: 0..40] —gap 24— [B: 64..104] —gap 24— [dragged: 128..168, center=148]
+		const siblings = [rect(0, 10, 40, 40), rect(64, 10, 40, 40)];
+		const snap = snapEqualSpacing("x", 151, 20, 10, 50, siblings, 8);
+		assert.ok(snap);
+		assert.equal(snap.center, 148);
+		assert.deepEqual(snap.guides, [
+			{ axis: "x", start: 40, end: 64, crossPosition: 30, gapPx: 24 },
+			{ axis: "x", start: 104, end: 128, crossPosition: 30, gapPx: 24 },
+		]);
+	});
+
+	test("Case 3: snaps before two horizontally aligned siblings", () => {
+		// [dragged: 12..52, center=32] —gap 24— [A: 76..116] —gap 24— [B: 140..180]
+		const siblings = [rect(76, 10, 40, 40), rect(140, 10, 40, 40)];
+		const snap = snapEqualSpacing("x", 29, 20, 10, 50, siblings, 8);
+		assert.ok(snap);
+		assert.equal(snap.center, 32);
+		assert.deepEqual(snap.guides, [
+			{ axis: "x", start: 52, end: 76, crossPosition: 30, gapPx: 24 },
+			{ axis: "x", start: 116, end: 140, crossPosition: 30, gapPx: 24 },
+		]);
+	});
+
+	test("snaps vertically across all three patterns", () => {
+		const between = snapEqualSpacing(
+			"y",
+			102,
+			20,
+			10,
+			50,
+			[rect(10, 0, 40, 40), rect(10, 160, 40, 40)],
+			8,
+		);
+		assert.ok(between);
+		assert.equal(between.center, 100);
+		assert.equal(between.guides[0]?.gapPx, 40);
+		assert.equal(between.guides[1]?.gapPx, 40);
+
+		const after = snapEqualSpacing(
+			"y",
+			135,
+			20,
+			10,
+			50,
+			[rect(10, 0, 40, 40), rect(10, 56, 40, 40)],
+			8,
+		);
+		assert.ok(after);
+		// gap = 16 -> B.bottom (96) + 16 + 20 = 132
+		assert.equal(after.center, 132);
+		assert.equal(after.guides[0]?.gapPx, 16);
+
+		const before = snapEqualSpacing(
+			"y",
+			41,
+			20,
+			10,
+			50,
+			[rect(10, 76, 40, 40), rect(10, 132, 40, 40)],
+			8,
+		);
+		assert.ok(before);
+		// gap = 16 -> A.top (76) - 16 - 20 = 40
+		assert.equal(before.center, 40);
+		assert.equal(before.guides[0]?.gapPx, 16);
+	});
+
+	test("ignores siblings whose perpendicular spans do not overlap", () => {
+		// Siblings are at y = 200..240, dragged is at y = 10..50.
+		const siblings = [rect(0, 200, 40, 40), rect(120, 200, 40, 40)];
+		assert.equal(snapEqualSpacing("x", 80, 20, 10, 50, siblings, 8), null);
+	});
+
+	test("returns null when outside tolerance or fewer than two aligned siblings", () => {
+		const siblings = [rect(0, 10, 40, 40), rect(120, 10, 40, 40)];
+		assert.equal(snapEqualSpacing("x", 92, 20, 10, 50, siblings, 8), null);
+		assert.equal(snapEqualSpacing("x", 80, 20, 10, 50, [siblings[0]], 8), null);
+	});
+});
+
+describe("measureDistances", () => {
+	const canvas = { width: 400, height: 300 };
+
+	test("measures distances to all four canvas edges when target is null", () => {
+		const guides = measureDistances(
+			{ left: 50, right: 150, top: 40, bottom: 100 },
+			null,
+			canvas,
+		);
+		assert.deepEqual(guides, [
+			{ axis: "x", start: 0, end: 50, crossPosition: 70, gapPx: 50 },
+			{ axis: "x", start: 150, end: 400, crossPosition: 70, gapPx: 250 },
+			{ axis: "y", start: 0, end: 40, crossPosition: 100, gapPx: 40 },
+			{ axis: "y", start: 100, end: 300, crossPosition: 100, gapPx: 200 },
+		]);
+	});
+
+	test("measures horizontal and vertical gaps to a non-overlapping sibling", () => {
+		const guides = measureDistances(
+			{ left: 20, right: 80, top: 20, bottom: 60 },
+			{ left: 110, right: 170, top: 100, bottom: 140 },
+			canvas,
+		);
+		assert.deepEqual(guides, [
+			{ axis: "x", start: 80, end: 110, crossPosition: 40, gapPx: 30 },
+			{ axis: "y", start: 60, end: 100, crossPosition: 50, gapPx: 40 },
+		]);
+	});
+
+	test("measures insets when target encloses selection", () => {
+		const guides = measureDistances(
+			{ left: 60, right: 140, top: 50, bottom: 110 },
+			{ left: 40, right: 200, top: 20, bottom: 150 },
+			canvas,
+		);
+		assert.deepEqual(guides, [
+			{ axis: "x", start: 40, end: 60, crossPosition: 80, gapPx: 20 },
+			{ axis: "x", start: 140, end: 200, crossPosition: 80, gapPx: 60 },
+			{ axis: "y", start: 20, end: 50, crossPosition: 100, gapPx: 30 },
+			{ axis: "y", start: 110, end: 150, crossPosition: 100, gapPx: 40 },
+		]);
+	});
+});
+
+describe("snapRectsFor", () => {
+	test("clips clipped layers to canvas bounds and omits off-canvas ones", () => {
+		const rects = snapRectsFor({ width: 200, height: 100 }, [
+			{
+				transform: { x: 150, y: 50, scaleX: 1, scaleY: 1, rotation: 0 },
+				box: { halfWidth: 100, halfHeight: 50 },
+				clipped: true,
+			},
+			{
+				transform: { x: 400, y: 50, scaleX: 1, scaleY: 1, rotation: 0 },
+				box: { halfWidth: 20, halfHeight: 20 },
+				clipped: true,
+			},
+		]);
+		assert.deepEqual(rects, [{ left: 50, right: 200, top: 0, bottom: 100 }]);
 	});
 });

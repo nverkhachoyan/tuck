@@ -71,6 +71,7 @@ describe("computeSnappedMove", () => {
 			snappedY: 150,
 			guideX: 200,
 			guideY: 150,
+			spacingGuides: [],
 		});
 
 		const outside = computeSnappedMove(UNIT, BOX, 204.1, 145.9, LINES, 2);
@@ -79,6 +80,7 @@ describe("computeSnappedMove", () => {
 			snappedY: null,
 			guideX: null,
 			guideY: null,
+			spacingGuides: [],
 		});
 	});
 
@@ -89,6 +91,65 @@ describe("computeSnappedMove", () => {
 		assert.equal(result.guideX, 0);
 		assert.equal(result.snappedY, null);
 		assert.equal(result.guideY, null);
+		assert.deepEqual(result.spacingGuides, []);
+	});
+
+	it("snaps to equal spacing between siblings and breaks ties with edge/center snaps", () => {
+		const smallBox = { halfWidth: 20, halfHeight: 20 };
+		const siblings = [
+			{ left: 20, right: 60, top: 80, bottom: 120 },
+			{ left: 160, right: 200, top: 80, bottom: 120 },
+		];
+		// Equal spacing center is x = 110 (gap = 30 on both sides).
+		const spacingOnly = computeSnappedMove(
+			UNIT,
+			smallBox,
+			113,
+			100,
+			LINES,
+			1,
+			siblings,
+		);
+		assert.equal(spacingOnly.snappedX, 110);
+		assert.equal(spacingOnly.guideX, null);
+		assert.equal(spacingOnly.spacingGuides.length, 2);
+		assert.equal(spacingOnly.spacingGuides[0]?.gapPx, 30);
+
+		// When an alignment line is closer (x = 112 vs spacing 110, raw = 112.5), line wins.
+		const closeLine = {
+			x: { edges: [0, 400], centers: [112] },
+			y: LINES.y,
+		};
+		const lineWins = computeSnappedMove(
+			UNIT,
+			smallBox,
+			112.5,
+			100,
+			closeLine,
+			1,
+			siblings,
+		);
+		assert.equal(lineWins.snappedX, 112);
+		assert.equal(lineWins.guideX, 112);
+		assert.deepEqual(lineWins.spacingGuides, []);
+
+		// When alignment line coincides with equal spacing (x = 110), both guides show.
+		const coincident = {
+			x: { edges: [0, 400], centers: [110] },
+			y: LINES.y,
+		};
+		const both = computeSnappedMove(
+			UNIT,
+			smallBox,
+			111,
+			100,
+			coincident,
+			1,
+			siblings,
+		);
+		assert.equal(both.snappedX, 110);
+		assert.equal(both.guideX, 110);
+		assert.equal(both.spacingGuides.length, 2);
 	});
 });
 

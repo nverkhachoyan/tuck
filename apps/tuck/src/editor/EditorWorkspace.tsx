@@ -7,7 +7,7 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
-import { StyleSheet, View, type ViewInstance } from "react-native";
+import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
 import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
 import { finishTypingNumber } from "@/ui/controls/NumberField";
@@ -78,6 +78,7 @@ import {
 } from "./editorMode";
 import { useLayerClipboard } from "./layerClipboard";
 import { isFlippableLayer, type Layer } from "./layers/layer";
+import { groupOfLayers } from "./layers/layerEdits";
 import { supportsShapeLabel } from "./layers/shape/shape";
 import type { FlipAxis } from "./layers/strokes";
 import { useRedrawn } from "./render/fonts";
@@ -583,6 +584,37 @@ export function EditorWorkspace({
 	const openShortcuts = offersShortcutsHelp
 		? () => dispatchMode({ type: "openShortcuts" })
 		: undefined;
+	const contextMenuEligible =
+		Platform.OS === "web" &&
+		!draftOpen &&
+		!showingOriginal &&
+		eyedropper === null &&
+		tool !== "cut" &&
+		tool !== "fill" &&
+		tool !== "crop" &&
+		tool !== "find";
+	const stickerAction = contextMenuEligible
+		? tools.addToStickers(selectedLayers)
+		: null;
+	const selectedGroup = groupOfLayers(document, selectedLayerIds);
+	const lockSelected = () => {
+		if (selectedLayers.length === 1 && selectedLayer) {
+			actions.setLayerLocked(selectedLayer.id, true);
+		} else if (selectedGroup) {
+			actions.setLayerGroupLocked(selectedGroup.id, true);
+		} else if (selectedLayers.length > 0) {
+			actions.lockSelectedLayers();
+		}
+	};
+	const hideSelected = () => {
+		if (selectedLayers.length === 1 && selectedLayer) {
+			actions.setLayerHidden(selectedLayer.id, true);
+		} else if (selectedGroup) {
+			actions.setLayerGroupHidden(selectedGroup.id, true);
+		} else if (selectedLayers.length > 0) {
+			actions.hideSelectedLayers();
+		}
+	};
 	const stage: EditorStageContent = {
 		canvas: {
 			ref: canvasRef,
@@ -600,6 +632,51 @@ export function EditorWorkspace({
 			spacePans: !draftOpen,
 			previewUri,
 			previewLongSide: host.previewLongSide,
+			contextMenu: contextMenuEligible
+				? {
+						wide,
+						rulersShown: effectiveRulers,
+						zen,
+						actions: {
+							onEditText: editableText
+								? () => tools.editTextLayer(editableText)
+								: undefined,
+							onEditShapeLabel: editableShape
+								? () => tools.editShapeLabel(editableShape)
+								: undefined,
+							onEditDrawing:
+								selectedLayer?.type === "drawing" && !selectedLayer.locked
+									? tools.layerStarters.pen
+									: undefined,
+							onCopy: clipboard.copy,
+							onCut: clipboard.cut,
+							onPaste: clipboard.paste ? () => void clipboard.paste?.() : null,
+							onDuplicate: actions.duplicateSelectedLayers,
+							onCopyStyle: styleClipboard.copyStyle,
+							onPasteStyle: styleClipboard.canPasteStyle
+								? styleClipboard.pasteStyle
+								: null,
+							onArrange: actions.arrangeSelectedLayers,
+							onFlip: flipSelected,
+							onGroup: actions.groupSelectedLayers,
+							onUngroup: actions.ungroupSelection,
+							addToStickers: stickerAction
+								? {
+										label: stickerAction.label,
+										disabled: stickerAction.disabled,
+										onPress: stickerAction.onPress,
+									}
+								: null,
+							onLock: lockSelected,
+							onHide: hideSelected,
+							onDelete: deleteSelected,
+							onSelectAll: actions.selectAll,
+							onZoom: (target) => canvasRef.current?.zoom(target),
+							onToggleRulers: toggleRulers,
+							onToggleZen: toggleZen,
+						},
+					}
+				: undefined,
 			onSelectLayer: actions.selectLayer,
 			onSelectLayers: actions.selectLayers,
 			onToggleSelectLayers: actions.toggleLayersSelected,

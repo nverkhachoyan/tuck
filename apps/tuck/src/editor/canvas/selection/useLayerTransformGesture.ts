@@ -53,12 +53,18 @@ import {
 	holdLayer,
 	type LiveTransform,
 	liveGroupChange,
+	NO_SPACING_GUIDES,
 	readLiveBox,
 	readLiveHandleExtras,
 	readLiveTransform,
 	SELECTION_GROUP_ID,
 } from "./liveTransform";
-import { type AxisLines, snapLinesFor } from "./snapping";
+import {
+	type AxisLines,
+	type SnapRect,
+	snapLinesFor,
+	snapRectsFor,
+} from "./snapping";
 import {
 	anchorTopEdge,
 	computeControlDrag,
@@ -70,6 +76,7 @@ import {
 } from "./transformGestureMath";
 
 const NO_LINES: AxisLines = { edges: [], centers: [] };
+const NO_SIBLINGS: readonly SnapRect[] = [];
 
 type PanStart = {
 	transform: Transform;
@@ -95,6 +102,7 @@ function resetLiveToStart(live: LiveTransform, start: PanStart) {
 	live.duplicating.value = false;
 	live.guideX.value = null;
 	live.guideY.value = null;
+	live.spacingGuides.value = NO_SPACING_GUIDES;
 }
 
 export function useLayerTransformGesture({
@@ -186,6 +194,8 @@ export function useLayerTransformGesture({
 	const controlMoved = useSharedValue(false);
 	const snapLines = useSharedValue({ x: NO_LINES, y: NO_LINES });
 	const snapLinesAll = useSharedValue({ x: NO_LINES, y: NO_LINES });
+	const snapSiblings = useSharedValue<readonly SnapRect[]>(NO_SIBLINGS);
+	const snapSiblingsAll = useSharedValue<readonly SnapRect[]>(NO_SIBLINGS);
 	const ownsDrag = useSharedValue(false);
 	const pinned = useSharedValue(false);
 	const canceled = useSharedValue(false);
@@ -251,11 +261,16 @@ export function useLayerTransformGesture({
 			y,
 			live.duplicating.value ? snapLinesAll.value : snapLines.value,
 			viewport.scale,
+			live.duplicating.value ? snapSiblingsAll.value : snapSiblings.value,
 		);
 		settle(live.x, x, movedTo.snappedX);
 		settle(live.y, y, movedTo.snappedY);
 		live.guideX.value = movedTo.guideX;
 		live.guideY.value = movedTo.guideY;
+		live.spacingGuides.value =
+			movedTo.spacingGuides.length > 0
+				? movedTo.spacingGuides
+				: NO_SPACING_GUIDES;
 	};
 
 	const scaleTo = (scale: number, fromScaleX: number, fromScaleY: number) => {
@@ -605,13 +620,21 @@ export function useLayerTransformGesture({
 			const held = live.heldId.value;
 			const heldGroup =
 				held === SELECTION_GROUP_ID ? live.groupIds.value : null;
-			snapLines.value = snapLinesFor(
-				documentSize,
-				layers.value.filter((target) =>
-					heldGroup ? !heldGroup.includes(target.id) : target.id !== held,
-				),
+			const otherTargets = layers.value.filter((target) =>
+				heldGroup ? !heldGroup.includes(target.id) : target.id !== held,
 			);
+			snapLines.value = snapLinesFor(documentSize, otherTargets);
 			snapLinesAll.value = snapLinesFor(documentSize, layers.value);
+			// Exclude locked full-bleed base photos from sibling equal-spacing so
+			// floating layers space against each other, not the background print.
+			snapSiblings.value = snapRectsFor(
+				documentSize,
+				otherTargets.filter((target) => !target.clipped),
+			);
+			snapSiblingsAll.value = snapRectsFor(
+				documentSize,
+				layers.value.filter((target) => !target.clipped),
+			);
 		},
 		onUpdate: (event) => {
 			travel.value = continueTravel(travel.value, event);
@@ -645,6 +668,7 @@ export function useLayerTransformGesture({
 			canceled.value = false;
 			live.guideX.value = null;
 			live.guideY.value = null;
+			live.spacingGuides.value = NO_SPACING_GUIDES;
 		},
 	});
 

@@ -58,6 +58,435 @@ export function snapAngle(
 
 export type AxisLines = { edges: number[]; centers: number[] };
 
+export type SnapRect = {
+	left: number;
+	right: number;
+	top: number;
+	bottom: number;
+};
+
+export type SpacingGuide = {
+	axis: "x" | "y";
+	start: number;
+	end: number;
+	crossPosition: number;
+	gapPx: number;
+};
+
+const MIN_SPACING_GAP = 0.5;
+
+function overlapMid(
+	aStart: number,
+	aEnd: number,
+	bStart: number,
+	bEnd: number,
+): number {
+	"worklet";
+	const lo = Math.max(aStart, bStart);
+	const hi = Math.min(aEnd, bEnd);
+	return (lo + hi) / 2;
+}
+
+/**
+ * Snaps a dragged box along `axis` to match equal gaps with nearby aligned
+ * siblings: between `[A]—[dragged]—[B]`, after `[A]—[B]—[dragged]`, or before
+ * `[dragged]—[A]—[B]`. Only siblings overlapping the dragged perpendicular span
+ * participate.
+ */
+export function snapEqualSpacing(
+	axis: "x" | "y",
+	center: number,
+	halfLength: number,
+	crossStart: number,
+	crossEnd: number,
+	siblings: readonly SnapRect[],
+	tolerance: number,
+): { center: number; guides: SpacingGuide[] } | null {
+	"worklet";
+	const aligned: {
+		start: number;
+		end: number;
+		crossStart: number;
+		crossEnd: number;
+	}[] = [];
+	for (const sib of siblings) {
+		const sibCrossStart = axis === "x" ? sib.top : sib.left;
+		const sibCrossEnd = axis === "x" ? sib.bottom : sib.right;
+		if (sibCrossEnd <= crossStart || sibCrossStart >= crossEnd) continue;
+		aligned.push({
+			start: axis === "x" ? sib.left : sib.top,
+			end: axis === "x" ? sib.right : sib.bottom,
+			crossStart: sibCrossStart,
+			crossEnd: sibCrossEnd,
+		});
+	}
+	if (aligned.length < 2) return null;
+	aligned.sort((a, b) => a.start - b.start || a.end - b.end);
+
+	const dragStart = center - halfLength;
+	const dragEnd = center + halfLength;
+	const dragLength = halfLength * 2;
+
+	let bestCenter: number | null = null;
+	let bestDist = Number.POSITIVE_INFINITY;
+	let bestPriority = 99;
+	let bestGuides: SpacingGuide[] = [];
+
+	const consider = (
+		targetCenter: number,
+		priority: number,
+		guides: SpacingGuide[],
+	) => {
+		"worklet";
+		const dist = Math.abs(targetCenter - center);
+		if (dist > tolerance) return;
+		if (
+			dist < bestDist - 1e-6 ||
+			(Math.abs(dist - bestDist) <= 1e-6 && priority < bestPriority)
+		) {
+			bestCenter = targetCenter;
+			bestDist = dist;
+			bestPriority = priority;
+			bestGuides = guides;
+		}
+	};
+
+	// Case 1: between two siblings [A] —gap— [dragged] —gap— [B].
+	let nearestLeft: (typeof aligned)[number] | null = null;
+	let nearestRight: (typeof aligned)[number] | null = null;
+	for (const sib of aligned) {
+		if (sib.end <= dragStart + tolerance) {
+			if (!nearestLeft || sib.end > nearestLeft.end) nearestLeft = sib;
+		}
+		if (sib.start >= dragEnd - tolerance) {
+			if (!nearestRight || sib.start < nearestRight.start) nearestRight = sib;
+		}
+	}
+	if (nearestLeft && nearestRight) {
+		const freeSpace = nearestRight.start - nearestLeft.end - dragLength;
+		const gap = freeSpace / 2;
+		const gapPx = Math.round(gap);
+		if (gap > MIN_SPACING_GAP && gapPx >= 1) {
+			const targetCenter = (nearestLeft.end + nearestRight.start) / 2;
+			consider(targetCenter, 0, [
+				{
+					axis,
+					start: nearestLeft.end,
+					end: targetCenter - halfLength,
+					crossPosition: overlapMid(
+						crossStart,
+						crossEnd,
+						nearestLeft.crossStart,
+						nearestLeft.crossEnd,
+					),
+					gapPx,
+				},
+				{
+					axis,
+					start: targetCenter + halfLength,
+					end: nearestRight.start,
+					crossPosition: overlapMid(
+						crossStart,
+						crossEnd,
+						nearestRight.crossStart,
+						nearestRight.crossEnd,
+					),
+					gapPx,
+				},
+			]);
+		}
+	}
+
+	// Case 2: after two siblings [A] —gap— [B] —gap— [dragged].
+	if (nearestLeft) {
+		let prevBeforeLeft: (typeof aligned)[number] | null = null;
+		for (const sib of aligned) {
+			if (sib === nearestLeft) continue;
+			if (sib.end <= nearestLeft.start - MIN_SPACING_GAP) {
+				if (!prevBeforeLeft || sib.end > prevBeforeLeft.end) {
+					prevBeforeLeft = sib;
+				}
+			}
+		}
+		if (prevBeforeLeft) {
+			const gap = nearestLeft.start - prevBeforeLeft.end;
+			const gapPx = Math.round(gap);
+			if (gap > MIN_SPACING_GAP && gapPx >= 1) {
+				const targetCenter = nearestLeft.end + gap + halfLength;
+				consider(targetCenter, 1, [
+					{
+						axis,
+						start: prevBeforeLeft.end,
+						end: nearestLeft.start,
+						crossPosition: overlapMid(
+							prevBeforeLeft.crossStart,
+							prevBeforeLeft.crossEnd,
+							nearestLeft.crossStart,
+							nearestLeft.crossEnd,
+						),
+						gapPx,
+					},
+					{
+						axis,
+						start: nearestLeft.end,
+						end: targetCenter - halfLength,
+						crossPosition: overlapMid(
+							crossStart,
+							crossEnd,
+							nearestLeft.crossStart,
+							nearestLeft.crossEnd,
+						),
+						gapPx,
+					},
+				]);
+			}
+		}
+	}
+
+	// Case 3: before two siblings [dragged] —gap— [A] —gap— [B].
+	if (nearestRight) {
+		let nextAfterRight: (typeof aligned)[number] | null = null;
+		for (const sib of aligned) {
+			if (sib === nearestRight) continue;
+			if (sib.start >= nearestRight.end + MIN_SPACING_GAP) {
+				if (!nextAfterRight || sib.start < nextAfterRight.start) {
+					nextAfterRight = sib;
+				}
+			}
+		}
+		if (nextAfterRight) {
+			const gap = nextAfterRight.start - nearestRight.end;
+			const gapPx = Math.round(gap);
+			if (gap > MIN_SPACING_GAP && gapPx >= 1) {
+				const targetCenter = nearestRight.start - gap - halfLength;
+				consider(targetCenter, 1, [
+					{
+						axis,
+						start: targetCenter + halfLength,
+						end: nearestRight.start,
+						crossPosition: overlapMid(
+							crossStart,
+							crossEnd,
+							nearestRight.crossStart,
+							nearestRight.crossEnd,
+						),
+						gapPx,
+					},
+					{
+						axis,
+						start: nearestRight.end,
+						end: nextAfterRight.start,
+						crossPosition: overlapMid(
+							nearestRight.crossStart,
+							nearestRight.crossEnd,
+							nextAfterRight.crossStart,
+							nextAfterRight.crossEnd,
+						),
+						gapPx,
+					},
+				]);
+			}
+		}
+	}
+
+	return bestCenter === null
+		? null
+		: { center: bestCenter, guides: bestGuides };
+}
+
+/**
+ * Computes pixel distance guides from `selection` to a hovered `target` layer
+ * (or to the four canvas edges when `target` is null). Used by web Alt-hover.
+ */
+export function measureDistances(
+	selection: SnapRect,
+	target: SnapRect | null,
+	canvasSize: Size,
+): SpacingGuide[] {
+	"worklet";
+	const guides: SpacingGuide[] = [];
+	const selMidX = (selection.left + selection.right) / 2;
+	const selMidY = (selection.top + selection.bottom) / 2;
+
+	if (target === null) {
+		const leftGap = Math.round(selection.left);
+		if (leftGap > 0) {
+			guides.push({
+				axis: "x",
+				start: 0,
+				end: selection.left,
+				crossPosition: selMidY,
+				gapPx: leftGap,
+			});
+		}
+		const rightGap = Math.round(canvasSize.width - selection.right);
+		if (rightGap > 0) {
+			guides.push({
+				axis: "x",
+				start: selection.right,
+				end: canvasSize.width,
+				crossPosition: selMidY,
+				gapPx: rightGap,
+			});
+		}
+		const topGap = Math.round(selection.top);
+		if (topGap > 0) {
+			guides.push({
+				axis: "y",
+				start: 0,
+				end: selection.top,
+				crossPosition: selMidX,
+				gapPx: topGap,
+			});
+		}
+		const bottomGap = Math.round(canvasSize.height - selection.bottom);
+		if (bottomGap > 0) {
+			guides.push({
+				axis: "y",
+				start: selection.bottom,
+				end: canvasSize.height,
+				crossPosition: selMidX,
+				gapPx: bottomGap,
+			});
+		}
+		return guides;
+	}
+
+	const crossY =
+		target.bottom > selection.top && target.top < selection.bottom
+			? overlapMid(selection.top, selection.bottom, target.top, target.bottom)
+			: selMidY;
+	const crossX =
+		target.right > selection.left && target.left < selection.right
+			? overlapMid(selection.left, selection.right, target.left, target.right)
+			: selMidX;
+
+	if (selection.right < target.left) {
+		const gapPx = Math.round(target.left - selection.right);
+		if (gapPx > 0) {
+			guides.push({
+				axis: "x",
+				start: selection.right,
+				end: target.left,
+				crossPosition: crossY,
+				gapPx,
+			});
+		}
+	} else if (target.right < selection.left) {
+		const gapPx = Math.round(selection.left - target.right);
+		if (gapPx > 0) {
+			guides.push({
+				axis: "x",
+				start: target.right,
+				end: selection.left,
+				crossPosition: crossY,
+				gapPx,
+			});
+		}
+	} else if (target.left <= selection.left && target.right >= selection.right) {
+		const leftInset = Math.round(selection.left - target.left);
+		if (leftInset > 0) {
+			guides.push({
+				axis: "x",
+				start: target.left,
+				end: selection.left,
+				crossPosition: selMidY,
+				gapPx: leftInset,
+			});
+		}
+		const rightInset = Math.round(target.right - selection.right);
+		if (rightInset > 0) {
+			guides.push({
+				axis: "x",
+				start: selection.right,
+				end: target.right,
+				crossPosition: selMidY,
+				gapPx: rightInset,
+			});
+		}
+	}
+
+	if (selection.bottom < target.top) {
+		const gapPx = Math.round(target.top - selection.bottom);
+		if (gapPx > 0) {
+			guides.push({
+				axis: "y",
+				start: selection.bottom,
+				end: target.top,
+				crossPosition: crossX,
+				gapPx,
+			});
+		}
+	} else if (target.bottom < selection.top) {
+		const gapPx = Math.round(selection.top - target.bottom);
+		if (gapPx > 0) {
+			guides.push({
+				axis: "y",
+				start: target.bottom,
+				end: selection.top,
+				crossPosition: crossX,
+				gapPx,
+			});
+		}
+	} else if (target.top <= selection.top && target.bottom >= selection.bottom) {
+		const topInset = Math.round(selection.top - target.top);
+		if (topInset > 0) {
+			guides.push({
+				axis: "y",
+				start: target.top,
+				end: selection.top,
+				crossPosition: selMidX,
+				gapPx: topInset,
+			});
+		}
+		const bottomInset = Math.round(target.bottom - selection.bottom);
+		if (bottomInset > 0) {
+			guides.push({
+				axis: "y",
+				start: selection.bottom,
+				end: target.bottom,
+				crossPosition: selMidX,
+				gapPx: bottomInset,
+			});
+		}
+	}
+
+	return guides;
+}
+
+export function snapRectFor(
+	size: Size,
+	item: { transform: Transform; box: Box; clipped: boolean },
+): SnapRect | null {
+	"worklet";
+	const { halfWidth, halfHeight } = boundingBox(item.transform, item.box);
+	let left = item.transform.x - halfWidth;
+	let right = item.transform.x + halfWidth;
+	let top = item.transform.y - halfHeight;
+	let bottom = item.transform.y + halfHeight;
+	if (item.clipped) {
+		left = Math.max(0, left);
+		right = Math.min(size.width, right);
+		top = Math.max(0, top);
+		bottom = Math.min(size.height, bottom);
+		if (left > right || top > bottom) return null;
+	}
+	return { left, right, top, bottom };
+}
+
+export function snapRectsFor(
+	size: Size,
+	others: readonly { transform: Transform; box: Box; clipped: boolean }[],
+): SnapRect[] {
+	"worklet";
+	const rects: SnapRect[] = [];
+	for (const item of others) {
+		const rect = snapRectFor(size, item);
+		if (rect) rects.push(rect);
+	}
+	return rects;
+}
+
 function nearestLine(
 	value: number,
 	lines: AxisLines,

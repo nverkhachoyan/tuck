@@ -1,12 +1,13 @@
 import { EditMenu, type EditMenuTheme } from "@tuck/skia-text-input";
 import { Fragment, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import Animated, {
 	Easing,
 	useAnimatedStyle,
 	useReducedMotion,
 	withTiming,
 } from "react-native-reanimated";
+import type { MenuEntry } from "@/ui/controls/Menu";
 import { colors, radii, space, typography } from "@/ui/theme";
 import {
 	type Point,
@@ -15,6 +16,10 @@ import {
 	toDocumentSpace,
 } from "../document/geometry";
 import { BrushSizeReadout } from "./BrushSizeReadout";
+import {
+	CanvasContextMenu,
+	type CanvasContextMenuState,
+} from "./CanvasContextMenu";
 import type { BrushSizing } from "./input/brushSizing";
 import type { CanvasInteraction } from "./input/useCanvasGestures";
 import { phoneBottomOverlayLayout } from "./phoneBottomOverlays";
@@ -55,6 +60,7 @@ export function CanvasOverlays({
 	showPhoneControls = false,
 	selectionBar,
 	originalCompare,
+	contextMenu,
 }: {
 	view: CanvasView;
 	interaction: CanvasInteraction;
@@ -64,6 +70,11 @@ export function CanvasOverlays({
 	showPhoneControls?: boolean;
 	selectionBar?: ReactNode;
 	originalCompare?: { active: boolean; onChange: (active: boolean) => void };
+	contextMenu?: {
+		menu: CanvasContextMenuState | null;
+		items: readonly MenuEntry[];
+		onClose: () => void;
+	};
 }) {
 	const reduceMotion = useReducedMotion();
 	const originalStyle = useAnimatedStyle(() => {
@@ -117,6 +128,13 @@ export function CanvasOverlays({
 
 	return (
 		<>
+			{Platform.OS === "web" && contextMenu && (
+				<CanvasContextMenu
+					menu={contextMenu.menu}
+					items={contextMenu.items}
+					onClose={contextMenu.onClose}
+				/>
+			)}
 			{editText && editMenu && (
 				<EditMenu
 					actions={editMenu.actions}

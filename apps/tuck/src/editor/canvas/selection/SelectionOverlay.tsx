@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
 	type DerivedValue,
 	type SharedValue,
@@ -5,18 +6,24 @@ import {
 } from "react-native-reanimated";
 import {
 	Group,
+	PaintStyle,
 	Path,
+	Picture,
 	Points,
 	Rect,
 	rect,
 	Shadow,
+	type SkFont,
 	Skia,
+	type SkPicture,
+	useFont,
 } from "react-native-skia";
 import { colors } from "@/ui/theme";
 import type { EditorDocument } from "../../document/document";
 import { toDocumentSpace } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
+import { holdUntilDrawn } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { handleSides } from "./handleGeometry";
@@ -28,8 +35,10 @@ import {
 	liveBoxOf,
 	liveFrame,
 	liveTransformOf,
+	NO_SPACING_GUIDES,
 	readLiveHandleExtras,
 } from "./liveTransform";
+import type { SpacingGuide } from "./snapping";
 import type { LiveMarquee } from "./useMarqueeGesture";
 
 export const SELECTION_STROKE_PX = 1.5;
@@ -140,18 +149,152 @@ function MemberOutline({
 	);
 }
 
+const SPACING_FONT_SIZE = 11;
+const SPACING_CAP_PX = 4;
+const SPACING_PILL_HEIGHT_PX = 16;
+const SPACING_PILL_PAD_X_PX = 5;
+const SPACING_PILL_RADIUS_PX = 4;
+const SPACING_PILL_BASELINE_PX = 4;
+
+function drawSpacingGuides(
+	guides: readonly SpacingGuide[],
+	scale: number,
+	font: SkFont | null,
+): SkPicture {
+	"worklet";
+	const recorder = Skia.PictureRecorder();
+	if (guides.length === 0 || scale <= 0) {
+		recorder.beginRecording(Skia.XYWHRect(0, 0, 0, 0));
+		const empty = recorder.finishRecordingAsPicture();
+		recorder.dispose();
+		return empty;
+	}
+	const px = 1 / scale;
+	const pad = 64 * px;
+	let minX = Number.POSITIVE_INFINITY;
+	let maxX = Number.NEGATIVE_INFINITY;
+	let minY = Number.POSITIVE_INFINITY;
+	let maxY = Number.NEGATIVE_INFINITY;
+	for (const guide of guides) {
+		if (guide.axis === "x") {
+			minX = Math.min(minX, guide.start, guide.end);
+			maxX = Math.max(maxX, guide.start, guide.end);
+			minY = Math.min(minY, guide.crossPosition);
+			maxY = Math.max(maxY, guide.crossPosition);
+		} else {
+			minX = Math.min(minX, guide.crossPosition);
+			maxX = Math.max(maxX, guide.crossPosition);
+			minY = Math.min(minY, guide.start, guide.end);
+			maxY = Math.max(maxY, guide.start, guide.end);
+		}
+	}
+	const canvas = recorder.beginRecording(
+		Skia.XYWHRect(
+			minX - pad,
+			minY - pad,
+			maxX - minX + pad * 2,
+			maxY - minY + pad * 2,
+		),
+	);
+	const paint = Skia.Paint();
+	paint.setAntiAlias(true);
+	const cap = SPACING_CAP_PX * px;
+
+	// Halo pass underneath so brackets stay legible over bright or dark photos.
+	paint.setStyle(PaintStyle.Stroke);
+	paint.setColor(Skia.Color(SELECTION_HALO));
+	paint.setStrokeWidth(SELECTION_HALO_PX * px);
+	for (const guide of guides) {
+		if (guide.axis === "x") {
+			const y = guide.crossPosition;
+			canvas.drawLine(guide.start, y, guide.end, y, paint);
+			canvas.drawLine(guide.start, y - cap, guide.start, y + cap, paint);
+			canvas.drawLine(guide.end, y - cap, guide.end, y + cap, paint);
+		} else {
+			const x = guide.crossPosition;
+			canvas.drawLine(x, guide.start, x, guide.end, paint);
+			canvas.drawLine(x - cap, guide.start, x + cap, guide.start, paint);
+			canvas.drawLine(x - cap, guide.end, x + cap, guide.end, paint);
+		}
+	}
+
+	// Crisp selection-blue I-bar brackets.
+	paint.setColor(Skia.Color(colors.selection));
+	paint.setStrokeWidth(SELECTION_STROKE_PX * px);
+	for (const guide of guides) {
+		if (guide.axis === "x") {
+			const y = guide.crossPosition;
+			canvas.drawLine(guide.start, y, guide.end, y, paint);
+			canvas.drawLine(guide.start, y - cap, guide.start, y + cap, paint);
+			canvas.drawLine(guide.end, y - cap, guide.end, y + cap, paint);
+		} else {
+			const x = guide.crossPosition;
+			canvas.drawLine(x, guide.start, x, guide.end, paint);
+			canvas.drawLine(x - cap, guide.start, x + cap, guide.start, paint);
+			canvas.drawLine(x - cap, guide.end, x + cap, guide.end, paint);
+		}
+	}
+
+	// Screen-pixel distance pills at each bracket's midpoint.
+	if (font) {
+		paint.setStyle(PaintStyle.Fill);
+		for (const guide of guides) {
+			const label = String(guide.gapPx);
+			const textWidth = font.measureText(label).width;
+			const pillW = textWidth + SPACING_PILL_PAD_X_PX * 2;
+			const pillH = SPACING_PILL_HEIGHT_PX;
+			const mx =
+				guide.axis === "x"
+					? (guide.start + guide.end) / 2
+					: guide.crossPosition;
+			const my =
+				guide.axis === "x"
+					? guide.crossPosition
+					: (guide.start + guide.end) / 2;
+			canvas.save();
+			canvas.translate(mx, my);
+			canvas.scale(px, px);
+			paint.setColor(Skia.Color(colors.selection));
+			canvas.drawRRect(
+				Skia.RRectXY(
+					Skia.XYWHRect(-pillW / 2, -pillH / 2, pillW, pillH),
+					SPACING_PILL_RADIUS_PX,
+					SPACING_PILL_RADIUS_PX,
+				),
+				paint,
+			);
+			paint.setColor(Skia.Color(colors.onSelection));
+			canvas.drawText(
+				label,
+				-textWidth / 2,
+				SPACING_PILL_BASELINE_PX,
+				paint,
+				font,
+			);
+			canvas.restore();
+		}
+	}
+
+	paint.dispose();
+	const picture = recorder.finishRecordingAsPicture();
+	recorder.dispose();
+	return picture;
+}
+
 export function SnapGuides({
 	document,
 	viewScale,
 	live,
+	measureGuides,
 }: {
 	document: EditorDocument;
 	viewScale: DerivedValue<number>;
 	live: LiveTransform;
+	measureGuides?: DerivedValue<readonly SpacingGuide[]>;
 }) {
 	const outline = useScreenPixels(viewScale, SELECTION_STROKE_PX);
 	const { width, height } = document;
-	const { guideX, guideY } = live;
+	const { guideX, guideY, spacingGuides } = live;
 	const built = useBuilt();
 	const path = useDerivedValue(() => {
 		const builder = Skia.PathBuilder.Make();
@@ -169,13 +312,33 @@ export function SnapGuides({
 	}, [width, height, guideX, guideY]);
 	useFreeReplaced(built, path);
 
+	const font = useFont(
+		require("../../../../assets/fonts/ArchivoNarrow-SemiBold.ttf"),
+		SPACING_FONT_SIZE,
+	);
+	useEffect(() => (font ? holdUntilDrawn(font) : undefined), [font]);
+	const spacingBuilt = useBuilt();
+	const spacingPicture = useDerivedValue(() => {
+		const active = spacingGuides.value;
+		const guides =
+			active.length > 0 ? active : (measureGuides?.value ?? NO_SPACING_GUIDES);
+		return noted(
+			spacingBuilt,
+			drawSpacingGuides(guides, viewScale.value, font),
+		);
+	}, [spacingGuides, measureGuides, viewScale, font]);
+	useFreeReplaced(spacingBuilt, spacingPicture);
+
 	return (
-		<Path
-			path={path}
-			color={colors.selection}
-			style="stroke"
-			strokeWidth={outline}
-		/>
+		<>
+			<Path
+				path={path}
+				color={colors.selection}
+				style="stroke"
+				strokeWidth={outline}
+			/>
+			<Picture picture={spacingPicture} />
+		</>
 	);
 }
 

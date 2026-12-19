@@ -21,7 +21,10 @@ import { dragLineEnd } from "./shapeDrag";
 import {
 	type AxisLines,
 	ROTATION_SNAP,
+	type SnapRect,
+	type SpacingGuide,
 	snapAngle,
+	snapEqualSpacing,
 	snapSides,
 	snapSpan,
 } from "./snapping";
@@ -37,6 +40,60 @@ export function clampScale(scale: number): number {
 	return Math.min(MAX_LAYER_SCALE, Math.max(MIN_LAYER_SCALE, scale));
 }
 
+function pickAxisSnap(
+	raw: number,
+	lineSnap: { center: number; line: number } | null,
+	spacingSnap: { center: number; guides: SpacingGuide[] } | null,
+): {
+	snapped: number | null;
+	guide: number | null;
+	spacingGuides: SpacingGuide[];
+} {
+	"worklet";
+	if (!lineSnap && !spacingSnap) {
+		return { snapped: null, guide: null, spacingGuides: [] };
+	}
+	if (lineSnap && !spacingSnap) {
+		return {
+			snapped: lineSnap.center,
+			guide: lineSnap.line,
+			spacingGuides: [],
+		};
+	}
+	if (!lineSnap && spacingSnap) {
+		return {
+			snapped: spacingSnap.center,
+			guide: null,
+			spacingGuides: spacingSnap.guides,
+		};
+	}
+	if (lineSnap && spacingSnap) {
+		// When edge/center alignment and equal spacing coincide, show both guides.
+		if (Math.abs(spacingSnap.center - lineSnap.center) <= 0.5) {
+			return {
+				snapped: lineSnap.center,
+				guide: lineSnap.line,
+				spacingGuides: spacingSnap.guides,
+			};
+		}
+		const lineDist = Math.abs(lineSnap.center - raw);
+		const spacingDist = Math.abs(spacingSnap.center - raw);
+		if (spacingDist < lineDist) {
+			return {
+				snapped: spacingSnap.center,
+				guide: null,
+				spacingGuides: spacingSnap.guides,
+			};
+		}
+		return {
+			snapped: lineSnap.center,
+			guide: lineSnap.line,
+			spacingGuides: [],
+		};
+	}
+	return { snapped: null, guide: null, spacingGuides: [] };
+}
+
 export function computeSnappedMove(
 	transform: Transform,
 	box: Box,
@@ -44,11 +101,13 @@ export function computeSnappedMove(
 	y: number,
 	lines: { x: AxisLines; y: AxisLines },
 	viewScale: number,
+	siblings?: readonly SnapRect[],
 ): {
 	snappedX: number | null;
 	snappedY: number | null;
 	guideX: number | null;
 	guideY: number | null;
+	spacingGuides: SpacingGuide[];
 } {
 	"worklet";
 	const tolerance = SNAP_PX / viewScale;
@@ -67,11 +126,41 @@ export function computeSnappedMove(
 		lines.y.centers,
 		tolerance,
 	);
+	const spacingX =
+		siblings && siblings.length >= 2
+			? snapEqualSpacing(
+					"x",
+					x,
+					extent.halfWidth,
+					y - extent.halfHeight,
+					y + extent.halfHeight,
+					siblings,
+					tolerance,
+				)
+			: null;
+	const spacingY =
+		siblings && siblings.length >= 2
+			? snapEqualSpacing(
+					"y",
+					y,
+					extent.halfHeight,
+					x - extent.halfWidth,
+					x + extent.halfWidth,
+					siblings,
+					tolerance,
+				)
+			: null;
+	const pickedX = pickAxisSnap(x, snapX, spacingX);
+	const pickedY = pickAxisSnap(y, snapY, spacingY);
+	const spacingGuides: SpacingGuide[] = [];
+	for (const guide of pickedX.spacingGuides) spacingGuides.push(guide);
+	for (const guide of pickedY.spacingGuides) spacingGuides.push(guide);
 	return {
-		snappedX: snapX?.center ?? null,
-		snappedY: snapY?.center ?? null,
-		guideX: snapX?.line ?? null,
-		guideY: snapY?.line ?? null,
+		snappedX: pickedX.snapped,
+		snappedY: pickedY.snapped,
+		guideX: pickedX.guide,
+		guideY: pickedY.guide,
+		spacingGuides,
 	};
 }
 

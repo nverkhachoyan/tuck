@@ -30,6 +30,7 @@ import {
 	SnapGuides,
 	useScreenPixels,
 } from "./selection/SelectionOverlay";
+import type { SpacingGuide } from "./selection/snapping";
 import type { LiveMarquee } from "./selection/useMarqueeGesture";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";
@@ -58,6 +59,7 @@ type EditorSceneProps = {
 	// Settled scale avoids redrawing the checkerboard on every frame of a zoom.
 	settledScale: number;
 	live: LiveTransform;
+	measureGuides?: DerivedValue<readonly SpacingGuide[]>;
 	stroke: LiveStroke | null;
 	outlinedLayer: Layer | null;
 	groupMembers: readonly Layer[];
@@ -80,6 +82,7 @@ export function EditorScene({
 	viewScale,
 	settledScale,
 	live,
+	measureGuides,
 	stroke,
 	outlinedLayer,
 	groupMembers,
@@ -263,7 +266,12 @@ export function EditorScene({
 					))}
 				</Group>
 			)}
-			<SnapGuides document={document} viewScale={viewScale} live={live} />
+			<SnapGuides
+				document={document}
+				viewScale={viewScale}
+				live={live}
+				measureGuides={measureGuides}
+			/>
 			{outlinedLayer && (
 				<SelectionOutline layer={outlinedLayer} viewScale={viewScale} />
 			)}
