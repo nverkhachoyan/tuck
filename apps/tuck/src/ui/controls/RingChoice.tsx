@@ -7,6 +7,9 @@ import { Highlight } from "./Highlight";
 
 export const RING_TARGET = compactControls ? 36 : 44;
 const RING = compactControls ? 30 : 36;
+const COMPACT_TARGET = 28;
+const COMPACT_RING = 26;
+const COMPACT_HIT_SLOP = 8;
 
 // Colors are ringed when chosen, and icons take the `highlight` variant, with
 // `children` a function of the color to draw the icon in.
@@ -14,12 +17,16 @@ export function RingChoice({
 	label,
 	selected,
 	variant = "ring",
+	compact = false,
 	onPress,
 	children,
 }: {
 	label: string;
 	selected: boolean;
 	variant?: "ring" | "highlight";
+	// Tighter 28 pt layout footprint (44 pt touch target via hitSlop) for
+	// height-constrained inline rows such as the phone text color picker.
+	compact?: boolean;
 	onPress: () => void;
 	children: ReactNode | ((ink: string) => ReactNode);
 }) {
@@ -34,8 +41,9 @@ export function RingChoice({
 				accessibilityRole="button"
 				accessibilityLabel={label}
 				accessibilityState={{ selected }}
+				hitSlop={compact ? COMPACT_HIT_SLOP : undefined}
 				{...chosenOnWeb(selected)}
-				style={styles.target}
+				style={compact ? styles.compactTarget : styles.target}
 			>
 				{(state) => {
 					const { pressed, hovered } = interaction(state);
@@ -43,6 +51,7 @@ export function RingChoice({
 						<View
 							style={[
 								styles.ring,
+								compact && styles.compactRing,
 								highlight && styles.plain,
 								webTransition,
 								hovered &&
@@ -70,6 +79,13 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "center",
 	},
+	compactTarget: {
+		width: COMPACT_TARGET,
+		height: COMPACT_TARGET,
+		borderRadius: COMPACT_TARGET / 2,
+		alignItems: "center",
+		justifyContent: "center",
+	},
 	ring: {
 		width: RING,
 		height: RING,
@@ -78,6 +94,11 @@ const styles = StyleSheet.create({
 		borderColor: "transparent",
 		alignItems: "center",
 		justifyContent: "center",
+	},
+	compactRing: {
+		width: COMPACT_RING,
+		height: COMPACT_RING,
+		borderRadius: COMPACT_RING / 2,
 	},
 	ringHovered: {
 		backgroundColor: colors.hoverOverlay,

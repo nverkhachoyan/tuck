@@ -10,7 +10,6 @@ import {
 import { StyleSheet, View, type ViewInstance } from "react-native";
 import { hapticTick } from "@/platform/haptics";
 import { usePreference } from "@/platform/usePreference";
-import { isHexColor } from "@/ui/color/color";
 import { finishTypingNumber } from "@/ui/controls/NumberField";
 import type {
 	CanvasZoomState,
@@ -46,13 +45,26 @@ import {
 	useEditorLayout,
 } from "./chrome/useEditorLayout";
 import { WideEditorLayout } from "./chrome/WideEditorLayout";
-import { isCustomColor } from "./controls/ColorControls";
+import { ColorPaletteContext, isCustomColor } from "./controls/ColorControls";
+import {
+	CUSTOM_COLOR_KEY,
+	parseCustomColor,
+	parseRecentColors,
+	RECENT_COLORS_KEY,
+	recordRecentColor,
+	resolveRecentColors,
+} from "./controls/recentColors";
 import { TrayHeight, TrayKeyboardOverlap } from "./controls/ToolTray";
 import {
 	type EditorDocument,
 	findLayer,
 	originalCompareDocument,
 } from "./document/document";
+import {
+	documentColors as extractDocumentColors,
+	isBuiltInSwatchColor,
+	normalizeHexColor,
+} from "./document/documentColors";
 import type { Point, Size } from "./document/geometry";
 import type { EditorHost } from "./editorHost";
 import {
@@ -92,7 +104,6 @@ import {
 	useToolKeys,
 } from "./useEditorShortcuts";
 
-const parseCustomColor = (saved: unknown) => (isHexColor(saved) ? saved : null);
 const NO_LAYERS: readonly Layer[] = [];
 
 // What tools there are never changes while the editor is open.
@@ -355,10 +366,42 @@ export function EditorWorkspace({
 		focused && canCompareOriginal && !modeState.shortcutsOpen,
 		setComparingOriginal,
 	);
-	// The last color picked from a picker, shared by every custom swatch.
-	const [customColor, setCustomColor] = usePreference(
-		"customColor",
+	// Persisted MRU custom/eyedropper swatches, keeping legacy `customColor`
+	// intact so earlier saved preferences carry over seamlessly.
+	const [legacyCustomColor, setLegacyCustomColor] = usePreference(
+		CUSTOM_COLOR_KEY,
 		parseCustomColor,
+	);
+	const [savedRecentColors, setSavedRecentColors] = usePreference(
+		RECENT_COLORS_KEY,
+		parseRecentColors,
+	);
+	const recentColors = useMemo(
+		() => resolveRecentColors(savedRecentColors, legacyCustomColor),
+		[savedRecentColors, legacyCustomColor],
+	);
+	const customColor = recentColors[0] ?? legacyCustomColor;
+	const projectColors = useMemo(
+		() => extractDocumentColors(document),
+		[document],
+	);
+	const colorPalette = useMemo(
+		() => ({ documentColors: projectColors, recentColors }),
+		[projectColors, recentColors],
+	);
+	const recordCustomColor = useCallback(
+		(color: string) => {
+			const normalized = normalizeHexColor(color);
+			if (!normalized || isBuiltInSwatchColor(normalized)) return;
+			setSavedRecentColors((prev) =>
+				recordRecentColor(
+					resolveRecentColors(prev, legacyCustomColor),
+					normalized,
+				),
+			);
+			setLegacyCustomColor(normalized);
+		},
+		[legacyCustomColor, setLegacyCustomColor, setSavedRecentColors],
 	);
 	const [rulersShown, setRulersShown] = usePreference(RULERS_KEY, parseRulers);
 	const effectiveRulers = wide && !zen && rulersShown;
@@ -381,7 +424,7 @@ export function EditorWorkspace({
 		// Nothing is drawn there, so the eyedropper keeps waiting for a tap.
 		if (!color) return;
 		eyedropper.apply(color);
-		if (isCustomColor(color)) setCustomColor(color);
+		if (isCustomColor(color)) recordCustomColor(color);
 		dispatchMode({ type: "stopEyedropper", eyedropper });
 	};
 	const finishStroke = (stroke: ToolStroke) => {
@@ -467,7 +510,9 @@ export function EditorWorkspace({
 
 	const editorContext: EditorContextValue = {
 		customColor,
-		setCustomColor,
+		setCustomColor: recordCustomColor,
+		recentColors,
+		documentColors: projectColors,
 		startEyedropper: (apply) =>
 			dispatchMode({ type: "startEyedropper", eyedropper: { apply } }),
 		trayOpen: openTray(mode) !== null,
@@ -583,144 +628,149 @@ export function EditorWorkspace({
 	return (
 		<TrayHeight.Provider value={layout.setTrayHeight}>
 			<TrayKeyboardOverlap.Provider value={layout.keyboardOverlap}>
-				<EditorContext.Provider value={editorContext}>
-					<View
-						ref={rootRef}
-						style={styles.container}
-						onTouchStart={finishTypingNumber}
-					>
-						{wide ? (
-							<WideEditorLayout
-								layout={layout}
-								mode={mode}
-								zen={zen}
-								inspectorOpen={inspectorOpen}
-								inspectorTab={inspectorTab}
-								onSelectInspectorTab={setInspectorTab}
-								inspectorSplitRatio={inspectorSplitRatio}
-								onChangeInspectorSplitRatio={setInspectorSplitRatio}
-								header={{
-									title: host.title,
-									documentSize,
-									saved: !saveProblem,
-									rename: host.rename,
-									onBack: leave,
-									newProject: host.newProject && {
-										photo: () => {
-											tools.leaveTool();
-											host.newProject?.photo();
-										},
-										clipboard: () => {
-											tools.leaveTool();
-											host.newProject?.clipboard();
-										},
-										canvas: () => {
-											tools.leaveTool();
-											host.newProject?.canvas();
-										},
-									},
-									onExport: headerActions.onExport,
-									onZoom: (target) => canvasRef.current?.zoom(target),
-									rulers: { shown: effectiveRulers, toggle: toggleRulers },
-									inspector: {
-										open: inspectorVisible,
-										toggle: toggleInspector,
-									},
-									zen: { active: zen, toggle: toggleZen },
-									onShortcuts: openShortcuts,
-									onSettings: host.openSettings,
-									help: host.help,
-								}}
-								headerActions={{
-									...headerActions,
-									inspector: {
-										open: inspectorVisible,
-										count: document.layers.length,
-										showBadge: !inspectorVisible || !inspectorDocked,
-										onToggle: toggleInspector,
-									},
-								}}
-								stage={stage}
-								statusBar={{
-									zoomPercent: canvasZoom.percent,
-									zoomed: canvasZoom.zoomed,
-									onZoom: (target) => canvasRef.current?.zoom(target),
-									rulers: effectiveRulers,
-									onToggleRulers: toggleRulers,
-									originalCompare: canCompareOriginal
-										? {
-												active: showingOriginal,
-												onChange: setComparingOriginal,
-											}
-										: undefined,
-								}}
-								panel={panel}
-								selectionActions={selectionActions}
-								rail={{
-									toolbox,
-									putDownTool: tools.putDownTool,
-									stickerAnchor,
-								}}
-								properties={{
-									layers: selectedLayers,
-									live: liveTransform,
-									callbacks: {
-										documentSize,
-										adjustReveal: tools.adjustReveal,
-										takeAdjustReveal: tools.takeAdjustReveal,
-										onAdjusting: setInspectorAdjusting,
-										onRestylePreview: setInspectorRestyling,
-										onEditCut: (image) => tools.startToolOnImage("cut", image),
-										onRemoveBg: (image) => void tools.removeBg.run(image),
-										onEditShapeLabel: (shape) => tools.editShapeLabel(shape),
-									},
-								}}
-								layerList={layerList}
-							/>
-						) : (
-							<PhoneEditorLayout
-								layout={layout}
-								modeState={modeState}
-								dispatchMode={dispatchMode}
-								title={host.title}
-								documentSize={documentSize}
-								zoomPercent={
-									canvasZoom.zoomed && canvasZoom.percent > 0
-										? canvasZoom.percent
-										: null
-								}
-								layerCount={document.layers.length}
-								onBack={leave}
-								headerActions={headerActions}
-								stage={stage}
-								panel={panel}
-								toolbox={toolbox}
-								layerList={layerList}
-							/>
-						)}
-						<EditorOverlays
-							busyNotice={
-								activeTool?.busyNotice ??
-								tools.removeBg.busyNotice ??
-								tools.fillQueue.busyNotice
-							}
-							editNotice={editNotice}
-							bannerInset={layout.windowInset}
-							stickerAnchor={stickerAnchor}
-							tool={tool}
-							wide={wide}
-							putDownTool={tools.putDownTool}
-							addLayerImage={addImage.addLayerImage}
-							pickPhoto={host.pickPhoto}
-							dragging={addImage.dragging}
-							shortcutsOpen={modeState.shortcutsOpen}
-							shortcutGroups={staticToolbox.shortcutGroups}
-							onCloseShortcuts={() => dispatchMode({ type: "closeShortcuts" })}
+				<ColorPaletteContext.Provider value={colorPalette}>
+					<EditorContext.Provider value={editorContext}>
+						<View
+							ref={rootRef}
+							style={styles.container}
+							onTouchStart={finishTypingNumber}
 						>
-							{activeTool?.renderOverlay?.()}
-						</EditorOverlays>
-					</View>
-				</EditorContext.Provider>
+							{wide ? (
+								<WideEditorLayout
+									layout={layout}
+									mode={mode}
+									zen={zen}
+									inspectorOpen={inspectorOpen}
+									inspectorTab={inspectorTab}
+									onSelectInspectorTab={setInspectorTab}
+									inspectorSplitRatio={inspectorSplitRatio}
+									onChangeInspectorSplitRatio={setInspectorSplitRatio}
+									header={{
+										title: host.title,
+										documentSize,
+										saved: !saveProblem,
+										rename: host.rename,
+										onBack: leave,
+										newProject: host.newProject && {
+											photo: () => {
+												tools.leaveTool();
+												host.newProject?.photo();
+											},
+											clipboard: () => {
+												tools.leaveTool();
+												host.newProject?.clipboard();
+											},
+											canvas: () => {
+												tools.leaveTool();
+												host.newProject?.canvas();
+											},
+										},
+										onExport: headerActions.onExport,
+										onZoom: (target) => canvasRef.current?.zoom(target),
+										rulers: { shown: effectiveRulers, toggle: toggleRulers },
+										inspector: {
+											open: inspectorVisible,
+											toggle: toggleInspector,
+										},
+										zen: { active: zen, toggle: toggleZen },
+										onShortcuts: openShortcuts,
+										onSettings: host.openSettings,
+										help: host.help,
+									}}
+									headerActions={{
+										...headerActions,
+										inspector: {
+											open: inspectorVisible,
+											count: document.layers.length,
+											showBadge: !inspectorVisible || !inspectorDocked,
+											onToggle: toggleInspector,
+										},
+									}}
+									stage={stage}
+									statusBar={{
+										zoomPercent: canvasZoom.percent,
+										zoomed: canvasZoom.zoomed,
+										onZoom: (target) => canvasRef.current?.zoom(target),
+										rulers: effectiveRulers,
+										onToggleRulers: toggleRulers,
+										originalCompare: canCompareOriginal
+											? {
+													active: showingOriginal,
+													onChange: setComparingOriginal,
+												}
+											: undefined,
+									}}
+									panel={panel}
+									selectionActions={selectionActions}
+									rail={{
+										toolbox,
+										putDownTool: tools.putDownTool,
+										stickerAnchor,
+									}}
+									properties={{
+										layers: selectedLayers,
+										live: liveTransform,
+										callbacks: {
+											documentSize,
+											adjustReveal: tools.adjustReveal,
+											takeAdjustReveal: tools.takeAdjustReveal,
+											onAdjusting: setInspectorAdjusting,
+											onRestylePreview: setInspectorRestyling,
+											onEditCut: (image) =>
+												tools.startToolOnImage("cut", image),
+											onRemoveBg: (image) => void tools.removeBg.run(image),
+											onEditShapeLabel: (shape) => tools.editShapeLabel(shape),
+										},
+									}}
+									layerList={layerList}
+								/>
+							) : (
+								<PhoneEditorLayout
+									layout={layout}
+									modeState={modeState}
+									dispatchMode={dispatchMode}
+									title={host.title}
+									documentSize={documentSize}
+									zoomPercent={
+										canvasZoom.zoomed && canvasZoom.percent > 0
+											? canvasZoom.percent
+											: null
+									}
+									layerCount={document.layers.length}
+									onBack={leave}
+									headerActions={headerActions}
+									stage={stage}
+									panel={panel}
+									toolbox={toolbox}
+									layerList={layerList}
+								/>
+							)}
+							<EditorOverlays
+								busyNotice={
+									activeTool?.busyNotice ??
+									tools.removeBg.busyNotice ??
+									tools.fillQueue.busyNotice
+								}
+								editNotice={editNotice}
+								bannerInset={layout.windowInset}
+								stickerAnchor={stickerAnchor}
+								tool={tool}
+								wide={wide}
+								putDownTool={tools.putDownTool}
+								addLayerImage={addImage.addLayerImage}
+								pickPhoto={host.pickPhoto}
+								dragging={addImage.dragging}
+								shortcutsOpen={modeState.shortcutsOpen}
+								shortcutGroups={staticToolbox.shortcutGroups}
+								onCloseShortcuts={() =>
+									dispatchMode({ type: "closeShortcuts" })
+								}
+							>
+								{activeTool?.renderOverlay?.()}
+							</EditorOverlays>
+						</View>
+					</EditorContext.Provider>
+				</ColorPaletteContext.Provider>
 			</TrayKeyboardOverlap.Provider>
 		</TrayHeight.Provider>
 	);

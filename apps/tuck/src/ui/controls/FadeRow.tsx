@@ -114,10 +114,13 @@ export function Unmeasured({ children }: { children: ReactNode }) {
 export function FadeRow({
 	style,
 	contentStyle,
+	fadeColor = colors.background,
 	children,
 }: {
 	style?: StyleProp<ViewStyle>;
 	contentStyle?: StyleProp<ViewStyle>;
+	// Background color the edge fade blends into; defaults to `colors.background`.
+	fadeColor?: string;
 	children: ReactNode;
 }) {
 	const rowId = useId();
@@ -182,6 +185,12 @@ export function FadeRow({
 	const cut = fadeCut(leaves, visibleRight);
 	const cutLeft = fadeCutLeft(leaves, offset);
 	const overflows = contentWidth - offset - width > 1;
+	const customFade = fadeColor !== colors.background;
+	const fadeRightStyle = customFade ? fadeTo("right", fadeColor) : undefined;
+	const fadeLeftStyle = customFade ? fadeTo("left", fadeColor) : undefined;
+	const coverColorStyle = customFade
+		? { backgroundColor: fadeColor }
+		: undefined;
 	return (
 		<RowMetrics.Provider value={metrics}>
 			<RowParent.Provider value={rowId}>
@@ -215,17 +224,37 @@ export function FadeRow({
 							{cutLeft != null && (
 								<>
 									<View
-										style={[styles.coverLeft, { width: cutLeft - offset }]}
+										style={[
+											styles.coverLeft,
+											coverColorStyle,
+											{ width: cutLeft - offset },
+										]}
 									/>
-									<View style={[styles.fadeLeft, { left: cutLeft - offset }]} />
+									<View
+										style={[
+											styles.fadeLeft,
+											fadeLeftStyle,
+											{ left: cutLeft - offset },
+										]}
+									/>
 								</>
 							)}
 							{cut != null && (
 								<>
 									<View
-										style={[styles.fade, { left: cut - offset - FADE_WIDTH }]}
+										style={[
+											styles.fade,
+											fadeRightStyle,
+											{ left: cut - offset - FADE_WIDTH },
+										]}
 									/>
-									<View style={[styles.cover, { left: cut - offset }]} />
+									<View
+										style={[
+											styles.cover,
+											coverColorStyle,
+											{ left: cut - offset },
+										]}
+									/>
 								</>
 							)}
 						</View>
@@ -234,7 +263,10 @@ export function FadeRow({
 						cutLeft == null &&
 						overflows &&
 						leaves.length === 0 && (
-							<View pointerEvents="none" style={styles.fadeEnd} />
+							<View
+								pointerEvents="none"
+								style={[styles.fadeEnd, fadeRightStyle]}
+							/>
 						)}
 				</View>
 			</RowParent.Provider>
