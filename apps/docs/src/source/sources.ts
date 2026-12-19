@@ -18,6 +18,7 @@ import redactionLayerView from "@src/editor/layers/redaction/RedactionLayerView.
 import layerRedaction from "@src/editor/layers/redaction/redaction.ts?raw";
 import layerShape from "@src/editor/layers/shape/shape.ts?raw";
 import shapes from "@src/editor/layers/shape/shapeGeometry.ts?raw";
+import layerSpotlight from "@src/editor/layers/spotlight/spotlight.ts?raw";
 import strokes from "@src/editor/layers/strokes.ts?raw";
 import textLayerView from "@src/editor/layers/text/TextLayerView.tsx?raw";
 import layerText from "@src/editor/layers/text/text.ts?raw";
@@ -53,6 +54,7 @@ export const sources = {
 	"src/editor/layers/layer.ts": layerFile,
 	"src/editor/layers/redaction/redaction.ts": layerRedaction,
 	"src/editor/layers/shape/shape.ts": layerShape,
+	"src/editor/layers/spotlight/spotlight.ts": layerSpotlight,
 	"src/editor/layers/text/text.ts": layerText,
 	"src/editor/layers/shape/shapeGeometry.ts": shapes,
 	"src/editor/layers/strokes.ts": strokes,

@@ -3,6 +3,7 @@ import {
 	Group,
 	LinearGradient,
 	Rect,
+	rect,
 	type SkImage,
 } from "react-native-skia";
 import {
@@ -10,6 +11,7 @@ import {
 	gradientEndpoints,
 } from "../document/background";
 import type { EditorDocument } from "../document/document";
+import type { Size } from "../document/geometry";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
 import { LayerView } from "./LayerView";
@@ -39,7 +41,11 @@ export function DocumentRenderScene({
 					background={background}
 				/>
 			)}
-			<LayersRenderScene layers={document.layers} images={images} />
+			<LayersRenderScene
+				layers={document.layers}
+				images={images}
+				canvasSize={{ width, height }}
+			/>
 		</Group>
 	);
 }
@@ -70,27 +76,38 @@ function DocumentBackgroundFill({
 export function LayersRenderScene({
 	layers,
 	images,
+	canvasSize,
 }: {
 	layers: readonly Layer[];
 	images: Map<string, SkImage>;
+	canvasSize?: Size;
 }) {
+	const canvasClip = canvasSize
+		? rect(0, 0, canvasSize.width, canvasSize.height)
+		: undefined;
 	return layers.map((layer) =>
 		layer.hidden ? null : (
-			<Group key={layer.id} transform={toTransformList(layer.transform)}>
-				<LayerView
-					layer={layer}
-					image={layer.type === "image" ? images.get(layer.uri) : undefined}
-					mask={
-						layer.type === "image"
-							? layer.mask === undefined
-								? undefined
-								: images.get(layer.mask)
-							: layer.type === "redaction" && layer.shape === "mask"
-								? images.get(layer.mask)
-								: undefined
-					}
-					fillImages={images}
-				/>
+			<Group
+				key={layer.id}
+				clip={layer.type === "spotlight" ? canvasClip : undefined}
+			>
+				<Group transform={toTransformList(layer.transform)}>
+					<LayerView
+						layer={layer}
+						image={layer.type === "image" ? images.get(layer.uri) : undefined}
+						mask={
+							layer.type === "image"
+								? layer.mask === undefined
+									? undefined
+									: images.get(layer.mask)
+								: layer.type === "redaction" && layer.shape === "mask"
+									? images.get(layer.mask)
+									: undefined
+						}
+						fillImages={images}
+						canvasSize={canvasSize}
+					/>
+				</Group>
 			</Group>
 		),
 	);

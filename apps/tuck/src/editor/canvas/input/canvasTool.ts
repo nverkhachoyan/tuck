@@ -7,6 +7,7 @@ import type {
 	ShapePlacement,
 	ShapeStyle,
 } from "../../layers/shape/shape";
+import type { SpotlightStyle } from "../../layers/spotlight/spotlight";
 import type { MaskStroke } from "../../layers/strokes";
 import type { Handle } from "../selection/handleGeometry";
 
@@ -27,6 +28,7 @@ export type CanvasTool =
 			scope: string | null;
 	  }
 	| { type: "drawShape"; shape: ShapeKind; style: ShapeStyle }
+	| { type: "drawSpotlight"; style: SpotlightStyle }
 	| { type: "pickColor" }
 	| { type: "redactBox"; effect: RedactionEffect }
 	| {
@@ -60,6 +62,7 @@ export type ToolStroke =
 	| (Extract<CanvasTool, { type: "drawShape" }> & {
 			placement: ShapePlacement;
 	  })
+	| (Extract<CanvasTool, { type: "drawSpotlight" }> & { rect: Rect })
 	| (Extract<CanvasTool, { type: "pickColor" | "pickSubject" }> & {
 			point: Point;
 	  })

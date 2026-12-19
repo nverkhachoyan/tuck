@@ -6,6 +6,7 @@ import type { ToolStroke } from "../canvas/input/canvasTool";
 import type { EditorDocument } from "../document/document";
 import type { EditorMode, InitialTextEdit, ToolMode } from "../editorMode";
 import { shapeKinds } from "../layers/shape/shape";
+import { SPOTLIGHT_SHAPES } from "../layers/spotlight/spotlight";
 import { useStore } from "../store";
 import { AdjustPanel, AdjustSliders } from "./adjust/AdjustPanel";
 import { useAdjustTool } from "./adjust/useAdjustTool";
@@ -37,6 +38,8 @@ import {
 } from "./find/FindPanel";
 import { findDoneLabel } from "./find/findResults";
 import { useFindTool } from "./find/useFindTool";
+import { FocusBar, FocusPanel, FocusTray } from "./focus/FocusPanel";
+import { useFocusTool } from "./focus/useFocusTool";
 import { PenBar } from "./pen/PenBar";
 import { metaOf, PenCard, TIPS } from "./pen/PenPanel";
 import { usePenTool } from "./pen/usePenTool";
@@ -285,6 +288,25 @@ const TOOL_SESSIONS: Readonly<
 			renderDock: () => <ShapePanel controller={controller} />,
 			renderTray: () => <ShapeTray controller={controller} />,
 			renderBar: () => <ShapeBar controller={controller} />,
+		};
+	}),
+
+	focus: session(useFocusTool, (controller) => {
+		const { settings, change } = controller;
+		return {
+			canvasInput: controller.canvasInput,
+			finishStroke: controller.finishStroke,
+			stepVariant: () => {
+				const shape = nextOf(
+					SPOTLIGHT_SHAPES,
+					(kind) => kind === settings.shape,
+				);
+				change({ ...settings, shape });
+			},
+			restyling: controller.restyling,
+			renderDock: () => <FocusPanel controller={controller} />,
+			renderTray: () => <FocusTray controller={controller} />,
+			renderBar: () => <FocusBar controller={controller} />,
 		};
 	}),
 

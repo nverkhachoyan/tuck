@@ -36,6 +36,8 @@ export function LayerThumbnail({ layer }: { layer: Layer }) {
 					/>
 				</View>
 			);
+		case "spotlight":
+			return <IconThumbnail icon="image-filter-center-focus" />;
 		default:
 			return assertNever(layer);
 	}

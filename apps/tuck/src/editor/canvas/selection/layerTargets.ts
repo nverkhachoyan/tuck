@@ -10,6 +10,7 @@ import {
 	supportsCornerRadius,
 } from "../../layers/shape/shape";
 import { isFilledShape, shapeOutline } from "../../layers/shape/shapeGeometry";
+import { spotlightCornerRadius } from "../../layers/spotlight/spotlight";
 import type { MaskStroke } from "../../layers/strokes";
 import type { ControlMode, ResizeMode } from "./handleGeometry";
 import {
@@ -50,10 +51,13 @@ export function layerTargets(
 }
 
 // A locked image is the photo, drawn and hit only within the canvas.
+// A spotlight's dim veil covers the canvas and clips cleanly to its rect.
 export function isClippedToCanvas(layer: Layer): boolean {
 	switch (layer.type) {
 		case "image":
 			return layer.locked;
+		case "spotlight":
+			return true;
 		case "text":
 		case "drawing":
 		case "redaction":
@@ -72,6 +76,7 @@ function isAnchored(layer: Layer): boolean {
 		case "text":
 		case "drawing":
 		case "shape":
+		case "spotlight":
 			return false;
 		default:
 			return assertNever(layer);
@@ -107,6 +112,8 @@ export function resizeMode(layer: Layer): ResizeMode {
 			return layer.shape === "box" ? "box" : "none";
 		case "shape":
 			return isLine(layer) ? "endpoints" : "box";
+		case "spotlight":
+			return "box";
 		case "image":
 			return layer.resizable ? "stretch" : "none";
 		case "text":
@@ -137,6 +144,14 @@ function sharedStrokes(layer: Layer): Shared<MaskStroke[]> | null {
 }
 
 function layerFillShape(layer: Layer): ShapeFillHit | null {
+	if (layer.type === "spotlight") {
+		return {
+			shape: layer.shape === "ellipse" ? "ellipse" : "rectangle",
+			halfWidth: layer.width / 2,
+			halfHeight: layer.height / 2,
+			cornerRadius: spotlightCornerRadius(layer),
+		};
+	}
 	if (layer.type !== "shape" || !isFilledShape(layer)) return null;
 	return {
 		shape: layer.shape,
@@ -164,6 +179,7 @@ function layerStrokes(layer: Layer): MaskStroke[] | null {
 			return isFilledShape(layer) ? null : shapeOutline(layer);
 		case "image":
 		case "text":
+		case "spotlight":
 			return null;
 		default:
 			return assertNever(layer);

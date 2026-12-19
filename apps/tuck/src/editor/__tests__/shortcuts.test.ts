@@ -278,6 +278,7 @@ describe("shortcutGroups", () => {
 				"D",
 				"S",
 				"T",
+				"O",
 				"X",
 				"R",
 				"F",
@@ -290,8 +291,8 @@ describe("shortcutGroups", () => {
 				"L",
 			],
 		);
-		assert.equal(toolGroup.items[10].action, "Remove background");
-		assert.equal(toolGroup.items[7].action, "Find faces or text");
+		assert.equal(toolGroup.items[11].action, "Remove background");
+		assert.equal(toolGroup.items[8].action, "Find faces or text");
 	});
 
 	test("lists Zen, Inspector, and Original compare under View", () => {
@@ -320,7 +321,23 @@ describe("shortcutGroups", () => {
 		const [toolGroup] = shortcutGroups(entries, (id) => id !== "removeBg");
 		assert.deepEqual(
 			toolGroup.items.map((item) => item.keys),
-			["V", "C", "D", "S", "T", "X", "R", "F", "J", "B", "E", "A", "P", "L"],
+			[
+				"V",
+				"C",
+				"D",
+				"S",
+				"T",
+				"O",
+				"X",
+				"R",
+				"F",
+				"J",
+				"B",
+				"E",
+				"A",
+				"P",
+				"L",
+			],
 		);
 	});
 

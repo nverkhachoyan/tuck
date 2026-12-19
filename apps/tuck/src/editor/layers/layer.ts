@@ -33,6 +33,7 @@ import {
 	type ShapeLayer,
 	shapeSizeIndex,
 } from "./shape/shape";
+import { isSpotlightLayer, type SpotlightLayer } from "./spotlight/spotlight";
 import { drawingBox, type MaskStroke } from "./strokes";
 import {
 	isTextLayer,
@@ -47,7 +48,8 @@ export type Layer =
 	| TextLayer
 	| DrawingLayer
 	| RedactionLayer
-	| ShapeLayer;
+	| ShapeLayer
+	| SpotlightLayer;
 
 const REDACTION_LABELS: Record<RedactionEffect["type"], string> = {
 	solid: "Redaction",
@@ -68,6 +70,8 @@ export function layerKindName(layer: Layer): string {
 			return REDACTION_LABELS[layer.effect.type];
 		case "shape":
 			return SHAPE_NAMES[layer.shape];
+		case "spotlight":
+			return "Spotlight";
 		default:
 			return assertNever(layer);
 	}
@@ -100,6 +104,8 @@ export function isLayer(value: unknown): value is Layer {
 			return isRedactionLayer(value);
 		case "shape":
 			return isShapeLayer(value);
+		case "spotlight":
+			return isSpotlightLayer(value);
 		default:
 			return false;
 	}
@@ -149,6 +155,7 @@ export function resizeLayerBox(
 	}
 	if (
 		layer.type === "shape" ||
+		layer.type === "spotlight" ||
 		(layer.type === "redaction" && layer.shape === "box")
 	) {
 		if (!moved && layer.width === width && layer.height === height) return null;
@@ -243,6 +250,7 @@ export function transformLayerAbout(
 	}
 	if (
 		layer.type === "shape" ||
+		layer.type === "spotlight" ||
 		(layer.type === "redaction" && layer.shape === "box")
 	) {
 		return {
@@ -375,6 +383,10 @@ function duplicateOffset(layer: Layer): number {
 				: shortSide(layer) * 0.1;
 		case "shape":
 			return isLine(layer) ? layer.length * 0.1 : shortSide(layer) * 0.1;
+		case "spotlight":
+			return shortSide(layer) * 0.1;
+		default:
+			return assertNever(layer);
 	}
 }
 

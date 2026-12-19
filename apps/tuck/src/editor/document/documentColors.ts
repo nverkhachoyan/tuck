@@ -2,6 +2,7 @@ import { imageBorderWidth } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
 import { hasLayerShadow } from "../layers/shadow";
 import { isLine, shapeFillMode } from "../layers/shape/shape";
+import { spotlightBorderWidth } from "../layers/spotlight/spotlight";
 import { isLinearGradientBackground } from "./background";
 import type { EditorDocument } from "./document";
 import { assertNever } from "./values";
@@ -76,6 +77,10 @@ function extractLayerColors(layer: Layer, push: (color: unknown) => void) {
 		case "image":
 			if (imageBorderWidth(layer) > 0) push(layer.borderColor);
 			if (hasLayerShadow(layer.shadow)) push(layer.shadow.color);
+			return;
+		case "spotlight":
+			push(layer.dimColor);
+			if (spotlightBorderWidth(layer) > 0) push(layer.borderColor);
 			return;
 		default:
 			assertNever(layer);

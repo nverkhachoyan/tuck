@@ -6,6 +6,7 @@ export type ToolId =
 	| "text"
 	| "pen"
 	| "shape"
+	| "focus"
 	| "eraser"
 	| "redact"
 	| "find"
@@ -102,6 +103,18 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 		actsOn: never,
 		tray: true,
 		sized: true,
+		undoSteps: "marks",
+		deselectsOnDone: true,
+	},
+	focus: {
+		label: "Focus",
+		icon: "image-filter-center-focus",
+		key: "O",
+		shortcut: "Focus",
+		target: "none",
+		actsOn: never,
+		tray: true,
+		sized: false,
 		undoSteps: "marks",
 		deselectsOnDone: true,
 	},
@@ -245,6 +258,7 @@ export const BUILT_IN_TOOLBAR: readonly BuiltInToolbarItem[] = [
 	"pen",
 	"shape",
 	"text",
+	"focus",
 	"eraser",
 	"redact",
 	"find",
@@ -273,7 +287,10 @@ export const BUILT_IN_TOOL_SECTIONS: readonly {
 	title: string;
 	tools: readonly BuiltInToolbarItem[];
 }[] = [
-	{ title: "Mark up", tools: ["pen", "shape", "text", "eraser", "sticker"] },
+	{
+		title: "Mark up",
+		tools: ["pen", "shape", "text", "focus", "eraser", "sticker"],
+	},
 	{ title: "Privacy", tools: ["redact", "find"] },
 	{ title: "Cut & Heal", tools: ["cut", "removeBg", "fill"] },
 	{ title: "Tune", tools: ["crop", "adjust", "photo", "select"] },
@@ -283,7 +300,7 @@ export const BUILT_IN_TOOL_SECTIONS: readonly {
 // styling dock in place.
 export function stylingToolFor(
 	layer: Layer | undefined,
-): "shape" | "redact" | "text" | null {
+): "shape" | "redact" | "text" | "focus" | null {
 	if (!layer) return null;
 	switch (layer.type) {
 		case "shape":
@@ -292,6 +309,8 @@ export function stylingToolFor(
 			return "redact";
 		case "text":
 			return "text";
+		case "spotlight":
+			return "focus";
 		default:
 			return null;
 	}
