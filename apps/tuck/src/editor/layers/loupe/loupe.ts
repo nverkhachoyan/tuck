@@ -132,10 +132,11 @@ export function loupeSource(layer: Pick<LoupeLayer, "source">): Point {
 
 export function isLoupeSourceDetached(
 	source: Point,
-	threshold = LOUPE_SOURCE_DETACH_THRESHOLD,
+	threshold?: number,
 ): boolean {
 	"worklet";
-	return Math.hypot(source.x, source.y) > threshold;
+	const limit = threshold ?? LOUPE_SOURCE_DETACH_THRESHOLD;
+	return Math.hypot(source.x, source.y) > limit;
 }
 
 export function loupeShowsConnector(

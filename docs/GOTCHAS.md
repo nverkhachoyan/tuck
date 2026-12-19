@@ -193,3 +193,21 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** `CropCanvas` passes viewport-sized `visible` bounds to `CanvasBackground` so its checkerboard cache doesn't rebuild during drags, whereas linear gradient endpoints depend on the canvas rectangle (`gradientEndpoints(angle, width, height)` using CSS Images Level 3 exact half-length `(abs(w * sin(a)) + abs(h * cos(a))) / 2`).
 - **Fix:** Render `LinearGradientBackground` in `CropCanvas` via `AnimatedGradientBackground` evaluated directly over the live crop `box`.
 - **Rule:** Any backdrop whose geometry depends on canvas dimensions (such as linear gradients) must evaluate against the live crop `box`, not the viewport-sized checkerboard bounds.
+
+## `SkPath` is immutable in `react-native-skia@3.9.0` — set `FillType` on `SkPathBuilder`
+
+*In `editor/layers/spotlight/SpotlightLayerView.tsx` ([#540](https://github.com/nverkhachoyan/tuck/issues/540)).*
+
+- **Symptom:** Calling `path.setFillType(FillType.EvenOdd)` on a built `SkPath` failed typecheck and threw at runtime because `react-native-skia@3.9.0` exposes immutable `SkPath` instances.
+- **Cause:** Path mutation methods (`setFillType`, `moveTo`, `addRect`, `addOval`, `addRRect`) live on `SkPathBuilder`, not on the built `SkPath` returned by `buildPath(builder)`.
+- **Fix:** Call `builder.setFillType(FillType.EvenOdd)` on the `SkPathBuilder` immediately before `buildPath(builder)`.
+- **Rule:** Configure fill type and geometry on `SkPathBuilder` before finalizing via `buildPath`.
+
+## Worklet default parameters don't capture module constants on native Hermes
+
+*In `editor/layers/loupe/loupe.ts` ([#543](https://github.com/nverkhachoyan/tuck/issues/543)).*
+
+- **Symptom:** Drawing a `LoupeLayer` passed Jest and Web but crashed the native iOS UI thread with `Property 'LOUPE_SOURCE_DETACH_THRESHOLD' doesn't exist` inside `isLoupeSourceDetached(source, threshold = LOUPE_SOURCE_DETACH_THRESHOLD)`.
+- **Cause:** `react-native-worklets`'s Babel transform captures free module-level identifiers referenced inside a `"worklet"` function body, but misses identifiers referenced in default parameter initializers on native Hermes.
+- **Fix:** Accept an optional parameter (`threshold?: number`) and resolve the module constant inside the body (`const limit = threshold ?? LOUPE_SOURCE_DETACH_THRESHOLD`).
+- **Rule:** Never reference module-level constants in a `"worklet"` function's default parameters; use an optional parameter with a `??` fallback inside the function body.
