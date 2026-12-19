@@ -49,7 +49,12 @@ import { framingAnchor } from "../document/framing";
 import type { Size } from "../document/geometry";
 import { assertNever } from "../document/values";
 import type { ImageLayer } from "../layers/image/image";
-import { canStretch, type Layer, layerKindName } from "../layers/layer";
+import {
+	canStretch,
+	isFlippableLayer,
+	type Layer,
+	layerKindName,
+} from "../layers/layer";
 import { type ShapeLayer, shapeHasLabel } from "../layers/shape/shape";
 import { minTextWidth, textSelectionPadding } from "../layers/text/text";
 import { textLayerBounds } from "../layers/text/textLayerLayout";
@@ -496,7 +501,7 @@ function PropertyFields({
 		transformSelectedLayers,
 		setLayersOpacity,
 		setLayerResizable,
-		flipImage,
+		flipLayer,
 	} = useStore((state) => state.actions);
 	const anchorId = useStore(
 		({ document }) => document && framingAnchor(document).layer?.id,
@@ -703,14 +708,23 @@ function PropertyFields({
 					<View style={styles.spacer} />
 				)}
 			</View>
-			{single?.type === "image" && (
+			{single && isFlippableLayer(single) && (
 				<View style={styles.flipRow}>
 					<PanelButton
 						label="Flip horizontal"
-						text="Flip horizontal"
+						text="Flip H"
 						icon="flip-horizontal"
+						shortcut="shift+H"
 						disabled={readOnly && single.id !== anchorId}
-						onPress={() => flipImage(single.id, layerBounds)}
+						onPress={() => flipLayer(single.id, "horizontal", layerBounds)}
+					/>
+					<PanelButton
+						label="Flip vertical"
+						text="Flip V"
+						icon="flip-vertical"
+						shortcut="shift+V"
+						disabled={readOnly && single.id !== anchorId}
+						onPress={() => flipLayer(single.id, "vertical", layerBounds)}
 					/>
 				</View>
 			)}
@@ -725,6 +739,7 @@ const styles = StyleSheet.create({
 	},
 	flipRow: {
 		flexDirection: "row",
+		gap: space.xs,
 	},
 	frameRow: {
 		flexDirection: "row",

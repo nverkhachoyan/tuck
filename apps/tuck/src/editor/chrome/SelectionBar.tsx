@@ -228,6 +228,8 @@ export function SelectionBar({
 	onEdit,
 	stretched,
 	onToggleStretch,
+	onFlipHorizontal,
+	onFlipVertical,
 	onSeparate,
 	onArrange,
 	onAlign,
@@ -243,6 +245,8 @@ export function SelectionBar({
 		onRestylePreview?: (document: EditorDocument | null) => void;
 		stretched: boolean;
 		onToggleStretch?: () => void;
+		onFlipHorizontal?: () => void;
+		onFlipVertical?: () => void;
 		onCopy: () => void;
 	}) {
 	const { width: windowWidth } = useWindowDimensions();
@@ -445,6 +449,26 @@ export function SelectionBar({
 												onPress={() => {
 													closeSheet();
 													onUngroup();
+												}}
+											/>
+										)}
+										{onFlipHorizontal && (
+											<SheetRow
+												icon="flip-horizontal"
+												label="Flip horizontal"
+												onPress={() => {
+													closeSheet();
+													onFlipHorizontal();
+												}}
+											/>
+										)}
+										{onFlipVertical && (
+											<SheetRow
+												icon="flip-vertical"
+												label="Flip vertical"
+												onPress={() => {
+													closeSheet();
+													onFlipVertical();
 												}}
 											/>
 										)}

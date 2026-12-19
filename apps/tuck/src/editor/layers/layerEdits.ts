@@ -130,6 +130,29 @@ export function deleteLayerGroup(
 	};
 }
 
+export const LAYER_NAME_MAX_LENGTH = 40;
+
+export function layerName(text: string): string | null {
+	return text.trim().slice(0, LAYER_NAME_MAX_LENGTH).trim() || null;
+}
+
+export function renameLayer(
+	document: EditorDocument,
+	id: string,
+	text: string,
+): EditorDocument {
+	const target = findLayer(document, id);
+	if (!target) return document;
+	const name = layerName(text);
+	if (name === null) {
+		if (target.name === undefined) return document;
+		const { name: _, ...rest } = target;
+		return replaceLayer(document, target, rest as Layer);
+	}
+	if (name === target.name) return document;
+	return replaceLayer(document, target, { ...target, name });
+}
+
 export const GROUP_NAME_MAX_LENGTH = 40;
 
 export function groupName(text: string): string | null {

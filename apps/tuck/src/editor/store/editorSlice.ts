@@ -8,6 +8,7 @@ import {
 } from "../document/document";
 import {
 	applyCanvasFrame,
+	flipDocumentLayer,
 	flipImage,
 	padCanvas,
 	reframe,
@@ -59,6 +60,7 @@ import {
 	moveLayer,
 	nudgeLayer,
 	nudgeLayers,
+	renameLayer,
 	renameLayerGroup,
 	resizeBox,
 	restyleLayers,
@@ -86,7 +88,7 @@ import {
 	addSpotlight,
 	setSpotlightStyle,
 } from "../layers/spotlight/spotlightEdits";
-import type { MaskStroke } from "../layers/strokes";
+import type { FlipAxis, MaskStroke } from "../layers/strokes";
 import type { TextLayerEdit } from "../layers/text/text";
 import {
 	updateTextLayer as editTextLayer,
@@ -277,6 +279,12 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 				(document) => flipImage(document, id, boxOf),
 				get().selectedLayerIds,
 			),
+		flipLayer: (id: string, axis: FlipAxis, boxOf: (layer: Layer) => Box) =>
+			setDocument(
+				"editor/flipLayer",
+				(document) => flipDocumentLayer(document, id, axis, boxOf),
+				get().selectedLayerIds,
+			),
 		resizeCanvas: edit("editor/resizeCanvas", resizeCanvas),
 		padCanvas: edit("editor/padCanvas", padCanvas),
 		applyCanvasFrame: edit("editor/applyCanvasFrame", applyCanvasFrame),
@@ -284,6 +292,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		moveLayer: edit("editor/moveLayer", moveLayer),
 		deleteLayer: edit("editor/deleteLayer", deleteLayer),
 		deleteLayers: edit("editor/deleteLayers", deleteLayers),
+		renameLayer: edit("editor/renameLayer", renameLayer),
 		deleteLayerGroup: edit("editor/deleteLayerGroup", deleteLayerGroup),
 		renameLayerGroup: edit("editor/renameLayerGroup", renameLayerGroup),
 		setLayerHidden: toggleFlag(

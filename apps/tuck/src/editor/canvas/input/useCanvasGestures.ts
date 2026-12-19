@@ -13,6 +13,7 @@ import {
 	type GroupFrame,
 	groupAt,
 	idsToToggle,
+	isInSelectedGroup,
 } from "../selection/groupSelection";
 import { handleUnder } from "../selection/handleMetrics";
 import {
@@ -301,9 +302,15 @@ export function useCanvasGestures(
 				}
 			} else if (id !== null && !isMarquee) {
 				const docPoint = lookups.toDocument(screenX, screenY);
+				const drillingGroup =
+					!singleHeld.value && isInSelectedGroup(groups, id, selectedLayerIds);
 				if (checkDoubleTap(id, screenX, screenY)) {
-					selectAt(id);
-					onDoubleTapLayer?.(id, docPoint);
+					if (drillingGroup) {
+						onSelectLayer(id);
+					} else {
+						selectAt(id);
+						onDoubleTapLayer?.(id, docPoint);
+					}
 				} else {
 					selectAt(id);
 				}
@@ -318,6 +325,7 @@ export function useCanvasGestures(
 			isMarquee,
 			lookups,
 			onDoubleTapLayer,
+			onSelectLayer,
 			onTapSelectedLayer,
 			onToggleSelectLayers,
 			scale,

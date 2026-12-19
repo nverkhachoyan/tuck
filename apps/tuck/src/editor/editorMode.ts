@@ -342,6 +342,7 @@ export function shortcutCommand(
 				shortcut.type === "cut" ||
 				shortcut.type === "group" ||
 				shortcut.type === "ungroup" ||
+				shortcut.type === "flip" ||
 				shortcut.type === "reorder" ||
 				shortcut.type === "nudge")
 		) {

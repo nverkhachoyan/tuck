@@ -20,6 +20,7 @@ import {
 	type LiveAdjustment,
 } from "./canvas/input/canvasInput";
 import type { ToolStroke } from "./canvas/input/canvasTool";
+import { layerBounds } from "./canvas/selection/layerBounds";
 import { useLiveTransform } from "./canvas/selection/liveTransform";
 import { restyles } from "./canvas/strokes/strokeBehaviors";
 import { parseRulers, RULERS_KEY } from "./canvas/viewport/rulerTicks";
@@ -65,6 +66,7 @@ import {
 	isBuiltInSwatchColor,
 	normalizeHexColor,
 } from "./document/documentColors";
+import { framingAnchor } from "./document/framing";
 import type { Point, Size } from "./document/geometry";
 import type { EditorHost } from "./editorHost";
 import {
@@ -75,8 +77,9 @@ import {
 	toolIn,
 } from "./editorMode";
 import { useLayerClipboard } from "./layerClipboard";
-import type { Layer } from "./layers/layer";
+import { isFlippableLayer, type Layer } from "./layers/layer";
 import { supportsShapeLabel } from "./layers/shape/shape";
+import type { FlipAxis } from "./layers/strokes";
 import { useRedrawn } from "./render/fonts";
 import { sampleColor } from "./render/renderDocument";
 import { shortcutGroups, toolsByKey } from "./shortcuts";
@@ -242,6 +245,13 @@ export function EditorWorkspace({
 	const deleteSelected = () => {
 		const ids = selectedLayers.flatMap(({ id, locked }) => (locked ? [] : id));
 		if (ids.length > 0) editNotice.deleteLayers(ids);
+	};
+	const flipSelected = (axis: FlipAxis) => {
+		if (selectedLayers.length !== 1 || !selectedLayer) return;
+		if (!isFlippableLayer(selectedLayer)) return;
+		const anchorId = framingAnchor(document).layer?.id;
+		if (selectedLayer.locked && selectedLayer.id !== anchorId) return;
+		actions.flipLayer(selectedLayer.id, axis, layerBounds);
 	};
 
 	const [zen, setZen] = useState(false);
@@ -487,6 +497,7 @@ export function EditorWorkspace({
 		toggleZen,
 		editSelected,
 		deleteSelected,
+		flipSelected,
 	});
 	useToolKeys({
 		enabled: focused && draftOpen && !modeState.shortcutsOpen,

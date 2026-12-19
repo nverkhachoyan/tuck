@@ -46,6 +46,7 @@ export const cutBrushStrokeRenderer: StrokeRenderer<CutBrushTool> = {
 					<Group
 						transform={[
 							...(layer.flipped ? [{ scaleX: -1 }] : []),
+							...(layer.flippedY ? [{ scaleY: -1 }] : []),
 							...toInverseTransformList(layer.transform),
 						]}
 					>

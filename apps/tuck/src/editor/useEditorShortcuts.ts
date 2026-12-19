@@ -10,6 +10,7 @@ import {
 	shortcutCommand,
 } from "./editorMode";
 import type { useLayerClipboard } from "./layerClipboard";
+import type { FlipAxis } from "./layers/strokes";
 import { isCompareKeyPress, type Shortcut, shortcutFor } from "./shortcuts";
 import { useStore } from "./store";
 import type { EditorTools } from "./tools/useEditorTools";
@@ -42,6 +43,7 @@ export function useEditorShortcuts({
 	toggleZen,
 	editSelected,
 	deleteSelected,
+	flipSelected,
 }: {
 	toolsByKey: ReadonlyMap<string, string>;
 	enabled: boolean;
@@ -61,6 +63,7 @@ export function useEditorShortcuts({
 	toggleZen: () => void;
 	editSelected: () => void;
 	deleteSelected: () => void;
+	flipSelected: (axis: FlipAxis) => void;
 }) {
 	const {
 		undo,
@@ -160,6 +163,9 @@ export function useEditorShortcuts({
 				break;
 			case "ungroup":
 				ungroupSelection();
+				break;
+			case "flip":
+				flipSelected(command.axis);
 				break;
 			case "reorder":
 				arrangeSelectedLayers(command.step === 1 ? "forward" : "backward");

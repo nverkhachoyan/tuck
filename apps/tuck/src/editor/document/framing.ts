@@ -1,6 +1,6 @@
 import { centeredTransform } from "../layers/base";
 import type { ImageLayer } from "../layers/image/image";
-import { type Layer, mirrorLayer } from "../layers/layer";
+import { flipLayer, type Layer, mirrorLayer } from "../layers/layer";
 import { backgroundsEqual, type DocumentBackground } from "./background";
 import type { EditorDocument } from "./document";
 import {
@@ -21,6 +21,7 @@ import {
 export type PhotoPlacement = {
 	transform: Transform;
 	flipped: boolean;
+	flippedY?: boolean;
 };
 
 /**
@@ -43,8 +44,15 @@ export function framingAnchor(document: EditorDocument): FramingAnchor {
 			layer.type === "image" && layer.locked && !layer.hidden,
 	);
 	if (layer) {
-		const { width, height, transform, flipped } = layer;
-		return { layer, width, height, transform, flipped };
+		const { width, height, transform, flipped, flippedY } = layer;
+		return {
+			layer,
+			width,
+			height,
+			transform,
+			flipped,
+			...(flippedY ? { flippedY: true } : {}),
+		};
 	}
 	const { width, height } = document;
 	return {
@@ -100,9 +108,16 @@ export type Framing = PhotoPlacement & {
 };
 
 export function documentFraming(document: EditorDocument): Framing {
-	const { transform, flipped } = framingAnchor(document);
+	const { transform, flipped, flippedY } = framingAnchor(document);
 	const { width, height, background } = document;
-	return { width, height, background, transform, flipped };
+	return {
+		width,
+		height,
+		background,
+		transform,
+		flipped,
+		...(flippedY ? { flippedY: true } : {}),
+	};
 }
 
 export function framingsEqual(left: Framing, right: Framing): boolean {
@@ -111,18 +126,20 @@ export function framingsEqual(left: Framing, right: Framing): boolean {
 		left.height === right.height &&
 		backgroundsEqual(left.background, right.background) &&
 		left.flipped === right.flipped &&
+		Boolean(left.flippedY) === Boolean(right.flippedY) &&
 		transformsEqual(left.transform, right.transform)
 	);
 }
 
-// Mirrors the photo's own space left to right, as `flipped` does.
-const MIRROR: Matrix = { a: -1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+// Mirrors the photo's own space left to right or top to bottom.
+const MIRROR_X: Matrix = { a: -1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+const MIRROR_Y: Matrix = { a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 0 };
 
 /**
  * A layer's transform after the photo moves from one placement to another,
  * keeping it over the same spot of the photo. It keeps its angle on the canvas
  * unless `turn` is set, when it turns with the photo instead. Mirroring what
- * the layer draws, for one that isn't text, is left to `mirrorLayer`.
+ * the layer draws, for one that isn't text, is left to `mirrorLayer`/`flipLayer`.
  */
 export function rebaseTransform(
 	transform: Transform,
@@ -131,9 +148,12 @@ export function rebaseTransform(
 	turn: boolean,
 ): Transform {
 	"worklet";
-	const flip = from.flipped !== to.flipped;
+	const flipX = from.flipped !== to.flipped;
+	const flipY = Boolean(from.flippedY) !== Boolean(to.flippedY);
+	const flip = flipX !== flipY;
 	let map = invertMatrix(transformMatrix(from.transform));
-	if (flip) map = multiplyMatrices(MIRROR, map);
+	if (flipX) map = multiplyMatrices(MIRROR_X, map);
+	if (flipY) map = multiplyMatrices(MIRROR_Y, map);
 	map = multiplyMatrices(transformMatrix(to.transform), map);
 	const { x, y } = applyMatrix(map, transform);
 	const scale = to.transform.scaleX / from.transform.scaleX;
@@ -179,8 +199,25 @@ export function reframeDocument(
 ): EditorDocument {
 	const anchor = framingAnchor(document);
 	const { width, height, background, ...to } = framing;
-	const mirrored = anchor.flipped !== to.flipped;
-	const moved = mirrored || !transformsEqual(anchor.transform, to.transform);
+	const mirroredX = anchor.flipped !== to.flipped;
+	const mirroredY = Boolean(anchor.flippedY) !== Boolean(to.flippedY);
+	const moved =
+		mirroredX || mirroredY || !transformsEqual(anchor.transform, to.transform);
+	const applyAnchor = (layer: ImageLayer): ImageLayer => {
+		const { flippedY: _prevFlippedY, ...rest } = layer;
+		return {
+			...rest,
+			transform: to.transform,
+			flipped: to.flipped,
+			...(to.flippedY ? { flippedY: true } : {}),
+		};
+	};
+	const mirrorFollower = (layer: Layer): Layer => {
+		let next = layer;
+		if (mirroredX) next = mirrorLayer(next);
+		if (mirroredY) next = flipLayer(next, "vertical");
+		return next;
+	};
 	return {
 		...document,
 		width,
@@ -190,10 +227,10 @@ export function reframeDocument(
 			? document.layers
 			: document.layers.map((layer) =>
 					layer === anchor.layer
-						? { ...layer, ...to }
+						? applyAnchor(layer)
 						: {
-								...(mirrored && followsFrame(layer)
-									? mirrorLayer(layer)
+								...((mirroredX || mirroredY) && followsFrame(layer)
+									? mirrorFollower(layer)
 									: layer),
 								transform: rebaseTransform(
 									layer.transform,

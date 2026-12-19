@@ -2,6 +2,8 @@ import type { Rect, Size, Transform } from "../document/geometry";
 
 export type LayerBase = {
 	id: string;
+	// Custom user-assigned name; absent falls back to the derived label.
+	name?: string;
 	transform: Transform;
 	// Left out of the editor, hit testing, and export.
 	hidden: boolean;

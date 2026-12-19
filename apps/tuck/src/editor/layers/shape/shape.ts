@@ -1,3 +1,4 @@
+import { normalizeAngle } from "../../document/geometry";
 import { isFields, isPositive } from "../../document/values";
 import {
 	createLayerId,
@@ -11,6 +12,7 @@ import {
 	normalizeLayerShadow,
 	shadowsEqual,
 } from "../shadow";
+import type { FlipAxis } from "../strokes";
 import { type TextAlign, type TextFont, textFonts } from "../text/text";
 
 // Outlines the draw tool drags out. Named for how they look; `ShapeLayerView`
@@ -1349,4 +1351,78 @@ export function isShapeLayer(value: unknown): boolean {
 		(value.badgeSequence === undefined ||
 			badgeSequences.some((seq) => seq === value.badgeSequence))
 	);
+}
+
+/**
+ * Mirrors a shape across its center along `axis` in document space:
+ * - lines/arrows reflect rotation and swap tips (H) or negate bend (V)
+ * - callouts reflect rotation and mirror tail x (H) or y (V)
+ * - vertically asymmetric polygons (triangle, odd polygon/star) rotate by π − θ on V
+ * - symmetric shapes reflect non-zero rotation cleanly
+ */
+export function flipShape(layer: ShapeLayer, axis: FlipAxis): ShapeLayer {
+	if (isLine(layer)) {
+		const rotation = normalizeAngle(0 - layer.transform.rotation);
+		if (axis === "horizontal") {
+			const nextStart = lineEndTip(layer.shape, layer);
+			const nextEnd = lineStartTip(layer);
+			const startTip = nextStart === "none" ? undefined : nextStart;
+			const endTip =
+				nextEnd === defaultEndTip(layer.shape) ? undefined : nextEnd;
+			if (
+				rotation === layer.transform.rotation &&
+				startTip === layer.startTip &&
+				endTip === layer.endTip
+			) {
+				return layer;
+			}
+			const { startTip: _startTip, endTip: _endTip, ...rest } = layer;
+			return {
+				...rest,
+				transform: { ...layer.transform, rotation },
+				...(startTip !== undefined ? { startTip } : {}),
+				...(endTip !== undefined ? { endTip } : {}),
+			};
+		}
+		const prevBend = lineBend(layer);
+		const nextBend = prevBend === 0 ? 0 : 0 - prevBend;
+		const bend = nextBend === 0 ? undefined : nextBend;
+		if (rotation === layer.transform.rotation && bend === layer.bend) {
+			return layer;
+		}
+		const { bend: _bend, ...rest } = layer;
+		return {
+			...rest,
+			transform: { ...layer.transform, rotation },
+			...(bend !== undefined ? { bend } : {}),
+		};
+	}
+
+	if (layer.shape === "callout") {
+		const current = calloutTail(layer.width / 2, layer.height / 2, layer);
+		const nextTail: CalloutTail =
+			axis === "horizontal"
+				? { x: 0 - current.x, y: current.y }
+				: { x: current.x, y: 0 - current.y };
+		const rotation = normalizeAngle(0 - layer.transform.rotation);
+		return {
+			...layer,
+			transform: { ...layer.transform, rotation },
+			tail: nextTail,
+		};
+	}
+
+	const verticallyAsymmetric =
+		layer.shape === "triangle" ||
+		(layer.shape === "polygon" && shapeSides(layer) % 2 === 1) ||
+		(layer.shape === "star" && shapePoints(layer) % 2 === 1);
+	const rotation =
+		axis === "vertical" && verticallyAsymmetric
+			? normalizeAngle(Math.PI - layer.transform.rotation)
+			: normalizeAngle(0 - layer.transform.rotation);
+	if (rotation === layer.transform.rotation) return layer;
+	return {
+		...layer,
+		transform: { ...layer.transform, rotation },
+	};
 }

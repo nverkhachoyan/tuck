@@ -9,9 +9,12 @@ import type { GroupTransformChange } from "../../document/geometry";
 import { identityTransform } from "../base";
 import { createDrawingLayer } from "../drawing/drawing";
 import type { ImageLayer } from "../image/image";
+import { isImageLayer } from "../image/image";
 import {
 	canStretch,
 	duplicateLayer,
+	flipLayer,
+	isFlippableLayer,
 	isLayer,
 	layerKindName,
 	reorderLayer,
@@ -20,12 +23,15 @@ import {
 	sharedStyle,
 	transformLayerAbout,
 } from "../layer";
+import { createLoupeLayer } from "../loupe/loupe";
 import {
 	createRedactionBox,
+	createRedactionStrokes,
 	type RedactionBox,
 	type RedactionEffect,
 } from "../redaction/redaction";
 import { createShapeLayer, type ShapeLayer } from "../shape/shape";
+import { createSpotlightLayer } from "../spotlight/spotlight";
 import { createTextLayer, type TextLayer } from "../text/text";
 
 const landscape = () =>
@@ -570,5 +576,162 @@ describe("isLayer's opacity", () => {
 	test("rejects any fade on a redaction", () => {
 		assert.equal(isLayer(box), true);
 		assert.equal(isLayer({ ...box, opacity: 1 }), false);
+	});
+});
+
+describe("isLayer name and isImageLayer flippedY", () => {
+	test("accepts optional name and rejects non-string names", () => {
+		const shape = rectangle();
+		assert.equal(isLayer(shape), true);
+		assert.equal(isLayer({ ...shape, name: "Banner" }), true);
+		assert.equal(isLayer({ ...shape, name: 123 }), false);
+		assert.equal(isLayer({ ...shape, name: null }), false);
+	});
+
+	test("accepts legacy images without flippedY and validates boolean flippedY", () => {
+		const photo = landscape().layers[0] as ImageLayer;
+		assert.equal(isImageLayer(photo), true);
+		assert.equal(isImageLayer({ ...photo, flippedY: true }), true);
+		assert.equal(isImageLayer({ ...photo, flippedY: false }), true);
+		assert.equal(isImageLayer({ ...photo, flippedY: "yes" }), false);
+	});
+});
+
+describe("flipLayer and isFlippableLayer", () => {
+	test("reports flippable layer kinds exhaustively", () => {
+		const doc = landscape();
+		const photo = doc.layers[0];
+		const text = createTextLayer(doc, "Hi");
+		const draw = createDrawingLayer({
+			type: "pen",
+			color: "#FF3B30",
+			width: 8,
+			points: [0, 0, 20, 10],
+		});
+		const redact = createRedactionBox(
+			{ x: 0, y: 0, width: 40, height: 20 },
+			{ type: "solid", color: "#000000" },
+		);
+		const spotlight = createSpotlightLayer({
+			x: 100,
+			y: 100,
+			width: 200,
+			height: 150,
+		});
+		const loupe = createLoupeLayer({ x: 100, y: 100, width: 120, height: 120 });
+
+		assert.equal(isFlippableLayer(photo), true);
+		assert.equal(isFlippableLayer(rectangle()), true);
+		assert.equal(isFlippableLayer(draw), true);
+		assert.equal(isFlippableLayer(redact), true);
+		assert.equal(isFlippableLayer(text), false);
+		assert.equal(isFlippableLayer(spotlight), false);
+		assert.equal(isFlippableLayer(loupe), false);
+		assert.equal(flipLayer(text, "horizontal"), text);
+		assert.equal(flipLayer(spotlight, "vertical"), spotlight);
+		assert.equal(flipLayer(loupe, "horizontal"), loupe);
+	});
+
+	test("toggles image flipped (H) and flippedY (V, omitting false)", () => {
+		const photo = landscape().layers[0] as ImageLayer;
+		const h = flipLayer(photo, "horizontal") as ImageLayer;
+		assert.equal(h.flipped, true);
+		assert.equal(h.flippedY, undefined);
+
+		const v = flipLayer(photo, "vertical") as ImageLayer;
+		assert.equal(v.flipped, false);
+		assert.equal(v.flippedY, true);
+
+		const vBack = flipLayer(v, "vertical") as ImageLayer;
+		assert.equal(vBack.flippedY, undefined);
+		assert.equal("flippedY" in vBack, false);
+	});
+
+	test("mirrors callout tail and line/arrow tips, bend, and rotation", () => {
+		const callout = createShapeLayer(
+			"callout",
+			{ x: 400, y: 300, rotation: 0, width: 200, height: 100 },
+			{ ...style, tail: { x: -40, y: 80 } },
+		);
+		const calloutH = flipLayer(callout, "horizontal") as ShapeLayer;
+		assert.deepEqual(calloutH.shape === "callout" && calloutH.tail, {
+			x: 40,
+			y: 80,
+		});
+		const calloutV = flipLayer(callout, "vertical") as ShapeLayer;
+		assert.deepEqual(calloutV.shape === "callout" && calloutV.tail, {
+			x: -40,
+			y: -80,
+		});
+
+		const curvedArrow = createShapeLayer(
+			"arrow",
+			{ x: 500, y: 300, rotation: Math.PI / 4, width: 400, height: 0 },
+			{ ...style, routing: "curved", bend: -60 },
+		);
+		const arrowH = flipLayer(curvedArrow, "horizontal") as ShapeLayer;
+		assert.equal(arrowH.shape === "arrow" && arrowH.startTip, "arrow");
+		assert.equal(arrowH.shape === "arrow" && arrowH.endTip, "none");
+		assert.equal(arrowH.shape === "arrow" && arrowH.bend, -60);
+		assert.ok(Math.abs(arrowH.transform.rotation + Math.PI / 4) < 1e-9);
+		// Flipping twice restores the exact original arrow.
+		assert.deepEqual(flipLayer(arrowH, "horizontal"), curvedArrow);
+
+		const arrowV = flipLayer(curvedArrow, "vertical") as ShapeLayer;
+		assert.equal(arrowV.shape === "arrow" && arrowV.startTip, undefined);
+		assert.equal(arrowV.shape === "arrow" && arrowV.endTip, undefined);
+		assert.equal(arrowV.shape === "arrow" && arrowV.bend, 60);
+		assert.ok(Math.abs(arrowV.transform.rotation + Math.PI / 4) < 1e-9);
+		assert.deepEqual(flipLayer(arrowV, "vertical"), curvedArrow);
+	});
+
+	test("flips vertically asymmetric shapes (triangle, odd polygon/star) cleanly", () => {
+		const tri = createShapeLayer(
+			"triangle",
+			{ x: 200, y: 200, rotation: 0, width: 100, height: 100 },
+			style,
+		);
+		const triV = flipLayer(tri, "vertical");
+		assert.ok(Math.abs(Math.abs(triV.transform.rotation) - Math.PI) < 1e-9);
+		assert.equal(flipLayer(triV, "vertical").transform.rotation, 0);
+
+		const star5 = createShapeLayer(
+			"star",
+			{ x: 200, y: 200, rotation: 0, width: 100, height: 100 },
+			{ ...style, points: 5 },
+		);
+		const starV = flipLayer(star5, "vertical");
+		assert.ok(Math.abs(Math.abs(starV.transform.rotation) - Math.PI) < 1e-9);
+	});
+
+	test("mirrors drawing and redaction strokes along H and V", () => {
+		const draw = createDrawingLayer({
+			type: "pen",
+			color: "#FF3B30",
+			width: 10,
+			points: [-20, -10, 20, 10],
+		});
+		const drawH = flipLayer(draw, "horizontal");
+		assert.deepEqual(
+			drawH.type === "drawing" && drawH.strokes[0].points,
+			[20, -10, -20, 10],
+		);
+		const drawV = flipLayer(draw, "vertical");
+		assert.deepEqual(
+			drawV.type === "drawing" && drawV.strokes[0].points,
+			[-20, 10, 20, -10],
+		);
+
+		const strokes = createRedactionStrokes(
+			{ type: "pen", width: 10, points: [-15, -5, 15, 5] },
+			{ type: "solid", color: "#000000" },
+		);
+		const redactV = flipLayer(strokes, "vertical");
+		assert.deepEqual(
+			redactV.type === "redaction" &&
+				redactV.shape === "strokes" &&
+				redactV.strokes[0].points,
+			[-15, 5, 15, -5],
+		);
 	});
 });

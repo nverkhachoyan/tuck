@@ -393,6 +393,14 @@ describe("widths", () => {
 		assert.deepEqual(mirrorStrokes([stroke]), [
 			{ ...stroke, points: [50, 0, -50, 10] },
 		]);
+		assert.deepEqual(mirrorStrokes([stroke], "vertical"), [
+			{ ...stroke, points: [-50, 0, 50, -10] },
+		]);
+		// Negating zero does not produce -0.
+		assert.equal(
+			Object.is(mirrorStrokes([stroke], "vertical")[0].points[1], 0),
+			true,
+		);
 	});
 
 	test("each have an outline of their own for the same points", () => {

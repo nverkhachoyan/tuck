@@ -119,12 +119,15 @@ const HARDEN_ALPHA = [
 	1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 6, -0.2,
 ];
 
-type MaskShape = Pick<RedactionMask, "width" | "height" | "flipped">;
+type MaskShape = Pick<
+	RedactionMask,
+	"width" | "height" | "flipped" | "flippedY"
+>;
 
 export function recordMaskedRedaction(
 	effect: RedactionEffect,
 	mask: SkImage,
-	{ width, height, flipped }: MaskShape,
+	{ width, height, flipped, flippedY }: MaskShape,
 	transform: Transform,
 ): SkPicture {
 	"worklet";
@@ -134,7 +137,9 @@ export function recordMaskedRedaction(
 		transform,
 		withReach(box, filterReach(effect, transform)),
 		(canvas) => {
-			if (flipped) canvas.scale(-1, 1);
+			if (flipped || flippedY) {
+				canvas.scale(flipped ? -1 : 1, flippedY ? -1 : 1);
+			}
 			const paint = Skia.Paint();
 			const harden = Skia.ColorFilter.MakeMatrix(HARDEN_ALPHA);
 			paint.setColorFilter(harden);

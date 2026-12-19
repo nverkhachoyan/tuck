@@ -17,9 +17,19 @@ function selectedWithin(group: Group, selectedIds: readonly string[]): boolean {
 	);
 }
 
+function drilledWithin(group: Group, selectedIds: readonly string[]): boolean {
+	"worklet";
+	return (
+		selectedWithin(group, selectedIds) && selectedIds.length < group.ids.length
+	);
+}
+
 /**
- * The group that a tap or drag on layer `id` selects, or null for the layer
- * alone: it's in no group, or the selection is already within its group.
+ * The group that a single tap or drag on layer `id` selects, or null for the
+ * layer alone: it's in no group, or the selection is already drilled into a
+ * strict subset of its group. When the whole group is selected, a single tap
+ * keeps the whole group selected; double-tapping drills down via
+ * `isInSelectedGroup`.
  */
 export function groupAt<G extends Group>(
 	groups: readonly G[],
@@ -28,7 +38,25 @@ export function groupAt<G extends Group>(
 ): G | null {
 	"worklet";
 	const group = groups.find(({ ids }) => ids.includes(id));
-	return group && !selectedWithin(group, selectedIds) ? group : null;
+	return group && !drilledWithin(group, selectedIds) ? group : null;
+}
+
+/**
+ * Whether `id` belongs to a group whose whole membership is currently selected,
+ * so a double-tap/double-click on `id` drills down to select `id` alone.
+ */
+export function isInSelectedGroup(
+	groups: readonly Group[],
+	id: string,
+	selectedIds: readonly string[],
+): boolean {
+	"worklet";
+	const group = groups.find(({ ids }) => ids.includes(id));
+	return (
+		group !== undefined &&
+		selectedWithin(group, selectedIds) &&
+		selectedIds.length === group.ids.length
+	);
 }
 
 /**

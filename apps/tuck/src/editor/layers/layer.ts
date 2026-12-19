@@ -1,6 +1,7 @@
 import {
 	type GroupTransformChange,
 	isTransform,
+	normalizeAngle,
 	type Point,
 	type Size,
 	shortSide,
@@ -30,6 +31,7 @@ import {
 	type RedactionLayer,
 } from "./redaction/redaction";
 import {
+	flipShape,
 	isLine,
 	isShapeLayer,
 	type LineRouting,
@@ -40,7 +42,12 @@ import {
 	shapeSizeIndex,
 } from "./shape/shape";
 import { isSpotlightLayer, type SpotlightLayer } from "./spotlight/spotlight";
-import { drawingBox, type MaskStroke } from "./strokes";
+import {
+	drawingBox,
+	type FlipAxis,
+	type MaskStroke,
+	mirrorStrokes,
+} from "./strokes";
 import {
 	isTextLayer,
 	minTextWidth,
@@ -91,6 +98,7 @@ export function isLayer(value: unknown): value is Layer {
 	if (
 		!isFields(value) ||
 		typeof value.id !== "string" ||
+		(value.name !== undefined && typeof value.name !== "string") ||
 		typeof value.hidden !== "boolean" ||
 		typeof value.locked !== "boolean" ||
 		(value.resizable !== undefined && typeof value.resizable !== "boolean") ||
@@ -253,9 +261,78 @@ export function canStretch(layer: Layer): boolean {
 	return layer.type === "image" && !layer.sticker;
 }
 
-/** A photo or a redaction mirrored in its own space. Others stay as they are. */
+/** Whether a layer type exposes horizontal/vertical Flip controls. */
+export function isFlippableLayer(layer: Layer): boolean {
+	switch (layer.type) {
+		case "image":
+		case "shape":
+		case "drawing":
+		case "redaction":
+			return true;
+		case "text":
+		case "spotlight":
+		case "loupe":
+			return false;
+		default:
+			return assertNever(layer);
+	}
+}
+
+/**
+ * Mirrors a layer along `axis` ("horizontal" | "vertical").
+ * Images toggle `flipped` / `flippedY` in their own space; shapes, drawings,
+ * and redactions mirror their geometry (and reflect rotation where applicable).
+ */
+export function flipLayer(layer: Layer, axis: FlipAxis): Layer {
+	switch (layer.type) {
+		case "image":
+			if (axis === "vertical") {
+				if (layer.flippedY) {
+					const { flippedY: _, ...rest } = layer;
+					return rest;
+				}
+				return { ...layer, flippedY: true };
+			}
+			return { ...layer, flipped: !layer.flipped };
+		case "shape":
+			return flipShape(layer, axis);
+		case "drawing": {
+			const rotation = normalizeAngle(0 - layer.transform.rotation);
+			return {
+				...layer,
+				transform:
+					rotation === layer.transform.rotation
+						? layer.transform
+						: { ...layer.transform, rotation },
+				strokes: mirrorStrokes(layer.strokes, axis),
+			};
+		}
+		case "redaction": {
+			const mirrored = mirrorRedaction(layer, axis);
+			const rotation = normalizeAngle(0 - layer.transform.rotation);
+			if (mirrored === layer && rotation === layer.transform.rotation) {
+				return layer;
+			}
+			return {
+				...mirrored,
+				transform:
+					rotation === layer.transform.rotation
+						? mirrored.transform
+						: { ...mirrored.transform, rotation },
+			};
+		}
+		case "text":
+		case "spotlight":
+		case "loupe":
+			return layer;
+		default:
+			return assertNever(layer);
+	}
+}
+
+/** A photo or a redaction mirrored left to right in its own space. Others stay as they are. */
 export function mirrorLayer(layer: Layer): Layer {
-	if (layer.type === "image") return { ...layer, flipped: !layer.flipped };
+	if (layer.type === "image") return flipLayer(layer, "horizontal");
 	return layer.type === "redaction" ? mirrorRedaction(layer) : layer;
 }
 

@@ -7,13 +7,14 @@ import {
 	withImageStyle,
 } from "../layers/image/image";
 import { isCutOut } from "../layers/image/mask";
-import type { Layer } from "../layers/layer";
+import { flipLayer, type Layer } from "../layers/layer";
 import {
 	mirrorRedaction,
 	type RedactionLayer,
 	redactsSame,
 } from "../layers/redaction/redaction";
 import { softShadow } from "../layers/shadow";
+import type { FlipAxis } from "../layers/strokes";
 import {
 	backgroundsEqual,
 	DEFAULT_FRAME_BACKGROUND,
@@ -301,27 +302,59 @@ export function flipImage(
 	id: string,
 	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
+	return flipDocumentLayer(document, id, "horizontal", boxOf);
+}
+
+/**
+ * Mirrors layer `id` along `axis` ("horizontal" | "vertical"):
+ * - locked framing-anchor photo reframes the document so overlays follow
+ * - unlocked images flip in place and mirror covering redactions
+ * - unlocked shapes, drawings, and redactions flip via `flipLayer`
+ */
+export function flipDocumentLayer(
+	document: EditorDocument,
+	id: string,
+	axis: FlipAxis,
+	boxOf: (layer: Layer) => Box,
+): EditorDocument {
 	const target = findLayer(document, id);
-	if (target?.type !== "image") return document;
-	const flipped = !target.flipped;
-	const transform = {
-		...target.transform,
-		rotation: normalizeAngle(0 - target.transform.rotation),
-	};
-	if (framingAnchor(document).layer === target) {
-		const x = document.width - transform.x;
-		return reframeDocument(
+	if (!target) return document;
+	if (target.type === "image") {
+		const flipped = axis === "horizontal" ? !target.flipped : target.flipped;
+		const flippedY =
+			axis === "vertical" ? !target.flippedY : Boolean(target.flippedY);
+		const transform = {
+			...target.transform,
+			rotation: normalizeAngle(0 - target.transform.rotation),
+		};
+		if (framingAnchor(document).layer === target) {
+			const nextTransform =
+				axis === "horizontal"
+					? { ...transform, x: document.width - transform.x }
+					: { ...transform, y: document.height - transform.y };
+			return reframeDocument(
+				document,
+				{
+					...documentFraming(document),
+					flipped,
+					...(flippedY ? { flippedY: true } : { flippedY: false }),
+					transform: nextTransform,
+				},
+				false,
+			);
+		}
+		if (target.locked) return document;
+		return flipInPlace(
 			document,
-			{
-				...documentFraming(document),
-				flipped,
-				transform: { ...transform, x },
-			},
-			false,
+			target,
+			{ flipped, ...(flippedY ? { flippedY: true } : {}), transform },
+			axis,
+			boxOf,
 		);
 	}
 	if (target.locked) return document;
-	return flipInPlace(document, target, { flipped, transform }, boxOf);
+	const next = flipLayer(target, axis);
+	return next === target ? document : replaceLayer(document, target, next);
 }
 
 // A redaction that also hides another layer stays, and a mirrored copy follows
@@ -330,6 +363,7 @@ function flipInPlace(
 	document: EditorDocument,
 	target: ImageLayer,
 	to: PhotoPlacement,
+	axis: FlipAxis,
 	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	const { layers } = document;
@@ -356,10 +390,20 @@ function flipInPlace(
 	};
 	const copyIds = new Map<string, string>();
 	const next = layers.flatMap((layer): Layer[] => {
-		if (layer === target) return [{ ...target, ...to }];
+		if (layer === target) {
+			const { flippedY: _prevFlippedY, ...rest } = target;
+			return [
+				{
+					...rest,
+					transform: to.transform,
+					flipped: to.flipped,
+					...(to.flippedY ? { flippedY: true } : {}),
+				},
+			];
+		}
 		if (layer.type !== "redaction" || !over.includes(layer)) return [layer];
 		const mirrored = {
-			...mirrorRedaction(layer),
+			...mirrorRedaction(layer, axis),
 			transform: rebaseTransform(layer.transform, target, to, true),
 		};
 		if (over.some((other) => redactsSame(other, mirrored))) return [layer];

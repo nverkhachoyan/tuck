@@ -41,9 +41,18 @@ import {
 	imageShadowScale,
 } from "./image";
 
-const MIRRORED = [{ scaleX: -1 }];
+const MIRRORED_X = [{ scaleX: -1 }];
+const MIRRORED_Y = [{ scaleY: -1 }];
+const MIRRORED_BOTH = [{ scaleX: -1 }, { scaleY: -1 }];
 const SELECTION_WASH = 0.35;
 const SELECTION_EDGE = 0.003;
+
+function imageFlipTransform(layer: Pick<ImageLayer, "flipped" | "flippedY">) {
+	if (layer.flipped && layer.flippedY) return MIRRORED_BOTH;
+	if (layer.flipped) return MIRRORED_X;
+	if (layer.flippedY) return MIRRORED_Y;
+	return undefined;
+}
 
 // With a `selectionColor`, the cut hides nothing: the whole image shows, with what
 // the cut keeps washed and outlined in that color.
@@ -122,9 +131,10 @@ export function ImageLayerView({
 			{liveMask}
 		</CutMask>
 	);
+	const flipTransform = imageFlipTransform(layer);
 	if (selectionColor) {
 		return (
-			<Group transform={layer.flipped ? MIRRORED : undefined}>
+			<Group transform={flipTransform}>
 				{content}
 				{cutMask && (
 					<Selection layer={layer} cutMask={cutMask} color={selectionColor}>
@@ -143,8 +153,8 @@ export function ImageLayerView({
 	) : (
 		content
 	);
-	const mirrored = layer.flipped ? (
-		<Group transform={MIRRORED}>{masked}</Group>
+	const mirrored = flipTransform ? (
+		<Group transform={flipTransform}>{masked}</Group>
 	) : (
 		masked
 	);
@@ -444,7 +454,7 @@ export function CutCoverage({
 	mask?: SkImage;
 }) {
 	return (
-		<Group transform={layer.flipped ? MIRRORED : undefined}>
+		<Group transform={imageFlipTransform(layer)}>
 			<Mask
 				mode="luminance"
 				clip={false}

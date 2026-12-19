@@ -23,10 +23,13 @@ import {
 	groupLayers,
 	groupOfLayers,
 	groupsSelectedWhole,
+	LAYER_NAME_MAX_LENGTH,
+	layerName,
 	moveLayer,
 	nudgeLayer,
 	nudgeLayers,
 	pasteLayers,
+	renameLayer,
 	renameLayerGroup,
 	resizeBox,
 	restyleLayers,
@@ -121,6 +124,35 @@ describe("deleteLayerGroup", () => {
 		assert.equal(next.layers.length, 2);
 		assert.deepEqual(next.groups, []);
 		assert.equal(deleteLayerGroup(start, "gone"), start);
+	});
+});
+
+describe("renameLayer", () => {
+	test("trims and caps custom names, and clears back to undefined when empty", () => {
+		const start = document();
+		const id = textId(start);
+		assert.equal(layerName("  Hero  "), "Hero");
+		assert.equal(layerName("   "), null);
+		assert.equal(layerName("x".repeat(50)), "x".repeat(LAYER_NAME_MAX_LENGTH));
+
+		const renamed = renameLayer(start, id, "  Title banner  ");
+		assert.equal(text(renamed).name, "Title banner");
+
+		const capped = renameLayer(renamed, id, "y".repeat(60));
+		assert.equal(text(capped).name, "y".repeat(LAYER_NAME_MAX_LENGTH));
+
+		const cleared = renameLayer(capped, id, "   ");
+		assert.equal(text(cleared).name, undefined);
+		assert.equal("name" in text(cleared), false);
+	});
+
+	test("returns the same document for no-op or missing layer", () => {
+		const start = document();
+		const id = textId(start);
+		assert.equal(renameLayer(start, id, "   "), start);
+		assert.equal(renameLayer(start, "gone", "Title"), start);
+		const renamed = renameLayer(start, id, "Title");
+		assert.equal(renameLayer(renamed, id, "  Title  "), renamed);
 	});
 });
 

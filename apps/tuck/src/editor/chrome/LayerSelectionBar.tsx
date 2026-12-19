@@ -1,8 +1,9 @@
 import { layerBounds } from "../canvas/selection/layerBounds";
 import { BarButton, BarGroup } from "../controls/BarControls";
 import type { EditorDocument } from "../document/document";
+import { framingAnchor } from "../document/framing";
 import { hasMultipleDrawingPieces } from "../layers/drawing/drawingEdits";
-import { canStretch, type Layer } from "../layers/layer";
+import { canStretch, isFlippableLayer, type Layer } from "../layers/layer";
 import {
 	type Alignment,
 	canArrangeLayers,
@@ -57,6 +58,7 @@ export function LayerSelectionBar({
 		groupSelectedLayers,
 		ungroupSelection,
 		setLayerResizable,
+		flipLayer,
 		unlockSelectedLayers,
 	} = useStore((state) => state.actions);
 	const style = useSharedStyle(layers);
@@ -72,6 +74,11 @@ export function LayerSelectionBar({
 	const ids = layers.map((layer) => layer.id);
 	const movable = layers.filter((layer) => !layer.locked).length;
 	const single = layers.length === 1 ? layers[0] : undefined;
+	const anchorId = framingAnchor(document).layer?.id;
+	const canFlip =
+		single !== undefined &&
+		isFlippableLayer(single) &&
+		(!single.locked || single.id === anchorId);
 	const inPieces =
 		single?.type === "drawing" &&
 		!single.locked &&
@@ -109,6 +116,16 @@ export function LayerSelectionBar({
 			onToggleStretch={
 				single && canStretch(single)
 					? () => setLayerResizable(single.id, !single.resizable)
+					: undefined
+			}
+			onFlipHorizontal={
+				canFlip && single
+					? () => flipLayer(single.id, "horizontal", layerBounds)
+					: undefined
+			}
+			onFlipVertical={
+				canFlip && single
+					? () => flipLayer(single.id, "vertical", layerBounds)
 					: undefined
 			}
 			imageFrame={single?.type === "image" ? single : undefined}

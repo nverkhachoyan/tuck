@@ -134,6 +134,7 @@ export function hasEdits(document: EditorDocument): boolean {
 		document.width !== first.width ||
 		document.height !== first.height ||
 		first.flipped ||
+		first.flippedY === true ||
 		first.adjustments !== undefined ||
 		first.fills !== undefined ||
 		hasImageStyle(first) ||
@@ -168,6 +169,7 @@ export function originalCompareDocument(
 		!hasOverlayLayers &&
 		!base.hidden &&
 		!base.flipped &&
+		!base.flippedY &&
 		!hasAdjustment &&
 		!hasMask &&
 		!hasFills &&
@@ -177,6 +179,7 @@ export function originalCompareDocument(
 		return null;
 	}
 	const {
+		flippedY: _flippedY,
 		adjustments: _adjustments,
 		mask: _mask,
 		maskStrokes: _maskStrokes,
