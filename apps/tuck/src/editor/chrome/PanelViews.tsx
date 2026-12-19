@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { PanelSection } from "../controls/PropertyRow";
 import type { LayerAction } from "../controls/toolList";
+import type { EditorDocument } from "../document/document";
 import type { Size } from "../document/geometry";
 import { type EditorModeState, openTray } from "../editorMode";
 import type { Layer } from "../layers/layer";
@@ -26,6 +27,7 @@ export type PanelContext = {
 	layerActions: ComponentProps<typeof LayerActionsPanel> | undefined;
 	selectionAction: LayerAction | undefined;
 	onEditShapeLabel?: (shape: ShapeLayer) => void;
+	onRestylePreview?: (document: EditorDocument | null) => void;
 };
 
 /** The card over the phone's dock: the open tool's tray, or else its results. */
@@ -97,6 +99,7 @@ export function DockContent({
 		documentSize,
 		layerActions,
 		onEditShapeLabel,
+		onRestylePreview,
 	},
 	idle,
 }: {
@@ -126,7 +129,12 @@ export function DockContent({
 		);
 	}
 	if (activeChromePanel === "text" && selectedLayer?.type === "text") {
-		return <TextStyleDock layer={selectedLayer} />;
+		return (
+			<TextStyleDock
+				layer={selectedLayer}
+				onRestylePreview={onRestylePreview}
+			/>
+		);
 	}
 	return null;
 }

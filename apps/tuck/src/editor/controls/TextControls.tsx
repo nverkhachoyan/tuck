@@ -64,7 +64,7 @@ export function FontPicker({
 	onPick,
 	bleed = true,
 }: {
-	value: TextFont;
+	value: TextFont | null;
 	onPick: (font: TextFont) => void;
 	bleed?: boolean;
 }) {
@@ -105,7 +105,7 @@ function FontMenu({
 	keepFocus,
 	onPick,
 }: {
-	value: TextFont;
+	value: TextFont | null;
 	keepFocus: boolean;
 	onPick: (font: TextFont) => void;
 }) {
@@ -186,7 +186,7 @@ export function FontChip({
 	restoreFocus,
 	placement,
 }: {
-	font: TextFont;
+	font: TextFont | null;
 	fontWeight?: TextFontWeight;
 	showIcon?: boolean;
 	flexible?: boolean;
@@ -194,12 +194,17 @@ export function FontChip({
 	restoreFocus?: () => void;
 	placement?: ComponentProps<typeof BarChip>["placement"];
 }) {
+	const title = font ? TEXT_FONT_LABELS[font] : "Mixed";
 	return (
 		<BarChip
-			label={`Font: ${TEXT_FONT_LABELS[font]}`}
+			label={`Font: ${title}`}
 			icon={showIcon ? "format-font" : undefined}
-			text={TEXT_FONT_LABELS[font]}
-			textStyle={{ fontFamily: textFontFamily(font, fontWeight) }}
+			text={title}
+			textStyle={
+				font
+					? { fontFamily: textFontFamily(font, fontWeight) }
+					: styles.mixedFontLabel
+			}
 			flexible={flexible}
 			padding="compact"
 			restoreFocus={restoreFocus}
@@ -302,5 +307,8 @@ const styles = StyleSheet.create({
 	checkSpacer: {
 		width: 16,
 		height: 16,
+	},
+	mixedFontLabel: {
+		color: colors.textSecondary,
 	},
 });

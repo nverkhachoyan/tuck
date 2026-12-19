@@ -10,6 +10,7 @@ import {
 	isLayerShadow,
 	type LayerShadow,
 	normalizeLayerShadow,
+	softShadow,
 } from "../shadow";
 
 export type TextAlign = "left" | "center" | "right";
@@ -502,19 +503,42 @@ export function withPlaceholder<T extends { text: string }>(layer: T): T {
 }
 
 export const defaultTextStyle = {
-	font: "classic",
+	font: "sans",
+	fontWeight: "bold",
 	color: "#FFFFFF",
-	outlineColor: "#000000",
+	outlineColor: null,
 	backgroundColor: null,
+	shadow: softShadow(),
 	align: "center",
 } as const satisfies TextLayerStyle;
 
+const REQUIRED_TEXT_STYLE_KEYS = [
+	"font",
+	"color",
+	"outlineColor",
+	"backgroundColor",
+	"align",
+] as const;
+
+const OPTIONAL_TEXT_STYLE_KEYS = [
+	"fontWeight",
+	"outlineWidth",
+	"backgroundStyle",
+	"backgroundRadius",
+	"backgroundOpacity",
+	"shadow",
+	"lineHeight",
+	"letterSpacing",
+	"textCase",
+] as const;
+
 /**
  * Clamps numeric Phase 3 fields and omits any optional field set to its default
- * so saved JSON stays compact and semantically identical edits compare equal.
+ * so saved JSON and preferences stay compact and semantically identical edits
+ * compare equal.
  */
-export function normalizeTextLayer(layer: TextLayer): TextLayer {
-	const next: TextLayer = { ...layer };
+export function normalizeTextLayer<T extends TextLayerStyle>(style: T): T {
+	const next: T = { ...style };
 
 	if (
 		next.fontWeight === undefined ||
@@ -626,6 +650,59 @@ export function normalizeTextLayer(layer: TextLayer): TextLayer {
 	}
 
 	return next;
+}
+
+/**
+ * Merges `patch` into `target` without letting `{ [requiredKey]: undefined }`
+ * clobber required fields while allowing `{ [optionalKey]: undefined }` (or
+ * default values) to clear optional Phase 3 style fields.
+ */
+export function applyTextStyleEdit<T extends TextLayerStyle>(
+	target: T,
+	patch: TextLayerEdit,
+): T {
+	const next: T = { ...target };
+	for (const key of REQUIRED_TEXT_STYLE_KEYS) {
+		const value = patch[key];
+		if (value !== undefined) Object.assign(next, { [key]: value });
+	}
+	for (const key of OPTIONAL_TEXT_STYLE_KEYS) {
+		if (key in patch) Object.assign(next, { [key]: patch[key] });
+	}
+	return normalizeTextLayer(next);
+}
+
+export function applyTextLayerEdit(
+	layer: TextLayer,
+	patch: TextLayerEdit,
+): TextLayer {
+	const next =
+		patch.text !== undefined ? { ...layer, text: patch.text } : layer;
+	return applyTextStyleEdit(next, patch);
+}
+
+/**
+ * Extracts all `TextLayerStyle` fields with explicit own keys so spreading over
+ * `defaultTextStyle` or an existing `TextLayer` cleanly clears omitted optional
+ * overrides (e.g. `shadow` or `fontWeight`) instead of inheriting stale values.
+ */
+export function textLayerStylePatch(source: TextLayerStyle): TextLayerStyle {
+	return {
+		font: source.font,
+		fontWeight: supportsFontWeight(source.font) ? source.fontWeight : undefined,
+		color: source.color,
+		outlineColor: source.outlineColor,
+		outlineWidth: source.outlineWidth,
+		backgroundColor: source.backgroundColor,
+		backgroundStyle: source.backgroundStyle,
+		backgroundRadius: source.backgroundRadius,
+		backgroundOpacity: source.backgroundOpacity,
+		shadow: source.shadow ? { ...source.shadow } : null,
+		align: source.align,
+		lineHeight: source.lineHeight,
+		letterSpacing: source.letterSpacing,
+		textCase: source.textCase,
+	};
 }
 
 export function createTextLayer(

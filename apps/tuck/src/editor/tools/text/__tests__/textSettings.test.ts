@@ -7,8 +7,21 @@ import {
 	initialEditorMode,
 	takesKeys,
 } from "../../../editorMode";
+import { crispShadow } from "../../../layers/shadow";
 import { addShape, setShapeStyle } from "../../../layers/shape/shapeEdits";
-import { defaultTextStyle } from "../../../layers/text/text";
+import {
+	createTextLayer,
+	defaultTextStyle,
+	TEXT_BG_OPACITY_RANGE,
+	TEXT_BG_RADIUS_RANGE,
+	TEXT_BOX_RADIUS,
+	TEXT_LETTER_SPACING_RANGE,
+	TEXT_LINE_HEIGHT_RANGE,
+	TEXT_OUTLINE_WIDTH,
+	TEXT_OUTLINE_WIDTH_RANGE,
+	textLayerStylePatch,
+} from "../../../layers/text/text";
+import { textPresetEdit } from "../textPresets";
 import {
 	applyShapeLabelStyleDraft,
 	fontEdit,
@@ -51,20 +64,39 @@ describe("parseTextStyle", () => {
 				outlineColor: 3,
 				align: "justify",
 			}),
-			defaultTextStyle,
+			{
+				font: defaultTextStyle.font,
+				color: defaultTextStyle.color,
+				outlineColor: defaultTextStyle.outlineColor,
+				backgroundColor: defaultTextStyle.backgroundColor,
+				align: defaultTextStyle.align,
+			},
 		);
 	});
 
-	test("persists valid fontWeight on dual-weight fonts and strips it on legacy or single-weight saves", () => {
-		const legacy = parseTextStyle({
-			font: "classic",
+	test("persists valid fontWeight on dual-weight fonts and preserves legacy classic+outline saves without injecting shadow", () => {
+		const legacySave = {
+			font: "classic" as const,
 			color: "#FFFFFF",
 			outlineColor: "#000000",
 			backgroundColor: null,
-			align: "center",
-		});
-		assert.deepEqual(legacy, defaultTextStyle);
+			align: "center" as const,
+		};
+		const legacy = parseTextStyle(legacySave);
+		assert.deepEqual(legacy, legacySave);
 		assert.equal("fontWeight" in legacy, false);
+		assert.equal("shadow" in legacy, false);
+
+		// Creating a new text layer from a legacy saved preference keeps classic+outline with no shadow.
+		const createdFromLegacy = createTextLayer(
+			{ width: 1000, height: 800 },
+			"Legacy caption",
+			textLayerStylePatch(legacy),
+		);
+		assert.equal(createdFromLegacy.font, "classic");
+		assert.equal(createdFromLegacy.outlineColor, "#000000");
+		assert.equal("fontWeight" in createdFromLegacy, false);
+		assert.equal("shadow" in createdFromLegacy, false);
 
 		const boldSans = parseTextStyle({
 			font: "sans",
@@ -110,6 +142,86 @@ describe("parseTextStyle", () => {
 		assert.equal(singleWeightStale.font, "marker");
 		assert.equal("fontWeight" in singleWeightStale, false);
 	});
+
+	test("parses, clamps, and normalizes all Phase 3 optional style fields while rejecting invalid values", () => {
+		const full = parseTextStyle({
+			font: "sans",
+			fontWeight: "bold",
+			color: "#FFFFFF",
+			outlineColor: "#000000",
+			outlineWidth: 0.95,
+			backgroundColor: "#18191A",
+			backgroundStyle: "block",
+			backgroundRadius: 1.2,
+			backgroundOpacity: 0.01,
+			shadow: {
+				color: "#18191A",
+				blur: 5,
+				offsetX: -5,
+				offsetY: 0.1,
+				opacity: 0.7,
+			},
+			align: "left",
+			lineHeight: 0.2,
+			letterSpacing: 0.9,
+			textCase: "uppercase",
+		});
+		assert.deepEqual(full, {
+			font: "sans",
+			fontWeight: "bold",
+			color: "#FFFFFF",
+			outlineColor: "#000000",
+			outlineWidth: TEXT_OUTLINE_WIDTH_RANGE.max,
+			backgroundColor: "#18191A",
+			backgroundStyle: "block",
+			backgroundRadius: TEXT_BG_RADIUS_RANGE.max,
+			backgroundOpacity: TEXT_BG_OPACITY_RANGE.min,
+			shadow: {
+				color: "#18191A",
+				blur: 2,
+				offsetX: -2,
+				offsetY: 0.1,
+				opacity: 0.7,
+			},
+			align: "left",
+			lineHeight: TEXT_LINE_HEIGHT_RANGE.min,
+			letterSpacing: TEXT_LETTER_SPACING_RANGE.max,
+			textCase: "uppercase",
+		});
+
+		const defaultsAndGarbage = parseTextStyle({
+			font: "sans",
+			color: "#FFFFFF",
+			outlineColor: "#000000",
+			outlineWidth: TEXT_OUTLINE_WIDTH.sans,
+			backgroundColor: "#18191A",
+			backgroundStyle: "lines",
+			backgroundRadius: TEXT_BOX_RADIUS,
+			backgroundOpacity: 1,
+			shadow: { color: "not-hex", blur: 0.1, offsetX: 0, offsetY: 0 },
+			align: "center",
+			lineHeight: Number.NaN,
+			letterSpacing: 0,
+			textCase: "none",
+		});
+		for (const key of [
+			"fontWeight",
+			"outlineWidth",
+			"backgroundStyle",
+			"backgroundRadius",
+			"backgroundOpacity",
+			"shadow",
+			"lineHeight",
+			"letterSpacing",
+			"textCase",
+		]) {
+			assert.equal(
+				key in defaultsAndGarbage,
+				false,
+				`${key} should be omitted`,
+			);
+		}
+	});
 });
 
 describe("withTextEdit and fontEdit", () => {
@@ -117,22 +229,26 @@ describe("withTextEdit and fontEdit", () => {
 		const style = withTextEdit(defaultTextStyle, {
 			text: "hello",
 			font: "marker",
-			outlineColor: null,
+			outlineColor: "#000000",
 		});
 		assert.deepEqual(style, {
-			...defaultTextStyle,
 			font: "marker",
-			outlineColor: null,
+			color: defaultTextStyle.color,
+			outlineColor: "#000000",
+			backgroundColor: defaultTextStyle.backgroundColor,
+			shadow: defaultTextStyle.shadow,
+			align: defaultTextStyle.align,
 		});
 		assert.equal("text" in style, false);
+		assert.equal("fontWeight" in style, false);
 	});
 
-	test("adds fontWeight starting from defaultTextStyle, preserves across markup fonts, and clears on single-weight switch", () => {
-		const sans = withTextEdit(defaultTextStyle, fontEdit("sans"));
-		assert.equal(sans.font, "sans");
-		assert.equal("fontWeight" in sans, false);
+	test("preserves, updates, and clears fontWeight and all Phase 3 style fields across edits", () => {
+		const unbolded = withTextEdit(defaultTextStyle, { fontWeight: undefined });
+		assert.equal(unbolded.font, "sans");
+		assert.equal("fontWeight" in unbolded, false);
 
-		const boldSans = withTextEdit(sans, { fontWeight: "bold" });
+		const boldSans = withTextEdit(unbolded, { fontWeight: "bold" });
 		assert.equal(boldSans.font, "sans");
 		assert.equal(boldSans.fontWeight, "bold");
 
@@ -140,7 +256,7 @@ describe("withTextEdit and fontEdit", () => {
 		assert.equal(boldRounded.font, "rounded");
 		assert.equal(boldRounded.fontWeight, "bold");
 
-		const backToClassic = withTextEdit(boldRounded, { font: "classic" });
+		const backToClassic = withTextEdit(boldRounded, fontEdit("classic"));
 		assert.equal(backToClassic.font, "classic");
 		assert.equal("fontWeight" in backToClassic, false);
 		assert.deepEqual(fontEdit("classic"), {
@@ -148,9 +264,34 @@ describe("withTextEdit and fontEdit", () => {
 			fontWeight: undefined,
 		});
 
-		const unbolded = withTextEdit(boldSans, { fontWeight: undefined });
-		assert.equal(unbolded.font, "sans");
-		assert.equal("fontWeight" in unbolded, false);
+		const styled = withTextEdit(defaultTextStyle, {
+			outlineColor: "#000000",
+			outlineWidth: 0.28,
+			backgroundColor: "#18191A",
+			backgroundStyle: "block",
+			backgroundRadius: 0.45,
+			backgroundOpacity: 0.85,
+			shadow: crispShadow(),
+			lineHeight: 1.35,
+			letterSpacing: 0.08,
+			textCase: "uppercase",
+			align: "right",
+		});
+		assert.equal(styled.outlineWidth, 0.28);
+		assert.equal(styled.backgroundStyle, "block");
+		assert.equal(styled.backgroundRadius, 0.45);
+		assert.equal(styled.backgroundOpacity, 0.85);
+		assert.deepEqual(styled.shadow, crispShadow());
+		assert.equal(styled.lineHeight, 1.35);
+		assert.equal(styled.letterSpacing, 0.08);
+		assert.equal(styled.textCase, "uppercase");
+
+		// Preset edit resets all non-align style fields while keeping align.
+		const resetToClean = withTextEdit(styled, textPresetEdit("clean"));
+		assert.deepEqual(resetToClean, {
+			...defaultTextStyle,
+			align: "right",
+		});
 	});
 });
 

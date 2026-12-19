@@ -413,6 +413,7 @@ export function EditorWorkspace({
 		deleteDrawn: drawnSelected
 			? () => editNotice.deleteLayer(selectedLayer.id)
 			: undefined,
+		onRestylePreview: setInspectorRestyling,
 	});
 
 	useEditorShortcuts({

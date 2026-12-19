@@ -49,7 +49,7 @@ const baseLayer = (overrides: Partial<TextLayer> = {}): TextLayer => ({
 	...createTextLayer(
 		createDocumentFromImage("file:///photo.jpg", 1000, 800, true),
 		"Hi",
-		{ font: "sans", align: "left" },
+		{ font: "sans", fontWeight: undefined, shadow: null, align: "left" },
 	),
 	fontSize: 40,
 	maxWidth: 400,

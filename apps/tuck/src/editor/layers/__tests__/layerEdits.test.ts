@@ -29,6 +29,7 @@ import {
 	pasteLayers,
 	renameLayerGroup,
 	resizeBox,
+	restyleLayers,
 	setLayerFlag,
 	setLayerGroupFlag,
 	setLayerResizable,
@@ -38,6 +39,7 @@ import {
 	ungroupLayers,
 } from "../layerEdits";
 import { addRedactionBoxes } from "../redaction/redactionEdits";
+import { addShape } from "../shape/shapeEdits";
 import type { TextLayer } from "../text/text";
 import { addTextLayer } from "../text/textEdits";
 
@@ -863,5 +865,74 @@ describe("setLayersOpacity", () => {
 	test("changes nothing when every layer already has that fade", () => {
 		const start = document();
 		assert.equal(setLayersOpacity(start, [textId(start)], 1), start);
+	});
+});
+
+describe("restyleLayers", () => {
+	test("updates font and alignment across multi-selected text layers and strips fontWeight on single-weight fonts", () => {
+		let start = createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);
+		start = addTextLayer(start, "First", {
+			font: "sans",
+			fontWeight: "bold",
+			align: "left",
+		});
+		start = addTextLayer(start, "Second", {
+			font: "mono",
+			fontWeight: "bold",
+			align: "right",
+		});
+		start = addTextLayer(start, "Locked", {
+			font: "sans",
+			fontWeight: "bold",
+			align: "center",
+		});
+		const lockedId = start.layers[3].id;
+		start = setLayerFlag(start, lockedId, "locked", true);
+		start = addShape(
+			start,
+			"rectangle",
+			{ x: 400, y: 400, rotation: 0, width: 200, height: 120 },
+			{ color: "#FF3B30", strokeWidth: 12 },
+		);
+		const allIds = start.layers.map((layer) => layer.id);
+
+		// Switching to another dual-weight font preserves fontWeight on unlocked text layers.
+		const rounded = restyleLayers(start, allIds, {
+			font: "rounded",
+			align: "center",
+		});
+		const [t1, t2, tLocked] = rounded.layers.filter(
+			(layer): layer is TextLayer => layer.type === "text",
+		);
+		assert.equal(t1.font, "rounded");
+		assert.equal(t1.fontWeight, "bold");
+		assert.equal(t1.align, "center");
+		assert.equal(t2.font, "rounded");
+		assert.equal(t2.fontWeight, "bold");
+		assert.equal(t2.align, "center");
+		assert.equal(tLocked.font, "sans");
+
+		// Switching to a single-weight display font clears fontWeight cleanly via normalizeTextLayer.
+		const classic = restyleLayers(rounded, allIds, { font: "classic" });
+		const [c1, c2] = classic.layers.filter(
+			(layer): layer is TextLayer => layer.type === "text",
+		);
+		assert.equal(c1.font, "classic");
+		assert.equal("fontWeight" in c1, false);
+		assert.equal(c2.font, "classic");
+		assert.equal("fontWeight" in c2, false);
+
+		// Non-text selections ignore font and align edits as a strict no-op.
+		const shapeOnlyIds = classic.layers
+			.filter((layer) => layer.type !== "text")
+			.map((layer) => layer.id);
+		assert.equal(
+			restyleLayers(classic, shapeOnlyIds, { font: "serif", align: "left" }),
+			classic,
+		);
+		assert.equal(
+			restyleLayers(classic, allIds, { font: "classic", align: "center" }),
+			classic,
+		);
 	});
 });

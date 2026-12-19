@@ -1,12 +1,14 @@
-import { StyleSheet, View } from "react-native";
-import { colors, numerals, space } from "@/ui/theme";
+import { useRef } from "react";
+import { ScrollView, StyleSheet, View, type ViewInstance } from "react-native";
+import { Text } from "@/ui/Text";
+import { colors, numerals, space, typography } from "@/ui/theme";
 import {
 	BarButton,
 	BarChip,
 	BarGroup,
 	BarSections,
 } from "../../controls/BarControls";
-import { ColorChip } from "../../controls/ColorControls";
+import { ColorChip, ColorOptions } from "../../controls/ColorControls";
 import { ToolSlider, useSliderDraft } from "../../controls/SizeControls";
 import { BoldButton, FontChip } from "../../controls/TextControls";
 import {
@@ -22,12 +24,28 @@ import {
 import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
 import { useEditorContext } from "../editorContext";
 import {
+	BoxOpacitySlider,
+	BoxRadiusSlider,
+	BoxStyleSegments,
+	LetterSpacingSlider,
+	LineHeightSlider,
+	OutlineWidthSlider,
+	ShadowSegments,
+	TextPresetMenu,
+	UppercaseButton,
+	useHoldWebFocus,
+} from "./TextStyleControls";
+import {
+	matchingTextPreset,
+	TEXT_PRESETS,
+	textPresetEdit,
+} from "./textPresets";
+import {
 	ALIGN_ICONS,
 	alignLabel,
 	COLOR_NAMES,
 	fontEdit,
 	NEXT_ALIGN,
-	type TextColorKey,
 } from "./textSettings";
 import type { TextController } from "./useTextTool";
 
@@ -52,6 +70,7 @@ export function TextToolBar({
 		<TextBar
 			layer={text.edit.target.layer}
 			onChange={text.style}
+			onPreview={text.preview}
 			restoreFocus={restoreFocus}
 		/>
 	);
@@ -164,36 +183,42 @@ function ShapeLabelBar({
 function TextBar({
 	layer,
 	onChange,
+	onPreview,
 	restoreFocus,
 }: {
 	layer: TextLayer;
 	onChange: (patch: TextLayerEdit) => void;
+	onPreview: (patch: TextLayerEdit) => void;
 	restoreFocus?: () => void;
 }) {
 	const { customColor, setCustomColor, startEyedropper } = useEditorContext();
-	const chip = (key: TextColorKey, noneLabel?: string) => (
-		<ColorChip
-			key={key}
-			label={COLOR_NAMES[key]}
-			value={layer[key]}
-			customColor={customColor}
-			noneLabel={noneLabel}
-			onPick={(color) => {
-				if (key === "color" && !color) return;
-				onChange({ [key]: color });
-			}}
-			onPickCustom={(color) => {
-				onChange({ [key]: color });
-				setCustomColor(color);
-			}}
-			onEyedropper={() =>
-				startEyedropper((color) => onChange({ [key]: color }))
-			}
-			restoreFocus={restoreFocus}
-		/>
-	);
+	const activePresetId = matchingTextPreset(layer);
+	const presetTitle =
+		TEXT_PRESETS.find((preset) => preset.id === activePresetId)?.label ??
+		"Preset";
+
 	return (
 		<BarSections>
+			<BarGroup>
+				<BarChip
+					label={`Preset: ${presetTitle}`}
+					icon="auto-fix"
+					text={presetTitle}
+					padding="compact"
+					restoreFocus={restoreFocus}
+				>
+					{(close) => (
+						<TextPresetMenu
+							layer={layer}
+							keepFocus={Boolean(restoreFocus)}
+							onPick={(preset) => {
+								onChange(textPresetEdit(preset));
+								close();
+							}}
+						/>
+					)}
+				</BarChip>
+			</BarGroup>
 			<BarGroup>
 				<BarButton
 					label={alignLabel(layer.align)}
@@ -216,11 +241,218 @@ function TextBar({
 				/>
 			</BarGroup>
 			<BarGroup>
-				{chip("color")}
-				{chip("outlineColor", "No outline")}
-				{chip("backgroundColor", "No background")}
+				<ColorChip
+					label={COLOR_NAMES.color}
+					value={layer.color}
+					customColor={customColor}
+					onPick={(color) => {
+						if (color) onChange({ color });
+					}}
+					onPickCustom={(color) => {
+						onChange({ color });
+						setCustomColor(color);
+					}}
+					onEyedropper={() => startEyedropper((color) => onChange({ color }))}
+					restoreFocus={restoreFocus}
+				/>
+			</BarGroup>
+			<BarGroup>
+				<BarChip
+					label="Text effects"
+					icon="tune-variant"
+					text="Effects"
+					restoreFocus={restoreFocus}
+				>
+					{(close) => (
+						<TextEffectsPopover
+							layer={layer}
+							keepFocus={Boolean(restoreFocus)}
+							onChange={onChange}
+							onPreview={onPreview}
+							onClose={close}
+						/>
+					)}
+				</BarChip>
+				<BarChip
+					label="Text box"
+					icon="card-text-outline"
+					text="Box"
+					restoreFocus={restoreFocus}
+				>
+					{(close) => (
+						<TextBoxPopover
+							layer={layer}
+							keepFocus={Boolean(restoreFocus)}
+							onChange={onChange}
+							onPreview={onPreview}
+							onClose={close}
+						/>
+					)}
+				</BarChip>
 			</BarGroup>
 		</BarSections>
+	);
+}
+
+function TextEffectsPopover({
+	layer,
+	keepFocus,
+	onChange,
+	onPreview,
+	onClose,
+}: {
+	layer: TextLayer;
+	keepFocus: boolean;
+	onChange: (patch: TextLayerEdit) => void;
+	onPreview: (patch: TextLayerEdit) => void;
+	onClose: () => void;
+}) {
+	const { customColor, setCustomColor, startEyedropper } = useEditorContext();
+	const containerRef = useRef<ViewInstance>(null);
+	useHoldWebFocus(containerRef, keepFocus);
+	const shadow = layer.shadow;
+	const setShadowColor = (color: string) => {
+		if (!shadow) return;
+		onChange({ shadow: { ...shadow, color } });
+	};
+	return (
+		<ScrollView
+			style={styles.popoverScroll}
+			showsVerticalScrollIndicator={false}
+			keyboardShouldPersistTaps="handled"
+			bounces={false}
+		>
+			<View ref={containerRef} style={styles.stylePopover}>
+				<View style={styles.popoverInlineRow}>
+					<Text style={styles.popoverHeading}>Case</Text>
+					<UppercaseButton layer={layer} onChange={onChange} />
+				</View>
+				<View style={styles.popoverSection}>
+					<Text style={styles.popoverHeading}>Shadow</Text>
+					<ShadowSegments layer={layer} onChange={onChange} />
+					{shadow && (
+						<ColorOptions
+							value={shadow.color}
+							customColor={customColor}
+							onPick={(color) => color && setShadowColor(color)}
+							onPickCustom={(color) => {
+								setShadowColor(color);
+								setCustomColor(color);
+							}}
+							onEyedropper={() => {
+								onClose();
+								startEyedropper(setShadowColor);
+							}}
+						/>
+					)}
+				</View>
+				<View style={styles.popoverSection}>
+					<Text style={styles.popoverHeading}>Outline</Text>
+					<ColorOptions
+						value={layer.outlineColor}
+						customColor={customColor}
+						noneLabel="No outline"
+						onPick={(outlineColor) => onChange({ outlineColor })}
+						onPickCustom={(outlineColor) => {
+							onChange({ outlineColor });
+							setCustomColor(outlineColor);
+						}}
+						onEyedropper={() => {
+							onClose();
+							startEyedropper((outlineColor) => onChange({ outlineColor }));
+						}}
+					/>
+					{layer.outlineColor !== null && (
+						<OutlineWidthSlider
+							layer={layer}
+							showLabel
+							onChange={onChange}
+							onPreview={onPreview}
+							onEndPreview={noop}
+						/>
+					)}
+				</View>
+				<View style={styles.popoverSection}>
+					<Text style={styles.popoverHeading}>Spacing</Text>
+					<LineHeightSlider
+						layer={layer}
+						showLabel
+						onChange={onChange}
+						onPreview={onPreview}
+						onEndPreview={noop}
+					/>
+					<LetterSpacingSlider
+						layer={layer}
+						showLabel
+						onChange={onChange}
+						onPreview={onPreview}
+						onEndPreview={noop}
+					/>
+				</View>
+			</View>
+		</ScrollView>
+	);
+}
+
+function TextBoxPopover({
+	layer,
+	keepFocus,
+	onChange,
+	onPreview,
+	onClose,
+}: {
+	layer: TextLayer;
+	keepFocus: boolean;
+	onChange: (patch: TextLayerEdit) => void;
+	onPreview: (patch: TextLayerEdit) => void;
+	onClose: () => void;
+}) {
+	const { customColor, setCustomColor, startEyedropper } = useEditorContext();
+	const containerRef = useRef<ViewInstance>(null);
+	useHoldWebFocus(containerRef, keepFocus);
+	return (
+		<View ref={containerRef} style={styles.stylePopover}>
+			<View style={styles.popoverSection}>
+				<Text style={styles.popoverHeading}>Box</Text>
+				<ColorOptions
+					value={layer.backgroundColor}
+					customColor={customColor}
+					noneLabel="No background"
+					onPick={(backgroundColor) => onChange({ backgroundColor })}
+					onPickCustom={(backgroundColor) => {
+						onChange({ backgroundColor });
+						setCustomColor(backgroundColor);
+					}}
+					onEyedropper={() => {
+						onClose();
+						startEyedropper((backgroundColor) => onChange({ backgroundColor }));
+					}}
+				/>
+			</View>
+			{layer.backgroundColor !== null && (
+				<>
+					<View style={styles.popoverSection}>
+						<BoxStyleSegments layer={layer} onChange={onChange} />
+					</View>
+					<View style={styles.popoverSection}>
+						<BoxRadiusSlider
+							layer={layer}
+							showLabel
+							onChange={onChange}
+							onPreview={onPreview}
+							onEndPreview={noop}
+						/>
+						<BoxOpacitySlider
+							layer={layer}
+							showLabel
+							onChange={onChange}
+							onPreview={onPreview}
+							onEndPreview={noop}
+						/>
+					</View>
+				</>
+			)}
+		</View>
 	);
 }
 
@@ -228,5 +460,24 @@ const styles = StyleSheet.create({
 	sizePopover: {
 		width: 220,
 		padding: space.xs,
+	},
+	popoverScroll: {
+		maxHeight: 420,
+	},
+	stylePopover: {
+		width: 260,
+		gap: space.sm,
+	},
+	popoverSection: {
+		gap: space.xs,
+	},
+	popoverInlineRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+	},
+	popoverHeading: {
+		...typography.labelStrong,
+		color: colors.textSecondary,
 	},
 });

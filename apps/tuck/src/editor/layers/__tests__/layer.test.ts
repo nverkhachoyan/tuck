@@ -433,7 +433,7 @@ describe("sharedStyle", () => {
 		createRedactionBox({ x: 0, y: 0, width: 10, height: 10 }, effect);
 	const blur: RedactionEffect = { type: "blur", radius: 20 };
 
-	test("gives the color, effect, and width every unlocked layer shares", () => {
+	test("gives the color, effect, width, font, and align every unlocked layer shares", () => {
 		const text = { ...createTextLayer(landscape(), "hi"), color: "#FF3B30" };
 		assert.deepEqual(
 			sharedStyle(
@@ -446,7 +446,13 @@ describe("sharedStyle", () => {
 				],
 				canvas,
 			),
-			{ color: "#FF3B30", effect: blur, width: 1 },
+			{
+				color: "#FF3B30",
+				effect: blur,
+				width: 1,
+				font: text.font,
+				align: text.align,
+			},
 		);
 	});
 
@@ -463,12 +469,20 @@ describe("sharedStyle", () => {
 				],
 				canvas,
 			),
-			{ color: null, effect: null, width: null },
+			{
+				color: null,
+				effect: null,
+				width: null,
+				font: undefined,
+				align: undefined,
+			},
 		);
 		assert.deepEqual(sharedStyle([mark("#FF3B30"), locked], canvas), {
 			color: "#FF3B30",
 			effect: undefined,
 			width: 1,
+			font: undefined,
+			align: undefined,
 		});
 	});
 
@@ -478,6 +492,35 @@ describe("sharedStyle", () => {
 			color: text.color,
 			effect: blur,
 			width: undefined,
+			font: text.font,
+			align: text.align,
+		});
+	});
+
+	test("reports shared or mixed font and alignment across multi-selected text layers", () => {
+		const doc = landscape();
+		const first = createTextLayer(doc, "One", { font: "sans", align: "left" });
+		const second = createTextLayer(doc, "Two", { font: "sans", align: "left" });
+		const mixed = createTextLayer(doc, "Three", {
+			font: "serif",
+			align: "right",
+		});
+		const lockedMixed = { ...mixed, id: "locked-text", locked: true };
+
+		assert.deepEqual(sharedStyle([first, second, lockedMixed], canvas), {
+			color: "#FFFFFF",
+			effect: undefined,
+			width: undefined,
+			font: "sans",
+			align: "left",
+		});
+
+		assert.deepEqual(sharedStyle([first, mixed], canvas), {
+			color: "#FFFFFF",
+			effect: undefined,
+			width: undefined,
+			font: null,
+			align: null,
 		});
 	});
 

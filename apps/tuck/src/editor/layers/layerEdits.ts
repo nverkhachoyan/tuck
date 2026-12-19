@@ -15,6 +15,7 @@ import {
 	transformsEqual,
 } from "../document/geometry";
 import { createLayerId } from "./base";
+import { restyleDrawing } from "./drawing/drawingEdits";
 import {
 	duplicateLayer,
 	type Layer,
@@ -23,6 +24,11 @@ import {
 	setLayerControl,
 	transformLayerAbout,
 } from "./layer";
+import type { RedactionEffect } from "./redaction/redaction";
+import { setRedactionEffect } from "./redaction/redactionEdits";
+import { setShapeSize, setShapeStyle } from "./shape/shapeEdits";
+import type { TextAlign, TextFont, TextLayerEdit } from "./text/text";
+import { updateTextLayer } from "./text/textEdits";
 
 /** Where Arrange moves one or more layers in the stack. */
 export type ArrangeMove = "front" | "forward" | "backward" | "back";
@@ -36,6 +42,16 @@ export type Alignment =
 	| "bottom";
 
 export type DistributeAxis = "horizontal" | "vertical";
+
+// `width` is a quick pick's index, which marks and shapes take from their own
+// tool's sizes.
+export type LayerRestyle = {
+	color?: string;
+	effect?: RedactionEffect;
+	width?: number;
+	font?: TextFont;
+	align?: TextAlign;
+};
 
 type LayerFlag = "hidden" | "locked";
 
@@ -695,4 +711,47 @@ export function transformLayers(
 		return next;
 	});
 	return changed ? withLayers(document, nextLayers) : document;
+}
+
+function restyleLayer(
+	document: EditorDocument,
+	id: string,
+	{ color, effect, width, font, align }: LayerRestyle,
+): EditorDocument {
+	const layer = findLayer(document, id);
+	if (!layer || layer.locked) return document;
+	switch (layer.type) {
+		case "redaction":
+			return effect ? setRedactionEffect(document, id, effect) : document;
+		case "drawing":
+			return restyleDrawing(document, id, { color, size: width });
+		case "shape": {
+			const styled = setShapeStyle(document, id, { color });
+			return width === undefined ? styled : setShapeSize(styled, id, width);
+		}
+		case "text": {
+			const textEdit: TextLayerEdit = {};
+			if (color !== undefined) textEdit.color = color;
+			if (font !== undefined) textEdit.font = font;
+			if (align !== undefined) textEdit.align = align;
+			return Object.keys(textEdit).length === 0
+				? document
+				: updateTextLayer(document, id, textEdit);
+		}
+		default:
+			return document;
+	}
+}
+
+/**
+ * Applies `patch` across every unlocked layer in `ids` that supports each field,
+ * returning `document` itself when nothing changes.
+ */
+export function restyleLayers(
+	document: EditorDocument,
+	ids: readonly string[],
+	patch: LayerRestyle,
+): EditorDocument {
+	if (ids.length === 0) return document;
+	return ids.reduce((next, id) => restyleLayer(next, id, patch), document);
 }

@@ -1733,5 +1733,31 @@ describe("editorSlice", () => {
 			actions.undo();
 			assert.equal(store.getState().document, before);
 		});
+
+		test("font and align restyle multi-selected text layers and normalize single-weight fontWeight in one undo step", () => {
+			const { store } = storeWithText();
+			const actions = store.getState().actions;
+			actions.addTextLayer("SECOND", {
+				font: "mono",
+				fontWeight: "bold",
+				align: "right",
+			});
+			actions.selectAll();
+			const before = store.getState().document;
+			const steps = store.getState().past.length;
+
+			actions.restyleSelectedLayers({ font: "serif", align: "left" });
+			const [first, second] = textLayers(store);
+			assert.equal(first.font, "serif");
+			assert.equal("fontWeight" in first, false);
+			assert.equal(first.align, "left");
+			assert.equal(second.font, "serif");
+			assert.equal("fontWeight" in second, false);
+			assert.equal(second.align, "left");
+			assert.equal(store.getState().past.length, steps + 1);
+
+			actions.undo();
+			assert.equal(store.getState().document, before);
+		});
 	});
 });

@@ -26,6 +26,12 @@ import { ColorOptions } from "../controls/ColorControls";
 import { OptionSegments } from "../controls/OptionSegments";
 import { EFFECTS, StrengthChoices } from "../controls/redactStyle";
 import { SizeChoices } from "../controls/SizeControls";
+import {
+	ALIGN_ICONS,
+	ALIGN_NAMES,
+	ALIGNS,
+	FontPicker,
+} from "../controls/TextControls";
 import type {
 	Alignment,
 	ArrangeMove,
@@ -210,6 +216,8 @@ export function SelectionBar({
 	color,
 	effect,
 	width,
+	font,
+	align,
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
@@ -236,7 +244,7 @@ export function SelectionBar({
 	const [sheet, setSheet] = useState<"more" | "style" | null>(null);
 	const closeSheet = useCallback(() => setSheet(null), []);
 
-	const hasStyle = Boolean(color || effect || width);
+	const hasStyle = Boolean(color || effect || width || font || align);
 	const canArrange = canMoveForward || canMoveBackward;
 	const showEditLabel = windowWidth >= EDIT_LABEL_MIN_WIDTH;
 	const modalOpen = sheet === "more" || (sheet === "style" && hasStyle);
@@ -463,6 +471,34 @@ export function SelectionBar({
 									showsVerticalScrollIndicator={false}
 									contentContainerStyle={styles.styleSheetBody}
 								>
+									{font && (
+										<View style={styles.sheetSection}>
+											<Text style={styles.sectionLabel}>Font</Text>
+											<FontPicker value={font.value} onPick={font.onPick} />
+										</View>
+									)}
+									{align && (
+										<View style={styles.sheetSection}>
+											<Text style={styles.sectionLabel}>Alignment</Text>
+											<View style={styles.effectTrack}>
+												<OptionSegments
+													label="Alignment"
+													variant="track"
+													options={ALIGNS.map((option) => ({
+														title: ALIGN_NAMES[option],
+														icon: ALIGN_ICONS[option],
+													}))}
+													selected={
+														align.value ? ALIGNS.indexOf(align.value) : -1
+													}
+													onSelect={(index) => {
+														const next = ALIGNS[index];
+														if (next) align.onPick(next);
+													}}
+												/>
+											</View>
+										</View>
+									)}
 									{color && (
 										<View style={styles.sheetSection}>
 											<Text style={styles.sectionLabel}>Color</Text>

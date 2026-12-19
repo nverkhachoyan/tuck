@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { ToolEntry, ToolSection } from "../controls/toolList";
+import type { EditorDocument } from "../document/document";
 import type { Size } from "../document/geometry";
 import { type EditorMode, toolIn } from "../editorMode";
 import { type Layer, layerKindName } from "../layers/layer";
@@ -38,6 +39,7 @@ export function useEditorChrome({
 	sections,
 	addBusy,
 	deleteDrawn,
+	onRestylePreview,
 }: {
 	mode: EditorMode;
 	activeTool: ActiveTool | null;
@@ -50,6 +52,7 @@ export function useEditorChrome({
 	sections: readonly ToolSection[];
 	addBusy: boolean;
 	deleteDrawn?: () => void;
+	onRestylePreview?: (document: EditorDocument | null) => void;
 }): { panel: PanelContext; toolbox: Toolbox } {
 	const tool = toolIn(mode);
 	const { variants, busyTools, putDownTool, startTool } = tools;
@@ -160,6 +163,7 @@ export function useEditorChrome({
 			layerActions,
 			selectionAction,
 			onEditShapeLabel: tools.editShapeLabel,
+			onRestylePreview,
 		},
 		toolbox: {
 			entries: toolEntries,

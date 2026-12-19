@@ -12,9 +12,10 @@ import { IconButton } from "@/ui/controls/IconButton";
 import { interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
 import { colors, numerals, radii, typography, webTransition } from "@/ui/theme";
+import { softShadow } from "../../layers/shadow";
 import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
 import { useColorTarget } from "../editorContext";
-import { COLOR_NAMES, type TextColorKey } from "./textSettings";
+import { PICKER_NAMES, type TextPickerKey } from "./textSettings";
 
 const PADDING = 16;
 
@@ -30,18 +31,25 @@ export function InlineTextColorPicker({
 	onClose,
 }: {
 	layer: TextLayer;
-	colorKey: TextColorKey;
+	colorKey: TextPickerKey;
 	onChange: (patch: TextLayerEdit) => void;
 	onPreview?: (patch: TextLayerEdit) => void;
 	onClose: () => void;
 }) {
-	const value = layer[colorKey] ?? layer.color;
+	const value =
+		colorKey === "shadowColor"
+			? (layer.shadow?.color ?? "#000000")
+			: (layer[colorKey] ?? layer.color);
+	const editFor = (color: string): TextLayerEdit =>
+		colorKey === "shadowColor"
+			? { shadow: { ...(layer.shadow ?? softShadow()), color } }
+			: { [colorKey]: color };
 	const { onPickCustom, onEyedropper } = useColorTarget((color) =>
-		onChange({ [colorKey]: color }),
+		onChange(editFor(color)),
 	);
 	const { hsv, latest, change, end, nudge } = useHsvColor(
 		value,
-		onPreview && ((color) => onPreview({ [colorKey]: color })),
+		onPreview && ((color) => onPreview(editFor(color))),
 		onPickCustom,
 	);
 
@@ -86,7 +94,7 @@ export function InlineTextColorPicker({
 					<Ionicons name="chevron-back" size={18} color={colors.textPrimary} />
 					<Text style={styles.inlineHeaderBackText}>Back</Text>
 				</Pressable>
-				<Text style={styles.inlineHeaderTitle}>{COLOR_NAMES[colorKey]}</Text>
+				<Text style={styles.inlineHeaderTitle}>{PICKER_NAMES[colorKey]}</Text>
 				<View style={styles.inlineHeaderRight}>
 					{onEyedropper && (
 						<IconButton

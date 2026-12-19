@@ -5,9 +5,22 @@ import { ColorChip } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
 import { BoldButton, FontChip } from "../../controls/TextControls";
-import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
+import type { EditorDocument } from "../../document/document";
+import type { TextLayer } from "../../layers/text/text";
 import { useStore } from "../../store";
 import { useEditorContext } from "../editorContext";
+import {
+	BoxOpacitySlider,
+	BoxRadiusSlider,
+	BoxStyleSegments,
+	LetterSpacingSlider,
+	LineHeightSlider,
+	OutlineWidthSlider,
+	ShadowSegments,
+	TextPresetStrip,
+	UppercaseButton,
+} from "./TextStyleControls";
+import { textPresetEdit } from "./textPresets";
 import {
 	ALIGN_ICONS,
 	ALIGN_NAMES,
@@ -16,23 +29,25 @@ import {
 	fontEdit,
 	type TextColorKey,
 	textSize,
-	withTextEdit,
 } from "./textSettings";
-import { useTextStylePreference } from "./useTextTool";
+import { useSelectedTextStyle } from "./useTextTool";
 
 const MIN_TEXT_SIZE = 1;
 
-export function TextProperties({ layer }: { layer: TextLayer }) {
+export function TextProperties({
+	layer,
+	onRestylePreview,
+}: {
+	layer: TextLayer;
+	onRestylePreview?: (document: EditorDocument | null) => void;
+}) {
 	const { customColor, setCustomColor, startEyedropper } = useEditorContext();
-	const { updateSelectedText, transformLayer } = useStore(
-		(state) => state.actions,
+	const { transformLayer } = useStore((state) => state.actions);
+	const { style, preview, endPreview } = useSelectedTextStyle(
+		layer,
+		onRestylePreview,
 	);
-	const [, setTextStyle] = useTextStylePreference();
 
-	const style = (patch: TextLayerEdit) => {
-		setTextStyle((current) => withTextEdit(current, patch));
-		updateSelectedText(patch);
-	};
 	const setSize = (size: number) => {
 		if (size < MIN_TEXT_SIZE) return;
 		const { id, transform } = layer;
@@ -62,8 +77,21 @@ export function TextProperties({ layer }: { layer: TextLayer }) {
 			/>
 		</PropertyRow>
 	);
+
+	const shadow = layer.shadow;
+	const setShadowColor = (color: string) => {
+		if (!shadow) return;
+		style({ shadow: { ...shadow, color } });
+	};
+
 	return (
 		<PropertyRows>
+			<PropertyRow label="Presets" stacked>
+				<TextPresetStrip
+					layer={layer}
+					onPick={(preset) => style(textPresetEdit(preset))}
+				/>
+			</PropertyRow>
 			<PropertyRow label="Font">
 				<View style={styles.fontControls}>
 					<FontChip
@@ -101,9 +129,79 @@ export function TextProperties({ layer }: { layer: TextLayer }) {
 					onSelect={(index) => style({ align: ALIGNS[index] })}
 				/>
 			</PropertyRow>
+			<PropertyRow label="Case">
+				<UppercaseButton layer={layer} onChange={style} />
+			</PropertyRow>
+			<PropertyRow label="Line height" stacked>
+				<LineHeightSlider
+					layer={layer}
+					onChange={style}
+					onPreview={preview}
+					onEndPreview={endPreview}
+				/>
+			</PropertyRow>
+			<PropertyRow label="Letter spacing" stacked>
+				<LetterSpacingSlider
+					layer={layer}
+					onChange={style}
+					onPreview={preview}
+					onEndPreview={endPreview}
+				/>
+			</PropertyRow>
 			{colorRow("color")}
+			<PropertyRow label="Shadow" stacked>
+				<ShadowSegments layer={layer} onChange={style} />
+			</PropertyRow>
+			{shadow && (
+				<PropertyRow label="Shadow color">
+					<ColorChip
+						label="Shadow color"
+						value={shadow.color}
+						customColor={customColor}
+						onPick={(color) => color && setShadowColor(color)}
+						onPickCustom={(color) => {
+							setShadowColor(color);
+							setCustomColor(color);
+						}}
+						onEyedropper={() => startEyedropper(setShadowColor)}
+					/>
+				</PropertyRow>
+			)}
 			{colorRow("outlineColor", "No outline")}
+			{layer.outlineColor !== null && (
+				<PropertyRow label="Thickness" stacked>
+					<OutlineWidthSlider
+						layer={layer}
+						onChange={style}
+						onPreview={preview}
+						onEndPreview={endPreview}
+					/>
+				</PropertyRow>
+			)}
 			{colorRow("backgroundColor", "No background")}
+			{layer.backgroundColor !== null && (
+				<>
+					<PropertyRow label="Box style">
+						<BoxStyleSegments layer={layer} onChange={style} />
+					</PropertyRow>
+					<PropertyRow label="Radius" stacked>
+						<BoxRadiusSlider
+							layer={layer}
+							onChange={style}
+							onPreview={preview}
+							onEndPreview={endPreview}
+						/>
+					</PropertyRow>
+					<PropertyRow label="Opacity" stacked>
+						<BoxOpacitySlider
+							layer={layer}
+							onChange={style}
+							onPreview={preview}
+							onEndPreview={endPreview}
+						/>
+					</PropertyRow>
+				</>
+			)}
 		</PropertyRows>
 	);
 }

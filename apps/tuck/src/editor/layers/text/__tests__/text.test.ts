@@ -83,15 +83,17 @@ describe("placing new text in the part of the photo in view", () => {
 });
 
 describe("createTextLayer", () => {
-	test("starts centered, in the meme style, wrapping at 90% width", () => {
+	test("starts centered, in the Clean default style, wrapping at 90% width", () => {
 		const document = landscape();
 		const layer = createTextLayer(document, "hello", { align: "left" });
 		assert.equal(layer.transform.x, 2000);
 		assert.equal(layer.transform.y, 1500);
-		assert.equal(layer.font, "classic");
+		assert.equal(layer.font, "sans");
+		assert.equal(layer.fontWeight, "bold");
 		assert.equal(layer.color, defaultTextStyle.color);
-		assert.equal(layer.outlineColor, defaultTextStyle.outlineColor);
+		assert.equal(layer.outlineColor, null);
 		assert.equal(layer.backgroundColor, null);
+		assert.deepEqual(layer.shadow, softShadow());
 		assert.equal(layer.align, "left");
 		assert.equal(layer.maxWidth, 3600);
 		assert.equal(layer.hidden, false);
@@ -136,10 +138,12 @@ describe("font roster and static weight resolution", () => {
 		]);
 		assert.deepEqual(textFontWeights, ["regular", "bold"]);
 		assert.deepEqual(defaultTextStyle, {
-			font: "classic",
+			font: "sans",
+			fontWeight: "bold",
 			color: "#FFFFFF",
-			outlineColor: "#000000",
+			outlineColor: null,
 			backgroundColor: null,
+			shadow: softShadow(),
 			align: "center",
 		});
 		assert.equal(TEXT_FONT_FAMILIES.classic, "Anton");
@@ -235,7 +239,10 @@ describe("isTextLayer and fontWeight validation", () => {
 
 	test("accepts new fonts with omitted, regular, or bold fontWeight and rejects unknown weights", () => {
 		const document = landscape();
-		const plain = createTextLayer(document, "Note", { font: "sans" });
+		const plain = createTextLayer(document, "Note", {
+			font: "sans",
+			fontWeight: undefined,
+		});
 		const regular = createTextLayer(document, "Note", {
 			font: "rounded",
 			fontWeight: "regular",
