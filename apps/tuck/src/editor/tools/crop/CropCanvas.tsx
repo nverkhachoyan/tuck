@@ -8,7 +8,10 @@ import {
 } from "react-native-reanimated";
 import { Canvas, Fill, Group, Path, Skia } from "react-native-skia";
 import { colors } from "@/ui/theme";
-import { CanvasBackground } from "../../canvas/CanvasBackground";
+import {
+	AnimatedGradientBackground,
+	CanvasBackground,
+} from "../../canvas/CanvasBackground";
 import {
 	type CanvasCursor,
 	cursorStyle,
@@ -22,6 +25,7 @@ import { noted, useBuilt, useFreeReplaced } from "../../canvas/useFreeReplaced";
 import { type RulerReading, RulerStrips } from "../../canvas/viewport/Rulers";
 import { RULER_DEPTH } from "../../canvas/viewport/rulerTicks";
 import type { DocumentViewport } from "../../canvas/viewport/viewport";
+import { isLinearGradientBackground } from "../../document/background";
 import {
 	followsFrame,
 	type PhotoPlacement,
@@ -29,6 +33,7 @@ import {
 	turnsWithPhoto,
 } from "../../document/framing";
 import type { Size } from "../../document/geometry";
+import { withImageStyle } from "../../layers/image/image";
 import { LayerContent } from "../../layers/LayerContent";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
@@ -94,6 +99,7 @@ function CropCanvas({ controller }: { controller: CropController }) {
 		visible,
 		viewScale,
 		background,
+		frameStyle,
 		turnLayers,
 		area,
 		setArea,
@@ -153,10 +159,11 @@ function CropCanvas({ controller }: { controller: CropController }) {
 		{ scaleX: crop.value.flipped ? -1 : 1 },
 	]);
 	const photo = anchor.layer;
-	const unflipped = useMemo(
-		() => photo && { ...photo, flipped: false },
-		[photo],
-	);
+	const unflipped = useMemo(() => {
+		if (!photo) return null;
+		const base = { ...photo, flipped: false };
+		return frameStyle ? withImageStyle(base, frameStyle) : base;
+	}, [photo, frameStyle]);
 	const handleImageError = useCallback((error: unknown) => {
 		console.warn("Couldn't load an image layer", error);
 	}, []);
@@ -175,11 +182,18 @@ function CropCanvas({ controller }: { controller: CropController }) {
 					{viewScale > 0 && (
 						<Group transform={viewTransform}>
 							<Group clip={box}>
-								<CanvasBackground
-									bounds={visible}
-									background={background}
-									viewScale={viewScale}
-								/>
+								{isLinearGradientBackground(background) ? (
+									<AnimatedGradientBackground
+										bounds={box}
+										background={background}
+									/>
+								) : (
+									<CanvasBackground
+										bounds={visible}
+										background={background}
+										viewScale={viewScale}
+									/>
+								)}
 							</Group>
 							{document.layers.map((layer) =>
 								layer.hidden ? null : layer === photo && unflipped ? (

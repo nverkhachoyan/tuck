@@ -1,7 +1,12 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import {
+	DEFAULT_FRAME_BACKGROUND,
+	GRADIENT_PRESETS,
+} from "../../document/background";
 import { createBlankDocument, withLayers } from "../../document/document";
+import { canvasPaddingForPreset } from "../../document/documentEdits";
 import { documentFraming } from "../../document/framing";
 import {
 	createDrawingLayer,
@@ -393,8 +398,38 @@ describe("editorSlice", () => {
 		assert.equal(store.getState(), before);
 		actions.setBackground("#FFFFFF");
 		assert.equal(store.getState().document?.background, "#FFFFFF");
+		actions.setBackground(GRADIENT_PRESETS[3].background);
+		assert.deepEqual(
+			store.getState().document?.background,
+			GRADIENT_PRESETS[3].background,
+		);
+		actions.undo();
+		assert.equal(store.getState().document?.background, "#FFFFFF");
 		actions.undo();
 		assert.equal(store.getState().document?.background, null);
+	});
+
+	test("padCanvas and applyCanvasFrame each commit and undo in a single atomic step", () => {
+		const { store } = storeWithText();
+		const actions = store.getState().actions;
+		const start = store.getState().document;
+		const beforePast = store.getState().past.length;
+		assert.ok(start);
+		const padS = canvasPaddingForPreset(start, "s");
+		actions.padCanvas(padS);
+		assert.equal(store.getState().document?.width, start.width + padS * 2);
+		assert.equal(store.getState().past.length, beforePast + 1);
+		actions.undo();
+		assert.equal(store.getState().document, start);
+
+		actions.applyCanvasFrame();
+		const framed = store.getState().document;
+		assert.ok(framed);
+		assert.equal(store.getState().past.length, beforePast + 1);
+		assert.deepEqual(framed.background, DEFAULT_FRAME_BACKGROUND);
+		assert.ok(framed.width > start.width);
+		actions.undo();
+		assert.equal(store.getState().document, start);
 	});
 
 	test("edits without a document are ignored", () => {

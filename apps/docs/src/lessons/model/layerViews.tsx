@@ -1,3 +1,7 @@
+import {
+	gradientEndpoints,
+	isLinearGradientBackground,
+} from "@src/editor/document/background.ts";
 import type { EditorDocument } from "@src/editor/document/document.ts";
 import {
 	type Box,
@@ -1149,14 +1153,20 @@ function RedactionBoxView({
 
 // Each layer draws over everything below it so blur redactions have a backdrop.
 export function DocumentScene({ document }: { document: EditorDocument }) {
-	const { width, height } = document;
+	const { width, height, background } = document;
 	const id = useId();
+	const gradient = isLinearGradientBackground(background) ? background : null;
+	const endpoints = gradient
+		? gradientEndpoints(gradient.angle, width, height)
+		: null;
+	const backgroundFill =
+		background === null
+			? `url(#${id}-checker)`
+			: isLinearGradientBackground(background)
+				? `url(#${id}-gradient)`
+				: background;
 	let scene: ReactNode = (
-		<rect
-			width={width}
-			height={height}
-			fill={document.background ?? `url(#${id}-checker)`}
-		/>
+		<rect width={width} height={height} fill={backgroundFill} />
 	);
 	for (const layer of document.layers) {
 		scene = (
@@ -1179,6 +1189,24 @@ export function DocumentScene({ document }: { document: EditorDocument }) {
 					<rect width={24} height={24} fill="#D3D5D9" />
 					<rect x={24} y={24} width={24} height={24} fill="#D3D5D9" />
 				</pattern>
+				{gradient && endpoints && (
+					<linearGradient
+						id={`${id}-gradient`}
+						gradientUnits="userSpaceOnUse"
+						x1={endpoints.start.x}
+						y1={endpoints.start.y}
+						x2={endpoints.end.x}
+						y2={endpoints.end.y}
+					>
+						{gradient.colors.map((stopColor, index) => (
+							<stop
+								key={`${stopColor}-${index}`}
+								offset={`${(index / (gradient.colors.length - 1)) * 100}%`}
+								stopColor={stopColor}
+							/>
+						))}
+					</linearGradient>
+				)}
 				<clipPath id={`${id}-canvas`}>
 					<rect width={width} height={height} />
 				</clipPath>

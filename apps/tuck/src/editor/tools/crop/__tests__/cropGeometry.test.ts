@@ -1,12 +1,14 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { GRADIENT_PRESETS } from "../../../document/background";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
 	type EditorDocument,
 	hasEdits,
 } from "../../../document/document";
+import { canvasPaddingForSize } from "../../../document/documentEdits";
 import {
 	documentFraming,
 	framingsEqual,
@@ -23,6 +25,8 @@ import {
 	cropViewBounds,
 	flipCrop,
 	isBoxOnPhoto,
+	matchingCropPaddingPreset,
+	padCrop,
 	pickRatio,
 	resetCrop,
 	rotateLeft,
@@ -332,5 +336,26 @@ describe("sizeCrop", () => {
 		assert.equal(typed(resetCrop(photo), { width: 99999 }).width, 8192);
 		const square = typed(resetCrop(photo), { width: 9000 }, { ratio: 1 });
 		assert.deepEqual([square.width, square.height], [5000, 5000]);
+	});
+});
+
+describe("padCrop & gradient cropFraming", () => {
+	test("pads idempotently around the photo and matches padding presets", () => {
+		const screenshot = { width: 800, height: 600 };
+		const base = resetCrop(screenshot);
+		assert.equal(matchingCropPaddingPreset(base, screenshot, 1), "none");
+
+		const padM = canvasPaddingForSize(screenshot, "m");
+		const paddedM = padCrop(base, screenshot, 1, padM);
+		assert.equal(matchingCropPaddingPreset(paddedM, screenshot, 1), "m");
+		const pixels = cropPixels(paddedM, screenshot, 1);
+		assert.equal(pixels.width, 800 + padM * 2);
+		assert.equal(pixels.height, 600 + padM * 2);
+
+		const ocean = GRADIENT_PRESETS[3].background;
+		const framing = cropFraming(paddedM, screenshot, 1, ocean);
+		assert.deepEqual(framing.background, ocean);
+		assert.equal(framing.width, 800 + padM * 2);
+		assert.equal(framing.height, 600 + padM * 2);
 	});
 });

@@ -3,6 +3,7 @@ import { isNeutral } from "../layers/image/adjustments";
 import { hasImageStyle, imageCornerRadius } from "../layers/image/image";
 import { isCutOut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
+import type { DocumentBackground } from "./background";
 import { toLayerSpace, transformsEqual } from "./geometry";
 
 // A group's layers stay in the document's one flat list, so rendering, export,
@@ -18,7 +19,7 @@ export type LayerGroup = {
 export type EditorDocument = {
 	width: number;
 	height: number;
-	background: string | null;
+	background: DocumentBackground;
 	// Bottom to top.
 	layers: Layer[];
 	groups?: LayerGroup[];
@@ -69,7 +70,7 @@ export function createDocumentFromImage(
 export function createBlankDocument(
 	width: number,
 	height: number,
-	background: string | null,
+	background: DocumentBackground,
 ): EditorDocument {
 	return { width, height, background, layers: [], groups: [] };
 }

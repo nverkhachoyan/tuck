@@ -1,8 +1,10 @@
+import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import {
 	AlphaType,
 	ColorType,
 	FilterMode,
 	ImageShader,
+	LinearGradient,
 	MipmapMode,
 	Rect,
 	type SkImage,
@@ -11,6 +13,11 @@ import {
 } from "react-native-skia";
 import { parseHex } from "@/ui/color/color";
 import { CHECKER_CELL, colors } from "@/ui/theme";
+import {
+	type DocumentBackground,
+	gradientEndpoints,
+	type LinearGradientBackground,
+} from "../document/background";
 
 const CHECKER_SAMPLING = {
 	filter: FilterMode.Nearest,
@@ -85,12 +92,58 @@ export function CanvasBackground({
 	viewScale,
 }: {
 	bounds: SkRect;
-	background: string | null;
+	background: DocumentBackground;
 	// Screen pixels per unit of `bounds`.
 	viewScale: number;
 }) {
 	if (background === null) {
 		return <Checkerboard bounds={bounds} cell={CHECKER_CELL / viewScale} />;
 	}
-	return <Rect rect={bounds} color={background} />;
+	if (typeof background === "string") {
+		return <Rect rect={bounds} color={background} />;
+	}
+	const { start, end } = gradientEndpoints(
+		background.angle,
+		bounds.width,
+		bounds.height,
+	);
+	return (
+		<Rect rect={bounds}>
+			<LinearGradient
+				start={{ x: bounds.x + start.x, y: bounds.y + start.y }}
+				end={{ x: bounds.x + end.x, y: bounds.y + end.y }}
+				colors={[...background.colors]}
+			/>
+		</Rect>
+	);
+}
+
+/**
+ * Animated linear gradient evaluated directly over `bounds` (e.g. Crop's live
+ * box `DerivedValue<SkRect>`), keeping the crop stage identical to the live
+ * editor canvas and offscreen export.
+ */
+export function AnimatedGradientBackground<R extends SkRect>({
+	bounds,
+	background,
+}: {
+	bounds: DerivedValue<R>;
+	background: LinearGradientBackground;
+}) {
+	const angle = background.angle;
+	const start = useDerivedValue(() => {
+		const { x, y, width, height } = bounds.value;
+		const endpoints = gradientEndpoints(angle, width, height);
+		return { x: x + endpoints.start.x, y: y + endpoints.start.y };
+	}, [bounds, angle]);
+	const end = useDerivedValue(() => {
+		const { x, y, width, height } = bounds.value;
+		const endpoints = gradientEndpoints(angle, width, height);
+		return { x: x + endpoints.end.x, y: y + endpoints.end.y };
+	}, [bounds, angle]);
+	return (
+		<Rect rect={bounds}>
+			<LinearGradient start={start} end={end} colors={[...background.colors]} />
+		</Rect>
+	);
 }

@@ -2,6 +2,7 @@ import { imageBorderWidth } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
 import { hasLayerShadow } from "../layers/shadow";
 import { isLine, shapeFillMode } from "../layers/shape/shape";
+import { isLinearGradientBackground } from "./background";
 import type { EditorDocument } from "./document";
 import { assertNever } from "./values";
 
@@ -32,12 +33,17 @@ export function isBuiltInSwatchColor(color: string): boolean {
 	return normalized !== null && BUILT_IN_SET.has(normalized);
 }
 
-// Structured as its own helper so Phase 4 gradient stops plug in here directly.
 function extractBackgroundColors(
 	background: EditorDocument["background"],
 	push: (color: unknown) => void,
 ) {
-	if (typeof background === "string") push(background);
+	if (typeof background === "string") {
+		push(background);
+		return;
+	}
+	if (isLinearGradientBackground(background)) {
+		for (const stop of background.colors) push(stop);
+	}
 }
 
 // Structured per layer kind with `assertNever` so Phase 2 (`shape.shadow`) and

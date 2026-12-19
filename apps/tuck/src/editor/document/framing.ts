@@ -1,6 +1,7 @@
 import { centeredTransform } from "../layers/base";
 import type { ImageLayer } from "../layers/image/image";
 import { type Layer, mirrorLayer } from "../layers/layer";
+import { backgroundsEqual, type DocumentBackground } from "./background";
 import type { EditorDocument } from "./document";
 import {
 	applyMatrix,
@@ -95,7 +96,7 @@ export function visibleImageLayer(
 export type Framing = PhotoPlacement & {
 	width: number;
 	height: number;
-	background: string | null;
+	background: DocumentBackground;
 };
 
 export function documentFraming(document: EditorDocument): Framing {
@@ -108,7 +109,7 @@ export function framingsEqual(left: Framing, right: Framing): boolean {
 	return (
 		left.width === right.width &&
 		left.height === right.height &&
-		left.background === right.background &&
+		backgroundsEqual(left.background, right.background) &&
 		left.flipped === right.flipped &&
 		transformsEqual(left.transform, right.transform)
 	);

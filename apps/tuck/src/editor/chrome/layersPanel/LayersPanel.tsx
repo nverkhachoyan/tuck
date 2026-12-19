@@ -1,10 +1,15 @@
-import { useRef } from "react";
+import { useContext, useRef } from "react";
 import { type GestureResponderEvent, StyleSheet, View } from "react-native";
 import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { isMac } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Text } from "@/ui/Text";
-import { colors, radii, typography } from "@/ui/theme";
+import { colors, radii, space, typography } from "@/ui/theme";
+import { ColorPaletteContext } from "../../controls/ColorControls";
+import {
+	type DocumentBackground,
+	GRADIENT_PRESETS,
+} from "../../document/background";
 import type { EditorDocument, LayerGroup } from "../../document/document";
 import type { Layer } from "../../layers/layer";
 import type { EditorStoreActions } from "../../store/editorSlice";
@@ -17,11 +22,11 @@ import { layerRange } from "./layerListEntries";
 type LayerListProps = Omit<LayerRowActions, "onPress" | "selectsLocked"> & {
 	layers: Layer[];
 	groups: LayerGroup[];
-	background: string | null;
+	background: DocumentBackground;
 	selectedLayerIds: readonly string[];
 	onSelect: (ids: readonly string[]) => void;
 	onMove: (id: string, toIndex: number) => void;
-	onSetBackground: (background: string | null) => void;
+	onSetBackground: (background: DocumentBackground) => void;
 	onSetGroupHidden: (id: string, hidden: boolean) => void;
 	onSetGroupLocked: (id: string, locked: boolean) => void;
 	onDeleteGroup: (id: string) => void;
@@ -147,13 +152,22 @@ function BackgroundRow({
 	value,
 	onPick,
 }: {
-	value: string | null;
-	onPick: (background: string | null) => void;
+	value: DocumentBackground;
+	onPick: (background: DocumentBackground) => void;
 }) {
+	const { documentColors, recentColors } = useContext(ColorPaletteContext);
 	return (
 		<View style={styles.row}>
 			<Text style={styles.label}>Background</Text>
-			<BackgroundPicker value={value} onPick={onPick} />
+			<BackgroundPicker
+				value={value}
+				presets={GRADIENT_PRESETS}
+				layout="sheet"
+				fadeColor={colors.surface}
+				documentColors={documentColors}
+				recentColors={recentColors}
+				onPick={onPick}
+			/>
 		</View>
 	);
 }
@@ -237,16 +251,15 @@ const styles = StyleSheet.create({
 		paddingVertical: 8,
 	},
 	row: {
-		height: ROW_HEIGHT,
-		flexDirection: "row",
-		alignItems: "center",
+		minHeight: ROW_HEIGHT,
+		gap: space.xxs,
 		marginHorizontal: 8,
-		paddingLeft: 12,
+		paddingHorizontal: 12,
+		paddingVertical: space.xs,
 		borderRadius: radii.small,
 	},
 	label: {
-		...typography.body,
-		flex: 1,
+		...typography.labelStrong,
 		color: colors.textPrimary,
 	},
 });

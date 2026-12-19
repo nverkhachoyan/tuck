@@ -18,7 +18,15 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import { MAX_CANVAS_SIDE, MIN_CANVAS_SIDE, type Size } from "@/editor/core";
+import {
+	backgroundLabel,
+	GRADIENT_PRESETS,
+	gradientCss,
+	isLinearGradientBackground,
+	MAX_CANVAS_SIDE,
+	MIN_CANVAS_SIDE,
+	type Size,
+} from "@/editor/core";
 import { readPreference } from "@/platform/preferenceStore";
 import {
 	CANVAS_FILL_PREFERENCE,
@@ -30,6 +38,7 @@ import {
 } from "@/projects/canvasSize";
 import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { CheckerFill } from "@/ui/color/CheckerFill";
+import { gradientBackground } from "@/ui/color/gradient";
 import { Button } from "@/ui/controls/Button";
 import { Chip } from "@/ui/controls/Chip";
 import { IconButton } from "@/ui/controls/IconButton";
@@ -302,14 +311,19 @@ function NewCanvasForm({
 				<Announcement message={shownProblem} />
 			</View>
 
-			<View style={styles.fillRow}>
-				<View style={styles.fillText}>
+			<View style={styles.section}>
+				<View style={styles.fillHeader}>
 					<Text style={styles.sectionTitle}>Fill</Text>
-					<Text style={styles.meta}>{fillName(fill)}</Text>
+					<Text style={styles.meta}>{backgroundLabel(fill)}</Text>
 				</View>
 				<BackgroundPicker
 					value={fill}
-					onPick={(next) => setFill(next as CanvasFill)}
+					presets={GRADIENT_PRESETS}
+					layout={wide ? "popover" : "sheet"}
+					wrap={wide}
+					fadeColor={colors.surface}
+					onPick={setFill}
+					onPreview={setFill}
 				/>
 			</View>
 		</View>
@@ -357,13 +371,17 @@ function PreviewPrint({
 		width: Math.max(4, Math.round(size.width * scale)),
 		height: Math.max(4, Math.round(size.height * scale)),
 	};
+	const gradient = isLinearGradientBackground(fill)
+		? gradientBackground(gradientCss(fill))
+		: null;
 	return (
 		<View
 			accessible={false}
 			style={[
 				styles.print,
 				shown,
-				fill !== null && { backgroundColor: fill },
+				typeof fill === "string" && { backgroundColor: fill },
+				gradient,
 				(fill === null || nightPrint) && styles.printEdged,
 			]}
 		>
@@ -431,11 +449,6 @@ function SideField({
 			/>
 		</View>
 	);
-}
-
-function fillName(fill: CanvasFill) {
-	if (fill === null) return "Transparent";
-	return fill === "#000000" ? "Black" : "White";
 }
 
 // Browsers ring a focused field in their own blue. The field's own border
@@ -574,14 +587,11 @@ const styles = StyleSheet.create({
 	problem: {
 		color: colors.textPrimary,
 	},
-	fillRow: {
+	fillHeader: {
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "space-between",
 		gap: space.sm,
-	},
-	fillText: {
-		gap: 2,
 	},
 	actions: {
 		flexDirection: "row",

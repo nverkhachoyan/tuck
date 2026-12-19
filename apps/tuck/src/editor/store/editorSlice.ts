@@ -7,7 +7,9 @@ import {
 	findLayer,
 } from "../document/document";
 import {
+	applyCanvasFrame,
 	flipImage,
+	padCanvas,
 	reframe,
 	resizeCanvas,
 	setBackground,
@@ -267,6 +269,8 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 				get().selectedLayerIds,
 			),
 		resizeCanvas: edit("editor/resizeCanvas", resizeCanvas),
+		padCanvas: edit("editor/padCanvas", padCanvas),
+		applyCanvasFrame: edit("editor/applyCanvasFrame", applyCanvasFrame),
 		setBackground: edit("editor/setBackground", setBackground),
 		moveLayer: edit("editor/moveLayer", moveLayer),
 		deleteLayer: edit("editor/deleteLayer", deleteLayer),

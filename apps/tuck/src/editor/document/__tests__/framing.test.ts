@@ -14,6 +14,7 @@ import {
 	type RedactionEffect,
 } from "../../layers/redaction/redaction";
 import { createTextLayer } from "../../layers/text/text";
+import { GRADIENT_PRESETS } from "../background";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
@@ -442,5 +443,37 @@ describe("visibleImageLayer", () => {
 		assert.equal(visibleImageLayer(document, text(document).id), undefined);
 		photo.hidden = true;
 		assert.equal(visibleImageLayer(document, photo.id), undefined);
+	});
+});
+
+describe("gradient framings", () => {
+	test("framingsEqual compares gradient angles and stops by value and reframeDocument preserves gradients", () => {
+		const document = documentWithText();
+		const base = documentFraming(document);
+		const ocean = GRADIENT_PRESETS[3].background;
+		const wrapped = {
+			...base,
+			background: {
+				type: "linear" as const,
+				angle: -225,
+				colors: ["#2f6bff", "#38c6f4"] as const,
+			},
+		};
+		assert.equal(framingsEqual({ ...base, background: ocean }, wrapped), true);
+		assert.equal(
+			framingsEqual(
+				{ ...base, background: ocean },
+				{ ...base, background: GRADIENT_PRESETS[4].background },
+			),
+			false,
+		);
+		assert.equal(framingsEqual({ ...base, background: ocean }, base), false);
+
+		const reframed = reframeDocument(
+			document,
+			{ ...base, background: ocean },
+			false,
+		);
+		assert.deepEqual(reframed.background, ocean);
 	});
 });

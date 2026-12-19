@@ -1,6 +1,6 @@
 import {
 	type EditorDocument,
-	isColorOrNull,
+	isDocumentBackground,
 	isFields,
 	isLayer,
 	isPositive,
@@ -410,7 +410,7 @@ function isDocument(value: unknown): boolean {
 		Array.isArray(layers) &&
 		isPositive(value.width) &&
 		isPositive(value.height) &&
-		isColorOrNull(value.background) &&
+		isDocumentBackground(value.background) &&
 		layers.every(isLayer) &&
 		Array.isArray(groups) &&
 		groups.every((group) => isLayerGroup(group, layers))

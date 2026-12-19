@@ -13,6 +13,7 @@ import {
 	createTextLayer,
 	crispShadow,
 	type EditorDocument,
+	GRADIENT_PRESETS,
 	type ImageLayer,
 	isLayerShadow,
 	type LayerShadow,
@@ -756,6 +757,39 @@ describe("parseSavedProject", () => {
 			savedJson({ document: { ...photo, layers: null } } as never),
 			savedJson({ document: { ...photo, width: 0 } }),
 			savedJson({ document: { ...photo, background: 1 } } as never),
+			savedJson({ document: { ...photo, background: "" } } as never),
+			savedJson({
+				document: {
+					...photo,
+					background: {
+						type: "radial",
+						angle: 0,
+						colors: ["#FFFFFF", "#000000"],
+					},
+				},
+			} as never),
+			savedJson({
+				document: {
+					...photo,
+					background: { type: "linear", angle: 90, colors: ["#FFFFFF"] },
+				},
+			} as never),
+			savedJson({
+				document: {
+					...photo,
+					background: {
+						type: "linear",
+						angle: 90,
+						colors: ["#111111", "#222222", "#333333", "#444444"],
+					},
+				},
+			} as never),
+			savedJson({
+				document: {
+					...photo,
+					background: { type: "linear", angle: 90, colors: ["red", "#000000"] },
+				},
+			} as never),
 			savedJson({
 				document: {
 					...photo,
@@ -1006,6 +1040,23 @@ describe("formatCreatedAt", () => {
 });
 
 describe("summarize and listedProject", () => {
+	test("keeps valid legacy solid/null and linear gradient backgrounds across round-trips", () => {
+		const photo = mapImageUris(documentWithText(), () => "original.jpg");
+		for (const background of [
+			null,
+			"#FFFFFF",
+			"#2F6BFF",
+			GRADIENT_PRESETS[0].background,
+			GRADIENT_PRESETS[4].background,
+		]) {
+			const loaded = parseSavedProject(
+				savedJson({ document: { ...photo, background } }),
+			);
+			assert.ok(loaded);
+			assert.deepEqual(loaded.document.background, background);
+		}
+	});
+
 	test("keeps PROJECT_VERSION at 6 and exposes kind and layerCount", () => {
 		assert.equal(PROJECT_VERSION, 6);
 
