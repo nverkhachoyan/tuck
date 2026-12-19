@@ -90,7 +90,11 @@ describe("updateTextLayer", () => {
 	});
 
 	test("applies, clamps, normalizes defaults, and deep-compares shadow on Phase 3 fields", () => {
-		const initial = addTextLayer(blank(), "straße");
+		const initial = addTextLayer(blank(), "straße", {
+			font: "classic",
+			outlineColor: "#000000",
+			shadow: null,
+		});
 		const id = top(initial).id;
 
 		// Setting fields already at their defaults is a strict no-op.

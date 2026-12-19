@@ -52,11 +52,13 @@ import {
 	groupLayers,
 	groupOfLayers,
 	pasteLayers as insertCopiedLayers,
+	type LayerRestyle,
 	moveLayer,
 	nudgeLayer,
 	nudgeLayers,
 	renameLayerGroup,
 	resizeBox,
+	restyleLayers,
 	setControlPoint,
 	setLayerFlag,
 	setLayerGroupFlag,
@@ -75,11 +77,7 @@ import {
 	paintRedaction,
 	setRedactionEffect,
 } from "../layers/redaction/redactionEdits";
-import {
-	addShape,
-	setShapeSize,
-	setShapeStyle,
-} from "../layers/shape/shapeEdits";
+import { addShape, setShapeStyle } from "../layers/shape/shapeEdits";
 import type { MaskStroke } from "../layers/strokes";
 import type { TextLayerEdit } from "../layers/text/text";
 import {
@@ -96,39 +94,6 @@ import {
 	selectSelectedTextLayer,
 } from "./selectors";
 import { createSessionActions } from "./sessionActions";
-
-// `width` is a quick pick's index, which marks and shapes take from their own
-// tool's sizes.
-type LayerRestyle = {
-	color?: string;
-	effect?: RedactionEffect;
-	width?: number;
-};
-
-function restyleLayer(
-	document: EditorDocument,
-	id: string,
-	{ color, effect, width }: LayerRestyle,
-): EditorDocument {
-	const layer = findLayer(document, id);
-	if (!layer || layer.locked) return document;
-	switch (layer.type) {
-		case "redaction":
-			return effect ? setRedactionEffect(document, id, effect) : document;
-		case "drawing":
-			return restyleDrawing(document, id, { color, size: width });
-		case "shape": {
-			const styled = setShapeStyle(document, id, { color });
-			return width === undefined ? styled : setShapeSize(styled, id, width);
-		}
-		case "text":
-			return color === undefined
-				? document
-				: editTextLayer(document, id, { color });
-		default:
-			return document;
-	}
-}
 
 export type EditorState = {
 	document: EditorDocument | null;
@@ -455,10 +420,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		restyleSelectedLayers: (patch: LayerRestyle) => {
 			const { selectedLayerIds } = get();
 			setDocument("editor/restyleSelectedLayers", (document) =>
-				selectedLayerIds.reduce(
-					(next, id) => restyleLayer(next, id, patch),
-					document,
-				),
+				restyleLayers(document, selectedLayerIds, patch),
 			);
 		},
 

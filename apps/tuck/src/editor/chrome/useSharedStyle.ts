@@ -5,6 +5,7 @@ import {
 	withEffect,
 } from "../controls/redactLook";
 import { type Layer, sharedStyle } from "../layers/layer";
+import type { TextAlign, TextFont } from "../layers/text/text";
 import { useStore } from "../store";
 import { useColorTarget } from "../tools/editorContext";
 
@@ -23,6 +24,8 @@ export type SharedStyle = {
 	};
 	// `value` is a quick pick's index.
 	width?: { value: number | null; onPick: (index: number) => void };
+	font?: { value: TextFont | null; onPick: (font: TextFont) => void };
+	align?: { value: TextAlign | null; onPick: (align: TextAlign) => void };
 };
 
 /** The style `layers` share, each part left out when none of them has it. */
@@ -65,6 +68,20 @@ export function useSharedStyle(layers: readonly Layer[]): SharedStyle {
 				: {
 						value: style.width,
 						onPick: (width) => restyleSelectedLayers({ width }),
+					},
+		font:
+			style.font === undefined
+				? undefined
+				: {
+						value: style.font,
+						onPick: (font) => restyleSelectedLayers({ font }),
+					},
+		align:
+			style.align === undefined
+				? undefined
+				: {
+						value: style.align,
+						onPick: (align) => restyleSelectedLayers({ align }),
 					},
 	};
 }

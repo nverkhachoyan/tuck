@@ -19,6 +19,7 @@ import {
 } from "../canvas/selection/liveTransform";
 import { groupMemberPose } from "../canvas/selection/transformGestureMath";
 import { ColorChip } from "../controls/ColorControls";
+import { OptionSegments } from "../controls/OptionSegments";
 import { PanelButton } from "../controls/PanelButton";
 import {
 	PanelSection,
@@ -27,6 +28,12 @@ import {
 } from "../controls/PropertyRow";
 import { EffectChoices } from "../controls/redactStyle";
 import { SizeChoices } from "../controls/SizeControls";
+import {
+	ALIGN_ICONS,
+	ALIGN_NAMES,
+	ALIGNS,
+	FontChip,
+} from "../controls/TextControls";
 import type { EditorDocument } from "../document/document";
 import { framingAnchor } from "../document/framing";
 import type { Size } from "../document/geometry";
@@ -222,7 +229,10 @@ function LayerPropertySections({
 			return (
 				<PanelSection key={`text ${layer.id}`} title="Style">
 					<InertArea inert={layer.locked}>
-						<TextProperties layer={layer} />
+						<TextProperties
+							layer={layer}
+							onRestylePreview={callbacks.onRestylePreview}
+						/>
 					</InertArea>
 				</PanelSection>
 			);
@@ -285,11 +295,39 @@ function CanvasSection() {
 }
 
 function SharedStyleSection({ layers }: { layers: readonly Layer[] }) {
-	const { color, effect, width } = useSharedStyle(layers);
-	if (!color && !effect && !width) return null;
+	const { color, effect, width, font, align } = useSharedStyle(layers);
+	if (!color && !effect && !width && !font && !align) return null;
 	return (
 		<PanelSection title="Style">
 			<PropertyRows>
+				{font && (
+					<PropertyRow label="Font">
+						<FontChip
+							font={font.value}
+							showIcon={false}
+							flexible
+							onPick={font.onPick}
+						/>
+					</PropertyRow>
+				)}
+				{align && (
+					<PropertyRow label="Alignment">
+						<OptionSegments
+							label="Alignment"
+							iconsOnly
+							variant="track"
+							options={ALIGNS.map((option) => ({
+								title: ALIGN_NAMES[option],
+								icon: ALIGN_ICONS[option],
+							}))}
+							selected={align.value ? ALIGNS.indexOf(align.value) : -1}
+							onSelect={(index) => {
+								const next = ALIGNS[index];
+								if (next) align.onPick(next);
+							}}
+						/>
+					</PropertyRow>
+				)}
 				{color && (
 					<PropertyRow label="Color">
 						<ColorChip

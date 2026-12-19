@@ -6,6 +6,7 @@ import {
 	alignLabel,
 	NEXT_ALIGN,
 } from "../../controls/TextControls";
+import { normalizeLayerShadow } from "../../layers/shadow";
 import {
 	clampShapeLabelFontSize,
 	DEFAULT_SHAPE_LABEL_ALIGN,
@@ -15,8 +16,12 @@ import {
 	type ShapeLabelStyleEdit,
 } from "../../layers/shape/shape";
 import {
+	applyTextStyleEdit,
 	defaultTextStyle,
+	isTextBackgroundStyle,
+	isTextCase,
 	isTextFontWeight,
+	normalizeTextLayer,
 	supportsFontWeight,
 	type TextFont,
 	type TextLayer,
@@ -28,11 +33,17 @@ import {
 export { ALIGN_ICONS, ALIGN_NAMES, ALIGNS, alignLabel, NEXT_ALIGN };
 
 export type TextColorKey = "color" | "outlineColor" | "backgroundColor";
+export type TextPickerKey = TextColorKey | "shadowColor";
 
 export const COLOR_NAMES: Record<TextColorKey, string> = {
 	color: "Text color",
 	outlineColor: "Outline",
 	backgroundColor: "Box",
+};
+
+export const PICKER_NAMES: Record<TextPickerKey, string> = {
+	...COLOR_NAMES,
+	shadowColor: "Shadow",
 };
 
 // In document pixels, as the layer is scaled.
@@ -47,60 +58,69 @@ export function fontEdit(font: TextFont): TextLayerEdit {
 }
 
 // Each part an older build or a damaged save got wrong is the default's. An
-// outline or box saved as off stays off.
+// outline, box, or shadow saved as off (or omitted in older saves) stays off.
 export function parseTextStyle(saved: unknown): TextLayerStyle {
-	if (typeof saved !== "object" || saved === null) return defaultTextStyle;
-	const { font, fontWeight, color, outlineColor, backgroundColor, align } =
-		saved as Record<string, unknown>;
+	if (typeof saved !== "object" || saved === null || Array.isArray(saved)) {
+		return normalizeTextLayer({
+			...defaultTextStyle,
+			shadow: defaultTextStyle.shadow
+				? { ...defaultTextStyle.shadow }
+				: undefined,
+		});
+	}
+	const {
+		font,
+		fontWeight,
+		color,
+		outlineColor,
+		outlineWidth,
+		backgroundColor,
+		backgroundStyle,
+		backgroundRadius,
+		backgroundOpacity,
+		shadow,
+		align,
+		lineHeight,
+		letterSpacing,
+		textCase,
+	} = saved as Record<string, unknown>;
 	const optionalColor = (value: unknown, fallback: string | null) =>
 		value === null || isHexColor(value) ? value : fallback;
 	const parsedFont =
 		textFonts.find((each) => each === font) ?? defaultTextStyle.font;
-	const parsedWeight =
-		supportsFontWeight(parsedFont) && isTextFontWeight(fontWeight)
-			? fontWeight
-			: undefined;
-	return {
+	const parsedShadow = normalizeLayerShadow(shadow as TextLayerStyle["shadow"]);
+	return normalizeTextLayer({
 		font: parsedFont,
-		...(parsedWeight !== undefined ? { fontWeight: parsedWeight } : {}),
+		fontWeight: isTextFontWeight(fontWeight) ? fontWeight : undefined,
 		color: isHexColor(color) ? color : defaultTextStyle.color,
 		outlineColor: optionalColor(outlineColor, defaultTextStyle.outlineColor),
+		outlineWidth: typeof outlineWidth === "number" ? outlineWidth : undefined,
 		backgroundColor: optionalColor(
 			backgroundColor,
 			defaultTextStyle.backgroundColor,
 		),
+		backgroundStyle: isTextBackgroundStyle(backgroundStyle)
+			? backgroundStyle
+			: undefined,
+		backgroundRadius:
+			typeof backgroundRadius === "number" ? backgroundRadius : undefined,
+		backgroundOpacity:
+			typeof backgroundOpacity === "number" ? backgroundOpacity : undefined,
+		shadow:
+			parsedShadow && isHexColor(parsedShadow.color) ? parsedShadow : undefined,
 		align: ALIGNS.find((each) => each === align) ?? defaultTextStyle.align,
-	};
+		lineHeight: typeof lineHeight === "number" ? lineHeight : undefined,
+		letterSpacing:
+			typeof letterSpacing === "number" ? letterSpacing : undefined,
+		textCase: isTextCase(textCase) ? textCase : undefined,
+	});
 }
-
-const TEXT_STYLE_KEYS = [
-	"font",
-	"color",
-	"outlineColor",
-	"backgroundColor",
-	"align",
-] as const;
 
 export function withTextEdit(
 	style: TextLayerStyle,
 	edit: TextLayerEdit,
 ): TextLayerStyle {
-	const next: TextLayerStyle = { ...style };
-	for (const key of TEXT_STYLE_KEYS) {
-		const value = edit[key];
-		if (value !== undefined) Object.assign(next, { [key]: value });
-	}
-	if ("fontWeight" in edit) {
-		if (edit.fontWeight !== undefined && isTextFontWeight(edit.fontWeight)) {
-			next.fontWeight = edit.fontWeight;
-		} else {
-			delete next.fontWeight;
-		}
-	}
-	if (!supportsFontWeight(next.font)) {
-		delete next.fontWeight;
-	}
-	return next;
+	return applyTextStyleEdit(style, edit);
 }
 
 /** Merges a live style edit into an in-place shape label draft (preserving overrides even while empty). */

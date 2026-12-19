@@ -7,8 +7,8 @@ import {
 import type { Rect } from "../../document/geometry";
 import { shadowsEqual } from "../shadow";
 import {
+	applyTextLayerEdit,
 	createTextLayer,
-	normalizeTextLayer,
 	type TextLayer,
 	type TextLayerEdit,
 	type TextLayerStyle,
@@ -52,7 +52,7 @@ export function updateTextLayer(
 	const target = findLayer(document, id);
 	if (target?.type !== "text") return document;
 	if (Object.keys(patch).length === 0) return document;
-	const next = normalizeTextLayer({ ...target, ...patch });
+	const next = applyTextLayerEdit(target, patch);
 	if (textEditsEqual(target, next)) {
 		return document;
 	}

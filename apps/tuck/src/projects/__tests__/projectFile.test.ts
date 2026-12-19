@@ -591,8 +591,18 @@ describe("parseSavedProject", () => {
 	});
 
 	test("reads legacy text layers untouched and round-trips Phase 3 text styles and shadows", () => {
-		const document = documentWithText("Legacy caption");
-		const legacyText = document.layers[1];
+		const document = createDocumentFromImage(
+			"file:///photo.jpg",
+			4000,
+			3000,
+			true,
+		);
+		const legacyText = createTextLayer(document, "Legacy caption", {
+			font: "classic",
+			outlineColor: "#000000",
+			shadow: null,
+		});
+		document.layers.push(legacyText);
 		const shadow: LayerShadow = softShadow();
 		const preset: ShadowPreset | null = matchingShadowPreset(shadow);
 		const reach: ShadowReach = shadowReach(shadow, 100);

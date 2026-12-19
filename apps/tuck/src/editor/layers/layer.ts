@@ -34,7 +34,13 @@ import {
 	shapeSizeIndex,
 } from "./shape/shape";
 import { drawingBox, type MaskStroke } from "./strokes";
-import { isTextLayer, minTextWidth, type TextLayer } from "./text/text";
+import {
+	isTextLayer,
+	minTextWidth,
+	type TextAlign,
+	type TextFont,
+	type TextLayer,
+} from "./text/text";
 
 export type Layer =
 	| ImageLayer
@@ -257,8 +263,9 @@ export function transformLayerAbout(
 	return { ...layer, transform };
 }
 
-// The color, redaction effect, and width (a quick pick's index) the unlocked
-// layers share, null where they differ, or undefined where none has one.
+// The color, redaction effect, width (a quick pick's index), font, and text
+// alignment the unlocked layers share, null where they differ, or undefined
+// where none has one.
 export function sharedStyle(
 	layers: readonly Layer[],
 	canvas: Size,
@@ -266,9 +273,14 @@ export function sharedStyle(
 	color: string | null | undefined;
 	effect: RedactionEffect | null | undefined;
 	width: number | null | undefined;
+	font: TextFont | null | undefined;
+	align: TextAlign | null | undefined;
 } {
 	const unlocked = layers.filter((layer) => !layer.locked);
 	const canvasShortSide = shortSide(canvas);
+	const texts = unlocked.filter(
+		(layer): layer is TextLayer => layer.type === "text",
+	);
 	return {
 		color: shared(unlocked.flatMap(layerColors), (a, b) => a === b),
 		effect: shared(
@@ -279,6 +291,14 @@ export function sharedStyle(
 		),
 		width: shared(
 			unlocked.flatMap((layer) => layerSizes(layer, canvasShortSide)),
+			(a, b) => a === b,
+		),
+		font: shared(
+			texts.map((layer) => layer.font),
+			(a, b) => a === b,
+		),
+		align: shared(
+			texts.map((layer) => layer.align),
 			(a, b) => a === b,
 		),
 	};

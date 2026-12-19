@@ -15,7 +15,7 @@ import { usePreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { EditTextMenu } from "../../canvas/input/useEditTextGesture";
 import { layerBounds } from "../../canvas/selection/layerBounds";
-import { findLayer } from "../../document/document";
+import { type EditorDocument, findLayer } from "../../document/document";
 import type { Point, Rect } from "../../document/geometry";
 import type { InitialTextEdit } from "../../editorMode";
 import {
@@ -25,13 +25,14 @@ import {
 } from "../../layers/shape/shape";
 import { shapeVisualBox } from "../../layers/shape/shapeGeometry";
 import {
+	applyTextLayerEdit,
 	createTextLayer,
-	supportsFontWeight,
 	type TextLayer,
 	type TextLayerEdit,
-	type TextLayerStyle,
+	textLayerStylePatch,
 	withPlaceholder,
 } from "../../layers/text/text";
+import { updateTextLayer as restyledTextDocument } from "../../layers/text/textEdits";
 import {
 	textCaretLayout,
 	textCaretRect,
@@ -54,7 +55,7 @@ import {
 	applyShapeLabelStyleDraft,
 	parseTextStyle,
 	shapeLabelCommitEdit,
-	type TextColorKey,
+	type TextPickerKey,
 	withTextEdit,
 } from "./textSettings";
 
@@ -96,8 +97,48 @@ const tuckClipboard: ClipboardAdapter = {
 	writeText: (text) => Clipboard.setStringAsync(text),
 };
 
-export function useTextStylePreference() {
+function useTextStylePreference() {
 	return usePreference("textStyle", parseTextStyle);
+}
+
+/**
+ * Restyles a selected text layer directly (used in wide Properties and phone
+ * `TextStyleDock`), previewing continuous slider drags without recording
+ * intermediate undo steps.
+ */
+export function useSelectedTextStyle(
+	layer: TextLayer,
+	onRestylePreview?: (document: EditorDocument | null) => void,
+) {
+	const { updateTextLayer } = useStore((state) => state.actions);
+	const [, setTextStyle] = useTextStylePreference();
+
+	const style = useCallback(
+		(patch: TextLayerEdit) => {
+			setTextStyle((current) => withTextEdit(current, patch));
+			updateTextLayer(layer.id, patch);
+		},
+		[layer.id, setTextStyle, updateTextLayer],
+	);
+
+	const preview = useCallback(
+		(patch: TextLayerEdit) => {
+			if (!onRestylePreview) return;
+			const document = useStore.getState().document;
+			if (!document) return;
+			onRestylePreview(restyledTextDocument(document, layer.id, patch));
+		},
+		[layer.id, onRestylePreview],
+	);
+
+	const endPreview = useCallback(
+		() => onRestylePreview?.(null),
+		[onRestylePreview],
+	);
+
+	useEffect(() => () => onRestylePreview?.(null), [onRestylePreview]);
+
+	return { style, preview, endPreview };
 }
 
 // What's typed and restyled stays on the edit until `commit`, as one undo step.
@@ -154,7 +195,12 @@ export function useTextTool({
 		return {
 			target: {
 				kind: "text",
-				layer: createTextLayer(document, "", textStyle, area),
+				layer: createTextLayer(
+					document,
+					"",
+					textLayerStylePatch(textStyle),
+					area,
+				),
 				isNew: true,
 				area,
 			},
@@ -166,7 +212,7 @@ export function useTextTool({
 	});
 	const [draggingHandle, setDraggingHandle] = useState(false);
 	const [menuDismissed, setMenuDismissed] = useState(false);
-	const [picker, setPicker] = useState<TextColorKey | null>(null);
+	const [picker, setPicker] = useState<TextPickerKey | null>(null);
 
 	const updateEdit = useCallback(
 		(patch: Partial<TextEditState>) =>
@@ -177,21 +223,11 @@ export function useTextTool({
 		(patch: TextLayerEdit) =>
 			setEdit((current) => {
 				if (current.target.kind !== "text") return current;
-				const nextLayer: TextLayer = {
-					...current.target.layer,
-					...patch,
-				};
-				if (
-					nextLayer.fontWeight === undefined ||
-					!supportsFontWeight(nextLayer.font)
-				) {
-					delete nextLayer.fontWeight;
-				}
 				return {
 					...current,
 					target: {
 						...current.target,
-						layer: nextLayer,
+						layer: applyTextLayerEdit(current.target.layer, patch),
 					},
 				};
 			}),
@@ -273,23 +309,14 @@ export function useTextTool({
 		}
 		const { layer, isNew, area } = target;
 		const text = layer.text.trim();
-		const { font, color, outlineColor, backgroundColor, align } = layer;
-		const fontWeight = supportsFontWeight(font) ? layer.fontWeight : undefined;
-		const style: TextLayerStyle = {
-			font,
-			...(fontWeight !== undefined ? { fontWeight } : {}),
-			color,
-			outlineColor,
-			backgroundColor,
-			align,
-		};
+		const committedStyle = textLayerStylePatch(layer);
 		if (isNew) {
 			if (text) {
-				addTextLayer(text, style, area);
+				addTextLayer(text, committedStyle, area);
 				selectLayer(null);
 			}
 		} else if (text) {
-			updateTextLayer(layer.id, { text, ...style, fontWeight });
+			updateTextLayer(layer.id, { text, ...committedStyle });
 		} else {
 			deleteLayer(layer.id);
 		}
@@ -503,7 +530,7 @@ export function useTextTool({
 		previewShapeLabel: updateShapeLabelStyle,
 		select,
 		canvasInput,
-		openPicker: (key: TextColorKey) => {
+		openPicker: (key: TextPickerKey) => {
 			setPicker(key);
 			if (Platform.OS === "web") inputRef.current?.focus();
 		},
