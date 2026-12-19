@@ -1,0 +1,610 @@
+/// <reference types="node" />
+import assert from "node:assert/strict";
+import { describe, test } from "@jest/globals";
+import {
+	createBlankDocument,
+	type EditorDocument,
+} from "../../document/document";
+import { createDrawingLayer, type DrawingLayer } from "../drawing/drawing";
+import {
+	createImageLayer,
+	createStickerLayer,
+	type ImageLayer,
+} from "../image/image";
+import { pasteLayerStyle } from "../layerEdits";
+import { applyLayerStyle, copyLayerStyle } from "../layerStyle";
+import { createLoupeLayer, type LoupeLayer } from "../loupe/loupe";
+import {
+	createRedactionBox,
+	type RedactionLayer,
+} from "../redaction/redaction";
+import { crispShadow, softShadow } from "../shadow";
+import {
+	type BoxShape,
+	createShapeLayer,
+	type LineShape,
+} from "../shape/shape";
+import {
+	createSpotlightLayer,
+	type SpotlightLayer,
+} from "../spotlight/spotlight";
+import { createTextLayer, type TextLayer } from "../text/text";
+
+const CANVAS = { width: 1000, height: 800 };
+
+function docWith(...layers: EditorDocument["layers"]): EditorDocument {
+	return { ...createBlankDocument(CANVAS.width, CANVAS.height, null), layers };
+}
+
+describe("layerStyle same-type copy & apply", () => {
+	test("text -> text copies all visual style fields without touching text, geometry, or name", () => {
+		const source: TextLayer = {
+			...createTextLayer(CANVAS, "Source caption", {
+				font: "sans",
+				fontWeight: "bold",
+				color: "#FF3B30",
+				outlineColor: "#18191A",
+				outlineWidth: 0.25,
+				backgroundColor: "#FFD21F",
+				backgroundStyle: "block",
+				backgroundRadius: 0.35,
+				backgroundOpacity: 0.7,
+				align: "left",
+				lineHeight: 1.5,
+				letterSpacing: 0.12,
+				textCase: "uppercase",
+				shadow: crispShadow("#222222"),
+			}),
+			name: "Source Title",
+			opacity: 0.85,
+		};
+		const target: TextLayer = {
+			...createTextLayer(CANVAS, "Keep my text", {
+				font: "classic",
+				color: "#FFFFFF",
+				outlineColor: null,
+				backgroundColor: null,
+				shadow: null,
+				align: "right",
+			}),
+			name: "Target Title",
+			fontSize: 42,
+			maxWidth: 320,
+			widthMode: "fixed",
+			transform: { x: 120, y: 240, scaleX: 1.4, scaleY: 1.4, rotation: 0.2 },
+		};
+
+		const copied = copyLayerStyle(source);
+		const applied = applyLayerStyle(target, copied) as TextLayer;
+
+		assert.equal(applied.text, "Keep my text");
+		assert.equal(applied.name, "Target Title");
+		assert.equal(applied.fontSize, 42);
+		assert.equal(applied.maxWidth, 320);
+		assert.equal(applied.widthMode, "fixed");
+		assert.deepEqual(applied.transform, target.transform);
+
+		assert.equal(applied.font, "sans");
+		assert.equal(applied.fontWeight, "bold");
+		assert.equal(applied.color, "#FF3B30");
+		assert.equal(applied.outlineColor, "#18191A");
+		assert.equal(applied.outlineWidth, 0.25);
+		assert.equal(applied.backgroundColor, "#FFD21F");
+		assert.equal(applied.backgroundStyle, "block");
+		assert.equal(applied.backgroundRadius, 0.35);
+		assert.equal(applied.backgroundOpacity, 0.7);
+		assert.equal(applied.align, "left");
+		assert.equal(applied.lineHeight, 1.5);
+		assert.equal(applied.letterSpacing, 0.12);
+		assert.equal(applied.textCase, "uppercase");
+		assert.deepEqual(applied.shadow, crispShadow("#222222"));
+		assert.equal(applied.opacity, 0.85);
+
+		// Re-applying identical style is a reference-equal no-op.
+		assert.equal(applyLayerStyle(applied, copied), applied);
+	});
+
+	test("shape box -> box copies box visual fields without touching shape kind, size, label, or tail", () => {
+		const source = {
+			...createShapeLayer(
+				"rectangle",
+				{ x: 200, y: 200, rotation: 0, width: 150, height: 100 },
+				{
+					color: "#0A84FF",
+					strokeWidth: 8,
+					strokeStyle: "dashed",
+					fillMode: "tinted",
+					fill: "#FFD21F",
+					cornerRadius: 20,
+					label: "Source label",
+					labelStyle: { font: "serif", color: "#18191A", align: "left" },
+					shadow: softShadow("#000000"),
+				},
+			),
+			name: "Source Rect",
+			opacity: 0.75,
+		} as BoxShape;
+
+		const target = {
+			...createShapeLayer(
+				"callout",
+				{ x: 500, y: 400, rotation: 0.1, width: 260, height: 140 },
+				{
+					color: "#FFFFFF",
+					strokeWidth: 3,
+					tail: { x: -40, y: 110 },
+					label: "Keep callout text",
+				},
+			),
+			name: "Target Callout",
+		} as BoxShape;
+
+		const copied = copyLayerStyle(source);
+		const applied = applyLayerStyle(target, copied) as BoxShape;
+
+		assert.equal(applied.shape, "callout");
+		assert.equal(applied.width, 260);
+		assert.equal(applied.height, 140);
+		assert.deepEqual(applied.tail, { x: -40, y: 110 });
+		assert.equal(applied.label, "Keep callout text");
+		assert.equal(applied.name, "Target Callout");
+		assert.deepEqual(applied.transform, target.transform);
+
+		assert.equal(applied.color, "#0A84FF");
+		assert.equal(applied.strokeWidth, 8);
+		assert.equal(applied.strokeStyle, "dashed");
+		assert.equal(applied.fillMode, "tinted");
+		assert.equal(applied.fill, "#FFD21F");
+		assert.equal(applied.cornerRadius, 20);
+		assert.deepEqual(applied.labelStyle, {
+			font: "serif",
+			color: "#18191A",
+			align: "left",
+		});
+		assert.deepEqual(applied.shadow, softShadow("#000000"));
+		assert.equal(applied.opacity, 0.75);
+	});
+
+	test("shape line -> line copies tips and routing without touching length, bend, or label", () => {
+		const source = createShapeLayer(
+			"arrow",
+			{ x: 100, y: 100, rotation: 0, width: 200, height: 0 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 10,
+				strokeStyle: "dotted",
+				startTip: "dot",
+				endTip: "chevron",
+				routing: "curved",
+				bend: -50,
+				shadow: crispShadow(),
+			},
+		) as LineShape;
+
+		const target = createShapeLayer(
+			"line",
+			{ x: 400, y: 300, rotation: 0.5, width: 350, height: 0 },
+			{
+				color: "#000000",
+				strokeWidth: 4,
+				routing: "elbow",
+				bend: 32,
+				label: "Connector",
+			},
+		) as LineShape;
+
+		const applied = applyLayerStyle(
+			target,
+			copyLayerStyle(source),
+		) as LineShape;
+		assert.equal(applied.shape, "line");
+		assert.equal(applied.length, 350);
+		assert.equal(applied.bend, 32);
+		assert.equal(applied.label, "Connector");
+		assert.deepEqual(applied.transform, target.transform);
+
+		assert.equal(applied.color, "#FF3B30");
+		assert.equal(applied.strokeWidth, 10);
+		assert.equal(applied.strokeStyle, "dotted");
+		assert.equal(applied.startTip, "dot");
+		assert.equal(applied.endTip, "chevron");
+		assert.equal(applied.routing, "curved");
+		assert.deepEqual(applied.shadow, crispShadow());
+	});
+
+	test("shape box -> line transfers shared stroke/color/shadow/opacity without corrupting line fields", () => {
+		const box = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 100, rotation: 0, width: 100, height: 100 },
+			{
+				color: "#34C759",
+				strokeWidth: 7,
+				strokeStyle: "dashed",
+				fillMode: "filled",
+				shadow: softShadow(),
+			},
+		);
+		const line = createShapeLayer(
+			"arrow",
+			{ x: 300, y: 300, rotation: 0, width: 180, height: 0 },
+			{ color: "#000000", strokeWidth: 3, endTip: "chevron" },
+		) as LineShape;
+
+		const applied = applyLayerStyle(line, copyLayerStyle(box)) as LineShape;
+		assert.equal(applied.color, "#34C759");
+		assert.equal(applied.strokeWidth, 7);
+		assert.equal(applied.strokeStyle, "dashed");
+		assert.deepEqual(applied.shadow, softShadow());
+		assert.equal(applied.endTip, "chevron");
+	});
+
+	test("drawing -> drawing copies markStyle + layer opacity without touching stroke points", () => {
+		const source: DrawingLayer = {
+			...createDrawingLayer({
+				type: "pen",
+				color: "#FFD21F",
+				width: 24,
+				tip: "marker",
+				ends: "rounded",
+				points: [0, 0, 100, 0],
+			}),
+			opacity: 0.6,
+		};
+		const target: DrawingLayer = {
+			...createDrawingLayer({
+				type: "pen",
+				color: "#18191A",
+				width: 6,
+				points: [10, 20, 90, 80],
+			}),
+			name: "Sketch",
+		};
+
+		const copied = copyLayerStyle(source);
+		const applied = applyLayerStyle(target, copied) as DrawingLayer;
+
+		assert.equal(applied.name, "Sketch");
+		assert.equal(applied.blend, "multiply");
+		assert.equal(applied.opacity, 0.6);
+		const stroke = applied.strokes[0];
+		assert.equal(stroke.type, "pen");
+		if (stroke.type === "pen") {
+			assert.equal(stroke.color, "#FFD21F");
+			assert.equal(stroke.width, 24);
+			assert.equal(stroke.tip, "marker");
+			assert.equal(stroke.ends, "rounded");
+			assert.deepEqual(stroke.points, target.strokes[0].points);
+		}
+	});
+
+	test("redaction -> redaction copies effect without touching box size, name, or adding opacity", () => {
+		const source = createRedactionBox(
+			{ x: 0, y: 0, width: 100, height: 50 },
+			{ type: "pixelate", size: 18 },
+		);
+		const target = {
+			...createRedactionBox(
+				{ x: 50, y: 50, width: 220, height: 90 },
+				{ type: "blur", radius: 12 },
+			),
+			name: "License plate",
+		};
+
+		const copied = copyLayerStyle(source);
+		const applied = applyLayerStyle(target, copied) as RedactionLayer;
+		assert.deepEqual(applied.effect, { type: "pixelate", size: 18 });
+		assert.equal(applied.name, "License plate");
+		assert.equal(applied.opacity, undefined);
+		if (applied.shape === "box") {
+			assert.equal(applied.width, 220);
+			assert.equal(applied.height, 90);
+		}
+		assert.equal(applyLayerStyle(applied, copied), applied);
+	});
+
+	test("image -> image copies adjustments, framing, shadow, opacity; skips cornerRadius/border on stickers and never copies uri/flipped/flippedY/name", () => {
+		const source: ImageLayer = {
+			...createImageLayer(CANVAS, "file:///source.jpg", 800, 600, true),
+			name: "Hero",
+			flipped: true,
+			flippedY: true,
+			adjustments: {
+				brightness: 0.2,
+				contrast: 0.15,
+				saturation: -0.1,
+				temperature: 0.3,
+			},
+			cornerRadius: 24,
+			borderColor: "#FFFFFF",
+			borderWidth: 8,
+			shadow: softShadow(),
+			opacity: 0.9,
+		};
+		const photoTarget: ImageLayer = {
+			...createImageLayer(CANVAS, "file:///target.jpg", 400, 400, true),
+			name: "Inset",
+			flipped: false,
+		};
+		const stickerTarget: ImageLayer = createStickerLayer(
+			CANVAS,
+			"file:///sticker.png",
+			200,
+			200,
+			false,
+		);
+
+		const copied = copyLayerStyle(source);
+
+		const appliedPhoto = applyLayerStyle(photoTarget, copied) as ImageLayer;
+		assert.equal(appliedPhoto.uri, "file:///target.jpg");
+		assert.equal(appliedPhoto.name, "Inset");
+		assert.equal(appliedPhoto.flipped, false);
+		assert.equal(appliedPhoto.flippedY, undefined);
+		assert.deepEqual(appliedPhoto.adjustments, source.adjustments);
+		assert.equal(appliedPhoto.cornerRadius, 24);
+		assert.equal(appliedPhoto.borderColor, "#FFFFFF");
+		assert.equal(appliedPhoto.borderWidth, 8);
+		assert.deepEqual(appliedPhoto.shadow, softShadow());
+		assert.equal(appliedPhoto.opacity, 0.9);
+
+		const appliedSticker = applyLayerStyle(stickerTarget, copied) as ImageLayer;
+		assert.equal(appliedSticker.uri, "file:///sticker.png");
+		assert.equal(appliedSticker.cornerRadius, undefined);
+		assert.equal(appliedSticker.borderColor, undefined);
+		assert.equal(appliedSticker.borderWidth, undefined);
+		assert.deepEqual(appliedSticker.adjustments, source.adjustments);
+		assert.deepEqual(appliedSticker.shadow, softShadow());
+		assert.equal(appliedSticker.opacity, 0.9);
+	});
+
+	test("spotlight -> spotlight copies dim/cornerRadius/border/opacity without touching shape, size, or name", () => {
+		const source: SpotlightLayer = {
+			...createSpotlightLayer(
+				{ x: 0, y: 0, width: 200, height: 120 },
+				{
+					shape: "rect",
+					cornerRadius: 18,
+					dimColor: "#112233",
+					dimOpacity: 0.72,
+					borderColor: "#FFD21F",
+					borderWidth: 5,
+				},
+			),
+			opacity: 0.8,
+		};
+		const targetRect: SpotlightLayer = {
+			...createSpotlightLayer(
+				{ x: 100, y: 100, width: 320, height: 220 },
+				{ shape: "rect" },
+			),
+			name: "Target Spot",
+		};
+		const targetEllipse: SpotlightLayer = createSpotlightLayer(
+			{ x: 100, y: 100, width: 240, height: 240 },
+			{ shape: "ellipse" },
+		);
+
+		const copied = copyLayerStyle(source);
+		const appliedRect = applyLayerStyle(targetRect, copied) as SpotlightLayer;
+		assert.equal(appliedRect.shape, "rect");
+		assert.equal(appliedRect.width, 320);
+		assert.equal(appliedRect.height, 220);
+		assert.equal(appliedRect.name, "Target Spot");
+		assert.equal(appliedRect.dimColor, "#112233");
+		assert.equal(appliedRect.dimOpacity, 0.72);
+		assert.equal(appliedRect.cornerRadius, 18);
+		assert.equal(appliedRect.borderColor, "#FFD21F");
+		assert.equal(appliedRect.borderWidth, 5);
+		assert.equal(appliedRect.opacity, 0.8);
+
+		const appliedEllipse = applyLayerStyle(
+			targetEllipse,
+			copied,
+		) as SpotlightLayer;
+		assert.equal(appliedEllipse.shape, "ellipse");
+		assert.equal(appliedEllipse.cornerRadius, undefined);
+		assert.equal(appliedEllipse.dimColor, "#112233");
+		assert.equal(appliedEllipse.borderColor, "#FFD21F");
+	});
+
+	test("loupe -> loupe copies zoom/cornerRadius/connector/border/shadow/opacity without touching shape, size, or source", () => {
+		const source: LoupeLayer = {
+			...createLoupeLayer(
+				{ x: 0, y: 0, width: 160, height: 160 },
+				{
+					shape: "rect",
+					cornerRadius: 22,
+					zoom: 3.2,
+					source: { x: 80, y: -40 },
+					connector: false,
+					borderColor: "#FFD21F",
+					borderWidth: 6,
+					shadow: crispShadow(),
+				},
+			),
+			opacity: 0.9,
+		};
+		const target: LoupeLayer = {
+			...createLoupeLayer(
+				{ x: 200, y: 200, width: 220, height: 180 },
+				{
+					shape: "circle",
+					source: { x: -60, y: 50 },
+				},
+			),
+			name: "Detail zoom",
+		};
+
+		const copied = copyLayerStyle(source);
+		const applied = applyLayerStyle(target, copied) as LoupeLayer;
+		assert.equal(applied.shape, "circle");
+		assert.equal(applied.width, 220);
+		assert.equal(applied.height, 180);
+		assert.deepEqual(applied.source, { x: -60, y: 50 });
+		assert.equal(applied.name, "Detail zoom");
+		assert.equal(applied.cornerRadius, undefined);
+		assert.equal(applied.zoom, 3.2);
+		assert.equal(applied.connector, false);
+		assert.equal(applied.borderColor, "#FFD21F");
+		assert.equal(applied.borderWidth, 6);
+		assert.deepEqual(applied.shadow, crispShadow());
+		assert.equal(applied.opacity, 0.9);
+	});
+});
+
+describe("layerStyle cross-type transfer", () => {
+	test("text -> shape transfers color, shadow, and opacity without touching shape geometry/label", () => {
+		const text: TextLayer = {
+			...createTextLayer(CANVAS, "Headline", {
+				color: "#BF5AF2",
+				shadow: crispShadow("#111111"),
+			}),
+			opacity: 0.7,
+		};
+		const shape = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 100, rotation: 0, width: 200, height: 100 },
+			{ color: "#FFFFFF", strokeWidth: 5, fillMode: "tinted", label: "Box" },
+		) as BoxShape;
+
+		const applied = applyLayerStyle(shape, copyLayerStyle(text)) as BoxShape;
+		assert.equal(applied.color, "#BF5AF2");
+		assert.deepEqual(applied.shadow, crispShadow("#111111"));
+		assert.equal(applied.opacity, 0.7);
+		assert.equal(applied.strokeWidth, 5);
+		assert.equal(applied.fillMode, "tinted");
+		assert.equal(applied.label, "Box");
+	});
+
+	test("shape -> text transfers color, shadow, and opacity without touching font/text", () => {
+		const shape = {
+			...createShapeLayer(
+				"ellipse",
+				{ x: 100, y: 100, rotation: 0, width: 120, height: 120 },
+				{ color: "#0A84FF", strokeWidth: 6, shadow: null },
+			),
+			opacity: 0.65,
+		};
+		const text = createTextLayer(CANVAS, "Keep me", {
+			font: "serif",
+			color: "#FFFFFF",
+			shadow: softShadow(),
+		});
+
+		const applied = applyLayerStyle(text, copyLayerStyle(shape)) as TextLayer;
+		assert.equal(applied.text, "Keep me");
+		assert.equal(applied.font, "serif");
+		assert.equal(applied.color, "#0A84FF");
+		assert.equal(applied.shadow, undefined);
+		assert.equal(applied.opacity, 0.65);
+	});
+
+	test("drawing -> shape transfers color and opacity without wiping shape shadow", () => {
+		const drawing: DrawingLayer = {
+			...createDrawingLayer({
+				type: "pen",
+				color: "#34C759",
+				width: 10,
+				points: [0, 0, 50, 50],
+			}),
+			opacity: 0.8,
+		};
+		const shape = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 100, rotation: 0, width: 100, height: 100 },
+			{ color: "#000000", strokeWidth: 4, shadow: softShadow() },
+		);
+
+		const applied = applyLayerStyle(shape, copyLayerStyle(drawing)) as BoxShape;
+		assert.equal(applied.color, "#34C759");
+		assert.equal(applied.opacity, 0.8);
+		assert.deepEqual(applied.shadow, softShadow());
+	});
+
+	test("blur redaction -> shape is a no-op; solid redaction -> shape transfers color only", () => {
+		const blur = createRedactionBox(
+			{ x: 0, y: 0, width: 50, height: 50 },
+			{ type: "blur", radius: 10 },
+		);
+		const solid = createRedactionBox(
+			{ x: 0, y: 0, width: 50, height: 50 },
+			{ type: "solid", color: "#FF3B30" },
+		);
+		const shape = {
+			...createShapeLayer(
+				"rectangle",
+				{ x: 100, y: 100, rotation: 0, width: 100, height: 100 },
+				{ color: "#000000", strokeWidth: 4, shadow: softShadow() },
+			),
+			opacity: 0.5,
+		};
+
+		assert.equal(applyLayerStyle(shape, copyLayerStyle(blur)), shape);
+
+		const fromSolid = applyLayerStyle(shape, copyLayerStyle(solid)) as BoxShape;
+		assert.equal(fromSolid.color, "#FF3B30");
+		assert.deepEqual(fromSolid.shadow, softShadow());
+		assert.equal(fromSolid.opacity, 0.5);
+	});
+
+	test("text -> solid redaction updates color; text -> blur redaction is a no-op", () => {
+		const text = createTextLayer(CANVAS, "Hi", { color: "#0A84FF" });
+		const solid = createRedactionBox(
+			{ x: 0, y: 0, width: 80, height: 40 },
+			{ type: "solid", color: "#000000" },
+		);
+		const blur = createRedactionBox(
+			{ x: 0, y: 0, width: 80, height: 40 },
+			{ type: "blur", radius: 12 },
+		);
+
+		const style = copyLayerStyle(text);
+		const appliedSolid = applyLayerStyle(solid, style) as RedactionLayer;
+		assert.deepEqual(appliedSolid.effect, { type: "solid", color: "#0A84FF" });
+		assert.equal(appliedSolid.opacity, undefined);
+		assert.equal(applyLayerStyle(blur, style), blur);
+	});
+});
+
+describe("pasteLayerStyle (document edit)", () => {
+	test("applies across multi-selection while skipping locked layers and returning document on no-op", () => {
+		const source = createTextLayer(CANVAS, "Source", {
+			color: "#FF3B30",
+			shadow: crispShadow(),
+		});
+		const unlockedText = createTextLayer(CANVAS, "Unlocked", {
+			color: "#FFFFFF",
+			shadow: null,
+		});
+		const lockedText: TextLayer = {
+			...createTextLayer(CANVAS, "Locked", {
+				color: "#FFFFFF",
+				shadow: null,
+			}),
+			locked: true,
+		};
+		const unlockedShape = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 100, rotation: 0, width: 100, height: 100 },
+			{ color: "#000000", strokeWidth: 4 },
+		);
+
+		const document = docWith(source, unlockedText, lockedText, unlockedShape);
+		const style = copyLayerStyle(source);
+
+		// All-locked selection is a reference-equal no-op.
+		assert.equal(pasteLayerStyle(document, [lockedText.id], style), document);
+
+		// Multi-selection updates unlocked targets in one document update.
+		const next = pasteLayerStyle(
+			document,
+			[unlockedText.id, lockedText.id, unlockedShape.id],
+			style,
+		);
+		assert.notEqual(next, document);
+		assert.equal((next.layers[1] as TextLayer).color, "#FF3B30");
+		assert.equal((next.layers[2] as TextLayer).color, "#FFFFFF");
+		assert.equal((next.layers[3] as BoxShape).color, "#FF3B30");
+		assert.deepEqual((next.layers[3] as BoxShape).shadow, crispShadow());
+	});
+});

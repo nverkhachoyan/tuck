@@ -47,6 +47,8 @@ export type Shortcut =
 	| { type: "copy" }
 	| { type: "cut" }
 	| { type: "paste" }
+	| { type: "copyStyle" }
+	| { type: "pasteStyle" }
 	| { type: "group" }
 	| { type: "ungroup" }
 	| { type: "flip"; axis: FlipAxis }
@@ -88,7 +90,12 @@ export function shortcutFor(
 	press: KeyPress,
 	tools: ReadonlyMap<string, string>,
 ): Shortcut | null {
-	if (press.altKey) return null;
+	if (press.altKey) {
+		if ((press.metaKey || press.ctrlKey) && !press.shiftKey) {
+			return altModifiedShortcut(press);
+		}
+		return null;
+	}
 	if (press.metaKey || press.ctrlKey) return modifiedShortcut(press);
 	const arrow = ARROWS[press.key];
 	if (arrow) {
@@ -142,6 +149,17 @@ export function isCompareKeyPress(press: KeyPress): boolean {
 		!press.shiftKey &&
 		(press.key === COMPARE_KEY || press.code === "Backslash")
 	);
+}
+
+/**
+ * Commands for Option+⌘ / Alt+Ctrl combinations. Checked by `code` as well as
+ * `key` because macOS Option maps C/V to dead/composed characters (`ç`/`√`).
+ */
+function altModifiedShortcut(press: KeyPress): Shortcut | null {
+	const key = press.key.toLowerCase();
+	if (press.code === "KeyC" || key === "c") return { type: "copyStyle" };
+	if (press.code === "KeyV" || key === "v") return { type: "pasteStyle" };
+	return null;
 }
 
 /** The command for a key pressed with ⌘ or Ctrl, or null. */
@@ -265,6 +283,8 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "mod+C", action: "Copy layers" },
 			{ keys: "mod+X", action: "Cut layers" },
 			{ keys: "mod+V", action: "Paste layers" },
+			{ keys: "alt+mod+C", action: "Copy style" },
+			{ keys: "alt+mod+V", action: "Paste style" },
 			{ keys: "mod+G", action: "Group" },
 			{ keys: "mod+shift+G", action: "Ungroup" },
 			{ keys: "shift+H", action: "Flip horizontal" },

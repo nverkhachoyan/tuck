@@ -90,6 +90,7 @@ import {
 	selectSelectedLayer,
 	selectSelectedLayers,
 } from "./store/selectors";
+import { useStyleClipboard } from "./styleClipboard";
 import type { ActiveToolStore } from "./tools/activeTool";
 import { EditorContext, type EditorContextValue } from "./tools/editorContext";
 import {
@@ -202,6 +203,9 @@ export function EditorWorkspace({
 		addImage: host.addImage,
 		notify: editNotice.inform,
 		deleteLayers: editNotice.deleteLayers,
+	});
+	const styleClipboard = useStyleClipboard({
+		notify: editNotice.inform,
 	});
 	// Stable, so the sheet's swipes aren't rebuilt on every render.
 	const closeLayers = useCallback(
@@ -489,6 +493,7 @@ export function EditorWorkspace({
 		tools,
 		canvasRef,
 		clipboard,
+		styleClipboard,
 		openExport: host.openExport,
 		toggleRulers,
 		toggleInspector,
@@ -559,6 +564,10 @@ export function EditorWorkspace({
 					editableText || editableShape ? () => editSelected() : undefined
 				}
 				onCopy={clipboard.copy}
+				onCopyStyle={styleClipboard.copyStyle}
+				onPasteStyle={
+					styleClipboard.canPasteStyle ? styleClipboard.pasteStyle : undefined
+				}
 				onDelete={deleteSelected}
 				onRestylePreview={setInspectorRestyling}
 			/>

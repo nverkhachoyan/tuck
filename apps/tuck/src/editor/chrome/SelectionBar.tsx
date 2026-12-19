@@ -238,6 +238,8 @@ export function SelectionBar({
 	onUngroup,
 	onDuplicate,
 	onCopy,
+	onCopyStyle,
+	onPasteStyle,
 	onDelete,
 }: SelectionActions &
 	SharedStyle & {
@@ -248,6 +250,8 @@ export function SelectionBar({
 		onFlipHorizontal?: () => void;
 		onFlipVertical?: () => void;
 		onCopy: () => void;
+		onCopyStyle?: () => void;
+		onPasteStyle?: () => void;
 	}) {
 	const { width: windowWidth } = useWindowDimensions();
 	const arrangeRef = useRef<ViewInstance>(null);
@@ -501,6 +505,26 @@ export function SelectionBar({
 												onCopy();
 											}}
 										/>
+										{onCopyStyle && (
+											<SheetRow
+												icon="format-paint"
+												label="Copy style"
+												onPress={() => {
+													closeSheet();
+													onCopyStyle();
+												}}
+											/>
+										)}
+										{onPasteStyle && (
+											<SheetRow
+												icon="content-paste"
+												label="Paste style"
+												onPress={() => {
+													closeSheet();
+													onPasteStyle();
+												}}
+											/>
+										)}
 									</View>
 								</ScrollView>
 							</BottomSheet>
@@ -646,10 +670,14 @@ export function SelectionBarItems({
 	onGroup,
 	onUngroup,
 	onCopy,
+	onCopyStyle,
+	onPasteStyle,
 	onDuplicate,
 	onDelete,
 }: Omit<SelectionActions, "onAlign" | "onDistribute"> & {
 	onCopy: () => void;
+	onCopyStyle?: () => void;
+	onPasteStyle?: () => void;
 }) {
 	return (
 		<BarSections>
@@ -719,6 +747,24 @@ export function SelectionBarItems({
 					iconOnly
 					onPress={onCopy}
 				/>
+				{onCopyStyle && (
+					<HeaderButton
+						icon="format-paint"
+						label="Copy style"
+						shortcut="alt+mod+C"
+						iconOnly
+						onPress={onCopyStyle}
+					/>
+				)}
+				{onPasteStyle && (
+					<HeaderButton
+						icon="content-paste"
+						label="Paste style"
+						shortcut="alt+mod+V"
+						iconOnly
+						onPress={onPasteStyle}
+					/>
+				)}
 				<HeaderButton
 					icon="content-duplicate"
 					label="Duplicate"

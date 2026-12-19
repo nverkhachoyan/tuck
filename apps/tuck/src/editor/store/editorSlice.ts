@@ -45,6 +45,7 @@ import {
 	type Alignment,
 	type ArrangeMove,
 	alignLayers,
+	pasteLayerStyle as applyCopiedLayerStyle,
 	arrangeLayers,
 	type CopiedLayers,
 	type DistributeAxis,
@@ -75,6 +76,7 @@ import {
 	transformLayers,
 	ungroupLayers,
 } from "../layers/layerEdits";
+import type { CopiedLayerStyle } from "../layers/layerStyle";
 import { addLoupe, setLoupeStyle } from "../layers/loupe/loupeEdits";
 import type { RedactionEffect } from "../layers/redaction/redaction";
 import {
@@ -461,6 +463,14 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			const { selectedLayerIds } = get();
 			setDocument("editor/restyleSelectedLayers", (document) =>
 				restyleLayers(document, selectedLayerIds, patch),
+			);
+		},
+
+		pasteLayerStyle: (style: CopiedLayerStyle) => {
+			const { selectedLayerIds } = get();
+			if (selectedLayerIds.length === 0) return;
+			setDocument("editor/pasteLayerStyle", (document) =>
+				applyCopiedLayerStyle(document, selectedLayerIds, style),
 			);
 		},
 
