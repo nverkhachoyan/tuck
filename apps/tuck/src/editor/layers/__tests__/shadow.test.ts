@@ -4,6 +4,7 @@ import { describe, test } from "@jest/globals";
 import {
 	crispShadow,
 	DEFAULT_SHADOW_COLOR,
+	hasLayerShadow,
 	isLayerShadow,
 	type LayerShadow,
 	matchingShadowPreset,
@@ -219,5 +220,13 @@ describe("shadowsEqual and shadowReach", () => {
 		assert.equal(upLeft.right, 0);
 		assert.ok(Math.abs(upLeft.top - 25) < 1e-9);
 		assert.ok(Math.abs(upLeft.bottom - 5) < 1e-9);
+	});
+
+	test("hasLayerShadow returns true only for non-null shadows with positive opacity", () => {
+		assert.equal(hasLayerShadow(null), false);
+		assert.equal(hasLayerShadow(undefined), false);
+		assert.equal(hasLayerShadow({ ...softShadow(), opacity: 0 }), false);
+		assert.equal(hasLayerShadow(softShadow()), true);
+		assert.equal(hasLayerShadow(crispShadow()), true);
 	});
 });

@@ -33,6 +33,13 @@ import { ToolChoices, ToolOption, ToolOptions } from "../../controls/ToolTray";
 import type { EditorDocument } from "../../document/document";
 import type { Size } from "../../document/geometry";
 import {
+	crispShadow,
+	type LayerShadow,
+	matchingShadowPreset,
+	shadowsEqual,
+	softShadow,
+} from "../../layers/shadow";
+import {
 	isLineShape,
 	SHAPE_NAMES,
 	SHAPE_SIZES,
@@ -101,6 +108,103 @@ const STROKE_STYLE_LABELS: Record<ShapeStrokeStyle, string> = {
 	dotted: "Dotted",
 	rough: "Sketchy",
 };
+
+const SHADOW_OPTIONS = [
+	{ title: "Off" },
+	{ title: "Soft" },
+	{ title: "Crisp" },
+] as const;
+
+function selectedShadowIndex(shadow: LayerShadow | null): number {
+	if (!shadow) return 0;
+	const preset = matchingShadowPreset(shadow);
+	return preset === "soft" ? 1 : preset === "crisp" ? 2 : -1;
+}
+
+function nextShadowForIndex(
+	current: LayerShadow | null,
+	index: number,
+): LayerShadow | null {
+	if (index === 0) return null;
+	if (index === 1) return softShadow(current?.color);
+	if (index === 2) return crispShadow(current?.color);
+	return current;
+}
+
+function shadowChipLabel(shadow: LayerShadow | null): string {
+	if (!shadow) return "Shadow";
+	const preset = matchingShadowPreset(shadow);
+	if (preset === "soft") return "Soft";
+	if (preset === "crisp") return "Crisp";
+	return "Shadow";
+}
+
+function ShapeShadowSegments({
+	settings,
+	change,
+}: {
+	settings: ShapeSettings;
+	change: (next: ShapeSettings) => void;
+}) {
+	return (
+		<OptionSegments
+			label="Shadow"
+			variant="track"
+			stretch
+			options={SHADOW_OPTIONS}
+			selected={selectedShadowIndex(settings.shadow)}
+			onSelect={(index) => {
+				const next = nextShadowForIndex(settings.shadow, index);
+				if (!shadowsEqual(next, settings.shadow)) {
+					change({ ...settings, shadow: next });
+				}
+			}}
+		/>
+	);
+}
+
+function ShapeShadowPopover({
+	controller: { settings, change, preview, endPreview },
+	onClose,
+}: {
+	controller: ShapeStyleControls;
+	onClose: () => void;
+}) {
+	const shadow = settings.shadow;
+	const shadowColor = useColorTarget((color) => {
+		if (!shadow) return;
+		change({ ...settings, shadow: { ...shadow, color } });
+	});
+	return (
+		<View style={styles.dockPopover}>
+			<View style={styles.dockPopoverSection}>
+				<Text style={styles.dockPopoverLabel}>Shadow</Text>
+				<ShapeShadowSegments settings={settings} change={change} />
+			</View>
+			{shadow && (
+				<View style={styles.dockPopoverSection}>
+					<Text style={styles.dockPopoverLabel}>Shadow color</Text>
+					<ColorOptions
+						value={shadow.color}
+						customColor={shadowColor.customColor}
+						onPick={(color) =>
+							color && change({ ...settings, shadow: { ...shadow, color } })
+						}
+						onPickCustom={shadowColor.onPickCustom}
+						onPreview={(color) =>
+							preview({ ...settings, shadow: { ...shadow, color } })
+						}
+						onEndPreview={endPreview}
+						onEyedropper={() => {
+							onClose();
+							shadowColor.onEyedropper();
+						}}
+					/>
+				</View>
+			)}
+		</View>
+	);
+}
 
 function StrokeStyleGlyph({
 	style,
@@ -299,7 +403,7 @@ function ShapeCornerRadiusSlider({
 }
 
 export function ShapeBar({ controller }: { controller: ShapeController }) {
-	const { settings, change, shortSide } = controller;
+	const { settings, change, preview, endPreview, shortSide } = controller;
 	const isBox = !isLineShape(settings.shape);
 	const hasFill = isBox && settings.fillMode !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
@@ -308,6 +412,10 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 	const fillColor = useColorTarget((color) =>
 		change({ ...settings, fillColor: color }),
 	);
+	const shadowColor = useColorTarget((color) => {
+		if (!settings.shadow) return;
+		change({ ...settings, shadow: { ...settings.shadow, color } });
+	});
 	const px = shapeSizePx(settings.size, shortSide);
 
 	return (
@@ -373,6 +481,8 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 					customColor={strokeColor.customColor}
 					onPick={(c) => c && change({ ...settings, color: c })}
 					onPickCustom={strokeColor.onPickCustom}
+					onPreview={(color) => preview({ ...settings, color })}
+					onEndPreview={endPreview}
 					onEyedropper={strokeColor.onEyedropper}
 				/>
 				{hasFill && (
@@ -385,6 +495,8 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 						customColor={fillColor.customColor}
 						onPick={(c) => change({ ...settings, fillColor: c })}
 						onPickCustom={fillColor.onPickCustom}
+						onPreview={(color) => preview({ ...settings, fillColor: color })}
+						onEndPreview={endPreview}
 						onEyedropper={fillColor.onEyedropper}
 					/>
 				)}
@@ -467,6 +579,36 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 					</BarChip>
 				)}
 			</BarGroup>
+			<BarGroup>
+				<BarChip
+					label="Shadow"
+					icon="box-shadow"
+					text={shadowChipLabel(settings.shadow)}
+				>
+					{(close) => (
+						<ShapeShadowPopover controller={controller} onClose={close} />
+					)}
+				</BarChip>
+				{settings.shadow && (
+					<ColorChip
+						label="Shadow color"
+						value={settings.shadow.color}
+						customColor={shadowColor.customColor}
+						onPick={(color) =>
+							color &&
+							settings.shadow &&
+							change({ ...settings, shadow: { ...settings.shadow, color } })
+						}
+						onPickCustom={shadowColor.onPickCustom}
+						onPreview={(color) =>
+							settings.shadow &&
+							preview({ ...settings, shadow: { ...settings.shadow, color } })
+						}
+						onEndPreview={endPreview}
+						onEyedropper={shadowColor.onEyedropper}
+					/>
+				)}
+			</BarGroup>
 		</BarSections>
 	);
 }
@@ -485,7 +627,7 @@ export function ShapeProperties({
 		documentSize,
 		onRestylePreview,
 	);
-	const { settings, change } = controller;
+	const { settings, change, preview, endPreview } = controller;
 	const isBox = !isLineShape(settings.shape);
 	const hasFill = isBox && settings.fillMode !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
@@ -493,6 +635,10 @@ export function ShapeProperties({
 	const fillColor = useColorTarget((color) =>
 		change({ ...settings, fillColor: color }),
 	);
+	const shadowColor = useColorTarget((color) => {
+		if (!settings.shadow) return;
+		change({ ...settings, shadow: { ...settings.shadow, color } });
+	});
 	return (
 		<PropertyRows>
 			<PropertyRow label="Shape">
@@ -545,6 +691,8 @@ export function ShapeProperties({
 					customColor={strokeColor.customColor}
 					onPick={(color) => color && change({ ...settings, color })}
 					onPickCustom={strokeColor.onPickCustom}
+					onPreview={(color) => preview({ ...settings, color })}
+					onEndPreview={endPreview}
 					onEyedropper={strokeColor.onEyedropper}
 				/>
 			</PropertyRow>
@@ -558,6 +706,8 @@ export function ShapeProperties({
 						customColor={fillColor.customColor}
 						onPick={(color) => change({ ...settings, fillColor: color })}
 						onPickCustom={fillColor.onPickCustom}
+						onPreview={(color) => preview({ ...settings, fillColor: color })}
+						onEndPreview={endPreview}
 						onEyedropper={fillColor.onEyedropper}
 					/>
 				</PropertyRow>
@@ -585,6 +735,30 @@ export function ShapeProperties({
 					<ShapeCornerRadiusSlider controller={controller} />
 				</PropertyRow>
 			)}
+			<PropertyRow label="Shadow" stacked>
+				<ShapeShadowSegments settings={settings} change={change} />
+			</PropertyRow>
+			{settings.shadow && (
+				<PropertyRow label="Shadow color">
+					<ColorChip
+						label="Shadow color"
+						value={settings.shadow.color}
+						customColor={shadowColor.customColor}
+						onPick={(color) =>
+							color &&
+							settings.shadow &&
+							change({ ...settings, shadow: { ...settings.shadow, color } })
+						}
+						onPickCustom={shadowColor.onPickCustom}
+						onPreview={(color) =>
+							settings.shadow &&
+							preview({ ...settings, shadow: { ...settings.shadow, color } })
+						}
+						onEndPreview={endPreview}
+						onEyedropper={shadowColor.onEyedropper}
+					/>
+				</PropertyRow>
+			)}
 		</PropertyRows>
 	);
 }
@@ -593,13 +767,19 @@ export function ShapeStyleDock({
 	layer,
 	documentSize,
 	onEditText,
+	onRestylePreview,
 }: {
 	layer: ShapeLayer;
 	documentSize: Size;
 	onEditText?: () => void;
+	onRestylePreview?: (document: EditorDocument | null) => void;
 }) {
-	const controller = useSelectedShapeStyle(layer, documentSize);
-	const { settings, change } = controller;
+	const controller = useSelectedShapeStyle(
+		layer,
+		documentSize,
+		onRestylePreview,
+	);
+	const { settings, change, preview, endPreview } = controller;
 	const isBox = !isLineShape(settings.shape);
 	const hasFill = isBox && settings.fillMode !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
@@ -706,6 +886,10 @@ export function ShapeStyleDock({
 												customColor={fillColor.customColor}
 												onPick={(c) => change({ ...settings, fillColor: c })}
 												onPickCustom={fillColor.onPickCustom}
+												onPreview={(color) =>
+													preview({ ...settings, fillColor: color })
+												}
+												onEndPreview={endPreview}
 												onEyedropper={fillColor.onEyedropper}
 											/>
 										</View>
@@ -739,6 +923,16 @@ export function ShapeStyleDock({
 								</View>
 							</BarChip>
 						)}
+						<BarChip
+							label="Shadow"
+							placement="above"
+							icon="box-shadow"
+							text={shadowChipLabel(settings.shadow)}
+						>
+							{(close) => (
+								<ShapeShadowPopover controller={controller} onClose={close} />
+							)}
+						</BarChip>
 					</BarGroup>
 				</BarSections>
 			</FadeRow>
@@ -823,7 +1017,7 @@ export function ShapePanel({
 }
 
 export function ShapeTray({ controller }: { controller: ShapeController }) {
-	const { settings, change } = controller;
+	const { settings, change, preview, endPreview } = controller;
 	const { bottomInset, rightInset, closeTray } = useEditorContext();
 	const { height: windowHeight } = useWindowDimensions();
 	const isBox = !isLineShape(settings.shape);
@@ -833,6 +1027,10 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 	const fillColor = useColorTarget((color) =>
 		change({ ...settings, fillColor: color }),
 	);
+	const shadowColor = useColorTarget((color) => {
+		if (!settings.shadow) return;
+		change({ ...settings, shadow: { ...settings.shadow, color } });
+	});
 
 	return (
 		<ToolOptions
@@ -894,6 +1092,8 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 					customColor={strokeColor.customColor}
 					onPick={(c) => c && change({ ...settings, color: c })}
 					onPickCustom={strokeColor.onPickCustom}
+					onPreview={(color) => preview({ ...settings, color })}
+					onEndPreview={endPreview}
 					onEyedropper={strokeColor.onEyedropper}
 				/>
 			</ToolOption>
@@ -905,6 +1105,8 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 						customColor={fillColor.customColor}
 						onPick={(c) => change({ ...settings, fillColor: c })}
 						onPickCustom={fillColor.onPickCustom}
+						onPreview={(color) => preview({ ...settings, fillColor: color })}
+						onEndPreview={endPreview}
 						onEyedropper={fillColor.onEyedropper}
 					/>
 				</ToolOption>
@@ -934,6 +1136,29 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 			{hasCorners && (
 				<ToolOption label="Corner radius">
 					<ShapeCornerRadiusSlider controller={controller} />
+				</ToolOption>
+			)}
+			<ToolOption label="Shadow">
+				<ShapeShadowSegments settings={settings} change={change} />
+			</ToolOption>
+			{settings.shadow && (
+				<ToolOption label="Shadow color">
+					<ColorOptions
+						value={settings.shadow.color}
+						customColor={shadowColor.customColor}
+						onPick={(color) =>
+							color &&
+							settings.shadow &&
+							change({ ...settings, shadow: { ...settings.shadow, color } })
+						}
+						onPickCustom={shadowColor.onPickCustom}
+						onPreview={(color) =>
+							settings.shadow &&
+							preview({ ...settings, shadow: { ...settings.shadow, color } })
+						}
+						onEndPreview={endPreview}
+						onEyedropper={shadowColor.onEyedropper}
+					/>
 				</ToolOption>
 			)}
 		</ToolOptions>

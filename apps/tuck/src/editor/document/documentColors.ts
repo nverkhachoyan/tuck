@@ -55,6 +55,7 @@ function extractLayerColors(layer: Layer, push: (color: unknown) => void) {
 				push(layer.fill);
 			}
 			push(layer.labelStyle?.color);
+			push(layer.shadow?.color);
 			return;
 		case "drawing":
 			for (const stroke of layer.strokes) {

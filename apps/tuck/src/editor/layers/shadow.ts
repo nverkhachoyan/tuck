@@ -70,6 +70,13 @@ export function shadowOpacity(shadow: Pick<LayerShadow, "opacity">): number {
 	);
 }
 
+export function hasLayerShadow(
+	shadow: LayerShadow | null | undefined,
+): shadow is LayerShadow {
+	"worklet";
+	return shadow != null && shadowOpacity(shadow) > 0;
+}
+
 /**
  * Directional pixel margins (`>= 0`) a shadow reaches past its unshifted source
  * geometry when rendered at reference unit `scale` (e.g. `layer.fontSize`).

@@ -27,7 +27,7 @@ import {
 import { getFontProvider } from "../../render/fonts";
 import { freeWhenCollected } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
-import { type LayerShadow, shadowOpacity, shadowReach } from "../shadow";
+import { hasLayerShadow, shadowOpacity, shadowReach } from "../shadow";
 import {
 	type DisplayTextMap,
 	displayToSourceIndex,
@@ -72,13 +72,6 @@ const skTextAlign: Record<TextAlign, SkTextAlign> = {
 	center: SkTextAlign.Center,
 	right: SkTextAlign.Right,
 };
-
-export function hasLayerShadow(
-	shadow: LayerShadow | null | undefined,
-): shadow is LayerShadow {
-	"worklet";
-	return shadow != null && shadowOpacity(shadow) > 0;
-}
 
 function colorWithOpacity(color: string, opacity: number): SkColor {
 	const rgba = Skia.Color(color);

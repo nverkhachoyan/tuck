@@ -9,8 +9,13 @@ import type { Stroke } from "@src/editor/layers/drawing/drawing.ts";
 import { adjustmentMatrix } from "@src/editor/layers/image/adjustments.ts";
 import type { ImageLayer } from "@src/editor/layers/image/image.ts";
 import type { Layer } from "@src/editor/layers/layer.ts";
-import { shadowOpacity, shadowReach } from "@src/editor/layers/shadow.ts";
 import {
+	hasLayerShadow,
+	shadowOpacity,
+	shadowReach,
+} from "@src/editor/layers/shadow.ts";
+import {
+	roughClipMargin,
 	roughShapeFillOps,
 	roughShapeStrokeOps,
 	roughStrokeWidth,
@@ -32,6 +37,7 @@ import {
 	shapeLabelFont,
 	shapeLabelFontSize,
 	shapeRoughSeed,
+	shapeShadowScale,
 	shapeStrokeStyle,
 	supportsCornerRadius,
 	TINT_FILL_OPACITY,
@@ -39,6 +45,7 @@ import {
 import {
 	arrowHead,
 	calloutPathOps,
+	calloutVisualBounds,
 	lineLabelPillPadding,
 	lineMidpoint,
 	lineShaftOps,
@@ -486,7 +493,7 @@ function ShapeLabelSvg({ layer }: { layer: ShapeLayer }) {
 	);
 }
 
-function ShapeView({ layer }: { layer: ShapeLayer }) {
+function ShapeBody({ layer }: { layer: ShapeLayer }) {
 	const { color, strokeWidth } = layer;
 	const box = shapeBox(layer);
 	const strokeStyle = shapeStrokeStyle(layer);
@@ -520,15 +527,9 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 					strokeLinejoin="round"
 				/>
 			);
-			if (!shapeLabelNode) {
-				return layer.opacity !== undefined ? (
-					<g opacity={layer.opacity}>{roughStroke}</g>
-				) : (
-					roughStroke
-				);
-			}
+			if (!shapeLabelNode) return roughStroke;
 			return (
-				<g opacity={layer.opacity}>
+				<g>
 					{roughStroke}
 					{shapeLabelNode}
 				</g>
@@ -549,7 +550,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 				end = base + length / 2;
 			}
 			return (
-				<g opacity={layer.opacity}>
+				<g>
 					<rect
 						x={-half}
 						y={-reach}
@@ -572,7 +573,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 		const filledTipsD = pathOpsToSvgD(tips.filled);
 		const strokedTipsD = pathOpsToSvgD(tips.stroked);
 		return (
-			<g opacity={layer.opacity}>
+			<g>
 				{shaftD !== "" && (
 					<path
 						d={shaftD}
@@ -668,7 +669,7 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			),
 		);
 		return (
-			<g opacity={layer.opacity}>
+			<g>
 				{fillD && fillColor && (
 					<path d={fillD} fill={fillColor} fillOpacity={fillOpacity} />
 				)}
@@ -691,10 +692,9 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			const d = pathOpsToSvgD(
 				calloutPathOps(box.halfWidth, box.halfHeight, cornerRadius, tail),
 			);
-			if (!labelOverlay)
-				return <path d={d} fill={color} opacity={layer.opacity} />;
+			if (!labelOverlay) return <path d={d} fill={color} />;
 			return (
-				<g opacity={layer.opacity}>
+				<g>
 					<path d={d} fill={color} />
 					{labelOverlay}
 				</g>
@@ -717,14 +717,10 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			/>
 		);
 		if ((fillColor === null || a <= 0 || b <= 0) && !labelOverlay) {
-			return layer.opacity !== undefined ? (
-				<g opacity={layer.opacity}>{strokeNode}</g>
-			) : (
-				strokeNode
-			);
+			return strokeNode;
 		}
 		return (
-			<g opacity={layer.opacity}>
+			<g>
 				{fillColor !== null && a > 0 && b > 0 && (
 					<path d={midD} fill={fillColor} fillOpacity={fillOpacity} />
 				)}
@@ -742,10 +738,9 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 					cornerRadius,
 				),
 			);
-			if (!labelOverlay)
-				return <path d={d} fill={color} opacity={layer.opacity} />;
+			if (!labelOverlay) return <path d={d} fill={color} />;
 			return (
-				<g opacity={layer.opacity}>
+				<g>
 					<path d={d} fill={color} />
 					{labelOverlay}
 				</g>
@@ -770,14 +765,10 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			/>
 		);
 		if ((fillColor === null || a <= 0 || b <= 0) && !labelOverlay) {
-			return layer.opacity !== undefined ? (
-				<g opacity={layer.opacity}>{strokeNode}</g>
-			) : (
-				strokeNode
-			);
+			return strokeNode;
 		}
 		return (
-			<g opacity={layer.opacity}>
+			<g>
 				{fillColor !== null && a > 0 && b > 0 && (
 					<path d={midD} fill={fillColor} fillOpacity={fillOpacity} />
 				)}
@@ -808,15 +799,9 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			) : (
 				<ellipse rx={box.halfWidth} ry={box.halfHeight} fill={color} />
 			);
-		if (!labelOverlay) {
-			return layer.opacity !== undefined ? (
-				<g opacity={layer.opacity}>{body}</g>
-			) : (
-				body
-			);
-		}
+		if (!labelOverlay) return body;
 		return (
-			<g opacity={layer.opacity}>
+			<g>
 				{body}
 				{labelOverlay}
 			</g>
@@ -870,18 +855,80 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 			/>
 		);
 
-	if (!fillNode && !labelOverlay) {
-		return layer.opacity !== undefined ? (
-			<g opacity={layer.opacity}>{strokeNode}</g>
-		) : (
-			strokeNode
-		);
-	}
+	if (!fillNode && !labelOverlay) return strokeNode;
 	return (
-		<g opacity={layer.opacity}>
+		<g>
 			{fillNode}
 			{strokeNode}
 			{labelOverlay}
+		</g>
+	);
+}
+
+function ShapeView({ layer }: { layer: ShapeLayer }) {
+	const filterId = useId();
+	const shadow = hasLayerShadow(layer.shadow) ? layer.shadow : null;
+	if (!shadow) {
+		return layer.opacity !== undefined ? (
+			<g opacity={layer.opacity}>
+				<ShapeBody layer={layer} />
+			</g>
+		) : (
+			<ShapeBody layer={layer} />
+		);
+	}
+	const scale = shapeShadowScale(layer);
+	const reach = shadowReach(shadow, scale);
+	const box = shapeBox(layer);
+	const baseClip =
+		!isLine(layer) && layer.shape === "callout"
+			? calloutVisualBounds(
+					box.halfWidth,
+					box.halfHeight,
+					layer.strokeWidth,
+					calloutTail(box.halfWidth, box.halfHeight, layer),
+				)
+			: {
+					minX: -box.halfWidth,
+					minY: -box.halfHeight,
+					maxX: box.halfWidth,
+					maxY: box.halfHeight,
+				};
+	const strokePad =
+		shapeStrokeStyle(layer) === "rough"
+			? roughClipMargin(layer.strokeWidth)
+			: 4;
+	const pad = shapeHasLabel(layer)
+		? Math.max(strokePad, shapeLabelFontSize(layer) * 2)
+		: strokePad;
+	return (
+		<g opacity={layer.opacity}>
+			<defs>
+				<filter
+					id={filterId}
+					filterUnits="userSpaceOnUse"
+					x={baseClip.minX - pad - reach.left}
+					y={baseClip.minY - pad - reach.top}
+					width={
+						baseClip.maxX - baseClip.minX + pad * 2 + reach.left + reach.right
+					}
+					height={
+						baseClip.maxY - baseClip.minY + pad * 2 + reach.top + reach.bottom
+					}
+					colorInterpolationFilters="sRGB"
+				>
+					<feDropShadow
+						dx={shadow.offsetX * scale}
+						dy={shadow.offsetY * scale}
+						stdDeviation={shadow.blur * scale}
+						floodColor={shadow.color}
+						floodOpacity={shadowOpacity(shadow)}
+					/>
+				</filter>
+			</defs>
+			<g filter={`url(#${filterId})`}>
+				<ShapeBody layer={layer} />
+			</g>
 		</g>
 	);
 }

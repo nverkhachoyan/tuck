@@ -3,15 +3,28 @@ import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import {
 	DashPathEffect,
 	Group,
+	ImageFilter,
+	Paint,
 	Path,
 	Picture,
+	rect,
+	type SkImageFilter,
 	Skia,
 	type SkPath,
 	type SkPicture,
+	type SkRect,
 } from "react-native-skia";
 import { identityTransform } from "../../layers/base";
 import { toTransformList } from "../../layers/layerTransform";
-import { roughStrokeWidth } from "../../layers/shape/roughPath";
+import {
+	hasLayerShadow,
+	shadowOpacity,
+	shadowReach,
+} from "../../layers/shadow";
+import {
+	roughClipMargin,
+	roughStrokeWidth,
+} from "../../layers/shape/roughPath";
 import {
 	badgeLabelPicture,
 	shapeFilledTipsPath,
@@ -25,6 +38,7 @@ import {
 } from "../../layers/shape/ShapeLayerView";
 import {
 	type BoxShapeKind,
+	calloutTail,
 	defaultBendForLength,
 	isLineShape,
 	type LineShapeKind,
@@ -32,14 +46,19 @@ import {
 	type ShapeFillMode,
 	type ShapeStrokeStyle,
 	shapeBadgeText,
+	shapeShadowScaleForBox,
+	shapeShadowScaleForLine,
 	supportsCornerRadius,
 	TINT_FILL_OPACITY,
 } from "../../layers/shape/shape";
 import {
+	calloutVisualBounds,
+	lineBounds,
 	lineReach,
 	strokeDashIntervals,
 } from "../../layers/shape/shapeGeometry";
 import { getBadgeFallbackTypeface, getBadgeTypeface } from "../../render/fonts";
+import { makeDropShadowFilterRaw } from "../../render/shadowFilter";
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
 import { shapeFromDrag } from "../selection/shapeDrag";
@@ -95,10 +114,11 @@ function LiveNewShape({
 		!line &&
 		shape === "badge" &&
 		(getBadgeTypeface() !== null || getBadgeFallbackTypeface() !== null);
+	const hasShadow = hasLayerShadow(style.shadow);
 
 	return (
 		<LiveNewShapePaths
-			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}-${needsBadgeLabel ? 1 : 0}`}
+			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}-${needsBadgeLabel ? 1 : 0}-${hasShadow ? 1 : 0}`}
 			stroke={stroke}
 			tool={tool}
 			fillMode={fillMode}
@@ -113,6 +133,7 @@ function LiveNewShape({
 			needsFilledTips={needsFilledTips}
 			needsStrokedTips={needsStrokedTips}
 			needsBadgeLabel={needsBadgeLabel}
+			hasShadow={hasShadow}
 		/>
 	);
 }
@@ -141,6 +162,7 @@ function LiveNewShapePaths({
 	needsFilledTips,
 	needsStrokedTips,
 	needsBadgeLabel,
+	hasShadow,
 }: {
 	stroke: LiveStroke;
 	tool: DrawShapeTool;
@@ -156,6 +178,7 @@ function LiveNewShapePaths({
 	needsFilledTips: boolean;
 	needsStrokedTips: boolean;
 	needsBadgeLabel: boolean;
+	hasShadow: boolean;
 }) {
 	const { shape, style } = tool;
 	const line = isLineShape(shape);
@@ -303,8 +326,123 @@ function LiveNewShapePaths({
 		[strokeStyle, style.strokeWidth],
 	);
 
-	return (
-		<Group transform={transform}>
+	const shadow = hasShadow ? (style.shadow ?? null) : null;
+	const shadowColor = shadow?.color ?? "";
+	const shadowBlur = shadow?.blur ?? 0;
+	const shadowOffsetX = shadow?.offsetX ?? 0;
+	const shadowOffsetY = shadow?.offsetY ?? 0;
+	const shadowAlpha = shadow ? shadowOpacity(shadow) : 0;
+	const shadowBuilt = useBuilt();
+	const shadowScaleVal = useDerivedValue(() => {
+		if (!hasShadow) return 0;
+		const shown = placement.value;
+		if (!shown || shown.width === 0) return shapeShadowScaleForBox(0, 0);
+		return line
+			? shapeShadowScaleForLine(shown.width, style.strokeWidth)
+			: shapeShadowScaleForBox(shown.width, shown.height);
+	}, [hasShadow, line, style.strokeWidth, placement]);
+	const shadowFilterVal = useDerivedValue<SkImageFilter | null>(() => {
+		if (!hasShadow) return null;
+		return noted(
+			shadowBuilt,
+			makeDropShadowFilterRaw(
+				shadowColor,
+				shadowBlur,
+				shadowOffsetX,
+				shadowOffsetY,
+				shadowAlpha,
+				shadowScaleVal.value,
+			),
+		);
+	}, [
+		hasShadow,
+		shadowColor,
+		shadowBlur,
+		shadowOffsetX,
+		shadowOffsetY,
+		shadowAlpha,
+		shadowScaleVal,
+	]);
+	useFreeReplaced(shadowBuilt, shadowFilterVal);
+	const clipPad =
+		strokeStyle === "rough" ? roughClipMargin(style.strokeWidth) : 1;
+	const clipRect = useDerivedValue<SkRect>(() => {
+		const shown = placement.value;
+		if (!hasShadow || !shown || shown.width === 0) return rect(0, 0, 1, 1);
+		let minX: number;
+		let minY: number;
+		let maxX: number;
+		let maxY: number;
+		if (line) {
+			const params = {
+				...style,
+				bend: style.bend ?? defaultBendForLength(routing, shown.width),
+			};
+			const bounds = lineBounds(
+				shape as LineShapeKind,
+				shown.width / 2,
+				style.strokeWidth,
+				params,
+			);
+			minX = -bounds.halfWidth;
+			minY = -bounds.halfHeight;
+			maxX = bounds.halfWidth;
+			maxY = bounds.halfHeight;
+		} else {
+			const hw = shown.width / 2;
+			const hh = shown.height / 2;
+			if (shape === "callout") {
+				const bounds = calloutVisualBounds(
+					hw,
+					hh,
+					style.strokeWidth,
+					calloutTail(hw, hh, style),
+				);
+				minX = bounds.minX;
+				minY = bounds.minY;
+				maxX = bounds.maxX;
+				maxY = bounds.maxY;
+			} else {
+				minX = -hw;
+				minY = -hh;
+				maxX = hw;
+				maxY = hh;
+			}
+		}
+		const reach = shadowReach(
+			{
+				color: shadowColor,
+				blur: shadowBlur,
+				offsetX: shadowOffsetX,
+				offsetY: shadowOffsetY,
+				opacity: shadowAlpha,
+			},
+			shadowScaleVal.value,
+		);
+		return rect(
+			minX - clipPad - reach.left,
+			minY - clipPad - reach.top,
+			maxX - minX + clipPad * 2 + reach.left + reach.right,
+			maxY - minY + clipPad * 2 + reach.top + reach.bottom,
+		);
+	}, [
+		hasShadow,
+		line,
+		shape,
+		routing,
+		style,
+		clipPad,
+		shadowColor,
+		shadowBlur,
+		shadowOffsetX,
+		shadowOffsetY,
+		shadowAlpha,
+		shadowScaleVal,
+		placement,
+	]);
+
+	const content = (
+		<>
 			{needsFill && fillColor && (
 				<Path
 					path={secondaryPathVal as DerivedValue<SkPath>}
@@ -350,6 +488,28 @@ function LiveNewShapePaths({
 			)}
 			{needsBadgeLabel && (
 				<Picture picture={badgePictureVal as DerivedValue<SkPicture>} />
+			)}
+		</>
+	);
+
+	return (
+		<Group transform={transform}>
+			{hasShadow ? (
+				<Group clip={clipRect}>
+					<Group
+						layer={
+							<Paint>
+								<ImageFilter
+									filter={shadowFilterVal as DerivedValue<SkImageFilter>}
+								/>
+							</Paint>
+						}
+					>
+						{content}
+					</Group>
+				</Group>
+			) : (
+				content
 			)}
 		</Group>
 	);

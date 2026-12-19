@@ -5,6 +5,12 @@ import {
 	type LayerBase,
 	nearestSize,
 } from "../base";
+import {
+	isLayerShadow,
+	type LayerShadow,
+	normalizeLayerShadow,
+	shadowsEqual,
+} from "../shadow";
 import { type TextAlign, type TextFont, textFonts } from "../text/text";
 
 // Outlines the draw tool drags out. Named for how they look; `ShapeLayerView`
@@ -35,6 +41,8 @@ export const DEFAULT_SHAPE_LABEL_FONT: TextFont = "modern";
 export const DEFAULT_SHAPE_LABEL_ALIGN: TextAlign = "center";
 export const MIN_SHAPE_LABEL_FONT_SIZE = 8;
 export const MAX_SHAPE_LABEL_FONT_SIZE = 400;
+export const MIN_SHAPE_SHADOW_SCALE = 24;
+export const MAX_SHAPE_SHADOW_SCALE = 160;
 
 export const shapeFillModes = ["outline", "filled", "tinted"] as const;
 export type ShapeFillMode = (typeof shapeFillModes)[number];
@@ -133,6 +141,8 @@ type ShapeBase = LayerBase & {
 	label?: string;
 	// Optional embedded label overrides; omitted fields use sensible auto-defaults.
 	labelStyle?: ShapeLabelStyle;
+	// Optional drop shadow behind the entire shape (omitted when off).
+	shadow?: LayerShadow | null;
 };
 
 // Outlined inside a `width` by `height` box centered on its origin so its
@@ -193,6 +203,7 @@ export type ShapeStyle = Pick<ShapeLayer, "color" | "strokeWidth"> &
 		roughSeed?: number;
 		label?: string;
 		labelStyle?: ShapeLabelStyle;
+		shadow?: LayerShadow | null;
 	};
 
 // Restyling only changes `shape` within the same geometry: boxes or lines.
@@ -205,6 +216,7 @@ export type ShapeEdit = Partial<
 		roughSeed: number;
 		label: string | null;
 		labelStyle: ShapeLabelStyleEdit | null;
+		shadow: LayerShadow | null;
 		sides: number;
 		points: number;
 		innerRatio: number;
@@ -236,6 +248,50 @@ export function isLineShape(shape: ShapeKind): shape is LineShapeKind {
 export function isLine(layer: ShapeLayer): layer is LineShape {
 	"worklet";
 	return isLineShape(layer.shape);
+}
+
+/**
+ * Reference unit (in layer-local pixels) for scaling `LayerShadow` blur and
+ * offsets on box shapes: `clamp(min(width, height) * 0.25, 24, 160)`.
+ */
+export function shapeShadowScaleForBox(width: number, height: number): number {
+	"worklet";
+	const raw = Math.min(width, height) * 0.25;
+	if (!Number.isFinite(raw)) return MIN_SHAPE_SHADOW_SCALE;
+	return Math.max(
+		MIN_SHAPE_SHADOW_SCALE,
+		Math.min(raw, MAX_SHAPE_SHADOW_SCALE),
+	);
+}
+
+/**
+ * Reference unit (in layer-local pixels) for scaling `LayerShadow` blur and
+ * offsets on lines/arrows: `clamp(max(strokeWidth * 3, length * 0.12), 24, 160)`.
+ */
+export function shapeShadowScaleForLine(
+	length: number,
+	strokeWidth: number,
+): number {
+	"worklet";
+	const raw = Math.max(strokeWidth * 3, length * 0.12);
+	if (!Number.isFinite(raw)) return MIN_SHAPE_SHADOW_SCALE;
+	return Math.max(
+		MIN_SHAPE_SHADOW_SCALE,
+		Math.min(raw, MAX_SHAPE_SHADOW_SCALE),
+	);
+}
+
+/**
+ * Reference unit for `LayerShadow` blur and offsets on a `ShapeLayer`, reused
+ * across `ShapeLayerView`, `LiveShape`, SVG lesson views, and clip bounds so
+ * `SOFT` / `CRISP` presets stay balanced across small badges, callouts, boxes,
+ * and lines/arrows without exploding blur sigma on 4K canvases.
+ */
+export function shapeShadowScale(layer: ShapeLayer): number {
+	"worklet";
+	return isLine(layer)
+		? shapeShadowScaleForLine(layer.length, layer.strokeWidth)
+		: shapeShadowScaleForBox(layer.width, layer.height);
 }
 
 export function defaultEndTip(shape: LineShapeKind): LineTip {
@@ -904,6 +960,7 @@ export function createShapeLayer(
 ): ShapeLayer {
 	const { x, y, rotation, width, height } = placement;
 	const id = createLayerId("shape");
+	const shadow = normalizeLayerShadow(style.shadow);
 	const base = {
 		type: "shape" as const,
 		id,
@@ -911,6 +968,7 @@ export function createShapeLayer(
 		strokeWidth: style.strokeWidth,
 		...normalizeStrokeFields(style.strokeStyle, style.roughSeed, id),
 		...normalizeLabelFields(shape, style.label, style.labelStyle, undefined),
+		...(shadow !== undefined ? { shadow } : {}),
 		transform: { ...identityTransform, x, y, rotation },
 		hidden: false,
 		locked: false,
@@ -976,6 +1034,9 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		layer.labelStyle,
 		edit.labelStyle,
 	);
+	const nextShadow = normalizeLayerShadow(
+		edit.shadow !== undefined ? edit.shadow : layer.shadow,
+	);
 	if (isLine(layer)) {
 		const lineKind = kind as LineShapeKind;
 		const lineFields = normalizeLineFields(
@@ -993,6 +1054,7 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			strokeFields.roughSeed === layer.roughSeed &&
 			labelFields.label === layer.label &&
 			labelStylesEqual(labelFields.labelStyle, layer.labelStyle) &&
+			shadowsEqual(nextShadow, layer.shadow) &&
 			lineFields.startTip === layer.startTip &&
 			lineFields.endTip === layer.endTip &&
 			lineFields.routing === layer.routing &&
@@ -1005,6 +1067,7 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			roughSeed: _seed,
 			label: _label,
 			labelStyle: _labelStyle,
+			shadow: _shadow,
 			startTip: _st,
 			endTip: _et,
 			routing: _rt,
@@ -1018,6 +1081,7 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			strokeWidth,
 			...strokeFields,
 			...labelFields,
+			...(nextShadow !== undefined ? { shadow: nextShadow } : {}),
 			...lineFields,
 		};
 	}
@@ -1042,6 +1106,7 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		strokeFields.roughSeed === layer.roughSeed &&
 		labelFields.label === layer.label &&
 		labelStylesEqual(labelFields.labelStyle, layer.labelStyle) &&
+		shadowsEqual(nextShadow, layer.shadow) &&
 		boxFields.fillMode === layer.fillMode &&
 		boxFields.fill === layer.fill &&
 		boxFields.cornerRadius === layer.cornerRadius &&
@@ -1068,6 +1133,7 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		roughSeed: _seed,
 		label: _label,
 		labelStyle: _labelStyle,
+		shadow: _shadow,
 		...rest
 	} = layer;
 	return {
@@ -1077,6 +1143,7 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		strokeWidth,
 		...strokeFields,
 		...labelFields,
+		...(nextShadow !== undefined ? { shadow: nextShadow } : {}),
 		...boxFields,
 	};
 }
@@ -1108,6 +1175,9 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 		layer.labelStyle,
 		patch.labelStyle,
 	);
+	const nextShadow = normalizeLayerShadow(
+		patch.shadow !== undefined ? patch.shadow : layer.shadow,
+	);
 
 	const base = {
 		type: "shape" as const,
@@ -1116,6 +1186,7 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 		strokeWidth,
 		...strokeFields,
 		...labelFields,
+		...(nextShadow !== undefined ? { shadow: nextShadow } : {}),
 		transform: layer.transform,
 		hidden: layer.hidden,
 		locked: layer.locked,
@@ -1217,7 +1288,10 @@ export function isShapeLayer(value: unknown): boolean {
 		(value.label !== undefined &&
 			(!supportsShapeLabel(shape) || typeof value.label !== "string")) ||
 		(value.labelStyle !== undefined &&
-			(!supportsShapeLabel(shape) || !isValidLabelStyle(value.labelStyle)))
+			(!supportsShapeLabel(shape) || !isValidLabelStyle(value.labelStyle))) ||
+		(value.shadow !== undefined &&
+			value.shadow !== null &&
+			!isLayerShadow(value.shadow))
 	) {
 		return false;
 	}

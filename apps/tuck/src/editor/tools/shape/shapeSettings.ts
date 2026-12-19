@@ -2,6 +2,11 @@ import { isHexColor } from "../../../ui/color/color";
 import { alongOfSize, sizeAlong } from "../../canvas/input/brushSizing";
 import { type Size, shortSide } from "../../document/geometry";
 import {
+	type LayerShadow,
+	normalizeLayerShadow,
+	shadowsEqual,
+} from "../../layers/shadow";
+import {
 	type BadgeSequence,
 	badgeSequences,
 	clampPolygonSides,
@@ -71,6 +76,8 @@ export type ShapeSettings = {
 	endTip: LineTip;
 	// Step badge sequence mode ("numbers" | "letters").
 	badgeSequence: BadgeSequence;
+	// Optional drop shadow behind the shape, or null when off.
+	shadow: LayerShadow | null;
 };
 
 // The size slider's ends, past the quick picks both ways.
@@ -106,6 +113,7 @@ export const defaultShapeSettings: ShapeSettings = {
 	startTip: "none",
 	endTip: "arrow",
 	badgeSequence: DEFAULT_BADGE_SEQUENCE,
+	shadow: null,
 };
 
 export function shapeSizeToSlider(share: number): number {
@@ -297,6 +305,7 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 		startTip,
 		endTip,
 		badgeSequence,
+		shadow: savedShadow,
 	} = saved as Record<string, unknown>;
 	const savedSizes = (
 		typeof sizes === "object" && sizes !== null ? sizes : {}
@@ -305,6 +314,9 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 		shapeKinds.find((kind) => kind === shape) ?? defaultShapeSettings.shape;
 	const fallbackEndTip: LineTip =
 		parsedShape === "line" ? "none" : defaultShapeSettings.endTip;
+	const parsedShadow = normalizeLayerShadow(
+		savedShadow as LayerShadow | null | undefined,
+	);
 	return {
 		shape: parsedShape,
 		color: isHexColor(color) ? color : defaultShapeSettings.color,
@@ -343,6 +355,8 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 		badgeSequence:
 			badgeSequences.find((seq) => seq === badgeSequence) ??
 			defaultShapeSettings.badgeSequence,
+		shadow:
+			parsedShadow && isHexColor(parsedShadow.color) ? parsedShadow : null,
 	};
 }
 
@@ -361,6 +375,7 @@ export function shapeStyleFor(
 		...(settings.strokeStyle === "rough" && roughSeed !== undefined
 			? { roughSeed }
 			: {}),
+		...(settings.shadow ? { shadow: { ...settings.shadow } } : {}),
 	};
 	if (isLineShape(settings.shape)) {
 		return {
@@ -426,6 +441,7 @@ export function withSelectedShape(
 			shape: layer.shape,
 			color: layer.color,
 			strokeStyle: shapeStrokeStyle(layer),
+			shadow: layer.shadow ? { ...layer.shadow } : null,
 		},
 		share,
 	);
@@ -488,6 +504,9 @@ export function shapePatch(
 	}
 	if (after.strokeStyle !== before.strokeStyle) {
 		edit.strokeStyle = after.strokeStyle;
+	}
+	if (!shadowsEqual(after.shadow, before.shadow)) {
+		edit.shadow = after.shadow ? { ...after.shadow } : null;
 	}
 	if (after.fillMode !== before.fillMode) {
 		edit.fillMode = after.fillMode;

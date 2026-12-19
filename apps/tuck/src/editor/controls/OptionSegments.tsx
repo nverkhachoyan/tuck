@@ -28,6 +28,7 @@ export function OptionSegments({
 	options,
 	selected,
 	iconsOnly = false,
+	stretch = false,
 	variant = "ink",
 	onSelect,
 }: {
@@ -35,10 +36,12 @@ export function OptionSegments({
 	options: readonly SegmentOption[];
 	selected: number;
 	iconsOnly?: boolean;
+	stretch?: boolean;
 	variant?: "ink" | "track";
 	onSelect: (index: number) => void;
 }) {
 	const track = variant === "track";
+	const equal = track && (iconsOnly || stretch);
 	return (
 		<View
 			accessibilityRole="radiogroup"
@@ -46,7 +49,7 @@ export function OptionSegments({
 			style={[
 				styles.segments,
 				track && styles.track,
-				track && iconsOnly && styles.trackFill,
+				equal && styles.trackFill,
 			]}
 		>
 			{options.map((option, index) => (
@@ -55,6 +58,7 @@ export function OptionSegments({
 					option={option}
 					chosen={index === selected}
 					iconOnly={iconsOnly}
+					equal={equal}
 					track={track}
 					onPress={() => onSelect(index)}
 				/>
@@ -67,12 +71,14 @@ function Segment({
 	option,
 	chosen,
 	iconOnly,
+	equal,
 	track,
 	onPress,
 }: {
 	option: SegmentOption;
 	chosen: boolean;
 	iconOnly: boolean;
+	equal: boolean;
 	track: boolean;
 	onPress: () => void;
 }) {
@@ -101,7 +107,7 @@ function Segment({
 					return [
 						styles.segment,
 						track && styles.trackSegment,
-						track && iconOnly && styles.trackSegmentEqual,
+						equal && styles.trackSegmentEqual,
 						iconOnly && !track && barItemStyles.iconOnly,
 						webTransition,
 						chosen

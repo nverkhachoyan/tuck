@@ -10,11 +10,21 @@ import {
 	type SkPath,
 	type SkPicture,
 	type SkTypeface,
+	StrokeCap,
+	StrokeJoin,
 } from "react-native-skia";
 import { getBadgeFallbackTypeface, getBadgeTypeface } from "../../render/fonts";
-import { layoutShapeLabel } from "../../render/shapeLabel";
+import {
+	colorWithOpacity,
+	makeDropShadowFilter,
+} from "../../render/shadowFilter";
+import {
+	layoutShapeLabel,
+	type ShapeLabelLayout,
+} from "../../render/shapeLabel";
 import { freeWhenCollected } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
+import { hasLayerShadow, type LayerShadow, shadowReach } from "../shadow";
 import {
 	roughClipMargin,
 	roughShapeFillOps,
@@ -44,6 +54,7 @@ import {
 	shapeFillMode,
 	shapeHasLabel,
 	shapeRoughSeed,
+	shapeShadowScale,
 	shapeStrokeStyle,
 	supportsCornerRadius,
 	TINT_FILL_OPACITY,
@@ -518,7 +529,116 @@ type ShapePaths = {
 	filledTips: SkPath | null;
 	strokedTips: SkPath | null;
 	badgeLabel: SkPicture | null;
+	shadowPicture: {
+		picture: SkPicture;
+		labelPicture: SkPicture | null;
+	} | null;
 };
+
+type ClipBounds = {
+	minX: number;
+	minY: number;
+	maxX: number;
+	maxY: number;
+};
+
+function recordShadowedShape(
+	built: ShapePaths,
+	layer: ShapeLayer,
+	shadow: LayerShadow,
+	scale: number,
+	fillColor: string | null,
+	fillOpacity: number,
+	filledStroke: boolean,
+	paintedStrokeWidth: number,
+	thickness: number,
+	dashIntervals: [number, number] | null,
+	clipBox: ClipBounds,
+	clipPad: number,
+	textLabel: ShapeLabelLayout | null,
+	opacity: number,
+): SkPicture {
+	const reach = shadowReach(shadow, scale);
+	const recX = clipBox.minX - clipPad - reach.left;
+	const recY = clipBox.minY - clipPad - reach.top;
+	const recW =
+		clipBox.maxX - clipBox.minX + clipPad * 2 + reach.left + reach.right;
+	const recH =
+		clipBox.maxY - clipBox.minY + clipPad * 2 + reach.top + reach.bottom;
+
+	const recorder = Skia.PictureRecorder();
+	const canvas = recorder.beginRecording(Skia.XYWHRect(recX, recY, recW, recH));
+	const filter = makeDropShadowFilter(shadow, scale);
+	const shadowPaint = Skia.Paint();
+	shadowPaint.setImageFilter(filter);
+	if (opacity < 1) {
+		shadowPaint.setAlphaf(opacity);
+	}
+	// Draw fill, stroke, tips, and embedded label/badge inside one drop-shadow
+	// saved layer so the whole shape casts a single unified shadow without
+	// double-darkening where stroke meets fill or label (or at opacity < 1).
+	canvas.saveLayer(shadowPaint);
+	if (built.fill && fillColor) {
+		const fillPaint = Skia.Paint();
+		fillPaint.setAntiAlias(true);
+		fillPaint.setStyle(PaintStyle.Fill);
+		fillPaint.setColor(colorWithOpacity(fillColor, fillOpacity));
+		canvas.drawPath(built.fill, fillPaint);
+		fillPaint.dispose();
+	}
+	if (built.stroke) {
+		const strokePaint = Skia.Paint();
+		strokePaint.setAntiAlias(true);
+		strokePaint.setColor(Skia.Color(layer.color));
+		let dashEffect: ReturnType<typeof Skia.PathEffect.MakeDash> | null = null;
+		if (filledStroke) {
+			strokePaint.setStyle(PaintStyle.Fill);
+		} else {
+			strokePaint.setStyle(PaintStyle.Stroke);
+			strokePaint.setStrokeWidth(paintedStrokeWidth);
+			strokePaint.setStrokeCap(StrokeCap.Round);
+			strokePaint.setStrokeJoin(StrokeJoin.Round);
+			if (dashIntervals) {
+				dashEffect = Skia.PathEffect.MakeDash(dashIntervals, 0);
+				strokePaint.setPathEffect(dashEffect);
+			}
+		}
+		canvas.drawPath(built.stroke, strokePaint);
+		dashEffect?.dispose();
+		strokePaint.dispose();
+	}
+	if (built.filledTips) {
+		const tipPaint = Skia.Paint();
+		tipPaint.setAntiAlias(true);
+		tipPaint.setStyle(PaintStyle.Fill);
+		tipPaint.setColor(Skia.Color(layer.color));
+		canvas.drawPath(built.filledTips, tipPaint);
+		tipPaint.dispose();
+	}
+	if (built.strokedTips) {
+		const tipPaint = Skia.Paint();
+		tipPaint.setAntiAlias(true);
+		tipPaint.setStyle(PaintStyle.Stroke);
+		tipPaint.setStrokeWidth(thickness);
+		tipPaint.setStrokeCap(StrokeCap.Round);
+		tipPaint.setStrokeJoin(StrokeJoin.Round);
+		tipPaint.setColor(Skia.Color(layer.color));
+		canvas.drawPath(built.strokedTips, tipPaint);
+		tipPaint.dispose();
+	}
+	if (built.badgeLabel) {
+		canvas.drawPicture(built.badgeLabel);
+	}
+	if (textLabel) {
+		canvas.drawPicture(textLabel.picture);
+	}
+	canvas.restore();
+	shadowPaint.dispose();
+	filter.dispose();
+	const picture = freeWhenCollected(recorder.finishRecordingAsPicture());
+	recorder.dispose();
+	return picture;
+}
 
 // A layer's paths never change in place, and the editor's crop preview and
 // export draw the same layer objects.
@@ -626,6 +746,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 						)
 					: null,
 			badgeLabel: badgePic ? freeWhenCollected(badgePic) : null,
+			shadowPicture: null,
 		};
 		paths.set(layer, built);
 	}
@@ -684,6 +805,59 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 		);
 
 	const textLabel = shapeHasLabel(layer) ? layoutShapeLabel(layer) : null;
+	const shadow = hasLayerShadow(layer.shadow) ? layer.shadow : null;
+
+	const resolveClipBox = (): ClipBounds => {
+		const baseClip =
+			!line && layer.shape === "callout"
+				? calloutVisualBounds(
+						halfWidth,
+						halfHeight,
+						layer.strokeWidth,
+						calloutTail(halfWidth, halfHeight, layer),
+					)
+				: {
+						minX: -halfWidth,
+						minY: -halfHeight,
+						maxX: halfWidth,
+						maxY: halfHeight,
+					};
+		return textLabel
+			? {
+					minX: Math.min(baseClip.minX, textLabel.bounds.minX),
+					minY: Math.min(baseClip.minY, textLabel.bounds.minY),
+					maxX: Math.max(baseClip.maxX, textLabel.bounds.maxX),
+					maxY: Math.max(baseClip.maxY, textLabel.bounds.maxY),
+				}
+			: baseClip;
+	};
+
+	if (shadow) {
+		if (opacity <= 0) return null;
+		const labelPic = textLabel?.picture ?? null;
+		if (!built.shadowPicture || built.shadowPicture.labelPicture !== labelPic) {
+			built.shadowPicture = {
+				picture: recordShadowedShape(
+					built,
+					layer,
+					shadow,
+					shapeShadowScale(layer),
+					fillColor,
+					fillOpacity,
+					filledStroke,
+					paintedStrokeWidth,
+					thickness,
+					dashIntervals,
+					resolveClipBox(),
+					clipPad,
+					textLabel,
+					opacity,
+				),
+				labelPicture: labelPic,
+			};
+		}
+		return <Picture picture={built.shadowPicture.picture} />;
+	}
 
 	const partCount =
 		(built.fill !== null && fillColor !== null ? 1 : 0) +
@@ -711,28 +885,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 		if (opacity === 1) return content;
 		// Isolate multi-path shapes before applying layer opacity so stroke/tips/
 		// badge numerals/embedded labels occlude cleanly without double-darkening.
-		const baseClip =
-			!line && layer.shape === "callout"
-				? calloutVisualBounds(
-						halfWidth,
-						halfHeight,
-						layer.strokeWidth,
-						calloutTail(halfWidth, halfHeight, layer),
-					)
-				: {
-						minX: -halfWidth,
-						minY: -halfHeight,
-						maxX: halfWidth,
-						maxY: halfHeight,
-					};
-		const clipBox = textLabel
-			? {
-					minX: Math.min(baseClip.minX, textLabel.bounds.minX),
-					minY: Math.min(baseClip.minY, textLabel.bounds.minY),
-					maxX: Math.max(baseClip.maxX, textLabel.bounds.maxX),
-					maxY: Math.max(baseClip.maxY, textLabel.bounds.maxY),
-				}
-			: baseClip;
+		const clipBox = resolveClipBox();
 		return (
 			<Group
 				clip={rect(

@@ -120,6 +120,7 @@ export function DockContent({
 				onEditText={
 					onEditShapeLabel ? () => onEditShapeLabel(selectedLayer) : undefined
 				}
+				onRestylePreview={onRestylePreview}
 			/>
 		);
 	}

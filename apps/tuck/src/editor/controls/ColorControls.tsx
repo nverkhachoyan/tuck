@@ -2,6 +2,7 @@ import {
 	createContext,
 	type RefObject,
 	useContext,
+	useEffect,
 	useRef,
 	useState,
 } from "react";
@@ -231,6 +232,8 @@ export function ColorOptions({
 	spread,
 	onPick,
 	onPickCustom,
+	onPreview,
+	onEndPreview,
 	onEyedropper,
 	onSwatch,
 }: {
@@ -242,6 +245,8 @@ export function ColorOptions({
 	noneLabel?: string;
 	onPick: (color: string | null) => void;
 	onPickCustom: (color: string) => void;
+	onPreview?: (color: string) => void;
+	onEndPreview?: () => void;
 	onEyedropper?: () => void;
 	// After a swatch's color is picked, not the custom color's.
 	onSwatch?: () => void;
@@ -252,12 +257,30 @@ export function ColorOptions({
 	const [pickerOpen, setPickerOpen] = useState(false);
 	// The picker's color while it's dragged, before it's picked.
 	const [draft, setDraft] = useState<string | null>(null);
+	const previewingRef = useRef(false);
+	const endPreviewRef = useRef(onEndPreview);
+	endPreviewRef.current = onEndPreview;
+	const finishPreview = () => {
+		if (!previewingRef.current) return;
+		previewingRef.current = false;
+		endPreviewRef.current?.();
+	};
+	useEffect(
+		() => () => {
+			if (!previewingRef.current) return;
+			previewingRef.current = false;
+			endPreviewRef.current?.();
+		},
+		[],
+	);
 	const shown = draft ?? value;
 	// Opens the picker, or closes it once it's open.
 	const custom = customSwatch(shown, customColor, onPick, () =>
 		setPickerOpen(true),
 	);
 	const pickSwatch = (color: string | null) => {
+		finishPreview();
+		setDraft(null);
 		setPickerOpen(false);
 		onPick(color);
 		onSwatch?.();
@@ -270,7 +293,14 @@ export function ColorOptions({
 				spread={spread}
 				custom={
 					pickerOpen
-						? { ...custom, onPress: () => setPickerOpen(false) }
+						? {
+								...custom,
+								onPress: () => {
+									finishPreview();
+									setDraft(null);
+									setPickerOpen(false);
+								},
+							}
 						: custom
 				}
 				onPick={pickSwatch}
@@ -284,8 +314,13 @@ export function ColorOptions({
 			{pickerOpen && (
 				<ColorPicker
 					value={shown ?? customColor ?? "#FFFFFF"}
-					onChange={setDraft}
+					onChange={(color) => {
+						previewingRef.current = true;
+						setDraft(color);
+						onPreview?.(color);
+					}}
 					onChangeEnd={(color) => {
+						finishPreview();
 						setDraft(null);
 						onPickCustom(color);
 					}}
@@ -398,6 +433,8 @@ export function ColorChip({
 	mixed = false,
 	onPick,
 	onPickCustom,
+	onPreview,
+	onEndPreview,
 	onEyedropper,
 	restoreFocus,
 }: {
@@ -414,6 +451,8 @@ export function ColorChip({
 	noneLabel?: string;
 	onPick: (color: string | null) => void;
 	onPickCustom: (color: string) => void;
+	onPreview?: (color: string) => void;
+	onEndPreview?: () => void;
 	onEyedropper?: () => void;
 	// Where focus goes when the palette closes, instead of back here.
 	restoreFocus?: () => void;
@@ -436,6 +475,8 @@ export function ColorChip({
 					onPick={onPick}
 					onSwatch={close}
 					onPickCustom={onPickCustom}
+					onPreview={onPreview}
+					onEndPreview={onEndPreview}
 					onEyedropper={
 						onEyedropper &&
 						(() => {
