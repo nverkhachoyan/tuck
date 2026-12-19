@@ -261,6 +261,44 @@ describe("shortcutFor", () => {
 		assert.ok(editing?.items.some((item) => item.keys === "shift+V"));
 	});
 
+	test("copies and pastes style with Option+⌘ / Alt+Ctrl + C/V", () => {
+		assert.deepEqual(
+			shortcutFor(press("ç", { metaKey: true, altKey: true, code: "KeyC" })),
+			{ type: "copyStyle" },
+		);
+		assert.deepEqual(shortcutFor(press("c", { ctrlKey: true, altKey: true })), {
+			type: "copyStyle",
+		});
+		assert.deepEqual(
+			shortcutFor(press("√", { metaKey: true, altKey: true, code: "KeyV" })),
+			{ type: "pasteStyle" },
+		);
+		assert.deepEqual(shortcutFor(press("v", { ctrlKey: true, altKey: true })), {
+			type: "pasteStyle",
+		});
+		assert.equal(
+			shortcutFor(press("C", { metaKey: true, altKey: true, shiftKey: true })),
+			null,
+		);
+		assert.equal(
+			shortcutFor(press("V", { ctrlKey: true, altKey: true, shiftKey: true })),
+			null,
+		);
+		const editing = shortcutGroups([]).find(
+			(group) => group.title === "Editing",
+		);
+		assert.ok(
+			editing?.items.some(
+				(item) => item.keys === "alt+mod+C" && item.action === "Copy style",
+			),
+		);
+		assert.ok(
+			editing?.items.some(
+				(item) => item.keys === "alt+mod+V" && item.action === "Paste style",
+			),
+		);
+	});
+
 	test("ignores other keys, unbound letters, and Option/Alt combinations", () => {
 		assert.equal(shortcutFor(press("q")), null);
 		assert.equal(shortcutFor(press("z")), null);

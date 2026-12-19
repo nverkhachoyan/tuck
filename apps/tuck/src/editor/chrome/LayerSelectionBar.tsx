@@ -40,6 +40,8 @@ export function LayerSelectionBar({
 	inBar = false,
 	onEdit,
 	onCopy,
+	onCopyStyle,
+	onPasteStyle,
 	onDelete,
 	onRestylePreview,
 }: {
@@ -48,6 +50,8 @@ export function LayerSelectionBar({
 	inBar?: boolean;
 	onEdit?: () => void;
 	onCopy: () => void;
+	onCopyStyle?: () => void;
+	onPasteStyle?: () => void;
 	onDelete: () => void;
 	onRestylePreview?: (document: EditorDocument | null) => void;
 }) {
@@ -106,8 +110,15 @@ export function LayerSelectionBar({
 			</BarGroup>
 		);
 	}
+	const copyStyle = single ? onCopyStyle : undefined;
+	const pasteStyle = movable > 0 ? onPasteStyle : undefined;
 	return inBar ? (
-		<SelectionBarItems {...actions} onCopy={onCopy} />
+		<SelectionBarItems
+			{...actions}
+			onCopy={onCopy}
+			onCopyStyle={copyStyle}
+			onPasteStyle={pasteStyle}
+		/>
 	) : (
 		<SelectionBar
 			{...actions}
@@ -133,6 +144,8 @@ export function LayerSelectionBar({
 			// A tool's dock already restyles these layers in place.
 			{...(stylingToolFor(single) ? undefined : style)}
 			onCopy={onCopy}
+			onCopyStyle={copyStyle}
+			onPasteStyle={pasteStyle}
 		/>
 	);
 }

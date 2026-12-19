@@ -340,6 +340,8 @@ export function shortcutCommand(
 				shortcut.type === "duplicate" ||
 				shortcut.type === "copy" ||
 				shortcut.type === "cut" ||
+				(shortcut.type === "copyStyle" && selection !== "many") ||
+				shortcut.type === "pasteStyle" ||
 				shortcut.type === "group" ||
 				shortcut.type === "ungroup" ||
 				shortcut.type === "flip" ||
@@ -370,6 +372,7 @@ export function shortcutCommand(
 		return shortcut;
 	}
 	if (selection === null) return null;
+	if (shortcut.type === "copyStyle" && selection === "many") return null;
 	if (shortcut.type === "edit" && selection !== "editable") return null;
 	return shortcut;
 }

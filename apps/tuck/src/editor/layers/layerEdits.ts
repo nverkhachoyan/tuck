@@ -24,6 +24,7 @@ import {
 	setLayerControl,
 	transformLayerAbout,
 } from "./layer";
+import { applyLayerStyle, type CopiedLayerStyle } from "./layerStyle";
 import type { RedactionEffect } from "./redaction/redaction";
 import { setRedactionEffect } from "./redaction/redactionEdits";
 import { setShapeSize, setShapeStyle } from "./shape/shapeEdits";
@@ -841,4 +842,25 @@ export function restyleLayers(
 ): EditorDocument {
 	if (ids.length === 0) return document;
 	return ids.reduce((next, id) => restyleLayer(next, id, patch), document);
+}
+
+/**
+ * Applies `style` across every unlocked layer in `ids` in one atomic document
+ * update, returning `document` itself when nothing changes.
+ */
+export function pasteLayerStyle(
+	document: EditorDocument,
+	ids: readonly string[],
+	style: CopiedLayerStyle,
+): EditorDocument {
+	if (ids.length === 0) return document;
+	const chosen = new Set(ids);
+	let changed = false;
+	const nextLayers = document.layers.map((layer) => {
+		if (!chosen.has(layer.id) || layer.locked) return layer;
+		const next = applyLayerStyle(layer, style);
+		if (next !== layer) changed = true;
+		return next;
+	});
+	return changed ? withLayers(document, nextLayers) : document;
 }

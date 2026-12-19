@@ -956,4 +956,23 @@ describe("the default tool", () => {
 			type: "edit",
 		});
 	});
+
+	test("Copy style requires a single selection and Paste style allows single or multi-selection", () => {
+		assert.deepEqual(command(withDefault, "layer", { type: "copyStyle" }), {
+			type: "copyStyle",
+		});
+		assert.deepEqual(command(withDefault, "editable", { type: "copyStyle" }), {
+			type: "copyStyle",
+		});
+		assert.equal(command(withDefault, "many", { type: "copyStyle" }), null);
+		assert.equal(command(withDefault, null, { type: "copyStyle" }), null);
+
+		assert.deepEqual(command(withDefault, "layer", { type: "pasteStyle" }), {
+			type: "pasteStyle",
+		});
+		assert.deepEqual(command(withDefault, "many", { type: "pasteStyle" }), {
+			type: "pasteStyle",
+		});
+		assert.equal(command(withDefault, null, { type: "pasteStyle" }), null);
+	});
 });

@@ -13,6 +13,7 @@ import type { useLayerClipboard } from "./layerClipboard";
 import type { FlipAxis } from "./layers/strokes";
 import { isCompareKeyPress, type Shortcut, shortcutFor } from "./shortcuts";
 import { useStore } from "./store";
+import type { StyleClipboard } from "./styleClipboard";
 import type { EditorTools } from "./tools/useEditorTools";
 
 // A mouse or trackpad suggests a keyboard. Native apps don't listen for keys,
@@ -35,6 +36,7 @@ export function useEditorShortcuts({
 	tools,
 	canvasRef,
 	clipboard,
+	styleClipboard,
 	openExport,
 	toggleRulers,
 	toggleInspector,
@@ -55,6 +57,7 @@ export function useEditorShortcuts({
 	tools: EditorTools;
 	canvasRef: RefObject<EditorCanvasHandle | null>;
 	clipboard: ReturnType<typeof useLayerClipboard>;
+	styleClipboard: StyleClipboard;
 	openExport: () => void;
 	toggleRulers: () => void;
 	toggleInspector: () => void;
@@ -157,6 +160,12 @@ export function useEditorShortcuts({
 				break;
 			case "paste":
 				void clipboard.paste?.();
+				break;
+			case "copyStyle":
+				styleClipboard.copyStyle();
+				break;
+			case "pasteStyle":
+				styleClipboard.pasteStyle();
 				break;
 			case "group":
 				groupSelectedLayers();
