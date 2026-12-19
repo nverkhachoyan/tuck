@@ -1,22 +1,53 @@
-import { type RefObject, useRef, useState } from "react";
+import {
+	createContext,
+	type RefObject,
+	useContext,
+	useRef,
+	useState,
+} from "react";
 import { StyleSheet, View, type ViewInstance } from "react-native";
 import { ColorPicker } from "@/ui/color/ColorPicker";
 import { gradientBackground } from "@/ui/color/gradient";
 import { SwatchChip } from "@/ui/color/SwatchChip";
-import { FadeGroup } from "@/ui/controls/FadeRow";
+import { FadeGroup, FadeRow } from "@/ui/controls/FadeRow";
 import { RING_TARGET, RingChoice } from "@/ui/controls/RingChoice";
 import { Popover } from "@/ui/overlays/Popover";
-import { colors, compactControls } from "@/ui/theme";
+import { Text } from "@/ui/Text";
+import { colors, compactControls, space, typography } from "@/ui/theme";
+import {
+	BUILT_IN_SWATCH_COLORS,
+	isBuiltInSwatchColor,
+} from "../document/documentColors";
+import { visibleRecentColors } from "./recentColors";
+
+const SWATCH_NAMES: Record<(typeof BUILT_IN_SWATCH_COLORS)[number], string> = {
+	"#FFFFFF": "White",
+	"#000000": "Black",
+	"#FF3B30": "Red",
+	"#FFD60A": "Yellow",
+	"#34C759": "Green",
+	"#0A84FF": "Blue",
+};
 
 /** The colors every color picker offers first, with their names. */
-const SWATCHES = [
-	{ color: "#FFFFFF", name: "White" },
-	{ color: "#000000", name: "Black" },
-	{ color: "#FF3B30", name: "Red" },
-	{ color: "#FFD60A", name: "Yellow" },
-	{ color: "#34C759", name: "Green" },
-	{ color: "#0A84FF", name: "Blue" },
-] as const;
+const SWATCHES = BUILT_IN_SWATCH_COLORS.map((color) => ({
+	color,
+	name: SWATCH_NAMES[color],
+}));
+
+export type ColorPalette = {
+	documentColors: readonly string[];
+	recentColors: readonly string[];
+};
+
+const EMPTY_PALETTE: ColorPalette = {
+	documentColors: [],
+	recentColors: [],
+};
+
+// Provided by `EditorWorkspace` so every color control gets live document and
+// recent swatches without importing `tools/` or prop-drilling through tools.
+export const ColorPaletteContext = createContext<ColorPalette>(EMPTY_PALETTE);
 
 /** The name of the swatch `color` is, whatever its case, or null. */
 export function swatchName(color: string): string | null {
@@ -29,7 +60,7 @@ const SWATCH_SIZE = compactControls ? 22 : 26;
 const CUSTOM_DOT = compactControls ? 12 : 14;
 
 export function isCustomColor(value: string | null): value is string {
-	return value !== null && !SWATCHES.some((swatch) => swatch.color === value);
+	return value !== null && !isBuiltInSwatchColor(value);
 }
 
 type CustomSwatch = {
@@ -87,7 +118,7 @@ export function ColorSwatches({
 				<RingChoice
 					key={color}
 					label={name}
-					selected={value === color}
+					selected={value?.toUpperCase() === color}
 					onPress={() => onPick(color)}
 				>
 					<View style={[styles.swatch, { backgroundColor: color }]} />
@@ -114,6 +145,75 @@ export function ColorSwatches({
 	);
 }
 
+function SwatchSection({
+	title,
+	labelPrefix,
+	swatches,
+	value,
+	onPick,
+}: {
+	title: string;
+	labelPrefix: string;
+	swatches: readonly string[];
+	value: string | null;
+	onPick: (color: string) => void;
+}) {
+	if (swatches.length === 0) return null;
+	const active = value?.toUpperCase() ?? null;
+	return (
+		<View style={styles.extraSection}>
+			<Text style={styles.sectionLabel}>{title}</Text>
+			<FadeRow style={styles.extraRow} fadeColor={colors.surface}>
+				<FadeGroup style={styles.extraSwatches}>
+					{swatches.map((color) => (
+						<RingChoice
+							key={color}
+							label={`${labelPrefix} ${color}`}
+							selected={active === color}
+							onPress={() => onPick(color)}
+						>
+							<View style={[styles.swatch, { backgroundColor: color }]} />
+						</RingChoice>
+					))}
+				</FadeGroup>
+			</FadeRow>
+		</View>
+	);
+}
+
+function ExtraSwatchRows({
+	value,
+	documentColors,
+	recentColors,
+	onPick,
+}: {
+	value: string | null;
+	documentColors: readonly string[];
+	recentColors: readonly string[];
+	onPick: (color: string) => void;
+}) {
+	const dedupedRecent = visibleRecentColors(recentColors, documentColors);
+	if (documentColors.length === 0 && dedupedRecent.length === 0) return null;
+	return (
+		<>
+			<SwatchSection
+				title="In this project"
+				labelPrefix="Project color"
+				swatches={documentColors}
+				value={value}
+				onPick={onPick}
+			/>
+			<SwatchSection
+				title="Recent"
+				labelPrefix="Recent color"
+				swatches={dedupedRecent}
+				value={value}
+				onPick={onPick}
+			/>
+		</>
+	);
+}
+
 /**
  * The swatches, and under them a picker for any color, which the custom
  * swatch opens and closes, for a tool's options card. `customColor` is the
@@ -125,6 +225,8 @@ export function ColorSwatches({
 export function ColorOptions({
 	value,
 	customColor,
+	documentColors: documentColorsProp,
+	recentColors: recentColorsProp,
 	noneLabel,
 	spread,
 	onPick,
@@ -135,6 +237,8 @@ export function ColorOptions({
 	value: string | null;
 	spread?: boolean;
 	customColor: string | null;
+	documentColors?: readonly string[];
+	recentColors?: readonly string[];
 	noneLabel?: string;
 	onPick: (color: string | null) => void;
 	onPickCustom: (color: string) => void;
@@ -142,6 +246,9 @@ export function ColorOptions({
 	// After a swatch's color is picked, not the custom color's.
 	onSwatch?: () => void;
 }) {
+	const palette = useContext(ColorPaletteContext);
+	const resolvedDocumentColors = documentColorsProp ?? palette.documentColors;
+	const resolvedRecentColors = recentColorsProp ?? palette.recentColors;
 	const [pickerOpen, setPickerOpen] = useState(false);
 	// The picker's color while it's dragged, before it's picked.
 	const [draft, setDraft] = useState<string | null>(null);
@@ -150,8 +257,13 @@ export function ColorOptions({
 	const custom = customSwatch(shown, customColor, onPick, () =>
 		setPickerOpen(true),
 	);
+	const pickSwatch = (color: string | null) => {
+		setPickerOpen(false);
+		onPick(color);
+		onSwatch?.();
+	};
 	return (
-		<>
+		<View style={styles.options}>
 			<ColorSwatches
 				value={shown}
 				noneLabel={noneLabel}
@@ -161,11 +273,13 @@ export function ColorOptions({
 						? { ...custom, onPress: () => setPickerOpen(false) }
 						: custom
 				}
-				onPick={(color) => {
-					setPickerOpen(false);
-					onPick(color);
-					onSwatch?.();
-				}}
+				onPick={pickSwatch}
+			/>
+			<ExtraSwatchRows
+				value={shown}
+				documentColors={resolvedDocumentColors}
+				recentColors={resolvedRecentColors}
+				onPick={pickSwatch}
 			/>
 			{pickerOpen && (
 				<ColorPicker
@@ -178,7 +292,7 @@ export function ColorOptions({
 					onEyedropper={onEyedropper}
 				/>
 			)}
-		</>
+		</View>
 	);
 }
 
@@ -190,16 +304,23 @@ export function ColorOptions({
 export function ColorSwatchRow({
 	value,
 	customColor,
+	documentColors: documentColorsProp,
+	recentColors: recentColorsProp,
 	onPick,
 	onPickCustom,
 	onEyedropper,
 }: {
 	value: string | null;
 	customColor: string | null;
+	documentColors?: readonly string[];
+	recentColors?: readonly string[];
 	onPick: (color: string) => void;
 	onPickCustom: (color: string) => void;
 	onEyedropper?: () => void;
 }) {
+	const palette = useContext(ColorPaletteContext);
+	const resolvedDocumentColors = documentColorsProp ?? palette.documentColors;
+	const resolvedRecentColors = recentColorsProp ?? palette.recentColors;
 	const anchor = useRef<ViewInstance>(null);
 	const [pickerOpen, setPickerOpen] = useState(false);
 	const [draft, setDraft] = useState<string | null>(null);
@@ -226,22 +347,34 @@ export function ColorSwatchRow({
 				}}
 				label="Custom color"
 			>
-				<ColorPicker
-					value={shown ?? customColor ?? "#FFFFFF"}
-					onChange={setDraft}
-					onChangeEnd={(color) => {
-						setDraft(null);
-						onPickCustom(color);
-					}}
-					onEyedropper={
-						onEyedropper &&
-						(() => {
+				<View style={styles.options}>
+					<ExtraSwatchRows
+						value={shown}
+						documentColors={resolvedDocumentColors}
+						recentColors={resolvedRecentColors}
+						onPick={(color) => {
 							setDraft(null);
 							setPickerOpen(false);
-							onEyedropper();
-						})
-					}
-				/>
+							onPick(color);
+						}}
+					/>
+					<ColorPicker
+						value={shown ?? customColor ?? "#FFFFFF"}
+						onChange={setDraft}
+						onChangeEnd={(color) => {
+							setDraft(null);
+							onPickCustom(color);
+						}}
+						onEyedropper={
+							onEyedropper &&
+							(() => {
+								setDraft(null);
+								setPickerOpen(false);
+								onEyedropper();
+							})
+						}
+					/>
+				</View>
 			</Popover>
 		</>
 	);
@@ -259,6 +392,8 @@ export function ColorChip({
 	value,
 	swatchColor,
 	customColor,
+	documentColors,
+	recentColors,
 	noneLabel,
 	mixed = false,
 	onPick,
@@ -274,6 +409,8 @@ export function ColorChip({
 	// A null `value` is several colors rather than none.
 	mixed?: boolean;
 	customColor: string | null;
+	documentColors?: readonly string[];
+	recentColors?: readonly string[];
 	noneLabel?: string;
 	onPick: (color: string | null) => void;
 	onPickCustom: (color: string) => void;
@@ -293,6 +430,8 @@ export function ColorChip({
 				<ColorOptions
 					value={value}
 					customColor={customColor}
+					documentColors={documentColors}
+					recentColors={recentColors}
 					noneLabel={noneLabel}
 					onPick={onPick}
 					onSwatch={close}
@@ -310,16 +449,35 @@ export function ColorChip({
 	);
 }
 
+const SWATCH_BLEED = -(RING_TARGET - SWATCH_SIZE) / 2;
+
 const styles = StyleSheet.create({
+	options: {
+		gap: space.xs,
+	},
 	// Lines the first swatch up with the panel's edge, past its target's margin,
 	// and wraps in a narrow row such as a wide window's inspector.
 	swatches: {
 		flexDirection: "row",
 		flexWrap: "wrap",
-		marginHorizontal: -(RING_TARGET - SWATCH_SIZE) / 2,
+		marginHorizontal: SWATCH_BLEED,
 	},
 	spread: {
 		justifyContent: "space-between",
+	},
+	extraSection: {
+		gap: 2,
+	},
+	sectionLabel: {
+		...typography.caption,
+		color: colors.textSecondary,
+	},
+	extraRow: {
+		marginHorizontal: SWATCH_BLEED,
+	},
+	extraSwatches: {
+		flexDirection: "row",
+		flexWrap: "nowrap",
 	},
 	swatch: {
 		width: SWATCH_SIZE,

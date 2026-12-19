@@ -5,6 +5,8 @@ import { createContext, useContext } from "react";
  * their own tool.
  * - `customColor`: the last color picked from a picker, which every custom
  *   swatch keeps.
+ * - `recentColors`: persisted MRU custom/eyedropper colors (up to 6).
+ * - `documentColors`: normalized custom colors currently visible in the project.
  * - `startEyedropper`: picks a color from the canvas, handing it to `apply`.
  * - `trayOpen`: whether the phone's tray of tool options is open.
  * - `bottomInset`: what a tray over the dock clears.
@@ -25,6 +27,8 @@ type QuickPhotoActions = {
 export type EditorContextValue = {
 	customColor: string | null;
 	setCustomColor: (color: string) => void;
+	recentColors: readonly string[];
+	documentColors: readonly string[];
 	startEyedropper: (apply: (color: string) => void) => void;
 	trayOpen: boolean;
 	toggleTray: () => void;
@@ -53,9 +57,17 @@ export function useEditorContext(): EditorContextValue {
  * the canvas.
  */
 export function useColorTarget(apply: (color: string) => void) {
-	const { customColor, setCustomColor, startEyedropper } = useEditorContext();
+	const {
+		customColor,
+		setCustomColor,
+		recentColors,
+		documentColors,
+		startEyedropper,
+	} = useEditorContext();
 	return {
 		customColor,
+		recentColors,
+		documentColors,
 		onPickCustom: (color: string) => {
 			apply(color);
 			setCustomColor(color);
