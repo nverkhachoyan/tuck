@@ -157,3 +157,39 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** `SkParagraph` lays out the transformed display string, whose UTF-16 indices no longer match the stored source `layer.text`.
 - **Fix:** Build a bidirectional `DisplayTextMap` (`toDisplay` / `toSource`) alongside the uppercased string and wrap `CaretLayout` (`wrapMappedCaretLayout`) so all caret, selection, and hit-test indices translate transparently.
 - **Rule:** Never index a transformed display `SkParagraph` with raw source offsets; map both directions through `DisplayTextMap`.
+
+## Worklet `function` declarations do not hoist in web bundles
+
+*In `editor/render/shadowFilter.ts`.*
+
+- **Symptom:** Calling a `"worklet"` helper declared below its caller worked in Jest/Node but threw a Temporal Dead Zone `ReferenceError` at runtime in the web bundle.
+- **Cause:** Babel's worklet transform rewrites `"worklet"` `function` declarations into `const` bindings, removing JavaScript function hoisting.
+- **Fix:** Declare shared helper worklets (`colorWithOpacity`, `makeDropShadowFilterRaw`) above every worklet that calls them.
+- **Rule:** Always declare `"worklet"` helpers above their callers in the same file.
+
+## Passive `useEffect` cleanups leak transient filters inside `drawOffscreen`
+
+*In `editor/layers/image/ImageLayerView.tsx`.*
+
+- **Symptom:** Exporting a project with a shadowed `ImageLayer` leaked `ImageFilter` handles in CanvasKit (`totalLiveHandles > 0`) even though the component disposed its filter in `useEffect` cleanup.
+- **Cause:** `drawOffscreen` renders the scene synchronously via `drawAsPicture`; passive `useEffect` hooks and their cleanups are not guaranteed to flush before the offscreen pass tears down.
+- **Fix:** Dispose transient render-time Skia filters in `useLayoutEffect` and register them with `holdUntilDrawn(filter)` so offscreen passes release them deterministically.
+- **Rule:** Never rely on passive `useEffect` cleanup to dispose Skia objects allocated during render in components used by `DocumentRenderScene`; use `useLayoutEffect` + `holdUntilDrawn`.
+
+## `FadeGroup` collapses React Fragments into a vertical stack
+
+*In `ui/controls/FadeRow.tsx` and `ui/color/BackgroundPicker.tsx`.*
+
+- **Symptom:** Wrapping a horizontal swatch list in `<>...</>` inside `FadeGroup` stacked every swatch vertically in one column instead of laying them out horizontally.
+- **Cause:** `FadeGroup` iterates `Children.toArray(children)` and wraps each top-level child in a column-default `<MeasuredItem>` `View`; a React Fragment is treated as a single child.
+- **Fix:** Pass a flat element array directly to `FadeGroup`.
+- **Rule:** Never wrap siblings in a Fragment (`<>...</>`) inside `FadeGroup` or `BarSections`.
+
+## `CropCanvas` gradients must track the live crop `box`, not viewport `visible`
+
+*In `editor/tools/crop/CropCanvas.tsx` and `editor/document/background.ts`.*
+
+- **Symptom:** Passing a `LinearGradientBackground` through `CanvasBackground` inside `CropCanvas` stretched the gradient across the full viewport instead of matching the committed canvas and offscreen export.
+- **Cause:** `CropCanvas` passes viewport-sized `visible` bounds to `CanvasBackground` so its checkerboard cache doesn't rebuild during drags, whereas linear gradient endpoints depend on the canvas rectangle (`gradientEndpoints(angle, width, height)` using CSS Images Level 3 exact half-length `(abs(w * sin(a)) + abs(h * cos(a))) / 2`).
+- **Fix:** Render `LinearGradientBackground` in `CropCanvas` via `AnimatedGradientBackground` evaluated directly over the live crop `box`.
+- **Rule:** Any backdrop whose geometry depends on canvas dimensions (such as linear gradients) must evaluate against the live crop `box`, not the viewport-sized checkerboard bounds.
