@@ -97,6 +97,9 @@ function MarkThumbnail({ layer }: { layer: DrawingLayer }) {
 }
 
 export function layerLabel(layer: Layer): string {
+	if (layer.name !== undefined && layer.name.trim().length > 0) {
+		return layer.name;
+	}
 	if (layer.type === "text") return layer.text.replace(/\s+/g, " ");
 	if (layer.type === "drawing") return markName(layer);
 	return layerKindName(layer);

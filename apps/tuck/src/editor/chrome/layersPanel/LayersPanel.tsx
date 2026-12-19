@@ -79,6 +79,7 @@ function LayerList({
 	onSetHidden,
 	onSetLocked,
 	onDelete,
+	onRename,
 	background,
 	onSetBackground,
 	// Beside Properties, which shows a locked layer and has the background.
@@ -123,6 +124,7 @@ function LayerList({
 		onSetHidden,
 		onSetLocked,
 		onDelete,
+		onRename,
 	};
 	const contentContainerStyle = [styles.column, styles.content];
 	const footer = inspector ? null : (
@@ -179,6 +181,7 @@ type LayerListActions = Pick<
 	| "setLayerHidden"
 	| "setLayerLocked"
 	| "deleteLayer"
+	| "renameLayer"
 	| "setLayerGroupHidden"
 	| "setLayerGroupLocked"
 	| "deleteLayerGroup"
@@ -209,6 +212,7 @@ export function layerListProps({
 		onSetHidden: actions.setLayerHidden,
 		onSetLocked: actions.setLayerLocked,
 		onDelete: actions.deleteLayer,
+		onRename: actions.renameLayer,
 		onSetGroupHidden: actions.setLayerGroupHidden,
 		onSetGroupLocked: actions.setLayerGroupLocked,
 		onDeleteGroup: actions.deleteLayerGroup,

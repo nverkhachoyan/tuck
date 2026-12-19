@@ -54,6 +54,8 @@ export type ImageLayer = LayerBase & {
 	height: number;
 	// Mirrors the image in its own space, so its transform's scale stays positive.
 	flipped: boolean;
+	// Vertically mirrors the image in its own space; absent means false.
+	flippedY?: boolean;
 	opaque: boolean;
 	sticker?: boolean;
 	adjustments?: Adjustments;
@@ -362,6 +364,7 @@ export function isImageLayer(value: unknown): boolean {
 		isPositive(value.width) &&
 		isPositive(value.height) &&
 		typeof value.flipped === "boolean" &&
+		(value.flippedY === undefined || typeof value.flippedY === "boolean") &&
 		typeof value.opaque === "boolean" &&
 		(value.sticker === undefined || typeof value.sticker === "boolean") &&
 		(value.adjustments === undefined || isAdjustments(value.adjustments)) &&

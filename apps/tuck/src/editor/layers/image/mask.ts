@@ -79,7 +79,7 @@ export function addMaskStroke(
 			y: stroke.points[i + 1],
 		});
 		points.push(roundPixel(layer.flipped ? -local.x : local.x));
-		points.push(roundPixel(local.y));
+		points.push(roundPixel(layer.flippedY ? -local.y : local.y));
 	}
 	const scale = Math.sqrt(Math.abs(transform.scaleX * transform.scaleY));
 	return {
@@ -128,6 +128,6 @@ function imageFraction(layer: ImageLayer, point: Point): Point {
 	const local = toLayerSpace(layer.transform, point);
 	return {
 		x: (layer.flipped ? -local.x : local.x) / layer.width + 0.5,
-		y: local.y / layer.height + 0.5,
+		y: (layer.flippedY ? -local.y : local.y) / layer.height + 0.5,
 	};
 }

@@ -103,6 +103,7 @@ export function looksLikeItsFile(layer: ImageLayer): boolean {
 		!layer.fills &&
 		!layer.adjustments &&
 		!layer.flipped &&
+		!layer.flippedY &&
 		opacity === 1 &&
 		transform.rotation === 0 &&
 		transform.scaleX === transform.scaleY

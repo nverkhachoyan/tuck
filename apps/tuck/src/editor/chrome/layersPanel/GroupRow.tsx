@@ -28,7 +28,7 @@ export function GroupRow({
 	compact: boolean;
 	onToggle: () => void;
 	onRename: (id: string, name: string) => void;
-} & LayerRowActions) {
+} & Omit<LayerRowActions, "onRename">) {
 	const [renaming, setRenaming] = useState(false);
 	const inputRef = useRef<TextInputInstance>(null);
 	const shown = layers.filter((layer) => !layer.hidden);

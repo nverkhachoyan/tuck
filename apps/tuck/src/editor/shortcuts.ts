@@ -1,5 +1,6 @@
 import type { ZoomTarget } from "./canvas/viewport/viewport";
 import type { OwnTool, ToolEntry } from "./controls/toolList";
+import type { FlipAxis } from "./layers/strokes";
 import { BUILT_IN_SPECS, isToolId, type ToolId } from "./tools/toolSpecs";
 
 // Nudge distances in screen pixels, so a nudge looks the same at any zoom.
@@ -48,6 +49,7 @@ export type Shortcut =
 	| { type: "paste" }
 	| { type: "group" }
 	| { type: "ungroup" }
+	| { type: "flip"; axis: FlipAxis }
 	| { type: "reorder"; step: 1 | -1 }
 	| { type: "nudge"; dx: number; dy: number }
 	| { type: "zoom"; to: ZoomTarget }
@@ -112,6 +114,12 @@ export function shortcutFor(
 	}
 	if (press.shiftKey && press.key.toLowerCase() === "r") {
 		return { type: "rulers" };
+	}
+	if (press.shiftKey && press.key.toLowerCase() === "h") {
+		return { type: "flip", axis: "horizontal" };
+	}
+	if (press.shiftKey && press.key.toLowerCase() === "v") {
+		return { type: "flip", axis: "vertical" };
 	}
 	// Shift is left alone, so a capital typed by mistake does nothing.
 	if (press.shiftKey) return null;
@@ -258,6 +266,8 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "mod+V", action: "Paste layers" },
 			{ keys: "mod+G", action: "Group" },
 			{ keys: "mod+shift+G", action: "Ungroup" },
+			{ keys: "shift+H", action: "Flip horizontal" },
+			{ keys: "shift+V", action: "Flip vertical" },
 			{ keys: "mod+]", action: "Bring forward" },
 			{ keys: "mod+[", action: "Send backward" },
 			{ keys: "Delete", action: "Delete" },

@@ -7,6 +7,7 @@ import { type Fields, isFields, isPositive } from "../../document/values";
 import { createLayerId, identityTransform, type LayerBase } from "../base";
 import type { ImageLayer } from "../image/image";
 import {
+	type FlipAxis,
 	isMaskStroke,
 	type MaskStroke,
 	mirrorStrokes,
@@ -60,6 +61,7 @@ export type RedactionMask = RedactionBase & {
 	mask: string;
 	// Mirrors the mask in the layer's own space.
 	flipped?: boolean;
+	flippedY?: boolean;
 	width: number;
 	height: number;
 };
@@ -140,15 +142,25 @@ export function createMaskedRedaction(
 	};
 }
 
-/** Mirrored left to right in its own space. A box looks the same. */
-export function mirrorRedaction(layer: RedactionLayer): RedactionLayer {
+/** Mirrored in its own space along `axis`. A box looks the same. */
+export function mirrorRedaction(
+	layer: RedactionLayer,
+	axis: FlipAxis = "horizontal",
+): RedactionLayer {
 	switch (layer.shape) {
 		case "box":
 			return layer;
 		case "mask":
+			if (axis === "vertical") {
+				if (layer.flippedY) {
+					const { flippedY: _, ...rest } = layer;
+					return rest;
+				}
+				return { ...layer, flippedY: true };
+			}
 			return { ...layer, flipped: !layer.flipped };
 		case "strokes":
-			return { ...layer, strokes: mirrorStrokes(layer.strokes) };
+			return { ...layer, strokes: mirrorStrokes(layer.strokes, axis) };
 	}
 }
 
@@ -190,7 +202,8 @@ function sameShape(left: RedactionLayer, right: RedactionLayer): boolean {
 	return (
 		right.shape === "mask" &&
 		left.mask === right.mask &&
-		(left.flipped ?? false) === (right.flipped ?? false)
+		(left.flipped ?? false) === (right.flipped ?? false) &&
+		(left.flippedY ?? false) === (right.flippedY ?? false)
 	);
 }
 
@@ -213,6 +226,7 @@ function isRedactionShape(value: Fields): boolean {
 			return (
 				typeof value.mask === "string" &&
 				(value.flipped === undefined || typeof value.flipped === "boolean") &&
+				(value.flippedY === undefined || typeof value.flippedY === "boolean") &&
 				isPositive(value.width) &&
 				isPositive(value.height)
 			);

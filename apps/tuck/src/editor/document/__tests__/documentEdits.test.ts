@@ -30,6 +30,7 @@ import {
 import {
 	applyCanvasFrame,
 	canvasPaddingForPreset,
+	flipDocumentLayer,
 	flipImage,
 	matchingCanvasPaddingPreset,
 	padCanvas,
@@ -397,5 +398,50 @@ describe("flipImage", () => {
 				[600, 1300],
 			);
 		}
+	});
+});
+
+describe("flipDocumentLayer", () => {
+	test("flips the locked framing-anchor photo vertically and rebases overlays", () => {
+		const base = createDocumentFromImage("file:///a.jpg", 1000, 800, true);
+		const shape = createShapeLayer(
+			"callout",
+			{ x: 300, y: 200, rotation: 0, width: 120, height: 80 },
+			{ color: "#FF3B30", strokeWidth: 8, tail: { x: -20, y: 60 } },
+		);
+		const document = { ...base, layers: [...base.layers, shape] };
+		const flipped = flipDocumentLayer(document, "photo", "vertical", boxOf);
+		const photo = flipped.layers[0] as ImageLayer;
+		assert.equal(photo.flipped, false);
+		assert.equal(photo.flippedY, true);
+		// Overlay follows vertical mirror across canvas center y=400: 200 -> 600.
+		assert.ok(Math.abs(flipped.layers[1].transform.y - 600) < 1e-6);
+
+		// Flipping vertically again restores the base photo without flippedY.
+		const back = flipDocumentLayer(flipped, "photo", "vertical", boxOf);
+		assert.equal((back.layers[0] as ImageLayer).flippedY, undefined);
+		assert.ok(Math.abs(back.layers[1].transform.y - 200) < 1e-6);
+	});
+
+	test("flips unlocked shapes and drawings in place, and ignores locked non-anchor layers", () => {
+		const base = createDocumentFromImage("file:///a.jpg", 1000, 800, true);
+		const arrow = createShapeLayer(
+			"arrow",
+			{ x: 500, y: 400, rotation: 0, width: 200, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 8 },
+		);
+		const lockedArrow = { ...arrow, id: "locked-arrow", locked: true };
+		const document = { ...base, layers: [...base.layers, arrow, lockedArrow] };
+
+		const flipped = flipDocumentLayer(document, arrow.id, "horizontal", boxOf);
+		const after = flipped.layers[1];
+		assert.equal(
+			after.type === "shape" && after.shape === "arrow" && after.startTip,
+			"arrow",
+		);
+		assert.equal(
+			flipDocumentLayer(document, lockedArrow.id, "horizontal", boxOf),
+			document,
+		);
 	});
 });

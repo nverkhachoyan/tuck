@@ -1,12 +1,19 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { createDocumentFromImage } from "../../../document/document";
+import { createDrawingLayer } from "../../../layers/drawing/drawing";
+import { createLoupeLayer } from "../../../layers/loupe/loupe";
+import { createShapeLayer } from "../../../layers/shape/shape";
+import { createSpotlightLayer } from "../../../layers/spotlight/spotlight";
+import { createTextLayer } from "../../../layers/text/text";
 import {
 	dragRow,
 	layerIndexForSlot,
 	moveItem,
 	rowActionVisibility,
 } from "../LayerRow";
+import { layerLabel } from "../LayerThumbnail";
 
 describe("rowActionVisibility", () => {
 	const base = {
@@ -96,5 +103,46 @@ describe("layerIndexForSlot", () => {
 		// Three layers: slots 0..2 are layers 2..0.
 		assert.equal(layerIndexForSlot(0, 3), 2);
 		assert.equal(layerIndexForSlot(2, 3), 0);
+	});
+});
+
+describe("layerLabel", () => {
+	test("returns custom layer.name when set and falls back to derived label", () => {
+		const doc = createDocumentFromImage("file:///photo.jpg", 800, 600, true);
+		const photo = doc.layers[0];
+		const text = createTextLayer(doc, "Hello\nworld");
+		const shape = createShapeLayer(
+			"callout",
+			{ x: 100, y: 100, rotation: 0, width: 120, height: 80 },
+			{ color: "#FF3B30", strokeWidth: 6 },
+		);
+		const draw = createDrawingLayer({
+			type: "pen",
+			color: "#FF3B30",
+			width: 8,
+			points: [0, 0, 20, 20],
+		});
+		const spotlight = createSpotlightLayer({
+			x: 0,
+			y: 0,
+			width: 100,
+			height: 100,
+		});
+		const loupe = createLoupeLayer({ x: 0, y: 0, width: 100, height: 100 });
+
+		assert.equal(layerLabel(photo), "Photo");
+		assert.equal(
+			layerLabel({ ...photo, name: "Hero backdrop" }),
+			"Hero backdrop",
+		);
+		assert.equal(layerLabel(text), "Hello world");
+		assert.equal(layerLabel({ ...text, name: "Headline" }), "Headline");
+		assert.equal(layerLabel(shape), "Callout");
+		assert.equal(layerLabel({ ...shape, name: "Note bubble" }), "Note bubble");
+		assert.equal(layerLabel({ ...draw, name: "Signature" }), "Signature");
+		assert.equal(layerLabel(spotlight), "Spotlight");
+		assert.equal(layerLabel(loupe), "Loupe");
+		// Whitespace-only custom name safely falls back to derived label.
+		assert.equal(layerLabel({ ...shape, name: "   " }), "Callout");
 	});
 });

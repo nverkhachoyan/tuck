@@ -1,11 +1,18 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import {
+	createContext,
+	type ReactNode,
+	useContext,
+	useRef,
+	useState,
+} from "react";
 import {
 	type AccessibilityActionEvent,
 	type GestureResponderEvent,
 	Platform,
 	Pressable,
 	StyleSheet,
+	type TextInputInstance,
 	View,
 	type ViewStyle,
 } from "react-native";
@@ -23,6 +30,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
 import { IconButton } from "@/ui/controls/IconButton";
+import { NameField } from "@/ui/controls/NameField";
 import { chosenOnWeb } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
 import {
@@ -33,6 +41,7 @@ import {
 	webTransition,
 } from "@/ui/theme";
 import type { Layer } from "../../layers/layer";
+import { LAYER_NAME_MAX_LENGTH, layerName } from "../../layers/layerEdits";
 import { LayerThumbnail, layerLabel } from "./LayerThumbnail";
 
 export const ROW_HEIGHT = compactControls ? 38 : 52;
@@ -138,6 +147,7 @@ export type LayerRowActions = {
 	onSetHidden: (id: string, hidden: boolean) => void;
 	onSetLocked: (id: string, locked: boolean) => void;
 	onDelete: (id: string) => void;
+	onRename?: (id: string, name: string) => void;
 };
 
 export function LayerRow({
@@ -152,6 +162,7 @@ export function LayerRow({
 	onPress,
 	selectsLocked,
 	onMove,
+	onRename,
 	...actions
 }: {
 	layer: Layer;
@@ -169,6 +180,8 @@ export function LayerRow({
 	const startSlot = useSharedValue(0);
 	const dragTop = useSharedValue(0);
 	const [hovered, setHovered] = useState(false);
+	const [renaming, setRenaming] = useState(false);
+	const inputRef = useRef<TextInputInstance>(null);
 
 	// The scroll view waits for the handle, so dragging it never scrolls.
 	const pan = usePanGesture({
@@ -254,6 +267,26 @@ export function LayerRow({
 					compact={compact}
 					onPress={(event) => onPress([id], event)}
 					onMove={move}
+					onRename={onRename ? () => setRenaming(true) : undefined}
+					field={
+						renaming &&
+						onRename && (
+							<View style={styles.renameRow}>
+								<LayerThumbnail layer={layer} />
+								<NameField
+									inputRef={inputRef}
+									label={label}
+									accessibilityLabel={`Layer name, ${label}`}
+									maxLength={LAYER_NAME_MAX_LENGTH}
+									normalize={layerName}
+									autoFocus
+									style={styles.nameField}
+									onRename={(name) => onRename(id, name)}
+									onDone={() => setRenaming(false)}
+								/>
+							</View>
+						)
+					}
 					{...actions}
 				>
 					<LayerRowContent layer={layer} label={label} />
@@ -285,6 +318,7 @@ export function StaticLayerRow({
 	compact,
 	onPress,
 	selectsLocked,
+	onRename,
 	...actions
 }: {
 	layer: Layer;
@@ -293,6 +327,8 @@ export function StaticLayerRow({
 } & LayerRowActions) {
 	const { id, hidden, locked } = layer;
 	const label = layerLabel(layer);
+	const [renaming, setRenaming] = useState(false);
+	const inputRef = useRef<TextInputInstance>(null);
 	return (
 		<StaticRow selected={selected}>
 			<RowBody
@@ -306,6 +342,26 @@ export function StaticLayerRow({
 				selected={selected}
 				compact={compact}
 				onPress={(event) => onPress([id], event)}
+				onRename={onRename ? () => setRenaming(true) : undefined}
+				field={
+					renaming &&
+					onRename && (
+						<View style={styles.renameRow}>
+							<LayerThumbnail layer={layer} />
+							<NameField
+								inputRef={inputRef}
+								label={label}
+								accessibilityLabel={`Layer name, ${label}`}
+								maxLength={LAYER_NAME_MAX_LENGTH}
+								normalize={layerName}
+								autoFocus
+								style={styles.nameField}
+								onRename={(name) => onRename(id, name)}
+								onDone={() => setRenaming(false)}
+							/>
+						</View>
+					)
+				}
 				{...actions}
 			>
 				<LayerRowContent layer={layer} label={label} />
@@ -380,7 +436,7 @@ export function RowBody({
 	// Shown in place of the row's button, which a click inside would press.
 	field?: ReactNode;
 	children: ReactNode;
-} & Omit<LayerRowActions, "onPress" | "selectsLocked">) {
+} & Omit<LayerRowActions, "onPress" | "selectsLocked" | "onRename">) {
 	const hovered = useContext(RowHovered);
 	const [focused, setFocused] = useState(false);
 	const focus = {
@@ -422,7 +478,13 @@ export function RowBody({
 					accessibilityState={{ selected, disabled }}
 					{...chosenOnWeb(selected)}
 					accessibilityActions={
-						onMove ? MOVE_ACTIONS : onRename ? RENAME_ACTIONS : undefined
+						onMove && onRename
+							? MOVE_AND_RENAME_ACTIONS
+							: onMove
+								? MOVE_ACTIONS
+								: onRename
+									? RENAME_ACTIONS
+									: undefined
 					}
 					onAccessibilityAction={(event) => {
 						if (event.nativeEvent.actionName === "rename") onRename?.();
@@ -470,6 +532,8 @@ const MOVE_ACTIONS = [
 
 const RENAME_ACTIONS = [{ name: "rename", label: "Rename" }];
 
+const MOVE_AND_RENAME_ACTIONS = [...MOVE_ACTIONS, ...RENAME_ACTIONS];
+
 const handleCursor =
 	Platform.OS === "web" ? ({ cursor: "grab" } as unknown as ViewStyle) : null;
 
@@ -509,6 +573,17 @@ const styles = StyleSheet.create({
 		flex: 1,
 		alignSelf: "stretch",
 		justifyContent: "center",
+	},
+	renameRow: {
+		flex: 1,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: compactControls ? 8 : 12,
+	},
+	nameField: {
+		...(compactControls ? typography.label : typography.body),
+		flex: 1,
+		height: compactControls ? 28 : 34,
 	},
 	dimmed: {
 		opacity: 0.4,

@@ -245,6 +245,22 @@ describe("shortcutFor", () => {
 		assert.equal(isCompareKeyPress(press("Tab")), false);
 	});
 
+	test("flips horizontally with Shift+H and vertically with Shift+V", () => {
+		assert.deepEqual(shortcutFor(press("H", { shiftKey: true })), {
+			type: "flip",
+			axis: "horizontal",
+		});
+		assert.deepEqual(shortcutFor(press("V", { shiftKey: true })), {
+			type: "flip",
+			axis: "vertical",
+		});
+		const editing = shortcutGroups([]).find(
+			(group) => group.title === "Editing",
+		);
+		assert.ok(editing?.items.some((item) => item.keys === "shift+H"));
+		assert.ok(editing?.items.some((item) => item.keys === "shift+V"));
+	});
+
 	test("ignores other keys, unbound letters, and Option/Alt combinations", () => {
 		assert.equal(shortcutFor(press("q")), null);
 		assert.equal(shortcutFor(press("z")), null);

@@ -235,12 +235,18 @@ export function recenterDrawing<T extends StrokesLayer>(layer: T): T {
 	};
 }
 
-export function mirrorStrokes(strokes: MaskStroke[]): MaskStroke[] {
+export type FlipAxis = "horizontal" | "vertical";
+
+export function mirrorStrokes<T extends MaskStroke>(
+	strokes: T[],
+	axis: FlipAxis = "horizontal",
+): T[] {
+	const parity = axis === "horizontal" ? 0 : 1;
 	return strokes.map((stroke) => ({
 		...stroke,
 		// Subtracted, since negating 0 gives -0.
 		points: stroke.points.map((value, index) =>
-			index % 2 === 0 ? 0 - value : value,
+			index % 2 === parity ? 0 - value : value,
 		),
 	}));
 }

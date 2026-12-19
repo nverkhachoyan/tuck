@@ -290,6 +290,7 @@ describe("originalCompareDocument", () => {
 		const base = document.layers[0] as ImageLayer;
 		base.transform = { x: 1100, y: 800, scaleX: 1, scaleY: 1, rotation: 0.1 };
 		base.flipped = true;
+		base.flippedY = true;
 		base.hidden = true;
 		base.fills = [
 			{ uri: "file:///fill.png", x: 10, y: 20, width: 100, height: 80 },
@@ -324,6 +325,7 @@ describe("originalCompareDocument", () => {
 		assert.deepEqual(compareBase.transform, base.transform);
 		assert.equal(compareBase.hidden, false);
 		assert.equal(compareBase.flipped, false);
+		assert.equal(compareBase.flippedY, undefined);
 		assert.equal(compareBase.adjustments, undefined);
 		assert.equal(compareBase.mask, undefined);
 		assert.equal(compareBase.maskStrokes, undefined);
@@ -372,6 +374,9 @@ describe("originalCompareDocument", () => {
 			},
 			(document) => {
 				(document.layers[0] as ImageLayer).flipped = true;
+			},
+			(document) => {
+				(document.layers[0] as ImageLayer).flippedY = true;
 			},
 			(document) => {
 				document.layers[0].hidden = true;
