@@ -9,6 +9,7 @@ import {
 	createRedactionBox,
 	createRedactionStrokes,
 	createShapeLayer,
+	createSpotlightLayer,
 	createStickerLayer,
 	createTextLayer,
 	crispShadow,
@@ -633,6 +634,35 @@ describe("parseSavedProject", () => {
 			diamond,
 			polygon,
 			star,
+		);
+		const saved = mapImageUris(document, () => "original.jpg");
+		const project = parseSavedProject(savedJson({ document: saved }));
+		assert.deepEqual(project?.document, saved);
+	});
+
+	test("round-trips spotlight layers with rect, ellipse, corner radius, and highlight border", () => {
+		const document = createDocumentFromImage(
+			"file:///photo.jpg",
+			4000,
+			3000,
+			true,
+		);
+		document.layers.push(
+			createSpotlightLayer(
+				{ x: 400, y: 300, width: 1200, height: 800 },
+				{
+					shape: "rect",
+					cornerRadius: 24,
+					dimColor: "#000000",
+					dimOpacity: 0.6,
+					borderColor: "#FFD60A",
+					borderWidth: 6,
+				},
+			),
+			createSpotlightLayer(
+				{ x: 1800, y: 900, width: 600, height: 600 },
+				{ shape: "ellipse", dimColor: "#112233", dimOpacity: 0.45 },
+			),
 		);
 		const saved = mapImageUris(document, () => "original.jpg");
 		const project = parseSavedProject(savedJson({ document: saved }));

@@ -47,7 +47,7 @@ export type StrokeIntent =
 	| {
 			type: "select";
 			point: Point;
-			kind: "redaction" | "shape";
+			kind: "redaction" | "shape" | "spotlight";
 			// Dispatched when a tap lands on open canvas instead of an existing layer.
 			fallbackStroke?: ToolStroke;
 	  }
@@ -83,7 +83,7 @@ export type StrokeBehavior<T extends CanvasTool = CanvasTool> = {
 	// Whether dragging on the selected restylable layer moves it instead of drawing.
 	dragsSelectedLayer?: boolean;
 	// Layer type whose style this tool shows and edits while selected.
-	restylesLayerType?: "drawing" | "redaction" | "shape";
+	restylesLayerType?: "drawing" | "redaction" | "shape" | "spotlight";
 	// Whether a tap outside the document puts the tool down (defaults to true).
 	allowsTapAway?: boolean;
 	// Whether a stroke can append to this unlocked layer.
@@ -232,6 +232,39 @@ export const STROKE_BEHAVIORS: {
 			return {
 				type: "finish",
 				stroke: { ...tool, placement },
+			};
+		},
+	},
+
+	drawSpotlight: {
+		dragsSelectedLayer: true,
+		restylesLayerType: "spotlight",
+		previewsNewLayer: () => true,
+		resolveGestureEnd: (tool, { start, end, scale, modifiers }) => {
+			const box = rectFromCorners(start, end);
+			if (Math.max(box.width, box.height) * scale < TAP_SLOP_PX) {
+				return { type: "select", point: start, kind: "spotlight" };
+			}
+			const placement = shapeFromDrag(
+				tool.style.shape === "ellipse" ? "ellipse" : "rectangle",
+				start,
+				end,
+				modifiers,
+			);
+			if (Math.min(placement.width, placement.height) * scale < TAP_SLOP_PX) {
+				return { type: "none" };
+			}
+			return {
+				type: "finish",
+				stroke: {
+					...tool,
+					rect: {
+						x: placement.x - placement.width / 2,
+						y: placement.y - placement.height / 2,
+						width: placement.width,
+						height: placement.height,
+					},
+				},
 			};
 		},
 	},

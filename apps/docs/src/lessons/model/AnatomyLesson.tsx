@@ -78,6 +78,8 @@ function layerLabel(layer: Layer): string {
 			return `Redaction · ${layer.effect.type}`;
 		case "shape":
 			return `Shape · ${layer.shape}`;
+		case "spotlight":
+			return `Spotlight · ${layer.shape}`;
 	}
 }
 
@@ -89,6 +91,7 @@ const layerFiles: Record<Layer["type"], SourceFile> = {
 	text: "src/editor/layers/text/text.ts",
 	drawing: "src/editor/layers/drawing/drawing.ts",
 	shape: "src/editor/layers/shape/shape.ts",
+	spotlight: "src/editor/layers/spotlight/spotlight.ts",
 	redaction: "src/editor/layers/redaction/redaction.ts",
 };
 
@@ -136,6 +139,11 @@ function declarations(layer: Layer): {
 			return {
 				type: { file, name: isLine(layer) ? "LineShape" : "BoxShape" },
 				factory: { file, name: "createShapeLayer" },
+			};
+		case "spotlight":
+			return {
+				type: { file, name: "SpotlightLayer" },
+				factory: { file, name: "createSpotlightLayer" },
 			};
 	}
 }

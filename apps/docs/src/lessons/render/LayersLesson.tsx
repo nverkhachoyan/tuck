@@ -11,6 +11,7 @@ import { toTransformList } from "@src/editor/layers/layerTransform.ts";
 import { RedactionLayerView } from "@src/editor/layers/redaction/RedactionLayerView.tsx";
 import type { RedactionEffect } from "@src/editor/layers/redaction/redaction.ts";
 import { ShapeLayerView } from "@src/editor/layers/shape/ShapeLayerView.tsx";
+import { SpotlightLayerView } from "@src/editor/layers/spotlight/SpotlightLayerView.tsx";
 import { TextLayerView } from "@src/editor/layers/text/TextLayerView.tsx";
 import { type TextFont, textFonts } from "@src/editor/layers/text/text.ts";
 import { DocumentRenderScene } from "@src/editor/render/DocumentRenderScene.tsx";
@@ -57,6 +58,11 @@ function SavedLayersScene({
 							<DrawingLayerView layer={layer} />
 						) : layer.type === "redaction" ? (
 							<RedactionLayerView layer={layer} />
+						) : layer.type === "spotlight" ? (
+							<SpotlightLayerView
+								layer={layer}
+								canvasSize={{ width: document.width, height: document.height }}
+							/>
 						) : (
 							<ShapeLayerView layer={layer} />
 						)}

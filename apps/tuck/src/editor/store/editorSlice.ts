@@ -81,6 +81,10 @@ import {
 	setRedactionEffect,
 } from "../layers/redaction/redactionEdits";
 import { addShape, setShapeStyle } from "../layers/shape/shapeEdits";
+import {
+	addSpotlight,
+	setSpotlightStyle,
+} from "../layers/spotlight/spotlightEdits";
 import type { MaskStroke } from "../layers/strokes";
 import type { TextLayerEdit } from "../layers/text/text";
 import {
@@ -247,6 +251,8 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		setRedactionEffect: edit("editor/setRedactionEffect", setRedactionEffect),
 		addShape: edit("editor/addShape", addShape),
 		setShapeStyle: edit("editor/setShapeStyle", setShapeStyle),
+		addSpotlight: edit("editor/addSpotlight", addSpotlight),
+		setSpotlightStyle: edit("editor/setSpotlightStyle", setSpotlightStyle),
 		restyleDrawing: edit("editor/restyleDrawing", restyleDrawing),
 		setAdjustments: edit("editor/setAdjustments", setAdjustments),
 		setImageStyle: edit("editor/setImageStyle", setImageStyle),

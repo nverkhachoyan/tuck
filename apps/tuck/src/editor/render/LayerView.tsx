@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { SkImage } from "react-native-skia";
+import type { Size } from "../document/geometry";
 import { assertNever } from "../document/values";
 import { DrawingLayerView } from "../layers/drawing/DrawingLayerView";
 import type { ColorMatrix } from "../layers/image/adjustments";
@@ -8,6 +9,7 @@ import { canDrawCut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
 import { RedactionLayerView } from "../layers/redaction/RedactionLayerView";
 import { ShapeLayerView } from "../layers/shape/ShapeLayerView";
+import { SpotlightLayerView } from "../layers/spotlight/SpotlightLayerView";
 import { TextLayerView } from "../layers/text/TextLayerView";
 
 /**
@@ -27,6 +29,7 @@ export function LayerView({
 	opacity,
 	wrapStroke,
 	liveInside,
+	canvasSize,
 }: {
 	layer: Layer;
 	image?: SkImage;
@@ -39,6 +42,7 @@ export function LayerView({
 	liveInside?: boolean;
 	matrix?: { value: ColorMatrix };
 	selectionColor?: string;
+	canvasSize?: Size;
 }) {
 	switch (layer.type) {
 		case "image":
@@ -73,6 +77,10 @@ export function LayerView({
 			return <RedactionLayerView layer={layer} mask={mask} />;
 		case "shape":
 			return <ShapeLayerView layer={layer} />;
+		case "spotlight":
+			return canvasSize ? (
+				<SpotlightLayerView layer={layer} canvasSize={canvasSize} />
+			) : null;
 		default:
 			return assertNever(layer);
 	}

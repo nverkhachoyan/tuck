@@ -61,5 +61,6 @@ export {
 	softShadow,
 } from "./layers/shadow";
 export { createShapeLayer } from "./layers/shape/shape";
+export { createSpotlightLayer } from "./layers/spotlight/spotlight";
 export type { MaskStroke } from "./layers/strokes";
 export { createTextLayer } from "./layers/text/text";

@@ -7,13 +7,18 @@ import {
 	stopMapper,
 } from "react-native-reanimated";
 import { Group } from "react-native-skia";
-import type { Transform } from "../document/geometry";
+import type { Size, Transform } from "../document/geometry";
 import { assertNever } from "../document/values";
 import type { ColorMatrix } from "../layers/image/adjustments";
 import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
 import { type TransformList, toTransformList } from "../layers/layerTransform";
-import { LiveRedaction, LiveShape, LiveText } from "./LiveLayerContent";
+import {
+	LiveRedaction,
+	LiveShape,
+	LiveSpotlight,
+	LiveText,
+} from "./LiveLayerContent";
 import { type LiveTransform, liveTransformOf } from "./selection/liveTransform";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";
@@ -62,6 +67,7 @@ export function useLayerTransformList(
 
 export function SceneLayer({
 	layer,
+	canvasSize,
 	uri,
 	draft,
 	stroke,
@@ -72,6 +78,7 @@ export function SceneLayer({
 	onImageError,
 }: {
 	layer: Layer;
+	canvasSize: Size;
 	uri?: string;
 	draft: ReactNode;
 	stroke: LiveStroke | null;
@@ -106,6 +113,7 @@ export function SceneLayer({
 				renderBaseLayer(
 					layer,
 					live,
+					canvasSize,
 					uri,
 					matrix,
 					selectionColor,
@@ -119,6 +127,7 @@ export function SceneLayer({
 function renderBaseLayer(
 	layer: Layer,
 	live: LiveTransform,
+	canvasSize: Size,
 	uri?: string,
 	matrix?: { value: ColorMatrix },
 	selectionColor?: string,
@@ -141,6 +150,10 @@ function renderBaseLayer(
 					live={live}
 					opacity={dimmed ? DIMMED_OPACITY : 1}
 				/>
+			);
+		case "spotlight":
+			return (
+				<LiveSpotlight layer={layer} live={live} canvasSize={canvasSize} />
 			);
 		case "text":
 			return <LiveText layer={layer} live={live} />;

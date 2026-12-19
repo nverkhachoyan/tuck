@@ -7,6 +7,7 @@ import {
 	type Box,
 	type Transform,
 	toDocumentSpace,
+	toLayerSpace,
 	transformMatrix,
 } from "@src/editor/document/geometry.ts";
 import type { Stroke } from "@src/editor/layers/drawing/drawing.ts";
@@ -68,6 +69,11 @@ import {
 	shapeVertices,
 	strokeDashIntervals,
 } from "@src/editor/layers/shape/shapeGeometry.ts";
+import {
+	type SpotlightLayer,
+	spotlightBorderWidth,
+	spotlightCornerRadius,
+} from "@src/editor/layers/spotlight/spotlight.ts";
 import { drawingBox } from "@src/editor/layers/strokes.ts";
 import {
 	formatDisplayText,
@@ -199,6 +205,8 @@ export function layerBox(layer: Layer): Box {
 				: { halfWidth: layer.width / 2, halfHeight: layer.height / 2 };
 		case "shape":
 			return shapeBox(layer);
+		case "spotlight":
+			return { halfWidth: layer.width / 2, halfHeight: layer.height / 2 };
 	}
 }
 
@@ -218,6 +226,8 @@ export function boxSource(layer: Layer): string {
 			return isLine(layer)
 				? "shapeBox(layer): its length, and how far the line reaches"
 				: "shapeBox(layer): its width and height";
+		case "spotlight":
+			return "its focus cutout width and height";
 	}
 }
 
@@ -1083,16 +1093,139 @@ function LayerContent({ layer }: { layer: Layer }) {
 		case "shape":
 			return <ShapeView layer={layer} />;
 		case "redaction":
+		case "spotlight":
 			return null;
 	}
 }
 
+function spotlightCutoutSvgD(
+	shape: SpotlightLayer["shape"],
+	halfWidth: number,
+	halfHeight: number,
+	radius: number,
+): string {
+	if (shape === "ellipse") {
+		return `M${-halfWidth},0 A${halfWidth},${halfHeight} 0 1,0 ${halfWidth},0 A${halfWidth},${halfHeight} 0 1,0 ${-halfWidth},0 Z`;
+	}
+	if (radius <= 0) {
+		return `M${-halfWidth},${-halfHeight} H${halfWidth} V${halfHeight} H${-halfWidth} Z`;
+	}
+	const r = Math.min(radius, halfWidth, halfHeight);
+	const left = -halfWidth;
+	const right = halfWidth;
+	const top = -halfHeight;
+	const bottom = halfHeight;
+	return [
+		`M${left + r},${top}`,
+		`H${right - r}`,
+		`A${r},${r} 0 0,1 ${right},${top + r}`,
+		`V${bottom - r}`,
+		`A${r},${r} 0 0,1 ${right - r},${bottom}`,
+		`H${left + r}`,
+		`A${r},${r} 0 0,1 ${left},${bottom - r}`,
+		`V${top + r}`,
+		`A${r},${r} 0 0,1 ${left + r},${top}`,
+		"Z",
+	].join(" ");
+}
+
+function SpotlightView({
+	layer,
+	canvasWidth,
+	canvasHeight,
+}: {
+	layer: SpotlightLayer;
+	canvasWidth: number;
+	canvasHeight: number;
+}) {
+	const opacity = layer.opacity ?? 1;
+	if (opacity <= 0) return null;
+	const pad = 2;
+	const c0 = toLayerSpace(layer.transform, { x: -pad, y: -pad });
+	const c1 = toLayerSpace(layer.transform, { x: canvasWidth + pad, y: -pad });
+	const c2 = toLayerSpace(layer.transform, {
+		x: canvasWidth + pad,
+		y: canvasHeight + pad,
+	});
+	const c3 = toLayerSpace(layer.transform, {
+		x: -pad,
+		y: canvasHeight + pad,
+	});
+	const outerD = `M${c0.x},${c0.y} L${c1.x},${c1.y} L${c2.x},${c2.y} L${c3.x},${c3.y} Z`;
+	const halfWidth = layer.width / 2;
+	const halfHeight = layer.height / 2;
+	const radius = spotlightCornerRadius(layer);
+	const cutoutD = spotlightCutoutSvgD(
+		layer.shape,
+		halfWidth,
+		halfHeight,
+		radius,
+	);
+	const borderWidth = spotlightBorderWidth(layer);
+	const borderColor = borderWidth > 0 ? (layer.borderColor ?? null) : null;
+
+	return (
+		<g transform={svgMatrix(layer.transform)}>
+			<path
+				d={`${outerD} ${cutoutD}`}
+				fill={layer.dimColor}
+				fillOpacity={layer.dimOpacity * opacity}
+				fillRule="evenodd"
+			/>
+			{borderColor !== null &&
+				(layer.shape === "ellipse" ? (
+					<ellipse
+						cx={0}
+						cy={0}
+						rx={halfWidth}
+						ry={halfHeight}
+						fill="none"
+						stroke={borderColor}
+						strokeWidth={borderWidth}
+						strokeOpacity={opacity}
+					/>
+				) : (
+					<rect
+						x={-halfWidth}
+						y={-halfHeight}
+						width={layer.width}
+						height={layer.height}
+						rx={radius > 0 ? radius : undefined}
+						fill="none"
+						stroke={borderColor}
+						strokeWidth={borderWidth}
+						strokeOpacity={opacity}
+					/>
+				))}
+		</g>
+	);
+}
+
 // `below` is everything under this layer, which a blur redaction blurs like
 // the app's backdrop filter.
-function PlacedLayer({ layer, below }: { layer: Layer; below: ReactNode }) {
+function PlacedLayer({
+	layer,
+	below,
+	canvasWidth,
+	canvasHeight,
+}: {
+	layer: Layer;
+	below: ReactNode;
+	canvasWidth: number;
+	canvasHeight: number;
+}) {
 	if (layer.hidden) return null;
 	if (layer.type === "redaction" && layer.shape === "box") {
 		return <RedactionBoxView layer={layer} below={below} />;
+	}
+	if (layer.type === "spotlight") {
+		return (
+			<SpotlightView
+				layer={layer}
+				canvasWidth={canvasWidth}
+				canvasHeight={canvasHeight}
+			/>
+		);
 	}
 	return (
 		<g transform={svgMatrix(layer.transform)}>
@@ -1172,7 +1305,12 @@ export function DocumentScene({ document }: { document: EditorDocument }) {
 		scene = (
 			<>
 				{scene}
-				<PlacedLayer layer={layer} below={scene} />
+				<PlacedLayer
+					layer={layer}
+					below={scene}
+					canvasWidth={width}
+					canvasHeight={height}
+				/>
 			</>
 		);
 	}

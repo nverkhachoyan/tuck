@@ -82,6 +82,7 @@ export function EditorScene({
 	fullImageIds,
 }: EditorSceneProps) {
 	const draftId = draft && !draft.isNew ? draft.layer.id : null;
+	const canvasSize = { width: document.width, height: document.height };
 	const canvas = rect(0, 0, document.width, document.height);
 	const contactOffset = useScreenPixels(viewScale, CONTACT_OFFSET_PX);
 	const contactBlur = useScreenPixels(viewScale, CONTACT_BLUR_PX);
@@ -107,6 +108,7 @@ export function EditorScene({
 					>
 						<SceneLayer
 							layer={layer}
+							canvasSize={canvasSize}
 							uri={
 								layer.type === "image"
 									? fullImageIds?.has(layer.id)
@@ -146,6 +148,7 @@ export function EditorScene({
 						stroke,
 						stroke.tool,
 						viewScale,
+						canvasSize,
 					)}
 				</Fragment>
 			)}
@@ -219,6 +222,7 @@ function isDimmable(layer: Layer): boolean {
 		case "image":
 		case "text":
 		case "redaction":
+		case "spotlight":
 			return false;
 		default:
 			return assertNever(layer);

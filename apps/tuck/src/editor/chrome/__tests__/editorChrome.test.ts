@@ -255,6 +255,7 @@ describe("toolbarEntries", () => {
 				["pen", "Pen", "D"],
 				["shape", "Shape", "S"],
 				["text", "Text", "T"],
+				["focus", "Focus", "O"],
 				["eraser", "Eraser", "X"],
 				["redact", "Redact", "R"],
 				["find", "Find", "F"],
@@ -307,7 +308,7 @@ describe("toolbarEntries", () => {
 				section.tools.map((entry) => entry.id),
 			]),
 			[
-				["Mark up", ["pen", "shape", "text", "sticker"]],
+				["Mark up", ["pen", "shape", "text", "focus", "sticker"]],
 				["Privacy", ["redact", "find"]],
 				["Cut & Heal", ["cut", "removeBg", "fill"]],
 				["Tune", ["crop", "adjust", "photo"]],
@@ -321,7 +322,7 @@ describe("toolbarEntries", () => {
 				section.tools.map((entry) => entry.id),
 			]),
 			[
-				["Mark up", ["pen", "shape", "text", "sticker"]],
+				["Mark up", ["pen", "shape", "text", "focus", "sticker"]],
 				["Privacy", ["redact"]],
 				["Tune", ["crop", "photo"]],
 			],
@@ -547,6 +548,7 @@ describe("tool specs", () => {
 			pen: "marks",
 			eraser: "each",
 			shape: "marks",
+			focus: "marks",
 			redact: "marks",
 			fill: "each",
 		});
@@ -570,6 +572,7 @@ describe("tool specs", () => {
 		assert.deepEqual(toolsWith("deselectsOnDone"), [
 			"eraser",
 			"find",
+			"focus",
 			"pen",
 			"redact",
 			"shape",

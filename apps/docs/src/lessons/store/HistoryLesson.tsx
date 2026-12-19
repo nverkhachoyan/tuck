@@ -36,6 +36,8 @@ function layerLabel(layer: Layer): string {
 			return `Shape · ${layer.shape}`;
 		case "drawing":
 			return "Drawing";
+		case "spotlight":
+			return `Spotlight · ${layer.shape}`;
 	}
 }
 

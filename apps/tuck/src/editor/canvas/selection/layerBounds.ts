@@ -26,6 +26,11 @@ export function layerBounds(layer: Layer, minPadding = 0): Box {
 					);
 		case "shape":
 			return padded(shapeBox(layer), minPadding);
+		case "spotlight":
+			return padded(
+				{ halfWidth: layer.width / 2, halfHeight: layer.height / 2 },
+				minPadding,
+			);
 		default:
 			return assertNever(layer);
 	}

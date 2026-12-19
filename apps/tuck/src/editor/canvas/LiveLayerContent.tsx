@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo } from "react";
 import {
 	type DerivedValue,
 	makeMutable,
@@ -6,25 +6,30 @@ import {
 	startMapper,
 	stopMapper,
 	useDerivedValue,
+	useSharedValue,
 } from "react-native-reanimated";
 import {
 	BackdropFilter,
 	DashPathEffect,
 	Group,
 	ImageFilter,
+	Oval,
 	Paint,
 	Path,
 	Picture,
 	Rect,
+	RoundedRect,
 	rect,
+	rrect,
 	type SkImage,
 	type SkImageFilter,
 	Skia,
 	type SkPath,
 	type SkPicture,
 	type SkRect,
+	type SkRRect,
 } from "react-native-skia";
-import { transformsEqual } from "../document/geometry";
+import { type Size, transformsEqual } from "../document/geometry";
 import { RedactionLayerView } from "../layers/redaction/RedactionLayerView";
 import type {
 	RedactionBox,
@@ -86,6 +91,12 @@ import {
 	shapeBox,
 	strokeDashIntervals,
 } from "../layers/shape/shapeGeometry";
+import { spotlightVeilPath } from "../layers/spotlight/SpotlightLayerView";
+import {
+	clampSpotlightCornerRadius,
+	type SpotlightLayer,
+	spotlightBorderWidth,
+} from "../layers/spotlight/spotlight";
 import { drawingBox } from "../layers/strokes";
 import {
 	minTextWidth,
@@ -1351,6 +1362,132 @@ function LiveFadedText({
 	return (
 		<Group clip={clipRect}>
 			<Group layer={<Paint opacity={opacity} />}>{children}</Group>
+		</Group>
+	);
+}
+
+export function LiveSpotlight({
+	layer,
+	live,
+	canvasSize,
+}: {
+	layer: SpotlightLayer;
+	live: LiveTransform;
+	canvasSize: Size;
+}) {
+	const { id, shape, width, height, dimColor, dimOpacity, transform } = layer;
+	const opacity = layer.opacity ?? 1;
+	const rawCornerRadius = shape === "rect" ? (layer.cornerRadius ?? 0) : 0;
+	const borderWidth = spotlightBorderWidth(layer);
+	const borderColor = borderWidth > 0 ? (layer.borderColor ?? null) : null;
+	const canvasWidth = canvasSize.width;
+	const canvasHeight = canvasSize.height;
+
+	// Sync resting pose and box in `useLayoutEffect` alongside `live` reset so
+	// release never flashes a 1-frame veil mismatch (docs/GOTCHAS.md).
+	const resting = useSharedValue({
+		x: transform.x,
+		y: transform.y,
+		scaleX: transform.scaleX,
+		scaleY: transform.scaleY,
+		rotation: transform.rotation,
+		halfWidth: width / 2,
+		halfHeight: height / 2,
+	});
+	useLayoutEffect(() => {
+		resting.value = {
+			x: transform.x,
+			y: transform.y,
+			scaleX: transform.scaleX,
+			scaleY: transform.scaleY,
+			rotation: transform.rotation,
+			halfWidth: width / 2,
+			halfHeight: height / 2,
+		};
+	}, [
+		resting,
+		transform.x,
+		transform.y,
+		transform.scaleX,
+		transform.scaleY,
+		transform.rotation,
+		width,
+		height,
+	]);
+
+	const built = useBuilt();
+	const currentTransform = useDerivedValue(() => {
+		const fallback = resting.value;
+		return liveTransformOf(live, id, fallback);
+	}, [live, id, resting]);
+	const halfW = useDerivedValue(() => {
+		const fallback = resting.value;
+		return liveBoxOf(live, id, fallback).halfWidth;
+	}, [live, id, resting]);
+	const halfH = useDerivedValue(() => {
+		const fallback = resting.value;
+		return liveBoxOf(live, id, fallback).halfHeight;
+	}, [live, id, resting]);
+	const veilPath = useDerivedValue<SkPath>(() => {
+		return noted(
+			built,
+			spotlightVeilPath(
+				shape,
+				halfW.value,
+				halfH.value,
+				rawCornerRadius,
+				currentTransform.value,
+				canvasWidth,
+				canvasHeight,
+			),
+		);
+	}, [
+		built,
+		shape,
+		rawCornerRadius,
+		canvasWidth,
+		canvasHeight,
+		halfW,
+		halfH,
+		currentTransform,
+	]);
+	useFreeReplaced(built, veilPath);
+
+	const cutoutRect = useDerivedValue<SkRect>(() => {
+		const w = halfW.value;
+		const h = halfH.value;
+		return rect(-w, -h, w * 2, h * 2);
+	}, [halfW, halfH]);
+	const cutoutRRect = useDerivedValue<SkRRect>(() => {
+		const w = halfW.value;
+		const h = halfH.value;
+		const r = clampSpotlightCornerRadius(w, h, rawCornerRadius);
+		return rrect(rect(-w, -h, w * 2, h * 2), r, r);
+	}, [halfW, halfH, rawCornerRadius]);
+
+	if (opacity <= 0) return null;
+
+	return (
+		<Group>
+			<Path path={veilPath} color={dimColor} opacity={dimOpacity * opacity} />
+			{borderColor !== null &&
+				(shape === "ellipse" ? (
+					<Oval
+						rect={cutoutRect}
+						style="stroke"
+						strokeWidth={borderWidth}
+						color={borderColor}
+						opacity={opacity}
+					/>
+				) : (
+					<RoundedRect
+						rect={cutoutRRect}
+						style="stroke"
+						strokeWidth={borderWidth}
+						color={borderColor}
+						opacity={opacity}
+					/>
+				))}
 		</Group>
 	);
 }

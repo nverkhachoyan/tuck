@@ -2,6 +2,7 @@ import type { EditorDocument } from "../document/document";
 import type { Layer } from "../layers/layer";
 import type { RedactionLayer } from "../layers/redaction/redaction";
 import type { ShapeLayer } from "../layers/shape/shape";
+import type { SpotlightLayer } from "../layers/spotlight/spotlight";
 import type { TextLayer } from "../layers/text/text";
 import type { EditorState } from "./editorSlice";
 
@@ -74,6 +75,13 @@ export const selectSelectedShape = (
 ): ShapeLayer | undefined => {
 	const layer = selectSelectedLayer(state);
 	return layer?.type === "shape" ? layer : undefined;
+};
+
+export const selectSelectedSpotlight = (
+	state: EditorState,
+): SpotlightLayer | undefined => {
+	const layer = selectSelectedLayer(state);
+	return layer?.type === "spotlight" ? layer : undefined;
 };
 
 // While a session only previews, the app sees where it started.

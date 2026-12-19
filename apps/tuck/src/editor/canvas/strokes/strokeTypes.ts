@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { DerivedValue, SharedValue } from "react-native-reanimated";
 import type { SkPath } from "react-native-skia";
-import type { Point } from "../../document/geometry";
+import type { Point, Size } from "../../document/geometry";
 import type { ColorMatrix } from "../../layers/image/adjustments";
 import type { Layer } from "../../layers/layer";
 import type { CanvasTool } from "../input/canvasTool";
@@ -66,6 +66,7 @@ export type StrokeRenderer<T extends CanvasTool = CanvasTool> = {
 		stroke: LiveStroke,
 		tool: T,
 		viewScale: DerivedValue<number>,
+		documentSize?: Size,
 	) => ReactNode;
 	renderOverlay?: (props: StrokeOverlayProps<T>) => ReactNode;
 };

@@ -84,11 +84,12 @@ const photo = {
 };
 
 describe("STROKE_BEHAVIORS", () => {
-	test("registers all 9 stroke kinds", () => {
+	test("registers all 10 stroke kinds", () => {
 		assert.deepEqual(Object.keys(STROKE_BEHAVIORS).sort(), [
 			"cutBrush",
 			"draw",
 			"drawShape",
+			"drawSpotlight",
 			"erase",
 			"fillBrush",
 			"pickColor",
