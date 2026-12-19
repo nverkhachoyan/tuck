@@ -7,7 +7,13 @@ import {
 } from "@src/editor/document/geometry.ts";
 import type { Stroke } from "@src/editor/layers/drawing/drawing.ts";
 import { adjustmentMatrix } from "@src/editor/layers/image/adjustments.ts";
-import type { ImageLayer } from "@src/editor/layers/image/image.ts";
+import {
+	canFrameImage,
+	type ImageLayer,
+	imageBorderWidth,
+	imageCornerRadius,
+	imageShadowScale,
+} from "@src/editor/layers/image/image.ts";
 import type { Layer } from "@src/editor/layers/layer.ts";
 import {
 	hasLayerShadow,
@@ -954,32 +960,109 @@ function Sticker({ width, height }: { width: number; height: number }) {
 // SVG's `feColorMatrix` matches Skia's row layout (R, G, B, A with 0–1
 // offsets in the last column).
 function ImageView({ layer }: { layer: ImageLayer }) {
-	const filter = useId();
-	const { adjustments } = layer;
-	return (
+	const id = useId();
+	const adjustId = `${id}-adjust`;
+	const clipId = `${id}-clip`;
+	const shadowId = `${id}-shadow`;
+	const { adjustments, width, height } = layer;
+	const frameable = canFrameImage(layer);
+	const radius = frameable ? imageCornerRadius(layer) : 0;
+	const borderWidth = frameable ? imageBorderWidth(layer) : 0;
+	const borderColor = borderWidth > 0 ? (layer.borderColor ?? null) : null;
+	const shadow = hasLayerShadow(layer.shadow) ? layer.shadow : null;
+	const shadowScale = shadow ? imageShadowScale(layer) : 0;
+	const reach = shadow ? shadowReach(shadow, shadowScale) : null;
+
+	const raw = (
 		<g
 			transform={layer.flipped ? "scale(-1 1)" : undefined}
-			filter={adjustments ? `url(#${filter})` : undefined}
+			filter={adjustments ? `url(#${adjustId})` : undefined}
 		>
-			{adjustments && (
-				<defs>
-					<filter id={filter} colorInterpolationFilters="sRGB">
-						<feColorMatrix
-							type="matrix"
-							values={adjustmentMatrix(adjustments).join(" ")}
-						/>
-					</filter>
-				</defs>
-			)}
 			{layer.sticker ? (
-				<Sticker width={layer.width} height={layer.height} />
+				<Sticker width={width} height={height} />
 			) : (
 				<Photo
-					width={layer.width}
-					height={layer.height}
+					width={width}
+					height={height}
 					palette={layer.id === "photo" ? "day" : "dusk"}
 				/>
 			)}
+		</g>
+	);
+
+	const borderInset = borderWidth / 2;
+	const border = borderColor && (
+		<rect
+			x={-width / 2 + borderInset}
+			y={-height / 2 + borderInset}
+			width={width - borderWidth}
+			height={height - borderWidth}
+			rx={Math.max(0, radius - borderInset)}
+			ry={Math.max(0, radius - borderInset)}
+			fill="none"
+			stroke={borderColor}
+			strokeWidth={borderWidth}
+		/>
+	);
+
+	const framed =
+		radius > 0 ? (
+			<g clipPath={`url(#${clipId})`}>
+				{raw}
+				{border}
+			</g>
+		) : (
+			<>
+				{raw}
+				{border}
+			</>
+		);
+
+	return (
+		<g opacity={layer.opacity}>
+			{(adjustments || radius > 0 || shadow) && (
+				<defs>
+					{adjustments && (
+						<filter id={adjustId} colorInterpolationFilters="sRGB">
+							<feColorMatrix
+								type="matrix"
+								values={adjustmentMatrix(adjustments).join(" ")}
+							/>
+						</filter>
+					)}
+					{radius > 0 && (
+						<clipPath id={clipId}>
+							<rect
+								x={-width / 2}
+								y={-height / 2}
+								width={width}
+								height={height}
+								rx={radius}
+								ry={radius}
+							/>
+						</clipPath>
+					)}
+					{shadow && reach && (
+						<filter
+							id={shadowId}
+							filterUnits="userSpaceOnUse"
+							x={-width / 2 - reach.left - 2}
+							y={-height / 2 - reach.top - 2}
+							width={width + reach.left + reach.right + 4}
+							height={height + reach.top + reach.bottom + 4}
+						>
+							<feDropShadow
+								dx={shadow.offsetX * shadowScale}
+								dy={shadow.offsetY * shadowScale}
+								stdDeviation={shadow.blur * shadowScale}
+								floodColor={shadow.color}
+								floodOpacity={shadowOpacity(shadow)}
+							/>
+						</filter>
+					)}
+				</defs>
+			)}
+			<g filter={shadow ? `url(#${shadowId})` : undefined}>{framed}</g>
 		</g>
 	);
 }

@@ -1,20 +1,45 @@
-import { type ComponentProps, type ReactNode, useMemo } from "react";
+import {
+	type ComponentProps,
+	type ReactNode,
+	useLayoutEffect,
+	useMemo,
+} from "react";
+import { Platform } from "react-native";
 import {
 	BlurMask,
 	Group,
+	ImageFilter,
 	Mask,
 	Morphology,
 	Paint,
 	Path,
 	Rect,
+	RoundedRect,
+	rect,
+	rrect,
 	type SkImage,
 	ColorMatrix as SkiaColorMatrix,
 	Image as SkiaImage,
 } from "react-native-skia";
 import { shortSide } from "../../document/geometry";
+import { makeDropShadowFilterRaw } from "../../render/shadowFilter";
+import { holdUntilDrawn } from "../../render/skiaMemory";
 import { pathFor } from "../../render/strokePaths";
+import {
+	hasLayerShadow,
+	type LayerShadow,
+	shadowOpacity,
+	shadowReach,
+} from "../shadow";
 import { adjustmentMatrix, type ColorMatrix } from "./adjustments";
-import type { CutStroke, ImageLayer } from "./image";
+import {
+	type CutStroke,
+	canFrameImage,
+	type ImageLayer,
+	imageBorderWidth,
+	imageCornerRadius,
+	imageShadowScale,
+} from "./image";
 
 const MIRRORED = [{ scaleX: -1 }];
 const SELECTION_WASH = 0.35;
@@ -41,18 +66,38 @@ export function ImageLayerView({
 	selectionColor?: string;
 }) {
 	const { adjustments, maskStrokes } = layer;
+	const opacity = layer.opacity ?? 1;
 	const saved = useMemo(
 		() => adjustments && adjustmentMatrix(adjustments),
 		[adjustments],
 	);
+	if (!selectionColor && opacity <= 0) return null;
 	const filter = matrix ?? saved;
 	const box = imageBox(layer);
 	const color = filter && <SkiaColorMatrix matrix={filter} />;
+	const cut = Boolean(mask || maskStrokes || liveMask);
+	const frameable = !selectionColor && !cut && canFrameImage(layer);
+	const radius = frameable ? imageCornerRadius(layer) : 0;
+	const borderWidth = frameable ? imageBorderWidth(layer) : 0;
+	const borderColor = borderWidth > 0 ? (layer.borderColor ?? null) : null;
+	const shadow =
+		!selectionColor && hasLayerShadow(layer.shadow) ? layer.shadow : null;
+	// Shadowed images and faded multi-part images (fills or inset border) isolate
+	// into a single saved layer so opacity applies once without double-darkening.
+	const isolateOpacity =
+		!selectionColor &&
+		(shadow !== null ||
+			(opacity < 1 && (Boolean(layer.fills) || borderColor !== null)));
 	const content = !layer.fills ? (
-		<SkiaImage image={image} {...box} fit="fill" opacity={layer.opacity}>
+		<SkiaImage
+			image={image}
+			{...box}
+			fit="fill"
+			opacity={isolateOpacity ? undefined : layer.opacity}
+		>
 			{color}
 		</SkiaImage>
-	) : layer.opacity === undefined || layer.opacity === 1 ? (
+	) : isolateOpacity || layer.opacity === undefined || layer.opacity === 1 ? (
 		<FilledImage
 			layer={layer}
 			image={image}
@@ -72,32 +117,181 @@ export function ImageLayerView({
 			</Group>
 		</Group>
 	);
-	const cut = mask || maskStrokes || liveMask;
 	const cutMask = cut && (
 		<CutMask layer={layer} mask={mask}>
 			{liveMask}
 		</CutMask>
 	);
+	if (selectionColor) {
+		return (
+			<Group transform={layer.flipped ? MIRRORED : undefined}>
+				{content}
+				{cutMask && (
+					<Selection layer={layer} cutMask={cutMask} color={selectionColor}>
+						{content}
+					</Selection>
+				)}
+			</Group>
+		);
+	}
+	const masked = cutMask ? (
+		// The mask covers the image exactly, so nothing needs clipping to it,
+		// which would draw the image twice.
+		<Mask mode="luminance" clip={false} mask={cutMask}>
+			{content}
+		</Mask>
+	) : (
+		content
+	);
+	const mirrored = layer.flipped ? (
+		<Group transform={MIRRORED}>{masked}</Group>
+	) : (
+		masked
+	);
+	const framed =
+		radius > 0 ? (
+			<Group
+				clip={rrect(rect(box.x, box.y, box.width, box.height), radius, radius)}
+			>
+				{mirrored}
+				{borderColor && (
+					<InsetImageBorder
+						box={box}
+						radius={radius}
+						width={borderWidth}
+						color={borderColor}
+					/>
+				)}
+			</Group>
+		) : borderColor ? (
+			<>
+				{mirrored}
+				<InsetImageBorder
+					box={box}
+					radius={0}
+					width={borderWidth}
+					color={borderColor}
+				/>
+			</>
+		) : (
+			mirrored
+		);
+	if (shadow) {
+		return (
+			<ShadowedImageGroup
+				box={box}
+				shadow={shadow}
+				scale={imageShadowScale(layer)}
+				opacity={opacity}
+			>
+				{framed}
+			</ShadowedImageGroup>
+		);
+	}
+	if (isolateOpacity) {
+		return (
+			<Group clip={box}>
+				<Group layer={<Paint opacity={opacity} />}>{framed}</Group>
+			</Group>
+		);
+	}
+	return framed;
+}
+
+function InsetImageBorder({
+	box,
+	radius,
+	width,
+	color,
+}: {
+	box: { x: number; y: number; width: number; height: number };
+	radius: number;
+	width: number;
+	color: string;
+}) {
+	if (radius > 0) {
+		// Bleed 1 px past the outer rounded clip while keeping the inner edge at
+		// exact `width` so anti-aliased corner pixels show pure border color.
+		const bleed = 1;
+		const strokeWidth = width + bleed;
+		const inset = (width - bleed) / 2;
+		const innerRadius = Math.max(0, radius - width);
+		const midRadius = innerRadius > 0 ? innerRadius + strokeWidth / 2 : 0;
+		return (
+			<RoundedRect
+				x={box.x + inset}
+				y={box.y + inset}
+				width={box.width - inset * 2}
+				height={box.height - inset * 2}
+				r={midRadius}
+				style="stroke"
+				strokeWidth={strokeWidth}
+				color={color}
+			/>
+		);
+	}
+	const inset = width / 2;
 	return (
-		<Group transform={layer.flipped ? MIRRORED : undefined}>
-			{selectionColor ? (
-				<>
-					{content}
-					{cutMask && (
-						<Selection layer={layer} cutMask={cutMask} color={selectionColor}>
-							{content}
-						</Selection>
-					)}
-				</>
-			) : cutMask ? (
-				// The mask covers the image exactly, so nothing needs clipping to it,
-				// which would draw the image twice.
-				<Mask mode="luminance" clip={false} mask={cutMask}>
-					{content}
-				</Mask>
-			) : (
-				content
-			)}
+		<Rect
+			x={box.x + inset}
+			y={box.y + inset}
+			width={box.width - width}
+			height={box.height - width}
+			style="stroke"
+			strokeWidth={width}
+			color={color}
+		/>
+	);
+}
+
+function ShadowedImageGroup({
+	box,
+	shadow,
+	scale,
+	opacity,
+	children,
+}: {
+	box: { x: number; y: number; width: number; height: number };
+	shadow: LayerShadow;
+	scale: number;
+	opacity: number;
+	children: ReactNode;
+}) {
+	const alpha = shadowOpacity(shadow);
+	const filter = useMemo(
+		() =>
+			makeDropShadowFilterRaw(
+				shadow.color,
+				shadow.blur,
+				shadow.offsetX,
+				shadow.offsetY,
+				alpha,
+				scale,
+			),
+		[shadow.color, shadow.blur, shadow.offsetX, shadow.offsetY, alpha, scale],
+	);
+	useLayoutEffect(
+		() => (Platform.OS === "web" ? holdUntilDrawn(filter) : undefined),
+		[filter],
+	);
+	const reach = shadowReach(shadow, scale);
+	const clip = rect(
+		box.x - reach.left - 1,
+		box.y - reach.top - 1,
+		box.width + reach.left + reach.right + 2,
+		box.height + reach.top + reach.bottom + 2,
+	);
+	return (
+		<Group clip={clip}>
+			<Group
+				layer={
+					<Paint opacity={opacity < 1 ? opacity : undefined}>
+						<ImageFilter filter={filter} />
+					</Paint>
+				}
+			>
+				{children}
+			</Group>
 		</Group>
 	);
 }

@@ -1,8 +1,9 @@
 import { centeredTransform, createLayerId } from "../layers/base";
 import { isNeutral } from "../layers/image/adjustments";
+import { hasImageStyle, imageCornerRadius } from "../layers/image/image";
 import { isCutOut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
-import { hitTestBox, transformsEqual } from "./geometry";
+import { toLayerSpace, transformsEqual } from "./geometry";
 
 // A group's layers stay in the document's one flat list, so rendering, export,
 // and hit testing ignore groups.
@@ -134,6 +135,7 @@ export function hasEdits(document: EditorDocument): boolean {
 		first.flipped ||
 		first.adjustments !== undefined ||
 		first.fills !== undefined ||
+		hasImageStyle(first) ||
 		isCutOut(first) ||
 		!transformsEqual(
 			first.transform,
@@ -160,6 +162,7 @@ export function originalCompareDocument(
 		base.adjustments !== undefined && !isNeutral(base.adjustments);
 	const hasMask = isCutOut(base);
 	const hasFills = base.fills !== undefined && base.fills.length > 0;
+	const hasStyle = hasImageStyle(base);
 	if (
 		!hasOverlayLayers &&
 		!base.hidden &&
@@ -167,6 +170,7 @@ export function originalCompareDocument(
 		!hasAdjustment &&
 		!hasMask &&
 		!hasFills &&
+		!hasStyle &&
 		document.background === null
 	) {
 		return null;
@@ -176,6 +180,10 @@ export function originalCompareDocument(
 		mask: _mask,
 		maskStrokes: _maskStrokes,
 		fills: _fills,
+		cornerRadius: _cornerRadius,
+		borderColor: _borderColor,
+		borderWidth: _borderWidth,
+		shadow: _shadow,
 		...plainBase
 	} = base;
 	return {
@@ -208,10 +216,21 @@ export function hasTransparency(document: EditorDocument): boolean {
 		) {
 			return false;
 		}
-		const box = {
-			halfWidth: layer.width / 2 + COVER_TOLERANCE,
-			halfHeight: layer.height / 2 + COVER_TOLERANCE,
-		};
-		return corners.every((corner) => hitTestBox(layer.transform, box, corner));
+		const radius = imageCornerRadius(layer);
+		const halfWidth = layer.width / 2 + COVER_TOLERANCE;
+		const halfHeight = layer.height / 2 + COVER_TOLERANCE;
+		const innerX = Math.max(0, layer.width / 2 - radius);
+		const innerY = Math.max(0, layer.height / 2 - radius);
+		const radiusLimit = (radius + COVER_TOLERANCE) ** 2;
+		return corners.every((corner) => {
+			const local = toLayerSpace(layer.transform, corner);
+			const ax = Math.abs(local.x);
+			const ay = Math.abs(local.y);
+			if (ax > halfWidth || ay > halfHeight) return false;
+			if (radius <= 0 || ax <= innerX || ay <= innerY) return true;
+			const dx = ax - innerX;
+			const dy = ay - innerY;
+			return dx * dx + dy * dy <= radiusLimit;
+		});
 	});
 }

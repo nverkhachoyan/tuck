@@ -32,11 +32,14 @@ import {
 	ALIGNS,
 	FontPicker,
 } from "../controls/TextControls";
+import type { EditorDocument } from "../document/document";
+import type { ImageLayer } from "../layers/image/image";
 import type {
 	Alignment,
 	ArrangeMove,
 	DistributeAxis,
 } from "../layers/layerEdits";
+import { ImageFrameSheetContent } from "./ImageFrameControls";
 import type { SharedStyle } from "./useSharedStyle";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -218,6 +221,8 @@ export function SelectionBar({
 	width,
 	font,
 	align,
+	imageFrame,
+	onRestylePreview,
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
@@ -234,6 +239,8 @@ export function SelectionBar({
 	onDelete,
 }: SelectionActions &
 	SharedStyle & {
+		imageFrame?: ImageLayer;
+		onRestylePreview?: (document: EditorDocument | null) => void;
 		stretched: boolean;
 		onToggleStretch?: () => void;
 		onCopy: () => void;
@@ -241,13 +248,17 @@ export function SelectionBar({
 	const { width: windowWidth } = useWindowDimensions();
 	const arrangeRef = useRef<ViewInstance>(null);
 	const [arrangeOpen, setArrangeOpen] = useState(false);
-	const [sheet, setSheet] = useState<"more" | "style" | null>(null);
+	const [sheet, setSheet] = useState<"more" | "style" | "frame" | null>(null);
 	const closeSheet = useCallback(() => setSheet(null), []);
 
 	const hasStyle = Boolean(color || effect || width || font || align);
+	const hasFrame = Boolean(imageFrame);
 	const canArrange = canMoveForward || canMoveBackward;
 	const showEditLabel = windowWidth >= EDIT_LABEL_MIN_WIDTH;
-	const modalOpen = sheet === "more" || (sheet === "style" && hasStyle);
+	const modalOpen =
+		sheet === "more" ||
+		(sheet === "style" && hasStyle) ||
+		(sheet === "frame" && hasFrame);
 
 	return (
 		<>
@@ -262,6 +273,17 @@ export function SelectionBar({
 						label="Edit"
 						text={showEditLabel ? "Edit" : undefined}
 						onPress={onEdit}
+					/>
+				)}
+				{hasFrame && (
+					<StripButton
+						icon="image-frame"
+						label="Frame"
+						expanded={sheet === "frame"}
+						onPress={() => {
+							setArrangeOpen(false);
+							setSheet("frame");
+						}}
 					/>
 				)}
 				{hasStyle && (
@@ -456,6 +478,26 @@ export function SelectionBar({
 											}}
 										/>
 									</View>
+								</ScrollView>
+							</BottomSheet>
+						</View>
+					)}
+					{sheet === "frame" && imageFrame && (
+						<View accessibilityViewIsModal style={styles.sheetColumn}>
+							<BottomSheet
+								title="Frame"
+								closeLabel="Close frame"
+								onClose={closeSheet}
+							>
+								<ScrollView
+									showsVerticalScrollIndicator={false}
+									contentContainerStyle={styles.styleSheetBody}
+								>
+									<ImageFrameSheetContent
+										layer={imageFrame}
+										onRestylePreview={onRestylePreview}
+										onClose={closeSheet}
+									/>
 								</ScrollView>
 							</BottomSheet>
 						</View>

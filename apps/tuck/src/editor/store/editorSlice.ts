@@ -34,6 +34,7 @@ import {
 	paintMask,
 	removeFills,
 	setAdjustments,
+	setImageStyle,
 	setMask,
 } from "../layers/image/imageEdits";
 import { duplicateLayer, type Layer } from "../layers/layer";
@@ -246,6 +247,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		setShapeStyle: edit("editor/setShapeStyle", setShapeStyle),
 		restyleDrawing: edit("editor/restyleDrawing", restyleDrawing),
 		setAdjustments: edit("editor/setAdjustments", setAdjustments),
+		setImageStyle: edit("editor/setImageStyle", setImageStyle),
 		setMask: edit("editor/setMask", setMask),
 		invertMask: edit("editor/invertMask", invertMask),
 		paintMask: edit("editor/paintMask", paintMask),

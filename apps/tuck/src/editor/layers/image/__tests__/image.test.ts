@@ -6,14 +6,26 @@ import {
 	createDocumentFromImage,
 } from "../../../document/document";
 import { duplicateLayer } from "../../layer";
+import { crispShadow, softShadow } from "../../shadow";
 import { neutralAdjustments } from "../adjustments";
 import {
+	canFrameImage,
 	createImageLayer,
 	createStickerLayer,
+	defaultImageBorderWidth,
+	hasImageStyle,
 	type ImageLayer,
+	imageBorderWidth,
+	imageCornerRadius,
+	imageShadowScale,
+	isImageLayer,
+	MAX_IMAGE_SHADOW_SCALE,
+	MIN_IMAGE_SHADOW_SCALE,
 	maxNewImageShortSide,
 	withAdjustments,
+	withImageStyle,
 } from "../image";
+import { withMask } from "../mask";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);
@@ -185,5 +197,136 @@ describe("withAdjustments", () => {
 		);
 		assert.equal("adjustments" in reset, false);
 		assert.deepEqual(reset, layer);
+	});
+});
+
+describe("image framing and shadows", () => {
+	const photo = () => landscape().layers[0] as ImageLayer;
+
+	test("imageShadowScale scales deterministically and clamps small stickers and 4K photos", () => {
+		assert.equal(
+			imageShadowScale({ width: 64, height: 64 }),
+			MIN_IMAGE_SHADOW_SCALE,
+		);
+		assert.equal(imageShadowScale({ width: 512, height: 512 }), 102.4);
+		assert.equal(imageShadowScale({ width: 800, height: 600 }), 120);
+		assert.equal(imageShadowScale({ width: 1080, height: 1080 }), 216);
+		assert.equal(
+			imageShadowScale({ width: 4000, height: 3000 }),
+			MAX_IMAGE_SHADOW_SCALE,
+		);
+	});
+
+	test("withImageStyle sets cornerRadius, border, and shadow, clamping and omitting defaults", () => {
+		const base = photo();
+		assert.equal(hasImageStyle(base), false);
+
+		const styled = withImageStyle(base, {
+			cornerRadius: 48,
+			borderColor: "#FFFFFF",
+			shadow: softShadow(),
+		});
+		assert.equal(styled.cornerRadius, 48);
+		assert.equal(styled.borderColor, "#FFFFFF");
+		assert.equal(styled.borderWidth, defaultImageBorderWidth(base));
+		assert.deepEqual(styled.shadow, softShadow());
+		assert.equal(hasImageStyle(styled), true);
+
+		// Identity return on no-op edit.
+		assert.equal(
+			withImageStyle(styled, {
+				cornerRadius: 48,
+				borderColor: "#FFFFFF",
+				borderWidth: styled.borderWidth,
+				shadow: softShadow(),
+			}),
+			styled,
+		);
+
+		// Clamps oversized corner radius to min(width, height) / 2.
+		const pill = withImageStyle(base, { cornerRadius: 99999 });
+		assert.equal(pill.cornerRadius, 1500);
+		assert.equal(imageCornerRadius(pill), 1500);
+
+		// Updating borderWidth works when borderColor is active, and clearing borderColor removes both.
+		const thicker = withImageStyle(styled, { borderWidth: 64 });
+		assert.equal(thicker.borderWidth, 64);
+		assert.equal(imageBorderWidth(thicker), 64);
+		const noBorder = withImageStyle(thicker, { borderColor: null });
+		assert.equal("borderColor" in noBorder, false);
+		assert.equal("borderWidth" in noBorder, false);
+
+		// Resetting all fields restores the exact legacy shape without stray keys.
+		const cleared = withImageStyle(styled, {
+			cornerRadius: 0,
+			borderColor: null,
+			shadow: null,
+		});
+		assert.equal("cornerRadius" in cleared, false);
+		assert.equal("borderColor" in cleared, false);
+		assert.equal("borderWidth" in cleared, false);
+		assert.equal("shadow" in cleared, false);
+		assert.deepEqual(cleared, base);
+	});
+
+	test("stickers and masked cutouts ignore cornerRadius/border while supporting shadow", () => {
+		const sticker = createStickerLayer(landscape(), "a", 512, 512, false);
+		assert.equal(canFrameImage(sticker), false);
+		const shadowedSticker = withImageStyle(sticker, {
+			cornerRadius: 40,
+			borderColor: "#FFFFFF",
+			borderWidth: 10,
+			shadow: crispShadow("#18191A"),
+		});
+		assert.equal("cornerRadius" in shadowedSticker, false);
+		assert.equal("borderColor" in shadowedSticker, false);
+		assert.equal("borderWidth" in shadowedSticker, false);
+		assert.deepEqual(shadowedSticker.shadow, crispShadow("#18191A"));
+		assert.equal(hasImageStyle(shadowedSticker), true);
+
+		const framed = withImageStyle(photo(), {
+			cornerRadius: 80,
+			borderColor: "#FF3B30",
+			borderWidth: 16,
+		});
+		const cut = withMask(framed, "file:///mask.png");
+		assert.equal(canFrameImage(cut), false);
+		assert.equal(imageCornerRadius(cut), 0);
+		assert.equal(imageBorderWidth(cut), 0);
+		assert.equal(hasImageStyle(cut), false);
+		const shadowedCut = withImageStyle(cut, { shadow: softShadow() });
+		assert.deepEqual(shadowedCut.shadow, softShadow());
+		assert.equal(hasImageStyle(shadowedCut), true);
+	});
+
+	test("isImageLayer accepts legacy and framed/shadowed images and rejects malformed fields", () => {
+		const base = photo();
+		assert.equal(isImageLayer(base), true);
+		const framed = withImageStyle(base, {
+			cornerRadius: 32,
+			borderColor: "#FFFFFF",
+			borderWidth: 12,
+			shadow: softShadow("#18191A"),
+		});
+		assert.equal(isImageLayer(framed), true);
+		assert.equal(
+			isImageLayer({ ...base, borderColor: null, shadow: null }),
+			true,
+		);
+
+		for (const bad of [
+			{ cornerRadius: -1 },
+			{ cornerRadius: Number.NaN },
+			{ cornerRadius: "16" },
+			{ borderColor: "" },
+			{ borderColor: 123 },
+			{ borderWidth: 0 },
+			{ borderWidth: -4 },
+			{ borderWidth: Number.POSITIVE_INFINITY },
+			{ shadow: "soft" },
+			{ shadow: { color: "#000000", blur: -1, offsetX: 0, offsetY: 0 } },
+		]) {
+			assert.equal(isImageLayer({ ...base, ...bad }), false);
+		}
 	});
 });

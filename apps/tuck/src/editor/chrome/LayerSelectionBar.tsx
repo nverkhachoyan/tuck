@@ -40,6 +40,7 @@ export function LayerSelectionBar({
 	onEdit,
 	onCopy,
 	onDelete,
+	onRestylePreview,
 }: {
 	document: EditorDocument;
 	layers: readonly Layer[];
@@ -47,6 +48,7 @@ export function LayerSelectionBar({
 	onEdit?: () => void;
 	onCopy: () => void;
 	onDelete: () => void;
+	onRestylePreview?: (document: EditorDocument | null) => void;
 }) {
 	const {
 		arrangeSelectedLayers,
@@ -109,6 +111,8 @@ export function LayerSelectionBar({
 					? () => setLayerResizable(single.id, !single.resizable)
 					: undefined
 			}
+			imageFrame={single?.type === "image" ? single : undefined}
+			onRestylePreview={onRestylePreview}
 			// A tool's dock already restyles these layers in place.
 			{...(stylingToolFor(single) ? undefined : style)}
 			onCopy={onCopy}

@@ -26,6 +26,7 @@ import {
 	shadowsEqual,
 	softShadow,
 	withAdjustments,
+	withImageStyle,
 	withMask,
 } from "@/editor/core";
 import {
@@ -287,6 +288,53 @@ describe("parseSavedProject", () => {
 		const saved = mapImageUris(document, () => PHOTO_FILE);
 		const project = parseSavedProject(savedJson({ document: saved }));
 		assert.deepEqual(project?.document, saved);
+	});
+
+	test("reads legacy image layers untouched and round-trips framed and shadowed images", () => {
+		const legacyDoc = mapImageUris(documentWithText(), () => PHOTO_FILE);
+		const loadedLegacy = parseSavedProject(savedJson({ document: legacyDoc }));
+		assert.deepEqual(loadedLegacy?.document, legacyDoc);
+		const legacyImage = loadedLegacy?.document.layers[0] as ImageLayer;
+		assert.equal("cornerRadius" in legacyImage, false);
+		assert.equal("borderColor" in legacyImage, false);
+		assert.equal("borderWidth" in legacyImage, false);
+		assert.equal("shadow" in legacyImage, false);
+
+		const styledDoc = documentWithText();
+		styledDoc.layers[0] = withImageStyle(styledDoc.layers[0] as ImageLayer, {
+			cornerRadius: 48,
+			borderColor: "#FFFFFF",
+			borderWidth: 16,
+			shadow: softShadow("#18191A"),
+		});
+		styledDoc.layers.push(
+			withImageStyle(
+				createStickerLayer(styledDoc, "image-abc-123.png", 512, 512, false),
+				{ shadow: crispShadow("#2F6BFF") },
+			),
+		);
+		const saved = mapImageUris(styledDoc, (uri) =>
+			uri === "image-abc-123.png" ? uri : PHOTO_FILE,
+		);
+		const loadedStyled = parseSavedProject(savedJson({ document: saved }));
+		assert.deepEqual(loadedStyled?.document, saved);
+
+		for (const badPatch of [
+			{ cornerRadius: -4 },
+			{ borderColor: "" },
+			{ borderWidth: 0 },
+			{ shadow: "soft" },
+			{ shadow: { color: "#000000", blur: -0.1, offsetX: 0, offsetY: 0 } },
+		]) {
+			const damaged = {
+				...legacyDoc,
+				layers: [{ ...legacyDoc.layers[0], ...badPatch }],
+			};
+			assert.equal(
+				parseSavedProject(savedJson({ document: damaged as never })),
+				null,
+			);
+		}
 	});
 
 	test("reads a cut-out image, its mask in a file of its own", () => {

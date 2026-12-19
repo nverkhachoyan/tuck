@@ -30,6 +30,7 @@ export {
 	type ImageLayer,
 	withAdjustments,
 	withImageFiles,
+	withImageStyle,
 } from "./layers/image/image";
 export { withMask } from "./layers/image/mask";
 export { isLayer, layerFiles } from "./layers/layer";

@@ -6,6 +6,7 @@ import {
 	createDocumentFromImage,
 	type EditorDocument,
 } from "../../../document/document";
+import { crispShadow, softShadow } from "../../shadow";
 import { createTextLayer } from "../../text/text";
 import { neutralAdjustments } from "../adjustments";
 import type { CutStroke, ImageLayer } from "../image";
@@ -16,6 +17,7 @@ import {
 	paintMask,
 	removeFills,
 	setAdjustments,
+	setImageStyle,
 	setMask,
 } from "../imageEdits";
 
@@ -222,5 +224,62 @@ describe("addFill", () => {
 		assert.deepEqual(removeFills(filled, "photo"), photo());
 		const bare = photo();
 		assert.equal(removeFills(bare, "photo"), bare);
+	});
+});
+
+describe("setImageStyle", () => {
+	test("frames and shadows a locked base photo and skips no-ops", () => {
+		const document = photo();
+		assert.equal(image(document).locked, true);
+
+		const framed = setImageStyle(document, "photo", {
+			cornerRadius: 64,
+			borderColor: "#FFFFFF",
+			borderWidth: 16,
+			shadow: softShadow("#18191A"),
+		});
+		const styled = image(framed);
+		assert.equal(styled.cornerRadius, 64);
+		assert.equal(styled.borderColor, "#FFFFFF");
+		assert.equal(styled.borderWidth, 16);
+		assert.deepEqual(styled.shadow, softShadow("#18191A"));
+		assert.equal(styled.locked, true);
+
+		assert.equal(
+			setImageStyle(framed, "photo", {
+				cornerRadius: 64,
+				borderColor: "#FFFFFF",
+				borderWidth: 16,
+				shadow: softShadow("#18191A"),
+			}),
+			framed,
+		);
+
+		const crisp = setImageStyle(framed, "photo", { shadow: crispShadow() });
+		assert.deepEqual(image(crisp).shadow, crispShadow());
+
+		const cleared = setImageStyle(crisp, "photo", {
+			cornerRadius: 0,
+			borderColor: null,
+			shadow: null,
+		});
+		assert.deepEqual(cleared, document);
+	});
+
+	test("styles only image layers", () => {
+		const document = photo();
+		const withText = addLayerOnTop(
+			document,
+			createTextLayer(document, "Hello"),
+		);
+		const textId = withText.layers[1].id;
+		assert.equal(
+			setImageStyle(withText, textId, { cornerRadius: 24 }),
+			withText,
+		);
+		assert.equal(
+			setImageStyle(withText, "missing", { shadow: softShadow() }),
+			withText,
+		);
 	});
 });

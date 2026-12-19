@@ -108,7 +108,13 @@ export function DockContent({
 }) {
 	if (activeChromePanel === "idle") return idle;
 	if (activeChromePanel === "layer") {
-		return layerActions ? <LayerActionsPanel {...layerActions} /> : null;
+		return layerActions ? (
+			<LayerActionsPanel
+				{...layerActions}
+				imageFrame={selectedLayer?.type === "image" ? selectedLayer : undefined}
+				onRestylePreview={onRestylePreview}
+			/>
+		) : null;
 	}
 	if (activeTool?.id === activeChromePanel) return activeTool.renderDock();
 	// Closed-tool layer styling in the phone dock.
