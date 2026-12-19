@@ -1,10 +1,12 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { GRADIENT_PRESETS } from "@/editor/core";
 import {
 	checkCanvasSize,
 	DEFAULT_CUSTOM_SIZE,
 	newCanvasStart,
+	parseCanvasFill,
 	parseCustomSize,
 } from "../canvasSize";
 
@@ -113,5 +115,36 @@ describe("newCanvasStart", () => {
 				fill: "#FFFFFF",
 			});
 		}
+	});
+
+	test("persists custom solid hex colors and linear gradients", () => {
+		assert.equal(parseCanvasFill("#2f6bff"), "#2F6BFF");
+		assert.deepEqual(parseCanvasFill(GRADIENT_PRESETS[3].background), {
+			type: "linear",
+			angle: 135,
+			colors: ["#2F6BFF", "#38C6F4"],
+		});
+		assert.deepEqual(
+			newCanvasStart(
+				{
+					size: { width: 1080, height: 1080 },
+					fill: {
+						type: "linear",
+						angle: 495,
+						colors: ["#ff6b6b", "#ff9f43", "#ffd166"],
+					},
+				},
+				null,
+			).fill,
+			{
+				type: "linear",
+				angle: 135,
+				colors: ["#FF6B6B", "#FF9F43", "#FFD166"],
+			},
+		);
+		assert.equal(
+			parseCanvasFill({ type: "linear", angle: 90, colors: ["#FFFFFF"] }),
+			"#FFFFFF",
+		);
 	});
 });

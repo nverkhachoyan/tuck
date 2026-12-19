@@ -1,4 +1,11 @@
+import type { DocumentBackground } from "../../document/background";
 import type { EditorDocument } from "../../document/document";
+import {
+	CANVAS_PADDING_PRESETS,
+	type CanvasPaddingPreset,
+	canvasPaddingForSize,
+	clampCanvasPadding,
+} from "../../document/documentEdits";
 import { type Framing, framingAnchor } from "../../document/framing";
 import {
 	cosSin,
@@ -360,6 +367,98 @@ export function sizeCrop(
 }
 
 /**
+ * The anchor photo's upright bounding size in canvas pixels at `state`'s
+ * rotation and `scale`.
+ */
+export function cropAnchorCanvasSize(
+	state: CropState,
+	photo: Size,
+	scale: number,
+): Size {
+	const corners = photoCorners(photo, cropAngle(state));
+	let minX = Infinity;
+	let maxX = -Infinity;
+	let minY = Infinity;
+	let maxY = -Infinity;
+	for (const corner of corners) {
+		minX = Math.min(minX, corner.x);
+		maxX = Math.max(maxX, corner.x);
+		minY = Math.min(minY, corner.y);
+		maxY = Math.max(maxY, corner.y);
+	}
+	return {
+		width: Math.max(1, Math.round((maxX - minX) * scale)),
+		height: Math.max(1, Math.round((maxY - minY) * scale)),
+	};
+}
+
+/**
+ * Sets the crop box to the turned photo expanded uniformly by `paddingPx`
+ * canvas pixels on each side (clamped to canvas limits), centered on the photo.
+ */
+export function padCrop(
+	state: CropState,
+	photo: Size,
+	scale: number,
+	paddingPx: number,
+): CropState {
+	const base = cropAnchorCanvasSize(state, photo, scale);
+	const safePad = clampCanvasPadding(base, paddingPx);
+	const width = clampCanvasSide(
+		base.width + safePad * 2,
+		base.width,
+		base.height + safePad * 2,
+	);
+	const height = clampCanvasSide(base.height + safePad * 2, base.height, width);
+	const boxWidth = width / scale;
+	const boxHeight = height / scale;
+	return {
+		...state,
+		box: {
+			x: -boxWidth / 2,
+			y: -boxHeight / 2,
+			width: boxWidth,
+			height: boxHeight,
+		},
+	};
+}
+
+export function matchingCropPaddingPreset(
+	state: CropState,
+	photo: Size,
+	scale: number,
+): CanvasPaddingPreset | null {
+	const centerX = state.box.x + state.box.width / 2;
+	const centerY = state.box.y + state.box.height / 2;
+	if (Math.abs(centerX * scale) > 1 || Math.abs(centerY * scale) > 1) {
+		return null;
+	}
+	const base = cropAnchorCanvasSize(state, photo, scale);
+	const currentWidth = state.box.width * scale;
+	const currentHeight = state.box.height * scale;
+	for (const preset of CANVAS_PADDING_PRESETS) {
+		const pad = canvasPaddingForSize(base, preset);
+		const expectedWidth = clampCanvasSide(
+			base.width + pad * 2,
+			base.width,
+			base.height + pad * 2,
+		);
+		const expectedHeight = clampCanvasSide(
+			base.height + pad * 2,
+			base.height,
+			expectedWidth,
+		);
+		if (
+			Math.abs(currentWidth - expectedWidth) <= 1 &&
+			Math.abs(currentHeight - expectedHeight) <= 1
+		) {
+			return preset;
+		}
+	}
+	return null;
+}
+
+/**
  * The framing a finished crop gives the document. `scale` is the photo's
  * pixels per canvas pixel, which cropping keeps.
  */
@@ -367,7 +466,7 @@ export function cropFraming(
 	state: CropState,
 	photo: Size,
 	scale: number,
-	background: string | null,
+	background: DocumentBackground,
 ): Framing {
 	const { x, y, width, height } = cropPixels(state, photo, scale);
 	const turned = turnedSize(photo, state.quarterTurns);

@@ -1,4 +1,9 @@
 import {
+	backgroundsEqual,
+	type DocumentBackground,
+	GRADIENT_PRESETS,
+} from "@src/editor/document/background.ts";
+import {
 	type EditorDocument,
 	hasTransparency,
 } from "@src/editor/document/document.ts";
@@ -30,17 +35,18 @@ type Exported = {
 	milliseconds: number;
 	scale: number;
 	photoHidden: boolean;
-	background: string | null;
+	background: DocumentBackground;
 	// The same pixels in the format export didn't pick, for comparison.
 	other: { format: ExportFormat; bytes: number };
 };
 
 type Progress = { exports: Exported[] };
 
-const backgrounds: { label: string; value: string | null }[] = [
+const backgrounds: { label: string; value: DocumentBackground }[] = [
 	{ label: "None", value: null },
 	{ label: "White", value: "#FFFFFF" },
 	{ label: "Black", value: "#111111" },
+	{ label: "Ocean", value: GRADIENT_PRESETS[3].background },
 ];
 
 function kilobytes(bytes: number): string {
@@ -374,9 +380,11 @@ export default function ExportLesson() {
 									key={label}
 									type="button"
 									className={
-										document.background === value ? "chip chosen" : "chip"
+										backgroundsEqual(document.background, value)
+											? "chip chosen"
+											: "chip"
 									}
-									aria-pressed={document.background === value}
+									aria-pressed={backgroundsEqual(document.background, value)}
 									onClick={() =>
 										setDocument((current) =>
 											current ? { ...current, background: value } : current,

@@ -1,3 +1,4 @@
+import { backgroundsEqual } from "../document/background";
 import type { EditorDocument } from "../document/document";
 import type { Layer } from "../layers/layer";
 
@@ -92,7 +93,7 @@ function sameDocument(a: EditorDocument, b: EditorDocument): boolean {
 	return (
 		a.width === b.width &&
 		a.height === b.height &&
-		a.background === b.background &&
+		backgroundsEqual(a.background, b.background) &&
 		a.layers.length === b.layers.length &&
 		a.layers.every((layer, index) => layer === b.layers[index]) &&
 		JSON.stringify(a.groups ?? []) === JSON.stringify(b.groups ?? [])

@@ -22,7 +22,10 @@ import { Text } from "@/ui/Text";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
 import { Dial } from "../../controls/Dial";
 import type { DialScale } from "../../controls/dialDrag";
+import { OptionSegments } from "../../controls/OptionSegments";
 import { ToolButton, ToolRow } from "../../controls/ToolButton";
+import { GRADIENT_PRESETS } from "../../document/background";
+import { CANVAS_PADDING_PRESETS } from "../../document/documentEdits";
 import type { Size } from "../../document/geometry";
 import { useEditorContext } from "../editorContext";
 import { MAX_STRAIGHTEN } from "./cropGeometry";
@@ -38,11 +41,26 @@ const DEGREES: DialScale = {
 	snap: 1,
 };
 
-const CROP_TABS: { tab: CropTab; label: string; icon: IconName }[] = [
-	{ tab: "crop", label: "Crop", icon: "crop" },
-	{ tab: "rotate", label: "Rotate", icon: "format-rotate-90" },
-	{ tab: "canvas", label: "Fill", icon: "checkerboard" },
-];
+export const PADDING_OPTIONS = [
+	{ title: "None" },
+	{ title: "S" },
+	{ title: "M" },
+	{ title: "L" },
+] as const;
+
+function cropTabs(hasAnchor: boolean): {
+	tab: CropTab;
+	label: string;
+	icon: IconName;
+}[] {
+	return [
+		{ tab: "crop", label: "Crop", icon: "crop" },
+		{ tab: "rotate", label: "Rotate", icon: "format-rotate-90" },
+		hasAnchor
+			? { tab: "canvas", label: "Frame", icon: "image-frame" }
+			: { tab: "canvas", label: "Fill", icon: "checkerboard" },
+	];
+}
 
 const TAB_IN = FadeIn.duration(160);
 
@@ -144,15 +162,17 @@ export function StraightenDial({ controller }: { controller: CropController }) {
 export function CropDock({ controller }: { controller: CropController }) {
 	return (
 		<ToolRow>
-			{CROP_TABS.map(({ tab, label, icon }) => (
-				<ToolButton
-					key={tab}
-					label={label}
-					icon={icon}
-					selected={controller.tab === tab}
-					onPress={() => controller.setTab(tab)}
-				/>
-			))}
+			{cropTabs(controller.anchor.layer !== null).map(
+				({ tab, label, icon }) => (
+					<ToolButton
+						key={tab}
+						label={label}
+						icon={icon}
+						selected={controller.tab === tab}
+						onPress={() => controller.setTab(tab)}
+					/>
+				),
+			)}
 		</ToolRow>
 	);
 }
@@ -174,7 +194,16 @@ export function CropControls({ controller }: { controller: CropController }) {
 }
 
 function TabControls({ controller }: { controller: CropController }) {
-	const { anchor, aspect, background, tab } = controller;
+	const {
+		anchor,
+		aspect,
+		background,
+		paddingPreset,
+		applyPadding,
+		framePhoto,
+		tab,
+	} = controller;
+	const { documentColors, recentColors, setCustomColor } = useEditorContext();
 	return (
 		<Animated.View key={tab} entering={TAB_IN} style={styles.tab}>
 			{tab === "crop" ? (
@@ -214,12 +243,63 @@ function TabControls({ controller }: { controller: CropController }) {
 					</View>
 				</>
 			) : (
-				<View style={styles.fill}>
-					<Text style={styles.fillLabel}>Background</Text>
-					<BackgroundPicker
-						value={background}
-						onPick={controller.setBackground}
-					/>
+				<View style={styles.canvasTab}>
+					{anchor.layer && (
+						<View style={styles.padRow}>
+							<View style={styles.padSegments}>
+								<OptionSegments
+									label="Canvas padding"
+									variant="track"
+									stretch
+									options={PADDING_OPTIONS}
+									selected={
+										paddingPreset
+											? CANVAS_PADDING_PRESETS.indexOf(paddingPreset)
+											: -1
+									}
+									onSelect={(index) => {
+										const next = CANVAS_PADDING_PRESETS[index];
+										if (next) applyPadding(next);
+									}}
+								/>
+							</View>
+							<Pressable
+								hitSlop={4}
+								accessibilityRole="button"
+								accessibilityLabel="Frame photo"
+								onPress={framePhoto}
+								style={(state) => {
+									const { pressed, hovered } = interaction(state);
+									return [
+										styles.framePill,
+										webTransition,
+										hovered && styles.framePillHovered,
+										pressed && styles.framePillPressed,
+									];
+								}}
+							>
+								<MaterialCommunityIcons
+									name="image-frame"
+									size={16}
+									color={colors.textPrimary}
+								/>
+								<Text style={styles.framePillLabel}>Frame</Text>
+							</Pressable>
+						</View>
+					)}
+					<View style={styles.fill}>
+						<BackgroundPicker
+							value={background}
+							presets={GRADIENT_PRESETS}
+							layout="sheet"
+							fadeColor={colors.canvasWell}
+							documentColors={documentColors}
+							recentColors={recentColors}
+							onPick={controller.setBackground}
+							onPreview={controller.setBackground}
+							onPickCustomColor={setCustomColor}
+						/>
+					</View>
 				</View>
 			)}
 		</Animated.View>
@@ -388,15 +468,43 @@ const styles = StyleSheet.create({
 		...typography.caption,
 		color: colors.textPrimary,
 	},
-	fill: {
+	canvasTab: {
+		gap: 8,
+		paddingHorizontal: 16,
+	},
+	padRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 8,
+	},
+	padSegments: {
+		flex: 1,
+	},
+	framePill: {
+		height: 36,
+		paddingHorizontal: 12,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		backgroundColor: colors.matSurface,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "center",
-		gap: 4,
-		paddingHorizontal: 20,
+		gap: 6,
 	},
-	fillLabel: {
-		...typography.label,
-		color: colors.textSecondary,
+	framePillHovered: {
+		backgroundColor: colors.surfaceHover,
+	},
+	framePillPressed: {
+		backgroundColor: colors.surfacePressed,
+		transform: [{ scale: 0.96 }],
+	},
+	framePillLabel: {
+		...typography.labelStrong,
+		color: colors.textPrimary,
+	},
+	fill: {
+		justifyContent: "center",
 	},
 });

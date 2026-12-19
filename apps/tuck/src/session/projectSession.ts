@@ -3,6 +3,7 @@
 import {
 	createBlankDocument,
 	createDocumentFromImage,
+	type DocumentBackground,
 	type EditorDocument,
 } from "@/editor/core";
 import type { createOpenProjects } from "../projects/openProjects";
@@ -31,7 +32,7 @@ export type SessionPhoto = {
 export type SessionCanvas = {
 	width: number;
 	height: number;
-	background: string | null;
+	background: DocumentBackground;
 };
 
 type SessionProjects = Pick<

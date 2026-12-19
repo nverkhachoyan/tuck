@@ -1,4 +1,14 @@
-import { Fill, Group, Rect, type SkImage } from "react-native-skia";
+import {
+	Fill,
+	Group,
+	LinearGradient,
+	Rect,
+	type SkImage,
+} from "react-native-skia";
+import {
+	type DocumentBackground,
+	gradientEndpoints,
+} from "../document/background";
 import type { EditorDocument } from "../document/document";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
@@ -23,10 +33,36 @@ export function DocumentRenderScene({
 			{/* A new offscreen surface isn't guaranteed to start out transparent. */}
 			<Fill blendMode="clear" />
 			{background !== null && (
-				<Rect x={0} y={0} width={width} height={height} color={background} />
+				<DocumentBackgroundFill
+					width={width}
+					height={height}
+					background={background}
+				/>
 			)}
 			<LayersRenderScene layers={document.layers} images={images} />
 		</Group>
+	);
+}
+
+function DocumentBackgroundFill({
+	width,
+	height,
+	background,
+}: {
+	width: number;
+	height: number;
+	background: Exclude<DocumentBackground, null>;
+}) {
+	if (typeof background === "string") {
+		return (
+			<Rect x={0} y={0} width={width} height={height} color={background} />
+		);
+	}
+	const { start, end } = gradientEndpoints(background.angle, width, height);
+	return (
+		<Rect x={0} y={0} width={width} height={height}>
+			<LinearGradient start={start} end={end} colors={[...background.colors]} />
+		</Rect>
 	);
 }
 

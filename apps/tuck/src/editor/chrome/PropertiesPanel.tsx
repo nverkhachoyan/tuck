@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useAnimatedReaction } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -34,7 +34,17 @@ import {
 	ALIGNS,
 	FontChip,
 } from "../controls/TextControls";
+import {
+	type DocumentBackground,
+	GRADIENT_PRESETS,
+} from "../document/background";
 import type { EditorDocument } from "../document/document";
+import {
+	CANVAS_PADDING_PRESETS,
+	canvasPaddingForPreset,
+	matchingCanvasPaddingPreset,
+	setBackground as withBackground,
+} from "../document/documentEdits";
 import { framingAnchor } from "../document/framing";
 import type { Size } from "../document/geometry";
 import { assertNever } from "../document/values";
@@ -45,7 +55,9 @@ import { minTextWidth, textSelectionPadding } from "../layers/text/text";
 import { textLayerBounds } from "../layers/text/textLayerLayout";
 import { useStore } from "../store";
 import { AdjustPropertySection } from "../tools/adjust/AdjustPanel";
+import { PADDING_OPTIONS } from "../tools/crop/CropDock";
 import { CutProperties } from "../tools/cut/CutProperties";
+import { useEditorContext } from "../tools/editorContext";
 import { PenProperties } from "../tools/pen/PenProperties";
 import { RedactProperties } from "../tools/redact/RedactPanel";
 import { ShapeLabelProperties } from "../tools/shape/ShapeLabelControls";
@@ -145,7 +157,7 @@ export function PropertiesPanel({
 }) {
 	const liveFields = useLiveFields(live, layers);
 	if (layers.length === 0) {
-		return <CanvasSection />;
+		return <CanvasSection onRestylePreview={callbacks.onRestylePreview} />;
 	}
 	const single = layers.length === 1 ? layers[0] : null;
 	const liveId = single ? single.id : SELECTION_GROUP_ID;
@@ -269,11 +281,45 @@ function LayerPropertySections({
 	}
 }
 
-function CanvasSection() {
-	const width = useStore((state) => state.document?.width ?? 0);
-	const height = useStore((state) => state.document?.height ?? 0);
-	const background = useStore((state) => state.document?.background ?? null);
-	const { resizeCanvas, setBackground } = useStore((state) => state.actions);
+function CanvasSection({
+	onRestylePreview,
+}: {
+	onRestylePreview: (document: EditorDocument | null) => void;
+}) {
+	const document = useStore((state) => state.document);
+	const { resizeCanvas, setBackground, padCanvas, applyCanvasFrame } = useStore(
+		(state) => state.actions,
+	);
+	const { documentColors, recentColors, setCustomColor, startEyedropper } =
+		useEditorContext();
+	const width = document?.width ?? 0;
+	const height = document?.height ?? 0;
+	const background = document?.background ?? null;
+	const hasAnchor = document ? framingAnchor(document).layer !== null : false;
+	const paddingPreset = document ? matchingCanvasPaddingPreset(document) : null;
+
+	const previewBackground = useCallback(
+		(next: DocumentBackground) => {
+			const current = useStore.getState().document;
+			if (!current) return;
+			onRestylePreview(withBackground(current, next));
+		},
+		[onRestylePreview],
+	);
+	const endPreview = useCallback(
+		() => onRestylePreview(null),
+		[onRestylePreview],
+	);
+	useEffect(() => () => onRestylePreview(null), [onRestylePreview]);
+
+	const commitBackground = useCallback(
+		(next: DocumentBackground) => {
+			onRestylePreview(null);
+			setBackground(next);
+		},
+		[onRestylePreview, setBackground],
+	);
+
 	return (
 		<PanelSection title="Canvas">
 			<View style={[styles.fields, styles.row]}>
@@ -292,8 +338,51 @@ function CanvasSection() {
 				/>
 			</View>
 			<PropertyRows>
-				<PropertyRow label="Background">
-					<BackgroundPicker value={background} onPick={setBackground} />
+				{hasAnchor && document && (
+					<>
+						<PropertyRow label="Padding" stacked>
+							<OptionSegments
+								label="Canvas padding"
+								variant="track"
+								stretch
+								options={PADDING_OPTIONS}
+								selected={
+									paddingPreset
+										? CANVAS_PADDING_PRESETS.indexOf(paddingPreset)
+										: -1
+								}
+								onSelect={(index) => {
+									const preset = CANVAS_PADDING_PRESETS[index];
+									if (preset) {
+										padCanvas(canvasPaddingForPreset(document, preset));
+									}
+								}}
+							/>
+						</PropertyRow>
+						<View style={styles.frameRow}>
+							<PanelButton
+								icon="image-frame"
+								label="Frame photo"
+								text="Frame photo"
+								onPress={() => applyCanvasFrame()}
+							/>
+						</View>
+					</>
+				)}
+				<PropertyRow label="Background" stacked>
+					<BackgroundPicker
+						value={background}
+						presets={GRADIENT_PRESETS}
+						layout="popover"
+						wrap
+						documentColors={documentColors}
+						recentColors={recentColors}
+						onPick={commitBackground}
+						onPickCustomColor={setCustomColor}
+						onPreview={previewBackground}
+						onEndPreview={endPreview}
+						onStartEyedropper={startEyedropper}
+					/>
 				</PropertyRow>
 			</PropertyRows>
 		</PanelSection>
@@ -609,6 +698,9 @@ const styles = StyleSheet.create({
 		gap: space.xs,
 	},
 	flipRow: {
+		flexDirection: "row",
+	},
+	frameRow: {
 		flexDirection: "row",
 	},
 	row: {

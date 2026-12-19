@@ -1,6 +1,7 @@
 import {
 	createBlankDocument,
 	createDocumentFromImage,
+	type DocumentBackground,
 	type EditorDocument,
 	hasEdits,
 } from "@/editor/core";
@@ -206,7 +207,7 @@ export function createOpenProjects(
 	function createBlankProject(canvas: {
 		width: number;
 		height: number;
-		background: string | null;
+		background: DocumentBackground;
 	}): Promise<{ id: string; document: EditorDocument }> {
 		const { width, height, background } = canvas;
 		return startProject(async () => ({

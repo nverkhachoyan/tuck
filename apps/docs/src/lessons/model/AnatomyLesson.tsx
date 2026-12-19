@@ -1,4 +1,8 @@
 import {
+	isLinearGradientBackground,
+	normalizeGradientAngle,
+} from "@src/editor/document/background.ts";
+import {
 	createDocumentFromImage,
 	type EditorDocument,
 	hasEdits,
@@ -693,7 +697,13 @@ export function AnatomyLesson() {
 								{document.width} × {document.height}
 							</dd>
 							<dt>background</dt>
-							<dd>{document.background ?? "null (transparent)"}</dd>
+							<dd>
+								{document.background === null
+									? "null (transparent)"
+									: isLinearGradientBackground(document.background)
+										? `linear(${normalizeGradientAngle(document.background.angle)}°, ${document.background.colors.join(" → ")})`
+										: document.background}
+							</dd>
 							<dt>layers</dt>
 							<dd>{document.layers.length}</dd>
 							<dt>

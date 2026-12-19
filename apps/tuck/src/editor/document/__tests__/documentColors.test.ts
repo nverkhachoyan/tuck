@@ -12,6 +12,7 @@ import { createRedactionBox } from "../../layers/redaction/redaction";
 import { crispShadow, softShadow } from "../../layers/shadow";
 import { createShapeLayer } from "../../layers/shape/shape";
 import { createTextLayer } from "../../layers/text/text";
+import type { DocumentBackground } from "../background";
 import { createBlankDocument, type EditorDocument } from "../document";
 import {
 	BUILT_IN_SWATCH_COLORS,
@@ -25,7 +26,7 @@ const CANVAS = { width: 1080, height: 1080 };
 
 function docWith(
 	layers: EditorDocument["layers"],
-	background: string | null = null,
+	background: DocumentBackground = null,
 ): EditorDocument {
 	return {
 		...createBlankDocument(CANVAS.width, CANVAS.height, background),
@@ -338,5 +339,23 @@ describe("documentColors", () => {
 			),
 			["#F4A261", "#2A9D8F", "#E63946", "#1D3557"],
 		);
+	});
+
+	test("extracts all non-built-in gradient stop colors from linear gradient backdrops", () => {
+		const threeStop = docWith([], {
+			type: "linear",
+			angle: 135,
+			colors: ["#ff6b6b", "#ffffff", "#ffd166"],
+		});
+		assert.deepEqual(documentColors(threeStop), ["#FF6B6B", "#FFD166"]);
+
+		// A gradient sharing a color with a layer boosts that color's frequency count.
+		const text = createTextLayer(CANVAS, "Headline", { color: "#38c6f4" });
+		const withOcean = docWith([text], {
+			type: "linear",
+			angle: 90,
+			colors: ["#2f6bff", "#38c6f4"],
+		});
+		assert.deepEqual(documentColors(withOcean), ["#38C6F4", "#2F6BFF"]);
 	});
 });

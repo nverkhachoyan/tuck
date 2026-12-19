@@ -1,7 +1,10 @@
 import {
+	type DocumentBackground,
+	isLinearGradientBackground,
 	MAX_CANVAS_PIXELS,
 	MAX_CANVAS_SIDE,
 	MIN_CANVAS_SIDE,
+	normalizeDocumentBackground,
 	type Size,
 } from "@/editor/core";
 
@@ -58,13 +61,22 @@ function isSide(value: number) {
 	);
 }
 
-// A blank canvas's background: a color, or null for transparent.
-export type CanvasFill = "#FFFFFF" | "#000000" | null;
+const HEX_FILL = /^#[0-9a-f]{6}$/i;
+
+// A blank canvas's background: solid hex color, linear gradient, or null for transparent.
+export type CanvasFill = DocumentBackground;
 
 export const CANVAS_FILL_PREFERENCE = "canvasFill";
 
 export function parseCanvasFill(saved: unknown): CanvasFill {
-	return saved === null || saved === "#000000" ? saved : "#FFFFFF";
+	if (saved === null) return null;
+	if (typeof saved === "string" && HEX_FILL.test(saved)) {
+		return saved.toUpperCase();
+	}
+	if (isLinearGradientBackground(saved)) {
+		return normalizeDocumentBackground(saved);
+	}
+	return "#FFFFFF";
 }
 
 /**
@@ -82,9 +94,6 @@ export function newCanvasStart(
 			width: PRESETS[0].width,
 			height: PRESETS[0].height,
 		};
-	const fill =
-		saved.fill === null || saved.fill === "#FFFFFF" || saved.fill === "#000000"
-			? saved.fill
-			: "#FFFFFF";
+	const fill = parseCanvasFill(saved.fill);
 	return { size, fill };
 }

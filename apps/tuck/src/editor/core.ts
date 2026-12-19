@@ -6,6 +6,15 @@
  * - `photos/` and the screens size images with `Size`.
  */
 
+export {
+	backgroundLabel,
+	type DocumentBackground,
+	GRADIENT_PRESETS,
+	gradientCss,
+	isDocumentBackground,
+	isLinearGradientBackground,
+	normalizeDocumentBackground,
+} from "./document/background";
 export type { EditorDocument } from "./document/document";
 export {
 	createBlankDocument,
@@ -16,7 +25,6 @@ export {
 } from "./document/document";
 export type { Size } from "./document/geometry";
 export {
-	isColorOrNull,
 	isFields,
 	isPositive,
 	MAX_CANVAS_PIXELS,

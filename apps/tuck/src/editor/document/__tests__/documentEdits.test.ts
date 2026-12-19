@@ -1,21 +1,38 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
-import { createImageLayer } from "../../layers/image/image";
+import { createDrawingLayer } from "../../layers/drawing/drawing";
+import {
+	createImageLayer,
+	type ImageLayer,
+	imageCornerRadius,
+} from "../../layers/image/image";
+import { withMask } from "../../layers/image/mask";
 import { type Layer, mirrorLayer } from "../../layers/layer";
 import {
 	createRedactionBox,
 	createRedactionStrokes,
 } from "../../layers/redaction/redaction";
+import { matchingShadowPreset } from "../../layers/shadow";
+import { createShapeLayer } from "../../layers/shape/shape";
 import { drawingBox } from "../../layers/strokes";
 import { createTextLayer } from "../../layers/text/text";
+import {
+	backgroundsEqual,
+	DEFAULT_FRAME_BACKGROUND,
+	GRADIENT_PRESETS,
+} from "../background";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
 	type EditorDocument,
 } from "../document";
 import {
+	applyCanvasFrame,
+	canvasPaddingForPreset,
 	flipImage,
+	matchingCanvasPaddingPreset,
+	padCanvas,
 	reframe,
 	resizeCanvas,
 	setBackground,
@@ -106,6 +123,153 @@ describe("setBackground", () => {
 		assert.equal(filled.background, "#ffffff");
 		assert.equal(setBackground(filled, "#ffffff"), filled);
 		assert.equal(setBackground(document, null), document);
+
+		const gradient = setBackground(document, {
+			type: "linear",
+			angle: 495,
+			colors: ["#2f6bff", "#38c6f4"],
+		});
+		assert.deepEqual(gradient.background, {
+			type: "linear",
+			angle: 135,
+			colors: ["#2F6BFF", "#38C6F4"],
+		});
+		assert.equal(
+			setBackground(gradient, {
+				type: "linear",
+				angle: 135,
+				colors: ["#2F6BFF", "#38C6F4"],
+			}),
+			gradient,
+		);
+	});
+});
+
+describe("padCanvas & applyCanvasFrame", () => {
+	const screenshot = () =>
+		createDocumentFromImage("file:///shot.png", 800, 600, true);
+
+	test("expands padding idempotently around the base photo without compounding", () => {
+		const base = screenshot();
+		assert.equal(matchingCanvasPaddingPreset(base), "none");
+
+		const padS = canvasPaddingForPreset(base, "s");
+		const padM = canvasPaddingForPreset(base, "m");
+		const padL = canvasPaddingForPreset(base, "l");
+		assert.ok(padS > 0 && padS < padM && padM < padL);
+
+		const withS = padCanvas(base, padS);
+		assert.equal(withS.width, 800 + padS * 2);
+		assert.equal(withS.height, 600 + padS * 2);
+		assert.equal(matchingCanvasPaddingPreset(withS), "s");
+		assert.equal(padCanvas(withS, padS), withS);
+
+		const withL = padCanvas(withS, padL);
+		assert.equal(withL.width, 800 + padL * 2);
+		assert.equal(withL.height, 600 + padL * 2);
+		assert.equal(matchingCanvasPaddingPreset(withL), "l");
+
+		const backToNone = padCanvas(withL, 0);
+		assert.equal(backToNone.width, 800);
+		assert.equal(backToNone.height, 600);
+		assert.equal(matchingCanvasPaddingPreset(backToNone), "none");
+	});
+
+	test("keeps every existing annotation locked over the same spot of the photo", () => {
+		const base = screenshot();
+		const text = createTextLayer(base, "Callout");
+		text.transform = { ...text.transform, x: 250, y: 180 };
+		const arrow = createShapeLayer(
+			"arrow",
+			{ x: 520, y: 410, rotation: 0.25, width: 160, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 8 },
+		);
+		const drawing = createDrawingLayer({
+			type: "pen",
+			color: "#0A84FF",
+			width: 10,
+			points: [100, 100, 200, 150],
+		});
+		const redaction = createRedactionBox(
+			{ x: 300, y: 200, width: 120, height: 60 },
+			{ type: "blur", radius: 12 },
+		);
+		const annotated: EditorDocument = {
+			...base,
+			layers: [...base.layers, text, arrow, drawing, redaction],
+		};
+
+		const rel = (document: EditorDocument) => {
+			const [photoLayer, ...overlays] = document.layers;
+			return overlays.map((layer) => ({
+				dx: layer.transform.x - photoLayer.transform.x,
+				dy: layer.transform.y - photoLayer.transform.y,
+				rotation: layer.transform.rotation,
+			}));
+		};
+
+		const beforeRel = rel(annotated);
+		const paddedM = padCanvas(
+			annotated,
+			canvasPaddingForPreset(annotated, "m"),
+		);
+		assert.deepEqual(rel(paddedM), beforeRel);
+
+		const paddedL = padCanvas(paddedM, canvasPaddingForPreset(paddedM, "l"));
+		assert.deepEqual(rel(paddedL), beforeRel);
+
+		const unpadded = padCanvas(paddedL, 0);
+		assert.deepEqual(rel(unpadded), beforeRel);
+	});
+
+	test("clamps padding symmetrically at the 25MP canvas pixel limit", () => {
+		const huge = createDocumentFromImage("file:///big.jpg", 4000, 4000, true);
+		const padded = padCanvas(huge, 1000);
+		assert.equal(padded.width, 5000);
+		assert.equal(padded.height, 5000);
+		assert.equal(padded.layers[0].transform.x, 2500);
+		assert.equal(padded.layers[0].transform.y, 2500);
+	});
+
+	test("applyCanvasFrame adds padding, corner radius, soft shadow, and default gradient in one edit", () => {
+		const base = screenshot();
+		const text = createTextLayer(base, "Note");
+		text.transform = { ...text.transform, x: 200, y: 150 };
+		const doc: EditorDocument = { ...base, layers: [...base.layers, text] };
+
+		const framed = applyCanvasFrame(doc);
+		const padM = canvasPaddingForPreset(doc, "m");
+		assert.equal(framed.width, 800 + padM * 2);
+		assert.equal(framed.height, 600 + padM * 2);
+		assert.equal(
+			backgroundsEqual(framed.background, DEFAULT_FRAME_BACKGROUND),
+			true,
+		);
+		const framedPhoto = framed.layers[0] as ImageLayer;
+		assert.ok(imageCornerRadius(framedPhoto) >= 8);
+		assert.equal(matchingShadowPreset(framedPhoto.shadow), "soft");
+		assert.equal(framed.layers[1].transform.x, 200 + padM);
+		assert.equal(framed.layers[1].transform.y, 150 + padM);
+
+		// Applying again is a clean no-op.
+		assert.equal(applyCanvasFrame(framed), framed);
+	});
+
+	test("applyCanvasFrame keeps an existing backdrop and handles cutouts and blank canvases", () => {
+		const ocean = GRADIENT_PRESETS[3].background;
+		const withBackdrop = setBackground(screenshot(), ocean);
+		const framed = applyCanvasFrame(withBackdrop);
+		assert.equal(backgroundsEqual(framed.background, ocean), true);
+
+		const cut = screenshot();
+		cut.layers[0] = withMask(cut.layers[0] as ImageLayer, "file:///mask.png");
+		const framedCut = applyCanvasFrame(cut);
+		const cutPhoto = framedCut.layers[0] as ImageLayer;
+		assert.equal(imageCornerRadius(cutPhoto), 0);
+		assert.equal(matchingShadowPreset(cutPhoto.shadow), "soft");
+
+		const blank = createBlankDocument(1080, 1080, null);
+		assert.equal(applyCanvasFrame(blank), blank);
 	});
 });
 

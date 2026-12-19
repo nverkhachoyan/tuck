@@ -1,5 +1,11 @@
 import { createLayerId } from "../layers/base";
-import type { ImageLayer } from "../layers/image/image";
+import {
+	canFrameImage,
+	type ImageLayer,
+	type ImageStyleEdit,
+	maxImageCornerRadius,
+	withImageStyle,
+} from "../layers/image/image";
 import { isCutOut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
 import {
@@ -7,10 +13,18 @@ import {
 	type RedactionLayer,
 	redactsSame,
 } from "../layers/redaction/redaction";
-import { type EditorDocument, findLayer } from "./document";
+import { softShadow } from "../layers/shadow";
+import {
+	backgroundsEqual,
+	DEFAULT_FRAME_BACKGROUND,
+	type DocumentBackground,
+	normalizeDocumentBackground,
+} from "./background";
+import { type EditorDocument, findLayer, replaceLayer } from "./document";
 import {
 	documentFraming,
 	type Framing,
+	type FramingAnchor,
 	framingAnchor,
 	framingsEqual,
 	type PhotoPlacement,
@@ -19,20 +33,222 @@ import {
 } from "./framing";
 import {
 	type Box,
+	cosSin,
 	normalizeAngle,
 	type Size,
 	toDocumentSpace,
 	toLayerSpace,
 } from "./geometry";
-import { clampCanvasSide } from "./values";
+import { clampCanvasSide, MAX_CANVAS_PIXELS, MAX_CANVAS_SIDE } from "./values";
+
+export const CANVAS_PADDING_PRESETS = ["none", "s", "m", "l"] as const;
+export type CanvasPaddingPreset = (typeof CANVAS_PADDING_PRESETS)[number];
+
+const PADDING_SHARE: Record<Exclude<CanvasPaddingPreset, "none">, number> = {
+	s: 0.06,
+	m: 0.12,
+	l: 0.2,
+};
+const PADDING_MIN: Record<Exclude<CanvasPaddingPreset, "none">, number> = {
+	s: 16,
+	m: 32,
+	l: 48,
+};
+const FRAME_CORNER_RADIUS_SHARE = 0.03;
+const FRAME_CORNER_RADIUS_MIN = 8;
+
+export type CanvasFrameStyle = {
+	imageStyle?: ImageStyleEdit;
+	background?: DocumentBackground;
+	/** Applied only when `document.background === null` and `background` is omitted. */
+	defaultBackground?: DocumentBackground;
+};
 
 export function reframe(
 	document: EditorDocument,
 	framing: Framing,
 	turnLayers: boolean,
+	anchorStyle?: ImageStyleEdit,
 ): EditorDocument {
-	if (framingsEqual(documentFraming(document), framing)) return document;
-	return reframeDocument(document, framing, turnLayers);
+	const normalizedFraming: Framing = {
+		...framing,
+		background: normalizeDocumentBackground(framing.background),
+	};
+	const framed = framingsEqual(documentFraming(document), normalizedFraming)
+		? document
+		: reframeDocument(document, normalizedFraming, turnLayers);
+	if (!anchorStyle) return framed;
+	const anchor = framingAnchor(framed).layer;
+	if (!anchor) return framed;
+	return replaceLayer(framed, anchor, withImageStyle(anchor, anchorStyle));
+}
+
+function anchorCanvasSize(anchor: FramingAnchor): Size {
+	const { cos, sin } = cosSin(anchor.transform.rotation);
+	const absCos = Math.abs(cos);
+	const absSin = Math.abs(sin);
+	const scaledWidth = anchor.width * Math.abs(anchor.transform.scaleX);
+	const scaledHeight = anchor.height * Math.abs(anchor.transform.scaleY);
+	return {
+		width: Math.max(
+			1,
+			Math.round(scaledWidth * absCos + scaledHeight * absSin),
+		),
+		height: Math.max(
+			1,
+			Math.round(scaledWidth * absSin + scaledHeight * absCos),
+		),
+	};
+}
+
+/** Clamps uniform padding so `base + 2 * pad` stays within side and pixel limits. */
+export function clampCanvasPadding(base: Size, padding: number): number {
+	const wanted = Math.max(0, Math.round(padding));
+	if (wanted === 0) return 0;
+	const maxBySide = Math.floor(
+		Math.min(MAX_CANVAS_SIDE - base.width, MAX_CANVAS_SIDE - base.height) / 2,
+	);
+	if (maxBySide <= 0) return 0;
+	const halfSum = (base.width + base.height) / 2;
+	const disc =
+		halfSum * halfSum - (base.width * base.height - MAX_CANVAS_PIXELS);
+	const maxByPixels =
+		disc >= 0 ? Math.floor((-halfSum + Math.sqrt(disc)) / 2) : 0;
+	return Math.max(0, Math.min(wanted, maxBySide, maxByPixels));
+}
+
+export function canvasPaddingForSize(
+	size: Size,
+	preset: CanvasPaddingPreset,
+): number {
+	if (preset === "none") return 0;
+	const short = Math.min(size.width, size.height);
+	const raw = Math.max(
+		PADDING_MIN[preset],
+		Math.round(short * PADDING_SHARE[preset]),
+	);
+	return clampCanvasPadding(size, raw);
+}
+
+export function canvasPaddingForPreset(
+	document: EditorDocument,
+	preset: CanvasPaddingPreset,
+): number {
+	return canvasPaddingForSize(
+		anchorCanvasSize(framingAnchor(document)),
+		preset,
+	);
+}
+
+export function defaultFrameCornerRadius(
+	layer: Pick<ImageLayer, "width" | "height">,
+): number {
+	const raw = Math.max(
+		FRAME_CORNER_RADIUS_MIN,
+		Math.round(Math.min(layer.width, layer.height) * FRAME_CORNER_RADIUS_SHARE),
+	);
+	return Math.min(maxImageCornerRadius(layer), raw);
+}
+
+export function matchingCanvasPaddingPreset(
+	document: EditorDocument,
+): CanvasPaddingPreset | null {
+	const anchor = framingAnchor(document);
+	if (!anchor.layer) return null;
+	if (
+		Math.abs(anchor.transform.x - document.width / 2) > 1 ||
+		Math.abs(anchor.transform.y - document.height / 2) > 1
+	) {
+		return null;
+	}
+	const base = anchorCanvasSize(anchor);
+	for (const preset of CANVAS_PADDING_PRESETS) {
+		const pad = canvasPaddingForSize(base, preset);
+		const expectedWidth = clampCanvasSide(
+			base.width + pad * 2,
+			base.width,
+			base.height + pad * 2,
+		);
+		const expectedHeight = clampCanvasSide(
+			base.height + pad * 2,
+			base.height,
+			expectedWidth,
+		);
+		if (
+			Math.abs(document.width - expectedWidth) <= 1 &&
+			Math.abs(document.height - expectedHeight) <= 1
+		) {
+			return preset;
+		}
+	}
+	return null;
+}
+
+/**
+ * Expands or contracts canvas padding around `framingAnchor(document)` using
+ * `reframeDocument` so every existing annotation moves cleanly with the base
+ * photo. Idempotent relative to the anchor size (toggling None/S/M/L never
+ * compounds). Optionally pairs an anchor image style and backdrop in one step.
+ */
+export function padCanvas(
+	document: EditorDocument,
+	padding: number,
+	frameStyle?: CanvasFrameStyle,
+): EditorDocument {
+	const anchor = framingAnchor(document);
+	const base = anchorCanvasSize(anchor);
+	const safePad = clampCanvasPadding(base, padding);
+	const wantedWidth = base.width + safePad * 2;
+	const wantedHeight = base.height + safePad * 2;
+	const width = clampCanvasSide(wantedWidth, base.width, wantedHeight);
+	const height = clampCanvasSide(wantedHeight, base.height, width);
+	const nextBackground =
+		frameStyle?.background !== undefined
+			? frameStyle.background
+			: frameStyle?.defaultBackground !== undefined &&
+					document.background === null
+				? frameStyle.defaultBackground
+				: document.background;
+	return reframe(
+		document,
+		{
+			...documentFraming(document),
+			width,
+			height,
+			background: nextBackground,
+			transform: {
+				...anchor.transform,
+				x: width / 2,
+				y: height / 2,
+			},
+		},
+		false,
+		frameStyle?.imageStyle,
+	);
+}
+
+/**
+ * 1-tap screenshot framing: applies coordinated padding, proportional corner
+ * radius, soft drop shadow, and a default gradient backdrop (when transparent)
+ * to the framing anchor in a single atomic document edit.
+ */
+export function applyCanvasFrame(
+	document: EditorDocument,
+	preset: Exclude<CanvasPaddingPreset, "none"> = "m",
+): EditorDocument {
+	const anchor = framingAnchor(document).layer;
+	if (!anchor) return document;
+	const padding = canvasPaddingForPreset(document, preset);
+	const imageStyle: ImageStyleEdit = canFrameImage(anchor)
+		? {
+				cornerRadius: defaultFrameCornerRadius(anchor),
+				shadow: softShadow(),
+			}
+		: { shadow: softShadow() };
+	return padCanvas(document, padding, {
+		imageStyle,
+		defaultBackground: DEFAULT_FRAME_BACKGROUND,
+	});
 }
 
 /**
@@ -217,8 +433,9 @@ function coverage(
 
 export function setBackground(
 	document: EditorDocument,
-	background: string | null,
+	background: DocumentBackground,
 ): EditorDocument {
-	if (document.background === background) return document;
-	return { ...document, background };
+	const normalized = normalizeDocumentBackground(background);
+	if (backgroundsEqual(document.background, normalized)) return document;
+	return { ...document, background: normalized };
 }

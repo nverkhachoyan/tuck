@@ -11,6 +11,7 @@ import {
 import { withMask } from "../../layers/image/mask";
 import { softShadow } from "../../layers/shadow";
 import { createTextLayer } from "../../layers/text/text";
+import { GRADIENT_PRESETS } from "../background";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
@@ -20,6 +21,7 @@ import {
 	hasTransparency,
 	originalCompareDocument,
 } from "../document";
+import { applyCanvasFrame } from "../documentEdits";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);
@@ -88,6 +90,9 @@ describe("hasEdits", () => {
 			},
 			(document) => {
 				document.background = "#FFFFFF";
+			},
+			(document) => {
+				document.background = GRADIENT_PRESETS[3].background;
 			},
 			(document) => {
 				document.layers[0] = withAdjustments(photo(document), {
@@ -226,9 +231,17 @@ describe("hasTransparency", () => {
 		});
 		assert.equal(hasTransparency(document), true);
 
-		// A filled backdrop covers the rounded corners.
+		// A filled backdrop (solid or gradient) covers the rounded corners.
 		document.background = "#FFFFFF";
 		assert.equal(hasTransparency(document), false);
+		document.background = GRADIENT_PRESETS[3].background;
+		assert.equal(hasTransparency(document), false);
+		assert.equal(
+			hasTransparency(
+				createBlankDocument(1080, 1080, GRADIENT_PRESETS[0].background),
+			),
+			false,
+		);
 
 		// Cropping well inside the rounded photo leaves all 4 canvas corners covered.
 		document.background = null;
@@ -367,6 +380,9 @@ describe("originalCompareDocument", () => {
 				document.background = "#FFFFFF";
 			},
 			(document) => {
+				document.background = GRADIENT_PRESETS[3].background;
+			},
+			(document) => {
 				document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
 					cornerRadius: 24,
 				});
@@ -388,5 +404,20 @@ describe("originalCompareDocument", () => {
 			applyEdit(document);
 			assert.ok(originalCompareDocument(document));
 		}
+	});
+
+	test("strips gradient backdrop and framing from a padded screenshot while preserving canvas size", () => {
+		const framed = applyCanvasFrame(
+			createDocumentFromImage("file:///shot.png", 800, 600, true),
+		);
+		const compare = originalCompareDocument(framed);
+		assert.ok(compare);
+		assert.equal(compare.width, framed.width);
+		assert.equal(compare.height, framed.height);
+		assert.equal(compare.background, null);
+		const base = compare.layers[0] as ImageLayer;
+		assert.equal(base.cornerRadius, undefined);
+		assert.equal(base.shadow, undefined);
+		assert.deepEqual(base.transform, framed.layers[0].transform);
 	});
 });
