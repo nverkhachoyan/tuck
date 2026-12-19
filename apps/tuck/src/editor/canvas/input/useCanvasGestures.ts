@@ -39,9 +39,11 @@ import type { CanvasLookups, ToolStroke } from "./canvasTool";
 import { useModifierKeys, useSpacePan } from "./heldKeys";
 import { useBrushScrub, useLiveBrushSize } from "./useBrushSizing";
 import {
+	applyDuplicateCursor,
 	useBrushRing,
 	useBrushSizeCursor,
 	useCanvasCursor,
+	useDuplicateCursor,
 } from "./useCanvasCursor";
 import { useCanvasDragRouter } from "./useCanvasDragRouter";
 import {
@@ -78,6 +80,10 @@ export type CanvasGestureProps = {
 	onDoubleTapLayer?: (id: string, point: Point) => void;
 	onCommitTransform: (id: string, transform: Transform) => void;
 	onCommitGroupTransform: (change: GroupTransformChange) => void;
+	onDuplicateLayersAt?: (
+		ids: readonly string[],
+		change: GroupTransformChange,
+	) => void;
 	onResizeBox: (
 		id: string,
 		transform: Transform,
@@ -117,6 +123,7 @@ export function useCanvasGestures(
 		onDoubleTapLayer,
 		onCommitTransform,
 		onCommitGroupTransform,
+		onDuplicateLayersAt,
 		onResizeBox,
 		onCommitControl,
 		onNudgeSelection,
@@ -397,17 +404,17 @@ export function useCanvasGestures(
 		shiftHeld,
 	});
 
+	const canAltDuplicate = Platform.OS === "web" && isSelect;
 	const movesSelectionAt = useCallback(
 		(screenX: number, screenY: number) =>
 			selectionFrame.state !== undefined &&
-			!altHeld.value &&
 			insidePaddedBox(
 				selectionFrame.state.transform,
 				selectionFrame.state.box,
 				lookups.toDocument(screenX, screenY),
 				scale,
 			),
-		[altHeld, lookups, scale, selectionFrame.state],
+		[lookups, scale, selectionFrame.state],
 	);
 	const { cursor, setCursor, handleHover, handleHoverEnd } = useCanvasCursor({
 		scale,
@@ -416,14 +423,22 @@ export function useCanvasGestures(
 		selectedLayerIds,
 		dragsSelection: dragsSelection || isMarquee,
 		movesSelectionAt: isSelect ? movesSelectionAt : null,
+		altDuplicates: canAltDuplicate,
+		altHeld,
 		targets,
 		zoom,
 	});
+	const duplicateCursor = useDuplicateCursor(
+		altHeld,
+		live.duplicating,
+		canAltDuplicate,
+	);
 
 	const loneFinger = useLoneFinger();
 	const transformGesture = useLayerTransformGesture({
 		live,
 		aspectLocked: shiftHeld,
+		altHeld: canAltDuplicate ? altHeld : undefined,
 		layers: sharedTargets,
 		groups: sharedGroups,
 		singleHeld,
@@ -435,6 +450,7 @@ export function useCanvasGestures(
 		onSelectGroup: onSelectLayers,
 		onCommit: onCommitTransform,
 		onCommitGroup: handleCommitGroup,
+		onDuplicateCommit: canAltDuplicate ? onDuplicateLayersAt : undefined,
 		onResize: handleResize,
 		onCommitControl,
 		onHover: handleHover,
@@ -543,7 +559,11 @@ export function useCanvasGestures(
 
 	return {
 		canvasGesture,
-		cursor: sizingCursor ?? (rules.cursor === "hover" ? cursor : rules.cursor),
+		cursor:
+			sizingCursor ??
+			(rules.cursor === "hover"
+				? applyDuplicateCursor(cursor, duplicateCursor)
+				: rules.cursor),
 		// Only for tools used on the canvas: while it's on, a VoiceOver swipe that
 		// starts here draws instead of moving to the next control.
 		directTouch: isTool || regions !== null || isMarquee || isBox,

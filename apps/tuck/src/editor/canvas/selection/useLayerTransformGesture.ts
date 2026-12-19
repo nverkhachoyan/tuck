@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { Platform } from "react-native";
 import {
 	useCompetingGestures,
 	useHoverGesture,
@@ -6,7 +8,11 @@ import {
 	useRotationGesture,
 	useSimultaneousGestures,
 } from "react-native-gesture-handler";
-import { type SharedValue, useSharedValue } from "react-native-reanimated";
+import {
+	type SharedValue,
+	useAnimatedReaction,
+	useSharedValue,
+} from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
 import type {
@@ -65,9 +71,36 @@ import {
 
 const NO_LINES: AxisLines = { edges: [], centers: [] };
 
+type PanStart = {
+	transform: Transform;
+	box: Box;
+	endpointHalfLength: number;
+	controlX: number;
+	controlY: number;
+};
+
+function resetLiveToStart(live: LiveTransform, start: PanStart) {
+	"worklet";
+	live.x.value = start.transform.x;
+	live.y.value = start.transform.y;
+	live.scaleX.value = start.transform.scaleX;
+	live.scaleY.value = start.transform.scaleY;
+	live.rotation.value = start.transform.rotation;
+	live.halfWidth.value = start.box.halfWidth;
+	live.halfHeight.value = start.box.halfHeight;
+	live.endpointHalfLength.value = start.endpointHalfLength;
+	live.controlX.value = start.controlX;
+	live.controlY.value = start.controlY;
+	live.controlActive.value = false;
+	live.duplicating.value = false;
+	live.guideX.value = null;
+	live.guideY.value = null;
+}
+
 export function useLayerTransformGesture({
 	live,
 	aspectLocked,
+	altHeld,
 	layers,
 	groups,
 	singleHeld,
@@ -79,6 +112,7 @@ export function useLayerTransformGesture({
 	onSelectGroup,
 	onCommit,
 	onCommitGroup,
+	onDuplicateCommit,
 	onResize,
 	onCommitControl,
 	onHover,
@@ -90,6 +124,7 @@ export function useLayerTransformGesture({
 }: {
 	live: LiveTransform;
 	aspectLocked: SharedValue<boolean>;
+	altHeld?: SharedValue<boolean>;
 	layers: SharedValue<readonly LayerTarget[]>;
 	// Picked up whole by any of their layers, unless `singleHeld`.
 	groups: SharedValue<readonly GroupFrame[]>;
@@ -103,6 +138,10 @@ export function useLayerTransformGesture({
 	onSelectGroup?: (ids: readonly string[]) => void;
 	onCommit: (id: string, transform: Transform) => void;
 	onCommitGroup?: (change: GroupTransformChange) => void;
+	onDuplicateCommit?: (
+		ids: readonly string[],
+		change: GroupTransformChange,
+	) => void;
 	// `box` is in layer-space units.
 	onResize: (id: string, transform: Transform, box: Box) => void;
 	// `point` is in layer-space units.
@@ -117,6 +156,8 @@ export function useLayerTransformGesture({
 	tapWhileDragging?: boolean;
 	enabled?: boolean;
 }) {
+	const canDuplicate =
+		!dragOnly && altHeld !== undefined && onDuplicateCommit !== undefined;
 	// Gesture-start state must be shared values: a worklet copies the `let`s it
 	// captures, so writes to them are lost.
 	const startScaleX = useSharedValue(1);
@@ -131,13 +172,7 @@ export function useLayerTransformGesture({
 	);
 	const dragHandle = useSharedValue<Handle | null>(null);
 	// Assign `panStart` whole: Reanimated does not track nested field writes.
-	const panStart = useSharedValue<{
-		transform: Transform;
-		box: Box;
-		endpointHalfLength: number;
-		controlX: number;
-		controlY: number;
-	}>({
+	const panStart = useSharedValue<PanStart>({
 		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
 		box: { halfWidth: 0, halfHeight: 0 },
 		endpointHalfLength: 0,
@@ -150,8 +185,46 @@ export function useLayerTransformGesture({
 	const resizedBox = useSharedValue(false);
 	const controlMoved = useSharedValue(false);
 	const snapLines = useSharedValue({ x: NO_LINES, y: NO_LINES });
+	const snapLinesAll = useSharedValue({ x: NO_LINES, y: NO_LINES });
 	const ownsDrag = useSharedValue(false);
 	const pinned = useSharedValue(false);
+	const canceled = useSharedValue(false);
+
+	// Pressing Escape on web mid-drag cancels the drag without mutating the document.
+	useEffect(() => {
+		if (Platform.OS !== "web" || !enabled) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			if (!ownsDrag.value || live.heldId.value === null) return;
+			event.preventDefault();
+			event.stopPropagation();
+			canceled.value = true;
+			resetLiveToStart(live, panStart.value);
+			live.heldId.value = null;
+		};
+		window.addEventListener("keydown", onKeyDown, true);
+		return () => window.removeEventListener("keydown", onKeyDown, true);
+	}, [enabled, ownsDrag, live, canceled, panStart]);
+
+	// Toggling Alt mid-drag updates the clone preview immediately, even while stationary.
+	useAnimatedReaction(
+		() => (canDuplicate && altHeld ? altHeld.value : false),
+		(alt) => {
+			if (
+				canDuplicate &&
+				ownsDrag.value &&
+				!canceled.value &&
+				dragHandle.value === null &&
+				!pinned.value &&
+				activeCount.value === 1 &&
+				live.heldId.value !== null &&
+				live.heldId.value === live.activeId.value
+			) {
+				live.duplicating.value = alt;
+			}
+		},
+		[canDuplicate, altHeld],
+	);
 
 	const toDocument = (screenX: number, screenY: number) => {
 		"worklet";
@@ -176,7 +249,7 @@ export function useLayerTransformGesture({
 			readLiveBox(live),
 			x,
 			y,
-			snapLines.value,
+			live.duplicating.value ? snapLinesAll.value : snapLines.value,
 			viewport.scale,
 		);
 		settle(live.x, x, movedTo.snappedX);
@@ -344,18 +417,54 @@ export function useLayerTransformGesture({
 		return id !== null && id === live.activeId.value;
 	};
 
-	const gestureEnded = () => {
+	const gestureEnded = (wasCanceled = false) => {
 		"worklet";
 		activeCount.value = Math.max(0, activeCount.value - 1);
 		if (activeCount.value > 0) return;
 		const id = live.heldId.value;
+		const duplicating = live.duplicating.value;
 		live.controlActive.value = false;
+		if (wasCanceled || canceled.value) {
+			if (id !== null && holding()) {
+				resetLiveToStart(live, panStart.value);
+			} else {
+				live.duplicating.value = false;
+			}
+			live.heldId.value = null;
+			return;
+		}
 		if (moved.value && id !== null && holding()) {
-			if (id === SELECTION_GROUP_ID) {
+			if (duplicating && onDuplicateCommit) {
+				const start = panStart.value.transform;
+				const current = readLiveTransform(live);
+				const ids = id === SELECTION_GROUP_ID ? live.groupIds.value : [id];
+				const change: GroupTransformChange =
+					id === SELECTION_GROUP_ID
+						? liveGroupChange(live)
+						: {
+								pivot: { x: start.x, y: start.y },
+								dx: current.x - start.x,
+								dy: current.y - start.y,
+								scale: 1,
+								rotation: 0,
+							};
+				const unchanged =
+					change.dx === 0 &&
+					change.dy === 0 &&
+					change.scale === 1 &&
+					change.rotation === 0;
+				if (unchanged) {
+					live.duplicating.value = false;
+				} else {
+					scheduleOnRN(onDuplicateCommit, ids, change);
+				}
+			} else if (id === SELECTION_GROUP_ID) {
+				live.duplicating.value = false;
 				if (onCommitGroup) {
 					scheduleOnRN(onCommitGroup, liveGroupChange(live));
 				}
 			} else if (controlMoved.value) {
+				live.duplicating.value = false;
 				if (onCommitControl) {
 					scheduleOnRN(onCommitControl, id, {
 						x: live.controlX.value,
@@ -363,6 +472,7 @@ export function useLayerTransformGesture({
 					});
 				}
 			} else if (resizedBox.value) {
+				live.duplicating.value = false;
 				const commitBox =
 					live.resizeMode.value === "endpoints"
 						? {
@@ -372,8 +482,11 @@ export function useLayerTransformGesture({
 						: readLiveBox(live);
 				scheduleOnRN(onResize, id, readLiveTransform(live), commitBox);
 			} else {
+				live.duplicating.value = false;
 				scheduleOnRN(onCommit, id, readLiveTransform(live));
 			}
+		} else {
+			live.duplicating.value = false;
 		}
 		live.heldId.value = null;
 	};
@@ -433,7 +546,15 @@ export function useLayerTransformGesture({
 	const pan = usePanGesture({
 		enabled,
 		maxPointers: dragOnly ? 1 : 10,
+		onTouchesDown: (event) => {
+			if (event.numberOfTouches > 1 && live.duplicating.value) {
+				canceled.value = true;
+				resetLiveToStart(live, panStart.value);
+				live.heldId.value = null;
+			}
+		},
 		onBegin: (event) => {
+			canceled.value = false;
 			ownsDrag.value = shouldTakeDrag?.(event.x, event.y) ?? true;
 			downX.value = event.x;
 			downY.value = event.y;
@@ -452,7 +573,7 @@ export function useLayerTransformGesture({
 		},
 		onActivate: (event) => {
 			travel.value = continueTravel(travel.value, event);
-			if (!ownsDrag.value) return;
+			if (!ownsDrag.value || canceled.value) return;
 			gestureStarted();
 			pinned.value = false;
 			if (dragHandle.value === "control") {
@@ -473,6 +594,14 @@ export function useLayerTransformGesture({
 				controlX: live.controlX.value,
 				controlY: live.controlY.value,
 			};
+			const canDupBody =
+				canDuplicate &&
+				dragHandle.value === null &&
+				!pinned.value &&
+				activeCount.value === 1 &&
+				event.numberOfPointers === 1 &&
+				holding();
+			live.duplicating.value = canDupBody && (altHeld?.value ?? false);
 			const held = live.heldId.value;
 			const heldGroup =
 				held === SELECTION_GROUP_ID ? live.groupIds.value : null;
@@ -482,11 +611,12 @@ export function useLayerTransformGesture({
 					heldGroup ? !heldGroup.includes(target.id) : target.id !== held,
 				),
 			);
+			snapLinesAll.value = snapLinesFor(documentSize, layers.value);
 		},
 		onUpdate: (event) => {
 			travel.value = continueTravel(travel.value, event);
 			const { dx, dy } = travel.value;
-			if (!ownsDrag.value || !holding()) return;
+			if (!ownsDrag.value || canceled.value || !holding()) return;
 
 			const handle = dragHandle.value;
 			if (handle !== null) {
@@ -494,18 +624,25 @@ export function useLayerTransformGesture({
 			} else if (pinned.value) {
 				return;
 			} else {
+				if (canDuplicate && activeCount.value === 1 && altHeld) {
+					live.duplicating.value = altHeld.value;
+				}
 				const start = panStart.value.transform;
 				moveTo(start.x + dx / viewport.scale, start.y + dy / viewport.scale);
 			}
 			moved.value = true;
 		},
-		onDeactivate: () => {
-			if (ownsDrag.value) gestureEnded();
+		onDeactivate: (event) => {
+			if (ownsDrag.value) gestureEnded(event.canceled);
 		},
 		onFinalize: () => {
 			ownsDrag.value = false;
 			dragHandle.value = null;
 			live.controlActive.value = false;
+			if (!moved.value || canceled.value) {
+				live.duplicating.value = false;
+			}
+			canceled.value = false;
 			live.guideX.value = null;
 			live.guideY.value = null;
 		},
@@ -529,7 +666,9 @@ export function useLayerTransformGesture({
 			);
 			moved.value = true;
 		},
-		onDeactivate: gestureEnded,
+		onDeactivate: (event) => {
+			gestureEnded(event.canceled);
+		},
 	});
 
 	const rotate = useRotationGesture({
@@ -543,7 +682,9 @@ export function useLayerTransformGesture({
 			rotateTo(startRotation.value + event.rotation);
 			moved.value = true;
 		},
-		onDeactivate: gestureEnded,
+		onDeactivate: (event) => {
+			gestureEnded(event.canceled);
+		},
 	});
 
 	const hover = useHoverGesture({

@@ -1794,5 +1794,64 @@ describe("editorSlice", () => {
 			actions.undo();
 			assert.equal(store.getState().document, before);
 		});
+
+		test("duplicateLayersAt commits clone(s) and group in one atomic undo step and ignores no-ops", () => {
+			const { store, text } = storeWithText();
+			const actions = store.getState().actions;
+			actions.addTextLayer("SECOND");
+			const second = textLayers(store)[1];
+			actions.selectLayers([text.id, second.id]);
+			actions.groupSelectedLayers();
+
+			const before = store.getState().document;
+			const beforeSelection = store.getState().selectedLayerIds;
+			const steps = store.getState().past.length;
+
+			// Zero movement leaves document and history untouched.
+			actions.duplicateLayersAt([text.id, second.id], {
+				pivot: { x: 0, y: 0 },
+				dx: 0,
+				dy: 0,
+				scale: 1,
+				rotation: 0,
+			});
+			assert.equal(store.getState().document, before);
+			assert.equal(store.getState().past.length, steps);
+
+			// Locked-only leaves document and history untouched.
+			actions.duplicateLayersAt(["photo"], {
+				pivot: { x: 0, y: 0 },
+				dx: 40,
+				dy: 40,
+				scale: 1,
+				rotation: 0,
+			});
+			assert.equal(store.getState().document, before);
+			assert.equal(store.getState().past.length, steps);
+
+			// Valid Alt-drag commit pushes one undo step, preserves group, and selects clones.
+			actions.duplicateLayersAt([text.id, second.id], {
+				pivot: { x: 0, y: 0 },
+				dx: 80,
+				dy: -30,
+				scale: 1,
+				rotation: 0,
+			});
+			assert.equal(store.getState().past.length, steps + 1);
+			const after = store.getState().document;
+			assert.equal(after?.layers.length, (before?.layers.length ?? 0) + 2);
+			assert.equal(after?.groups?.length, 2);
+			const selected = store.getState().selectedLayerIds;
+			assert.equal(selected.length, 2);
+			assert.ok(!selected.includes(text.id) && !selected.includes(second.id));
+			const copy1 = after?.layers.find((layer) => layer.id === selected[0]);
+			assert.equal(copy1?.transform.x, text.transform.x + 80);
+			assert.equal(copy1?.transform.y, text.transform.y - 30);
+
+			// One Cmd+Z removes clones and cloned group completely, restoring originals' selection.
+			actions.undo();
+			assert.equal(store.getState().document, before);
+			assert.deepEqual(store.getState().selectedLayerIds, beforeSelection);
+		});
 	});
 });

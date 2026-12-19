@@ -33,7 +33,8 @@ export type DragPolicy =
 			mode: "select";
 			variant: "default" | "box" | "marquee";
 			oneFingerPansOffSelection: boolean;
-			// On web, Alt+drag (off handles) and Shift+drag (empty canvas) draw a marquee.
+			// On web, Alt/Shift+drag on empty canvas draws a marquee; Alt+drag on a
+			// layer duplicates it.
 			modifierMarquee: boolean;
 	  };
 
@@ -183,16 +184,16 @@ export function dragOwnerAt(
 		insidePaddedBox(selection.transform, selection.box, point, viewport.scale);
 
 	if (policy.variant === "marquee") {
-		return !modifiers.alt && insideSelection ? "transform" : "marquee";
-	}
-
-	if (modifiers.alt && (policy.variant === "box" || policy.modifierMarquee)) {
-		return "marquee";
+		return insideSelection ? "transform" : "marquee";
 	}
 
 	if (insideSelection) return "transform";
 
 	if (policy.variant === "box") {
+		return findLayerAt(targets, point) === null ? "marquee" : "transform";
+	}
+
+	if (policy.modifierMarquee && modifiers.alt) {
 		return findLayerAt(targets, point) === null ? "marquee" : "transform";
 	}
 

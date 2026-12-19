@@ -261,6 +261,7 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "Enter", action: "Download (Export)" },
 			{ keys: "mod+A", action: "Select all" },
 			{ keys: "mod+D", action: "Duplicate" },
+			{ keys: "alt+Drag", action: "Duplicate while dragging" },
 			{ keys: "mod+C", action: "Copy layers" },
 			{ keys: "mod+X", action: "Cut layers" },
 			{ keys: "mod+V", action: "Paste layers" },

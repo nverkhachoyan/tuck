@@ -12,6 +12,13 @@ import type { ViewZoom } from "../viewport/viewport";
 import { type CanvasCursor, cursorForHandle } from "./canvasCursor";
 import type { CanvasLookups } from "./canvasTool";
 
+export function applyDuplicateCursor(
+	cursor: CanvasCursor,
+	duplicating: boolean,
+): CanvasCursor {
+	return duplicating && cursor === "move" ? "copy" : cursor;
+}
+
 export function useCanvasCursor({
 	scale,
 	lookups,
@@ -19,6 +26,8 @@ export function useCanvasCursor({
 	selectedLayerIds,
 	dragsSelection,
 	movesSelectionAt,
+	altDuplicates = false,
+	altHeld,
 	targets,
 	zoom,
 }: {
@@ -28,6 +37,8 @@ export function useCanvasCursor({
 	selectedLayerIds: readonly string[];
 	dragsSelection: boolean;
 	movesSelectionAt: ((screenX: number, screenY: number) => boolean) | null;
+	altDuplicates?: boolean;
+	altHeld?: SharedValue<boolean>;
 	targets: readonly LayerTarget[];
 	zoom: ViewZoom | null;
 }) {
@@ -60,7 +71,11 @@ export function useCanvasCursor({
 				const onSelection =
 					selectedLayerIds.length > 0 &&
 					hitsAnyLayer(targets, selectedLayerIds, point);
-				setCursor(onSelection ? "move" : "grab");
+				const onLayerWithAlt =
+					altDuplicates &&
+					(altHeld?.value ?? false) &&
+					lookups.layerAt(screenX, screenY) !== null;
+				setCursor(onSelection || onLayerWithAlt ? "move" : "grab");
 				return;
 			}
 			setCursor(
@@ -68,6 +83,8 @@ export function useCanvasCursor({
 			);
 		},
 		[
+			altDuplicates,
+			altHeld,
 			dragsSelection,
 			lookups,
 			movesSelectionAt,
@@ -122,4 +139,21 @@ export function useBrushSizeCursor(
 		[enabled],
 	);
 	return ready && enabled ? "ew-resize" : null;
+}
+
+// Upgrades the move cursor to `copy` while Alt is held or an Alt-drag is active.
+export function useDuplicateCursor(
+	altHeld: SharedValue<boolean>,
+	duplicating: SharedValue<boolean>,
+	enabled: boolean,
+): boolean {
+	const [ready, setReady] = useState(false);
+	useAnimatedReaction(
+		() => enabled && (altHeld.value || duplicating.value),
+		(now, before) => {
+			if (now !== (before ?? false)) scheduleOnRN(setReady, now);
+		},
+		[enabled],
+	);
+	return ready && enabled;
 }

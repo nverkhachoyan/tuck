@@ -53,6 +53,7 @@ import {
 	deleteLayers,
 	distributeLayers,
 	duplicateLayers,
+	duplicateLayersAt,
 	groupLayers,
 	groupOfLayers,
 	pasteLayers as insertCopiedLayers,
@@ -377,6 +378,21 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			);
 			if (next === document) return;
 			setDocument("editor/duplicateSelectedLayers", () => next, copyIds);
+		},
+
+		duplicateLayersAt: (
+			ids: readonly string[],
+			change: GroupTransformChange,
+		) => {
+			const { document } = get();
+			if (!document || ids.length === 0) return;
+			const { document: next, copyIds } = duplicateLayersAt(
+				document,
+				ids,
+				change,
+			);
+			if (next === document) return;
+			setDocument("editor/duplicateLayersAt", () => next, copyIds);
 		},
 
 		pasteLayers: (copied: CopiedLayers, boxOf: (layer: Layer) => Box) => {
