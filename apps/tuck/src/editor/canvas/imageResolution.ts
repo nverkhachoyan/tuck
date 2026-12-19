@@ -1,6 +1,7 @@
-import { boundingBox, type Rect } from "../document/geometry";
+import { boundingBox, type Rect, toDocumentSpace } from "../document/geometry";
 import type { ImageLayer } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
+import { type LoupeLayer, loupeSource } from "../layers/loupe/loupe";
 
 // Keep the full image until zoomed slightly past the enter threshold so tiny
 // adjustments around the boundary don't flip between preview and full.
@@ -15,59 +16,98 @@ export type FullImageView = {
 	maxTextureSize: number;
 };
 
-function intersects(
-	left: number,
-	top: number,
-	right: number,
-	bottom: number,
-	rect: Rect,
-): boolean {
+type Bounds = { left: number; top: number; right: number; bottom: number };
+
+function intersectsRect(bounds: Bounds, rect: Rect): boolean {
 	return (
-		right > rect.x &&
-		left < rect.x + rect.width &&
-		bottom > rect.y &&
-		top < rect.y + rect.height
+		bounds.right > rect.x &&
+		bounds.left < rect.x + rect.width &&
+		bounds.bottom > rect.y &&
+		bounds.top < rect.y + rect.height
 	);
+}
+
+function layerBoundsOf(
+	layer: Pick<ImageLayer | LoupeLayer, "width" | "height" | "transform">,
+): Bounds {
+	const { halfWidth, halfHeight } = boundingBox(layer.transform, {
+		halfWidth: layer.width / 2,
+		halfHeight: layer.height / 2,
+	});
+	return {
+		left: layer.transform.x - halfWidth,
+		top: layer.transform.y - halfHeight,
+		right: layer.transform.x + halfWidth,
+		bottom: layer.transform.y + halfHeight,
+	};
+}
+
+/** Document-space area sampled inside `loupe`'s magnified lens. */
+export function loupeSourceRect(loupe: LoupeLayer): Rect {
+	const sourceDoc = toDocumentSpace(loupe.transform, loupeSource(loupe));
+	const lensBox = boundingBox(loupe.transform, {
+		halfWidth: loupe.width / 2,
+		halfHeight: loupe.height / 2,
+	});
+	const halfW = lensBox.halfWidth / loupe.zoom;
+	const halfH = lensBox.halfHeight / loupe.zoom;
+	return {
+		x: sourceDoc.x - halfW,
+		y: sourceDoc.y - halfH,
+		width: halfW * 2,
+		height: halfH * 2,
+	};
+}
+
+function loupeMagnificationForImage(
+	layers: readonly Layer[],
+	imageIndex: number,
+	imageBounds: Bounds,
+	visibleFrame: Rect | undefined,
+): number {
+	if (!visibleFrame) return 1;
+	let maxZoom = 1;
+	for (let i = imageIndex + 1; i < layers.length; i++) {
+		const candidate = layers[i];
+		if (candidate.hidden || candidate.type !== "loupe") continue;
+		if (!intersectsRect(layerBoundsOf(candidate), visibleFrame)) continue;
+		if (intersectsRect(imageBounds, loupeSourceRect(candidate))) {
+			maxZoom = Math.max(maxZoom, candidate.zoom);
+		}
+	}
+	return maxZoom;
 }
 
 /**
  * Whether an oversized image layer should draw its full-resolution file instead
- * of its downscaled preview: only while visible in the viewport, within GPU
- * texture limits, and drawn denser than the preview's pixels.
+ * of its downscaled preview: only while visible in the viewport (directly or
+ * through a magnifying loupe above it), within GPU texture limits, and drawn
+ * denser than the preview's pixels.
  */
 export function needsFullImage(
 	layer: Pick<ImageLayer, "width" | "height" | "transform" | "locked">,
 	view: FullImageView,
 	wasFull = false,
+	loupeZoom = 1,
 ): boolean {
 	if (view.viewScale <= 0 || view.previewLongSide <= 0) return false;
 	const longSide = Math.max(layer.width, layer.height);
 	if (longSide <= view.previewLongSide || longSide > view.maxTextureSize) {
 		return false;
 	}
-	const visible = layer.locked ? view.visibleDocument : view.visibleFrame;
-	if (!visible) return false;
-	const { halfWidth, halfHeight } = boundingBox(layer.transform, {
-		halfWidth: layer.width / 2,
-		halfHeight: layer.height / 2,
-	});
-	if (
-		!intersects(
-			layer.transform.x - halfWidth,
-			layer.transform.y - halfHeight,
-			layer.transform.x + halfWidth,
-			layer.transform.y + halfHeight,
-			visible,
-		)
-	) {
-		return false;
+	const magnification = Math.max(1, loupeZoom);
+	if (magnification <= 1) {
+		const visible = layer.locked ? view.visibleDocument : view.visibleFrame;
+		if (!visible) return false;
+		if (!intersectsRect(layerBoundsOf(layer), visible)) return false;
 	}
 	const previewScale = view.previewLongSide / longSide;
 	const layerScale = Math.max(
 		Math.abs(layer.transform.scaleX),
 		Math.abs(layer.transform.scaleY),
 	);
-	const drawnScale = view.viewScale * layerScale * view.pixelRatio;
+	const drawnScale =
+		view.viewScale * layerScale * view.pixelRatio * magnification;
 	const threshold = wasFull
 		? previewScale * FULL_IMAGE_EXIT_RATIO
 		: previewScale;
@@ -87,10 +127,17 @@ export function fullImageLayerIds(
 ): ReadonlySet<string> {
 	let next: Set<string> | null = null;
 	let kept = 0;
-	for (const layer of layers) {
+	for (let i = 0; i < layers.length; i++) {
+		const layer = layers[i];
 		if (layer.hidden || layer.type !== "image") continue;
 		const wasFull = previous.has(layer.id);
-		if (!needsFullImage(layer, view, wasFull)) continue;
+		const magnification = loupeMagnificationForImage(
+			layers,
+			i,
+			layerBoundsOf(layer),
+			view.visibleFrame,
+		);
+		if (!needsFullImage(layer, view, wasFull, magnification)) continue;
 		if (wasFull) kept += 1;
 		next ??= new Set();
 		next.add(layer.id);

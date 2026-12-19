@@ -1,5 +1,6 @@
 import {
 	type Point,
+	type Rect,
 	rectFromCorners,
 	type Size,
 	shortSide,
@@ -7,6 +8,7 @@ import {
 import { layerBlend, strokeBlend } from "../../layers/drawing/drawing";
 import { taperWidths } from "../../layers/drawing/penWidths";
 import type { Layer } from "../../layers/layer";
+import type { LoupeShape } from "../../layers/loupe/loupe";
 import { isLineShape, type ShapePlacement } from "../../layers/shape/shape";
 import type { CanvasTool, ToolStroke } from "../input/canvasTool";
 import { TAP_SLOP_PX } from "../input/pointerTravel";
@@ -41,13 +43,35 @@ export function badgeTapPlacement(
 	};
 }
 
+/**
+ * Default tap-to-place rect for a loupe centered at `point`, scaled to the
+ * document's shorter side so a single tap drops a clean, usable magnifier.
+ */
+function loupeTapRect(
+	point: Point,
+	documentSize: Size,
+	shape: LoupeShape,
+): Rect {
+	const diameter = Math.round(
+		Math.max(120, Math.min(shortSide(documentSize) * 0.22, 260)),
+	);
+	const width = shape === "rect" ? Math.round(diameter * 1.25) : diameter;
+	const height = shape === "rect" ? Math.round(diameter * 0.85) : diameter;
+	return {
+		x: point.x - width / 2,
+		y: point.y - height / 2,
+		width,
+		height,
+	};
+}
+
 export type StrokeIntent =
 	| { type: "finish"; stroke: ToolStroke }
 	| { type: "tapAway"; point: Point }
 	| {
 			type: "select";
 			point: Point;
-			kind: "redaction" | "shape" | "spotlight";
+			kind: "redaction" | "shape" | "spotlight" | "loupe";
 			// Dispatched when a tap lands on open canvas instead of an existing layer.
 			fallbackStroke?: ToolStroke;
 	  }
@@ -83,7 +107,7 @@ export type StrokeBehavior<T extends CanvasTool = CanvasTool> = {
 	// Whether dragging on the selected restylable layer moves it instead of drawing.
 	dragsSelectedLayer?: boolean;
 	// Layer type whose style this tool shows and edits while selected.
-	restylesLayerType?: "drawing" | "redaction" | "shape" | "spotlight";
+	restylesLayerType?: "drawing" | "redaction" | "shape" | "spotlight" | "loupe";
 	// Whether a tap outside the document puts the tool down (defaults to true).
 	allowsTapAway?: boolean;
 	// Whether a stroke can append to this unlocked layer.
@@ -250,6 +274,51 @@ export const STROKE_BEHAVIORS: {
 				start,
 				end,
 				modifiers,
+			);
+			if (Math.min(placement.width, placement.height) * scale < TAP_SLOP_PX) {
+				return { type: "none" };
+			}
+			return {
+				type: "finish",
+				stroke: {
+					...tool,
+					rect: {
+						x: placement.x - placement.width / 2,
+						y: placement.y - placement.height / 2,
+						width: placement.width,
+						height: placement.height,
+					},
+				},
+			};
+		},
+	},
+
+	drawLoupe: {
+		dragsSelectedLayer: true,
+		restylesLayerType: "loupe",
+		previewsNewLayer: () => true,
+		resolveGestureEnd: (
+			tool,
+			{ start, end, scale, documentSize, modifiers },
+		) => {
+			const box = rectFromCorners(start, end);
+			if (Math.max(box.width, box.height) * scale < TAP_SLOP_PX) {
+				return {
+					type: "select",
+					point: start,
+					kind: "loupe",
+					fallbackStroke: {
+						...tool,
+						rect: loupeTapRect(start, documentSize, tool.style.shape),
+					},
+				};
+			}
+			const isCircle = tool.style.shape === "circle";
+			const placement = shapeFromDrag(
+				isCircle ? "ellipse" : "rectangle",
+				start,
+				end,
+				isCircle ? { shift: true, alt: modifiers?.alt ?? false } : modifiers,
 			);
 			if (Math.min(placement.width, placement.height) * scale < TAP_SLOP_PX) {
 				return { type: "none" };

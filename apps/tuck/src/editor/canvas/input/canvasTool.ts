@@ -1,6 +1,7 @@
 import type { Point, Rect } from "../../document/geometry";
 import type { PenBrush } from "../../layers/drawing/drawing";
 import type { CutStroke } from "../../layers/image/image";
+import type { LoupeStyle } from "../../layers/loupe/loupe";
 import type { RedactionEffect } from "../../layers/redaction/redaction";
 import type {
 	ShapeKind,
@@ -29,6 +30,7 @@ export type CanvasTool =
 	  }
 	| { type: "drawShape"; shape: ShapeKind; style: ShapeStyle }
 	| { type: "drawSpotlight"; style: SpotlightStyle }
+	| { type: "drawLoupe"; style: LoupeStyle }
 	| { type: "pickColor" }
 	| { type: "redactBox"; effect: RedactionEffect }
 	| {
@@ -63,6 +65,7 @@ export type ToolStroke =
 			placement: ShapePlacement;
 	  })
 	| (Extract<CanvasTool, { type: "drawSpotlight" }> & { rect: Rect })
+	| (Extract<CanvasTool, { type: "drawLoupe" }> & { rect: Rect })
 	| (Extract<CanvasTool, { type: "pickColor" | "pickSubject" }> & {
 			point: Point;
 	  })

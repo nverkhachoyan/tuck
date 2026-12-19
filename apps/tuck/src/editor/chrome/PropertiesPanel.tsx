@@ -59,6 +59,7 @@ import { PADDING_OPTIONS } from "../tools/crop/CropDock";
 import { CutProperties } from "../tools/cut/CutProperties";
 import { useEditorContext } from "../tools/editorContext";
 import { SpotlightProperties } from "../tools/focus/FocusPanel";
+import { LoupeProperties } from "../tools/focus/LoupeControls";
 import { PenProperties } from "../tools/pen/PenProperties";
 import { RedactProperties } from "../tools/redact/RedactPanel";
 import { ShapeLabelProperties } from "../tools/shape/ShapeLabelControls";
@@ -252,7 +253,17 @@ function LayerPropertySections({
 				</PanelSection>
 			);
 		case "loupe":
-			return null;
+			return (
+				<PanelSection key={`loupe ${layer.id}`} title="Style">
+					<InertArea inert={layer.locked}>
+						<LoupeProperties
+							layer={layer}
+							documentSize={callbacks.documentSize}
+							onRestylePreview={callbacks.onRestylePreview}
+						/>
+					</InertArea>
+				</PanelSection>
+			);
 		case "text":
 			return (
 				<PanelSection key={`text ${layer.id}`} title="Style">

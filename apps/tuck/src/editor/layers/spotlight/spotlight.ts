@@ -4,11 +4,6 @@ import { areaTransform, createLayerId, type LayerBase } from "../base";
 
 export type SpotlightShape = "rect" | "ellipse";
 
-export const SPOTLIGHT_SHAPES = [
-	"rect",
-	"ellipse",
-] as const satisfies readonly SpotlightShape[];
-
 export const DEFAULT_SPOTLIGHT_DIM_COLOR = "#000000";
 export const DEFAULT_SPOTLIGHT_DIM_OPACITY = 0.55;
 export const MIN_SPOTLIGHT_DIM_OPACITY = 0.1;

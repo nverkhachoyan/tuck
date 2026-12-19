@@ -4,10 +4,12 @@ import { describe, test } from "@jest/globals";
 import type { Rect } from "../../document/geometry";
 import type { ImageLayer } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
+import { createLoupeLayer, type LoupeLayer } from "../../layers/loupe/loupe";
 import {
 	FULL_IMAGE_EXIT_RATIO,
 	type FullImageView,
 	fullImageLayerIds,
+	loupeSourceRect,
 	needsFullImage,
 } from "../imageResolution";
 
@@ -197,5 +199,81 @@ describe("fullImageLayerIds", () => {
 		// Zooming back out to Fit drops the full image.
 		const backToFit = fullImageLayerIds(layers, zoomed, viewAt(0.2));
 		assert.equal(backToFit.size, 0);
+	});
+
+	test("upgrades an oversized photo to full-res when magnified by a visible loupe above it", () => {
+		const photo = photoLayer({ id: "photo-1" });
+		const loupe: LoupeLayer = {
+			...createLoupeLayer(
+				{ x: 2600, y: 1600, width: 800, height: 800 },
+				{ zoom: 3.0 },
+			),
+			id: "loupe-1",
+		};
+		const empty = new Set<string>();
+
+		// At Fit (0.25x, 1x display), 0.25 < 4096/6000 (0.683), so photo alone stays on preview.
+		assert.equal(fullImageLayerIds([photo], empty, viewAt(0.25)).size, 0);
+
+		// With a 3x loupe above it, effective density is 0.25 * 3 = 0.75 > 0.683 -> full-res!
+		const magnified = fullImageLayerIds([photo, loupe], empty, viewAt(0.25));
+		assert.deepEqual([...magnified], ["photo-1"]);
+		// Stable Set reference when unchanged.
+		assert.equal(
+			fullImageLayerIds([photo, loupe], magnified, viewAt(0.25)),
+			magnified,
+		);
+
+		// Hidden loupe does not trigger upgrade.
+		const hiddenLoupe = { ...loupe, hidden: true };
+		assert.equal(
+			fullImageLayerIds([photo, hiddenLoupe], empty, viewAt(0.25)).size,
+			0,
+		);
+
+		// Loupe below the photo cannot magnify it.
+		assert.equal(
+			fullImageLayerIds([loupe, photo], empty, viewAt(0.25)).size,
+			0,
+		);
+
+		// Off-screen loupe does not trigger upgrade.
+		const offScreenView = viewAt(0.25, {
+			visibleFrame: { x: 0, y: 0, width: 1000, height: 1000 },
+		});
+		assert.equal(
+			fullImageLayerIds([photo, loupe], empty, offScreenView).size,
+			0,
+		);
+	});
+
+	test("uses the loupe's detached source area to decide which photo gets upgraded", () => {
+		const left = photoLayer({
+			id: "left",
+			locked: false,
+			transform: { x: 3000, y: 2000, scaleX: 1, scaleY: 1, rotation: 0 },
+		});
+		const right = photoLayer({
+			id: "right",
+			locked: false,
+			transform: { x: 10000, y: 2000, scaleX: 1, scaleY: 1, rotation: 0 },
+		});
+		// Loupe lens sits over `left`, but detached source points into `right`.
+		const loupe: LoupeLayer = {
+			...createLoupeLayer(
+				{ x: 2600, y: 1600, width: 800, height: 800 },
+				{ zoom: 3.0, source: { x: 7000, y: 0 } },
+			),
+			id: "loupe-detached",
+		};
+		const source = loupeSourceRect(loupe);
+		assert.ok(source.x + source.width / 2 === 10000);
+
+		const upgraded = fullImageLayerIds(
+			[left, right, loupe],
+			new Set<string>(),
+			viewAt(0.25),
+		);
+		assert.deepEqual([...upgraded], ["right"]);
 	});
 });
