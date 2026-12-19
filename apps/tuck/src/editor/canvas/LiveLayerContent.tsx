@@ -18,6 +18,7 @@ import {
 	Rect,
 	rect,
 	type SkImage,
+	type SkImageFilter,
 	Skia,
 	type SkPath,
 	type SkPicture,
@@ -31,7 +32,12 @@ import type {
 	RedactionMask,
 	RedactionStrokes,
 } from "../layers/redaction/redaction";
-import { type ShadowReach, shadowReach } from "../layers/shadow";
+import {
+	hasLayerShadow,
+	type ShadowReach,
+	shadowOpacity,
+	shadowReach,
+} from "../layers/shadow";
 import { roughClipMargin, roughStrokeWidth } from "../layers/shape/roughPath";
 import {
 	badgeLabelPicture,
@@ -68,6 +74,8 @@ import {
 	shapeLabelFont,
 	shapeLabelFontSize,
 	shapeRoughSeed,
+	shapeShadowScaleForBox,
+	shapeShadowScaleForLine,
 	shapeStrokeStyle,
 	supportsCornerRadius,
 	TINT_FILL_OPACITY,
@@ -90,10 +98,7 @@ import {
 	textOutlineWidth,
 	textSelectionPadding,
 } from "../layers/text/text";
-import {
-	hasLayerShadow,
-	layoutTextLayer,
-} from "../layers/text/textLayerLayout";
+import { layoutTextLayer } from "../layers/text/textLayerLayout";
 import {
 	getBadgeFallbackTypeface,
 	getBadgeTypeface,
@@ -112,6 +117,7 @@ import {
 	recordMaskedRedaction,
 	strokesPicture,
 } from "../render/redactionPictures";
+import { makeDropShadowFilterRaw } from "../render/shadowFilter";
 import { layoutShapeLabel, shapeLabelLivePicture } from "../render/shapeLabel";
 import { strokePath } from "../render/strokePaths";
 import { useDecodedImage } from "../render/useDecodedImage";
@@ -300,9 +306,10 @@ export function LiveShape({
 		layer.shape === "badge" &&
 		(getBadgeTypeface() !== null || getBadgeFallbackTypeface() !== null);
 	const needsTextLabel = shapeHasLabel(layer);
+	const hasShadow = hasLayerShadow(layer.shadow);
 	return (
 		<LiveShapePaths
-			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}-${needsBadgeLabel ? 1 : 0}-${needsTextLabel ? 1 : 0}`}
+			key={`${strokeStyle}-${filledStroke ? 1 : 0}-${needsFill ? 1 : 0}-${needsStroke ? 1 : 0}-${needsFilledTips ? 1 : 0}-${needsStrokedTips ? 1 : 0}-${needsBadgeLabel ? 1 : 0}-${needsTextLabel ? 1 : 0}-${hasShadow ? 1 : 0}`}
 			layer={layer}
 			live={live}
 			opacity={opacity}
@@ -317,6 +324,7 @@ export function LiveShape({
 			needsStrokedTips={needsStrokedTips}
 			needsBadgeLabel={needsBadgeLabel}
 			needsTextLabel={needsTextLabel}
+			hasShadow={hasShadow}
 		/>
 	);
 }
@@ -345,6 +353,7 @@ function LiveShapePaths({
 	needsStrokedTips,
 	needsBadgeLabel,
 	needsTextLabel,
+	hasShadow,
 }: {
 	layer: ShapeLayer;
 	live: LiveTransform;
@@ -360,6 +369,7 @@ function LiveShapePaths({
 	needsStrokedTips: boolean;
 	needsBadgeLabel: boolean;
 	needsTextLabel: boolean;
+	hasShadow: boolean;
 }) {
 	const { id, shape, strokeWidth } = layer;
 	const line = isLine(layer);
@@ -703,6 +713,43 @@ function LiveShapePaths({
 	);
 
 	const layerOpacity = layer.opacity ?? 1;
+	const shadow = hasShadow ? (layer.shadow ?? null) : null;
+	const shadowColor = shadow?.color ?? "";
+	const shadowBlur = shadow?.blur ?? 0;
+	const shadowOffsetX = shadow?.offsetX ?? 0;
+	const shadowOffsetY = shadow?.offsetY ?? 0;
+	const shadowAlpha = shadow ? shadowOpacity(shadow) : 0;
+	const shadowBuilt = useBuilt();
+	const shadowScaleVal = useDerivedValue(() => {
+		if (!hasShadow) return 0;
+		return line
+			? shapeShadowScaleForLine(halfLen.value * 2, strokeWidth)
+			: shapeShadowScaleForBox(halfW.value * 2, halfH.value * 2);
+	}, [hasShadow, line, halfLen, halfW, halfH, strokeWidth]);
+	const shadowFilterVal = useDerivedValue<SkImageFilter | null>(() => {
+		if (!hasShadow) return null;
+		return noted(
+			shadowBuilt,
+			makeDropShadowFilterRaw(
+				shadowColor,
+				shadowBlur,
+				shadowOffsetX,
+				shadowOffsetY,
+				shadowAlpha,
+				shadowScaleVal.value,
+			),
+		);
+	}, [
+		hasShadow,
+		shadowColor,
+		shadowBlur,
+		shadowOffsetX,
+		shadowOffsetY,
+		shadowAlpha,
+		shadowScaleVal,
+	]);
+	useFreeReplaced(shadowBuilt, shadowFilterVal);
+
 	const clipPad = strokeStyle === "rough" ? roughClipMargin(strokeWidth) : 1;
 	const clipRect = useDerivedValue<SkRect>(() => {
 		let minX: number;
@@ -757,11 +804,31 @@ function LiveShapePaths({
 				maxY = Math.max(maxY, restingLabelBounds.maxY);
 			}
 		}
+		let padL = clipPad;
+		let padT = clipPad;
+		let padR = clipPad;
+		let padB = clipPad;
+		if (hasShadow) {
+			const reach = shadowReach(
+				{
+					color: shadowColor,
+					blur: shadowBlur,
+					offsetX: shadowOffsetX,
+					offsetY: shadowOffsetY,
+					opacity: shadowAlpha,
+				},
+				shadowScaleVal.value,
+			);
+			padL += reach.left;
+			padT += reach.top;
+			padR += reach.right;
+			padB += reach.bottom;
+		}
 		return rect(
-			minX - clipPad,
-			minY - clipPad,
-			maxX - minX + clipPad * 2,
-			maxY - minY + clipPad * 2,
+			minX - padL,
+			minY - padT,
+			maxX - minX + padL + padR,
+			maxY - minY + padT + padB,
 		);
 	}, [
 		line,
@@ -780,6 +847,13 @@ function LiveShapePaths({
 		needsTextLabel,
 		restingLabelBounds,
 		clipPad,
+		hasShadow,
+		shadowColor,
+		shadowBlur,
+		shadowOffsetX,
+		shadowOffsetY,
+		shadowAlpha,
+		shadowScaleVal,
 	]);
 	const combinedOpacity = useDerivedValue(
 		() =>
@@ -835,7 +909,7 @@ function LiveShapePaths({
 		(needsStrokedTips ? 1 : 0) +
 		(hasLabel ? 1 : 0);
 
-	if (partCount > 1) {
+	if (hasShadow || partCount > 1) {
 		const content = (
 			<>
 				{needsFill && fillColor && (
@@ -858,6 +932,23 @@ function LiveShapePaths({
 				)}
 			</>
 		);
+		if (hasShadow) {
+			return (
+				<Group clip={clipRect}>
+					<Group
+						layer={
+							<Paint opacity={combinedOpacity}>
+								<ImageFilter
+									filter={shadowFilterVal as DerivedValue<SkImageFilter>}
+								/>
+							</Paint>
+						}
+					>
+						{content}
+					</Group>
+				</Group>
+			);
+		}
 		if (typeof opacity === "number" && opacity * layerOpacity === 1) {
 			return content;
 		}

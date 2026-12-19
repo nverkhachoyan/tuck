@@ -6,6 +6,7 @@ import {
 	resizeLayerBox,
 	transformLayerAbout,
 } from "../../layer";
+import { crispShadow, softShadow } from "../../shadow";
 import {
 	badgeTextColor,
 	calloutTail,
@@ -24,6 +25,8 @@ import {
 	lineEndTip,
 	lineRouting,
 	lineStartTip,
+	MAX_SHAPE_SHADOW_SCALE,
+	MIN_SHAPE_SHADOW_SCALE,
 	nextBadgeText,
 	parseBadgeSequenceValue,
 	restyleShape,
@@ -40,11 +43,15 @@ import {
 	shapeLabelFontSize,
 	shapePoints,
 	shapeRoughSeed,
+	shapeShadowScale,
+	shapeShadowScaleForBox,
+	shapeShadowScaleForLine,
 	shapeSides,
 	shapeStrokeStyle,
 	supportsCornerRadius,
 	supportsShapeLabel,
 } from "../shape";
+import { shapeBox } from "../shapeGeometry";
 
 const style = { color: "#FF3B30", strokeWidth: 12 };
 const rectangle = () =>
@@ -883,5 +890,166 @@ describe("embedded shape labels", () => {
 			isShapeLayer({ ...badge, labelStyle: { font: "serif" } }),
 			false,
 		);
+	});
+});
+
+describe("shape shadows", () => {
+	test("omits shadow when absent/null and normalizes valid LayerShadow on boxes and lines", () => {
+		const plain = rectangle();
+		assert.equal("shadow" in plain, false);
+		assert.equal(isShapeLayer(plain), true);
+
+		const nullShadow = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 100, rotation: 0, width: 200, height: 120 },
+			{ ...style, shadow: null },
+		);
+		assert.equal("shadow" in nullShadow, false);
+		assert.equal(isShapeLayer(nullShadow), true);
+
+		const softBox = createShapeLayer(
+			"callout",
+			{ x: 200, y: 200, rotation: 0, width: 320, height: 180 },
+			{ ...style, shadow: softShadow("#18191A") },
+		);
+		assert.deepEqual(softBox.shadow, softShadow("#18191A"));
+		assert.equal(isShapeLayer(softBox), true);
+
+		const crispArrow = createShapeLayer(
+			"arrow",
+			{ x: 200, y: 200, rotation: 0, width: 360, height: 0 },
+			{ ...style, shadow: crispShadow("#0A84FF") },
+		);
+		assert.deepEqual(crispArrow.shadow, crispShadow("#0A84FF"));
+		assert.equal(isShapeLayer(crispArrow), true);
+	});
+
+	test("restyleShape adds, updates, clears shadow, and keeps identity on no-op", () => {
+		const box = rectangle();
+		const withSoft = restyleShape(box, { shadow: softShadow() });
+		assert.deepEqual(withSoft.shadow, softShadow());
+		assert.equal(restyleShape(withSoft, { shadow: softShadow() }), withSoft);
+
+		const withCrisp = restyleShape(withSoft, {
+			shadow: crispShadow("#BF5AF2"),
+		});
+		assert.deepEqual(withCrisp.shadow, crispShadow("#BF5AF2"));
+
+		const cleared = restyleShape(withCrisp, { shadow: null });
+		assert.equal("shadow" in cleared, false);
+		assert.equal(restyleShape(cleared, { shadow: null }), cleared);
+
+		const line = arrow();
+		const shadowedLine = restyleShape(line, { shadow: softShadow("#222222") });
+		assert.deepEqual(shadowedLine.shadow, softShadow("#222222"));
+		assert.equal(
+			restyleShape(shadowedLine, { shadow: softShadow("#222222") }),
+			shadowedLine,
+		);
+		const clearedLine = restyleShape(shadowedLine, { shadow: null });
+		assert.equal("shadow" in clearedLine, false);
+	});
+
+	test("convertShape preserves and updates shadow across box and line conversions", () => {
+		const shadowedBox = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 100, rotation: 0, width: 240, height: 160 },
+			{ ...style, shadow: softShadow("#112233") },
+		);
+		const toLine = convertShape(shadowedBox, { shape: "arrow" });
+		assert.deepEqual(toLine.shadow, softShadow("#112233"));
+
+		const backToBox = convertShape(toLine, {
+			shape: "badge",
+			shadow: crispShadow("#445566"),
+		});
+		assert.deepEqual(backToBox.shadow, crispShadow("#445566"));
+
+		const clearedConvert = convertShape(backToBox, {
+			shape: "line",
+			shadow: null,
+		});
+		assert.equal("shadow" in clearedConvert, false);
+	});
+
+	test("isShapeLayer validates shadow and stays compatible with legacy JSON", () => {
+		const legacy = rectangle();
+		assert.equal(isShapeLayer(legacy), true);
+		assert.equal(isShapeLayer({ ...legacy, shadow: null }), true);
+		assert.equal(isShapeLayer({ ...legacy, shadow: softShadow() }), true);
+		assert.equal(isShapeLayer({ ...legacy, shadow: "soft" }), false);
+		assert.equal(
+			isShapeLayer({
+				...legacy,
+				shadow: { color: "", blur: 0.1, offsetX: 0, offsetY: 0.04 },
+			}),
+			false,
+		);
+		assert.equal(
+			isShapeLayer({
+				...legacy,
+				shadow: { color: "#000000", blur: 99, offsetX: 0, offsetY: 0.04 },
+			}),
+			false,
+		);
+	});
+
+	test("shapeShadowScale clamps across badges, callouts, 4K boxes, and lines without expanding shapeBox", () => {
+		const smallBadge = createShapeLayer(
+			"badge",
+			{ x: 0, y: 0, rotation: 0, width: 64, height: 64 },
+			{ color: "#FF3B30", strokeWidth: 8, shadow: softShadow() },
+		);
+		assert.equal(shapeShadowScale(smallBadge), MIN_SHAPE_SHADOW_SCALE);
+
+		const callout = createShapeLayer(
+			"callout",
+			{ x: 0, y: 0, rotation: 0, width: 400, height: 240 },
+			{ color: "#0A84FF", strokeWidth: 10, shadow: softShadow() },
+		);
+		assert.equal(shapeShadowScale(callout), 60);
+
+		const hugeBox = createShapeLayer(
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 3200, height: 2000 },
+			{ color: "#FFFFFF", strokeWidth: 16, shadow: softShadow() },
+		);
+		assert.equal(shapeShadowScale(hugeBox), MAX_SHAPE_SHADOW_SCALE);
+
+		const thinLine = createShapeLayer(
+			"line",
+			{ x: 0, y: 0, rotation: 0, width: 120, height: 0 },
+			{ color: "#000000", strokeWidth: 5, shadow: softShadow() },
+		);
+		assert.equal(shapeShadowScale(thinLine), MIN_SHAPE_SHADOW_SCALE);
+
+		const mediumArrow = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 300, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 14, shadow: crispShadow() },
+		);
+		assert.equal(shapeShadowScale(mediumArrow), 42);
+
+		const hugeArrow = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 2400, height: 0 },
+			{ color: "#FF3B30", strokeWidth: 64, shadow: softShadow() },
+		);
+		assert.equal(shapeShadowScale(hugeArrow), MAX_SHAPE_SHADOW_SCALE);
+
+		assert.equal(
+			shapeShadowScaleForBox(Number.NaN, 100),
+			MIN_SHAPE_SHADOW_SCALE,
+		);
+		assert.equal(
+			shapeShadowScaleForLine(Number.POSITIVE_INFINITY, 10),
+			MIN_SHAPE_SHADOW_SCALE,
+		);
+
+		// Selection/geometry bounds stay strictly on geometry, unaffected by shadow.
+		const plainCallout = restyleShape(callout, { shadow: null });
+		assert.deepEqual(shapeBox(callout), shapeBox(plainCallout));
+		const plainArrow = restyleShape(mediumArrow, { shadow: null });
+		assert.deepEqual(shapeBox(mediumArrow), shapeBox(plainArrow));
 	});
 });

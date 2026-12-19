@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { crispShadow, softShadow } from "../../../layers/shadow";
 import { createShapeLayer, SHAPE_SIZES } from "../../../layers/shape/shape";
 import {
 	defaultShapeSettings,
@@ -415,5 +416,87 @@ describe("parseShapeSettings", () => {
 			parseShapeSettings({ badgeSequence: "invalid" }).badgeSequence,
 			"numbers",
 		);
+	});
+
+	test("persists, parses, syncs, and patches optional shape shadow with legacy fallback", () => {
+		assert.equal(defaultShapeSettings.shadow, null);
+		assert.equal(parseShapeSettings({ shape: "rectangle" }).shadow, null);
+		assert.equal(
+			parseShapeSettings({ shape: "rectangle", shadow: "bad" }).shadow,
+			null,
+		);
+		assert.equal(
+			parseShapeSettings({
+				shape: "rectangle",
+				shadow: { color: "not-hex", blur: 0.12, offsetX: 0, offsetY: 0.04 },
+			}).shadow,
+			null,
+		);
+
+		const parsed = parseShapeSettings({
+			shape: "callout",
+			shadow: softShadow("#18191A"),
+		});
+		assert.deepEqual(parsed.shadow, softShadow("#18191A"));
+
+		const noShadowStyle = shapeStyleFor(defaultShapeSettings, {
+			width: 1000,
+			height: 1000,
+		});
+		assert.equal("shadow" in noShadowStyle, false);
+
+		const boxShadowStyle = shapeStyleFor(
+			{ ...defaultShapeSettings, shadow: softShadow("#112233") },
+			{ width: 1000, height: 1000 },
+		);
+		assert.deepEqual(boxShadowStyle.shadow, softShadow("#112233"));
+
+		const lineShadowStyle = shapeStyleFor(
+			{
+				...defaultShapeSettings,
+				shape: "arrow",
+				shadow: crispShadow("#445566"),
+			},
+			{ width: 1000, height: 1000 },
+		);
+		assert.deepEqual(lineShadowStyle.shadow, crispShadow("#445566"));
+
+		const shadowedLayer = createShapeLayer(
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 120 },
+			{ color: "#FF3B30", strokeWidth: 10, shadow: crispShadow("#223344") },
+		);
+		const synced = withSelectedShape(defaultShapeSettings, shadowedLayer, {
+			width: 1000,
+			height: 1000,
+		});
+		assert.deepEqual(synced.shadow, crispShadow("#223344"));
+
+		const unchangedPatch = shapePatch(
+			synced,
+			{ ...synced, shadow: crispShadow("#223344") },
+			{ width: 1000, height: 1000 },
+			1,
+			shadowedLayer,
+		);
+		assert.equal("shadow" in unchangedPatch, false);
+
+		const updatedPatch = shapePatch(
+			synced,
+			{ ...synced, shadow: softShadow("#556677") },
+			{ width: 1000, height: 1000 },
+			1,
+			shadowedLayer,
+		);
+		assert.deepEqual(updatedPatch.shadow, softShadow("#556677"));
+
+		const clearedPatch = shapePatch(
+			synced,
+			{ ...synced, shadow: null },
+			{ width: 1000, height: 1000 },
+			1,
+			shadowedLayer,
+		);
+		assert.equal(clearedPatch.shadow, null);
 	});
 });

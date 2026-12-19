@@ -4,6 +4,7 @@ import { describe, test } from "@jest/globals";
 import { createDrawingLayer } from "../../layers/drawing/drawing";
 import { createImageLayer } from "../../layers/image/image";
 import { createRedactionBox } from "../../layers/redaction/redaction";
+import { crispShadow, softShadow } from "../../layers/shadow";
 import { createShapeLayer } from "../../layers/shape/shape";
 import { createTextLayer } from "../../layers/text/text";
 import { createBlankDocument, type EditorDocument } from "../document";
@@ -234,5 +235,55 @@ describe("documentColors", () => {
 			"#440000",
 			"#330000",
 		]);
+	});
+
+	test("extracts custom shadow colors from visible box and line shapes", () => {
+		const shadowedBox = createShapeLayer(
+			"callout",
+			{ x: 540, y: 540, rotation: 0, width: 300, height: 180 },
+			{
+				color: "#FFFFFF",
+				strokeWidth: 8,
+				shadow: softShadow("#5b3cc4"),
+			},
+		);
+		const shadowedArrow = createShapeLayer(
+			"arrow",
+			{ x: 540, y: 540, rotation: 0, width: 320, height: 0 },
+			{
+				color: "#000000",
+				strokeWidth: 10,
+				shadow: crispShadow("#2e7d32"),
+			},
+		);
+		const defaultBlackShadow = createShapeLayer(
+			"badge",
+			{ x: 200, y: 200, rotation: 0, width: 80, height: 80 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 6,
+				shadow: softShadow("#000000"),
+			},
+		);
+		const hiddenShadowed = {
+			...createShapeLayer(
+				"rectangle",
+				{ x: 100, y: 100, rotation: 0, width: 120, height: 120 },
+				{ color: "#FFFFFF", strokeWidth: 6, shadow: softShadow("#abcdef") },
+			),
+			hidden: true,
+		};
+
+		assert.deepEqual(
+			documentColors(
+				docWith([
+					shadowedBox,
+					shadowedArrow,
+					defaultBlackShadow,
+					hiddenShadowed,
+				]),
+			),
+			["#2E7D32", "#5B3CC4"],
+		);
 	});
 });

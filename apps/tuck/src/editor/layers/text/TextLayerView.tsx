@@ -1,11 +1,7 @@
 import { Group, Paint, Path, Picture } from "react-native-skia";
-import { shadowReach } from "../shadow";
+import { hasLayerShadow, shadowReach } from "../shadow";
 import { type TextLayer, textBackgroundOpacity } from "./text";
-import {
-	hasLayerShadow,
-	layoutTextLayer,
-	textLayerBounds,
-} from "./textLayerLayout";
+import { layoutTextLayer, textLayerBounds } from "./textLayerLayout";
 
 /**
  * Draws a text layer in its own space, centered on the origin. Callers
