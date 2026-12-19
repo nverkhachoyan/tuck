@@ -11,6 +11,7 @@ import type {
 import type { LiveTextMetrics } from "../../render/liveText";
 import type { GroupFrame } from "./groupSelection";
 import type { ControlMode, HandleExtras, ResizeMode } from "./handleGeometry";
+import type { SpacingGuide } from "./snapping";
 import {
 	type GroupMember,
 	groupMemberPose,
@@ -22,6 +23,7 @@ export const SELECTION_GROUP_ID = "__selection_group__";
 
 const NO_GROUP_IDS: readonly string[] = [];
 const NO_MEMBERS: readonly GroupMember[] = [];
+export const NO_SPACING_GUIDES: readonly SpacingGuide[] = [];
 
 // What gestures write each frame and the active layer, or group, draws from; the
 // document gets only the result. A sync leaves whatever `heldId` holds alone.
@@ -57,6 +59,8 @@ export type LiveTransform = {
 	// The document's lines a drag has snapped onto, vertical at x = `guideX`.
 	guideX: SharedValue<number | null>;
 	guideY: SharedValue<number | null>;
+	// Equal-spacing gap brackets active while dragging beside/between siblings.
+	spacingGuides: SharedValue<readonly SpacingGuide[]>;
 	// True while an Alt-drag move is previewing a clone, leaving originals resting.
 	duplicating: SharedValue<boolean>;
 };
@@ -85,6 +89,8 @@ export function useLiveTransform(): LiveTransform {
 	const textMetrics = useSharedValue<LiveTextMetrics | null>(null);
 	const guideX = useSharedValue<number | null>(null);
 	const guideY = useSharedValue<number | null>(null);
+	const spacingGuides =
+		useSharedValue<readonly SpacingGuide[]>(NO_SPACING_GUIDES);
 	const duplicating = useSharedValue(false);
 	return useMemo(
 		() => ({
@@ -111,6 +117,7 @@ export function useLiveTransform(): LiveTransform {
 			textMetrics,
 			guideX,
 			guideY,
+			spacingGuides,
 			duplicating,
 		}),
 		[
@@ -137,6 +144,7 @@ export function useLiveTransform(): LiveTransform {
 			textMetrics,
 			guideX,
 			guideY,
+			spacingGuides,
 			duplicating,
 		],
 	);

@@ -308,9 +308,17 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			"editor/unlockLayer",
 			(document, id, locked) => setLayerFlag(document, id, "locked", locked),
 		),
+		lockSelectedLayers: () =>
+			setDocument("editor/lockSelectedLayers", (document) =>
+				setLayersFlag(document, get().selectedLayerIds, "locked", true),
+			),
 		unlockSelectedLayers: () =>
 			setDocument("editor/unlockSelectedLayers", (document) =>
 				setLayersFlag(document, get().selectedLayerIds, "locked", false),
+			),
+		hideSelectedLayers: () =>
+			setDocument("editor/hideSelectedLayers", (document) =>
+				setLayersFlag(document, get().selectedLayerIds, "hidden", true),
 			),
 		setLayerGroupHidden: toggleFlag(
 			"editor/hideLayerGroup",
