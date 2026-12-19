@@ -17,6 +17,12 @@ import {
 } from "./drawing/drawing";
 import { type ImageLayer, isImageLayer } from "./image/image";
 import {
+	isLoupeLayer,
+	LOUPE_SOURCE_DETACH_THRESHOLD,
+	type LoupeLayer,
+	restyleLoupe,
+} from "./loupe/loupe";
+import {
 	effectsEqual,
 	isRedactionLayer,
 	mirrorRedaction,
@@ -49,7 +55,8 @@ export type Layer =
 	| DrawingLayer
 	| RedactionLayer
 	| ShapeLayer
-	| SpotlightLayer;
+	| SpotlightLayer
+	| LoupeLayer;
 
 const REDACTION_LABELS: Record<RedactionEffect["type"], string> = {
 	solid: "Redaction",
@@ -72,6 +79,8 @@ export function layerKindName(layer: Layer): string {
 			return SHAPE_NAMES[layer.shape];
 		case "spotlight":
 			return "Spotlight";
+		case "loupe":
+			return "Loupe";
 		default:
 			return assertNever(layer);
 	}
@@ -106,6 +115,8 @@ export function isLayer(value: unknown): value is Layer {
 			return isShapeLayer(value);
 		case "spotlight":
 			return isSpotlightLayer(value);
+		case "loupe":
+			return isLoupeLayer(value);
 		default:
 			return false;
 	}
@@ -156,6 +167,7 @@ export function resizeLayerBox(
 	if (
 		layer.type === "shape" ||
 		layer.type === "spotlight" ||
+		layer.type === "loupe" ||
 		(layer.type === "redaction" && layer.shape === "box")
 	) {
 		if (!moved && layer.width === width && layer.height === height) return null;
@@ -170,6 +182,20 @@ export function resizeLayerBox(
 				tail: {
 					x: Math.round(layer.tail.x * sx * 100) / 100,
 					y: Math.round(layer.tail.y * sy * 100) / 100,
+				},
+			};
+		}
+		if (layer.type === "loupe" && layer.source !== undefined) {
+			const sx = layer.width > 0 ? width / layer.width : 1;
+			const sy = layer.height > 0 ? height / layer.height : 1;
+			return {
+				...layer,
+				transform,
+				width,
+				height,
+				source: {
+					x: Math.round(layer.source.x * sx * 100) / 100,
+					y: Math.round(layer.source.y * sy * 100) / 100,
 				},
 			};
 		}
@@ -206,6 +232,17 @@ export function setLayerControl(layer: Layer, point: Point): Layer | null {
 				y: Math.round(point.y * 100) / 100,
 			},
 		});
+		return updated === layer ? null : updated;
+	}
+	if (layer.type === "loupe") {
+		const nextSource =
+			Math.hypot(point.x, point.y) <= LOUPE_SOURCE_DETACH_THRESHOLD
+				? null
+				: {
+						x: Math.round(point.x * 100) / 100,
+						y: Math.round(point.y * 100) / 100,
+					};
+		const updated = restyleLoupe(layer, { source: nextSource });
 		return updated === layer ? null : updated;
 	}
 	return null;
@@ -251,6 +288,7 @@ export function transformLayerAbout(
 	if (
 		layer.type === "shape" ||
 		layer.type === "spotlight" ||
+		layer.type === "loupe" ||
 		(layer.type === "redaction" && layer.shape === "box")
 	) {
 		return {
@@ -263,6 +301,14 @@ export function transformLayerAbout(
 						tail: {
 							x: Math.round(layer.tail.x * scale * 100) / 100,
 							y: Math.round(layer.tail.y * scale * 100) / 100,
+						},
+					}
+				: {}),
+			...(layer.type === "loupe" && layer.source !== undefined
+				? {
+						source: {
+							x: Math.round(layer.source.x * scale * 100) / 100,
+							y: Math.round(layer.source.y * scale * 100) / 100,
 						},
 					}
 				: {}),
@@ -384,6 +430,7 @@ function duplicateOffset(layer: Layer): number {
 		case "shape":
 			return isLine(layer) ? layer.length * 0.1 : shortSide(layer) * 0.1;
 		case "spotlight":
+		case "loupe":
 			return shortSide(layer) * 0.1;
 		default:
 			return assertNever(layer);

@@ -7,6 +7,7 @@ import type { ColorMatrix } from "../layers/image/adjustments";
 import { ImageLayerView } from "../layers/image/ImageLayerView";
 import { canDrawCut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
+import { LoupeLayerView } from "../layers/loupe/LoupeLayerView";
 import { RedactionLayerView } from "../layers/redaction/RedactionLayerView";
 import { ShapeLayerView } from "../layers/shape/ShapeLayerView";
 import { SpotlightLayerView } from "../layers/spotlight/SpotlightLayerView";
@@ -30,6 +31,7 @@ export function LayerView({
 	wrapStroke,
 	liveInside,
 	canvasSize,
+	loupeSubscene,
 }: {
 	layer: Layer;
 	image?: SkImage;
@@ -43,6 +45,7 @@ export function LayerView({
 	matrix?: { value: ColorMatrix };
 	selectionColor?: string;
 	canvasSize?: Size;
+	loupeSubscene?: ReactNode;
 }) {
 	switch (layer.type) {
 		case "image":
@@ -81,6 +84,8 @@ export function LayerView({
 			return canvasSize ? (
 				<SpotlightLayerView layer={layer} canvasSize={canvasSize} />
 			) : null;
+		case "loupe":
+			return <LoupeLayerView layer={layer} subscene={loupeSubscene} />;
 		default:
 			return assertNever(layer);
 	}

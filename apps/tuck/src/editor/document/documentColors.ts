@@ -82,6 +82,10 @@ function extractLayerColors(layer: Layer, push: (color: unknown) => void) {
 			push(layer.dimColor);
 			if (spotlightBorderWidth(layer) > 0) push(layer.borderColor);
 			return;
+		case "loupe":
+			push(layer.borderColor);
+			if (hasLayerShadow(layer.shadow)) push(layer.shadow.color);
+			return;
 		default:
 			assertNever(layer);
 	}

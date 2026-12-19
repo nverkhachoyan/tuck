@@ -5,6 +5,7 @@ import {
 	createBlankDocument,
 	createDocumentFromImage,
 	createDrawingLayer,
+	createLoupeLayer,
 	createMaskedRedaction,
 	createRedactionBox,
 	createRedactionStrokes,
@@ -662,6 +663,42 @@ describe("parseSavedProject", () => {
 			createSpotlightLayer(
 				{ x: 1800, y: 900, width: 600, height: 600 },
 				{ shape: "ellipse", dimColor: "#112233", dimOpacity: 0.45 },
+			),
+		);
+		const saved = mapImageUris(document, () => "original.jpg");
+		const project = parseSavedProject(savedJson({ document: saved }));
+		assert.deepEqual(project?.document, saved);
+	});
+
+	test("round-trips LoupeLayer circle, rect, detached source, and shadow", () => {
+		const document = createDocumentFromImage(
+			"file:///photo.jpg",
+			4000,
+			3000,
+			true,
+		);
+		document.layers.push(
+			createLoupeLayer(
+				{ x: 400, y: 300, width: 320, height: 320 },
+				{
+					shape: "circle",
+					zoom: 2.5,
+					source: { x: -240, y: 120 },
+					borderColor: "#FFFFFF",
+					borderWidth: 6,
+				},
+			),
+			createLoupeLayer(
+				{ x: 1200, y: 900, width: 400, height: 260 },
+				{
+					shape: "rect",
+					cornerRadius: 20,
+					zoom: 3.0,
+					connector: false,
+					borderColor: "#0A84FF",
+					borderWidth: 4,
+					shadow: null,
+				},
 			),
 		);
 		const saved = mapImageUris(document, () => "original.jpg");

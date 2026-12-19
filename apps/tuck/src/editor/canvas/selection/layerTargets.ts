@@ -3,6 +3,7 @@ import type { EditorDocument } from "../../document/document";
 import type { Point } from "../../document/geometry";
 import { assertNever } from "../../document/values";
 import type { Layer } from "../../layers/layer";
+import { loupeCornerRadius, loupeSource } from "../../layers/loupe/loupe";
 import {
 	calloutTail,
 	isLine,
@@ -62,6 +63,7 @@ export function isClippedToCanvas(layer: Layer): boolean {
 		case "drawing":
 		case "redaction":
 		case "shape":
+		case "loupe":
 			return false;
 		default:
 			return assertNever(layer);
@@ -77,6 +79,7 @@ function isAnchored(layer: Layer): boolean {
 		case "drawing":
 		case "shape":
 		case "spotlight":
+		case "loupe":
 			return false;
 		default:
 			return assertNever(layer);
@@ -96,6 +99,12 @@ export function layerControl(layer: Layer): {
 			point: calloutTail(layer.width / 2, layer.height / 2, layer),
 		};
 	}
+	if (layer.type === "loupe") {
+		return {
+			mode: "point",
+			point: loupeSource(layer),
+		};
+	}
 	return { mode: "none", point: { x: 0, y: 0 } };
 }
 
@@ -113,6 +122,7 @@ export function resizeMode(layer: Layer): ResizeMode {
 		case "shape":
 			return isLine(layer) ? "endpoints" : "box";
 		case "spotlight":
+		case "loupe":
 			return "box";
 		case "image":
 			return layer.resizable ? "stretch" : "none";
@@ -152,6 +162,14 @@ function layerFillShape(layer: Layer): ShapeFillHit | null {
 			cornerRadius: spotlightCornerRadius(layer),
 		};
 	}
+	if (layer.type === "loupe") {
+		return {
+			shape: layer.shape === "circle" ? "ellipse" : "rectangle",
+			halfWidth: layer.width / 2,
+			halfHeight: layer.height / 2,
+			cornerRadius: loupeCornerRadius(layer),
+		};
+	}
 	if (layer.type !== "shape" || !isFilledShape(layer)) return null;
 	return {
 		shape: layer.shape,
@@ -180,6 +198,7 @@ function layerStrokes(layer: Layer): MaskStroke[] | null {
 		case "image":
 		case "text":
 		case "spotlight":
+		case "loupe":
 			return null;
 		default:
 			return assertNever(layer);
