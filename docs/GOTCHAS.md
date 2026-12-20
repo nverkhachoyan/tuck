@@ -238,3 +238,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** Android draws a React Native `Modal` in a window of its own, outside the app's `GestureHandlerRootView`, so no touch reached gesture-handler. Its usual "must be used as a descendant" error stayed quiet because React context does cross a modal.
 - **Fix:** `ui/overlays/Modal` puts a root inside each modal, and every modal uses it.
 - **Rule:** Never use React Native's `Modal` directly. `src/__tests__/invariants.test.ts` checks this.
+
+## Android couldn't save a photo with a comma in its name
+
+*In `withEncodedFileName` (`screens/export/exportEstimate.ts`, [#561](https://github.com/nverkhachoyan/tuck/issues/561)).*
+
+- **Symptom:** On Android, Save to gallery failed with `Primary directory DCIM not allowed for content://media/external/file`. It hit every photo with its default name, such as `Photo · Dec 19, 6-25 PM`.
+- **Cause:** expo-media-library gets a file's type from `MimeTypeMap.getFileExtensionFromUrl`, which gives up on a name with anything but ASCII letters, digits, and `._-()%`. With no type, Android files it as a document, and documents can't go in `DCIM`.
+- **Fix:** Percent-encode the whole file name in the URI. The library decodes it again for the name shown in the gallery.
+- **Rule:** Encode the name of a file that a user can name before giving its URI to a native library. `encodeURIComponent` alone still leaves `!'*~`.

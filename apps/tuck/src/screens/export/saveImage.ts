@@ -4,7 +4,7 @@ import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import { ImageFormat, type SkImage } from "react-native-skia";
-import { exportFileName } from "./exportEstimate";
+import { exportFileName, withEncodedFileName } from "./exportEstimate";
 import { type ExportFormat, encodeImage, exportFormats } from "./exportFormat";
 
 // `saveImage.web.ts` implements the same API for browsers.
@@ -45,9 +45,8 @@ export async function saveImage(
 		return { status: "permission-denied" };
 	}
 
-	await MediaLibrary.Asset.create(
-		(await writeImage(image, format, options)).uri,
-	);
+	const { uri, name } = await writeImage(image, format, options);
+	await MediaLibrary.Asset.create(withEncodedFileName(uri, name));
 	return { status: "saved" };
 }
 
