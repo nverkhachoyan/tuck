@@ -49,7 +49,7 @@ export const TEXT_BOX_PADDING = { x: 0.3, y: 0.08 } as const;
 export const TEXT_BOX_RADIUS = 0.2;
 const TEXT_SELECTION_GAP = 0.2;
 
-// Shares of `fontSize` (or multipliers) for Phase 3 text styling controls.
+// Bounds for text styling controls, as shares of `fontSize` or multipliers.
 export const TEXT_OUTLINE_WIDTH_RANGE = { min: 0.05, max: 0.4 } as const;
 export const TEXT_BG_RADIUS_RANGE = { min: 0, max: 0.6 } as const;
 export const TEXT_BG_OPACITY_RANGE = { min: 0.1, max: 1 } as const;
@@ -382,7 +382,6 @@ export function minTextWidth(fontSize: number): number {
 	return fontSize * MIN_TEXT_WIDTH_EM;
 }
 
-/** Horizontal and vertical padding added around a text block's selection box. */
 export function textSelectionPadding(
 	fontSize: number,
 	hasBackground: boolean,
@@ -396,7 +395,6 @@ export function textSelectionPadding(
 	};
 }
 
-/** Converts a text selection box `halfWidth` back into a clamped wrap `maxWidth`. */
 export function textMaxWidthFromHalfWidth(
 	halfWidth: number,
 	fontSize: number,
@@ -497,7 +495,6 @@ export function initialFontSize(area: Size): number {
 // place to type. Never part of the document.
 export const TEXT_PLACEHOLDER = "Your text";
 
-/** `layer` with the placeholder for its text while it has none. */
 export function withPlaceholder<T extends { text: string }>(layer: T): T {
 	return layer.text === "" ? { ...layer, text: TEXT_PLACEHOLDER } : layer;
 }
@@ -533,9 +530,8 @@ const OPTIONAL_TEXT_STYLE_KEYS = [
 ] as const;
 
 /**
- * Clamps numeric Phase 3 fields and omits any optional field set to its default
- * so saved JSON and preferences stay compact and semantically identical edits
- * compare equal.
+ * Clamps optional numeric fields and omits defaults so saved JSON and
+ * preferences stay compact and semantically identical edits compare equal.
  */
 export function normalizeTextLayer<T extends TextLayerStyle>(style: T): T {
 	const next: T = { ...style };
@@ -655,7 +651,7 @@ export function normalizeTextLayer<T extends TextLayerStyle>(style: T): T {
 /**
  * Merges `patch` into `target` without letting `{ [requiredKey]: undefined }`
  * clobber required fields while allowing `{ [optionalKey]: undefined }` (or
- * default values) to clear optional Phase 3 style fields.
+ * default values) to clear optional style fields.
  */
 export function applyTextStyleEdit<T extends TextLayerStyle>(
 	target: T,

@@ -17,10 +17,6 @@ import {
 import { type EditorMode, toolIn } from "./editorMode";
 import { BUILT_IN_SPECS } from "./tools/toolSpecs";
 
-/**
- * Wide inspector, Zen mode, and rulers state, plus auto-reveal effects when
- * opening a right-panel tool or triggering wide Adjust.
- */
 export function useWorkspaceInspector({
 	mode,
 	adjustReveal,

@@ -116,7 +116,7 @@ function resolvePreset(preset: TextPreset | TextPresetId): TextPreset {
 
 /**
  * Atomic `TextLayerEdit` that resets every non-alignment style field to
- * `preset`, clearing any previous Phase 3 overrides while preserving the
+ * `preset`, clearing any previous optional overrides while preserving the
  * layer's `text` and `align`.
  */
 export function textPresetEdit(

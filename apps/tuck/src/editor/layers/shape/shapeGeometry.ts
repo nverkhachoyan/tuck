@@ -54,9 +54,8 @@ export type CornerFillet = {
 	rounded: boolean;
 };
 
-// Computes an exact circular-arc cubic fillet at vertex V between P and N.
-// Clamps tangent distance to half of the shorter adjacent edge so adjacent
-// corners never overlap even on sharp stars or thin triangles.
+// Clamps tangent distance to half the shorter adjacent edge so adjacent fillets
+// never overlap on sharp stars or thin triangles.
 export function cornerFilletAt(
 	px: number,
 	py: number,
@@ -173,9 +172,8 @@ function clampBetween(value: number, min: number, max: number): number {
 }
 
 /**
- * Builds a single closed, seamless CW contour combining a rounded-rect speech
- * bubble (`[-halfWidth, halfWidth] x [-halfHeight, halfHeight]`) with its tail
- * tip so strokes run continuously around bubble and tail with zero internal seam.
+ * Single closed CW contour combining a rounded-rect bubble with its tail tip
+ * so strokes run continuously with no internal seam.
  */
 export function calloutPathOps(
 	halfWidth: number,
@@ -211,7 +209,6 @@ export function calloutPathOps(
 
 	const ops: PathOp[] = [{ op: "move", x: -halfWidth + r, y: -halfHeight }];
 
-	// Top edge: (-halfWidth + r, -halfHeight) -> (halfWidth - r, -halfHeight)
 	if (activeEdge === "top") {
 		const cx = clampBetween(
 			tail.x,
@@ -226,7 +223,6 @@ export function calloutPathOps(
 	}
 	ops.push({ op: "line", x: halfWidth - r, y: -halfHeight });
 
-	// Top-right corner
 	if (r > 0.25) {
 		ops.push({
 			op: "cubic",
@@ -239,7 +235,6 @@ export function calloutPathOps(
 		});
 	}
 
-	// Right edge: (halfWidth, -halfHeight + r) -> (halfWidth, halfHeight - r)
 	if (activeEdge === "right") {
 		const cy = clampBetween(
 			tail.y,
@@ -254,7 +249,6 @@ export function calloutPathOps(
 	}
 	ops.push({ op: "line", x: halfWidth, y: halfHeight - r });
 
-	// Bottom-right corner
 	if (r > 0.25) {
 		ops.push({
 			op: "cubic",
@@ -267,7 +261,6 @@ export function calloutPathOps(
 		});
 	}
 
-	// Bottom edge: (halfWidth - r, halfHeight) -> (-halfWidth + r, halfHeight)
 	if (activeEdge === "bottom") {
 		const cx = clampBetween(
 			tail.x,
@@ -282,7 +275,6 @@ export function calloutPathOps(
 	}
 	ops.push({ op: "line", x: -halfWidth + r, y: halfHeight });
 
-	// Bottom-left corner
 	if (r > 0.25) {
 		ops.push({
 			op: "cubic",
@@ -295,7 +287,6 @@ export function calloutPathOps(
 		});
 	}
 
-	// Left edge: (-halfWidth, halfHeight - r) -> (-halfWidth, -halfHeight + r)
 	if (activeEdge === "left") {
 		const cy = clampBetween(
 			tail.y,
@@ -310,7 +301,6 @@ export function calloutPathOps(
 	}
 	ops.push({ op: "line", x: -halfWidth, y: -halfHeight + r });
 
-	// Top-left corner
 	if (r > 0.25) {
 		ops.push({
 			op: "cubic",
@@ -328,9 +318,8 @@ export function calloutPathOps(
 }
 
 /**
- * Asymmetric layer-space bounding rectangle covering both a callout's bubble
- * body and its extended tail tip (including stroke reach), so saved-layer clips
- * never truncate the tail at any opacity.
+ * Asymmetric layer-space bounds covering bubble, tail tip, and stroke reach so
+ * saved-layer clips never truncate the tail at any opacity.
  */
 export function calloutVisualBounds(
 	halfWidth: number,
@@ -356,11 +345,7 @@ export function shapeBox(layer: ShapeLayer): Box {
 		: { halfWidth: layer.width / 2, halfHeight: layer.height / 2 };
 }
 
-/**
- * Layer-space midpoint of a line/arrow shaft: `(0, 0)` for straight lines, and
- * `(0, bend)` for both curved (quadratic Bezier apex at `t = 0.5`) and elbow
- * connectors (center of the horizontal detour span).
- */
+/** Layer-space shaft midpoint: `(0, 0)` when straight, `(0, bend)` for curved/elbow. */
 export function lineMidpoint(params?: LineParams | null): Point {
 	"worklet";
 	const routing = lineRouting(params);
@@ -383,12 +368,7 @@ export function lineLabelPillPadding(fontSize: number): {
 	};
 }
 
-/**
- * Computes the safe interior text rectangle (layer-local space) for any shape
- * geometry: inset bubble body for rectangle/callout (avoiding callout tail),
- * inscribed interior box for ellipse/diamond/triangle/polygon/star, and a
- * midpoint pill box for straight/curved/elbow lines and arrows.
- */
+/** Safe interior text rect (layer-local space) for a shape geometry. */
 export function shapeLabelBoxFor(
 	shape: ShapeKind,
 	halfWidth: number,
@@ -457,7 +437,6 @@ export function shapeLabelBoxFor(
 	return { x: -hw, y: -hh, width: hw * 2, height: hh * 2 };
 }
 
-/** Safe interior text box for `layer` in layer-local coordinates. */
 export function shapeLabelBox(layer: ShapeLayer): Rect {
 	"worklet";
 	if (isLine(layer)) {
@@ -508,10 +487,8 @@ export function estimateLineLabelPill(layer: ShapeLayer): Rect | null {
 }
 
 /**
- * Symmetric layer-space box covering every pixel a shape draws, including a
- * callout tail extending outside the bubble body or a line/arrow label pill
- * (used for hit-testing, marquee bounds, and sticker trimming while resize
- * handles stay on `shapeBox`).
+ * Symmetric layer-space bounds including callout tails and line label pills
+ * (resize handles stay on `shapeBox`).
  */
 export function shapeVisualBox(layer: ShapeLayer): Box {
 	"worklet";
@@ -567,7 +544,6 @@ export function strokeDashIntervals(
 	return null;
 }
 
-/** Whether a shape draws an interior fill ("filled" or "tinted"), not just a hollow outline. */
 export function isFilledShape(layer: ShapeLayer): layer is BoxShape {
 	"worklet";
 	return !isLine(layer) && shapeFillMode(layer) !== "outline";

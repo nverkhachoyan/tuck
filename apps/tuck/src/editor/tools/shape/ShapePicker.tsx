@@ -68,10 +68,7 @@ export function isQuickShape(shape: ShapeKind): boolean {
 	return QUICK_SHAPES.includes(shape);
 }
 
-/**
- * Categorized multi-row shape picker grid, shared across popovers (Wide
- * ShapeBar, ShapeProperties, Phone dock popovers) and inline inside ShapeTray.
- */
+/** Categorized shape picker grid shared by `ShapeToolBar`, `ShapeProperties`, and `ShapeDock`. */
 export function ShapePickerGrid({
 	selected,
 	onSelect,
@@ -133,9 +130,6 @@ export function ShapePickerGrid({
 	);
 }
 
-/**
- * Trigger chip opening the categorized ShapePickerGrid in a Popover.
- */
 export function ShapePickerChip({
 	selected,
 	onSelect,

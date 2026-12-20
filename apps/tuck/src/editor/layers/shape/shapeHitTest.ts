@@ -117,10 +117,7 @@ export function shapeContourPoints(
 	);
 }
 
-/**
- * Exact even-odd point-in-polygon test (works for both convex polygons and
- * concave stars), with optional edge `padding` for touch/eraser tolerance.
- */
+/** Even-odd point-in-polygon (supports concave stars), with optional edge `padding`. */
 export function pointInPolygon(
 	vertices: readonly number[],
 	point: Point,
@@ -158,11 +155,6 @@ export function pointInPolygon(
 	return false;
 }
 
-/**
- * Whether a layer-space `point` lies inside or within `padding` of a box
- * shape's exact silhouette (rectangle, rounded rectangle, ellipse, triangle,
- * diamond, polygon, star, callout, or step badge).
- */
 export function pointInBoxShape(
 	shape: BoxShapeKind,
 	halfWidth: number,

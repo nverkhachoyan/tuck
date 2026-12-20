@@ -16,9 +16,8 @@ import {
 } from "./document/documentColors";
 
 /**
- * Persisted MRU custom/eyedropper swatches and live document palette for
- * `EditorWorkspace`, keeping legacy `customColor` intact so earlier saved
- * preferences carry over seamlessly.
+ * Persisted MRU swatches and live document palette; keeps legacy `customColor`
+ * synced so earlier saved preferences carry over.
  */
 export function useWorkspaceColors(document: EditorDocument) {
 	const [legacyCustomColor, setLegacyCustomColor] = usePreference(

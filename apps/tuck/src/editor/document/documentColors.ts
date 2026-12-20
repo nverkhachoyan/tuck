@@ -47,8 +47,6 @@ function extractBackgroundColors(
 	}
 }
 
-// Structured per layer kind with `assertNever` so Phase 2 (`shape.shadow`) and
-// Phase 3 (`image.borderColor` / `image.shadow`) extend cleanly in place.
 function extractLayerColors(layer: Layer, push: (color: unknown) => void) {
 	if (layer.hidden) return;
 	switch (layer.type) {

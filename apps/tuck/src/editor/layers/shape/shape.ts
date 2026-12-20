@@ -12,8 +12,7 @@ import {
 } from "../shadow";
 import { type TextAlign, type TextFont, textFonts } from "../text/text";
 
-// Outlines the draw tool drags out. Named for how they look; `ShapeLayerView`
-// draws each.
+// Built-in shape kinds; `ShapeLayerView` and `render/shapePaths.ts` draw each.
 export const shapeKinds = [
 	"rectangle",
 	"ellipse",
@@ -138,9 +137,7 @@ type ShapeBase = LayerBase & {
 	roughSeed?: number;
 	// Optional embedded label (absent/empty draws no text; unused on "badge").
 	label?: string;
-	// Optional embedded label overrides; omitted fields use sensible auto-defaults.
 	labelStyle?: ShapeLabelStyle;
-	// Optional drop shadow behind the entire shape (omitted when off).
 	shadow?: LayerShadow | null;
 };
 
@@ -166,7 +163,7 @@ export type BoxShape = ShapeBase & {
 	tail?: CalloutTail;
 	// Step badge label (e.g. "1", "2", "A"; omitted at default or non-badge).
 	badgeText?: string;
-	// Step badge sequence mode ("numbers" | "letters"; omitted at default "numbers" or non-badge).
+	// Default "numbers" (omitted at default or non-badge).
 	badgeSequence?: BadgeSequence;
 };
 
@@ -249,10 +246,6 @@ export function isLine(layer: ShapeLayer): layer is LineShape {
 	return isLineShape(layer.shape);
 }
 
-/**
- * Reference unit (in layer-local pixels) for scaling `LayerShadow` blur and
- * offsets on box shapes: `clamp(min(width, height) * 0.25, 24, 160)`.
- */
 export function shapeShadowScaleForBox(width: number, height: number): number {
 	"worklet";
 	const raw = Math.min(width, height) * 0.25;
@@ -263,10 +256,6 @@ export function shapeShadowScaleForBox(width: number, height: number): number {
 	);
 }
 
-/**
- * Reference unit (in layer-local pixels) for scaling `LayerShadow` blur and
- * offsets on lines/arrows: `clamp(max(strokeWidth * 3, length * 0.12), 24, 160)`.
- */
 export function shapeShadowScaleForLine(
 	length: number,
 	strokeWidth: number,
@@ -281,10 +270,9 @@ export function shapeShadowScaleForLine(
 }
 
 /**
- * Reference unit for `LayerShadow` blur and offsets on a `ShapeLayer`, reused
- * across `ShapeLayerView`, `LiveShape`, SVG lesson views, and clip bounds so
- * `SOFT` / `CRISP` presets stay balanced across small badges, callouts, boxes,
- * and lines/arrows without exploding blur sigma on 4K canvases.
+ * Layer-local reference unit for `LayerShadow` blur and offsets, shared across
+ * Skia views, SVG lesson views, and clip bounds so presets stay balanced from
+ * small badges to 4K canvases.
  */
 export function shapeShadowScale(layer: ShapeLayer): number {
 	"worklet";
@@ -514,10 +502,6 @@ function isLightHex(hex: string): boolean {
 	return lum > 0.5;
 }
 
-/**
- * High-contrast text color for a step badge numeral: dark ink on light fills,
- * crisp white on dark/saturated fills, and stroke ink on hollow/tinted badges.
- */
 export function badgeTextColor(
 	fillMode: ShapeFillMode,
 	color: string,

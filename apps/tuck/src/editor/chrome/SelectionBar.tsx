@@ -157,10 +157,9 @@ function alignPress(
 }
 
 /**
- * Slim dock-anchored selection strip for phone layouts (`< 1024 pt`), matching
- * `OriginalCompareButton`'s crisp paper styling. Secondary actions open via a
- * compact `Popover` (`Arrange`) or `BottomSheet` (`Style`, `More`) with ≥ 44 pt
- * touch targets rather than nested subviews. Wide windows use `SelectionBarItems`.
+ * Dock-anchored selection strip for phone layouts (`< 744 pt`). Secondary
+ * actions open via `Popover` (`Arrange`) or `SelectionSheets` (`Style`, `More`);
+ * wide windows use `SelectionBarItems`.
  */
 export function SelectionBar({
 	canMoveForward,
@@ -291,7 +290,6 @@ export function SelectionBar({
 	);
 }
 
-// Arrange's popover stays open so a layer can step several places.
 export function SelectionBarItems({
 	canMoveForward,
 	canMoveBackward,

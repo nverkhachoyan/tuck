@@ -29,7 +29,6 @@ export type ToolMode = {
 	// Whether it's the editor's default tool, armed whenever nothing else is.
 	// It keeps no undo session, so Undo reaches the steps before it.
 	isDefaultTool: boolean;
-	// Set when Text opens to edit an existing text layer in place.
 	initialTextEdit?: InitialTextEdit;
 };
 
@@ -67,7 +66,6 @@ export const initialEditorMode: EditorModeState = {
 export type ModeTargets = {
 	// Whether an image can still be worked on: it's there, and shown.
 	isAdjustable: (layerId: string) => boolean;
-	// Whether there's a photo to work in.
 	hasPhoto: boolean;
 };
 
@@ -271,8 +269,6 @@ export function shortcutCommand(
 		wide = false,
 		floatingInspectorOpen = false,
 	} = layout;
-	// The list of shortcuts closes with its own key or Escape, and holds the
-	// rest back.
 	if (state.shortcutsOpen) {
 		return shortcut.type === "help" || shortcut.type === "deselect"
 			? { type: "closeShortcuts" }
@@ -280,8 +276,6 @@ export function shortcutCommand(
 	}
 	if (shortcut.type === "help") return { type: "openShortcuts" };
 	if (shortcut.type === "undo" || shortcut.type === "redo") return shortcut;
-	// The view zooms and shows its rulers whatever's in use, and Export takes it
-	// as it is, as the header's button does.
 	if (
 		shortcut.type === "zoom" ||
 		shortcut.type === "rulers" ||
@@ -317,15 +311,13 @@ export function shortcutCommand(
 	if (state.mode.type === "tool" && !state.mode.isDefaultTool) {
 		const spec = BUILT_IN_SPECS[state.mode.tool];
 		const keepsSelectionKeys = state.mode.tool === "select";
-		// Escape lets go of a selection Select keeps before putting it down.
 		if (shortcut.type === "deselect") {
 			return keepsSelectionKeys && selection !== null
 				? shortcut
 				: { type: "putDownTool" };
 		}
 		if (shortcut.type === "edit") return { type: "doneWithTool" };
-		// [ and ] step a brush while a tool with one is open. A sub-tool with
-		// no size, like a box, leaves the size where it is.
+		// Sub-tools without a size (e.g. box) ignore brush-size steps.
 		if (shortcut.type === "brushSize" && spec.sized) {
 			return shortcut;
 		}
