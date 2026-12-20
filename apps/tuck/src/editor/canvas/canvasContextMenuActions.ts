@@ -46,6 +46,13 @@ export type CanvasContextMenuActions = {
 	onToggleZen: () => void;
 };
 
+export type CanvasContextMenuConfig = {
+	wide: boolean;
+	rulersShown: boolean;
+	zen: boolean;
+	actions: CanvasContextMenuActions;
+};
+
 export type ContextMenuBuildInput = {
 	target: ContextMenuTarget;
 	document: EditorDocument;

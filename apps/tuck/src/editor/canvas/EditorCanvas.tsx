@@ -25,7 +25,7 @@ import type { CanvasContextMenuState } from "./CanvasContextMenu";
 import { CanvasOverlays } from "./CanvasOverlays";
 import {
 	buildCanvasContextMenuEntries,
-	type CanvasContextMenuActions,
+	type CanvasContextMenuConfig,
 } from "./canvasContextMenuActions";
 import { EditorScene, type SceneDraft } from "./EditorScene";
 import { cursorStyle } from "./input/canvasCursor";
@@ -56,13 +56,6 @@ const DIRECT_TOUCH = "allowsDirectInteraction" as AccessibilityRole;
 export type CanvasZoomState = {
 	percent: number;
 	zoomed: boolean;
-};
-
-type CanvasContextMenuConfig = {
-	wide: boolean;
-	rulersShown: boolean;
-	zen: boolean;
-	actions: CanvasContextMenuActions;
 };
 
 type EditorCanvasProps = CanvasGestureProps & {

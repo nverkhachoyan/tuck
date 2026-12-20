@@ -7,9 +7,8 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
-import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
+import { StyleSheet, View, type ViewInstance } from "react-native";
 import { hapticTick } from "@/platform/haptics";
-import { usePreference } from "@/platform/usePreference";
 import { finishTypingNumber } from "@/ui/controls/NumberField";
 import type {
 	CanvasZoomState,
@@ -23,49 +22,22 @@ import type { ToolStroke } from "./canvas/input/canvasTool";
 import { layerBounds } from "./canvas/selection/layerBounds";
 import { useLiveTransform } from "./canvas/selection/liveTransform";
 import { restyles } from "./canvas/strokes/strokeBehaviors";
-import { parseRulers, RULERS_KEY } from "./canvas/viewport/rulerTicks";
 import { EditorOverlays } from "./chrome/EditorOverlays";
 import type { EditorStageContent } from "./chrome/EditorStage";
 import { toolbarEntries } from "./chrome/editorChrome";
 import { useInert } from "./chrome/InertArea";
-import {
-	INSPECTOR_SPLIT_KEY,
-	INSPECTOR_TAB_KEY,
-	inspectorTabForRightPanel,
-	parseInspectorSplitRatio,
-	parseInspectorTab,
-	wideInspectorForLayersKey,
-} from "./chrome/inspectorLayout";
 import { LayerSelectionBar } from "./chrome/LayerSelectionBar";
 import { layerListProps } from "./chrome/layersPanel/LayersPanel";
 import { PhoneEditorLayout } from "./chrome/PhoneEditorLayout";
 import { useEditorChrome } from "./chrome/useEditorChrome";
-import {
-	INSPECTOR_OPEN_KEY,
-	parseInspectorOpen,
-	useEditorLayout,
-} from "./chrome/useEditorLayout";
 import { WideEditorLayout } from "./chrome/WideEditorLayout";
 import { ColorPaletteContext, isCustomColor } from "./controls/ColorControls";
-import {
-	CUSTOM_COLOR_KEY,
-	parseCustomColor,
-	parseRecentColors,
-	RECENT_COLORS_KEY,
-	recordRecentColor,
-	resolveRecentColors,
-} from "./controls/recentColors";
 import { TrayHeight, TrayKeyboardOverlap } from "./controls/ToolTray";
 import {
 	type EditorDocument,
 	findLayer,
 	originalCompareDocument,
 } from "./document/document";
-import {
-	documentColors as extractDocumentColors,
-	isBuiltInSwatchColor,
-	normalizeHexColor,
-} from "./document/documentColors";
 import { framingAnchor } from "./document/framing";
 import type { Point, Size } from "./document/geometry";
 import type { EditorHost } from "./editorHost";
@@ -78,7 +50,6 @@ import {
 } from "./editorMode";
 import { useLayerClipboard } from "./layerClipboard";
 import { isFlippableLayer, type Layer } from "./layers/layer";
-import { groupOfLayers } from "./layers/layerEdits";
 import { supportsShapeLabel } from "./layers/shape/shape";
 import type { FlipAxis } from "./layers/strokes";
 import { useRedrawn } from "./render/fonts";
@@ -108,6 +79,9 @@ import {
 	useOriginalCompareKey,
 	useToolKeys,
 } from "./useEditorShortcuts";
+import { useWorkspaceColors } from "./useWorkspaceColors";
+import { useWorkspaceInspector } from "./useWorkspaceInspector";
+import { buildWorkspaceContextMenu } from "./workspaceContextMenu";
 
 const NO_LAYERS: readonly Layer[] = [];
 
@@ -259,101 +233,23 @@ export function EditorWorkspace({
 		actions.flipLayer(selectedLayer.id, axis, layerBounds);
 	};
 
-	const [zen, setZen] = useState(false);
-	const [dockedInspectorOpen, setDockedInspectorOpen] = usePreference(
-		INSPECTOR_OPEN_KEY,
-		parseInspectorOpen,
-	);
-	const [floatingInspectorOpen, setFloatingInspectorOpen] = useState(false);
-	const [inspectorTab, setInspectorTab] = usePreference(
-		INSPECTOR_TAB_KEY,
-		parseInspectorTab,
-	);
-	const [inspectorSplitRatio, setInspectorSplitRatio] = usePreference(
-		INSPECTOR_SPLIT_KEY,
-		parseInspectorSplitRatio,
-	);
-	const layout = useEditorLayout({
-		typing,
-		dockedInspectorOpen,
-		floatingInspectorOpen,
+	const {
+		layout,
 		zen,
-	});
+		inspectorTab,
+		setInspectorTab,
+		inspectorSplitRatio,
+		setInspectorSplitRatio,
+		inspectorVisible,
+		floatingInspectorVisible,
+		effectiveRulers,
+		toggleZen,
+		toggleInspector,
+		toggleWideLayers,
+		closeFloatingInspector,
+		toggleRulers,
+	} = useWorkspaceInspector({ mode, adjustReveal: tools.adjustReveal });
 	const { wide, inspectorDocked, inspectorOpen, dockInset } = layout;
-	const inspectorVisible = wide && !zen && inspectorOpen;
-	const floatingInspectorVisible =
-		wide && !zen && !inspectorDocked && floatingInspectorOpen;
-
-	// Reveal the right inspector (and leave Zen / Layers-only) when opening a
-	// tool whose controls live in the inspector's right panel (Crop, Cut, Find,
-	// Adjust), or leave Zen when opening Stickers so its rail anchor is mounted.
-	const toolSessionKey =
-		mode.type === "tool" ? `${mode.tool}-${mode.sessionId}` : null;
-	const prevToolSessionRef = useRef<string | null>(toolSessionKey);
-	useEffect(() => {
-		if (toolSessionKey === prevToolSessionRef.current) return;
-		prevToolSessionRef.current = toolSessionKey;
-		if (!wide || tool === null) return;
-		if (tool === "sticker") {
-			setZen(false);
-			return;
-		}
-		if (BUILT_IN_SPECS[tool].rightPanel !== true) return;
-		setZen(false);
-		if (inspectorDocked) setDockedInspectorOpen(true);
-		else setFloatingInspectorOpen(true);
-		setInspectorTab(inspectorTabForRightPanel);
-	}, [
-		toolSessionKey,
-		wide,
-		tool,
-		inspectorDocked,
-		setDockedInspectorOpen,
-		setInspectorTab,
-	]);
-
-	// Wide Adjust opens in PropertiesPanel rather than a tool mode; ensure the
-	// inspector is visible and not parked on Layers-only.
-	const prevAdjustRevealRef = useRef(tools.adjustReveal);
-	useEffect(() => {
-		if (tools.adjustReveal === prevAdjustRevealRef.current) return;
-		prevAdjustRevealRef.current = tools.adjustReveal;
-		if (!wide) return;
-		setZen(false);
-		if (inspectorDocked) setDockedInspectorOpen(true);
-		else setFloatingInspectorOpen(true);
-		setInspectorTab(inspectorTabForRightPanel);
-	}, [
-		tools.adjustReveal,
-		wide,
-		inspectorDocked,
-		setDockedInspectorOpen,
-		setInspectorTab,
-	]);
-
-	const toggleZen = () => setZen((active) => !active);
-	const toggleInspector = () => {
-		if (zen) {
-			setZen(false);
-			if (inspectorDocked) setDockedInspectorOpen(true);
-			else setFloatingInspectorOpen(true);
-			return;
-		}
-		if (inspectorDocked) setDockedInspectorOpen((open) => !open);
-		else setFloatingInspectorOpen((open) => !open);
-	};
-	const toggleWideLayers = () => {
-		const next = wideInspectorForLayersKey({
-			zen,
-			inspectorOpen,
-			tab: inspectorTab,
-		});
-		setZen(next.zen);
-		if (inspectorDocked) setDockedInspectorOpen(next.inspectorOpen);
-		else setFloatingInspectorOpen(next.inspectorOpen);
-		setInspectorTab(next.tab);
-	};
-	const closeFloatingInspector = () => setFloatingInspectorOpen(false);
 
 	const [canvasZoom, setCanvasZoom] = useState<CanvasZoomState>({
 		percent: 0,
@@ -381,53 +277,13 @@ export function EditorWorkspace({
 		focused && canCompareOriginal && !modeState.shortcutsOpen,
 		setComparingOriginal,
 	);
-	// Persisted MRU custom/eyedropper swatches, keeping legacy `customColor`
-	// intact so earlier saved preferences carry over seamlessly.
-	const [legacyCustomColor, setLegacyCustomColor] = usePreference(
-		CUSTOM_COLOR_KEY,
-		parseCustomColor,
-	);
-	const [savedRecentColors, setSavedRecentColors] = usePreference(
-		RECENT_COLORS_KEY,
-		parseRecentColors,
-	);
-	const recentColors = useMemo(
-		() => resolveRecentColors(savedRecentColors, legacyCustomColor),
-		[savedRecentColors, legacyCustomColor],
-	);
-	const customColor = recentColors[0] ?? legacyCustomColor;
-	const projectColors = useMemo(
-		() => extractDocumentColors(document),
-		[document],
-	);
-	const colorPalette = useMemo(
-		() => ({ documentColors: projectColors, recentColors }),
-		[projectColors, recentColors],
-	);
-	const recordCustomColor = useCallback(
-		(color: string) => {
-			const normalized = normalizeHexColor(color);
-			if (!normalized || isBuiltInSwatchColor(normalized)) return;
-			setSavedRecentColors((prev) =>
-				recordRecentColor(
-					resolveRecentColors(prev, legacyCustomColor),
-					normalized,
-				),
-			);
-			setLegacyCustomColor(normalized);
-		},
-		[legacyCustomColor, setLegacyCustomColor, setSavedRecentColors],
-	);
-	const [rulersShown, setRulersShown] = usePreference(RULERS_KEY, parseRulers);
-	const effectiveRulers = wide && !zen && rulersShown;
-	const toggleRulers = () => {
-		if (zen) {
-			setZen(false);
-			setRulersShown(true);
-			return;
-		}
-		setRulersShown((shown) => !shown);
-	};
+	const {
+		customColor,
+		recentColors,
+		projectColors,
+		colorPalette,
+		recordCustomColor,
+	} = useWorkspaceColors(document);
 
 	const canvasInput = canvasInputFor({
 		eyedropper: eyedropper !== null,
@@ -584,37 +440,30 @@ export function EditorWorkspace({
 	const openShortcuts = offersShortcutsHelp
 		? () => dispatchMode({ type: "openShortcuts" })
 		: undefined;
-	const contextMenuEligible =
-		Platform.OS === "web" &&
-		!draftOpen &&
-		!showingOriginal &&
-		eyedropper === null &&
-		tool !== "cut" &&
-		tool !== "fill" &&
-		tool !== "crop" &&
-		tool !== "find";
-	const stickerAction = contextMenuEligible
-		? tools.addToStickers(selectedLayers)
-		: null;
-	const selectedGroup = groupOfLayers(document, selectedLayerIds);
-	const lockSelected = () => {
-		if (selectedLayers.length === 1 && selectedLayer) {
-			actions.setLayerLocked(selectedLayer.id, true);
-		} else if (selectedGroup) {
-			actions.setLayerGroupLocked(selectedGroup.id, true);
-		} else if (selectedLayers.length > 0) {
-			actions.lockSelectedLayers();
-		}
-	};
-	const hideSelected = () => {
-		if (selectedLayers.length === 1 && selectedLayer) {
-			actions.setLayerHidden(selectedLayer.id, true);
-		} else if (selectedGroup) {
-			actions.setLayerGroupHidden(selectedGroup.id, true);
-		} else if (selectedLayers.length > 0) {
-			actions.hideSelectedLayers();
-		}
-	};
+	const contextMenu = buildWorkspaceContextMenu({
+		document,
+		selectedLayer,
+		selectedLayers,
+		selectedLayerIds,
+		editableText,
+		editableShape,
+		draftOpen,
+		showingOriginal,
+		eyedropperOpen: eyedropper !== null,
+		tool,
+		wide,
+		rulersShown: effectiveRulers,
+		zen,
+		actions,
+		tools,
+		clipboard,
+		styleClipboard,
+		canvasRef,
+		flipSelected,
+		deleteSelected,
+		toggleRulers,
+		toggleZen,
+	});
 	const stage: EditorStageContent = {
 		canvas: {
 			ref: canvasRef,
@@ -632,51 +481,7 @@ export function EditorWorkspace({
 			spacePans: !draftOpen,
 			previewUri,
 			previewLongSide: host.previewLongSide,
-			contextMenu: contextMenuEligible
-				? {
-						wide,
-						rulersShown: effectiveRulers,
-						zen,
-						actions: {
-							onEditText: editableText
-								? () => tools.editTextLayer(editableText)
-								: undefined,
-							onEditShapeLabel: editableShape
-								? () => tools.editShapeLabel(editableShape)
-								: undefined,
-							onEditDrawing:
-								selectedLayer?.type === "drawing" && !selectedLayer.locked
-									? tools.layerStarters.pen
-									: undefined,
-							onCopy: clipboard.copy,
-							onCut: clipboard.cut,
-							onPaste: clipboard.paste ? () => void clipboard.paste?.() : null,
-							onDuplicate: actions.duplicateSelectedLayers,
-							onCopyStyle: styleClipboard.copyStyle,
-							onPasteStyle: styleClipboard.canPasteStyle
-								? styleClipboard.pasteStyle
-								: null,
-							onArrange: actions.arrangeSelectedLayers,
-							onFlip: flipSelected,
-							onGroup: actions.groupSelectedLayers,
-							onUngroup: actions.ungroupSelection,
-							addToStickers: stickerAction
-								? {
-										label: stickerAction.label,
-										disabled: stickerAction.disabled,
-										onPress: stickerAction.onPress,
-									}
-								: null,
-							onLock: lockSelected,
-							onHide: hideSelected,
-							onDelete: deleteSelected,
-							onSelectAll: actions.selectAll,
-							onZoom: (target) => canvasRef.current?.zoom(target),
-							onToggleRulers: toggleRulers,
-							onToggleZen: toggleZen,
-						},
-					}
-				: undefined,
+			contextMenu,
 			onSelectLayer: actions.selectLayer,
 			onSelectLayers: actions.selectLayers,
 			onToggleSelectLayers: actions.toggleLayersSelected,
