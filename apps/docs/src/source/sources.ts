@@ -18,6 +18,7 @@ import layerLoupe from "@src/editor/layers/loupe/loupe.ts?raw";
 import redactionLayerView from "@src/editor/layers/redaction/RedactionLayerView.tsx?raw";
 import layerRedaction from "@src/editor/layers/redaction/redaction.ts?raw";
 import layerShape from "@src/editor/layers/shape/shape.ts?raw";
+import shapeEdits from "@src/editor/layers/shape/shapeEdits.ts?raw";
 import shapes from "@src/editor/layers/shape/shapeGeometry.ts?raw";
 import layerSpotlight from "@src/editor/layers/spotlight/spotlight.ts?raw";
 import strokes from "@src/editor/layers/strokes.ts?raw";
@@ -55,6 +56,7 @@ export const sources = {
 	"src/editor/layers/layer.ts": layerFile,
 	"src/editor/layers/redaction/redaction.ts": layerRedaction,
 	"src/editor/layers/shape/shape.ts": layerShape,
+	"src/editor/layers/shape/shapeEdits.ts": shapeEdits,
 	"src/editor/layers/spotlight/spotlight.ts": layerSpotlight,
 	"src/editor/layers/loupe/loupe.ts": layerLoupe,
 	"src/editor/layers/text/text.ts": layerText,

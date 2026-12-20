@@ -12,13 +12,6 @@ import {
 } from "react-native-skia";
 import { roughClipMargin } from "../../layers/shape/roughPath";
 import {
-	badgeLabelPicture,
-	shapeFilledTipsPath,
-	shapeMidlinePath,
-	shapeStrokedTipsPath,
-	shapeStrokePath,
-} from "../../layers/shape/ShapeLayerView";
-import {
 	type BoxShapeKind,
 	type CalloutTail,
 	calloutTail,
@@ -60,6 +53,13 @@ import {
 	layoutShapeLabel,
 	shapeLabelLivePicture,
 } from "../../render/shapeLabel";
+import {
+	badgeLabelPicture,
+	shapeFilledTipsPath,
+	shapeMidlinePath,
+	shapeStrokedTipsPath,
+	shapeStrokePath,
+} from "../../render/shapePaths";
 import {
 	type LiveTransform,
 	liveBoxOf,

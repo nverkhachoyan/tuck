@@ -8,7 +8,7 @@ import {
 import { type Point, shortSide, toLayerSpace } from "../../document/geometry";
 import { createLayerId, identityTransform } from "../base";
 import type { Layer } from "../layer";
-import { erasesShape } from "../shape/shapeGeometry";
+import { erasesShape } from "../shape/shapeHitTest";
 import {
 	addStroke,
 	boxesOverlap,

@@ -18,7 +18,7 @@ import {
 	pointInBoxShape,
 	pointInPolygon,
 	shapeContourPoints,
-} from "../../layers/shape/shapeGeometry";
+} from "../../layers/shape/shapeHitTest";
 import {
 	erasedAt,
 	hitTestDrawing,

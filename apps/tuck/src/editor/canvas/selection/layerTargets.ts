@@ -10,7 +10,8 @@ import {
 	lineBend,
 	supportsCornerRadius,
 } from "../../layers/shape/shape";
-import { isFilledShape, shapeOutline } from "../../layers/shape/shapeGeometry";
+import { isFilledShape } from "../../layers/shape/shapeGeometry";
+import { shapeOutline } from "../../layers/shape/shapeHitTest";
 import { spotlightCornerRadius } from "../../layers/spotlight/spotlight";
 import type { MaskStroke } from "../../layers/strokes";
 import type { ControlMode, ResizeMode } from "./handleGeometry";

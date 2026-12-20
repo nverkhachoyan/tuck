@@ -26,7 +26,6 @@ import {
 	lineEndTip,
 	lineRouting,
 	lineStartTip,
-	restyleShape,
 	type ShapeEdit,
 	type ShapeFillMode,
 	type ShapeLabelStyle,
@@ -34,6 +33,7 @@ import {
 	shapeFillMode,
 	shapeStrokeStyle,
 } from "./shape/shape";
+import { restyleShape } from "./shape/shapeEdits";
 import { restyleSpotlight } from "./spotlight/spotlight";
 import { recenterDrawing } from "./strokes";
 import {

@@ -35,6 +35,11 @@ import {
 	shadowReach,
 } from "@src/editor/layers/shadow.ts";
 import {
+	arrowHead,
+	lineShaftOps,
+	lineTipPaths,
+} from "@src/editor/layers/shape/lineGeometry.ts";
+import {
 	roughClipMargin,
 	roughShapeFillOps,
 	roughShapeStrokeOps,
@@ -63,13 +68,10 @@ import {
 	TINT_FILL_OPACITY,
 } from "@src/editor/layers/shape/shape.ts";
 import {
-	arrowHead,
 	calloutPathOps,
 	calloutVisualBounds,
 	lineLabelPillPadding,
 	lineMidpoint,
-	lineShaftOps,
-	lineTipPaths,
 	outlineThickness,
 	type PathOp,
 	roundedPolygonOps,
