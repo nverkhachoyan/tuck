@@ -41,11 +41,14 @@ function staticValueSpecifiers(source: string): string[] {
 	return found;
 }
 
-// Named value imports from `react-native-skia` (ignoring `import type` and `type X`).
-function skiaValueImports(source: string): string[] {
+// Named value imports from `module` or a path under it (ignoring `import type`
+// and `type X`).
+function namedValueImports(source: string, module: string): string[] {
 	const found: string[] = [];
-	const pattern =
-		/(?:^|\n)[ \t]*import\s+(?!type\b)\{([^}]+)\}\s*from\s*["']react-native-skia(?:\/[^"']*)?["']/g;
+	const pattern = new RegExp(
+		`(?:^|\\n)[ \\t]*import\\s+(?!type\\b)\\{([^}]+)\\}\\s*from\\s*["']${module}(?:/[^"']*)?["']`,
+		"g",
+	);
 	for (const match of source.matchAll(pattern)) {
 		for (const item of match[1].split(",")) {
 			const trimmed = item.trim();
@@ -137,7 +140,10 @@ describe("runtime and build invariants", () => {
 		const violations: string[] = [];
 
 		for (const file of findFiles(SRC_ROOT, isTsFile)) {
-			for (const name of skiaValueImports(readFileSync(file, "utf8"))) {
+			for (const name of namedValueImports(
+				readFileSync(file, "utf8"),
+				"react-native-skia",
+			)) {
 				if (name in banned) {
 					violations.push(
 						`${relative(APP_ROOT, file)}: imports ${name} from react-native-skia (${banned[name]})`,
@@ -154,7 +160,8 @@ describe("runtime and build invariants", () => {
 
 		for (const file of findFiles(SRC_ROOT, (name) => name.endsWith(".tsx"))) {
 			const source = readFileSync(file, "utf8");
-			if (!skiaValueImports(source).includes("Canvas")) continue;
+			if (!namedValueImports(source, "react-native-skia").includes("Canvas"))
+				continue;
 			for (const tag of canvasesMissingSrgb(source)) {
 				violations.push(
 					`${relative(APP_ROOT, file)}: ${tag} must set colorSpace="srgb" to match offscreen exports`,
@@ -163,6 +170,17 @@ describe("runtime and build invariants", () => {
 		}
 
 		assert.deepEqual(violations, []);
+	});
+
+	test("only ui/overlays/Modal.tsx uses React Native's Modal, where gestures don't work on Android", () => {
+		const users = findFiles(SRC_ROOT, isTsFile)
+			.filter((file) =>
+				namedValueImports(readFileSync(file, "utf8"), "react-native").includes(
+					"Modal",
+				),
+			)
+			.map((file) => relative(SRC_ROOT, file));
+		assert.deepEqual(users, [join("ui", "overlays", "Modal.tsx")]);
 	});
 
 	test("workspace packages link shared dependencies instead of pinning versions or catalog:", () => {
@@ -205,8 +223,9 @@ describe("runtime and build invariants", () => {
 
 	test("invariant scanners catch real violations", () => {
 		assert.deepEqual(
-			skiaValueImports(
+			namedValueImports(
 				'import { Canvas, type SkImage, useImage as loadImg, Paragraph } from "react-native-skia";',
+				"react-native-skia",
 			),
 			["Canvas", "useImage", "Paragraph"],
 		);

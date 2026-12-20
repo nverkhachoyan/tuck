@@ -1,7 +1,6 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ComponentProps, useCallback, useRef, useState } from "react";
 import {
-	Modal,
 	Pressable,
 	ScrollView,
 	StyleSheet,
@@ -12,6 +11,7 @@ import {
 import { Surface } from "@/ui/controls/Surface";
 import { interaction } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
+import { Modal } from "@/ui/overlays/Modal";
 import { Popover } from "@/ui/overlays/Popover";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";

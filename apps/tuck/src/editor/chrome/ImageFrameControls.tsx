@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
+import { Modal } from "@/ui/overlays/Modal";
 import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
 import { ColorChip, ColorOptions } from "../controls/ColorControls";

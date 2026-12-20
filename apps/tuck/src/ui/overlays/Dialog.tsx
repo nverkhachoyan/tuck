@@ -1,8 +1,9 @@
 import { type ReactNode, useEffect } from "react";
-import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { Surface } from "../controls/Surface";
 import { colors, radii, space } from "../theme";
 import { PanelHeader } from "./BottomSheet";
+import { Modal } from "./Modal";
 
 /**
  * A modal card over a 45% scrim, with a title and ✕. Escape, ✕, or a tap on
