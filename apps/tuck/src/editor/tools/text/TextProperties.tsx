@@ -4,6 +4,7 @@ import { space } from "@/ui/theme";
 import { ColorChip } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
+import { ShadowSegments } from "../../controls/ShadowControls";
 import { BoldButton, FontChip } from "../../controls/TextControls";
 import type { EditorDocument } from "../../document/document";
 import type { TextLayer } from "../../layers/text/text";
@@ -16,7 +17,6 @@ import {
 	LetterSpacingSlider,
 	LineHeightSlider,
 	OutlineWidthSlider,
-	ShadowSegments,
 	TextPresetStrip,
 	UppercaseButton,
 } from "./TextStyleControls";
@@ -150,7 +150,11 @@ export function TextProperties({
 			</PropertyRow>
 			{colorRow("color")}
 			<PropertyRow label="Shadow" stacked>
-				<ShadowSegments layer={layer} onChange={style} />
+				<ShadowSegments
+					value={layer.shadow}
+					stretch={false}
+					onChange={(next) => style({ shadow: next })}
+				/>
 			</PropertyRow>
 			{shadow && (
 				<PropertyRow label="Shadow color">

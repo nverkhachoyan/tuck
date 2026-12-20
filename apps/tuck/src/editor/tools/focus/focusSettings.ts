@@ -1,4 +1,5 @@
 import { isHexColor } from "@/ui/color/color";
+import { clampCornerRadius } from "../../document/geometry";
 import { isFields } from "../../document/values";
 import {
 	clampLoupeBorderWidth,
@@ -11,8 +12,6 @@ import {
 	type LoupeLayer,
 	type LoupeShape,
 	type LoupeStyle,
-	MAX_LOUPE_ZOOM,
-	MIN_LOUPE_ZOOM,
 } from "../../layers/loupe/loupe";
 import {
 	isLayerShadow,
@@ -28,8 +27,6 @@ import {
 	DEFAULT_SPOTLIGHT_DIM_COLOR,
 	DEFAULT_SPOTLIGHT_DIM_OPACITY,
 	MAX_SPOTLIGHT_BORDER_WIDTH,
-	MAX_SPOTLIGHT_DIM_OPACITY,
-	MIN_SPOTLIGHT_DIM_OPACITY,
 	type SpotlightEdit,
 	type SpotlightLayer,
 	type SpotlightShape,
@@ -91,64 +88,9 @@ export const defaultFocusSettings: FocusSettings = {
 	loupe: defaultLoupeSettings,
 };
 
-function clampCornerRadius(value: number): number {
-	return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
-}
-
 function clampBorderWidth(value: number): number {
 	if (!Number.isFinite(value)) return DEFAULT_SPOTLIGHT_BORDER_WIDTH;
 	return Math.max(1, Math.min(MAX_SPOTLIGHT_BORDER_WIDTH, Math.round(value)));
-}
-
-export function dimOpacityToSlider(opacity: number): number {
-	const clamped = clampSpotlightDimOpacity(opacity);
-	return (
-		(clamped - MIN_SPOTLIGHT_DIM_OPACITY) /
-		(MAX_SPOTLIGHT_DIM_OPACITY - MIN_SPOTLIGHT_DIM_OPACITY)
-	);
-}
-
-export function sliderToDimOpacity(along: number): number {
-	const clamped = Math.min(1, Math.max(0, along));
-	return clampSpotlightDimOpacity(
-		MIN_SPOTLIGHT_DIM_OPACITY +
-			clamped * (MAX_SPOTLIGHT_DIM_OPACITY - MIN_SPOTLIGHT_DIM_OPACITY),
-	);
-}
-
-export function zoomToSlider(zoom: number): number {
-	const clamped = clampLoupeZoom(zoom);
-	return (clamped - MIN_LOUPE_ZOOM) / (MAX_LOUPE_ZOOM - MIN_LOUPE_ZOOM);
-}
-
-export function sliderToZoom(along: number): number {
-	const clamped = Math.min(1, Math.max(0, along));
-	const raw = MIN_LOUPE_ZOOM + clamped * (MAX_LOUPE_ZOOM - MIN_LOUPE_ZOOM);
-	return clampLoupeZoom(Math.round(raw * 10) / 10);
-}
-
-export function borderWidthToSlider(width: number): number {
-	const clamped = clampBorderWidth(width);
-	return (clamped - 1) / (MAX_SPOTLIGHT_BORDER_WIDTH - 1);
-}
-
-export function sliderToBorderWidth(along: number): number {
-	const clamped = Math.min(1, Math.max(0, along));
-	return clampBorderWidth(1 + clamped * (MAX_SPOTLIGHT_BORDER_WIDTH - 1));
-}
-
-export function cornerRadiusToSlider(
-	radius: number,
-	maxRadius: number,
-): number {
-	if (maxRadius <= 0) return 0;
-	return Math.min(1, Math.max(0, radius / maxRadius));
-}
-
-export function sliderToCornerRadius(along: number, maxRadius: number): number {
-	if (maxRadius <= 0) return 0;
-	const clamped = Math.min(1, Math.max(0, along));
-	return clampCornerRadius(clamped * maxRadius);
 }
 
 function parseLoupeSettings(raw: unknown): LoupeSettings {

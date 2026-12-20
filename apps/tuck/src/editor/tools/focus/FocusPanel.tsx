@@ -1,7 +1,7 @@
 import type MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
-import { colors, space } from "@/ui/theme";
+import { space } from "@/ui/theme";
 import { BarChip, BarGroup, BarSections } from "../../controls/BarControls";
 import {
 	ColorChip,
@@ -10,7 +10,7 @@ import {
 } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
-import { ToolSlider, useSliderDraft } from "../../controls/SizeControls";
+import { PixelSlider, RangeSlider } from "../../controls/SizeControls";
 import { ToolButton, ToolRow } from "../../controls/ToolButton";
 import { ToolOption, ToolOptions } from "../../controls/ToolTray";
 import type { EditorDocument } from "../../document/document";
@@ -23,16 +23,7 @@ import {
 	type SpotlightShape,
 } from "../../layers/spotlight/spotlight";
 import { useColorTarget, useEditorContext } from "../editorContext";
-import {
-	borderWidthToSlider,
-	cornerRadiusToSlider,
-	dimOpacityToSlider,
-	type FocusMode,
-	type FocusSettings,
-	sliderToBorderWidth,
-	sliderToCornerRadius,
-	sliderToDimOpacity,
-} from "./focusSettings";
+import type { FocusMode, FocusSettings } from "./focusSettings";
 import { LoupeBarGroup, LoupeTrayOptions } from "./LoupeControls";
 import {
 	type FocusController,
@@ -63,7 +54,7 @@ const SPOTLIGHT_SHAPE_OPTIONS = [
 }[];
 
 function DimOpacitySlider({
-	controls,
+	controls: { settings, change, preview, endPreview },
 	showLabel = false,
 }: {
 	controls: Pick<
@@ -72,46 +63,27 @@ function DimOpacitySlider({
 	>;
 	showLabel?: boolean;
 }) {
-	const { settings, change, preview, endPreview } = controls;
-	const at = dimOpacityToSlider(settings.dimOpacity);
-	const draft = useSliderDraft(
-		at,
-		(along) => preview({ ...settings, dimOpacity: sliderToDimOpacity(along) }),
-		endPreview,
-		(along) => change({ ...settings, dimOpacity: sliderToDimOpacity(along) }),
-	);
-	const shownAlong = draft.draft ?? at;
-	const shownOpacity = sliderToDimOpacity(shownAlong);
-	const percent = Math.round(shownOpacity * 100);
 	return (
-		<ToolSlider
+		<RangeSlider
 			label="Dim"
 			showLabel={showLabel}
-			value={shownAlong}
-			min={Math.round(MIN_SPOTLIGHT_DIM_OPACITY * 100)}
-			now={percent}
-			valueText={`${percent}%`}
-			thumbColor={colors.textPrimary}
-			onMove={draft.move}
-			onEnd={draft.end}
-			onStep={(step) =>
-				change({
-					...settings,
-					dimOpacity: Math.min(
-						MAX_SPOTLIGHT_DIM_OPACITY,
-						Math.max(
-							MIN_SPOTLIGHT_DIM_OPACITY,
-							Math.round((settings.dimOpacity + step * 0.05) * 100) / 100,
-						),
-					),
-				})
-			}
+			value={settings.dimOpacity}
+			min={MIN_SPOTLIGHT_DIM_OPACITY}
+			max={MAX_SPOTLIGHT_DIM_OPACITY}
+			step={0.05}
+			dragStep={0.01}
+			accessibilityMin={Math.round(MIN_SPOTLIGHT_DIM_OPACITY * 100)}
+			accessibilityNow={(v) => Math.round(v * 100)}
+			formatValue={(v) => `${Math.round(v * 100)}%`}
+			onPreview={(dimOpacity) => preview({ ...settings, dimOpacity })}
+			onEndPreview={endPreview}
+			onCommit={(dimOpacity) => change({ ...settings, dimOpacity })}
 		/>
 	);
 }
 
 function CornerRadiusSlider({
-	controls,
+	controls: { settings, change, preview, endPreview, maxCornerRadius },
 	showLabel = false,
 }: {
 	controls: Pick<
@@ -120,49 +92,24 @@ function CornerRadiusSlider({
 	>;
 	showLabel?: boolean;
 }) {
-	const { settings, change, preview, endPreview, maxCornerRadius } = controls;
-	const at = cornerRadiusToSlider(settings.cornerRadius, maxCornerRadius);
-	const draft = useSliderDraft(
-		at,
-		(along) =>
-			preview({
-				...settings,
-				cornerRadius: sliderToCornerRadius(along, maxCornerRadius),
-			}),
-		endPreview,
-		(along) =>
-			change({
-				...settings,
-				cornerRadius: sliderToCornerRadius(along, maxCornerRadius),
-			}),
-	);
-	const shownAlong = draft.draft ?? at;
-	const px = sliderToCornerRadius(shownAlong, maxCornerRadius);
 	return (
-		<ToolSlider
+		<PixelSlider
 			label="Corners"
 			showLabel={showLabel}
-			value={shownAlong}
-			now={px}
-			valueText={`${px} px`}
-			thumbColor={colors.textPrimary}
-			onMove={draft.move}
-			onEnd={draft.end}
-			onStep={(step) =>
-				change({
-					...settings,
-					cornerRadius: Math.max(
-						0,
-						Math.min(maxCornerRadius, settings.cornerRadius + step * 4),
-					),
-				})
-			}
+			value={settings.cornerRadius}
+			min={0}
+			max={maxCornerRadius}
+			step={4}
+			accessibilityNow={(px) => px}
+			onPreview={(cornerRadius) => preview({ ...settings, cornerRadius })}
+			onEndPreview={endPreview}
+			onCommit={(cornerRadius) => change({ ...settings, cornerRadius })}
 		/>
 	);
 }
 
 function BorderWidthSlider({
-	controls,
+	controls: { settings, change, preview, endPreview },
 	showLabel = false,
 }: {
 	controls: Pick<
@@ -171,37 +118,19 @@ function BorderWidthSlider({
 	>;
 	showLabel?: boolean;
 }) {
-	const { settings, change, preview, endPreview } = controls;
-	const at = borderWidthToSlider(settings.borderWidth);
-	const draft = useSliderDraft(
-		at,
-		(along) =>
-			preview({ ...settings, borderWidth: sliderToBorderWidth(along) }),
-		endPreview,
-		(along) => change({ ...settings, borderWidth: sliderToBorderWidth(along) }),
-	);
-	const shownAlong = draft.draft ?? at;
-	const px = sliderToBorderWidth(shownAlong);
 	return (
-		<ToolSlider
+		<PixelSlider
 			label="Width"
 			showLabel={showLabel}
-			value={shownAlong}
+			value={settings.borderWidth}
 			min={1}
-			now={px}
-			valueText={`${px} px`}
-			thumbColor={colors.textPrimary}
-			onMove={draft.move}
-			onEnd={draft.end}
-			onStep={(step) =>
-				change({
-					...settings,
-					borderWidth: Math.max(
-						1,
-						Math.min(MAX_SPOTLIGHT_BORDER_WIDTH, settings.borderWidth + step),
-					),
-				})
-			}
+			max={MAX_SPOTLIGHT_BORDER_WIDTH}
+			step={1}
+			accessibilityMin={1}
+			accessibilityNow={(px) => px}
+			onPreview={(borderWidth) => preview({ ...settings, borderWidth })}
+			onEndPreview={endPreview}
+			onCommit={(borderWidth) => change({ ...settings, borderWidth })}
 		/>
 	);
 }

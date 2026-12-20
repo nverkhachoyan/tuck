@@ -1,6 +1,10 @@
 import { isHexColor } from "../../../ui/color/color";
 import { alongOfSize, sizeAlong } from "../../canvas/input/brushSizing";
-import { type Size, shortSide } from "../../document/geometry";
+import {
+	clampCornerRadius,
+	type Size,
+	shortSide,
+} from "../../document/geometry";
 import {
 	type LayerShadow,
 	normalizeLayerShadow,
@@ -92,10 +96,6 @@ const roundShare = (share: number) => Math.round(share * 1e5) / 1e5;
 
 function clampSize(share: number): number {
 	return roundShare(Math.min(MAX_SIZE_SHARE, Math.max(MIN_SIZE_SHARE, share)));
-}
-
-function clampCornerRadius(radius: number): number {
-	return Number.isFinite(radius) ? Math.max(0, Math.round(radius)) : 0;
 }
 
 export const defaultShapeSettings: ShapeSettings = {

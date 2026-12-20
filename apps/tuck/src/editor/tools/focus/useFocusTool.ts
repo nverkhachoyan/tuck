@@ -3,7 +3,11 @@ import { usePreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
 import type { EditorDocument } from "../../document/document";
-import { type Size, shortSide } from "../../document/geometry";
+import {
+	maxCornerRadiusFor,
+	type Size,
+	shortSide,
+} from "../../document/geometry";
 import {
 	isLoupeSourceDetached,
 	type LoupeEdit,
@@ -57,25 +61,6 @@ export type LoupeStyleControls = {
 
 export const useFocusSettings = () =>
 	usePreference("focusSettings", parseFocusSettings);
-
-function maxCornerRadiusFor(
-	layer:
-		| Pick<SpotlightLayer | LoupeLayer, "width" | "height" | "transform">
-		| null
-		| undefined,
-	canvasShortSide: number,
-): number {
-	if (layer) {
-		return Math.max(
-			1,
-			Math.round(
-				(Math.min(layer.width, layer.height) / 2) *
-					Math.abs(layer.transform.scaleX),
-			),
-		);
-	}
-	return Math.max(40, Math.round(canvasShortSide * 0.15));
-}
 
 /** Restyles a selected spotlight layer directly (used in Properties and phone dock). */
 export function useSelectedSpotlightStyle(

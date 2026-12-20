@@ -10,7 +10,7 @@ import type { ActiveTool } from "../tools/activeTool";
 import { SpotlightStyleDock } from "../tools/focus/FocusPanel";
 import { LoupeStyleDock } from "../tools/focus/LoupeControls";
 import { RedactStyleDock } from "../tools/redact/RedactPanel";
-import { ShapeStyleDock } from "../tools/shape/ShapePanel";
+import { ShapeStyleDock } from "../tools/shape/ShapeDock";
 import { TextStyleDock } from "../tools/text/TextDockPanel";
 import { BUILT_IN_SPECS } from "../tools/toolSpecs";
 import { ContextBar } from "./ContextBar";

@@ -9,7 +9,8 @@ import {
 	BarSections,
 } from "../../controls/BarControls";
 import { ColorChip, ColorOptions } from "../../controls/ColorControls";
-import { ToolSlider, useSliderDraft } from "../../controls/SizeControls";
+import { ShadowSegments } from "../../controls/ShadowControls";
+import { PixelSlider } from "../../controls/SizeControls";
 import { BoldButton, FontChip } from "../../controls/TextControls";
 import {
 	MAX_SHAPE_LABEL_FONT_SIZE,
@@ -30,7 +31,6 @@ import {
 	LetterSpacingSlider,
 	LineHeightSlider,
 	OutlineWidthSlider,
-	ShadowSegments,
 	TextPresetMenu,
 	UppercaseButton,
 	useHoldWebFocus,
@@ -80,17 +80,6 @@ const SLIDER_MIN = 12;
 const SLIDER_MAX = 96;
 const noop = () => {};
 
-function sizeToSlider(size: number): number {
-	return Math.min(
-		1,
-		Math.max(0, (size - SLIDER_MIN) / (SLIDER_MAX - SLIDER_MIN)),
-	);
-}
-
-function sliderToSize(along: number): number {
-	return Math.round(SLIDER_MIN + along * (SLIDER_MAX - SLIDER_MIN));
-}
-
 function ShapeLabelBar({
 	layer,
 	onChange,
@@ -106,13 +95,6 @@ function ShapeLabelBar({
 	const fontSize = shapeLabelFontSize(layer);
 	const resolvedColor = shapeLabelColor(layer);
 	const explicitColor = layer.labelStyle?.color ?? null;
-	const { draft, move, end } = useSliderDraft(
-		sizeToSlider(fontSize),
-		(along) => onChange({ fontSize: sliderToSize(along) }),
-		noop,
-		(along) => onChange({ fontSize: sliderToSize(along) }),
-	);
-	const shownSize = draft === null ? fontSize : sliderToSize(draft);
 
 	return (
 		<BarSections>
@@ -135,27 +117,25 @@ function ShapeLabelBar({
 				<BarChip
 					label="Text size"
 					icon="format-size"
-					text={`${shownSize} px`}
+					text={`${fontSize} px`}
 					textStyle={numerals}
 					restoreFocus={restoreFocus}
 				>
 					<View style={styles.sizePopover}>
-						<ToolSlider
+						<PixelSlider
 							label="Text size"
-							value={draft ?? sizeToSlider(fontSize)}
-							valueText={`${shownSize} px`}
+							value={fontSize}
+							min={SLIDER_MIN}
+							max={SLIDER_MAX}
+							step={2}
 							numeric={{
-								value: shownSize,
-								unit: "px",
 								accessibilityLabel: "Text size in pixels",
 								min: MIN_SHAPE_LABEL_FONT_SIZE,
 								max: MAX_SHAPE_LABEL_FONT_SIZE,
-								onCommit: (next) => onChange({ fontSize: next }),
+								scrub: false,
 							}}
-							thumbColor={colors.textPrimary}
-							onMove={move}
-							onEnd={end}
-							onStep={(step) => onChange({ fontSize: fontSize + step * 2 })}
+							onPreview={(next) => onChange({ fontSize: next })}
+							onCommit={(next) => onChange({ fontSize: next })}
 						/>
 					</View>
 				</BarChip>
@@ -329,7 +309,11 @@ function TextEffectsPopover({
 				</View>
 				<View style={styles.popoverSection}>
 					<Text style={styles.popoverHeading}>Shadow</Text>
-					<ShadowSegments layer={layer} onChange={onChange} />
+					<ShadowSegments
+						value={layer.shadow}
+						stretch={false}
+						onChange={(next) => onChange({ shadow: next })}
+					/>
 					{shadow && (
 						<ColorOptions
 							value={shadow.color}

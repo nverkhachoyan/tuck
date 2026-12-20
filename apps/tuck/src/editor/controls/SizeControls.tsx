@@ -50,6 +50,36 @@ export function SizeChoices({
 export const SIZE_DOTS = [4, 7, 11, 16, 22];
 
 const FIELD_WIDTH = 72;
+const noop = () => {};
+
+export function roundToStep(
+	value: number,
+	min: number,
+	max: number,
+	step: number,
+): number {
+	const stepped = Math.round(value / step) * step;
+	const clamped = Math.min(max, Math.max(min, stepped));
+	return Math.round(clamped * 1000) / 1000;
+}
+
+export function valueToSlider(value: number, min: number, max: number): number {
+	const span = max - min;
+	if (span <= 0) return 0;
+	return Math.min(1, Math.max(0, (value - min) / span));
+}
+
+export function sliderToValue(
+	along: number,
+	min: number,
+	max: number,
+	step = 1,
+): number {
+	const clamped = Math.min(1, Math.max(0, along));
+	if (max <= min) return min;
+	const raw = min + clamped * (max - min);
+	return step > 0 ? roundToStep(raw, min, max, step) : raw;
+}
 
 // Places a chip's dot size between the quick picks' on the slider's scale.
 export function dotSizeFor(along: number, first: number, last: number): number {
@@ -279,6 +309,177 @@ export function ToolSlider({
 				</Text>
 			)}
 		</View>
+	);
+}
+
+export function PixelSlider({
+	label,
+	showLabel = false,
+	value,
+	min = 0,
+	max,
+	step = 1,
+	unit = "px",
+	accessibilityMin,
+	accessibilityNow,
+	numeric,
+	thumbColor = colors.textPrimary,
+	onPreview,
+	onEndPreview,
+	onCommit,
+}: {
+	label: string;
+	showLabel?: boolean;
+	value: number;
+	min?: number;
+	max: number;
+	step?: number;
+	unit?: string;
+	accessibilityMin?: number;
+	accessibilityNow?: (shown: number, along: number) => number;
+	numeric?:
+		| boolean
+		| {
+				accessibilityLabel?: string;
+				min?: number;
+				max?: number;
+				scrub?: boolean;
+		  };
+	thumbColor?: string;
+	onPreview?: (value: number) => void;
+	onEndPreview?: () => void;
+	onCommit: (value: number) => void;
+}) {
+	const toAlong = (raw: number) => valueToSlider(raw, min, max);
+	const toInt = (along: number) =>
+		Math.round(sliderToValue(along, min, max, 1));
+	const { draft, move, end } = useSliderDraft(
+		toAlong(value),
+		(along) => onPreview?.(toInt(along)),
+		onEndPreview ?? noop,
+		(along) => onCommit(toInt(along)),
+	);
+	const [scrubValue, setScrubValue] = useState<number | null>(null);
+	const shown = scrubValue ?? (draft === null ? value : toInt(draft));
+	const shownAlong = draft ?? toAlong(shown);
+	const numericConfig = numeric === true ? {} : numeric || null;
+	const boundMin = numericConfig?.min ?? min;
+	const boundMax = numericConfig?.max ?? max;
+	const valueText = unit === "%" ? `${shown}%` : `${shown} ${unit}`;
+
+	return (
+		<ToolSlider
+			label={label}
+			showLabel={showLabel}
+			value={shownAlong}
+			min={accessibilityMin}
+			now={
+				accessibilityNow
+					? accessibilityNow(shown, shownAlong)
+					: Math.round(toAlong(shown) * 100)
+			}
+			valueText={valueText}
+			numeric={
+				numericConfig
+					? {
+							value: shown,
+							unit,
+							accessibilityLabel: numericConfig.accessibilityLabel,
+							min: boundMin,
+							max: boundMax,
+							onCommit: (nextRaw) => {
+								const clamped = Math.min(
+									boundMax,
+									Math.max(boundMin, Math.round(nextRaw)),
+								);
+								if (clamped !== value) onCommit(clamped);
+							},
+							...(onPreview && numericConfig.scrub !== false
+								? {
+										onScrub: (nextRaw: number) => {
+											const clamped = Math.min(
+												boundMax,
+												Math.max(boundMin, Math.round(nextRaw)),
+											);
+											setScrubValue(clamped);
+											onPreview(clamped);
+										},
+										onScrubEnd: () => {
+											setScrubValue(null);
+											onEndPreview?.();
+										},
+									}
+								: {}),
+						}
+					: undefined
+			}
+			thumbColor={thumbColor}
+			onMove={move}
+			onEnd={end}
+			onStep={(dir) => {
+				const next = Math.min(boundMax, Math.max(boundMin, value + dir * step));
+				if (next !== value) onCommit(next);
+			}}
+		/>
+	);
+}
+
+export function RangeSlider({
+	label,
+	showLabel = false,
+	value,
+	min,
+	max,
+	step,
+	dragStep = step,
+	accessibilityMin,
+	accessibilityNow,
+	formatValue,
+	thumbColor = colors.textPrimary,
+	onPreview,
+	onEndPreview,
+	onCommit,
+}: {
+	label: string;
+	showLabel?: boolean;
+	value: number;
+	min: number;
+	max: number;
+	step: number;
+	dragStep?: number;
+	accessibilityMin?: number;
+	accessibilityNow?: (shown: number) => number;
+	formatValue: (value: number, isDraft: boolean) => string;
+	thumbColor?: string;
+	onPreview: (value: number) => void;
+	onEndPreview: () => void;
+	onCommit: (value: number) => void;
+}) {
+	const toAlong = (raw: number) => valueToSlider(raw, min, max);
+	const fromAlong = (along: number) => sliderToValue(along, min, max, dragStep);
+	const { draft, move, end } = useSliderDraft(
+		toAlong(value),
+		(along) => onPreview(fromAlong(along)),
+		onEndPreview,
+		(along) => onCommit(fromAlong(along)),
+	);
+	const shown = draft === null ? value : fromAlong(draft);
+	return (
+		<ToolSlider
+			label={label}
+			showLabel={showLabel}
+			value={draft ?? toAlong(value)}
+			min={accessibilityMin}
+			now={accessibilityNow?.(shown)}
+			valueText={formatValue(shown, draft !== null)}
+			thumbColor={thumbColor}
+			onMove={move}
+			onEnd={end}
+			onStep={(dir) => {
+				const next = roundToStep(value + dir * step, min, max, step);
+				if (next !== value) onCommit(next);
+			}}
+		/>
 	);
 }
 

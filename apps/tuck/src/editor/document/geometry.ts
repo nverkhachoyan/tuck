@@ -297,3 +297,26 @@ export function transformsEqual(left: Transform, right: Transform): boolean {
 		left.rotation === right.rotation
 	);
 }
+
+export function clampCornerRadius(value: number): number {
+	return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+}
+
+export function maxCornerRadiusFor(
+	layer:
+		| { width: number; height: number; transform: { scaleX: number } }
+		| null
+		| undefined,
+	canvasShortSide: number,
+): number {
+	if (layer) {
+		return Math.max(
+			1,
+			Math.round(
+				(Math.min(layer.width, layer.height) / 2) *
+					Math.abs(layer.transform.scaleX),
+			),
+		);
+	}
+	return Math.max(40, Math.round(canvasShortSide * 0.15));
+}

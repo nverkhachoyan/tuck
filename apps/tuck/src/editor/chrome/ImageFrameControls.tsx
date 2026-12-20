@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Modal } from "@/ui/overlays/Modal";
 import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
 import { ColorChip, ColorOptions } from "../controls/ColorControls";
-import { OptionSegments } from "../controls/OptionSegments";
 import { PanelButton } from "../controls/PanelButton";
 import {
 	PanelSection,
 	PropertyRow,
 	PropertyRows,
 } from "../controls/PropertyRow";
-import { ToolSlider, useSliderDraft } from "../controls/SizeControls";
+import { ShadowSegments } from "../controls/ShadowControls";
+import { PixelSlider } from "../controls/SizeControls";
 import type { EditorDocument } from "../document/document";
 import {
 	canFrameImage,
@@ -25,38 +25,9 @@ import {
 	maxImageCornerRadius,
 } from "../layers/image/image";
 import { setImageStyle } from "../layers/image/imageEdits";
-import {
-	crispShadow,
-	hasLayerShadow,
-	type LayerShadow,
-	matchingShadowPreset,
-	shadowsEqual,
-	softShadow,
-} from "../layers/shadow";
+import { hasLayerShadow } from "../layers/shadow";
 import { useStore } from "../store";
 import { useColorTarget } from "../tools/editorContext";
-
-const SHADOW_OPTIONS = [
-	{ title: "Off" },
-	{ title: "Soft" },
-	{ title: "Crisp" },
-] as const;
-
-function selectedShadowIndex(shadow: LayerShadow | null): number {
-	if (!shadow) return 0;
-	const preset = matchingShadowPreset(shadow);
-	return preset === "soft" ? 1 : preset === "crisp" ? 2 : -1;
-}
-
-function nextShadowForIndex(
-	current: LayerShadow | null,
-	index: number,
-): LayerShadow | null {
-	if (index === 0) return null;
-	if (index === 1) return softShadow(current?.color);
-	if (index === 2) return crispShadow(current?.color);
-	return current;
-}
 
 function useSelectedImageFrame(
 	layer: ImageLayer,
@@ -107,54 +78,19 @@ function ImageCornerRadiusSlider({
 }) {
 	const max = Math.max(1, Math.round(maxImageCornerRadius(layer)));
 	const saved = Math.min(max, Math.round(imageCornerRadius(layer)));
-	const toRadius = (along: number) => Math.round(along * max);
-	const toAlong = (radius: number) => Math.min(1, Math.max(0, radius / max));
-	const { draft, move, end } = useSliderDraft(
-		toAlong(saved),
-		(along) => preview({ cornerRadius: toRadius(along) }),
-		endPreview,
-		(along) => commit({ cornerRadius: toRadius(along) }),
-	);
-	const [scrubPx, setScrubPx] = useState<number | null>(null);
-	const px = scrubPx ?? (draft === null ? saved : toRadius(draft));
 	return (
-		<ToolSlider
+		<PixelSlider
 			label="Corner radius"
-			value={draft ?? toAlong(px)}
-			now={Math.round(toAlong(px) * 100)}
-			valueText={`${px} px`}
+			value={saved}
+			min={0}
+			max={max}
+			step={Math.max(1, Math.round(max * 0.04))}
 			numeric={
-				showNumeric
-					? {
-							value: px,
-							unit: "px",
-							accessibilityLabel: "Corner radius in pixels",
-							min: 0,
-							max,
-							onCommit: (nextPx) => {
-								const clamped = Math.max(0, Math.min(max, Math.round(nextPx)));
-								if (clamped !== saved) commit({ cornerRadius: clamped });
-							},
-							onScrub: (nextPx) => {
-								const clamped = Math.max(0, Math.min(max, Math.round(nextPx)));
-								setScrubPx(clamped);
-								preview({ cornerRadius: clamped });
-							},
-							onScrubEnd: () => {
-								setScrubPx(null);
-								endPreview();
-							},
-						}
-					: undefined
+				showNumeric ? { accessibilityLabel: "Corner radius in pixels" } : false
 			}
-			thumbColor={colors.textPrimary}
-			onMove={move}
-			onEnd={end}
-			onStep={(step) => {
-				const delta = Math.max(1, Math.round(max * 0.04));
-				const next = Math.min(max, Math.max(0, saved + step * delta));
-				if (next !== saved) commit({ cornerRadius: next });
-			}}
+			onPreview={(cornerRadius) => preview({ cornerRadius })}
+			onEndPreview={endPreview}
+			onCommit={(cornerRadius) => commit({ cornerRadius })}
 		/>
 	);
 }
@@ -174,81 +110,20 @@ function ImageBorderWidthSlider({
 }) {
 	const max = Math.max(1, maxImageBorderWidth(layer));
 	const saved = Math.min(max, Math.max(1, Math.round(imageBorderWidth(layer))));
-	const span = Math.max(1, max - 1);
-	const toWidth = (along: number) =>
-		max <= 1 ? 1 : Math.max(1, Math.round(1 + along * span));
-	const toAlong = (width: number) =>
-		max <= 1 ? 0 : Math.min(1, Math.max(0, (width - 1) / span));
-	const { draft, move, end } = useSliderDraft(
-		toAlong(saved),
-		(along) => preview({ borderWidth: toWidth(along) }),
-		endPreview,
-		(along) => commit({ borderWidth: toWidth(along) }),
-	);
-	const [scrubPx, setScrubPx] = useState<number | null>(null);
-	const px = scrubPx ?? (draft === null ? saved : toWidth(draft));
 	return (
-		<ToolSlider
+		<PixelSlider
 			label="Border width"
-			value={draft ?? toAlong(px)}
-			now={Math.round(toAlong(px) * 100)}
-			valueText={`${px} px`}
+			value={saved}
+			min={1}
+			max={max}
+			step={Math.max(1, Math.round(max * 0.05))}
 			numeric={
-				showNumeric
-					? {
-							value: px,
-							unit: "px",
-							accessibilityLabel: "Border width in pixels",
-							min: 1,
-							max,
-							onCommit: (nextPx) => {
-								const clamped = Math.max(1, Math.min(max, Math.round(nextPx)));
-								if (clamped !== saved) commit({ borderWidth: clamped });
-							},
-							onScrub: (nextPx) => {
-								const clamped = Math.max(1, Math.min(max, Math.round(nextPx)));
-								setScrubPx(clamped);
-								preview({ borderWidth: clamped });
-							},
-							onScrubEnd: () => {
-								setScrubPx(null);
-								endPreview();
-							},
-						}
-					: undefined
+				showNumeric ? { accessibilityLabel: "Border width in pixels" } : false
 			}
 			thumbColor={layer.borderColor ?? colors.textPrimary}
-			onMove={move}
-			onEnd={end}
-			onStep={(step) => {
-				const delta = Math.max(1, Math.round(max * 0.05));
-				const next = Math.min(max, Math.max(1, saved + step * delta));
-				if (next !== saved) commit({ borderWidth: next });
-			}}
-		/>
-	);
-}
-
-function ImageShadowSegments({
-	shadow,
-	commit,
-}: {
-	shadow: LayerShadow | null;
-	commit: (patch: ImageStyleEdit) => void;
-}) {
-	return (
-		<OptionSegments
-			label="Shadow"
-			variant="track"
-			stretch
-			options={SHADOW_OPTIONS}
-			selected={selectedShadowIndex(shadow)}
-			onSelect={(index) => {
-				const next = nextShadowForIndex(shadow, index);
-				if (!shadowsEqual(next, shadow)) {
-					commit({ shadow: next });
-				}
-			}}
+			onPreview={(borderWidth) => preview({ borderWidth })}
+			onEndPreview={endPreview}
+			onCommit={(borderWidth) => commit({ borderWidth })}
 		/>
 	);
 }
@@ -317,7 +192,10 @@ export function ImageFramePropertySection({
 					</>
 				)}
 				<PropertyRow label="Shadow" stacked>
-					<ImageShadowSegments shadow={shadow} commit={commit} />
+					<ShadowSegments
+						value={shadow}
+						onChange={(next) => commit({ shadow: next })}
+					/>
 				</PropertyRow>
 				{shadow && (
 					<PropertyRow label="Shadow color">
@@ -411,7 +289,10 @@ export function ImageFrameSheetContent({
 			)}
 			<View style={styles.section}>
 				<Text style={styles.sectionLabel}>Shadow</Text>
-				<ImageShadowSegments shadow={shadow} commit={commit} />
+				<ShadowSegments
+					value={shadow}
+					onChange={(next) => commit({ shadow: next })}
+				/>
 			</View>
 			{shadow && (
 				<View style={styles.section}>

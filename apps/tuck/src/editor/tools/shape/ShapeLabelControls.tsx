@@ -7,7 +7,7 @@ import { ColorChip, ColorOptions } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PanelButton } from "../../controls/PanelButton";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
-import { ToolSlider, useSliderDraft } from "../../controls/SizeControls";
+import { PixelSlider } from "../../controls/SizeControls";
 import {
 	ALIGN_ICONS,
 	ALIGN_NAMES,
@@ -31,19 +31,6 @@ import { useColorTarget } from "../editorContext";
 
 const DOCK_SLIDER_MIN = 12;
 const DOCK_SLIDER_MAX = 96;
-
-function sizeToSlider(size: number): number {
-	return Math.min(
-		1,
-		Math.max(0, (size - DOCK_SLIDER_MIN) / (DOCK_SLIDER_MAX - DOCK_SLIDER_MIN)),
-	);
-}
-
-function sliderToSize(along: number): number {
-	return Math.round(
-		DOCK_SLIDER_MIN + along * (DOCK_SLIDER_MAX - DOCK_SLIDER_MIN),
-	);
-}
 
 /** Wide right-inspector "Text" section for a labeled shape layer. */
 export function ShapeLabelProperties({
@@ -128,8 +115,6 @@ export function ShapeLabelProperties({
 	);
 }
 
-const noop = () => {};
-
 /** Compact above-dock "Text" popover chip in `ShapeStyleDock` for labeled shapes. */
 export function ShapeLabelDockChip({
 	layer,
@@ -147,13 +132,6 @@ export function ShapeLabelDockChip({
 	const fontSize = shapeLabelFontSize(layer);
 	const explicitColor = layer.labelStyle?.color ?? null;
 	const labelColor = useColorTarget((color) => updateLabelStyle({ color }));
-	const { draft, move, end } = useSliderDraft(
-		sizeToSlider(fontSize),
-		noop,
-		noop,
-		(along) => updateLabelStyle({ fontSize: sliderToSize(along) }),
-	);
-	const shownSize = draft === null ? fontSize : sliderToSize(draft);
 
 	if (!shapeHasLabel(layer)) return null;
 
@@ -197,24 +175,19 @@ export function ShapeLabelDockChip({
 						/>
 					</View>
 					<View style={styles.dockSection}>
-						<ToolSlider
+						<PixelSlider
 							label="Text size"
-							value={draft ?? sizeToSlider(fontSize)}
-							valueText={`${shownSize} px`}
+							value={fontSize}
+							min={DOCK_SLIDER_MIN}
+							max={DOCK_SLIDER_MAX}
+							step={2}
 							numeric={{
-								value: shownSize,
-								unit: "px",
 								accessibilityLabel: "Label text size in pixels",
 								min: MIN_SHAPE_LABEL_FONT_SIZE,
 								max: MAX_SHAPE_LABEL_FONT_SIZE,
-								onCommit: (next) => updateLabelStyle({ fontSize: next }),
+								scrub: false,
 							}}
-							thumbColor={colors.textPrimary}
-							onMove={move}
-							onEnd={end}
-							onStep={(step) =>
-								updateLabelStyle({ fontSize: fontSize + step * 2 })
-							}
+							onCommit={(next) => updateLabelStyle({ fontSize: next })}
 						/>
 					</View>
 					<View style={styles.dockSection}>

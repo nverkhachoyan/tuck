@@ -68,7 +68,7 @@ import { LoupeProperties } from "../tools/focus/LoupeControls";
 import { PenProperties } from "../tools/pen/PenProperties";
 import { RedactProperties } from "../tools/redact/RedactPanel";
 import { ShapeLabelProperties } from "../tools/shape/ShapeLabelControls";
-import { ShapeProperties } from "../tools/shape/ShapePanel";
+import { ShapeProperties } from "../tools/shape/ShapeProperties";
 import { TextProperties } from "../tools/text/TextProperties";
 import { ImageFramePropertySection } from "./ImageFrameControls";
 import { InertArea } from "./InertArea";

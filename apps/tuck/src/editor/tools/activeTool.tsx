@@ -47,8 +47,10 @@ import { RedactBar, RedactOptions, RedactPanel } from "./redact/RedactPanel";
 import { useRedactTool } from "./redact/useRedactTool";
 import { SelectBar, SelectPanel } from "./select/SelectPanel";
 import { useSelectTool } from "./select/useSelectTool";
-import { ShapeBar, ShapePanel, ShapeTray } from "./shape/ShapePanel";
+import { ShapePanel, ShapeTray } from "./shape/ShapeDock";
+import { ShapeBar } from "./shape/ShapeToolBar";
 import { useShapeTool } from "./shape/useShapeTool";
+import { ShapeLabelDock } from "./text/ShapeLabelDock";
 import { TextDock } from "./text/TextDockPanel";
 import { TextDraft, TextKeyboardInput } from "./text/TextEditing";
 import { TextToolBar } from "./text/TextToolBar";
@@ -413,7 +415,26 @@ const TOOL_SESSIONS: Readonly<
 				<TextDraft controller={controller} viewScale={viewScale} />
 			),
 		},
-		renderDock: () => <TextDock controller={controller} />,
+		renderDock: () =>
+			controller.edit.target.kind === "shape" ? (
+				<ShapeLabelDock
+					layer={controller.edit.target.layer}
+					onChange={controller.styleShapeLabel}
+					onPreview={controller.previewShapeLabel}
+					pickerOpen={controller.picker === "color"}
+					onOpenPicker={() => controller.openPicker("color")}
+					onClosePicker={controller.closePicker}
+				/>
+			) : (
+				<TextDock
+					layer={controller.edit.target.layer}
+					onChange={controller.style}
+					onPreview={controller.preview}
+					pickerKey={controller.picker}
+					onOpenPicker={controller.openPicker}
+					onClosePicker={controller.closePicker}
+				/>
+			),
 		renderBar: () => <TextToolBar controller={controller} />,
 		renderOverlay: () => <TextKeyboardInput controller={controller} />,
 	})),
