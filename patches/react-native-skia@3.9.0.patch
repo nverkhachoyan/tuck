@@ -59,6 +59,126 @@ index f1272e248fdd117b9d8af52b628392f62d73c7c9..de46ed59c318cd42b75052b5dbdeec37
    void performStreamOperation(
        const std::string &sourceUri,
        const std::function<void(std::unique_ptr<SkStreamAsset>)> &op);
+diff --git a/android/src/main/java/com/reactnative/skia/FrameScheduler.java b/android/src/main/java/com/reactnative/skia/FrameScheduler.java
+index 03245533671469883483b7c16cdc44060e9f1450..e2499385cb9f44596c8f8010be689f2683572ed3 100644
+--- a/android/src/main/java/com/reactnative/skia/FrameScheduler.java
++++ b/android/src/main/java/com/reactnative/skia/FrameScheduler.java
+@@ -18,6 +18,13 @@ final class FrameScheduler {
+     static final int PRESENTED = 1;
+     /** Host.presentFrame: recordings are left, more queued or declined (no drawable). */
+     static final int MORE_QUEUED = 2;
++    /**
++     * How long a TextureView frame may sit in the window without
++     * onSurfaceTextureUpdated() arriving before the scheduler treats the
++     * consume signal as lost (e.g. after a GPU submission refusal or dropped
++     * HWUI frame) and unblocks future presents.
++     */
++    static final long CONSUME_STALL_TIMEOUT_MS = 250L;
+ 
+     /** What the scheduler asks of the view. */
+     interface Host {
+@@ -26,6 +33,19 @@ final class FrameScheduler {
+ 
+         /** Presents the queued recordings: PRESENTED and MORE_QUEUED, as they apply. */
+         int presentFrame();
++
++        /** Calls onConsumeWatchdog() after delayMs on the present thread. */
++        void postConsumeWatchdog(long delayMs);
++
++        /** Cancels any pending consume watchdog callback. */
++        void cancelConsumeWatchdog();
++
++        /**
++         * Called when a TextureView frame went unconsumed past
++         * CONSUME_STALL_TIMEOUT_MS so the backing view can invalidate and
++         * redraw on the main thread.
++         */
++        void onConsumeStall();
+     }
+ 
+     private final Host mHost;
+@@ -34,6 +54,7 @@ final class FrameScheduler {
+     // arrived while it had.
+     private boolean mFrameInWindow = false;
+     private boolean mRequested = false;
++    private boolean mWatchdogArmed = false;
+ 
+     FrameScheduler(Host host) {
+         mHost = host;
+@@ -70,6 +91,7 @@ final class FrameScheduler {
+             case TEXTURE_VIEW -> {
+                 if (mFrameInWindow) {
+                     mRequested = true;
++                    armConsumeWatchdog();
+                 } else {
+                     present(kind);
+                 }
+@@ -91,6 +113,7 @@ final class FrameScheduler {
+      * resized window): the recording waiting for that, if any, goes to it now.
+      */
+     void onFrameConsumed(@Nullable BackingViewKind kind) {
++        cancelConsumeWatchdog();
+         mFrameInWindow = false;
+         if (kind == null || !mRequested) {
+             return;
+@@ -98,8 +121,26 @@ final class FrameScheduler {
+         present(kind);
+     }
+ 
++    /**
++     * Watchdog fired because onSurfaceTextureUpdated() never arrived for a
++     * presented TextureView frame: clear the stall so the view invalidates and
++     * presents any queued recording rather than staying frozen indefinitely.
++     */
++    void onConsumeWatchdog(@Nullable BackingViewKind kind) {
++        mWatchdogArmed = false;
++        if (!mFrameInWindow) {
++            return;
++        }
++        mFrameInWindow = false;
++        mHost.onConsumeStall();
++        if (kind != null && mRequested) {
++            present(kind);
++        }
++    }
++
+     /** The view left its window, or the window lost its surface: the host removed the callbacks. */
+     void cancel() {
++        cancelConsumeWatchdog();
+         mFrameCallbackPosted = false;
+         mFrameInWindow = false;
+         mRequested = false;
+@@ -116,6 +157,9 @@ final class FrameScheduler {
+                 (result & PRESENTED) != 0 && kind == BackingViewKind.TEXTURE_VIEW;
+         if (inWindow) {
+             mFrameInWindow = true;
++            armConsumeWatchdog();
++        } else {
++            cancelConsumeWatchdog();
+         }
+         if ((result & MORE_QUEUED) == 0) {
+             return;
+@@ -127,6 +171,20 @@ final class FrameScheduler {
+         }
+     }
+ 
++    private void armConsumeWatchdog() {
++        if (!mWatchdogArmed) {
++            mWatchdogArmed = true;
++            mHost.postConsumeWatchdog(CONSUME_STALL_TIMEOUT_MS);
++        }
++    }
++
++    private void cancelConsumeWatchdog() {
++        if (mWatchdogArmed) {
++            mWatchdogArmed = false;
++            mHost.cancelConsumeWatchdog();
++        }
++    }
++
+     private void postFrameCallback() {
+         if (!mFrameCallbackPosted) {
+             mFrameCallbackPosted = true;
 diff --git a/android/src/main/java/com/reactnative/skia/PlatformContext.java b/android/src/main/java/com/reactnative/skia/PlatformContext.java
 index 697badbd7cbe8c95c0d46706280bd97d850e73ff..44039c1f1cc734320498d40ca5a3589135c88d93 100644
 --- a/android/src/main/java/com/reactnative/skia/PlatformContext.java
@@ -147,8 +267,154 @@ index dcd46899b84e904861337a6353c2cd3f29ee310a..3213cdbb1001f500c929c06db1860262
 +        }
 +    }
  }
+diff --git a/android/src/main/java/com/reactnative/skia/SkiaView.java b/android/src/main/java/com/reactnative/skia/SkiaView.java
+index 94653289c23d27946f03103277a437556bd9e1ad..892daf7a786f934515d37fb3c72504c5b990f238 100644
+--- a/android/src/main/java/com/reactnative/skia/SkiaView.java
++++ b/android/src/main/java/com/reactnative/skia/SkiaView.java
+@@ -58,7 +58,7 @@ public class SkiaView extends ReactViewGroup implements SkiaViewAPI, Choreograph
+     // the kind and the buffer format it was created with. The kind is null
+     // until then: it is what tells a mounted canvas apart. Written on the
+     // main thread, read on the present thread (see doFrame).
+-    private View mView;
++    private volatile View mView;
+     @Nullable
+     private volatile BackingViewKind mKind = null;
+     private boolean mSurfaceHighBitDepth = false;
+@@ -72,6 +72,7 @@ public class SkiaView extends ReactViewGroup implements SkiaViewAPI, Choreograph
+     private final Runnable mFrameConsumedPosted =
+             () -> PresentThread.handler().post(mOnFrameConsumed);
+     private final Runnable mCancelFrames = this::cancelFrames;
++    private final Runnable mOnConsumeWatchdog = this::onConsumeWatchdog;
+     // Runs on the present thread: the Choreographer it posts to is that
+     // thread's.
+     private final FrameScheduler mFrameScheduler = new FrameScheduler(new FrameScheduler.Host() {
+@@ -96,6 +97,24 @@ public class SkiaView extends ReactViewGroup implements SkiaViewAPI, Choreograph
+             }
+             return result;
+         }
++
++        @Override
++        public void postConsumeWatchdog(long delayMs) {
++            PresentThread.handler().postDelayed(mOnConsumeWatchdog, delayMs);
++        }
++
++        @Override
++        public void cancelConsumeWatchdog() {
++            PresentThread.handler().removeCallbacks(mOnConsumeWatchdog);
++        }
++
++        @Override
++        public void onConsumeStall() {
++            View view = mView;
++            if (view != null) {
++                view.postInvalidate();
++            }
++        }
+     });
+ 
+     public SkiaView(Context context) {
+@@ -331,11 +350,16 @@ public class SkiaView extends ReactViewGroup implements SkiaViewAPI, Choreograph
+         mFrameScheduler.onFrameConsumed(mKind);
+     }
+ 
++    private void onConsumeWatchdog() {
++        mFrameScheduler.onConsumeWatchdog(mKind);
++    }
++
+     // Drops the frame callback, the frame the window took and the scheduler's
+     // requests, on the present thread, where they live.
+     private void cancelFrames() {
+         Choreographer.getInstance().removeFrameCallback(this);
+         PresentThread.handler().removeCallbacks(mOnFrameConsumed);
++        PresentThread.handler().removeCallbacks(mOnConsumeWatchdog);
+         mFrameScheduler.cancel();
+     }
+ 
+diff --git a/android/src/test/java/com/reactnative/skia/FrameSchedulerTest.java b/android/src/test/java/com/reactnative/skia/FrameSchedulerTest.java
+index c3e7cb9090826e5c7eb255f7433e736da2004fd7..0f55d8a2ebe194f2ea7de5d7e624ce9679cf01b1 100644
+--- a/android/src/test/java/com/reactnative/skia/FrameSchedulerTest.java
++++ b/android/src/test/java/com/reactnative/skia/FrameSchedulerTest.java
+@@ -20,6 +20,9 @@ public class FrameSchedulerTest {
+         final List<Call> calls = new ArrayList<>();
+         // What the next presents report; PRESENTED once these run out.
+         final Deque<Integer> results = new ArrayDeque<>();
++        int watchdogArmedCount = 0;
++        int watchdogCancelCount = 0;
++        int stallCount = 0;
+ 
+         @Override
+         public void postFrameCallback() {
+@@ -32,6 +35,21 @@ public class FrameSchedulerTest {
+             return results.isEmpty() ? FrameScheduler.PRESENTED : results.removeFirst();
+         }
+ 
++        @Override
++        public void postConsumeWatchdog(long delayMs) {
++            watchdogArmedCount++;
++        }
++
++        @Override
++        public void cancelConsumeWatchdog() {
++            watchdogCancelCount++;
++        }
++
++        @Override
++        public void onConsumeStall() {
++            stallCount++;
++        }
++
+         List<Call> takeCalls() {
+             List<Call> taken = new ArrayList<>(calls);
+             calls.clear();
+@@ -183,4 +201,46 @@ public class FrameSchedulerTest {
+         mScheduler.requestFrame(BackingViewKind.TEXTURE_VIEW);
+         assertEquals(Arrays.asList(Call.PRESENT, Call.PRESENT), mHost.takeCalls());
+     }
++
++    @Test
++    public void textureViewStallWatchdogUnblocksQueuedFrameWhenConsumeSignalIsLost() {
++        mScheduler.requestFrame(BackingViewKind.TEXTURE_VIEW);
++        mScheduler.requestFrame(BackingViewKind.TEXTURE_VIEW);
++        assertEquals(Arrays.asList(Call.PRESENT), mHost.takeCalls());
++        assertEquals(1, mHost.watchdogArmedCount);
++
++        // Consume signal never arrived; watchdog fires and presents the waiting frame.
++        mScheduler.onConsumeWatchdog(BackingViewKind.TEXTURE_VIEW);
++        assertEquals(1, mHost.stallCount);
++        assertEquals(Arrays.asList(Call.PRESENT), mHost.takeCalls());
++    }
++
++    @Test
++    public void textureViewStallWatchdogWhileIdleUnblocksNextRequestImmediately() {
++        mScheduler.requestFrame(BackingViewKind.TEXTURE_VIEW);
++        assertEquals(Arrays.asList(Call.PRESENT), mHost.takeCalls());
++
++        // Consume signal never arrived while idle; watchdog clears mFrameInWindow
++        // without presenting an empty frame, and the next tap presents immediately.
++        mScheduler.onConsumeWatchdog(BackingViewKind.TEXTURE_VIEW);
++        assertEquals(1, mHost.stallCount);
++        assertEquals(Arrays.asList(), mHost.takeCalls());
++
++        mScheduler.requestFrame(BackingViewKind.TEXTURE_VIEW);
++        assertEquals(Arrays.asList(Call.PRESENT), mHost.takeCalls());
++    }
++
++    @Test
++    public void textureViewWatchdogIsCancelledWhenFrameIsConsumedNormally() {
++        mScheduler.requestFrame(BackingViewKind.TEXTURE_VIEW);
++        assertEquals(1, mHost.watchdogArmedCount);
++
++        mScheduler.onFrameConsumed(BackingViewKind.TEXTURE_VIEW);
++        assertEquals(1, mHost.watchdogCancelCount);
++        assertEquals(0, mHost.stallCount);
++
++        // A stale watchdog firing after consumption is a no-op.
++        mScheduler.onConsumeWatchdog(BackingViewKind.TEXTURE_VIEW);
++        assertEquals(0, mHost.stallCount);
++    }
+ }
 diff --git a/cpp/rnskia/RNDawnContext.h b/cpp/rnskia/RNDawnContext.h
-index e3b783a0193ca4682149831342840a2bdcaecb14..8dfcd60a079b6475bd758e99cd95d9ef891838a7 100644
+index e3b783a0193ca4682149831342840a2bdcaecb14..04551dd3c37863dc84e89196e2dde5ba2e6215dd 100644
 --- a/cpp/rnskia/RNDawnContext.h
 +++ b/cpp/rnskia/RNDawnContext.h
 @@ -95,6 +95,8 @@ public:
@@ -160,7 +426,7 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..8dfcd60a079b6475bd758e99cd95d9ef
  
    /**
     The context. Throws std::runtime_error, with the reason, when the device
-@@ -238,6 +240,96 @@ public:
+@@ -238,6 +240,93 @@ public:
      registry.listeners.erase(id);
    }
  
@@ -215,9 +481,6 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..8dfcd60a079b6475bd758e99cd95d9ef
 +    }
 +    if (requester) {
 +      requester(immediate);
-+    } else if (immediate) {
-+      notifyTrimListeners(std::chrono::milliseconds(0), /* everything= */ true);
-+      trimContext(std::chrono::milliseconds(0), /* everything= */ true);
 +    }
 +  }
 +
@@ -257,7 +520,7 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..8dfcd60a079b6475bd758e99cd95d9ef
    // Readbacks ----------------------------------------------------------------
    //
    // Graphite reads pixels back asynchronously: the request goes to the GPU
-@@ -317,6 +409,9 @@ public:
+@@ -317,6 +406,9 @@ public:
          raw->data(0), size,
          [](const void *, void *context) {
            delete static_cast<const SkImage::AsyncReadResult *>(context);
@@ -267,7 +530,7 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..8dfcd60a079b6475bd758e99cd95d9ef
          },
          const_cast<SkImage::AsyncReadResult *>(raw));
      return SkImages::RasterFromData(info, std::move(data), rowBytes);
-@@ -413,7 +508,7 @@ public:
+@@ -413,7 +505,7 @@ public:
        // texture the image cache let go of since the last call.
        uploads.recorder->freeGpuResources();
      }
@@ -276,7 +539,103 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..8dfcd60a079b6475bd758e99cd95d9ef
    }
  
    /**
-@@ -784,6 +879,27 @@ private:
+@@ -453,8 +545,9 @@ public:
+               static_cast<skgpu::graphite::InsertStatus::V>(status)),
+           status.message().c_str());
+     }
+-    current->context->submit(syncToCpu);
+-    return inserted;
++    const bool submitted = current->context->submit(syncToCpu);
++    handleSubmitResultLocked(current, submitted);
++    return inserted && submitted;
+   }
+ 
+   /**
+@@ -462,15 +555,16 @@ public:
+    canvas target) and submits them as one batch. A recording Graphite
+    rejects is logged and skipped; the others are still submitted. The
+    recordings and the surface must be the device's in use (see isCurrent);
+-   nothing runs while it is lost.
++   nothing runs while it is lost. Returns false when the device is lost or
++   the GPU submission failed.
+    */
+-  void
++  bool
+   insertRecordings(const std::vector<skgpu::graphite::Recording *> &recordings,
+                    SkSurface *targetSurface) {
+     std::lock_guard<std::mutex> lock(_mutex);
+     auto *current = _current.load(std::memory_order_acquire);
+     if (current->lost.load(std::memory_order_acquire)) {
+-      return;
++      return false;
+     }
+     for (auto *recording : recordings) {
+       skgpu::graphite::InsertRecordingInfo info;
+@@ -486,9 +580,52 @@ public:
+             status.message().c_str());
+       }
+     }
+-    current->context->submit();
++    const bool submitted = current->context->submit();
++    handleSubmitResultLocked(current, submitted);
++    return submitted;
+   }
+ 
++  /**
++   Ticks Dawn and checks whether the GPU device of `generation` was lost
++   after a surface acquisition or presentation failed. When `persistent` is
++   true (presentation kept failing even after recreating the surface), treats
++   the device as lost so recovery replaces it even if the driver never
++   surfaced VK_ERROR_DEVICE_LOST. Any thread.
++   */
++  static void reportPresentFailure(uint64_t generation, bool persistent) {
++    auto *instance = tryGetInstance();
++    if (instance == nullptr) {
++      return;
++    }
++    std::lock_guard<std::mutex> lock(instance->_mutex);
++    auto *current = instance->_current.load(std::memory_order_acquire);
++    if (current == nullptr || current->id != generation ||
++        current->lost.load(std::memory_order_acquire)) {
++      return;
++    }
++    instance->tick();
++    WGPUDevice device = current->backendContext.fDevice.Get();
++    dawn::native::DeviceTick(device);
++    if (current->context->isDeviceLost() ||
++        dawn::native::IsDeviceLost(device)) {
++      instance->onDeviceLost(
++          current, wgpu::DeviceLostReason::Unknown,
++          "Presenting a frame failed and the GPU device is lost.");
++    } else if (persistent) {
++      instance->onDeviceLost(
++          current, wgpu::DeviceLostReason::Unknown,
++          "Presenting frames failed repeatedly even after recreating the "
++          "surface.");
++    }
++  }
++
++  /**
++   Flushes completed GPU work and Dawn's deferred deletions (used before
++   recreating a Vulkan surface over the same ANativeWindow so the old
++   swapchain disconnects first). Any thread.
++   */
++  void flushFinishedWork() { checkFinishedWork(); }
++
+   // GPU objects --------------------------------------------------------------
+ 
+   /**
+@@ -745,6 +882,9 @@ private:
+     // Whether the device was destroyed (see destroyRetiredDevice). Guarded
+     // by _mutex.
+     bool deviceDestroyed = false;
++    // Consecutive Graphite context->submit() failures on this device. Guarded
++    // by _mutex.
++    int consecutiveSubmitFailures = 0;
+     // Set once, by the loss callback (any thread, see onDeviceLost); the
+     // strings are guarded by _lostMutex.
+     std::atomic<bool> lost{false};
+@@ -784,6 +924,27 @@ private:
      return *registry;
    }
  
@@ -304,7 +663,73 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..8dfcd60a079b6475bd758e99cd95d9ef
    // Whether the app is in the foreground and active (see isForeground). Not
    // tied to the context: the platform sets it before the GPU is probed.
    static std::atomic<bool> &foregroundFlag() noexcept {
-@@ -1143,17 +1259,26 @@ private:
+@@ -952,6 +1113,10 @@ private:
+                                                const std::string &message) {
+       onDeviceLost(generation, reason, message);
+     };
++    generation->listener.onError = [this, generation](wgpu::ErrorType type,
++                                                      const std::string &message) {
++      onDeviceError(generation, type, message);
++    };
+     generation->backendContext = DawnUtils::createDawnBackendContext(
+         instance.get(), &generation->listener, validate);
+ 
+@@ -969,6 +1134,54 @@ private:
+     return generation;
+   }
+ 
++  void handleSubmitResultLocked(Generation *current, bool submitted) {
++    if (submitted) {
++      current->consecutiveSubmitFailures = 0;
++      return;
++    }
++    current->consecutiveSubmitFailures++;
++    tick();
++    WGPUDevice device = current->backendContext.fDevice.Get();
++    dawn::native::DeviceTick(device);
++    if (current->context->isDeviceLost() ||
++        dawn::native::IsDeviceLost(device)) {
++      onDeviceLost(current, wgpu::DeviceLostReason::Unknown,
++                   "GPU submission failed and the device is lost.");
++      return;
++    }
++    RNSkLogger::logToConsole("Graphite GPU submit failed (%d in a row).",
++                             current->consecutiveSubmitFailures);
++    if (current->consecutiveSubmitFailures >= kMaxConsecutiveSubmitFailures) {
++      onDeviceLost(
++          current, wgpu::DeviceLostReason::Unknown,
++          "GPU submissions failed repeatedly without a driver loss event.");
++    }
++  }
++
++  void onDeviceError(Generation *generation, wgpu::ErrorType type,
++                     const std::string &message) noexcept {
++    RNSkLogger::logToConsole("Device error: %s", message.c_str());
++    if (type != wgpu::ErrorType::OutOfMemory ||
++        generation != _current.load(std::memory_order_acquire)) {
++      return;
++    }
++    const auto now = std::chrono::steady_clock::now();
++    bool shouldTrim = false;
++    {
++      std::lock_guard<std::mutex> lock(_lostMutex);
++      if (now - _lastOomTrim >= std::chrono::seconds(2)) {
++        _lastOomTrim = now;
++        shouldTrim = true;
++      }
++    }
++    if (shouldTrim) {
++      // Never take _mutex inside Dawn's uncaptured error callback: clear the
++      // texture cache and request an immediate pool/thread trim instead.
++      ImageProvider::invalidateAll();
++      requestIdleTrim(/* immediate= */ true);
++    }
++  }
++
+   static void notifyLossListeners(const LossInfo &info) {
+     std::vector<LossListener> listeners;
+     {
+@@ -1143,17 +1356,26 @@ private:
              "React Native Skia: waiting for a readback failed (%d).",
              static_cast<int>(status));
        }
@@ -336,7 +761,7 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..8dfcd60a079b6475bd758e99cd95d9ef
        }
        std::unique_lock<std::mutex> lock(_readbacksMutex);
        if (_readbacks.empty()) {
-@@ -1177,8 +1302,67 @@ private:
+@@ -1177,8 +1399,67 @@ private:
    void checkFinishedWork() {
      std::lock_guard<std::mutex> lock(_mutex);
      tick();
@@ -406,6 +831,48 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..8dfcd60a079b6475bd758e99cd95d9ef
    }
  
    // Processes the instance's events: the completions of every device on it.
+@@ -1247,7 +1528,9 @@ private:
+   // Context operation: never wait for _mutex while holding it.
+   std::mutex _lostMutex;
+   int _failedRecoveries = 0;
++  std::chrono::steady_clock::time_point _lastOomTrim{};
+   static constexpr int kMaxFailedRecoveries = 6;
++  static constexpr int kMaxConsecutiveSubmitFailures = 3;
+   static constexpr auto kShortLived = std::chrono::seconds(5);
+ 
+   // The recorders of the threads (see currentRecorder), with the generation
+diff --git a/cpp/rnskia/RNDawnUtils.h b/cpp/rnskia/RNDawnUtils.h
+index 119b3d2422db647b5efd5ded855ad532e9070faf..f50241a6201b15949fa156691e82a890a1ffb9d3 100644
+--- a/cpp/rnskia/RNDawnUtils.h
++++ b/cpp/rnskia/RNDawnUtils.h
+@@ -274,6 +274,7 @@ getMatchedAdapter(dawn::native::Instance *instance) {
+ struct DeviceLostListener {
+   std::function<void(wgpu::DeviceLostReason reason, const std::string &message)>
+       onLost;
++  std::function<void(wgpu::ErrorType type, const std::string &message)> onError;
+   std::string creationFailure;
+ };
+ 
+@@ -437,9 +438,16 @@ requestDevice(dawn::native::Adapter &nativeAdapter,
+       },
+       listener);
+   desc.SetUncapturedErrorCallback(
+-      [](const wgpu::Device &, wgpu::ErrorType, wgpu::StringView message) {
+-        RNSkia::RNSkLogger::logToConsole("Device error: " + toString(message));
+-      });
++      [](const wgpu::Device &, wgpu::ErrorType type, wgpu::StringView message,
++         DeviceLostListener *listener) {
++        const auto text = toString(message);
++        if (listener != nullptr && listener->onError) {
++          listener->onError(type, text);
++        } else {
++          RNSkia::RNSkLogger::logToConsole("Device error: " + text);
++        }
++      },
++      listener);
+ 
+   return wgpu::Device::Acquire(nativeAdapter.CreateDevice(&desc));
+ }
 diff --git a/cpp/rnskia/RNSkGraphiteProducer.cpp b/cpp/rnskia/RNSkGraphiteProducer.cpp
 index 511edea81a37f2f534e8da6215284c348cdd97d8..34690b262ad4f659b8797e851ac364b0eb39d954 100644
 --- a/cpp/rnskia/RNSkGraphiteProducer.cpp
@@ -511,6 +978,21 @@ index fadc3d8c7a0a08e9e777f94132d51fa7d48b7835..1a1b166a934878d5c8daca94fcc6878c
  };
  
  } // namespace RNSkia
+diff --git a/cpp/rnskia/RNSkOffscreenSurface.h b/cpp/rnskia/RNSkOffscreenSurface.h
+index 274a20f29865f911b1eb5c5b9e4258c156c5ac75..18159909e1b38a2871e31c18bbe6b35c5d81a54b 100644
+--- a/cpp/rnskia/RNSkOffscreenSurface.h
++++ b/cpp/rnskia/RNSkOffscreenSurface.h
+@@ -144,8 +144,8 @@ public:
+       _cleared = true;
+     }
+     // A rejected recording is logged and dropped (see RNSkWindowSurface).
+-    DawnContext::getInstance().insertRecordings(recordings, _surface.get());
+-    return true;
++    return DawnContext::getInstance().insertRecordings(recordings,
++                                                       _surface.get());
+   }
+ 
+   bool presentImage(const RNSkGraphiteTargetInfo & /* target */,
 diff --git a/cpp/rnskia/RNSkThreadPool.h b/cpp/rnskia/RNSkThreadPool.h
 index d27d0ea0f2428010c285af1a8e0a2e0343e41d99..5e65b40ea633d0e5b7b14dfda9056255f3a36185 100644
 --- a/cpp/rnskia/RNSkThreadPool.h
@@ -627,6 +1109,254 @@ index d27d0ea0f2428010c285af1a8e0a2e0343e41d99..5e65b40ea633d0e5b7b14dfda9056255
  };
  
  } // namespace RNSkia
+diff --git a/cpp/rnskia/RNSkWindowSurface.cpp b/cpp/rnskia/RNSkWindowSurface.cpp
+index 290b9c29dd9fba6cd1491e658a45cf0f56cab701..28c0b8b25a97cce1639f24c4fe5fea75301a23c4 100644
+--- a/cpp/rnskia/RNSkWindowSurface.cpp
++++ b/cpp/rnskia/RNSkWindowSurface.cpp
+@@ -105,6 +105,7 @@ void RNSkWindowSurface::attach(void *nativeHandle, int width, int height,
+   }
+   _usage = supportedSurfaceUsage();
+   _needsConfigure = true;
++  _consecutivePresentFailures = 0;
+   {
+     std::lock_guard<std::mutex> infoLock(_targetInfoMutex);
+     _hasPendingSize = false;
+@@ -140,6 +141,7 @@ void RNSkWindowSurface::detachLocked() {
+   // The surface goes before the window it draws into.
+   _surface = nullptr;
+   _needsConfigure = false;
++  _consecutivePresentFailures = 0;
+   {
+     std::lock_guard<std::mutex> infoLock(_targetInfoMutex);
+     _hasPendingSize = false;
+@@ -411,10 +413,112 @@ bool RNSkWindowSurface::ensureDeviceLocked() {
+   _usage = supportedSurfaceUsage();
+   configureSurface();
+   _needsConfigure = false;
++  _consecutivePresentFailures = 0;
+   updateTargetInfo();
+   return true;
+ }
+ 
++bool RNSkWindowSurface::recreateSurfaceLocked() {
++  if (_nativeHandle == nullptr) {
++    return false;
++  }
++  auto *context = DawnContext::tryGetInstance();
++  if (context == nullptr || DawnContext::isDeviceLost()) {
++    return false;
++  }
++  if (_surface) {
++    _surface.Unconfigure();
++    _surface = nullptr;
++    // Flush deferred Vulkan swapchain/surface deletions so Android disconnects
++    // the old VkSurfaceKHR from ANativeWindow before creating a new one.
++    context->flushFinishedWork();
++  }
++  _device = context->getWGPUDevice();
++  _generation.store(DawnContext::generation(), std::memory_order_release);
++  _surface = context->MakeWGPUSurface(_nativeHandle);
++  if (!_surface) {
++    RNSkLogger::logToConsole("Could not recreate a surface over the window");
++    return false;
++  }
++  _usage = supportedSurfaceUsage();
++  configureSurface();
++  _needsConfigure = false;
++  updateTargetInfo();
++  return true;
++}
++
++wgpu::Texture RNSkWindowSurface::acquireSurfaceTextureLocked() {
++  configureIfNeededLocked();
++  wgpu::SurfaceTexture surfaceTexture;
++  _surface.GetCurrentTexture(&surfaceTexture);
++  switch (surfaceTexture.status) {
++  case wgpu::SurfaceGetCurrentTextureStatus::SuccessOptimal:
++    return surfaceTexture.texture;
++  case wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal:
++    _needsConfigure = true;
++    return surfaceTexture.texture;
++  case wgpu::SurfaceGetCurrentTextureStatus::Outdated:
++    configureSurface();
++    _surface.GetCurrentTexture(&surfaceTexture);
++    if (surfaceTexture.status ==
++        wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal) {
++      _needsConfigure = true;
++    } else if (!surfaceTexture.texture) {
++      _needsConfigure = true;
++    }
++    return surfaceTexture.texture;
++  case wgpu::SurfaceGetCurrentTextureStatus::Lost:
++  case wgpu::SurfaceGetCurrentTextureStatus::Error: {
++    _consecutivePresentFailures++;
++    RNSkLogger::logToConsole(
++        "Surface GetCurrentTexture failed (status %d, attempt %d); recreating "
++        "surface.",
++        static_cast<int>(surfaceTexture.status), _consecutivePresentFailures);
++    if (recreateSurfaceLocked()) {
++      _surface.GetCurrentTexture(&surfaceTexture);
++      if (surfaceTexture.texture) {
++        if (surfaceTexture.status ==
++            wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal) {
++          _needsConfigure = true;
++        }
++        return surfaceTexture.texture;
++      }
++    }
++    _needsConfigure = true;
++    DawnContext::reportPresentFailure(
++        _generation.load(std::memory_order_acquire),
++        _consecutivePresentFailures >= 3);
++    return nullptr;
++  }
++  case wgpu::SurfaceGetCurrentTextureStatus::Timeout:
++  default:
++    return nullptr;
++  }
++}
++
++bool RNSkWindowSurface::finishPresentLocked() {
++#ifdef __APPLE__
++  dawn::native::metal::WaitForCommandsToBeScheduled(_device.Get());
++#endif
++  if (_surface.Present() != wgpu::Status::Success) {
++    _consecutivePresentFailures++;
++    RNSkLogger::logToConsole(
++        "Surface Present failed (%d in a row); recovering surface.",
++        _consecutivePresentFailures);
++    if (_consecutivePresentFailures >= 2) {
++      recreateSurfaceLocked();
++    } else {
++      _needsConfigure = true;
++    }
++    DawnContext::reportPresentFailure(
++        _generation.load(std::memory_order_acquire),
++        _consecutivePresentFailures >= 3);
++    return false;
++  }
++  _consecutivePresentFailures = 0;
++  return true;
++}
++
+ skgpu::graphite::Recorder *RNSkWindowSurface::presentRecorder() {
+   try {
+     return DawnContext::getInstance().getRecorder();
+@@ -434,15 +538,13 @@ bool RNSkWindowSurface::presentRecordings(
+   if (!canPresentLocked() || !ensureDeviceLocked() || !isTargetLocked(target)) {
+     return false;
+   }
+-  configureIfNeededLocked();
+-  wgpu::SurfaceTexture surfaceTexture;
+-  _surface.GetCurrentTexture(&surfaceTexture);
+-  auto texture = surfaceTexture.texture;
++  auto texture = acquireSurfaceTextureLocked();
+   if (!texture) {
+     return false;
+   }
+   auto *recorder = presentRecorder();
+   if (recorder == nullptr) {
++    _needsConfigure = true;
+     return false;
+   }
+   // The surface only names the replay target; wrapping the swapchain texture
+@@ -453,16 +555,18 @@ bool RNSkWindowSurface::presentRecordings(
+       recorder, backendTex, DawnUtils::viewColorSpace(_useP3ColorSpace),
+       &surfaceProps);
+   if (!surface) {
++    _needsConfigure = true;
+     return false;
+   }
+   // A recording Graphite rejects is logged there and dropped: it would be
+   // rejected again on every frame, and the frames behind it would never come.
+-  DawnContext::getInstance().insertRecordings(recordings, surface.get());
+-#ifdef __APPLE__
+-  dawn::native::metal::WaitForCommandsToBeScheduled(_device.Get());
+-#endif
+-  _surface.Present();
+-  return true;
++  // If GPU submission itself failed, reconfigure the surface rather than
++  // presenting an unrendered swapchain texture.
++  if (!DawnContext::getInstance().insertRecordings(recordings, surface.get())) {
++    _needsConfigure = true;
++    return false;
++  }
++  return finishPresentLocked();
+ }
+ 
+ bool RNSkWindowSurface::presentImage(const RNSkGraphiteTargetInfo &target,
+@@ -472,15 +576,13 @@ bool RNSkWindowSurface::presentImage(const RNSkGraphiteTargetInfo &target,
+   if (!canPresentLocked() || !ensureDeviceLocked() || !isTargetLocked(target)) {
+     return false;
+   }
+-  configureIfNeededLocked();
+-  wgpu::SurfaceTexture surfaceTexture;
+-  _surface.GetCurrentTexture(&surfaceTexture);
+-  auto texture = surfaceTexture.texture;
++  auto texture = acquireSurfaceTextureLocked();
+   if (!texture) {
+     return false;
+   }
+   auto *recorder = presentRecorder();
+   if (recorder == nullptr) {
++    _needsConfigure = true;
+     return false;
+   }
+   auto backendTex = skgpu::graphite::BackendTextures::MakeDawn(texture.Get());
+@@ -489,15 +591,15 @@ bool RNSkWindowSurface::presentImage(const RNSkGraphiteTargetInfo &target,
+       recorder, backendTex, _colorType,
+       DawnUtils::viewColorSpace(_useP3ColorSpace), &surfaceProps);
+   if (!surface) {
++    _needsConfigure = true;
+     return false;
+   }
+   drawOnto(surface->getCanvas(), image, surface->width(), surface->height());
+-  DawnContext::getInstance().submitRecording(recorder);
+-#ifdef __APPLE__
+-  dawn::native::metal::WaitForCommandsToBeScheduled(_device.Get());
+-#endif
+-  _surface.Present();
+-  return true;
++  if (!DawnContext::getInstance().submitRecording(recorder)) {
++    _needsConfigure = true;
++    return false;
++  }
++  return finishPresentLocked();
+ }
+ 
+ } // namespace RNSkia
+diff --git a/cpp/rnskia/RNSkWindowSurface.h b/cpp/rnskia/RNSkWindowSurface.h
+index 2b3c5f2c7e518a4aee9f6df718bd3aa30c3f71d2..626f4ac37295caed09acd1c5dd64176540bddbf4 100644
+--- a/cpp/rnskia/RNSkWindowSurface.h
++++ b/cpp/rnskia/RNSkWindowSurface.h
+@@ -259,6 +259,17 @@ private:
+   // presenting thread, by the present that follows. Called with the mutex
+   // held.
+   void configureIfNeededLocked();
++  // Destroys and recreates the Dawn surface over the attached native window
++  // on the current device (e.g. after SurfaceGetCurrentTextureStatus::Lost or
++  // repeated Present() errors). Called with the mutex held.
++  bool recreateSurfaceLocked();
++  // Acquires the current swapchain texture, handling Suboptimal, Outdated,
++  // Lost, and Error statuses by reconfiguring or recreating the surface.
++  // Called with the mutex held.
++  wgpu::Texture acquireSurfaceTextureLocked();
++  // Presents the acquired swapchain texture and handles presentation failures
++  // without lying to the frame scheduler. Called with the mutex held.
++  bool finishPresentLocked();
+   // Takes the size resize() noted, if any: the window's size from now, and
+   // the swapchain's by the next present (see configureIfNeededLocked).
+   // Called with the mutex held, on the presenting thread.
+@@ -310,6 +321,9 @@ private:
+   // The window attached or resized since the swapchain was configured (see
+   // configureIfNeededLocked).
+   bool _needsConfigure = false;
++  // Consecutive swapchain acquisition or presentation failures on the current
++  // device; drives surface recreation and device-loss escalation.
++  int _consecutivePresentFailures = 0;
+   SkColorType _colorType = kUnknown_SkColorType;
+   bool _useP3ColorSpace = false;
+ 
 diff --git a/lib/module/skia/web/SharedWebGLContext.d.ts b/lib/module/skia/web/SharedWebGLContext.d.ts
 index cae7e2d8d4f6c690dc2453bf05829a26355c103c..337c3bad8fd8c63c2bf2d9441834a20096c9173c 100644
 --- a/lib/module/skia/web/SharedWebGLContext.d.ts
