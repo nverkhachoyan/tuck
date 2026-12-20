@@ -6,11 +6,19 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import {
+	type ScrollViewInstance,
+	type StyleProp,
+	StyleSheet,
+	View,
+	type ViewInstance,
+	type ViewStyle,
+} from "react-native";
 import { type NativeGesture, ScrollView } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
 import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
+import { useScrollFocusedIntoView } from "@/ui/useKeyboardOverlap";
 import type { Layer } from "../../layers/layer";
 import { LayerRow, type LayerRowActions, ROW_HEIGHT } from "./LayerRow";
 
@@ -20,6 +28,7 @@ export function FlatLayerList({
 	layers,
 	selectedLayerIds,
 	compact,
+	keyboardOverlap,
 	rowActions,
 	onMove,
 	contentContainerStyle,
@@ -28,11 +37,19 @@ export function FlatLayerList({
 	layers: Layer[];
 	selectedLayerIds: readonly string[];
 	compact: boolean;
+	keyboardOverlap: number;
 	rowActions: LayerRowActions;
 	onMove: (id: string, toIndex: number) => void;
 	contentContainerStyle: StyleProp<ViewStyle>;
 	footer: ReactNode;
 }) {
+	const scrollRef = useRef<ScrollViewInstance>(null);
+	const contentRef = useRef<ViewInstance>(null);
+	const scrollFocus = useScrollFocusedIntoView(
+		scrollRef,
+		contentRef,
+		keyboardOverlap,
+	);
 	const selectedIds = useMemo(
 		() => new Set(selectedLayerIds),
 		[selectedLayerIds],
@@ -58,10 +75,14 @@ export function FlatLayerList({
 
 	return (
 		<ScrollView
+			ref={scrollRef}
+			onScroll={scrollFocus.onScroll}
+			scrollEventThrottle={16}
+			onLayout={scrollFocus.onLayout}
 			onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER={takeScrollGesture}
 			contentContainerStyle={contentContainerStyle}
 		>
-			<View style={{ height: rows.length * ROW_HEIGHT }}>
+			<View ref={contentRef} style={{ height: rows.length * ROW_HEIGHT }}>
 				{rows.map((layer, slot) => (
 					<LayerRow
 						key={layer.id}

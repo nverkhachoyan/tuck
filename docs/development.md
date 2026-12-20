@@ -18,6 +18,7 @@ Dev build only (no Expo Go). Rebuild native binaries after changing `modules/`, 
   ```sh
   PODS_ROOT=$PWD/ios/Pods node_modules/expo-modules-jsi/apple/scripts/build-xcframework.sh --clean
   ```
+- **Switching a device between Debug and Release:** The prebuilt React, Hermes and Expo frameworks are swapped by a build script that trusts each pod's `.last_build_configuration` file, and `pod install` can reset that file without swapping the framework. A Debug app that fails to link, or dies at launch with `Symbol not found … CDPDebugAPI`, has the Release ones. Write the flavor that's really there into those files, and the next build swaps them.
 
 ### Android SDK & Release builds
 - **Environment:** Export `ANDROID_HOME=~/Library/Android/sdk` (macOS) or `~/Android/Sdk` (Linux) and add `platform-tools` and `emulator` to `PATH`. Use a Google Play image AVD so Play services can download ML Kit models (ensure the emulator has network access once; otherwise detection reports models still downloading).

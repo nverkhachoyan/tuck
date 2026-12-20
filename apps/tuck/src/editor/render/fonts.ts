@@ -7,7 +7,6 @@ import { Nunito_400Regular } from "@expo-google-fonts/nunito/400Regular";
 import { Nunito_700Bold } from "@expo-google-fonts/nunito/700Bold";
 import { PermanentMarker_400Regular } from "@expo-google-fonts/permanent-marker/400Regular";
 import { PlayfairDisplay_700Bold } from "@expo-google-fonts/playfair-display/700Bold";
-import { Asset } from "expo-asset";
 import * as Font from "expo-font";
 import { use, useMemo, useState, useSyncExternalStore } from "react";
 import {
@@ -15,6 +14,7 @@ import {
 	type SkTypeface,
 	type SkTypefaceFontProvider,
 } from "react-native-skia";
+import { bundledAsset } from "@/platform/bundledAsset";
 import type { EditorDocument } from "../document/document";
 import type { Layer } from "../layers/layer";
 import { shapeHasLabel, shapeLabelFont } from "../layers/shape/shape";
@@ -115,7 +115,9 @@ function loadFonts(): Promise<void> {
 	fontsPromise ??= Promise.all([
 		loadSkiaFonts(faces),
 		Font.loadAsync(
-			Object.fromEntries(faces.map(({ family, source }) => [family, source])),
+			Object.fromEntries(
+				faces.map(({ family, source }) => [family, bundledAsset(source)]),
+			),
 		),
 	])
 		.then(() => undefined)
@@ -139,7 +141,7 @@ async function loadSkiaFonts(faces: readonly BundledFontFace[]) {
 	const loadedFaces = new Map<string, SkTypeface>();
 	await Promise.all([
 		...faces.map(async ({ family, source }) => {
-			const asset = Asset.fromModule(source);
+			const asset = bundledAsset(source);
 			await asset.downloadAsync();
 			const data = await Skia.Data.fromURI(asset.localUri ?? asset.uri);
 			let typeface: SkTypeface | null;
@@ -155,7 +157,7 @@ async function loadSkiaFonts(faces: readonly BundledFontFace[]) {
 			loadedFaces.set(family, typeface);
 		}),
 		(async () => {
-			const asset = Asset.fromModule(BADGE_FONT_SOURCE);
+			const asset = bundledAsset(BADGE_FONT_SOURCE);
 			await asset.downloadAsync();
 			const data = await Skia.Data.fromURI(asset.localUri ?? asset.uri);
 			let typeface: SkTypeface | null;

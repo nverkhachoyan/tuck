@@ -39,7 +39,10 @@ import {
 	typography,
 	webTransition,
 } from "@/ui/theme";
-import { useScrollFocusedIntoView } from "@/ui/useKeyboardOverlap";
+import {
+	useKeyboardOverlap,
+	useScrollFocusedIntoView,
+} from "@/ui/useKeyboardOverlap";
 import { type EditorMode, takesKeys, toolIn } from "../editorMode";
 import { BUILT_IN_SPECS } from "../tools/toolSpecs";
 import { EditorRail } from "./EditorRail";
@@ -135,7 +138,13 @@ export function WideEditorLayout({
 	layerList: ReturnType<typeof layerListProps>;
 }) {
 	const { bottom } = useSafeAreaInsets();
-	const { inspectorDocked, keyboardOverlap } = layout;
+	const { inspectorDocked } = layout;
+	// Docked, it reaches past the stage to the bottom of the window.
+	const bodyRef = useRef<ViewInstance>(null);
+	const bodyKeyboardOverlap = useKeyboardOverlap(bodyRef, inspectorDocked);
+	const keyboardOverlap = inspectorDocked
+		? bodyKeyboardOverlap
+		: layout.keyboardOverlap;
 	const inspectorScrollRef = useRef<ScrollViewInstance>(null);
 	const inspectorContentRef = useRef<ViewInstance>(null);
 	const inspectorScroll = useScrollFocusedIntoView(
@@ -324,6 +333,7 @@ export function WideEditorLayout({
 							layout="inspector"
 							open
 							showTitle={false}
+							keyboardOverlap={keyboardOverlap}
 						/>
 					</InertArea>
 				)}
@@ -375,7 +385,12 @@ export function WideEditorLayout({
 							]}
 						>
 							<InertArea inert={draftOpen} style={styles.layers}>
-								<LayersPanel {...layerList} layout="inspector" open />
+								<LayersPanel
+									{...layerList}
+									layout="inspector"
+									open
+									keyboardOverlap={keyboardOverlap}
+								/>
 							</InertArea>
 						</View>
 					</>
@@ -400,7 +415,7 @@ export function WideEditorLayout({
 					/>
 				</View>
 			)}
-			<View style={styles.body}>
+			<View ref={bodyRef} style={styles.body}>
 				{!zen && <EditorRail {...rail} tool={tool} />}
 				<View style={styles.stageColumn}>
 					<EditorStage
