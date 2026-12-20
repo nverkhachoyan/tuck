@@ -58,6 +58,8 @@ export function exportFileStem(title: string): string {
 		.replace(/\s+/g, " ")
 		.replace(/^[.\s-]+|[.\s-]+$/g, "")
 		.slice(0, MAX_EXPORT_STEM_LENGTH)
+		// Half of an emoji cut in two can't be encoded.
+		.replace(/[\uD800-\uDBFF]$/, "")
 		.replace(/^[.\s-]+|[.\s-]+$/g, "");
 	return cleaned || "export";
 }
@@ -66,6 +68,19 @@ export function exportFileName(title: string, format: ExportFormat): string {
 	const stem = exportFileStem(title);
 	const extension = format === "png" ? "png" : "jpg";
 	return `${stem}.${extension}`;
+}
+
+/**
+ * `uri` with its file name fully percent-encoded. Android finds a file's type
+ * from the URI's last part, and only if that is ASCII letters, digits, and
+ * `._-()%`. The name is decoded again for the gallery.
+ */
+export function withEncodedFileName(uri: string, name: string): string {
+	const encoded = encodeURIComponent(name).replace(
+		/[!'*~]/g,
+		(char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+	);
+	return uri.slice(0, uri.lastIndexOf("/") + 1) + encoded;
 }
 
 export function decodedBase64Length(base64: string): number {

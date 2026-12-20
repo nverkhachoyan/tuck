@@ -17,6 +17,7 @@ import {
 	MIN_JPEG_QUALITY,
 	resolveExportEstimate,
 	shouldCacheEncodedBytes,
+	withEncodedFileName,
 } from "../exportEstimate";
 
 describe("formatFileSize", () => {
@@ -81,6 +82,35 @@ describe("exportFileStem and exportFileName", () => {
 		assert.equal(
 			exportFileName("summer/2026:beach.JPG", "jpeg"),
 			"summer-2026-beach.jpg",
+		);
+	});
+});
+
+describe("withEncodedFileName", () => {
+	// What Android's `MimeTypeMap.getFileExtensionFromUrl` accepts.
+	const ANDROID_FILE_NAME = /^[a-zA-Z_0-9.\-()%]+$/;
+
+	test("lets Android read the type of any export name, and keeps the name", () => {
+		for (const title of [
+			"Photo · Dec 19, 6-25 PM",
+			"it's 100% ~mine~ (v2)! *",
+			"#1 & a+b=c; [x] {y} @z",
+			"旅行 😀",
+		]) {
+			const name = exportFileName(title, "jpeg");
+			const uri = withEncodedFileName(`file:///cache/exports/${name}`, name);
+			const encoded = uri.slice("file:///cache/exports/".length);
+			assert.match(encoded, ANDROID_FILE_NAME);
+			assert.equal(decodeURIComponent(encoded), name);
+		}
+	});
+
+	test("takes a name cut off in the middle of an emoji", () => {
+		const name = exportFileName(`${"a".repeat(79)}😀`, "png");
+		assert.equal(name, `${"a".repeat(79)}.png`);
+		assert.equal(
+			withEncodedFileName("file:///exports/x", name),
+			`file:///exports/${name}`,
 		);
 	});
 });
