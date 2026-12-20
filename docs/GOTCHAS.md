@@ -211,3 +211,21 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** `react-native-worklets`'s Babel transform captures free module-level identifiers referenced inside a `"worklet"` function body, but misses identifiers referenced in default parameter initializers on native Hermes.
 - **Fix:** Accept an optional parameter (`threshold?: number`) and resolve the module constant inside the body (`const limit = threshold ?? LOUPE_SOURCE_DETACH_THRESHOLD`).
 - **Rule:** Never reference module-level constants in a `"worklet"` function's default parameters; use an optional parameter with a `??` fallback inside the function body.
+
+## Loading a font twice crashed Android at launch
+
+*In `bundledAsset` (`platform/bundledAsset.ts`, [#561](https://github.com/nverkhachoyan/tuck/issues/561)).*
+
+- **Symptom:** A fresh install on a Pixel 3a died at launch, about once in ten, with a native `SIGBUS` in `expo.modules.font.FontVariationAxes.findFvarTable`.
+- **Cause:** In a native build `Asset.fromModule` returns a new `Asset` each call. `Font.loadAsync` and Skia each made one for the same font, so both downloaded to one cache path, and the second emptied the file while expo-font had it memory-mapped.
+- **Fix:** `bundledAsset` keeps one `Asset` per file, so a second load joins the download already running.
+- **Rule:** Get a bundled file with `bundledAsset`, not `Asset.fromModule`, when anything else might load the same file.
+
+## The keyboard covered the Layers sheet
+
+*In `LayersPanel` (`editor/chrome/layersPanel/LayersPanel.tsx`, [#561](https://github.com/nverkhachoyan/tuck/issues/561)).*
+
+- **Symptom:** On a phone-width window, renaming a layer opened the keyboard over the whole sheet, so the name couldn't be seen while typing it.
+- **Cause:** The sheet is pinned to the bottom of the window, and neither iOS nor edge-to-edge Android resizes the window for the keyboard.
+- **Fix:** The sheet ends at the keyboard's top edge while it's up, and its list scrolls to the focused field.
+- **Rule:** Give `useKeyboardOverlap` a view that doesn't move with the keyboard. Measuring the sheet itself would read no overlap once lifted, and drop it back.

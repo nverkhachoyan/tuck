@@ -1,10 +1,17 @@
 import { useContext, useRef } from "react";
-import { type GestureResponderEvent, StyleSheet, View } from "react-native";
+import {
+	type GestureResponderEvent,
+	StyleSheet,
+	View,
+	type ViewInstance,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { isMac } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography } from "@/ui/theme";
+import { useKeyboardOverlap } from "@/ui/useKeyboardOverlap";
 import { ColorPaletteContext } from "../../controls/ColorControls";
 import {
 	type DocumentBackground,
@@ -39,6 +46,7 @@ export function LayersPanel({
 	onClose,
 	inert = false,
 	showTitle = true,
+	keyboardOverlap = 0,
 	...list
 }: LayerListProps & {
 	layout: "sheet" | "inspector";
@@ -47,6 +55,8 @@ export function LayersPanel({
 	onClose: () => void;
 	inert?: boolean;
 	showTitle?: boolean;
+	// For the inspector, whose column already ends above the keyboard.
+	keyboardOverlap?: number;
 }) {
 	if (layout === "inspector") {
 		return (
@@ -58,18 +68,53 @@ export function LayersPanel({
 						Layers
 					</Text>
 				)}
-				<LayerList {...list} compact inspector />
+				<LayerList
+					{...list}
+					compact
+					inspector
+					keyboardOverlap={keyboardOverlap}
+				/>
 			</View>
 		);
 	}
+	return <LayersSheet {...list} open={open} onClose={onClose} inert={inert} />;
+}
+
+function LayersSheet({
+	open,
+	onClose,
+	inert,
+	...list
+}: LayerListProps & { open: boolean; onClose: () => void; inert: boolean }) {
+	const { top } = useSafeAreaInsets();
+	// The frame stays put while the sheet rises, so it can be measured again.
+	const frameRef = useRef<ViewInstance>(null);
+	const keyboardOverlap = useKeyboardOverlap(frameRef, open);
 	return (
-		<InertArea inert={inert} dimmed={false} style={styles.sheetArea}>
-			{open && (
-				<BottomSheet title="Layers" closeLabel="Close layers" onClose={onClose}>
-					<LayerList {...list} compact={false} />
-				</BottomSheet>
-			)}
-		</InertArea>
+		<View ref={frameRef} collapsable={false} style={styles.sheetFrame}>
+			<InertArea
+				inert={inert}
+				dimmed={false}
+				style={[
+					styles.sheetArea,
+					keyboardOverlap > 0 && { top, bottom: keyboardOverlap },
+				]}
+			>
+				{open && (
+					<BottomSheet
+						title="Layers"
+						closeLabel="Close layers"
+						onClose={onClose}
+					>
+						<LayerList
+							{...list}
+							compact={false}
+							keyboardOverlap={keyboardOverlap}
+						/>
+					</BottomSheet>
+				)}
+			</InertArea>
+		</View>
 	);
 }
 
@@ -85,7 +130,11 @@ function LayerList({
 	// Beside Properties, which shows a locked layer and has the background.
 	inspector = false,
 	...props
-}: LayerListProps & { compact: boolean; inspector?: boolean }) {
+}: LayerListProps & {
+	compact: boolean;
+	inspector?: boolean;
+	keyboardOverlap: number;
+}) {
 	const { selectedLayerIds } = props;
 	const anchorIds = useRef<readonly string[]>([]);
 	const onPress = (
@@ -142,6 +191,7 @@ function LayerList({
 			layers={props.layers}
 			selectedLayerIds={props.selectedLayerIds}
 			compact={props.compact}
+			keyboardOverlap={props.keyboardOverlap}
 			rowActions={rowActions}
 			onMove={onMove}
 			contentContainerStyle={contentContainerStyle}
@@ -236,6 +286,10 @@ const styles = StyleSheet.create({
 		color: colors.textPrimary,
 		paddingHorizontal: 16,
 		paddingBottom: 2,
+	},
+	sheetFrame: {
+		...StyleSheet.absoluteFill,
+		pointerEvents: "box-none",
 	},
 	sheetArea: {
 		position: "absolute",

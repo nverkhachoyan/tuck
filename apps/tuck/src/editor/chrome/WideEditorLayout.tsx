@@ -324,6 +324,7 @@ export function WideEditorLayout({
 							layout="inspector"
 							open
 							showTitle={false}
+							keyboardOverlap={keyboardOverlap}
 						/>
 					</InertArea>
 				)}
@@ -375,7 +376,12 @@ export function WideEditorLayout({
 							]}
 						>
 							<InertArea inert={draftOpen} style={styles.layers}>
-								<LayersPanel {...layerList} layout="inspector" open />
+								<LayersPanel
+									{...layerList}
+									layout="inspector"
+									open
+									keyboardOverlap={keyboardOverlap}
+								/>
 							</InertArea>
 						</View>
 					</>

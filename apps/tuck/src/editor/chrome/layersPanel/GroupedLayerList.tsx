@@ -1,6 +1,14 @@
-import { type ReactNode, useMemo, useState } from "react";
-import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { type ReactNode, useMemo, useRef, useState } from "react";
+import {
+	type ScrollViewInstance,
+	type StyleProp,
+	StyleSheet,
+	View,
+	type ViewInstance,
+	type ViewStyle,
+} from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
+import { useScrollFocusedIntoView } from "@/ui/useKeyboardOverlap";
 import type { LayerGroup } from "../../document/document";
 import type { Layer } from "../../layers/layer";
 import { GroupRow } from "./GroupRow";
@@ -12,6 +20,7 @@ export function GroupedLayerList({
 	groups,
 	selectedLayerIds,
 	compact,
+	keyboardOverlap,
 	rowActions,
 	onSetGroupHidden,
 	onSetGroupLocked,
@@ -24,6 +33,7 @@ export function GroupedLayerList({
 	groups: LayerGroup[];
 	selectedLayerIds: readonly string[];
 	compact: boolean;
+	keyboardOverlap: number;
 	rowActions: LayerRowActions;
 	onSetGroupHidden: (id: string, hidden: boolean) => void;
 	onSetGroupLocked: (id: string, locked: boolean) => void;
@@ -32,6 +42,13 @@ export function GroupedLayerList({
 	contentContainerStyle: StyleProp<ViewStyle>;
 	footer: ReactNode;
 }) {
+	const scrollRef = useRef<ScrollViewInstance>(null);
+	const contentRef = useRef<ViewInstance>(null);
+	const scrollFocus = useScrollFocusedIntoView(
+		scrollRef,
+		contentRef,
+		keyboardOverlap,
+	);
 	const selectedIds = useMemo(
 		() => new Set(selectedLayerIds),
 		[selectedLayerIds],
@@ -44,59 +61,67 @@ export function GroupedLayerList({
 		[layers, groups],
 	);
 	return (
-		<ScrollView contentContainerStyle={contentContainerStyle}>
-			{entries.map((entry) => {
-				if (entry.type === "layer") {
-					const { layer } = entry;
+		<ScrollView
+			ref={scrollRef}
+			onScroll={scrollFocus.onScroll}
+			scrollEventThrottle={16}
+			onLayout={scrollFocus.onLayout}
+			contentContainerStyle={contentContainerStyle}
+		>
+			<View ref={contentRef}>
+				{entries.map((entry) => {
+					if (entry.type === "layer") {
+						const { layer } = entry;
+						return (
+							<StaticLayerRow
+								key={layer.id}
+								layer={layer}
+								selected={selectedIds.has(layer.id)}
+								compact={compact}
+								{...rowActions}
+							/>
+						);
+					}
+					const { group, layers: children } = entry;
+					const isExpanded = expanded.has(group.id);
 					return (
-						<StaticLayerRow
-							key={layer.id}
-							layer={layer}
-							selected={selectedIds.has(layer.id)}
-							compact={compact}
-							{...rowActions}
-						/>
+						<View key={group.id}>
+							<GroupRow
+								group={group}
+								layers={children}
+								selectedIds={selectedIds}
+								expanded={isExpanded}
+								compact={compact}
+								onToggle={() =>
+									setExpanded((current) => {
+										const next = new Set(current);
+										if (next.has(group.id)) next.delete(group.id);
+										else next.add(group.id);
+										return next;
+									})
+								}
+								onPress={rowActions.onPress}
+								selectsLocked={rowActions.selectsLocked}
+								onSetHidden={onSetGroupHidden}
+								onSetLocked={onSetGroupLocked}
+								onDelete={onDeleteGroup}
+								onRename={onRenameGroup}
+							/>
+							{isExpanded &&
+								children.map((child) => (
+									<View key={child.id} style={styles.groupChild}>
+										<StaticLayerRow
+											layer={child}
+											selected={selectedIds.has(child.id)}
+											compact={compact}
+											{...rowActions}
+										/>
+									</View>
+								))}
+						</View>
 					);
-				}
-				const { group, layers: children } = entry;
-				const isExpanded = expanded.has(group.id);
-				return (
-					<View key={group.id}>
-						<GroupRow
-							group={group}
-							layers={children}
-							selectedIds={selectedIds}
-							expanded={isExpanded}
-							compact={compact}
-							onToggle={() =>
-								setExpanded((current) => {
-									const next = new Set(current);
-									if (next.has(group.id)) next.delete(group.id);
-									else next.add(group.id);
-									return next;
-								})
-							}
-							onPress={rowActions.onPress}
-							selectsLocked={rowActions.selectsLocked}
-							onSetHidden={onSetGroupHidden}
-							onSetLocked={onSetGroupLocked}
-							onDelete={onDeleteGroup}
-							onRename={onRenameGroup}
-						/>
-						{isExpanded &&
-							children.map((child) => (
-								<View key={child.id} style={styles.groupChild}>
-									<StaticLayerRow
-										layer={child}
-										selected={selectedIds.has(child.id)}
-										compact={compact}
-										{...rowActions}
-									/>
-								</View>
-							))}
-					</View>
-				);
-			})}
+				})}
+			</View>
 			{footer}
 		</ScrollView>
 	);
