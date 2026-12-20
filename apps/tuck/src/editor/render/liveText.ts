@@ -1,7 +1,6 @@
 import {
 	PaintStyle,
 	type SkCanvas,
-	type SkColor,
 	type SkFont,
 	type SkImageFilter,
 	Skia,
@@ -23,6 +22,7 @@ import {
 	textBackgroundStyle,
 	textOutlineWidth,
 } from "../layers/text/text";
+import { colorWithOpacity } from "./shadowFilter";
 import { buildPath } from "./strokePaths";
 
 export type WrappedWorkletLine = {
@@ -71,18 +71,6 @@ export type LiveTextPictureSpec = {
 	textCase?: TextCase;
 	typeface: SkTypeface | null;
 };
-
-function colorWithOpacity(color: string, opacity: number): SkColor {
-	"worklet";
-	const rgba = Skia.Color(color);
-	if (opacity >= 1) return rgba;
-	const out = new Float32Array(4);
-	out[0] = rgba[0];
-	out[1] = rgba[1];
-	out[2] = rgba[2];
-	out[3] = rgba[3] * opacity;
-	return out;
-}
 
 function measureWorkletTextWidth(
 	font: SkFont,

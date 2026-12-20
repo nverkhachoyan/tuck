@@ -13,7 +13,7 @@ import { LayerContent } from "../../layers/LayerContent";
 import { toInverseTransformList } from "../../layers/layerTransform";
 import type { ShapeLayer } from "../../layers/shape/shape";
 import type { CanvasTool } from "../input/canvasTool";
-import { LiveShape } from "../LiveLayerContent";
+import { LiveShape } from "../live/LiveShape";
 import type { LiveTransform } from "../selection/liveTransform";
 import { BrushRing } from "./BrushRing";
 import {

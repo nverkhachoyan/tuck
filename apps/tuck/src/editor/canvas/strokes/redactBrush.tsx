@@ -1,5 +1,5 @@
 import { useDerivedValue } from "react-native-reanimated";
-import { Picture, Skia, type SkPicture } from "react-native-skia";
+import { Picture } from "react-native-skia";
 import { identityTransform } from "../../layers/base";
 import type { RedactionStrokes } from "../../layers/redaction/redaction";
 import {
@@ -9,23 +9,17 @@ import {
 } from "../../render/redactionPictures";
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
-import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
+import {
+	emptyPicture,
+	noted,
+	useBuilt,
+	useFreeReplaced,
+} from "../useFreeReplaced";
 import { type LiveStroke, type StrokeRenderer, unlanded } from "./strokeTypes";
 
 type RedactBrushTool = Extract<CanvasTool, { type: "redactBrush" }>;
 
 const EMPTY_MARKS: ReturnType<typeof maskMarks> = [];
-let empty: SkPicture | null = null;
-
-function emptyPicture(): SkPicture {
-	if (!empty) {
-		const recorder = Skia.PictureRecorder();
-		recorder.beginRecording(Skia.XYWHRect(0, 0, 0, 0));
-		empty = recorder.finishRecordingAsPicture();
-		recorder.dispose();
-	}
-	return empty;
-}
 
 // `layer === null` records a standalone stroke in document space for a new layer.
 function LiveRedactionStrokes({
@@ -41,11 +35,11 @@ function LiveRedactionStrokes({
 	const effect = layer?.effect ?? tool.effect;
 	const transform = layer?.transform ?? null;
 	const marks = layer ? maskMarks(layer.strokes) : EMPTY_MARKS;
-	const idle = layer ? strokesPicture(layer) : emptyPicture();
+	const idle = layer ? strokesPicture(layer) : null;
 	const built = useBuilt();
 	const picture = useDerivedValue(() => {
 		const points = unlanded(stroke);
-		if (points.length === 0) return idle;
+		if (points.length === 0) return idle ?? noted(built, emptyPicture());
 		const path = strokePath(points);
 		const recorded = recordRedactionStrokes(
 			effect,
