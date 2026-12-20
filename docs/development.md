@@ -137,9 +137,10 @@ pyftsubset ArchivoNarrow_600SemiBold.ttf \
 ## Patched Dependencies
 
 Re-verify or carry forward when upgrading these packages:
-- **`patches/react-native-skia@3.9.0.patch`** (`src/` for Metro, `lib/module/` for `apps/docs` Vite):
+- **`patches/react-native-skia@3.9.0.patch`** (`src/` for Metro, `lib/module/` for `apps/docs` Vite, `cpp/` & `android/` for native):
   1. Web `colorSpace="srgb"`: check that canvas `getImageData(…, { colorSpace: "srgb" })` matches exported pixels on a P3 display.
   2. `LoadSkiaWeb` retry: block `/canvaskit.wasm`, open a project, unblock, and press "Try again" — it should recover.
+  3. Native Graphite/Dawn GPU memory trimming & Android `ComponentCallbacks2` (`onTrimMemory` / `onLowMemory`): open a 12 MP framed project, export, return to Projects, wait ~15 s, and check `dumpsys meminfo com.nverk.tuck` — `Gfx dev` and `EGL mtrack` should fall back near launch levels rather than retaining ~250–300 MB.
 - **`patches/expo-router@58.1.0.patch`** (`build/useScreens.js`):
   - In a web export, block the project route's chunk (`index-….js`), open a project from Home, unblock, and press "Try again"; repeat by reopening from Home — both must re-request the chunk and open.
 - **`patches/react-native-worklets@0.13.0.patch`**:
