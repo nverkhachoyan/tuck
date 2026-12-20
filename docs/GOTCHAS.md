@@ -64,7 +64,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 
 ## A joined stroke jumped for a frame on release
 
-*In `editor/canvas/SceneLayer.tsx` and `editor/canvas/LiveLayerContent.tsx` ([#474](https://github.com/nverkhachoyan/tuck/issues/474)).*
+*In `editor/canvas/SceneLayer.tsx` and `editor/canvas/live/LiveRedaction.tsx` ([#474](https://github.com/nverkhachoyan/tuck/issues/474)).*
 
 - **Symptom:** When a new Pen stroke joined the previous mark (`continuesMark` or `openedFromLayer`), the mark jumped opposite the direction the stroke grew its bounding box for one frame on pointer release, then snapped back. Standalone strokes did not.
 - **Cause:** `addStroke` → `recenterDrawing` keeps the layer's `id` while shifting `layer.transform` by `+(centerX, centerY)` and shifting every stroke's points by `-(centerX, centerY)`. `<Canvas>` commits the updated `<Picture>` and queues Frame 1 inside `useLayoutEffect`, while `SceneLayer` stayed mounted and its `useDerivedValue` only updated its `layer.transform` closure in a passive `useEffect` — drawing the recentered picture at the previous transform for one frame.
