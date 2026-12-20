@@ -228,4 +228,4 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Symptom:** On a phone-width window, renaming a layer opened the keyboard over the whole sheet, so the name couldn't be seen while typing it.
 - **Cause:** The sheet is pinned to the bottom of the window, and neither iOS nor edge-to-edge Android resizes the window for the keyboard.
 - **Fix:** The sheet ends at the keyboard's top edge while it's up, and its list scrolls to the focused field.
-- **Rule:** Give `useKeyboardOverlap` a view that doesn't move with the keyboard. Measuring the sheet itself would read no overlap once lifted, and drop it back.
+- **Rule:** Give `useKeyboardOverlap` a view that doesn't move with the keyboard. Measuring the sheet itself would read no overlap once lifted, and drop it back. And measure what the keyboard covers, not a neighbor: the docked inspector used the stage's overlap, and lost its last 58 pt when the status bar moved in under the stage.
