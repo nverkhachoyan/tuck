@@ -26,12 +26,7 @@ import {
 	barItemStyles,
 } from "../../controls/BarControls";
 import { OptionSegments } from "../../controls/OptionSegments";
-import { ToolSlider, useSliderDraft } from "../../controls/SizeControls";
-import {
-	crispShadow,
-	matchingShadowPreset,
-	softShadow,
-} from "../../layers/shadow";
+import { RangeSlider } from "../../controls/SizeControls";
 import {
 	TEXT_BG_OPACITY_RANGE,
 	TEXT_BG_RADIUS_RANGE,
@@ -59,12 +54,6 @@ import {
 const MENU_ROW_HEIGHT = compactControls ? 32 : 36;
 const DEFAULT_LINE_HEIGHT_DISPLAY = 1.2;
 const PADDING = 16;
-
-const SHADOW_OPTIONS = [
-	{ title: "Off" },
-	{ title: "Soft" },
-	{ title: "Crisp" },
-] as const;
 
 const BOX_STYLE_OPTIONS = [{ title: "Lines" }, { title: "Block" }] as const;
 
@@ -329,40 +318,6 @@ export function UppercaseButton({
 	);
 }
 
-/** `Off` / `Soft` / `Crisp` shadow preset switcher preserving current shadow color. */
-export function ShadowSegments({
-	layer,
-	onChange,
-}: {
-	layer: Pick<TextLayer, "shadow">;
-	onChange: (patch: TextLayerEdit) => void;
-}) {
-	const selected = !layer.shadow
-		? 0
-		: matchingShadowPreset(layer.shadow) === "soft"
-			? 1
-			: matchingShadowPreset(layer.shadow) === "crisp"
-				? 2
-				: -1;
-	return (
-		<OptionSegments
-			label="Shadow"
-			variant="track"
-			options={SHADOW_OPTIONS}
-			selected={selected}
-			onSelect={(index) => {
-				if (index === 0) {
-					onChange({ shadow: null });
-				} else if (index === 1) {
-					onChange({ shadow: softShadow(layer.shadow?.color) });
-				} else if (index === 2) {
-					onChange({ shadow: crispShadow(layer.shadow?.color) });
-				}
-			}}
-		/>
-	);
-}
-
 /** `Lines` / `Block` background box style switcher. */
 export function BoxStyleSegments({
 	layer,
@@ -385,63 +340,6 @@ export function BoxStyleSegments({
 	);
 }
 
-function roundToStep(value: number, min: number, max: number, step: number) {
-	const stepped = Math.round(value / step) * step;
-	const clamped = Math.min(max, Math.max(min, stepped));
-	return Math.round(clamped * 1000) / 1000;
-}
-
-function TextRangeSlider({
-	label,
-	showLabel = false,
-	value,
-	min,
-	max,
-	step,
-	formatValue,
-	onPreview,
-	onEndPreview,
-	onCommit,
-}: {
-	label: string;
-	showLabel?: boolean;
-	value: number;
-	min: number;
-	max: number;
-	step: number;
-	formatValue: (value: number, isDraft: boolean) => string;
-	onPreview: (value: number) => void;
-	onEndPreview: () => void;
-	onCommit: (value: number) => void;
-}) {
-	const toAlong = (raw: number) =>
-		Math.min(1, Math.max(0, (raw - min) / (max - min)));
-	const fromAlong = (along: number) =>
-		roundToStep(min + along * (max - min), min, max, step);
-	const { draft, move, end } = useSliderDraft(
-		toAlong(value),
-		(along) => onPreview(fromAlong(along)),
-		onEndPreview,
-		(along) => onCommit(fromAlong(along)),
-	);
-	const shown = draft === null ? value : fromAlong(draft);
-	return (
-		<ToolSlider
-			label={label}
-			showLabel={showLabel}
-			value={draft ?? toAlong(value)}
-			valueText={formatValue(shown, draft !== null)}
-			thumbColor={colors.textPrimary}
-			onMove={move}
-			onEnd={end}
-			onStep={(dir) => {
-				const next = roundToStep(value + dir * step, min, max, step);
-				if (next !== value) onCommit(next);
-			}}
-		/>
-	);
-}
-
 type TextSliderCallbacks = {
 	layer: TextLayer;
 	showLabel?: boolean;
@@ -458,7 +356,7 @@ export function OutlineWidthSlider({
 	onEndPreview,
 }: TextSliderCallbacks) {
 	return (
-		<TextRangeSlider
+		<RangeSlider
 			label="Outline width"
 			showLabel={showLabel}
 			value={textOutlineWidth(layer)}
@@ -483,7 +381,7 @@ export function LineHeightSlider({
 	const resolved = textLineHeight(layer);
 	const isAuto = resolved === undefined;
 	return (
-		<TextRangeSlider
+		<RangeSlider
 			label="Line height"
 			showLabel={showLabel}
 			value={resolved ?? DEFAULT_LINE_HEIGHT_DISPLAY}
@@ -508,7 +406,7 @@ export function LetterSpacingSlider({
 	onEndPreview,
 }: TextSliderCallbacks) {
 	return (
-		<TextRangeSlider
+		<RangeSlider
 			label="Tracking"
 			showLabel={showLabel}
 			value={textLetterSpacing(layer)}
@@ -535,7 +433,7 @@ export function BoxRadiusSlider({
 	onEndPreview,
 }: TextSliderCallbacks) {
 	return (
-		<TextRangeSlider
+		<RangeSlider
 			label="Radius"
 			showLabel={showLabel}
 			value={textBackgroundRadius(layer)}
@@ -560,7 +458,7 @@ export function BoxOpacitySlider({
 	onEndPreview,
 }: TextSliderCallbacks) {
 	return (
-		<TextRangeSlider
+		<RangeSlider
 			label="Opacity"
 			showLabel={showLabel}
 			value={textBackgroundOpacity(layer)}

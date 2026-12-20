@@ -6,10 +6,13 @@ import {
 	resizeMode,
 } from "../../../canvas/selection/layerTargets";
 import { strokeIntent } from "../../../canvas/strokes/strokeBehaviors";
+import { sliderToValue, valueToSlider } from "../../../controls/SizeControls";
 import { createBlankDocument } from "../../../document/document";
 import {
 	createLoupeLayer,
 	defaultLoupeStyle,
+	MAX_LOUPE_ZOOM,
+	MIN_LOUPE_ZOOM,
 } from "../../../layers/loupe/loupe";
 import { crispShadow, softShadow } from "../../../layers/shadow";
 import {
@@ -26,12 +29,10 @@ import {
 	loupePatch,
 	loupeStyleFor,
 	parseFocusSettings,
-	sliderToZoom,
 	spotlightPatch,
 	spotlightStyleFor,
 	withSelectedLoupe,
 	withSelectedSpotlight,
-	zoomToSlider,
 } from "../focusSettings";
 
 describe("Focus tool settings, shortcuts, and hit-testing", () => {
@@ -174,9 +175,16 @@ describe("Focus tool settings, shortcuts, and hit-testing", () => {
 	});
 
 	test("withSelectedLoupe, loupePatch, and zoom slider round-trip cleanly", () => {
-		expect(sliderToZoom(zoomToSlider(1.5))).toBe(1.5);
-		expect(sliderToZoom(zoomToSlider(2.5))).toBe(2.5);
-		expect(sliderToZoom(zoomToSlider(4.0))).toBe(4.0);
+		const roundTripZoom = (zoom: number) =>
+			sliderToValue(
+				valueToSlider(zoom, MIN_LOUPE_ZOOM, MAX_LOUPE_ZOOM),
+				MIN_LOUPE_ZOOM,
+				MAX_LOUPE_ZOOM,
+				0.1,
+			);
+		expect(roundTripZoom(1.5)).toBe(1.5);
+		expect(roundTripZoom(2.5)).toBe(2.5);
+		expect(roundTripZoom(4.0)).toBe(4.0);
 
 		const layer = createLoupeLayer(
 			{ x: 100, y: 100, width: 200, height: 200 },

@@ -1,5 +1,4 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Slider } from "@/ui/controls/Slider";
 import { chosenOnWeb, interaction } from "@/ui/interaction";
@@ -15,7 +14,7 @@ import {
 	webTransition,
 } from "@/ui/theme";
 import { BarChip } from "../../controls/BarControls";
-import { ToolSlider, useSliderDraft } from "../../controls/SizeControls";
+import { PixelSlider, useSliderDraft } from "../../controls/SizeControls";
 import { SHAPE_ICONS } from "../../controls/shapeIcons";
 import {
 	MAX_POLYGON_SIDES,
@@ -337,57 +336,24 @@ export function ShapeInnerRatioSlider({
 }) {
 	const minPct = Math.round(MIN_STAR_INNER_RATIO * 100);
 	const maxPct = Math.round(MAX_STAR_INNER_RATIO * 100);
-	const span = maxPct - minPct;
 	const savedPct = Math.round(settings.innerRatio * 100);
-	const toPct = (along: number) =>
-		Math.min(maxPct, Math.max(minPct, Math.round(minPct + along * span)));
-	const toAlong = (pct: number) =>
-		Math.min(1, Math.max(0, (pct - minPct) / span));
-
-	const { draft, move, end } = useSliderDraft(
-		toAlong(savedPct),
-		(along) => preview(withStarInnerRatio(settings, toPct(along) / 100)),
-		endPreview,
-		(along) => change(withStarInnerRatio(settings, toPct(along) / 100)),
-	);
-	const [scrubPct, setScrubPct] = useState<number | null>(null);
-	const pct = scrubPct ?? (draft === null ? savedPct : toPct(draft));
 
 	return (
-		<ToolSlider
+		<PixelSlider
 			label="Inner radius"
-			value={draft ?? toAlong(pct)}
+			value={savedPct}
 			min={minPct}
-			now={pct}
-			valueText={`${pct}%`}
-			numeric={{
-				value: pct,
-				unit: "%",
-				accessibilityLabel: "Star inner radius percentage",
-				min: minPct,
-				max: maxPct,
-				onCommit: (nextPct) => {
-					const next = withStarInnerRatio(settings, nextPct / 100);
-					if (next !== settings) change(next);
-				},
-				onScrub: (nextPct) => {
-					const clamped = Math.min(maxPct, Math.max(minPct, nextPct));
-					setScrubPct(clamped);
-					preview(withStarInnerRatio(settings, clamped / 100));
-				},
-				onScrubEnd: () => {
-					setScrubPct(null);
-					endPreview();
-				},
-			}}
+			max={maxPct}
+			step={5}
+			unit="%"
+			accessibilityMin={minPct}
+			accessibilityNow={(pct) => pct}
+			numeric={{ accessibilityLabel: "Star inner radius percentage" }}
 			thumbColor={settings.color}
-			onMove={move}
-			onEnd={end}
-			onStep={(step) => {
-				const next = withStarInnerRatio(
-					settings,
-					Math.min(maxPct, Math.max(minPct, savedPct + step * 5)) / 100,
-				);
+			onPreview={(pct) => preview(withStarInnerRatio(settings, pct / 100))}
+			onEndPreview={endPreview}
+			onCommit={(pct) => {
+				const next = withStarInnerRatio(settings, pct / 100);
 				if (next !== settings) change(next);
 			}}
 		/>

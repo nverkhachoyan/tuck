@@ -1,0 +1,185 @@
+import { Segmented } from "@/ui/controls/Segmented";
+import { ColorChip } from "../../controls/ColorControls";
+import { OptionSegments } from "../../controls/OptionSegments";
+import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
+import { ShadowSegments } from "../../controls/ShadowControls";
+import type { EditorDocument } from "../../document/document";
+import type { Size } from "../../document/geometry";
+import {
+	isLineShape,
+	SHAPE_NAMES,
+	type ShapeLayer,
+	shapeFillModes,
+	shapeStrokeStyles,
+	supportsCornerRadius,
+} from "../../layers/shape/shape";
+import { useColorTarget } from "../editorContext";
+import { BadgePropertyRows } from "./BadgeControls";
+import { LinePropertyRows } from "./LineStyleControls";
+import {
+	ShapeInnerRatioSlider,
+	ShapePickerChip,
+	ShapePointsControl,
+	ShapeSidesControl,
+} from "./ShapePicker";
+import {
+	FILL_MODE_LABELS,
+	ShapeCornerRadiusSlider,
+	ShapeSizeOptions,
+	strokeStyleOptions,
+} from "./ShapeStyleControls";
+import { withShapeKind } from "./shapeSettings";
+import { useSelectedShapeStyle } from "./useShapeTool";
+
+export function ShapeProperties({
+	layer,
+	documentSize,
+	onRestylePreview,
+}: {
+	layer: ShapeLayer;
+	documentSize: Size;
+	onRestylePreview?: (document: EditorDocument | null) => void;
+}) {
+	const controller = useSelectedShapeStyle(
+		layer,
+		documentSize,
+		onRestylePreview,
+	);
+	const { settings, change, preview, endPreview } = controller;
+	const isBox = !isLineShape(settings.shape);
+	const hasFill = isBox && settings.fillMode !== "outline";
+	const hasCorners = supportsCornerRadius(settings.shape);
+	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
+	const fillColor = useColorTarget((color) =>
+		change({ ...settings, fillColor: color }),
+	);
+	const shadowColor = useColorTarget((color) => {
+		if (!settings.shadow) return;
+		change({ ...settings, shadow: { ...settings.shadow, color } });
+	});
+	return (
+		<PropertyRows>
+			<PropertyRow label="Shape">
+				<ShapePickerChip
+					selected={settings.shape}
+					text={SHAPE_NAMES[settings.shape]}
+					onSelect={(shape) => change(withShapeKind(settings, shape))}
+				/>
+			</PropertyRow>
+			{!isBox && <LinePropertyRows controller={controller} />}
+			{settings.shape === "badge" && (
+				<BadgePropertyRows controller={controller} />
+			)}
+			{settings.shape === "polygon" && (
+				<PropertyRow label="Sides" stacked>
+					<ShapeSidesControl controller={controller} />
+				</PropertyRow>
+			)}
+			{settings.shape === "star" && (
+				<>
+					<PropertyRow label="Points" stacked>
+						<ShapePointsControl controller={controller} />
+					</PropertyRow>
+					<PropertyRow label="Inner radius" stacked>
+						<ShapeInnerRatioSlider controller={controller} />
+					</PropertyRow>
+				</>
+			)}
+			{isBox && (
+				<PropertyRow label="Look" stacked>
+					<Segmented
+						accessibilityLabel="Fill mode"
+						options={shapeFillModes.map((mode) => ({
+							title: FILL_MODE_LABELS[mode],
+						}))}
+						selected={shapeFillModes.indexOf(settings.fillMode)}
+						onSelect={(index) => {
+							const next = shapeFillModes[index];
+							if (next && next !== settings.fillMode) {
+								change({ ...settings, fillMode: next });
+							}
+						}}
+					/>
+				</PropertyRow>
+			)}
+			<PropertyRow label={hasFill ? "Stroke" : "Color"}>
+				<ColorChip
+					label={hasFill ? "Stroke color" : "Color"}
+					value={settings.color}
+					customColor={strokeColor.customColor}
+					onPick={(color) => color && change({ ...settings, color })}
+					onPickCustom={strokeColor.onPickCustom}
+					onPreview={(color) => preview({ ...settings, color })}
+					onEndPreview={endPreview}
+					onEyedropper={strokeColor.onEyedropper}
+				/>
+			</PropertyRow>
+			{hasFill && (
+				<PropertyRow label="Fill">
+					<ColorChip
+						label="Fill color"
+						value={settings.fillColor}
+						swatchColor={settings.fillColor ?? settings.color}
+						noneLabel="Match stroke"
+						customColor={fillColor.customColor}
+						onPick={(color) => change({ ...settings, fillColor: color })}
+						onPickCustom={fillColor.onPickCustom}
+						onPreview={(color) => preview({ ...settings, fillColor: color })}
+						onEndPreview={endPreview}
+						onEyedropper={fillColor.onEyedropper}
+					/>
+				</PropertyRow>
+			)}
+			<PropertyRow label="Style">
+				<OptionSegments
+					label="Stroke style"
+					iconsOnly
+					variant="track"
+					options={strokeStyleOptions()}
+					selected={shapeStrokeStyles.indexOf(settings.strokeStyle)}
+					onSelect={(index) => {
+						const next = shapeStrokeStyles[index];
+						if (next && next !== settings.strokeStyle) {
+							change({ ...settings, strokeStyle: next });
+						}
+					}}
+				/>
+			</PropertyRow>
+			<PropertyRow label="Stroke width" stacked>
+				<ShapeSizeOptions controller={controller} showPresets={false} />
+			</PropertyRow>
+			{hasCorners && (
+				<PropertyRow label="Corner radius" stacked>
+					<ShapeCornerRadiusSlider controller={controller} />
+				</PropertyRow>
+			)}
+			<PropertyRow label="Shadow" stacked>
+				<ShadowSegments
+					value={settings.shadow}
+					onChange={(shadow) => change({ ...settings, shadow })}
+				/>
+			</PropertyRow>
+			{settings.shadow && (
+				<PropertyRow label="Shadow color">
+					<ColorChip
+						label="Shadow color"
+						value={settings.shadow.color}
+						customColor={shadowColor.customColor}
+						onPick={(color) =>
+							color &&
+							settings.shadow &&
+							change({ ...settings, shadow: { ...settings.shadow, color } })
+						}
+						onPickCustom={shadowColor.onPickCustom}
+						onPreview={(color) =>
+							settings.shadow &&
+							preview({ ...settings, shadow: { ...settings.shadow, color } })
+						}
+						onEndPreview={endPreview}
+						onEyedropper={shadowColor.onEyedropper}
+					/>
+				</PropertyRow>
+			)}
+		</PropertyRows>
+	);
+}

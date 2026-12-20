@@ -3,7 +3,11 @@ import { useMigratedPreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
 import type { EditorDocument } from "../../document/document";
-import { type Size, shortSide } from "../../document/geometry";
+import {
+	maxCornerRadiusFor,
+	type Size,
+	shortSide,
+} from "../../document/geometry";
 import {
 	createRoughSeed,
 	defaultBadgeText,
@@ -51,21 +55,6 @@ export type ShapeStyleControls = {
 
 export const useShapeSettings = () =>
 	useMigratedPreference("shapeSettings", "brushSettings", parseShapeSettings);
-
-function maxCornerRadiusFor(
-	layer: ShapeLayer | null | undefined,
-	canvasShortSide: number,
-): number {
-	if (layer && !isLine(layer)) {
-		return Math.max(
-			1,
-			Math.round(
-				(Math.min(layer.width, layer.height) / 2) * layer.transform.scaleX,
-			),
-		);
-	}
-	return Math.max(40, Math.round(canvasShortSide * 0.15));
-}
 
 /** Restyles a selected shape layer directly (used in Properties and phone dock). */
 export function useSelectedShapeStyle(
@@ -131,7 +120,10 @@ export function useSelectedShapeStyle(
 		preview,
 		endPreview,
 		shortSide: canvasShortSide,
-		maxCornerRadius: maxCornerRadiusFor(layer, canvasShortSide),
+		maxCornerRadius: maxCornerRadiusFor(
+			!isLine(layer) ? layer : null,
+			canvasShortSide,
+		),
 		badge,
 	};
 }
@@ -297,7 +289,10 @@ export function useShapeTool({
 		preview,
 		endPreview,
 		shortSide: canvasShortSide,
-		maxCornerRadius: maxCornerRadiusFor(selectedShape, canvasShortSide),
+		maxCornerRadius: maxCornerRadiusFor(
+			selectedShape && !isLine(selectedShape) ? selectedShape : null,
+			canvasShortSide,
+		),
 		badge,
 		stepSize,
 		canvasInput,
