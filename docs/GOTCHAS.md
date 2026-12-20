@@ -229,3 +229,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** The sheet is pinned to the bottom of the window, and neither iOS nor edge-to-edge Android resizes the window for the keyboard.
 - **Fix:** The sheet ends at the keyboard's top edge while it's up, and its list scrolls to the focused field.
 - **Rule:** Give `useKeyboardOverlap` a view that doesn't move with the keyboard. Measuring the sheet itself would read no overlap once lifted, and drop it back. And measure what the keyboard covers, not a neighbor: the docked inspector used the stage's overlap, and lost its last 58 pt when the status bar moved in under the stage.
+
+## Sliders in a sheet did nothing on Android
+
+*In `Modal` (`ui/overlays/Modal.tsx`, [#561](https://github.com/nverkhachoyan/tuck/issues/561)).*
+
+- **Symptom:** On Android, the Frame sheet's Corner radius and Border width sliders ignored drags and taps, and sheets couldn't be swiped closed. Buttons worked, and so did iOS and web.
+- **Cause:** Android draws a React Native `Modal` in a window of its own, outside the app's `GestureHandlerRootView`, so no touch reached gesture-handler. Its usual "must be used as a descendant" error stayed quiet because React context does cross a modal.
+- **Fix:** `ui/overlays/Modal` puts a root inside each modal, and every modal uses it.
+- **Rule:** Never use React Native's `Modal` directly. `src/__tests__/invariants.test.ts` checks this.

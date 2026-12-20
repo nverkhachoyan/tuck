@@ -7,7 +7,6 @@ import {
 	useState,
 } from "react";
 import {
-	Modal,
 	Platform,
 	Pressable,
 	ScrollView,
@@ -31,6 +30,7 @@ import {
 	useKeyboardOverlap,
 	useScrollFocusedIntoView,
 } from "../useKeyboardOverlap";
+import { Modal } from "./Modal";
 import {
 	type PopoverPlacement,
 	type PopoverRect,

@@ -7,7 +7,6 @@ import {
 	useState,
 } from "react";
 import {
-	Modal,
 	Platform,
 	Pressable,
 	ScrollView,
@@ -45,6 +44,7 @@ import { IconButton } from "@/ui/controls/IconButton";
 import { Announcement } from "@/ui/overlays/Announcement";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Dialog } from "@/ui/overlays/Dialog";
+import { Modal } from "@/ui/overlays/Modal";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import {

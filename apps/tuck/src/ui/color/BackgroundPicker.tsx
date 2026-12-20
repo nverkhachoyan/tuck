@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-	Modal,
 	Platform,
 	Pressable,
 	ScrollView,
@@ -14,6 +13,7 @@ import { RING_TARGET, RingChoice } from "../controls/RingChoice";
 import { Slider } from "../controls/Slider";
 import { chosenOnWeb, interaction } from "../interaction";
 import { BottomSheet } from "../overlays/BottomSheet";
+import { Modal } from "../overlays/Modal";
 import { Popover } from "../overlays/Popover";
 import { Text } from "../Text";
 import {
