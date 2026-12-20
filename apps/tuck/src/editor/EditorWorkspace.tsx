@@ -307,7 +307,6 @@ export function EditorWorkspace({
 	const drawnSelected =
 		canvasInput.type === "tool" && restyles(canvasInput.tool, selectedLayer);
 
-	// Back puts the open tool down, applying what it picked.
 	const leave = () => {
 		tools.leaveTool();
 		host.leave();
@@ -409,7 +408,6 @@ export function EditorWorkspace({
 			: null,
 	};
 
-	// In the options bar on a wide window, or anchored above the dock on phone.
 	const selectionActions = selectedLayers.length > 0 &&
 		!draftOpen &&
 		canvasInput.type === "select" && (
@@ -495,7 +493,6 @@ export function EditorWorkspace({
 			onNudgeSelection: actions.nudgeSelectedLayers,
 			onToolStroke: finishStroke,
 			onToolInteractionEnd: () => dispatchMode({ type: "closeToolOptions" }),
-			// A tap away mustn't drop unapplied tool work.
 			onTapAway: hasUnappliedWork ? undefined : tools.putDownTool,
 			// Typing in place, text takes the undo, as it takes the keys.
 			onUndo: draftOpen

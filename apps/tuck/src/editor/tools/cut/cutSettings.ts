@@ -5,9 +5,7 @@ import type { CutStroke } from "../../layers/image/image";
 // Picks the subject under a tap, or paints the cut by hand: adding what
 // it removed, or subtracting what it kept.
 export type CutTool = "tap" | "add" | "subtract";
-// The tools that paint, each with a size of its own.
 export type CutBrushTool = Exclude<CutTool, "tap">;
-// Whether a tap adds what's under it to the selection, or subtracts it.
 export type CutTapMode = "add" | "subtract";
 
 export type CutSettings = {
@@ -49,11 +47,7 @@ const LEGACY_SIZES = {
 	subtractSize: "eraseSize",
 } as const;
 
-/**
- * Cut settings from what an earlier session saved, which may be from an
- * older build (Cut out's names included), or damaged: each part that isn't
- * valid is the default's.
- */
+/** Schema-safe parser for persisted Cut settings (including legacy "Cut out" names). */
 export function parseCutSettings(saved: unknown): CutSettings {
 	if (typeof saved !== "object" || saved === null) {
 		return defaultCutSettings;
@@ -83,19 +77,15 @@ export function parseCutSettings(saved: unknown): CutSettings {
 	};
 }
 
-/** Whether `tool` paints the cut by hand, rather than picking a subject. */
 export function isCutBrush(tool: CutTool): tool is CutBrushTool {
 	return tool !== "tap";
 }
 
-// Where Add and Subtract each keep their size.
 const SIZE_KEYS = { add: "addSize", subtract: "subtractSize" } as const;
 
 /**
- * The size of `tool`, an index into `CUT_BRUSH_SIZES`. Null for Tap, which
- * has none. Each of these takes the tool in use rather than reading
- * `settings.tool`, which may be a Tap that Subtract stands in for (see
- * `cutToolInUse`).
+ * Index into `CUT_BRUSH_SIZES` for `tool` (null for Tap). Takes the resolved
+ * tool rather than `settings.tool` since Tap may fall back to Subtract (`cutToolInUse`).
  */
 export function cutSizeIndex(settings: CutSettings, tool: CutBrushTool): number;
 export function cutSizeIndex(
@@ -109,10 +99,6 @@ export function cutSizeIndex(
 	return isCutBrush(tool) ? settings[SIZE_KEYS[tool]] : null;
 }
 
-/**
- * Settings with `tool` at size `index`; the other brush keeps its own. Tap
- * has no size, so its settings stay as they are.
- */
 export function withCutSize(
 	settings: CutSettings,
 	tool: CutTool,
@@ -123,7 +109,6 @@ export function withCutSize(
 		: settings;
 }
 
-/** The brush `tool`, one size dot up or down. Tap has no size. */
 export function stepCutSize(
 	settings: CutSettings,
 	tool: CutTool,
@@ -144,11 +129,6 @@ export function cutToolInUse(settings: CutSettings, canPick: boolean): CutTool {
 	return settings.tool === "tap" && !canPick ? "subtract" : settings.tool;
 }
 
-/**
- * The brush `tool` paints the cut with on a canvas of `size`: a pen keeps,
- * an eraser erases, feathered when soft. Null for Tap, which taps rather
- * than paints.
- */
 export function cutBrush(
 	settings: CutSettings,
 	tool: CutTool,
@@ -163,11 +143,6 @@ export function cutBrush(
 	};
 }
 
-/**
- * What dragging on a canvas of `size` does with Cut's `tool` in the
- * image `layerId`: paints the cut with its brush, or picks the subject with
- * a tap.
- */
 export function cutCanvasTool(
 	layerId: string,
 	settings: CutSettings,

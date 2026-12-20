@@ -40,11 +40,6 @@ export function isContextMenuEligible({
 	);
 }
 
-/**
- * Builds the web right-click context-menu configuration and action callbacks
- * for `EditorCanvas`, or returns `undefined` outside web / during modal tool
- * sessions.
- */
 export function buildWorkspaceContextMenu({
 	document,
 	selectedLayer,

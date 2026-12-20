@@ -174,7 +174,6 @@ function useToolSession(mode: ToolMode) {
 
 type SessionEnv = ToolEnv & {
 	fillQueue: FillQueue;
-	// Set when Text opens on an existing layer.
 	initialTextEdit?: InitialTextEdit;
 };
 
@@ -229,7 +228,6 @@ function session<Controller>(
 	);
 }
 
-// The item after the current one, around to the first.
 function nextOf<Item>(
 	items: readonly Item[],
 	isCurrent: (item: Item) => boolean,

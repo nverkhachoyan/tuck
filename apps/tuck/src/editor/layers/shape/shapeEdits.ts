@@ -286,13 +286,7 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 	};
 }
 
-/**
- * Mirrors a shape across its center along `axis` in document space:
- * - lines/arrows reflect rotation and swap tips (H) or negate bend (V)
- * - callouts reflect rotation and mirror tail x (H) or y (V)
- * - vertically asymmetric polygons (triangle, odd polygon/star) rotate by π − θ on V
- * - symmetric shapes reflect non-zero rotation cleanly
- */
+/** Mirrors a shape across its center in document space (vertically asymmetric polygons rotate by π − θ on vertical flip). */
 export function flipShape(layer: ShapeLayer, axis: FlipAxis): ShapeLayer {
 	if (isLine(layer)) {
 		const rotation = normalizeAngle(0 - layer.transform.rotation);

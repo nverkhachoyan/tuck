@@ -31,7 +31,6 @@ import { setShapeSize, setShapeStyle } from "./shape/shapeEdits";
 import type { TextAlign, TextFont, TextLayerEdit } from "./text/text";
 import { updateTextLayer } from "./text/textEdits";
 
-/** Where Arrange moves one or more layers in the stack. */
 export type ArrangeMove = "front" | "forward" | "backward" | "back";
 
 export type Alignment =
@@ -56,7 +55,6 @@ export type LayerRestyle = {
 
 type LayerFlag = "hidden" | "locked";
 
-// A locked layer can't be moved or resized.
 function findUnlockedLayer(
 	document: EditorDocument,
 	id: string,
@@ -76,7 +74,6 @@ export function setLayerFlag(
 	return replaceLayer(document, target, { ...target, [flag]: value });
 }
 
-/** Sets `flag` on each of the group's layers. */
 export function setLayerGroupFlag(
 	document: EditorDocument,
 	id: string,
@@ -368,7 +365,6 @@ export function nudgeLayer(
 	});
 }
 
-/** Removes every layer whose id is in `ids`. */
 export function deleteLayers(
 	document: EditorDocument,
 	ids: readonly string[],
@@ -567,7 +563,6 @@ function pasteOffset(
 	};
 }
 
-/** Whether `arrangeLayers` would move any unlocked layer in `ids` in `direction`. */
 export function canArrangeLayers(
 	layers: readonly Layer[],
 	ids: readonly string[],
@@ -695,7 +690,6 @@ function moveAlong(
 	return changed ? withLayers(document, nextLayers) : document;
 }
 
-/** Lines up the unlocked layers in `ids` on an edge or center of their bounds together. */
 export function alignLayers(
 	document: EditorDocument,
 	ids: readonly string[],
@@ -750,7 +744,6 @@ export function distributeLayers(
 	return moveAlong(document, offsets, horizontal);
 }
 
-/** Moves every unlocked layer in `ids` by a document-space offset. */
 export function nudgeLayers(
 	document: EditorDocument,
 	ids: readonly string[],
@@ -775,7 +768,6 @@ export function nudgeLayers(
 	return changed ? withLayers(document, nextLayers) : document;
 }
 
-/** Applies a group transform change to every unlocked layer in `ids`. */
 export function transformLayers(
 	document: EditorDocument,
 	ids: readonly string[],

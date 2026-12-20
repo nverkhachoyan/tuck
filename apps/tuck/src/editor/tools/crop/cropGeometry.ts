@@ -59,7 +59,6 @@ export function startCrop(document: EditorDocument): CropState {
 	};
 }
 
-/** The whole photo, upright and unflipped. */
 export function resetCrop(photo: Size): CropState {
 	"worklet";
 	return {
@@ -88,7 +87,6 @@ export function cropsEqual(left: CropState, right: CropState): boolean {
 	);
 }
 
-/** The photo's rotation on the canvas. */
 export function cropAngle(state: CropState): number {
 	"worklet";
 	return normalizeAngle(state.quarterTurns * QUARTER_TURN + state.straighten);
@@ -125,7 +123,6 @@ export function flipCrop(state: CropState): CropState {
 	};
 }
 
-/** The photo's corners in crop space at `angle`. */
 export function photoCorners(photo: Size, angle: number): Point[] {
 	"worklet";
 	const { cos, sin } = cosSin(angle);
@@ -139,7 +136,6 @@ export function photoCorners(photo: Size, angle: number): Point[] {
 	].map((p) => ({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos }));
 }
 
-/** Whether the box lies on the photo at `angle`, give or take `tolerance`. */
 export function isBoxOnPhoto(
 	box: Rect,
 	photo: Size,
@@ -249,7 +245,6 @@ export function boxWithRatio(box: Rect, ratio: number): Rect {
 	};
 }
 
-/** A crop given a ratio, and the box the ratio was fitted in. */
 export type RatioPick = { crop: CropState; from: Rect };
 
 /**
@@ -265,7 +260,6 @@ export function pickRatio(
 	return { crop: { ...crop, box: boxWithRatio(from, ratio) }, from };
 }
 
-/** What the crop tool shows: the turned photo and the box around it. */
 export function cropViewBounds(state: CropState, photo: Size): Rect {
 	"worklet";
 	const corners = photoCorners(photo, cropAngle(state));

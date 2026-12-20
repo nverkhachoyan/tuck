@@ -86,7 +86,6 @@ export function targetImageLayer(
 	);
 }
 
-/** The visible image layer with `id`, or undefined if it's gone or hidden. */
 export function visibleImageLayer(
 	document: EditorDocument,
 	id: string,
@@ -131,7 +130,6 @@ export function framingsEqual(left: Framing, right: Framing): boolean {
 	);
 }
 
-// Mirrors the photo's own space left to right or top to bottom.
 const MIRROR_X: Matrix = { a: -1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
 const MIRROR_Y: Matrix = { a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 0 };
 
