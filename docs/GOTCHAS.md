@@ -261,3 +261,16 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
   5. `PlatformContext.java` did not handle Android's `ComponentCallbacks2.onTrimMemory` / `onLowMemory`.
 - **Fix:** Dispose `picture`, `surface`, and `snapshot` deterministically in `drawOffscreen.ts`; downscale native export previews on a CPU `Skia.Surface.MakeRaster`; patch `react-native-skia` to trim the JS thread, `PresentThread`, render pool, Graphite `Context`, and Dawn (`Submit(0, nullptr)` + `DeviceTick` + `ReduceMemoryUsage`) after idle waves, readback completion/release, and Android memory-trim callbacks.
 - **Rule:** Never rely on `drawAsImage` for large native offscreen renders or upload a raster image to the GPU just to downscale it; when reclaiming Dawn Vulkan memory while idle, advance the command serial before calling `ReduceMemoryUsage`.
+
+## Android canvas stayed blank after a refused GPU frame
+
+*In `patches/react-native-skia@3.9.0.patch` (`FrameScheduler.java`, `SkiaView.java`, `RNSkWindowSurface.cpp`, `RNDawnContext.h`, [#566](https://github.com/nverkhachoyan/tuck/issues/566)).*
+
+- **Symptom:** Under severe memory pressure on a Pixel 3a (Adreno 615), after `TRIM_MEMORY_RUNNING_CRITICAL` and two KGSL `IOCTL_KGSL_GPU_COMMAND` `errno 71` refusals, the editor canvas showed only a top strip and stayed blank while React Native controls kept working. Reopening the project fixed it without a device-loss log.
+- **Cause:** Four missing error/recovery paths in `react-native-skia`:
+  1. `FrameScheduler` sets `mFrameInWindow = true` on `TextureView` after every `PRESENTED` frame and blocks all subsequent presents forever until `onSurfaceTextureUpdated()` fires — if a frame is refused/dropped or HWUI skips drawing it, the view deadlocks until unmounted.
+  2. `RNSkWindowSurface::presentRecordings` / `presentImage` ignored `SurfaceGetCurrentTextureStatus` (`Outdated`, `Lost`, `Error`, `SuccessSuboptimal`) and `_surface.Present()`'s `wgpu::Status`, never reconfiguring or recreating the swapchain and still returning `true` (`PRESENTED`).
+  3. `DawnContext::insertRecordings` / `submitRecording` ignored `context->submit()`'s `bool` return value and never checked `isDeviceLost()` or escalated repeated submit/present failures when the driver wedged a queue without firing `DeviceLostCallback`.
+  4. `DawnUtils::requestDevice`'s uncaptured error callback only logged `OutOfMemory` errors instead of reclaiming GPU caches.
+- **Fix:** Arm a 250 ms consume-stall watchdog in `FrameScheduler` (cancelled on normal `onFrameConsumed`) that clears `mFrameInWindow`, invalidates the `TextureView`, and presents queued frames; handle every `SurfaceGetCurrentTextureStatus` and `Present()` / `submit()` failure in `RNSkWindowSurface` and `DawnContext` (reconfiguring, recreating the `wgpu::Surface` after flushing deferred deletions, checking `isDeviceLost()`, escalating persistent failures to `onDeviceLost`, and trimming GPU memory on `OutOfMemory`).
+- **Rule:** Never return `PRESENTED` from a window surface without checking both `submit()` and `Present()`, and never let a single missed `TextureView` frame-consumed callback block future frames without a timeout.
