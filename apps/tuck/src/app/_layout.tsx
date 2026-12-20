@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { Platform, StatusBar, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { bundledAsset } from "@/platform/bundledAsset";
 import { isSkiaLoaded, loadSkia, resetFailedSkia } from "@/platform/skia";
 import { leaveEditor } from "@/screens/editor/EditorOpening";
 import { PageHead, SUPPORT_EMAIL } from "@/site";
@@ -44,18 +45,16 @@ if (Platform.OS !== "web")
 export const unstable_settings = { screenErrorBoundary: ScreenErrorBoundary };
 
 // Basic Latin subsets, made as docs/development.md describes.
-const numeralFaces: Font.FontFaceDefinition[] = [
+const numeralFaces = [
 	{
-		path: require("../../assets/fonts/ArchivoNarrow-Medium.ttf"),
+		source: require("../../assets/fonts/ArchivoNarrow-Medium.ttf") as number,
 		weight: 500,
-		display: Font.FontDisplay.SWAP,
 	},
 	{
-		path: require("../../assets/fonts/ArchivoNarrow-SemiBold.ttf"),
+		source: require("../../assets/fonts/ArchivoNarrow-SemiBold.ttf") as number,
 		weight: 600,
-		display: Font.FontDisplay.SWAP,
 	},
-];
+] as const;
 
 export default function Layout() {
 	// Only the editor waits for the text fonts (its route suspends on them),
@@ -64,7 +63,14 @@ export default function Layout() {
 	// so pages that draw nothing never evaluate Skia statically.
 	useEffect(() => {
 		void Font.loadAsync([
-			{ fontFamily: NUMERAL_FAMILY, fontDefinitions: numeralFaces },
+			{
+				fontFamily: NUMERAL_FAMILY,
+				fontDefinitions: numeralFaces.map(({ source, weight }) => ({
+					path: bundledAsset(source),
+					weight,
+					display: Font.FontDisplay.SWAP,
+				})),
+			},
 		]).catch(() => {});
 		void loadSkia()
 			.then(() => import("@/editor"))
