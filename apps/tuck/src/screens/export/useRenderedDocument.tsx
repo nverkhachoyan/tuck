@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Image, ImageFormat, type SkImage } from "react-native-skia";
+import { Platform } from "react-native";
+import {
+	FilterMode,
+	Image,
+	ImageFormat,
+	MipmapMode,
+	type SkImage,
+	Skia,
+} from "react-native-skia";
 import { drawOffscreen, renderDocument } from "@/editor";
 import type { EditorDocument } from "@/editor/core";
 import { measurePerfSpan } from "@/platform/perf";
@@ -152,10 +160,15 @@ async function previewOf(
 	);
 	const width = Math.max(1, Math.round(image.width() * fit));
 	const height = Math.max(1, Math.round(image.height() * fit));
-	const small = await drawOffscreen(
-		<Image image={image} x={0} y={0} width={width} height={height} />,
-		{ width, height },
-	);
+	// On native, `image` is already a CPU raster image; downscaling on a CPU
+	// surface avoids uploading the full export back to the GPU just to shrink it.
+	const small =
+		Platform.OS !== "web"
+			? downscaleRasterPreview(image, width, height)
+			: await drawOffscreen(
+					<Image image={image} x={0} y={0} width={width} height={height} />,
+					{ width, height },
+				);
 	if (!small) return null;
 	try {
 		const base64 = await measurePerfSpan("tuck:export-encode", () =>
@@ -171,5 +184,28 @@ async function previewOf(
 		};
 	} finally {
 		small.dispose();
+	}
+}
+
+function downscaleRasterPreview(
+	image: SkImage,
+	width: number,
+	height: number,
+): SkImage | null {
+	const surface = Skia.Surface.MakeRaster(width, height);
+	if (!surface) return null;
+	try {
+		surface
+			.getCanvas()
+			.drawImageRectOptions(
+				image,
+				Skia.XYWHRect(0, 0, image.width(), image.height()),
+				Skia.XYWHRect(0, 0, width, height),
+				FilterMode.Linear,
+				MipmapMode.Linear,
+			);
+		return surface.makeImageSnapshot();
+	} finally {
+		surface.dispose();
 	}
 }

@@ -1,3 +1,632 @@
+diff --git a/android/cpp/jni/JniPlatformContext.cpp b/android/cpp/jni/JniPlatformContext.cpp
+index eea9ec9e34c9093d6cd3e354cfbb54cbd24a76fb..25ad5eb9490686656e24ac14eeb8f19805554e36 100644
+--- a/android/cpp/jni/JniPlatformContext.cpp
++++ b/android/cpp/jni/JniPlatformContext.cpp
+@@ -32,7 +32,20 @@ void JniPlatformContext::registerNatives() {
+                        JniPlatformContext::runMainThreadTasks),
+       makeNativeMethod("setForegroundNative",
+                        JniPlatformContext::setForegroundNative),
++      makeNativeMethod("trimMemoryNative",
++                       JniPlatformContext::trimMemoryNative),
++      makeNativeMethod("trimThreadRecordersNative",
++                       JniPlatformContext::trimThreadRecordersNative),
+   });
++  DawnContext::addTrimListener(
++      [](std::chrono::milliseconds unusedFor, bool everything) {
++        jni::ThreadScope ts;
++        static const auto method =
++            javaClassStatic()->getStaticMethod<void(jlong, jboolean)>(
++                "trimPresentThread");
++        method(javaClassStatic(), static_cast<jlong>(unusedFor.count()),
++               everything ? JNI_TRUE : JNI_FALSE);
++      });
+ }
+ 
+ void JniPlatformContext::setForegroundNative(jni::alias_ref<jclass>,
+@@ -40,6 +53,18 @@ void JniPlatformContext::setForegroundNative(jni::alias_ref<jclass>,
+   DawnContext::setForeground(foreground == JNI_TRUE);
+ }
+ 
++void JniPlatformContext::trimMemoryNative(jni::alias_ref<jclass>,
++                                          jboolean aggressive) {
++  DawnContext::trimMemory(aggressive == JNI_TRUE);
++}
++
++void JniPlatformContext::trimThreadRecordersNative(jni::alias_ref<jclass>,
++                                                   jlong unusedForMs,
++                                                   jboolean everything) {
++  DawnContext::trimThreadRecorders(std::chrono::milliseconds(unusedForMs),
++                                   everything == JNI_TRUE);
++}
++
+ TSelf JniPlatformContext::initHybrid(jni::alias_ref<jhybridobject> jThis,
+                                      float pixelDensity) {
+   return makeCxxInstance(jThis, pixelDensity);
+diff --git a/android/cpp/jni/include/JniPlatformContext.h b/android/cpp/jni/include/JniPlatformContext.h
+index f1272e248fdd117b9d8af52b628392f62d73c7c9..de46ed59c318cd42b75052b5dbdeec3726091d63 100644
+--- a/android/cpp/jni/include/JniPlatformContext.h
++++ b/android/cpp/jni/include/JniPlatformContext.h
+@@ -31,6 +31,12 @@ public:
+   // and outlives it.
+   static void setForegroundNative(jni::alias_ref<jclass>, jboolean foreground);
+ 
++  static void trimMemoryNative(jni::alias_ref<jclass>, jboolean aggressive);
++
++  static void trimThreadRecordersNative(jni::alias_ref<jclass>,
++                                        jlong unusedForMs,
++                                        jboolean everything);
++
+   void performStreamOperation(
+       const std::string &sourceUri,
+       const std::function<void(std::unique_ptr<SkStreamAsset>)> &op);
+diff --git a/android/src/main/java/com/reactnative/skia/PlatformContext.java b/android/src/main/java/com/reactnative/skia/PlatformContext.java
+index 697badbd7cbe8c95c0d46706280bd97d850e73ff..44039c1f1cc734320498d40ca5a3589135c88d93 100644
+--- a/android/src/main/java/com/reactnative/skia/PlatformContext.java
++++ b/android/src/main/java/com/reactnative/skia/PlatformContext.java
+@@ -1,5 +1,7 @@
+ package com.reactnative.skia;
+ 
++import android.content.ComponentCallbacks2;
++import android.content.res.Configuration;
+ import android.os.Handler;
+ import android.os.Looper;
+ import android.os.MessageQueue;
+@@ -21,7 +23,7 @@ import java.net.URISyntaxException;
+ import java.net.URL;
+ import java.net.URLConnection;
+ 
+-public class PlatformContext implements LifecycleEventListener {
++public class PlatformContext implements LifecycleEventListener, ComponentCallbacks2 {
+     @DoNotStrip
+     private final HybridData mHybridData;
+ 
+@@ -43,11 +45,37 @@ public class PlatformContext implements LifecycleEventListener {
+         // Skia.gpu.foreground follows the host activity: resumed, or not.
+         setForegroundNative(reactContext.getLifecycleState() == LifecycleState.RESUMED);
+         reactContext.addLifecycleEventListener(this);
++        reactContext.getApplicationContext().registerComponentCallbacks(this);
+     }
+ 
+     /** Stops following the host activity; the manager is going away. */
+     public void destroy() {
+         mContext.removeLifecycleEventListener(this);
++        mContext.getApplicationContext().unregisterComponentCallbacks(this);
++    }
++
++    @Override
++    public void onTrimMemory(int level) {
++        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
++            trimMemoryNative(true);
++        } else if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
++            trimMemoryNative(false);
++        }
++    }
++
++    @Override
++    public void onLowMemory() {
++        trimMemoryNative(true);
++    }
++
++    @Override
++    public void onConfigurationChanged(Configuration newConfig) {
++    }
++
++    @DoNotStrip
++    private static void trimPresentThread(long unusedForMs, boolean everything) {
++        PresentThread.postIfStarted(
++                () -> trimThreadRecordersNative(unusedForMs, everything));
+     }
+ 
+     @Override
+@@ -161,4 +189,8 @@ public class PlatformContext implements LifecycleEventListener {
+ 
+     // Whether the app is in the foreground (DawnContext::setForeground).
+     private static native void setForegroundNative(boolean foreground);
++
++    private static native void trimMemoryNative(boolean aggressive);
++
++    private static native void trimThreadRecordersNative(long unusedForMs, boolean everything);
+ }
+diff --git a/android/src/main/java/com/reactnative/skia/PresentThread.java b/android/src/main/java/com/reactnative/skia/PresentThread.java
+index dcd46899b84e904861337a6353c2cd3f29ee310a..3213cdbb1001f500c929c06db1860262641a039c 100644
+--- a/android/src/main/java/com/reactnative/skia/PresentThread.java
++++ b/android/src/main/java/com/reactnative/skia/PresentThread.java
+@@ -36,4 +36,15 @@ final class PresentThread {
+             return sHandler;
+         }
+     }
++
++    /** Posts a task to the present thread if it has been started. Any thread. */
++    static void postIfStarted(Runnable task) {
++        Handler handler;
++        synchronized (sLock) {
++            handler = sHandler;
++        }
++        if (handler != null) {
++            handler.post(task);
++        }
++    }
+ }
+diff --git a/cpp/rnskia/RNDawnContext.h b/cpp/rnskia/RNDawnContext.h
+index e3b783a0193ca4682149831342840a2bdcaecb14..8dfcd60a079b6475bd758e99cd95d9ef891838a7 100644
+--- a/cpp/rnskia/RNDawnContext.h
++++ b/cpp/rnskia/RNDawnContext.h
+@@ -95,6 +95,8 @@ public:
+     std::string message;
+   };
+   using LossListener = std::function<void(const LossInfo &)>;
++  using TrimListener =
++      std::function<void(std::chrono::milliseconds unusedFor, bool everything)>;
+ 
+   /**
+    The context. Throws std::runtime_error, with the reason, when the device
+@@ -238,6 +240,96 @@ public:
+     registry.listeners.erase(id);
+   }
+ 
++  /**
++   Registers a thread-trim listener invoked when GPU caches should be trimmed
++   (idle wave after a view closes or offscreen readback completes, or on
++   system memory pressure). The listener dispatches DawnContext::trimThreadRecorders
++   onto its own thread (e.g. the JS thread or Android's present thread).
++   */
++  static size_t addTrimListener(TrimListener listener) {
++    auto &registry = trimListeners();
++    std::lock_guard<std::mutex> lock(registry.mutex);
++    const auto id = ++registry.lastId;
++    registry.listeners.emplace(id, std::move(listener));
++    return id;
++  }
++
++  static void removeTrimListener(size_t id) {
++    auto &registry = trimListeners();
++    std::lock_guard<std::mutex> lock(registry.mutex);
++    registry.listeners.erase(id);
++  }
++
++  static void notifyTrimListeners(std::chrono::milliseconds unusedFor,
++                                  bool everything) {
++    std::vector<TrimListener> listeners;
++    {
++      auto &registry = trimListeners();
++      std::lock_guard<std::mutex> lock(registry.mutex);
++      listeners.reserve(registry.listeners.size());
++      for (const auto &entry : registry.listeners) {
++        listeners.push_back(entry.second);
++      }
++    }
++    for (const auto &listener : listeners) {
++      listener(unusedFor, everything);
++    }
++  }
++
++  static void setIdleTrimRequester(std::function<void(bool immediate)> requester) {
++    auto &slot = idleTrimRequester();
++    std::lock_guard<std::mutex> lock(slot.mutex);
++    slot.request = std::move(requester);
++  }
++
++  static void requestIdleTrim(bool immediate = false) {
++    std::function<void(bool)> requester;
++    {
++      auto &slot = idleTrimRequester();
++      std::lock_guard<std::mutex> lock(slot.mutex);
++      requester = slot.request;
++    }
++    if (requester) {
++      requester(immediate);
++    } else if (immediate) {
++      notifyTrimListeners(std::chrono::milliseconds(0), /* everything= */ true);
++      trimContext(std::chrono::milliseconds(0), /* everything= */ true);
++    }
++  }
++
++  /**
++   Frees unused GPU resources held by the Graphite context itself (such as
++   async readback transfer buffers) and asks Dawn to run deferred deletions
++   and return unused memory allocator slabs to the OS. Any thread.
++   */
++  static void trimContext(std::chrono::milliseconds unusedFor,
++                          bool everything) {
++    auto *instance = tryGetInstance();
++    if (instance == nullptr) {
++      return;
++    }
++    instance->trimContextImpl(unusedFor, everything);
++  }
++
++  /**
++   Responds to an OS memory-pressure warning (Android's ComponentCallbacks2
++   onTrimMemory / onLowMemory). When `aggressive` is true, also clears the
++   shared ImageProvider texture cache and trims all threads immediately.
++   */
++  static void trimMemory(bool aggressive) {
++    if (aggressive) {
++      ImageProvider::invalidateAll();
++      notifyTrimListeners(std::chrono::milliseconds(0), /* everything= */ true);
++      requestIdleTrim(/* immediate= */ true);
++      trimContext(std::chrono::milliseconds(0), /* everything= */ true);
++    } else {
++      notifyTrimListeners(std::chrono::milliseconds(1000),
++                          /* everything= */ false);
++      requestIdleTrim(/* immediate= */ false);
++      trimContext(std::chrono::milliseconds(1000), /* everything= */ false);
++    }
++  }
++
+   // Readbacks ----------------------------------------------------------------
+   //
+   // Graphite reads pixels back asynchronously: the request goes to the GPU
+@@ -317,6 +409,9 @@ public:
+         raw->data(0), size,
+         [](const void *, void *context) {
+           delete static_cast<const SkImage::AsyncReadResult *>(context);
++          // Releasing the readback returns its staging buffer to the Graphite
++          // context's cache; trim once idle so large exports don't hold it.
++          DawnContext::requestIdleTrim(/* immediate= */ false);
+         },
+         const_cast<SkImage::AsyncReadResult *>(raw));
+     return SkImages::RasterFromData(info, std::move(data), rowBytes);
+@@ -413,7 +508,7 @@ public:
+       // texture the image cache let go of since the last call.
+       uploads.recorder->freeGpuResources();
+     }
+-    instance->checkFinishedWork();
++    instance->trimContextImpl(unusedFor, everything);
+   }
+ 
+   /**
+@@ -784,6 +879,27 @@ private:
+     return *registry;
+   }
+ 
++  struct TrimListeners {
++    std::mutex mutex;
++    std::map<size_t, TrimListener> listeners;
++    size_t lastId = 0;
++  };
++
++  static TrimListeners &trimListeners() noexcept {
++    static auto *registry = new TrimListeners();
++    return *registry;
++  }
++
++  struct IdleTrimRequester {
++    std::mutex mutex;
++    std::function<void(bool immediate)> request;
++  };
++
++  static IdleTrimRequester &idleTrimRequester() noexcept {
++    static auto *slot = new IdleTrimRequester();
++    return *slot;
++  }
++
+   // Whether the app is in the foreground and active (see isForeground). Not
+   // tied to the context: the platform sets it before the GPU is probed.
+   static std::atomic<bool> &foregroundFlag() noexcept {
+@@ -1143,17 +1259,26 @@ private:
+             "React Native Skia: waiting for a readback failed (%d).",
+             static_cast<int>(status));
+       }
++      bool done = false;
+       {
+         std::lock_guard<std::mutex> lock(_mutex);
+         tick();
+         readback.generation->context->checkAsyncWorkCompletion();
+         if (readback.delivered->load(std::memory_order_acquire)) {
+-          continue;
++          done = true;
++        } else {
++          // Dawn may complete the mapping of the read buffer a tick after the
++          // queue's work: the context is asked again after the queue's next
++          // completion (which is immediate when it is idle).
++          readback.done = workDone(readback.generation);
+         }
+-        // Dawn may complete the mapping of the read buffer a tick after the
+-        // queue's work: the context is asked again after the queue's next
+-        // completion (which is immediate when it is idle).
+-        readback.done = workDone(readback.generation);
++      }
++      if (done) {
++        // Offscreen exports and thumbnails allocate large surfaces on the
++        // calling thread's recorder and large transfer buffers on the Context;
++        // schedule an idle trim so they are reclaimed once rendering settles.
++        requestIdleTrim(/* immediate= */ false);
++        continue;
+       }
+       std::unique_lock<std::mutex> lock(_readbacksMutex);
+       if (_readbacks.empty()) {
+@@ -1177,8 +1302,67 @@ private:
+   void checkFinishedWork() {
+     std::lock_guard<std::mutex> lock(_mutex);
+     tick();
+-    _current.load(std::memory_order_acquire)
+-        ->context->checkAsyncWorkCompletion();
++    auto *current = _current.load(std::memory_order_acquire);
++    current->context->checkAsyncWorkCompletion();
++    dawn::native::DeviceTick(current->backendContext.fDevice.Get());
++  }
++
++  /**
++   Frees unused GPU resources on the Graphite context itself and asks Dawn to
++   run deferred deletions and release unused allocator slabs back to the OS.
++   */
++  void trimContextImpl(std::chrono::milliseconds unusedFor, bool everything) {
++    wgpu::Future pending;
++    bool waitAndRetry = false;
++    {
++      std::lock_guard<std::mutex> lock(_mutex);
++      auto *current = _current.load(std::memory_order_acquire);
++      if (current == nullptr ||
++          current->lost.load(std::memory_order_acquire)) {
++        return;
++      }
++      tick();
++      current->context->checkAsyncWorkCompletion();
++      if (everything) {
++        current->context->freeGpuResources();
++      } else {
++        current->context->performDeferredCleanup(unusedFor);
++      }
++      tick();
++      WGPUDevice device = current->backendContext.fDevice.Get();
++      // Resources freed above are queued in Dawn's FencedDeleter /
++      // ResourceMemoryAllocator at the pending command serial; an empty submit
++      // advances the serial when the app is idle so DeviceTick +
++      // ReduceMemoryUsage can actually release their backing memory.
++#ifdef __APPLE__
++      const bool canSubmit = isForeground();
++#else
++      const bool canSubmit = true;
++#endif
++      if (canSubmit) {
++        current->backendContext.fQueue.Submit(0, nullptr);
++      }
++      dawn::native::DeviceTick(device);
++      if (dawn::native::ReduceMemoryUsage(device) && everything && canSubmit) {
++        pending = workDone(current);
++        waitAndRetry = true;
++      }
++    }
++    if (!waitAndRetry) {
++      return;
++    }
++    // Wait briefly outside _mutex for the empty submit's fence to signal so
++    // Dawn can drain FencedDeleter and release pooled Vulkan memory slabs.
++    wgpu::Instance(instance->Get()).WaitAny(pending, 50'000'000ULL);
++    std::lock_guard<std::mutex> lock(_mutex);
++    auto *current = _current.load(std::memory_order_acquire);
++    if (current == nullptr || current->lost.load(std::memory_order_acquire)) {
++      return;
++    }
++    tick();
++    WGPUDevice device = current->backendContext.fDevice.Get();
++    dawn::native::DeviceTick(device);
++    dawn::native::ReduceMemoryUsage(device);
+   }
+ 
+   // Processes the instance's events: the completions of every device on it.
+diff --git a/cpp/rnskia/RNSkGraphiteProducer.cpp b/cpp/rnskia/RNSkGraphiteProducer.cpp
+index 511edea81a37f2f534e8da6215284c348cdd97d8..34690b262ad4f659b8797e851ac364b0eb39d954 100644
+--- a/cpp/rnskia/RNSkGraphiteProducer.cpp
++++ b/cpp/rnskia/RNSkGraphiteProducer.cpp
+@@ -32,7 +32,18 @@ RNSkThreadPool &renderPool() {
+     threads.setIdleTask([](bool idle) {
+       // What went away with the request is older than this by the time the
+       // task runs, what the views still drawing use is not.
+-      DawnContext::trimThreadRecorders(RNSkThreadPool::kIdleDelay / 2, idle);
++      DawnContext::trimThreadRecorders(
++          idle ? std::chrono::milliseconds(0) : RNSkThreadPool::kIdleDelay / 2,
++          idle);
++    });
++    threads.setIdleWaveListener([](bool idle) {
++      const auto unusedFor =
++          idle ? std::chrono::milliseconds(0) : RNSkThreadPool::kIdleDelay / 2;
++      DawnContext::notifyTrimListeners(unusedFor, idle);
++      DawnContext::trimContext(unusedFor, idle);
++    });
++    DawnContext::setIdleTrimRequester([](bool immediate) {
++      RNSkThreadPool::getInstance().requestIdleTask(immediate);
+     });
+     ImageProvider::setReleaseListener(
+         []() { RNSkThreadPool::getInstance().requestIdleTask(); });
+@@ -43,6 +54,8 @@ RNSkThreadPool &renderPool() {
+ 
+ } // namespace
+ 
++void RNSkGraphiteProducer::ensureIdleTrim() { (void)renderPool(); }
++
+ RNSkGraphiteProducer::~RNSkGraphiteProducer() {
+   // The content goes away with the view: what the recorders of the render
+   // threads still cache for it is freed once they are idle.
+diff --git a/cpp/rnskia/RNSkGraphiteProducer.h b/cpp/rnskia/RNSkGraphiteProducer.h
+index 0e4c047ac309ab8caac44d735bac83ca91c21dea..6532ab18c526efad3e9e3d830be6423eb8bcb230 100644
+--- a/cpp/rnskia/RNSkGraphiteProducer.h
++++ b/cpp/rnskia/RNSkGraphiteProducer.h
+@@ -54,6 +54,13 @@ public:
+   RNSkGraphiteProducer() = default;
+   ~RNSkGraphiteProducer();
+ 
++  /**
++   Initializes the render thread pool's idle trimming and wires DawnContext's
++   idle trim requester so offscreen readbacks and memory-pressure notifications
++   trim every thread's recorders, the Graphite context, and Dawn's allocator.
++   */
++  static void ensureIdleTrim();
++
+   /**
+    The target to record into. JS thread (the registry side, see
+    RNSkView::setNativeId).
+diff --git a/cpp/rnskia/RNSkManager.cpp b/cpp/rnskia/RNSkManager.cpp
+index f255eddfe73a77816547123cd08dd8e37d19436f..efe5f4a09a5ee0c4db33762d721a9908cfac572c 100644
+--- a/cpp/rnskia/RNSkManager.cpp
++++ b/cpp/rnskia/RNSkManager.cpp
+@@ -6,11 +6,13 @@
+ #include <jsi/jsi.h>
+ 
+ #include "RNDawnContext.h"
++#include "RNSkGraphiteProducer.h"
+ #include "RNSkGraphiteTarget.h"
+ #include "RNSkJsiViewApi.h"
+ #include "RNSkRuntimeScheduler.h"
+ #include "RNSkView.h"
+ #include "api/JsiSkApi.h"
++#include "api/JsiSkDispatcher.h"
+ #include "api/JsiSkPicture.h"
+ #include "api/recorder/JsiRecorder.h"
+ #include "jsi/BoxedNativeObject.h"
+@@ -39,12 +41,21 @@ RNSkManager::RNSkManager(
+           view->requestRedraw();
+         }
+       });
++  RNSkGraphiteProducer::ensureIdleTrim();
++  _trimListener = DawnContext::addTrimListener(
++      [platformContext](std::chrono::milliseconds unusedFor, bool everything) {
++        platformContext->runOnJavascriptThread([unusedFor, everything]() {
++          Dispatcher::getDispatcher()->processQueue();
++          DawnContext::trimThreadRecorders(unusedFor, everything);
++        });
++      });
+   // Install bindings
+   installBindings();
+ }
+ 
+ RNSkManager::~RNSkManager() {
+   DawnContext::removeLossListener(_lossListener);
++  DawnContext::removeTrimListener(_trimListener);
+   // The runtime that made the Graphite contexts is going away, with the
+   // views of its bundle: nothing binds to or draws into a target kept past
+   // this point (the next bundle's views get ids of their own, see
+diff --git a/cpp/rnskia/RNSkManager.h b/cpp/rnskia/RNSkManager.h
+index fadc3d8c7a0a08e9e777f94132d51fa7d48b7835..1a1b166a934878d5c8daca94fcc6878ce5843b78 100644
+--- a/cpp/rnskia/RNSkManager.h
++++ b/cpp/rnskia/RNSkManager.h
+@@ -75,6 +75,9 @@ private:
+   // Asks every view for a frame once a lost GPU device is replaced (see
+   // DawnContext::addLossListener).
+   size_t _lossListener = 0;
++  // Trims the JS thread's Graphite recorders and drains its surface dispatcher
++  // during idle waves and OS memory warnings (see DawnContext::addTrimListener).
++  size_t _trimListener = 0;
+ };
+ 
+ } // namespace RNSkia
+diff --git a/cpp/rnskia/RNSkThreadPool.h b/cpp/rnskia/RNSkThreadPool.h
+index d27d0ea0f2428010c285af1a8e0a2e0343e41d99..5e65b40ea633d0e5b7b14dfda9056255f3a36185 100644
+--- a/cpp/rnskia/RNSkThreadPool.h
++++ b/cpp/rnskia/RNSkThreadPool.h
+@@ -58,8 +58,9 @@ public:
+ 
+   /**
+    The task every thread runs, on itself, after requestIdleTask(). `idle`
+-   says whether the thread ran no job for kIdleDelay: it records nothing for
+-   now, and whatever it caches can go.
++   says whether the thread ran no job for kIdleDelay (or an immediate trim
++   asked for everything): it records nothing for now, and whatever it caches
++   can go.
+    */
+   void setIdleTask(std::function<void(bool idle)> task) {
+     std::lock_guard<std::mutex> lock(_mutex);
+@@ -67,16 +68,34 @@ public:
+   }
+ 
+   /**
+-   Asks every thread to run the idle task kIdleDelay from now, as soon as no
+-   job is waiting: a thread busy with jobs runs it between two of them, once
+-   the queue is empty. Requests add up: a thread runs the task once for all
+-   those it has not served, kIdleDelay after the latest. Any thread.
++   Run once per idle wave, on the first pool thread that serves a given
++   request: used to trigger trimming on non-pool threads (the JS thread,
++   Android's present thread) and on the Graphite context itself.
+    */
+-  void requestIdleTask() {
++  void setIdleWaveListener(std::function<void(bool everything)> listener) {
++    std::lock_guard<std::mutex> lock(_mutex);
++    _idleWaveListener = std::move(listener);
++  }
++
++  /**
++   Asks every thread to run the idle task kIdleDelay from now (or right away
++   when `immediate` is true, with `everything` forced on), as soon as no job
++   is waiting: a thread busy with jobs runs it between two of them, once the
++   queue is empty. Requests add up: a thread runs the task once for all those
++   it has not served, kIdleDelay after the latest (or immediately when an
++   immediate request arrived). Any thread.
++   */
++  void requestIdleTask(bool immediate = false) {
+     {
+       std::lock_guard<std::mutex> lock(_mutex);
++      const auto now = Clock::now();
+       _idleRequest++;
+-      _idleRequestTime = Clock::now();
++      if (immediate) {
++        _idleDue = now;
++        _idleForceAllGeneration = _idleRequest;
++      } else {
++        _idleDue = now + kIdleDelay;
++      }
+     }
+     _condition.notify_all();
+   }
+@@ -114,6 +133,7 @@ private:
+     for (;;) {
+       std::function<void()> job;
+       std::function<void(bool)> idleTask;
++      std::function<void(bool)> waveListener;
+       bool idle = false;
+       {
+         std::unique_lock<std::mutex> lock(_mutex);
+@@ -127,7 +147,7 @@ private:
+             _condition.wait(lock);
+             continue;
+           }
+-          const auto due = _idleRequestTime + kIdleDelay;
++          const auto due = _idleDue;
+           const auto now = Clock::now();
+           if (now < due) {
+             _condition.wait_until(lock, due);
+@@ -135,15 +155,25 @@ private:
+           }
+           served = _idleRequest;
+           idleTask = _idleTask;
+-          idle = now - lastJob >= kIdleDelay;
++          const bool forceAll = served <= _idleForceAllGeneration;
++          idle = forceAll || (now - lastJob >= kIdleDelay);
++          if (_waveNotified < served) {
++            _waveNotified = served;
++            waveListener = _idleWaveListener;
++          }
+           break;
+         }
+       }
+       if (job) {
+         job();
+         lastJob = Clock::now();
+-      } else if (idleTask) {
+-        idleTask(idle);
++      } else {
++        if (idleTask) {
++          idleTask(idle);
++        }
++        if (waveListener) {
++          waveListener(idle);
++        }
+       }
+     }
+   }
+@@ -153,8 +183,11 @@ private:
+   std::deque<std::function<void()>> _jobs;
+   // The idle task and the latest request for it (see requestIdleTask).
+   std::function<void(bool)> _idleTask;
++  std::function<void(bool)> _idleWaveListener;
+   uint64_t _idleRequest = 0;
+-  Clock::time_point _idleRequestTime;
++  uint64_t _idleForceAllGeneration = 0;
++  uint64_t _waveNotified = 0;
++  Clock::time_point _idleDue;
+ };
+ 
+ } // namespace RNSkia
 diff --git a/lib/module/skia/web/SharedWebGLContext.d.ts b/lib/module/skia/web/SharedWebGLContext.d.ts
 index cae7e2d8d4f6c690dc2453bf05829a26355c103c..337c3bad8fd8c63c2bf2d9441834a20096c9173c 100644
 --- a/lib/module/skia/web/SharedWebGLContext.d.ts

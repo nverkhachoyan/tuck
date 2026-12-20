@@ -247,3 +247,17 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** expo-media-library gets a file's type from `MimeTypeMap.getFileExtensionFromUrl`, which gives up on a name with anything but ASCII letters, digits, and `._-()%`. With no type, Android files it as a document, and documents can't go in `DCIM`.
 - **Fix:** Percent-encode the whole file name in the URI. The library decodes it again for the name shown in the gallery.
 - **Rule:** Encode the name of a file that a user can name before giving its URI to a native library. `encodeURIComponent` alone still leaves `!'*~`.
+
+## Large exports kept 250–300 MB of GPU memory alive on Android
+
+*In `editor/render/drawOffscreen.ts`, `screens/export/useRenderedDocument.tsx`, and `patches/react-native-skia@3.9.0.patch` ([#565](https://github.com/nverkhachoyan/tuck/issues/565)).*
+
+- **Symptom:** After exporting a 3750 × 4758 photo on a Pixel 3a and returning to Projects, `dumpsys meminfo` stayed at ~350–390 MB Graphics (~485–505 MB PSS) indefinitely, pushing subsequent exports into `lowmemorykiller`.
+- **Cause:** Five compounding retentions:
+  1. `react-native-skia`'s `drawAsImage` never disposes its `SkPicture`, offscreen `SkSurface`, or GPU snapshot `SkImage`, leaving them to GC.
+  2. `previewOf` drew the full-resolution CPU raster export through `drawOffscreen`, uploading a 68 MB texture back to the GPU just to shrink it to ~550 × 700.
+  3. `react-native-skia` only ran `trimThreadRecorders` on render-pool threads — never on the JS thread (which owns offscreen surfaces and upload recorders), Android's `PresentThread`, or the Graphite `Context` itself (whose 256 MB cache retained the ~70 MB `asyncRescaleAndReadPixels` staging buffer).
+  4. Dawn's Vulkan `ResourceMemoryAllocator` queues freed `VkDeviceMemory` at the next pending command serial; while idle with no subsequent submit, `DeviceTick` and `ReduceMemoryUsage` cannot release those slabs until an empty `fQueue.Submit(0, nullptr)` advances the serial.
+  5. `PlatformContext.java` did not handle Android's `ComponentCallbacks2.onTrimMemory` / `onLowMemory`.
+- **Fix:** Dispose `picture`, `surface`, and `snapshot` deterministically in `drawOffscreen.ts`; downscale native export previews on a CPU `Skia.Surface.MakeRaster`; patch `react-native-skia` to trim the JS thread, `PresentThread`, render pool, Graphite `Context`, and Dawn (`Submit(0, nullptr)` + `DeviceTick` + `ReduceMemoryUsage`) after idle waves, readback completion/release, and Android memory-trim callbacks.
+- **Rule:** Never rely on `drawAsImage` for large native offscreen renders or upload a raster image to the GPU just to downscale it; when reclaiming Dawn Vulkan memory while idle, advance the command serial before calling `ReduceMemoryUsage`.
