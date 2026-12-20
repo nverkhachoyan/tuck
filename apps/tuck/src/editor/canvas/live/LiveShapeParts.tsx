@@ -15,14 +15,8 @@ import {
 	shadowOpacity,
 	shadowReach,
 } from "../../layers/shadow";
+import { lineBounds } from "../../layers/shape/lineGeometry";
 import { roughStrokeWidth } from "../../layers/shape/roughPath";
-import {
-	shapeNeedsFilledTips,
-	shapeNeedsStroke,
-	shapeNeedsStrokedTips,
-	shapeStrokeIsFilled,
-	shapeStyledFillPath,
-} from "../../layers/shape/ShapeLayerView";
 import {
 	type BoxShapeKind,
 	type CalloutTail,
@@ -35,12 +29,16 @@ import {
 	type ShapeStrokeStyle,
 	TINT_FILL_OPACITY,
 } from "../../layers/shape/shape";
-import {
-	calloutVisualBounds,
-	lineBounds,
-} from "../../layers/shape/shapeGeometry";
+import { calloutVisualBounds } from "../../layers/shape/shapeGeometry";
 import { getBadgeFallbackTypeface, getBadgeTypeface } from "../../render/fonts";
 import { makeDropShadowFilterRaw } from "../../render/shadowFilter";
+import {
+	shapeNeedsFilledTips,
+	shapeNeedsStroke,
+	shapeNeedsStrokedTips,
+	shapeStrokeIsFilled,
+	shapeStyledFillPath,
+} from "../../render/shapePaths";
 import { strokePath } from "../../render/strokePaths";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 

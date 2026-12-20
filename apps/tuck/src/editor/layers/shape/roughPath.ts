@@ -5,6 +5,12 @@
  */
 import type { Point } from "../../document/geometry";
 import {
+	arrowHead,
+	type LineTipMetrics,
+	lineEndGeometry,
+	lineShaftOps,
+} from "./lineGeometry";
+import {
 	type BoxShapeKind,
 	calloutTail,
 	clampedCornerRadius,
@@ -16,12 +22,8 @@ import {
 	type ShapeParams,
 } from "./shape";
 import {
-	arrowHead,
 	calloutPathOps,
 	cornerFilletAt,
-	type LineTipMetrics,
-	lineEndGeometry,
-	lineShaftOps,
 	type PathOp,
 	shapeVertices,
 } from "./shapeGeometry";

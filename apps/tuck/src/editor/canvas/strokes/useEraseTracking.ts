@@ -11,7 +11,7 @@ import { hapticTick } from "@/platform/haptics";
 import type { EditorDocument } from "../../document/document";
 import type { Point } from "../../document/geometry";
 import { visibleReach } from "../../layers/drawing/drawing";
-import { pointInBoxShape } from "../../layers/shape/shapeGeometry";
+import { pointInBoxShape } from "../../layers/shape/shapeHitTest";
 import {
 	hitTestDrawing,
 	segmentsNear,

@@ -12,13 +12,8 @@ import {
 } from "react-native-skia";
 import { identityTransform } from "../../layers/base";
 import { toTransformList } from "../../layers/layerTransform";
+import { lineReach } from "../../layers/shape/lineGeometry";
 import { roughClipMargin } from "../../layers/shape/roughPath";
-import {
-	badgeLabelPicture,
-	shapeFilledTipsPath,
-	shapeStrokedTipsPath,
-	shapeStrokePath,
-} from "../../layers/shape/ShapeLayerView";
 import {
 	type BoxShapeKind,
 	calloutTail,
@@ -31,11 +26,14 @@ import {
 	shapeShadowScaleForLine,
 	supportsCornerRadius,
 } from "../../layers/shape/shape";
-import {
-	lineReach,
-	strokeDashIntervals,
-} from "../../layers/shape/shapeGeometry";
+import { strokeDashIntervals } from "../../layers/shape/shapeGeometry";
 import { getBadgeFallbackTypeface, getBadgeTypeface } from "../../render/fonts";
+import {
+	badgeLabelPicture,
+	shapeFilledTipsPath,
+	shapeStrokedTipsPath,
+	shapeStrokePath,
+} from "../../render/shapePaths";
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
 import {

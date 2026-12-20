@@ -5,11 +5,8 @@ import type { Box, Transform } from "../../../document/geometry";
 import type { DrawingLayer } from "../../../layers/drawing/drawing";
 import type { RedactionStrokes } from "../../../layers/redaction/redaction";
 import { createShapeLayer } from "../../../layers/shape/shape";
-import {
-	shapeBox,
-	shapeOutline,
-	shapeVisualBox,
-} from "../../../layers/shape/shapeGeometry";
+import { shapeBox, shapeVisualBox } from "../../../layers/shape/shapeGeometry";
+import { shapeOutline } from "../../../layers/shape/shapeHitTest";
 import {
 	findLayerAbove,
 	findLayerAt,

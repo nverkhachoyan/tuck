@@ -2,27 +2,27 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { hitTestDrawing } from "../../strokes";
-import { createShapeLayer, isLine, type ShapeKind } from "../shape";
 import {
 	arrowHead,
+	lineEndGeometry,
+	lineShaftOps,
+	lineTipPaths,
+} from "../lineGeometry";
+import { createShapeLayer, isLine, type ShapeKind } from "../shape";
+import {
 	calloutPathOps,
 	calloutTailEdge,
 	calloutVisualBounds,
-	erasesShape,
 	isFilledShape,
-	lineEndGeometry,
 	lineMidpoint,
-	lineShaftOps,
-	lineTipPaths,
 	outlineThickness,
-	pointInBoxShape,
 	roundedPolygonOps,
 	shapeBox,
 	shapeLabelBox,
-	shapeOutline,
 	shapeVertices,
 	shapeVisualBox,
 } from "../shapeGeometry";
+import { erasesShape, pointInBoxShape, shapeOutline } from "../shapeHitTest";
 
 const shape = (kind: ShapeKind, width: number, height: number) =>
 	createShapeLayer(

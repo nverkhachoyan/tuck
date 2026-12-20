@@ -20,11 +20,11 @@ import {
 import {
 	createShapeLayer,
 	isLine,
-	restyleShape,
 	type ShapeEdit,
 	type ShapeKind,
 	type ShapeLayer,
 } from "@src/editor/layers/shape/shape.ts";
+import { restyleShape } from "@src/editor/layers/shape/shapeEdits.ts";
 import { useState } from "react";
 import { SourceView } from "../../source/SourceView.tsx";
 import type { SourceFile } from "../../source/sources.ts";
@@ -365,7 +365,7 @@ export function IdentityLesson() {
 		},
 		{
 			label: "restyleShape",
-			file: "src/editor/layers/shape/shape.ts",
+			file: "src/editor/layers/shape/shapeEdits.ts",
 			name: "restyleShape",
 		},
 		{

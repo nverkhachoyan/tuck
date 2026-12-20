@@ -31,16 +31,15 @@ import {
 	type RedactionLayer,
 } from "./redaction/redaction";
 import {
-	flipShape,
 	isLine,
 	isShapeLayer,
 	type LineRouting,
 	lineRouting,
-	restyleShape,
 	SHAPE_NAMES,
 	type ShapeLayer,
 	shapeSizeIndex,
 } from "./shape/shape";
+import { flipShape, restyleShape } from "./shape/shapeEdits";
 import { isSpotlightLayer, type SpotlightLayer } from "./spotlight/spotlight";
 import {
 	drawingBox,

@@ -11,7 +11,6 @@ import {
 	badgeTextColor,
 	calloutTail,
 	clampedCornerRadius,
-	convertShape,
 	createShapeLayer,
 	DEFAULT_SHAPE_LABEL_ALIGN,
 	DEFAULT_SHAPE_LABEL_FONT,
@@ -29,7 +28,6 @@ import {
 	MIN_SHAPE_SHADOW_SCALE,
 	nextBadgeText,
 	parseBadgeSequenceValue,
-	restyleShape,
 	seedFromId,
 	shapeBadgeSequence,
 	shapeBadgeText,
@@ -51,6 +49,7 @@ import {
 	supportsCornerRadius,
 	supportsShapeLabel,
 } from "../shape";
+import { convertShape, restyleShape } from "../shapeEdits";
 import { shapeBox } from "../shapeGeometry";
 
 const style = { color: "#FF3B30", strokeWidth: 12 };
