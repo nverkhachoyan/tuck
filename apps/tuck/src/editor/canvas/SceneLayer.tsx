@@ -13,13 +13,10 @@ import type { ColorMatrix } from "../layers/image/adjustments";
 import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
 import { type TransformList, toTransformList } from "../layers/layerTransform";
-import {
-	LiveLoupe,
-	LiveRedaction,
-	LiveShape,
-	LiveSpotlight,
-	LiveText,
-} from "./LiveLayerContent";
+import { LiveLoupe, LiveSpotlight } from "./live/LiveFocus";
+import { LiveRedaction } from "./live/LiveRedaction";
+import { LiveShape } from "./live/LiveShape";
+import { LiveText } from "./live/LiveText";
 import { type LiveTransform, liveTransformOf } from "./selection/liveTransform";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";

@@ -4,10 +4,20 @@ import {
 	type DerivedValue,
 	useAnimatedReaction,
 } from "react-native-reanimated";
+import { Skia, type SkPicture } from "react-native-skia";
 
 type Freeable = { dispose: () => void };
 
 const web = Platform.OS === "web";
+
+export function emptyPicture(): SkPicture {
+	"worklet";
+	const recorder = Skia.PictureRecorder();
+	recorder.beginRecording(Skia.XYWHRect(0, 0, 1, 1));
+	const picture = recorder.finishRecordingAsPicture();
+	recorder.dispose();
+	return picture;
+}
 
 // Waits two frames because web Skia can replay the prior recording for a frame.
 function afterTwoFrames(then: () => void) {

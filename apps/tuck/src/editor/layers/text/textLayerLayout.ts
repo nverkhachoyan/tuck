@@ -8,7 +8,6 @@ import {
 } from "@tuck/skia-text-input/core";
 import {
 	PaintStyle,
-	type SkColor,
 	Skia,
 	type SkPaint,
 	type SkParagraph,
@@ -25,6 +24,7 @@ import {
 	fallbackFontsVersion,
 } from "../../render/fallbackFonts";
 import { getFontProvider } from "../../render/fonts";
+import { colorWithOpacity } from "../../render/shadowFilter";
 import { freeWhenCollected } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
 import { hasLayerShadow, shadowOpacity, shadowReach } from "../shadow";
@@ -72,17 +72,6 @@ const skTextAlign: Record<TextAlign, SkTextAlign> = {
 	center: SkTextAlign.Center,
 	right: SkTextAlign.Right,
 };
-
-function colorWithOpacity(color: string, opacity: number): SkColor {
-	const rgba = Skia.Color(color);
-	if (opacity >= 1) return rgba;
-	const out = new Float32Array(4);
-	out[0] = rgba[0];
-	out[1] = rgba[1];
-	out[2] = rgba[2];
-	out[3] = rgba[3] * opacity;
-	return out;
-}
 
 function displayFontText(layer: TextLayer) {
 	const textCase = textCaseOf(layer);
