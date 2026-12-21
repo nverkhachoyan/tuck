@@ -1,6 +1,10 @@
 import { centeredTransform, createLayerId } from "../layers/base";
 import { isNeutral } from "../layers/image/adjustments";
-import { hasImageStyle, imageCornerRadius } from "../layers/image/image";
+import {
+	hasImageStyle,
+	imageCornerRadius,
+	imageFrameBounds,
+} from "../layers/image/image";
 import { isCutOut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
 import type { DocumentBackground } from "./background";
@@ -188,6 +192,7 @@ export function originalCompareDocument(
 		borderColor: _borderColor,
 		borderWidth: _borderWidth,
 		shadow: _shadow,
+		chrome: _chrome,
 		...plainBase
 	} = base;
 	return {
@@ -221,10 +226,11 @@ export function hasTransparency(document: EditorDocument): boolean {
 			return false;
 		}
 		const radius = imageCornerRadius(layer);
-		const halfWidth = layer.width / 2 + COVER_TOLERANCE;
-		const halfHeight = layer.height / 2 + COVER_TOLERANCE;
-		const innerX = Math.max(0, layer.width / 2 - radius);
-		const innerY = Math.max(0, layer.height / 2 - radius);
+		const { width, height } = imageFrameBounds(layer);
+		const halfWidth = width / 2 + COVER_TOLERANCE;
+		const halfHeight = height / 2 + COVER_TOLERANCE;
+		const innerX = Math.max(0, width / 2 - radius);
+		const innerY = Math.max(0, height / 2 - radius);
 		const radiusLimit = (radius + COVER_TOLERANCE) ** 2;
 		return corners.every((corner) => {
 			const local = toLayerSpace(layer.transform, corner);

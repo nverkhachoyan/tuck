@@ -12,7 +12,11 @@ import {
 	strokeOpacity,
 } from "./drawing/drawing";
 import { type Adjustments, neutralAdjustments } from "./image/adjustments";
-import { withAdjustments, withImageStyle } from "./image/image";
+import {
+	type ImageFrameChrome,
+	withAdjustments,
+	withImageStyle,
+} from "./image/image";
 import type { Layer } from "./layer";
 import { restyleLoupe } from "./loupe/loupe";
 import { effectsEqual, type RedactionEffect } from "./redaction/redaction";
@@ -95,6 +99,7 @@ export type CopiedLayerStyle =
 			borderColor: string | null;
 			borderWidth?: number;
 			shadow: LayerShadow | null;
+			chrome: ImageFrameChrome | null;
 			opacity?: number;
 	  }
 	| {
@@ -187,6 +192,7 @@ export function copyLayerStyle(layer: Layer): CopiedLayerStyle {
 					? { borderWidth: layer.borderWidth }
 					: {}),
 				shadow: layer.shadow ? { ...layer.shadow } : null,
+				chrome: layer.chrome ? { ...layer.chrome } : null,
 				...(layer.opacity !== undefined ? { opacity: layer.opacity } : {}),
 			};
 		case "spotlight":
@@ -433,6 +439,7 @@ export function applyLayerStyle(layer: Layer, style: CopiedLayerStyle): Layer {
 						? { borderWidth: s.borderWidth }
 						: {}),
 					shadow: s.shadow ? { ...s.shadow } : null,
+					chrome: s.chrome ? { ...s.chrome } : null,
 				});
 				return withOpacity(framed, s.opacity);
 			}

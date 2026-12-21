@@ -124,6 +124,12 @@ describe("hasEdits", () => {
 					shadow: softShadow(),
 				});
 			},
+			(document) => {
+				document.layers[0] = withImageStyle(photo(document), {
+					chrome: { style: "macos", theme: "light" },
+					cornerRadius: 0,
+				});
+			},
 		];
 		for (const edit of edits) {
 			const document = landscape();
@@ -256,6 +262,20 @@ describe("hasTransparency", () => {
 		};
 		assert.equal(hasTransparency(document), false);
 	});
+
+	test("accounts for chrome height when evaluating rounded corners", () => {
+		const document = landscape();
+		document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+			cornerRadius: 32,
+		});
+		assert.equal(hasTransparency(document), true);
+		document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+			chrome: { style: "macos", theme: "light" },
+		});
+		// The 64px header grows the card to 3064px tall, so the canvas corners
+		// at y = ±1500 land inside the card's 32px-rounded bounds.
+		assert.equal(hasTransparency(document), false);
+	});
 });
 
 describe("originalCompareDocument", () => {
@@ -303,6 +323,7 @@ describe("originalCompareDocument", () => {
 					borderColor: "#FFFFFF",
 					borderWidth: 16,
 					shadow: softShadow("#18191A"),
+					chrome: { style: "browser", theme: "dark", title: "Example" },
 				},
 			),
 			"file:///mask.png",
@@ -334,6 +355,7 @@ describe("originalCompareDocument", () => {
 		assert.equal(compareBase.borderColor, undefined);
 		assert.equal(compareBase.borderWidth, undefined);
 		assert.equal(compareBase.shadow, undefined);
+		assert.equal(compareBase.chrome, undefined);
 
 		// Original document stays untouched.
 		assert.equal(document.layers.length, 2);
@@ -401,6 +423,11 @@ describe("originalCompareDocument", () => {
 			(document) => {
 				document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
 					shadow: softShadow(),
+				});
+			},
+			(document) => {
+				document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+					chrome: { style: "macos", theme: "light", title: "Docs" },
 				});
 			},
 		];

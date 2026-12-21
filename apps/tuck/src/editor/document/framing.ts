@@ -1,5 +1,5 @@
 import { centeredTransform } from "../layers/base";
-import type { ImageLayer } from "../layers/image/image";
+import { type ImageLayer, imageFrameBounds } from "../layers/image/image";
 import { flipLayer, type Layer, mirrorLayer } from "../layers/layer";
 import { backgroundsEqual, type DocumentBackground } from "./background";
 import type { EditorDocument } from "./document";
@@ -44,7 +44,8 @@ export function framingAnchor(document: EditorDocument): FramingAnchor {
 			layer.type === "image" && layer.locked && !layer.hidden,
 	);
 	if (layer) {
-		const { width, height, transform, flipped, flippedY } = layer;
+		const { width, height } = imageFrameBounds(layer);
+		const { transform, flipped, flippedY } = layer;
 		return {
 			layer,
 			width,

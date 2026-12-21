@@ -266,6 +266,33 @@ describe("setImageStyle", () => {
 		assert.deepEqual(cleared, document);
 	});
 
+	test("sets, switches, and clears chrome on the base photo", () => {
+		const document = photo();
+		const macos = setImageStyle(document, "photo", {
+			chrome: { style: "macos", theme: "light", title: "Screenshot" },
+		});
+		assert.deepEqual(image(macos).chrome, {
+			style: "macos",
+			theme: "light",
+			title: "Screenshot",
+		});
+		assert.equal(image(macos).cornerRadius, 24);
+		assert.equal(image(macos).locked, true);
+
+		const browser = setImageStyle(macos, "photo", {
+			chrome: { style: "browser", theme: "dark" },
+		});
+		assert.deepEqual(image(browser).chrome, {
+			style: "browser",
+			theme: "dark",
+		});
+		assert.equal(image(browser).cornerRadius, 24);
+
+		const cleared = setImageStyle(browser, "photo", { chrome: null });
+		assert.equal("chrome" in image(cleared), false);
+		assert.equal(image(cleared).cornerRadius, 24);
+	});
+
 	test("styles only image layers", () => {
 		const document = photo();
 		const withText = addLayerOnTop(

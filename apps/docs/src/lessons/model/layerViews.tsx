@@ -14,9 +14,11 @@ import type { Stroke } from "@src/editor/layers/drawing/drawing.ts";
 import { adjustmentMatrix } from "@src/editor/layers/image/adjustments.ts";
 import {
 	canFrameImage,
+	type ImageFrameChrome,
 	type ImageLayer,
 	imageBorderWidth,
 	imageCornerRadius,
+	imageFrameBounds,
 	imageShadowScale,
 } from "@src/editor/layers/image/image.ts";
 import type { Layer } from "@src/editor/layers/layer.ts";
@@ -206,8 +208,10 @@ export function layerBox(layer: Layer): Box {
 			const { width, height } = layoutText(layer);
 			return { halfWidth: width / 2, halfHeight: height / 2 };
 		}
-		case "image":
-			return { halfWidth: layer.width / 2, halfHeight: layer.height / 2 };
+		case "image": {
+			const { width, height } = imageFrameBounds(layer);
+			return { halfWidth: width / 2, halfHeight: height / 2 };
+		}
 		case "drawing":
 			return drawingBox(layer);
 		case "redaction":
@@ -985,6 +989,137 @@ function Sticker({ width, height }: { width: number; height: number }) {
 	);
 }
 
+const CHROME_PALETTE = {
+	light: {
+		bar: "#F2F2F7",
+		divider: "#D1D1D6",
+		text: "#3A3A3C",
+		pill: "#FFFFFF",
+		pillBorder: "#D1D1D6",
+	},
+	dark: {
+		bar: "#2C2C2E",
+		divider: "#48484A",
+		text: "#E5E5EA",
+		pill: "#1C1C1E",
+		pillBorder: "#48484A",
+	},
+} as const;
+
+function ImageChromeBar({
+	chrome,
+	width,
+	cardHeight,
+	headerHeight,
+}: {
+	chrome: ImageFrameChrome;
+	width: number;
+	cardHeight: number;
+	headerHeight: number;
+}) {
+	const textClipId = useId();
+	const palette = CHROME_PALETTE[chrome.theme];
+	const barX = -width / 2;
+	const barY = -cardHeight / 2;
+	const centerY = barY + headerHeight / 2;
+	const hairline = Math.max(1, headerHeight * 0.035);
+	const lightR = Math.max(2.5, Math.min(headerHeight * 0.12, 6));
+	const lightGap = lightR * 2.7;
+	const lightsStart = barX + Math.max(headerHeight * 0.45, lightR * 3);
+	const lightsEnd = lightsStart + lightGap * 2 + lightR;
+	const textMargin = Math.max(lightR * 2, 8);
+	const centeredHalfWidth = Math.max(
+		0,
+		Math.min(width / 2 - textMargin, -lightsEnd - textMargin),
+	);
+	const pillHeight = Math.max(4, headerHeight * 0.5);
+	const pillWidth =
+		chrome.style === "browser"
+			? Math.min(width * 0.46, centeredHalfWidth * 2)
+			: 0;
+	const textMaxWidth =
+		chrome.style === "browser"
+			? Math.max(0, pillWidth - pillHeight * 0.6)
+			: centeredHalfWidth * 2;
+	const title = chrome.title;
+	const fontSize = Math.max(8, Math.round(headerHeight * 0.4 * 10) / 10);
+	const estimatedWidth = title ? title.length * fontSize * 0.58 : 0;
+	const fittedWidth =
+		title && estimatedWidth > textMaxWidth && textMaxWidth > 0
+			? textMaxWidth
+			: undefined;
+
+	return (
+		<g>
+			<rect
+				x={barX}
+				y={barY}
+				width={width}
+				height={headerHeight}
+				fill={palette.bar}
+			/>
+			{["#FF5F57", "#FEBC2E", "#28C840"].map((fill, index) => (
+				<circle
+					key={fill}
+					cx={lightsStart + index * lightGap}
+					cy={centerY}
+					r={lightR}
+					fill={fill}
+				/>
+			))}
+			{chrome.style === "browser" && pillWidth > 0 && (
+				<rect
+					x={-pillWidth / 2}
+					y={centerY - pillHeight / 2}
+					width={pillWidth}
+					height={pillHeight}
+					rx={pillHeight / 2}
+					ry={pillHeight / 2}
+					fill={palette.pill}
+					stroke={palette.pillBorder}
+					strokeWidth={Math.max(1, headerHeight * 0.03)}
+				/>
+			)}
+			{title && textMaxWidth > 0 && (
+				<>
+					<defs>
+						<clipPath id={textClipId}>
+							<rect
+								x={-textMaxWidth / 2}
+								y={barY}
+								width={textMaxWidth}
+								height={headerHeight}
+							/>
+						</clipPath>
+					</defs>
+					<text
+						x={0}
+						y={centerY}
+						textAnchor="middle"
+						dominantBaseline="central"
+						fill={palette.text}
+						fontFamily="system-ui, sans-serif"
+						fontSize={fontSize}
+						fontWeight={500}
+						textLength={fittedWidth}
+						lengthAdjust={fittedWidth ? "spacingAndGlyphs" : undefined}
+						clipPath={`url(#${textClipId})`}
+					>
+						{title}
+					</text>
+				</>
+			)}
+			<rect
+				x={barX}
+				y={barY + headerHeight - hairline}
+				width={width}
+				height={hairline}
+				fill={palette.divider}
+			/>
+		</g>
+	);
+}
+
 // SVG's `feColorMatrix` matches Skia's row layout (R, G, B, A with 0–1
 // offsets in the last column).
 function ImageView({ layer }: { layer: ImageLayer }) {
@@ -993,7 +1128,9 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 	const clipId = `${id}-clip`;
 	const shadowId = `${id}-shadow`;
 	const { adjustments, width, height } = layer;
+	const { height: cardHeight, headerHeight } = imageFrameBounds(layer);
 	const frameable = canFrameImage(layer);
+	const chrome = frameable && headerHeight > 0 ? layer.chrome : undefined;
 	const radius = frameable ? imageCornerRadius(layer) : 0;
 	const borderWidth = frameable ? imageBorderWidth(layer) : 0;
 	const borderColor = borderWidth > 0 ? (layer.borderColor ?? null) : null;
@@ -1003,18 +1140,24 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 
 	const raw = (
 		<g
-			transform={layer.flipped ? "scale(-1 1)" : undefined}
-			filter={adjustments ? `url(#${adjustId})` : undefined}
+			transform={
+				headerHeight > 0 ? `translate(0 ${headerHeight / 2})` : undefined
+			}
 		>
-			{layer.sticker ? (
-				<Sticker width={width} height={height} />
-			) : (
-				<Photo
-					width={width}
-					height={height}
-					palette={layer.id === "photo" ? "day" : "dusk"}
-				/>
-			)}
+			<g
+				transform={layer.flipped ? "scale(-1 1)" : undefined}
+				filter={adjustments ? `url(#${adjustId})` : undefined}
+			>
+				{layer.sticker ? (
+					<Sticker width={width} height={height} />
+				) : (
+					<Photo
+						width={width}
+						height={height}
+						palette={layer.id === "photo" ? "day" : "dusk"}
+					/>
+				)}
+			</g>
 		</g>
 	);
 
@@ -1022,9 +1165,9 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 	const border = borderColor && (
 		<rect
 			x={-width / 2 + borderInset}
-			y={-height / 2 + borderInset}
+			y={-cardHeight / 2 + borderInset}
 			width={width - borderWidth}
-			height={height - borderWidth}
+			height={cardHeight - borderWidth}
 			rx={Math.max(0, radius - borderInset)}
 			ry={Math.max(0, radius - borderInset)}
 			fill="none"
@@ -1036,11 +1179,27 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 	const framed =
 		radius > 0 ? (
 			<g clipPath={`url(#${clipId})`}>
+				{chrome ? (
+					<ImageChromeBar
+						chrome={chrome}
+						width={width}
+						cardHeight={cardHeight}
+						headerHeight={headerHeight}
+					/>
+				) : null}
 				{raw}
 				{border}
 			</g>
 		) : (
 			<>
+				{chrome ? (
+					<ImageChromeBar
+						chrome={chrome}
+						width={width}
+						cardHeight={cardHeight}
+						headerHeight={headerHeight}
+					/>
+				) : null}
 				{raw}
 				{border}
 			</>
@@ -1062,9 +1221,9 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 						<clipPath id={clipId}>
 							<rect
 								x={-width / 2}
-								y={-height / 2}
+								y={-cardHeight / 2}
 								width={width}
-								height={height}
+								height={cardHeight}
 								rx={radius}
 								ry={radius}
 							/>
@@ -1075,9 +1234,9 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 							id={shadowId}
 							filterUnits="userSpaceOnUse"
 							x={-width / 2 - reach.left - 2}
-							y={-height / 2 - reach.top - 2}
+							y={-cardHeight / 2 - reach.top - 2}
 							width={width + reach.left + reach.right + 4}
-							height={height + reach.top + reach.bottom + 4}
+							height={cardHeight + reach.top + reach.bottom + 4}
 						>
 							<feDropShadow
 								dx={shadow.offsetX * shadowScale}

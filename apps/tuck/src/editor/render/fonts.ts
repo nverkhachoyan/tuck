@@ -16,6 +16,7 @@ import {
 } from "react-native-skia";
 import { bundledAsset } from "@/platform/bundledAsset";
 import type { EditorDocument } from "../document/document";
+import { canFrameImage } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
 import { shapeHasLabel, shapeLabelFont } from "../layers/shape/shape";
 import {
@@ -233,10 +234,22 @@ export async function loadLayerFonts(layers: readonly Layer[]): Promise<void> {
 		(layer): layer is Extract<Layer, { type: "shape" }> =>
 			layer.type === "shape" && shapeHasLabel(layer),
 	);
+	const chromeTitles = layers.flatMap((layer) =>
+		layer.type === "image" && canFrameImage(layer) && layer.chrome?.title
+			? [layer.chrome.title]
+			: [],
+	);
 	const hasBadge = layers.some(
 		(layer) => layer.type === "shape" && layer.shape === "badge",
 	);
-	if (texts.length === 0 && labeledShapes.length === 0 && !hasBadge) return;
+	if (
+		texts.length === 0 &&
+		labeledShapes.length === 0 &&
+		chromeTitles.length === 0 &&
+		!hasBadge
+	) {
+		return;
+	}
 	await loadFonts();
 	const fontTexts = [
 		...texts.map((layer) => {
@@ -252,6 +265,10 @@ export async function loadLayerFonts(layers: readonly Layer[]): Promise<void> {
 		...labeledShapes.map((shape) => ({
 			text: shape.label ?? "",
 			font: shapeLabelFont(shape),
+		})),
+		...chromeTitles.map((text) => ({
+			text,
+			font: "sans" as const,
 		})),
 	];
 	if (fontTexts.length > 0) {
