@@ -20,6 +20,7 @@ import {
 	isAdjustments,
 	isNeutral,
 } from "./adjustments";
+import { type ImageShapeMask, isImageShapeMask } from "./shapeMask";
 
 const imageChromeStyles = ["macos", "browser"] as const;
 type ImageChromeStyle = (typeof imageChromeStyles)[number];
@@ -136,6 +137,8 @@ export type ImageLayer = LayerBase & {
 	shadow?: LayerShadow | null;
 	// Optional window chrome header above the image; ignored on stickers and masked cutouts.
 	chrome?: ImageFrameChrome | null;
+	// Optional parametric silhouette mask; ignored on stickers and masked cutouts.
+	shapeMask?: ImageShapeMask | null;
 };
 
 export type ImageStyleEdit = {
@@ -144,6 +147,7 @@ export type ImageStyleEdit = {
 	borderWidth?: number;
 	shadow?: LayerShadow | null;
 	chrome?: ImageFrameChrome | null;
+	shapeMask?: ImageShapeMask | null;
 };
 
 export const MIN_IMAGE_SHADOW_SCALE = 24;
@@ -165,21 +169,36 @@ export function canFrameImage(
 	);
 }
 
+export function imageShapeMask(
+	layer: Pick<ImageLayer, "shapeMask" | "sticker" | "mask" | "maskStrokes">,
+): ImageShapeMask | null {
+	"worklet";
+	if (!canFrameImage(layer)) return null;
+	return isImageShapeMask(layer.shapeMask) ? layer.shapeMask : null;
+}
+
 export function imageChromeHeight(
 	layer: Pick<
 		ImageLayer,
-		"width" | "chrome" | "sticker" | "mask" | "maskStrokes"
+		"width" | "chrome" | "shapeMask" | "sticker" | "mask" | "maskStrokes"
 	>,
 ): number {
 	"worklet";
 	if (!canFrameImage(layer) || !layer.chrome) return 0;
+	if (imageShapeMask(layer) !== null) return 0;
 	return Math.round(Math.min(Math.max(layer.width * 0.042, 28), 64));
 }
 
 export function imageFrameBounds(
 	layer: Pick<
 		ImageLayer,
-		"width" | "height" | "chrome" | "sticker" | "mask" | "maskStrokes"
+		| "width"
+		| "height"
+		| "chrome"
+		| "shapeMask"
+		| "sticker"
+		| "mask"
+		| "maskStrokes"
 	>,
 ): { width: number; height: number; headerHeight: number } {
 	"worklet";
@@ -194,7 +213,13 @@ export function imageFrameBounds(
 export function maxImageCornerRadius(
 	layer: Pick<
 		ImageLayer,
-		"width" | "height" | "chrome" | "sticker" | "mask" | "maskStrokes"
+		| "width"
+		| "height"
+		| "chrome"
+		| "shapeMask"
+		| "sticker"
+		| "mask"
+		| "maskStrokes"
 	>,
 ): number {
 	"worklet";
@@ -209,6 +234,7 @@ export function imageCornerRadius(
 		| "height"
 		| "cornerRadius"
 		| "chrome"
+		| "shapeMask"
 		| "sticker"
 		| "mask"
 		| "maskStrokes"
@@ -216,6 +242,7 @@ export function imageCornerRadius(
 ): number {
 	"worklet";
 	if (!canFrameImage(layer)) return 0;
+	if (imageShapeMask(layer) !== null) return 0;
 	const raw = layer.cornerRadius;
 	if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) return 0;
 	return Math.min(raw, maxImageCornerRadius(layer));
@@ -285,7 +312,8 @@ export function hasImageStyle(layer: ImageLayer): boolean {
 		imageCornerRadius(layer) > 0 ||
 		imageBorderWidth(layer) > 0 ||
 		hasLayerShadow(layer.shadow) ||
-		imageChromeHeight(layer) > 0
+		imageChromeHeight(layer) > 0 ||
+		imageShapeMask(layer) !== null
 	);
 }
 
@@ -294,17 +322,34 @@ export function withImageStyle(
 	patch: ImageStyleEdit,
 ): ImageLayer {
 	const frameable = canFrameImage(layer);
-	let nextChrome: ImageFrameChrome | undefined;
+	let nextShapeMask: ImageShapeMask | undefined =
+		frameable && isImageShapeMask(layer.shapeMask)
+			? layer.shapeMask
+			: undefined;
+	let nextChrome: ImageFrameChrome | undefined = layer.chrome ?? undefined;
+	if (nextShapeMask !== undefined) nextChrome = undefined;
+
+	if (patch.shapeMask !== undefined) {
+		if (patch.shapeMask === null) {
+			nextShapeMask = undefined;
+		} else if (frameable && isImageShapeMask(patch.shapeMask)) {
+			nextShapeMask = patch.shapeMask;
+			if (patch.chrome === undefined || patch.chrome === null) {
+				nextChrome = undefined;
+			}
+		}
+	}
+
 	if (patch.chrome !== undefined) {
 		if (patch.chrome === null) {
 			nextChrome = undefined;
 		} else if (frameable) {
-			nextChrome = normalizeImageFrameChrome(patch.chrome);
+			const normalized = normalizeImageFrameChrome(patch.chrome);
+			nextChrome = normalized;
+			if (normalized !== undefined) nextShapeMask = undefined;
 		} else {
 			nextChrome = undefined;
 		}
-	} else {
-		nextChrome = layer.chrome ?? undefined;
 	}
 
 	let nextCornerRadius = layer.cornerRadius;
@@ -383,13 +428,17 @@ export function withImageStyle(
 	const sameChrome =
 		imageChromeEqual(layer.chrome, nextChrome) &&
 		(layer.chrome === undefined) === (nextChrome === undefined);
+	const sameShapeMask =
+		(layer.shapeMask === undefined && nextShapeMask === undefined) ||
+		layer.shapeMask === nextShapeMask;
 
 	if (
 		sameCornerRadius &&
 		sameBorderColor &&
 		sameBorderWidth &&
 		sameShadow &&
-		sameChrome
+		sameChrome &&
+		sameShapeMask
 	) {
 		return layer;
 	}
@@ -400,6 +449,7 @@ export function withImageStyle(
 		borderWidth: _borderWidth,
 		shadow: _shadow,
 		chrome: _chrome,
+		shapeMask: _shapeMask,
 		...rest
 	} = layer;
 	return {
@@ -411,6 +461,7 @@ export function withImageStyle(
 		}),
 		...(nextShadow !== undefined && { shadow: nextShadow }),
 		...(nextChrome !== undefined && { chrome: nextChrome }),
+		...(nextShapeMask !== undefined && { shapeMask: nextShapeMask }),
 	};
 }
 
@@ -534,6 +585,9 @@ export function isImageLayer(value: unknown): boolean {
 			isLayerShadow(value.shadow)) &&
 		(value.chrome === undefined ||
 			value.chrome === null ||
-			isImageFrameChrome(value.chrome))
+			isImageFrameChrome(value.chrome)) &&
+		(value.shapeMask === undefined ||
+			value.shapeMask === null ||
+			isImageShapeMask(value.shapeMask))
 	);
 }

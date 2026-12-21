@@ -250,6 +250,20 @@ describe("packTuckArchive and unpackTuckArchive", () => {
 		);
 	});
 
+	test("round-trips an image shape mask", () => {
+		const document = multiLayerDocument();
+		const photo = document.layers[0] as ImageLayer;
+		document.layers[0] = { ...photo, shapeMask: "circle" };
+		const unpacked = unpackTuckArchive(
+			packTuckArchive(fixtureProject(document), fixtureFiles()),
+		);
+		assert.deepEqual(unpacked.project.document, document);
+		assert.equal(
+			(unpacked.project.document.layers[0] as ImageLayer).shapeMask,
+			"circle",
+		);
+	});
+
 	test("round-trips a blank canvas project with no image files", () => {
 		const document = createBlankDocument(1080, 1080, "#FFFFFF");
 		const project = fixtureProject(document);

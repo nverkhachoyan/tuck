@@ -403,6 +403,59 @@ describe("layerStyle same-type copy & apply", () => {
 		assert.equal(cut.cornerRadius, undefined);
 	});
 
+	test("image shapeMask transfers on copy/paste style and respects mutual exclusion with chrome", () => {
+		const source = withImageStyle(
+			createImageLayer(CANVAS, "file:///source.jpg", 800, 600, true),
+			{ shapeMask: "circle" },
+		);
+		const chromedTarget = withImageStyle(
+			createImageLayer(CANVAS, "file:///target.jpg", 400, 400, true),
+			{ chrome: { style: "macos", theme: "light" } },
+		);
+
+		const copied = copyLayerStyle(source);
+		assert.equal(copied.type === "image" && copied.shapeMask, "circle");
+		const applied = applyLayerStyle(chromedTarget, copied) as ImageLayer;
+		assert.equal(applied.shapeMask, "circle");
+		assert.equal("chrome" in applied, false);
+		assert.equal(applyLayerStyle(applied, copied), applied);
+
+		const chromeSource = withImageStyle(
+			createImageLayer(CANVAS, "file:///chrome.jpg", 800, 600, true),
+			{ chrome: { style: "browser", theme: "dark", title: "Docs" } },
+		);
+		const appliedChrome = applyLayerStyle(
+			applied,
+			copyLayerStyle(chromeSource),
+		) as ImageLayer;
+		assert.equal("shapeMask" in appliedChrome, false);
+		assert.deepEqual(appliedChrome.chrome, {
+			style: "browser",
+			theme: "dark",
+			title: "Docs",
+		});
+
+		const plain = createImageLayer(CANVAS, "file:///plain.jpg", 500, 500, true);
+		const plainStyle = copyLayerStyle(plain);
+		assert.equal(plainStyle.type === "image" && plainStyle.shapeMask, null);
+		const cleared = applyLayerStyle(applied, plainStyle) as ImageLayer;
+		assert.equal("shapeMask" in cleared, false);
+		assert.equal("chrome" in cleared, false);
+
+		const sticker = applyLayerStyle(
+			createStickerLayer(CANVAS, "file:///sticker.png", 200, 200, false),
+			copied,
+		) as ImageLayer;
+		assert.equal("shapeMask" in sticker, false);
+
+		const cut = applyLayerStyle(
+			withMask(chromedTarget, "file:///mask.png"),
+			copied,
+		) as ImageLayer;
+		assert.equal("shapeMask" in cut, false);
+		assert.equal("chrome" in cut, false);
+	});
+
 	test("spotlight -> spotlight copies dim/cornerRadius/border/opacity without touching shape, size, or name", () => {
 		const source: SpotlightLayer = {
 			...createSpotlightLayer(

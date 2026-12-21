@@ -21,7 +21,9 @@ import {
 	imageCornerRadius,
 	imageFrameBounds,
 	imageShadowScale,
+	imageShapeMask,
 } from "@src/editor/layers/image/image.ts";
+import { imageShapeMaskOps } from "@src/editor/layers/image/shapeMask.ts";
 import type { Layer } from "@src/editor/layers/layer.ts";
 import {
 	type LoupeLayer,
@@ -1133,6 +1135,10 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 	const frameable = canFrameImage(layer);
 	const chrome = frameable && headerHeight > 0 ? layer.chrome : undefined;
 	const radius = frameable ? imageCornerRadius(layer) : 0;
+	const shapeMask = frameable ? imageShapeMask(layer) : null;
+	const maskD = shapeMask
+		? pathOpsToSvgD(imageShapeMaskOps(shapeMask, width, height))
+		: null;
 	const borderWidth = frameable ? imageBorderWidth(layer) : 0;
 	const borderColor = borderWidth > 0 ? (layer.borderColor ?? null) : null;
 	const shadow = hasLayerShadow(layer.shadow) ? layer.shadow : null;
@@ -1178,7 +1184,20 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 	);
 
 	const framed =
-		radius > 0 ? (
+		maskD !== null ? (
+			<g clipPath={`url(#${clipId})`}>
+				{raw}
+				{borderColor && (
+					<path
+						d={maskD}
+						fill="none"
+						stroke={borderColor}
+						strokeWidth={borderWidth * 2}
+						strokeLinejoin="round"
+					/>
+				)}
+			</g>
+		) : radius > 0 ? (
 			<g clipPath={`url(#${clipId})`}>
 				{chrome ? (
 					<ImageChromeBar
@@ -1208,7 +1227,7 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 
 	return (
 		<g opacity={layer.opacity}>
-			{(adjustments || radius > 0 || shadow) && (
+			{(adjustments || radius > 0 || maskD !== null || shadow) && (
 				<defs>
 					{adjustments && (
 						<filter id={adjustId} colorInterpolationFilters="sRGB">
@@ -1218,7 +1237,11 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 							/>
 						</filter>
 					)}
-					{radius > 0 && (
+					{maskD !== null ? (
+						<clipPath id={clipId}>
+							<path d={maskD} />
+						</clipPath>
+					) : radius > 0 ? (
 						<clipPath id={clipId}>
 							<rect
 								x={-width / 2}
@@ -1229,7 +1252,7 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 								ry={radius}
 							/>
 						</clipPath>
-					)}
+					) : null}
 					{shadow && reach && (
 						<filter
 							id={shadowId}

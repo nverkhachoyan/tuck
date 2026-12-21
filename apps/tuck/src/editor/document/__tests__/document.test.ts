@@ -131,6 +131,11 @@ describe("hasEdits", () => {
 				});
 			},
 			(document) => {
+				document.layers[0] = withImageStyle(photo(document), {
+					shapeMask: "circle",
+				});
+			},
+			(document) => {
 				photo(document).blend = "screen";
 			},
 		];
@@ -275,6 +280,24 @@ describe("hasTransparency", () => {
 		assert.equal(hasTransparency(document), true);
 		document.background = "#FFFFFF";
 		assert.equal(hasTransparency(document), false);
+	});
+
+	test("is true when only an opaque base photo with a shape mask covers the canvas", () => {
+		const masks = [
+			"circle",
+			"pill",
+			"squircle",
+			"diamond",
+			"hexagon",
+			"star",
+		] as const;
+		for (const shapeMask of masks) {
+			const document = landscape();
+			document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+				shapeMask,
+			});
+			assert.equal(hasTransparency(document), true, shapeMask);
+		}
 	});
 
 	test("accounts for chrome height when evaluating rounded corners", () => {
@@ -450,12 +473,29 @@ describe("originalCompareDocument", () => {
 					chrome: { style: "macos", theme: "light", title: "Docs" },
 				});
 			},
+			(document) => {
+				document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+					shapeMask: "star",
+				});
+			},
 		];
 		for (const applyEdit of cases) {
 			const document = landscape();
 			applyEdit(document);
 			assert.ok(originalCompareDocument(document));
 		}
+	});
+
+	test("strips shapeMask from the compare document", () => {
+		const document = landscape();
+		document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+			shapeMask: "diamond",
+		});
+		const compare = originalCompareDocument(document);
+		assert.ok(compare);
+		const base = compare.layers[0] as ImageLayer;
+		assert.equal("shapeMask" in base, false);
+		assert.equal((document.layers[0] as ImageLayer).shapeMask, "diamond");
 	});
 
 	test("strips gradient backdrop and framing from a padded screenshot while preserving canvas size", () => {

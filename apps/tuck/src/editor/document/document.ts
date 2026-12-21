@@ -8,6 +8,7 @@ import {
 	hasImageStyle,
 	imageCornerRadius,
 	imageFrameBounds,
+	imageShapeMask,
 } from "../layers/image/image";
 import { isCutOut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
@@ -201,6 +202,7 @@ export function originalCompareDocument(
 		borderWidth: _borderWidth,
 		shadow: _shadow,
 		chrome: _chrome,
+		shapeMask: _shapeMask,
 		...plainBase
 	} = base;
 	return {
@@ -230,6 +232,7 @@ export function hasTransparency(document: EditorDocument): boolean {
 			layer.hidden ||
 			!layer.opaque ||
 			isCutOut(layer) ||
+			imageShapeMask(layer) !== null ||
 			layerBlendMode(layer) !== "normal"
 		) {
 			return false;

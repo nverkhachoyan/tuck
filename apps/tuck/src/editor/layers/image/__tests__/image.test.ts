@@ -21,6 +21,7 @@ import {
 	imageCornerRadius,
 	imageFrameBounds,
 	imageShadowScale,
+	imageShapeMask,
 	isImageLayer,
 	MAX_IMAGE_CHROME_TITLE_LENGTH,
 	MAX_IMAGE_SHADOW_SCALE,
@@ -509,5 +510,101 @@ describe("image frame chrome", () => {
 			assert.equal(isImageLayer({ ...base, chrome }), true);
 		}
 		assert.equal(isImageLayer({ ...base, chrome: null }), true);
+	});
+});
+
+describe("image shape masks", () => {
+	const photo = () => landscape().layers[0] as ImageLayer;
+	const macosLight: ImageFrameChrome = { style: "macos", theme: "light" };
+
+	test("isImageLayer accepts valid masks and null, and rejects malformed ones", () => {
+		const base = photo();
+		for (const shapeMask of [
+			"circle",
+			"pill",
+			"squircle",
+			"diamond",
+			"hexagon",
+			"star",
+			null,
+		]) {
+			assert.equal(isImageLayer({ ...base, shapeMask }), true);
+		}
+		for (const shapeMask of ["triangle", "Circle", 1, {}, []]) {
+			assert.equal(isImageLayer({ ...base, shapeMask }), false);
+		}
+	});
+
+	test("imageShapeMask gates on frameability and masks only valid values", () => {
+		const masked = withImageStyle(photo(), { shapeMask: "circle" });
+		assert.equal(imageShapeMask(masked), "circle");
+		assert.equal(imageShapeMask(photo()), null);
+
+		const sticker = createStickerLayer(landscape(), "a", 512, 512, false);
+		const styledSticker = withImageStyle(sticker, { shapeMask: "circle" });
+		assert.equal(imageShapeMask(styledSticker), null);
+		assert.equal("shapeMask" in styledSticker, false);
+		assert.equal(imageShapeMask({ ...sticker, shapeMask: "circle" }), null);
+
+		const cut = withMask(photo(), "file:///mask.png");
+		const styledCut = withImageStyle(cut, { shapeMask: "circle" });
+		assert.equal(imageShapeMask(styledCut), null);
+		assert.equal("shapeMask" in styledCut, false);
+		assert.equal(imageShapeMask({ ...cut, shapeMask: "star" }), null);
+	});
+
+	test("shapeMask and chrome exclude each other in both directions", () => {
+		const chromed = withImageStyle(photo(), { chrome: macosLight });
+		assert.ok(chromed.chrome);
+		const masked = withImageStyle(chromed, { shapeMask: "star" });
+		assert.equal(masked.shapeMask, "star");
+		assert.equal("chrome" in masked, false);
+
+		const chromedAgain = withImageStyle(masked, { chrome: macosLight });
+		assert.ok(chromedAgain.chrome);
+		assert.equal("shapeMask" in chromedAgain, false);
+
+		const explicitClear = withImageStyle(chromed, {
+			shapeMask: "circle",
+			chrome: null,
+		});
+		assert.equal(explicitClear.shapeMask, "circle");
+		assert.equal("chrome" in explicitClear, false);
+	});
+
+	test("mask owns the silhouette while keeping cornerRadius on disk non-destructively", () => {
+		const rounded = withImageStyle(photo(), { cornerRadius: 64 });
+		const masked = withImageStyle(rounded, {
+			shapeMask: "circle",
+			cornerRadius: 0,
+		});
+		assert.equal("cornerRadius" in masked, false);
+		assert.equal(imageCornerRadius(masked), 0);
+		assert.equal(imageCornerRadius({ ...rounded, shapeMask: "circle" }), 0);
+		assert.deepEqual(imageFrameBounds(masked), {
+			width: 4000,
+			height: 3000,
+			headerHeight: 0,
+		});
+		assert.equal(
+			imageChromeHeight({
+				...photo(),
+				chrome: macosLight,
+				shapeMask: "circle",
+			}),
+			0,
+		);
+	});
+
+	test("hasImageStyle is true for shapeMask alone and clearing omits the key", () => {
+		const base = photo();
+		const masked = withImageStyle(base, { shapeMask: "diamond" });
+		assert.equal(hasImageStyle(masked), true);
+		assert.equal(withImageStyle(masked, { shapeMask: "diamond" }), masked);
+
+		const cleared = withImageStyle(masked, { shapeMask: null });
+		assert.equal("shapeMask" in cleared, false);
+		assert.deepEqual(cleared, base);
+		assert.equal(withImageStyle(base, { shapeMask: null }), base);
 	});
 });
