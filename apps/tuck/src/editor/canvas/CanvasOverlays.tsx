@@ -15,6 +15,7 @@ import {
 	type Transform,
 	toDocumentSpace,
 } from "../document/geometry";
+import type { BoxShape } from "../layers/shape/shape";
 import { BrushSizeReadout } from "./BrushSizeReadout";
 import {
 	CanvasContextMenu,
@@ -22,6 +23,7 @@ import {
 } from "./CanvasContextMenu";
 import type { BrushSizing } from "./input/brushSizing";
 import type { CanvasInteraction } from "./input/useCanvasGestures";
+import { PhotoSlotHints } from "./PhotoSlotHints";
 import { phoneBottomOverlayLayout } from "./phoneBottomOverlays";
 import { SELECTION_GROUP_ID } from "./selection/liveTransform";
 import { FitButton } from "./viewport/FitButton";
@@ -61,6 +63,8 @@ export function CanvasOverlays({
 	selectionBar,
 	originalCompare,
 	contextMenu,
+	photoSlots,
+	onFillSlot,
 }: {
 	view: CanvasView;
 	interaction: CanvasInteraction;
@@ -75,6 +79,8 @@ export function CanvasOverlays({
 		items: readonly MenuEntry[];
 		onClose: () => void;
 	};
+	photoSlots?: readonly BoxShape[];
+	onFillSlot?: (slotId: string) => void;
 }) {
 	const reduceMotion = useReducedMotion();
 	const originalStyle = useAnimatedStyle(() => {
@@ -128,6 +134,15 @@ export function CanvasOverlays({
 
 	return (
 		<>
+			{photoSlots && photoSlots.length > 0 && onFillSlot && !editText && (
+				<PhotoSlotHints
+					slots={photoSlots}
+					viewport={viewport}
+					shownViewport={shownViewport}
+					interacting={interacting}
+					onFillSlot={onFillSlot}
+				/>
+			)}
 			{Platform.OS === "web" && contextMenu && (
 				<CanvasContextMenu
 					menu={contextMenu.menu}

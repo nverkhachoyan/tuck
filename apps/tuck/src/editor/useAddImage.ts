@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { usePhotoDrop } from "@/platform/usePhotoDrop";
+import { type DropClientPoint, usePhotoDrop } from "@/platform/usePhotoDrop";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import type { EditorHost, PickedImage } from "./editorHost";
@@ -7,6 +7,11 @@ import type { EditorHost, PickedImage } from "./editorHost";
 const FAILURES = {
 	image: "Couldn't add photo",
 	sticker: "Couldn't add sticker",
+	replace: "Couldn't replace photo",
+};
+
+export type AddImageTarget = {
+	slotId?: string;
 };
 
 /**
@@ -21,12 +26,20 @@ export function useAddImage({
 	host,
 	enabled,
 	maxShortSide,
+	resolveDropSlot,
 	onImages,
+	onReplaceImage,
 }: {
-	host: Pick<EditorHost, "pickPhotos" | "importPhoto">;
+	host: Pick<EditorHost, "pickPhoto" | "pickPhotos" | "importPhoto">;
 	enabled: boolean;
 	maxShortSide: number;
-	onImages: (images: PickedImage[], kind: "image" | "sticker") => Promise<void>;
+	resolveDropSlot?: (point: DropClientPoint) => string | null;
+	onImages: (
+		images: PickedImage[],
+		kind: "image" | "sticker",
+		target?: AddImageTarget,
+	) => Promise<void>;
+	onReplaceImage?: (layerId: string, image: PickedImage) => Promise<void>;
 }) {
 	// Picking and re-encoding a large photo takes a few seconds. Set at once,
 	// so a second tap meanwhile can't open another picker.
@@ -52,13 +65,19 @@ export function useAddImage({
 		}
 	};
 
-	const addPhotos = async (load: () => Promise<PickedImage[]>) => {
+	const addPhotos = async (
+		load: () => Promise<PickedImage[]>,
+		target?: AddImageTarget,
+	) => {
 		if (adding.current) return;
 		adding.current = true;
 		setBusy(true);
 		try {
 			const photos = await load();
-			if (photos.length > 0) await onImages(photos, "image");
+			if (photos.length > 0) {
+				if (target?.slotId) await onImages(photos, "image", target);
+				else await onImages(photos, "image");
+			}
 		} catch (error) {
 			showAlert(FAILURES.image, errorMessage(error));
 		} finally {
@@ -69,21 +88,28 @@ export function useAddImage({
 
 	const { dragging } = usePhotoDrop({
 		enabled,
-		onPhotos: (uris) =>
-			addPhotos(async () => {
-				const photos: PickedImage[] = [];
-				for (const uri of uris) {
-					try {
-						photos.push(await host.importPhoto(uri, { maxShortSide }));
-					} catch (error) {
-						showAlert(FAILURES.image, errorMessage(error));
+		onPhotos: (uris, point) => {
+			const slotId = point
+				? (resolveDropSlot?.(point) ?? undefined)
+				: undefined;
+			return addPhotos(
+				async () => {
+					const photos: PickedImage[] = [];
+					for (const uri of uris) {
+						try {
+							photos.push(await host.importPhoto(uri, { maxShortSide }));
+						} catch (error) {
+							showAlert(FAILURES.image, errorMessage(error));
+						}
 					}
-				}
-				return photos;
-			}),
+					return photos;
+				},
+				slotId ? { slotId } : undefined,
+			);
+		},
 	});
 
-	const pick = () => {
+	const pick = (target?: AddImageTarget) => {
 		void addPhotos(async () => {
 			const result = await host.pickPhotos({ maxShortSide });
 			if (result.status === "canceled") return [];
@@ -91,8 +117,27 @@ export function useAddImage({
 				showAlert(FAILURES.image, errorMessage(error));
 			}
 			return result.photos;
-		});
+		}, target);
 	};
 
-	return { busy, dragging, pick, addLayerImage };
+	const replace = (layerId: string) => {
+		if (adding.current || !onReplaceImage) return;
+		adding.current = true;
+		setBusy(true);
+		void (async () => {
+			try {
+				const result = await host.pickPhoto({ maxShortSide });
+				if (result.status === "picked") {
+					await onReplaceImage(layerId, result.photo);
+				}
+			} catch (error) {
+				showAlert(FAILURES.replace, errorMessage(error));
+			} finally {
+				adding.current = false;
+				setBusy(false);
+			}
+		})();
+	};
+
+	return { busy, dragging, pick, replace, addLayerImage };
 }

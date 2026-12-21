@@ -183,8 +183,8 @@ export function PropertiesPanel({
 				title={single ? layerKindName(single) : `${layers.length} layers`}
 			>
 				<PropertyFields
-					// A fresh lock for each selection.
-					key={single?.id ?? "group"}
+					// A fresh lock for each selection (re-keyed by type for in-place slot fills).
+					key={single ? `${single.type}:${single.id}` : "group"}
 					layers={layers}
 					single={single}
 					liveFields={liveFields?.id === liveId ? liveFields : null}

@@ -110,7 +110,7 @@ export function LayersRenderScene({
 			) : undefined;
 		return (
 			<Group
-				key={layer.id}
+				key={`${layer.id}:${layer.type}`}
 				clip={layer.type === "spotlight" ? canvasClip : undefined}
 			>
 				<Group transform={toTransformList(layer.transform)}>

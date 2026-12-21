@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, jest, test } from "@jest/globals";
 import { act, renderHook } from "@testing-library/react-native";
+import type { DropClientPoint } from "@/platform/usePhotoDrop";
 import { usePhotoDrop } from "@/platform/usePhotoDrop";
 import { showAlert } from "@/ui/overlays/showAlert";
 import type { EditorHost, PickedImage } from "../editorHost";
-import { useAddImage } from "../useAddImage";
+import { type AddImageTarget, useAddImage } from "../useAddImage";
 
 jest.mock("@/ui/overlays/showAlert");
 jest.mock("@/platform/usePhotoDrop", () => ({ usePhotoDrop: jest.fn() }));
@@ -18,20 +19,40 @@ const photo = (uri: string): PickedImage => ({
 	opaque: true,
 });
 
-async function openHook(enabled = true) {
+async function openHook(
+	enabled = true,
+	options?: {
+		resolveDropSlot?: (point: DropClientPoint) => string | null;
+	},
+) {
 	const host = {
+		pickPhoto: jest.fn<EditorHost["pickPhoto"]>(),
 		pickPhotos: jest.fn<EditorHost["pickPhotos"]>(),
 		importPhoto: jest.fn<EditorHost["importPhoto"]>(),
 	};
 	const onImages = jest.fn<
-		(images: PickedImage[], kind: "image" | "sticker") => Promise<void>
+		(
+			images: PickedImage[],
+			kind: "image" | "sticker",
+			target?: AddImageTarget,
+		) => Promise<void>
+	>(async () => {});
+	const onReplaceImage = jest.fn<
+		(layerId: string, image: PickedImage) => Promise<void>
 	>(async () => {});
 	const { result } = await renderHook(() =>
-		useAddImage({ host, enabled, maxShortSide: 100, onImages }),
+		useAddImage({
+			host,
+			enabled,
+			maxShortSide: 100,
+			resolveDropSlot: options?.resolveDropSlot,
+			onImages,
+			onReplaceImage,
+		}),
 	);
 	const dropOptions = () =>
 		mockedDrop.mock.calls.at(-1)?.[0] as Parameters<typeof usePhotoDrop>[0];
-	return { result, host, onImages, dropOptions };
+	return { result, host, onImages, onReplaceImage, dropOptions };
 }
 
 beforeEach(() => {
@@ -246,5 +267,51 @@ describe("useAddImage", () => {
 		const { result } = await openHook(false);
 		expect(result.current.dragging).toBe(true);
 		expect(mockedDrop.mock.calls.at(-1)?.[0].enabled).toBe(false);
+	});
+
+	test("routes slot-targeted pick, slot drop, and single-photo replace", async () => {
+		const resolveDropSlot = jest.fn((point: DropClientPoint) =>
+			point.clientX > 100 ? "slot-2" : null,
+		);
+		const { result, host, onImages, onReplaceImage, dropOptions } =
+			await openHook(true, { resolveDropSlot });
+		const a = photo("file:///a.jpg");
+		const b = photo("file:///b.jpg");
+
+		host.pickPhotos.mockResolvedValueOnce({ status: "picked", photos: [a, b] });
+		await act(async () => {
+			result.current.pick({ slotId: "slot-1" });
+			await Promise.resolve();
+		});
+		expect(onImages.mock.calls.at(-1)).toEqual([
+			[a, b],
+			"image",
+			{ slotId: "slot-1" },
+		]);
+
+		host.importPhoto.mockResolvedValueOnce(a);
+		await act(async () => {
+			await dropOptions().onPhotos?.(["blob:1"], { clientX: 200, clientY: 50 });
+		});
+		expect(resolveDropSlot).toHaveBeenCalledWith({ clientX: 200, clientY: 50 });
+		expect(onImages.mock.calls.at(-1)).toEqual([
+			[a],
+			"image",
+			{ slotId: "slot-2" },
+		]);
+
+		host.importPhoto.mockResolvedValueOnce(b);
+		await act(async () => {
+			await dropOptions().onPhotos?.(["blob:2"], { clientX: 20, clientY: 50 });
+		});
+		expect(onImages.mock.calls.at(-1)).toEqual([[b], "image"]);
+
+		host.pickPhoto.mockResolvedValueOnce({ status: "picked", photo: b });
+		await act(async () => {
+			result.current.replace("img-1");
+			await Promise.resolve();
+		});
+		expect(host.pickPhoto).toHaveBeenCalledWith({ maxShortSide: 100 });
+		expect(onReplaceImage.mock.calls).toEqual([["img-1", b]]);
 	});
 });

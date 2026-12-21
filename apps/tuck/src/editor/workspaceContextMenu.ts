@@ -9,7 +9,7 @@ import { canCropImage } from "./layers/image/image";
 import type { Layer } from "./layers/layer";
 import { groupOfLayers } from "./layers/layerEdits";
 import { defaultTidyGap } from "./layers/layerLayout";
-import type { ShapeLayer } from "./layers/shape/shape";
+import { isPhotoSlot, type ShapeLayer } from "./layers/shape/shape";
 import type { FlipAxis } from "./layers/strokes";
 import type { TextLayer } from "./layers/text/text";
 import type { EditorStoreActions } from "./store/editorSlice";
@@ -64,6 +64,8 @@ export function buildWorkspaceContextMenu({
 	canvasRef,
 	flipSelected,
 	deleteSelected,
+	onFillSlot,
+	onReplaceImage,
 	toggleRulers,
 	toggleZen,
 }: {
@@ -87,6 +89,8 @@ export function buildWorkspaceContextMenu({
 	canvasRef: RefObject<EditorCanvasHandle | null>;
 	flipSelected: (axis: FlipAxis) => void;
 	deleteSelected: () => void;
+	onFillSlot?: (slotId: string) => void;
+	onReplaceImage?: (layerId: string) => void;
 	toggleRulers: () => void;
 	toggleZen: () => void;
 }): CanvasContextMenuConfig | undefined {
@@ -141,6 +145,21 @@ export function buildWorkspaceContextMenu({
 				!selectedLayer.hidden &&
 				canCropImage(selectedLayer)
 					? () => tools.cropImage(selectedLayer)
+					: undefined,
+			onFillSlot:
+				onFillSlot &&
+				selectedLayer &&
+				isPhotoSlot(selectedLayer) &&
+				!selectedLayer.locked &&
+				!selectedLayer.hidden
+					? () => onFillSlot(selectedLayer.id)
+					: undefined,
+			onReplaceImage:
+				onReplaceImage &&
+				selectedLayer?.type === "image" &&
+				!selectedLayer.hidden &&
+				canCropImage(selectedLayer)
+					? () => onReplaceImage(selectedLayer.id)
 					: undefined,
 			onCopy: clipboard.copy,
 			onCut: clipboard.cut,

@@ -229,6 +229,35 @@ describe("usePhotoDrop.web", () => {
 		expect(jest.mocked(URL.createObjectURL)).not.toHaveBeenCalled();
 	});
 
+	test("passes drop client coordinates to onPhotos when present", async () => {
+		const onPhotos = jest.fn<
+			(
+				uris: string[],
+				point?: { clientX: number; clientY: number },
+			) => Promise<void>
+		>(async () => {});
+		await renderHook(() => usePhotoDrop({ enabled: true, onPhotos }));
+
+		await act(async () => {
+			emit("drop", {
+				target: null,
+				clientX: 320,
+				clientY: 240,
+				dataTransfer: {
+					types: ["Files"],
+					files: [file("a.png", "image/png")],
+					dropEffect: "",
+				},
+				preventDefault: jest.fn(),
+			});
+		});
+
+		expect(onPhotos.mock.calls).toEqual([
+			[["blob:1"], { clientX: 320, clientY: 240 }],
+		]);
+		await flush();
+	});
+
 	test("does not listen while disabled", async () => {
 		const onPhotos = jest.fn<(uris: string[]) => Promise<void>>(async () => {});
 		const { rerender } = await renderHook(

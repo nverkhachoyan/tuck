@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
+import { emptySlotAtPoint } from "./canvas/PhotoSlotHints";
 import { useWideWindow } from "./chrome/useEditorLayout";
 import type { EditorDocument } from "./document/document";
 import { targetImageLayer, visibleImageLayer } from "./document/framing";
@@ -44,9 +45,8 @@ export function Editor({
 	const document = useStore((state) => state.document) ?? opened;
 	const selectedLayer = useStore(selectSelectedLayer);
 	const selectedLayers = useStore(selectSelectedLayers);
-	const { addImageLayers, addStickerLayer } = useStore(
-		(state) => state.actions,
-	);
+	const { addImageLayers, addStickerLayer, fillPhotoSlots, replaceImageLayer } =
+		useStore((state) => state.actions);
 
 	const canvasRef = useRef<EditorCanvasHandle>(null);
 	const [activeToolStore] = useState(createActiveToolStore);
@@ -89,7 +89,16 @@ export function Editor({
 		host,
 		enabled: host.focused && !takesKeys(mode),
 		maxShortSide: maxNewImageShortSide(document),
-		onImages: async (images, kind) => {
+		resolveDropSlot: (point) => {
+			const docPoint = canvasRef.current?.clientPointToDocument(
+				point.clientX,
+				point.clientY,
+			);
+			if (!docPoint) return null;
+			const current = useStore.getState().document ?? document;
+			return emptySlotAtPoint(current, docPoint);
+		},
+		onImages: async (images, kind, target) => {
 			if (kind === "sticker") {
 				const [image] = images;
 				if (!image) return;
@@ -118,8 +127,18 @@ export function Editor({
 			}
 			if (stored.length > 0) {
 				const area = canvasRef.current?.visibleArea();
-				addImageLayers(stored, area);
+				if (target?.slotId) fillPhotoSlots(target.slotId, stored, area);
+				else addImageLayers(stored, area);
 			}
+		},
+		onReplaceImage: async (layerId, image) => {
+			const uri = await host.addImage(image.uri, image.opaque, image.preview);
+			replaceImageLayer(layerId, {
+				uri,
+				width: image.width,
+				height: image.height,
+				opaque: image.opaque,
+			});
 		},
 	});
 
@@ -133,7 +152,7 @@ export function Editor({
 		documentSize,
 		host,
 		addLayerImage: addImage.addLayerImage,
-		addPhoto: addImage.pick,
+		addPhoto: () => addImage.pick(),
 		openKits: () => setKitsOpen((open) => !open),
 		view: {
 			zoomToArea: (area) => canvasRef.current?.zoomToArea(area),
