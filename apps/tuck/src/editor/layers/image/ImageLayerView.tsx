@@ -37,6 +37,7 @@ import {
 	imageShadowScale,
 	imageShapeMask,
 } from "./image";
+import { imageContentOffset, imageCrop, imageVisibleSize } from "./imageCrop";
 import { imageShapeMaskOps } from "./shapeMask";
 
 const SELECTION_WASH = 0.35;
@@ -73,13 +74,16 @@ export function ImageLayerView({
 	);
 	const cut = Boolean(mask || maskStrokes || liveMask);
 	const frameable = !selectionColor && !cut && canFrameImage(layer);
+	const crop = frameable ? imageCrop(layer) : null;
 	const shapeMask = frameable ? imageShapeMask(layer) : null;
+	const { width: visibleWidth, height: visibleHeight } =
+		imageVisibleSize(layer);
 	const maskPath = useMemo(
 		() =>
 			shapeMask
-				? opsToSkPath(imageShapeMaskOps(shapeMask, layer.width, layer.height))
+				? opsToSkPath(imageShapeMaskOps(shapeMask, visibleWidth, visibleHeight))
 				: null,
-		[shapeMask, layer.width, layer.height],
+		[shapeMask, visibleWidth, visibleHeight],
 	);
 	useLayoutEffect(
 		() =>
@@ -103,9 +107,16 @@ export function ImageLayerView({
 		width: cardWidth,
 		height: cardHeight,
 	};
+	const frameBox = {
+		x: cardBox.x,
+		y: cardBox.y + headerHeight,
+		width: cardWidth,
+		height: cardHeight - headerHeight,
+	};
+	// The whole image: a crop clips it to `frameBox` rather than shrinking it.
 	const contentBox = {
 		x: -layer.width / 2,
-		y: cardBox.y + headerHeight,
+		y: frameBox.y + (frameBox.height - layer.height) / 2,
 		width: layer.width,
 		height: layer.height,
 	};
@@ -182,15 +193,29 @@ export function ImageLayerView({
 	) : (
 		content
 	);
-	const mirrored = flipTransform ? (
-		<Group
-			transform={flipTransform}
-			origin={headerHeight > 0 ? { x: 0, y: headerHeight / 2 } : undefined}
-		>
+	const offset = crop ? imageContentOffset(layer) : null;
+	const shifted = offset ? (
+		<Group transform={[{ translateX: offset.x }, { translateY: offset.y }]}>
 			{masked}
 		</Group>
 	) : (
 		masked
+	);
+	const flippedContent = flipTransform ? (
+		<Group
+			transform={flipTransform}
+			origin={headerHeight > 0 ? { x: 0, y: headerHeight / 2 } : undefined}
+		>
+			{shifted}
+		</Group>
+	) : (
+		shifted
+	);
+	// The frame, not the card, so the uncropped rest can't spill over the chrome header.
+	const mirrored = crop ? (
+		<Group clip={frameBox}>{flippedContent}</Group>
+	) : (
+		flippedContent
 	);
 	const cardContent = chrome ? (
 		<>

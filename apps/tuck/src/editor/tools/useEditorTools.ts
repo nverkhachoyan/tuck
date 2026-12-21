@@ -62,6 +62,7 @@ export function useEditorTools({
 	openKits,
 	view,
 	notify,
+	inform,
 	activeToolStore,
 }: {
 	wide: boolean;
@@ -76,6 +77,8 @@ export function useEditorTools({
 	openKits: () => void;
 	view: ToolEnv["view"];
 	notify: (message: string, action?: NoticeAction) => void;
+	// A note with nothing to undo.
+	inform: (message: string) => void;
 	activeToolStore: ActiveToolStore;
 }) {
 	const { cancelToolSession, commitToolSession, selectLayer } = useStore(
@@ -187,7 +190,7 @@ export function useEditorTools({
 			image &&
 			imageCrop(image) !== null
 		) {
-			notify("Reset crop to edit pixels");
+			inform("Reset crop to edit pixels");
 			return;
 		}
 		if (next === "removeBg") {
