@@ -328,6 +328,9 @@ describe("parseSavedProject", () => {
 			{ borderWidth: 0 },
 			{ shadow: "soft" },
 			{ shadow: { color: "#000000", blur: -0.1, offsetX: 0, offsetY: 0 } },
+			{ chrome: "macos" },
+			{ chrome: { style: "windows", theme: "light" } },
+			{ chrome: { style: "macos", theme: "light", title: "a".repeat(81) } },
 		]) {
 			const damaged = {
 				...legacyDoc,
@@ -338,6 +341,21 @@ describe("parseSavedProject", () => {
 				null,
 			);
 		}
+	});
+
+	test("round-trips image chrome and keeps legacy images without it", () => {
+		const legacy = mapImageUris(documentWithText(), () => PHOTO_FILE);
+		const loadedLegacy = parseSavedProject(savedJson({ document: legacy }))
+			?.document.layers[0] as ImageLayer;
+		assert.equal("chrome" in loadedLegacy, false);
+
+		const document = documentWithText();
+		document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+			chrome: { style: "browser", theme: "dark", title: "Example" },
+		});
+		const saved = mapImageUris(document, () => PHOTO_FILE);
+		const loaded = parseSavedProject(savedJson({ document: saved }));
+		assert.deepEqual(loaded?.document, saved);
 	});
 
 	test("reads a cut-out image, its mask in a file of its own", () => {

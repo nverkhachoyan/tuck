@@ -21,6 +21,67 @@ import {
 	isNeutral,
 } from "./adjustments";
 
+export const imageChromeStyles = ["macos", "browser"] as const;
+export type ImageChromeStyle = (typeof imageChromeStyles)[number];
+export const imageChromeThemes = ["light", "dark"] as const;
+export type ImageChromeTheme = (typeof imageChromeThemes)[number];
+export const MAX_IMAGE_CHROME_TITLE_LENGTH = 80;
+
+export type ImageFrameChrome = {
+	style: ImageChromeStyle;
+	theme: ImageChromeTheme;
+	title?: string;
+};
+
+export function isImageFrameChrome(value: unknown): value is ImageFrameChrome {
+	return (
+		isFields(value) &&
+		(value.style === "macos" || value.style === "browser") &&
+		(value.theme === "light" || value.theme === "dark") &&
+		(value.title === undefined ||
+			(typeof value.title === "string" &&
+				value.title.length <= MAX_IMAGE_CHROME_TITLE_LENGTH))
+	);
+}
+
+export function normalizeImageFrameChrome(
+	chrome: ImageFrameChrome | null | undefined,
+): ImageFrameChrome | undefined {
+	if (!isFields(chrome)) return undefined;
+	if (chrome.style !== "macos" && chrome.style !== "browser") return undefined;
+	if (chrome.theme !== "light" && chrome.theme !== "dark") return undefined;
+	if (chrome.title !== undefined && typeof chrome.title !== "string") {
+		return undefined;
+	}
+	const trimmed =
+		typeof chrome.title === "string"
+			? chrome.title
+					.replace(/\s+/g, " ")
+					.trim()
+					.slice(0, MAX_IMAGE_CHROME_TITLE_LENGTH)
+					.trim()
+			: "";
+	return {
+		style: chrome.style,
+		theme: chrome.theme,
+		...(trimmed.length > 0 ? { title: trimmed } : {}),
+	};
+}
+
+export function imageChromeEqual(
+	a: ImageFrameChrome | null | undefined,
+	b: ImageFrameChrome | null | undefined,
+): boolean {
+	const left = normalizeImageFrameChrome(a);
+	const right = normalizeImageFrameChrome(b);
+	if (!left || !right) return !left && !right;
+	return (
+		left.style === right.style &&
+		left.theme === right.theme &&
+		(left.title ?? "") === (right.title ?? "")
+	);
+}
+
 export type CutStroke = MaskStroke & { feather?: number };
 
 function isCutStroke(value: unknown): boolean {
@@ -73,6 +134,8 @@ export type ImageLayer = LayerBase & {
 	borderWidth?: number;
 	// Optional drop shadow following the card or cutout/sticker alpha silhouette.
 	shadow?: LayerShadow | null;
+	// Optional window chrome header above the image; ignored on stickers and masked cutouts.
+	chrome?: ImageFrameChrome | null;
 };
 
 export type ImageStyleEdit = {
@@ -80,6 +143,7 @@ export type ImageStyleEdit = {
 	borderColor?: string | null;
 	borderWidth?: number;
 	shadow?: LayerShadow | null;
+	chrome?: ImageFrameChrome | null;
 };
 
 export const MIN_IMAGE_SHADOW_SCALE = 24;
@@ -101,17 +165,53 @@ export function canFrameImage(
 	);
 }
 
-export function maxImageCornerRadius(
-	layer: Pick<ImageLayer, "width" | "height">,
+export function imageChromeHeight(
+	layer: Pick<
+		ImageLayer,
+		"width" | "chrome" | "sticker" | "mask" | "maskStrokes"
+	>,
 ): number {
 	"worklet";
-	return Math.min(layer.width, layer.height) / 2;
+	if (!canFrameImage(layer) || !layer.chrome) return 0;
+	return Math.round(Math.min(Math.max(layer.width * 0.042, 28), 64));
+}
+
+export function imageFrameBounds(
+	layer: Pick<
+		ImageLayer,
+		"width" | "height" | "chrome" | "sticker" | "mask" | "maskStrokes"
+	>,
+): { width: number; height: number; headerHeight: number } {
+	"worklet";
+	const headerHeight = imageChromeHeight(layer);
+	return {
+		width: layer.width,
+		height: layer.height + headerHeight,
+		headerHeight,
+	};
+}
+
+export function maxImageCornerRadius(
+	layer: Pick<
+		ImageLayer,
+		"width" | "height" | "chrome" | "sticker" | "mask" | "maskStrokes"
+	>,
+): number {
+	"worklet";
+	const { width, height } = imageFrameBounds(layer);
+	return Math.min(width, height) / 2;
 }
 
 export function imageCornerRadius(
 	layer: Pick<
 		ImageLayer,
-		"width" | "height" | "cornerRadius" | "sticker" | "mask" | "maskStrokes"
+		| "width"
+		| "height"
+		| "cornerRadius"
+		| "chrome"
+		| "sticker"
+		| "mask"
+		| "maskStrokes"
 	>,
 ): number {
 	"worklet";
@@ -184,7 +284,8 @@ export function hasImageStyle(layer: ImageLayer): boolean {
 	return (
 		imageCornerRadius(layer) > 0 ||
 		imageBorderWidth(layer) > 0 ||
-		hasLayerShadow(layer.shadow)
+		hasLayerShadow(layer.shadow) ||
+		imageChromeHeight(layer) > 0
 	);
 }
 
@@ -193,6 +294,19 @@ export function withImageStyle(
 	patch: ImageStyleEdit,
 ): ImageLayer {
 	const frameable = canFrameImage(layer);
+	let nextChrome: ImageFrameChrome | undefined;
+	if (patch.chrome !== undefined) {
+		if (patch.chrome === null) {
+			nextChrome = undefined;
+		} else if (frameable) {
+			nextChrome = normalizeImageFrameChrome(patch.chrome);
+		} else {
+			nextChrome = undefined;
+		}
+	} else {
+		nextChrome = layer.chrome ?? undefined;
+	}
+
 	let nextCornerRadius = layer.cornerRadius;
 	if (patch.cornerRadius !== undefined) {
 		if (!Number.isFinite(patch.cornerRadius) || patch.cornerRadius <= 0) {
@@ -203,6 +317,23 @@ export function withImageStyle(
 			);
 			nextCornerRadius = clamped > 0 ? clamped : undefined;
 		}
+	} else if (
+		nextChrome !== undefined &&
+		!layer.chrome &&
+		layer.cornerRadius === undefined &&
+		frameable
+	) {
+		nextCornerRadius = roundFramePixel(
+			Math.min(
+				maxImageCornerRadius({ ...layer, chrome: nextChrome }),
+				Math.round(
+					Math.min(
+						Math.max(Math.min(layer.width, layer.height) * 0.016, 8),
+						24,
+					),
+				),
+			),
+		);
 	}
 
 	let nextBorderColor: string | undefined =
@@ -249,8 +380,17 @@ export function withImageStyle(
 	const sameShadow =
 		shadowsEqual(layer.shadow, nextShadow) &&
 		(layer.shadow === undefined) === (nextShadow === undefined);
+	const sameChrome =
+		imageChromeEqual(layer.chrome, nextChrome) &&
+		(layer.chrome === undefined) === (nextChrome === undefined);
 
-	if (sameCornerRadius && sameBorderColor && sameBorderWidth && sameShadow) {
+	if (
+		sameCornerRadius &&
+		sameBorderColor &&
+		sameBorderWidth &&
+		sameShadow &&
+		sameChrome
+	) {
 		return layer;
 	}
 
@@ -259,6 +399,7 @@ export function withImageStyle(
 		borderColor: _borderColor,
 		borderWidth: _borderWidth,
 		shadow: _shadow,
+		chrome: _chrome,
 		...rest
 	} = layer;
 	return {
@@ -269,6 +410,7 @@ export function withImageStyle(
 			borderWidth: nextBorderWidth,
 		}),
 		...(nextShadow !== undefined && { shadow: nextShadow }),
+		...(nextChrome !== undefined && { chrome: nextChrome }),
 	};
 }
 
@@ -389,6 +531,9 @@ export function isImageLayer(value: unknown): boolean {
 			(isPositive(value.borderWidth) && Number.isFinite(value.borderWidth))) &&
 		(value.shadow === undefined ||
 			value.shadow === null ||
-			isLayerShadow(value.shadow))
+			isLayerShadow(value.shadow)) &&
+		(value.chrome === undefined ||
+			value.chrome === null ||
+			isImageFrameChrome(value.chrome))
 	);
 }

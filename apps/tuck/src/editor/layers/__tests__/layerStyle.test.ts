@@ -10,7 +10,9 @@ import {
 	createImageLayer,
 	createStickerLayer,
 	type ImageLayer,
+	withImageStyle,
 } from "../image/image";
+import { withMask } from "../image/mask";
 import { pasteLayerStyle } from "../layerEdits";
 import { applyLayerStyle, copyLayerStyle } from "../layerStyle";
 import { createLoupeLayer, type LoupeLayer } from "../loupe/loupe";
@@ -355,6 +357,50 @@ describe("layerStyle same-type copy & apply", () => {
 		assert.deepEqual(appliedSticker.adjustments, source.adjustments);
 		assert.deepEqual(appliedSticker.shadow, softShadow());
 		assert.equal(appliedSticker.opacity, 0.9);
+	});
+
+	test("image chrome transfers on copy/paste style, clears from plain images, and is ignored on stickers and cutouts", () => {
+		const source = withImageStyle(
+			createImageLayer(CANVAS, "file:///source.jpg", 800, 600, true),
+			{ chrome: { style: "browser", theme: "dark", title: "Docs" } },
+		);
+		const target = createImageLayer(
+			CANVAS,
+			"file:///target.jpg",
+			400,
+			400,
+			true,
+		);
+
+		const copied = copyLayerStyle(source);
+		const applied = applyLayerStyle(target, copied) as ImageLayer;
+		assert.deepEqual(applied.chrome, {
+			style: "browser",
+			theme: "dark",
+			title: "Docs",
+		});
+		assert.equal(applied.cornerRadius, source.cornerRadius);
+
+		const plain = createImageLayer(CANVAS, "file:///plain.jpg", 500, 500, true);
+		const cleared = applyLayerStyle(
+			applied,
+			copyLayerStyle(plain),
+		) as ImageLayer;
+		assert.equal("chrome" in cleared, false);
+
+		const sticker = applyLayerStyle(
+			createStickerLayer(CANVAS, "file:///sticker.png", 200, 200, false),
+			copied,
+		) as ImageLayer;
+		assert.equal("chrome" in sticker, false);
+		assert.equal(sticker.cornerRadius, undefined);
+
+		const cut = applyLayerStyle(
+			withMask(target, "file:///mask.png"),
+			copied,
+		) as ImageLayer;
+		assert.equal("chrome" in cut, false);
+		assert.equal(cut.cornerRadius, undefined);
 	});
 
 	test("spotlight -> spotlight copies dim/cornerRadius/border/opacity without touching shape, size, or name", () => {

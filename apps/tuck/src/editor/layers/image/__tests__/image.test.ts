@@ -14,11 +14,15 @@ import {
 	createStickerLayer,
 	defaultImageBorderWidth,
 	hasImageStyle,
+	type ImageFrameChrome,
 	type ImageLayer,
 	imageBorderWidth,
+	imageChromeHeight,
 	imageCornerRadius,
+	imageFrameBounds,
 	imageShadowScale,
 	isImageLayer,
+	MAX_IMAGE_CHROME_TITLE_LENGTH,
 	MAX_IMAGE_SHADOW_SCALE,
 	MIN_IMAGE_SHADOW_SCALE,
 	maxNewImageShortSide,
@@ -325,8 +329,185 @@ describe("image framing and shadows", () => {
 			{ borderWidth: Number.POSITIVE_INFINITY },
 			{ shadow: "soft" },
 			{ shadow: { color: "#000000", blur: -1, offsetX: 0, offsetY: 0 } },
+			{ chrome: "macos" },
+			{ chrome: { style: "windows", theme: "light" } },
+			{ chrome: { style: "macos", theme: "midnight" } },
+			{ chrome: { style: "macos", theme: "light", title: 42 } },
+			{ chrome: { style: "macos", theme: "light", title: null } },
+			{
+				chrome: {
+					style: "macos",
+					theme: "light",
+					title: "a".repeat(MAX_IMAGE_CHROME_TITLE_LENGTH + 1),
+				},
+			},
 		]) {
 			assert.equal(isImageLayer({ ...base, ...bad }), false);
 		}
+	});
+});
+
+describe("image frame chrome", () => {
+	const photo = () => landscape().layers[0] as ImageLayer;
+	const macosLight: ImageFrameChrome = { style: "macos", theme: "light" };
+	const withChrome = (
+		layer: ImageLayer,
+		chrome: ImageFrameChrome,
+	): ImageLayer => ({ ...layer, chrome });
+
+	test("imageChromeHeight is zero without chrome or when not frameable, and scales 28–64 with width", () => {
+		const base = photo();
+		assert.equal(imageChromeHeight(base), 0);
+		assert.equal(imageChromeHeight(withChrome(base, macosLight)), 64);
+
+		const sticker = withChrome(
+			createStickerLayer(landscape(), "a", 512, 512, false),
+			macosLight,
+		);
+		assert.equal(imageChromeHeight(sticker), 0);
+
+		const cut = withChrome(withMask(base, "file:///mask.png"), macosLight);
+		assert.equal(imageChromeHeight(cut), 0);
+
+		const heightAt = (width: number) =>
+			imageChromeHeight(withChrome({ ...base, width }, macosLight));
+		assert.equal(heightAt(400), 28);
+		assert.equal(heightAt(800), 34);
+		assert.equal(heightAt(1200), 50);
+		assert.equal(heightAt(3000), 64);
+	});
+
+	test("imageFrameBounds adds the header height only when chrome is active", () => {
+		const base = photo();
+		assert.deepEqual(imageFrameBounds(base), {
+			width: 4000,
+			height: 3000,
+			headerHeight: 0,
+		});
+		const chromed = withImageStyle(base, { chrome: macosLight });
+		const { headerHeight } = imageFrameBounds(chromed);
+		assert.equal(headerHeight, 64);
+		assert.deepEqual(imageFrameBounds(chromed), {
+			width: 4000,
+			height: 3000 + headerHeight,
+			headerHeight,
+		});
+	});
+
+	test("hasImageStyle is true when only chrome is set", () => {
+		const chromed = withImageStyle(photo(), {
+			chrome: macosLight,
+			cornerRadius: 0,
+		});
+		assert.equal("cornerRadius" in chromed, false);
+		assert.equal(hasImageStyle(chromed), true);
+	});
+
+	test("withImageStyle adds chrome, auto-applies a subtle corner radius on first enable, and respects explicit values", () => {
+		const base = photo();
+		const chromed = withImageStyle(base, { chrome: macosLight });
+		assert.deepEqual(chromed.chrome, { style: "macos", theme: "light" });
+		assert.equal(chromed.cornerRadius, 24);
+
+		const explicitZero = withImageStyle(base, {
+			chrome: macosLight,
+			cornerRadius: 0,
+		});
+		assert.deepEqual(explicitZero.chrome, { style: "macos", theme: "light" });
+		assert.equal("cornerRadius" in explicitZero, false);
+
+		const explicitRadius = withImageStyle(base, {
+			chrome: macosLight,
+			cornerRadius: 40,
+		});
+		assert.equal(explicitRadius.cornerRadius, 40);
+
+		const alreadyRounded = withImageStyle(
+			withImageStyle(base, { cornerRadius: 12 }),
+			{ chrome: macosLight },
+		);
+		assert.equal(alreadyRounded.cornerRadius, 12);
+	});
+
+	test("withImageStyle normalizes the title, trims it, and omits an empty one", () => {
+		const base = photo();
+		const spaced = withImageStyle(base, {
+			chrome: {
+				style: "browser",
+				theme: "dark",
+				title: "  Hello \n  world  ",
+			},
+		});
+		assert.deepEqual(spaced.chrome, {
+			style: "browser",
+			theme: "dark",
+			title: "Hello world",
+		});
+
+		const long = withImageStyle(base, {
+			chrome: {
+				style: "browser",
+				theme: "light",
+				title: "a".repeat(MAX_IMAGE_CHROME_TITLE_LENGTH + 20),
+			},
+		});
+		assert.equal(long.chrome?.title, "a".repeat(MAX_IMAGE_CHROME_TITLE_LENGTH));
+
+		const blank = withImageStyle(base, {
+			chrome: { style: "macos", theme: "light", title: "   " },
+		});
+		assert.deepEqual(blank.chrome, { style: "macos", theme: "light" });
+		assert.equal("title" in (blank.chrome ?? {}), false);
+	});
+
+	test("withImageStyle ignores chrome on stickers and masked cutouts and clears it with null", () => {
+		const sticker = createStickerLayer(landscape(), "a", 512, 512, false);
+		const styledSticker = withImageStyle(sticker, { chrome: macosLight });
+		assert.equal("chrome" in styledSticker, false);
+		assert.equal(hasImageStyle(styledSticker), false);
+
+		const cut = withMask(photo(), "file:///mask.png");
+		const styledCut = withImageStyle(cut, { chrome: macosLight });
+		assert.equal("chrome" in styledCut, false);
+		assert.equal(hasImageStyle(styledCut), false);
+
+		const chromed = withImageStyle(photo(), { chrome: macosLight });
+		const cleared = withImageStyle(chromed, { chrome: null });
+		assert.equal("chrome" in cleared, false);
+		assert.equal(cleared.cornerRadius, 24);
+		const plain = photo();
+		assert.equal(withImageStyle(plain, { chrome: null }), plain);
+	});
+
+	test("withImageStyle returns the same layer for an unchanged chrome", () => {
+		const base = photo();
+		const chromed = withImageStyle(base, {
+			chrome: { style: "browser", theme: "light", title: "  Docs  " },
+		});
+		assert.equal(
+			withImageStyle(chromed, {
+				chrome: { style: "browser", theme: "light", title: "Docs" },
+			}),
+			chromed,
+		);
+		const cleared = withImageStyle(chromed, { chrome: null });
+		assert.equal(withImageStyle(cleared, { chrome: null }), cleared);
+		const unc = photo();
+		assert.equal(withImageStyle(unc, { chrome: null }), unc);
+	});
+
+	test("isImageLayer accepts legacy images and valid chrome configurations", () => {
+		const base = photo();
+		assert.equal(isImageLayer(base), true);
+		const valid: unknown[] = [
+			{ style: "macos", theme: "light" },
+			{ style: "macos", theme: "dark", title: "Notes" },
+			{ style: "browser", theme: "light", title: "" },
+			{ style: "browser", theme: "dark" },
+		];
+		for (const chrome of valid) {
+			assert.equal(isImageLayer({ ...base, chrome }), true);
+		}
+		assert.equal(isImageLayer({ ...base, chrome: null }), true);
 	});
 });
