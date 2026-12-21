@@ -1,5 +1,6 @@
 import type { Box } from "../../document/geometry";
 import { assertNever } from "../../document/values";
+import { imageFrameBounds } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
 import { loupeVisualBounds } from "../../layers/loupe/loupe";
 import { shapeBox, shapeVisualBox } from "../../layers/shape/shapeGeometry";
@@ -11,11 +12,13 @@ export function layerBounds(layer: Layer, minPadding = 0): Box {
 	switch (layer.type) {
 		case "text":
 			return textLayerBounds(layer, minPadding);
-		case "image":
+		case "image": {
+			const { width, height } = imageFrameBounds(layer);
 			return padded(
-				{ halfWidth: layer.width / 2, halfHeight: layer.height / 2 },
+				{ halfWidth: width / 2, halfHeight: height / 2 },
 				minPadding,
 			);
+		}
 		case "drawing":
 			return padded(drawingBox(layer), minPadding);
 		case "redaction":

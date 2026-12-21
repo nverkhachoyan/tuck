@@ -21,10 +21,10 @@ import {
 	isNeutral,
 } from "./adjustments";
 
-export const imageChromeStyles = ["macos", "browser"] as const;
-export type ImageChromeStyle = (typeof imageChromeStyles)[number];
-export const imageChromeThemes = ["light", "dark"] as const;
-export type ImageChromeTheme = (typeof imageChromeThemes)[number];
+const imageChromeStyles = ["macos", "browser"] as const;
+type ImageChromeStyle = (typeof imageChromeStyles)[number];
+const imageChromeThemes = ["light", "dark"] as const;
+type ImageChromeTheme = (typeof imageChromeThemes)[number];
 export const MAX_IMAGE_CHROME_TITLE_LENGTH = 80;
 
 export type ImageFrameChrome = {
@@ -33,7 +33,7 @@ export type ImageFrameChrome = {
 	title?: string;
 };
 
-export function isImageFrameChrome(value: unknown): value is ImageFrameChrome {
+function isImageFrameChrome(value: unknown): value is ImageFrameChrome {
 	return (
 		isFields(value) &&
 		(value.style === "macos" || value.style === "browser") &&
@@ -68,7 +68,7 @@ export function normalizeImageFrameChrome(
 	};
 }
 
-export function imageChromeEqual(
+function imageChromeEqual(
 	a: ImageFrameChrome | null | undefined,
 	b: ImageFrameChrome | null | undefined,
 ): boolean {
