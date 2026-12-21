@@ -50,6 +50,27 @@ describe("shortcutFor", () => {
 		});
 	});
 
+	test("copies PNG with the modifier, Shift, and C", () => {
+		assert.deepEqual(
+			shortcutFor(press("c", { metaKey: true, shiftKey: true })),
+			{ type: "copyPng" },
+		);
+		assert.deepEqual(
+			shortcutFor(press("C", { ctrlKey: true, shiftKey: true })),
+			{ type: "copyPng" },
+		);
+		assert.deepEqual(shortcutFor(press("c", { metaKey: true })), {
+			type: "copy",
+		});
+		assert.deepEqual(shortcutFor(press("c", { metaKey: true, altKey: true })), {
+			type: "copyStyle",
+		});
+		assert.equal(
+			shortcutFor(press("C", { metaKey: true, altKey: true, shiftKey: true })),
+			null,
+		);
+	});
+
 	test("selects all with the modifier and A, without Shift", () => {
 		assert.deepEqual(shortcutFor(press("a", { metaKey: true })), {
 			type: "selectAll",
@@ -424,6 +445,11 @@ describe("shortcutGroups", () => {
 			{ keys: "Enter", action: "Apply" },
 			{ keys: "Escape", action: "Cancel" },
 		]);
+		assert.ok(
+			items("Editing")?.some(
+				(item) => item.keys === "mod+shift+C" && item.action === "Copy PNG",
+			),
+		);
 		assert.ok(
 			items("Editing")?.some(
 				(item) => item.keys === "mod+A" && item.action === "Select all",

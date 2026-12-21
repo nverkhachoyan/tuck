@@ -571,6 +571,14 @@ describe("shortcutCommand", () => {
 		}
 	});
 
+	test("Copy PNG runs over a tool and the eyedropper", () => {
+		const copyPng: Shortcut = { type: "copyPng" };
+		for (const state of [initialEditorMode, drawing, stickers, picking]) {
+			assert.equal(command(state, null, copyPng), copyPng);
+		}
+		assert.equal(command(listOpen, null, copyPng), "held");
+	});
+
 	test("Escape puts Stickers down, as any tool, and L or Delete wait", () => {
 		assert.deepEqual(command(stickers, null, esc), { type: "putDownTool" });
 		for (const key of [layers, remove]) {

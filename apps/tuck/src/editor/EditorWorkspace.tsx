@@ -7,7 +7,8 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
-import { StyleSheet, View, type ViewInstance } from "react-native";
+import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
+import { ImageFormat } from "react-native-skia";
 import { hapticTick } from "@/platform/haptics";
 import { finishTypingNumber } from "@/ui/controls/NumberField";
 import type {
@@ -19,7 +20,7 @@ import {
 	type LiveAdjustment,
 } from "./canvas/input/canvasInput";
 import type { ToolStroke } from "./canvas/input/canvasTool";
-import { layerBounds } from "./canvas/selection/layerBounds";
+import { layerBounds, layerVisualBounds } from "./canvas/selection/layerBounds";
 import { useLiveTransform } from "./canvas/selection/liveTransform";
 import { restyles } from "./canvas/strokes/strokeBehaviors";
 import { EditorOverlays } from "./chrome/EditorOverlays";
@@ -40,6 +41,7 @@ import {
 } from "./document/document";
 import { framingAnchor } from "./document/framing";
 import type { Point, Size } from "./document/geometry";
+import { documentFromSelection } from "./document/selectionDocument";
 import type { EditorHost } from "./editorHost";
 import {
 	type EditorModeAction,
@@ -53,7 +55,7 @@ import { isFlippableLayer, type Layer } from "./layers/layer";
 import { supportsShapeLabel } from "./layers/shape/shape";
 import type { FlipAxis } from "./layers/strokes";
 import { useRedrawn } from "./render/fonts";
-import { sampleColor } from "./render/renderDocument";
+import { renderDocument, sampleColor } from "./render/renderDocument";
 import { shortcutGroups, toolsByKey } from "./shortcuts";
 import { useStore } from "./store";
 import {
@@ -207,6 +209,7 @@ export function EditorWorkspace({
 		supportsShapeLabel(selectedLayer.shape)
 			? selectedLayer
 			: null;
+	const copyingPngRef = useRef(false);
 	const editSelected = (point?: Point) => {
 		if (editableText) tools.editTextLayer(editableText, point);
 		else if (editableShape) tools.editShapeLabel(editableShape, point);
@@ -231,6 +234,56 @@ export function EditorWorkspace({
 		const anchorId = framingAnchor(document).layer?.id;
 		if (selectedLayer.locked && selectedLayer.id !== anchorId) return;
 		actions.flipLayer(selectedLayer.id, axis, layerBounds);
+	};
+	const copyPng = () => {
+		if (Platform.OS !== "web") return;
+		if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+			editNotice.inform("Copying images isn't supported in this browser");
+			return;
+		}
+		if (copyingPngRef.current) return;
+		copyingPngRef.current = true;
+		const selectionDocument = documentFromSelection(
+			shownDocument,
+			selectedLayerIds,
+			layerVisualBounds,
+		);
+		const targetDocument = selectionDocument ?? shownDocument;
+		const copiedSelection = selectionDocument !== null;
+		const blobPromise = renderDocument(targetDocument, 1).then(
+			async (image) => {
+				try {
+					const bytes = await image.encodeToBytes(ImageFormat.PNG);
+					return new Blob([bytes as Uint8Array<ArrayBuffer>], {
+						type: "image/png",
+					});
+				} finally {
+					image.dispose();
+				}
+			},
+		);
+		// Safari only accepts the ClipboardItem in the key press's synchronous turn.
+		// Silence unhandled rejections if clipboard.write throws synchronously or rejects early.
+		blobPromise.catch(() => undefined);
+		let written: Promise<void>;
+		try {
+			const item = new ClipboardItem({ "image/png": blobPromise });
+			written = navigator.clipboard.write([item]);
+		} catch {
+			copyingPngRef.current = false;
+			editNotice.inform("Couldn't copy PNG");
+			return;
+		}
+		void written
+			.then(() =>
+				editNotice.inform(
+					copiedSelection ? "Selection copied as PNG" : "PNG copied",
+				),
+			)
+			.catch(() => editNotice.inform("Couldn't copy PNG"))
+			.finally(() => {
+				copyingPngRef.current = false;
+			});
 	};
 
 	const {
@@ -351,6 +404,7 @@ export function EditorWorkspace({
 		clipboard,
 		styleClipboard,
 		openExport: host.openExport,
+		copyPng,
 		toggleRulers,
 		toggleInspector,
 		toggleWideLayers,
