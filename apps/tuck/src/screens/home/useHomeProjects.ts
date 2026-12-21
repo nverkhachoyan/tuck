@@ -27,14 +27,17 @@ import { copyName, type ProjectSummary } from "@/projects/projectFile";
 import { editorHref } from "@/projects/projectRoute";
 import { projects as projectService } from "@/projects/projectService";
 import { exportTuckFile, pickTuckFile } from "@/projects/projectTransfer";
+import type { StarterTemplate } from "@/projects/starterTemplates";
 import {
 	end,
 	hasOpenSession,
 	hasSavedSession,
 	open as openSession,
+	useProjectAsTemplate as openSessionAsTemplate,
 	openCopy as openSessionCopy,
 	startBlank,
 	startFromPhoto,
+	startFromTemplate as startSessionTemplate,
 	updateThumbnail,
 } from "@/session/appSession";
 import { useHasOpenSession } from "@/session/useProjectSession";
@@ -57,6 +60,7 @@ export type HomeBusyAction =
 	| "choose"
 	| "paste"
 	| "project"
+	| "template"
 	| "import"
 	| `canvas:${string}`
 	| null;
@@ -222,9 +226,20 @@ export function useHomeProjects() {
 			{ action: `canvas:${key}` },
 		);
 
+	const startStarterTemplate = (template: StarterTemplate) =>
+		open("Couldn't start template", () => startSessionTemplate(template), {
+			action: "template",
+		});
+
 	// After the alert closes, so it isn't nested inside the open that failed.
 	const openCopy = (id: string) =>
 		open("Couldn't open a copy", () => openSessionCopy(id), {
+			action: "project",
+			projectId: id,
+		});
+
+	const openAsTemplate = (id: string) =>
+		open("Couldn't use template", () => openSessionAsTemplate(id), {
 			action: "project",
 			projectId: id,
 		});
@@ -329,6 +344,29 @@ export function useHomeProjects() {
 			projectService.renameProject(id, name),
 		);
 
+	const setProjectTemplate = async (id: string, template: boolean) => {
+		let changed = false;
+		await run("saving", async () => {
+			try {
+				await projectService.setProjectTemplate(id, template);
+				changed = true;
+			} catch (error) {
+				showAlert(
+					template
+						? "Couldn't save as template"
+						: "Couldn't remove from templates",
+					errorMessage(error),
+				);
+			}
+			await refreshProjects();
+		});
+		if (changed) {
+			setAnnouncement(
+				template ? "Saved as template" : "Removed from templates",
+			);
+		}
+	};
+
 	const duplicateSavedProject = async (id: string): Promise<boolean> => {
 		const original = projects.find((project) => project.id === id);
 		if (original?.status !== "ready") return false;
@@ -415,6 +453,9 @@ export function useHomeProjects() {
 		openImage,
 		pasteImage,
 		startBlankCanvas,
+		startStarterTemplate,
+		useAsTemplate: openAsTemplate,
+		setProjectTemplate,
 		openProject: openSavedProject,
 		renameProject: renameSavedProject,
 		duplicateProject: duplicateSavedProject,

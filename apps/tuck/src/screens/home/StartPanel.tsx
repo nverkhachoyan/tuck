@@ -34,6 +34,7 @@ export function StartSheet({
 	onClose,
 	onPaste,
 	onEmptyCanvas,
+	onFromTemplate,
 	onImportProject,
 }: {
 	busyAction: HomeBusyAction;
@@ -41,6 +42,7 @@ export function StartSheet({
 	onClose: () => void;
 	onPaste: () => void;
 	onEmptyCanvas: () => void;
+	onFromTemplate: () => void;
 	onImportProject: () => void;
 }) {
 	return (
@@ -58,6 +60,12 @@ export function StartSheet({
 					label="Empty canvas…"
 					disabled={blocked}
 					onPress={onEmptyCanvas}
+				/>
+				<SheetRow
+					icon="layers-outline"
+					label="From template…"
+					disabled={blocked}
+					onPress={onFromTemplate}
 				/>
 				<SheetRow
 					icon="archive-outline"

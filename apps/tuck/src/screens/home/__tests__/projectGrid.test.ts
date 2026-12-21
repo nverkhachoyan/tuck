@@ -60,6 +60,7 @@ describe("queryProjects", () => {
 		updatedAt: number,
 		kind: ProjectKind = "Photo",
 		size: { width: number; height: number } = { width: 1080, height: 1080 },
+		template = false,
 	): ProjectSummary => ({
 		id,
 		status: "ready",
@@ -72,12 +73,13 @@ describe("queryProjects", () => {
 		layerCount: 1,
 		thumbnail: null,
 		thumbnailOutdated: false,
+		...(template && { template: true }),
 	});
 	const projects: ProjectSummary[] = [
 		{ id: "old", status: "unavailable" },
-		ready("cafe", "Café menu", 1, 50, "Canvas"),
+		ready("cafe", "Café menu", 1, 50, "Canvas", undefined, true),
 		ready("trip", "TRIP TO ROME", 3, 10, "Photo"),
-		ready("beach", "beach day 10", 2, 30, "Photo"),
+		ready("beach", "beach day 10", 2, 30, "Photo", undefined, true),
 		ready("beach2", "Beach day 9", 4, 20, "Canvas"),
 	];
 	const ids = (
@@ -101,6 +103,14 @@ describe("queryProjects", () => {
 		assert.deepEqual(ids("", "edited", "canvas"), ["cafe", "beach2"]);
 		assert.deepEqual(ids("beach", "edited", "photo"), ["beach"]);
 		assert.deepEqual(ids("beach", "edited", "canvas"), ["beach2"]);
+	});
+
+	it("filters templates only from ready projects and combines with search and sort", () => {
+		assert.deepEqual(ids("", "edited", "template"), ["cafe", "beach"]);
+		assert.deepEqual(ids("", "name", "template"), ["beach", "cafe"]);
+		assert.deepEqual(ids("CASES", "edited", "template"), []);
+		assert.deepEqual(ids("BEACH", "edited", "template"), ["beach"]);
+		assert.ok(!ids("", "edited", "template").includes("old"));
 	});
 
 	it("sorts by last edited, created, or name", () => {

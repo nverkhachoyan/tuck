@@ -60,6 +60,7 @@ export type HomeNewProjectActions = {
 	onChoosePhoto: () => void;
 	onPaste: () => void;
 	onEmptyCanvas: () => void;
+	onFromTemplate: () => void;
 	onImportProject: () => void;
 };
 
@@ -110,6 +111,12 @@ export function HomeHeader({
 			label: "Empty canvas…",
 			disabled: newProject.disabled,
 			onPress: newProject.onEmptyCanvas,
+		},
+		{
+			icon: "layers-outline",
+			label: "From template…",
+			disabled: newProject.disabled,
+			onPress: newProject.onFromTemplate,
 		},
 		{
 			icon: "archive-outline",
@@ -356,6 +363,11 @@ function SplitNewProjectButton({
 						icon="square-outline"
 						label="Empty canvas…"
 						onPress={() => runFromMenu(actions.onEmptyCanvas)}
+					/>
+					<MenuRow
+						icon="layers-outline"
+						label="From template…"
+						onPress={() => runFromMenu(actions.onFromTemplate)}
 					/>
 					<MenuRow
 						icon="archive-outline"

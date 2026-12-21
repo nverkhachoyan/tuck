@@ -32,6 +32,7 @@ import {
 	displayLabel,
 	GRID_GAP,
 	GRID_PADDING,
+	type HomeFilter,
 	type HomeView,
 	masonryColumns,
 	masonryLayout,
@@ -54,6 +55,7 @@ type ProjectListProps = {
 	scrollTopKey: number;
 	bottomInset?: number;
 	view: HomeView;
+	filter?: HomeFilter;
 	selecting: boolean;
 	selectedIds: readonly string[];
 	onOpen: (id: string) => void;
@@ -61,6 +63,8 @@ type ProjectListProps = {
 	onDuplicate: (id: string) => void;
 	onExport: (id: string) => void;
 	onDelete: (id: string) => void;
+	onUseAsTemplate: (id: string) => void;
+	onToggleTemplate: (id: string, template: boolean) => void;
 	onToggleSelect: (id: string) => void;
 	onRangeSelect: (id: string, additive: boolean) => void;
 	onEnterSelect: (id: string) => void;
@@ -88,6 +92,7 @@ export function ProjectList({
 	scrollTopKey,
 	bottomInset = 0,
 	view,
+	filter = "all",
 	selecting,
 	selectedIds,
 	onOpen,
@@ -95,6 +100,8 @@ export function ProjectList({
 	onDuplicate,
 	onExport,
 	onDelete,
+	onUseAsTemplate,
+	onToggleTemplate,
 	onToggleSelect,
 	onRangeSelect,
 	onEnterSelect,
@@ -153,6 +160,7 @@ export function ProjectList({
 	);
 
 	const useSheet = !wide;
+	const openTemplatesAsCopy = filter === "template";
 	const isMasonry = view === "grid";
 	const alwaysShowMore = !wide || !compactControls;
 	const { columns: columnCount, cardWidth } = masonryLayout(width, wide);
@@ -215,7 +223,7 @@ export function ProjectList({
 		selected: selectedSet.has(project.id),
 		alwaysShowMore,
 		useSheet,
-		onOpen,
+		onOpen: openTemplatesAsCopy ? onUseAsTemplate : onOpen,
 		onRename,
 		onDuplicate,
 		onDelete,
@@ -313,101 +321,162 @@ export function ProjectList({
 							: undefined
 					}
 				>
-					{menu && (
-						<MenuList>
-							{selectedSet.has(menu.project.id) && selectedIds.length > 1 ? (
-								<>
-									<MenuRow
-										icon="close-circle-outline"
-										label="Deselect"
-										onPress={() => {
-											const id = menu.project.id;
-											runAfterMenu(() => onToggleSelect(id));
-										}}
-									/>
-									<MenuRow
-										icon="trash-outline"
-										label={`Delete ${selectedIds.length} projects`}
-										shortcut={
-											Platform.OS === "web"
-												? formatShortcut("Delete")
-												: undefined
-										}
-										danger
-										onPress={() =>
-											runAfterMenu(onDeleteSelected, { skipRestore: true })
-										}
-									/>
-								</>
-							) : (
-								<>
-									<MenuRow
-										icon="checkmark-circle-outline"
-										label="Select"
-										onPress={() => {
-											const id = menu.project.id;
-											runAfterMenu(() => onEnterSelect(id));
-										}}
-									/>
-									{menu.project.status !== "unavailable" && (
+					{menu &&
+						(() => {
+							const ready =
+								menu.project.status === "ready" ? menu.project : null;
+							const isTemplate = ready?.template === true;
+							return (
+								<MenuList>
+									{selectedSet.has(menu.project.id) &&
+									selectedIds.length > 1 ? (
 										<>
 											<MenuRow
-												icon="create-outline"
-												label="Rename"
-												shortcut={Platform.OS === "web" ? "F2" : undefined}
+												icon="close-circle-outline"
+												label="Deselect"
 												onPress={() => {
 													const id = menu.project.id;
-													runAfterMenu(() => setRenamingId(id), {
+													runAfterMenu(() => onToggleSelect(id));
+												}}
+											/>
+											<MenuRow
+												icon="trash-outline"
+												label={`Delete ${selectedIds.length} projects`}
+												shortcut={
+													Platform.OS === "web"
+														? formatShortcut("Delete")
+														: undefined
+												}
+												danger
+												onPress={() =>
+													runAfterMenu(onDeleteSelected, { skipRestore: true })
+												}
+											/>
+										</>
+									) : (
+										<>
+											{ready && isTemplate && (
+												<>
+													<MenuRow
+														icon="copy-outline"
+														label="Use template"
+														onPress={() => {
+															const id = ready.id;
+															runAfterMenu(() => onUseAsTemplate(id));
+														}}
+													/>
+													<MenuRow
+														icon="create-outline"
+														label="Edit template"
+														onPress={() => {
+															const id = ready.id;
+															runAfterMenu(() => onOpen(id));
+														}}
+													/>
+													<MenuRow
+														icon="bookmark-outline"
+														label="Remove from templates"
+														onPress={() => {
+															const id = ready.id;
+															runAfterMenu(() => onToggleTemplate(id, false));
+														}}
+													/>
+													<View style={styles.menuDivider} />
+												</>
+											)}
+											{ready && !isTemplate && (
+												<>
+													<MenuRow
+														icon="documents-outline"
+														label="Use as template"
+														onPress={() => {
+															const id = ready.id;
+															runAfterMenu(() => onUseAsTemplate(id));
+														}}
+													/>
+													<MenuRow
+														icon="bookmark-outline"
+														label="Save as template"
+														onPress={() => {
+															const id = ready.id;
+															runAfterMenu(() => onToggleTemplate(id, true));
+														}}
+													/>
+													<View style={styles.menuDivider} />
+												</>
+											)}
+											{ready && !isTemplate && (
+												<MenuRow
+													icon="copy-outline"
+													label="Duplicate"
+													shortcut={
+														Platform.OS === "web"
+															? formatShortcut("mod+D")
+															: undefined
+													}
+													onPress={() => {
+														const id = ready.id;
+														runAfterMenu(() => onDuplicate(id));
+													}}
+												/>
+											)}
+											{ready && (
+												<>
+													<MenuRow
+														icon="create-outline"
+														label="Rename"
+														shortcut={Platform.OS === "web" ? "F2" : undefined}
+														onPress={() => {
+															const id = ready.id;
+															runAfterMenu(() => setRenamingId(id), {
+																skipRestore: true,
+															});
+														}}
+													/>
+													<MenuRow
+														icon="archive-outline"
+														label="Export .tuck"
+														onPress={() => {
+															const id = ready.id;
+															runAfterMenu(() => onExport(id));
+														}}
+													/>
+												</>
+											)}
+											<MenuRow
+												icon="checkmark-circle-outline"
+												label="Select"
+												onPress={() => {
+													const id = menu.project.id;
+													runAfterMenu(() => onEnterSelect(id));
+												}}
+											/>
+											<MenuRow
+												icon="trash-outline"
+												label="Delete"
+												shortcut={
+													Platform.OS === "web"
+														? formatShortcut("Delete")
+														: undefined
+												}
+												danger
+												onPress={() => {
+													const id = menu.project.id;
+													if (Platform.OS === "web") {
+														const cardNode = menuReturnToRef.current
+															?.current as unknown as HTMLElement | null;
+														cardNode?.focus();
+													}
+													runAfterMenu(() => onDelete(id), {
 														skipRestore: true,
 													});
 												}}
 											/>
-											<MenuRow
-												icon="copy-outline"
-												label="Duplicate"
-												shortcut={
-													Platform.OS === "web"
-														? formatShortcut("mod+D")
-														: undefined
-												}
-												onPress={() => {
-													const id = menu.project.id;
-													runAfterMenu(() => onDuplicate(id));
-												}}
-											/>
-											<MenuRow
-												icon="archive-outline"
-												label="Export .tuck"
-												onPress={() => {
-													const id = menu.project.id;
-													runAfterMenu(() => onExport(id));
-												}}
-											/>
 										</>
 									)}
-									<MenuRow
-										icon="trash-outline"
-										label="Delete"
-										shortcut={
-											Platform.OS === "web"
-												? formatShortcut("Delete")
-												: undefined
-										}
-										danger
-										onPress={() => {
-											const id = menu.project.id;
-											if (Platform.OS === "web") {
-												const cardNode = menuReturnToRef.current
-													?.current as unknown as HTMLElement | null;
-												cardNode?.focus();
-											}
-											runAfterMenu(() => onDelete(id), { skipRestore: true });
-										}}
-									/>
-								</>
-							)}
-						</MenuList>
-					)}
+								</MenuList>
+							);
+						})()}
 				</Popover>
 			)}
 			{useSheet && (
@@ -424,6 +493,7 @@ export function ProjectList({
 						<ProjectActionsSheet
 							project={actionSheet}
 							onClose={() => setActionSheet(null)}
+							onOpen={() => runAfterSheet(() => onOpen(actionSheet.id))}
 							onSelect={() =>
 								runAfterSheet(() => onEnterSelect(actionSheet.id))
 							}
@@ -435,6 +505,12 @@ export function ProjectList({
 							}
 							onExport={() => runAfterSheet(() => onExport(actionSheet.id))}
 							onDelete={() => runAfterSheet(() => onDelete(actionSheet.id))}
+							onUseAsTemplate={() =>
+								runAfterSheet(() => onUseAsTemplate(actionSheet.id))
+							}
+							onToggleTemplate={(template) =>
+								runAfterSheet(() => onToggleTemplate(actionSheet.id, template))
+							}
 						/>
 					)}
 				</HomeSheet>
@@ -446,43 +522,80 @@ export function ProjectList({
 function ProjectActionsSheet({
 	project,
 	onClose,
+	onOpen,
 	onSelect,
 	onRename,
 	onDuplicate,
 	onExport,
 	onDelete,
+	onUseAsTemplate,
+	onToggleTemplate,
 }: {
 	project: ProjectSummary;
 	onClose: () => void;
+	onOpen: () => void;
 	onSelect: () => void;
 	onRename: () => void;
 	onDuplicate: () => void;
 	onExport: () => void;
 	onDelete: () => void;
+	onUseAsTemplate: () => void;
+	onToggleTemplate: (template: boolean) => void;
 }) {
-	const unavailable = project.status === "unavailable";
-	const title = unavailable
-		? "Unavailable project"
-		: displayLabel(project.label);
+	const ready = project.status === "ready" ? project : null;
+	const isTemplate = ready?.template === true;
+	const title = ready ? displayLabel(ready.label) : "Unavailable project";
 	return (
 		<BottomSheet title={title} closeLabel="Close" onClose={onClose}>
 			<View style={styles.sheetRows}>
-				<ActionSheetRow
-					icon="checkmark-circle-outline"
-					label="Select"
-					onPress={onSelect}
-				/>
-				{!unavailable && (
+				{ready && isTemplate && (
+					<>
+						<ActionSheetRow
+							icon="copy-outline"
+							label="Use template"
+							onPress={onUseAsTemplate}
+						/>
+						<ActionSheetRow
+							icon="create-outline"
+							label="Edit template"
+							onPress={onOpen}
+						/>
+						<ActionSheetRow
+							icon="bookmark-outline"
+							label="Remove from templates"
+							onPress={() => onToggleTemplate(false)}
+						/>
+						<View style={styles.sheetDivider} />
+					</>
+				)}
+				{ready && !isTemplate && (
+					<>
+						<ActionSheetRow
+							icon="documents-outline"
+							label="Use as template"
+							onPress={onUseAsTemplate}
+						/>
+						<ActionSheetRow
+							icon="bookmark-outline"
+							label="Save as template"
+							onPress={() => onToggleTemplate(true)}
+						/>
+						<View style={styles.sheetDivider} />
+					</>
+				)}
+				{ready && !isTemplate && (
+					<ActionSheetRow
+						icon="copy-outline"
+						label="Duplicate"
+						onPress={onDuplicate}
+					/>
+				)}
+				{ready && (
 					<>
 						<ActionSheetRow
 							icon="create-outline"
 							label="Rename"
 							onPress={onRename}
-						/>
-						<ActionSheetRow
-							icon="copy-outline"
-							label="Duplicate"
-							onPress={onDuplicate}
 						/>
 						<ActionSheetRow
 							icon="archive-outline"
@@ -491,6 +604,11 @@ function ProjectActionsSheet({
 						/>
 					</>
 				)}
+				<ActionSheetRow
+					icon="checkmark-circle-outline"
+					label="Select"
+					onPress={onSelect}
+				/>
 				<View style={styles.sheetDivider} />
 				<ActionSheetRow
 					icon="trash-outline"
@@ -599,6 +717,12 @@ const styles = StyleSheet.create({
 		height: StyleSheet.hairlineWidth,
 		marginVertical: space.xxs,
 		marginHorizontal: space.sm,
+		backgroundColor: colors.border,
+	},
+	menuDivider: {
+		height: StyleSheet.hairlineWidth,
+		marginVertical: space.xxs,
+		marginHorizontal: space.xs,
 		backgroundColor: colors.border,
 	},
 });
