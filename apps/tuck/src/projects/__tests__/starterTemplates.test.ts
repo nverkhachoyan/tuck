@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { isPhotoSlot } from "@/editor/core";
 import { boundingBox } from "@/editor/document/geometry";
 import {
 	connectorPortPoint,
@@ -133,6 +134,81 @@ describe("STARTER_TEMPLATES", () => {
 		}
 		const next = recomputeBoundLines(document, [...new Set(cards)]);
 		assert.equal(next, document);
+	});
+
+	test("photo templates create slots and non-photo templates create none", () => {
+		const template = (id: string) => {
+			const found = STARTER_TEMPLATES.find((candidate) => candidate.id === id);
+			assert.ok(found, id);
+			return found.createDocument();
+		};
+
+		const beforeAfter = template("before-after");
+		const beforeAfterSlots = beforeAfter.layers.filter(isPhotoSlot);
+		assert.equal(beforeAfterSlots.length, 2);
+		for (const slot of beforeAfterSlots) {
+			assert.equal(slot.fill, "#FFFFFF");
+			assert.equal(slot.cornerRadius, 28);
+			assert.ok(slot.shadow);
+		}
+
+		const stepByStep = template("step-by-step");
+		const slots = stepByStep.layers.filter(isPhotoSlot);
+		assert.equal(slots.length, 3);
+		assert.deepEqual(
+			slots.map((slot) => slot.transform.x),
+			[240, 720, 1200],
+		);
+
+		for (const slot of slots) {
+			const slotBox = boundingBox(slot.transform, defaultLayerBox(slot));
+			const slotLeft = slot.transform.x - slotBox.halfWidth;
+			const slotRight = slot.transform.x + slotBox.halfWidth;
+			const slotTop = slot.transform.y - slotBox.halfHeight;
+			const slotBottom = slot.transform.y + slotBox.halfHeight;
+			const card = stepByStep.layers.find((layer) => {
+				if (layer.type !== "shape" || layer.shape !== "rectangle") return false;
+				if (isPhotoSlot(layer)) return false;
+				const box = boundingBox(layer.transform, defaultLayerBox(layer));
+				return (
+					layer.transform.x - box.halfWidth <= slotLeft &&
+					layer.transform.x + box.halfWidth >= slotRight &&
+					layer.transform.y - box.halfHeight <= slotTop &&
+					layer.transform.y + box.halfHeight >= slotBottom
+				);
+			});
+			assert.ok(card, `slot ${slot.id} has an enclosing card`);
+
+			const textsBelow = stepByStep.layers
+				.filter(
+					(layer) =>
+						layer.type === "text" &&
+						layer.transform.x === slot.transform.x &&
+						layer.transform.y > slot.transform.y,
+				)
+				.map((layer) => {
+					const box = boundingBox(layer.transform, defaultLayerBox(layer));
+					return {
+						top: layer.transform.y - box.halfHeight,
+						bottom: layer.transform.y + box.halfHeight,
+					};
+				})
+				.sort((a, b) => a.top - b.top);
+			assert.equal(
+				textsBelow.length,
+				2,
+				`slot ${slot.id} has caption and detail`,
+			);
+			const [caption, detail] = textsBelow;
+			assert.ok(caption && caption.top >= slotBottom - 1e-6);
+			assert.ok(detail && detail.top >= caption.bottom - 1e-6);
+		}
+
+		assert.equal(template("social-card").layers.filter(isPhotoSlot).length, 0);
+		assert.equal(
+			template("changelog-banner").layers.filter(isPhotoSlot).length,
+			0,
+		);
 	});
 
 	test("every template layer stays inside its canvas bounds", () => {

@@ -7,12 +7,14 @@ import type { EditorDocument } from "../../document/document";
 import type { Size } from "../../document/geometry";
 import {
 	isLineShape,
+	isPhotoSlot,
 	SHAPE_NAMES,
 	type ShapeLayer,
 	shapeFillModes,
 	shapeStrokeStyles,
 	supportsCornerRadius,
 } from "../../layers/shape/shape";
+import { useStore } from "../../store";
 import { useColorTarget } from "../editorContext";
 import { BadgePropertyRows } from "./BadgeControls";
 import { LinePropertyRows } from "./LineStyleControls";
@@ -31,6 +33,8 @@ import {
 import { withShapeKind } from "./shapeSettings";
 import { useSelectedShapeStyle } from "./useShapeTool";
 
+const PHOTO_SLOT_OPTIONS = [{ title: "Off" }, { title: "On" }] as const;
+
 export function ShapeProperties({
 	layer,
 	documentSize,
@@ -46,6 +50,7 @@ export function ShapeProperties({
 		onRestylePreview,
 	);
 	const { settings, change, preview, endPreview } = controller;
+	const { setShapePhotoSlot } = useStore((state) => state.actions);
 	const isBox = !isLineShape(settings.shape);
 	const hasFill = isBox && settings.fillMode !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
@@ -66,6 +71,18 @@ export function ShapeProperties({
 					onSelect={(shape) => change(withShapeKind(settings, shape))}
 				/>
 			</PropertyRow>
+			{settings.shape === "rectangle" && (
+				<PropertyRow label="Photo slot">
+					<OptionSegments
+						label="Photo slot"
+						variant="track"
+						stretch
+						options={PHOTO_SLOT_OPTIONS}
+						selected={isPhotoSlot(layer) ? 1 : 0}
+						onSelect={(index) => setShapePhotoSlot(layer.id, index === 1)}
+					/>
+				</PropertyRow>
+			)}
 			{!isBox && <LinePropertyRows controller={controller} />}
 			{settings.shape === "badge" && (
 				<BadgePropertyRows controller={controller} />
