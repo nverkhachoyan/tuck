@@ -9,9 +9,9 @@ import {
 } from "./savedKits";
 
 // Browsers give the app no file system, so saved kits live in IndexedDB, each
-// as one record holding its details, payload, and asset bytes. They're in a
-// database of their own, so adding them didn't mean upgrading the projects' or
-// stickers' database under another open tab.
+// as one record holding its details, payload, and asset bytes. Their own
+// database avoids upgrading the projects' or stickers' database under another
+// open tab.
 
 const DATABASE = "tuck-kits";
 const KITS = "kits";
