@@ -9,8 +9,8 @@ const NUDGE_FAR_PX = 10;
 
 // A letter picks up a tool, and L shows or hides the layers. Each tool's
 // button shows its key on hover. A tool's key is its spec's; this is the
-// editor's own entry's. P opens the photo picker.
-export const TOOL_KEYS: Record<OwnTool, string> = { photo: "P" };
+// editor's own entry's. P opens the photo picker, K the saved kits.
+export const TOOL_KEYS: Record<OwnTool, string> = { photo: "P", kits: "K" };
 export const LAYERS_KEY = "L";
 export const INSPECTOR_KEY = "I";
 export const ZEN_SHORTCUT = "mod+\\";

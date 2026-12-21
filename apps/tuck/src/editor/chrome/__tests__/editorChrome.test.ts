@@ -264,6 +264,7 @@ describe("toolbarEntries", () => {
 				["removeBg", "Remove BG", "G"],
 				["adjust", "Adjust", "E"],
 				["sticker", "Sticker", "A"],
+				["kits", "Kits", "K"],
 				["photo", "Add photo", "P"],
 			],
 		);
@@ -291,7 +292,7 @@ describe("toolbarEntries", () => {
 		const ids = BUILT_IN_TOOL_SECTIONS.flatMap(({ tools }) => tools);
 		assert.deepEqual(
 			[...ids].sort(),
-			[...Object.keys(BUILT_IN_SPECS), "photo"].sort(),
+			[...Object.keys(BUILT_IN_SPECS), "photo", "kits"].sort(),
 		);
 	});
 
@@ -308,7 +309,7 @@ describe("toolbarEntries", () => {
 				section.tools.map((entry) => entry.id),
 			]),
 			[
-				["Mark up", ["pen", "shape", "text", "focus", "sticker"]],
+				["Mark up", ["pen", "shape", "text", "focus", "sticker", "kits"]],
 				["Privacy", ["redact", "find"]],
 				["Cut & Heal", ["cut", "removeBg", "fill"]],
 				["Tune", ["crop", "adjust", "photo"]],
@@ -322,7 +323,7 @@ describe("toolbarEntries", () => {
 				section.tools.map((entry) => entry.id),
 			]),
 			[
-				["Mark up", ["pen", "shape", "text", "focus", "sticker"]],
+				["Mark up", ["pen", "shape", "text", "focus", "sticker", "kits"]],
 				["Privacy", ["redact"]],
 				["Tune", ["crop", "photo"]],
 			],

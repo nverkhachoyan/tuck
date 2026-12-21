@@ -95,6 +95,7 @@ export function buildWorkspaceContextMenu({
 	}
 
 	const stickerAction = tools.addToStickers(selectedLayers);
+	const kitAction = tools.saveToKit(selectedLayers);
 	const selectedGroup = groupOfLayers(document, selectedLayerIds);
 
 	const lockSelected = () => {
@@ -149,6 +150,13 @@ export function buildWorkspaceContextMenu({
 						label: stickerAction.label,
 						disabled: stickerAction.disabled,
 						onPress: stickerAction.onPress,
+					}
+				: null,
+			saveToKit: kitAction
+				? {
+						label: kitAction.label,
+						disabled: kitAction.disabled,
+						onPress: kitAction.onPress,
 					}
 				: null,
 			onLock: lockSelected,

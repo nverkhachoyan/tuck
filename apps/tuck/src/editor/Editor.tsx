@@ -1,4 +1,4 @@
-import { useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
 import { useWideWindow } from "./chrome/useEditorLayout";
 import type { EditorDocument } from "./document/document";
@@ -42,6 +42,7 @@ export function Editor({
 
 	const canvasRef = useRef<EditorCanvasHandle>(null);
 	const [activeToolStore] = useState(createActiveToolStore);
+	const [kitsOpen, setKitsOpen] = useState(false);
 
 	const targetImage = targetImageLayer(document, selectedLayer);
 	const wideWindow = useWideWindow();
@@ -53,6 +54,12 @@ export function Editor({
 		wideWindow ? "select" : null,
 	);
 	const { mode } = modeState;
+	const currentTool = toolIn(mode);
+	useEffect(() => {
+		if (currentTool !== null && currentTool !== "select") {
+			setKitsOpen(false);
+		}
+	}, [currentTool]);
 	// The dock's own panel gives way to a tool's or a selected layer's.
 	if (
 		modeState.sheet === "tools" &&
@@ -89,6 +96,7 @@ export function Editor({
 		host,
 		addLayerImage: addImage.addLayerImage,
 		addPhoto: addImage.pick,
+		openKits: () => setKitsOpen((open) => !open),
 		view: {
 			zoomToArea: (area) => canvasRef.current?.zoomToArea(area),
 			fit: () => canvasRef.current?.zoom("fit"),
@@ -115,6 +123,8 @@ export function Editor({
 				addImage={addImage}
 				editNotice={editNotice}
 				tools={tools}
+				kitsOpen={kitsOpen}
+				onCloseKits={() => setKitsOpen(false)}
 				canvasRef={canvasRef}
 				activeToolStore={activeToolStore}
 			/>

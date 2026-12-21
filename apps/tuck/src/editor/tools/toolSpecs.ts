@@ -267,6 +267,7 @@ export const BUILT_IN_TOOLBAR: readonly BuiltInToolbarItem[] = [
 	"removeBg",
 	"adjust",
 	"sticker",
+	"kits",
 	"photo",
 ];
 
@@ -289,7 +290,7 @@ export const BUILT_IN_TOOL_SECTIONS: readonly {
 }[] = [
 	{
 		title: "Mark up",
-		tools: ["pen", "shape", "text", "focus", "eraser", "sticker"],
+		tools: ["pen", "shape", "text", "focus", "eraser", "sticker", "kits"],
 	},
 	{ title: "Privacy", tools: ["redact", "find"] },
 	{ title: "Cut & Heal", tools: ["cut", "removeBg", "fill"] },

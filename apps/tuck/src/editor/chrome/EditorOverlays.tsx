@@ -7,8 +7,11 @@ import { BusyBanner } from "@/ui/overlays/BusyBanner";
 import { DropOverlay } from "@/ui/overlays/DropOverlay";
 import { Toast } from "@/ui/overlays/Toast";
 import { space } from "@/ui/theme";
+import type { Rect } from "../document/geometry";
+import type { EditorHost } from "../editorHost";
 import { imageMemorySnapshot } from "../render/photoCaches";
 import type { ShortcutGroup } from "../shortcuts";
+import { KitSheetOverlay } from "../tools/kits/KitSheet";
 import { StickerSheetOverlay } from "../tools/stickers/StickerSheet";
 import type { ToolBusy, ToolEnv } from "../tools/toolEnv";
 import type { ToolId } from "../tools/toolSpecs";
@@ -28,6 +31,12 @@ export function EditorOverlays({
 	editNotice,
 	bannerInset,
 	stickerAnchor,
+	kitsOpen,
+	kitsAnchor,
+	onCloseKits,
+	addImage,
+	visibleArea,
+	notify,
 	tool,
 	wide,
 	putDownTool,
@@ -43,6 +52,12 @@ export function EditorOverlays({
 	editNotice: NoticeToast;
 	bannerInset: { left: number; right: number; bottom: number };
 	stickerAnchor: RefObject<ViewInstance | null>;
+	kitsOpen: boolean;
+	kitsAnchor: RefObject<ViewInstance | null>;
+	onCloseKits: () => void;
+	addImage: EditorHost["addImage"];
+	visibleArea: () => Rect | undefined;
+	notify: (message: string) => void;
 	tool: ToolId | null;
 	wide: boolean;
 	putDownTool: () => void;
@@ -92,6 +107,14 @@ export function EditorOverlays({
 				onClose={putDownTool}
 				addLayerImage={addLayerImage}
 				pickPhoto={pickPhoto}
+			/>
+			<KitSheetOverlay
+				open={kitsOpen}
+				anchor={wide ? kitsAnchor : undefined}
+				onClose={onCloseKits}
+				addImage={addImage}
+				visibleArea={visibleArea}
+				notify={notify}
 			/>
 			{dragging && <DropOverlay label="Drop to add to the canvas" />}
 			{children}

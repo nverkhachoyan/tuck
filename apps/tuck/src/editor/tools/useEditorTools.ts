@@ -27,6 +27,7 @@ import { selectSelectedLayer } from "../store/selectors";
 import type { ActiveToolStore } from "./activeTool";
 import { useRemoveBg } from "./cut/useRemoveBg";
 import { useFillQueue } from "./fill/useFillQueue";
+import { useSaveToKit } from "./kits/useSaveToKit";
 import { useAddToStickers } from "./stickers/useAddToStickers";
 import type { NoticeAction, ToolEnv } from "./toolEnv";
 import { BUILT_IN_SPECS, type ToolId } from "./toolSpecs";
@@ -57,6 +58,7 @@ export function useEditorTools({
 	host,
 	addLayerImage,
 	addPhoto,
+	openKits,
 	view,
 	notify,
 	activeToolStore,
@@ -70,6 +72,7 @@ export function useEditorTools({
 	host: Pick<EditorHost, "addImage" | "pickPhoto" | "importPhoto">;
 	addLayerImage: ToolEnv["addLayerImage"];
 	addPhoto: () => void;
+	openKits: () => void;
 	view: ToolEnv["view"];
 	notify: (message: string, action?: NoticeAction) => void;
 	activeToolStore: ActiveToolStore;
@@ -129,6 +132,7 @@ export function useEditorTools({
 	});
 	const fillQueue = useFillQueue(host.addImage);
 	const addToStickers = useAddToStickers(host.importPhoto);
+	const saveToKit = useSaveToKit({ notify });
 	const variants = useToolVariants();
 
 	// The session ends at once rather than as the tool unmounts, so Back, which
@@ -272,6 +276,10 @@ export function useEditorTools({
 			TOOL_IDS.map((next) => [next, () => startTool(next)]),
 		),
 		photo: addPhoto,
+		kits: () => {
+			if (tool && !isDefaultTool) putDownTool();
+			openKits();
+		},
 	};
 	const layerStarters: ToolStarters = Object.fromEntries(
 		TOOL_IDS.map((next) => [
@@ -319,6 +327,7 @@ export function useEditorTools({
 		fillQueue,
 		removeBg,
 		addToStickers,
+		saveToKit,
 		variants,
 		adjustReveal,
 		takeAdjustReveal,

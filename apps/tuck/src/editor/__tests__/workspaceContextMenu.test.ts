@@ -80,6 +80,7 @@ describe("workspaceContextMenu", () => {
 				actions: {} as EditorStoreActions,
 				tools: {
 					addToStickers: () => null,
+					saveToKit: () => null,
 					layerStarters: {},
 				} as unknown as EditorTools,
 				clipboard: NOOP_CLIPBOARD,
@@ -139,6 +140,7 @@ describe("workspaceContextMenu", () => {
 		} as unknown as EditorStoreActions;
 		const tools = {
 			addToStickers: () => null,
+			saveToKit: () => null,
 			editTextLayer,
 			editShapeLabel: () => {},
 			layerStarters: { pen: () => {} },
