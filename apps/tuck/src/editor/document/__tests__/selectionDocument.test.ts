@@ -1,0 +1,360 @@
+/// <reference types="node" />
+import assert from "node:assert/strict";
+import { describe, test } from "@jest/globals";
+import { layerBounds } from "../../canvas/selection/layerBounds";
+import { documentFromSelection } from "../../core";
+import { createImageLayer } from "../../layers/image/image";
+import type { Layer } from "../../layers/layer";
+import { createLoupeLayer } from "../../layers/loupe/loupe";
+import type { LayerShadow } from "../../layers/shadow";
+import { createShapeLayer } from "../../layers/shape/shape";
+import { createSpotlightLayer } from "../../layers/spotlight/spotlight";
+import { createTextLayer } from "../../layers/text/text";
+import { createBlankDocument } from "../document";
+import type { Box } from "../geometry";
+
+const boundsOf = (layer: Layer): Box => layerBounds(layer);
+
+const directionalShadow: LayerShadow = {
+	color: "#000000",
+	blur: 0.5,
+	offsetX: 1,
+	offsetY: -0.5,
+	opacity: 1,
+};
+
+const zeroTransform = {
+	x: 500,
+	y: 500,
+	scaleX: 1,
+	scaleY: 1,
+	rotation: 0,
+};
+
+describe("documentFromSelection", () => {
+	test("extracts one layer to a tight transparent document", () => {
+		const layer = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 200, rotation: 0, width: 100, height: 60 },
+			{ color: "#FFFFFF", strokeWidth: 10 },
+		);
+		const document = createBlankDocument(1000, 1000, "#FFFFFF");
+		document.layers = [layer];
+
+		const result = documentFromSelection(document, [layer.id], boundsOf);
+		assert.ok(result);
+		assert.equal(result.width, 112);
+		assert.equal(result.height, 72);
+		assert.equal(result.background, null);
+		assert.deepEqual(result.groups, []);
+		assert.equal(result.layers.length, 1);
+		assert.equal(result.layers[0].id, layer.id);
+		assert.deepEqual(result.layers[0].transform, {
+			...layer.transform,
+			x: 56,
+			y: 36,
+		});
+	});
+
+	test("preserves document z-order regardless of selection order", () => {
+		const bottom = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 100, rotation: 0, width: 100, height: 50 },
+			{ color: "#FFFFFF", strokeWidth: 10 },
+		);
+		const unrelated = createShapeLayer(
+			"rectangle",
+			{ x: 900, y: 900, rotation: 0, width: 50, height: 50 },
+			{ color: "#FFFFFF", strokeWidth: 10 },
+		);
+		const top = createShapeLayer(
+			"rectangle",
+			{ x: 300, y: 250, rotation: 0, width: 100, height: 50 },
+			{ color: "#FFFFFF", strokeWidth: 10 },
+		);
+		const document = createBlankDocument(1000, 1000, "#FFFFFF");
+		document.layers = [bottom, unrelated, top];
+
+		const result = documentFromSelection(
+			document,
+			[top.id, "missing", bottom.id],
+			boundsOf,
+		);
+		assert.ok(result);
+		assert.equal(result.width, 312);
+		assert.equal(result.height, 212);
+		assert.deepEqual(
+			result.layers.map((layer) => layer.id),
+			[bottom.id, top.id],
+		);
+		assert.equal(result.layers[0].transform.x, 56);
+		assert.equal(result.layers[0].transform.y, 31);
+		assert.equal(result.layers[1].transform.x, 256);
+		assert.equal(result.layers[1].transform.y, 181);
+	});
+
+	test("returns null for empty, unknown, hidden, or locked selections", () => {
+		const hidden = {
+			...createShapeLayer(
+				"rectangle",
+				{ x: 100, y: 100, rotation: 0, width: 100, height: 50 },
+				{ color: "#FFFFFF", strokeWidth: 10 },
+			),
+			hidden: true,
+		};
+		const locked = {
+			...createShapeLayer(
+				"rectangle",
+				{ x: 200, y: 200, rotation: 0, width: 100, height: 50 },
+				{ color: "#FFFFFF", strokeWidth: 10 },
+			),
+			locked: true,
+		};
+		const visible = createShapeLayer(
+			"rectangle",
+			{ x: 300, y: 300, rotation: 0, width: 100, height: 50 },
+			{ color: "#FFFFFF", strokeWidth: 10 },
+		);
+		const document = createBlankDocument(1000, 1000, "#FFFFFF");
+		document.layers = [hidden, locked, visible];
+
+		assert.equal(documentFromSelection(document, [], boundsOf), null);
+		assert.equal(documentFromSelection(document, ["unknown"], boundsOf), null);
+		assert.equal(
+			documentFromSelection(document, [hidden.id, locked.id], boundsOf),
+			null,
+		);
+
+		const filtered = documentFromSelection(
+			document,
+			[hidden.id, visible.id, locked.id],
+			boundsOf,
+		);
+		assert.ok(filtered);
+		assert.deepEqual(
+			filtered.layers.map((layer) => layer.id),
+			[visible.id],
+		);
+	});
+
+	test("does not mutate the input document or layers", () => {
+		const layer = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 200, rotation: 0, width: 100, height: 60 },
+			{ color: "#FFFFFF", strokeWidth: 10 },
+		);
+		const document = createBlankDocument(1000, 1000, "#FFFFFF");
+		document.layers = [layer];
+		const originalTransform = layer.transform;
+
+		const result = documentFromSelection(document, [layer.id], boundsOf);
+		assert.ok(result);
+		assert.notEqual(result, document);
+		assert.notEqual(result.layers[0], layer);
+		assert.notEqual(result.layers[0].transform, originalTransform);
+		assert.equal(document.width, 1000);
+		assert.equal(document.height, 1000);
+		assert.equal(document.background, "#FFFFFF");
+		assert.equal(document.layers.length, 1);
+		assert.equal(document.layers[0], layer);
+		assert.equal(layer.transform, originalTransform);
+		assert.deepEqual(originalTransform, {
+			x: 100,
+			y: 200,
+			scaleX: 1,
+			scaleY: 1,
+			rotation: 0,
+		});
+	});
+
+	test("includes rotated layer corners without clipping", () => {
+		const layer = {
+			...createImageLayer(
+				{ width: 1000, height: 1000 },
+				"file:///photo.png",
+				100,
+				40,
+				false,
+			),
+			transform: {
+				x: 300,
+				y: 200,
+				scaleX: 1,
+				scaleY: 1,
+				rotation: Math.PI / 4,
+			},
+		};
+		const document = createBlankDocument(1000, 1000, null);
+		document.layers = [layer];
+
+		const result = documentFromSelection(document, [layer.id], boundsOf);
+		assert.ok(result);
+		assert.equal(result.width, 100);
+		assert.equal(result.height, 100);
+		assert.equal(result.layers[0].transform.x, 50);
+		assert.equal(result.layers[0].transform.y, 50);
+	});
+
+	test("pads directional text shadow reach and anti-aliasing", () => {
+		const layer = {
+			...createTextLayer({ width: 1000, height: 1000 }, "Hi", {
+				shadow: directionalShadow,
+			}),
+			fontSize: 40,
+			transform: { ...zeroTransform },
+		};
+		const document = createBlankDocument(1000, 1000, null);
+		document.layers = [layer];
+
+		const result = documentFromSelection(document, [layer.id], () => ({
+			halfWidth: 100,
+			halfHeight: 50,
+		}));
+		assert.ok(result);
+		assert.equal(result.width, 322);
+		assert.equal(result.height, 222);
+		assert.equal(result.layers[0].transform.x, 121);
+		assert.equal(result.layers[0].transform.y, 131);
+	});
+
+	test("pads shape shadow reach plus solid stroke padding", () => {
+		const layer = {
+			...createShapeLayer(
+				"rectangle",
+				{ x: 500, y: 500, rotation: 0, width: 400, height: 200 },
+				{ color: "#FFFFFF", strokeWidth: 4, shadow: directionalShadow },
+			),
+			transform: { ...zeroTransform },
+		};
+		const document = createBlankDocument(1000, 1000, null);
+		document.layers = [layer];
+
+		const result = documentFromSelection(document, [layer.id], () => ({
+			halfWidth: 200,
+			halfHeight: 100,
+		}));
+		assert.ok(result);
+		assert.equal(result.width, 558);
+		assert.equal(result.height, 358);
+		assert.equal(result.layers[0].transform.x, 229);
+		assert.equal(result.layers[0].transform.y, 204);
+	});
+
+	test("pads image shadow reach with anti-aliasing", () => {
+		const layer = {
+			...createImageLayer(
+				{ width: 1000, height: 1000 },
+				"file:///photo.png",
+				800,
+				600,
+				false,
+			),
+			transform: { ...zeroTransform },
+			shadow: directionalShadow,
+		};
+		const document = createBlankDocument(1000, 1000, null);
+		document.layers = [layer];
+
+		const result = documentFromSelection(document, [layer.id], () => ({
+			halfWidth: 400,
+			halfHeight: 300,
+		}));
+		assert.ok(result);
+		assert.equal(result.width, 1162);
+		assert.equal(result.height, 962);
+		assert.equal(result.layers[0].transform.x, 461);
+		assert.equal(result.layers[0].transform.y, 541);
+	});
+
+	test("pads loupe shadow reach with anti-aliasing", () => {
+		const layer = {
+			...createLoupeLayer(
+				{ x: 0, y: 0, width: 200, height: 200 },
+				{ shadow: directionalShadow },
+			),
+			transform: { ...zeroTransform },
+		};
+		const document = createBlankDocument(1000, 1000, null);
+		document.layers = [layer];
+
+		const result = documentFromSelection(document, [layer.id], () => ({
+			halfWidth: 100,
+			halfHeight: 100,
+		}));
+		assert.ok(result);
+		assert.equal(result.width, 352);
+		assert.equal(result.height, 352);
+		assert.equal(result.layers[0].transform.x, 126);
+		assert.equal(result.layers[0].transform.y, 201);
+	});
+
+	test("pads rough shape strokes more conservatively than solid strokes", () => {
+		const rough = createShapeLayer(
+			"rectangle",
+			{ x: 200, y: 200, rotation: 0, width: 100, height: 60 },
+			{ color: "#FFFFFF", strokeWidth: 8, strokeStyle: "rough" },
+		);
+		const document = createBlankDocument(1000, 1000, null);
+		document.layers = [rough];
+
+		const result = documentFromSelection(document, [rough.id], boundsOf);
+		assert.ok(result);
+		assert.equal(result.width, 132);
+		assert.equal(result.height, 92);
+		assert.equal(result.layers[0].transform.x, 66);
+		assert.equal(result.layers[0].transform.y, 46);
+	});
+
+	test("pads spotlight borders", () => {
+		const bordered = {
+			...createSpotlightLayer(
+				{ x: 0, y: 0, width: 200, height: 100 },
+				{ borderColor: "#FFFFFF", borderWidth: 5 },
+			),
+			transform: { x: 300, y: 300, scaleX: 1, scaleY: 1, rotation: 0 },
+		};
+		const plain = {
+			...createSpotlightLayer(
+				{ x: 0, y: 0, width: 200, height: 100 },
+				{ borderColor: null },
+			),
+			transform: { x: 300, y: 300, scaleX: 1, scaleY: 1, rotation: 0 },
+		};
+		const document = createBlankDocument(1000, 1000, null);
+		document.layers = [bordered];
+
+		const result = documentFromSelection(document, [bordered.id], boundsOf);
+		assert.ok(result);
+		assert.equal(result.width, 206);
+		assert.equal(result.height, 106);
+		assert.equal(result.layers[0].transform.x, 103);
+		assert.equal(result.layers[0].transform.y, 53);
+
+		document.layers = [plain];
+		const plainResult = documentFromSelection(document, [plain.id], boundsOf);
+		assert.ok(plainResult);
+		assert.equal(plainResult.width, 200);
+		assert.equal(plainResult.height, 100);
+		assert.equal(plainResult.layers[0].transform.x, 100);
+		assert.equal(plainResult.layers[0].transform.y, 50);
+	});
+
+	test("keeps at least a 1x1 pixel document for empty bounds", () => {
+		const layer = {
+			...createTextLayer({ width: 1000, height: 1000 }, "Hi", { shadow: null }),
+			transform: { x: 100, y: 100, scaleX: 1, scaleY: 1, rotation: 0 },
+		};
+		const document = createBlankDocument(1000, 1000, null);
+		document.layers = [layer];
+
+		const result = documentFromSelection(document, [layer.id], () => ({
+			halfWidth: 0,
+			halfHeight: 0,
+		}));
+		assert.ok(result);
+		assert.equal(result.width, 1);
+		assert.equal(result.height, 1);
+		assert.equal(result.layers[0].transform.x, 0);
+		assert.equal(result.layers[0].transform.y, 0);
+	});
+});

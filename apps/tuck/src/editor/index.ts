@@ -1,3 +1,4 @@
+export { layerVisualBounds } from "./canvas/selection/layerBounds";
 export { preloadPenIcons } from "./controls/PenGlyph";
 export { preloadToolIcons } from "./controls/ToolGlyph";
 export { Editor } from "./Editor";

@@ -65,8 +65,11 @@ describe("exportFileStem and exportFileName", () => {
 	test("appends the format extension and strips any existing image extension", () => {
 		assert.equal(exportFileName("Trip to Rome", "jpeg"), "Trip to Rome.jpg");
 		assert.equal(exportFileName("Trip to Rome", "png"), "Trip to Rome.png");
+		assert.equal(exportFileName("Trip to Rome", "webp"), "Trip to Rome.webp");
 		assert.equal(exportFileName("scan.PNG", "jpeg"), "scan.jpg");
 		assert.equal(exportFileName("photo.jpeg", "png"), "photo.png");
+		assert.equal(exportFileName("photo.webp", "png"), "photo.png");
+		assert.equal(exportFileStem("photo.WEBP"), "photo");
 		assert.equal(exportFileName("   ", "jpeg"), "export.jpg");
 		assert.equal(exportFileName(".png", "png"), "export.png");
 	});
@@ -135,10 +138,13 @@ describe("decodedBase64Length", () => {
 });
 
 describe("shouldCacheEncodedBytes", () => {
-	test("always caches JPEG regardless of pixel count or platform", () => {
+	test("always caches JPEG and WebP regardless of pixel count or platform", () => {
 		assert.equal(shouldCacheEncodedBytes("jpeg", 4032, 3024, false), true);
 		assert.equal(shouldCacheEncodedBytes("jpeg", 4032, 3024, true), true);
 		assert.equal(shouldCacheEncodedBytes("jpeg", 5712, 4284, true), true);
+		assert.equal(shouldCacheEncodedBytes("webp", 4032, 3024, false), true);
+		assert.equal(shouldCacheEncodedBytes("webp", 4032, 3024, true), true);
+		assert.equal(shouldCacheEncodedBytes("webp", 5712, 4284, true), true);
 	});
 
 	test("caps PNG caching by platform pixel threshold", () => {
@@ -337,6 +343,241 @@ describe("resolveExportEstimate and cache transitions", () => {
 				bytes: 1_200_000,
 				exact: true,
 				cachedBytes: pngBytes,
+			},
+		);
+	});
+
+	test("tracks WebP quality independently and evicts prior WebP quality while keeping JPEG and PNG cached", () => {
+		const image = { id: "a" };
+		const jpeg95 = new Uint8Array(500_000);
+		const pngBytes = new Uint8Array(1_200_000);
+		const webp90 = new Uint8Array(300_000);
+		const webp70 = new Uint8Array(140_000);
+
+		let snapshot = cacheEncodedBytes(null, image, "jpeg", jpeg95, 95);
+		snapshot = cacheEncodedBytes(snapshot, image, "png", pngBytes);
+		snapshot = cacheEncodedBytes(snapshot, image, "webp", webp90, 90);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "webp",
+				quality: 90,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{
+				status: "ready",
+				bytes: 300_000,
+				exact: true,
+				cachedBytes: webp90,
+			},
+		);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "webp",
+				quality: 70,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{ status: "pending" },
+		);
+
+		snapshot = cacheEncodedBytes(snapshot, image, "webp", webp70, 70);
+		assert.equal(snapshot.webp?.quality, 70);
+		assert.equal(snapshot.webp?.bytes, webp70);
+		assert.equal(snapshot.jpeg?.quality, 95);
+		assert.equal(snapshot.jpeg?.bytes, jpeg95);
+		assert.equal(snapshot.png, pngBytes);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "webp",
+				quality: 70,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{
+				status: "ready",
+				bytes: 140_000,
+				exact: true,
+				cachedBytes: webp70,
+			},
+		);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "webp",
+				quality: 90,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{ status: "pending" },
+		);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "jpeg",
+				quality: 95,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{
+				status: "ready",
+				bytes: 500_000,
+				exact: true,
+				cachedBytes: jpeg95,
+			},
+		);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "png",
+				quality: 70,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{
+				status: "ready",
+				bytes: 1_200_000,
+				exact: true,
+				cachedBytes: pngBytes,
+			},
+		);
+	});
+
+	test("isolates WebP encode failure to the failed quality while keeping other formats", () => {
+		const image = { id: "a" };
+		const jpeg95 = new Uint8Array(500_000);
+		const pngBytes = new Uint8Array(1_200_000);
+
+		let snapshot = cacheEncodedBytes(null, image, "jpeg", jpeg95, 95);
+		snapshot = cacheEncodedBytes(snapshot, image, "png", pngBytes);
+		snapshot = cacheEncodeFailure(snapshot, image, "webp", 80);
+
+		assert.equal(snapshot.webp, undefined);
+		assert.equal(snapshot.jpeg?.quality, 95);
+		assert.equal(snapshot.jpeg?.bytes, jpeg95);
+		assert.equal(snapshot.png, pngBytes);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "webp",
+				quality: 80,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{ status: "unavailable" },
+		);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "webp",
+				quality: 90,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{ status: "pending" },
+		);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "jpeg",
+				quality: 80,
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{ status: "pending" },
+		);
+
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "png",
+				isWeb: true,
+				snapshot,
+				renderFailed: false,
+			}),
+			{
+				status: "ready",
+				bytes: 1_200_000,
+				exact: true,
+				cachedBytes: pngBytes,
+			},
+		);
+
+		const recovered = cacheEncodedBytes(
+			snapshot,
+			image,
+			"webp",
+			new Uint8Array(12_345),
+			80,
+		);
+		assert.deepEqual(
+			resolveExportEstimate({
+				image,
+				width: 1080,
+				height: 810,
+				previewMeta,
+				format: "webp",
+				quality: 80,
+				isWeb: true,
+				snapshot: recovered,
+				renderFailed: false,
+			}),
+			{
+				status: "ready",
+				bytes: 12_345,
+				exact: true,
+				cachedBytes: recovered.webp?.bytes,
 			},
 		);
 	});

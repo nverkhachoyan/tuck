@@ -31,6 +31,16 @@ export function useRouteDocument(routeId: string): EditorDocument | null {
 	);
 }
 
+const EMPTY_IDS: readonly string[] = [];
+
+export function useRouteSelectedLayerIds(routeId: string): readonly string[] {
+	return useOpenDocument((openDoc) =>
+		openDoc.document !== null && projectRouteId(openDoc.key) === routeId
+			? openDoc.selectedLayerIds
+			: EMPTY_IDS,
+	);
+}
+
 type ProjectSession =
 	| { status: "open"; document: EditorDocument }
 	| { status: "opening" }

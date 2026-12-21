@@ -38,6 +38,7 @@ export function useEditorShortcuts({
 	clipboard,
 	styleClipboard,
 	openExport,
+	copyPng,
 	toggleRulers,
 	toggleInspector,
 	toggleWideLayers,
@@ -59,6 +60,7 @@ export function useEditorShortcuts({
 	clipboard: ReturnType<typeof useLayerClipboard>;
 	styleClipboard: StyleClipboard;
 	openExport: () => void;
+	copyPng: () => void;
 	toggleRulers: () => void;
 	toggleInspector: () => void;
 	toggleWideLayers: () => void;
@@ -104,6 +106,9 @@ export function useEditorShortcuts({
 				break;
 			case "export":
 				openExport();
+				break;
+			case "copyPng":
+				copyPng();
 				break;
 			case "zoom":
 				canvasRef.current?.zoom(command.to);

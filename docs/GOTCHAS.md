@@ -274,3 +274,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
   4. `DawnUtils::requestDevice`'s uncaptured error callback only logged `OutOfMemory` errors instead of reclaiming GPU caches.
 - **Fix:** Arm a 250 ms consume-stall watchdog in `FrameScheduler` (cancelled on normal `onFrameConsumed`) that clears `mFrameInWindow`, invalidates the `TextureView`, and presents queued frames; handle every `SurfaceGetCurrentTextureStatus` and `Present()` / `submit()` failure in `RNSkWindowSurface` and `DawnContext` (reconfiguring, recreating the `wgpu::Surface` after flushing deferred deletions, checking `isDeviceLost()`, escalating persistent failures to `onDeviceLost`, and trimming GPU memory on `OutOfMemory`).
 - **Rule:** Never return `PRESENTED` from a window surface without checking both `submit()` and `Present()`, and never let a single missed `TextureView` frame-consumed callback block future frames without a timeout.
+
+## A sibling export hook read a disposed SkImage during a Scope transition
+
+*In `screens/export/useRenderedDocument.tsx` ([#582](https://github.com/nverkhachoyan/tuck/issues/582)).*
+
+- **Symptom:** On web, clicking `Selection only` in Export (which switches both `activeDocument` and `format` from JPEG to PNG in one click) crashed with `BindingError: Cannot pass deleted object as a pointer of type Image const*` inside `Image.width`.
+- **Cause:** `useRenderedDocument` kept its prior `{ status: "ready", image }` state during the render where `document` changed, and disposed `image` in its `useEffect` cleanup. Because `format` changed in the same commit, sibling `useEncodedExport`'s `useEffect` ran immediately after `useRenderedDocument`'s cleanup in that same commit while still closing over the just-disposed `image`, calling `readyImage.width()`.
+- **Fix:** Key `useRenderedDocument`'s stored entry by `(document, scale, attempt)` and synchronously derive `{ status: "rendering", previous }` during render whenever any key changes, so downstream hooks never observe a superseded `SkImage` in the commit that disposes it.
+- **Rule:** Any hook that owns and disposes a CanvasKit handle in a `useEffect` cleanup must synchronously stop returning that handle on the render whose deps change — never wait for `setState` inside the effect to clear it.

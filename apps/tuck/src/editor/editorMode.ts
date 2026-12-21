@@ -279,7 +279,8 @@ export function shortcutCommand(
 	if (
 		shortcut.type === "zoom" ||
 		shortcut.type === "rulers" ||
-		shortcut.type === "export"
+		shortcut.type === "export" ||
+		shortcut.type === "copyPng"
 	) {
 		return shortcut;
 	}

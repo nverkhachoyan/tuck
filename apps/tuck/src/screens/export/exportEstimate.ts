@@ -2,7 +2,7 @@ import type { ExportFormat } from "./exportFormat";
 
 const KB = 1024;
 const MB = 1024 * 1024;
-const IMAGE_EXTENSION = /\.(?:jpe?g|png)$/i;
+const IMAGE_EXTENSION = /\.(?:jpe?g|png|webp)$/i;
 // Control chars and path/filename reserved characters across macOS, Windows, iOS, and Android.
 const UNSAFE_FILENAME_CHARS = /[/\\:*?"<>|\p{Cc}]+/gu;
 const MAX_EXPORT_STEM_LENGTH = 80;
@@ -66,7 +66,7 @@ export function exportFileStem(title: string): string {
 
 export function exportFileName(title: string, format: ExportFormat): string {
 	const stem = exportFileStem(title);
-	const extension = format === "png" ? "png" : "jpg";
+	const extension = format === "jpeg" ? "jpg" : format;
 	return `${stem}.${extension}`;
 }
 
@@ -96,7 +96,7 @@ export function shouldCacheEncodedBytes(
 	height: number,
 	isWeb: boolean,
 ): boolean {
-	if (format === "jpeg") return true;
+	if (format === "jpeg" || format === "webp") return true;
 	const maxPixels = isWeb
 		? MAX_CACHED_PNG_PIXELS_WEB
 		: MAX_CACHED_PNG_PIXELS_NATIVE;
@@ -123,12 +123,14 @@ export function estimatePngBytes(
 	return Math.round(preview.pngBytes * (outputPixels / previewPixels));
 }
 
-// Memory stays bounded to at most one JPEG buffer (for the latest quality)
-// plus one PNG buffer per rendered `SkImage`.
+// Memory stays bounded to at most one JPEG buffer, one WebP buffer (each for
+// the latest quality), plus one PNG buffer per rendered `SkImage`.
 export type EncodedCacheSnapshot<TImage extends object> = {
 	image: TImage;
 	jpeg?: { quality: number; bytes: Uint8Array };
 	jpegFailedQuality?: number;
+	webp?: { quality: number; bytes: Uint8Array };
+	webpFailedQuality?: number;
 	png?: Uint8Array;
 	pngFailed?: true;
 };
@@ -146,6 +148,18 @@ export function cacheEncodedBytes<TImage extends object>(
 		return {
 			image,
 			jpeg: { quality: clampJpegQuality(quality), bytes },
+			webp: base.webp,
+			webpFailedQuality: base.webpFailedQuality,
+			png: base.png,
+			pngFailed: base.pngFailed,
+		};
+	}
+	if (format === "webp") {
+		return {
+			image,
+			jpeg: base.jpeg,
+			jpegFailedQuality: base.jpegFailedQuality,
+			webp: { quality: clampJpegQuality(quality), bytes },
 			png: base.png,
 			pngFailed: base.pngFailed,
 		};
@@ -154,6 +168,8 @@ export function cacheEncodedBytes<TImage extends object>(
 		image,
 		jpeg: base.jpeg,
 		jpegFailedQuality: base.jpegFailedQuality,
+		webp: base.webp,
+		webpFailedQuality: base.webpFailedQuality,
 		png: bytes,
 	};
 }
@@ -170,6 +186,18 @@ export function cacheEncodeFailure<TImage extends object>(
 		return {
 			image,
 			jpegFailedQuality: clampJpegQuality(quality),
+			webp: base.webp,
+			webpFailedQuality: base.webpFailedQuality,
+			png: base.png,
+			pngFailed: base.pngFailed,
+		};
+	}
+	if (format === "webp") {
+		return {
+			image,
+			jpeg: base.jpeg,
+			jpegFailedQuality: base.jpegFailedQuality,
+			webpFailedQuality: clampJpegQuality(quality),
 			png: base.png,
 			pngFailed: base.pngFailed,
 		};
@@ -178,6 +206,8 @@ export function cacheEncodeFailure<TImage extends object>(
 		image,
 		jpeg: base.jpeg,
 		jpegFailedQuality: base.jpegFailedQuality,
+		webp: base.webp,
+		webpFailedQuality: base.webpFailedQuality,
 		pngFailed: true,
 	};
 }
@@ -208,17 +238,22 @@ export function resolveExportEstimate<TImage extends object>(params: {
 	if (!image) return { status: "pending" };
 
 	if (snapshot?.image === image) {
-		if (format === "jpeg") {
+		if (format === "jpeg" || format === "webp") {
 			const targetQuality = clampJpegQuality(quality);
-			if (snapshot.jpeg && snapshot.jpeg.quality === targetQuality) {
+			const entry = format === "jpeg" ? snapshot.jpeg : snapshot.webp;
+			const failedQuality =
+				format === "jpeg"
+					? snapshot.jpegFailedQuality
+					: snapshot.webpFailedQuality;
+			if (entry && entry.quality === targetQuality) {
 				return {
 					status: "ready",
-					bytes: snapshot.jpeg.bytes.byteLength,
+					bytes: entry.bytes.byteLength,
 					exact: true,
-					cachedBytes: snapshot.jpeg.bytes,
+					cachedBytes: entry.bytes,
 				};
 			}
-			if (snapshot.jpegFailedQuality === targetQuality) {
+			if (failedQuality === targetQuality) {
 				return { status: "unavailable" };
 			}
 		} else {

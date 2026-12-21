@@ -23,7 +23,9 @@ import {
 	useWindowDimensions,
 	View,
 } from "react-native";
+import { layerVisualBounds } from "@/editor";
 import {
+	documentFromSelection,
 	type EditorDocument,
 	hasTransparency,
 	originalCompareDocument,
@@ -32,6 +34,7 @@ import { editorHref } from "@/projects/projectRoute";
 import { title as sessionTitle } from "@/session/appSession";
 import {
 	useRouteDocument,
+	useRouteSelectedLayerIds,
 	useSessionProjectId,
 } from "@/session/useProjectSession";
 import { Button } from "@/ui/controls/Button";
@@ -68,6 +71,7 @@ import {
 	type ExportFormat,
 	exportFormatFor,
 	exportFormats,
+	supportedExportFormats,
 } from "./exportFormat";
 import { type ExportSize, exportSizes } from "./exportSizes";
 import { canShareImages, saveLabels } from "./saveImage";
@@ -78,6 +82,7 @@ import { useOriginalPreview, useRenderedDocument } from "./useRenderedDocument";
 export default function ExportScreen() {
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const document = useRouteDocument(id);
+	const selectedLayerIds = useRouteSelectedLayerIds(id);
 	const focused = useIsFocused();
 
 	// Reached from a link or a reload, the project isn't open yet: the editor
@@ -86,7 +91,9 @@ export default function ExportScreen() {
 		return focused ? <Redirect href={editorHref(id)} /> : null;
 	}
 
-	return <ScreenContent document={document} />;
+	return (
+		<ScreenContent document={document} selectedLayerIds={selectedLayerIds} />
+	);
 }
 
 const WIDE_EXPORT_MIN_WIDTH = 720;
@@ -115,7 +122,13 @@ function isEditableTarget(target: EventTarget | null): boolean {
 	);
 }
 
-function ScreenContent({ document }: { document: EditorDocument }) {
+function ScreenContent({
+	document,
+	selectedLayerIds,
+}: {
+	document: EditorDocument;
+	selectedLayerIds: readonly string[];
+}) {
 	const router = useRouter();
 	const { width: windowWidth } = useWindowDimensions();
 	const wide = windowWidth >= WIDE_EXPORT_MIN_WIDTH;
@@ -133,24 +146,37 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 	const filenameFocusedRef = useRef(false);
 	const filenameInputRef = useRef<TextInputInstance>(null);
 
-	const sizes = useMemo(() => exportSizes(document), [document]);
+	const selectionDocument = useMemo(
+		() => documentFromSelection(document, selectedLayerIds, layerVisualBounds),
+		[document, selectedLayerIds],
+	);
+	const [scope, setScope] = useState<"canvas" | "selection">("canvas");
+	const activeScope = selectionDocument ? scope : "canvas";
+	const activeDocument =
+		activeScope === "selection" && selectionDocument
+			? selectionDocument
+			: document;
+	const sizes = useMemo(() => exportSizes(activeDocument), [activeDocument]);
 	const [sizeIndex, setSizeIndex] = useState(0);
 	const exportSize = sizes[Math.min(sizeIndex, sizes.length - 1)];
-	const transparent = hasTransparency(document);
+	const transparent = hasTransparency(activeDocument);
 	const [format, setFormat] = useState<ExportFormat>(() =>
 		exportFormatFor(document),
 	);
 	const [quality, setQuality] = useState(DEFAULT_JPEG_QUALITY);
 	const [draggingQuality, setDraggingQuality] = useState(false);
 
-	const { state, retry } = useRenderedDocument(document, exportSize.scale);
+	const { state, retry } = useRenderedDocument(
+		activeDocument,
+		exportSize.scale,
+	);
 	const [hasRenderedOnce, setHasRenderedOnce] = useState(false);
 	useEffect(() => {
 		if (state.status === "ready") setHasRenderedOnce(true);
 	}, [state.status]);
 	const compareDocument = useMemo(
-		() => originalCompareDocument(document),
-		[document],
+		() => (activeScope === "canvas" ? originalCompareDocument(document) : null),
+		[activeScope, document],
 	);
 	const originalPreview = useOriginalPreview(
 		compareDocument,
@@ -214,14 +240,19 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 	}, []);
 
 	const sheet = useSheetFit();
+	const formats = supportedExportFormats();
 	const formatHint =
 		format === "png"
 			? transparent
 				? "Keeps transparency"
 				: "Lossless"
-			: transparent
-				? "No transparency"
-				: "Smaller file";
+			: format === "webp"
+				? transparent
+					? "Small · transparent"
+					: "Smallest file"
+				: transparent
+					? "No transparency"
+					: "Smaller file";
 	const dimensions = `${exportSize.width} × ${exportSize.height}`;
 	const formatStatus = `${exportFormats[format].label} · ${formatHint}`;
 	const sizeBadge = <FileSizeBadge estimate={estimate} />;
@@ -277,6 +308,29 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 					</View>
 				</View>
 			)}
+			{selectionDocument !== null && (
+				<View style={styles.field}>
+					<View style={styles.fieldHeader}>
+						<Text style={styles.fieldLabel}>Scope</Text>
+					</View>
+					<Segmented
+						accessibilityLabel="Scope"
+						disabled={busy !== null}
+						options={[{ title: "Whole canvas" }, { title: "Selection only" }]}
+						selected={activeScope === "selection" ? 1 : 0}
+						onSelect={(index) => {
+							setSizeIndex(0);
+							if (index === 1) {
+								setScope("selection");
+								if (format === "jpeg") setFormat("png");
+							} else {
+								setScope("canvas");
+							}
+							changed();
+						}}
+					/>
+				</View>
+			)}
 			<View style={styles.field}>
 				<View style={styles.fieldHeader}>
 					<Text style={styles.fieldLabel}>Format</Text>
@@ -285,17 +339,20 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 				<Segmented
 					accessibilityLabel="Format"
 					disabled={busy !== null}
-					options={(["jpeg", "png"] as const).map((value) => ({
+					options={formats.map((value) => ({
 						title: exportFormats[value].label,
 					}))}
-					selected={format === "jpeg" ? 0 : 1}
+					selected={Math.max(0, formats.indexOf(format))}
 					onSelect={(index) => {
-						setFormat(index === 0 ? "jpeg" : "png");
-						changed();
+						const next = formats[index];
+						if (next) {
+							setFormat(next);
+							changed();
+						}
 					}}
 				/>
 			</View>
-			{format === "jpeg" && (
+			{(format === "jpeg" || format === "webp") && (
 				<View style={styles.field}>
 					<View style={styles.fieldHeader}>
 						<Text style={styles.fieldLabel}>Quality</Text>
@@ -304,6 +361,7 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 					<QualitySlider
 						value={quality}
 						disabled={busy !== null}
+						accessibilityLabel={`${exportFormats[format].label} quality`}
 						onBegin={() => setDraggingQuality(true)}
 						onChange={(next) => {
 							setQuality(next);
@@ -404,10 +462,10 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 					<View style={styles.dialogPreview}>
 						<ExportPreview
 							state={state}
-							aspect={document.width / document.height}
+							aspect={activeDocument.width / activeDocument.height}
 							caption={`${dimensions} · sRGB · ${exportFormats[format].label}`}
 							onBlack={format === "jpeg" && transparent}
-							checkered={format === "png" && transparent}
+							checkered={(format === "png" || format === "webp") && transparent}
 							canCompareOriginal={compareDocument !== null}
 							originalPreview={originalPreview}
 							onRetry={retry}
@@ -463,12 +521,14 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 						>
 							<ExportSummaryCard
 								state={state}
-								aspect={document.width / document.height}
+								aspect={activeDocument.width / activeDocument.height}
 								fileName={fileName}
 								dimensions={dimensions}
 								formatStatus={formatStatus}
 								onBlack={format === "jpeg" && transparent}
-								checkered={format === "png" && transparent}
+								checkered={
+									(format === "png" || format === "webp") && transparent
+								}
 								onRetry={retry}
 							/>
 							{controls}
@@ -484,12 +544,14 @@ function ScreenContent({ document }: { document: EditorDocument }) {
 function QualitySlider({
 	value,
 	disabled,
+	accessibilityLabel,
 	onBegin,
 	onChange,
 	onEnd,
 }: {
 	value: number;
 	disabled: boolean;
+	accessibilityLabel: string;
 	onBegin: () => void;
 	onChange: (quality: number) => void;
 	onEnd: () => void;
@@ -511,7 +573,7 @@ function QualitySlider({
 				onStep={(step) =>
 					onChange(clampJpegQuality(value + step * QUALITY_STEP))
 				}
-				accessibilityLabel="JPEG quality"
+				accessibilityLabel={accessibilityLabel}
 				accessibilityValue={{
 					min: MIN_JPEG_QUALITY,
 					max: MAX_JPEG_QUALITY,

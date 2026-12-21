@@ -4,11 +4,15 @@ import type { EditorState } from "./store/editorSlice";
 import { selectAppDocument } from "./store/selectors";
 
 // While a tool only previews, document is where the session started.
-export type OpenDocument = Pick<EditorState, "document" | "key">;
+export type OpenDocument = Pick<
+	EditorState,
+	"document" | "key" | "selectedLayerIds"
+>;
 
 const openDocumentOf = (state: EditorState): OpenDocument => ({
 	document: selectAppDocument(state),
 	key: state.key,
+	selectedLayerIds: state.selectedLayerIds,
 });
 
 export function useOpenDocument<T>(select: (openDoc: OpenDocument) => T): T {

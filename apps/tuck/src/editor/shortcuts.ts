@@ -45,6 +45,7 @@ export type Shortcut =
 	| { type: "edit" }
 	| { type: "duplicate" }
 	| { type: "copy" }
+	| { type: "copyPng" }
 	| { type: "cut" }
 	| { type: "paste" }
 	| { type: "copyStyle" }
@@ -174,7 +175,7 @@ function modifiedShortcut(press: KeyPress): Shortcut | null {
 		case "d":
 			return { type: "duplicate" };
 		case "c":
-			return press.shiftKey ? null : { type: "copy" };
+			return press.shiftKey ? { type: "copyPng" } : { type: "copy" };
 		case "x":
 			return press.shiftKey ? null : { type: "cut" };
 		case "v":
@@ -275,6 +276,7 @@ const EDITING_GROUPS: ShortcutGroup[] = [
 			{ keys: "mod+Z", action: "Undo" },
 			{ keys: "mod+shift+Z", action: "Redo" },
 			{ keys: "mod+E", action: "Export" },
+			{ keys: "mod+shift+C", action: "Copy PNG" },
 			{ keys: "mod+C", action: "Copy (Export)" },
 			{ keys: "Enter", action: "Download (Export)" },
 			{ keys: "mod+A", action: "Select all" },
