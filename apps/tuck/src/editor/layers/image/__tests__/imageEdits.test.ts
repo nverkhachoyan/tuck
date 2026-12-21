@@ -3,16 +3,25 @@ import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import {
 	addLayerOnTop,
+	createBlankDocument,
 	createDocumentFromImage,
 	type EditorDocument,
 } from "../../../document/document";
 import { crispShadow, softShadow } from "../../shadow";
+import { lineEndpoints } from "../../shape/connectorBindings";
+import { createShapeLayer, type LineShape } from "../../shape/shape";
 import { createTextLayer } from "../../text/text";
 import { neutralAdjustments } from "../adjustments";
-import { type CutStroke, type ImageLayer, withImageCrop } from "../image";
+import {
+	type CutStroke,
+	createImageLayer,
+	type ImageLayer,
+	withImageCrop,
+} from "../image";
 import {
 	addCutCopy,
 	addFill,
+	cropImage,
 	invertMask,
 	paintMask,
 	removeFills,
@@ -352,5 +361,66 @@ describe("setImageStyle on a cropped image", () => {
 		assert.deepEqual(layer.crop, crop);
 		assert.equal(layer.cornerRadius, 375);
 		assert.equal(layer.borderWidth, 375);
+	});
+});
+
+describe("cropImage", () => {
+	test("crops an unlocked image, applies its transform, and recomputes bound connectors", () => {
+		const blank = createBlankDocument(1000, 1000, null);
+		const placed: ImageLayer = {
+			...createImageLayer(blank, "file:///placed.jpg", 400, 200, true),
+			transform: { x: 500, y: 500, scaleX: 1, scaleY: 1, rotation: 0 },
+		};
+		const arrow: LineShape = {
+			...(createShapeLayer(
+				"arrow",
+				{ x: 100, y: 500, width: 200, height: 0, rotation: 0 },
+				{ color: "#FF3B30", strokeWidth: 4, fill: "outline" },
+			) as LineShape),
+			endBinding: { layerId: placed.id, anchor: "right" },
+		};
+		const doc = addLayerOnTop(addLayerOnTop(blank, placed), arrow);
+		const crop = { x: 0, y: 0, width: 0.5, height: 1 };
+		const next = cropImage(doc, placed.id, crop, { x: 400, y: 500 });
+		const nextImage = next.layers[0] as ImageLayer;
+		const nextArrow = next.layers[1] as LineShape;
+		assert.deepEqual(nextImage.crop, crop);
+		assert.equal(nextImage.transform.x, 400);
+		assert.equal(nextImage.transform.y, 500);
+		// Right edge of 200 px visible frame centered at x = 400 is x = 500.
+		const endpoints = lineEndpoints(nextArrow);
+		assert.ok(Math.abs(endpoints.end.x - 500) < 1e-6);
+		assert.ok(Math.abs(endpoints.end.y - 500) < 1e-6);
+
+		// Identity no-op when neither crop nor transform changes.
+		assert.equal(cropImage(next, placed.id, crop, { x: 400, y: 500 }), next);
+
+		// Clearing with null or full omits `crop`.
+		const reset = cropImage(next, placed.id, null, { x: 500, y: 500 });
+		assert.equal("crop" in (reset.layers[0] as ImageLayer), false);
+		assert.equal((reset.layers[0] as ImageLayer).transform.x, 500);
+	});
+
+	test("ignores locked images, stickers, and cutouts", () => {
+		const doc = photo();
+		assert.equal(
+			cropImage(doc, "photo", { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }),
+			doc,
+		);
+		const blank = createBlankDocument(500, 500, null);
+		const sticker: ImageLayer = {
+			...createImageLayer(blank, "file:///s.png", 200, 200, false),
+			sticker: true,
+		};
+		const stickerDoc = addLayerOnTop(blank, sticker);
+		assert.equal(
+			cropImage(stickerDoc, sticker.id, {
+				x: 0.1,
+				y: 0.1,
+				width: 0.5,
+				height: 0.5,
+			}),
+			stickerDoc,
+		);
 	});
 });

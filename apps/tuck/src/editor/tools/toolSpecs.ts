@@ -1,4 +1,5 @@
 import type { OwnTool, ToolIcon } from "../controls/toolList";
+import { canCropImage } from "../layers/image/image";
 import { imageCrop } from "../layers/image/imageCrop";
 import type { Layer } from "../layers/layer";
 
@@ -224,7 +225,8 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 		key: "C",
 		shortcut: "Crop",
 		target: "none",
-		actsOn: never,
+		actsOn: (layer) =>
+			layer.type === "image" && !layer.hidden && canCropImage(layer),
 		tray: false,
 		sized: false,
 		rightPanel: true,

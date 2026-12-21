@@ -50,6 +50,7 @@ export function createDoubleTap() {
 export function useCanvasZoom(
 	frame: ViewFrame,
 	target: RefObject<ViewInstance | null>,
+	onWheelZoom?: (factor: number, docFocal: Point) => boolean,
 ) {
 	const { documentSize } = frame;
 	// Paired with `documentSize` so a crop resets to fit.
@@ -80,6 +81,7 @@ export function useCanvasZoom(
 		target,
 		shown: shownViewport,
 		frame,
+		onWheelZoom,
 		onCommit: commitViewport,
 	});
 	const zoomTo = useCallback(

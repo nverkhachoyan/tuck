@@ -7,6 +7,7 @@ import {
 	useRef,
 } from "react";
 import { Platform, type ViewInstance } from "react-native";
+import type { Point } from "../../document/geometry";
 import {
 	readShownViewport,
 	type ShownViewport,
@@ -16,6 +17,7 @@ import {
 	type DocumentViewport,
 	panViewport,
 	type ViewFrame,
+	viewPointToDocument,
 	zoomViewportAbout,
 } from "./viewport";
 
@@ -33,11 +35,13 @@ export function useWheelZoom({
 	target,
 	shown,
 	frame,
+	onWheelZoom,
 	onCommit,
 }: {
 	target: RefObject<ViewInstance | null>;
 	shown: ShownViewport;
 	frame: ViewFrame;
+	onWheelZoom?: (factor: number, docFocal: Point) => boolean;
 	onCommit: (viewport: DocumentViewport) => void;
 }) {
 	const commitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -63,6 +67,20 @@ export function useWheelZoom({
 		event.preventDefault();
 		const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE_PX : 1;
 		const current = readShownViewport(shown);
+		if (onWheelZoom && current.scale > 0) {
+			const bounds = element.getBoundingClientRect();
+			const delta = Math.max(
+				-MAX_ZOOM_PX,
+				Math.min(MAX_ZOOM_PX, event.deltaY * unit),
+			);
+			if (delta !== 0) {
+				const docFocal = viewPointToDocument(current, {
+					x: event.clientX - bounds.left,
+					y: event.clientY - bounds.top,
+				});
+				if (onWheelZoom(Math.exp(-delta * ZOOM_PER_PX), docFocal)) return;
+			}
+		}
 		let next: DocumentViewport;
 		// Browsers report a trackpad pinch as a wheel with Ctrl held.
 		if (event.ctrlKey || event.metaKey) {

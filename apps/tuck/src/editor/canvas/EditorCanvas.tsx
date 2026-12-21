@@ -119,6 +119,8 @@ export function EditorCanvas({
 		containerRef,
 		previewUri,
 		previewLongSide,
+		onWheelZoom:
+			input.type === "imageCrop" ? input.crop.onWheelZoom : undefined,
 	});
 	const { size, documentSize, shownViewport, zoom } = view;
 	const { zoomView, zoomToArea, visibleArea } = view;

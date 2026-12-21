@@ -4,6 +4,7 @@ import type { CanvasContextMenuConfig } from "./canvas/canvasContextMenuActions"
 import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
 import type { EditorDocument } from "./document/document";
 import type { useLayerClipboard } from "./layerClipboard";
+import { canCropImage } from "./layers/image/image";
 import type { Layer } from "./layers/layer";
 import { groupOfLayers } from "./layers/layerEdits";
 import type { ShapeLayer } from "./layers/shape/shape";
@@ -132,6 +133,12 @@ export function buildWorkspaceContextMenu({
 			onEditDrawing:
 				selectedLayer?.type === "drawing" && !selectedLayer.locked
 					? tools.layerStarters.pen
+					: undefined,
+			onCropImage:
+				selectedLayer?.type === "image" &&
+				!selectedLayer.hidden &&
+				canCropImage(selectedLayer)
+					? () => tools.cropImage(selectedLayer)
 					: undefined,
 			onCopy: clipboard.copy,
 			onCut: clipboard.cut,

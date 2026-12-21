@@ -33,6 +33,7 @@ import {
 import {
 	addCutCopy,
 	addFill,
+	cropImage,
 	invertMask,
 	paintMask,
 	removeFills,
@@ -277,6 +278,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		restyleDrawing: edit("editor/restyleDrawing", restyleDrawing),
 		setAdjustments: edit("editor/setAdjustments", setAdjustments),
 		setImageStyle: edit("editor/setImageStyle", setImageStyle),
+		cropImage: edit("editor/cropImage", cropImage),
 		setMask: edit("editor/setMask", setMask),
 		invertMask: edit("editor/invertMask", invertMask),
 		paintMask: edit("editor/paintMask", paintMask),

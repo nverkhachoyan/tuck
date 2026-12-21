@@ -82,6 +82,7 @@ export function dragPolicyFor(
 			};
 		case "editText":
 		case "dial":
+		case "imageCrop":
 			return { mode: "none" };
 		case "regions":
 			return { mode: "pan" };

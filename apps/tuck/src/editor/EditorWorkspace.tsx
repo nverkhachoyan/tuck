@@ -51,6 +51,7 @@ import {
 	toolIn,
 } from "./editorMode";
 import { useLayerClipboard } from "./layerClipboard";
+import { canCropImage } from "./layers/image/image";
 import { isFlippableLayer, type Layer } from "./layers/layer";
 import { supportsShapeLabel } from "./layers/shape/shape";
 import type { FlipAxis } from "./layers/strokes";
@@ -214,6 +215,13 @@ export function EditorWorkspace({
 		supportsShapeLabel(selectedLayer.shape)
 			? selectedLayer
 			: null;
+	const croppableImage =
+		selectedLayers.length === 1 &&
+		selectedLayer?.type === "image" &&
+		!selectedLayer.hidden &&
+		canCropImage(selectedLayer)
+			? selectedLayer
+			: null;
 	const copyingPngRef = useRef(false);
 	const editSelected = (point?: Point) => {
 		if (editableText) tools.editTextLayer(editableText, point);
@@ -227,6 +235,12 @@ export function EditorWorkspace({
 			supportsShapeLabel(layer.shape)
 		) {
 			tools.editShapeLabel(layer, point);
+		} else if (
+			layer?.type === "image" &&
+			!layer.hidden &&
+			canCropImage(layer)
+		) {
+			tools.cropImage(layer);
 		}
 	};
 	const deleteSelected = () => {
@@ -418,6 +432,9 @@ export function EditorWorkspace({
 		editSelected,
 		deleteSelected,
 		flipSelected,
+		cropImageShortcut: croppableImage
+			? () => tools.cropImage(croppableImage)
+			: undefined,
 	});
 	useToolKeys({
 		enabled: focused && draftOpen && !modeState.shortcutsOpen,
@@ -691,6 +708,7 @@ export function EditorWorkspace({
 											takeAdjustReveal: tools.takeAdjustReveal,
 											onAdjusting: setInspectorAdjusting,
 											onRestylePreview: setInspectorRestyling,
+											onCropImage: (image) => tools.cropImage(image),
 											onEditCut: (image) =>
 												tools.startToolOnImage("cut", image),
 											onRemoveBg: (image) => void tools.removeBg.run(image),

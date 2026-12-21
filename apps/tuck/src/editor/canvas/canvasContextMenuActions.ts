@@ -3,6 +3,7 @@ import { formatShortcut } from "@/ui/overlays/Tooltip";
 import type { EditorDocument } from "../document/document";
 import { framingAnchor } from "../document/framing";
 import { assertNever } from "../document/values";
+import { canCropImage } from "../layers/image/image";
 import { isFlippableLayer, type Layer } from "../layers/layer";
 import {
 	type ArrangeMove,
@@ -26,6 +27,7 @@ export type CanvasContextMenuActions = {
 	onEditText?: () => void;
 	onEditShapeLabel?: () => void;
 	onEditDrawing?: () => void;
+	onCropImage?: () => void;
 	onCopy: () => void;
 	onCut: () => void;
 	onPaste: (() => void) | null;
@@ -97,6 +99,13 @@ function editEntryForLayer(
 					}
 				: null;
 		case "image":
+			return canCropImage(layer) && actions.onCropImage
+				? {
+						icon: "crop-outline",
+						label: "Crop image",
+						onPress: actions.onCropImage,
+					}
+				: null;
 		case "redaction":
 		case "spotlight":
 		case "loupe":
