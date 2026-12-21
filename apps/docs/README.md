@@ -21,4 +21,6 @@ Opens at `http://localhost:5180`.
 
 ## Rendering lessons
 
-The rendering chapter runs `apps/tuck/src/editor/render/` and `src/editor/layers/` on React Native Skia (CanvasKit) and React Native Web, linked from `apps/tuck/node_modules/`. `vite.config.ts` aliases `react-native` to `react-native-web`, prefers `.web` files, and shims native-only modules (`src/platform/`: Reanimated, asset registry, `expo-asset`, `expo-font`, `.ttf` requires). Any lesson importing Skia must load through `withSkia` (`src/lessons/render/loadSkia.ts`) so CanvasKit initializes first.
+The rendering chapter runs `apps/tuck/src/editor/render/` and `src/editor/layers/` on React Native Skia (CanvasKit) and React Native Web, linked from `apps/tuck/node_modules/`.
+- `vite.config.ts` aliases `react-native` to `react-native-web`, prefers `.web` files, and shims native-only modules (`src/platform/`: Reanimated, asset registry, `expo-asset`, `expo-font`, `.ttf` requires).
+- Any lesson importing Skia must load through `withSkia` (`src/lessons/render/loadSkia.ts`) so CanvasKit initializes first.
