@@ -1,4 +1,5 @@
 import {
+	BlendMode,
 	DashPathEffect,
 	Group,
 	Paint,
@@ -33,6 +34,7 @@ import {
 	shapeStyledFillPath,
 } from "../../render/shapePaths";
 import { freeWhenCollected } from "../../render/skiaMemory";
+import { layerBlendMode, type NonNormalBlendMode } from "../base";
 import { hasLayerShadow, type LayerShadow, shadowReach } from "../shadow";
 import { roughClipMargin, roughStrokeWidth } from "./roughPath";
 import {
@@ -75,6 +77,15 @@ type ClipBounds = {
 	maxY: number;
 };
 
+const SKIA_BLEND_MODE: Record<NonNormalBlendMode, BlendMode> = {
+	multiply: BlendMode.Multiply,
+	screen: BlendMode.Screen,
+	overlay: BlendMode.Overlay,
+	softLight: BlendMode.SoftLight,
+	darken: BlendMode.Darken,
+	lighten: BlendMode.Lighten,
+};
+
 function recordShadowedShape(
 	built: ShapePaths,
 	layer: ShapeLayer,
@@ -90,6 +101,7 @@ function recordShadowedShape(
 	clipPad: number,
 	textLabel: ShapeLabelLayout | null,
 	opacity: number,
+	blend: NonNormalBlendMode | undefined,
 ): SkPicture {
 	const reach = shadowReach(shadow, scale);
 	const recX = clipBox.minX - clipPad - reach.left;
@@ -106,6 +118,9 @@ function recordShadowedShape(
 	shadowPaint.setImageFilter(filter);
 	if (opacity < 1) {
 		shadowPaint.setAlphaf(opacity);
+	}
+	if (blend) {
+		shadowPaint.setBlendMode(SKIA_BLEND_MODE[blend]);
 	}
 	// Draw fill, stroke, tips, and embedded label/badge inside one drop-shadow
 	// saved layer so the whole shape casts a single unified shadow without
@@ -285,6 +300,9 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 	}
 
 	const opacity = layer.opacity ?? 1;
+	const blendMode = layerBlendMode(layer);
+	const blend: NonNormalBlendMode | undefined =
+		blendMode === "normal" ? undefined : blendMode;
 	const fillOpacity = fillMode === "tinted" ? TINT_FILL_OPACITY : 1;
 	const thickness = line
 		? layer.strokeWidth
@@ -300,11 +318,19 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 		line ? layer : null,
 	);
 
-	const renderStroke = (strokeOpacity?: number) => {
+	const renderStroke = (
+		strokeOpacity?: number,
+		blendMode?: NonNormalBlendMode,
+	) => {
 		if (!built.stroke) return null;
 		if (filledStroke) {
 			return (
-				<Path path={built.stroke} color={layer.color} opacity={strokeOpacity} />
+				<Path
+					path={built.stroke}
+					color={layer.color}
+					opacity={strokeOpacity}
+					blendMode={blendMode}
+				/>
 			);
 		}
 		return (
@@ -312,6 +338,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 				path={built.stroke}
 				color={layer.color}
 				opacity={strokeOpacity}
+				blendMode={blendMode}
 				style="stroke"
 				strokeWidth={paintedStrokeWidth}
 				strokeCap="round"
@@ -324,12 +351,16 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 		);
 	};
 
-	const renderStrokedTips = (tipOpacity?: number) =>
+	const renderStrokedTips = (
+		tipOpacity?: number,
+		blendMode?: NonNormalBlendMode,
+	) =>
 		built.strokedTips && (
 			<Path
 				path={built.strokedTips}
 				color={layer.color}
 				opacity={tipOpacity}
+				blendMode={blendMode}
 				style="stroke"
 				strokeWidth={thickness}
 				strokeCap="round"
@@ -385,6 +416,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 					clipPad,
 					textLabel,
 					opacity,
+					blend,
 				),
 				labelPicture: labelPic,
 			};
@@ -415,9 +447,9 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 				{textLabel && <Picture picture={textLabel.picture} />}
 			</>
 		);
-		if (opacity === 1) return content;
-		// Isolate multi-path shapes before applying layer opacity so stroke/tips/
-		// badge numerals/embedded labels occlude cleanly without double-darkening.
+		if (opacity === 1 && !blend) return content;
+		// Isolate multi-path shapes before applying layer opacity/blend so stroke/
+		// tips/badge numerals/embedded labels composite once without double-blending.
 		const clipBox = resolveClipBox();
 		return (
 			<Group
@@ -428,7 +460,16 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 					clipBox.maxY - clipBox.minY + clipPad * 2,
 				)}
 			>
-				<Group layer={<Paint opacity={opacity} />}>{content}</Group>
+				<Group
+					layer={
+						<Paint
+							opacity={opacity < 1 ? opacity : undefined}
+							blendMode={blend}
+						/>
+					}
+				>
+					{content}
+				</Group>
 			</Group>
 		);
 	}
@@ -439,19 +480,25 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 				path={built.fill}
 				color={fillColor}
 				opacity={opacity * fillOpacity}
+				blendMode={blend}
 			/>
 		);
 	}
 	if (built.stroke) {
-		return renderStroke(opacity);
+		return renderStroke(opacity, blend);
 	}
 	if (built.filledTips) {
 		return (
-			<Path path={built.filledTips} color={layer.color} opacity={opacity} />
+			<Path
+				path={built.filledTips}
+				color={layer.color}
+				opacity={opacity}
+				blendMode={blend}
+			/>
 		);
 	}
 	if (built.strokedTips) {
-		return renderStrokedTips(opacity);
+		return renderStrokedTips(opacity, blend);
 	}
 	return null;
 }

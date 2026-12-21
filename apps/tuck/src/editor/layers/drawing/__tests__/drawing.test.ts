@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { test } from "@jest/globals";
+import { nonNormalBlendModes } from "../../base";
 import {
 	createDrawingLayer,
 	type DrawingLayer,
@@ -41,7 +42,7 @@ test("a highlighter layer multiplies, and another tip does not", () => {
 
 test("keeps a drawing whose blend it doesn't know, and draws it normally", () => {
 	const layer = createDrawingLayer(pen);
-	const unknown = { ...layer, blend: "screen" };
+	const unknown = { ...layer, blend: "colorDodge" };
 	assert.equal(isDrawingLayer(unknown), true);
 	assert.equal(layerBlend(unknown), undefined);
 	assert.equal(isDrawingLayer({ ...layer, blend: "multiply" }), true);
@@ -52,6 +53,18 @@ test("keeps a drawing whose blend it doesn't know, and draws it normally", () =>
 	};
 	assert.equal(isDrawingLayer(without), true);
 	assert.equal(layerBlend({ blend: undefined }), undefined);
+});
+
+test("recognizes every supported blend mode, including screen", () => {
+	for (const mode of nonNormalBlendModes) {
+		assert.equal(layerBlend({ blend: mode }), mode);
+		assert.equal(
+			needsOwnLayer({ ...createDrawingLayer(pen), blend: mode }),
+			true,
+			mode,
+		);
+	}
+	assert.equal(layerBlend({ blend: "normal" }), undefined);
 });
 
 test("a pen's ink reaches half its width, a square end's corner, or a neon glow", () => {

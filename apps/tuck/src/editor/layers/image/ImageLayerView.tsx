@@ -39,6 +39,7 @@ import { getFontProvider } from "../../render/fonts";
 import { makeDropShadowFilterRaw } from "../../render/shadowFilter";
 import { holdUntilDrawn } from "../../render/skiaMemory";
 import { pathFor } from "../../render/strokePaths";
+import { layerBlendMode, type NonNormalBlendMode } from "../base";
 import {
 	hasLayerShadow,
 	type LayerShadow,
@@ -93,6 +94,9 @@ export function ImageLayerView({
 }) {
 	const { adjustments, maskStrokes } = layer;
 	const opacity = layer.opacity ?? 1;
+	const blendMode = layerBlendMode(layer);
+	const blend: NonNormalBlendMode | undefined =
+		!selectionColor && blendMode !== "normal" ? blendMode : undefined;
 	const saved = useMemo(
 		() => adjustments && adjustmentMatrix(adjustments),
 		[adjustments],
@@ -127,23 +131,26 @@ export function ImageLayerView({
 	const borderColor = borderWidth > 0 ? (layer.borderColor ?? null) : null;
 	const shadow =
 		!selectionColor && hasLayerShadow(layer.shadow) ? layer.shadow : null;
-	// Shadowed images and faded multi-part images (fills, chrome, or inset border)
-	// isolate into a single saved layer so opacity applies once without seam bleed.
-	const isolateOpacity =
+	const multiPart =
+		Boolean(layer.fills) || borderColor !== null || chrome !== null;
+	// Shadowed images, faded multi-part images, and blended multi-part/cut images
+	// isolate into a single saved layer so opacity and blend apply once without seam bleed.
+	const isolateLayer =
 		!selectionColor &&
 		(shadow !== null ||
-			(opacity < 1 &&
-				(Boolean(layer.fills) || borderColor !== null || chrome !== null)));
+			(opacity < 1 && multiPart) ||
+			(blend !== undefined && (multiPart || cut)));
 	const content = !layer.fills ? (
 		<SkiaImage
 			image={image}
 			{...contentBox}
 			fit="fill"
-			opacity={isolateOpacity ? undefined : layer.opacity}
+			opacity={isolateLayer ? undefined : layer.opacity}
+			blendMode={isolateLayer ? undefined : blend}
 		>
 			{color}
 		</SkiaImage>
-	) : isolateOpacity || layer.opacity === undefined || layer.opacity === 1 ? (
+	) : isolateLayer || layer.opacity === undefined || layer.opacity === 1 ? (
 		<FilledImage
 			layer={layer}
 			image={image}
@@ -253,15 +260,25 @@ export function ImageLayerView({
 				shadow={shadow}
 				scale={imageShadowScale(layer)}
 				opacity={opacity}
+				blendMode={blend}
 			>
 				{framed}
 			</ShadowedImageGroup>
 		);
 	}
-	if (isolateOpacity) {
+	if (isolateLayer) {
 		return (
 			<Group clip={cardBox}>
-				<Group layer={<Paint opacity={opacity} />}>{framed}</Group>
+				<Group
+					layer={
+						<Paint
+							opacity={opacity < 1 ? opacity : undefined}
+							blendMode={blend}
+						/>
+					}
+				>
+					{framed}
+				</Group>
 			</Group>
 		);
 	}
@@ -536,12 +553,14 @@ function ShadowedImageGroup({
 	shadow,
 	scale,
 	opacity,
+	blendMode,
 	children,
 }: {
 	box: { x: number; y: number; width: number; height: number };
 	shadow: LayerShadow;
 	scale: number;
 	opacity: number;
+	blendMode?: NonNormalBlendMode;
 	children: ReactNode;
 }) {
 	const alpha = shadowOpacity(shadow);
@@ -572,7 +591,10 @@ function ShadowedImageGroup({
 		<Group clip={clip}>
 			<Group
 				layer={
-					<Paint opacity={opacity < 1 ? opacity : undefined}>
+					<Paint
+						opacity={opacity < 1 ? opacity : undefined}
+						blendMode={blendMode}
+					>
 						<ImageFilter filter={filter} />
 					</Paint>
 				}

@@ -130,6 +130,9 @@ describe("hasEdits", () => {
 					cornerRadius: 0,
 				});
 			},
+			(document) => {
+				photo(document).blend = "screen";
+			},
 		];
 		for (const edit of edits) {
 			const document = landscape();
@@ -263,6 +266,17 @@ describe("hasTransparency", () => {
 		assert.equal(hasTransparency(document), false);
 	});
 
+	test("is true when only a blended base photo covers the canvas", () => {
+		const document = landscape();
+		document.layers[0] = {
+			...(document.layers[0] as ImageLayer),
+			blend: "screen",
+		};
+		assert.equal(hasTransparency(document), true);
+		document.background = "#FFFFFF";
+		assert.equal(hasTransparency(document), false);
+	});
+
 	test("accounts for chrome height when evaluating rounded corners", () => {
 		const document = landscape();
 		document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
@@ -312,6 +326,7 @@ describe("originalCompareDocument", () => {
 		base.flipped = true;
 		base.flippedY = true;
 		base.hidden = true;
+		base.blend = "multiply";
 		base.fills = [
 			{ uri: "file:///fill.png", x: 10, y: 20, width: 100, height: 80 },
 		];
@@ -347,6 +362,8 @@ describe("originalCompareDocument", () => {
 		assert.equal(compareBase.hidden, false);
 		assert.equal(compareBase.flipped, false);
 		assert.equal(compareBase.flippedY, undefined);
+		assert.equal(compareBase.blend, undefined);
+		assert.equal("blend" in compareBase, false);
 		assert.equal(compareBase.adjustments, undefined);
 		assert.equal(compareBase.mask, undefined);
 		assert.equal(compareBase.maskStrokes, undefined);
@@ -399,6 +416,9 @@ describe("originalCompareDocument", () => {
 			},
 			(document) => {
 				(document.layers[0] as ImageLayer).flippedY = true;
+			},
+			(document) => {
+				(document.layers[0] as ImageLayer).blend = "screen";
 			},
 			(document) => {
 				document.layers[0].hidden = true;

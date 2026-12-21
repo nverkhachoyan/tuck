@@ -10,6 +10,7 @@ import {
 	type SkPicture,
 	type SkRect,
 } from "react-native-skia";
+import { layerBlendMode, type NonNormalBlendMode } from "../../layers/base";
 import { roughClipMargin } from "../../layers/shape/roughPath";
 import {
 	type BoxShapeKind,
@@ -495,6 +496,9 @@ function LiveShapePaths({
 	);
 
 	const layerOpacity = layer.opacity ?? 1;
+	const blendMode = layerBlendMode(layer);
+	const blend: NonNormalBlendMode | undefined =
+		blendMode === "normal" ? undefined : blendMode;
 	const shadowScaleVal = useDerivedValue(() => {
 		if (!hasShadow) return 0;
 		return line
@@ -604,7 +608,7 @@ function LiveShapePaths({
 				<Group clip={clipRect}>
 					<Group
 						layer={
-							<Paint opacity={combinedOpacity}>
+							<Paint opacity={combinedOpacity} blendMode={blend}>
 								<ImageFilter
 									filter={shadowFilterVal as DerivedValue<SkImageFilter>}
 								/>
@@ -616,12 +620,14 @@ function LiveShapePaths({
 				</Group>
 			);
 		}
-		if (typeof opacity === "number" && opacity * layerOpacity === 1) {
+		if (typeof opacity === "number" && opacity * layerOpacity === 1 && !blend) {
 			return content;
 		}
 		return (
 			<Group clip={clipRect}>
-				<Group layer={<Paint opacity={combinedOpacity} />}>{content}</Group>
+				<Group layer={<Paint opacity={combinedOpacity} blendMode={blend} />}>
+					{content}
+				</Group>
 			</Group>
 		);
 	}
@@ -633,6 +639,7 @@ function LiveShapePaths({
 					path={secondaryPathVal as DerivedValue<SkPath>}
 					color={fillColor}
 					opacity={layerOpacity * fillOpacity}
+					blendMode={blend}
 				/>
 			</Group>
 		);
@@ -645,6 +652,7 @@ function LiveShapePaths({
 					path={secondaryPathVal as DerivedValue<SkPath>}
 					color={layer.color}
 					opacity={layer.opacity}
+					blendMode={blend}
 				/>
 			</Group>
 		);
@@ -658,6 +666,7 @@ function LiveShapePaths({
 					color={layer.color}
 					strokeWidth={strokeWidth}
 					opacity={layer.opacity}
+					blendMode={blend}
 				/>
 			</Group>
 		);
@@ -672,6 +681,7 @@ function LiveShapePaths({
 				paintedStrokeWidth={paintedStrokeWidth}
 				dashIntervals={dashIntervals}
 				opacity={layer.opacity}
+				blendMode={blend}
 			/>
 		</Group>
 	);

@@ -6,7 +6,14 @@ import {
 	type EditorDocument,
 } from "../../document/document";
 import type { GroupTransformChange } from "../../document/geometry";
-import { identityTransform } from "../base";
+import {
+	identityTransform,
+	isLayerBlendMode,
+	isNonNormalBlendMode,
+	layerBlendMode,
+	nonNormalBlendModes,
+	supportsBlendMode,
+} from "../base";
 import { createDrawingLayer } from "../drawing/drawing";
 import type { ImageLayer } from "../image/image";
 import { isImageLayer } from "../image/image";
@@ -576,6 +583,70 @@ describe("isLayer's opacity", () => {
 	test("rejects any fade on a redaction", () => {
 		assert.equal(isLayer(box), true);
 		assert.equal(isLayer({ ...box, opacity: 1 }), false);
+	});
+});
+
+describe("blend helpers and isLayer's blend", () => {
+	const doc = landscape();
+	const photo = doc.layers[0] as ImageLayer;
+	const shape = rectangle();
+	const text = createTextLayer(doc, "Hi");
+	const drawing = createDrawingLayer({
+		type: "pen",
+		color: "#FF3B30",
+		width: 8,
+		points: [0, 0, 20, 10],
+	});
+
+	test("recognizes supported modes and layer types", () => {
+		for (const mode of nonNormalBlendModes) {
+			assert.equal(isNonNormalBlendMode(mode), true, mode);
+			assert.equal(isLayerBlendMode(mode), true, mode);
+		}
+		assert.equal(isLayerBlendMode("normal"), true);
+		assert.equal(isNonNormalBlendMode("normal"), false);
+		assert.equal(isNonNormalBlendMode("colorDodge"), false);
+		assert.equal(isLayerBlendMode("colorDodge"), false);
+		for (const type of ["image", "shape", "text", "drawing"]) {
+			assert.equal(supportsBlendMode(type), true, type);
+		}
+		for (const type of ["redaction", "spotlight", "loupe", "other"]) {
+			assert.equal(supportsBlendMode(type), false, type);
+		}
+	});
+
+	test("accepts valid blends on supporting layers and rejects invalid or unsupported ones", () => {
+		for (const layer of [photo, shape, text, drawing]) {
+			assert.equal(isLayer({ ...layer, blend: "screen" }), true, layer.type);
+			assert.equal(isLayer({ ...layer, blend: "softLight" }), true, layer.type);
+			assert.equal(isLayer(layer), true, layer.type);
+			assert.equal(isLayer({ ...layer, blend: "normal" }), false, layer.type);
+			assert.equal(
+				isLayer({ ...layer, blend: "colorDodge" }),
+				false,
+				layer.type,
+			);
+			assert.equal(isLayer({ ...layer, blend: 3 }), false, layer.type);
+			assert.equal(layerBlendMode({ ...layer, blend: "screen" }), "screen");
+			assert.equal(layerBlendMode({ ...layer, blend: "normal" }), "normal");
+			assert.equal(layerBlendMode({ ...layer, blend: "colorDodge" }), "normal");
+		}
+		const redaction = createRedactionBox(
+			{ x: 0, y: 0, width: 40, height: 20 },
+			{ type: "solid", color: "#000000" },
+		);
+		const spotlight = createSpotlightLayer({
+			x: 100,
+			y: 100,
+			width: 200,
+			height: 150,
+		});
+		const loupe = createLoupeLayer({ x: 100, y: 100, width: 120, height: 120 });
+		for (const layer of [redaction, spotlight, loupe]) {
+			assert.equal(isLayer(layer), true, layer.type);
+			assert.equal(isLayer({ ...layer, blend: "multiply" }), false, layer.type);
+			assert.equal(layerBlendMode(layer), "normal", layer.type);
+		}
 	});
 });
 

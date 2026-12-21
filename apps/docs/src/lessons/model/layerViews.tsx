@@ -10,6 +10,7 @@ import {
 	toLayerSpace,
 	transformMatrix,
 } from "@src/editor/document/geometry.ts";
+import { layerBlendMode } from "@src/editor/layers/base.ts";
 import type { Stroke } from "@src/editor/layers/drawing/drawing.ts";
 import { adjustmentMatrix } from "@src/editor/layers/image/adjustments.ts";
 import {
@@ -1548,8 +1549,14 @@ function PlacedLayer({
 	if (layer.type === "loupe") {
 		return <LoupeView layer={layer} below={below} />;
 	}
+	const mode = layerBlendMode(layer);
+	const cssBlend =
+		mode === "normal" ? undefined : mode === "softLight" ? "soft-light" : mode;
 	return (
-		<g transform={svgMatrix(layer.transform)}>
+		<g
+			transform={svgMatrix(layer.transform)}
+			style={cssBlend ? { mixBlendMode: cssBlend } : undefined}
+		>
 			<LayerContent layer={layer} />
 		</g>
 	);

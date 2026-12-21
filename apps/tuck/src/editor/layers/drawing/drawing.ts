@@ -2,7 +2,10 @@ import { isFields } from "../../document/values";
 import {
 	createLayerId,
 	identityTransform,
+	isNonNormalBlendMode,
 	type LayerBase,
+	layerBlendMode,
+	type NonNormalBlendMode,
 	nearestSize,
 } from "../base";
 import {
@@ -180,8 +183,6 @@ function isStroke(value: unknown): boolean {
 export type DrawingLayer = LayerBase & {
 	type: "drawing";
 	strokes: Stroke[];
-	// Any other saved value draws normally, so a newer blend still opens.
-	blend?: "multiply";
 };
 
 export function strokeBlend(stroke: Brush): "multiply" | undefined {
@@ -190,8 +191,10 @@ export function strokeBlend(stroke: Brush): "multiply" | undefined {
 		: undefined;
 }
 
-export function layerBlend(layer: { blend?: unknown }): "multiply" | undefined {
-	return layer.blend === "multiply" ? "multiply" : undefined;
+export function layerBlend(layer: {
+	blend?: unknown;
+}): NonNormalBlendMode | undefined {
+	return isNonNormalBlendMode(layer.blend) ? layer.blend : undefined;
 }
 
 export function createDrawingLayer(
@@ -257,7 +260,7 @@ export function markStyle(layer: DrawingLayer): PenBrush | null {
 // Plain source-over ink skips a saved layer because every saved layer costs a render pass.
 export function needsOwnLayer(layer: DrawingLayer): boolean {
 	return (
-		layerBlend(layer) === "multiply" ||
+		layerBlendMode(layer) !== "normal" ||
 		layer.strokes.some((stroke) => stroke.type === "eraser")
 	);
 }

@@ -13,6 +13,7 @@ import {
 	rect,
 	type SkRect,
 } from "react-native-skia";
+import { layerBlendMode, type NonNormalBlendMode } from "../../layers/base";
 import {
 	hasLayerShadow,
 	type ShadowReach,
@@ -203,6 +204,9 @@ export function LiveText({
 	useFreeReplaced(built, picture);
 
 	const opacity = layer.opacity ?? 1;
+	const blendMode = layerBlendMode(layer);
+	const blend: NonNormalBlendMode | undefined =
+		blendMode === "normal" ? undefined : blendMode;
 	const content = (
 		<>
 			{restingBg && backgroundColor && (
@@ -215,29 +219,31 @@ export function LiveText({
 			<Picture picture={picture} />
 		</>
 	);
-	if (opacity === 1) return content;
+	if (opacity === 1 && !blend) return content;
 
 	return (
-		<LiveFadedText
+		<LiveCompositedText
 			id={id}
 			live={live}
 			restingHalfWidth={restingHalfWidth}
 			restingHalfHeight={restingHalfHeight}
 			reach={reach}
 			opacity={opacity}
+			blendMode={blend}
 		>
 			{content}
-		</LiveFadedText>
+		</LiveCompositedText>
 	);
 }
 
-function LiveFadedText({
+function LiveCompositedText({
 	id,
 	live,
 	restingHalfWidth,
 	restingHalfHeight,
 	reach,
 	opacity,
+	blendMode,
 	children,
 }: {
 	id: string;
@@ -246,6 +252,7 @@ function LiveFadedText({
 	restingHalfHeight: number;
 	reach: ShadowReach;
 	opacity: number;
+	blendMode?: NonNormalBlendMode;
 	children: ReactNode;
 }) {
 	const clipRect = useMemo(
@@ -303,7 +310,16 @@ function LiveFadedText({
 	]);
 	return (
 		<Group clip={clipRect}>
-			<Group layer={<Paint opacity={opacity} />}>{children}</Group>
+			<Group
+				layer={
+					<Paint
+						opacity={opacity < 1 ? opacity : undefined}
+						blendMode={blendMode}
+					/>
+				}
+			>
+				{children}
+			</Group>
 		</Group>
 	);
 }

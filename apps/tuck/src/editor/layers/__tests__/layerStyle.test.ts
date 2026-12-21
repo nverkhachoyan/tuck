@@ -498,6 +498,186 @@ describe("layerStyle same-type copy & apply", () => {
 	});
 });
 
+describe("layerStyle blend copy and apply", () => {
+	test("same-type image, text, and shape copy blend and normal clears it", () => {
+		const imageSource: ImageLayer = {
+			...createImageLayer(CANVAS, "file:///source.jpg", 600, 400, true),
+			blend: "screen",
+		};
+		const imageTarget = createImageLayer(
+			CANVAS,
+			"file:///target.jpg",
+			300,
+			300,
+			true,
+		);
+		const imageStyle = copyLayerStyle(imageSource);
+		const appliedImage = applyLayerStyle(imageTarget, imageStyle) as ImageLayer;
+		assert.equal(appliedImage.blend, "screen");
+		assert.equal(applyLayerStyle(appliedImage, imageStyle), appliedImage);
+		const clearedImage = applyLayerStyle(
+			appliedImage,
+			copyLayerStyle(imageTarget),
+		) as ImageLayer;
+		assert.equal("blend" in clearedImage, false);
+
+		const textSource: TextLayer = {
+			...createTextLayer(CANVAS, "Source"),
+			blend: "darken",
+		};
+		const textTarget = createTextLayer(CANVAS, "Target");
+		const appliedText = applyLayerStyle(
+			textTarget,
+			copyLayerStyle(textSource),
+		) as TextLayer;
+		assert.equal(appliedText.blend, "darken");
+		const clearedText = applyLayerStyle(
+			appliedText,
+			copyLayerStyle(textTarget),
+		) as TextLayer;
+		assert.equal("blend" in clearedText, false);
+
+		const shapeSource = {
+			...createShapeLayer(
+				"rectangle",
+				{ x: 100, y: 100, rotation: 0, width: 100, height: 80 },
+				{ color: "#FF3B30", strokeWidth: 4 },
+			),
+			blend: "overlay",
+		} as BoxShape;
+		const shapeTarget = createShapeLayer(
+			"rectangle",
+			{ x: 200, y: 150, rotation: 0, width: 120, height: 90 },
+			{ color: "#000000", strokeWidth: 6 },
+		);
+		const appliedShape = applyLayerStyle(
+			shapeTarget,
+			copyLayerStyle(shapeSource),
+		) as BoxShape;
+		assert.equal(appliedShape.blend, "overlay");
+	});
+
+	test("drawing copy delivers a custom blend after the mark style, and normal clears it", () => {
+		const markerSource: DrawingLayer = createDrawingLayer({
+			type: "pen",
+			color: "#FFD21F",
+			width: 20,
+			tip: "marker",
+			points: [0, 0, 50, 0],
+		});
+		assert.equal(markerSource.blend, "multiply");
+		const normalSource: DrawingLayer = createDrawingLayer({
+			type: "pen",
+			color: "#18191A",
+			width: 6,
+			points: [10, 20, 90, 80],
+		});
+		const screenSource: DrawingLayer = {
+			...createDrawingLayer({
+				type: "pen",
+				color: "#34C759",
+				width: 8,
+				points: [0, 0, 40, 40],
+			}),
+			blend: "screen",
+		};
+		const target: DrawingLayer = {
+			...createDrawingLayer({
+				type: "pen",
+				color: "#000000",
+				width: 4,
+				points: [0, 0, 20, 20],
+			}),
+			blend: "lighten",
+		};
+
+		const screenApplied = applyLayerStyle(
+			target,
+			copyLayerStyle(screenSource),
+		) as DrawingLayer;
+		assert.equal(screenApplied.blend, "screen");
+
+		const markerApplied = applyLayerStyle(
+			screenApplied,
+			copyLayerStyle(markerSource),
+		) as DrawingLayer;
+		assert.equal(markerApplied.blend, "multiply");
+
+		const cleared = applyLayerStyle(
+			screenApplied,
+			copyLayerStyle(normalSource),
+		) as DrawingLayer;
+		assert.equal("blend" in cleared, false);
+	});
+
+	test("cross-type copies blend between supporting types and leaves unsupported targets alone", () => {
+		const shape = {
+			...createShapeLayer(
+				"rectangle",
+				{ x: 100, y: 100, rotation: 0, width: 100, height: 80 },
+				{ color: "#0A84FF", strokeWidth: 4 },
+			),
+			blend: "multiply",
+		} as BoxShape;
+		const image: ImageLayer = {
+			...createImageLayer(CANVAS, "file:///image.jpg", 400, 300, true),
+			blend: "lighten",
+		};
+		const text = createTextLayer(CANVAS, "Target");
+		const appliedText = applyLayerStyle(
+			text,
+			copyLayerStyle(shape),
+		) as TextLayer;
+		assert.equal(appliedText.blend, "multiply");
+
+		const appliedImage = applyLayerStyle(
+			image,
+			copyLayerStyle(shape),
+		) as ImageLayer;
+		assert.equal(appliedImage.blend, "multiply");
+
+		const appliedImageToText = applyLayerStyle(
+			appliedText,
+			copyLayerStyle(image),
+		) as TextLayer;
+		assert.equal(appliedImageToText.blend, "lighten");
+
+		const shapeWithoutBlend = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 100, rotation: 0, width: 100, height: 80 },
+			{ color: "#0A84FF", strokeWidth: 4 },
+		);
+		const cleared = applyLayerStyle(
+			appliedImage,
+			copyLayerStyle(shapeWithoutBlend),
+		) as ImageLayer;
+		assert.equal("blend" in cleared, false);
+
+		const redaction = createRedactionBox(
+			{ x: 0, y: 0, width: 60, height: 40 },
+			{ type: "blur", radius: 8 },
+		);
+		const spotlight = createSpotlightLayer({
+			x: 100,
+			y: 100,
+			width: 200,
+			height: 120,
+		});
+		const loupe = createLoupeLayer({
+			x: 100,
+			y: 100,
+			width: 120,
+			height: 120,
+		});
+		const shapeStyle = copyLayerStyle(shape);
+		for (const target of [redaction, spotlight, loupe]) {
+			const applied = applyLayerStyle(target, shapeStyle);
+			assert.equal("blend" in applied, false, target.type);
+			assert.equal(applied.blend, undefined, target.type);
+		}
+	});
+});
+
 describe("layerStyle cross-type transfer", () => {
 	test("text -> shape transfers color, shadow, and opacity without touching shape geometry/label", () => {
 		const text: TextLayer = {

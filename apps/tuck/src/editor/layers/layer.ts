@@ -10,7 +10,7 @@ import {
 	transformsEqual,
 } from "../document/geometry";
 import { assertNever, isFields } from "../document/values";
-import { createLayerId } from "./base";
+import { createLayerId, isNonNormalBlendMode, supportsBlendMode } from "./base";
 import {
 	type DrawingLayer,
 	isDrawingLayer,
@@ -105,6 +105,10 @@ export function isLayer(value: unknown): value is Layer {
 			(value.type === "redaction" ||
 				typeof value.opacity !== "number" ||
 				!(value.opacity >= 0 && value.opacity <= 1))) ||
+		(value.blend !== undefined &&
+			(typeof value.type !== "string" ||
+				!supportsBlendMode(value.type) ||
+				!isNonNormalBlendMode(value.blend))) ||
 		!isTransform(value.transform)
 	) {
 		return false;

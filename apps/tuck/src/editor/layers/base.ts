@@ -1,5 +1,26 @@
 import type { Rect, Size, Transform } from "../document/geometry";
 
+export const nonNormalBlendModes = [
+	"multiply",
+	"screen",
+	"overlay",
+	"softLight",
+	"darken",
+	"lighten",
+] as const;
+export type NonNormalBlendMode = (typeof nonNormalBlendModes)[number];
+export const layerBlendModes = ["normal", ...nonNormalBlendModes] as const;
+export type LayerBlendMode = (typeof layerBlendModes)[number];
+export const LAYER_BLEND_LABELS: Record<LayerBlendMode, string> = {
+	normal: "Normal",
+	multiply: "Multiply",
+	screen: "Screen",
+	overlay: "Overlay",
+	softLight: "Soft light",
+	darken: "Darken",
+	lighten: "Lighten",
+};
+
 export type LayerBase = {
 	id: string;
 	// Custom user-assigned name; absent falls back to the derived label.
@@ -14,7 +35,44 @@ export type LayerBase = {
 	resizable?: boolean;
 	// 0 to 1; absent means opaque. A redaction never fades.
 	opacity?: number;
+	// Absent means normal, so normal layers save as they always have.
+	blend?: NonNormalBlendMode;
 };
+
+export function isNonNormalBlendMode(
+	value: unknown,
+): value is NonNormalBlendMode {
+	"worklet";
+	return (
+		value === "multiply" ||
+		value === "screen" ||
+		value === "overlay" ||
+		value === "softLight" ||
+		value === "darken" ||
+		value === "lighten"
+	);
+}
+
+export function isLayerBlendMode(value: unknown): value is LayerBlendMode {
+	return value === "normal" || isNonNormalBlendMode(value);
+}
+
+export function supportsBlendMode(type: string): boolean {
+	switch (type) {
+		case "image":
+		case "shape":
+		case "text":
+		case "drawing":
+			return true;
+		default:
+			return false;
+	}
+}
+
+export function layerBlendMode(layer: { blend?: unknown }): LayerBlendMode {
+	"worklet";
+	return isNonNormalBlendMode(layer.blend) ? layer.blend : "normal";
+}
 
 export const identityTransform: Transform = {
 	x: 0,
