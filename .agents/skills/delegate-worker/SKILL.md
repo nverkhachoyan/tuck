@@ -36,9 +36,14 @@ one turn) or when the task is too ambiguous to specify cleanly.
   if it is unavailable). Default to **low** reasoning/thinking for scoped
   implementation, **off/minimal** for pure read-only scouting, and **high** only
   for trickier multi-file logic.
-- **Isolation:** Run read-only scouting in the shared checkout; run any
-  file-editing task in an isolated worktree or branch so a bad run is easy to
-  inspect or discard without dirtying the working tree.
+- **Isolation:** Run read-only scouting and **synchronous** single-worker edits
+  in the **shared checkout** (`isolation: "shared"`) on a clean feature branch
+  so workers reuse existing `node_modules/`, workspace builds, and native/web
+  build caches without cold reinstalls or rebuilds. Commit a clean git
+  checkpoint before dispatching each worker so rollback is a one-command
+  `git reset --hard`. Use an isolated worktree (`isolation: "worktree"`) only
+  when running concurrent editing workers or when a separate PR per child is
+  explicitly needed.
 
 ## Step 1: Prepare a high-signal brief
 
@@ -73,13 +78,14 @@ delegating an edit:
      dead-code or build checks as applicable). State explicitly if unit tests
      alone cannot prove the change and whether runtime verification is expected
      from the worker or reserved for the flagship.
-   - **Checkout hygiene:** Leave changes uncommitted in the isolated checkout
-     (unless committing is explicitly requested), clean up any dev servers or
-     background processes started, and return a concise summary plus the exact
-     commands run and their results.
-   - *Worktree tip:* If a fresh worktree is missing workspace dependencies, the
-     worker can run the repo's offline/frozen install (e.g.,
-     `pnpm install --frozen-lockfile --prefer-offline`) before running checks.
+   - **Checkout hygiene:** Leave changes uncommitted in the checkout (unless
+     committing is explicitly requested), clean up any dev servers or background
+     processes started, and return a concise summary plus the exact commands run
+     and their results.
+   - *Worktree tip (parallel runs only):* If a fresh worktree is missing
+     workspace dependencies, the worker can run the repo's offline/frozen
+     install (e.g., `pnpm install --frozen-lockfile --prefer-offline`) before
+     running checks.
 
 ## Step 2: Review the diff before integrating
 
