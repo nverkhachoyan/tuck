@@ -13,17 +13,21 @@ import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
 import { belowLoupeLayers } from "../layers/loupe/loupe";
+import { isLine } from "../layers/shape/shape";
 import { DocumentBackgroundFill } from "../render/DocumentRenderScene";
 import { CanvasBackground } from "./CanvasBackground";
 import type { LiveAdjustment } from "./input/canvasInput";
 import { type CanvasRegion, RegionOutline } from "./RegionOutline";
 import { SceneLayer } from "./SceneLayer";
+import { layerBounds } from "./selection/layerBounds";
 import { isClippedToCanvas } from "./selection/layerTargets";
 import {
+	type BoundLineSources,
 	type LiveTransform,
 	SELECTION_GROUP_ID,
 } from "./selection/liveTransform";
 import {
+	ConnectorPortsOverlay,
 	GroupMemberOutlines,
 	SelectionHandles,
 	SelectionOutline,
@@ -125,6 +129,48 @@ export function EditorScene({
 		}
 		return new Set([selectedLayerId]);
 	}, [duplicatingPreview, selectedLayerId, groupMembers]);
+	const boundLineSourcesById = useMemo(() => {
+		const map = new Map<string, BoundLineSources>();
+		const hasBound = document.layers.some(
+			(layer) =>
+				layer.type === "shape" &&
+				isLine(layer) &&
+				(layer.startBinding !== undefined || layer.endBinding !== undefined),
+		);
+		if (!hasBound) return map;
+		const byId = new Map(document.layers.map((layer) => [layer.id, layer]));
+		for (const layer of document.layers) {
+			if (layer.type !== "shape" || !isLine(layer)) continue;
+			if (!layer.startBinding && !layer.endBinding) continue;
+			const startLayer = layer.startBinding
+				? byId.get(layer.startBinding.layerId)
+				: undefined;
+			const endLayer = layer.endBinding
+				? byId.get(layer.endBinding.layerId)
+				: undefined;
+			map.set(layer.id, {
+				start:
+					startLayer && layer.startBinding
+						? {
+								id: startLayer.id,
+								anchor: layer.startBinding.anchor,
+								transform: startLayer.transform,
+								box: layerBounds(startLayer),
+							}
+						: null,
+				end:
+					endLayer && layer.endBinding
+						? {
+								id: endLayer.id,
+								anchor: layer.endBinding.anchor,
+								transform: endLayer.transform,
+								box: layerBounds(endLayer),
+							}
+						: null,
+			});
+		}
+		return map;
+	}, [document.layers]);
 	const renderLayer = (layer: Layer, loupeSubscene?: ReactNode) => {
 		const uri =
 			layer.type === "image"
@@ -139,6 +185,7 @@ export function EditorScene({
 		const dimmed =
 			dimExcept !== null && layer.id !== dimExcept && isDimmable(layer);
 		const clip = isClippedToCanvas(layer) ? canvas : undefined;
+		const boundEndpoints = boundLineSourcesById.get(layer.id) ?? null;
 		const liveNode = (
 			<Group clip={clip}>
 				<SceneLayer
@@ -148,6 +195,7 @@ export function EditorScene({
 					draft={draft && layer.id === draftId ? draft.render(viewScale) : null}
 					stroke={stroke}
 					live={live}
+					boundEndpoints={boundEndpoints}
 					matrix={matrix}
 					selectionColor={selectionColor}
 					dimmed={dimmed}
@@ -272,6 +320,7 @@ export function EditorScene({
 				live={live}
 				measureGuides={measureGuides}
 			/>
+			<ConnectorPortsOverlay live={live} viewScale={viewScale} />
 			{outlinedLayer && (
 				<SelectionOutline layer={outlinedLayer} viewScale={viewScale} />
 			)}

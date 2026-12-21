@@ -23,6 +23,8 @@ import type { EditorDocument } from "../../document/document";
 import { toDocumentSpace } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
+import { connectorPortLocalPoint } from "../../layers/shape/connectorBindings";
+import { connectorAnchors } from "../../layers/shape/shape";
 import { holdUntilDrawn } from "../../render/skiaMemory";
 import { buildPath } from "../../render/strokePaths";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
@@ -338,6 +340,76 @@ export function SnapGuides({
 				strokeWidth={outline}
 			/>
 			<Picture picture={spacingPicture} />
+		</>
+	);
+}
+
+const PORT_DOT_RADIUS_PX = 4.5;
+const PORT_ACTIVE_RADIUS_PX = 6.5;
+
+/** Crisp anchor port dots on the hovered connectable target during endpoint/arrow drags. */
+export function ConnectorPortsOverlay({
+	live,
+	viewScale,
+}: {
+	live: LiveTransform;
+	viewScale: DerivedValue<number>;
+}) {
+	const outline = useScreenPixels(viewScale, SELECTION_STROKE_PX);
+	const halo = useScreenPixels(viewScale, SELECTION_HALO_PX);
+	const built = useBuilt();
+	const paths = useDerivedValue(() => {
+		const inactive = Skia.PathBuilder.Make();
+		const active = Skia.PathBuilder.Make();
+		const portState = live.connectorPort.value;
+		const scale = viewScale.value;
+		if (portState !== null && scale > 0) {
+			const r = PORT_DOT_RADIUS_PX / scale;
+			const activeR = PORT_ACTIVE_RADIUS_PX / scale;
+			const { target, activeAnchor } = portState;
+			for (const anchor of connectorAnchors) {
+				const pt = toDocumentSpace(
+					target.transform,
+					connectorPortLocalPoint(anchor, target.box),
+				);
+				if (anchor === activeAnchor) {
+					active.addCircle(pt.x, pt.y, activeR);
+				} else {
+					inactive.addCircle(pt.x, pt.y, r);
+				}
+			}
+		}
+		return {
+			inactive: noted(built, buildPath(inactive)),
+			active: noted(built, buildPath(active)),
+		};
+	}, [viewScale]);
+	const inactivePath = useDerivedValue(() => paths.value.inactive);
+	const activePath = useDerivedValue(() => paths.value.active);
+	useFreeReplaced(built, inactivePath, activePath);
+
+	return (
+		<>
+			<Path path={inactivePath} color="#FFFFFF" />
+			<Path
+				path={inactivePath}
+				color={colors.selection}
+				style="stroke"
+				strokeWidth={outline}
+			/>
+			<Path
+				path={activePath}
+				color={SELECTION_HALO}
+				style="stroke"
+				strokeWidth={halo}
+			/>
+			<Path path={activePath} color={colors.selection} />
+			<Path
+				path={activePath}
+				color="#FFFFFF"
+				style="stroke"
+				strokeWidth={outline}
+			/>
 		</>
 	);
 }

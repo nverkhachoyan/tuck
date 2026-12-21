@@ -22,6 +22,14 @@ import type {
 	Size,
 	Transform,
 } from "../../document/geometry";
+import { normalizeAngle, toDocumentSpace } from "../../document/geometry";
+import {
+	CONNECTOR_SNAP_PX,
+	type ConnectorPortTarget,
+	lineEndpoints,
+	nearestConnectorPort,
+} from "../../layers/shape/connectorBindings";
+import type { ConnectorBinding } from "../../layers/shape/shape";
 import { minTextWidth } from "../../layers/text/text";
 import { measureLiveTextHalfHeight } from "../../render/liveText";
 import {
@@ -103,13 +111,20 @@ function resetLiveToStart(live: LiveTransform, start: PanStart) {
 	live.guideX.value = null;
 	live.guideY.value = null;
 	live.spacingGuides.value = NO_SPACING_GUIDES;
+	live.connectorPort.value = null;
 }
+
+export type LineBindingPatch = {
+	startBinding?: ConnectorBinding | null;
+	endBinding?: ConnectorBinding | null;
+};
 
 export function useLayerTransformGesture({
 	live,
 	aspectLocked,
 	altHeld,
 	layers,
+	connectorTargets,
 	groups,
 	singleHeld,
 	viewport,
@@ -122,6 +137,7 @@ export function useLayerTransformGesture({
 	onCommitGroup,
 	onDuplicateCommit,
 	onResize,
+	onCommitLineEndpoints,
 	onCommitControl,
 	onHover,
 	onHoverEnd,
@@ -134,6 +150,7 @@ export function useLayerTransformGesture({
 	aspectLocked: SharedValue<boolean>;
 	altHeld?: SharedValue<boolean>;
 	layers: SharedValue<readonly LayerTarget[]>;
+	connectorTargets?: SharedValue<readonly ConnectorPortTarget[]>;
 	// Picked up whole by any of their layers, unless `singleHeld`.
 	groups: SharedValue<readonly GroupFrame[]>;
 	singleHeld: SharedValue<boolean>;
@@ -152,6 +169,12 @@ export function useLayerTransformGesture({
 	) => void;
 	// `box` is in layer-space units.
 	onResize: (id: string, transform: Transform, box: Box) => void;
+	onCommitLineEndpoints?: (
+		id: string,
+		start: Point,
+		end: Point,
+		bindings: LineBindingPatch,
+	) => void;
 	// `point` is in layer-space units.
 	onCommitControl?: (id: string, point: Point) => void;
 	onHover: (screenX: number, screenY: number) => void;
@@ -199,6 +222,11 @@ export function useLayerTransformGesture({
 	const ownsDrag = useSharedValue(false);
 	const pinned = useSharedValue(false);
 	const canceled = useSharedValue(false);
+	const endpointDrag = useSharedValue<{
+		side: "start" | "end";
+		binding: ConnectorBinding | null;
+	} | null>(null);
+	const snappedPortKey = useSharedValue("");
 
 	// Pressing Escape on web mid-drag cancels the drag without mutating the document.
 	useEffect(() => {
@@ -342,6 +370,66 @@ export function useLayerTransformGesture({
 	const dragEndTo = (handle: ResizeHandle, from: Point, to: Point) => {
 		"worklet";
 		const { transform: start, box, endpointHalfLength } = panStart.value;
+		const side: "start" | "end" = handle === "left" ? "start" : "end";
+		const extraX = Math.max(0, box.halfWidth - endpointHalfLength);
+		const dir = handle === "left" ? -1 : 1;
+		const fixed = toDocumentSpace(start, {
+			x: -dir * endpointHalfLength,
+			y: 0,
+		});
+		const initialMoving = toDocumentSpace(start, {
+			x: dir * endpointHalfLength,
+			y: 0,
+		});
+		const rawMoving = {
+			x: initialMoving.x + (to.x - from.x),
+			y: initialMoving.y + (to.y - from.y),
+		};
+		const canSnapPort =
+			connectorTargets !== undefined && !singleHeld.value && viewport.scale > 0;
+		const hit = canSnapPort
+			? nearestConnectorPort(
+					rawMoving,
+					connectorTargets.value,
+					CONNECTOR_SNAP_PX / viewport.scale,
+					live.activeId.value ?? undefined,
+				)
+			: null;
+		if (hit !== null && connectorTargets !== undefined) {
+			const matchedTarget =
+				connectorTargets.value.find((target) => target.id === hit.layerId) ??
+				null;
+			const nextKey = `${hit.layerId}:${hit.anchor}`;
+			if (snappedPortKey.value !== nextKey) {
+				snappedPortKey.value = nextKey;
+				scheduleOnRN(hapticTick);
+			}
+			live.connectorPort.value = matchedTarget
+				? { target: matchedTarget, activeAnchor: hit.anchor }
+				: null;
+			endpointDrag.value = {
+				side,
+				binding: { layerId: hit.layerId, anchor: hit.anchor },
+			};
+			const startPt = side === "start" ? hit.point : fixed;
+			const endPt = side === "end" ? hit.point : fixed;
+			const dx = endPt.x - startPt.x;
+			const dy = endPt.y - startPt.y;
+			const dist = Math.hypot(dx, dy);
+			const scale = Math.max(1e-4, Math.abs(start.scaleX));
+			const halfLength = Math.max(0.5, dist / (2 * scale));
+			live.x.value = (startPt.x + endPt.x) / 2;
+			live.y.value = (startPt.y + endPt.y) / 2;
+			live.rotation.value =
+				dist >= 1e-6 ? normalizeAngle(Math.atan2(dy, dx)) : start.rotation;
+			live.endpointHalfLength.value = halfLength;
+			live.halfWidth.value = halfLength + extraX;
+			resizedBox.value = true;
+			return;
+		}
+		snappedPortKey.value = "";
+		live.connectorPort.value = null;
+		endpointDrag.value = { side, binding: null };
 		const line = computeLineEndDrag(
 			start,
 			endpointHalfLength,
@@ -350,7 +438,6 @@ export function useLayerTransformGesture({
 			to,
 			viewport.scale,
 		);
-		const extraX = Math.max(0, box.halfWidth - endpointHalfLength);
 		settle(live.rotation, line.rotation, line.snappedRotation);
 		live.x.value = line.x;
 		live.y.value = line.y;
@@ -488,14 +575,40 @@ export function useLayerTransformGesture({
 				}
 			} else if (resizedBox.value) {
 				live.duplicating.value = false;
-				const commitBox =
-					live.resizeMode.value === "endpoints"
-						? {
-								halfWidth: live.endpointHalfLength.value,
-								halfHeight: live.halfHeight.value,
-							}
-						: readLiveBox(live);
-				scheduleOnRN(onResize, id, readLiveTransform(live), commitBox);
+				live.connectorPort.value = null;
+				snappedPortKey.value = "";
+				const drag = endpointDrag.value;
+				endpointDrag.value = null;
+				if (
+					live.resizeMode.value === "endpoints" &&
+					drag !== null &&
+					onCommitLineEndpoints
+				) {
+					const ends = lineEndpoints({
+						transform: readLiveTransform(live),
+						length: live.endpointHalfLength.value * 2,
+					});
+					const bindings: LineBindingPatch =
+						drag.side === "start"
+							? { startBinding: drag.binding }
+							: { endBinding: drag.binding };
+					scheduleOnRN(
+						onCommitLineEndpoints,
+						id,
+						ends.start,
+						ends.end,
+						bindings,
+					);
+				} else {
+					const commitBox =
+						live.resizeMode.value === "endpoints"
+							? {
+									halfWidth: live.endpointHalfLength.value,
+									halfHeight: live.halfHeight.value,
+								}
+							: readLiveBox(live);
+					scheduleOnRN(onResize, id, readLiveTransform(live), commitBox);
+				}
 			} else {
 				live.duplicating.value = false;
 				scheduleOnRN(onCommit, id, readLiveTransform(live));
@@ -669,6 +782,9 @@ export function useLayerTransformGesture({
 			live.guideX.value = null;
 			live.guideY.value = null;
 			live.spacingGuides.value = NO_SPACING_GUIDES;
+			live.connectorPort.value = null;
+			endpointDrag.value = null;
+			snappedPortKey.value = "";
 		},
 	});
 

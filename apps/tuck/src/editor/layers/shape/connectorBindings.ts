@@ -24,6 +24,8 @@ import {
 } from "./shape";
 import { shapeBox } from "./shapeGeometry";
 
+export const CONNECTOR_SNAP_PX = 20;
+
 export function isConnectableTarget(layer: Layer): boolean {
 	if (layer.hidden || layer.locked) return false;
 	switch (layer.type) {

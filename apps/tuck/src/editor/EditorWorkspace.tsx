@@ -539,12 +539,17 @@ export function EditorWorkspace({
 			onToggleSelectLayers: actions.toggleLayersSelected,
 			onTapSelectedLayer: editableText ? editSelected : undefined,
 			onDoubleTapLayer: handleDoubleTapLayer,
-			onCommitTransform: actions.transformLayer,
-			onCommitGroupTransform: actions.transformSelectedLayers,
+			onCommitTransform: (id, transform) =>
+				actions.transformLayer(id, transform, layerBounds),
+			onCommitGroupTransform: (change) =>
+				actions.transformSelectedLayers(change, layerBounds),
 			onDuplicateLayersAt: actions.duplicateLayersAt,
-			onResizeBox: actions.resizeBox,
+			onResizeBox: (id, transform, width, height) =>
+				actions.resizeBox(id, transform, width, height, layerBounds),
+			onCommitLineEndpoints: actions.setLineEndpoints,
 			onCommitControl: actions.setControlPoint,
-			onNudgeSelection: actions.nudgeSelectedLayers,
+			onNudgeSelection: (dx, dy) =>
+				actions.nudgeSelectedLayers(dx, dy, layerBounds),
 			onToolStroke: finishStroke,
 			onToolInteractionEnd: () => dispatchMode({ type: "closeToolOptions" }),
 			onTapAway: hasUnappliedWork ? undefined : tools.putDownTool,

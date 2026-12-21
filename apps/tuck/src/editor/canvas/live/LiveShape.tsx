@@ -61,7 +61,9 @@ import {
 	shapeStrokePath,
 } from "../../render/shapePaths";
 import {
+	type BoundLineSources,
 	type LiveTransform,
+	liveBoundLinePose,
 	liveBoxOf,
 	liveControlYOf,
 	liveEndpointHalfLengthOf,
@@ -105,10 +107,12 @@ function liveLineParams(
 export function LiveShape({
 	layer,
 	live,
+	boundEndpoints,
 	opacity = 1,
 }: {
 	layer: ShapeLayer;
 	live: LiveTransform;
+	boundEndpoints?: BoundLineSources | null;
 	opacity?: number | DerivedValue<number>;
 }) {
 	const line = isLine(layer);
@@ -133,6 +137,7 @@ export function LiveShape({
 			key={liveShapeStyleKey(appearance)}
 			layer={layer}
 			live={live}
+			boundEndpoints={boundEndpoints}
 			opacity={opacity}
 			appearance={appearance}
 		/>
@@ -142,11 +147,13 @@ export function LiveShape({
 function LiveShapePaths({
 	layer,
 	live,
+	boundEndpoints,
 	opacity,
 	appearance,
 }: {
 	layer: ShapeLayer;
 	live: LiveTransform;
+	boundEndpoints?: BoundLineSources | null;
 	opacity: number | DerivedValue<number>;
 	appearance: LiveShapeStyle;
 }) {
@@ -214,13 +221,20 @@ function LiveShapePaths({
 		() => liveBoxOf(live, id, restingBox).halfHeight,
 		[id, restingBox],
 	);
-	const halfLen = useDerivedValue(
-		() =>
-			line
-				? liveEndpointHalfLengthOf(live, id, restingHalfLength)
-				: restingHalfLength,
-		[line, id, restingHalfLength],
-	);
+	const halfLen = useDerivedValue(() => {
+		if (!line) return restingHalfLength;
+		if (boundEndpoints) {
+			const bound = liveBoundLinePose(
+				live,
+				id,
+				layer.transform,
+				restingHalfLength * 2,
+				boundEndpoints,
+			);
+			if (bound) return bound.halfLength;
+		}
+		return liveEndpointHalfLengthOf(live, id, restingHalfLength);
+	}, [line, id, restingHalfLength, boundEndpoints, layer.transform]);
 	const liveBendVal = useDerivedValue(
 		() => (line ? liveControlYOf(live, id, restingBend) : 0),
 		[line, id, restingBend],

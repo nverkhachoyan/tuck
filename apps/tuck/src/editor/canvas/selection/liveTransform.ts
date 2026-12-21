@@ -8,6 +8,13 @@ import type {
 	Point,
 	Transform,
 } from "../../document/geometry";
+import { normalizeAngle, toDocumentSpace } from "../../document/geometry";
+import {
+	type ConnectorPortTarget,
+	connectorPortLocalPoint,
+	lineEndpoints,
+} from "../../layers/shape/connectorBindings";
+import type { ConnectorAnchor } from "../../layers/shape/shape";
 import type { LiveTextMetrics } from "../../render/liveText";
 import type { GroupFrame } from "./groupSelection";
 import type { ControlMode, HandleExtras, ResizeMode } from "./handleGeometry";
@@ -17,6 +24,23 @@ import {
 	groupMemberPose,
 	liveGroupFrame,
 } from "./transformGestureMath";
+
+type LiveConnectorPortState = {
+	target: ConnectorPortTarget;
+	activeAnchor: ConnectorAnchor;
+};
+
+type BoundEndpointSource = {
+	id: string;
+	anchor: ConnectorAnchor;
+	transform: Transform;
+	box: Box;
+};
+
+export type BoundLineSources = {
+	start: BoundEndpointSource | null;
+	end: BoundEndpointSource | null;
+};
 
 // `LiveTransform.activeId` while several layers are selected.
 export const SELECTION_GROUP_ID = "__selection_group__";
@@ -63,6 +87,8 @@ export type LiveTransform = {
 	spacingGuides: SharedValue<readonly SpacingGuide[]>;
 	// True while an Alt-drag move is previewing a clone, leaving originals resting.
 	duplicating: SharedValue<boolean>;
+	// Active hovered connectable target & snapped port while dragging a connector endpoint.
+	connectorPort: SharedValue<LiveConnectorPortState | null>;
 };
 
 export function useLiveTransform(): LiveTransform {
@@ -92,6 +118,7 @@ export function useLiveTransform(): LiveTransform {
 	const spacingGuides =
 		useSharedValue<readonly SpacingGuide[]>(NO_SPACING_GUIDES);
 	const duplicating = useSharedValue(false);
+	const connectorPort = useSharedValue<LiveConnectorPortState | null>(null);
 	return useMemo(
 		() => ({
 			activeId,
@@ -119,6 +146,7 @@ export function useLiveTransform(): LiveTransform {
 			guideY,
 			spacingGuides,
 			duplicating,
+			connectorPort,
 		}),
 		[
 			activeId,
@@ -146,6 +174,7 @@ export function useLiveTransform(): LiveTransform {
 			guideY,
 			spacingGuides,
 			duplicating,
+			connectorPort,
 		],
 	);
 }
@@ -207,6 +236,7 @@ function applySync(
 		id !== null && id === live.heldId.value && id === live.activeId.value;
 	if (!held) {
 		live.duplicating.value = false;
+		live.connectorPort.value = null;
 		if (id && layer) {
 			if (id === SELECTION_GROUP_ID) {
 				writeGroup(live, {
@@ -359,6 +389,77 @@ export function liveBoxOf(live: LiveTransform, id: string, box: Box): Box {
 	"worklet";
 	if (live.activeId.value === id) return readLiveBox(live);
 	return livePoseOf(live, id)?.box ?? box;
+}
+
+function isTargetMoving(live: LiveTransform, targetId: string): boolean {
+	"worklet";
+	const active = live.activeId.value;
+	if (active === targetId) return true;
+	return (
+		active === SELECTION_GROUP_ID && live.groupIds.value.includes(targetId)
+	);
+}
+
+/**
+ * Computes a bound line's live transform & half-length on the UI thread when
+ * one or both of its attached targets is currently being transformed.
+ */
+export function liveBoundLinePose(
+	live: LiveTransform,
+	lineId: string,
+	restingTransform: Transform,
+	restingLength: number,
+	sources: BoundLineSources | null | undefined,
+): { transform: Transform; halfLength: number } | null {
+	"worklet";
+	if (!sources || live.duplicating.value) return null;
+	if (live.activeId.value === lineId) return null;
+	const startMoving =
+		sources.start !== null && isTargetMoving(live, sources.start.id);
+	const endMoving =
+		sources.end !== null && isTargetMoving(live, sources.end.id);
+	if (!startMoving && !endMoving) return null;
+
+	const restingEnds = lineEndpoints({
+		transform: restingTransform,
+		length: restingLength,
+	});
+	const start = sources.start
+		? toDocumentSpace(
+				liveTransformOf(live, sources.start.id, sources.start.transform),
+				connectorPortLocalPoint(
+					sources.start.anchor,
+					liveBoxOf(live, sources.start.id, sources.start.box),
+				),
+			)
+		: restingEnds.start;
+	const end = sources.end
+		? toDocumentSpace(
+				liveTransformOf(live, sources.end.id, sources.end.transform),
+				connectorPortLocalPoint(
+					sources.end.anchor,
+					liveBoxOf(live, sources.end.id, sources.end.box),
+				),
+			)
+		: restingEnds.end;
+	const dx = end.x - start.x;
+	const dy = end.y - start.y;
+	const dist = Math.hypot(dx, dy);
+	const scale = Math.max(1e-4, Math.abs(restingTransform.scaleX));
+	const length = Math.max(1, dist / scale);
+	const rotation =
+		dist >= 1e-6
+			? normalizeAngle(Math.atan2(dy, dx))
+			: restingTransform.rotation;
+	return {
+		transform: {
+			...restingTransform,
+			x: (start.x + end.x) / 2,
+			y: (start.y + end.y) / 2,
+			rotation,
+		},
+		halfLength: length / 2,
+	};
 }
 
 // A group's frame is measured from its members, as the commit will measure it.

@@ -91,6 +91,33 @@ export function shapeFromDrag(
 	};
 }
 
+// Preserves snapped connector port endpoints instead of letting quarter-turn
+// angle snapping pull an attached tip off its target port.
+export function snappedLinePlacement(
+	start: Point,
+	end: Point,
+	startSnapped: boolean,
+	endSnapped: boolean,
+	modifiers?: ShapeDragModifiers,
+): ShapePlacement {
+	"worklet";
+	if (startSnapped && endSnapped) {
+		const dx = end.x - start.x;
+		const dy = end.y - start.y;
+		const length = Math.hypot(dx, dy);
+		return {
+			x: (start.x + end.x) / 2,
+			y: (start.y + end.y) / 2,
+			rotation: length >= 1e-6 ? Math.atan2(dy, dx) : 0,
+			width: length,
+			height: 0,
+		};
+	}
+	const shift = modifiers?.shift === true;
+	if (endSnapped) return lineBetween(start, end, "head", 0, shift);
+	return lineBetween(start, end, "tail", 0, shift);
+}
+
 // `side` is -1 for tail or 1 for head; returned `width` is in document units.
 export function dragLineEnd(
 	transform: Transform,
