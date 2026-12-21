@@ -10,12 +10,8 @@ import {
 } from "../layers/base";
 import { hasMultipleDrawingPieces } from "../layers/drawing/drawingEdits";
 import { canStretch, isFlippableLayer, type Layer } from "../layers/layer";
-import {
-	type Alignment,
-	canArrangeLayers,
-	type DistributeAxis,
-	groupOfLayers,
-} from "../layers/layerEdits";
+import { canArrangeLayers, groupOfLayers } from "../layers/layerEdits";
+import type { Alignment, DistributeAxis } from "../layers/layerLayout";
 import { useStore } from "../store";
 import { stylingToolFor } from "../tools/toolSpecs";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";

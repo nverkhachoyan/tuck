@@ -21,7 +21,7 @@ import type { LayerAction } from "../controls/toolList";
 import type { EditorDocument } from "../document/document";
 import type { LayerBlendMode } from "../layers/base";
 import type { ImageLayer } from "../layers/image/image";
-import type { Alignment, DistributeAxis } from "../layers/layerEdits";
+import type { Alignment, DistributeAxis } from "../layers/layerLayout";
 import { ImageFrameSheetContent } from "./ImageFrameControls";
 import type { SharedStyle } from "./useSharedStyle";
 
