@@ -14,6 +14,8 @@ export type ProjectStorage = {
 	storeImage(id: string, file: string, uri: string): Promise<string>;
 	storePreview(id: string, file: string, uri: string): Promise<string>;
 	copyImage(fromId: string, file: string, toId: string): Promise<void>;
+	readImageBytes(id: string, file: string): Promise<Uint8Array>;
+	writeImageBytes(id: string, file: string, bytes: Uint8Array): Promise<void>;
 	imageUrl(id: string, file: string): Promise<string>;
 	previewUrl(id: string, file: string): Promise<string | null>;
 	releaseImage(url: string): void;

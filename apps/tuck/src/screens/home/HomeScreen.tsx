@@ -80,6 +80,9 @@ export default function HomeScreen() {
 		duplicateProject,
 		deleteProject,
 		deleteProjects,
+		exportProject,
+		importProjectFile,
+		importProjectBytes,
 	} = useHomeProjects();
 	const applyUpdate = useUpdateReady();
 	const { width } = useWindowDimensions();
@@ -102,6 +105,7 @@ export default function HomeScreen() {
 		null,
 	);
 	const [startOpen, setStartOpen] = useState(false);
+	const [scrollTopKey, setScrollTopKey] = useState(0);
 	const [renaming, setRenaming] = useState(false);
 	const [selecting, setSelecting] = useState(false);
 	const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -198,6 +202,11 @@ export default function HomeScreen() {
 		onPhoto: async (uri) => {
 			await openImage(uri);
 		},
+		onTuckFile: async (bytes) => {
+			if (await importProjectBytes(bytes)) {
+				setScrollTopKey((count) => count + 1);
+			}
+		},
 	});
 	useHomeShortcuts(active, {
 		openPhoto: choosePhoto,
@@ -229,10 +238,14 @@ export default function HomeScreen() {
 	// flash of hero actions before their projects mount.
 	const showEmpty = !hasProjects && (listed || prerendering);
 	const blocked = status !== "idle";
-	const [scrollTopKey, setScrollTopKey] = useState(0);
 
 	const handleDuplicate = async (id: string) => {
 		if (await duplicateProject(id)) {
+			setScrollTopKey((count) => count + 1);
+		}
+	};
+	const handleImportProject = async () => {
+		if (await importProjectFile()) {
 			setScrollTopKey((count) => count + 1);
 		}
 	};
@@ -325,6 +338,7 @@ export default function HomeScreen() {
 					onChoosePhoto: choosePhoto,
 					onPaste: pasteImage,
 					onEmptyCanvas: openEmptyCanvas,
+					onImportProject: handleImportProject,
 				}}
 				inlineSearch={
 					wide && hasProjects
@@ -396,6 +410,7 @@ export default function HomeScreen() {
 							onOpen={openProject}
 							onRename={renameProject}
 							onDuplicate={handleDuplicate}
+							onExport={exportProject}
 							onDelete={deleteProject}
 							onToggleSelect={toggleSelect}
 							onRangeSelect={rangeSelect}
@@ -423,6 +438,7 @@ export default function HomeScreen() {
 							onChoosePhoto={choosePhoto}
 							onPaste={pasteImage}
 							onEmptyCanvas={openEmptyCanvas}
+							onImportProject={handleImportProject}
 						/>
 					)
 				)}
@@ -473,6 +489,9 @@ export default function HomeScreen() {
 							onClose={closeSheets}
 							onPaste={() => fromStartSheet(pasteImage)}
 							onEmptyCanvas={openEmptyCanvas}
+							onImportProject={() =>
+								fromStartSheet(() => void handleImportProject())
+							}
 						/>
 					)}
 				</HomeSheet>

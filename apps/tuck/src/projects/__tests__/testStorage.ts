@@ -43,6 +43,7 @@ export function createHarness(
 	const summaries = new Map<string, { json: string; summary: string }>();
 	const images = new Map<string, Set<string>>();
 	const previews = new Map<string, Set<string>>();
+	const imageBytes = new Map<string, Map<string, Uint8Array>>();
 	const issued: string[] = [];
 	const released: string[] = [];
 	const issue = (url: string) => {
@@ -55,11 +56,31 @@ export function createHarness(
 		kept.get(id)?.delete(file);
 		if (kept.get(id)?.size === 0) kept.delete(id);
 	};
+	const defaultBytes = () => new Uint8Array([0xff, 0xd8, 0xff]);
+	const setBytes = (id: string, file: string, bytes: Uint8Array) => {
+		const byFile = imageBytes.get(id) ?? new Map<string, Uint8Array>();
+		byFile.set(file, bytes);
+		imageBytes.set(id, byFile);
+	};
+	const dropBytes = (id: string, file: string) => {
+		imageBytes.get(id)?.delete(file);
+		if (imageBytes.get(id)?.size === 0) imageBytes.delete(id);
+	};
 	const openElsewhere = new Set<string>();
 	let copyImage: ProjectStorage["copyImage"] = async (fromId, file, toId) => {
 		if (!images.get(fromId)?.has(file)) throw new Error("Missing image");
 		add(images, toId, file);
 		if (previews.get(fromId)?.has(file)) add(previews, toId, file);
+		const bytes = imageBytes.get(fromId)?.get(file);
+		if (bytes) setBytes(toId, file, bytes.slice());
+	};
+	let writeImageBytes: ProjectStorage["writeImageBytes"] = async (
+		id,
+		file,
+		bytes,
+	) => {
+		add(images, id, file);
+		setBytes(id, file, bytes.slice());
 	};
 	let writes = 0;
 	const reads: string[] = [];
@@ -68,6 +89,7 @@ export function createHarness(
 		summaries.delete(id);
 		images.delete(id);
 		previews.delete(id);
+		imageBytes.delete(id);
 	};
 	const storage: ProjectStorage = {
 		async claimProject(id) {
@@ -76,6 +98,7 @@ export function createHarness(
 		async releaseProject() {},
 		async storeImage(id, file) {
 			add(images, id, file);
+			if (!imageBytes.get(id)?.has(file)) setBytes(id, file, defaultBytes());
 			return issue(`blob:${id}/${file}`);
 		},
 		async storePreview(id, file) {
@@ -83,6 +106,14 @@ export function createHarness(
 			return issue(`preview:${id}/${file}`);
 		},
 		copyImage: (fromId, file, toId) => copyImage(fromId, file, toId),
+		async readImageBytes(id, file) {
+			const bytes = imageBytes.get(id)?.get(file);
+			if (!images.get(id)?.has(file) || !bytes) {
+				throw new Error("Missing image");
+			}
+			return bytes.slice();
+		},
+		writeImageBytes: (id, file, bytes) => writeImageBytes(id, file, bytes),
 		async imageUrl(id, file) {
 			if (!images.get(id)?.has(file)) throw new Error("Missing image");
 			return issue(`blob:${id}/${file}`);
@@ -101,6 +132,7 @@ export function createHarness(
 		async removeImage(id, file) {
 			drop(images, id, file);
 			drop(previews, id, file);
+			dropBytes(id, file);
 		},
 		async readProjectFile(id) {
 			reads.push(id);
@@ -143,6 +175,7 @@ export function createHarness(
 		summaries,
 		images,
 		previews,
+		imageBytes,
 		// The projects whose files were read, in order.
 		reads,
 		issued,
@@ -150,6 +183,9 @@ export function createHarness(
 		openElsewhere,
 		set copyImage(copy: ProjectStorage["copyImage"]) {
 			copyImage = copy;
+		},
+		set writeImageBytes(write: ProjectStorage["writeImageBytes"]) {
+			writeImageBytes = write;
 		},
 		get writes() {
 			return writes;

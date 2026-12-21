@@ -40,6 +40,7 @@ export function WideEditorHeader({
 	onBack,
 	newProject,
 	onExport,
+	onExportProject,
 	onZoom,
 	rulers,
 	inspector,
@@ -56,6 +57,7 @@ export function WideEditorHeader({
 	onBack: () => void;
 	newProject?: EditorNewProject;
 	onExport?: () => void;
+	onExportProject?: () => void;
 	onZoom?: (target: ZoomTarget) => void;
 	rulers?: { shown: boolean; toggle: () => void };
 	inspector?: { open: boolean; toggle: () => void };
@@ -70,7 +72,7 @@ export function WideEditorHeader({
 		{ icon: "grid-outline", label: "All projects", onPress: onBack },
 	];
 
-	if (newProject || onExport) {
+	if (newProject || onExport || onExportProject) {
 		items.push({ type: "divider" });
 		if (newProject) {
 			items.push({
@@ -102,6 +104,13 @@ export function WideEditorHeader({
 				label: "Export…",
 				shortcut: formatShortcut("mod+E"),
 				onPress: onExport,
+			});
+		}
+		if (onExportProject) {
+			items.push({
+				icon: "archive-outline",
+				label: "Export .tuck…",
+				onPress: onExportProject,
 			});
 		}
 	}

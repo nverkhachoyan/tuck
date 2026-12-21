@@ -621,6 +621,13 @@ export function EditorWorkspace({
 											},
 										},
 										onExport: headerActions.onExport,
+										onExportProject:
+											!draftOpen && host.exportProject
+												? () => {
+														tools.leaveTool();
+														host.exportProject?.();
+													}
+												: undefined,
 										onZoom: (target) => canvasRef.current?.zoom(target),
 										rulers: { shown: effectiveRulers, toggle: toggleRulers },
 										inspector: {

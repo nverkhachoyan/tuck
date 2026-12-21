@@ -7,6 +7,7 @@
 export function usePhotoDrop(_options: {
 	enabled: boolean;
 	onPhoto: (uri: string) => Promise<void>;
+	onTuckFile?: (bytes: Uint8Array) => Promise<void>;
 }): { dragging: boolean } {
 	return { dragging: false };
 }

@@ -4,6 +4,13 @@ import { describe, jest, test } from "@jest/globals";
 import type { EditorDocument } from "@/editor/core";
 import { isProjectOpenElsewhere } from "../projectContract";
 import { PHOTO_FILE, PROJECT_VERSION, type SavedProject } from "../projectFile";
+import { decodeUtf8, unpackZip } from "../storedZip";
+import {
+	TUCK_ARCHIVE_FORMAT,
+	TUCK_ARCHIVE_VERSION,
+	type TuckArchiveManifest,
+	unpackTuckArchive,
+} from "../tuckArchive";
 import {
 	addPhoto,
 	addText,
@@ -588,5 +595,135 @@ describe("renaming and duplicating", () => {
 		await assert.rejects(harness.projects.duplicateProject("newer", "Copy"));
 		assert.equal(harness.files.get("newer"), newer);
 		assert.equal(harness.files.size, 1);
+	});
+});
+
+describe("exporting and importing archives", () => {
+	async function archivedProject() {
+		const source = createHarness();
+		const { id, document } = await source.projects.createProject(photo);
+		const added = await source.projects.addImage(id, "added", true);
+		await source.projects.closeProject(
+			id,
+			addPhoto(addText(document, "CAPTION"), added),
+			async () => "data:image/a",
+		);
+		await source.projects.renameProject(id, "Trip");
+		const saved = savedProject(source, id);
+		const bytes = new Map<string, Uint8Array>();
+		const files = imageLayers(saved.document).map((layer) => layer.uri);
+		files.forEach((file, index) => {
+			const data = new Uint8Array([index + 1, 2, 3, 4]);
+			source.imageBytes.get(id)?.set(file, data);
+			bytes.set(file, data);
+		});
+		const archive = await source.projects.exportProjectArchive(id);
+		return { source, id, saved, bytes, archive };
+	}
+
+	test("an exported project imports as a new project with its layers, photos, and name", async () => {
+		const { source, id, saved, bytes, archive } = await archivedProject();
+		assert.equal(archive.fileName, "Trip.tuck");
+		const manifestBytes = unpackZip(archive.bytes).get("manifest.json");
+		assert.ok(manifestBytes);
+		const manifest: TuckArchiveManifest = JSON.parse(decodeUtf8(manifestBytes));
+		assert.deepEqual(manifest, {
+			format: TUCK_ARCHIVE_FORMAT,
+			archiveVersion: TUCK_ARCHIVE_VERSION,
+			projectVersion: PROJECT_VERSION,
+		});
+
+		const harness = createHarness();
+		const importedId = await harness.projects.importProjectArchive(
+			archive.bytes,
+		);
+		assert.notEqual(importedId, id);
+		const imported = savedProject(harness, importedId);
+		assert.deepEqual(imported.document, saved.document);
+		assert.equal(imported.name, "Trip");
+		assert.equal(imported.createdAt, saved.createdAt);
+		assert.equal(imported.thumbnail, undefined);
+		for (const [file, data] of bytes) {
+			assert.deepEqual(source.imageBytes.get(id)?.get(file), data);
+			assert.deepEqual(harness.imageBytes.get(importedId)?.get(file), data);
+		}
+
+		// The original is untouched, and the import has a fresh readable summary.
+		assert.ok(source.files.has(id));
+		const listed = await harness.projects.listProjects();
+		assert.equal(listed.length, 1);
+		assert.ok(listed[0].status === "ready");
+		assert.equal(listed[0].id, importedId);
+		assert.equal(listed[0].label, "Trip");
+		assert.equal(listed[0].thumbnail, null);
+	});
+
+	test("an import that fails while writing photos leaves nothing behind", async () => {
+		const { archive } = await archivedProject();
+		const harness = createHarness();
+		let written = 0;
+		harness.writeImageBytes = async (id, file, bytes) => {
+			if (++written > 1) throw new Error("Disk full");
+			harness.images.set(id, new Set([file]));
+			harness.imageBytes.set(id, new Map([[file, bytes]]));
+		};
+		await assert.rejects(harness.projects.importProjectArchive(archive.bytes), {
+			message: "Disk full",
+		});
+		assert.deepEqual([...harness.files.keys()], []);
+		assert.deepEqual([...harness.images.keys()], []);
+		assert.deepEqual([...harness.imageBytes.keys()], []);
+		assert.deepEqual(await harness.projects.listProjects(), []);
+	});
+
+	test("an import that fails while writing the project leaves nothing behind", async () => {
+		const { archive } = await archivedProject();
+		const harness = createHarness(async () => {
+			throw new Error("Disk full");
+		});
+		await assert.rejects(harness.projects.importProjectArchive(archive.bytes), {
+			message: "Disk full",
+		});
+		assert.deepEqual([...harness.files.keys()], []);
+		assert.deepEqual([...harness.images.keys()], []);
+		assert.deepEqual([...harness.imageBytes.keys()], []);
+		assert.deepEqual(await harness.projects.listProjects(), []);
+	});
+
+	test("a corrupt archive is rejected without creating a project", async () => {
+		const harness = createHarness();
+		const id = await createSavedProject(harness);
+		const writes = harness.writes;
+		await assert.rejects(
+			harness.projects.importProjectArchive(new Uint8Array([1, 2, 3, 4])),
+			/isn't a valid Tuck project/,
+		);
+		assert.equal(harness.writes, writes);
+		assert.deepEqual([...harness.files.keys()], [id]);
+		assert.deepEqual([...harness.images.keys()], [id]);
+		const listed = await harness.projects.listProjects();
+		assert.equal(listed.length, 1);
+		assert.equal(listed[0].id, id);
+	});
+
+	test("an open project exports its latest edits before it's closed", async () => {
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createProject(photo);
+		const edited = addText(document, "LATEST");
+		const { fileName, bytes } = await harness.projects.exportOpenProjectArchive(
+			id,
+			edited,
+		);
+		assert.equal(fileName, "LATEST.tuck");
+		assert.equal(harness.files.has(id), false);
+		const { project, files } = unpackTuckArchive(bytes);
+		assert.equal(project.document.layers.length, 2);
+		const [layer] = imageLayers(project.document);
+		assert.equal(layer.uri, PHOTO_FILE);
+		const text = project.document.layers[1];
+		assert.ok(text.type === "text");
+		assert.equal(text.text, "LATEST");
+		assert.equal(project.createdAt, harness.projects.openProjectCreatedAt(id));
+		assert.deepEqual(files.get(PHOTO_FILE), new Uint8Array([0xff, 0xd8, 0xff]));
 	});
 });

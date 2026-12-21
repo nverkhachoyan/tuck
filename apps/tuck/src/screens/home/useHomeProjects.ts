@@ -26,6 +26,7 @@ import { isProjectOpenElsewhere } from "@/projects/projectContract";
 import { copyName, type ProjectSummary } from "@/projects/projectFile";
 import { editorHref } from "@/projects/projectRoute";
 import { projects as projectService } from "@/projects/projectService";
+import { exportTuckFile, pickTuckFile } from "@/projects/projectTransfer";
 import {
 	end,
 	hasOpenSession,
@@ -56,6 +57,7 @@ export type HomeBusyAction =
 	| "choose"
 	| "paste"
 	| "project"
+	| "import"
 	| `canvas:${string}`
 	| null;
 
@@ -344,6 +346,63 @@ export function useHomeProjects() {
 		return created;
 	};
 
+	const exportProject = async (id: string) => {
+		try {
+			const { fileName, bytes } = await projectService.exportProjectArchive(id);
+			if (!(await exportTuckFile(fileName, bytes))) {
+				showAlert(
+					"Couldn't export project",
+					"Sharing isn't available on this device.",
+				);
+				return;
+			}
+			setAnnouncement(`Exported ${fileName}`);
+		} catch (error) {
+			showAlert("Couldn't export project", errorMessage(error));
+		}
+	};
+
+	const importBytes = async (bytes: Uint8Array): Promise<boolean> => {
+		try {
+			await projectService.importProjectArchive(bytes);
+			await refreshProjects();
+			setAnnouncement("Imported project");
+			return true;
+		} catch (error) {
+			showAlert("Couldn't import project", errorMessage(error));
+			return false;
+		}
+	};
+
+	const importProjectBytes = async (bytes: Uint8Array): Promise<boolean> => {
+		let imported = false;
+		await run("loading", async () => {
+			setBusyAction("import");
+			try {
+				imported = await importBytes(bytes);
+			} finally {
+				setBusyAction(null);
+			}
+		});
+		return imported;
+	};
+
+	const importProjectFile = async (): Promise<boolean> => {
+		let imported = false;
+		await run("loading", async () => {
+			setBusyAction("import");
+			try {
+				const bytes = await pickTuckFile();
+				if (bytes !== null) imported = await importBytes(bytes);
+			} catch (error) {
+				showAlert("Couldn't import project", errorMessage(error));
+			} finally {
+				setBusyAction(null);
+			}
+		});
+		return imported;
+	};
+
 	return {
 		status,
 		busyAction,
@@ -361,6 +420,9 @@ export function useHomeProjects() {
 		duplicateProject: duplicateSavedProject,
 		deleteProject: confirmDeleteProject,
 		deleteProjects: confirmDeleteProjects,
+		exportProject,
+		importProjectFile,
+		importProjectBytes,
 	};
 }
 

@@ -157,6 +157,23 @@ async function copyImage(fromId: string, file: string, toId: string) {
 	});
 }
 
+async function readImageBytes(id: string, file: string): Promise<Uint8Array> {
+	const blob: Blob | undefined = await run([PHOTOS], "readonly", (t) =>
+		t.objectStore(PHOTOS).get(imageKey(id, file)),
+	);
+	if (!blob) throw new Error(MISSING_IMAGE_MESSAGE);
+	return new Uint8Array(await blob.arrayBuffer());
+}
+
+async function writeImageBytes(id: string, file: string, bytes: Uint8Array) {
+	const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], {
+		type: file.endsWith(".png") ? "image/png" : "image/jpeg",
+	});
+	await run([PHOTOS], "readwrite", (t) =>
+		t.objectStore(PHOTOS).put(blob, imageKey(id, file)),
+	);
+}
+
 async function imageUrl(id: string, file: string): Promise<string> {
 	const blob: Blob | undefined = await run([PHOTOS], "readonly", (t) =>
 		t.objectStore(PHOTOS).get(imageKey(id, file)),
@@ -299,6 +316,8 @@ const storage: ProjectStorage = {
 	storeImage,
 	storePreview,
 	copyImage,
+	readImageBytes,
+	writeImageBytes,
 	imageUrl,
 	previewUrl,
 	releaseImage,

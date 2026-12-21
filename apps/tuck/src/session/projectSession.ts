@@ -45,6 +45,7 @@ type SessionProjects = Pick<
 	| "openProjectName"
 	| "openProjectCreatedAt"
 	| "renameOpenProject"
+	| "exportOpenProjectArchive"
 > &
 	Pick<
 		ReturnType<typeof createProjectLibrary>,
@@ -201,6 +202,10 @@ export function createProjectSession({
 		return projects.renameOpenProject(projectId, text);
 	}
 
+	function exportArchive(projectId: string, document: EditorDocument) {
+		return projects.exportOpenProjectArchive(projectId, document);
+	}
+
 	return {
 		hasOpenSession,
 		hasSavedSession,
@@ -213,5 +218,6 @@ export function createProjectSession({
 		addImage,
 		title,
 		rename,
+		exportArchive,
 	};
 }

@@ -48,4 +48,5 @@ export const {
 	addImage,
 	title,
 	rename,
+	exportArchive,
 } = appSession;

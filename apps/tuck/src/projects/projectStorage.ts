@@ -64,6 +64,20 @@ async function copyImage(fromId: string, file: string, toId: string) {
 	}
 }
 
+async function readImageBytes(id: string, file: string): Promise<Uint8Array> {
+	const image = new File(projectDirectory(id), file);
+	if (!image.exists) throw new Error(MISSING_IMAGE_MESSAGE);
+	return new Uint8Array(await image.arrayBuffer());
+}
+
+async function writeImageBytes(id: string, file: string, bytes: Uint8Array) {
+	const directory = projectDirectory(id);
+	directory.create({ intermediates: true, idempotent: true });
+	const image = new File(directory, file);
+	image.create({ overwrite: true });
+	image.writeSync(bytes);
+}
+
 async function imageUrl(id: string, file: string): Promise<string> {
 	const image = new File(projectDirectory(id), file);
 	if (!image.exists) {
@@ -205,6 +219,8 @@ const storage: ProjectStorage = {
 	storeImage,
 	storePreview,
 	copyImage,
+	readImageBytes,
+	writeImageBytes,
 	imageUrl,
 	previewUrl,
 	releaseImage,
