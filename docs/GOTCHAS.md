@@ -287,3 +287,21 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** `maskPath` is built with `useMemo` and scheduled for disposal with `useLayoutEffect` + `holdUntilDrawn`, while `ImageLayerView` returns `null` early when `opacity <= 0`; moving either hook below makes it conditional.
 - **Fix:** Compute `maskPath` and run its `useLayoutEffect` disposal before any early `return null` guard.
 - **Rule:** Optional Skia handle memos and their `useLayoutEffect` + `holdUntilDrawn` registration must run before every early return so hook order stays fixed and every built handle is disposed.
+
+## In-place layer type swap under the same `id` retained stale Skia and panel state
+
+*In `editor/canvas/EditorScene.tsx`, `editor/render/DocumentRenderScene.tsx`, `editor/chrome/layersPanel/LayerRow.tsx`, `editor/chrome/PropertiesPanel.tsx`, and `editor/layers/image/photoSlots.ts`.*
+
+- **Symptom:** Filling a `photoSlot` and then undoing (or redoing) could keep the old shape thumbnail, stale Skia subtrees, or the Properties `boxFree` state, and visual shadows changed size when the shape became an image.
+- **Cause:** Filling replaces a `ShapeLayer` with an `ImageLayer` keeping the same `id` so connector bindings and groups survive. Keying only by `layer.id` reused Skia subtrees, layer thumbnails, and local `PropertiesPanel` `boxFree` state across the type swap and undo/redo, and copying shadow parameters between `shapeShadowScaleForBox` and `imageShadowScale` units skipped the scale conversion.
+- **Fix:** Key those four wrappers by layer type as well as `id` (`${layer.id}:${layer.type}` on scene nodes, `layer.type` on `LayerThumbnail` and `PropertyFields`), and rescale shadows across shape ↔ image scale units via `rescaleShadow`.
+- **Rule:** When an edit changes a layer's `type` while preserving its `id`, key render/panel/thumbnail state on both and convert type-specific units instead of copying them.
+
+## Skia `<Canvas>` reconciler does not inherit React Context
+
+*In `editor/canvas/EditorScene.tsx` and `editor/tools/crop/ImageCropOverlay.tsx`.*
+
+- **Symptom:** Components mounted inside `@shopify/react-native-skia`'s `<Canvas>` could not read `EditorContext` via `useEditorContext()` (the image crop draft view needed the preview `uri` resolver).
+- **Cause:** `<Canvas>` draws through Skia's custom reconciler, which mounts children outside the React tree that owns `EditorContext`, so context hooks see no provider.
+- **Fix:** Resolve context data above the canvas and pass it explicitly: `EditorScene` resolves the preview `uri` and calls `SceneDraft.render(viewScale, uri)`, which hands it to the crop draft view.
+- **Rule:** Never call React context hooks from components mounted inside `<Canvas>`; pass host/context data in as props instead.

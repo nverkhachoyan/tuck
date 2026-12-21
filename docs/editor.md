@@ -12,16 +12,16 @@ Subfolders:
 - `document/` — plain TS document model, backgrounds, colors, geometry, edits (padding/frame/flips/connector sync), `documentFromSelection`, framing.
 - `layers/` — one folder per type (`image/`, `text/`, `drawing/`, `shape/`, `redaction/`, `spotlight/`, `loupe/`): plain-TS model/validator, edits, View.
   - `shape/`: geometry, hit-testing, Smart Connectors (five anchors, 20 px snap).
-  - `image/`: framing (radius, border, shadow, `chrome`, `shapeMask`, flips) gated by `canFrameImage`; `ImageFrameChrome` (`macos`/`browser`, `light`/`dark`, `title`, worklet bounds 28–64 px, 0 while masked); 6 worklet masks, exclusive with chrome.
-  - Root: `base.ts` (7 blend modes), `layer.ts` (flip), `layerEdits.ts` (edits, connector sync, badge resequence), `layerLayout.ts` (align, distribute), `layerStyle.ts`, `shadow.ts`, `strokes.ts`, `LayerContent.tsx`, `layerTransform.ts`.
+  - `image/`: non-destructive crop (`imageCrop.ts`: `imageCrop`, `imageVisibleSize`, `coverCrop`, `imageLocalToPixel`/`imagePixelToLocal`), photo slots (`photoSlots.ts`: `fillPhotoSlot`, `replaceImage`), framing (radius, border, shadow, `chrome`, `shapeMask`, flips) gated by `canFrameImage`; `ImageFrameChrome` (`macos`/`browser`, `light`/`dark`, `title`, worklet bounds 28–64 px, 0 while masked); 6 worklet masks, exclusive with chrome. Views split across `ImageLayerView.tsx`, `ImageChromeBar.tsx`, `ImageFrameGroup.tsx`, and `ImagePixels.tsx` (`imageFlipTransform` lives there to avoid a cycle).
+  - Root: `base.ts` (7 blend modes), `layer.ts` (flip), `layerEdits.ts` (edits, connector sync, badge resequence; never imports `layerLayout.ts`), `layerLayout.ts` (align, distribute, `tidyLayers` `row`/`column`/`grid`, `fitCanvasToLayers`), `layerStyle.ts`, `shadow.ts`, `strokes.ts`, `LayerContent.tsx`, `layerTransform.ts`.
 - `store/` — Zustand store outside `<Editor>`: `editorSlice.ts`, `selectors.ts`, `sessionActions.ts` (undo/redo, sessions with `absorbs`), `history.ts`.
 - `render/` — Skia rendering for canvas/export/thumbnails; never reads store. Photo caches, `skiaMemory`, `drawOffscreen`, fonts, scene views, painters.
 - `canvas/` — editing surface:
-  - Root: `EditorCanvas`, `CanvasOverlays`, `CanvasContextMenu(.web)`, `EditorScene`, `SceneLayer`, `CanvasBackground`, `useFreeReplaced.ts`.
+  - Root: `EditorCanvas`, `CanvasOverlays`, `CanvasContextMenu(.web)`, `EditorScene`, `SceneLayer`, `CanvasBackground`, `PhotoSlotHints.tsx` (editor-only "Add photo" overlay), `useFreeReplaced.ts`.
   - `live/`: UI-thread renderers (`LiveShape`, `LiveFocus`, `LiveText`, `LiveRedaction`).
   - `viewport/`: `useCanvasViewport`, zoom/pan, `Rulers`/`MatGrid`.
   - `selection/`: UI-thread `LiveTransform` (`Alt`-drag clone, spacing guides, `connectorPort`, bound-line pose), marquee/transform, group drill-down, snapping, `SelectionOverlay`.
-  - `input/`: `useCanvasGestures` (same 11 gestures; double-tap drills into selected group), `canvasInput`/`canvasTool`, `dragRouter.ts`, stroke pipeline, taps, text gesture, keys, brush sizing.
+  - `input/`: `useCanvasGestures` (same 11 gestures; double-tap drills into selected group), `useImageCropGesture` (in-place crop handle drag/pinch/hover), `canvasInput`/`canvasTool`, `dragRouter.ts`, stroke pipeline, taps, text gesture, keys, brush sizing.
   - `strokes/`: pure-TS `strokeBehaviors.ts`, Skia `strokeRenderers.ts`, `BrushRing`, `useEraseTracking`.
 - `tools/` — `toolSpecs.ts` (`ToolId` union + `ToolSpec` table), `activeTool.tsx` (`TOOL_SESSIONS`, `<ActiveToolSession>`), `useEditorTools.ts`, `useToolVariants.ts`. Own tools `photo`/`kits` (`P`/`K`). `tools/LibraryOverlay.tsx` serves Kits/Stickers; `tools/kits/` holds `KitSheet`.
 
@@ -37,12 +37,12 @@ Subfolders:
 | `cut/` | Masking, refinement, Apply (copy, adjust via `absorbsLastStep`, keep, remove, fill, redact, stickers). Remove BG shares `removeBackground`. |
 | `fill/` | Heal: `useFillTool` + `useFillQueue`, `fillSelection`, `grayMask`. Cut imports its helpers; nothing imports `cut/`. |
 | `adjust/` | Live color adjustments: active `dial` on phone, `AdjustPropertySection` on wide. |
-| `crop/` | Opaque `CropStage`, padding presets, `Frame photo`, `BackgroundPicker`; Done commits once. |
+| `crop/` | Two sessions. Canvas crop (`openedFromLayerId: null`): opaque `CropStage`, padding presets, `Frame photo`, `BackgroundPicker`; Done commits once. In-place image crop (`openedFromLayerId` set): live `EditorCanvas` + `ImageCropOverlay`, `ImageCropDock`/`ImageCropPanel`, `imageCropDrag.ts`, `useImageCropTool.ts`; `spec.target = "none"` with `isCroppable` in `targetGone`. Entry points: selected image actions (`actsOn: canCropImage`), double-tap a placed image, desktop context menu `"Crop image"`, Properties `Crop`; `C` opens image crop when one croppable image is selected, else canvas crop. |
 | `stickers/` | `StickerSheetOverlay` on `LibraryOverlay` reading bundled + `savedStickers/`; always-on `useAddToStickers`. |
 | `text/` | In-place editing via `@tuck/skia-text-input`; 8 static fonts, real-face bold; 5 `TEXT_PRESETS`; reflow handles. |
 
 - `chrome/` — layout shell (`PhoneEditorLayout`, `WideEditorLayout`, `WideEditorHeader`, `Dock`, `ContextBar`, `PanelViews`, `useEditorChrome`).
-  - Unified `ImageFrameControls` (shape mask exclusive with chrome, radius hidden while masked, chrome `None`/`macOS`/`Browser`, theme). `SelectionBar`/`SelectionSheets`; `PropertiesPanel`.
+  - Unified `ImageFrameControls` (shape mask exclusive with chrome, radius hidden while masked, chrome `None`/`macOS`/`Browser`, theme). `SelectionBar`/`SelectionSheets`; `PropertiesPanel`; `TidyControls.tsx` (shared Tidy popover / phone `More` sheet controls).
 - `controls/` — `BlendControls`, `ColorControls` (project + recent colors), `SizeControls`, `ShadowControls`, `TextControls`, `OptionSegments`, `Dial`, `RedactLook`.
 - `detection/` — sole bridge to `image-analysis`. `savedStickers/` — index/storage. `savedKits/` — `savedKits.ts` (model, normalization, `asset-N` mapping), `saveKit.ts` (thumbnail via `renderLayers`; insert via `EditorHost.addImage`, fits for `pasteLayers`), `kitStorage`.
 - Editor root — `Editor`, `EditorWorkspace` (web `copyPng`), `editorMode`, `shortcuts.ts`, clipboards, `EditorHost`.
@@ -97,6 +97,9 @@ Visual sizing/density live in [DESIGN.md](../DESIGN.md); this covers wiring.
   - Shape mask clips via `<Group clip={maskPath}>` (worklet ops in `useMemo`, disposed via `useLayoutEffect` + `holdUntilDrawn` before the opacity early return), hides Corner radius, exclusive with chrome.
   - `ImageLayerView` keeps rounded clip + 1 px border inside `ShadowedImageGroup` (`ImageFrameGroup.tsx`) outside mirror transforms, disposing filters via `useLayoutEffect` + `holdUntilDrawn`.
   - `ImageChromeBar` (`ImageChromeBar.tsx`) stays un-mirrored when only content flips (origin offset by half header); title records into an `SkPicture` (fallback fonts, `holdUntilDrawn` on web), preloaded by `loadLayerFonts`.
+  - Image crop clips the full image rather than shrinking it: `<Group clip={visible frame box}>` → flip around `(0, headerHeight / 2)` → `translate(imageContentOffset)` → whole-image draw. `mask`, `maskStrokes`, `fills`, `adjustments`, and Find regions stay in full-image pixels; all layer-local ↔ image-pixel conversions go only through `imageLocalToPixel`/`imagePixelToLocal`.
+  - Cut and Remove BG ignore crop by contract, so they exclude cropped photos (`imageCrop(layer) !== null`) via `actsOn` and show `inform("Reset crop to edit pixels")` (no Undo button).
+  - Photo slots (`BoxShape.photoSlot?: true`, rectangles only) export as plain shapes while empty (`PhotoSlotHints` is editor-only, never seen by `render/`). Filling replaces the shape with an `ImageLayer` keeping the same `id`, with `coverCrop` and `rescaleShadow` across `shapeShadowScale` ↔ `imageShadowScale` so connector bindings, groups, and visual shadows survive; `replaceImageLayer` keeps the visible frame, flips, framing, blend, opacity, and adjustments with `coverCrop` + `rescaleShadow`, dropping pixel-bound `mask`/`maskStrokes`/`fills`.
 - **Gradients:** `LinearGradientBackground` uses CSS Images Level 3 half-length endpoints (`gradientEndpoints`) so Skia, CSS previews, and `apps/docs` SVG gradients match. `CropCanvas` evaluates over the live crop `box`, not viewport bounds.
 - **Connectors & badges:** Line bindings snap to unlocked connectable layers' five anchors within `CONNECTOR_SNAP_PX` (20 px), with port dots and haptics.
   - Edits recompute endpoints, detach moved/resized lines, remap duplicated/pasted copies (dropping un-copied targets); `liveBoundLinePose` updates live poses on the UI thread.
@@ -112,7 +115,7 @@ Visual sizing/density live in [DESIGN.md](../DESIGN.md); this covers wiring.
   - Masks/fills use `decodedImages`; canvas photos use `canvasPhotos` (delayed free via release counter; browser-decoded GPU images on web keep zoomed photos out of WASM heap).
   - > 4096 px photos draw a preview zoomed out, swapping to full file once visible (directly or via a `LoupeLayer` source rect) and denser than preview.
   - Offscreen uses `drawOffscreen` (reused surface + idle teardown on web, restoring `<Canvas>` context) and `offscreenPhotos`; export previews use a PNG data URL.
-- **Worklets:** `"worklet"` helpers in plain-TS files: `document/geometry.ts`, `document/background.ts`, `canvas/selection/snapping.ts`, `layers/base.ts`, `layers/strokes.ts`, `layers/image/*`, `layers/shape/*`, `layers/drawing/penWidths.ts`, `render/shadowFilter.ts`.
+- **Worklets:** `"worklet"` helpers in plain-TS files: `document/geometry.ts`, `document/background.ts`, `canvas/selection/snapping.ts`, `layers/base.ts`, `layers/strokes.ts`, `layers/image/*`, `layers/shape/*`, `layers/drawing/penWidths.ts`, `tools/crop/imageCropDrag.ts`, `render/shadowFilter.ts`.
 
 ## Glossary
 
@@ -128,6 +131,9 @@ Visual sizing/density live in [DESIGN.md](../DESIGN.md); this covers wiring.
 | `STROKE_BEHAVIORS` / `STROKE_RENDERERS` | `strokeBehaviors.ts`, `strokeRenderers.ts` | Split exhaustive registries for 11 `CanvasTool` stroke kinds: pure-TS behaviors and Skia preview renderers. |
 | `caught` | `useMarqueeGesture.ts`, `SelectionOverlay.tsx` | `SharedValue<readonly string[]>` of layer IDs intersecting an active marquee, outlined live and passed on release. |
 | `marks` | `layers/drawing/marks.ts`, `usePenTool.ts`, `store/history.ts` | `DrawingLayer`s created by Pen; same-style strokes within the pause/gap window join the previous mark; `undoSteps: "marks"` = one undo step per mark. |
-| `draft` | `EditorScene.tsx`, `EditorWorkspace.tsx`, `editorMode.ts` | Uncommitted in-place editing until Done: Text renders `SceneDraft`, Crop uses `CropStage`; both satisfy `takesKeys(mode)`, suppressing Export and layer edits. |
+| `draft` | `EditorScene.tsx`, `EditorWorkspace.tsx`, `editorMode.ts` | Uncommitted in-place editing until Done: Text and image Crop render `SceneDraft`, canvas Crop uses `CropStage`; both satisfy `takesKeys(mode)`, suppressing Export and layer edits. |
 | `restyling` | `usePenTool.ts`, `PenProperties.tsx`, `EditorWorkspace.tsx` | Transient `EditorDocument` preview while dragging Pen sliders; committed once on drag end. |
 | `activeChromePanel` / `ActiveChromePanel` | `editorChrome.ts`, `useEditorChrome.ts`, `PanelViews.tsx` | Panel (`ToolId \| "layer" \| "idle"`) occupying the phone `Dock` or wide options bar, resolved by `phoneChrome`/`wideChrome`. |
+| `ImageCrop` | `layers/image/imageCrop.ts`, `ImageLayer.crop` | Visible fractional rect of the image's own unflipped pixels; `imageCrop()` returns null when absent, full, or not framable (stickers/cutouts); ignored by Cut cutouts. |
+| `photoSlot` | `layers/shape/shape.ts`, `layers/image/photoSlots.ts`, `canvas/PhotoSlotHints.tsx` | Rectangle shape marked as an empty photo frame; exports as a plain shape and fills in place (same `id`) with an `ImageLayer`. |
+| `Tidy` | `layers/layerLayout.ts`, `chrome/TidyControls.tsx` | `tidyLayers` places selected unlocked layers in a `row`, `column`, or `grid` with gap/columns, previewed live from the SelectionBar popover or phone `More` sheet. |

@@ -97,6 +97,9 @@ Wiring: [docs/editor.md](./docs/editor.md).
 - **Project prints:** 3 px thumbnails with print shadows, `labelStrong` name, `caption` date · narrow-numeral size. List: 40 pt print, name/date, size, ⋯; rename in place (double-click, F2, ⋯, long-press).
 - **Brush size:** Alt + drag changes Pen/Eraser size sideways, opacity vertically; `selection-blue` ink-filled outline marks start over a paper narrow-numeral readout.
 - **Canvas selection:** `1.5px` `selection-blue` outline over `3.5px` dark halo (`1px`/`2.5px` per multi-selection member), touch/pointer-sized handles.
+- **Photo slot hints:** Editor-only `colors.selection` pill with dark halo (never exported): full icon + `"Add photo"` at `≥ 116 pt` slot width, compact `36 × 36 pt` icon-only at `48–115 pt`, hidden below `48 pt` or during gestures / `takesKeys` tools / Original compare / Eyedropper.
+- **Image crop overlay:** Ghosted uncropped pixels dimmed under `colors.scrim` outside the frame, `colors.selection` frame and handles with halo, and a rule-of-thirds grid while dragging.
+- **Tidy & Fit canvas:** `Tidy` (`Row` / `Column` / `Grid`, `Gap` slider, grid `Columns`) lives in the arrange controls (wide SelectionBar popover and phone `More` sheet); `Fit to content` sits in empty-selection canvas Properties for unanchored canvases/templates.
 - **Wordmark:** `"Tuck"` in black Anton over a highlighter swipe (both palettes). Header/Home mark menu: 26 pt rounded yellow square around a two-bar T.
 - **Tooltips & focus (web):** `chrome-hover` bubbles + `seam-strong` hairline + narrow-numeral shortcuts. Focus: `2px` `ink` offset `2px` (`+html.tsx`), never browser blue.
 

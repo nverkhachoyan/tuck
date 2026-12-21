@@ -20,7 +20,7 @@ pnpm workspace; app paths below are relative to `apps/tuck/`.
 | `screens/` | Screen folders (`home/`, `editor/`, `export/`, `info/`); call `session/` and never import each other. |
 | `session/` | Active project session owner (`projectSession.ts` controller, `appSession.ts`, `useProjectSession.ts`, `useAutosave.ts`); starter/template actions. |
 | `editor/` | Self-contained editor engine; knows nothing of projects/photos/routing (`EditorHost`). Includes device-local `savedKits/` (native `Paths.document/kits/`, web `"tuck-kits"` IndexedDB). See [editor.md](./editor.md). |
-| `photos/` | Pick, paste, drop, or receive shared photos; re-encodes stored image (JPEG opaque / PNG transparent) and preview in one pass, applying EXIF orientation. |
+| `photos/` | Pick (single or multi via `pickPhotos`, `MAX_PICKED_PHOTOS = 12`), paste, drop, or receive shared photos; re-encodes stored image (JPEG opaque / PNG transparent) and preview in one pass, applying EXIF orientation. Multi-photo import re-encodes strictly one at a time (`for ... of` + `await`) so at most one full-size decoded bitmap is alive at once; web multi-drop/paste lives in `usePhotoDrop.web.ts` (`MAX_DROPPED_PHOTOS = 12`). |
 | `projects/` | Local project storage, summaries, previews, and portable `.tuck` archives. |
 | `ui/` | Theme tokens/density (`theme.ts`), `interaction.ts`, shared `controls/`, `overlays/` (`Popover`, `Dialog`, sheets, toasts, alerts, `BusyBanner`, `Announcement`), `color/`. |
 | `site.tsx` | Website address, support email, `PageHead` (titles/metadata), used by routes/screens. |
@@ -33,7 +33,7 @@ pnpm workspace; app paths below are relative to `apps/tuck/`.
 **`projects/` details:**
 - Storage: `projectFile.ts` (`PROJECT_VERSION = 6`, `SUMMARY_VERSION = "6.4"`, optional `template`), `projectStorage(.web).ts`, autosave queue, `projectService.ts`.
 - Summaries/previews: Home lists from a summary saved beside each project file, rebuilt when missing/stale; previews live alongside photos (IndexedDB web; purgeable `Paths.cache/previews/<id>/` native).
-- Templates: `starterTemplates.ts` (4 zero-asset starters importing only `@/editor/core` so Home never reaches Skia); `openProjects.ts` persists `template` and exposes `createProjectFromDocument`.
+- Templates: `starterTemplates.ts` (4 zero-asset starters importing only `@/editor/core` so Home never reaches Skia; `Before / After Split` and `Step-by-Step Guide` include real rectangle `photoSlot`s); `openProjects.ts` persists `template` and exposes `createProjectFromDocument`.
 - Archives: `storedZip.ts` (limits), `tuckArchive.ts` (manifest, `template`, photos), `projectTransfer(.web).ts`, archive import/export in `projectLibrary.ts`; Home accepts dropped `.tuck` via `usePhotoDrop.web.ts` (`onTuckFile`).
 
 ### Local native modules (`apps/tuck/modules/`)
