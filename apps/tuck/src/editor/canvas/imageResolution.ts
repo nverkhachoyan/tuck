@@ -1,5 +1,6 @@
 import { boundingBox, type Rect, toDocumentSpace } from "../document/geometry";
 import type { ImageLayer } from "../layers/image/image";
+import { imageVisibleSize } from "../layers/image/imageCrop";
 import type { Layer } from "../layers/layer";
 import { type LoupeLayer, loupeSource } from "../layers/loupe/loupe";
 
@@ -27,12 +28,25 @@ function intersectsRect(bounds: Bounds, rect: Rect): boolean {
 	);
 }
 
-function layerBoundsOf(
-	layer: Pick<ImageLayer | LoupeLayer, "width" | "height" | "transform">,
-): Bounds {
+type BoundsLayer =
+	| Pick<
+			ImageLayer,
+			| "type"
+			| "width"
+			| "height"
+			| "transform"
+			| "crop"
+			| "sticker"
+			| "mask"
+			| "maskStrokes"
+	  >
+	| Pick<LoupeLayer, "type" | "width" | "height" | "transform">;
+
+function layerBoundsOf(layer: BoundsLayer): Bounds {
+	const size = layer.type === "image" ? imageVisibleSize(layer) : layer;
 	const { halfWidth, halfHeight } = boundingBox(layer.transform, {
-		halfWidth: layer.width / 2,
-		halfHeight: layer.height / 2,
+		halfWidth: size.width / 2,
+		halfHeight: size.height / 2,
 	});
 	return {
 		left: layer.transform.x - halfWidth,
@@ -85,7 +99,18 @@ function loupeMagnificationForImage(
  * denser than the preview's pixels.
  */
 export function needsFullImage(
-	layer: Pick<ImageLayer, "width" | "height" | "transform" | "locked">,
+	layer: Pick<
+		ImageLayer,
+		| "type"
+		| "width"
+		| "height"
+		| "transform"
+		| "locked"
+		| "crop"
+		| "sticker"
+		| "mask"
+		| "maskStrokes"
+	>,
 	view: FullImageView,
 	wasFull = false,
 	loupeZoom = 1,

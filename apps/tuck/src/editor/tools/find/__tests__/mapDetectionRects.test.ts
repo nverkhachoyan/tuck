@@ -49,6 +49,49 @@ describe("mapDetectionRects", () => {
 		close(mapped.transform.rotation, Math.PI / 2);
 	});
 
+	test("maps and clips detections inside a cropped, flipped and flippedY layer", () => {
+		const cropped = image({
+			width: 100,
+			height: 80,
+			crop: { x: 0.2, y: 0.25, width: 0.5, height: 0.5 },
+			flipped: true,
+			flippedY: true,
+			transform: { x: 200, y: 100, scaleX: 2, scaleY: 2, rotation: 0 },
+		});
+		const [inside] = mapDetectionRects(
+			cropped,
+			[{ x: 40, y: 35, width: 10, height: 8 }],
+			{ width: 500, height: 500 },
+			"faces",
+		);
+		close(inside.transform.x, 200);
+		close(inside.transform.y, 102);
+		close(inside.width, 25.6);
+		close(inside.height, 21.76);
+
+		assert.deepEqual(
+			mapDetectionRects(
+				cropped,
+				[{ x: 0, y: 0, width: 10, height: 10 }],
+				{ width: 500, height: 500 },
+				"faces",
+			),
+			[],
+		);
+
+		const [straddling] = mapDetectionRects(
+			cropped,
+			[{ x: 18, y: 18, width: 10, height: 10 }],
+			{ width: 500, height: 500 },
+			"faces",
+		);
+		// Padded to 16.6..29.4 by 16.2..29.8, then clipped to the crop 20..70 by 20..60.
+		close(straddling.transform.x, 240.6);
+		close(straddling.transform.y, 130.2);
+		close(straddling.width, 18.8);
+		close(straddling.height, 19.6);
+	});
+
 	test("mirrors the region with a flipped image", () => {
 		const [mapped] = mapDetectionRects(
 			image({

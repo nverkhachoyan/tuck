@@ -143,6 +143,29 @@ describe("needsFullImage", () => {
 		assert.equal(needsFullImage(locked, view), false);
 	});
 
+	test("hides a cropped image whose full image reaches the viewport but visible frame does not", () => {
+		const cropped = photoLayer({
+			locked: false,
+			crop: { x: 0, y: 0, width: 0.5, height: 1 },
+			transform: { x: 3000, y: 2000, scaleX: 1, scaleY: 1, rotation: 0 },
+		});
+		const offFrame: Rect = { x: 4600, y: 0, width: 1000, height: 800 };
+		const view = viewAt(1, {
+			visibleDocument: offFrame,
+			visibleFrame: offFrame,
+		});
+		assert.equal(needsFullImage(cropped, view), false);
+		assert.equal(fullImageLayerIds([cropped], new Set<string>(), view).size, 0);
+		const onFrame: Rect = { x: 1500, y: 0, width: 3000, height: 4000 };
+		assert.equal(
+			needsFullImage(
+				cropped,
+				viewAt(0.7, { visibleDocument: onFrame, visibleFrame: onFrame }),
+			),
+			true,
+		);
+	});
+
 	test("handles rotated layers' bounding boxes when checking visibility", () => {
 		// 6000 × 4000 rotated 90° becomes 4000 × 6000 around (3000, 3000): y spans [0, 6000].
 		const rotated = photoLayer({

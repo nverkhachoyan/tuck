@@ -59,6 +59,27 @@ describe("fillMark", () => {
 		assert.deepEqual(mirrored.points, [-50, 0]);
 	});
 
+	test("takes a stroke inside a cropped visible frame", () => {
+		const cropped = {
+			...photo,
+			crop: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
+		};
+		const { stroke } = markAt([400, 400, 450, 380], cropped);
+		assert.deepEqual(stroke, {
+			type: "pen",
+			width: 20,
+			points: [-50, 0, -25, -10],
+		});
+	});
+
+	test("is nothing when the stroke is in the image but outside the crop", () => {
+		const cropped = {
+			...photo,
+			crop: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
+		};
+		assert.equal(fillMark(cropped, brush([150, 400])), null);
+	});
+
 	test("is nothing when the stroke misses the image", () => {
 		// The photo spans 100 to 900 across, and the brush reaches 20 past it.
 		assert.ok(fillMark(photo, brush([85, 400])));

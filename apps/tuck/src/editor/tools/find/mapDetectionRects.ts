@@ -9,6 +9,7 @@ import {
 	toDocumentSpace,
 } from "../../document/geometry";
 import type { ImageLayer } from "../../layers/image/image";
+import { imageCrop, imagePixelToLocal } from "../../layers/image/imageCrop";
 import type { RedactionBoxPlacement } from "../../layers/redaction/redaction";
 
 export type MappedDetectionRect = RedactionBoxPlacement & {
@@ -121,10 +122,17 @@ function clampToImage(
 	layer: ImageLayer,
 	rect: DetectionRect,
 ): DetectionRect | null {
-	const x = Math.max(0, rect.x);
-	const y = Math.max(0, rect.y);
-	const right = Math.min(layer.width, rect.x + rect.width);
-	const bottom = Math.min(layer.height, rect.y + rect.height);
+	const crop = imageCrop(layer);
+	const left = crop ? crop.x * layer.width : 0;
+	const top = crop ? crop.y * layer.height : 0;
+	const rightEdge = crop ? (crop.x + crop.width) * layer.width : layer.width;
+	const bottomEdge = crop
+		? (crop.y + crop.height) * layer.height
+		: layer.height;
+	const x = Math.max(left, rect.x);
+	const y = Math.max(top, rect.y);
+	const right = Math.min(rightEdge, rect.x + rect.width);
+	const bottom = Math.min(bottomEdge, rect.y + rect.height);
 	return right > x && bottom > y
 		? { x, y, width: right - x, height: bottom - y }
 		: null;
@@ -140,12 +148,7 @@ function rectCorners({ x, y, width, height }: DetectionRect): Point[] {
 }
 
 function imagePointToDocument(layer: ImageLayer, point: Point): Point {
-	const local = {
-		x: point.x - layer.width / 2,
-		y: point.y - layer.height / 2,
-	};
-	if (layer.flipped) local.x = -local.x;
-	return toDocumentSpace(layer.transform, local);
+	return toDocumentSpace(layer.transform, imagePixelToLocal(layer, point));
 }
 
 type Edge = {

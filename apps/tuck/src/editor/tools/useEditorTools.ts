@@ -14,6 +14,7 @@ import { type Point, type Size, toLayerSpace } from "../document/geometry";
 import type { EditorHost } from "../editorHost";
 import { type EditorMode, type EditorModeAction, toolIn } from "../editorMode";
 import type { ImageLayer } from "../layers/image/image";
+import { imageCrop } from "../layers/image/imageCrop";
 import {
 	type ShapeLayer,
 	shapeHasLabel,
@@ -181,6 +182,14 @@ export function useEditorTools({
 	) => {
 		const spec = BUILT_IN_SPECS[next];
 		if (spec.target !== "none" && !image) return;
+		if (
+			(next === "cut" || next === "removeBg") &&
+			image &&
+			imageCrop(image) !== null
+		) {
+			notify("Reset crop to edit pixels");
+			return;
+		}
 		if (next === "removeBg") {
 			if (image) void removeBg.run(image);
 			return;
