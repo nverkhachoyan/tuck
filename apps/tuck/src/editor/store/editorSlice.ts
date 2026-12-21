@@ -5,6 +5,7 @@ import {
 	addLayerOnTop,
 	type EditorDocument,
 	findLayer,
+	withLayers,
 } from "../document/document";
 import {
 	applyCanvasFrame,
@@ -16,7 +17,8 @@ import {
 	setBackground,
 } from "../document/documentEdits";
 import type { Box, GroupTransformChange, Rect } from "../document/geometry";
-import { createLayerId } from "../layers/base";
+import { boundingBox } from "../document/geometry";
+import { canvasArea, createLayerId } from "../layers/base";
 import type { Stroke } from "../layers/drawing/drawing";
 import {
 	drawStroke,
@@ -27,8 +29,11 @@ import {
 } from "../layers/drawing/drawingEdits";
 import {
 	createImageLayer,
+	createImageLayers,
 	createStickerLayer,
 	type ImageLayer,
+	imageFrameBounds,
+	type PickedImageRef,
 } from "../layers/image/image";
 import {
 	addCutCopy,
@@ -78,7 +83,11 @@ import {
 	type Alignment,
 	alignLayers,
 	type DistributeAxis,
+	defaultTidyGap,
 	distributeLayers,
+	fitCanvasToLayers,
+	type TidyOptions,
+	tidyLayers,
 } from "../layers/layerLayout";
 import type { CopiedLayerStyle } from "../layers/layerStyle";
 import { addLoupe, setLoupeStyle } from "../layers/loupe/loupeEdits";
@@ -364,6 +373,110 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			);
 		},
 
+		addImageLayers: (images: readonly PickedImageRef[], area?: Rect) => {
+			const { document } = get();
+			if (!document || images.length === 0) return;
+			const layers = createImageLayers(document, images, area);
+			const addedIds = layers.map((layer) => layer.id);
+			const addedSet = new Set(addedIds);
+			const imageBoxOf = (layer: Layer): Box => {
+				if (layer.type === "image") {
+					const { width, height } = imageFrameBounds(layer);
+					return { halfWidth: width / 2, halfHeight: height / 2 };
+				}
+				return { halfWidth: 0, halfHeight: 0 };
+			};
+			const addedBounds = (current: EditorDocument) => {
+				let minX = Number.POSITIVE_INFINITY;
+				let minY = Number.POSITIVE_INFINITY;
+				let maxX = Number.NEGATIVE_INFINITY;
+				let maxY = Number.NEGATIVE_INFINITY;
+				for (const layer of current.layers) {
+					if (!addedSet.has(layer.id)) continue;
+					const { halfWidth, halfHeight } = boundingBox(
+						layer.transform,
+						imageBoxOf(layer),
+					);
+					minX = Math.min(minX, layer.transform.x - halfWidth);
+					maxX = Math.max(maxX, layer.transform.x + halfWidth);
+					minY = Math.min(minY, layer.transform.y - halfHeight);
+					maxY = Math.max(maxY, layer.transform.y + halfHeight);
+				}
+				return { minX, minY, maxX, maxY };
+			};
+			setDocument(
+				"editor/addImageLayers",
+				(document) => {
+					let next = withLayers(document, [...document.layers, ...layers]);
+					if (layers.length === 1) return next;
+					const targetArea = area ?? canvasArea(document);
+					const gap = defaultTidyGap(document);
+					const options: TidyOptions = {
+						layout: layers.length <= 3 ? "row" : "grid",
+						gap,
+						columns: null,
+					};
+					next = tidyLayers(next, addedIds, options, imageBoxOf);
+					const first = addedBounds(next);
+					const groupWidth = first.maxX - first.minX;
+					const groupHeight = first.maxY - first.minY;
+					const cols =
+						layers.length <= 3
+							? layers.length
+							: Math.ceil(Math.sqrt(layers.length));
+					const rows = Math.ceil(layers.length / cols);
+					const contentW = groupWidth - (cols - 1) * gap;
+					const contentH = groupHeight - (rows - 1) * gap;
+					const maxW = Math.max(1, targetArea.width * 0.9 - (cols - 1) * gap);
+					const maxH = Math.max(1, targetArea.height * 0.9 - (rows - 1) * gap);
+					const fit = Math.min(
+						1,
+						contentW > 0 ? maxW / contentW : 1,
+						contentH > 0 ? maxH / contentH : 1,
+					);
+					if (fit < 1) {
+						next = withLayers(
+							next,
+							next.layers.map((layer) =>
+								addedSet.has(layer.id)
+									? {
+											...layer,
+											transform: {
+												...layer.transform,
+												scaleX: layer.transform.scaleX * fit,
+												scaleY: layer.transform.scaleY * fit,
+											},
+										}
+									: layer,
+							),
+						);
+						next = tidyLayers(next, addedIds, options, imageBoxOf);
+					}
+					const finalBounds = addedBounds(next);
+					const groupCx = (finalBounds.minX + finalBounds.maxX) / 2;
+					const groupCy = (finalBounds.minY + finalBounds.maxY) / 2;
+					const tx = targetArea.x + targetArea.width / 2 - groupCx;
+					const ty = targetArea.y + targetArea.height / 2 - groupCy;
+					return withLayers(
+						next,
+						next.layers.map((layer) =>
+							addedSet.has(layer.id)
+								? {
+										...layer,
+										transform: {
+											...layer.transform,
+											x: layer.transform.x + tx,
+											y: layer.transform.y + ty,
+										},
+									}
+								: layer,
+						),
+					);
+				},
+				addedIds,
+			);
+		},
+
 		addStickerLayer: (
 			uri: string,
 			width: number,
@@ -484,6 +597,22 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			const { selectedLayerIds } = get();
 			setDocument("editor/distributeSelectedLayers", (document) =>
 				distributeLayers(document, selectedLayerIds, axis, boxOf),
+			);
+		},
+
+		tidySelectedLayers: (
+			options: TidyOptions,
+			boxOf: (layer: Layer) => Box,
+		) => {
+			const { selectedLayerIds } = get();
+			setDocument("editor/tidySelectedLayers", (document) =>
+				tidyLayers(document, selectedLayerIds, options, boxOf),
+			);
+		},
+
+		fitCanvasToContent: (padding: number, boxOf: (layer: Layer) => Box) => {
+			setDocument("editor/fitCanvasToContent", (document) =>
+				fitCanvasToLayers(document, padding, boxOf),
 			);
 		},
 

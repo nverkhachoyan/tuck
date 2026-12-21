@@ -24,6 +24,12 @@ export type PickPhotoResult =
 	| { status: "picked"; photo: PickedPhoto }
 	| { status: "canceled" };
 
+export const MAX_PICKED_PHOTOS = 12;
+
+export type PickPhotosResult =
+	| { status: "picked"; photos: PickedPhoto[]; failed?: unknown[] }
+	| { status: "canceled" };
+
 export type PickPhotoOptions = {
 	maxShortSide?: number;
 	maxLongSide?: number;
@@ -42,6 +48,37 @@ export async function pickPhoto(
 
 	const photo = await reencode(result.assets[0].uri, options);
 	return { status: "picked", photo };
+}
+
+export async function pickPhotos(
+	options: PickPhotoOptions = {},
+): Promise<PickPhotosResult> {
+	const result = await ImagePicker.launchImageLibraryAsync({
+		mediaTypes: ["images"],
+		quality: 1,
+		allowsMultipleSelection: true,
+		selectionLimit: MAX_PICKED_PHOTOS,
+		orderedSelection: true,
+	});
+	if (result.canceled || result.assets.length === 0) {
+		return { status: "canceled" };
+	}
+
+	const assets = result.assets.slice(0, MAX_PICKED_PHOTOS);
+	const photos: PickedPhoto[] = [];
+	const failed: unknown[] = [];
+	for (const asset of assets) {
+		try {
+			photos.push(await reencode(asset.uri, options));
+		} catch (error) {
+			failed.push(error);
+		}
+	}
+	return {
+		status: "picked",
+		photos,
+		...(failed.length > 0 ? { failed } : {}),
+	};
 }
 
 export async function importPhoto(
@@ -76,10 +113,13 @@ async function reencode(
 	const target = scaledPhotoSize(image, maxShortSide, maxLongSide);
 	if (target.width < image.width || target.height < image.height) {
 		const full = image;
-		image = await ImageManipulator.manipulate(full)
-			.resize({ width: target.width })
-			.renderAsync();
-		full.release();
+		try {
+			image = await ImageManipulator.manipulate(full)
+				.resize({ width: target.width })
+				.renderAsync();
+		} finally {
+			full.release();
+		}
 	}
 	const saveOptions = opaque
 		? { format: SaveFormat.JPEG, compress: JPEG_QUALITY }

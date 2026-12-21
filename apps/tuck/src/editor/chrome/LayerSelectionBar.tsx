@@ -1,8 +1,10 @@
+import { useCallback } from "react";
 import { layerBounds } from "../canvas/selection/layerBounds";
 import { BarButton, BarGroup } from "../controls/BarControls";
 import type { LayerAction } from "../controls/toolList";
 import type { EditorDocument } from "../document/document";
 import { framingAnchor } from "../document/framing";
+import { shortSide } from "../document/geometry";
 import {
 	type LayerBlendMode,
 	layerBlendMode,
@@ -11,10 +13,18 @@ import {
 import { hasMultipleDrawingPieces } from "../layers/drawing/drawingEdits";
 import { canStretch, isFlippableLayer, type Layer } from "../layers/layer";
 import { canArrangeLayers, groupOfLayers } from "../layers/layerEdits";
-import type { Alignment, DistributeAxis } from "../layers/layerLayout";
+import {
+	type Alignment,
+	type DistributeAxis,
+	defaultTidyGap,
+	MAX_TIDY_GAP_SHARE,
+	type TidyOptions,
+	tidyLayers,
+} from "../layers/layerLayout";
 import { useStore } from "../store";
 import { stylingToolFor } from "../tools/toolSpecs";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";
+import type { TidyControlsProps } from "./TidyControls";
 import { useSharedStyle } from "./useSharedStyle";
 
 export function useAlignSelected(layers: readonly Layer[]) {
@@ -69,9 +79,14 @@ export function LayerSelectionBar({
 		setLayersBlend,
 		flipLayer,
 		unlockSelectedLayers,
+		tidySelectedLayers,
 	} = useStore((state) => state.actions);
 	const style = useSharedStyle(layers);
 	const align = useAlignSelected(layers);
+	const endRestylePreview = useCallback(
+		() => onRestylePreview?.(null),
+		[onRestylePreview],
+	);
 	const grouped = useStore(
 		(state) =>
 			state.document !== null &&
@@ -117,6 +132,28 @@ export function LayerSelectionBar({
 	}
 	const copyStyle = single ? onCopyStyle : undefined;
 	const pasteStyle = movable > 0 ? onPasteStyle : undefined;
+	const tidy: TidyControlsProps | undefined =
+		movable >= 2
+			? {
+					movableCount: movable,
+					defaultGap: defaultTidyGap(document),
+					maxGap: Math.round(shortSide(document) * MAX_TIDY_GAP_SHARE),
+					onTidy: (options: TidyOptions) => {
+						onRestylePreview?.(null);
+						tidySelectedLayers(options, layerBounds);
+					},
+					onPreviewTidy: onRestylePreview
+						? (options: TidyOptions) => {
+								const current = useStore.getState().document;
+								if (!current) return;
+								onRestylePreview(
+									tidyLayers(current, ids, options, layerBounds),
+								);
+							}
+						: undefined,
+					onEndPreviewTidy: onRestylePreview ? endRestylePreview : undefined,
+				}
+			: undefined;
 	const unlockedBlendable = layers.filter(
 		(layer) => !layer.locked && supportsBlendMode(layer.type),
 	);
@@ -139,12 +176,14 @@ export function LayerSelectionBar({
 			onCopyStyle={copyStyle}
 			onPasteStyle={pasteStyle}
 			saveToKit={saveToKit}
+			tidy={tidy}
 		/>
 	) : (
 		<SelectionBar
 			{...actions}
 			{...align}
 			saveToKit={saveToKit}
+			tidy={tidy}
 			stretched={single?.resizable === true}
 			onToggleStretch={
 				single && canStretch(single)

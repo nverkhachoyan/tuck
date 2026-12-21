@@ -12,21 +12,21 @@ const FAILURES = {
 /**
  * Adds photos from the picker, or, on web while `enabled`, pasted or dropped
  * onto the page, each read by the `host` and shrunk to `maxShortSide`, and
- * whatever a tool loads (`addLayerImage`, as `ToolEnv` describes it). `onImage` puts
- * the image where it goes, as a photo or a sticker; an alert shows if that
- * or loading the image fails. `busy` is set while an image is on its way,
+ * whatever a tool loads (`addLayerImage`, as `ToolEnv` describes it). `onImages`
+ * puts the images where they go, as photos or stickers; an alert shows if that
+ * or loading an image fails. `busy` is set while an image is on its way,
  * and adding another meanwhile does nothing.
  */
 export function useAddImage({
 	host,
 	enabled,
 	maxShortSide,
-	onImage,
+	onImages,
 }: {
-	host: Pick<EditorHost, "pickPhoto" | "importPhoto">;
+	host: Pick<EditorHost, "pickPhotos" | "importPhoto">;
 	enabled: boolean;
 	maxShortSide: number;
-	onImage: (image: PickedImage, kind: "image" | "sticker") => Promise<void>;
+	onImages: (images: PickedImage[], kind: "image" | "sticker") => Promise<void>;
 }) {
 	// Picking and re-encoding a large photo takes a few seconds. Set at once,
 	// so a second tap meanwhile can't open another picker.
@@ -43,7 +43,7 @@ export function useAddImage({
 		setBusy(true);
 		try {
 			const image = await load();
-			if (image) await onImage(image, kind);
+			if (image) await onImages([image], kind);
 		} catch (error) {
 			showAlert(FAILURES[kind], errorMessage(error));
 		} finally {
@@ -52,17 +52,46 @@ export function useAddImage({
 		}
 	};
 
+	const addPhotos = async (load: () => Promise<PickedImage[]>) => {
+		if (adding.current) return;
+		adding.current = true;
+		setBusy(true);
+		try {
+			const photos = await load();
+			if (photos.length > 0) await onImages(photos, "image");
+		} catch (error) {
+			showAlert(FAILURES.image, errorMessage(error));
+		} finally {
+			adding.current = false;
+			setBusy(false);
+		}
+	};
+
 	const { dragging } = usePhotoDrop({
 		enabled,
-		onPhoto: (uri) =>
-			addLayerImage(() => host.importPhoto(uri, { maxShortSide }), "image"),
+		onPhotos: (uris) =>
+			addPhotos(async () => {
+				const photos: PickedImage[] = [];
+				for (const uri of uris) {
+					try {
+						photos.push(await host.importPhoto(uri, { maxShortSide }));
+					} catch (error) {
+						showAlert(FAILURES.image, errorMessage(error));
+					}
+				}
+				return photos;
+			}),
 	});
 
 	const pick = () => {
-		void addLayerImage(async () => {
-			const result = await host.pickPhoto({ maxShortSide });
-			return result.status === "canceled" ? null : result.photo;
-		}, "image");
+		void addPhotos(async () => {
+			const result = await host.pickPhotos({ maxShortSide });
+			if (result.status === "canceled") return [];
+			for (const error of result.failed ?? []) {
+				showAlert(FAILURES.image, errorMessage(error));
+			}
+			return result.photos;
+		});
 	};
 
 	return { busy, dragging, pick, addLayerImage };

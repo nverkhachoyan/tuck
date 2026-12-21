@@ -2,10 +2,14 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import type { MenuEntry } from "@/ui/controls/Menu";
-import { createBlankDocument } from "../../document/document";
+import {
+	createBlankDocument,
+	createDocumentFromImage,
+} from "../../document/document";
 import { createDrawingLayer } from "../../layers/drawing/drawing";
 import { createImageLayer } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
+import type { TidyLayout } from "../../layers/layerLayout";
 import { createLoupeLayer } from "../../layers/loupe/loupe";
 import { createRedactionBox } from "../../layers/redaction/redaction";
 import { createShapeLayer, type ShapeStyle } from "../../layers/shape/shape";
@@ -349,5 +353,155 @@ describe("buildCanvasContextMenuEntries", () => {
 		assert.ok(del && del.type !== "divider" && del.type !== "submenu");
 		assert.equal(del.danger, true);
 		assert.equal(del.shortcut, "Delete");
+	});
+
+	test("offers Fit canvas to content on empty canvas without a framing anchor", () => {
+		const base = createBlankDocument(400, 300, null);
+		let fits = 0;
+		const onFitCanvas = () => {
+			fits += 1;
+		};
+
+		const emptyEntries = buildCanvasContextMenuEntries({
+			target: "canvas",
+			document: base,
+			selectedLayers: [],
+			wide: false,
+			rulersShown: false,
+			zen: false,
+			actions: makeActions({ onFitCanvas }),
+		});
+		assert.deepEqual(labelsOf(emptyEntries), [
+			"Select all",
+			"Fit canvas to content",
+			"Zoom to fit",
+			"Zoom to 100%",
+		]);
+		const disabledFit = emptyEntries.find(
+			(entry) =>
+				entry.type !== "divider" && entry.label === "Fit canvas to content",
+		);
+		assert.ok(
+			disabledFit &&
+				disabledFit.type !== "divider" &&
+				disabledFit.type !== "submenu",
+		);
+		assert.equal(disabledFit.disabled, true);
+		disabledFit.onPress();
+		assert.equal(fits, 1);
+
+		const shape = createShapeLayer(
+			"rectangle",
+			{ x: 160, y: 120, width: 80, height: 60, rotation: 0 },
+			SHAPE_STYLE,
+		);
+		const withLayerEntries = buildCanvasContextMenuEntries({
+			target: "canvas",
+			document: { ...base, layers: [shape] },
+			selectedLayers: [],
+			wide: false,
+			rulersShown: false,
+			zen: false,
+			actions: makeActions({ onFitCanvas }),
+		});
+		const enabledFit = withLayerEntries.find(
+			(entry) =>
+				entry.type !== "divider" && entry.label === "Fit canvas to content",
+		);
+		assert.ok(
+			enabledFit &&
+				enabledFit.type !== "divider" &&
+				enabledFit.type !== "submenu",
+		);
+		assert.equal(enabledFit.disabled, false);
+		enabledFit.onPress();
+		assert.equal(fits, 2);
+
+		const anchored = createDocumentFromImage(
+			"file://photo.jpg",
+			400,
+			300,
+			true,
+		);
+		const anchoredLabels = labelsOf(
+			buildCanvasContextMenuEntries({
+				target: "canvas",
+				document: anchored,
+				selectedLayers: [],
+				wide: false,
+				rulersShown: false,
+				zen: false,
+				actions: makeActions({ onFitCanvas }),
+			}),
+		);
+		assert.equal(anchoredLabels.includes("Fit canvas to content"), false);
+	});
+
+	test("offers Tidy submenu with Row, Column, and Grid for multi-selection", () => {
+		const base = createBlankDocument(400, 300, null);
+		const a = createShapeLayer(
+			"rectangle",
+			{ x: 70, y: 70, width: 60, height: 60, rotation: 0 },
+			SHAPE_STYLE,
+		);
+		const b = createShapeLayer(
+			"ellipse",
+			{ x: 190, y: 70, width: 60, height: 60, rotation: 0 },
+			SHAPE_STYLE,
+		);
+		const document = { ...base, layers: [a, b] };
+		const tidyCalls: TidyLayout[] = [];
+		const entries = buildCanvasContextMenuEntries({
+			target: "layer",
+			document,
+			selectedLayers: [a, b],
+			wide: true,
+			rulersShown: false,
+			zen: false,
+			actions: makeActions({ onTidy: (layout) => tidyCalls.push(layout) }),
+		});
+
+		const tidy = entries.find(
+			(entry) => entry.type === "submenu" && entry.label === "Tidy",
+		);
+		assert.ok(tidy && tidy.type === "submenu");
+		assert.equal(tidy.icon, "grid-outline");
+		assert.deepEqual(
+			tidy.items.map((item) =>
+				item.type === "divider" || item.type === "submenu" ? null : item.label,
+			),
+			["Row", "Column", "Grid"],
+		);
+		for (const [index, item] of tidy.items.entries()) {
+			assert.ok(item && item.type !== "divider" && item.type !== "submenu");
+			item.onPress();
+			assert.equal(tidyCalls[index], ["row", "column", "grid"][index]);
+		}
+
+		const singleLabels = labelsOf(
+			buildCanvasContextMenuEntries({
+				target: "layer",
+				document,
+				selectedLayers: [a],
+				wide: true,
+				rulersShown: false,
+				zen: false,
+				actions: makeActions({ onTidy: noop }),
+			}),
+		);
+		assert.equal(singleLabels.includes("Tidy"), false);
+
+		const lockedLabels = labelsOf(
+			buildCanvasContextMenuEntries({
+				target: "layer",
+				document,
+				selectedLayers: [a, { ...b, locked: true }],
+				wide: true,
+				rulersShown: false,
+				zen: false,
+				actions: makeActions({ onTidy: noop }),
+			}),
+		);
+		assert.equal(lockedLabels.includes("Tidy"), false);
 	});
 });

@@ -2,11 +2,13 @@ import type { RefObject } from "react";
 import { Platform } from "react-native";
 import type { CanvasContextMenuConfig } from "./canvas/canvasContextMenuActions";
 import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
+import { layerBounds } from "./canvas/selection/layerBounds";
 import type { EditorDocument } from "./document/document";
 import type { useLayerClipboard } from "./layerClipboard";
 import { canCropImage } from "./layers/image/image";
 import type { Layer } from "./layers/layer";
 import { groupOfLayers } from "./layers/layerEdits";
+import { defaultTidyGap } from "./layers/layerLayout";
 import type { ShapeLayer } from "./layers/shape/shape";
 import type { FlipAxis } from "./layers/strokes";
 import type { TextLayer } from "./layers/text/text";
@@ -149,6 +151,11 @@ export function buildWorkspaceContextMenu({
 				? styleClipboard.pasteStyle
 				: null,
 			onArrange: actions.arrangeSelectedLayers,
+			onTidy: (layout) =>
+				actions.tidySelectedLayers(
+					{ layout, gap: defaultTidyGap(document), columns: null },
+					layerBounds,
+				),
 			onFlip: flipSelected,
 			onGroup: actions.groupSelectedLayers,
 			onUngroup: actions.ungroupSelection,
@@ -170,6 +177,8 @@ export function buildWorkspaceContextMenu({
 			onHide: hideSelected,
 			onDelete: deleteSelected,
 			onSelectAll: actions.selectAll,
+			onFitCanvas: () =>
+				actions.fitCanvasToContent(defaultTidyGap(document), layerBounds),
 			onZoom: (target) => canvasRef.current?.zoom(target),
 			onToggleRulers: toggleRulers,
 			onToggleZen: toggleZen,

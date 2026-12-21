@@ -8,6 +8,7 @@ import {
 import { createBlankDocument, withLayers } from "../../document/document";
 import { canvasPaddingForPreset } from "../../document/documentEdits";
 import { documentFraming } from "../../document/framing";
+import { type Box, boundingBox } from "../../document/geometry";
 import {
 	createDrawingLayer,
 	type DrawingLayer,
@@ -15,7 +16,11 @@ import {
 	type Stroke,
 } from "../../layers/drawing/drawing";
 import { neutralAdjustments } from "../../layers/image/adjustments";
-import { createImageLayer, type ImageLayer } from "../../layers/image/image";
+import {
+	createImageLayer,
+	type ImageLayer,
+	imageFrameBounds,
+} from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
 import {
 	createRedactionBox,
@@ -35,6 +40,30 @@ import { createTestStore, photo, storeWithText, textLayers } from "./testStore";
 
 const firstImage = (store: ReturnType<typeof createTestStore>) =>
 	store.getState().document?.layers[0] as ImageLayer;
+
+const imageBoundsOf = (layer: ImageLayer) => {
+	const { width, height } = imageFrameBounds(layer);
+	const { halfWidth, halfHeight } = boundingBox(layer.transform, {
+		halfWidth: width / 2,
+		halfHeight: height / 2,
+	});
+	return {
+		minX: layer.transform.x - halfWidth,
+		maxX: layer.transform.x + halfWidth,
+		minY: layer.transform.y - halfHeight,
+		maxY: layer.transform.y + halfHeight,
+	};
+};
+
+const groupBoundsOf = (layers: readonly ImageLayer[]) => {
+	const bounds = layers.map(imageBoundsOf);
+	return {
+		minX: Math.min(...bounds.map((b) => b.minX)),
+		maxX: Math.max(...bounds.map((b) => b.maxX)),
+		minY: Math.min(...bounds.map((b) => b.minY)),
+		maxY: Math.max(...bounds.map((b) => b.maxY)),
+	};
+};
 
 describe("editorSlice", () => {
 	test("opening a document replaces the previous one and clears selection", () => {
@@ -80,6 +109,125 @@ describe("editorSlice", () => {
 		assert.equal(selectSelectedLayerId(store.getState()), text.id);
 		actions.redo();
 		assert.equal(store.getState().document?.layers.at(-1), added);
+	});
+
+	test("adding 2 photos lands them as a centered row in one undo step and selects them in order", () => {
+		const { store, text } = storeWithText();
+		const actions = store.getState().actions;
+		const steps = store.getState().past.length;
+		actions.addImageLayers([
+			{ uri: "file:///a.jpg", width: 800, height: 600, opaque: true },
+			{ uri: "file:///b.png", width: 400, height: 400, opaque: false },
+		]);
+		const layers = store.getState().document?.layers ?? [];
+		assert.equal(layers.length, 4);
+		const [a, b] = layers.slice(-2) as ImageLayer[];
+		assert.equal(a?.type, "image");
+		assert.equal(a?.uri, "file:///a.jpg");
+		assert.equal(b?.type, "image");
+		assert.equal(b?.uri, "file:///b.png");
+		assert.deepEqual(store.getState().selectedLayerIds, [a?.id, b?.id]);
+		assert.equal(store.getState().past.length, steps + 1);
+		assert.equal(a.transform.y, b.transform.y);
+		assert.notEqual(a.transform.x, b.transform.x);
+		const bounds = groupBoundsOf([a, b]);
+		assert.ok(Math.abs((bounds.minX + bounds.maxX) / 2 - 2000) < 1e-6);
+		assert.ok(Math.abs((bounds.minY + bounds.maxY) / 2 - 1500) < 1e-6);
+		assert.ok(
+			bounds.minX >= 0 &&
+				bounds.maxX <= 4000 &&
+				bounds.minY >= 0 &&
+				bounds.maxY <= 3000,
+		);
+
+		actions.undo();
+		assert.equal(store.getState().document?.layers.length, 2);
+		assert.equal(store.getState().document?.layers.at(-1), text);
+
+		actions.redo();
+		assert.deepEqual(store.getState().selectedLayerIds, [a?.id, b?.id]);
+	});
+
+	test("adding 3 photos lands them as a row sized to fit the canvas", () => {
+		const store = createTestStore();
+		const actions = store.getState().actions;
+		actions.openDocument(createBlankDocument(1000, 1000, null), "project-1");
+		actions.addImageLayers([
+			{ uri: "file:///a.jpg", width: 800, height: 600, opaque: true },
+			{ uri: "file:///b.jpg", width: 600, height: 800, opaque: true },
+			{ uri: "file:///c.jpg", width: 400, height: 400, opaque: true },
+		]);
+		const layers = store.getState().document?.layers ?? [];
+		assert.equal(layers.length, 3);
+		const images = layers as ImageLayer[];
+		const ys = new Set(images.map((layer) => layer.transform.y));
+		const xs = new Set(images.map((layer) => layer.transform.x));
+		assert.equal(ys.size, 1);
+		assert.equal(xs.size, 3);
+		assert.deepEqual(
+			store.getState().selectedLayerIds,
+			images.map((layer) => layer.id),
+		);
+		assert.equal(store.getState().past.length, 1);
+		const bounds = groupBoundsOf(images);
+		assert.ok(Math.abs((bounds.minX + bounds.maxX) / 2 - 500) < 1e-6);
+		assert.ok(Math.abs((bounds.minY + bounds.maxY) / 2 - 500) < 1e-6);
+		assert.ok(
+			bounds.minX >= 0 &&
+				bounds.maxX <= 1000 &&
+				bounds.minY >= 0 &&
+				bounds.maxY <= 1000,
+		);
+	});
+
+	test("adding 5 photos lands them as a centered grid within the canvas", () => {
+		const store = createTestStore();
+		const actions = store.getState().actions;
+		actions.openDocument(createBlankDocument(1080, 1080, null), "project-1");
+		actions.addImageLayers(
+			Array.from({ length: 5 }, (_, i) => ({
+				uri: `file:///${i}.jpg`,
+				width: 800,
+				height: 600,
+				opaque: true,
+			})),
+		);
+		const images = (store.getState().document?.layers ?? []) as ImageLayer[];
+		assert.equal(images.length, 5);
+		const xs = new Set(images.map((layer) => layer.transform.x));
+		const ys = new Set(images.map((layer) => layer.transform.y));
+		assert.equal(xs.size, 3);
+		assert.equal(ys.size, 2);
+		assert.deepEqual(
+			store.getState().selectedLayerIds,
+			images.map((layer) => layer.id),
+		);
+		assert.equal(store.getState().past.length, 1);
+		const bounds = groupBoundsOf(images);
+		assert.ok(Math.abs((bounds.minX + bounds.maxX) / 2 - 540) < 1e-6);
+		assert.ok(Math.abs((bounds.minY + bounds.maxY) / 2 - 540) < 1e-6);
+		assert.ok(
+			bounds.minX >= 0 &&
+				bounds.maxX <= 1080 &&
+				bounds.minY >= 0 &&
+				bounds.maxY <= 1080,
+		);
+		actions.undo();
+		assert.equal(store.getState().document?.layers.length, 0);
+	});
+
+	test("adding no photos or without a document is ignored", () => {
+		const store = createTestStore();
+		const actions = store.getState().actions;
+		actions.addImageLayers([
+			{ uri: "file:///a.jpg", width: 1, height: 1, opaque: true },
+		]);
+		assert.equal(store.getState().document, null);
+
+		actions.openDocument(photo(), "project-1");
+		const before = store.getState();
+		actions.addImageLayers([]);
+		assert.equal(store.getState(), before);
 	});
 
 	test("adding a sticker puts it on top, marked, and selects it", () => {
@@ -1584,6 +1732,100 @@ describe("editorSlice", () => {
 			assert.deepEqual(xs(), [start[0] - 20, start[1] - 10, start[2]]);
 			actions.undo();
 			assert.deepEqual(xs(), start);
+		});
+
+		test("tidySelectedLayers tidies the selection in one undo step and redo restores", () => {
+			const store = createTestStore();
+			const actions = store.getState().actions;
+			actions.openDocument(createBlankDocument(1000, 1000, null), "project-1");
+			actions.addTextLayer("A");
+			actions.addTextLayer("B");
+			actions.addTextLayer("C");
+			const [a, b, c] = textLayers(store);
+			const place = (id: string, x: number, y: number) =>
+				actions.transformLayer(id, {
+					x,
+					y,
+					scaleX: 1,
+					scaleY: 1,
+					rotation: 0,
+				});
+			place(a.id, 100, 100);
+			place(b.id, 300, 150);
+			place(c.id, 200, 300);
+			actions.selectLayers([a.id, b.id, c.id]);
+			const before = store.getState().document;
+			const steps = store.getState().past.length;
+			const boxOf = (_layer: Layer): Box => ({
+				halfWidth: 10,
+				halfHeight: 5,
+			});
+
+			actions.tidySelectedLayers(
+				{ layout: "row", gap: 10, columns: null },
+				boxOf,
+			);
+			assert.equal(store.getState().past.length, steps + 1);
+			const [afterA, afterB, afterC] = textLayers(store);
+			assert.deepEqual([afterA.transform.x, afterA.transform.y], [100, 100]);
+			assert.deepEqual([afterB.transform.x, afterB.transform.y], [130, 100]);
+			assert.deepEqual([afterC.transform.x, afterC.transform.y], [160, 100]);
+			assert.deepEqual(store.getState().selectedLayerIds, [a.id, b.id, c.id]);
+
+			actions.undo();
+			assert.equal(store.getState().document, before);
+			actions.redo();
+			const [redoneA, redoneB, redoneC] = textLayers(store);
+			assert.deepEqual([redoneA.transform.x, redoneA.transform.y], [100, 100]);
+			assert.deepEqual([redoneB.transform.x, redoneB.transform.y], [130, 100]);
+			assert.deepEqual([redoneC.transform.x, redoneC.transform.y], [160, 100]);
+		});
+
+		test("fitCanvasToContent fits a blank canvas around content in one undo step", () => {
+			const store = createTestStore();
+			const actions = store.getState().actions;
+			actions.openDocument(createBlankDocument(1000, 1000, null), "project-1");
+			actions.addTextLayer("A");
+			const [text] = textLayers(store);
+			actions.transformLayer(text.id, {
+				x: 100,
+				y: 100,
+				scaleX: 1,
+				scaleY: 1,
+				rotation: 0,
+			});
+			const before = store.getState().document;
+			const steps = store.getState().past.length;
+			const boxOf = (_layer: Layer): Box => ({
+				halfWidth: 20,
+				halfHeight: 10,
+			});
+
+			actions.fitCanvasToContent(10, boxOf);
+			const fitted = store.getState().document;
+			assert.ok(fitted);
+			assert.equal(fitted.width, 60);
+			assert.equal(fitted.height, 40);
+			assert.equal(store.getState().past.length, steps + 1);
+			const [moved] = textLayers(store);
+			assert.equal(moved.transform.x, 30);
+			assert.equal(moved.transform.y, 20);
+
+			actions.fitCanvasToContent(10, boxOf);
+			assert.equal(store.getState().past.length, steps + 1);
+			actions.undo();
+			assert.equal(store.getState().document, before);
+		});
+
+		test("fitCanvasToContent is a no-op with a framing anchor", () => {
+			const { store } = storeWithText();
+			const actions = store.getState().actions;
+			const before = store.getState();
+			actions.fitCanvasToContent(10, () => ({
+				halfWidth: 10,
+				halfHeight: 5,
+			}));
+			assert.equal(store.getState(), before);
 		});
 
 		test("nudgeSelectedLayers coalesces a run of nudges into one undo step", () => {

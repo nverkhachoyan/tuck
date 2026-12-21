@@ -3,8 +3,11 @@ import type {
 	PickedPhoto,
 	PickPhotoOptions,
 	PickPhotoResult,
+	PickPhotosResult,
 } from "./photoImport";
 import { JPEG_QUALITY, previewSize, scaledPhotoSize } from "./photoScale";
+
+export const MAX_PICKED_PHOTOS = 12;
 
 export async function pickPhoto(
 	options: PickPhotoOptions = {},
@@ -19,6 +22,42 @@ export async function pickPhoto(
 
 	const photo = await reencode(result.assets[0].uri, options);
 	return { status: "picked", photo };
+}
+
+export async function pickPhotos(
+	options: PickPhotoOptions = {},
+): Promise<PickPhotosResult> {
+	const result = await ImagePicker.launchImageLibraryAsync({
+		mediaTypes: ["images"],
+		quality: 1,
+		allowsMultipleSelection: true,
+		selectionLimit: MAX_PICKED_PHOTOS,
+		orderedSelection: true,
+	});
+	if (result.canceled || result.assets.length === 0) {
+		return { status: "canceled" };
+	}
+
+	const assets = result.assets.slice(0, MAX_PICKED_PHOTOS);
+	for (const skipped of result.assets.slice(MAX_PICKED_PHOTOS)) {
+		if (skipped.uri.startsWith("blob:")) URL.revokeObjectURL(skipped.uri);
+	}
+	const photos: PickedPhoto[] = [];
+	const failed: unknown[] = [];
+	for (const asset of assets) {
+		try {
+			photos.push(await reencode(asset.uri, options));
+		} catch (error) {
+			failed.push(error);
+		} finally {
+			if (asset.uri.startsWith("blob:")) URL.revokeObjectURL(asset.uri);
+		}
+	}
+	return {
+		status: "picked",
+		photos,
+		...(failed.length > 0 ? { failed } : {}),
+	};
 }
 
 export async function importPhoto(
@@ -84,14 +123,20 @@ async function reencode(
 		const opaque =
 			blob.type === "image/jpeg" || isCanvasOpaque(context, width, height);
 		const encoded = await encodeCanvas(canvas, opaque);
+		canvas.width = 0;
+		canvas.height = 0;
 		const previewTarget = previewSize({ width, height });
 		if (!previewTarget) {
 			return { uri: encoded, width, height, opaque };
 		}
-		const preview = await encodeCanvas(
-			drawBitmap(bitmap, previewTarget.width, previewTarget.height).canvas,
-			opaque,
-		);
+		const previewCanvas = drawBitmap(
+			bitmap,
+			previewTarget.width,
+			previewTarget.height,
+		).canvas;
+		const preview = await encodeCanvas(previewCanvas, opaque);
+		previewCanvas.width = 0;
+		previewCanvas.height = 0;
 		return { uri: encoded, width, height, opaque, preview };
 	} finally {
 		bitmap.close();

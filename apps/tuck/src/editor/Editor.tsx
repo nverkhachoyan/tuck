@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { errorMessage } from "@/ui/errorMessage";
+import { showAlert } from "@/ui/overlays/showAlert";
 import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
 import { useWideWindow } from "./chrome/useEditorLayout";
 import type { EditorDocument } from "./document/document";
@@ -13,7 +15,11 @@ import {
 	takesKeys,
 	toolIn,
 } from "./editorMode";
-import { canCropImage, maxNewImageShortSide } from "./layers/image/image";
+import {
+	canCropImage,
+	maxNewImageShortSide,
+	type PickedImageRef,
+} from "./layers/image/image";
 import { useStore } from "./store";
 import { selectSelectedLayer, selectSelectedLayers } from "./store/selectors";
 import { ActiveToolSession, createActiveToolStore } from "./tools/activeTool";
@@ -38,7 +44,9 @@ export function Editor({
 	const document = useStore((state) => state.document) ?? opened;
 	const selectedLayer = useStore(selectSelectedLayer);
 	const selectedLayers = useStore(selectSelectedLayers);
-	const { addImageLayer, addStickerLayer } = useStore((state) => state.actions);
+	const { addImageLayers, addStickerLayer } = useStore(
+		(state) => state.actions,
+	);
 
 	const canvasRef = useRef<EditorCanvasHandle>(null);
 	const [activeToolStore] = useState(createActiveToolStore);
@@ -81,11 +89,37 @@ export function Editor({
 		host,
 		enabled: host.focused && !takesKeys(mode),
 		maxShortSide: maxNewImageShortSide(document),
-		onImage: async ({ uri, width, height, opaque, preview }, kind) => {
-			const url = await host.addImage(uri, opaque, preview);
-			const area = canvasRef.current?.visibleArea();
-			const add = kind === "sticker" ? addStickerLayer : addImageLayer;
-			add(url, width, height, opaque, area);
+		onImages: async (images, kind) => {
+			if (kind === "sticker") {
+				const [image] = images;
+				if (!image) return;
+				const url = await host.addImage(image.uri, image.opaque, image.preview);
+				const area = canvasRef.current?.visibleArea();
+				addStickerLayer(url, image.width, image.height, image.opaque, area);
+				return;
+			}
+			const stored: PickedImageRef[] = [];
+			for (const image of images) {
+				try {
+					const uri = await host.addImage(
+						image.uri,
+						image.opaque,
+						image.preview,
+					);
+					stored.push({
+						uri,
+						width: image.width,
+						height: image.height,
+						opaque: image.opaque,
+					});
+				} catch (error) {
+					showAlert("Couldn't add photo", errorMessage(error));
+				}
+			}
+			if (stored.length > 0) {
+				const area = canvasRef.current?.visibleArea();
+				addImageLayers(stored, area);
+			}
 		},
 	});
 

@@ -12,6 +12,10 @@ type PickedImageResult =
 	| { status: "picked"; photo: PickedImage }
 	| { status: "canceled" };
 
+type PickedImagesResult =
+	| { status: "picked"; photos: PickedImage[]; failed?: unknown[] }
+	| { status: "canceled" };
+
 type ImageSizeLimits = {
 	maxShortSide?: number;
 	maxLongSide?: number;
@@ -38,6 +42,7 @@ export type EditorHelp = {
 
 export type EditorHost = {
 	pickPhoto: (limits: ImageSizeLimits) => Promise<PickedImageResult>;
+	pickPhotos: (limits: ImageSizeLimits) => Promise<PickedImagesResult>;
 	importPhoto: (uri: string, limits: ImageSizeLimits) => Promise<PickedImage>;
 	// Stores a new image (and optional canvas preview), returning the document URI.
 	addImage: (uri: string, opaque: boolean, preview?: string) => Promise<string>;

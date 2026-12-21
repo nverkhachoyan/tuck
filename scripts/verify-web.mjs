@@ -46,8 +46,9 @@ Commands:
                   --from <x,y> --to <x,y>  OR  --canvas-from <u,v> --canvas-to <u,v> (0..1)
                   --steps <n> (default: 12)  --modifiers <alt,shift,meta,ctrl>
   type          Type --text <str> or press --key <Key> [--modifiers <alt,shift,meta,ctrl>]
-  inject-file   Inject a local image into expo-image-picker:
-                  --file <path> (--trigger-label <aria-label> | --trigger-text <text>)
+  inject-file   Inject local image file(s) into expo-image-picker, or dispatch a drop/paste:
+                  --file <path> [--file <path> ...]
+                  (--trigger-label <aria-label> | --trigger-text <text> | --drop | --paste)
   screenshot    Save viewport PNG to --out <path>
   canvas-read   Read full-res Skia canvas pixels (rAF -> setTimeout drawImage):
                   [--sample <u,v> ...]  [--out <path>]
@@ -92,6 +93,10 @@ function parseArgs(argv) {
 			if (!isValue)
 				fail("--sample requires <u,v>", "Example: --sample 0.5,0.5");
 			flags.sample = [...(flags.sample ?? []), next];
+			i++;
+		} else if (key === "file") {
+			if (!isValue) fail("--file requires <path>", "Example: --file photo.jpg");
+			flags.file = [...(flags.file ?? []), next];
 			i++;
 		} else if (isValue) {
 			flags[key] = next;
@@ -851,34 +856,115 @@ async function cmdType(session, flags) {
 }
 
 async function cmdInjectFile(session, flags) {
-	if (!flags.file || !existsSync(flags.file)) {
-		fail(`File not found: ${flags.file}`);
+	const paths = Array.isArray(flags.file)
+		? flags.file
+		: flags.file
+			? [flags.file]
+			: [];
+	if (paths.length === 0) {
+		fail("inject-file requires at least one --file <path>.");
 	}
-	if (!flags["trigger-label"] && !flags["trigger-text"]) {
+	for (const p of paths) {
+		if (!existsSync(p)) fail(`File not found: ${p}`);
+	}
+	const isDrop = Boolean(flags.drop);
+	const isPaste = Boolean(flags.paste);
+	if (
+		!isDrop &&
+		!isPaste &&
+		!flags["trigger-label"] &&
+		!flags["trigger-text"]
+	) {
 		fail(
-			"inject-file requires --trigger-label <aria-label> or --trigger-text <text>.",
+			"inject-file requires --trigger-label <aria-label>, --trigger-text <text>, --drop, or --paste.",
 		);
 	}
-	const bytes = readFileSync(flags.file);
-	const ext = extname(flags.file).toLowerCase();
-	const mime = MIME_TYPES[ext] ?? "image/jpeg";
-	const name = flags.file.split("/").pop() ?? "photo.jpg";
-	const base64 = bytes.toString("base64");
+	const payload = paths.map((p) => {
+		const bytes = readFileSync(p);
+		const ext = extname(p).toLowerCase();
+		const mime = MIME_TYPES[ext] ?? "image/jpeg";
+		const name = p.split("/").pop() ?? "photo.jpg";
+		return {
+			name,
+			mime,
+			base64: bytes.toString("base64"),
+			bytes: bytes.length,
+		};
+	});
 
 	const { client } = await connectPage(session);
 	try {
+		const buildFilesJs = `
+			const buildFiles = () => {
+				const dt = new DataTransfer();
+				for (const item of ${JSON.stringify(payload)}) {
+					const bin = atob(item.base64);
+					const arr = new Uint8Array(bin.length);
+					for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+					dt.items.add(new File([arr], item.name, { type: item.mime }));
+				}
+				return dt;
+			};
+		`;
+
+		if (isDrop) {
+			await client.eval(`(() => {
+				${buildFilesJs}
+				const dt = buildFiles();
+				const dragEnter = new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: dt });
+				const dragOver = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: dt });
+				const drop = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt });
+				window.dispatchEvent(dragEnter);
+				window.dispatchEvent(dragOver);
+				window.dispatchEvent(drop);
+			})()`);
+			await sleep(Number(flags.wait ?? 1000));
+			console.log(
+				JSON.stringify(
+					{
+						ok: true,
+						mode: "drop",
+						files: payload.map((f) => ({ name: f.name, bytes: f.bytes })),
+						url: await client.eval("location.href"),
+					},
+					null,
+					2,
+				),
+			);
+			return;
+		}
+
+		if (isPaste) {
+			await client.eval(`(() => {
+				${buildFilesJs}
+				const dt = buildFiles();
+				const ev = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt });
+				window.dispatchEvent(ev);
+			})()`);
+			await sleep(Number(flags.wait ?? 1000));
+			console.log(
+				JSON.stringify(
+					{
+						ok: true,
+						mode: "paste",
+						files: payload.map((f) => ({ name: f.name, bytes: f.bytes })),
+						url: await client.eval("location.href"),
+					},
+					null,
+					2,
+				),
+			);
+			return;
+		}
+
 		// expo-image-picker web interceptor (see docs/development.md).
 		await client.eval(`(() => {
-			const bin = atob(${JSON.stringify(base64)});
-			const arr = new Uint8Array(bin.length);
-			for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-			const file = new File([arr], ${JSON.stringify(name)}, { type: ${JSON.stringify(mime)} });
+			${buildFilesJs}
 			window.__tuckInjected = false;
 			const onClick = (e) => {
 				if (e.target instanceof HTMLInputElement && e.target.type === "file") {
 					e.preventDefault();
-					const dt = new DataTransfer();
-					dt.items.add(file);
+					const dt = buildFiles();
 					e.target.files = dt.files;
 					// Capture on window so expo-image-picker's already-registered target
 					// listener never sees cancel and double-calls removeChild.
@@ -928,8 +1014,8 @@ async function cmdInjectFile(session, flags) {
 			JSON.stringify(
 				{
 					ok: injected,
-					file: name,
-					bytes: bytes.length,
+					mode: "picker",
+					files: payload.map((f) => ({ name: f.name, bytes: f.bytes })),
 					url: await client.eval("location.href"),
 				},
 				null,

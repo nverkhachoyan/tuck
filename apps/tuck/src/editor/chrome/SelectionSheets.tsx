@@ -23,6 +23,7 @@ import type { LayerBlendMode } from "../layers/base";
 import type { ImageLayer } from "../layers/image/image";
 import type { Alignment, DistributeAxis } from "../layers/layerLayout";
 import { ImageFrameSheetContent } from "./ImageFrameControls";
+import { TidyControls, type TidyControlsProps } from "./TidyControls";
 import type { SharedStyle } from "./useSharedStyle";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -43,6 +44,7 @@ export type SelectionSheetContentProps = SharedStyle & {
 	onSeparate?: () => void;
 	onAlign?: (alignment: Alignment) => void;
 	onDistribute?: (axis: DistributeAxis) => void;
+	tidy?: TidyControlsProps;
 	onGroup?: () => void;
 	onUngroup?: () => void;
 	onCopy: () => void;
@@ -107,6 +109,7 @@ export function SelectionSheets({
 	onSeparate,
 	onAlign,
 	onDistribute,
+	tidy,
 	onGroup,
 	onUngroup,
 	onCopy,
@@ -203,6 +206,15 @@ export function SelectionSheets({
 													/>
 												))}
 											</View>
+										</View>
+										<View style={styles.sheetDivider} />
+									</>
+								)}
+								{tidy && (
+									<>
+										<View style={styles.sheetSection}>
+											<Text style={styles.sectionLabel}>Tidy</Text>
+											<TidyControls {...tidy} />
 										</View>
 										<View style={styles.sheetDivider} />
 									</>

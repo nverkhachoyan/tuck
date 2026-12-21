@@ -10,6 +10,7 @@ import {
 	canArrangeLayers,
 	groupOfLayers,
 } from "../layers/layerEdits";
+import type { TidyLayout } from "../layers/layerLayout";
 import { supportsShapeLabel } from "../layers/shape/shape";
 import type { FlipAxis } from "../layers/strokes";
 import { ZEN_SHORTCUT } from "../shortcuts";
@@ -35,6 +36,7 @@ export type CanvasContextMenuActions = {
 	onCopyStyle: () => void;
 	onPasteStyle: (() => void) | null;
 	onArrange: (action: ArrangeMove) => void;
+	onTidy?: (layout: TidyLayout) => void;
 	onFlip: (axis: FlipAxis) => void;
 	onGroup: () => void;
 	onUngroup: () => void;
@@ -44,6 +46,7 @@ export type CanvasContextMenuActions = {
 	onHide: () => void;
 	onDelete: () => void;
 	onSelectAll: () => void;
+	onFitCanvas?: () => void;
 	onZoom: (to: ZoomTarget) => void;
 	onToggleRulers: () => void;
 	onToggleZen: () => void;
@@ -144,6 +147,16 @@ export function buildCanvasContextMenuEntries({
 			disabled: !hasUnlockedLayers,
 			onPress: actions.onSelectAll,
 		});
+		const hasAnchor = framingAnchor(document).layer !== null;
+		const hasVisibleLayers = document.layers.some((layer) => !layer.hidden);
+		if (!hasAnchor && actions.onFitCanvas) {
+			entries.push({
+				icon: "resize-outline",
+				label: "Fit canvas to content",
+				disabled: !hasVisibleLayers,
+				onPress: actions.onFitCanvas,
+			});
+		}
 		entries.push({ type: "divider" });
 		entries.push(
 			{
@@ -281,6 +294,19 @@ export function buildCanvasContextMenuEntries({
 					disabled: !canMoveBackward,
 					onPress: () => actions.onArrange("back"),
 				},
+			],
+		});
+	}
+	if (movable >= 2 && actions.onTidy) {
+		const tidy = actions.onTidy;
+		transformEntries.push({
+			type: "submenu",
+			icon: "grid-outline",
+			label: "Tidy",
+			items: [
+				{ label: "Row", onPress: () => tidy("row") },
+				{ label: "Column", onPress: () => tidy("column") },
+				{ label: "Grid", onPress: () => tidy("grid") },
 			],
 		});
 	}
