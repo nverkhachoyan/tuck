@@ -5,8 +5,19 @@ import {
 	createBlankDocument,
 	type EditorDocument,
 } from "../../../document/document";
-import { SHAPE_SIZES, type ShapeLayer } from "../shape";
-import { addShape, setShapeSize, setShapeStyle } from "../shapeEdits";
+import {
+	type BoxShape,
+	createShapeLayer,
+	SHAPE_SIZES,
+	type ShapeLayer,
+} from "../shape";
+import {
+	addShape,
+	setPhotoSlot,
+	setShapePhotoSlot,
+	setShapeSize,
+	setShapeStyle,
+} from "../shapeEdits";
 
 const blank = () => createBlankDocument(400, 300, "#ffffff");
 const style = { color: "#0000ff", strokeWidth: 4 };
@@ -75,5 +86,51 @@ describe("setShapeStyle", () => {
 			"tinted",
 		);
 		assert.equal(afterSize.shape === "rectangle" && afterSize.cornerRadius, 18);
+	});
+});
+
+describe("photo slot edits", () => {
+	test("setPhotoSlot turns rectangles on and off, dropping labels, and ignores other shapes", () => {
+		const labeled = createShapeLayer("rectangle", place, {
+			...style,
+			label: "Caption",
+			labelStyle: { font: "serif", color: "#ffffff" },
+		});
+		const slot = setPhotoSlot(labeled, true) as BoxShape;
+		assert.equal(slot.photoSlot, true);
+		assert.equal("label" in slot, false);
+		assert.equal("labelStyle" in slot, false);
+		assert.equal(setPhotoSlot(slot, true), slot);
+
+		const off = setPhotoSlot(slot, false);
+		assert.equal("photoSlot" in off, false);
+		assert.equal(setPhotoSlot(off, false), off);
+
+		const ellipse = createShapeLayer("ellipse", place, style);
+		assert.equal(setPhotoSlot(ellipse, true), ellipse);
+		const arrow = createShapeLayer("arrow", { ...place, height: 0 }, style);
+		assert.equal(setPhotoSlot(arrow, true), arrow);
+		assert.equal(setPhotoSlot(arrow, false), arrow);
+	});
+
+	test("setShapePhotoSlot toggles a rectangle in the document", () => {
+		const document = addShape(blank(), "rectangle", place, {
+			...style,
+			label: "Caption",
+		});
+		const shape = top<ShapeLayer>(document);
+		const next = setShapePhotoSlot(document, shape.id, true);
+		const slot = top<ShapeLayer>(next) as BoxShape;
+		assert.equal(slot.photoSlot, true);
+		assert.equal("label" in slot, false);
+		assert.equal(setShapePhotoSlot(next, shape.id, true), next);
+
+		const back = setShapePhotoSlot(next, shape.id, false);
+		assert.equal("photoSlot" in top<ShapeLayer>(back), false);
+		assert.equal(setShapePhotoSlot(document, "gone", true), document);
+
+		const ellipseDoc = addShape(blank(), "ellipse", place, style);
+		const ellipse = top<ShapeLayer>(ellipseDoc);
+		assert.equal(setShapePhotoSlot(ellipseDoc, ellipse.id, true), ellipseDoc);
 	});
 });

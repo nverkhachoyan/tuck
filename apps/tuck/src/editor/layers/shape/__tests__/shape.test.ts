@@ -8,6 +8,7 @@ import {
 } from "../../layer";
 import { crispShadow, softShadow } from "../../shadow";
 import {
+	type BoxShape,
 	badgeTextColor,
 	calloutTail,
 	clampedCornerRadius,
@@ -18,6 +19,7 @@ import {
 	formatBadgeSequenceValue,
 	incrementBadgeText,
 	isLegacyStraightLine,
+	isPhotoSlot,
 	isShapeLayer,
 	type LineShape,
 	lineBend,
@@ -1050,5 +1052,120 @@ describe("shape shadows", () => {
 		assert.deepEqual(shapeBox(callout), shapeBox(plainCallout));
 		const plainArrow = restyleShape(mediumArrow, { shadow: null });
 		assert.deepEqual(shapeBox(mediumArrow), shapeBox(plainArrow));
+	});
+});
+
+describe("photo slots", () => {
+	test("createShapeLayer marks rectangles as slots and omits labels and non-rectangle photoSlot", () => {
+		const slot = createShapeLayer(
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 100 },
+			{
+				...style,
+				photoSlot: true,
+				label: "Ignored",
+				labelStyle: { font: "serif" },
+			},
+		) as BoxShape;
+		assert.equal(slot.photoSlot, true);
+		assert.equal("label" in slot, false);
+		assert.equal("labelStyle" in slot, false);
+		assert.equal(isPhotoSlot(slot), true);
+
+		const ellipse = createShapeLayer(
+			"ellipse",
+			{ x: 0, y: 0, rotation: 0, width: 100, height: 100 },
+			{ ...style, photoSlot: true },
+		);
+		assert.equal("photoSlot" in ellipse, false);
+		const arrowLayer = createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: 0, width: 100, height: 0 },
+			{ ...style, photoSlot: true },
+		);
+		assert.equal("photoSlot" in arrowLayer, false);
+		assert.equal(isPhotoSlot(rectangle()), false);
+		assert.equal(isPhotoSlot(ellipse), false);
+	});
+
+	test("isShapeLayer validates photoSlot only on unlabeled rectangles", () => {
+		const slot = createShapeLayer(
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 100 },
+			{ ...style, photoSlot: true },
+		);
+		assert.equal(isShapeLayer(slot), true);
+		assert.equal(isShapeLayer(rectangle()), true);
+		assert.equal(isShapeLayer({ ...slot, photoSlot: false }), false);
+		assert.equal(isShapeLayer({ ...slot, photoSlot: "yes" }), false);
+		assert.equal(isShapeLayer({ ...slot, photoSlot: 1 }), false);
+		assert.equal(
+			isShapeLayer({
+				...createShapeLayer(
+					"ellipse",
+					{ x: 0, y: 0, rotation: 0, width: 100, height: 100 },
+					style,
+				),
+				photoSlot: true,
+			}),
+			false,
+		);
+		assert.equal(isShapeLayer({ ...arrow(), photoSlot: true }), false);
+		assert.equal(isShapeLayer({ ...slot, label: "Label" }), false);
+		assert.equal(
+			isShapeLayer({ ...slot, labelStyle: { font: "serif" } }),
+			false,
+		);
+		assert.equal(isShapeLayer({ ...rectangle(), label: "Label" }), true);
+	});
+
+	test("restyleShape and convertShape preserve, update, and drop photoSlot", () => {
+		const slot = createShapeLayer(
+			"rectangle",
+			{ x: 0, y: 0, rotation: 0, width: 200, height: 100 },
+			{ ...style, photoSlot: true },
+		) as BoxShape;
+		const recolored = restyleShape(slot, { color: "#0A84FF" }) as BoxShape;
+		assert.equal(recolored.photoSlot, true);
+		assert.equal(recolored.color, "#0A84FF");
+
+		const labelAttempt = restyleShape(slot, {
+			label: "Nope",
+			labelStyle: { font: "serif" },
+		}) as BoxShape;
+		assert.equal(labelAttempt.photoSlot, true);
+		assert.equal("label" in labelAttempt, false);
+		assert.equal("labelStyle" in labelAttempt, false);
+
+		const labeled = restyleShape(rectangle(), {
+			label: "Caption",
+			labelStyle: { font: "serif" },
+		});
+		const turnedOn = restyleShape(labeled, { photoSlot: true }) as BoxShape;
+		assert.equal(turnedOn.photoSlot, true);
+		assert.equal("label" in turnedOn, false);
+		assert.equal("labelStyle" in turnedOn, false);
+
+		const turnedOff = restyleShape(slot, { photoSlot: false }) as BoxShape;
+		assert.equal("photoSlot" in turnedOff, false);
+		const asEllipse = restyleShape(slot, { shape: "ellipse" });
+		assert.equal("photoSlot" in asEllipse, false);
+		const asLine = convertShape(slot, { shape: "line" });
+		assert.equal("photoSlot" in asLine, false);
+
+		const fromLine = convertShape(arrow(), {
+			shape: "rectangle",
+			photoSlot: true,
+			label: "Ignored",
+			labelStyle: { font: "serif" },
+		}) as BoxShape;
+		assert.equal(fromLine.photoSlot, true);
+		assert.equal("label" in fromLine, false);
+		assert.equal("labelStyle" in fromLine, false);
+		const fromLineOff = convertShape(arrow(), {
+			shape: "rectangle",
+			photoSlot: false,
+		});
+		assert.equal("photoSlot" in fromLineOff, false);
 	});
 });

@@ -22,6 +22,11 @@ import {
 } from "./base";
 import { restyleDrawing } from "./drawing/drawingEdits";
 import {
+	emptySlotsInReadingOrder,
+	fillPhotoSlot,
+	type SlotImage,
+} from "./image/photoSlots";
+import {
 	duplicateLayer,
 	type Layer,
 	reorderLayer,
@@ -39,7 +44,7 @@ import {
 	remapBindingsOnDuplicate,
 	resequenceStepBadges,
 } from "./shape/connectorBindings";
-import { isLine, type LineShape } from "./shape/shape";
+import { isLine, isPhotoSlot, type LineShape } from "./shape/shape";
 import { setShapeSize, setShapeStyle } from "./shape/shapeEdits";
 import type { TextAlign, TextFont, TextLayerEdit } from "./text/text";
 import { updateTextLayer } from "./text/textEdits";
@@ -123,6 +128,44 @@ export function setLayerFlag(
 	if (!target || target[flag] === value) return document;
 	const next = replaceLayer(document, target, { ...target, [flag]: value });
 	return value ? recomputeBoundLines(next, [id]) : next;
+}
+
+export function fillSlots(
+	document: EditorDocument,
+	startSlotId: string,
+	images: readonly SlotImage[],
+	boxOf: (layer: Layer) => Box,
+): { document: EditorDocument; rest: SlotImage[] } {
+	if (images.length === 0) return { document, rest: [] };
+	const startSlot = findLayer(document, startSlotId);
+	if (
+		!startSlot ||
+		!isPhotoSlot(startSlot) ||
+		startSlot.hidden ||
+		startSlot.locked
+	) {
+		return { document, rest: [...images] };
+	}
+	const targets = [
+		startSlot,
+		...emptySlotsInReadingOrder(document).filter(
+			(slot) => slot.id !== startSlotId,
+		),
+	];
+	const count = Math.min(targets.length, images.length);
+	const replacements = new Map<string, Layer>();
+	for (let i = 0; i < count; i++) {
+		replacements.set(targets[i].id, fillPhotoSlot(targets[i], images[i]));
+	}
+	const filledIds = targets.slice(0, count).map((slot) => slot.id);
+	const next = withLayers(
+		document,
+		document.layers.map((layer) => replacements.get(layer.id) ?? layer),
+	);
+	return {
+		document: recomputeBoundLines(next, filledIds, boxOf),
+		rest: images.slice(count),
+	};
 }
 
 export function setLayerGroupFlag(

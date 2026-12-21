@@ -9,6 +9,7 @@ import {
 import type { Box } from "../../document/geometry";
 import { identityTransform } from "../base";
 import type { ImageLayer } from "../image/image";
+import type { SlotImage } from "../image/photoSlots";
 import type { Layer } from "../layer";
 import {
 	arrangeLayers,
@@ -19,6 +20,7 @@ import {
 	deleteLayers,
 	duplicateLayers,
 	duplicateLayersAt,
+	fillSlots,
 	groupLayers,
 	groupOfLayers,
 	groupsSelectedWhole,
@@ -44,7 +46,12 @@ import {
 } from "../layerEdits";
 import { addLoupe } from "../loupe/loupeEdits";
 import { addRedactionBoxes } from "../redaction/redactionEdits";
-import { addShape } from "../shape/shapeEdits";
+import {
+	connectorPortPoint,
+	defaultLayerBox,
+	lineEndpoints,
+} from "../shape/connectorBindings";
+import { addShape, setLineEndpoints } from "../shape/shapeEdits";
 import { addSpotlight } from "../spotlight/spotlightEdits";
 import type { TextLayer } from "../text/text";
 import { addTextLayer } from "../text/textEdits";
@@ -1027,5 +1034,136 @@ describe("duplicateLayersAt", () => {
 		);
 		assert.equal(mixed.copyIds.length, 1);
 		assert.equal(mixed.document.layers.length, start.layers.length + 1);
+	});
+});
+
+describe("fillSlots", () => {
+	const slotImage = (uri: string, width = 600, height = 400): SlotImage => ({
+		uri,
+		width,
+		height,
+		opaque: true,
+	});
+
+	test("fills from the start slot in reading order, preserves groups and ids, re-syncs bound lines, and returns extras", () => {
+		let start: EditorDocument = createBlankDocument(1200, 800, null);
+		const addSlot = (x: number, y: number) => {
+			start = addShape(
+				start,
+				"rectangle",
+				{ x, y, rotation: 0, width: 200, height: 100 },
+				{ color: "#18191A", strokeWidth: 8, photoSlot: true },
+			);
+			return start.layers.at(-1)?.id ?? "";
+		};
+		const left = addSlot(200, 300);
+		const middle = addSlot(500, 300);
+		const right = addSlot(800, 300);
+		const grouped = groupLayers(start, [left, middle, right]);
+		assert.ok(grouped.groupId);
+		start = grouped.document;
+
+		start = addShape(
+			start,
+			"arrow",
+			{ x: 400, y: 600, rotation: 0, width: 300, height: 0 },
+			{ color: "#18191A", strokeWidth: 8 },
+		);
+		const arrowId = start.layers.at(-1)?.id ?? "";
+		start = setLineEndpoints(
+			start,
+			arrowId,
+			{ x: 100, y: 600 },
+			{ x: 300, y: 300 },
+			{ endBinding: { layerId: left, anchor: "right" } },
+		);
+
+		const boxOf = (layer: Layer): Box =>
+			layer.id === left
+				? { halfWidth: 900, halfHeight: 500 }
+				: defaultLayerBox(layer);
+		const images = [
+			slotImage("file:///one.jpg"),
+			slotImage("file:///two.jpg", 400, 800),
+			slotImage("file:///three.jpg"),
+			slotImage("file:///four.jpg"),
+		];
+		const result = fillSlots(start, middle, images, boxOf);
+		assert.deepEqual(result.rest, [images[3]]);
+		assert.deepEqual(
+			result.document.layers.slice(0, 3).map((layer) => layer.id),
+			[left, middle, right],
+		);
+		assert.equal(result.document.layers[0].type, "image");
+		assert.equal(
+			result.document.layers[0].type === "image" &&
+				result.document.layers[0].uri,
+			"file:///two.jpg",
+		);
+		assert.equal(
+			result.document.layers[1].type === "image" &&
+				result.document.layers[1].uri,
+			"file:///one.jpg",
+		);
+		assert.equal(
+			result.document.layers[2].type === "image" &&
+				result.document.layers[2].uri,
+			"file:///three.jpg",
+		);
+		assert.equal(result.document.groups?.[0]?.id, grouped.groupId);
+		assert.deepEqual(result.document.groups?.[0]?.layerIds, [
+			left,
+			middle,
+			right,
+		]);
+
+		const filledLeft = result.document.layers[0];
+		const arrow = result.document.layers.find((layer) => layer.id === arrowId);
+		assert.ok(arrow?.type === "shape" && arrow.shape === "arrow");
+		const expectedEnd = connectorPortPoint(filledLeft, "right", boxOf);
+		const endpoints = lineEndpoints(arrow);
+		assert.ok(Math.abs(endpoints.end.x - expectedEnd.x) < 1e-6);
+		assert.ok(Math.abs(endpoints.end.y - expectedEnd.y) < 1e-6);
+	});
+
+	test("leaves the document alone for no images, missing, hidden, locked, or non-slot starts", () => {
+		const base = addShape(
+			createBlankDocument(400, 300, "#ffffff"),
+			"rectangle",
+			{ x: 200, y: 150, rotation: 0, width: 100, height: 60 },
+			{ color: "#0000ff", strokeWidth: 4, photoSlot: true },
+		);
+		const slotId = base.layers.at(-1)?.id ?? "";
+		const images = [slotImage("file:///a.jpg"), slotImage("file:///b.jpg")];
+		const empty = fillSlots(base, slotId, [], defaultLayerBox);
+		assert.equal(empty.document, base);
+		assert.deepEqual(empty.rest, []);
+
+		for (const [document, startId] of [
+			[base, "gone"],
+			[setLayerFlag(base, slotId, "hidden", true), slotId],
+			[setLayerFlag(base, slotId, "locked", true), slotId],
+		] as const) {
+			const result = fillSlots(document, startId, images, defaultLayerBox);
+			assert.equal(result.document, document);
+			assert.deepEqual(result.rest, images);
+			assert.notEqual(result.rest, images);
+		}
+
+		const ellipseDoc = addShape(
+			createBlankDocument(400, 300, "#ffffff"),
+			"ellipse",
+			{ x: 200, y: 150, rotation: 0, width: 100, height: 60 },
+			{ color: "#0000ff", strokeWidth: 4 },
+		);
+		const ellipseId = ellipseDoc.layers.at(-1)?.id ?? "";
+		const ellipseResult = fillSlots(
+			ellipseDoc,
+			ellipseId,
+			images,
+			defaultLayerBox,
+		);
+		assert.equal(ellipseResult.document, ellipseDoc);
+		assert.deepEqual(ellipseResult.rest, images);
 	});
 });

@@ -279,6 +279,60 @@ describe("packTuckArchive and unpackTuckArchive", () => {
 		);
 	});
 
+	test("round-trips a photo slot, leaves old shapes without it, and rejects invalid photoSlot", () => {
+		const document = createBlankDocument(800, 600, null);
+		document.layers.push(
+			createShapeLayer(
+				"rectangle",
+				{ x: 200, y: 300, rotation: 0, width: 240, height: 140 },
+				{
+					color: "#18191A",
+					strokeWidth: 10,
+					cornerRadius: 20,
+					photoSlot: true,
+				},
+			),
+		);
+		const unpacked = unpackTuckArchive(
+			packTuckArchive(fixtureProject(document), new Map()),
+		);
+		assert.deepEqual(unpacked.project.document, document);
+		const loadedSlot = unpacked.project.document.layers[0];
+		assert.ok(loadedSlot?.type === "shape" && loadedSlot.shape === "rectangle");
+		assert.equal(loadedSlot.photoSlot, true);
+
+		const legacy = createBlankDocument(800, 600, null);
+		legacy.layers.push(
+			createShapeLayer(
+				"rectangle",
+				{ x: 200, y: 300, rotation: 0, width: 240, height: 140 },
+				{ color: "#18191A", strokeWidth: 10 },
+			),
+		);
+		const oldUnpacked = unpackTuckArchive(
+			packTuckArchive(fixtureProject(legacy), new Map()),
+		);
+		assert.deepEqual(oldUnpacked.project.document, legacy);
+		const oldShape = oldUnpacked.project.document.layers[0];
+		assert.ok(oldShape?.type === "shape");
+		assert.equal("photoSlot" in oldShape, false);
+
+		const invalid = createBlankDocument(800, 600, null);
+		invalid.layers.push({
+			...createShapeLayer(
+				"ellipse",
+				{ x: 100, y: 100, rotation: 0, width: 100, height: 100 },
+				{ color: "#18191A", strokeWidth: 8 },
+			),
+			photoSlot: true,
+		} as never);
+		assert.throws(
+			() =>
+				unpackTuckArchive(packTuckArchive(fixtureProject(invalid), new Map())),
+			INVALID,
+		);
+	});
+
 	test("round-trips a blank canvas project with no image files", () => {
 		const document = createBlankDocument(1080, 1080, "#FFFFFF");
 		const project = fixtureProject(document);
