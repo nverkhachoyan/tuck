@@ -293,6 +293,29 @@ describe("setImageStyle", () => {
 		assert.equal(image(cleared).cornerRadius, 24);
 	});
 
+	test("sets and clears shapeMask and switches cleanly with chrome", () => {
+		const document = photo();
+		const masked = setImageStyle(document, "photo", { shapeMask: "hexagon" });
+		assert.equal(image(masked).shapeMask, "hexagon");
+		assert.equal(
+			setImageStyle(masked, "photo", { shapeMask: "hexagon" }),
+			masked,
+		);
+
+		const chromed = setImageStyle(masked, "photo", {
+			chrome: { style: "browser", theme: "light" },
+		});
+		assert.equal("shapeMask" in image(chromed), false);
+		assert.deepEqual(image(chromed).chrome, {
+			style: "browser",
+			theme: "light",
+		});
+
+		const cleared = setImageStyle(chromed, "photo", { chrome: null });
+		assert.equal("chrome" in image(cleared), false);
+		assert.equal(image(cleared).cornerRadius, 24);
+	});
+
 	test("styles only image layers", () => {
 		const document = photo();
 		const withText = addLayerOnTop(

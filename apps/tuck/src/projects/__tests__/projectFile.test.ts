@@ -359,6 +359,43 @@ describe("parseSavedProject", () => {
 		assert.deepEqual(loaded?.document, saved);
 	});
 
+	test("round-trips image shape masks and rejects invalid ones", () => {
+		const legacy = mapImageUris(documentWithText(), () => PHOTO_FILE);
+		const loadedLegacy = parseSavedProject(savedJson({ document: legacy }))
+			?.document.layers[0] as ImageLayer;
+		assert.equal("shapeMask" in loadedLegacy, false);
+
+		const document = documentWithText();
+		document.layers[0] = withImageStyle(document.layers[0] as ImageLayer, {
+			shapeMask: "hexagon",
+		});
+		const saved = mapImageUris(document, () => PHOTO_FILE);
+		const loaded = parseSavedProject(savedJson({ document: saved }));
+		assert.ok(loaded);
+		assert.deepEqual(loaded.document, saved);
+		assert.equal(
+			(loaded.document.layers[0] as ImageLayer).shapeMask,
+			"hexagon",
+		);
+
+		const cleared = withImageStyle(loaded.document.layers[0] as ImageLayer, {
+			shapeMask: null,
+		});
+		assert.equal(JSON.stringify(cleared).includes("shapeMask"), false);
+
+		for (const shapeMask of ["triangle", "Circle", 42, {}]) {
+			const damaged = {
+				...saved,
+				layers: [{ ...saved.layers[0], shapeMask } as unknown as ImageLayer],
+			};
+			assert.equal(
+				parseSavedProject(savedJson({ document: damaged })),
+				null,
+				String(shapeMask),
+			);
+		}
+	});
+
 	test("reads a cut-out image, its mask in a file of its own", () => {
 		const document = documentWithText();
 		document.layers[0] = withMask(

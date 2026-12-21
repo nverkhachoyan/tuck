@@ -17,9 +17,11 @@ import {
 import { type Adjustments, neutralAdjustments } from "./image/adjustments";
 import {
 	type ImageFrameChrome,
+	imageShapeMask,
 	withAdjustments,
 	withImageStyle,
 } from "./image/image";
+import type { ImageShapeMask } from "./image/shapeMask";
 import type { Layer } from "./layer";
 import { restyleLoupe } from "./loupe/loupe";
 import { effectsEqual, type RedactionEffect } from "./redaction/redaction";
@@ -106,6 +108,7 @@ export type CopiedLayerStyle =
 			borderWidth?: number;
 			shadow: LayerShadow | null;
 			chrome: ImageFrameChrome | null;
+			shapeMask: ImageShapeMask | null;
 			opacity?: number;
 			blend?: NonNormalBlendMode;
 	  }
@@ -203,6 +206,7 @@ export function copyLayerStyle(layer: Layer): CopiedLayerStyle {
 					: {}),
 				shadow: layer.shadow ? { ...layer.shadow } : null,
 				chrome: layer.chrome ? { ...layer.chrome } : null,
+				shapeMask: imageShapeMask(layer),
 				...(layer.opacity !== undefined ? { opacity: layer.opacity } : {}),
 				...(layer.blend !== undefined ? { blend: layer.blend } : {}),
 			};
@@ -466,6 +470,7 @@ export function applyLayerStyle(layer: Layer, style: CopiedLayerStyle): Layer {
 						: {}),
 					shadow: s.shadow ? { ...s.shadow } : null,
 					chrome: s.chrome ? { ...s.chrome } : null,
+					shapeMask: s.shapeMask,
 				});
 				return withBlend(withOpacity(framed, s.opacity), s.blend);
 			}

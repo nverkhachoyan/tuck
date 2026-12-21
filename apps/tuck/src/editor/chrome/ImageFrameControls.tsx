@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import {
+	type ComponentProps,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import {
 	Keyboard,
 	Platform,
@@ -10,10 +17,11 @@ import {
 	type TextStyle,
 	View,
 } from "react-native";
+import { interaction } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Modal } from "@/ui/overlays/Modal";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
-import { colors, radii, space, typography } from "@/ui/theme";
+import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { ColorChip, ColorOptions } from "../controls/ColorControls";
 import { OptionSegments } from "../controls/OptionSegments";
 import { PanelButton } from "../controls/PanelButton";
@@ -33,12 +41,18 @@ import {
 	type ImageStyleEdit,
 	imageBorderWidth,
 	imageCornerRadius,
+	imageShapeMask,
 	MAX_IMAGE_CHROME_TITLE_LENGTH,
 	maxImageBorderWidth,
 	maxImageCornerRadius,
 	normalizeImageFrameChrome,
 } from "../layers/image/image";
 import { setImageStyle } from "../layers/image/imageEdits";
+import {
+	IMAGE_SHAPE_MASK_LABELS,
+	type ImageShapeMask,
+	imageShapeMasks,
+} from "../layers/image/shapeMask";
 import { hasLayerShadow } from "../layers/shadow";
 import { useStore } from "../store";
 import { useColorTarget } from "../tools/editorContext";
@@ -77,6 +91,7 @@ function useSelectedImageFrame(
 					borderColor: null,
 					shadow: null,
 					chrome: null,
+					shapeMask: null,
 				})
 		: undefined;
 
@@ -90,6 +105,85 @@ const WINDOW_OPTIONS = [
 ] as const;
 
 const THEME_OPTIONS = [{ title: "Light" }, { title: "Dark" }] as const;
+
+type ShapeMaskIconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+const SHAPE_MASK_ICONS: Record<ImageShapeMask, ShapeMaskIconName> = {
+	circle: "circle-outline",
+	pill: "ellipse-outline",
+	squircle: "square-rounded-outline",
+	diamond: "rhombus-outline",
+	hexagon: "hexagon-outline",
+	star: "star-outline",
+};
+
+const SHAPE_MASK_OPTIONS: readonly {
+	value: ImageShapeMask | null;
+	label: string;
+	icon: ShapeMaskIconName;
+}[] = [
+	{ value: null, label: "None", icon: "square-outline" },
+	...imageShapeMasks.map((mask) => ({
+		value: mask,
+		label: IMAGE_SHAPE_MASK_LABELS[mask],
+		icon: SHAPE_MASK_ICONS[mask],
+	})),
+];
+
+function ShapeMaskPicker({
+	value,
+	tall = false,
+	commit,
+}: {
+	value: ImageShapeMask | null;
+	tall?: boolean;
+	commit: (patch: ImageStyleEdit) => void;
+}) {
+	return (
+		<View
+			accessibilityRole="radiogroup"
+			accessibilityLabel="Shape mask"
+			style={styles.maskGrid}
+		>
+			{SHAPE_MASK_OPTIONS.map((option) => {
+				const selected = option.value === value;
+				return (
+					<Pressable
+						key={option.value ?? "none"}
+						accessibilityRole="radio"
+						accessibilityLabel={option.label}
+						accessibilityState={{ checked: selected }}
+						aria-checked={selected}
+						onPress={() => {
+							if (selected) return;
+							commit({ shapeMask: option.value });
+						}}
+						style={(state) => {
+							const { hovered, pressed } = interaction(state);
+							return [
+								styles.maskTile,
+								tall && styles.maskTileTall,
+								webTransition,
+								selected ? styles.maskTileSelected : styles.maskTileUnselected,
+								hovered && !selected && styles.maskTileHovered,
+								pressed && styles.maskTilePressed,
+							];
+						}}
+					>
+						<MaterialCommunityIcons
+							name={option.icon}
+							size={16}
+							color={colors.textPrimary}
+						/>
+						<Text numberOfLines={1} style={styles.maskLabel}>
+							{option.label}
+						</Text>
+					</Pressable>
+				);
+			})}
+		</View>
+	);
+}
 
 // The field's own border shows focus instead of the browser's blue ring.
 const fieldFocusStyle =
@@ -362,6 +456,7 @@ export function ImageFramePropertySection({
 		onRestylePreview,
 	);
 	const frameable = canFrameImage(layer);
+	const shapeMask = imageShapeMask(layer);
 	const shadow = hasLayerShadow(layer.shadow) ? layer.shadow : null;
 	const borderColor = useColorTarget((color) => commit({ borderColor: color }));
 	const shadowColor = useColorTarget((color) => {
@@ -374,14 +469,19 @@ export function ImageFramePropertySection({
 			<PropertyRows>
 				{frameable && (
 					<>
-						<PropertyRow label="Corner radius" stacked>
-							<ImageCornerRadiusSlider
-								layer={layer}
-								showNumeric
-								commit={commit}
-								preview={preview}
-								endPreview={endPreview}
-							/>
+						{shapeMask === null && (
+							<PropertyRow label="Corner radius" stacked>
+								<ImageCornerRadiusSlider
+									layer={layer}
+									showNumeric
+									commit={commit}
+									preview={preview}
+									endPreview={endPreview}
+								/>
+							</PropertyRow>
+						)}
+						<PropertyRow label="Mask" stacked>
+							<ShapeMaskPicker value={shapeMask} commit={commit} />
 						</PropertyRow>
 						<PropertyRow label="Border">
 							<ColorChip
@@ -471,6 +571,7 @@ export function ImageFrameSheetContent({
 		onRestylePreview,
 	);
 	const frameable = canFrameImage(layer);
+	const shapeMask = imageShapeMask(layer);
 	const shadow = hasLayerShadow(layer.shadow) ? layer.shadow : null;
 	const borderColor = useColorTarget((color) => commit({ borderColor: color }));
 	const shadowColor = useColorTarget((color) => {
@@ -482,15 +583,21 @@ export function ImageFrameSheetContent({
 		<View style={styles.sheetSections}>
 			{frameable && (
 				<>
+					{shapeMask === null && (
+						<View style={styles.section}>
+							<Text style={styles.sectionLabel}>Corner radius</Text>
+							<ImageCornerRadiusSlider
+								layer={layer}
+								showNumeric={false}
+								commit={commit}
+								preview={preview}
+								endPreview={endPreview}
+							/>
+						</View>
+					)}
 					<View style={styles.section}>
-						<Text style={styles.sectionLabel}>Corner radius</Text>
-						<ImageCornerRadiusSlider
-							layer={layer}
-							showNumeric={false}
-							commit={commit}
-							preview={preview}
-							endPreview={endPreview}
-						/>
+						<Text style={styles.sectionLabel}>Mask</Text>
+						<ShapeMaskPicker value={shapeMask} tall commit={commit} />
 					</View>
 					<View style={styles.section}>
 						<Text style={styles.sectionLabel}>Border</Text>
@@ -690,5 +797,38 @@ const styles = StyleSheet.create({
 		borderWidth: 2,
 		borderColor: colors.textPrimary,
 		paddingHorizontal: 7,
+	},
+	maskGrid: {
+		flexDirection: "row",
+		flexWrap: "wrap",
+		gap: space.xs,
+	},
+	maskTile: {
+		minHeight: 36,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xxs,
+		paddingHorizontal: space.xs,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+	},
+	maskTileTall: {
+		minHeight: 44,
+	},
+	maskTileUnselected: {
+		backgroundColor: colors.controlFill,
+	},
+	maskTileSelected: {
+		backgroundColor: colors.selectedFill,
+	},
+	maskTileHovered: {
+		backgroundColor: colors.hoverOverlay,
+	},
+	maskTilePressed: {
+		backgroundColor: colors.pressedOverlay,
+	},
+	maskLabel: {
+		...typography.labelStrong,
+		color: colors.textPrimary,
 	},
 });

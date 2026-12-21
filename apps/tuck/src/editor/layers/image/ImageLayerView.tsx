@@ -37,6 +37,7 @@ import {
 } from "../../render/fallbackFonts";
 import { getFontProvider } from "../../render/fonts";
 import { makeDropShadowFilterRaw } from "../../render/shadowFilter";
+import { opsToSkPath } from "../../render/shapePaths";
 import { holdUntilDrawn } from "../../render/skiaMemory";
 import { pathFor } from "../../render/strokePaths";
 import { layerBlendMode, type NonNormalBlendMode } from "../base";
@@ -57,7 +58,9 @@ import {
 	imageCornerRadius,
 	imageFrameBounds,
 	imageShadowScale,
+	imageShapeMask,
 } from "./image";
+import { imageShapeMaskOps } from "./shapeMask";
 
 const MIRRORED_X = [{ scaleX: -1 }];
 const MIRRORED_Y = [{ scaleY: -1 }];
@@ -101,11 +104,24 @@ export function ImageLayerView({
 		() => adjustments && adjustmentMatrix(adjustments),
 		[adjustments],
 	);
+	const cut = Boolean(mask || maskStrokes || liveMask);
+	const frameable = !selectionColor && !cut && canFrameImage(layer);
+	const shapeMask = frameable ? imageShapeMask(layer) : null;
+	const maskPath = useMemo(
+		() =>
+			shapeMask
+				? opsToSkPath(imageShapeMaskOps(shapeMask, layer.width, layer.height))
+				: null,
+		[shapeMask, layer.width, layer.height],
+	);
+	useLayoutEffect(
+		() =>
+			Platform.OS === "web" && maskPath ? holdUntilDrawn(maskPath) : undefined,
+		[maskPath],
+	);
 	if (!selectionColor && opacity <= 0) return null;
 	const filter = matrix ?? saved;
 	const color = filter && <SkiaColorMatrix matrix={filter} />;
-	const cut = Boolean(mask || maskStrokes || liveMask);
-	const frameable = !selectionColor && !cut && canFrameImage(layer);
 	const {
 		width: cardWidth,
 		height: cardHeight,
@@ -221,38 +237,50 @@ export function ImageLayerView({
 	) : (
 		mirrored
 	);
-	const framed =
-		radius > 0 ? (
-			<Group
-				clip={rrect(
-					rect(cardBox.x, cardBox.y, cardBox.width, cardBox.height),
-					radius,
-					radius,
-				)}
-			>
-				{cardContent}
-				{borderColor && (
-					<InsetImageBorder
-						box={cardBox}
-						radius={radius}
-						width={borderWidth}
-						color={borderColor}
-					/>
-				)}
-			</Group>
-		) : borderColor ? (
-			<>
-				{cardContent}
+	const framed = maskPath ? (
+		<Group clip={maskPath}>
+			{mirrored}
+			{borderColor && (
+				<Path
+					path={maskPath}
+					style="stroke"
+					strokeWidth={borderWidth * 2}
+					strokeJoin="round"
+					color={borderColor}
+				/>
+			)}
+		</Group>
+	) : radius > 0 ? (
+		<Group
+			clip={rrect(
+				rect(cardBox.x, cardBox.y, cardBox.width, cardBox.height),
+				radius,
+				radius,
+			)}
+		>
+			{cardContent}
+			{borderColor && (
 				<InsetImageBorder
 					box={cardBox}
-					radius={0}
+					radius={radius}
 					width={borderWidth}
 					color={borderColor}
 				/>
-			</>
-		) : (
-			cardContent
-		);
+			)}
+		</Group>
+	) : borderColor ? (
+		<>
+			{cardContent}
+			<InsetImageBorder
+				box={cardBox}
+				radius={0}
+				width={borderWidth}
+				color={borderColor}
+			/>
+		</>
+	) : (
+		cardContent
+	);
 	if (shadow) {
 		return (
 			<ShadowedImageGroup
