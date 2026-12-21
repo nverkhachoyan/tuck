@@ -1,3 +1,4 @@
+import { createIndexedDatabase } from "@/platform/indexedDb";
 import {
 	isSavedKit,
 	isSavedKitPayload,
@@ -22,49 +23,19 @@ type KitRecord = {
 	assets: Record<string, Blob>;
 };
 
-let database: Promise<IDBDatabase> | null = null;
+const { runStore } = createIndexedDatabase({
+	name: DATABASE,
+	version: 1,
+	upgrade: (db) => {
+		db.createObjectStore(KITS);
+	},
+});
 
-function openDatabase(): Promise<IDBDatabase> {
-	if (!database) {
-		const opening = new Promise<IDBDatabase>((resolve, reject) => {
-			const request = indexedDB.open(DATABASE, 1);
-			request.onupgradeneeded = () => {
-				request.result.createObjectStore(KITS);
-			};
-			request.onsuccess = () => {
-				const opened = request.result;
-				// Let a newer version of the app, open in another tab, upgrade it.
-				opened.onversionchange = () => {
-					opened.close();
-					if (database === opening) database = null;
-				};
-				resolve(opened);
-			};
-			request.onerror = () => reject(request.error);
-			request.onblocked = () =>
-				reject(new Error("Close this app's other tabs, then try again."));
-		});
-		// A failed open is tried again next time.
-		opening.catch(() => {
-			if (database === opening) database = null;
-		});
-		database = opening;
-	}
-	return database;
-}
-
-/** Runs `work` in a transaction, and resolves with its request's result once committed. */
-async function run<T>(
+function run<T>(
 	mode: IDBTransactionMode,
 	work: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
-	const transaction = (await openDatabase()).transaction([KITS], mode);
-	const request = work(transaction.objectStore(KITS));
-	return new Promise((resolve, reject) => {
-		transaction.oncomplete = () => resolve(request.result);
-		// A failed request aborts the transaction, which by then holds the error.
-		transaction.onabort = () => reject(transaction.error);
-	});
+	return runStore(KITS, mode, work);
 }
 
 function isStoredAssets(value: unknown): value is Record<string, Blob> {

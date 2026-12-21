@@ -6,17 +6,15 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { writePreference } from "@/platform/preferenceStore";
 import { usePreference } from "@/platform/usePreference";
 import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
-import { BottomSheet } from "@/ui/overlays/BottomSheet";
-import { Popover } from "@/ui/overlays/Popover";
 import { Text } from "@/ui/Text";
 import { colors, radii, typography, webTransition } from "@/ui/theme";
 import { onStickerSaved } from "../../savedStickers/saveSticker";
 import { useEditorContext } from "../editorContext";
+import { LibraryOverlay } from "../LibraryOverlay";
 import type { ToolEnv } from "../toolEnv";
 import {
 	STICKER_CATEGORY_LABELS,
@@ -95,11 +93,6 @@ export function StickerSheetOverlay({
 		next?.();
 	}, []);
 
-	// Stable, so the sheet's swipe isn't rebuilt on every render.
-	const latestClose = useRef(onClose);
-	latestClose.current = onClose;
-	const close = useCallback(() => latestClose.current(), []);
-
 	// A phone's sheet needs nothing to finish closing first.
 	const wasOpen = useRef(open);
 	useEffect(() => {
@@ -107,55 +100,24 @@ export function StickerSheetOverlay({
 		wasOpen.current = open;
 	}, [open, anchor, handleDismiss]);
 
-	const body = open ? (
-		<StickerSheetBody
-			addLayerImage={addLayerImage}
-			pickPhoto={pickPhoto}
-			close={close}
-			scheduleAfterDismiss={scheduleAfterDismiss}
-		/>
-	) : null;
-
-	if (anchor) {
-		return (
-			<Popover
-				anchor={anchor}
-				label="Stickers"
-				open={open}
-				placement="beside"
-				padding="none"
-				onClose={close}
-				onDismiss={handleDismiss}
-			>
-				{body}
-			</Popover>
-		);
-	}
 	return (
-		<View style={styles.sheetArea} accessibilityViewIsModal={open}>
-			{open && (
-				<Animated.View
-					entering={FadeIn.duration(200)}
-					exiting={FadeOut.duration(150)}
-					style={StyleSheet.absoluteFill}
-				>
-					{/* Behind the sheet, not around it: on web, a click on the
-					    sheet would bubble up to it and close the sheet. */}
-					<Pressable
-						style={[StyleSheet.absoluteFill, styles.scrim]}
-						onPress={close}
-						accessibilityLabel="Close"
-					/>
-				</Animated.View>
+		<LibraryOverlay
+			open={open}
+			anchor={anchor}
+			title="Stickers"
+			label="Stickers"
+			onClose={onClose}
+			onDismiss={handleDismiss}
+		>
+			{(close) => (
+				<StickerSheetBody
+					addLayerImage={addLayerImage}
+					pickPhoto={pickPhoto}
+					close={close}
+					scheduleAfterDismiss={scheduleAfterDismiss}
+				/>
 			)}
-			<View style={styles.sheetColumn}>
-				{open && (
-					<BottomSheet title="Stickers" closeLabel="Close" onClose={close}>
-						{body}
-					</BottomSheet>
-				)}
-			</View>
-		</View>
+		</LibraryOverlay>
 	);
 }
 
@@ -277,21 +239,6 @@ function CategoryChip({
 }
 
 const styles = StyleSheet.create({
-	sheetArea: {
-		...StyleSheet.absoluteFill,
-		justifyContent: "flex-end",
-		alignItems: "center",
-		pointerEvents: "box-none",
-	},
-	scrim: {
-		backgroundColor: colors.sheetScrim,
-	},
-	sheetColumn: {
-		width: "100%",
-		maxWidth: 560,
-		maxHeight: "75%",
-		pointerEvents: "box-none",
-	},
 	// Six tiles, the grid's padding, and a scrollbar. A card of 360 fits only five.
 	popoverBody: {
 		width: 6 * TILE + 5 * GRID_GAP + GRID_PADDING * 2 + SCROLLBAR,

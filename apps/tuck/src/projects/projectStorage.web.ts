@@ -1,3 +1,4 @@
+import { createIndexedDatabase } from "@/platform/indexedDb";
 import { MISSING_IMAGE_MESSAGE, type ProjectStorage } from "./projectContract";
 import { PHOTO_FILE } from "./projectFile";
 
@@ -24,7 +25,6 @@ function addedImageKeys(id: string): IDBKeyRange {
 	return IDBKeyRange.bound([id], [id, []]);
 }
 
-let database: Promise<IDBDatabase> | null = null;
 let askedToPersist = false;
 const heldLocks = new Map<
 	string,
@@ -68,50 +68,18 @@ async function releaseProject(id: string) {
 	await held.finished;
 }
 
-function openDatabase(): Promise<IDBDatabase> {
-	if (!database) {
-		const opening = new Promise<IDBDatabase>((resolve, reject) => {
-			const request = indexedDB.open(DATABASE, 1);
-			request.onupgradeneeded = () => {
-				request.result.createObjectStore(PROJECTS);
-				request.result.createObjectStore(PHOTOS);
-			};
-			request.onsuccess = () => {
-				const opened = request.result;
-				// Drop legacy separate previews DB from older builds; missing previews rebuild on open.
-				indexedDB.deleteDatabase("tuck-previews");
-				// Close so another tab running a newer version can upgrade the DB.
-				opened.onversionchange = () => {
-					opened.close();
-					if (database === opening) database = null;
-				};
-				resolve(opened);
-			};
-			request.onerror = () => reject(request.error);
-			request.onblocked = () =>
-				reject(new Error("Close this app's other tabs, then try again."));
-		});
-		opening.catch(() => {
-			if (database === opening) database = null;
-		});
-		database = opening;
-	}
-	return database;
-}
-
-async function run<T>(
-	stores: string[],
-	mode: IDBTransactionMode,
-	work: (transaction: IDBTransaction) => IDBRequest<T>,
-): Promise<T> {
-	const transaction = (await openDatabase()).transaction(stores, mode);
-	const request = work(transaction);
-	return new Promise((resolve, reject) => {
-		transaction.oncomplete = () => resolve(request.result);
-		// A failed request aborts the transaction, which then holds the error.
-		transaction.onabort = () => reject(transaction.error);
-	});
-}
+const { run } = createIndexedDatabase({
+	name: DATABASE,
+	version: 1,
+	upgrade: (db) => {
+		db.createObjectStore(PROJECTS);
+		db.createObjectStore(PHOTOS);
+	},
+	onOpened: () => {
+		// Drop legacy separate previews DB from older builds; missing previews rebuild on open.
+		indexedDB.deleteDatabase("tuck-previews");
+	},
+});
 
 async function storeImage(
 	id: string,

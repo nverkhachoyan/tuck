@@ -1,11 +1,5 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import {
-	type RefObject,
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import {
 	ActivityIndicator,
 	Image,
@@ -19,11 +13,8 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { errorMessage } from "@/ui/errorMessage";
 import { interaction } from "@/ui/interaction";
-import { BottomSheet } from "@/ui/overlays/BottomSheet";
-import { Popover } from "@/ui/overlays/Popover";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
@@ -39,6 +30,7 @@ import { saveKitFromSelection } from "../../savedKits/saveKit";
 import { useStore } from "../../store";
 import { selectSelectedLayers } from "../../store/selectors";
 import { useEditorContext } from "../editorContext";
+import { LibraryOverlay } from "../LibraryOverlay";
 import { useSavedKits } from "./useSavedKits";
 
 const fieldFocusStyle =
@@ -66,59 +58,23 @@ export function KitSheetOverlay({
 	visibleArea: () => Rect | undefined;
 	notify: (message: string) => void;
 }) {
-	// Stable, so the sheet's swipe isn't rebuilt on every render.
-	const latestClose = useRef(onClose);
-	latestClose.current = onClose;
-	const close = useCallback(() => latestClose.current(), []);
-
-	const body = open ? (
-		<KitSheetBody
-			addImage={addImage}
-			visibleArea={visibleArea}
-			notify={notify}
-			close={close}
-		/>
-	) : null;
-
-	if (anchor) {
-		return (
-			<Popover
-				anchor={anchor}
-				label="Kits"
-				open={open}
-				placement="beside"
-				padding="none"
-				onClose={close}
-			>
-				{body}
-			</Popover>
-		);
-	}
 	return (
-		<View style={styles.sheetArea} accessibilityViewIsModal={open}>
-			{open && (
-				<Animated.View
-					entering={FadeIn.duration(200)}
-					exiting={FadeOut.duration(150)}
-					style={StyleSheet.absoluteFill}
-				>
-					{/* Behind the sheet, not around it: on web, a click on the
-					    sheet would bubble up to it and close the sheet. */}
-					<Pressable
-						style={[StyleSheet.absoluteFill, styles.scrim]}
-						onPress={close}
-						accessibilityLabel="Close"
-					/>
-				</Animated.View>
+		<LibraryOverlay
+			open={open}
+			anchor={anchor}
+			title="Kits"
+			label="Kits"
+			onClose={onClose}
+		>
+			{(close) => (
+				<KitSheetBody
+					addImage={addImage}
+					visibleArea={visibleArea}
+					notify={notify}
+					close={close}
+				/>
 			)}
-			<View style={styles.sheetColumn}>
-				{open && (
-					<BottomSheet title="Kits" closeLabel="Close" onClose={close}>
-						{body}
-					</BottomSheet>
-				)}
-			</View>
-		</View>
+		</LibraryOverlay>
 	);
 }
 
@@ -510,21 +466,6 @@ function KitCard({
 }
 
 const styles = StyleSheet.create({
-	sheetArea: {
-		...StyleSheet.absoluteFill,
-		justifyContent: "flex-end",
-		alignItems: "center",
-		pointerEvents: "box-none",
-	},
-	scrim: {
-		backgroundColor: colors.sheetScrim,
-	},
-	sheetColumn: {
-		width: "100%",
-		maxWidth: 560,
-		maxHeight: "75%",
-		pointerEvents: "box-none",
-	},
 	sheetBody: {
 		width: "100%",
 	},
