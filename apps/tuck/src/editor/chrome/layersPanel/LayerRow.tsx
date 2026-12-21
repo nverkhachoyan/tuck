@@ -272,7 +272,7 @@ export function LayerRow({
 						renaming &&
 						onRename && (
 							<View style={styles.renameRow}>
-								<LayerThumbnail layer={layer} />
+								<LayerThumbnail key={layer.type} layer={layer} />
 								<NameField
 									inputRef={inputRef}
 									label={label}
@@ -347,7 +347,7 @@ export function StaticLayerRow({
 					renaming &&
 					onRename && (
 						<View style={styles.renameRow}>
-							<LayerThumbnail layer={layer} />
+							<LayerThumbnail key={layer.type} layer={layer} />
 							<NameField
 								inputRef={inputRef}
 								label={label}
@@ -398,7 +398,7 @@ export function StaticRow({
 function LayerRowContent({ layer, label }: { layer: Layer; label: string }) {
 	return (
 		<>
-			<LayerThumbnail layer={layer} />
+			<LayerThumbnail key={layer.type} layer={layer} />
 			<Text style={styles.label} numberOfLines={1}>
 				{label}
 			</Text>

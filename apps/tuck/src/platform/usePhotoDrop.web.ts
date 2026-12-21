@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
+export type DropClientPoint = {
+	clientX: number;
+	clientY: number;
+};
+
 // Stays in sync with MAX_PICKED_PHOTOS in photos/photoImport.ts.
 const MAX_DROPPED_PHOTOS = 12;
 
@@ -17,7 +22,7 @@ export function usePhotoDrop({
 }: {
 	enabled: boolean;
 	onPhoto?: (uri: string) => void | Promise<void>;
-	onPhotos?: (uris: string[]) => void | Promise<void>;
+	onPhotos?: (uris: string[], point?: DropClientPoint) => void | Promise<void>;
 	onTuckFile?: (bytes: Uint8Array) => Promise<void>;
 }): { dragging: boolean } {
 	const [dragging, setDragging] = useState(false);
@@ -36,13 +41,15 @@ export function usePhotoDrop({
 		// Enter and leave fire for every element crossed; the drag has left
 		// the page once they balance.
 		let depth = 0;
-		const hand = (files: FileList | undefined) => {
+		const hand = (files: FileList | undefined, point?: DropClientPoint) => {
 			const photos = photosHandler.current;
 			if (photos) {
 				const images = imagesOf(files);
 				if (images.length === 0) return;
 				const uris = images.map((file) => URL.createObjectURL(file));
-				void Promise.resolve(photos(uris)).finally(() => {
+				const delivered =
+					point === undefined ? photos(uris) : photos(uris, point);
+				void Promise.resolve(delivered).finally(() => {
 					for (const uri of uris) URL.revokeObjectURL(uri);
 				});
 				return;
@@ -108,7 +115,14 @@ export function usePhotoDrop({
 					return;
 				}
 			}
-			hand(files);
+			const point =
+				typeof event.clientX === "number" &&
+				typeof event.clientY === "number" &&
+				Number.isFinite(event.clientX) &&
+				Number.isFinite(event.clientY)
+					? { clientX: event.clientX, clientY: event.clientY }
+					: undefined;
+			hand(files, point);
 		};
 
 		window.addEventListener("paste", handlePaste);

@@ -40,6 +40,8 @@ type StripActions = {
 	canMoveForward: boolean;
 	canMoveBackward: boolean;
 	onEdit?: () => void;
+	onFillSlot?: () => void;
+	onReplaceImage?: () => void;
 	onArrange: (move: ArrangeMove) => void;
 	onDuplicate: () => void;
 	onDelete: () => void;
@@ -164,6 +166,7 @@ export function SelectionBar({
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
+	onFillSlot,
 	onArrange,
 	onDuplicate,
 	onDelete,
@@ -199,6 +202,14 @@ export function SelectionBar({
 						label="Edit"
 						text={showEditLabel ? "Edit" : undefined}
 						onPress={onEdit}
+					/>
+				)}
+				{onFillSlot && (
+					<StripButton
+						icon="image-plus"
+						label="Add photo"
+						text={showEditLabel ? "Add photo" : undefined}
+						onPress={onFillSlot}
 					/>
 				)}
 				{hasFrame && (
@@ -293,6 +304,8 @@ export function SelectionBarItems({
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
+	onFillSlot,
+	onReplaceImage,
 	onSeparate,
 	onArrange,
 	onGroup,
@@ -323,6 +336,20 @@ export function SelectionBarItems({
 						label="Edit"
 						iconOnly
 						onPress={onEdit}
+					/>
+				)}
+				{onFillSlot && (
+					<HeaderButton
+						icon="image-plus"
+						label="Add photo"
+						onPress={onFillSlot}
+					/>
+				)}
+				{onReplaceImage && (
+					<HeaderButton
+						icon="image-refresh-outline"
+						label="Replace photo"
+						onPress={onReplaceImage}
 					/>
 				)}
 				{onSeparate && (

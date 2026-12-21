@@ -11,7 +11,7 @@ import {
 	groupOfLayers,
 } from "../layers/layerEdits";
 import type { TidyLayout } from "../layers/layerLayout";
-import { supportsShapeLabel } from "../layers/shape/shape";
+import { isPhotoSlot, supportsShapeLabel } from "../layers/shape/shape";
 import type { FlipAxis } from "../layers/strokes";
 import { ZEN_SHORTCUT } from "../shortcuts";
 import type { ZoomTarget } from "./viewport/viewport";
@@ -29,6 +29,8 @@ export type CanvasContextMenuActions = {
 	onEditShapeLabel?: () => void;
 	onEditDrawing?: () => void;
 	onCropImage?: () => void;
+	onFillSlot?: () => void;
+	onReplaceImage?: () => void;
 	onCopy: () => void;
 	onCut: () => void;
 	onPaste: (() => void) | null;
@@ -69,50 +71,78 @@ export type ContextMenuBuildInput = {
 	actions: CanvasContextMenuActions;
 };
 
-function editEntryForLayer(
+function editEntriesForLayer(
 	layer: Layer,
 	actions: CanvasContextMenuActions,
-): MenuEntry | null {
-	if (layer.locked) return null;
+): MenuEntry[] {
+	if (layer.locked) return [];
 	switch (layer.type) {
 		case "text":
 			return actions.onEditText
-				? {
-						icon: "create-outline",
-						label: "Edit text",
-						shortcut: formatShortcut("Enter"),
-						onPress: actions.onEditText,
-					}
-				: null;
+				? [
+						{
+							icon: "create-outline",
+							label: "Edit text",
+							shortcut: formatShortcut("Enter"),
+							onPress: actions.onEditText,
+						},
+					]
+				: [];
 		case "shape":
+			if (isPhotoSlot(layer)) {
+				return actions.onFillSlot
+					? [
+							{
+								icon: "image-outline",
+								label: "Add photo",
+								onPress: actions.onFillSlot,
+							},
+						]
+					: [];
+			}
 			return supportsShapeLabel(layer.shape) && actions.onEditShapeLabel
-				? {
-						icon: "create-outline",
-						label: "Edit label",
-						shortcut: formatShortcut("Enter"),
-						onPress: actions.onEditShapeLabel,
-					}
-				: null;
+				? [
+						{
+							icon: "create-outline",
+							label: "Edit label",
+							shortcut: formatShortcut("Enter"),
+							onPress: actions.onEditShapeLabel,
+						},
+					]
+				: [];
 		case "drawing":
 			return actions.onEditDrawing
-				? {
-						icon: "brush-outline",
-						label: "Edit drawing",
-						onPress: actions.onEditDrawing,
-					}
-				: null;
-		case "image":
-			return canCropImage(layer) && actions.onCropImage
-				? {
-						icon: "crop-outline",
-						label: "Crop image",
-						onPress: actions.onCropImage,
-					}
-				: null;
+				? [
+						{
+							icon: "brush-outline",
+							label: "Edit drawing",
+							onPress: actions.onEditDrawing,
+						},
+					]
+				: [];
+		case "image": {
+			if (!canCropImage(layer)) return [];
+			const entries: MenuEntry[] = [];
+			if (actions.onCropImage) {
+				entries.push({
+					icon: "crop-outline",
+					label: "Crop image",
+					onPress: actions.onCropImage,
+				});
+			}
+			if (actions.onReplaceImage) {
+				entries.push({
+					icon: "images-outline",
+					label: "Replace photo",
+					onPress: actions.onReplaceImage,
+				});
+			}
+			return entries;
+		}
 		case "redaction":
 		case "spotlight":
 		case "loupe":
-			return null;
+			return [];
 		default:
 			return assertNever(layer);
 	}
@@ -209,9 +239,9 @@ export function buildCanvasContextMenuEntries({
 	const entries: MenuEntry[] = [];
 
 	if (single) {
-		const editEntry = editEntryForLayer(single, actions);
-		if (editEntry) {
-			entries.push(editEntry, { type: "divider" });
+		const primaryEntries = editEntriesForLayer(single, actions);
+		if (primaryEntries.length > 0) {
+			entries.push(...primaryEntries, { type: "divider" });
 		}
 	}
 

@@ -304,6 +304,98 @@ describe("buildCanvasContextMenuEntries", () => {
 		);
 	});
 
+	test("offers Add photo instead of Edit label on a photo slot, keeping Edit label on rectangles", () => {
+		const base = createBlankDocument(400, 300, null);
+		const slot = createShapeLayer(
+			"rectangle",
+			{ x: 150, y: 120, width: 100, height: 60, rotation: 0 },
+			{ ...SHAPE_STYLE, photoSlot: true },
+		);
+		const rectangle = createShapeLayer(
+			"rectangle",
+			{ x: 150, y: 120, width: 100, height: 60, rotation: 0 },
+			SHAPE_STYLE,
+		);
+		const menuFor = (layer: Layer, onFillSlot?: () => void) =>
+			buildCanvasContextMenuEntries({
+				target: "layer",
+				document: { ...base, layers: [layer] },
+				selectedLayers: [layer],
+				wide: false,
+				rulersShown: false,
+				zen: false,
+				actions: makeActions(onFillSlot ? { onFillSlot } : {}),
+			});
+
+		let fills = 0;
+		const slotEntries = menuFor(slot, () => {
+			fills += 1;
+		});
+		const slotLabels = labelsOf(slotEntries);
+		assert.equal(slotLabels.includes("Add photo"), true);
+		assert.equal(slotLabels.includes("Edit label"), false);
+		const addPhoto = slotEntries.find(
+			(entry) =>
+				entry.type !== "divider" &&
+				entry.type !== "submenu" &&
+				entry.label === "Add photo",
+		);
+		assert.ok(
+			addPhoto && addPhoto.type !== "divider" && addPhoto.type !== "submenu",
+		);
+		assert.equal(addPhoto.icon, "image-outline");
+		addPhoto.onPress();
+		assert.equal(fills, 1);
+
+		const withoutCallback = labelsOf(menuFor(slot));
+		assert.equal(withoutCallback.includes("Add photo"), false);
+		assert.equal(withoutCallback.includes("Edit label"), false);
+
+		const rectLabels = labelsOf(menuFor(rectangle, noop));
+		assert.equal(rectLabels.includes("Edit label"), true);
+		assert.equal(rectLabels.includes("Add photo"), false);
+	});
+
+	test("offers Crop image and Replace photo for croppable images only", () => {
+		const base = createBlankDocument(400, 300, null);
+		const image = createImageLayer(base, "file://photo.jpg", 200, 150, true);
+		const labelsFor = (layer: Layer) =>
+			labelsOf(
+				buildCanvasContextMenuEntries({
+					target: "layer",
+					document: { ...base, layers: [layer] },
+					selectedLayers: [layer],
+					wide: false,
+					rulersShown: false,
+					zen: false,
+					actions: makeActions({
+						onCropImage: noop,
+						onReplaceImage: noop,
+					}),
+				}),
+			);
+
+		const imageLabels = labelsFor(image);
+		assert.equal(imageLabels[0], "Crop image");
+		assert.equal(imageLabels[1], "Replace photo");
+
+		for (const nonCroppable of [
+			{ ...image, locked: true },
+			{ ...image, sticker: true },
+			{ ...image, mask: "file://mask.png" },
+			{
+				...image,
+				maskStrokes: [
+					{ type: "pen" as const, width: 4, points: [0, 0, 10, 10] },
+				],
+			},
+		]) {
+			const labels = labelsFor(nonCroppable);
+			assert.equal(labels.includes("Crop image"), false);
+			assert.equal(labels.includes("Replace photo"), false);
+		}
+	});
+
 	test("marks Delete as danger and wires Arrange submenu with enabled/disabled bounds", () => {
 		const base = createBlankDocument(400, 300, null);
 		const bottom = createShapeLayer(

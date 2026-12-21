@@ -5,6 +5,7 @@ import {
 	type LayerBase,
 	nearestSize,
 } from "../base";
+import type { Layer } from "../layer";
 import {
 	isLayerShadow,
 	type LayerShadow,
@@ -180,6 +181,8 @@ export type BoxShape = ShapeBase & {
 	badgeText?: string;
 	// Default "numbers" (omitted at default or non-badge).
 	badgeSequence?: BadgeSequence;
+	// Rectangles only; omitted when false. A slot draws as a plain rectangle until a photo fills it.
+	photoSlot?: true;
 };
 
 // Centered on its origin along its x axis (turned by `transform`). An arrow
@@ -217,6 +220,7 @@ export type ShapeStyle = Pick<ShapeLayer, "color" | "strokeWidth"> &
 		label?: string;
 		labelStyle?: ShapeLabelStyle;
 		shadow?: LayerShadow | null;
+		photoSlot?: boolean;
 	};
 
 // Restyling only changes `shape` within the same geometry: boxes or lines.
@@ -242,6 +246,7 @@ export type ShapeEdit = Partial<
 		bend: number;
 		startBinding: ConnectorBinding | null;
 		endBinding: ConnectorBinding | null;
+		photoSlot: boolean;
 	}
 >;
 
@@ -263,6 +268,17 @@ export function isLineShape(shape: ShapeKind): shape is LineShapeKind {
 export function isLine(layer: ShapeLayer): layer is LineShape {
 	"worklet";
 	return isLineShape(layer.shape);
+}
+
+export function isPhotoSlot(
+	layer: Layer,
+): layer is BoxShape & { shape: "rectangle"; photoSlot: true } {
+	return (
+		layer.type === "shape" &&
+		!isLine(layer) &&
+		layer.shape === "rectangle" &&
+		layer.photoSlot === true
+	);
 }
 
 export function isConnectorBinding(value: unknown): value is ConnectorBinding {
@@ -828,6 +844,7 @@ export function normalizeBoxFields(
 	tail: CalloutTail | null | undefined,
 	badgeText: string | undefined,
 	badgeSequence: BadgeSequence | undefined,
+	photoSlot?: boolean,
 ): Pick<
 	BoxShape,
 	| "fillMode"
@@ -839,6 +856,7 @@ export function normalizeBoxFields(
 	| "tail"
 	| "badgeText"
 	| "badgeSequence"
+	| "photoSlot"
 > {
 	const nextMode = fillMode && fillMode !== "outline" ? fillMode : undefined;
 	const nextFill =
@@ -900,6 +918,7 @@ export function normalizeBoxFields(
 		trimmedBadge !== defaultBadgeText(resolvedSeq)
 			? trimmedBadge
 			: undefined;
+	const nextPhotoSlot = shape === "rectangle" && photoSlot === true;
 	return {
 		...(nextMode !== undefined ? { fillMode: nextMode } : {}),
 		...(nextFill !== undefined ? { fill: nextFill } : {}),
@@ -912,6 +931,7 @@ export function normalizeBoxFields(
 		...(nextBadgeSequence !== undefined
 			? { badgeSequence: nextBadgeSequence }
 			: {}),
+		...(nextPhotoSlot ? { photoSlot: true as const } : {}),
 	};
 }
 
@@ -949,13 +969,16 @@ export function createShapeLayer(
 	const { x, y, rotation, width, height } = placement;
 	const id = createLayerId("shape");
 	const shadow = normalizeLayerShadow(style.shadow);
+	const photoSlot = shape === "rectangle" && style.photoSlot === true;
 	const base = {
 		type: "shape" as const,
 		id,
 		color: style.color,
 		strokeWidth: style.strokeWidth,
 		...normalizeStrokeFields(style.strokeStyle, style.roughSeed, id),
-		...normalizeLabelFields(shape, style.label, style.labelStyle, undefined),
+		...(photoSlot
+			? {}
+			: normalizeLabelFields(shape, style.label, style.labelStyle, undefined)),
 		...(shadow !== undefined ? { shadow } : {}),
 		transform: { ...identityTransform, x, y, rotation },
 		hidden: false,
@@ -1000,6 +1023,7 @@ export function createShapeLayer(
 			style.tail,
 			style.badgeText,
 			style.badgeSequence,
+			style.photoSlot,
 		),
 	};
 }
@@ -1052,6 +1076,10 @@ export function isShapeLayer(value: unknown): boolean {
 			(!supportsShapeLabel(shape) || typeof value.label !== "string")) ||
 		(value.labelStyle !== undefined &&
 			(!supportsShapeLabel(shape) || !isValidLabelStyle(value.labelStyle))) ||
+		(value.photoSlot !== undefined &&
+			(shape !== "rectangle" || value.photoSlot !== true)) ||
+		(value.photoSlot === true &&
+			(value.label !== undefined || value.labelStyle !== undefined)) ||
 		(value.shadow !== undefined &&
 			value.shadow !== null &&
 			!isLayerShadow(value.shadow))

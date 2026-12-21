@@ -20,7 +20,8 @@ import { Canvas, Group } from "react-native-skia";
 import { Surface } from "@/ui/controls/Surface";
 import { Text } from "@/ui/Text";
 import { colors, radii, typography } from "@/ui/theme";
-import type { Rect } from "../document/geometry";
+import type { Point, Rect } from "../document/geometry";
+import { type BoxShape, isPhotoSlot } from "../layers/shape/shape";
 import type { CanvasContextMenuState } from "./CanvasContextMenu";
 import { CanvasOverlays } from "./CanvasOverlays";
 import {
@@ -45,7 +46,11 @@ import {
 	type CanvasInsets,
 	useCanvasViewport,
 } from "./viewport/useCanvasViewport";
-import { PHOTO_INSET, type ZoomTarget } from "./viewport/viewport";
+import {
+	PHOTO_INSET,
+	viewPointToDocument,
+	type ZoomTarget,
+} from "./viewport/viewport";
 
 const NO_REGIONS: readonly CanvasRegion[] = [];
 
@@ -79,6 +84,8 @@ type EditorCanvasProps = CanvasGestureProps & {
 	rulers?: boolean;
 	// Desktop/web right-click context menu; omit during modal/draft sessions.
 	contextMenu?: CanvasContextMenuConfig;
+	// Omit while a modal/draft tool is open to hide empty slot hints.
+	onFillSlot?: (slotId: string) => void;
 };
 
 export type EditorCanvasHandle = {
@@ -88,6 +95,8 @@ export type EditorCanvasHandle = {
 	zoomToArea: (rect: Rect) => void;
 	// Visible portion of the document in document space, or undefined before layout.
 	visibleArea: () => Rect | undefined;
+	// Converts a web viewport client point into document space, or null before layout.
+	clientPointToDocument: (clientX: number, clientY: number) => Point | null;
 };
 
 export function EditorCanvas({
@@ -107,6 +116,7 @@ export function EditorCanvas({
 	behindPanel = false,
 	rulers = false,
 	contextMenu,
+	onFillSlot,
 	...gestureProps
 }: EditorCanvasProps) {
 	const { document, live, input, selectedLayers, brushSizing } = gestureProps;
@@ -194,10 +204,38 @@ export function EditorCanvas({
 		});
 	}, [contextMenuState, contextMenu, document, selectedLayers]);
 
+	const emptyPhotoSlots = useMemo((): BoxShape[] => {
+		if (!onFillSlot || comparingOriginal || behindPanel) return [];
+		return document.layers.filter(
+			(layer): layer is BoxShape =>
+				isPhotoSlot(layer) && !layer.hidden && !layer.locked,
+		);
+	}, [onFillSlot, comparingOriginal, behindPanel, document.layers]);
+
+	const clientPointToDocument = useCallback(
+		(clientX: number, clientY: number): Point | null => {
+			if (Platform.OS !== "web" || view.viewport.scale <= 0) return null;
+			const node = containerRef.current as unknown as HTMLElement | null;
+			if (!node) return null;
+			const bounds = node.getBoundingClientRect();
+			return viewPointToDocument(view.viewport, {
+				x: clientX - bounds.left,
+				y: clientY - bounds.top,
+			});
+		},
+		[view.viewport],
+	);
+
 	useImperativeHandle(
 		ref,
-		() => ({ nudgeSelection, zoom: zoomView, zoomToArea, visibleArea }),
-		[nudgeSelection, zoomView, zoomToArea, visibleArea],
+		() => ({
+			nudgeSelection,
+			zoom: zoomView,
+			zoomToArea,
+			visibleArea,
+			clientPointToDocument,
+		}),
+		[nudgeSelection, zoomView, zoomToArea, visibleArea, clientPointToDocument],
 	);
 
 	return (
@@ -326,6 +364,8 @@ export function EditorCanvas({
 				showPhoneControls={showPhoneControls}
 				selectionBar={selectionBar}
 				originalCompare={originalCompare}
+				photoSlots={emptyPhotoSlots}
+				onFillSlot={onFillSlot}
 				contextMenu={
 					contextMenuEnabled
 						? {

@@ -209,13 +209,13 @@ export function EditorScene({
 			</Group>
 		);
 		if (!movingIds?.has(layer.id)) {
-			return <Fragment key={layer.id}>{liveNode}</Fragment>;
+			return <Fragment key={`${layer.id}:${layer.type}`}>{liveNode}</Fragment>;
 		}
 		// Keeps the original visible at its starting transform while the live
 		// copy moves; `restingOpacity` drops synchronously with `syncLiveTransform`
 		// on commit so release has zero 1-frame flicker.
 		return (
-			<Fragment key={layer.id}>
+			<Fragment key={`${layer.id}:${layer.type}`}>
 				<Group clip={clip} opacity={restingOpacity}>
 					<Group transform={toTransformList(layer.transform)}>
 						<LayerContent

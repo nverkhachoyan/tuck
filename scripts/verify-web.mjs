@@ -48,7 +48,7 @@ Commands:
   type          Type --text <str> or press --key <Key> [--modifiers <alt,shift,meta,ctrl>]
   inject-file   Inject local image file(s) into expo-image-picker, or dispatch a drop/paste:
                   --file <path> [--file <path> ...]
-                  (--trigger-label <aria-label> | --trigger-text <text> | --drop | --paste)
+                  (--trigger-label <aria-label> | --trigger-text <text> | --drop [--xy <x,y>] | --paste)
   screenshot    Save viewport PNG to --out <path>
   canvas-read   Read full-res Skia canvas pixels (rAF -> setTimeout drawImage):
                   [--sample <u,v> ...]  [--out <path>]
@@ -908,12 +908,17 @@ async function cmdInjectFile(session, flags) {
 		`;
 
 		if (isDrop) {
+			const xy = flags.xy ? String(flags.xy).split(",").map(Number) : null;
+			const coords =
+				xy && Number.isFinite(xy[0]) && Number.isFinite(xy[1])
+					? `, clientX: ${xy[0]}, clientY: ${xy[1]}`
+					: "";
 			await client.eval(`(() => {
 				${buildFilesJs}
 				const dt = buildFiles();
-				const dragEnter = new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: dt });
-				const dragOver = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: dt });
-				const drop = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt });
+				const dragEnter = new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: dt${coords} });
+				const dragOver = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: dt${coords} });
+				const drop = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt${coords} });
 				window.dispatchEvent(dragEnter);
 				window.dispatchEvent(dragOver);
 				window.dispatchEvent(drop);

@@ -167,6 +167,54 @@ describe("layerStyle same-type copy & apply", () => {
 		assert.equal(applied.opacity, 0.75);
 	});
 
+	test("copy/paste style never carries photoSlot and does not add labelStyle to a slot", () => {
+		const slotSource = createShapeLayer(
+			"rectangle",
+			{ x: 100, y: 100, rotation: 0, width: 200, height: 120 },
+			{
+				color: "#0A84FF",
+				strokeWidth: 8,
+				cornerRadius: 16,
+				photoSlot: true,
+			},
+		) as BoxShape;
+		const normal = createShapeLayer(
+			"rectangle",
+			{ x: 400, y: 400, rotation: 0, width: 180, height: 100 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 4,
+				label: "Caption",
+				labelStyle: { font: "serif", color: "#FFFFFF" },
+			},
+		) as BoxShape;
+		const slotTarget = createShapeLayer(
+			"rectangle",
+			{ x: 700, y: 300, rotation: 0, width: 200, height: 120 },
+			{ color: "#000000", strokeWidth: 4, photoSlot: true },
+		) as BoxShape;
+
+		const copiedSlot = copyLayerStyle(slotSource);
+		assert.equal("photoSlot" in copiedSlot, false);
+		const styledNormal = applyLayerStyle(normal, copiedSlot) as BoxShape;
+		assert.equal("photoSlot" in styledNormal, false);
+		assert.equal(styledNormal.color, "#0A84FF");
+		assert.equal(styledNormal.cornerRadius, 16);
+
+		const copiedNormal = copyLayerStyle(normal);
+		assert.equal("photoSlot" in copiedNormal, false);
+		const styledSlot = applyLayerStyle(slotTarget, copiedNormal) as BoxShape;
+		assert.equal(styledSlot.photoSlot, true);
+		assert.equal("label" in styledSlot, false);
+		assert.equal("labelStyle" in styledSlot, false);
+		assert.equal(styledSlot.color, "#FF3B30");
+
+		const restyledSlot = applyLayerStyle(styledSlot, copiedSlot) as BoxShape;
+		assert.equal(restyledSlot.photoSlot, true);
+		assert.equal("labelStyle" in restyledSlot, false);
+		assert.equal(restyledSlot.color, "#0A84FF");
+	});
+
 	test("shape line -> line copies tips and routing without touching length, bend, or label", () => {
 		const source = createShapeLayer(
 			"arrow",

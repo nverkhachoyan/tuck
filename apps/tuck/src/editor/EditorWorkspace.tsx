@@ -53,7 +53,7 @@ import {
 import { useLayerClipboard } from "./layerClipboard";
 import { canCropImage } from "./layers/image/image";
 import { isFlippableLayer, type Layer } from "./layers/layer";
-import { supportsShapeLabel } from "./layers/shape/shape";
+import { isPhotoSlot, supportsShapeLabel } from "./layers/shape/shape";
 import type { FlipAxis } from "./layers/strokes";
 import { useRedrawn } from "./render/fonts";
 import { renderDocument, sampleColor } from "./render/renderDocument";
@@ -212,6 +212,7 @@ export function EditorWorkspace({
 	const editableShape =
 		selectedLayer?.type === "shape" &&
 		!selectedLayer.locked &&
+		!isPhotoSlot(selectedLayer) &&
 		supportsShapeLabel(selectedLayer.shape)
 			? selectedLayer
 			: null;
@@ -229,7 +230,9 @@ export function EditorWorkspace({
 	};
 	const handleDoubleTapLayer = (id: string, point: Point) => {
 		const layer = findLayer(document, id);
-		if (
+		if (layer && isPhotoSlot(layer) && !layer.locked && !layer.hidden) {
+			addImage.pick({ slotId: layer.id });
+		} else if (
 			layer?.type === "shape" &&
 			!layer.locked &&
 			supportsShapeLabel(layer.shape)
@@ -484,6 +487,15 @@ export function EditorWorkspace({
 			: null,
 	};
 
+	const fillSlot = useCallback(
+		(slotId: string) => addImage.pick({ slotId }),
+		[addImage.pick],
+	);
+	const replaceImage = useCallback(
+		(layerId: string) => addImage.replace(layerId),
+		[addImage.replace],
+	);
+
 	const saveToKitAction = tools.saveToKit(selectedLayers);
 	const selectionActions = selectedLayers.length > 0 &&
 		!draftOpen &&
@@ -495,6 +507,8 @@ export function EditorWorkspace({
 				onEdit={
 					editableText || editableShape ? () => editSelected() : undefined
 				}
+				onFillSlot={fillSlot}
+				onReplaceImage={replaceImage}
 				onCopy={clipboard.copy}
 				onCopyStyle={styleClipboard.copyStyle}
 				onPasteStyle={
@@ -537,6 +551,8 @@ export function EditorWorkspace({
 		canvasRef,
 		flipSelected,
 		deleteSelected,
+		onFillSlot: fillSlot,
+		onReplaceImage: replaceImage,
 		toggleRulers,
 		toggleZen,
 	});
@@ -558,6 +574,10 @@ export function EditorWorkspace({
 			previewUri,
 			previewLongSide: host.previewLongSide,
 			contextMenu,
+			onFillSlot:
+				!draftOpen && !showingOriginal && eyedropper === null
+					? fillSlot
+					: undefined,
 			onSelectLayer: actions.selectLayer,
 			onSelectLayers: actions.selectLayers,
 			onToggleSelectLayers: actions.toggleLayersSelected,

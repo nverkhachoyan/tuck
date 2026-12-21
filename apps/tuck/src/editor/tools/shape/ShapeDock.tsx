@@ -13,6 +13,7 @@ import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
 import { BarChip, BarGroup, BarSections } from "../../controls/BarControls";
 import { ColorOptions, ColorSwatchRow } from "../../controls/ColorControls";
+import { OptionSegments } from "../../controls/OptionSegments";
 import {
 	ShadowPopover,
 	ShadowSegments,
@@ -26,6 +27,7 @@ import type { EditorDocument } from "../../document/document";
 import type { Size } from "../../document/geometry";
 import {
 	isLineShape,
+	isPhotoSlot,
 	SHAPE_NAMES,
 	type ShapeKind,
 	type ShapeLayer,
@@ -35,6 +37,7 @@ import {
 	supportsCornerRadius,
 	TINT_FILL_OPACITY,
 } from "../../layers/shape/shape";
+import { useStore } from "../../store";
 import { useColorTarget, useEditorContext } from "../editorContext";
 import { BadgeDockChip, BadgeTrayOptions } from "./BadgeControls";
 import { LineDockChip, LineTrayOptions } from "./LineStyleControls";
@@ -59,6 +62,8 @@ import {
 import { type ShapeSettings, withShapeKind } from "./shapeSettings";
 import { type ShapeController, useSelectedShapeStyle } from "./useShapeTool";
 
+const PHOTO_SLOT_OPTIONS = [{ title: "Off" }, { title: "On" }] as const;
+
 export function ShapeStyleDock({
 	layer,
 	documentSize,
@@ -76,6 +81,7 @@ export function ShapeStyleDock({
 		onRestylePreview,
 	);
 	const { settings, change, preview, endPreview } = controller;
+	const { setShapePhotoSlot } = useStore((state) => state.actions);
 	const isBox = !isLineShape(settings.shape);
 	const hasFill = isBox && settings.fillMode !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
@@ -218,6 +224,21 @@ export function ShapeStyleDock({
 										<View style={styles.dockPopoverSection}>
 											<Text style={styles.dockPopoverLabel}>Corner radius</Text>
 											<ShapeCornerRadiusSlider controller={controller} />
+										</View>
+									)}
+									{settings.shape === "rectangle" && (
+										<View style={styles.dockPopoverSection}>
+											<Text style={styles.dockPopoverLabel}>Photo slot</Text>
+											<OptionSegments
+												label="Photo slot"
+												variant="track"
+												stretch
+												options={PHOTO_SLOT_OPTIONS}
+												selected={isPhotoSlot(layer) ? 1 : 0}
+												onSelect={(index) =>
+													setShapePhotoSlot(layer.id, index === 1)
+												}
+											/>
 										</View>
 									)}
 								</View>

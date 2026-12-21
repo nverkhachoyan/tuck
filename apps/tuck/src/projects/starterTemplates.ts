@@ -147,8 +147,8 @@ function createStepByStepGuide(): EditorDocument {
 		textLayer(
 			document,
 			"How it works",
-			{ x: 72, y: 80, width: 1296, height: 150 },
-			76,
+			{ x: 72, y: 60, width: 1296, height: 130 },
+			72,
 			{
 				font: "modern",
 				color: "#18191A",
@@ -182,7 +182,7 @@ function createStepByStepGuide(): EditorDocument {
 	const cards = steps.map((step) => {
 		const card = createShapeLayer(
 			"rectangle",
-			{ x: step.x, y: 660, rotation: 0, width: 360, height: 440 },
+			{ x: step.x, y: 610, rotation: 0, width: 360, height: 680 },
 			{
 				color: "#E2E5EA",
 				strokeWidth: 4,
@@ -194,7 +194,7 @@ function createStepByStepGuide(): EditorDocument {
 		);
 		const badge = createShapeLayer(
 			"badge",
-			{ x: step.x, y: 530, rotation: 0, width: 100, height: 100 },
+			{ x: step.x, y: 350, rotation: 0, width: 84, height: 84 },
 			{
 				color: "#FFFFFF",
 				strokeWidth: 4,
@@ -203,11 +203,23 @@ function createStepByStepGuide(): EditorDocument {
 				badgeText: step.badgeText,
 			},
 		);
+		const slot = createShapeLayer(
+			"rectangle",
+			{ x: step.x, y: 540, rotation: 0, width: 300, height: 220 },
+			{
+				color: "#D1D5DB",
+				strokeWidth: 3,
+				fillMode: "filled",
+				fill: "#F4F5F7",
+				cornerRadius: 20,
+				photoSlot: true,
+			},
+		);
 		const caption = textLayer(
 			document,
 			step.caption,
-			{ x: step.x - 150, y: 680, width: 300, height: 90 },
-			34,
+			{ x: step.x - 150, y: 690, width: 300, height: 80 },
+			32,
 			{
 				font: "sans",
 				fontWeight: "bold",
@@ -231,7 +243,7 @@ function createStepByStepGuide(): EditorDocument {
 				align: "center",
 			},
 		);
-		document.layers.push(card, badge, caption, detail);
+		document.layers.push(card, badge, slot, caption, detail);
 		return card;
 	});
 
@@ -241,7 +253,7 @@ function createStepByStepGuide(): EditorDocument {
 			"arrow",
 			{
 				x: 480 + index * 480,
-				y: 660,
+				y: 610,
 				rotation: 0,
 				width: 120,
 				height: 0,
@@ -271,6 +283,7 @@ function createBeforeAfterSplit(): EditorDocument {
 				fill: "#FFFFFF",
 				cornerRadius: 28,
 				shadow: softShadow("#18191A"),
+				photoSlot: true,
 			},
 		),
 	);

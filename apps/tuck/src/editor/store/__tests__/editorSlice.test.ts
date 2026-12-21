@@ -26,6 +26,11 @@ import {
 	createRedactionBox,
 	type RedactionLayer,
 } from "../../layers/redaction/redaction";
+import {
+	connectorPortPoint,
+	defaultLayerBox,
+	lineEndpoints,
+} from "../../layers/shape/connectorBindings";
 import { SHAPE_SIZES, type ShapeLayer } from "../../layers/shape/shape";
 import type { MaskStroke } from "../../layers/strokes";
 import {
@@ -2094,6 +2099,235 @@ describe("editorSlice", () => {
 			actions.undo();
 			assert.equal(store.getState().document, before);
 			assert.deepEqual(store.getState().selectedLayerIds, beforeSelection);
+		});
+	});
+
+	describe("photo slots", () => {
+		test("fillPhotoSlots fills from the start slot, tidies overflow images, and undoes in one step", () => {
+			const store = createTestStore();
+			const actions = store.getState().actions;
+			actions.openDocument(createBlankDocument(1200, 800, null), "project-1");
+			const addSlot = (x: number, y: number) => {
+				actions.addShape(
+					"rectangle",
+					{ x, y, rotation: 0, width: 200, height: 100 },
+					{ color: "#18191A", strokeWidth: 8, photoSlot: true },
+				);
+				return store.getState().document?.layers.at(-1)?.id ?? "";
+			};
+			const left = addSlot(200, 300);
+			const middle = addSlot(500, 300);
+			const right = addSlot(800, 300);
+			const before = store.getState().document;
+			const beforeSelection = store.getState().selectedLayerIds;
+			const steps = store.getState().past.length;
+			const images = [
+				{ uri: "file:///a.jpg", width: 600, height: 400, opaque: true },
+				{ uri: "file:///b.jpg", width: 400, height: 800, opaque: true },
+				{ uri: "file:///c.jpg", width: 600, height: 400, opaque: true },
+				{ uri: "file:///d.jpg", width: 600, height: 400, opaque: true },
+				{ uri: "file:///e.jpg", width: 600, height: 400, opaque: true },
+			];
+
+			actions.fillPhotoSlots(middle, images);
+			const document = store.getState().document;
+			assert.ok(document);
+			assert.equal(store.getState().past.length, steps + 1);
+			const layers = document.layers;
+			assert.equal(layers.length, 5);
+			assert.deepEqual(
+				layers.slice(0, 3).map((layer) => layer.id),
+				[left, middle, right],
+			);
+			assert.deepEqual(
+				layers
+					.slice(0, 3)
+					.map((layer) => (layer.type === "image" ? layer.uri : null)),
+				["file:///b.jpg", "file:///a.jpg", "file:///c.jpg"],
+			);
+			const [addedD, addedE] = layers.slice(3) as ImageLayer[];
+			assert.equal(addedD.type, "image");
+			assert.equal(addedD.uri, "file:///d.jpg");
+			assert.equal(addedE.type, "image");
+			assert.equal(addedE.uri, "file:///e.jpg");
+			assert.equal(addedD.transform.y, addedE.transform.y);
+			assert.notEqual(addedD.transform.x, addedE.transform.x);
+			const overflowBounds = groupBoundsOf([addedD, addedE]);
+			assert.ok(
+				Math.abs((overflowBounds.minX + overflowBounds.maxX) / 2 - 600) < 1e-6,
+			);
+			assert.ok(
+				Math.abs((overflowBounds.minY + overflowBounds.maxY) / 2 - 400) < 1e-6,
+			);
+			assert.deepEqual(
+				store.getState().selectedLayerIds,
+				layers.map((layer) => layer.id),
+			);
+
+			actions.undo();
+			assert.equal(store.getState().document, before);
+			assert.deepEqual(store.getState().selectedLayerIds, beforeSelection);
+			assert.ok(
+				before?.layers.every(
+					(layer) =>
+						layer.type === "shape" &&
+						layer.shape === "rectangle" &&
+						layer.photoSlot === true,
+				),
+			);
+			actions.redo();
+			assert.equal(store.getState().document, document);
+			assert.deepEqual(
+				store.getState().selectedLayerIds,
+				layers.map((layer) => layer.id),
+			);
+
+			const emptyState = store.getState();
+			actions.fillPhotoSlots(middle, []);
+			assert.equal(store.getState(), emptyState);
+			const invalidState = store.getState();
+			actions.fillPhotoSlots("missing", images);
+			assert.equal(store.getState().past.length, invalidState.past.length + 1);
+		});
+
+		test("replaceImageLayer replaces in place, re-syncs bound connectors, and undoes in one step", () => {
+			const { store, text } = storeWithText();
+			const actions = store.getState().actions;
+			actions.addImageLayer("file:///old.jpg", 1000, 800, true);
+			const imageId = store.getState().document?.layers.at(-1)?.id ?? "";
+			actions.addShape(
+				"arrow",
+				{ x: 2000, y: 1500, rotation: 0, width: 300, height: 0 },
+				{ color: "#18191A", strokeWidth: 8 },
+			);
+			const arrowId = store.getState().document?.layers.at(-1)?.id ?? "";
+			actions.setLineEndpoints(
+				arrowId,
+				{ x: 100, y: 100 },
+				{ x: 2500, y: 1500 },
+				{ endBinding: { layerId: imageId, anchor: "right" } },
+			);
+			const before = store.getState().document;
+			const beforeLayer = before?.layers.find((layer) => layer.id === imageId);
+			const beforeSelection = store.getState().selectedLayerIds;
+			const steps = store.getState().past.length;
+
+			actions.replaceImageLayer(imageId, {
+				uri: "file:///new.jpg",
+				width: 800,
+				height: 400,
+				opaque: false,
+			});
+			const after = store.getState().document;
+			assert.ok(after && beforeLayer?.type === "image");
+			assert.equal(store.getState().past.length, steps + 1);
+			const replaced = after.layers.find((layer) => layer.id === imageId);
+			assert.ok(replaced?.type === "image");
+			assert.equal(replaced.uri, "file:///new.jpg");
+			assert.equal(replaced.width, 800);
+			assert.equal(replaced.height, 400);
+			assert.equal(replaced.opaque, false);
+			assert.equal(replaced.locked, false);
+			assert.equal(replaced.transform.x, beforeLayer.transform.x);
+			assert.equal(replaced.transform.y, beforeLayer.transform.y);
+			assert.equal(replaced.transform.rotation, beforeLayer.transform.rotation);
+			assert.ok(
+				Math.abs(
+					replaced.width *
+						(replaced.crop?.width ?? 1) *
+						replaced.transform.scaleX -
+						1000,
+				) < 1e-6,
+			);
+			assert.deepEqual(store.getState().selectedLayerIds, [imageId]);
+
+			const arrow = after.layers.find((layer) => layer.id === arrowId);
+			assert.ok(arrow?.type === "shape" && arrow.shape === "arrow");
+			assert.equal(arrow.endBinding?.layerId, imageId);
+			const expectedEnd = connectorPortPoint(
+				replaced,
+				"right",
+				defaultLayerBox,
+			);
+			const endpoints = lineEndpoints(arrow);
+			assert.ok(Math.abs(endpoints.end.x - expectedEnd.x) < 1e-6);
+			assert.ok(Math.abs(endpoints.end.y - expectedEnd.y) < 1e-6);
+
+			actions.undo();
+			assert.equal(store.getState().document, before);
+			assert.deepEqual(store.getState().selectedLayerIds, beforeSelection);
+			actions.redo();
+			assert.equal(store.getState().document, after);
+			assert.deepEqual(store.getState().selectedLayerIds, [imageId]);
+
+			const stable = store.getState();
+			actions.replaceImageLayer("missing", {
+				uri: "file:///missing.jpg",
+				width: 100,
+				height: 100,
+				opaque: true,
+			});
+			actions.replaceImageLayer(text.id, {
+				uri: "file:///text.jpg",
+				width: 100,
+				height: 100,
+				opaque: true,
+			});
+			assert.equal(store.getState(), stable);
+		});
+
+		test("setShapePhotoSlot toggles a slot and clears its label in one undo step", () => {
+			const { store } = storeWithText();
+			const actions = store.getState().actions;
+			actions.addShape(
+				"rectangle",
+				{ x: 1000, y: 1000, rotation: 0, width: 400, height: 300 },
+				{
+					color: "#FF3B30",
+					strokeWidth: 10,
+					label: "Caption",
+					labelStyle: { font: "serif", color: "#FFFFFF" },
+				},
+			);
+			const id = store.getState().document?.layers.at(-1)?.id ?? "";
+			const before = store.getState().document;
+			const beforeSelection = store.getState().selectedLayerIds;
+			const steps = store.getState().past.length;
+
+			actions.setShapePhotoSlot(id, true);
+			const slot = store
+				.getState()
+				.document?.layers.find((layer) => layer.id === id);
+			assert.ok(slot?.type === "shape" && slot.shape === "rectangle");
+			assert.equal(slot.photoSlot, true);
+			assert.equal("label" in slot, false);
+			assert.equal("labelStyle" in slot, false);
+			assert.equal(store.getState().past.length, steps + 1);
+			assert.deepEqual(store.getState().selectedLayerIds, beforeSelection);
+
+			const stable = store.getState();
+			actions.setShapePhotoSlot(id, true);
+			assert.equal(store.getState(), stable);
+
+			actions.undo();
+			assert.equal(store.getState().document, before);
+			assert.deepEqual(store.getState().selectedLayerIds, beforeSelection);
+			actions.redo();
+			const redone = store
+				.getState()
+				.document?.layers.find((layer) => layer.id === id);
+			assert.ok(
+				redone?.type === "shape" &&
+					redone.shape === "rectangle" &&
+					redone.photoSlot === true,
+			);
+
+			actions.setShapePhotoSlot(id, false);
+			const off = store
+				.getState()
+				.document?.layers.find((layer) => layer.id === id);
+			assert.ok(off?.type === "shape" && off.shape === "rectangle");
+			assert.equal("photoSlot" in off, false);
 		});
 	});
 });

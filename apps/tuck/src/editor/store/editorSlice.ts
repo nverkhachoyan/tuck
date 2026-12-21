@@ -5,6 +5,7 @@ import {
 	addLayerOnTop,
 	type EditorDocument,
 	findLayer,
+	replaceLayer,
 	withLayers,
 } from "../document/document";
 import {
@@ -46,6 +47,7 @@ import {
 	setImageStyle,
 	setMask,
 } from "../layers/image/imageEdits";
+import { replaceImage, type SlotImage } from "../layers/image/photoSlots";
 import { duplicateLayer, type Layer } from "../layers/layer";
 import {
 	type ArrangeMove,
@@ -57,6 +59,7 @@ import {
 	deleteLayers,
 	duplicateLayers,
 	duplicateLayersAt,
+	fillSlots,
 	groupLayers,
 	groupOfLayers,
 	pasteLayers as insertCopiedLayers,
@@ -100,12 +103,16 @@ import {
 	setRedactionEffect,
 } from "../layers/redaction/redactionEdits";
 import {
+	defaultLayerBox,
+	recomputeBoundLines,
 	remapBindingsOnDuplicate,
 	resequenceStepBadges,
 } from "../layers/shape/connectorBindings";
+import { isPhotoSlot } from "../layers/shape/shape";
 import {
 	addShape,
 	setLineEndpoints,
+	setShapePhotoSlot,
 	setShapeStyle,
 } from "../layers/shape/shapeEdits";
 import {
@@ -236,6 +243,104 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 
 	const updateTextLayer = edit("editor/updateTextLayer", editTextLayer);
 
+	const placeImageLayers = (
+		document: EditorDocument,
+		layers: readonly ImageLayer[],
+		area?: Rect,
+	): EditorDocument => {
+		if (layers.length === 0) return document;
+		const addedIds = layers.map((layer) => layer.id);
+		const addedSet = new Set(addedIds);
+		const imageBoxOf = (layer: Layer): Box => {
+			if (layer.type === "image") {
+				const { width, height } = imageFrameBounds(layer);
+				return { halfWidth: width / 2, halfHeight: height / 2 };
+			}
+			return { halfWidth: 0, halfHeight: 0 };
+		};
+		const addedBounds = (current: EditorDocument) => {
+			let minX = Number.POSITIVE_INFINITY;
+			let minY = Number.POSITIVE_INFINITY;
+			let maxX = Number.NEGATIVE_INFINITY;
+			let maxY = Number.NEGATIVE_INFINITY;
+			for (const layer of current.layers) {
+				if (!addedSet.has(layer.id)) continue;
+				const { halfWidth, halfHeight } = boundingBox(
+					layer.transform,
+					imageBoxOf(layer),
+				);
+				minX = Math.min(minX, layer.transform.x - halfWidth);
+				maxX = Math.max(maxX, layer.transform.x + halfWidth);
+				minY = Math.min(minY, layer.transform.y - halfHeight);
+				maxY = Math.max(maxY, layer.transform.y + halfHeight);
+			}
+			return { minX, minY, maxX, maxY };
+		};
+		let next = withLayers(document, [...document.layers, ...layers]);
+		if (layers.length === 1) return next;
+		const targetArea = area ?? canvasArea(document);
+		const gap = defaultTidyGap(document);
+		const options: TidyOptions = {
+			layout: layers.length <= 3 ? "row" : "grid",
+			gap,
+			columns: null,
+		};
+		next = tidyLayers(next, addedIds, options, imageBoxOf);
+		const first = addedBounds(next);
+		const groupWidth = first.maxX - first.minX;
+		const groupHeight = first.maxY - first.minY;
+		const cols =
+			layers.length <= 3 ? layers.length : Math.ceil(Math.sqrt(layers.length));
+		const rows = Math.ceil(layers.length / cols);
+		const contentW = groupWidth - (cols - 1) * gap;
+		const contentH = groupHeight - (rows - 1) * gap;
+		const maxW = Math.max(1, targetArea.width * 0.9 - (cols - 1) * gap);
+		const maxH = Math.max(1, targetArea.height * 0.9 - (rows - 1) * gap);
+		const fit = Math.min(
+			1,
+			contentW > 0 ? maxW / contentW : 1,
+			contentH > 0 ? maxH / contentH : 1,
+		);
+		if (fit < 1) {
+			next = withLayers(
+				next,
+				next.layers.map((layer) =>
+					addedSet.has(layer.id)
+						? {
+								...layer,
+								transform: {
+									...layer.transform,
+									scaleX: layer.transform.scaleX * fit,
+									scaleY: layer.transform.scaleY * fit,
+								},
+							}
+						: layer,
+				),
+			);
+			next = tidyLayers(next, addedIds, options, imageBoxOf);
+		}
+		const finalBounds = addedBounds(next);
+		const groupCx = (finalBounds.minX + finalBounds.maxX) / 2;
+		const groupCy = (finalBounds.minY + finalBounds.maxY) / 2;
+		const tx = targetArea.x + targetArea.width / 2 - groupCx;
+		const ty = targetArea.y + targetArea.height / 2 - groupCy;
+		return withLayers(
+			next,
+			next.layers.map((layer) =>
+				addedSet.has(layer.id)
+					? {
+							...layer,
+							transform: {
+								...layer.transform,
+								x: layer.transform.x + tx,
+								y: layer.transform.y + ty,
+							},
+						}
+					: layer,
+			),
+		);
+	};
+
 	return {
 		openDocument: (document: EditorDocument, key: string | null) =>
 			set(
@@ -278,6 +383,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		setRedactionEffect: edit("editor/setRedactionEffect", setRedactionEffect),
 		addShape: edit("editor/addShape", addShape),
 		setShapeStyle: edit("editor/setShapeStyle", setShapeStyle),
+		setShapePhotoSlot: edit("editor/setShapePhotoSlot", setShapePhotoSlot),
 		setLineEndpoints: edit("editor/setLineEndpoints", setLineEndpoints),
 		resequenceBadges: edit("editor/resequenceBadges", resequenceStepBadges),
 		addSpotlight: edit("editor/addSpotlight", addSpotlight),
@@ -378,102 +484,69 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			if (!document || images.length === 0) return;
 			const layers = createImageLayers(document, images, area);
 			const addedIds = layers.map((layer) => layer.id);
-			const addedSet = new Set(addedIds);
-			const imageBoxOf = (layer: Layer): Box => {
-				if (layer.type === "image") {
-					const { width, height } = imageFrameBounds(layer);
-					return { halfWidth: width / 2, halfHeight: height / 2 };
-				}
-				return { halfWidth: 0, halfHeight: 0 };
-			};
-			const addedBounds = (current: EditorDocument) => {
-				let minX = Number.POSITIVE_INFINITY;
-				let minY = Number.POSITIVE_INFINITY;
-				let maxX = Number.NEGATIVE_INFINITY;
-				let maxY = Number.NEGATIVE_INFINITY;
-				for (const layer of current.layers) {
-					if (!addedSet.has(layer.id)) continue;
-					const { halfWidth, halfHeight } = boundingBox(
-						layer.transform,
-						imageBoxOf(layer),
-					);
-					minX = Math.min(minX, layer.transform.x - halfWidth);
-					maxX = Math.max(maxX, layer.transform.x + halfWidth);
-					minY = Math.min(minY, layer.transform.y - halfHeight);
-					maxY = Math.max(maxY, layer.transform.y + halfHeight);
-				}
-				return { minX, minY, maxX, maxY };
-			};
 			setDocument(
 				"editor/addImageLayers",
-				(document) => {
-					let next = withLayers(document, [...document.layers, ...layers]);
-					if (layers.length === 1) return next;
-					const targetArea = area ?? canvasArea(document);
-					const gap = defaultTidyGap(document);
-					const options: TidyOptions = {
-						layout: layers.length <= 3 ? "row" : "grid",
-						gap,
-						columns: null,
-					};
-					next = tidyLayers(next, addedIds, options, imageBoxOf);
-					const first = addedBounds(next);
-					const groupWidth = first.maxX - first.minX;
-					const groupHeight = first.maxY - first.minY;
-					const cols =
-						layers.length <= 3
-							? layers.length
-							: Math.ceil(Math.sqrt(layers.length));
-					const rows = Math.ceil(layers.length / cols);
-					const contentW = groupWidth - (cols - 1) * gap;
-					const contentH = groupHeight - (rows - 1) * gap;
-					const maxW = Math.max(1, targetArea.width * 0.9 - (cols - 1) * gap);
-					const maxH = Math.max(1, targetArea.height * 0.9 - (rows - 1) * gap);
-					const fit = Math.min(
-						1,
-						contentW > 0 ? maxW / contentW : 1,
-						contentH > 0 ? maxH / contentH : 1,
-					);
-					if (fit < 1) {
-						next = withLayers(
-							next,
-							next.layers.map((layer) =>
-								addedSet.has(layer.id)
-									? {
-											...layer,
-											transform: {
-												...layer.transform,
-												scaleX: layer.transform.scaleX * fit,
-												scaleY: layer.transform.scaleY * fit,
-											},
-										}
-									: layer,
-							),
-						);
-						next = tidyLayers(next, addedIds, options, imageBoxOf);
-					}
-					const finalBounds = addedBounds(next);
-					const groupCx = (finalBounds.minX + finalBounds.maxX) / 2;
-					const groupCy = (finalBounds.minY + finalBounds.maxY) / 2;
-					const tx = targetArea.x + targetArea.width / 2 - groupCx;
-					const ty = targetArea.y + targetArea.height / 2 - groupCy;
-					return withLayers(
-						next,
-						next.layers.map((layer) =>
-							addedSet.has(layer.id)
-								? {
-										...layer,
-										transform: {
-											...layer.transform,
-											x: layer.transform.x + tx,
-											y: layer.transform.y + ty,
-										},
-									}
-								: layer,
-						),
-					);
-				},
+				(current) => placeImageLayers(current, layers, area),
 				addedIds,
+			);
+		},
+
+		fillPhotoSlots: (
+			startSlotId: string,
+			images: readonly SlotImage[],
+			area?: Rect,
+		) => {
+			const { document } = get();
+			if (!document) return;
+			const { document: filled, rest } = fillSlots(
+				document,
+				startSlotId,
+				images,
+				defaultLayerBox,
+			);
+			const beforeById = new Map<string, Layer>(
+				document.layers.map((layer) => [layer.id, layer]),
+			);
+			const filledIds = filled.layers
+				.filter((layer) => {
+					const before = beforeById.get(layer.id);
+					return (
+						layer.type === "image" &&
+						before?.type === "shape" &&
+						isPhotoSlot(before)
+					);
+				})
+				.map((layer) => layer.id);
+			const addedLayers =
+				rest.length > 0 ? createImageLayers(filled, rest, area) : [];
+			const next =
+				addedLayers.length > 0
+					? placeImageLayers(filled, addedLayers, area)
+					: filled;
+			if (next === document) return;
+			const addedIds = addedLayers.map((layer) => layer.id);
+			setDocument(
+				"editor/fillPhotoSlots",
+				() => next,
+				normalizeSelection(next, [...filledIds, ...addedIds]),
+			);
+		},
+
+		replaceImageLayer: (id: string, image: SlotImage) => {
+			const { document } = get();
+			if (!document) return;
+			const layer = findLayer(document, id);
+			if (layer?.type !== "image") return;
+			const replaced = replaceImage(layer, image);
+			const next = recomputeBoundLines(
+				replaceLayer(document, layer, replaced),
+				[id],
+				defaultLayerBox,
+			);
+			setDocument(
+				"editor/replaceImage",
+				() => next,
+				normalizeSelection(next, [id]),
 			);
 		},
 

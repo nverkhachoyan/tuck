@@ -776,6 +776,62 @@ describe("parseSavedProject", () => {
 		assert.deepEqual(project?.document, saved);
 	});
 
+	test("round-trips a photo slot rectangle, keeps old shapes without it, and rejects invalid photoSlot", () => {
+		const document = documentWithText("A");
+		document.layers.push(
+			createShapeLayer(
+				"rectangle",
+				{ x: 100, y: 120, rotation: 0, width: 240, height: 140 },
+				{
+					color: "#18191A",
+					strokeWidth: 10,
+					fillMode: "filled",
+					fill: "#FFFFFF",
+					cornerRadius: 20,
+					photoSlot: true,
+				},
+			),
+		);
+		const saved = mapImageUris(document, () => "original.jpg");
+		const project = parseSavedProject(savedJson({ document: saved }));
+		assert.ok(project);
+		assert.deepEqual(project.document, saved);
+		const loadedSlot = project.document.layers.at(-1);
+		assert.ok(loadedSlot?.type === "shape" && loadedSlot.shape === "rectangle");
+		assert.equal(loadedSlot.photoSlot, true);
+
+		const legacyDocument = mapImageUris(
+			documentWithText("A"),
+			() => "original.jpg",
+		);
+		legacyDocument.layers.push(shapeLayer("rectangle"));
+		const legacyProject = parseSavedProject(
+			savedJson({ document: legacyDocument }),
+		);
+		assert.ok(legacyProject);
+		assert.deepEqual(legacyProject.document, legacyDocument);
+		const legacyShape = legacyProject.document.layers.at(-1);
+		assert.ok(legacyShape?.type === "shape");
+		assert.equal("photoSlot" in legacyShape, false);
+
+		const invalidEllipse = {
+			...createShapeLayer(
+				"ellipse",
+				{ x: 0, y: 0, rotation: 0, width: 100, height: 100 },
+				{ color: "#18191A", strokeWidth: 8 },
+			),
+			photoSlot: true,
+		};
+		const invalid = {
+			...legacyDocument,
+			layers: [...legacyDocument.layers, invalidEllipse],
+		};
+		assert.equal(
+			parseSavedProject(savedJson({ document: invalid as never })),
+			null,
+		);
+	});
+
 	test("round-trips spotlight layers with rect, ellipse, corner radius, and highlight border", () => {
 		const document = createDocumentFromImage(
 			"file:///photo.jpg",

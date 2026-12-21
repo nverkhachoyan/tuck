@@ -41,6 +41,7 @@ export type SelectionSheetContentProps = SharedStyle & {
 	onToggleStretch?: () => void;
 	onFlipHorizontal?: () => void;
 	onFlipVertical?: () => void;
+	onReplaceImage?: () => void;
 	onSeparate?: () => void;
 	onAlign?: (alignment: Alignment) => void;
 	onDistribute?: (axis: DistributeAxis) => void;
@@ -106,6 +107,7 @@ export function SelectionSheets({
 	onToggleStretch,
 	onFlipHorizontal,
 	onFlipVertical,
+	onReplaceImage,
 	onSeparate,
 	onAlign,
 	onDistribute,
@@ -246,6 +248,13 @@ export function SelectionSheets({
 											icon="flip-vertical"
 											label="Flip vertical"
 											onPress={runAndClose(onFlipVertical)}
+										/>
+									)}
+									{onReplaceImage && (
+										<SheetRow
+											icon="image-refresh-outline"
+											label="Replace photo"
+											onPress={runAndClose(onReplaceImage)}
 										/>
 									)}
 									{onToggleStretch && (

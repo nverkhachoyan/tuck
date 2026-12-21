@@ -84,12 +84,36 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		edit.roughSeed !== undefined ? edit.roughSeed : layer.roughSeed,
 		layer.id,
 	);
-	const labelFields = normalizeLabelFields(
-		kind,
-		edit.label !== undefined ? edit.label : layer.label,
-		layer.labelStyle,
-		edit.labelStyle,
-	);
+	const boxKind = kind as BoxShapeKind;
+	const currentPhotoSlot = isLine(layer) ? undefined : layer.photoSlot;
+	const boxFields = isLine(layer)
+		? undefined
+		: normalizeBoxFields(
+				boxKind,
+				edit.fillMode !== undefined ? edit.fillMode : layer.fillMode,
+				edit.fill !== undefined ? edit.fill : layer.fill,
+				edit.cornerRadius !== undefined
+					? edit.cornerRadius
+					: layer.cornerRadius,
+				edit.sides !== undefined ? edit.sides : layer.sides,
+				edit.points !== undefined ? edit.points : layer.points,
+				edit.innerRatio !== undefined ? edit.innerRatio : layer.innerRatio,
+				edit.tail !== undefined ? edit.tail : layer.tail,
+				edit.badgeText !== undefined ? edit.badgeText : layer.badgeText,
+				edit.badgeSequence !== undefined
+					? edit.badgeSequence
+					: layer.badgeSequence,
+				edit.photoSlot !== undefined ? edit.photoSlot : currentPhotoSlot,
+			);
+	const labelFields =
+		boxFields?.photoSlot === true
+			? {}
+			: normalizeLabelFields(
+					kind,
+					edit.label !== undefined ? edit.label : layer.label,
+					layer.labelStyle,
+					edit.labelStyle,
+				);
 	const nextShadow = normalizeLayerShadow(
 		edit.shadow !== undefined ? edit.shadow : layer.shadow,
 	);
@@ -159,37 +183,26 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			...(endBinding !== undefined ? { endBinding } : {}),
 		};
 	}
-	const boxKind = kind as BoxShapeKind;
-	const boxFields = normalizeBoxFields(
-		boxKind,
-		edit.fillMode !== undefined ? edit.fillMode : layer.fillMode,
-		edit.fill !== undefined ? edit.fill : layer.fill,
-		edit.cornerRadius !== undefined ? edit.cornerRadius : layer.cornerRadius,
-		edit.sides !== undefined ? edit.sides : layer.sides,
-		edit.points !== undefined ? edit.points : layer.points,
-		edit.innerRatio !== undefined ? edit.innerRatio : layer.innerRatio,
-		edit.tail !== undefined ? edit.tail : layer.tail,
-		edit.badgeText !== undefined ? edit.badgeText : layer.badgeText,
-		edit.badgeSequence !== undefined ? edit.badgeSequence : layer.badgeSequence,
-	);
 	if (
-		boxKind === layer.shape &&
-		color === layer.color &&
-		strokeWidth === layer.strokeWidth &&
-		strokeFields.strokeStyle === layer.strokeStyle &&
-		strokeFields.roughSeed === layer.roughSeed &&
-		labelFields.label === layer.label &&
-		labelStylesEqual(labelFields.labelStyle, layer.labelStyle) &&
-		shadowsEqual(nextShadow, layer.shadow) &&
-		boxFields.fillMode === layer.fillMode &&
-		boxFields.fill === layer.fill &&
-		boxFields.cornerRadius === layer.cornerRadius &&
-		boxFields.sides === layer.sides &&
-		boxFields.points === layer.points &&
-		boxFields.innerRatio === layer.innerRatio &&
-		tailsEqual(boxFields.tail, layer.tail) &&
-		boxFields.badgeText === layer.badgeText &&
-		boxFields.badgeSequence === layer.badgeSequence
+		!boxFields ||
+		(boxKind === layer.shape &&
+			color === layer.color &&
+			strokeWidth === layer.strokeWidth &&
+			strokeFields.strokeStyle === layer.strokeStyle &&
+			strokeFields.roughSeed === layer.roughSeed &&
+			labelFields.label === layer.label &&
+			labelStylesEqual(labelFields.labelStyle, layer.labelStyle) &&
+			shadowsEqual(nextShadow, layer.shadow) &&
+			boxFields.fillMode === layer.fillMode &&
+			boxFields.fill === layer.fill &&
+			boxFields.cornerRadius === layer.cornerRadius &&
+			boxFields.sides === layer.sides &&
+			boxFields.points === layer.points &&
+			boxFields.innerRatio === layer.innerRatio &&
+			tailsEqual(boxFields.tail, layer.tail) &&
+			boxFields.badgeText === layer.badgeText &&
+			boxFields.badgeSequence === layer.badgeSequence &&
+			boxFields.photoSlot === layer.photoSlot)
 	) {
 		return layer;
 	}
@@ -203,6 +216,7 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 		tail: _tail,
 		badgeText: _badgeText,
 		badgeSequence: _badgeSequence,
+		photoSlot: _photoSlot,
 		strokeStyle: _s,
 		roughSeed: _seed,
 		label: _label,
@@ -243,12 +257,20 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 		patch.roughSeed !== undefined ? patch.roughSeed : layer.roughSeed,
 		layer.id,
 	);
-	const labelFields = normalizeLabelFields(
-		nextShape,
-		patch.label !== undefined ? patch.label : layer.label,
-		layer.labelStyle,
-		patch.labelStyle,
-	);
+	const existingPhotoSlot = isLine(layer) ? undefined : layer.photoSlot;
+	const willBePhotoSlot =
+		!willBeLine &&
+		nextShape === "rectangle" &&
+		(patch.photoSlot !== undefined ? patch.photoSlot : existingPhotoSlot) ===
+			true;
+	const labelFields = willBePhotoSlot
+		? {}
+		: normalizeLabelFields(
+				nextShape,
+				patch.label !== undefined ? patch.label : layer.label,
+				layer.labelStyle,
+				patch.labelStyle,
+			);
 	const nextShadow = normalizeLayerShadow(
 		patch.shadow !== undefined ? patch.shadow : layer.shadow,
 	);
@@ -288,6 +310,7 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 				patch.tail,
 				patch.badgeText,
 				patch.badgeSequence,
+				patch.photoSlot,
 			),
 		};
 	}
@@ -315,6 +338,34 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 		...(patch.startBinding ? { startBinding: patch.startBinding } : {}),
 		...(patch.endBinding ? { endBinding: patch.endBinding } : {}),
 	};
+}
+
+export function setPhotoSlot(layer: ShapeLayer, on: boolean): ShapeLayer {
+	if (isLine(layer) || layer.shape !== "rectangle") return layer;
+	if (on) {
+		if (
+			layer.photoSlot === true &&
+			layer.label === undefined &&
+			layer.labelStyle === undefined
+		) {
+			return layer;
+		}
+		const { label: _label, labelStyle: _labelStyle, ...rest } = layer;
+		return { ...rest, photoSlot: true };
+	}
+	if (layer.photoSlot !== true) return layer;
+	const { photoSlot: _photoSlot, ...rest } = layer;
+	return rest;
+}
+
+export function setShapePhotoSlot(
+	document: EditorDocument,
+	id: string,
+	on: boolean,
+): EditorDocument {
+	const target = findLayer(document, id);
+	if (target?.type !== "shape") return document;
+	return replaceLayer(document, target, setPhotoSlot(target, on));
 }
 
 /** Mirrors a shape across its center in document space (vertically asymmetric polygons rotate by π − θ on vertical flip). */

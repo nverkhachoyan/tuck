@@ -11,6 +11,7 @@ import {
 	supportsBlendMode,
 } from "../layers/base";
 import { hasMultipleDrawingPieces } from "../layers/drawing/drawingEdits";
+import { canCropImage } from "../layers/image/image";
 import { canStretch, isFlippableLayer, type Layer } from "../layers/layer";
 import { canArrangeLayers, groupOfLayers } from "../layers/layerEdits";
 import {
@@ -21,6 +22,7 @@ import {
 	type TidyOptions,
 	tidyLayers,
 } from "../layers/layerLayout";
+import { isPhotoSlot } from "../layers/shape/shape";
 import { useStore } from "../store";
 import { stylingToolFor } from "../tools/toolSpecs";
 import { SelectionBar, SelectionBarItems } from "./SelectionBar";
@@ -55,6 +57,8 @@ export function LayerSelectionBar({
 	onCopyStyle,
 	onPasteStyle,
 	onDelete,
+	onFillSlot,
+	onReplaceImage,
 	onRestylePreview,
 	saveToKit,
 }: {
@@ -66,6 +70,8 @@ export function LayerSelectionBar({
 	onCopyStyle?: () => void;
 	onPasteStyle?: () => void;
 	onDelete: () => void;
+	onFillSlot?: (slotId: string) => void;
+	onReplaceImage?: (layerId: string) => void;
 	onRestylePreview?: (document: EditorDocument | null) => void;
 	saveToKit?: LayerAction | null;
 }) {
@@ -107,11 +113,28 @@ export function LayerSelectionBar({
 		single?.type === "drawing" &&
 		!single.locked &&
 		hasMultipleDrawingPieces(single);
+	const fillSlot =
+		single !== undefined &&
+		isPhotoSlot(single) &&
+		!single.locked &&
+		!single.hidden &&
+		onFillSlot
+			? () => onFillSlot(single.id)
+			: undefined;
+	const replaceImage =
+		single?.type === "image" &&
+		!single.hidden &&
+		canCropImage(single) &&
+		onReplaceImage
+			? () => onReplaceImage(single.id)
+			: undefined;
 	const actions = {
 		// Locked layers keep their places, so the others move around them.
 		canMoveForward: canArrangeLayers(document.layers, ids, "forward"),
 		canMoveBackward: canArrangeLayers(document.layers, ids, "backward"),
 		onEdit: single ? onEdit : undefined,
+		onFillSlot: fillSlot,
+		onReplaceImage: replaceImage,
 		onSeparate: inPieces ? separateSelectedDrawing : undefined,
 		onArrange: arrangeSelectedLayers,
 		onGroup: movable >= 2 && !grouped ? groupSelectedLayers : undefined,
