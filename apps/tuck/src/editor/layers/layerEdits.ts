@@ -27,6 +27,14 @@ import {
 import { applyLayerStyle, type CopiedLayerStyle } from "./layerStyle";
 import type { RedactionEffect } from "./redaction/redaction";
 import { setRedactionEffect } from "./redaction/redactionEdits";
+import {
+	detachLineBindings,
+	isSequenceBadge,
+	recomputeBoundLines,
+	remapBindingsOnDuplicate,
+	resequenceStepBadges,
+} from "./shape/connectorBindings";
+import { isLine, type LineShape } from "./shape/shape";
 import { setShapeSize, setShapeStyle } from "./shape/shapeEdits";
 import type { TextAlign, TextFont, TextLayerEdit } from "./text/text";
 import { updateTextLayer } from "./text/textEdits";
@@ -63,6 +71,53 @@ function findUnlockedLayer(
 	return layer?.locked ? undefined : layer;
 }
 
+function isBoundLine(layer: Layer): layer is LineShape {
+	return (
+		layer.type === "shape" &&
+		isLine(layer) &&
+		(layer.startBinding !== undefined || layer.endBinding !== undefined)
+	);
+}
+
+function bindingTargetMoved(
+	line: LineShape,
+	movedIds: ReadonlySet<string>,
+): boolean {
+	return (
+		(line.startBinding !== undefined &&
+			movedIds.has(line.startBinding.layerId)) ||
+		(line.endBinding !== undefined && movedIds.has(line.endBinding.layerId))
+	);
+}
+
+function detachFreeBoundLines(
+	layers: Layer[],
+	movedIds: ReadonlySet<string>,
+): Layer[] {
+	let changed = false;
+	const next = layers.map((layer) => {
+		if (
+			!movedIds.has(layer.id) ||
+			!isBoundLine(layer) ||
+			bindingTargetMoved(layer, movedIds)
+		) {
+			return layer;
+		}
+		changed = true;
+		return detachLineBindings(layer);
+	});
+	return changed ? next : layers;
+}
+
+function resequenceAfterDelete(
+	document: EditorDocument,
+	deleted: readonly Layer[],
+): EditorDocument {
+	return deleted.some(isSequenceBadge)
+		? resequenceStepBadges(document)
+		: document;
+}
+
 export function setLayerFlag(
 	document: EditorDocument,
 	id: string,
@@ -71,7 +126,8 @@ export function setLayerFlag(
 ): EditorDocument {
 	const target = findLayer(document, id);
 	if (!target || target[flag] === value) return document;
-	return replaceLayer(document, target, { ...target, [flag]: value });
+	const next = replaceLayer(document, target, { ...target, [flag]: value });
+	return value ? recomputeBoundLines(next, [id]) : next;
 }
 
 export function setLayerGroupFlag(
@@ -94,23 +150,29 @@ export function setLayersFlag(
 	const changes = (layer: Layer) =>
 		wanted.has(layer.id) && layer[flag] !== value;
 	if (!document.layers.some(changes)) return document;
-	return withLayers(
+	const changedIds: string[] = [];
+	const next = withLayers(
 		document,
-		document.layers.map((layer) =>
-			changes(layer) ? { ...layer, [flag]: value } : layer,
-		),
+		document.layers.map((layer) => {
+			if (!changes(layer)) return layer;
+			changedIds.push(layer.id);
+			return { ...layer, [flag]: value };
+		}),
 	);
+	return value ? recomputeBoundLines(next, changedIds) : next;
 }
 
 export function deleteLayer(
 	document: EditorDocument,
 	id: string,
 ): EditorDocument {
-	if (!findLayer(document, id)) return document;
-	return withLayers(
+	const target = findLayer(document, id);
+	if (!target) return document;
+	const next = withLayers(
 		document,
 		document.layers.filter((layer) => layer.id !== id),
 	);
+	return resequenceAfterDelete(recomputeBoundLines(next, [id]), [target]);
 }
 
 /** The group and every layer in it. */
@@ -121,11 +183,17 @@ export function deleteLayerGroup(
 	const group = document.groups?.find((candidate) => candidate.id === id);
 	if (!group) return document;
 	const ids = new Set(group.layerIds);
-	return {
+	const deleted = document.layers.filter((layer) => ids.has(layer.id));
+	const next = {
 		...document,
 		layers: document.layers.filter((layer) => !ids.has(layer.id)),
 		groups: (document.groups ?? []).filter((candidate) => candidate !== group),
 	};
+	const synced = recomputeBoundLines(
+		next,
+		deleted.map((layer) => layer.id),
+	);
+	return resequenceAfterDelete(synced, deleted);
 }
 
 export const LAYER_NAME_MAX_LENGTH = 40;
@@ -270,10 +338,14 @@ export function transformLayer(
 	document: EditorDocument,
 	id: string,
 	transform: Transform,
+	boxOf?: (layer: Layer) => Box,
 ): EditorDocument {
 	const target = findUnlockedLayer(document, id);
 	if (!target || transformsEqual(target.transform, transform)) return document;
-	return replaceLayer(document, target, { ...target, transform });
+	const bound = isBoundLine(target);
+	const moved = bound ? detachLineBindings(target) : target;
+	const next = replaceLayer(document, target, { ...moved, transform });
+	return bound ? next : recomputeBoundLines(next, [id], boxOf);
 }
 
 /**
@@ -287,11 +359,13 @@ export function resizeBox(
 	transform: Transform,
 	width: number,
 	height: number,
+	boxOf?: (layer: Layer) => Box,
 ): EditorDocument {
 	const target = findUnlockedLayer(document, id);
 	const resized = target && resizeLayerBox(target, transform, width, height);
 	if (!target || !resized) return document;
-	return replaceLayer(document, target, resized);
+	const next = replaceLayer(document, target, resized);
+	return recomputeBoundLines(next, [id], boxOf);
 }
 
 /** Commits a layer's custom on-canvas control handle (`point` in layer units). */
@@ -355,14 +429,18 @@ export function nudgeLayer(
 	id: string,
 	dx: number,
 	dy: number,
+	boxOf?: (layer: Layer) => Box,
 ): EditorDocument {
 	const target = findUnlockedLayer(document, id);
 	if (!target || (dx === 0 && dy === 0)) return document;
 	const { x, y } = target.transform;
-	return replaceLayer(document, target, {
-		...target,
+	const bound = isBoundLine(target);
+	const moved = bound ? detachLineBindings(target) : target;
+	const next = replaceLayer(document, target, {
+		...moved,
 		transform: { ...target.transform, x: x + dx, y: y + dy },
 	});
+	return bound ? next : recomputeBoundLines(next, [id], boxOf);
 }
 
 export function deleteLayers(
@@ -371,9 +449,17 @@ export function deleteLayers(
 ): EditorDocument {
 	if (ids.length === 0) return document;
 	const doomed = new Set(ids);
-	const remaining = document.layers.filter((layer) => !doomed.has(layer.id));
-	if (remaining.length === document.layers.length) return document;
-	return withLayers(document, remaining);
+	const deleted = document.layers.filter((layer) => doomed.has(layer.id));
+	if (deleted.length === 0) return document;
+	const next = withLayers(
+		document,
+		document.layers.filter((layer) => !doomed.has(layer.id)),
+	);
+	const synced = recomputeBoundLines(
+		next,
+		deleted.map((layer) => layer.id),
+	);
+	return resequenceAfterDelete(synced, deleted);
 }
 
 /**
@@ -386,10 +472,15 @@ export function duplicateLayers(
 	ids: readonly string[],
 ): { document: EditorDocument; copyIds: string[] } {
 	const wanted = new Set(unlockedIds(document, ids));
-	const copies = document.layers
+	const pairs = document.layers
 		.filter((layer) => wanted.has(layer.id))
-		.map((layer) => duplicateLayer(layer));
-	if (copies.length === 0) return { document, copyIds: [] };
+		.map((layer) => ({ source: layer, copy: duplicateLayer(layer) }));
+	if (pairs.length === 0) return { document, copyIds: [] };
+	const idMap = new Map(pairs.map(({ source, copy }) => [source.id, copy.id]));
+	const copies = remapBindingsOnDuplicate(
+		pairs.map(({ copy }) => copy),
+		idMap,
+	);
 	return {
 		document: withLayers(document, [...document.layers, ...copies]),
 		copyIds: copies.map((copy) => copy.id),
@@ -422,13 +513,16 @@ export function duplicateLayersAt(
 	const newIds = new Map(
 		sources.map((layer) => [layer.id, createLayerId(layer.type)]),
 	);
-	const copies = sources.map((layer) => {
-		const moved = transformLayerAbout(layer, change);
-		return {
-			...moved,
-			id: newIds.get(layer.id) ?? createLayerId(layer.type),
-		};
-	});
+	const copies = remapBindingsOnDuplicate(
+		sources.map((layer) => {
+			const moved = transformLayerAbout(layer, change);
+			return {
+				...moved,
+				id: newIds.get(layer.id) ?? createLayerId(layer.type),
+			};
+		}),
+		newIds,
+	);
 	const copiedGroups = (document.groups ?? []).flatMap((group) => {
 		const whole = unlockedIds(document, group.layerIds);
 		return whole.length >= 2 && whole.every((id) => wanted.has(id))
@@ -451,12 +545,14 @@ export function duplicateLayersAt(
 		...copies,
 		...document.layers.slice(index),
 	];
+	const copyIds = copies.map((copy) => copy.id);
+	const next = {
+		...withLayers(document, layers),
+		groups: [...(document.groups ?? []), ...copiedGroups],
+	};
 	return {
-		document: {
-			...withLayers(document, layers),
-			groups: [...(document.groups ?? []), ...copiedGroups],
-		},
-		copyIds: copies.map((copy) => copy.id),
+		document: recomputeBoundLines(next, copyIds),
+		copyIds,
 	};
 }
 
@@ -496,15 +592,18 @@ export function pasteLayers(
 	const newIds = new Map(
 		copied.layers.map((layer) => [layer.id, createLayerId(layer.type)]),
 	);
-	const pasted = copied.layers.map((layer) => ({
-		...layer,
-		id: newIds.get(layer.id) ?? layer.id,
-		transform: {
-			...layer.transform,
-			x: layer.transform.x + dx,
-			y: layer.transform.y + dy,
-		},
-	}));
+	const pasted = remapBindingsOnDuplicate(
+		copied.layers.map((layer) => ({
+			...layer,
+			id: newIds.get(layer.id) ?? layer.id,
+			transform: {
+				...layer.transform,
+				x: layer.transform.x + dx,
+				y: layer.transform.y + dy,
+			},
+		})),
+		newIds,
+	);
 	const groups = copied.groups.map((group) =>
 		createLayerGroup(
 			group.name,
@@ -673,12 +772,12 @@ function moveAlong(
 	document: EditorDocument,
 	offsets: ReadonlyMap<string, number>,
 	horizontal: boolean,
-): EditorDocument {
-	let changed = false;
+): { document: EditorDocument; movedIds: Set<string> } {
+	const movedIds = new Set<string>();
 	const nextLayers = document.layers.map((layer) => {
 		const offset = offsets.get(layer.id) ?? 0;
 		if (Math.abs(offset) < 1e-6) return layer;
-		changed = true;
+		movedIds.add(layer.id);
 		const { x, y } = layer.transform;
 		return {
 			...layer,
@@ -687,7 +786,20 @@ function moveAlong(
 				: { ...layer.transform, y: y + offset },
 		};
 	});
-	return changed ? withLayers(document, nextLayers) : document;
+	return movedIds.size > 0
+		? { document: withLayers(document, nextLayers), movedIds }
+		: { document, movedIds };
+}
+
+function syncMovedLayers(
+	document: EditorDocument,
+	movedIds: ReadonlySet<string>,
+	boxOf: (layer: Layer) => Box,
+): EditorDocument {
+	const detached = detachFreeBoundLines(document.layers, movedIds);
+	const next =
+		detached === document.layers ? document : withLayers(document, detached);
+	return recomputeBoundLines(next, movedIds, boxOf);
 }
 
 export function alignLayers(
@@ -713,7 +825,10 @@ export function alignLayers(
 			return [span.id, (min + max - span.min - span.max) / 2];
 		}),
 	);
-	return moveAlong(document, offsets, horizontal);
+	const moved = moveAlong(document, offsets, horizontal);
+	return moved.document === document
+		? document
+		: syncMovedLayers(moved.document, moved.movedIds, boxOf);
 }
 
 /**
@@ -741,7 +856,10 @@ export function distributeLayers(
 		offsets.set(span.id, cursor - span.min);
 		cursor += span.max - span.min + gap;
 	}
-	return moveAlong(document, offsets, horizontal);
+	const moved = moveAlong(document, offsets, horizontal);
+	return moved.document === document
+		? document
+		: syncMovedLayers(moved.document, moved.movedIds, boxOf);
 }
 
 export function nudgeLayers(
@@ -749,13 +867,16 @@ export function nudgeLayers(
 	ids: readonly string[],
 	dx: number,
 	dy: number,
+	boxOf?: (layer: Layer) => Box,
 ): EditorDocument {
 	if (ids.length === 0 || (dx === 0 && dy === 0)) return document;
 	const selected = new Set(ids);
+	const movedIds = new Set<string>();
 	let changed = false;
 	const nextLayers = document.layers.map((layer) => {
 		if (layer.locked || !selected.has(layer.id)) return layer;
 		changed = true;
+		movedIds.add(layer.id);
 		return {
 			...layer,
 			transform: {
@@ -765,13 +886,17 @@ export function nudgeLayers(
 			},
 		};
 	});
-	return changed ? withLayers(document, nextLayers) : document;
+	if (!changed) return document;
+	const detached = detachFreeBoundLines(nextLayers, movedIds);
+	const next = withLayers(document, detached);
+	return recomputeBoundLines(next, movedIds, boxOf);
 }
 
 export function transformLayers(
 	document: EditorDocument,
 	ids: readonly string[],
 	change: GroupTransformChange,
+	boxOf?: (layer: Layer) => Box,
 ): EditorDocument {
 	if (
 		ids.length === 0 ||
@@ -783,14 +908,21 @@ export function transformLayers(
 		return document;
 	}
 	const selected = new Set(ids);
+	const movedIds = new Set<string>();
 	let changed = false;
 	const nextLayers = document.layers.map((layer) => {
 		if (layer.locked || !selected.has(layer.id)) return layer;
 		const next = transformLayerAbout(layer, change);
-		if (next !== layer) changed = true;
+		if (next !== layer) {
+			changed = true;
+			movedIds.add(layer.id);
+		}
 		return next;
 	});
-	return changed ? withLayers(document, nextLayers) : document;
+	if (!changed) return document;
+	const detached = detachFreeBoundLines(nextLayers, movedIds);
+	const next = withLayers(document, detached);
+	return recomputeBoundLines(next, movedIds, boxOf);
 }
 
 function restyleLayer(

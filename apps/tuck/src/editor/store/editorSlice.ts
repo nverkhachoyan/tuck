@@ -86,7 +86,15 @@ import {
 	paintRedaction,
 	setRedactionEffect,
 } from "../layers/redaction/redactionEdits";
-import { addShape, setShapeStyle } from "../layers/shape/shapeEdits";
+import {
+	remapBindingsOnDuplicate,
+	resequenceStepBadges,
+} from "../layers/shape/connectorBindings";
+import {
+	addShape,
+	setLineEndpoints,
+	setShapeStyle,
+} from "../layers/shape/shapeEdits";
 import {
 	addSpotlight,
 	setSpotlightStyle,
@@ -257,6 +265,8 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		setRedactionEffect: edit("editor/setRedactionEffect", setRedactionEffect),
 		addShape: edit("editor/addShape", addShape),
 		setShapeStyle: edit("editor/setShapeStyle", setShapeStyle),
+		setLineEndpoints: edit("editor/setLineEndpoints", setLineEndpoints),
+		resequenceBadges: edit("editor/resequenceBadges", resequenceStepBadges),
 		addSpotlight: edit("editor/addSpotlight", addSpotlight),
 		setSpotlightStyle: edit("editor/setSpotlightStyle", setSpotlightStyle),
 		addLoupe: edit("editor/addLoupe", addLoupe),
@@ -366,7 +376,11 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		duplicateSelectedLayer: () => {
 			const layer = selectSelectedLayer(get());
 			if (!layer) return;
-			addOnTop("editor/duplicateSelectedLayer", duplicateLayer(layer));
+			const copy = duplicateLayer(layer);
+			const remapped =
+				remapBindingsOnDuplicate([copy], new Map([[layer.id, copy.id]]))[0] ??
+				copy;
+			addOnTop("editor/duplicateSelectedLayer", remapped);
 		},
 
 		deleteSelectedLayers: () => {
@@ -482,11 +496,14 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			);
 		},
 
-		transformSelectedLayers: (change: GroupTransformChange) => {
+		transformSelectedLayers: (
+			change: GroupTransformChange,
+			boxOf?: (layer: Layer) => Box,
+		) => {
 			const { selectedLayerIds } = get();
 			if (selectedLayerIds.length === 0) return;
 			setDocument("editor/transformSelectedLayers", (document) =>
-				transformLayers(document, selectedLayerIds, change),
+				transformLayers(document, selectedLayerIds, change, boxOf),
 			);
 		},
 
@@ -531,10 +548,15 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			if (selected) updateTextLayer(selected.id, patch);
 		},
 
-		nudgeLayer: (id: string, dx: number, dy: number) => {
+		nudgeLayer: (
+			id: string,
+			dx: number,
+			dy: number,
+			boxOf?: (layer: Layer) => Box,
+		) => {
 			const { document } = get();
 			if (!document) return;
-			const next = nudgeLayer(document, id, dx, dy);
+			const next = nudgeLayer(document, id, dx, dy, boxOf);
 			if (next === document) return;
 			const ids = [id];
 			if (lastNudge?.document === document && sameIds(lastNudge.ids, ids)) {
@@ -545,10 +567,14 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			lastNudge = { document: next, ids };
 		},
 
-		nudgeSelectedLayers: (dx: number, dy: number) => {
+		nudgeSelectedLayers: (
+			dx: number,
+			dy: number,
+			boxOf?: (layer: Layer) => Box,
+		) => {
 			const { document, selectedLayerIds } = get();
 			if (!document || selectedLayerIds.length === 0) return;
-			const next = nudgeLayers(document, selectedLayerIds, dx, dy);
+			const next = nudgeLayers(document, selectedLayerIds, dx, dy, boxOf);
 			if (next === document) return;
 			if (
 				lastNudge?.document === document &&

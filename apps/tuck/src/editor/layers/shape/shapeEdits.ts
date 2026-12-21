@@ -4,13 +4,15 @@ import {
 	findLayer,
 	replaceLayer,
 } from "../../document/document";
-import { normalizeAngle, shortSide } from "../../document/geometry";
+import { normalizeAngle, type Point, shortSide } from "../../document/geometry";
 import { isPositive } from "../../document/values";
 import { normalizeLayerShadow, shadowsEqual } from "../shadow";
 import type { FlipAxis } from "../strokes";
+import { lineFromEndpoints } from "./connectorBindings";
 import {
 	type BoxShapeKind,
 	type CalloutTail,
+	type ConnectorBinding,
 	calloutTail,
 	createShapeLayer,
 	defaultBendForLength,
@@ -59,6 +61,15 @@ function tailsEqual(
 	return a.x === b.x && a.y === b.y;
 }
 
+function bindingsEqual(
+	a: ConnectorBinding | undefined,
+	b: ConnectorBinding | undefined,
+): boolean {
+	if (a === b) return true;
+	if (!a || !b) return false;
+	return a.layerId === b.layerId && a.anchor === b.anchor;
+}
+
 // It's `layer` itself when nothing would change. A kind with other geometry than
 // the layer's is ignored.
 export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
@@ -91,6 +102,18 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			edit.routing !== undefined ? edit.routing : layer.routing,
 			edit.bend !== undefined ? edit.bend : layer.bend,
 		);
+		const startBinding =
+			edit.startBinding === undefined
+				? layer.startBinding
+				: edit.startBinding === null
+					? undefined
+					: edit.startBinding;
+		const endBinding =
+			edit.endBinding === undefined
+				? layer.endBinding
+				: edit.endBinding === null
+					? undefined
+					: edit.endBinding;
 		if (
 			lineKind === layer.shape &&
 			color === layer.color &&
@@ -103,7 +126,9 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			lineFields.startTip === layer.startTip &&
 			lineFields.endTip === layer.endTip &&
 			lineFields.routing === layer.routing &&
-			lineFields.bend === layer.bend
+			lineFields.bend === layer.bend &&
+			bindingsEqual(startBinding, layer.startBinding) &&
+			bindingsEqual(endBinding, layer.endBinding)
 		) {
 			return layer;
 		}
@@ -117,6 +142,8 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			endTip: _et,
 			routing: _rt,
 			bend: _bd,
+			startBinding: _sb,
+			endBinding: _eb,
 			...rest
 		} = layer;
 		return {
@@ -128,6 +155,8 @@ export function restyleShape(layer: ShapeLayer, edit: ShapeEdit): ShapeLayer {
 			...labelFields,
 			...(nextShadow !== undefined ? { shadow: nextShadow } : {}),
 			...lineFields,
+			...(startBinding !== undefined ? { startBinding } : {}),
+			...(endBinding !== undefined ? { endBinding } : {}),
 		};
 	}
 	const boxKind = kind as BoxShapeKind;
@@ -283,6 +312,8 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 			routing,
 			bend,
 		),
+		...(patch.startBinding ? { startBinding: patch.startBinding } : {}),
+		...(patch.endBinding ? { endBinding: patch.endBinding } : {}),
 	};
 }
 
@@ -290,6 +321,8 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 export function flipShape(layer: ShapeLayer, axis: FlipAxis): ShapeLayer {
 	if (isLine(layer)) {
 		const rotation = normalizeAngle(0 - layer.transform.rotation);
+		const hasBindings =
+			layer.startBinding !== undefined || layer.endBinding !== undefined;
 		if (axis === "horizontal") {
 			const nextStart = lineEndTip(layer.shape, layer);
 			const nextEnd = lineStartTip(layer);
@@ -299,11 +332,18 @@ export function flipShape(layer: ShapeLayer, axis: FlipAxis): ShapeLayer {
 			if (
 				rotation === layer.transform.rotation &&
 				startTip === layer.startTip &&
-				endTip === layer.endTip
+				endTip === layer.endTip &&
+				!hasBindings
 			) {
 				return layer;
 			}
-			const { startTip: _startTip, endTip: _endTip, ...rest } = layer;
+			const {
+				startTip: _startTip,
+				endTip: _endTip,
+				startBinding: _startBinding,
+				endBinding: _endBinding,
+				...rest
+			} = layer;
 			return {
 				...rest,
 				transform: { ...layer.transform, rotation },
@@ -314,10 +354,19 @@ export function flipShape(layer: ShapeLayer, axis: FlipAxis): ShapeLayer {
 		const prevBend = lineBend(layer);
 		const nextBend = prevBend === 0 ? 0 : 0 - prevBend;
 		const bend = nextBend === 0 ? undefined : nextBend;
-		if (rotation === layer.transform.rotation && bend === layer.bend) {
+		if (
+			rotation === layer.transform.rotation &&
+			bend === layer.bend &&
+			!hasBindings
+		) {
 			return layer;
 		}
-		const { bend: _bend, ...rest } = layer;
+		const {
+			bend: _bend,
+			startBinding: _startBinding,
+			endBinding: _endBinding,
+			...rest
+		} = layer;
 		return {
 			...rest,
 			transform: { ...layer.transform, rotation },
@@ -387,4 +436,30 @@ export function setShapeSize(
 	const strokeWidth =
 		(SHAPE_SIZES[size] * shortSide(document)) / target.transform.scaleX;
 	return replaceLayer(document, target, restyleShape(target, { strokeWidth }));
+}
+
+export function setLineEndpoints(
+	document: EditorDocument,
+	id: string,
+	start: Point,
+	end: Point,
+	bindings?: {
+		startBinding?: ConnectorBinding | null;
+		endBinding?: ConnectorBinding | null;
+	},
+): EditorDocument {
+	const target = findLayer(document, id);
+	if (target?.type !== "shape" || !isLine(target)) return document;
+	const moved = lineFromEndpoints(target, start, end);
+	const next = bindings
+		? restyleShape(moved, {
+				...(bindings.startBinding !== undefined
+					? { startBinding: bindings.startBinding }
+					: {}),
+				...(bindings.endBinding !== undefined
+					? { endBinding: bindings.endBinding }
+					: {}),
+			})
+		: moved;
+	return replaceLayer(document, target, next);
 }
