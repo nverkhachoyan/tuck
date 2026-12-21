@@ -132,7 +132,7 @@ export function ProjectCard({
 										</Text>
 									</View>
 								)}
-								{template && (
+								{template && !props.selecting && (
 									<View pointerEvents="none" style={styles.templatePill}>
 										<Text numberOfLines={1} style={styles.templatePillText}>
 											Template
@@ -741,8 +741,8 @@ const styles = StyleSheet.create({
 	},
 	templatePill: {
 		position: "absolute",
-		right: 6,
-		bottom: 6,
+		left: 6,
+		top: 6,
 		paddingHorizontal: 6,
 		paddingVertical: 2,
 		borderRadius: radii.small,
