@@ -39,7 +39,7 @@ import {
 } from "../layers/shape/shapeGeometry";
 import { buildPath } from "./strokePaths";
 
-function opsToSkPath(ops: readonly PathOp[]): SkPath {
+export function opsToSkPath(ops: readonly PathOp[]): SkPath {
 	"worklet";
 	const builder = Skia.PathBuilder.Make();
 	for (let i = 0; i < ops.length; i++) {
