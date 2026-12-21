@@ -1,0 +1,108 @@
+---
+name: delegate-worker
+description: >-
+  Flagship-to-worker delegation workflow. Use when a flagship model plans,
+  delegates scoped scouting, bug fixes, tests, or feature slices to a
+  cheaper/faster worker model (e.g., a flash or open-weight model), and
+  reviews the resulting diff before integrating or shipping.
+disable-model-invocation: true
+---
+
+# Delegate Worker
+
+Use a flagship model as **Architect + Reviewer** and a cheaper/faster worker
+model (e.g., a flash or open-weight model) as **Scout + Implementer** to keep
+costs low without paying a flagship cleanup tax.
+
+Rely on the current repository's own docs (`AGENTS.md`, `CLAUDE.md`, CI
+workflows, architecture/gotcha docs) and local skills for project-specific
+invariants, verification commands, and shipping rules.
+
+## Division of labor
+
+| Delegate to worker | Keep on the flagship |
+| --- | --- |
+| Codebase scouting and call-site tracing | Architecture, ambiguous scoping, and cross-cutting invariants |
+| Well-specified bug fixes with a clear repro | Deep root-cause debugging (symptom far from cause) |
+| Unit tests, mechanical refactors, docs updates | Visual, GPU/canvas, gesture/worklet, or cross-platform runtime bugs that unit tests cannot prove |
+| Bounded feature slices with an explicit spec | Reviewing diffs, catching subtle bugs, and landing changes |
+
+Skip delegation when a change is trivial (a few lines you can edit directly in
+one turn) or when the task is too ambiguous to specify cleanly.
+
+## Worker defaults
+
+- **Model & reasoning:** Use the requested worker model (never silently switch
+  if it is unavailable). Default to **low** reasoning/thinking for scoped
+  implementation, **off/minimal** for pure read-only scouting, and **high** only
+  for trickier multi-file logic.
+- **Isolation:** Run read-only scouting in the shared checkout; run any
+  file-editing task in an isolated worktree or branch so a bad run is easy to
+  inspect or discard without dirtying the working tree.
+
+## Step 1: Prepare a high-signal brief
+
+### For scouting (read-only)
+
+State the exact question, search scope, and required output (file paths, line
+numbers, call sites, and key snippets). Explicitly specify **read-only / no
+edits**.
+
+### For implementation (file edits)
+
+The quality of the brief is the main lever for zero-cleanup runs. Before
+delegating an edit:
+
+1. **Read the target files, their test harness, and the repo's instructions
+   (`AGENTS.md` / CI config) first.** Spot subtle constraints (test harness
+   quirks, platform/runtime gaps where unit tests don't cover the real surface,
+   import/boundary rules, ordering or state assumptions) that a fresh worker
+   without parent context would otherwise miss.
+2. **Write a crisp, self-contained brief** containing:
+   - **Exact files to modify** (and any files not to touch).
+   - **Concrete requirements and edge cases** (every acceptance criterion, plus
+     the subtle gotchas you just spotted).
+   - **Relevant repo invariants & pointers only:** Distill the specific rules
+     from `AGENTS.md` and project docs that apply to this slice (module
+     boundaries, style/comment rules, platform guards, dev-server/port rules if
+     running servers). Point the worker to relevant project docs or skills
+     (e.g., runtime verification or comment-cleanup skills) instead of pasting
+     whole docs.
+   - **Exact verification commands** to run before finishing: targeted tests
+     first, then the repo's relevant CI checks (format/lint, typecheck,
+     dead-code or build checks as applicable). State explicitly if unit tests
+     alone cannot prove the change and whether runtime verification is expected
+     from the worker or reserved for the flagship.
+   - **Checkout hygiene:** Leave changes uncommitted in the isolated checkout
+     (unless committing is explicitly requested), clean up any dev servers or
+     background processes started, and return a concise summary plus the exact
+     commands run and their results.
+   - *Worktree tip:* If a fresh worktree is missing workspace dependencies, the
+     worker can run the repo's offline/frozen install (e.g.,
+     `pnpm install --frozen-lockfile --prefer-offline`) before running checks.
+
+## Step 2: Review the diff before integrating
+
+Never rely on the worker's summary alone:
+
+1. Inspect `git status --short` and the full `git diff` in the worker's
+   checkout.
+2. Check for:
+   - Subtle edge cases (error paths, cleanup/teardown, platform parity,
+     ordering or timezone assumptions).
+   - Test quality (do the new tests actually exercise the failure mode rather
+     than mocking it away?).
+   - Scope creep, comment noise, or violations of repo invariants (run the
+     project's comment-cleanup or runtime verification skill if warranted).
+3. **Fix small polish yourself** (1–2 lines) rather than burning another
+   delegate turn. Only follow up or re-delegate if there is a substantive gap.
+4. **Integrate or ship:** Commit following the repository's commit conventions
+   (from `AGENTS.md`) onto your working branch, or push and open a PR (using
+   the project's shipping skill if one exists) when landing standalone.
+
+## Calibration rule of thumb
+
+Track three signals across runs: worker spend, first-pass check rate, and
+flagship cleanup effort. If a task type repeatedly needs more than one quick
+flagship fixup pass, tighten the brief—or keep that class of task on the
+flagship.
