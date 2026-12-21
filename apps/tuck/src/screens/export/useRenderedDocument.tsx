@@ -28,6 +28,21 @@ export type RenderState =
 	  }
 	| { status: "failed"; error: unknown };
 
+type RenderEntry = {
+	document: EditorDocument;
+	scale: number;
+	attempt: number;
+	state: RenderState;
+};
+
+function previousPreview(state: RenderState): string | null {
+	return state.status === "ready"
+		? state.preview
+		: state.status === "rendering"
+			? state.previous
+			: null;
+}
+
 /**
  * The document rendered at `scale`, with a small copy of it as a PNG data
  * URL to preview, one render at a time: quick changes of size start only the
@@ -38,27 +53,27 @@ export type RenderState =
  * which is disposed as soon as it's replaced.
  */
 export function useRenderedDocument(document: EditorDocument, scale: number) {
-	const [state, setState] = useState<RenderState>({
-		status: "rendering",
-		previous: null,
-	});
 	const [attempt, setAttempt] = useState(0);
+	const [entry, setEntry] = useState<RenderEntry>({
+		document,
+		scale,
+		attempt: 0,
+		state: { status: "rendering", previous: null },
+	});
 	const running = useRef<Promise<void>>(Promise.resolve());
 
 	useEffect(() => {
-		// Re-run when retrying, even though the document hasn't changed.
-		void attempt;
 		let cancelled = false;
 		let rendered: SkImage | null = null;
 
-		setState((current) => ({
-			status: "rendering",
-			previous:
-				current.status === "ready"
-					? current.preview
-					: current.status === "rendering"
-						? current.previous
-						: null,
+		setEntry((current) => ({
+			document,
+			scale,
+			attempt,
+			state: {
+				status: "rendering",
+				previous: previousPreview(current.state),
+			},
 		}));
 		running.current = running.current.then(async () => {
 			if (cancelled) return;
@@ -70,14 +85,26 @@ export function useRenderedDocument(document: EditorDocument, scale: number) {
 					return;
 				}
 				rendered = image;
-				setState({
-					status: "ready",
-					image,
-					preview: preview.uri,
-					previewMeta: preview.meta,
+				setEntry({
+					document,
+					scale,
+					attempt,
+					state: {
+						status: "ready",
+						image,
+						preview: preview.uri,
+						previewMeta: preview.meta,
+					},
 				});
 			} catch (error) {
-				if (!cancelled) setState({ status: "failed", error });
+				if (!cancelled) {
+					setEntry({
+						document,
+						scale,
+						attempt,
+						state: { status: "failed", error },
+					});
+				}
 			}
 		});
 
@@ -88,6 +115,17 @@ export function useRenderedDocument(document: EditorDocument, scale: number) {
 	}, [document, scale, attempt]);
 
 	const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+	// Never expose a `SkImage` from a superseded render whose effect cleanup is
+	// about to dispose it in this same commit (sibling hooks like
+	// `useEncodedExport` would otherwise read `.width()` on a deleted CanvasKit
+	// handle).
+	const state: RenderState =
+		entry.document === document &&
+		entry.scale === scale &&
+		entry.attempt === attempt
+			? entry.state
+			: { status: "rendering", previous: previousPreview(entry.state) };
 
 	return { state, retry };
 }
