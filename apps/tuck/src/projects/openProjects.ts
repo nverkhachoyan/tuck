@@ -24,9 +24,12 @@ import {
 	PHOTO_FILE,
 	PROJECT_VERSION,
 	type ProjectThumbnail,
+	projectLabel,
 	projectName,
+	type SavedProject,
 	summarize,
 } from "./projectFile";
+import { packTuckArchive, tuckArchiveFileName } from "./tuckArchive";
 
 // `document` has filenames for image URIs, and `json` is it as written.
 type SavedDocument = { document: EditorDocument; json: string };
@@ -293,6 +296,34 @@ export function createOpenProjects(
 		}
 	}
 
+	async function exportOpenProjectArchive(
+		id: string,
+		document: EditorDocument,
+	): Promise<{ fileName: string; bytes: Uint8Array }> {
+		const project = openProjects.get(id);
+		if (!project) throw new Error("This project isn't open.");
+		await project.writing;
+		const named = savedDocument(id, document);
+		if (!named) throw new Error("This project isn't open.");
+		const files = new Map<string, Uint8Array>();
+		for (const file of imageFiles(named)) {
+			files.set(file, await storage.readImageBytes(id, file));
+		}
+		const now = Date.now();
+		const saved: SavedProject = {
+			version: PROJECT_VERSION,
+			createdAt: project.createdAt,
+			updatedAt: now,
+			document: named,
+			...(project.name !== null && { name: project.name }),
+		};
+		const label = project.name ?? projectLabel(named, project.createdAt);
+		return {
+			fileName: tuckArchiveFileName(label),
+			bytes: packTuckArchive(saved, files),
+		};
+	}
+
 	async function saveProject(
 		id: string,
 		document: EditorDocument,
@@ -437,5 +468,6 @@ export function createOpenProjects(
 		openProject,
 		addImage,
 		closeProject,
+		exportOpenProjectArchive,
 	};
 }

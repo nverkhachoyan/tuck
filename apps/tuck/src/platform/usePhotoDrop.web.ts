@@ -8,15 +8,19 @@ import { useEffect, useRef, useState } from "react";
 export function usePhotoDrop({
 	enabled,
 	onPhoto,
+	onTuckFile,
 }: {
 	enabled: boolean;
 	onPhoto: (uri: string) => Promise<void>;
+	onTuckFile?: (bytes: Uint8Array) => Promise<void>;
 }): { dragging: boolean } {
 	const [dragging, setDragging] = useState(false);
 	// The latest callback, so a new one each render doesn't re-add listeners.
 	const handler = useRef(onPhoto);
+	const tuckHandler = useRef(onTuckFile);
 	useEffect(() => {
 		handler.current = onPhoto;
+		tuckHandler.current = onTuckFile;
 	});
 
 	useEffect(() => {
@@ -62,7 +66,24 @@ export function usePhotoDrop({
 			if (!carriesFiles(event)) return;
 			event.preventDefault();
 			endDrag();
-			hand(firstImage(event.dataTransfer?.files));
+			const files = event.dataTransfer?.files;
+			const tuckHandlerNow = tuckHandler.current;
+			if (tuckHandlerNow) {
+				const tuckFile = Array.from(files ?? []).find((file) =>
+					file.name.toLowerCase().endsWith(".tuck"),
+				);
+				if (tuckFile) {
+					void tuckFile
+						.arrayBuffer()
+						.then(
+							(buffer) => tuckHandlerNow(new Uint8Array(buffer)),
+							() => {},
+						)
+						.catch(() => {});
+					return;
+				}
+			}
+			hand(firstImage(files));
 		};
 
 		window.addEventListener("paste", handlePaste);

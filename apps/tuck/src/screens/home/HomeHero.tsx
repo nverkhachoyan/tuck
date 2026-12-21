@@ -38,6 +38,7 @@ export function HomeHero({
 	onChoosePhoto,
 	onPaste,
 	onEmptyCanvas,
+	onImportProject,
 }: {
 	wide?: boolean;
 	busyAction: HomeBusyAction;
@@ -45,6 +46,7 @@ export function HomeHero({
 	onChoosePhoto: () => void;
 	onPaste: () => void;
 	onEmptyCanvas: () => void;
+	onImportProject: () => void;
 }) {
 	if (wide) {
 		return (
@@ -75,6 +77,13 @@ export function HomeHero({
 							icon="square-outline"
 							disabled={blocked}
 							onPress={onEmptyCanvas}
+						/>
+						<CompactAction
+							label="Import .tuck…"
+							icon="archive-outline"
+							busy={busyAction === "import"}
+							disabled={blocked}
+							onPress={onImportProject}
 						/>
 					</View>
 				</View>
@@ -120,6 +129,14 @@ export function HomeHero({
 							/>
 						</View>
 					</View>
+					<Button
+						label="Import .tuck"
+						icon="archive-outline"
+						onMat
+						busy={busyAction === "import"}
+						disabled={blocked}
+						onPress={onImportProject}
+					/>
 				</View>
 			</View>
 		</View>

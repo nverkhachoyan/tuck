@@ -78,6 +78,12 @@ function createHarness(options?: {
 			if (!images.get(fromId)?.has(file)) throw new Error("Missing image");
 			images.set(toId, new Set(images.get(toId)).add(file));
 		},
+		async readImageBytes() {
+			return new Uint8Array([0xff, 0xd8, 0xff]);
+		},
+		async writeImageBytes(id, file) {
+			images.set(id, new Set(images.get(id)).add(file));
+		},
 		async imageUrl(id, file) {
 			if (!images.get(id)?.has(file)) throw new Error("Missing image");
 			return `blob:${id}/${file}`;

@@ -34,12 +34,14 @@ export function StartSheet({
 	onClose,
 	onPaste,
 	onEmptyCanvas,
+	onImportProject,
 }: {
 	busyAction: HomeBusyAction;
 	blocked: boolean;
 	onClose: () => void;
 	onPaste: () => void;
 	onEmptyCanvas: () => void;
+	onImportProject: () => void;
 }) {
 	return (
 		<BottomSheet title="New project" closeLabel="Close" onClose={onClose}>
@@ -56,6 +58,13 @@ export function StartSheet({
 					label="Empty canvas…"
 					disabled={blocked}
 					onPress={onEmptyCanvas}
+				/>
+				<SheetRow
+					icon="archive-outline"
+					label="Import .tuck…"
+					busy={busyAction === "import"}
+					disabled={blocked}
+					onPress={onImportProject}
 				/>
 			</View>
 		</BottomSheet>

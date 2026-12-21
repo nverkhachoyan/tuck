@@ -59,6 +59,7 @@ type ProjectListProps = {
 	onOpen: (id: string) => void;
 	onRename: (id: string, name: string) => void;
 	onDuplicate: (id: string) => void;
+	onExport: (id: string) => void;
 	onDelete: (id: string) => void;
 	onToggleSelect: (id: string) => void;
 	onRangeSelect: (id: string, additive: boolean) => void;
@@ -92,6 +93,7 @@ export function ProjectList({
 	onOpen,
 	onRename,
 	onDuplicate,
+	onExport,
 	onDelete,
 	onToggleSelect,
 	onRangeSelect,
@@ -373,6 +375,14 @@ export function ProjectList({
 													runAfterMenu(() => onDuplicate(id));
 												}}
 											/>
+											<MenuRow
+												icon="archive-outline"
+												label="Export .tuck"
+												onPress={() => {
+													const id = menu.project.id;
+													runAfterMenu(() => onExport(id));
+												}}
+											/>
 										</>
 									)}
 									<MenuRow
@@ -423,6 +433,7 @@ export function ProjectList({
 							onDuplicate={() =>
 								runAfterSheet(() => onDuplicate(actionSheet.id))
 							}
+							onExport={() => runAfterSheet(() => onExport(actionSheet.id))}
 							onDelete={() => runAfterSheet(() => onDelete(actionSheet.id))}
 						/>
 					)}
@@ -438,6 +449,7 @@ function ProjectActionsSheet({
 	onSelect,
 	onRename,
 	onDuplicate,
+	onExport,
 	onDelete,
 }: {
 	project: ProjectSummary;
@@ -445,6 +457,7 @@ function ProjectActionsSheet({
 	onSelect: () => void;
 	onRename: () => void;
 	onDuplicate: () => void;
+	onExport: () => void;
 	onDelete: () => void;
 }) {
 	const unavailable = project.status === "unavailable";
@@ -470,6 +483,11 @@ function ProjectActionsSheet({
 							icon="copy-outline"
 							label="Duplicate"
 							onPress={onDuplicate}
+						/>
+						<ActionSheetRow
+							icon="archive-outline"
+							label="Export .tuck"
+							onPress={onExport}
 						/>
 					</>
 				)}

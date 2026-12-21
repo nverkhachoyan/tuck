@@ -24,6 +24,11 @@ import {
 	type SavedProject,
 	summarize,
 } from "./projectFile";
+import {
+	packTuckArchive,
+	tuckArchiveFileName,
+	unpackTuckArchive,
+} from "./tuckArchive";
 
 export function createProjectLibrary(
 	storage: ProjectStorage,
@@ -147,6 +152,49 @@ export function createProjectLibrary(
 		}
 	}
 
+	async function exportProjectArchive(
+		id: string,
+	): Promise<{ fileName: string; bytes: Uint8Array }> {
+		const saved = await readSavedUnclaimed(id);
+		const files = new Map<string, Uint8Array>();
+		for (const file of imageFiles(saved.document)) {
+			files.set(file, await storage.readImageBytes(id, file));
+		}
+		const label = saved.name ?? projectLabel(saved.document, saved.createdAt);
+		return {
+			fileName: tuckArchiveFileName(label),
+			bytes: packTuckArchive(saved, files),
+		};
+	}
+
+	async function importProjectArchive(bytes: Uint8Array): Promise<string> {
+		const { project, files } = unpackTuckArchive(bytes);
+		const id = createProjectId();
+		if (!(await storage.claimProject(id))) {
+			throw new Error("Couldn't start the import.");
+		}
+		try {
+			for (const [file, data] of files) {
+				await storage.writeImageBytes(id, file, data);
+			}
+			const now = Date.now();
+			const imported: SavedProject = {
+				version: PROJECT_VERSION,
+				createdAt: project.createdAt,
+				updatedAt: now,
+				document: project.document,
+				...(project.name !== undefined && { name: project.name }),
+			};
+			await writeSaved(id, imported);
+			return id;
+		} catch (error) {
+			await storage.removeProject(id).catch(() => {});
+			throw error;
+		} finally {
+			await storage.releaseProject(id);
+		}
+	}
+
 	// Cleans up abandoned never-saved projects; keeps unreadable newer-version ones.
 	async function listProjects(): Promise<ProjectSummary[]> {
 		await open.waitForClosing();
@@ -241,6 +289,8 @@ export function createProjectLibrary(
 		renameProject,
 		duplicateProject,
 		copyOpenProject,
+		exportProjectArchive,
+		importProjectArchive,
 		listProjects,
 		updateThumbnail,
 	};

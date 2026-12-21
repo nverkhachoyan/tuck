@@ -17,9 +17,11 @@ import { PREVIEW_LONG_SIDE } from "@/photos/photoScale";
 import { deleteTemporaryFile } from "@/platform/temporaryFile";
 import { NAME_MAX_LENGTH, projectName } from "@/projects/projectFile";
 import { editorHref, exportHref } from "@/projects/projectRoute";
+import { exportTuckFile } from "@/projects/projectTransfer";
 import {
 	addImage,
 	end,
+	exportArchive,
 	previewUri,
 	rename,
 	title as sessionTitle,
@@ -143,6 +145,25 @@ function OpenProject({ document }: { document: EditorDocument }) {
 		focused,
 		leave: () => leaveEditor(router),
 		openExport: () => router.push(exportHref(projectId)),
+		exportProject:
+			projectId !== null
+				? () => {
+						const latest = latestSessionDocument() ?? document;
+						void exportArchive(projectId, latest)
+							.then(async ({ fileName, bytes }) => {
+								const exported = await exportTuckFile(fileName, bytes);
+								if (!exported) {
+									showAlert(
+										"Couldn't export project",
+										"Sharing isn't available on this device.",
+									);
+								}
+							})
+							.catch((error: unknown) => {
+								showAlert("Couldn't export project", errorMessage(error));
+							});
+					}
+				: undefined,
 		newProject: {
 			photo: () =>
 				void startNewPhoto("Couldn't open photo", async () => {

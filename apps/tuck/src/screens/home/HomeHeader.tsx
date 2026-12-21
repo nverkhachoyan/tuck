@@ -60,6 +60,7 @@ export type HomeNewProjectActions = {
 	onChoosePhoto: () => void;
 	onPaste: () => void;
 	onEmptyCanvas: () => void;
+	onImportProject: () => void;
 };
 
 const PHOTO_LABEL = Platform.OS === "web" ? "Upload photo" : "Open photo";
@@ -109,6 +110,12 @@ export function HomeHeader({
 			label: "Empty canvas…",
 			disabled: newProject.disabled,
 			onPress: newProject.onEmptyCanvas,
+		},
+		{
+			icon: "archive-outline",
+			label: "Import .tuck…",
+			disabled: newProject.disabled,
+			onPress: newProject.onImportProject,
 		},
 	];
 	const menuItems: MenuEntry[] = [
@@ -349,6 +356,11 @@ function SplitNewProjectButton({
 						icon="square-outline"
 						label="Empty canvas…"
 						onPress={() => runFromMenu(actions.onEmptyCanvas)}
+					/>
+					<MenuRow
+						icon="archive-outline"
+						label="Import .tuck…"
+						onPress={() => runFromMenu(actions.onImportProject)}
 					/>
 				</MenuList>
 			</Popover>

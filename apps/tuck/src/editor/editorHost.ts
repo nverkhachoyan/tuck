@@ -52,6 +52,7 @@ export type EditorHost = {
 	// Both are called after any active text edit commits.
 	leave: () => void;
 	openExport: () => void;
+	exportProject?: () => void;
 	// The wide header's menu offers each one the host gives.
 	newProject?: EditorNewProject;
 	openSettings?: () => void;
