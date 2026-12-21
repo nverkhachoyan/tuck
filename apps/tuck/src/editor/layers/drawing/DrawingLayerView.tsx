@@ -72,7 +72,8 @@ export function DrawingLayerView({
 	liveInside?: boolean;
 	children?: ReactNode;
 }) {
-	const multiply = layerBlend(layer) === "multiply";
+	const blend = layerBlend(layer);
+	const multiply = blend === "multiply";
 	const opacity = dimming * (layer.opacity ?? 1);
 	// Held by the picture, not the layer's id: a thumbnail of older strokes
 	// records the same id again.
@@ -114,15 +115,15 @@ export function DrawingLayerView({
 	);
 
 	// A recorded picture already isolates its erasers inside its own saved layer.
-	const ownLayer = recorded ? multiply : needsOwnLayer(layer);
+	const ownLayer = recorded ? blend !== undefined : needsOwnLayer(layer);
 	if (!ownLayer && opacity === 1 && !live) {
 		return <Group>{content}</Group>;
 	}
 	const layered = (
 		<Group
 			layer={
-				multiply ? (
-					<Paint blendMode="multiply" opacity={opacity} />
+				blend ? (
+					<Paint blendMode={blend} opacity={opacity} />
 				) : opacity < 1 ? (
 					<Paint opacity={opacity} />
 				) : (

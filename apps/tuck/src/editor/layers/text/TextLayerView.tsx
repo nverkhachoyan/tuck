@@ -1,4 +1,5 @@
 import { Group, Paint, Path, Picture } from "react-native-skia";
+import { layerBlendMode, type NonNormalBlendMode } from "../base";
 import { hasLayerShadow, shadowReach } from "../shadow";
 import { type TextLayer, textBackgroundOpacity } from "./text";
 import { layoutTextLayer, textLayerBounds } from "./textLayerLayout";
@@ -25,9 +26,12 @@ export function TextLayerView({ layer }: { layer: TextLayer }) {
 		</>
 	);
 	const opacity = layer.opacity ?? 1;
-	if (opacity === 1) return content;
-	// The box and outline sit under the fill, so the text fades as one in a
-	// layer (a picture ignores a Group's opacity). The clip is outside it,
+	const blendMode = layerBlendMode(layer);
+	const blend: NonNormalBlendMode | undefined =
+		blendMode === "normal" ? undefined : blendMode;
+	if (opacity === 1 && !blend) return content;
+	// The box and outline sit under the fill, so the text fades/blends as one in
+	// a layer (a picture ignores a Group's opacity). The clip is outside it,
 	// since a Group saves its layer before its own clip.
 	const bounds = textLayerBounds(layer);
 	const reach = shadowReach(hasShadow ? layer.shadow : null, layer.fontSize);
@@ -40,7 +44,16 @@ export function TextLayerView({ layer }: { layer: TextLayer }) {
 				height: bounds.halfHeight * 2 + reach.top + reach.bottom,
 			}}
 		>
-			<Group layer={<Paint opacity={opacity} />}>{content}</Group>
+			<Group
+				layer={
+					<Paint
+						opacity={opacity < 1 ? opacity : undefined}
+						blendMode={blend}
+					/>
+				}
+			>
+				{content}
+			</Group>
 		</Group>
 	);
 }

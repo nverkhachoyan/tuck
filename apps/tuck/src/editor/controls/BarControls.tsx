@@ -150,6 +150,7 @@ export function BarChip({
 	text,
 	shortcut,
 	textStyle,
+	disabled = false,
 	flexible = false,
 	placement,
 	padding,
@@ -162,6 +163,7 @@ export function BarChip({
 	text?: string;
 	shortcut?: string;
 	textStyle?: StyleProp<TextStyle>;
+	disabled?: boolean;
 	flexible?: boolean;
 	placement?: PopoverProps["placement"];
 	padding?: PopoverProps["padding"];
@@ -180,18 +182,23 @@ export function BarChip({
 				ref={ref}
 				accessibilityRole="button"
 				accessibilityLabel={label}
-				accessibilityState={{ expanded: open }}
+				accessibilityState={{ expanded: open, disabled }}
 				aria-expanded={open}
+				aria-disabled={disabled}
+				disabled={disabled}
 				hitSlop={{ top: BAR_ITEM_SLOP, bottom: BAR_ITEM_SLOP }}
-				onPress={() => setOpen((shown) => !shown)}
+				onPress={() => {
+					if (!disabled) setOpen((shown) => !shown);
+				}}
 				style={(state) => {
 					const { pressed, hovered } = interaction(state);
 					return [
 						styles.action,
 						flexible && styles.actionFlexible,
 						webTransition,
-						hovered && barItemStyles.hovered,
-						pressed && barItemStyles.pressed,
+						disabled && styles.actionInactive,
+						hovered && !disabled && barItemStyles.hovered,
+						pressed && !disabled && barItemStyles.pressed,
 					];
 				}}
 			>

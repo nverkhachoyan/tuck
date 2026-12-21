@@ -9,6 +9,7 @@ import {
 	type SkPicture,
 	type SkRect,
 } from "react-native-skia";
+import type { NonNormalBlendMode } from "../../layers/base";
 import {
 	hasLayerShadow,
 	type LayerShadow,
@@ -300,6 +301,7 @@ export function LiveShapeStroke({
 	paintedStrokeWidth,
 	dashIntervals,
 	opacity,
+	blendMode,
 }: {
 	filledStroke: boolean;
 	strokePathVal: DerivedValue<SkPath | null>;
@@ -307,6 +309,7 @@ export function LiveShapeStroke({
 	paintedStrokeWidth: DerivedValue<number>;
 	dashIntervals: number[] | null;
 	opacity?: number;
+	blendMode?: NonNormalBlendMode;
 }) {
 	if (filledStroke) {
 		return (
@@ -314,6 +317,7 @@ export function LiveShapeStroke({
 				path={strokePathVal as DerivedValue<SkPath>}
 				color={color}
 				opacity={opacity}
+				blendMode={blendMode}
 			/>
 		);
 	}
@@ -322,6 +326,7 @@ export function LiveShapeStroke({
 			path={strokePathVal as DerivedValue<SkPath>}
 			color={color}
 			opacity={opacity}
+			blendMode={blendMode}
 			style="stroke"
 			strokeWidth={paintedStrokeWidth}
 			strokeCap="round"
@@ -337,17 +342,20 @@ export function LiveShapeStrokedTips({
 	color,
 	strokeWidth,
 	opacity,
+	blendMode,
 }: {
 	strokedTipsPathVal: DerivedValue<SkPath | null>;
 	color: string;
 	strokeWidth: number;
 	opacity?: number;
+	blendMode?: NonNormalBlendMode;
 }) {
 	return (
 		<Path
 			path={strokedTipsPathVal as DerivedValue<SkPath>}
 			color={color}
 			opacity={opacity}
+			blendMode={blendMode}
 			style="stroke"
 			strokeWidth={strokeWidth}
 			strokeCap="round"

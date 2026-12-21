@@ -6,6 +6,7 @@ import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Modal } from "@/ui/overlays/Modal";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
+import { BlendOptions } from "../controls/BlendControls";
 import { ColorOptions } from "../controls/ColorControls";
 import { OptionSegments } from "../controls/OptionSegments";
 import { EFFECTS, StrengthChoices } from "../controls/redactStyle";
@@ -17,6 +18,7 @@ import {
 	FontPicker,
 } from "../controls/TextControls";
 import type { EditorDocument } from "../document/document";
+import type { LayerBlendMode } from "../layers/base";
 import type { ImageLayer } from "../layers/image/image";
 import type { Alignment, DistributeAxis } from "../layers/layerEdits";
 import { ImageFrameSheetContent } from "./ImageFrameControls";
@@ -27,6 +29,10 @@ type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 export type SelectionSheet = "more" | "style" | "frame";
 
 export type SelectionSheetContentProps = SharedStyle & {
+	blend?: {
+		value: LayerBlendMode | null;
+		onPick: (blend: LayerBlendMode) => void;
+	};
 	imageFrame?: ImageLayer;
 	onRestylePreview?: (document: EditorDocument | null) => void;
 	stretched: boolean;
@@ -89,6 +95,7 @@ export function SelectionSheets({
 	width,
 	font,
 	align,
+	blend,
 	imageFrame,
 	onRestylePreview,
 	stretched,
@@ -147,6 +154,15 @@ export function SelectionSheets({
 								showsVerticalScrollIndicator={false}
 								contentContainerStyle={styles.sheetBody}
 							>
+								{blend && !hasStyle && (
+									<>
+										<View style={styles.sheetSection}>
+											<Text style={styles.sectionLabel}>Blend</Text>
+											<BlendOptions value={blend.value} onPick={blend.onPick} />
+										</View>
+										<View style={styles.sheetDivider} />
+									</>
+								)}
 								{onAlign && (
 									<>
 										<View style={styles.sheetSection}>
@@ -371,6 +387,12 @@ export function SelectionSheets({
 											color={color?.value ?? colors.textPrimary}
 											onPick={width.onPick}
 										/>
+									</View>
+								)}
+								{blend && (
+									<View style={styles.sheetSection}>
+										<Text style={styles.sectionLabel}>Blend</Text>
+										<BlendOptions value={blend.value} onPick={blend.onPick} />
 									</View>
 								)}
 							</ScrollView>

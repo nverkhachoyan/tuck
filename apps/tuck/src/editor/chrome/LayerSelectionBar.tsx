@@ -2,6 +2,11 @@ import { layerBounds } from "../canvas/selection/layerBounds";
 import { BarButton, BarGroup } from "../controls/BarControls";
 import type { EditorDocument } from "../document/document";
 import { framingAnchor } from "../document/framing";
+import {
+	type LayerBlendMode,
+	layerBlendMode,
+	supportsBlendMode,
+} from "../layers/base";
 import { hasMultipleDrawingPieces } from "../layers/drawing/drawingEdits";
 import { canStretch, isFlippableLayer, type Layer } from "../layers/layer";
 import {
@@ -62,6 +67,7 @@ export function LayerSelectionBar({
 		groupSelectedLayers,
 		ungroupSelection,
 		setLayerResizable,
+		setLayersBlend,
 		flipLayer,
 		unlockSelectedLayers,
 	} = useStore((state) => state.actions);
@@ -112,6 +118,21 @@ export function LayerSelectionBar({
 	}
 	const copyStyle = single ? onCopyStyle : undefined;
 	const pasteStyle = movable > 0 ? onPasteStyle : undefined;
+	const unlockedBlendable = layers.filter(
+		(layer) => !layer.locked && supportsBlendMode(layer.type),
+	);
+	const blends = new Set(unlockedBlendable.map(layerBlendMode));
+	const blend =
+		unlockedBlendable.length > 0
+			? {
+					value: blends.size === 1 ? ([...blends][0] ?? null) : null,
+					onPick: (next: LayerBlendMode) =>
+						setLayersBlend(
+							unlockedBlendable.map((layer) => layer.id),
+							next,
+						),
+				}
+			: undefined;
 	return inBar ? (
 		<SelectionBarItems
 			{...actions}
@@ -140,6 +161,7 @@ export function LayerSelectionBar({
 					: undefined
 			}
 			imageFrame={single?.type === "image" ? single : undefined}
+			blend={blend}
 			onRestylePreview={onRestylePreview}
 			// A tool's dock already restyles these layers in place.
 			{...(stylingToolFor(single) ? undefined : style)}

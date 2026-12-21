@@ -32,17 +32,6 @@ export {
 	MAX_CANVAS_SIDE,
 	MIN_CANVAS_SIDE,
 } from "./document/values";
-export {
-	isLayerBlendMode,
-	isNonNormalBlendMode,
-	LAYER_BLEND_LABELS,
-	type LayerBlendMode,
-	layerBlendMode,
-	layerBlendModes,
-	type NonNormalBlendMode,
-	nonNormalBlendModes,
-	supportsBlendMode,
-} from "./layers/base";
 export { createDrawingLayer } from "./layers/drawing/drawing";
 export {
 	createImageLayer,

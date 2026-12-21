@@ -18,6 +18,7 @@ import {
 	SELECTION_GROUP_ID,
 } from "../canvas/selection/liveTransform";
 import { groupMemberPose } from "../canvas/selection/transformGestureMath";
+import { BlendChip } from "../controls/BlendControls";
 import { ColorChip } from "../controls/ColorControls";
 import { OptionSegments } from "../controls/OptionSegments";
 import { PanelButton } from "../controls/PanelButton";
@@ -48,6 +49,11 @@ import {
 import { framingAnchor } from "../document/framing";
 import type { Size } from "../document/geometry";
 import { assertNever } from "../document/values";
+import {
+	type LayerBlendMode,
+	layerBlendMode,
+	supportsBlendMode,
+} from "../layers/base";
 import type { ImageLayer } from "../layers/image/image";
 import {
 	canStretch,
@@ -500,6 +506,7 @@ function PropertyFields({
 		resizeBox,
 		transformSelectedLayers,
 		setLayersOpacity,
+		setLayersBlend,
 		setLayerResizable,
 		flipLayer,
 	} = useStore((state) => state.actions);
@@ -531,6 +538,11 @@ function PropertyFields({
 	const fading = layers.filter((layer) => layer.type !== "redaction");
 	const opacities = new Set(fading.map((layer) => layer.opacity ?? 1));
 	const opacity = opacities.size === 1 ? [...opacities][0] : null;
+	const blendable = layers.filter((layer) => supportsBlendMode(layer.type));
+	const unlockedBlendable = blendable.filter((layer) => !layer.locked);
+	const blends = new Set(blendable.map((layer) => layerBlendMode(layer)));
+	const blendValue: LayerBlendMode | null =
+		blends.size === 1 ? ([...blends][0] ?? null) : null;
 
 	const move = (to: { x?: number; y?: number }) => {
 		if (single) {
@@ -733,6 +745,21 @@ function PropertyFields({
 					<View style={styles.spacer} />
 				)}
 			</View>
+			{blendable.length > 0 && (
+				<PropertyRow label="Blend">
+					<BlendChip
+						value={blendValue}
+						flexible
+						disabled={unlockedBlendable.length === 0}
+						onPick={(next) =>
+							setLayersBlend(
+								unlockedBlendable.map((layer) => layer.id),
+								next,
+							)
+						}
+					/>
+				</PropertyRow>
+			)}
 			{single && isFlippableLayer(single) && (
 				<View style={styles.flipRow}>
 					<PanelButton
