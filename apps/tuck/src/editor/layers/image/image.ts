@@ -584,6 +584,30 @@ export function createImageLayer(
 	};
 }
 
+export type PickedImageRef = {
+	uri: string;
+	width: number;
+	height: number;
+	opaque: boolean;
+};
+
+export function createImageLayers(
+	canvas: Size,
+	images: readonly PickedImageRef[],
+	area: Rect = canvasArea(canvas),
+): ImageLayer[] {
+	return images.map((image) =>
+		createImageLayer(
+			canvas,
+			image.uri,
+			image.width,
+			image.height,
+			image.opaque,
+			area,
+		),
+	);
+}
+
 const NEW_STICKER_FIT = 0.3;
 
 export function createStickerLayer(

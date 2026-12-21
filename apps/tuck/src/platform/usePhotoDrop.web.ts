@@ -1,25 +1,33 @@
 import { useEffect, useRef, useState } from "react";
 
+// Stays in sync with MAX_PICKED_PHOTOS in photos/photoImport.ts.
+const MAX_DROPPED_PHOTOS = 12;
+
 /**
- * Listens on the window for an image pasted (a screenshot on the clipboard,
- * say) or dropped, and hands `onPhoto` a blob URL for it, revoked once
- * `onPhoto` is done. A paste into a text field is left alone.
+ * Listens on the window for images pasted (a screenshot on the clipboard,
+ * say) or dropped, and hands `onPhotos`, or else `onPhoto` for the first image,
+ * blob URLs that are revoked once the promise the callback returns settles. A
+ * paste into a text field is left alone.
  */
 export function usePhotoDrop({
 	enabled,
 	onPhoto,
+	onPhotos,
 	onTuckFile,
 }: {
 	enabled: boolean;
-	onPhoto: (uri: string) => Promise<void>;
+	onPhoto?: (uri: string) => void | Promise<void>;
+	onPhotos?: (uris: string[]) => void | Promise<void>;
 	onTuckFile?: (bytes: Uint8Array) => Promise<void>;
 }): { dragging: boolean } {
 	const [dragging, setDragging] = useState(false);
-	// The latest callback, so a new one each render doesn't re-add listeners.
+	// The latest callbacks, so new ones each render don't re-add listeners.
 	const handler = useRef(onPhoto);
+	const photosHandler = useRef(onPhotos);
 	const tuckHandler = useRef(onTuckFile);
 	useEffect(() => {
 		handler.current = onPhoto;
+		photosHandler.current = onPhotos;
 		tuckHandler.current = onTuckFile;
 	});
 
@@ -28,10 +36,23 @@ export function usePhotoDrop({
 		// Enter and leave fire for every element crossed; the drag has left
 		// the page once they balance.
 		let depth = 0;
-		const hand = (file: File | undefined) => {
+		const hand = (files: FileList | undefined) => {
+			const photos = photosHandler.current;
+			if (photos) {
+				const images = imagesOf(files);
+				if (images.length === 0) return;
+				const uris = images.map((file) => URL.createObjectURL(file));
+				void Promise.resolve(photos(uris)).finally(() => {
+					for (const uri of uris) URL.revokeObjectURL(uri);
+				});
+				return;
+			}
+			const photo = handler.current;
+			if (!photo) return;
+			const file = firstImage(files);
 			if (!file) return;
 			const uri = URL.createObjectURL(file);
-			void handler.current(uri).finally(() => URL.revokeObjectURL(uri));
+			void Promise.resolve(photo(uri)).finally(() => URL.revokeObjectURL(uri));
 		};
 		const endDrag = () => {
 			depth = 0;
@@ -40,10 +61,14 @@ export function usePhotoDrop({
 
 		const handlePaste = (event: ClipboardEvent) => {
 			if (isTextField(event.target)) return;
-			const file = firstImage(event.clipboardData?.files);
-			if (!file) return;
+			const files = event.clipboardData?.files;
+			if (photosHandler.current) {
+				if (imagesOf(files).length === 0) return;
+			} else if (!handler.current || !firstImage(files)) {
+				return;
+			}
 			event.preventDefault();
-			hand(file);
+			hand(files);
 		};
 		const handleDragEnter = (event: DragEvent) => {
 			if (!carriesFiles(event)) return;
@@ -83,7 +108,7 @@ export function usePhotoDrop({
 					return;
 				}
 			}
-			hand(firstImage(files));
+			hand(files);
 		};
 
 		window.addEventListener("paste", handlePaste);
@@ -102,6 +127,12 @@ export function usePhotoDrop({
 	}, [enabled]);
 
 	return { dragging };
+}
+
+function imagesOf(files: FileList | undefined) {
+	return Array.from(files ?? [])
+		.filter((file) => file.type.startsWith("image/"))
+		.slice(0, MAX_DROPPED_PHOTOS);
 }
 
 function firstImage(files: FileList | undefined) {

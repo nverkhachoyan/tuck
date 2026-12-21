@@ -61,6 +61,7 @@ import {
 	type Layer,
 	layerKindName,
 } from "../layers/layer";
+import { defaultTidyGap } from "../layers/layerLayout";
 import { type ShapeLayer, shapeHasLabel } from "../layers/shape/shape";
 import { minTextWidth, textSelectionPadding } from "../layers/text/text";
 import { textLayerBounds } from "../layers/text/textLayerLayout";
@@ -342,15 +343,22 @@ function CanvasSection({
 	onRestylePreview: (document: EditorDocument | null) => void;
 }) {
 	const document = useStore((state) => state.document);
-	const { resizeCanvas, setBackground, padCanvas, applyCanvasFrame } = useStore(
-		(state) => state.actions,
-	);
+	const {
+		resizeCanvas,
+		setBackground,
+		padCanvas,
+		applyCanvasFrame,
+		fitCanvasToContent,
+	} = useStore((state) => state.actions);
 	const { documentColors, recentColors, setCustomColor, startEyedropper } =
 		useEditorContext();
 	const width = document?.width ?? 0;
 	const height = document?.height ?? 0;
 	const background = document?.background ?? null;
 	const hasAnchor = document ? framingAnchor(document).layer !== null : false;
+	const hasVisibleLayers = document
+		? document.layers.some((layer) => !layer.hidden)
+		: false;
 	const paddingPreset = document ? matchingCanvasPaddingPreset(document) : null;
 
 	const previewBackground = useCallback(
@@ -423,6 +431,19 @@ function CanvasSection({
 							/>
 						</View>
 					</>
+				)}
+				{!hasAnchor && document && (
+					<View style={styles.frameRow}>
+						<PanelButton
+							icon="fit-to-screen-outline"
+							label="Fit canvas to content"
+							text="Fit to content"
+							disabled={!hasVisibleLayers}
+							onPress={() =>
+								fitCanvasToContent(defaultTidyGap(document), layerBounds)
+							}
+						/>
+					</View>
 				)}
 				<PropertyRow label="Background" stacked>
 					<BackgroundPicker

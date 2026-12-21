@@ -28,6 +28,7 @@ import {
 	SelectionSheets,
 	SheetRow,
 } from "./SelectionSheets";
+import { TidyControls, type TidyControlsProps } from "./TidyControls";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -302,7 +303,9 @@ export function SelectionBarItems({
 	onDuplicate,
 	onDelete,
 	saveToKit,
+	tidy,
 }: StripActions & {
+	tidy?: TidyControlsProps;
 	onSeparate?: () => void;
 	onGroup?: () => void;
 	onUngroup?: () => void;
@@ -353,6 +356,11 @@ export function SelectionBarItems({
 						iconOnly
 						onPress={() => {}}
 					/>
+				)}
+				{tidy && (
+					<BarChip label="Tidy" icon="view-grid-outline" text="Tidy">
+						<TidyControls {...tidy} />
+					</BarChip>
 				)}
 				{onGroup && (
 					<HeaderButton

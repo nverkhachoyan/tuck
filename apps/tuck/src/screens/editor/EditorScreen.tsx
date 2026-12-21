@@ -12,6 +12,7 @@ import {
 	importPhoto,
 	pasteClipboardImage,
 	pickPhoto,
+	pickPhotos,
 } from "@/photos/photoImport";
 import { PREVIEW_LONG_SIDE } from "@/photos/photoScale";
 import { deleteTemporaryFile } from "@/platform/temporaryFile";
@@ -123,6 +124,7 @@ function OpenProject({ document }: { document: EditorDocument }) {
 
 	const host: EditorHost = {
 		pickPhoto,
+		pickPhotos,
 		importPhoto,
 		addImage: (uri, opaque, preview) =>
 			addImage(projectId, uri, opaque, preview),
