@@ -13,7 +13,6 @@ import { createDrawingLayer } from "../../drawing/drawing";
 import { createImageLayer, type ImageLayer } from "../../image/image";
 import type { Layer } from "../../layer";
 import {
-	alignLayers,
 	copyLayers,
 	deleteLayer,
 	deleteLayerGroup,
@@ -29,6 +28,7 @@ import {
 	transformLayer,
 	transformLayers,
 } from "../../layerEdits";
+import { alignLayers } from "../../layerLayout";
 import { createLoupeLayer } from "../../loupe/loupe";
 import {
 	createRedactionBox,

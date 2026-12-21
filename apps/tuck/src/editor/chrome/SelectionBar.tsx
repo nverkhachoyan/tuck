@@ -20,11 +20,8 @@ import {
 	BarButton as HeaderButton,
 } from "../controls/BarControls";
 import type { LayerAction } from "../controls/toolList";
-import type {
-	Alignment,
-	ArrangeMove,
-	DistributeAxis,
-} from "../layers/layerEdits";
+import type { ArrangeMove } from "../layers/layerEdits";
+import type { Alignment, DistributeAxis } from "../layers/layerLayout";
 import {
 	type SelectionSheet,
 	type SelectionSheetContentProps,

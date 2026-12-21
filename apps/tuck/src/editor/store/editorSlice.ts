@@ -42,17 +42,13 @@ import {
 } from "../layers/image/imageEdits";
 import { duplicateLayer, type Layer } from "../layers/layer";
 import {
-	type Alignment,
 	type ArrangeMove,
-	alignLayers,
 	pasteLayerStyle as applyCopiedLayerStyle,
 	arrangeLayers,
 	type CopiedLayers,
-	type DistributeAxis,
 	deleteLayer,
 	deleteLayerGroup,
 	deleteLayers,
-	distributeLayers,
 	duplicateLayers,
 	duplicateLayersAt,
 	groupLayers,
@@ -77,6 +73,12 @@ import {
 	transformLayers,
 	ungroupLayers,
 } from "../layers/layerEdits";
+import {
+	type Alignment,
+	alignLayers,
+	type DistributeAxis,
+	distributeLayers,
+} from "../layers/layerLayout";
 import type { CopiedLayerStyle } from "../layers/layerStyle";
 import { addLoupe, setLoupeStyle } from "../layers/loupe/loupeEdits";
 import type { RedactionEffect } from "../layers/redaction/redaction";

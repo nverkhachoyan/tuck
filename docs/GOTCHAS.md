@@ -164,7 +164,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 
 ## Passive `useEffect` cleanups leak transient filters inside `drawOffscreen`
 
-*In `editor/layers/image/ImageLayerView.tsx`.*
+*In `editor/layers/image/ImageFrameGroup.tsx`.*
 
 - **Symptom:** Exporting a project with a shadowed `ImageLayer` leaked `ImageFilter` handles in CanvasKit (`totalLiveHandles > 0`) despite `useEffect` cleanup.
 - **Cause:** `drawOffscreen` renders the scene synchronously via `drawAsPicture`; passive `useEffect` hooks/cleanups aren't guaranteed to flush before teardown.

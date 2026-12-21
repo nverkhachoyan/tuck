@@ -13,7 +13,7 @@ import {
 } from "react-native-skia";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
 import type { Rect, Size } from "../../document/geometry";
-import { CutMask, FilledImage } from "../../layers/image/ImageLayerView";
+import { CutMask, FilledImage } from "../../layers/image/ImagePixels";
 import type { ImageFill, ImageLayer } from "../../layers/image/image";
 import { decodedImages } from "../../render/decodedImages";
 import { decodeImageLayers } from "../../render/decodeImageLayers";

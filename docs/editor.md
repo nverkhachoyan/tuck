@@ -13,7 +13,7 @@ Subfolders:
 - `layers/` — one folder per type (`image/`, `text/`, `drawing/`, `shape/`, `redaction/`, `spotlight/`, `loupe/`): plain-TS model/validator, edits, View.
   - `shape/`: geometry, hit-testing, Smart Connectors (five anchors, 20 px snap).
   - `image/`: framing (radius, border, shadow, `chrome`, `shapeMask`, flips) gated by `canFrameImage`; `ImageFrameChrome` (`macos`/`browser`, `light`/`dark`, `title`, worklet bounds 28–64 px, 0 while masked); 6 worklet masks, exclusive with chrome.
-  - Root: `base.ts` (7 blend modes), `layer.ts` (flip), `layerEdits.ts` (edits, connector sync, badge resequence), `layerStyle.ts`, `shadow.ts`, `strokes.ts`, `LayerContent.tsx`, `layerTransform.ts`.
+  - Root: `base.ts` (7 blend modes), `layer.ts` (flip), `layerEdits.ts` (edits, connector sync, badge resequence), `layerLayout.ts` (align, distribute), `layerStyle.ts`, `shadow.ts`, `strokes.ts`, `LayerContent.tsx`, `layerTransform.ts`.
 - `store/` — Zustand store outside `<Editor>`: `editorSlice.ts`, `selectors.ts`, `sessionActions.ts` (undo/redo, sessions with `absorbs`), `history.ts`.
 - `render/` — Skia rendering for canvas/export/thumbnails; never reads store. Photo caches, `skiaMemory`, `drawOffscreen`, fonts, scene views, painters.
 - `canvas/` — editing surface:
@@ -95,8 +95,8 @@ Visual sizing/density live in [DESIGN.md](../DESIGN.md); this covers wiring.
   - `ImageLayer` supports radius, border, shadow, chrome, shape mask, flips (paired with `RedactionMask.flippedY`; `setImageStyle` works on locked base photos; `hasTransparency` true for rounded base photos when `background === null`; `hasEdits`/`originalCompareDocument` cover framing/shadow, strip base flips).
   - Chrome is included by `hasImageStyle`, copied with style, stripped by `originalCompareDocument`; ignored on stickers/masked cutouts.
   - Shape mask clips via `<Group clip={maskPath}>` (worklet ops in `useMemo`, disposed via `useLayoutEffect` + `holdUntilDrawn` before the opacity early return), hides Corner radius, exclusive with chrome.
-  - `ImageLayerView` keeps rounded clip + 1 px border inside `ShadowedImageGroup` outside mirror transforms, disposing filters via `useLayoutEffect` + `holdUntilDrawn`.
-  - `ImageChromeBar` stays un-mirrored when only content flips (origin offset by half header); title records into an `SkPicture` (fallback fonts, `holdUntilDrawn` on web), preloaded by `loadLayerFonts`.
+  - `ImageLayerView` keeps rounded clip + 1 px border inside `ShadowedImageGroup` (`ImageFrameGroup.tsx`) outside mirror transforms, disposing filters via `useLayoutEffect` + `holdUntilDrawn`.
+  - `ImageChromeBar` (`ImageChromeBar.tsx`) stays un-mirrored when only content flips (origin offset by half header); title records into an `SkPicture` (fallback fonts, `holdUntilDrawn` on web), preloaded by `loadLayerFonts`.
 - **Gradients:** `LinearGradientBackground` uses CSS Images Level 3 half-length endpoints (`gradientEndpoints`) so Skia, CSS previews, and `apps/docs` SVG gradients match. `CropCanvas` evaluates over the live crop `box`, not viewport bounds.
 - **Connectors & badges:** Line bindings snap to unlocked connectable layers' five anchors within `CONNECTOR_SNAP_PX` (20 px), with port dots and haptics.
   - Edits recompute endpoints, detach moved/resized lines, remap duplicated/pasted copies (dropping un-copied targets); `liveBoundLinePose` updates live poses on the UI thread.
