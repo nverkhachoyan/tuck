@@ -1,5 +1,5 @@
-import { Asset } from "expo-asset";
 import { File, Paths } from "expo-file-system";
+import { bundledAsset } from "@/platform/bundledAsset";
 import type { StickerImage } from "../../savedStickers/savedStickers";
 import { STICKER_SIZE, type Sticker } from "./bundledStickers";
 
@@ -13,7 +13,7 @@ import { STICKER_SIZE, type Sticker } from "./bundledStickers";
 export async function bundledStickerImage(
 	sticker: Sticker,
 ): Promise<StickerImage> {
-	const asset = await Asset.fromModule(sticker.image).downloadAsync();
+	const asset = await bundledAsset(sticker.image).downloadAsync();
 	const copy = new File(
 		Paths.cache,
 		`sticker-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.png`,

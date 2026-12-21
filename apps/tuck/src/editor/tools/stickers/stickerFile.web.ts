@@ -1,4 +1,4 @@
-import { Asset } from "expo-asset";
+import { bundledAsset } from "@/platform/bundledAsset";
 import type { StickerImage } from "../../savedStickers/savedStickers";
 import { STICKER_SIZE, type Sticker } from "./bundledStickers";
 
@@ -10,7 +10,7 @@ export async function bundledStickerImage(
 	sticker: Sticker,
 ): Promise<StickerImage> {
 	return {
-		uri: Asset.fromModule(sticker.image).uri,
+		uri: bundledAsset(sticker.image).uri,
 		width: STICKER_SIZE,
 		height: STICKER_SIZE,
 		opaque: false,

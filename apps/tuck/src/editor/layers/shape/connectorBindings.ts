@@ -177,7 +177,11 @@ export function lineFromEndpoints(
 	const scale = Math.max(1e-4, Math.abs(line.transform.scaleX));
 	const length = Math.max(1, dist / scale);
 	const rotation =
-		dist >= 1e-6 ? normalizeAngle(Math.atan2(dy, dx)) : line.transform.rotation;
+		dist >= 1e-6
+			? normalizeAngle(
+					line.transform.scaleX < 0 ? Math.atan2(-dy, -dx) : Math.atan2(dy, dx),
+				)
+			: line.transform.rotation;
 	const x = (start.x + end.x) / 2;
 	const y = (start.y + end.y) / 2;
 	if (

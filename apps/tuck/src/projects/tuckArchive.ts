@@ -167,6 +167,9 @@ export function tuckArchiveFileName(label: string): string {
 		.replace(/-+/g, "-")
 		.replace(/^[. ]+|[. ]+$/g, "");
 	const maxBaseLength = 60 - ".tuck".length;
-	const base = sanitized.slice(0, maxBaseLength).replace(/[. ]+$/g, "");
+	const base = [...sanitized]
+		.slice(0, maxBaseLength)
+		.join("")
+		.replace(/[. ]+$/g, "");
 	return base ? `${base}.tuck` : "tuck-project.tuck";
 }
