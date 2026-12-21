@@ -97,6 +97,17 @@ export function createProjectLibrary(
 		});
 	}
 
+	// Preserves updatedAt so toggling template never reorders the list.
+	function setProjectTemplate(id: string, template: boolean): Promise<void> {
+		return withClosedProject(id, async () => {
+			const { template: _, ...saved } = await readSaved(id);
+			const updated: SavedProject = template
+				? { ...saved, template: true }
+				: saved;
+			await writeSaved(id, updated);
+		});
+	}
+
 	function duplicateProject(id: string, name: string): Promise<void> {
 		return withClosedProject(id, async () => {
 			const saved = await readSaved(id);
@@ -184,6 +195,7 @@ export function createProjectLibrary(
 				updatedAt: now,
 				document: project.document,
 				...(project.name !== undefined && { name: project.name }),
+				...(project.template === true && { template: true }),
 			};
 			await writeSaved(id, imported);
 			return id;
@@ -287,6 +299,7 @@ export function createProjectLibrary(
 	return {
 		deleteProject,
 		renameProject,
+		setProjectTemplate,
 		duplicateProject,
 		copyOpenProject,
 		exportProjectArchive,

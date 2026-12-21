@@ -904,6 +904,23 @@ describe("parseSavedProject", () => {
 		}
 	});
 
+	test("keeps template: true and drops false or malformed template", () => {
+		const marked = parseSavedProject(savedJson({ template: true }));
+		assert.equal(marked?.template, true);
+
+		const regular = parseSavedProject(savedJson({ template: false }));
+		assert.ok(regular);
+		assert.equal("template" in regular, false);
+
+		for (const template of ["yes", 1, null, {}, []]) {
+			const parsed = parseSavedProject(
+				savedJson({ template } as unknown as Partial<SavedProject>),
+			);
+			assert.ok(parsed);
+			assert.equal("template" in parsed, false, String(template));
+		}
+	});
+
 	test("reads a photo-only marker after the last edit is removed", () => {
 		const photo = mapImageUris(documentWithText(), () => "original.jpg");
 		const project = parseSavedProject(savedJson({ document: photo }));
@@ -1228,7 +1245,7 @@ describe("summarize and listedProject", () => {
 			updatedAt: 200,
 			document: photoDoc,
 		});
-		assert.equal(JSON.parse(photoSummary).version, "6.3");
+		assert.equal(JSON.parse(photoSummary).version, "6.4");
 		const listedPhoto = listedProject("p1", photoSummary);
 		assert.ok(listedPhoto && listedPhoto.status === "ready");
 		assert.equal(listedPhoto.kind, "Photo");
@@ -1256,6 +1273,40 @@ describe("summarize and listedProject", () => {
 		assert.ok(listedSticker && listedSticker.status === "ready");
 		assert.equal(listedSticker.kind, "Canvas");
 		assert.equal(listedSticker.layerCount, 1);
+	});
+
+	test("carries template only when true in summaries and listings", () => {
+		const document = documentWithText("TEMPLATE");
+		const regular = summarize({ createdAt: 100, updatedAt: 200, document });
+		assert.equal("template" in JSON.parse(regular), false);
+		const regularListed = listedProject("p1", regular);
+		assert.ok(regularListed && regularListed.status === "ready");
+		assert.equal("template" in regularListed, false);
+
+		const explicitFalse = summarize({
+			createdAt: 100,
+			updatedAt: 200,
+			document,
+			template: false,
+		});
+		assert.equal("template" in JSON.parse(explicitFalse), false);
+
+		const template = summarize({
+			createdAt: 100,
+			updatedAt: 200,
+			document,
+			template: true,
+		});
+		assert.equal(JSON.parse(template).template, true);
+		const templateListed = listedProject("p2", template);
+		assert.ok(templateListed && templateListed.status === "ready");
+		assert.equal(templateListed.template, true);
+
+		const malformed = JSON.stringify({
+			...JSON.parse(regular),
+			template: "yes",
+		});
+		assert.equal(listedProject("p3", malformed), null);
 	});
 
 	test("rejects stale 6.1 summaries and invalid layerCount so they rebuild", () => {

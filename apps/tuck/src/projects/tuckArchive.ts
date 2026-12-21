@@ -60,6 +60,7 @@ export function packTuckArchive(
 		updatedAt: project.updatedAt,
 		document: project.document,
 		...(project.name !== undefined && { name: project.name }),
+		...(project.template === true && { template: true }),
 	};
 	const entries = [
 		{ name: MANIFEST_FILE, data: encodeUtf8(JSON.stringify(manifest)) },

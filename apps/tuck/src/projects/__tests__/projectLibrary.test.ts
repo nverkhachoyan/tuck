@@ -598,6 +598,88 @@ describe("renaming and duplicating", () => {
 	});
 });
 
+describe("templates", () => {
+	test("setting a project's template flag preserves updatedAt and updates its summary", async () => {
+		let now = 0;
+		jest.spyOn(Date, "now").mockImplementation(() => (now += 1000));
+		const harness = createHarness();
+		const id = await createSavedProject(harness);
+		const before = savedProject(harness, id);
+
+		await harness.projects.setProjectTemplate(id, true);
+		const marked = savedProject(harness, id);
+		assert.equal(marked.template, true);
+		assert.equal(marked.updatedAt, before.updatedAt);
+		const [listed] = await harness.projects.listProjects();
+		assert.ok(listed.status === "ready");
+		assert.equal(listed.template, true);
+
+		await harness.projects.setProjectTemplate(id, false);
+		const cleared = savedProject(harness, id);
+		assert.equal("template" in cleared, false);
+		assert.equal(cleared.updatedAt, before.updatedAt);
+		const [listedCleared] = await harness.projects.listProjects();
+		assert.ok(listedCleared.status === "ready");
+		assert.equal("template" in listedCleared, false);
+	});
+
+	test("duplicating or copying a template produces a regular project", async () => {
+		const harness = createHarness();
+		const id = await createSavedProject(harness);
+		await harness.projects.setProjectTemplate(id, true);
+		await harness.projects.duplicateProject(id, "Template copy");
+		const duplicate = (await harness.projects.listProjects()).find(
+			(project) => project.id !== id,
+		);
+		assert.ok(duplicate);
+		assert.equal("template" in savedProject(harness, duplicate.id), false);
+		assert.equal("template" in duplicate, false);
+
+		const copyId = await harness.projects.copyOpenProject(id);
+		assert.equal("template" in savedProject(harness, copyId), false);
+	});
+
+	test("importing a template archive keeps it marked as a template", async () => {
+		const source = createHarness();
+		const id = await createSavedProject(source);
+		await source.projects.setProjectTemplate(id, true);
+		const archive = await source.projects.exportProjectArchive(id);
+
+		const harness = createHarness();
+		const importedId = await harness.projects.importProjectArchive(
+			archive.bytes,
+		);
+		const imported = savedProject(harness, importedId);
+		assert.equal(imported.template, true);
+		const [listed] = await harness.projects.listProjects();
+		assert.ok(listed.status === "ready");
+		assert.equal(listed.template, true);
+	});
+
+	test("editing an open template keeps its template flag through autosave, export, and close", async () => {
+		const harness = createHarness();
+		const id = await createSavedProject(harness);
+		await harness.projects.setProjectTemplate(id, true);
+		const reopened = await harness.projects.openProject(id);
+		assert.ok(reopened);
+		const edited = addText(reopened, "TEMPLATE EDIT");
+
+		harness.projects.queueAutosave(id, edited);
+		harness.projects.flushAutosave();
+		await tick();
+		assert.equal(savedProject(harness, id).template, true);
+
+		const archive = await harness.projects.exportOpenProjectArchive(id, edited);
+		assert.equal(unpackTuckArchive(archive.bytes).project.template, true);
+
+		await harness.projects.closeProject(id, edited);
+		assert.equal(savedProject(harness, id).template, true);
+		const [listed] = await harness.projects.listProjects();
+		assert.ok(listed.status === "ready");
+		assert.equal(listed.template, true);
+	});
+});
+
 describe("exporting and importing archives", () => {
 	async function archivedProject() {
 		const source = createHarness();
