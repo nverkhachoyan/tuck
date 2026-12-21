@@ -396,6 +396,46 @@ describe("parseSavedProject", () => {
 		}
 	});
 
+	test("reads legacy images without crop and round-trips a crop", () => {
+		const legacyDoc = mapImageUris(documentWithText(), () => PHOTO_FILE);
+		const loadedLegacy = parseSavedProject(savedJson({ document: legacyDoc }));
+		assert.ok(loadedLegacy);
+		assert.equal(
+			JSON.stringify(loadedLegacy.document).includes('"crop"'),
+			false,
+		);
+		const legacyImage = loadedLegacy.document.layers[0] as ImageLayer;
+		assert.equal("crop" in legacyImage, false);
+
+		const croppedDoc = documentWithText();
+		const crop = { x: 0.1, y: 0.7, width: 0.3, height: 0.1 };
+		croppedDoc.layers[0] = { ...(croppedDoc.layers[0] as ImageLayer), crop };
+		const saved = mapImageUris(croppedDoc, () => PHOTO_FILE);
+		const loaded = parseSavedProject(savedJson({ document: saved }));
+		assert.ok(loaded);
+		assert.deepEqual(loaded.document, saved);
+		assert.deepEqual((loaded.document.layers[0] as ImageLayer).crop, crop);
+
+		for (const crop of [
+			{ x: -0.1, y: 0, width: 0.5, height: 0.5 },
+			{ x: 0, y: 0, width: 0, height: 0.5 },
+			{ x: 0.8, y: 0, width: 0.5, height: 0.5 },
+			{ x: 0, y: 0, width: 1, height: 1.5 },
+			"crop",
+			{ x: 0, y: 0, width: 1 },
+		]) {
+			const damaged = {
+				...legacyDoc,
+				layers: [{ ...legacyDoc.layers[0], crop }],
+			};
+			assert.equal(
+				parseSavedProject(savedJson({ document: damaged as never })),
+				null,
+				JSON.stringify(crop),
+			);
+		}
+	});
+
 	test("reads a cut-out image, its mask in a file of its own", () => {
 		const document = documentWithText();
 		document.layers[0] = withMask(

@@ -264,6 +264,21 @@ describe("packTuckArchive and unpackTuckArchive", () => {
 		);
 	});
 
+	test("round-trips an image crop", () => {
+		const document = multiLayerDocument();
+		const photo = document.layers[0] as ImageLayer;
+		const crop = { x: 0.1, y: 0.2, width: 0.5, height: 0.6 };
+		document.layers[0] = { ...photo, crop };
+		const unpacked = unpackTuckArchive(
+			packTuckArchive(fixtureProject(document), fixtureFiles()),
+		);
+		assert.deepEqual(unpacked.project.document, document);
+		assert.deepEqual(
+			(unpacked.project.document.layers[0] as ImageLayer).crop,
+			crop,
+		);
+	});
+
 	test("round-trips a blank canvas project with no image files", () => {
 		const document = createBlankDocument(1080, 1080, "#FFFFFF");
 		const project = fixtureProject(document);

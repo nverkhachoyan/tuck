@@ -1,4 +1,9 @@
-import { type Rect, type Size, shortSide } from "../../document/geometry";
+import {
+	type Rect,
+	type Size,
+	shortSide,
+	toDocumentSpace,
+} from "../../document/geometry";
 import { isFields, isPositive } from "../../document/values";
 import {
 	areaTransform,
@@ -20,6 +25,15 @@ import {
 	isAdjustments,
 	isNeutral,
 } from "./adjustments";
+import {
+	clampImageCrop,
+	type ImageCrop,
+	imageContentOffset,
+	imageCrop,
+	imageVisibleSize,
+	isFullCrop,
+	isImageCrop,
+} from "./imageCrop";
 import { type ImageShapeMask, isImageShapeMask } from "./shapeMask";
 
 const imageChromeStyles = ["macos", "browser"] as const;
@@ -139,6 +153,8 @@ export type ImageLayer = LayerBase & {
 	chrome?: ImageFrameChrome | null;
 	// Optional parametric silhouette mask; ignored on stickers and masked cutouts.
 	shapeMask?: ImageShapeMask | null;
+	// Visible part of the image (`imageCrop.ts`); absent = the whole image. Ignored on stickers and Cut cutouts.
+	crop?: ImageCrop;
 };
 
 export type ImageStyleEdit = {
@@ -169,6 +185,52 @@ export function canFrameImage(
 	);
 }
 
+/** Not a sticker or cutout, and not locked (the locked base photo is what canvas Crop frames). */
+export function canCropImage(layer: ImageLayer): boolean {
+	return canFrameImage(layer) && !layer.locked;
+}
+
+/** `keep: "pixels"` shifts `transform` so unchanged pixels stay put on the canvas (frame edge drags).
+ *  `keep: "frame"` leaves `transform` alone, so the content moves under the frame (pan and zoom). Null or full clears it. */
+export function withImageCrop(
+	layer: ImageLayer,
+	crop: ImageCrop | null,
+	keep: "pixels" | "frame",
+): ImageLayer {
+	if (crop !== null && !canFrameImage(layer)) return layer;
+	const current = imageCrop(layer);
+	const next =
+		crop === null || isFullCrop(crop) ? null : clampImageCrop(crop, layer);
+	if (
+		(current === null && next === null) ||
+		(current !== null &&
+			next !== null &&
+			current.x === next.x &&
+			current.y === next.y &&
+			current.width === next.width &&
+			current.height === next.height)
+	) {
+		return layer;
+	}
+	const { crop: _crop, ...rest } = layer;
+	const cropped: ImageLayer = next === null ? rest : { ...rest, crop: next };
+	if (keep === "frame") return cropped;
+	const o1 = imageContentOffset(layer);
+	const o2 = imageContentOffset(cropped);
+	const d = { x: o2.x - o1.x, y: o2.y - o1.y };
+	if (layer.flipped) d.x = -d.x;
+	if (layer.flippedY) d.y = -d.y;
+	const position = toDocumentSpace(layer.transform, { x: -d.x, y: -d.y });
+	return {
+		...cropped,
+		transform: {
+			...layer.transform,
+			x: position.x,
+			y: position.y,
+		},
+	};
+}
+
 export function imageShapeMask(
 	layer: Pick<ImageLayer, "shapeMask" | "sticker" | "mask" | "maskStrokes">,
 ): ImageShapeMask | null {
@@ -180,13 +242,21 @@ export function imageShapeMask(
 export function imageChromeHeight(
 	layer: Pick<
 		ImageLayer,
-		"width" | "chrome" | "shapeMask" | "sticker" | "mask" | "maskStrokes"
+		| "width"
+		| "height"
+		| "crop"
+		| "chrome"
+		| "shapeMask"
+		| "sticker"
+		| "mask"
+		| "maskStrokes"
 	>,
 ): number {
 	"worklet";
 	if (!canFrameImage(layer) || !layer.chrome) return 0;
 	if (imageShapeMask(layer) !== null) return 0;
-	return Math.round(Math.min(Math.max(layer.width * 0.042, 28), 64));
+	const { width } = imageVisibleSize(layer);
+	return Math.round(Math.min(Math.max(width * 0.042, 28), 64));
 }
 
 export function imageFrameBounds(
@@ -194,6 +264,7 @@ export function imageFrameBounds(
 		ImageLayer,
 		| "width"
 		| "height"
+		| "crop"
 		| "chrome"
 		| "shapeMask"
 		| "sticker"
@@ -203,9 +274,10 @@ export function imageFrameBounds(
 ): { width: number; height: number; headerHeight: number } {
 	"worklet";
 	const headerHeight = imageChromeHeight(layer);
+	const { width, height } = imageVisibleSize(layer);
 	return {
-		width: layer.width,
-		height: layer.height + headerHeight,
+		width,
+		height: height + headerHeight,
 		headerHeight,
 	};
 }
@@ -215,6 +287,7 @@ export function maxImageCornerRadius(
 		ImageLayer,
 		| "width"
 		| "height"
+		| "crop"
 		| "chrome"
 		| "shapeMask"
 		| "sticker"
@@ -232,6 +305,7 @@ export function imageCornerRadius(
 		ImageLayer,
 		| "width"
 		| "height"
+		| "crop"
 		| "cornerRadius"
 		| "chrome"
 		| "shapeMask"
@@ -249,24 +323,30 @@ export function imageCornerRadius(
 }
 
 export function defaultImageBorderWidth(
-	layer: Pick<ImageLayer, "width" | "height">,
+	layer: Pick<
+		ImageLayer,
+		"width" | "height" | "crop" | "sticker" | "mask" | "maskStrokes"
+	>,
 ): number {
 	"worklet";
+	const { width, height } = imageVisibleSize(layer);
 	return Math.max(
 		1,
-		Math.round(
-			Math.min(layer.width, layer.height) * IMAGE_BORDER_DEFAULT_SHARE,
-		),
+		Math.round(Math.min(width, height) * IMAGE_BORDER_DEFAULT_SHARE),
 	);
 }
 
 export function maxImageBorderWidth(
-	layer: Pick<ImageLayer, "width" | "height">,
+	layer: Pick<
+		ImageLayer,
+		"width" | "height" | "crop" | "sticker" | "mask" | "maskStrokes"
+	>,
 ): number {
 	"worklet";
+	const { width, height } = imageVisibleSize(layer);
 	return Math.max(
 		1,
-		Math.round(Math.min(layer.width, layer.height) * IMAGE_BORDER_MAX_SHARE),
+		Math.round(Math.min(width, height) * IMAGE_BORDER_MAX_SHARE),
 	);
 }
 
@@ -275,6 +355,7 @@ export function imageBorderWidth(
 		ImageLayer,
 		| "width"
 		| "height"
+		| "crop"
 		| "borderColor"
 		| "borderWidth"
 		| "sticker"
@@ -286,7 +367,8 @@ export function imageBorderWidth(
 	if (!canFrameImage(layer) || !layer.borderColor) return 0;
 	const raw = layer.borderWidth ?? defaultImageBorderWidth(layer);
 	if (!Number.isFinite(raw) || raw <= 0) return 0;
-	return Math.min(raw, Math.min(layer.width, layer.height) / 2);
+	const { width, height } = imageVisibleSize(layer);
+	return Math.min(raw, Math.min(width, height) / 2);
 }
 
 /**
@@ -296,10 +378,14 @@ export function imageBorderWidth(
  * 800 px screenshots up to 4000 px camera photos.
  */
 export function imageShadowScale(
-	layer: Pick<ImageLayer, "width" | "height">,
+	layer: Pick<
+		ImageLayer,
+		"width" | "height" | "crop" | "sticker" | "mask" | "maskStrokes"
+	>,
 ): number {
 	"worklet";
-	const raw = Math.min(layer.width, layer.height) * IMAGE_SHADOW_SCALE_SHARE;
+	const { width, height } = imageVisibleSize(layer);
+	const raw = Math.min(width, height) * IMAGE_SHADOW_SCALE_SHARE;
 	if (!Number.isFinite(raw)) return MIN_IMAGE_SHADOW_SCALE;
 	return Math.max(
 		MIN_IMAGE_SHADOW_SCALE,
@@ -368,15 +454,11 @@ export function withImageStyle(
 		layer.cornerRadius === undefined &&
 		frameable
 	) {
+		const { width, height } = imageVisibleSize(layer);
 		nextCornerRadius = roundFramePixel(
 			Math.min(
 				maxImageCornerRadius({ ...layer, chrome: nextChrome }),
-				Math.round(
-					Math.min(
-						Math.max(Math.min(layer.width, layer.height) * 0.016, 8),
-						24,
-					),
-				),
+				Math.round(Math.min(Math.max(Math.min(width, height) * 0.016, 8), 24)),
 			),
 		);
 	}
@@ -402,8 +484,9 @@ export function withImageStyle(
 			nextBorderColor = undefined;
 			nextBorderWidth = undefined;
 		} else {
+			const { width, height } = imageVisibleSize(layer);
 			nextBorderWidth = roundFramePixel(
-				Math.min(Math.min(layer.width, layer.height) / 2, patch.borderWidth),
+				Math.min(Math.min(width, height) / 2, patch.borderWidth),
 			);
 		}
 	}
@@ -588,6 +671,7 @@ export function isImageLayer(value: unknown): boolean {
 			isImageFrameChrome(value.chrome)) &&
 		(value.shapeMask === undefined ||
 			value.shapeMask === null ||
-			isImageShapeMask(value.shapeMask))
+			isImageShapeMask(value.shapeMask)) &&
+		(value.crop === undefined || isImageCrop(value.crop))
 	);
 }

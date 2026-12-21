@@ -155,6 +155,7 @@ describe("a layer alone as a sticker", () => {
 			{ mask: "file:///m.png" },
 			{ fills: [{ uri: "f", x: 0, y: 0, width: 1, height: 1 }] },
 			{ adjustments: { brightness: 0.5 } },
+			{ crop: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 } },
 			{ transform: stretched },
 			{ transform: turned },
 		]) {

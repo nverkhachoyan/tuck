@@ -1,4 +1,5 @@
 import type { OwnTool, ToolIcon } from "../controls/toolList";
+import { imageCrop } from "../layers/image/imageCrop";
 import type { Layer } from "../layers/layer";
 
 export type ToolId =
@@ -57,6 +58,10 @@ const never = () => false;
 // A hidden photo can't be worked on, and a sticker is already cut out.
 const isShownPhoto = (layer: Layer) =>
 	layer.type === "image" && !layer.hidden && !layer.sticker;
+
+// A cutout ignores its crop, so cutting a cropped photo would jump its frame.
+const isUncroppedShownPhoto = (layer: Layer) =>
+	isShownPhoto(layer) && !(layer.type === "image" && imageCrop(layer) !== null);
 
 /** Every tool's fixed behavior, in one table. */
 export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
@@ -191,7 +196,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 		key: "B",
 		shortcut: "Cut",
 		target: "image",
-		actsOn: isShownPhoto,
+		actsOn: isUncroppedShownPhoto,
 		tray: true,
 		sized: true,
 		rightPanel: true,
@@ -207,7 +212,7 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 		key: "G",
 		shortcut: "Remove background",
 		target: "image",
-		actsOn: isShownPhoto,
+		actsOn: isUncroppedShownPhoto,
 		model: "cutOut",
 		tray: false,
 		sized: false,

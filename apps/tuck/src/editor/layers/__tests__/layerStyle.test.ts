@@ -887,3 +887,22 @@ describe("pasteLayerStyle (document edit)", () => {
 		assert.deepEqual((next.layers[3] as BoxShape).shadow, crispShadow());
 	});
 });
+
+describe("image crop is not part of copied style", () => {
+	test("copying from a cropped image omits crop and applying style keeps the target's crop", () => {
+		const crop = { x: 0.1, y: 0.1, width: 0.5, height: 0.5 };
+		const targetCrop = { x: 0.25, y: 0.25, width: 0.25, height: 0.25 };
+		const source: ImageLayer = {
+			...createImageLayer(CANVAS, "file:///source.jpg", 800, 600, true),
+			crop,
+		};
+		const copied = copyLayerStyle(source);
+		assert.equal("crop" in copied, false);
+		const target: ImageLayer = {
+			...createImageLayer(CANVAS, "file:///target.jpg", 800, 600, true),
+			crop: targetCrop,
+		};
+		const applied = applyLayerStyle(target, copied) as ImageLayer;
+		assert.deepEqual(applied.crop, targetCrop);
+	});
+});

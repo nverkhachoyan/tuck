@@ -5,10 +5,12 @@ import {
 	createBlankDocument,
 	createDocumentFromImage,
 } from "../../../document/document";
+import { toDocumentSpace } from "../../../document/geometry";
 import { duplicateLayer } from "../../layer";
 import { crispShadow, softShadow } from "../../shadow";
 import { neutralAdjustments } from "../adjustments";
 import {
+	canCropImage,
 	canFrameImage,
 	createImageLayer,
 	createStickerLayer,
@@ -28,8 +30,10 @@ import {
 	MIN_IMAGE_SHADOW_SCALE,
 	maxNewImageShortSide,
 	withAdjustments,
+	withImageCrop,
 	withImageStyle,
 } from "../image";
+import { imagePixelToLocal } from "../imageCrop";
 import { withMask } from "../mask";
 
 const landscape = () =>
@@ -606,5 +610,136 @@ describe("image shape masks", () => {
 		assert.equal("shapeMask" in cleared, false);
 		assert.deepEqual(cleared, base);
 		assert.equal(withImageStyle(base, { shapeMask: null }), base);
+	});
+});
+
+describe("image crops", () => {
+	const photo = () => landscape().layers[0] as ImageLayer;
+	const crop = { x: 0.25, y: 0.25, width: 0.25, height: 0.25 };
+
+	test("isImageLayer accepts valid and full crops and rejects an invalid one", () => {
+		const base = photo();
+		assert.equal(isImageLayer({ ...base, crop }), true);
+		assert.equal(
+			isImageLayer({ ...base, crop: { x: 0, y: 0, width: 1, height: 1 } }),
+			true,
+		);
+		for (const bad of [
+			{ ...crop, x: -0.1 },
+			{ ...crop, width: 0 },
+			{ ...crop, x: 0.9, width: 0.2 },
+			{ ...crop, y: Number.NaN },
+			"crop",
+		]) {
+			assert.equal(isImageLayer({ ...base, crop: bad }), false);
+		}
+	});
+
+	test("canCropImage rejects stickers, cutouts, and locked layers", () => {
+		const base = photo();
+		assert.equal(canCropImage(base), false);
+		assert.equal(canCropImage({ ...base, locked: false }), true);
+		assert.equal(
+			canCropImage({ ...base, locked: false, sticker: true }),
+			false,
+		);
+		assert.equal(
+			canCropImage({ ...base, locked: false, mask: "file:///m.png" }),
+			false,
+		);
+	});
+
+	test("withImageCrop clears the key on null or full without adding crop: undefined", () => {
+		const base = photo();
+		const cropped = withImageCrop(base, crop, "frame");
+		assert.deepEqual(cropped.crop, crop);
+		const cleared = withImageCrop(cropped, null, "frame");
+		assert.equal("crop" in cleared, false);
+		const clearedFull = withImageCrop(
+			cropped,
+			{
+				x: 0,
+				y: 0,
+				width: 1,
+				height: 1,
+			},
+			"frame",
+		);
+		assert.equal("crop" in clearedFull, false);
+		assert.equal(withImageCrop(cropped, { ...crop }, "frame"), cropped);
+	});
+
+	test("withImageCrop frame keeps the transform and ignores stickers", () => {
+		const base = photo();
+		const cropped = withImageCrop(base, crop, "frame");
+		assert.deepEqual(cropped.transform, base.transform);
+		const sticker = createStickerLayer(landscape(), "a", 512, 512, false);
+		assert.equal(withImageCrop(sticker, crop, "frame"), sticker);
+	});
+
+	test("withImageCrop pixels keeps every image pixel at its document position", () => {
+		const base: ImageLayer = {
+			...photo(),
+			locked: false,
+			flipped: true,
+			flippedY: true,
+			transform: { x: 900, y: 700, scaleX: 0.7, scaleY: 0.7, rotation: 0.4 },
+		};
+		const cropped = withImageCrop(
+			base,
+			{ x: 0.1, y: 0.2, width: 0.5, height: 0.4 },
+			"pixels",
+		);
+		assert.ok(cropped.crop);
+		const pixel = { x: 1234, y: 567 };
+		const before = toDocumentSpace(
+			base.transform,
+			imagePixelToLocal(base, pixel),
+		);
+		const after = toDocumentSpace(
+			cropped.transform,
+			imagePixelToLocal(cropped, pixel),
+		);
+		assert.ok(Math.abs(before.x - after.x) < 1e-6);
+		assert.ok(Math.abs(before.y - after.y) < 1e-6);
+		assert.equal(cropped.transform.scaleX, base.transform.scaleX);
+		assert.equal(cropped.transform.rotation, base.transform.rotation);
+	});
+
+	test("framing helpers size from the visible frame on cropped layers", () => {
+		const base = photo();
+		const cropped = withImageCrop(base, crop, "frame");
+		assert.deepEqual(imageFrameBounds(cropped), {
+			width: 1000,
+			height: 750,
+			headerHeight: 0,
+		});
+		assert.equal(imageShadowScale(cropped), 750 * 0.2);
+		assert.equal(imageShadowScale(base), MAX_IMAGE_SHADOW_SCALE);
+
+		const rounded = withImageStyle(cropped, { cornerRadius: 99999 });
+		assert.equal(imageCornerRadius(rounded), 375);
+		const bordered = withImageStyle(cropped, {
+			borderColor: "#FFFFFF",
+			borderWidth: 99999,
+		});
+		assert.equal(imageBorderWidth(bordered), 375);
+
+		const chromed = withImageStyle(cropped, {
+			chrome: { style: "macos", theme: "light" },
+		});
+		assert.equal(imageChromeHeight(chromed), Math.round(1000 * 0.042));
+		assert.deepEqual(imageFrameBounds(chromed), {
+			width: 1000,
+			height: 750 + imageChromeHeight(chromed),
+			headerHeight: imageChromeHeight(chromed),
+		});
+
+		assert.deepEqual(imageFrameBounds(base), {
+			width: 4000,
+			height: 3000,
+			headerHeight: 0,
+		});
+		assert.equal(imageChromeHeight(base), 0);
 	});
 });

@@ -433,6 +433,15 @@ describe("layerActionsFor and wideLayerActionsFor", () => {
 		assert.equal(actions({ ...photo, opaque: false }).includes("fill"), false);
 	});
 
+	test("a cropped photo leaves out cut and remove background but keeps fill and find", () => {
+		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
+		const cropped = {
+			...photo,
+			crop: { x: 0.1, y: 0.1, width: 0.5, height: 0.5 },
+		};
+		assert.deepEqual(actions(cropped), ["redact", "find", "fill", "adjust"]);
+	});
+
 	test("wide windows skip image layer actions because the rail and Properties own them", () => {
 		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
 		assert.deepEqual(wideLayerActionsFor(photo, BUILT_IN_TOOLBAR), []);

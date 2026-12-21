@@ -1,5 +1,6 @@
 import { type Point, type Rect, toLayerSpace } from "../../document/geometry";
 import type { CutStroke, ImageLayer } from "./image";
+import { imageLocalToPixel } from "./imageCrop";
 
 // Rounded to keep saved projects small. Adding 0 turns a flipped -0 into 0.
 const roundPixel = (value: number) => Math.round(value * 100) / 100 + 0;
@@ -78,8 +79,9 @@ export function addMaskStroke(
 			x: stroke.points[i],
 			y: stroke.points[i + 1],
 		});
-		points.push(roundPixel(layer.flipped ? -local.x : local.x));
-		points.push(roundPixel(layer.flippedY ? -local.y : local.y));
+		const pixel = imageLocalToPixel(layer, local);
+		points.push(roundPixel(pixel.x - layer.width / 2));
+		points.push(roundPixel(pixel.y - layer.height / 2));
 	}
 	const scale = Math.sqrt(Math.abs(transform.scaleX * transform.scaleY));
 	return {
@@ -125,9 +127,9 @@ export function imageRectAt(layer: ImageLayer, rect: Rect): Rect | null {
 
 // As fractions of the image's width and height, from its top left.
 function imageFraction(layer: ImageLayer, point: Point): Point {
-	const local = toLayerSpace(layer.transform, point);
+	const pixel = imageLocalToPixel(layer, toLayerSpace(layer.transform, point));
 	return {
-		x: (layer.flipped ? -local.x : local.x) / layer.width + 0.5,
-		y: (layer.flippedY ? -local.y : local.y) / layer.height + 0.5,
+		x: pixel.x / layer.width,
+		y: pixel.y / layer.height,
 	};
 }

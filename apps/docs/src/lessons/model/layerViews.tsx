@@ -23,6 +23,11 @@ import {
 	imageShadowScale,
 	imageShapeMask,
 } from "@src/editor/layers/image/image.ts";
+import {
+	imageContentOffset,
+	imageCrop,
+	imageVisibleSize,
+} from "@src/editor/layers/image/imageCrop.ts";
 import { imageShapeMaskOps } from "@src/editor/layers/image/shapeMask.ts";
 import type { Layer } from "@src/editor/layers/layer.ts";
 import {
@@ -1148,9 +1153,13 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 	const id = useId();
 	const adjustId = `${id}-adjust`;
 	const clipId = `${id}-clip`;
+	const cropClipId = `${id}-crop`;
 	const shadowId = `${id}-shadow`;
-	const { adjustments, width, height } = layer;
+	const { adjustments } = layer;
+	const { width, height } = imageVisibleSize(layer);
 	const { height: cardHeight, headerHeight } = imageFrameBounds(layer);
+	const crop = imageCrop(layer);
+	const offset = imageContentOffset(layer);
 	const frameable = canFrameImage(layer);
 	const chrome = frameable && headerHeight > 0 ? layer.chrome : undefined;
 	const radius = frameable ? imageCornerRadius(layer) : 0;
@@ -1164,6 +1173,16 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 	const shadowScale = shadow ? imageShadowScale(layer) : 0;
 	const reach = shadow ? shadowReach(shadow, shadowScale) : null;
 
+	const photo = layer.sticker ? (
+		<Sticker width={layer.width} height={layer.height} />
+	) : (
+		<Photo
+			width={layer.width}
+			height={layer.height}
+			palette={layer.id === "photo" ? "day" : "dusk"}
+		/>
+	);
+
 	const raw = (
 		<g
 			transform={
@@ -1174,18 +1193,16 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 				transform={layer.flipped ? "scale(-1 1)" : undefined}
 				filter={adjustments ? `url(#${adjustId})` : undefined}
 			>
-				{layer.sticker ? (
-					<Sticker width={width} height={height} />
+				{crop ? (
+					<g transform={`translate(${offset.x} ${offset.y})`}>{photo}</g>
 				) : (
-					<Photo
-						width={width}
-						height={height}
-						palette={layer.id === "photo" ? "day" : "dusk"}
-					/>
+					photo
 				)}
 			</g>
 		</g>
 	);
+
+	const clippedRaw = crop ? <g clipPath={`url(#${cropClipId})`}>{raw}</g> : raw;
 
 	const borderInset = borderWidth / 2;
 	const border = borderColor && (
@@ -1214,7 +1231,7 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 	const framed =
 		maskD !== null ? (
 			<g clipPath={`url(#${clipId})`}>
-				{raw}
+				{clippedRaw}
 				{borderColor && (
 					<path
 						d={maskD}
@@ -1228,20 +1245,20 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 		) : radius > 0 ? (
 			<g clipPath={`url(#${clipId})`}>
 				{chromeBar}
-				{raw}
+				{clippedRaw}
 				{border}
 			</g>
 		) : (
 			<>
 				{chromeBar}
-				{raw}
+				{clippedRaw}
 				{border}
 			</>
 		);
 
 	return (
 		<g opacity={layer.opacity}>
-			{(adjustments || radius > 0 || maskD !== null || shadow) && (
+			{(adjustments || radius > 0 || maskD !== null || crop || shadow) && (
 				<defs>
 					{adjustments && (
 						<filter id={adjustId} colorInterpolationFilters="sRGB">
@@ -1267,6 +1284,16 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 							/>
 						</clipPath>
 					) : null}
+					{crop && (
+						<clipPath id={cropClipId}>
+							<rect
+								x={-width / 2}
+								y={-cardHeight / 2 + headerHeight}
+								width={width}
+								height={height}
+							/>
+						</clipPath>
+					)}
 					{shadow && reach && (
 						<filter
 							id={shadowId}

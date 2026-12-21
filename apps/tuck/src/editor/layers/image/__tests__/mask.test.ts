@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { createDocumentFromImage } from "../../../document/document";
+import { toDocumentSpace } from "../../../document/geometry";
 import type { ImageLayer } from "../image";
+import { imagePixelToLocal } from "../imageCrop";
 import {
 	addMaskStroke,
 	canDrawCut,
@@ -130,6 +132,40 @@ describe("addMaskStroke", () => {
 			{ type: "pen", width: 40, points: [0, 0, 100, -100] },
 		]);
 		assert.equal(isCutOut(layer), true);
+	});
+
+	test("paints a cropped, flipped, turned and scaled layer in full-image pixels", () => {
+		const layer: ImageLayer = {
+			...photo(),
+			crop: { x: 0.1, y: 0.2, width: 0.5, height: 0.25 },
+			flipped: true,
+			flippedY: true,
+			transform: {
+				x: 300,
+				y: 400,
+				rotation: 0.6,
+				scaleX: 1.5,
+				scaleY: 2,
+			},
+		};
+		const pixel = { x: 1200, y: 900 };
+		const local = imagePixelToLocal(layer, pixel);
+		const document = toDocumentSpace(layer.transform, local);
+		const painted = addMaskStroke(layer, {
+			type: "pen",
+			width: 40,
+			points: [document.x, document.y],
+		});
+		assert.deepEqual(painted.maskStrokes?.[0].points, [
+			pixel.x - layer.width / 2,
+			pixel.y - layer.height / 2,
+		]);
+		const fraction = imagePointAt(layer, document);
+		const close = (actual: number, expected: number) =>
+			assert.ok(Math.abs(actual - expected) < 1e-9, `${actual}`);
+		assert.ok(fraction);
+		close(fraction.x, pixel.x / layer.width);
+		close(fraction.y, pixel.y / layer.height);
 	});
 
 	test("scales a feather with the width, and leaves a hard edge without", () => {

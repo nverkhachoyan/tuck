@@ -103,6 +103,7 @@ export function Editor({
 			visibleArea: () => canvasRef.current?.visibleArea(),
 		},
 		notify: editNotice.notify,
+		inform: editNotice.inform,
 		activeToolStore,
 	});
 

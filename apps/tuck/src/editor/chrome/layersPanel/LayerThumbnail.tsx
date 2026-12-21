@@ -5,6 +5,12 @@ import { colors, compactControls, radii } from "@/ui/theme";
 import { ShapeGlyph } from "../../controls/ShapeGlyph";
 import { assertNever } from "../../document/values";
 import type { DrawingLayer } from "../../layers/drawing/drawing";
+import type { ImageLayer } from "../../layers/image/image";
+import {
+	imageContentOffset,
+	imageCrop,
+	imageVisibleSize,
+} from "../../layers/image/imageCrop";
 import { type Layer, layerKindName } from "../../layers/layer";
 import type { RedactionEffect } from "../../layers/redaction/redaction";
 import { renderMarkThumbnail } from "../../render/markThumbnail";
@@ -13,12 +19,7 @@ import { markName, markTile } from "./layerListEntries";
 export function LayerThumbnail({ layer }: { layer: Layer }) {
 	switch (layer.type) {
 		case "image":
-			return (
-				<Image
-					source={{ uri: layer.uri }}
-					style={[styles.thumbnail, { opacity: layer.opacity ?? 1 }]}
-				/>
-			);
+			return <ImageThumbnail layer={layer} />;
 		case "text":
 			return <IconThumbnail icon="format-text" />;
 		case "drawing":
@@ -52,6 +53,36 @@ const REDACTION_ICONS: Record<RedactionEffect["type"], IconName> = {
 	blur: "blur",
 	pixelate: "checkerboard",
 };
+
+// A crop fills the tile with its visible part, as the whole file fills it uncropped.
+function ImageThumbnail({ layer }: { layer: ImageLayer }) {
+	const opacity = layer.opacity ?? 1;
+	if (imageCrop(layer) === null) {
+		return (
+			<Image
+				source={{ uri: layer.uri }}
+				style={[styles.thumbnail, { opacity }]}
+			/>
+		);
+	}
+	const visible = imageVisibleSize(layer);
+	const offset = imageContentOffset(layer);
+	const scale = THUMB_SIZE / Math.min(visible.width, visible.height);
+	return (
+		<View style={[styles.thumbnail, styles.cropped, { opacity }]}>
+			<Image
+				source={{ uri: layer.uri }}
+				style={{
+					position: "absolute",
+					width: layer.width * scale,
+					height: layer.height * scale,
+					left: THUMB_SIZE / 2 + (offset.x - layer.width / 2) * scale,
+					top: THUMB_SIZE / 2 + (offset.y - layer.height / 2) * scale,
+				}}
+			/>
+		</View>
+	);
+}
 
 function IconThumbnail({ icon }: { icon: IconName }) {
 	return (
@@ -108,6 +139,7 @@ export function layerLabel(layer: Layer): string {
 const THUMB_SIZE = compactControls ? 26 : 36;
 
 const styles = StyleSheet.create({
+	cropped: { overflow: "hidden" },
 	thumbnail: {
 		width: THUMB_SIZE,
 		height: THUMB_SIZE,

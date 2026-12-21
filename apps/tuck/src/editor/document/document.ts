@@ -9,7 +9,9 @@ import {
 	imageCornerRadius,
 	imageFrameBounds,
 	imageShapeMask,
+	withImageCrop,
 } from "../layers/image/image";
+import { imageCrop } from "../layers/image/imageCrop";
 import { isCutOut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
 import type { DocumentBackground } from "./background";
@@ -146,6 +148,7 @@ export function hasEdits(document: EditorDocument): boolean {
 		first.flippedY === true ||
 		first.adjustments !== undefined ||
 		first.fills !== undefined ||
+		imageCrop(first) !== null ||
 		layerBlendMode(first) !== "normal" ||
 		hasImageStyle(first) ||
 		isCutOut(first) ||
@@ -173,6 +176,7 @@ export function originalCompareDocument(
 	const hasAdjustment =
 		base.adjustments !== undefined && !isNeutral(base.adjustments);
 	const hasMask = isCutOut(base);
+	const hasCrop = imageCrop(base) !== null;
 	const hasFills = base.fills !== undefined && base.fills.length > 0;
 	const hasStyle = hasImageStyle(base);
 	const hasBlend = layerBlendMode(base) !== "normal";
@@ -183,6 +187,7 @@ export function originalCompareDocument(
 		!base.flippedY &&
 		!hasAdjustment &&
 		!hasMask &&
+		!hasCrop &&
 		!hasFills &&
 		!hasStyle &&
 		!hasBlend &&
@@ -190,6 +195,7 @@ export function originalCompareDocument(
 	) {
 		return null;
 	}
+	const uncropped = withImageCrop(base, null, "pixels");
 	const {
 		blend: _blend,
 		flippedY: _flippedY,
@@ -203,8 +209,9 @@ export function originalCompareDocument(
 		shadow: _shadow,
 		chrome: _chrome,
 		shapeMask: _shapeMask,
+		crop: _crop,
 		...plainBase
-	} = base;
+	} = uncropped;
 	return {
 		...document,
 		background: null,
@@ -233,6 +240,7 @@ export function hasTransparency(document: EditorDocument): boolean {
 			!layer.opaque ||
 			isCutOut(layer) ||
 			imageShapeMask(layer) !== null ||
+			imageCrop(layer) !== null ||
 			layerBlendMode(layer) !== "normal"
 		) {
 			return false;
