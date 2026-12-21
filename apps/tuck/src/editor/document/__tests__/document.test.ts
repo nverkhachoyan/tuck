@@ -6,8 +6,10 @@ import {
 	createImageLayer,
 	type ImageLayer,
 	withAdjustments,
+	withImageCrop,
 	withImageStyle,
 } from "../../layers/image/image";
+import { imagePixelToLocal } from "../../layers/image/imageCrop";
 import { withMask } from "../../layers/image/mask";
 import { softShadow } from "../../layers/shadow";
 import { createTextLayer } from "../../layers/text/text";
@@ -22,6 +24,7 @@ import {
 	originalCompareDocument,
 } from "../document";
 import { applyCanvasFrame } from "../documentEdits";
+import { toDocumentSpace } from "../geometry";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);
@@ -136,6 +139,13 @@ describe("hasEdits", () => {
 				});
 			},
 			(document) => {
+				document.layers[0] = withImageCrop(
+					photo(document),
+					{ x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
+					"pixels",
+				);
+			},
+			(document) => {
 				photo(document).blend = "screen";
 			},
 		];
@@ -208,6 +218,16 @@ describe("hasTransparency", () => {
 			hasTransparency(createBlankDocument(10, 10, "#FFFFFF")),
 			false,
 		);
+	});
+
+	test("is true while only a cropped photo covers the canvas", () => {
+		const document = landscape();
+		document.layers[0] = withImageCrop(
+			document.layers[0] as ImageLayer,
+			{ x: 0.25, y: 0.25, width: 0.25, height: 0.25 },
+			"pixels",
+		);
+		assert.equal(hasTransparency(document), true);
 	});
 
 	test("is true while only a cut-out photo covers the canvas", () => {
@@ -478,12 +498,42 @@ describe("originalCompareDocument", () => {
 					shapeMask: "star",
 				});
 			},
+			(document) => {
+				document.layers[0] = withImageCrop(
+					document.layers[0] as ImageLayer,
+					{ x: 0.2, y: 0.3, width: 0.5, height: 0.4 },
+					"pixels",
+				);
+			},
 		];
 		for (const applyEdit of cases) {
 			const document = landscape();
 			applyEdit(document);
 			assert.ok(originalCompareDocument(document));
 		}
+	});
+
+	test("strips crop and keeps the pixels aligned", () => {
+		const document = landscape();
+		const original = document.layers[0] as ImageLayer;
+		const crop = { x: 0.1, y: 0.2, width: 0.5, height: 0.4 };
+		const cropped = withImageCrop(original, crop, "pixels");
+		document.layers[0] = cropped;
+		const compare = originalCompareDocument(document);
+		assert.ok(compare);
+		const base = compare.layers[0] as ImageLayer;
+		assert.equal("crop" in base, false);
+		const pixel = { x: 1234, y: 567 };
+		const croppedPoint = toDocumentSpace(
+			cropped.transform,
+			imagePixelToLocal(cropped, pixel),
+		);
+		const plainPoint = toDocumentSpace(
+			base.transform,
+			imagePixelToLocal(base, pixel),
+		);
+		assert.ok(Math.abs(croppedPoint.x - plainPoint.x) < 1e-6);
+		assert.ok(Math.abs(croppedPoint.y - plainPoint.y) < 1e-6);
 	});
 
 	test("strips shapeMask from the compare document", () => {

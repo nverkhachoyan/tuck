@@ -9,7 +9,7 @@ import {
 import { crispShadow, softShadow } from "../../shadow";
 import { createTextLayer } from "../../text/text";
 import { neutralAdjustments } from "../adjustments";
-import type { CutStroke, ImageLayer } from "../image";
+import { type CutStroke, type ImageLayer, withImageCrop } from "../image";
 import {
 	addCutCopy,
 	addFill,
@@ -331,5 +331,26 @@ describe("setImageStyle", () => {
 			setImageStyle(withText, "missing", { shadow: softShadow() }),
 			withText,
 		);
+	});
+});
+
+describe("setImageStyle on a cropped image", () => {
+	test("keeps the crop and clamps radius and border to the visible frame", () => {
+		const document = photo();
+		const crop = { x: 0.25, y: 0.25, width: 0.25, height: 0.25 };
+		document.layers[0] = withImageCrop(
+			document.layers[0] as ImageLayer,
+			crop,
+			"frame",
+		);
+		const styled = setImageStyle(document, "photo", {
+			cornerRadius: 99999,
+			borderColor: "#FFFFFF",
+			borderWidth: 99999,
+		});
+		const layer = image(styled);
+		assert.deepEqual(layer.crop, crop);
+		assert.equal(layer.cornerRadius, 375);
+		assert.equal(layer.borderWidth, 375);
 	});
 });

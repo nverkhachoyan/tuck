@@ -5,6 +5,7 @@
 
 import { layerBlendMode } from "../layers/base";
 import { hasImageStyle, type ImageLayer } from "../layers/image/image";
+import { imageCrop } from "../layers/image/imageCrop";
 import { isCutOut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
 
@@ -101,6 +102,7 @@ export function looksLikeItsFile(layer: ImageLayer): boolean {
 	const { transform, opacity = 1 } = layer;
 	return (
 		!isCutOut(layer) &&
+		imageCrop(layer) === null &&
 		!layer.fills &&
 		!layer.adjustments &&
 		!layer.flipped &&

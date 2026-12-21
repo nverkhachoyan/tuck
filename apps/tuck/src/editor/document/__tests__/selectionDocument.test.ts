@@ -3,10 +3,15 @@ import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { layerBounds } from "../../canvas/selection/layerBounds";
 import { documentFromSelection } from "../../core";
-import { createImageLayer } from "../../layers/image/image";
+import {
+	createImageLayer,
+	imageShadowScale,
+	withImageCrop,
+} from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
 import { createLoupeLayer } from "../../layers/loupe/loupe";
 import type { LayerShadow } from "../../layers/shadow";
+import { shadowReach } from "../../layers/shadow";
 import { createShapeLayer } from "../../layers/shape/shape";
 import { createSpotlightLayer } from "../../layers/spotlight/spotlight";
 import { createTextLayer } from "../../layers/text/text";
@@ -264,6 +269,60 @@ describe("documentFromSelection", () => {
 		assert.equal(result.height, 962);
 		assert.equal(result.layers[0].transform.x, 461);
 		assert.equal(result.layers[0].transform.y, 541);
+	});
+
+	test("sizes cropped image shadow margins from the visible frame", () => {
+		const base = {
+			...createImageLayer(
+				{ width: 1000, height: 1000 },
+				"file:///photo.png",
+				4000,
+				3000,
+				false,
+			),
+			transform: { ...zeroTransform },
+			shadow: directionalShadow,
+		};
+		const cropped = withImageCrop(
+			base,
+			{ x: 0.25, y: 0.25, width: 0.25, height: 0.25 },
+			"frame",
+		);
+		const boundsOf = () => ({ halfWidth: 500, halfHeight: 375 });
+		const uncroppedDocument = createBlankDocument(1000, 1000, null);
+		uncroppedDocument.layers = [base];
+		const croppedDocument = createBlankDocument(1000, 1000, null);
+		croppedDocument.layers = [cropped];
+
+		const uncroppedResult = documentFromSelection(
+			uncroppedDocument,
+			[base.id],
+			boundsOf,
+		);
+		const croppedResult = documentFromSelection(
+			croppedDocument,
+			[cropped.id],
+			boundsOf,
+		);
+		assert.ok(uncroppedResult);
+		assert.ok(croppedResult);
+		const uncroppedReach = shadowReach(
+			directionalShadow,
+			imageShadowScale(base),
+		);
+		const croppedReach = shadowReach(
+			directionalShadow,
+			imageShadowScale(cropped),
+		);
+		assert.equal(
+			uncroppedResult.width,
+			1000 + uncroppedReach.left + uncroppedReach.right + 2,
+		);
+		assert.equal(
+			croppedResult.width,
+			1000 + croppedReach.left + croppedReach.right + 2,
+		);
+		assert.ok(croppedResult.width < uncroppedResult.width);
 	});
 
 	test("pads loupe shadow reach with anti-aliasing", () => {
