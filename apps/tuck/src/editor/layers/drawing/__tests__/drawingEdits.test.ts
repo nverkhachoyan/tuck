@@ -113,6 +113,24 @@ describe("drawStroke", () => {
 		assert.equal(top<DrawingLayer>(inkJoined).strokes.length, 2);
 	});
 
+	test("does not join a normal pen stroke into a custom-blended drawing", () => {
+		const first = drawStroke(blank(), null, pen);
+		const layer = top<DrawingLayer>(first);
+		const custom: EditorDocument = {
+			...first,
+			layers: [{ ...layer, blend: "screen" }],
+		};
+		const next = drawStroke(custom, layer.id, pen);
+		assert.equal(next.layers.length, 2);
+		assert.equal(top<DrawingLayer>(next).blend, undefined);
+		const marker = drawStroke(custom, layer.id, {
+			...pen,
+			tip: "marker",
+		});
+		assert.equal(marker.layers.length, 2);
+		assert.equal(top<DrawingLayer>(marker).blend, "multiply");
+	});
+
 	test("starts a new drawing over a locked one", () => {
 		const first = drawStroke(blank(), null, pen);
 		const locked = {
@@ -463,6 +481,33 @@ describe("restyleDrawing", () => {
 		const plain = toPen.strokes[0];
 		assert.equal(plain.type === "pen" && plain.ends, undefined);
 		assert.equal(toPen.blend, undefined);
+	});
+
+	test("preserves a custom blend and a legacy multiply blend until the tip changes", () => {
+		const base = drawStroke(blank(), null, pen);
+		const layer = top<DrawingLayer>(base);
+		const custom: EditorDocument = {
+			...base,
+			layers: [{ ...layer, blend: "screen" }],
+		};
+		const restyled = top<DrawingLayer>(
+			restyleDrawing(custom, layer.id, { color: "#0000ff" }),
+		);
+		assert.equal(restyled.blend, "screen");
+		const marked = restyleDrawing(custom, layer.id, { tip: "marker" });
+		assert.equal(top<DrawingLayer>(marked).blend, "multiply");
+		const back = top<DrawingLayer>(
+			restyleDrawing(marked, layer.id, { tip: null }),
+		);
+		assert.equal(back.blend, undefined);
+
+		const highlighted = drawStroke(blank(), null, { ...pen, tip: "marker" });
+		const highlightedLayer = top<DrawingLayer>(highlighted);
+		assert.equal(highlightedLayer.blend, "multiply");
+		const keptMultiply = top<DrawingLayer>(
+			restyleDrawing(highlighted, highlightedLayer.id, { color: "#00ff00" }),
+		);
+		assert.equal(keptMultiply.blend, "multiply");
 	});
 
 	test("clears a saved opacity back to the tip's own", () => {

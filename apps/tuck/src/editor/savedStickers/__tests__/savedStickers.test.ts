@@ -149,6 +149,8 @@ describe("a layer alone as a sticker", () => {
 		for (const change of [
 			{ flipped: true },
 			{ opacity: 0.5 },
+			{ blend: "multiply" },
+			{ cornerRadius: 12 },
 			{ mask: "file:///m.png" },
 			{ fills: [{ uri: "f", x: 0, y: 0, width: 1, height: 1 }] },
 			{ adjustments: { brightness: 0.5 } },

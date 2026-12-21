@@ -1,4 +1,8 @@
-import { centeredTransform, createLayerId } from "../layers/base";
+import {
+	centeredTransform,
+	createLayerId,
+	layerBlendMode,
+} from "../layers/base";
 import { isNeutral } from "../layers/image/adjustments";
 import {
 	hasImageStyle,
@@ -141,6 +145,7 @@ export function hasEdits(document: EditorDocument): boolean {
 		first.flippedY === true ||
 		first.adjustments !== undefined ||
 		first.fills !== undefined ||
+		layerBlendMode(first) !== "normal" ||
 		hasImageStyle(first) ||
 		isCutOut(first) ||
 		!transformsEqual(
@@ -169,6 +174,7 @@ export function originalCompareDocument(
 	const hasMask = isCutOut(base);
 	const hasFills = base.fills !== undefined && base.fills.length > 0;
 	const hasStyle = hasImageStyle(base);
+	const hasBlend = layerBlendMode(base) !== "normal";
 	if (
 		!hasOverlayLayers &&
 		!base.hidden &&
@@ -178,11 +184,13 @@ export function originalCompareDocument(
 		!hasMask &&
 		!hasFills &&
 		!hasStyle &&
+		!hasBlend &&
 		document.background === null
 	) {
 		return null;
 	}
 	const {
+		blend: _blend,
 		flippedY: _flippedY,
 		adjustments: _adjustments,
 		mask: _mask,
@@ -221,7 +229,8 @@ export function hasTransparency(document: EditorDocument): boolean {
 			layer.type !== "image" ||
 			layer.hidden ||
 			!layer.opaque ||
-			isCutOut(layer)
+			isCutOut(layer) ||
+			layerBlendMode(layer) !== "normal"
 		) {
 			return false;
 		}

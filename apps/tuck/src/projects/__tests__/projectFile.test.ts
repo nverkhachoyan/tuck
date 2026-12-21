@@ -32,6 +32,7 @@ import {
 	withImageStyle,
 	withMask,
 } from "@/editor/core";
+import { setLayersBlend } from "@/editor/layers/layerEdits";
 import {
 	copyName,
 	formatCreatedAt,
@@ -457,6 +458,45 @@ describe("parseSavedProject", () => {
 		const saved = mapImageUris(document, () => PHOTO_FILE);
 		const project = parseSavedProject(savedJson({ document: saved }));
 		assert.equal(project?.document.layers.at(-1)?.opacity, 0.35);
+	});
+
+	test("round-trips non-normal blends and omits normal ones from saved JSON", () => {
+		const plain = mapImageUris(documentWithText("A"), () => PHOTO_FILE);
+		assert.equal(JSON.stringify(plain).includes('"blend"'), false);
+
+		const document = documentWithText("A");
+		document.layers[0].locked = false;
+		document.layers[0] = {
+			...(document.layers[0] as ImageLayer),
+			blend: "multiply",
+		};
+		document.layers[1] = {
+			...document.layers[1],
+			blend: "screen",
+		};
+		document.layers.push(
+			{ ...shapeLayer("rectangle"), blend: "overlay" },
+			{ ...drawingLayer(), blend: "darken" },
+		);
+		const saved = mapImageUris(document, () => PHOTO_FILE);
+		const loaded = parseSavedProject(savedJson({ document: saved }));
+		assert.deepEqual(loaded?.document, saved);
+		assert.deepEqual(
+			loaded?.document.layers.map((layer) => layer.blend),
+			["multiply", "screen", "overlay", "darken"],
+		);
+
+		const cleared = setLayersBlend(
+			loaded?.document ?? saved,
+			saved.layers.map((layer) => layer.id),
+			"normal",
+		);
+		const clearedSaved = mapImageUris(cleared, () => PHOTO_FILE);
+		assert.equal(JSON.stringify(clearedSaved).includes('"blend"'), false);
+		assert.deepEqual(
+			parseSavedProject(savedJson({ document: clearedSaved }))?.document,
+			clearedSaved,
+		);
 	});
 
 	test("reads a drawing, with pen and eraser strokes", () => {

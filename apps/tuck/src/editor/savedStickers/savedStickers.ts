@@ -3,7 +3,8 @@
 // sticker's, so removing it later never breaks a project.
 // `stickerStorage.ts` (or `.web.ts`) keeps them; this is the pure part.
 
-import type { ImageLayer } from "../layers/image/image";
+import { layerBlendMode } from "../layers/base";
+import { hasImageStyle, type ImageLayer } from "../layers/image/image";
 import { isCutOut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
 
@@ -104,6 +105,8 @@ export function looksLikeItsFile(layer: ImageLayer): boolean {
 		!layer.adjustments &&
 		!layer.flipped &&
 		!layer.flippedY &&
+		layerBlendMode(layer) === "normal" &&
+		!hasImageStyle(layer) &&
 		opacity === 1 &&
 		transform.rotation === 0 &&
 		transform.scaleX === transform.scaleY

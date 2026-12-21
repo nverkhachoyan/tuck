@@ -1,13 +1,16 @@
 import { assertNever } from "../document/values";
 import {
+	layerBlendMode,
+	type NonNormalBlendMode,
+	supportsBlendMode,
+} from "./base";
+import {
 	type DrawingLayer,
-	layerBlend,
 	markStyle,
 	type PenEnds,
 	type PenTip,
 	penBrush,
 	type Stroke,
-	strokeBlend,
 	strokeEnds,
 	strokeOpacity,
 } from "./drawing/drawing";
@@ -63,6 +66,7 @@ export type CopiedLayerStyle =
 			type: "text";
 			style: TextLayerStyle;
 			opacity?: number;
+			blend?: NonNormalBlendMode;
 	  }
 	| {
 			type: "shape";
@@ -72,6 +76,7 @@ export type CopiedLayerStyle =
 			labelStyle: ShapeLabelStyle | null;
 			shadow: LayerShadow | null;
 			opacity?: number;
+			blend?: NonNormalBlendMode;
 			box?: {
 				fill: string | null;
 				fillMode: ShapeFillMode;
@@ -87,6 +92,7 @@ export type CopiedLayerStyle =
 			type: "drawing";
 			mark: CopiedDrawingMarkStyle | null;
 			opacity?: number;
+			blend?: NonNormalBlendMode;
 	  }
 	| {
 			type: "redaction";
@@ -101,6 +107,7 @@ export type CopiedLayerStyle =
 			shadow: LayerShadow | null;
 			chrome: ImageFrameChrome | null;
 			opacity?: number;
+			blend?: NonNormalBlendMode;
 	  }
 	| {
 			type: "spotlight";
@@ -130,6 +137,7 @@ export function copyLayerStyle(layer: Layer): CopiedLayerStyle {
 				type: "text",
 				style: textLayerStylePatch(layer),
 				...(layer.opacity !== undefined ? { opacity: layer.opacity } : {}),
+				...(layer.blend !== undefined ? { blend: layer.blend } : {}),
 			};
 		case "shape": {
 			const common = {
@@ -140,6 +148,7 @@ export function copyLayerStyle(layer: Layer): CopiedLayerStyle {
 				labelStyle: layer.labelStyle ? { ...layer.labelStyle } : null,
 				shadow: layer.shadow ? { ...layer.shadow } : null,
 				...(layer.opacity !== undefined ? { opacity: layer.opacity } : {}),
+				...(layer.blend !== undefined ? { blend: layer.blend } : {}),
 			};
 			if (isLine(layer)) {
 				return {
@@ -175,6 +184,7 @@ export function copyLayerStyle(layer: Layer): CopiedLayerStyle {
 						}
 					: null,
 				...(layer.opacity !== undefined ? { opacity: layer.opacity } : {}),
+				...(layer.blend !== undefined ? { blend: layer.blend } : {}),
 			};
 		}
 		case "redaction":
@@ -194,6 +204,7 @@ export function copyLayerStyle(layer: Layer): CopiedLayerStyle {
 				shadow: layer.shadow ? { ...layer.shadow } : null,
 				chrome: layer.chrome ? { ...layer.chrome } : null,
 				...(layer.opacity !== undefined ? { opacity: layer.opacity } : {}),
+				...(layer.blend !== undefined ? { blend: layer.blend } : {}),
 			};
 		case "spotlight":
 			return {
@@ -231,6 +242,16 @@ function withOpacity<T extends Layer>(
 	if ((layer.opacity ?? 1) === clamped) return layer;
 	const { opacity: _, ...rest } = layer;
 	return (clamped === 1 ? rest : { ...rest, opacity: clamped }) as T;
+}
+
+function withBlend<T extends Layer>(
+	layer: T,
+	blend: NonNormalBlendMode | undefined,
+): T {
+	if (!supportsBlendMode(layer.type)) return layer;
+	if (layerBlendMode(layer) === (blend ?? "normal")) return layer;
+	const { blend: _, ...rest } = layer;
+	return (blend === undefined ? rest : { ...rest, blend }) as T;
 }
 
 function textStyleEqual(a: TextLayer, b: TextLayer): boolean {
@@ -289,19 +310,8 @@ function applyDrawingMarkStyle(
 			...(stroke.widths ? { widths: stroke.widths } : {}),
 		};
 	});
-	const nextBlend = strokeBlend({
-		type: "pen",
-		color: "",
-		width: 1,
-		tip: mark.tip,
-	});
-	if (!changed && nextBlend === layerBlend(layer)) return layer;
-	const { blend: _, ...rest } = layer;
-	return recenterDrawing({
-		...rest,
-		strokes,
-		...(nextBlend ? { blend: nextBlend } : {}),
-	});
+	if (!changed) return layer;
+	return recenterDrawing({ ...layer, strokes });
 }
 
 function applyDrawingColor(layer: DrawingLayer, color: string): DrawingLayer {
@@ -320,6 +330,8 @@ type SharedStyleAttributes = {
 	shadow?: LayerShadow | null;
 	hasOpacity: boolean;
 	opacity?: number;
+	hasBlend: boolean;
+	blend?: NonNormalBlendMode;
 };
 
 function sharedAttributes(style: CopiedLayerStyle): SharedStyleAttributes {
@@ -330,6 +342,8 @@ function sharedAttributes(style: CopiedLayerStyle): SharedStyleAttributes {
 				shadow: style.style.shadow ? { ...style.style.shadow } : null,
 				hasOpacity: true,
 				opacity: style.opacity,
+				hasBlend: true,
+				blend: style.blend,
 			};
 		case "shape":
 			return {
@@ -337,34 +351,43 @@ function sharedAttributes(style: CopiedLayerStyle): SharedStyleAttributes {
 				shadow: style.shadow ? { ...style.shadow } : null,
 				hasOpacity: true,
 				opacity: style.opacity,
+				hasBlend: true,
+				blend: style.blend,
 			};
 		case "drawing":
 			return {
 				color: style.mark?.color,
 				hasOpacity: true,
 				opacity: style.opacity,
+				hasBlend: true,
+				blend: style.blend,
 			};
 		case "redaction":
 			return {
 				color: style.effect.type === "solid" ? style.effect.color : undefined,
 				hasOpacity: false,
+				hasBlend: false,
 			};
 		case "image":
 			return {
 				shadow: style.shadow ? { ...style.shadow } : null,
 				hasOpacity: true,
 				opacity: style.opacity,
+				hasBlend: true,
+				blend: style.blend,
 			};
 		case "spotlight":
 			return {
 				hasOpacity: true,
 				opacity: style.opacity,
+				hasBlend: false,
 			};
 		case "loupe":
 			return {
 				shadow: style.shadow ? { ...style.shadow } : null,
 				hasOpacity: true,
 				opacity: style.opacity,
+				hasBlend: false,
 			};
 		default:
 			return assertNever(style);
@@ -382,7 +405,7 @@ export function applyLayerStyle(layer: Layer, style: CopiedLayerStyle): Layer {
 			case "text": {
 				const s = style as Extract<CopiedLayerStyle, { type: "text" }>;
 				const styled = applyTextPatch(layer, textLayerStylePatch(s.style));
-				return withOpacity(styled, s.opacity);
+				return withBlend(withOpacity(styled, s.opacity), s.blend);
 			}
 			case "shape": {
 				const s = style as Extract<CopiedLayerStyle, { type: "shape" }>;
@@ -414,12 +437,15 @@ export function applyLayerStyle(layer: Layer, style: CopiedLayerStyle): Layer {
 							}
 						: {}),
 				};
-				return withOpacity(restyleShape(layer, edit), s.opacity);
+				return withBlend(
+					withOpacity(restyleShape(layer, edit), s.opacity),
+					s.blend,
+				);
 			}
 			case "drawing": {
 				const s = style as Extract<CopiedLayerStyle, { type: "drawing" }>;
 				const styled = s.mark ? applyDrawingMarkStyle(layer, s.mark) : layer;
-				return withOpacity(styled, s.opacity);
+				return withBlend(withOpacity(styled, s.opacity), s.blend);
 			}
 			case "redaction": {
 				const s = style as Extract<CopiedLayerStyle, { type: "redaction" }>;
@@ -441,7 +467,7 @@ export function applyLayerStyle(layer: Layer, style: CopiedLayerStyle): Layer {
 					shadow: s.shadow ? { ...s.shadow } : null,
 					chrome: s.chrome ? { ...s.chrome } : null,
 				});
-				return withOpacity(framed, s.opacity);
+				return withBlend(withOpacity(framed, s.opacity), s.blend);
 			}
 			case "spotlight": {
 				const s = style as Extract<CopiedLayerStyle, { type: "spotlight" }>;
@@ -479,7 +505,10 @@ export function applyLayerStyle(layer: Layer, style: CopiedLayerStyle): Layer {
 			if (shared.shadow !== undefined) patch.shadow = shared.shadow;
 			const styled =
 				Object.keys(patch).length > 0 ? applyTextPatch(layer, patch) : layer;
-			return shared.hasOpacity ? withOpacity(styled, shared.opacity) : styled;
+			const faded = shared.hasOpacity
+				? withOpacity(styled, shared.opacity)
+				: styled;
+			return shared.hasBlend ? withBlend(faded, shared.blend) : faded;
 		}
 		case "shape": {
 			const edit: ShapeEdit = {};
@@ -487,14 +516,20 @@ export function applyLayerStyle(layer: Layer, style: CopiedLayerStyle): Layer {
 			if (shared.shadow !== undefined) edit.shadow = shared.shadow;
 			const styled =
 				Object.keys(edit).length > 0 ? restyleShape(layer, edit) : layer;
-			return shared.hasOpacity ? withOpacity(styled, shared.opacity) : styled;
+			const faded = shared.hasOpacity
+				? withOpacity(styled, shared.opacity)
+				: styled;
+			return shared.hasBlend ? withBlend(faded, shared.blend) : faded;
 		}
 		case "drawing": {
 			const styled =
 				shared.color !== undefined
 					? applyDrawingColor(layer, shared.color)
 					: layer;
-			return shared.hasOpacity ? withOpacity(styled, shared.opacity) : styled;
+			const faded = shared.hasOpacity
+				? withOpacity(styled, shared.opacity)
+				: styled;
+			return shared.hasBlend ? withBlend(faded, shared.blend) : faded;
 		}
 		case "redaction":
 			if (
@@ -510,7 +545,10 @@ export function applyLayerStyle(layer: Layer, style: CopiedLayerStyle): Layer {
 				shared.shadow !== undefined
 					? withImageStyle(layer, { shadow: shared.shadow })
 					: layer;
-			return shared.hasOpacity ? withOpacity(styled, shared.opacity) : styled;
+			const faded = shared.hasOpacity
+				? withOpacity(styled, shared.opacity)
+				: styled;
+			return shared.hasBlend ? withBlend(faded, shared.blend) : faded;
 		}
 		case "spotlight":
 			return shared.hasOpacity ? withOpacity(layer, shared.opacity) : layer;

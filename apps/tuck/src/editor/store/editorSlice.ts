@@ -70,6 +70,7 @@ import {
 	setLayerFlag,
 	setLayerGroupFlag,
 	setLayerResizable,
+	setLayersBlend,
 	setLayersFlag,
 	setLayersOpacity,
 	transformLayer,
@@ -285,6 +286,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		setControlPoint: edit("editor/setControlPoint", setControlPoint),
 		setLayerResizable: edit("editor/setLayerResizable", setLayerResizable),
 		setLayersOpacity: edit("editor/setLayersOpacity", setLayersOpacity),
+		setLayersBlend: edit("editor/setLayersBlend", setLayersBlend),
 		reframe: edit("editor/reframe", reframe),
 		flipImage: (id: string, boxOf: (layer: Layer) => Box) =>
 			setDocument(

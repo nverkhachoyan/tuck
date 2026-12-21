@@ -14,7 +14,12 @@ import {
 	type Transform,
 	transformsEqual,
 } from "../document/geometry";
-import { createLayerId } from "./base";
+import {
+	createLayerId,
+	type LayerBlendMode,
+	layerBlendMode,
+	supportsBlendMode,
+} from "./base";
 import { restyleDrawing } from "./drawing/drawingEdits";
 import {
 	duplicateLayer,
@@ -419,6 +424,33 @@ export function setLayersOpacity(
 		changed = true;
 		const { opacity: _, ...rest } = layer;
 		return (clamped === 1 ? rest : { ...rest, opacity: clamped }) as Layer;
+	});
+	return changed ? withLayers(document, layers) : document;
+}
+
+/**
+ * Blends each unlocked layer in `ids` that supports blending to `blend`.
+ * Normal drops the field, so an unblended layer saves as it always has.
+ */
+export function setLayersBlend(
+	document: EditorDocument,
+	ids: readonly string[],
+	blend: LayerBlendMode,
+): EditorDocument {
+	const chosen = new Set(ids);
+	let changed = false;
+	const layers = document.layers.map((layer) => {
+		if (
+			!chosen.has(layer.id) ||
+			layer.locked ||
+			!supportsBlendMode(layer.type) ||
+			layerBlendMode(layer) === blend
+		) {
+			return layer;
+		}
+		changed = true;
+		const { blend: _, ...rest } = layer;
+		return (blend === "normal" ? rest : { ...rest, blend }) as Layer;
 	});
 	return changed ? withLayers(document, layers) : document;
 }

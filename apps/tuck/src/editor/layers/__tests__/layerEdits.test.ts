@@ -38,6 +38,7 @@ import {
 	setLayerFlag,
 	setLayerGroupFlag,
 	setLayerResizable,
+	setLayersBlend,
 	setLayersOpacity,
 	transformLayer,
 	transformLayers,
@@ -901,6 +902,66 @@ describe("setLayersOpacity", () => {
 	test("changes nothing when every layer already has that fade", () => {
 		const start = document();
 		assert.equal(setLayersOpacity(start, [textId(start)], 1), start);
+	});
+});
+
+describe("setLayersBlend", () => {
+	const mixed = () => {
+		let start = found();
+		start = addShape(
+			start,
+			"rectangle",
+			{ x: 100, y: 100, width: 80, height: 60, rotation: 0 },
+			{ color: "#FF3B30", strokeWidth: 4 },
+		);
+		start = addSpotlight(
+			start,
+			{ x: 300, y: 200, width: 100, height: 80 },
+			{ shape: "rect" },
+		);
+		return start;
+	};
+
+	test("sets blend on unlocked supported layers, skipping locked and unsupported ones", () => {
+		const start = mixed();
+		const ids = start.layers.map((layer) => layer.id);
+		const blended = setLayersBlend(start, ids, "screen");
+		for (const layer of blended.layers) {
+			const expected =
+				layer.type === "text" || layer.type === "shape" ? "screen" : undefined;
+			assert.equal(
+				layer.type === "redaction" || layer.type === "spotlight"
+					? undefined
+					: layer.blend,
+				expected,
+				layer.type,
+			);
+			assert.equal("blend" in layer, expected !== undefined, layer.type);
+		}
+		assert.equal(blended.layers[0], start.layers[0]);
+	});
+
+	test("drops the field at normal, restoring the original layers", () => {
+		const start = mixed();
+		const ids = start.layers.map((layer) => layer.id);
+		const back = setLayersBlend(
+			setLayersBlend(start, ids, "multiply"),
+			ids,
+			"normal",
+		);
+		assert.deepEqual(back.layers, start.layers);
+		for (const layer of back.layers) {
+			assert.equal("blend" in layer, false, layer.type);
+		}
+	});
+
+	test("returns the identical document when nothing changes", () => {
+		const start = mixed();
+		const ids = start.layers.map((layer) => layer.id);
+		assert.equal(setLayersBlend(start, ids, "normal"), start);
+		assert.equal(setLayersBlend(start, ["missing"], "screen"), start);
+		const blended = setLayersBlend(start, ids, "screen");
+		assert.equal(setLayersBlend(blended, ids, "screen"), blended);
 	});
 });
 

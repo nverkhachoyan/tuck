@@ -10,8 +10,10 @@ import {
 	createShapeLayer,
 	createStickerLayer,
 	createTextLayer,
+	type EditorDocument,
 	type ImageLayer,
 } from "@/editor/core";
+import type { Layer } from "@/editor/layers/layer";
 import {
 	imageFiles,
 	mapImageUris,
@@ -206,6 +208,46 @@ describe("packTuckArchive and unpackTuckArchive", () => {
 			assert.deepEqual(unpacked.files.get(name), files.get(name), name);
 		}
 		assert.equal(unpacked.files.has("image-orphan-1.png"), false);
+	});
+
+	test("round-trips blend modes on images, shapes, text, and drawings", () => {
+		const document = multiLayerDocument();
+		const blended: EditorDocument = {
+			...document,
+			layers: document.layers.map((layer): Layer => {
+				switch (layer.type) {
+					case "image":
+						return {
+							...layer,
+							blend: layer.id === "photo" ? "screen" : "multiply",
+						};
+					case "text":
+						return { ...layer, blend: "overlay" };
+					case "shape":
+						return { ...layer, blend: "darken" };
+					case "drawing":
+						return { ...layer, blend: "softLight" };
+					default:
+						return layer;
+				}
+			}),
+		};
+		const unpacked = unpackTuckArchive(
+			packTuckArchive(fixtureProject(blended), fixtureFiles()),
+		);
+		assert.deepEqual(unpacked.project.document, blended);
+		assert.deepEqual(
+			unpacked.project.document.layers.flatMap((layer) =>
+				layer.blend === undefined ? [] : [[layer.type, layer.blend]],
+			),
+			[
+				["image", "screen"],
+				["image", "multiply"],
+				["text", "overlay"],
+				["shape", "darken"],
+				["drawing", "softLight"],
+			],
+		);
 	});
 
 	test("round-trips a blank canvas project with no image files", () => {
