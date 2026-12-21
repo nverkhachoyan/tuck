@@ -45,13 +45,14 @@ type OpenProject = {
 	updatedAt: number;
 	thumbnail: ProjectThumbnail | null;
 	name: string | null;
+	template: boolean;
 	// Serializes autosaves and closing writes in document order.
 	writing: Promise<void>;
 };
 
 // Splices the document's JSON in, so autosave doesn't stringify it twice.
 function serializeOpenProject(
-	{ createdAt, name }: OpenProject,
+	{ createdAt, name, template }: OpenProject,
 	{ json }: SavedDocument,
 	updatedAt: number,
 	thumbnail: ProjectThumbnail | null,
@@ -64,6 +65,7 @@ function serializeOpenProject(
 	const tail = JSON.stringify({
 		...(thumbnail !== null && { thumbnail }),
 		...(name !== null && { name }),
+		...(template && { template: true }),
 	});
 	return `${head.slice(0, -1)},"document":${json}${tail.length > 2 ? `,${tail.slice(1)}` : "}"}`;
 }
@@ -106,6 +108,7 @@ export function createOpenProjects(
 				document: saved.document,
 				thumbnail: thumbnail ?? undefined,
 				name: project.name ?? undefined,
+				...(project.template && { template: true }),
 			}),
 		);
 	}
@@ -220,11 +223,26 @@ export function createOpenProjects(
 		}));
 	}
 
+	function createProjectFromDocument(
+		document: EditorDocument,
+		name?: string,
+	): Promise<{ id: string; document: EditorDocument }> {
+		return startProject(async () => ({
+			images: new Map(),
+			previews: new Map(),
+			document,
+			name: name ? projectName(name) : null,
+			template: false,
+		}));
+	}
+
 	async function startProject(
 		start: (id: string) => Promise<{
 			images: Map<string, string>;
 			previews: Map<string, string>;
 			document: EditorDocument;
+			name?: string | null;
+			template?: boolean;
 		}>,
 	): Promise<{ id: string; document: EditorDocument }> {
 		await closing;
@@ -232,7 +250,13 @@ export function createOpenProjects(
 		if (!(await storage.claimProject(id)))
 			throw new Error("Project is already open");
 		try {
-			const { images, previews, document } = await start(id);
+			const {
+				images,
+				previews,
+				document,
+				name = null,
+				template = false,
+			} = await start(id);
 			const createdAt = Date.now();
 			openProjects.set(id, {
 				images,
@@ -242,7 +266,8 @@ export function createOpenProjects(
 				saved: null,
 				updatedAt: createdAt,
 				thumbnail: null,
-				name: null,
+				name,
+				template,
 				writing: Promise.resolve(),
 			});
 			autosave.clearAutosaveError();
@@ -285,6 +310,7 @@ export function createOpenProjects(
 				updatedAt: saved.updatedAt,
 				thumbnail: saved.thumbnail ?? null,
 				name: saved.name ?? null,
+				template: saved.template === true,
 				writing: Promise.resolve(),
 			};
 			openProjects.set(id, project);
@@ -316,6 +342,7 @@ export function createOpenProjects(
 			updatedAt: now,
 			document: named,
 			...(project.name !== null && { name: project.name }),
+			...(project.template && { template: true }),
 		};
 		const label = project.name ?? projectLabel(named, project.createdAt);
 		return {
@@ -465,6 +492,7 @@ export function createOpenProjects(
 		flushAutosave: autosave.flushAutosave,
 		createProject,
 		createBlankProject,
+		createProjectFromDocument,
 		openProject,
 		addImage,
 		closeProject,

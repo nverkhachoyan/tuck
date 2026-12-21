@@ -133,7 +133,7 @@ export function masonryColumns(
 	return columns;
 }
 
-export type HomeFilter = "all" | "photo" | "canvas";
+export type HomeFilter = "all" | "photo" | "canvas" | "template";
 export type HomeSort = "edited" | "created" | "name";
 export type HomeView = "grid" | "list";
 export const HOME_SORT_PREFERENCE = "homeSort";
@@ -167,7 +167,8 @@ export function queryProjects(
 			project.status === "ready" &&
 			(filter === "all" ||
 				(filter === "photo" && project.kind === "Photo") ||
-				(filter === "canvas" && project.kind === "Canvas")) &&
+				(filter === "canvas" && project.kind === "Canvas") ||
+				(filter === "template" && project.template === true)) &&
 			(!query || foldText(displayLabel(project.label)).includes(query)),
 	) as Extract<ProjectSummary, { status: "ready" }>[];
 	// Hermes has no `toSorted`; `filter` already made a copy.

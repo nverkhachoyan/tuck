@@ -11,6 +11,7 @@ import { NEWER_VERSION_MESSAGE } from "../projects/projectContract";
 import { projectLabel } from "../projects/projectFile";
 import type { createProjectLibrary } from "../projects/projectLibrary";
 import { UNSAVED_PROJECT } from "../projects/projectRoute";
+import type { StarterTemplate } from "../projects/starterTemplates";
 
 export const UNSAVED_REOPEN_MESSAGE =
 	"This photo couldn't be saved, so it can't be reopened.";
@@ -39,6 +40,7 @@ type SessionProjects = Pick<
 	ReturnType<typeof createOpenProjects>,
 	| "createProject"
 	| "createBlankProject"
+	| "createProjectFromDocument"
 	| "openProject"
 	| "closeProject"
 	| "addImage"
@@ -127,6 +129,21 @@ export function createProjectSession({
 		return opened;
 	}
 
+	async function startFromTemplate(
+		template: StarterTemplate,
+	): Promise<{ id: string | null; document: EditorDocument } | null> {
+		if (editor.getOpenDocument().document) return null;
+		const document = template.createDocument();
+		const opened = await projects
+			.createProjectFromDocument(document, template.name)
+			.catch((error: unknown) => {
+				console.warn("Couldn't save the template as a project", error);
+				return { id: null, document };
+			});
+		editor.openDocument(opened.document, opened.id);
+		return opened;
+	}
+
 	// A failed save throws before the editor is cleared, so the session stays open
 	// for a retry.
 	async function end(): Promise<void> {
@@ -166,6 +183,13 @@ export function createProjectSession({
 	): Promise<{ id: string; document: EditorDocument } | null> {
 		const copyId = await projects.copyOpenProject(id);
 		return open(copyId);
+	}
+
+	// biome-ignore lint/correctness/noComponentHookFactories: a session action, not a React hook.
+	function useProjectAsTemplate(
+		id: string,
+	): Promise<{ id: string; document: EditorDocument } | null> {
+		return openCopy(id);
 	}
 
 	function updateThumbnail(id: string): Promise<string | null> {
@@ -211,8 +235,10 @@ export function createProjectSession({
 		hasSavedSession,
 		startFromPhoto,
 		startBlank,
+		startFromTemplate,
 		open,
 		openCopy,
+		useProjectAsTemplate,
 		end,
 		updateThumbnail,
 		addImage,

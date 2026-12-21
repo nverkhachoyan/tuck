@@ -14,7 +14,7 @@ export const PROJECT_VERSION = 6;
 
 // Bump when `summarize` changes, or when a build saves something older ones list
 // as unavailable without bumping PROJECT_VERSION: they'd trust its summary.
-const SUMMARY_VERSION = `${PROJECT_VERSION}.3`;
+const SUMMARY_VERSION = `${PROJECT_VERSION}.4`;
 
 export const PHOTO_FILE = "original.jpg";
 
@@ -38,6 +38,7 @@ export type SavedProject = {
 	document: EditorDocument;
 	thumbnail?: ProjectThumbnail;
 	name?: string;
+	template?: boolean;
 };
 
 // Saves carry the previous thumbnail over, so updatedAt can lag the document.
@@ -68,6 +69,7 @@ export type ProjectSummary =
 			label: string;
 			thumbnail: string | null;
 			thumbnailOutdated: boolean;
+			template?: boolean;
 	  }
 	| { id: string; status: "unavailable" };
 
@@ -86,6 +88,7 @@ export function summarize({
 		layerCount: document.layers.length,
 		name: saved.name ?? projectText(document) ?? undefined,
 		thumbnail,
+		...(saved.template === true && { template: true }),
 	};
 	return JSON.stringify(summary);
 }
@@ -106,6 +109,7 @@ export function listedProject(
 		layerCount,
 		name,
 		thumbnail,
+		template,
 	} = saved;
 	return {
 		id,
@@ -119,6 +123,7 @@ export function listedProject(
 		label: name ?? datedLabel(kind, createdAt),
 		thumbnail: thumbnail?.url ?? null,
 		thumbnailOutdated: thumbnail?.updatedAt !== updatedAt,
+		...(template === true && { template: true }),
 	};
 }
 
@@ -148,13 +153,14 @@ export function parseSavedProject(json: string): SavedProject | null {
 	try {
 		const value = upgradeProject(JSON.parse(json));
 		if (!isSavedProject(value)) return null;
-		// Drop invalid thumbnail or name rather than failing the whole project.
-		const { thumbnail, name, ...project } = value;
+		// Drop invalid thumbnail, name, or template rather than failing the whole project.
+		const { thumbnail, name, template, ...project } = value;
 		const named = typeof name === "string" ? projectName(name) : null;
 		return {
 			...project,
 			...(isThumbnail(thumbnail) && { thumbnail }),
 			...(named !== null && { name: named }),
+			...(template === true && { template: true }),
 		};
 	} catch {
 		return null;
@@ -390,6 +396,7 @@ function isSavedSummary(value: unknown): value is SavedSummary {
 		Number.isInteger(value.layerCount) &&
 		value.layerCount >= 0 &&
 		(value.name === undefined || typeof value.name === "string") &&
+		(value.template === undefined || typeof value.template === "boolean") &&
 		(value.thumbnail === undefined || isThumbnail(value.thumbnail))
 	);
 }

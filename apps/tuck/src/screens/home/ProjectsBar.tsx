@@ -266,6 +266,7 @@ const FILTERS: { filter: HomeFilter; label: string }[] = [
 	{ filter: "all", label: "All" },
 	{ filter: "photo", label: "Photos" },
 	{ filter: "canvas", label: "Canvases" },
+	{ filter: "template", label: "Templates" },
 ];
 
 type WideViewControls = {

@@ -21,6 +21,7 @@ import {
 	parseCanvasFill,
 	parseCustomSize,
 } from "@/projects/canvasSize";
+import type { ProjectSummary } from "@/projects/projectFile";
 import { editorHref } from "@/projects/projectRoute";
 import { openSessionKey } from "@/session/useProjectSession";
 import { PageHead } from "@/site";
@@ -54,6 +55,7 @@ import {
 	NewProjectButton,
 	StartSheet,
 } from "./StartPanel";
+import { TemplatePickerDialog, TemplatePickerSheet } from "./TemplatePicker";
 import { useHomeProjects } from "./useHomeProjects";
 import { useHomeShortcuts } from "./useHomeShortcuts";
 
@@ -75,6 +77,9 @@ export default function HomeScreen() {
 		openImage,
 		pasteImage,
 		startBlankCanvas,
+		startStarterTemplate,
+		useAsTemplate: openAsTemplate,
+		setProjectTemplate,
 		openProject,
 		renameProject,
 		duplicateProject,
@@ -99,12 +104,17 @@ export default function HomeScreen() {
 		sort,
 		filter,
 	});
+	const savedTemplates = projects.filter(
+		(project): project is Extract<ProjectSummary, { status: "ready" }> =>
+			project.status === "ready" && project.template === true,
+	);
 	const hasProjects = projects.length > 0;
 	const searchInputRef = useRef<TextInputInstance>(null);
 	const [newCanvas, setNewCanvas] = useState<{ chosen: Size | null } | null>(
 		null,
 	);
 	const [startOpen, setStartOpen] = useState(false);
+	const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
 	const [scrollTopKey, setScrollTopKey] = useState(0);
 	const [renaming, setRenaming] = useState(false);
 	const [selecting, setSelecting] = useState(false);
@@ -196,7 +206,11 @@ export default function HomeScreen() {
 	// while this screen is in front: it stays mounted under the editor.
 	const focused = useIsFocused();
 	const active =
-		focused && status === "idle" && newCanvas === null && !startOpen;
+		focused &&
+		status === "idle" &&
+		newCanvas === null &&
+		!startOpen &&
+		!templatePickerOpen;
 	const { dragging } = usePhotoDrop({
 		enabled: active,
 		onPhoto: async (uri) => {
@@ -253,9 +267,21 @@ export default function HomeScreen() {
 		setStartOpen(false);
 		setNewCanvas({ chosen: null });
 	};
+	const openTemplatePicker = () => {
+		setStartOpen(false);
+		setTemplatePickerOpen(true);
+	};
+	const closeTemplatePicker = () => setTemplatePickerOpen(false);
+	const afterTemplatePicker = (action: () => void) => {
+		closeTemplatePicker();
+		// Wait for the sheet's dismissal before presenting a picker or alert on iOS.
+		if (!wide && Platform.OS === "ios") afterSheet.current = action;
+		else action();
+	};
 	const closeSheets = () => {
 		setStartOpen(false);
 		setNewCanvas(null);
+		setTemplatePickerOpen(false);
 	};
 	const fromStartSheet = (action: () => void) => {
 		setStartOpen(false);
@@ -338,6 +364,7 @@ export default function HomeScreen() {
 					onChoosePhoto: choosePhoto,
 					onPaste: pasteImage,
 					onEmptyCanvas: openEmptyCanvas,
+					onFromTemplate: openTemplatePicker,
 					onImportProject: handleImportProject,
 				}}
 				inlineSearch={
@@ -405,6 +432,7 @@ export default function HomeScreen() {
 							scrollTopKey={scrollTopKey}
 							bottomInset={bottom + (wide ? 0 : NEW_PROJECT_CLEARANCE)}
 							view={view}
+							filter={filter}
 							selecting={isSelecting}
 							selectedIds={selectedIds}
 							onOpen={openProject}
@@ -412,12 +440,28 @@ export default function HomeScreen() {
 							onDuplicate={handleDuplicate}
 							onExport={exportProject}
 							onDelete={deleteProject}
+							onUseAsTemplate={openAsTemplate}
+							onToggleTemplate={setProjectTemplate}
 							onToggleSelect={toggleSelect}
 							onRangeSelect={rangeSelect}
 							onEnterSelect={enterSelect}
 							onDeleteSelected={deleteSelected}
 							onRenamingChange={setRenaming}
 						/>
+					) : filter === "template" ? (
+						<View style={styles.emptyTemplates}>
+							<Text style={styles.noMatch}>
+								{activeSearch.trim()
+									? `No templates match “${activeSearch.trim()}”.`
+									: "No templates yet."}
+							</Text>
+							<Button
+								label="Browse starter templates"
+								icon="layers-outline"
+								onMat
+								onPress={openTemplatePicker}
+							/>
+						</View>
 					) : (
 						<Text style={styles.noMatch}>
 							{activeSearch.trim()
@@ -438,6 +482,7 @@ export default function HomeScreen() {
 							onChoosePhoto={choosePhoto}
 							onPaste={pasteImage}
 							onEmptyCanvas={openEmptyCanvas}
+							onFromTemplate={openTemplatePicker}
 							onImportProject={handleImportProject}
 						/>
 					)
@@ -458,15 +503,28 @@ export default function HomeScreen() {
 			</View>
 
 			{wide ? (
-				<NewCanvasDialog
-					open={newCanvas !== null}
-					chosen={newCanvas?.chosen ?? null}
-					onClose={() => setNewCanvas(null)}
-					onCreate={createCanvas}
-				/>
+				<>
+					<NewCanvasDialog
+						open={newCanvas !== null}
+						chosen={newCanvas?.chosen ?? null}
+						onClose={() => setNewCanvas(null)}
+						onCreate={createCanvas}
+					/>
+					<TemplatePickerDialog
+						open={templatePickerOpen}
+						savedTemplates={savedTemplates}
+						onClose={closeTemplatePicker}
+						onUseSavedTemplate={(id) =>
+							afterTemplatePicker(() => void openAsTemplate(id))
+						}
+						onSelectStarter={(template) =>
+							afterTemplatePicker(() => void startStarterTemplate(template))
+						}
+					/>
+				</>
 			) : (
 				<HomeSheet
-					open={startOpen || newCanvas !== null}
+					open={startOpen || newCanvas !== null || templatePickerOpen}
 					onClose={closeSheets}
 					onDismiss={() => {
 						const action = afterSheet.current;
@@ -481,6 +539,18 @@ export default function HomeScreen() {
 							onClose={closeSheets}
 							onCreate={createCanvas}
 						/>
+					) : templatePickerOpen ? (
+						<TemplatePickerSheet
+							key="template"
+							savedTemplates={savedTemplates}
+							onClose={closeTemplatePicker}
+							onUseSavedTemplate={(id) =>
+								afterTemplatePicker(() => void openAsTemplate(id))
+							}
+							onSelectStarter={(template) =>
+								afterTemplatePicker(() => void startStarterTemplate(template))
+							}
+						/>
 					) : (
 						<StartSheet
 							key="start"
@@ -489,6 +559,7 @@ export default function HomeScreen() {
 							onClose={closeSheets}
 							onPaste={() => fromStartSheet(pasteImage)}
 							onEmptyCanvas={openEmptyCanvas}
+							onFromTemplate={openTemplatePicker}
 							onImportProject={() =>
 								fromStartSheet(() => void handleImportProject())
 							}
@@ -525,5 +596,9 @@ const styles = StyleSheet.create({
 		textAlign: "center",
 		marginTop: space.xl,
 		paddingHorizontal: space.md,
+	},
+	emptyTemplates: {
+		alignItems: "center",
+		gap: space.sm,
 	},
 });

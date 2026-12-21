@@ -84,6 +84,7 @@ export function ProjectCard({
 	const item = useProjectItem(props);
 	const { project, opening, renaming, selected } = props;
 	const frameHeight = height ?? width;
+	const template = item.isTemplate;
 	const numeralsReady = useFontReady(NUMERAL_FAMILY);
 	const layerCount =
 		showLayerCount && project.status === "ready" && project.layerCount > 1
@@ -128,6 +129,13 @@ export function ProjectCard({
 											style={styles.layerPillText}
 										>
 											<Text style={numerals}>{layerCount}</Text> layers
+										</Text>
+									</View>
+								)}
+								{template && !props.selecting && (
+									<View pointerEvents="none" style={styles.templatePill}>
+										<Text numberOfLines={1} style={styles.templatePillText}>
+											Template
 										</Text>
 									</View>
 								)}
@@ -247,13 +255,25 @@ export function ProjectRow(props: ProjectItemProps) {
 							{!renaming && (
 								<>
 									<View style={styles.rowCaption}>
-										<Text
-											ref={item.nameRef}
-											style={styles.label}
-											numberOfLines={1}
-										>
-											{item.label}
-										</Text>
+										<View style={styles.rowTitle}>
+											<Text
+												ref={item.nameRef}
+												style={[styles.label, styles.rowTitleLabel]}
+												numberOfLines={1}
+											>
+												{item.label}
+											</Text>
+											{item.isTemplate && (
+												<View style={styles.rowTemplatePill}>
+													<Text
+														numberOfLines={1}
+														style={styles.templatePillText}
+													>
+														Template
+													</Text>
+												</View>
+											)}
+										</View>
 										<Text style={styles.date} numberOfLines={1}>
 											{item.date}
 										</Text>
@@ -548,6 +568,7 @@ function useProjectItem({
 		date,
 		size,
 		unavailable,
+		isTemplate: project.status === "ready" && project.template === true,
 		isNaming,
 		lifted:
 			pointerOver && !isNaming && (!unavailable || selecting) && !disabled,
@@ -717,6 +738,41 @@ const styles = StyleSheet.create({
 		...typography.caption,
 		color: colors.textPrimary,
 		flexShrink: 1,
+	},
+	templatePill: {
+		position: "absolute",
+		left: 6,
+		top: 6,
+		paddingHorizontal: 6,
+		paddingVertical: 2,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		backgroundColor: colors.surface,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
+		boxShadow: subtleShadow,
+	},
+	templatePillText: {
+		...typography.caption,
+		color: colors.textSecondary,
+	},
+	rowTitle: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: space.xs,
+	},
+	rowTitleLabel: {
+		flexShrink: 1,
+	},
+	rowTemplatePill: {
+		flexShrink: 0,
+		paddingHorizontal: 6,
+		paddingVertical: 1,
+		borderRadius: radii.small,
+		borderCurve: "continuous",
+		backgroundColor: colors.controlFill,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.cardEdge,
 	},
 	openingOverlay: {
 		...StyleSheet.absoluteFill,

@@ -275,6 +275,27 @@ describe("packTuckArchive and unpackTuckArchive", () => {
 		assert.equal(unpacked.project.name, "Trip");
 	});
 
+	test("round-trips template status and omits template for regular projects", () => {
+		const document = createBlankDocument(1080, 1080, "#FFFFFF");
+		const templateProject: SavedProject = {
+			...fixtureProject(document),
+			template: true,
+		};
+		const templatePacked = packTuckArchive(templateProject, new Map());
+		const templateEntry = unpackZip(templatePacked).get("project.json");
+		assert.ok(templateEntry);
+		assert.equal(JSON.parse(decodeUtf8(templateEntry)).template, true);
+		const unpackedTemplate = unpackTuckArchive(templatePacked);
+		assert.equal(unpackedTemplate.project.template, true);
+
+		const regularPacked = packTuckArchive(fixtureProject(document), new Map());
+		const regularEntry = unpackZip(regularPacked).get("project.json");
+		assert.ok(regularEntry);
+		assert.equal("template" in JSON.parse(decodeUtf8(regularEntry)), false);
+		const unpackedRegular = unpackTuckArchive(regularPacked);
+		assert.equal("template" in unpackedRegular.project, false);
+	});
+
 	test("rejects missing or empty referenced images on pack, ignoring orphans", () => {
 		const project = fixtureProject();
 		const missing = fixtureFiles();
