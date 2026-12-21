@@ -1,10 +1,21 @@
-import { useCallback, useEffect } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	Keyboard,
+	Platform,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	TextInput,
+	type TextInputInstance,
+	type TextStyle,
+	View,
+} from "react-native";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Modal } from "@/ui/overlays/Modal";
-import { Text } from "@/ui/Text";
-import { colors, space, typography } from "@/ui/theme";
+import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
+import { colors, radii, space, typography } from "@/ui/theme";
 import { ColorChip, ColorOptions } from "../controls/ColorControls";
+import { OptionSegments } from "../controls/OptionSegments";
 import { PanelButton } from "../controls/PanelButton";
 import {
 	PanelSection,
@@ -17,12 +28,15 @@ import type { EditorDocument } from "../document/document";
 import {
 	canFrameImage,
 	hasImageStyle,
+	type ImageFrameChrome,
 	type ImageLayer,
 	type ImageStyleEdit,
 	imageBorderWidth,
 	imageCornerRadius,
+	MAX_IMAGE_CHROME_TITLE_LENGTH,
 	maxImageBorderWidth,
 	maxImageCornerRadius,
+	normalizeImageFrameChrome,
 } from "../layers/image/image";
 import { setImageStyle } from "../layers/image/imageEdits";
 import { hasLayerShadow } from "../layers/shadow";
@@ -57,10 +71,214 @@ function useSelectedImageFrame(
 	useEffect(() => () => onRestylePreview?.(null), [onRestylePreview]);
 
 	const reset = hasImageStyle(layer)
-		? () => commit({ cornerRadius: 0, borderColor: null, shadow: null })
+		? () =>
+				commit({
+					cornerRadius: 0,
+					borderColor: null,
+					shadow: null,
+					chrome: null,
+				})
 		: undefined;
 
 	return { commit, preview, endPreview, reset };
+}
+
+const WINDOW_OPTIONS = [
+	{ title: "None" },
+	{ title: "macOS" },
+	{ title: "Browser" },
+] as const;
+
+const THEME_OPTIONS = [{ title: "Light" }, { title: "Dark" }] as const;
+
+// The field's own border shows focus instead of the browser's blue ring.
+const fieldFocusStyle =
+	Platform.OS === "web"
+		? ({ outlineStyle: "none" } as unknown as TextStyle)
+		: null;
+
+function chromeTitleLabel(chrome: ImageFrameChrome): string {
+	return chrome.style === "browser" ? "URL" : "Title";
+}
+
+function withChromeTitle(
+	chrome: ImageFrameChrome,
+	title: string,
+): ImageFrameChrome {
+	return {
+		style: chrome.style,
+		theme: chrome.theme,
+		...(title ? { title } : {}),
+	};
+}
+
+function WindowSegments({
+	chrome,
+	commit,
+}: {
+	chrome: ImageFrameChrome | null | undefined;
+	commit: (patch: ImageStyleEdit) => void;
+}) {
+	const selected = !chrome ? 0 : chrome.style === "macos" ? 1 : 2;
+	return (
+		<OptionSegments
+			label="Window"
+			variant="track"
+			stretch
+			options={WINDOW_OPTIONS}
+			selected={selected}
+			onSelect={(index) => {
+				if (index === 0) {
+					if (chrome) commit({ chrome: null });
+					return;
+				}
+				const style = index === 1 ? "macos" : "browser";
+				if (chrome?.style === style) return;
+				commit({
+					chrome: {
+						style,
+						theme: chrome?.theme ?? "light",
+						...(chrome?.title ? { title: chrome.title } : {}),
+					},
+				});
+			}}
+		/>
+	);
+}
+
+function ThemeSegments({
+	chrome,
+	commit,
+}: {
+	chrome: ImageFrameChrome;
+	commit: (patch: ImageStyleEdit) => void;
+}) {
+	const selected = chrome.theme === "light" ? 0 : 1;
+	return (
+		<OptionSegments
+			label="Theme"
+			variant="track"
+			stretch
+			options={THEME_OPTIONS}
+			selected={selected}
+			onSelect={(index) => {
+				const theme = index === 0 ? "light" : "dark";
+				if (chrome.theme === theme) return;
+				commit({ chrome: { ...chrome, theme } });
+			}}
+		/>
+	);
+}
+
+function ImageChromeTitleField({
+	chrome,
+	tall = false,
+	commit,
+}: {
+	chrome: ImageFrameChrome;
+	tall?: boolean;
+	commit: (patch: ImageStyleEdit) => void;
+}) {
+	const isBrowser = chrome.style === "browser";
+	const savedTitle = chrome.title ?? "";
+	const [draft, setDraft] = useState<string | null>(null);
+	const [focused, setFocused] = useState(false);
+	const inputRef = useRef<TextInputInstance | null>(null);
+	const draftRef = useRef<string | null>(null);
+	const cancelled = useRef(false);
+	const chromeRef = useRef(chrome);
+	chromeRef.current = chrome;
+	const commitRef = useRef(commit);
+	commitRef.current = commit;
+
+	// Commits an unblurred edit if the field unmounts without blurring.
+	useEffect(() => {
+		return () => {
+			const typed = draftRef.current;
+			draftRef.current = null;
+			if (cancelled.current) return;
+			if (typed === null) return;
+			const current = chromeRef.current;
+			const nextTitle =
+				normalizeImageFrameChrome({ ...current, title: typed })?.title ?? "";
+			if (nextTitle !== (current.title ?? "")) {
+				commitRef.current({ chrome: withChromeTitle(current, nextTitle) });
+			}
+		};
+	}, []);
+
+	// Android's Back hides the keyboard but leaves the focus.
+	useEffect(() => {
+		if (!focused || Platform.OS === "web") return;
+		const hidden = Keyboard.addListener("keyboardDidHide", () =>
+			inputRef.current?.blur(),
+		);
+		return () => hidden.remove();
+	}, [focused]);
+
+	const finish = () => {
+		const typed = draftRef.current;
+		draftRef.current = null;
+		setDraft(null);
+		setFocused(false);
+		if (cancelled.current) {
+			cancelled.current = false;
+			return;
+		}
+		if (typed === null) return;
+		const current = chromeRef.current;
+		const nextTitle =
+			normalizeImageFrameChrome({ ...current, title: typed })?.title ?? "";
+		if (nextTitle !== (current.title ?? "")) {
+			commitRef.current({ chrome: withChromeTitle(current, nextTitle) });
+		}
+	};
+
+	return (
+		<TextInput
+			ref={inputRef}
+			maxFontSizeMultiplier={MAX_TEXT_SCALE}
+			value={draft ?? savedTitle}
+			hitSlop={8}
+			placeholder={isBrowser ? "example.com" : "Window title"}
+			placeholderTextColor={colors.textTertiary}
+			onFocus={() => {
+				setFocused(true);
+				draftRef.current = savedTitle;
+				setDraft(savedTitle);
+				if (Platform.OS !== "web") {
+					inputRef.current?.setSelection(0, savedTitle.length);
+				} else {
+					(
+						inputRef.current as unknown as HTMLInputElement | null
+					)?.setSelectionRange?.(0, savedTitle.length);
+				}
+			}}
+			onChangeText={(next) => {
+				draftRef.current = next;
+				setDraft(next);
+			}}
+			onSubmitEditing={() => inputRef.current?.blur()}
+			onBlur={finish}
+			onKeyPress={(event) => {
+				if (event.nativeEvent.key !== "Escape") return;
+				cancelled.current = true;
+				inputRef.current?.blur();
+			}}
+			selectTextOnFocus
+			maxLength={MAX_IMAGE_CHROME_TITLE_LENGTH}
+			returnKeyType="done"
+			autoCapitalize={isBrowser ? "none" : "sentences"}
+			autoCorrect={false}
+			accessibilityLabel={isBrowser ? "Browser URL" : "Window title"}
+			style={[
+				styles.chromeField,
+				tall && styles.chromeFieldTall,
+				focused && styles.chromeFieldFocused,
+				fieldFocusStyle,
+			]}
+		/>
+	);
 }
 
 function ImageCornerRadiusSlider({
@@ -189,6 +407,23 @@ export function ImageFramePropertySection({
 								/>
 							</PropertyRow>
 						)}
+						<PropertyRow label="Window" stacked>
+							<WindowSegments chrome={layer.chrome} commit={commit} />
+						</PropertyRow>
+						{layer.chrome && (
+							<>
+								<PropertyRow label="Theme" stacked>
+									<ThemeSegments chrome={layer.chrome} commit={commit} />
+								</PropertyRow>
+								<PropertyRow label={chromeTitleLabel(layer.chrome)} stacked>
+									<ImageChromeTitleField
+										key={layer.id}
+										chrome={layer.chrome}
+										commit={commit}
+									/>
+								</PropertyRow>
+							</>
+						)}
 					</>
 				)}
 				<PropertyRow label="Shadow" stacked>
@@ -284,6 +519,29 @@ export function ImageFrameSheetContent({
 								endPreview={endPreview}
 							/>
 						</View>
+					)}
+					<View style={styles.section}>
+						<Text style={styles.sectionLabel}>Window</Text>
+						<WindowSegments chrome={layer.chrome} commit={commit} />
+					</View>
+					{layer.chrome && (
+						<>
+							<View style={styles.section}>
+								<Text style={styles.sectionLabel}>Theme</Text>
+								<ThemeSegments chrome={layer.chrome} commit={commit} />
+							</View>
+							<View style={styles.section}>
+								<Text style={styles.sectionLabel}>
+									{chromeTitleLabel(layer.chrome)}
+								</Text>
+								<ImageChromeTitleField
+									key={layer.id}
+									chrome={layer.chrome}
+									tall
+									commit={commit}
+								/>
+							</View>
+						</>
 					)}
 				</>
 			)}
@@ -412,5 +670,25 @@ const styles = StyleSheet.create({
 	resetRow: {
 		flexDirection: "row",
 		paddingTop: space.xxs,
+	},
+	chromeField: {
+		...typography.labelStrong,
+		color: colors.textPrimary,
+		height: 30,
+		paddingHorizontal: 8,
+		// Android pads a TextInput vertically, which cuts the text at this height.
+		paddingVertical: 0,
+		borderRadius: radii.small,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: "transparent",
+		backgroundColor: colors.field,
+	},
+	chromeFieldTall: {
+		height: 36,
+	},
+	chromeFieldFocused: {
+		borderWidth: 2,
+		borderColor: colors.textPrimary,
+		paddingHorizontal: 7,
 	},
 });
