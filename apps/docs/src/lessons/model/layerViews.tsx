@@ -57,7 +57,9 @@ import {
 	isLegacyStraightLine,
 	isLine,
 	isPolygonShape,
+	type ShapeFillMode,
 	type ShapeLayer,
+	type ShapeStrokeStyle,
 	shapeBadgeText,
 	shapeFillColor,
 	shapeFillMode,
@@ -534,6 +536,99 @@ function ShapeLabelSvg({ layer }: { layer: ShapeLayer }) {
 	);
 }
 
+function renderPathShape({
+	fillD,
+	midD,
+	fillMode,
+	fillColor,
+	fillOpacity,
+	color,
+	thickness,
+	strokeStyle,
+	a,
+	b,
+	labelOverlay,
+}: {
+	fillD: string;
+	midD: string;
+	fillMode: ShapeFillMode;
+	fillColor: string | null;
+	fillOpacity: number;
+	color: string;
+	thickness: number;
+	strokeStyle: ShapeStrokeStyle;
+	a: number;
+	b: number;
+	labelOverlay: ReactNode;
+}) {
+	if (fillMode === "filled" && fillColor === color) {
+		if (!labelOverlay) return <path d={fillD} fill={color} />;
+		return (
+			<g>
+				<path d={fillD} fill={color} />
+				{labelOverlay}
+			</g>
+		);
+	}
+	const dash = strokeDashIntervals(strokeStyle, thickness);
+	const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
+	const strokeNode = (
+		<path
+			d={midD}
+			fill="none"
+			stroke={color}
+			strokeWidth={thickness}
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			strokeDasharray={dashArray}
+		/>
+	);
+	if ((fillColor === null || a <= 0 || b <= 0) && !labelOverlay) {
+		return strokeNode;
+	}
+	return (
+		<g>
+			{fillColor !== null && a > 0 && b > 0 && (
+				<path d={midD} fill={fillColor} fillOpacity={fillOpacity} />
+			)}
+			{strokeNode}
+			{labelOverlay}
+		</g>
+	);
+}
+
+type BoxPrimitiveProps = {
+	fill: string;
+	fillOpacity?: number;
+	stroke?: string;
+	strokeWidth?: number;
+	strokeLinecap?: "round" | undefined;
+	strokeLinejoin?: "round" | undefined;
+	strokeDasharray?: string | undefined;
+};
+
+function boxPrimitive(
+	shape: "rectangle" | "badge" | "ellipse",
+	halfWidth: number,
+	halfHeight: number,
+	radius: number,
+	props: BoxPrimitiveProps,
+) {
+	if (shape === "rectangle" || shape === "badge") {
+		return (
+			<rect
+				x={-halfWidth}
+				y={-halfHeight}
+				width={halfWidth * 2}
+				height={halfHeight * 2}
+				rx={radius > 0 ? radius : undefined}
+				{...props}
+			/>
+		);
+	}
+	return <ellipse rx={halfWidth} ry={halfHeight} {...props} />;
+}
+
 function ShapeBody({ layer }: { layer: ShapeLayer }) {
 	const { color, strokeWidth } = layer;
 	const box = shapeBox(layer);
@@ -729,94 +824,52 @@ function ShapeBody({ layer }: { layer: ShapeLayer }) {
 
 	if (layer.shape === "callout") {
 		const tail = calloutTail(box.halfWidth, box.halfHeight, layer);
-		if (fillMode === "filled" && fillColor === color) {
-			const d = pathOpsToSvgD(
-				calloutPathOps(box.halfWidth, box.halfHeight, cornerRadius, tail),
-			);
-			if (!labelOverlay) return <path d={d} fill={color} />;
-			return (
-				<g>
-					<path d={d} fill={color} />
-					{labelOverlay}
-				</g>
-			);
-		}
-		const dash = strokeDashIntervals(strokeStyle, thickness);
-		const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
+		const fillD = pathOpsToSvgD(
+			calloutPathOps(box.halfWidth, box.halfHeight, cornerRadius, tail),
+		);
 		const ca = Math.max(0.25, a);
 		const cb = Math.max(0.25, b);
 		const midD = pathOpsToSvgD(calloutPathOps(ca, cb, midRadius, tail));
-		const strokeNode = (
-			<path
-				d={midD}
-				fill="none"
-				stroke={color}
-				strokeWidth={thickness}
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				strokeDasharray={dashArray}
-			/>
-		);
-		if ((fillColor === null || a <= 0 || b <= 0) && !labelOverlay) {
-			return strokeNode;
-		}
-		return (
-			<g>
-				{fillColor !== null && a > 0 && b > 0 && (
-					<path d={midD} fill={fillColor} fillOpacity={fillOpacity} />
-				)}
-				{strokeNode}
-				{labelOverlay}
-			</g>
-		);
+		return renderPathShape({
+			fillD,
+			midD,
+			fillMode,
+			fillColor,
+			fillOpacity,
+			color,
+			thickness,
+			strokeStyle,
+			a,
+			b,
+			labelOverlay,
+		});
 	}
 
 	if (isPolygonShape(layer.shape)) {
-		if (fillMode === "filled" && fillColor === color) {
-			const d = pathOpsToSvgD(
-				roundedPolygonOps(
-					shapeVertices(layer.shape, box.halfWidth, box.halfHeight, layer),
-					cornerRadius,
-				),
-			);
-			if (!labelOverlay) return <path d={d} fill={color} />;
-			return (
-				<g>
-					<path d={d} fill={color} />
-					{labelOverlay}
-				</g>
-			);
-		}
-		const dash = strokeDashIntervals(strokeStyle, thickness);
-		const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
+		const fillD = pathOpsToSvgD(
+			roundedPolygonOps(
+				shapeVertices(layer.shape, box.halfWidth, box.halfHeight, layer),
+				cornerRadius,
+			),
+		);
 		const pa = Math.max(0.25, a);
 		const pb = Math.max(0.25, b);
 		const midD = pathOpsToSvgD(
 			roundedPolygonOps(shapeVertices(layer.shape, pa, pb, layer), midRadius),
 		);
-		const strokeNode = (
-			<path
-				d={midD}
-				fill="none"
-				stroke={color}
-				strokeWidth={thickness}
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				strokeDasharray={dashArray}
-			/>
-		);
-		if ((fillColor === null || a <= 0 || b <= 0) && !labelOverlay) {
-			return strokeNode;
-		}
-		return (
-			<g>
-				{fillColor !== null && a > 0 && b > 0 && (
-					<path d={midD} fill={fillColor} fillOpacity={fillOpacity} />
-				)}
-				{strokeNode}
-				{labelOverlay}
-			</g>
-		);
+		return renderPathShape({
+			fillD,
+			midD,
+			fillMode,
+			fillColor,
+			fillOpacity,
+			color,
+			thickness,
+			strokeStyle,
+			a,
+			b,
+			labelOverlay,
+		});
 	}
 
 	const effectiveRadius =
@@ -827,19 +880,13 @@ function ShapeBody({ layer }: { layer: ShapeLayer }) {
 		layer.shape === "badge" ? Math.min(a, b) : midRadius;
 
 	if (fillMode === "filled" && fillColor === color) {
-		const body =
-			layer.shape === "rectangle" || layer.shape === "badge" ? (
-				<rect
-					x={-box.halfWidth}
-					y={-box.halfHeight}
-					width={box.halfWidth * 2}
-					height={box.halfHeight * 2}
-					rx={effectiveRadius > 0 ? effectiveRadius : undefined}
-					fill={color}
-				/>
-			) : (
-				<ellipse rx={box.halfWidth} ry={box.halfHeight} fill={color} />
-			);
+		const body = boxPrimitive(
+			layer.shape,
+			box.halfWidth,
+			box.halfHeight,
+			effectiveRadius,
+			{ fill: color },
+		);
 		if (!labelOverlay) return body;
 		return (
 			<g>
@@ -852,49 +899,21 @@ function ShapeBody({ layer }: { layer: ShapeLayer }) {
 	const dash = strokeDashIntervals(strokeStyle, thickness);
 	const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
 	const fillNode =
-		fillColor !== null && a > 0 && b > 0 ? (
-			layer.shape === "rectangle" || layer.shape === "badge" ? (
-				<rect
-					x={-a}
-					y={-b}
-					width={a * 2}
-					height={b * 2}
-					rx={effectiveMidRadius > 0 ? effectiveMidRadius : undefined}
-					fill={fillColor}
-					fillOpacity={fillOpacity}
-				/>
-			) : (
-				<ellipse rx={a} ry={b} fill={fillColor} fillOpacity={fillOpacity} />
-			)
-		) : null;
+		fillColor !== null && a > 0 && b > 0
+			? boxPrimitive(layer.shape, a, b, effectiveMidRadius, {
+					fill: fillColor,
+					fillOpacity,
+				})
+			: null;
 
-	const strokeNode =
-		layer.shape === "rectangle" || layer.shape === "badge" ? (
-			<rect
-				x={-a}
-				y={-b}
-				width={a * 2}
-				height={b * 2}
-				rx={effectiveMidRadius > 0 ? effectiveMidRadius : undefined}
-				fill="none"
-				stroke={color}
-				strokeWidth={thickness}
-				strokeLinecap={dashArray ? "round" : undefined}
-				strokeLinejoin={dashArray ? "round" : undefined}
-				strokeDasharray={dashArray}
-			/>
-		) : (
-			<ellipse
-				rx={a}
-				ry={b}
-				fill="none"
-				stroke={color}
-				strokeWidth={thickness}
-				strokeLinecap={dashArray ? "round" : undefined}
-				strokeLinejoin={dashArray ? "round" : undefined}
-				strokeDasharray={dashArray}
-			/>
-		);
+	const strokeNode = boxPrimitive(layer.shape, a, b, effectiveMidRadius, {
+		fill: "none",
+		stroke: color,
+		strokeWidth: thickness,
+		strokeLinecap: dashArray ? "round" : undefined,
+		strokeLinejoin: dashArray ? "round" : undefined,
+		strokeDasharray: dashArray,
+	});
 
 	if (!fillNode && !labelOverlay) return strokeNode;
 	return (
@@ -1183,6 +1202,15 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 		/>
 	);
 
+	const chromeBar = chrome ? (
+		<ImageChromeBar
+			chrome={chrome}
+			width={width}
+			cardHeight={cardHeight}
+			headerHeight={headerHeight}
+		/>
+	) : null;
+
 	const framed =
 		maskD !== null ? (
 			<g clipPath={`url(#${clipId})`}>
@@ -1199,27 +1227,13 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 			</g>
 		) : radius > 0 ? (
 			<g clipPath={`url(#${clipId})`}>
-				{chrome ? (
-					<ImageChromeBar
-						chrome={chrome}
-						width={width}
-						cardHeight={cardHeight}
-						headerHeight={headerHeight}
-					/>
-				) : null}
+				{chromeBar}
 				{raw}
 				{border}
 			</g>
 		) : (
 			<>
-				{chrome ? (
-					<ImageChromeBar
-						chrome={chrome}
-						width={width}
-						cardHeight={cardHeight}
-						headerHeight={headerHeight}
-					/>
-				) : null}
+				{chromeBar}
 				{raw}
 				{border}
 			</>
