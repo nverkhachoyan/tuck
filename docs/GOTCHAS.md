@@ -283,3 +283,21 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** `useRenderedDocument` kept its prior `{ status: "ready", image }` state during the render where `document` changed, and disposed `image` in its `useEffect` cleanup. Because `format` changed in the same commit, sibling `useEncodedExport`'s `useEffect` ran immediately after `useRenderedDocument`'s cleanup in that same commit while still closing over the just-disposed `image`, calling `readyImage.width()`.
 - **Fix:** Key `useRenderedDocument`'s stored entry by `(document, scale, attempt)` and synchronously derive `{ status: "rendering", previous }` during render whenever any key changes, so downstream hooks never observe a superseded `SkImage` in the commit that disposes it.
 - **Rule:** Any hook that owns and disposes a CanvasKit handle in a `useEffect` cleanup must synchronously stop returning that handle on the render whose deps change — never wait for `setState` inside the effect to clear it.
+
+## Editor shortcuts stole keys from a kit rename field
+
+*In `editor/tools/kits/KitSheet.tsx` and `editor/EditorWorkspace.tsx`.*
+
+- **Symptom:** On web, renaming a kit in the Kits popover lost typed characters to editor shortcuts (`P` opened the photo picker, `K` toggled Kits), and the field sometimes mounted unfocused despite `autoFocus`.
+- **Cause:** The popover portals outside the editor's DOM subtree while global `useEditorShortcuts` stayed enabled, so single-key tool shortcuts fired for every keystroke; RNW `autoFocus` also fails to grab focus cleanly inside the portaled popover.
+- **Fix:** Disable editor shortcuts while the Kits sheet is open (`!kitsOpen` in `useEditorShortcuts`'s `enabled`) and focus the rename `TextInput` explicitly from a `useEffect` after it renders.
+- **Rule:** A text field in a portaled web popover must suppress global single-key shortcuts and focus itself from an effect rather than relying on `autoFocus`.
+
+## An optional Skia path memo must stay above the opacity early return
+
+*In `editor/layers/image/ImageLayerView.tsx`.*
+
+- **Symptom:** Hiding or zero-opacity-guarding a shape-masked image could violate React's hook order or leak the mask's `SkPath` handle in CanvasKit on web.
+- **Cause:** `maskPath` is built with `useMemo` and scheduled for disposal with `useLayoutEffect` + `holdUntilDrawn`, while `ImageLayerView` returns `null` early when `opacity <= 0`. Moving either hook below that guard makes it conditional.
+- **Fix:** Compute `maskPath` and run its `useLayoutEffect` disposal before any early `return null` guard.
+- **Rule:** Optional Skia handle memos and their `useLayoutEffect` + `holdUntilDrawn` registration must execute before every early return so hook order stays fixed and every built handle is disposed.
