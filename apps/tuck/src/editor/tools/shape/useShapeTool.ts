@@ -8,6 +8,7 @@ import {
 	type Size,
 	shortSide,
 } from "../../document/geometry";
+import { countSequenceBadges } from "../../layers/shape/connectorBindings";
 import {
 	createRoughSeed,
 	defaultBadgeText,
@@ -41,6 +42,7 @@ export type BadgeControlsState = {
 	nextValue: string;
 	onChangeValue: (text: string) => void;
 	onReset: () => void;
+	onResequence?: () => void;
 };
 
 export type ShapeStyleControls = {
@@ -62,7 +64,10 @@ export function useSelectedShapeStyle(
 	documentSize: Size,
 	onRestylePreview?: (document: EditorDocument | null) => void,
 ): ShapeStyleControls {
-	const { setShapeStyle } = useStore((state) => state.actions);
+	const { setShapeStyle, resequenceBadges } = useStore(
+		(state) => state.actions,
+	);
+	const document = useStore((state) => state.document);
 	const [shapeSettings, setShapeSettings] = useShapeSettings();
 	const settings = useMemo(
 		() => withSelectedShape(shapeSettings, layer, documentSize),
@@ -94,6 +99,8 @@ export function useSelectedShapeStyle(
 	useEffect(() => () => onRestylePreview?.(null), [onRestylePreview]);
 
 	const canvasShortSide = shortSide(documentSize);
+	const canResequence =
+		document !== null && countSequenceBadges(document.layers) >= 2;
 	const badge: BadgeControlsState | undefined =
 		!isLine(layer) && layer.shape === "badge"
 			? {
@@ -111,6 +118,7 @@ export function useSelectedShapeStyle(
 							badgeText: defaultBadgeText(shapeBadgeSequence(layer)),
 						});
 					},
+					onResequence: canResequence ? resequenceBadges : undefined,
 				}
 			: undefined;
 
@@ -135,7 +143,7 @@ export function useShapeTool({
 	documentSize,
 }: Pick<ToolEnv, "document" | "documentSize">) {
 	const selectedShape = useStore(selectSelectedShape);
-	const { setShapeStyle, addShape, selectLayer } = useStore(
+	const { setShapeStyle, addShape, selectLayer, resequenceBadges } = useStore(
 		(state) => state.actions,
 	);
 	const [shapeSettings, setShapeSettings] = useShapeSettings();
@@ -252,6 +260,7 @@ export function useShapeTool({
 		selectedShape !== undefined &&
 		!isLine(selectedShape) &&
 		selectedShape.shape === "badge";
+	const canResequence = countSequenceBadges(document.layers) >= 2;
 
 	const badge: BadgeControlsState | undefined =
 		settings.shape === "badge"
@@ -277,6 +286,7 @@ export function useShapeTool({
 							selectLayer(null);
 						}
 					},
+					onResequence: canResequence ? resequenceBadges : undefined,
 				}
 			: undefined;
 

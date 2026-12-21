@@ -1,5 +1,9 @@
 import { useMemo } from "react";
-import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
+import {
+	type DerivedValue,
+	useAnimatedReaction,
+	useDerivedValue,
+} from "react-native-reanimated";
 import {
 	Group,
 	ImageFilter,
@@ -10,8 +14,14 @@ import {
 	type SkPicture,
 	type SkRect,
 } from "react-native-skia";
+import { scheduleOnRN } from "react-native-worklets";
+import { hapticTick } from "@/platform/haptics";
 import { identityTransform } from "../../layers/base";
 import { toTransformList } from "../../layers/layerTransform";
+import {
+	CONNECTOR_SNAP_PX,
+	nearestConnectorPort,
+} from "../../layers/shape/connectorBindings";
 import { lineReach } from "../../layers/shape/lineGeometry";
 import { roughClipMargin } from "../../layers/shape/roughPath";
 import {
@@ -47,7 +57,7 @@ import {
 	resolveLiveShapeStyle,
 	useLiveShapeShadowFilter,
 } from "../live/LiveShapeParts";
-import { shapeFromDrag } from "../selection/shapeDrag";
+import { shapeFromDrag, snappedLinePlacement } from "../selection/shapeDrag";
 import {
 	emptyPicture,
 	noted,
@@ -66,9 +76,11 @@ type DrawShapeTool = Extract<CanvasTool, { type: "drawShape" }>;
 function LiveNewShape({
 	stroke,
 	tool,
+	viewScale,
 }: {
 	stroke: LiveStroke;
 	tool: DrawShapeTool;
+	viewScale: DerivedValue<number>;
 }) {
 	const { shape, style } = tool;
 	const line = isLineShape(shape);
@@ -90,6 +102,7 @@ function LiveNewShape({
 			key={liveShapeStyleKey(appearance)}
 			stroke={stroke}
 			tool={tool}
+			viewScale={viewScale}
 			appearance={appearance}
 		/>
 	);
@@ -98,10 +111,12 @@ function LiveNewShape({
 function LiveNewShapePaths({
 	stroke,
 	tool,
+	viewScale,
 	appearance,
 }: {
 	stroke: LiveStroke;
 	tool: DrawShapeTool;
+	viewScale: DerivedValue<number>;
 	appearance: LiveShapeStyle;
 }) {
 	const {
@@ -123,15 +138,73 @@ function LiveNewShapePaths({
 	const badgeLabel = shape === "badge" ? shapeBadgeText(style) : "";
 	const badgeFace = needsBadgeLabel ? getBadgeTypeface() : null;
 	const badgeFallback = needsBadgeLabel ? getBadgeFallbackTypeface() : null;
-	const placement = useDerivedValue(() => {
+	const snappedLine = useDerivedValue(() => {
 		const points = unlanded(stroke);
 		if (points.length === 0) return null;
-		const [from, to] = dragEnds(points);
-		return shapeFromDrag(shape, from, to, {
+		const [rawFrom, rawTo] = dragEnds(points);
+		if (!line || !stroke.connectorTargets || stroke.singleHeld?.value) {
+			return {
+				from: rawFrom,
+				to: rawTo,
+				startSnapped: false,
+				endSnapped: false,
+				portState: null,
+				portKey: "",
+			};
+		}
+		const snapRadius = CONNECTOR_SNAP_PX / Math.max(0.01, viewScale.value);
+		const targets = stroke.connectorTargets.value;
+		const startHit = nearestConnectorPort(rawFrom, targets, snapRadius);
+		const endHit = nearestConnectorPort(rawTo, targets, snapRadius);
+		const activeHit = endHit ?? startHit;
+		const matchedTarget = activeHit
+			? (targets.find((target) => target.id === activeHit.layerId) ?? null)
+			: null;
+		return {
+			from: startHit ? startHit.point : rawFrom,
+			to: endHit ? endHit.point : rawTo,
+			startSnapped: startHit !== null,
+			endSnapped: endHit !== null,
+			portState:
+				activeHit && matchedTarget
+					? { target: matchedTarget, activeAnchor: activeHit.anchor }
+					: null,
+			portKey: activeHit ? `${activeHit.layerId}:${activeHit.anchor}` : "",
+		};
+	}, [line, stroke, viewScale]);
+	useAnimatedReaction(
+		() => {
+			const snap = snappedLine.value;
+			return snap ? snap.portKey : "";
+		},
+		(now, prev) => {
+			if (!line || !stroke.live) return;
+			const snap = snappedLine.value;
+			stroke.live.connectorPort.value = snap ? snap.portState : null;
+			if (now !== "" && now !== (prev ?? "")) {
+				scheduleOnRN(hapticTick);
+			}
+		},
+		[line, stroke, snappedLine],
+	);
+	const placement = useDerivedValue(() => {
+		const snap = snappedLine.value;
+		if (!snap) return null;
+		const modifiers = {
 			shift: stroke.shiftHeld?.value ?? false,
 			alt: stroke.altHeld?.value ?? false,
-		});
-	});
+		};
+		if (line && (snap.startSnapped || snap.endSnapped)) {
+			return snappedLinePlacement(
+				snap.from,
+				snap.to,
+				snap.startSnapped,
+				snap.endSnapped,
+				modifiers,
+			);
+		}
+		return shapeFromDrag(shape, snap.from, snap.to, modifiers);
+	}, [line, shape, stroke, snappedLine]);
 	const transform = useDerivedValue(() => {
 		const { x = 0, y = 0, rotation = 0 } = placement.value ?? {};
 		return toTransformList({ ...identityTransform, x, y, rotation });
@@ -366,7 +439,7 @@ function LiveNewShapePaths({
 }
 
 export const drawShapeStrokeRenderer: StrokeRenderer<DrawShapeTool> = {
-	renderNewLayer: (stroke, tool) => (
-		<LiveNewShape stroke={stroke} tool={tool} />
+	renderNewLayer: (stroke, tool, viewScale) => (
+		<LiveNewShape stroke={stroke} tool={tool} viewScale={viewScale} />
 	),
 };

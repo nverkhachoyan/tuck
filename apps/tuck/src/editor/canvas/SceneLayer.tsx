@@ -13,11 +13,17 @@ import type { ColorMatrix } from "../layers/image/adjustments";
 import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
 import { type TransformList, toTransformList } from "../layers/layerTransform";
+import { isLine } from "../layers/shape/shape";
 import { LiveLoupe, LiveSpotlight } from "./live/LiveFocus";
 import { LiveRedaction } from "./live/LiveRedaction";
 import { LiveShape } from "./live/LiveShape";
 import { LiveText } from "./live/LiveText";
-import { type LiveTransform, liveTransformOf } from "./selection/liveTransform";
+import {
+	type BoundLineSources,
+	type LiveTransform,
+	liveBoundLinePose,
+	liveTransformOf,
+} from "./selection/liveTransform";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";
 
@@ -29,6 +35,8 @@ export function useLayerTransformList(
 	live: LiveTransform,
 	id: string,
 	resting: Transform,
+	boundEndpoints?: BoundLineSources | null,
+	restingLength = 0,
 ): DerivedValue<TransformList> {
 	const { x, y, scaleX, scaleY, rotation } = resting;
 	const value = useMemo(
@@ -40,7 +48,12 @@ export function useLayerTransformList(
 		const mapperId = startMapper(
 			() => {
 				"worklet";
-				const next = liveTransformOf(live, id, fallback);
+				const bound = boundEndpoints
+					? liveBoundLinePose(live, id, fallback, restingLength, boundEndpoints)
+					: null;
+				const next = bound
+					? bound.transform
+					: liveTransformOf(live, id, fallback);
 				const shown = value.value;
 				if (
 					shown[0].translateX === next.x &&
@@ -59,7 +72,18 @@ export function useLayerTransformList(
 		return () => {
 			stopMapper(mapperId);
 		};
-	}, [live, id, x, y, scaleX, scaleY, rotation, value]);
+	}, [
+		live,
+		id,
+		x,
+		y,
+		scaleX,
+		scaleY,
+		rotation,
+		value,
+		boundEndpoints,
+		restingLength,
+	]);
 	return value;
 }
 
@@ -70,6 +94,7 @@ export function SceneLayer({
 	draft,
 	stroke,
 	live,
+	boundEndpoints,
 	matrix,
 	selectionColor,
 	dimmed = false,
@@ -82,13 +107,22 @@ export function SceneLayer({
 	draft: ReactNode;
 	stroke: LiveStroke | null;
 	live: LiveTransform;
+	boundEndpoints?: BoundLineSources | null;
 	matrix?: DerivedValue<ColorMatrix>;
 	selectionColor: string | undefined;
 	dimmed?: boolean;
 	loupeSubscene?: ReactNode;
 	onImageError: (error: unknown) => void;
 }) {
-	const transform = useLayerTransformList(live, layer.id, layer.transform);
+	const restingLength =
+		layer.type === "shape" && isLine(layer) ? layer.length : 0;
+	const transform = useLayerTransformList(
+		live,
+		layer.id,
+		layer.transform,
+		boundEndpoints,
+		restingLength,
+	);
 
 	const activeStroke = stroke?.previewsInLayer(layer) ? stroke : null;
 	const inLayer =
@@ -120,6 +154,7 @@ export function SceneLayer({
 					dimmed,
 					loupeSubscene,
 					onImageError,
+					boundEndpoints,
 				)}
 		</Group>
 	);
@@ -135,6 +170,7 @@ function renderBaseLayer(
 	dimmed?: boolean,
 	loupeSubscene?: ReactNode,
 	onImageError?: (error: unknown) => void,
+	boundEndpoints?: BoundLineSources | null,
 ) {
 	switch (layer.type) {
 		case "redaction":
@@ -150,6 +186,7 @@ function renderBaseLayer(
 				<LiveShape
 					layer={layer}
 					live={live}
+					boundEndpoints={boundEndpoints}
 					opacity={dimmed ? DIMMED_OPACITY : 1}
 				/>
 			);

@@ -4,6 +4,7 @@ import type { SkPath } from "react-native-skia";
 import type { Point, Size } from "../../document/geometry";
 import type { ColorMatrix } from "../../layers/image/adjustments";
 import type { Layer } from "../../layers/layer";
+import type { ConnectorPortTarget } from "../../layers/shape/connectorBindings";
 import type { CanvasTool } from "../input/canvasTool";
 import type { LiveBrushSize } from "../input/useBrushSizing";
 import type { LiveTransform } from "../selection/liveTransform";
@@ -29,6 +30,9 @@ export type LiveStroke = {
 	hoveredStroke: DerivedValue<HoveredStroke | null> | null;
 	shiftHeld?: SharedValue<boolean>;
 	altHeld?: SharedValue<boolean>;
+	singleHeld?: SharedValue<boolean>;
+	connectorTargets?: SharedValue<readonly ConnectorPortTarget[]>;
+	live?: LiveTransform;
 };
 
 export type HoveredStroke = { id: string; index: number };

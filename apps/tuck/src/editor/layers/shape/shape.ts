@@ -59,6 +59,19 @@ export type LineTip = (typeof lineTips)[number];
 export const lineRoutings = ["straight", "curved", "elbow"] as const;
 export type LineRouting = (typeof lineRoutings)[number];
 
+export const connectorAnchors = [
+	"top",
+	"right",
+	"bottom",
+	"left",
+	"center",
+] as const;
+export type ConnectorAnchor = (typeof connectorAnchors)[number];
+export type ConnectorBinding = {
+	layerId: string;
+	anchor: ConnectorAnchor;
+};
+
 export const TINT_FILL_OPACITY = 0.2;
 
 export const MIN_POLYGON_SIDES = 3;
@@ -94,6 +107,8 @@ export type LineParams = {
 	endTip?: LineTip;
 	routing?: LineRouting;
 	bend?: number;
+	startBinding?: ConnectorBinding;
+	endBinding?: ConnectorBinding;
 };
 
 export type CalloutTail = {
@@ -179,6 +194,8 @@ export type LineShape = ShapeBase & {
 	// Signed perpendicular offset in layer-local units: quadratic Bezier midpoint
 	// y for "curved", or orthogonal detour height for "elbow"; absent = 0.
 	bend?: number;
+	startBinding?: ConnectorBinding;
+	endBinding?: ConnectorBinding;
 };
 
 export type ShapeLayer = BoxShape | LineShape;
@@ -223,6 +240,8 @@ export type ShapeEdit = Partial<
 		endTip: LineTip;
 		routing: LineRouting;
 		bend: number;
+		startBinding: ConnectorBinding | null;
+		endBinding: ConnectorBinding | null;
 	}
 >;
 
@@ -244,6 +263,15 @@ export function isLineShape(shape: ShapeKind): shape is LineShapeKind {
 export function isLine(layer: ShapeLayer): layer is LineShape {
 	"worklet";
 	return isLineShape(layer.shape);
+}
+
+export function isConnectorBinding(value: unknown): value is ConnectorBinding {
+	return (
+		isFields(value) &&
+		typeof value.layerId === "string" &&
+		value.layerId.length > 0 &&
+		connectorAnchors.some((anchor) => anchor === value.anchor)
+	);
 }
 
 export function shapeShadowScaleForBox(width: number, height: number): number {
@@ -952,6 +980,8 @@ export function createShapeLayer(
 				routing,
 				bend,
 			),
+			...(style.startBinding ? { startBinding: style.startBinding } : {}),
+			...(style.endBinding ? { endBinding: style.endBinding } : {}),
 		};
 	}
 	return {
@@ -1039,6 +1069,10 @@ export function isShapeLayer(value: unknown): boolean {
 				lineRoutings.some((route) => route === value.routing)) &&
 			(value.bend === undefined ||
 				(typeof value.bend === "number" && Number.isFinite(value.bend))) &&
+			(value.startBinding === undefined ||
+				isConnectorBinding(value.startBinding)) &&
+			(value.endBinding === undefined ||
+				isConnectorBinding(value.endBinding)) &&
 			value.fill === undefined &&
 			value.fillMode === undefined &&
 			value.cornerRadius === undefined &&
@@ -1057,6 +1091,8 @@ export function isShapeLayer(value: unknown): boolean {
 		value.endTip === undefined &&
 		value.routing === undefined &&
 		value.bend === undefined &&
+		value.startBinding === undefined &&
+		value.endBinding === undefined &&
 		(value.fill === undefined ||
 			value.fill === null ||
 			typeof value.fill === "string") &&

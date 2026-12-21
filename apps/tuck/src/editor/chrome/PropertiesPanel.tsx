@@ -534,16 +534,23 @@ function PropertyFields({
 
 	const move = (to: { x?: number; y?: number }) => {
 		if (single) {
-			transformLayer(single.id, movedTo(single.transform, items[0].box, to));
+			transformLayer(
+				single.id,
+				movedTo(single.transform, items[0].box, to),
+				layerBounds,
+			);
 			return;
 		}
-		transformSelectedLayers({
-			pivot: { x: 0, y: 0 },
-			dx: to.x === undefined ? 0 : to.x - fields.x,
-			dy: to.y === undefined ? 0 : to.y - fields.y,
-			scale: 1,
-			rotation: 0,
-		});
+		transformSelectedLayers(
+			{
+				pivot: { x: 0, y: 0 },
+				dx: to.x === undefined ? 0 : to.x - fields.x,
+				dy: to.y === undefined ? 0 : to.y - fields.y,
+				scale: 1,
+				rotation: 0,
+			},
+			layerBounds,
+		);
 	};
 
 	const resize = (typed: Partial<Size>) => {
@@ -555,13 +562,16 @@ function PropertyFields({
 					? typed.width / current.width
 					: (typed.height ?? current.height) / current.height;
 			if (!(scale > 0) || current.width * scale < MIN_SIZE) return;
-			transformSelectedLayers({
-				pivot: { x: fields.x, y: fields.y },
-				dx: 0,
-				dy: 0,
-				scale,
-				rotation: 0,
-			});
+			transformSelectedLayers(
+				{
+					pivot: { x: fields.x, y: fields.y },
+					dx: 0,
+					dy: 0,
+					scale,
+					rotation: 0,
+				},
+				layerBounds,
+			);
 			return;
 		}
 		if (mode === "textWidth" && single.type === "text") {
@@ -591,7 +601,13 @@ function PropertyFields({
 				...transform,
 				...resizedCenter(transform, box, nextSize),
 			};
-			resizeBox(single.id, moved, nextMaxWidth, nextBox.halfHeight * 2);
+			resizeBox(
+				single.id,
+				moved,
+				nextMaxWidth,
+				nextBox.halfHeight * 2,
+				layerBounds,
+			);
 			return;
 		}
 		const keepRatio = mode !== "endpoints" && !ratioFree;
@@ -610,14 +626,19 @@ function PropertyFields({
 				mode === "endpoints"
 					? box.halfHeight * 2
 					: size.height / Math.abs(transform.scaleY),
+				layerBounds,
 			);
 			return;
 		}
-		transformLayer(single.id, {
-			...moved,
-			scaleX: transform.scaleX * (size.width / current.width),
-			scaleY: transform.scaleY * (size.height / current.height),
-		});
+		transformLayer(
+			single.id,
+			{
+				...moved,
+				scaleX: transform.scaleX * (size.width / current.width),
+				scaleY: transform.scaleY * (size.height / current.height),
+			},
+			layerBounds,
+		);
 	};
 
 	return (
@@ -679,7 +700,11 @@ function PropertyFields({
 					readOnly={readOnly || !single}
 					onCommit={(degrees) => {
 						if (single) {
-							transformLayer(single.id, turnedTo(single.transform, degrees));
+							transformLayer(
+								single.id,
+								turnedTo(single.transform, degrees),
+								layerBounds,
+							);
 						}
 					}}
 				/>

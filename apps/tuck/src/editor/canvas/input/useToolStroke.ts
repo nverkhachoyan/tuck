@@ -3,7 +3,15 @@ import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
 import type { Point, Size } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
+import {
+	CONNECTOR_SNAP_PX,
+	type ConnectorPortTarget,
+	nearestConnectorPort,
+} from "../../layers/shape/connectorBindings";
+import { isLineShape } from "../../layers/shape/shape";
 import { findLayerAt, type LayerTarget } from "../selection/hitTest";
+import type { LiveTransform } from "../selection/liveTransform";
+import { snappedLinePlacement } from "../selection/shapeDrag";
 import {
 	canAddTo,
 	strokeBehaviorOf,
@@ -28,10 +36,13 @@ export function useToolStroke({
 	documentSize,
 	document,
 	targets,
+	connectorTargets,
+	live,
 	selectedLayer,
 	lookups,
 	shiftHeld,
 	altHeld,
+	singleHeld,
 	shouldTakeDrag,
 	onToolStroke,
 	onSelectLayer,
@@ -46,10 +57,13 @@ export function useToolStroke({
 	documentSize: Size;
 	document: EditorDocument;
 	targets: readonly LayerTarget[];
+	connectorTargets: SharedValue<readonly ConnectorPortTarget[]>;
+	live: LiveTransform;
 	selectedLayer: Layer | undefined;
 	lookups: CanvasLookups;
 	shiftHeld: SharedValue<boolean>;
 	altHeld: SharedValue<boolean>;
+	singleHeld: SharedValue<boolean>;
 	// Worklet; returns true when this gesture owns the touch-down point.
 	shouldTakeDrag?: (screenX: number, screenY: number) => boolean;
 	onToolStroke?: (stroke: ToolStroke) => void;
@@ -77,8 +91,10 @@ export function useToolStroke({
 			shares: number[],
 		) => {
 			if (!tool || points.length < 2) return;
+			live.connectorPort.value = null;
 			setLandedStrokeId(id);
 			onToolInteractionEnd?.();
+			const modifiers = { shift: shiftHeld.value, alt: altHeld.value };
 			const intent = strokeIntent(
 				tool,
 				points,
@@ -86,12 +102,69 @@ export function useToolStroke({
 				documentSize,
 				{ startedAt, endedAt },
 				shares,
-				{ shift: shiftHeld.value, alt: altHeld.value },
+				modifiers,
 			);
 			switch (intent.type) {
-				case "finish":
-					onToolStroke?.(intent.stroke);
+				case "finish": {
+					let stroke = intent.stroke;
+					if (
+						stroke.type === "drawShape" &&
+						isLineShape(stroke.shape) &&
+						!singleHeld.value &&
+						scale > 0
+					) {
+						const rawFrom = { x: points[0], y: points[1] };
+						const rawTo = {
+							x: points[points.length - 2],
+							y: points[points.length - 1],
+						};
+						const snapRadius = CONNECTOR_SNAP_PX / scale;
+						const currentTargets = connectorTargets.value;
+						const startHit = nearestConnectorPort(
+							rawFrom,
+							currentTargets,
+							snapRadius,
+						);
+						const endHit = nearestConnectorPort(
+							rawTo,
+							currentTargets,
+							snapRadius,
+						);
+						if (startHit || endHit) {
+							stroke = {
+								...stroke,
+								placement: snappedLinePlacement(
+									startHit ? startHit.point : rawFrom,
+									endHit ? endHit.point : rawTo,
+									startHit !== null,
+									endHit !== null,
+									modifiers,
+								),
+								style: {
+									...stroke.style,
+									...(startHit
+										? {
+												startBinding: {
+													layerId: startHit.layerId,
+													anchor: startHit.anchor,
+												},
+											}
+										: {}),
+									...(endHit
+										? {
+												endBinding: {
+													layerId: endHit.layerId,
+													anchor: endHit.anchor,
+												},
+											}
+										: {}),
+								},
+							};
+						}
+					}
+					onToolStroke?.(stroke);
 					break;
+				}
 				case "tapAway":
 					lookups.tapAway(intent.point);
 					break;
@@ -123,8 +196,11 @@ export function useToolStroke({
 			scale,
 			targets,
 			document,
+			connectorTargets,
+			live,
 			shiftHeld,
 			altHeld,
+			singleHeld,
 		],
 	);
 	const { onSegment, fields: eraseFields } = useEraseTracking({
@@ -172,6 +248,9 @@ export function useToolStroke({
 			previewsNewLayer: behavior.previewsNewLayer?.(appendLayerId) ?? false,
 			shiftHeld,
 			altHeld,
+			singleHeld,
+			connectorTargets,
+			live,
 			...eraseFields,
 		};
 	}, [
@@ -183,6 +262,9 @@ export function useToolStroke({
 		selectedLayer,
 		shiftHeld,
 		altHeld,
+		singleHeld,
+		connectorTargets,
+		live,
 		eraseFields,
 	]);
 	return { paintGesture, liveStroke, painting };

@@ -117,6 +117,35 @@ function BadgeValueEditor({
 	);
 }
 
+function ResequenceButton({ onPress }: { onPress: () => void }) {
+	return (
+		<Pressable
+			accessibilityRole="button"
+			accessibilityLabel="Resequence badges"
+			onPress={onPress}
+			hitSlop={compactControls ? 4 : 7}
+			style={(state) => {
+				const { hovered, pressed } = interaction(state);
+				return [
+					styles.resetButton,
+					webTransition,
+					hovered && styles.resetHovered,
+					pressed && styles.resetPressed,
+				];
+			}}
+		>
+			<MaterialCommunityIcons
+				name="format-list-numbered"
+				size={16}
+				color={colors.textPrimary}
+			/>
+			<Text numberOfLines={1} style={styles.resetLabel}>
+				Resequence
+			</Text>
+		</Pressable>
+	);
+}
+
 export function BadgeSequenceSegments({
 	controller: { settings, change },
 }: {
@@ -163,6 +192,9 @@ export function BadgeValueChip({
 				{badge.editingSelected && (
 					<Text style={styles.hint}>Next tap places {badge.nextValue}</Text>
 				)}
+				{badge.onResequence && (
+					<ResequenceButton onPress={badge.onResequence} />
+				)}
 			</View>
 		</BarChip>
 	);
@@ -193,6 +225,11 @@ export function BadgePropertyRows({
 			{badge && (
 				<PropertyRow label={badge.editingSelected ? "Label" : "Next"}>
 					<BadgeValueEditor badge={badge} sequence={settings.badgeSequence} />
+				</PropertyRow>
+			)}
+			{badge?.onResequence && (
+				<PropertyRow label="Order">
+					<ResequenceButton onPress={badge.onResequence} />
 				</PropertyRow>
 			)}
 		</>
@@ -232,6 +269,9 @@ export function BadgeDockChip({
 					</Text>
 					<BadgeValueEditor badge={badge} sequence={settings.badgeSequence} />
 				</View>
+				{badge.onResequence && (
+					<ResequenceButton onPress={badge.onResequence} />
+				)}
 			</View>
 		</BarChip>
 	);
@@ -262,6 +302,11 @@ export function BadgeTrayOptions({
 			{badge && (
 				<ToolOption label={badge.editingSelected ? "Label" : "Next step"}>
 					<BadgeValueEditor badge={badge} sequence={settings.badgeSequence} />
+				</ToolOption>
+			)}
+			{badge?.onResequence && (
+				<ToolOption label="Order">
+					<ResequenceButton onPress={badge.onResequence} />
 				</ToolOption>
 			)}
 		</>

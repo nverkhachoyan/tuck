@@ -14,6 +14,7 @@ import {
 	redactsSame,
 } from "../layers/redaction/redaction";
 import { softShadow } from "../layers/shadow";
+import { recomputeBoundLines } from "../layers/shape/connectorBindings";
 import type { FlipAxis } from "../layers/strokes";
 import {
 	backgroundsEqual,
@@ -332,7 +333,7 @@ export function flipDocumentLayer(
 				axis === "horizontal"
 					? { ...transform, x: document.width - transform.x }
 					: { ...transform, y: document.height - transform.y };
-			return reframeDocument(
+			const next = reframeDocument(
 				document,
 				{
 					...documentFraming(document),
@@ -342,19 +343,22 @@ export function flipDocumentLayer(
 				},
 				false,
 			);
+			return recomputeBoundLines(next, [id], boxOf);
 		}
 		if (target.locked) return document;
-		return flipInPlace(
+		const next = flipInPlace(
 			document,
 			target,
 			{ flipped, ...(flippedY ? { flippedY: true } : {}), transform },
 			axis,
 			boxOf,
 		);
+		return recomputeBoundLines(next, [id], boxOf);
 	}
 	if (target.locked) return document;
 	const next = flipLayer(target, axis);
-	return next === target ? document : replaceLayer(document, target, next);
+	if (next === target) return document;
+	return recomputeBoundLines(replaceLayer(document, target, next), [id], boxOf);
 }
 
 // A redaction that also hides another layer stays, and a mirrored copy follows

@@ -10,6 +10,10 @@ import type {
 } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
 import {
+	type ConnectorPortTarget,
+	isConnectableTarget,
+} from "../../layers/shape/connectorBindings";
+import {
 	type GroupFrame,
 	groupAt,
 	idsToToggle,
@@ -21,6 +25,7 @@ import {
 	insidePaddedBox,
 	type LayerTarget,
 } from "../selection/hitTest";
+import { layerBounds } from "../selection/layerBounds";
 import { layerTargets } from "../selection/layerTargets";
 import {
 	type LiveTransform,
@@ -33,7 +38,10 @@ import {
 	type SpacingGuide,
 	snapRectFor,
 } from "../selection/snapping";
-import { useLayerTransformGesture } from "../selection/useLayerTransformGesture";
+import {
+	type LineBindingPatch,
+	useLayerTransformGesture,
+} from "../selection/useLayerTransformGesture";
 import { useMarqueeGesture } from "../selection/useMarqueeGesture";
 import {
 	NO_IDS,
@@ -100,6 +108,12 @@ export type CanvasGestureProps = {
 		width: number,
 		height: number,
 	) => void;
+	onCommitLineEndpoints?: (
+		id: string,
+		start: Point,
+		end: Point,
+		bindings: LineBindingPatch,
+	) => void;
 	// Layer-space point committed when a custom `"control"` handle drag ends.
 	onCommitControl?: (id: string, point: Point) => void;
 	// Offset is in document space.
@@ -135,6 +149,7 @@ export function useCanvasGestures(
 		onCommitGroupTransform,
 		onDuplicateLayersAt,
 		onResizeBox,
+		onCommitLineEndpoints,
 		onCommitControl,
 		onNudgeSelection,
 		onToolStroke,
@@ -164,6 +179,28 @@ export function useCanvasGestures(
 	useLayoutEffect(() => {
 		sharedTargets.value = targets;
 	}, [sharedTargets, targets]);
+
+	const connectorTargets = useMemo<ConnectorPortTarget[]>(
+		() =>
+			document.layers.flatMap((layer) =>
+				isConnectableTarget(layer)
+					? [
+							{
+								id: layer.id,
+								transform: layer.transform,
+								box: layerBounds(layer),
+							},
+						]
+					: [],
+			),
+		[document.layers],
+	);
+	const sharedConnectorTargets = useSharedValue<readonly ConnectorPortTarget[]>(
+		[],
+	);
+	useLayoutEffect(() => {
+		sharedConnectorTargets.value = connectorTargets;
+	}, [sharedConnectorTargets, connectorTargets]);
 
 	const selectedLayers = useMemo(
 		() =>
@@ -469,6 +506,7 @@ export function useCanvasGestures(
 		aspectLocked: shiftHeld,
 		altHeld: canAltDuplicate ? altHeld : undefined,
 		layers: sharedTargets,
+		connectorTargets: sharedConnectorTargets,
 		groups: sharedGroups,
 		singleHeld,
 		viewport,
@@ -481,6 +519,7 @@ export function useCanvasGestures(
 		onCommitGroup: handleCommitGroup,
 		onDuplicateCommit: canAltDuplicate ? onDuplicateLayersAt : undefined,
 		onResize: handleResize,
+		onCommitLineEndpoints,
 		onCommitControl,
 		onHover: handleHoverTrack,
 		onHoverEnd: handleHoverEndTrack,
@@ -507,10 +546,13 @@ export function useCanvasGestures(
 		documentSize,
 		document,
 		targets,
+		connectorTargets: sharedConnectorTargets,
+		live,
 		selectedLayer,
 		lookups,
 		shiftHeld,
 		altHeld,
+		singleHeld,
 		shouldTakeDrag: shouldTakeStroke,
 		onToolStroke,
 		onSelectLayer,
