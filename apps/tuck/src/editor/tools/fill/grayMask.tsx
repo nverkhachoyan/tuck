@@ -10,7 +10,7 @@ import {
 	Image as SkiaImage,
 } from "react-native-skia";
 import type { Rect, Size } from "../../document/geometry";
-import { CutMask } from "../../layers/image/ImageLayerView";
+import { CutMask } from "../../layers/image/ImagePixels";
 import type { ImageLayer } from "../../layers/image/image";
 import { decodedImages } from "../../render/decodedImages";
 import { drawOffscreen } from "../../render/drawOffscreen";

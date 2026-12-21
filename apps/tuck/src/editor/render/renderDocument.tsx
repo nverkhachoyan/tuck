@@ -11,7 +11,7 @@ import { measurePerfSpan } from "@/platform/perf";
 import { averageColor } from "@/ui/color/color";
 import { type EditorDocument, hasTransparency } from "../document/document";
 import { type Rect, shortSide } from "../document/geometry";
-import { CutCoverage } from "../layers/image/ImageLayerView";
+import { CutCoverage } from "../layers/image/ImagePixels";
 import type { ImageLayer } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
 import { DocumentRenderScene, LayersRenderScene } from "./DocumentRenderScene";

@@ -1,6 +1,6 @@
 import { useDerivedValue } from "react-native-reanimated";
 import { Group } from "react-native-skia";
-import { MaskStrokePath } from "../../layers/image/ImageLayerView";
+import { MaskStrokePath } from "../../layers/image/ImagePixels";
 import type { CutStroke } from "../../layers/image/image";
 import { LayerContent } from "../../layers/LayerContent";
 import { toInverseTransformList } from "../../layers/layerTransform";
