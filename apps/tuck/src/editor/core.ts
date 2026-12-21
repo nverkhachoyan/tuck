@@ -24,6 +24,7 @@ export {
 	originalCompareDocument,
 } from "./document/document";
 export type { Size } from "./document/geometry";
+export { documentFromSelection } from "./document/selectionDocument";
 export {
 	isFields,
 	isPositive,

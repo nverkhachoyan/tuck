@@ -18,8 +18,8 @@ import type { RenderState } from "./useRenderedDocument";
  * Lazily encodes and caches export bytes for `(state.image, format, quality)`
  * on a deferred tick after the preview settles, invalidating whenever the
  * rendered `SkImage` is replaced or unmounted and keeping at most one JPEG +
- * one PNG buffer in memory. Large PNGs skip background encoding and resolve
- * immediately to a pixel-area heuristic from the preview PNG.
+ * one WebP + one PNG buffer in memory. Large PNGs skip background encoding and
+ * resolve immediately to a pixel-area heuristic from the preview PNG.
  */
 export function useEncodedExport(
 	state: RenderState,
@@ -35,20 +35,26 @@ export function useEncodedExport(
 	const clampedQuality = clampJpegQuality(quality);
 
 	const readyImage = state.status === "ready" ? state.image : null;
+	const current =
+		readyImage && snapshot?.image === readyImage ? snapshot : null;
+	const qualityEntry =
+		format === "jpeg"
+			? current?.jpeg
+			: format === "webp"
+				? current?.webp
+				: undefined;
 	const cachedForCurrent =
-		readyImage && snapshot?.image === readyImage
-			? format === "jpeg"
-				? snapshot.jpeg?.quality === clampedQuality
-					? snapshot.jpeg.bytes
-					: undefined
-				: snapshot.png
-			: undefined;
+		format === "png"
+			? current?.png
+			: qualityEntry?.quality === clampedQuality
+				? qualityEntry.bytes
+				: undefined;
 	const failedForCurrent =
-		readyImage && snapshot?.image === readyImage
-			? format === "jpeg"
-				? snapshot.jpegFailedQuality === clampedQuality
-				: snapshot.pngFailed === true
-			: false;
+		format === "png"
+			? current?.pngFailed === true
+			: (format === "jpeg"
+					? current?.jpegFailedQuality
+					: current?.webpFailedQuality) === clampedQuality;
 
 	useEffect(() => {
 		if (!readyImage) {
@@ -75,7 +81,7 @@ export function useEncodedExport(
 				: 0;
 		const delayMs = Math.max(
 			remainingOpenMs,
-			format === "jpeg" ? debounceMs : 0,
+			format === "jpeg" || format === "webp" ? debounceMs : 0,
 		);
 		let rafId: number | null = null;
 		let timerId: ReturnType<typeof setTimeout> | null = null;
