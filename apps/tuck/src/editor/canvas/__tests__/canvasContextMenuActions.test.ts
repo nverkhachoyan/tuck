@@ -42,6 +42,7 @@ function makeActions(
 		onGroup: noop,
 		onUngroup: noop,
 		addToStickers: null,
+		saveToKit: null,
 		onLock: noop,
 		onHide: noop,
 		onDelete: noop,

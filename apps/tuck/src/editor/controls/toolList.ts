@@ -22,7 +22,7 @@ export type ToolVariant = {
 	group?: string;
 };
 
-export type OwnTool = "photo";
+export type OwnTool = "photo" | "kits";
 
 export type ToolEntry = {
 	id: string;
@@ -63,6 +63,11 @@ export const TOOLS: Record<
 		label: "Add photo",
 		icon: "ion:image-outline",
 		shortcut: "Add a photo",
+	},
+	kits: {
+		label: "Kits",
+		icon: "view-grid-plus-outline",
+		shortcut: "Open saved kits",
 	},
 };
 

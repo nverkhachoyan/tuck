@@ -18,12 +18,14 @@ export function EditorRail({
 	tool,
 	putDownTool,
 	stickerAnchor,
+	kitsAnchor,
 }: {
 	toolbox: Toolbox;
 	tool: ToolId | null;
 	putDownTool: () => void;
-	// The Sticker button, which its sheet opens beside.
+	// The Sticker and Kits buttons, which their sheets open beside.
 	stickerAnchor: RefObject<ViewInstance | null>;
+	kitsAnchor: RefObject<ViewInstance | null>;
 }) {
 	// A tool picked from the rail while another is open puts that one down.
 	const fromRail = (start: () => void) => () => {
@@ -50,7 +52,7 @@ export function EditorRail({
 				busy={busy}
 				hasImage={hasImage}
 				startTool={railStarters}
-				anchors={{ sticker: stickerAnchor }}
+				anchors={{ sticker: stickerAnchor, kits: kitsAnchor }}
 				groups={BUILT_IN_TOOL_GROUPS}
 				after={
 					sections.length > 0 && (

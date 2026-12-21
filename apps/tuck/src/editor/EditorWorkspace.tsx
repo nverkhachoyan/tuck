@@ -115,6 +115,8 @@ export function EditorWorkspace({
 	addImage,
 	editNotice,
 	tools,
+	kitsOpen,
+	onCloseKits,
 	canvasRef,
 	activeToolStore,
 }: {
@@ -126,6 +128,8 @@ export function EditorWorkspace({
 	addImage: ReturnType<typeof useAddImage>;
 	editNotice: ReturnType<typeof useEditNotice>;
 	tools: EditorTools;
+	kitsOpen: boolean;
+	onCloseKits: () => void;
 	canvasRef: RefObject<EditorCanvasHandle | null>;
 	activeToolStore: ActiveToolStore;
 }) {
@@ -158,6 +162,7 @@ export function EditorWorkspace({
 	// Out of the tab order and accessibility tree under the export sheet.
 	const rootRef = useInert(!focused);
 	const stickerAnchor = useRef<ViewInstance>(null);
+	const kitsAnchor = useRef<ViewInstance>(null);
 
 	// Live canvas previews triggered by wide Properties controls while their tool
 	// is closed (Adjust sliders, Pen opacity/size slider).
@@ -385,7 +390,7 @@ export function EditorWorkspace({
 	useEditorShortcuts({
 		toolsByKey: staticToolbox.toolsByKey,
 		// The shortcuts list takes the keys over any tool.
-		enabled: focused && (!draftOpen || modeState.shortcutsOpen),
+		enabled: focused && !kitsOpen && (!draftOpen || modeState.shortcutsOpen),
 		modeState,
 		wide,
 		floatingInspectorOpen: floatingInspectorVisible,
@@ -462,6 +467,7 @@ export function EditorWorkspace({
 			: null,
 	};
 
+	const saveToKitAction = tools.saveToKit(selectedLayers);
 	const selectionActions = selectedLayers.length > 0 &&
 		!draftOpen &&
 		canvasInput.type === "select" && (
@@ -479,6 +485,7 @@ export function EditorWorkspace({
 				}
 				onDelete={deleteSelected}
 				onRestylePreview={setInspectorRestyling}
+				saveToKit={saveToKitAction}
 			/>
 		);
 
@@ -673,6 +680,7 @@ export function EditorWorkspace({
 										toolbox,
 										putDownTool: tools.putDownTool,
 										stickerAnchor,
+										kitsAnchor,
 									}}
 									properties={{
 										layers: selectedLayers,
@@ -721,6 +729,12 @@ export function EditorWorkspace({
 								editNotice={editNotice}
 								bannerInset={layout.windowInset}
 								stickerAnchor={stickerAnchor}
+								kitsOpen={kitsOpen}
+								kitsAnchor={kitsAnchor}
+								onCloseKits={onCloseKits}
+								addImage={host.addImage}
+								visibleArea={() => canvasRef.current?.visibleArea()}
+								notify={editNotice.inform}
 								tool={tool}
 								wide={wide}
 								putDownTool={tools.putDownTool}

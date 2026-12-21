@@ -17,6 +17,7 @@ import {
 	ALIGNS,
 	FontPicker,
 } from "../controls/TextControls";
+import type { LayerAction } from "../controls/toolList";
 import type { EditorDocument } from "../document/document";
 import type { LayerBlendMode } from "../layers/base";
 import type { ImageLayer } from "../layers/image/image";
@@ -47,6 +48,7 @@ export type SelectionSheetContentProps = SharedStyle & {
 	onCopy: () => void;
 	onCopyStyle?: () => void;
 	onPasteStyle?: () => void;
+	saveToKit?: LayerAction | null;
 };
 
 const ALIGN_GRID_ROWS: readonly (readonly {
@@ -110,6 +112,7 @@ export function SelectionSheets({
 	onCopy,
 	onCopyStyle,
 	onPasteStyle,
+	saveToKit,
 }: SelectionSheetContentProps & {
 	sheet: SelectionSheet | null;
 	onClose: () => void;
@@ -265,6 +268,14 @@ export function SelectionSheets({
 											icon="content-paste"
 											label="Paste style"
 											onPress={runAndClose(onPasteStyle)}
+										/>
+									)}
+									{saveToKit && (
+										<SheetRow
+											icon="view-grid-plus-outline"
+											label={saveToKit.label}
+											disabled={saveToKit.disabled}
+											onPress={runAndClose(saveToKit.onPress)}
 										/>
 									)}
 								</View>

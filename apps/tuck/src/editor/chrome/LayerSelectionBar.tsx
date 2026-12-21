@@ -1,5 +1,6 @@
 import { layerBounds } from "../canvas/selection/layerBounds";
 import { BarButton, BarGroup } from "../controls/BarControls";
+import type { LayerAction } from "../controls/toolList";
 import type { EditorDocument } from "../document/document";
 import { framingAnchor } from "../document/framing";
 import {
@@ -49,6 +50,7 @@ export function LayerSelectionBar({
 	onPasteStyle,
 	onDelete,
 	onRestylePreview,
+	saveToKit,
 }: {
 	document: EditorDocument;
 	layers: readonly Layer[];
@@ -59,6 +61,7 @@ export function LayerSelectionBar({
 	onPasteStyle?: () => void;
 	onDelete: () => void;
 	onRestylePreview?: (document: EditorDocument | null) => void;
+	saveToKit?: LayerAction | null;
 }) {
 	const {
 		arrangeSelectedLayers,
@@ -139,11 +142,13 @@ export function LayerSelectionBar({
 			onCopy={onCopy}
 			onCopyStyle={copyStyle}
 			onPasteStyle={pasteStyle}
+			saveToKit={saveToKit}
 		/>
 	) : (
 		<SelectionBar
 			{...actions}
 			{...align}
+			saveToKit={saveToKit}
 			stretched={single?.resizable === true}
 			onToggleStretch={
 				single && canStretch(single)

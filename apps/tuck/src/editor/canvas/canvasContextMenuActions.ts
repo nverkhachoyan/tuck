@@ -16,7 +16,7 @@ import type { ZoomTarget } from "./viewport/viewport";
 
 type ContextMenuTarget = "layer" | "canvas";
 
-type ContextMenuAddToStickers = {
+type ContextMenuSaveAction = {
 	label: string;
 	disabled?: boolean;
 	onPress: () => void;
@@ -36,7 +36,8 @@ export type CanvasContextMenuActions = {
 	onFlip: (axis: FlipAxis) => void;
 	onGroup: () => void;
 	onUngroup: () => void;
-	addToStickers: ContextMenuAddToStickers | null;
+	addToStickers: ContextMenuSaveAction | null;
+	saveToKit: ContextMenuSaveAction | null;
 	onLock: () => void;
 	onHide: () => void;
 	onDelete: () => void;
@@ -311,6 +312,14 @@ export function buildCanvasContextMenuEntries({
 			label: actions.addToStickers.label,
 			disabled: actions.addToStickers.disabled,
 			onPress: actions.addToStickers.onPress,
+		});
+	}
+	if (actions.saveToKit) {
+		transformEntries.push({
+			icon: "grid-outline",
+			label: actions.saveToKit.label,
+			disabled: actions.saveToKit.disabled,
+			onPress: actions.saveToKit.onPress,
 		});
 	}
 	if (transformEntries.length > 0) {

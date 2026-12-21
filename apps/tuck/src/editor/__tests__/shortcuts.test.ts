@@ -169,6 +169,7 @@ describe("shortcutFor", () => {
 			type: "tool",
 			tool: "sticker",
 		});
+		assert.deepEqual(shortcutFor(press("k")), { type: "tool", tool: "kits" });
 		assert.deepEqual(shortcutFor(press("p")), { type: "tool", tool: "photo" });
 		assert.deepEqual(shortcutFor(press("c")), { type: "tool", tool: "crop" });
 		assert.deepEqual(shortcutFor(press("e")), { type: "tool", tool: "adjust" });
@@ -362,6 +363,7 @@ describe("shortcutGroups", () => {
 				"G",
 				"E",
 				"A",
+				"K",
 				"P",
 				"L",
 			],
@@ -410,6 +412,7 @@ describe("shortcutGroups", () => {
 				"B",
 				"E",
 				"A",
+				"K",
 				"P",
 				"L",
 			],

@@ -19,6 +19,7 @@ import {
 	BarSections,
 	BarButton as HeaderButton,
 } from "../controls/BarControls";
+import type { LayerAction } from "../controls/toolList";
 import type {
 	Alignment,
 	ArrangeMove,
@@ -303,6 +304,7 @@ export function SelectionBarItems({
 	onPasteStyle,
 	onDuplicate,
 	onDelete,
+	saveToKit,
 }: StripActions & {
 	onSeparate?: () => void;
 	onGroup?: () => void;
@@ -310,6 +312,7 @@ export function SelectionBarItems({
 	onCopy: () => void;
 	onCopyStyle?: () => void;
 	onPasteStyle?: () => void;
+	saveToKit?: LayerAction | null;
 }) {
 	return (
 		<BarSections>
@@ -395,6 +398,16 @@ export function SelectionBarItems({
 						shortcut="alt+mod+V"
 						iconOnly
 						onPress={onPasteStyle}
+					/>
+				)}
+				{saveToKit && (
+					<HeaderButton
+						icon={saveToKit.icon}
+						label={saveToKit.label}
+						busy={saveToKit.busy}
+						disabled={saveToKit.disabled}
+						iconOnly
+						onPress={saveToKit.onPress}
 					/>
 				)}
 				<HeaderButton
