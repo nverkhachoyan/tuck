@@ -99,22 +99,20 @@ export function shapeContourPoints(
 	halfHeight: number,
 	cornerRadius = 0,
 	params?: ShapeParams | null,
-	segmentsPerCorner = CORNER_SEGMENTS,
+	segmentsPerCorner?: number,
 ): number[] {
 	"worklet";
+	const cornerSegments = segmentsPerCorner ?? CORNER_SEGMENTS;
 	if (shape === "callout") {
 		const tail = calloutTail(halfWidth, halfHeight, params);
 		return samplePathOps(
 			calloutPathOps(halfWidth, halfHeight, cornerRadius, tail),
-			segmentsPerCorner,
+			cornerSegments,
 		);
 	}
 	const verts = shapeVertices(shape, halfWidth, halfHeight, params);
 	if (verts.length < 6 || cornerRadius <= 0.25) return verts;
-	return samplePathOps(
-		roundedPolygonOps(verts, cornerRadius),
-		segmentsPerCorner,
-	);
+	return samplePathOps(roundedPolygonOps(verts, cornerRadius), cornerSegments);
 }
 
 /** Even-odd point-in-polygon (supports concave stars), with optional edge `padding`. */

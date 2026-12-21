@@ -11,7 +11,7 @@ import { createShapeLayer } from "../../layers/shape/shape";
 import { createSpotlightLayer } from "../../layers/spotlight/spotlight";
 import { createTextLayer } from "../../layers/text/text";
 import { createBlankDocument } from "../document";
-import type { Box } from "../geometry";
+import { type Box, toDocumentSpace } from "../geometry";
 
 const boundsOf = (layer: Layer): Box => layerBounds(layer);
 
@@ -337,6 +337,116 @@ describe("documentFromSelection", () => {
 		assert.equal(plainResult.height, 100);
 		assert.equal(plainResult.layers[0].transform.x, 100);
 		assert.equal(plainResult.layers[0].transform.y, 50);
+	});
+
+	test("floors and ceils fractional negative bounds to integer dimensions", () => {
+		const layer = {
+			...createImageLayer(
+				{ width: 1000, height: 1000 },
+				"file:///photo.png",
+				100,
+				100,
+				false,
+			),
+			transform: {
+				x: -10.4,
+				y: 5.6,
+				scaleX: 1,
+				scaleY: 1,
+				rotation: 0,
+			},
+		};
+		const document = createBlankDocument(1000, 1000, null);
+		document.layers = [layer];
+
+		const result = documentFromSelection(document, [layer.id], () => ({
+			halfWidth: 10,
+			halfHeight: 5,
+		}));
+		assert.ok(result);
+		assert.equal(result.width, 21);
+		assert.equal(result.height, 11);
+		assert.equal(Number.isInteger(result.width), true);
+		assert.equal(Number.isInteger(result.height), true);
+		assert.equal(result.layers[0].transform.x, 10.6);
+		assert.equal(result.layers[0].transform.y, 5.6);
+	});
+
+	test("drops groups while preserving document z-order", () => {
+		const makeBox = (x: number) =>
+			createShapeLayer(
+				"rectangle",
+				{ x, y: 100, rotation: 0, width: 80, height: 40 },
+				{ color: "#FFFFFF", strokeWidth: 8 },
+			);
+		const bottom = makeBox(100);
+		const middle = makeBox(300);
+		const top = makeBox(500);
+		const document = createBlankDocument(1000, 1000, null);
+		document.layers = [bottom, middle, top];
+		document.groups = [
+			{
+				id: "group-1",
+				name: "Group",
+				layerIds: [bottom.id, middle.id, top.id],
+			},
+		];
+
+		const result = documentFromSelection(
+			document,
+			[top.id, middle.id],
+			boundsOf,
+		);
+		assert.ok(result);
+		assert.deepEqual(result.groups, []);
+		assert.deepEqual(
+			result.layers.map((layer) => layer.id),
+			[middle.id, top.id],
+		);
+	});
+
+	test("bounds all four corners under rotation and non-uniform scale", () => {
+		const layer = {
+			...createImageLayer(
+				{ width: 1000, height: 1000 },
+				"file:///photo.png",
+				100,
+				100,
+				false,
+			),
+			transform: {
+				x: 100,
+				y: 200,
+				scaleX: 2,
+				scaleY: 0.5,
+				rotation: Math.PI / 4,
+			},
+		};
+		const document = createBlankDocument(1000, 1000, null);
+		document.layers = [layer];
+
+		const result = documentFromSelection(document, [layer.id], () => ({
+			halfWidth: 10,
+			halfHeight: 5,
+		}));
+		assert.ok(result);
+		assert.equal(result.width, 32);
+		assert.equal(result.height, 32);
+		assert.equal(result.layers[0].transform.x, 16);
+		assert.equal(result.layers[0].transform.y, 16);
+		const corners = [
+			{ x: -10, y: -5 },
+			{ x: 10, y: -5 },
+			{ x: 10, y: 5 },
+			{ x: -10, y: 5 },
+		];
+		for (const corner of corners) {
+			const point = toDocumentSpace(result.layers[0].transform, corner);
+			assert.ok(point.x >= 0, `corner x ${point.x}`);
+			assert.ok(point.x <= result.width, `corner x ${point.x}`);
+			assert.ok(point.y >= 0, `corner y ${point.y}`);
+			assert.ok(point.y <= result.height, `corner y ${point.y}`);
+		}
 	});
 
 	test("keeps at least a 1x1 pixel document for empty bounds", () => {

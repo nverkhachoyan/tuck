@@ -2,7 +2,7 @@
 
 Non-obvious API quirks, Skia/CanvasKit rules, React Native Web gaps, layout traps, and gesture/worklet rules across iOS, Android, and web. Paths are relative to `apps/tuck/` unless rooted.
 
-For past bug postmortems and tracing recipes, see [GOTCHAS.md](./GOTCHAS.md). For builds, dependencies, patches, and releases, see [development.md](./development.md). The static checks (`useImage`, `<Paragraph>`, `<Canvas colorSpace="srgb">`, `.toSorted`, `.web` parity) are also enforced by `src/__tests__/invariants.test.ts`.
+For past bug postmortems and tracing recipes, see [GOTCHAS.md](./GOTCHAS.md). For builds, dependencies, patches, and releases, see [development.md](./development.md). The static checks (`useImage`, `<Paragraph>`, `drawAsImage`/`drawAsImageFromPicture`, `<Canvas colorSpace="srgb">`, `.toSorted`, `.web` parity, worklet hoisting and default params, `Asset.fromModule`, `expo-file-system` `.web` counterparts and awaited calls, Asyncify/`ort.webgpu` ONNX literals) are also enforced by `src/__tests__/invariants.test.ts`.
 
 ## Skia
 
@@ -29,7 +29,7 @@ For past bug postmortems and tracing recipes, see [GOTCHAS.md](./GOTCHAS.md). Fo
 
 - **Pan & tap:** `usePanGesture` with `minDistance: 0` activates at touch-down on web but only on move on iOS — commit in `onFinalize` and cancel on multi-touch manually (`numberOfPointers`, `onTouchesDown`) instead of `maxPointers`.
 - **RNGH `ScrollView` on web:** `onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER` emits a new object every render — update state only when `handlerTag` changes.
-- **Worklets:** Worklet function declarations aren't hoisted — declare helpers above callers; worklets can only call worklets. `scheduleOnUI` is next-frame on web (call directly when sync order matters; use `scheduleOnUI` on native for atomic read/write). Wrap large immutable data with `shareOnce` (`canvas/selection/layerTargets.ts`) to avoid per-update UI-thread copies.
+- **Worklets:** Worklets can only call worklets. `scheduleOnUI` is next-frame on web (call directly when sync order matters; use `scheduleOnUI` on native for atomic read/write). Wrap large immutable data with `shareOnce` (`canvas/selection/layerTargets.ts`) to avoid per-update UI-thread copies.
 
 ## Expo & Native APIs
 
@@ -37,5 +37,5 @@ For past bug postmortems and tracing recipes, see [GOTCHAS.md](./GOTCHAS.md). Fo
 - **SDK 58 APIs:** Check `.d.ts` before assuming old signatures.
   - `expo-image-manipulator`: use `ImageManipulator.manipulate(uri)…renderAsync()` → `ImageRef.saveAsync()`.
   - `expo-media-library`: use `MediaLibrary.Asset.create(uri)` after `requestPermissionsAsync(true, ["photo"])` (`saveToLibraryAsync` throws).
-  - `expo-file-system`: no web impl (add `.web.ts`); native `write`/`move`/`copy` are async (`*Sync` are sync) — always `await write` before `move`.
+  - `expo-file-system`: no web impl (add `.web.ts`); native `write`/`move`/`copy` are async (`*Sync` are sync) — always `await write` before `move`. `.web` counterpart parity and awaited `write`/`move`/`copy` calls are enforced by `src/__tests__/invariants.test.ts`.
 - **Hermes:** No `Array.prototype.toSorted` — sort a copy.

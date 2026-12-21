@@ -296,6 +296,19 @@ describe("packTuckArchive and unpackTuckArchive", () => {
 		assert.equal("template" in unpackedRegular.project, false);
 	});
 
+	test("rejects non-image referenced filenames on pack", () => {
+		const base = createDocumentFromImage("file:///photo.jpg", 10, 10, true);
+		for (const name of ["../evil.png", "image-x.svg"]) {
+			const document = mapImageUris(base, () => name);
+			const files = new Map([[name, fileBytes(1)]]);
+			assert.throws(
+				() => packTuckArchive(fixtureProject(document), files),
+				/Invalid image file name/,
+				name,
+			);
+		}
+	});
+
 	test("rejects missing or empty referenced images on pack, ignoring orphans", () => {
 		const project = fixtureProject();
 		const missing = fixtureFiles();
@@ -336,6 +349,115 @@ describe("packTuckArchive and unpackTuckArchive", () => {
 			() => unpackTuckArchive(rawArchive(projectJson, files)),
 			MISSING,
 		);
+	});
+
+	test("rejects empty referenced image bytes and non-image referenced names on unpack", () => {
+		const project = fixtureProject();
+		const referenced = [...imageFiles(project.document)];
+		const files: Record<string, Uint8Array> = {};
+		for (const name of referenced) {
+			if (name !== "original.jpg") files[name] = fileBytes(7, 32);
+		}
+		files["original.jpg"] = new Uint8Array(0);
+		const projectJson = JSON.stringify({
+			version: PROJECT_VERSION,
+			createdAt: 1,
+			updatedAt: 2,
+			document: project.document,
+		});
+		assert.throws(
+			() => unpackTuckArchive(rawArchive(projectJson, files)),
+			MISSING,
+		);
+
+		const evilDocument = mapImageUris(
+			createDocumentFromImage("file:///photo.jpg", 10, 10, true),
+			() => "evil.svg",
+		);
+		const evilJson = JSON.stringify({
+			version: PROJECT_VERSION,
+			createdAt: 1,
+			updatedAt: 2,
+			document: evilDocument,
+		});
+		assert.throws(
+			() =>
+				unpackTuckArchive(
+					rawArchive(evilJson, { "evil.svg": fileBytes(1, 32) }),
+				),
+			INVALID,
+		);
+	});
+
+	test("rejects malformed manifests and project entries", () => {
+		const document = createBlankDocument(100, 100, "#FFFFFF");
+		const projectJson = JSON.stringify({
+			version: PROJECT_VERSION,
+			createdAt: 1,
+			updatedAt: 2,
+			document,
+		});
+		const manifest = encodeUtf8(
+			JSON.stringify({
+				format: TUCK_ARCHIVE_FORMAT,
+				archiveVersion: TUCK_ARCHIVE_VERSION,
+				projectVersion: PROJECT_VERSION,
+			}),
+		);
+		const project = encodeUtf8(projectJson);
+
+		assert.throws(
+			() =>
+				unpackTuckArchive(packZip([{ name: "project.json", data: project }])),
+			INVALID,
+		);
+		for (const data of [
+			encodeUtf8("{"),
+			encodeUtf8("[]"),
+			encodeUtf8("null"),
+		]) {
+			assert.throws(
+				() =>
+					unpackTuckArchive(
+						packZip([
+							{ name: "manifest.json", data },
+							{ name: "project.json", data: project },
+						]),
+					),
+				INVALID,
+			);
+		}
+		for (const archiveVersion of [0, -1, 1.5, "1"]) {
+			assert.throws(
+				() =>
+					unpackTuckArchive(rawArchive(projectJson, {}, { archiveVersion })),
+				INVALID,
+				String(archiveVersion),
+			);
+		}
+		assert.throws(
+			() =>
+				unpackTuckArchive(packZip([{ name: "manifest.json", data: manifest }])),
+			INVALID,
+		);
+		assert.throws(() => unpackTuckArchive(rawArchive("{")), INVALID);
+		assert.throws(() => unpackTuckArchive(rawArchive("[]")), INVALID);
+	});
+
+	test("omits an undefined project name on pack and unpack", () => {
+		const document = createBlankDocument(1080, 1080, "#FFFFFF");
+		const project: SavedProject = {
+			...fixtureProject(document),
+			name: undefined,
+		};
+		const packed = packTuckArchive(project, new Map());
+		const entry = unpackZip(packed).get("project.json");
+		assert.ok(entry);
+		const serialized = JSON.parse(decodeUtf8(entry));
+		assert.equal("name" in serialized, false);
+		const unpacked = unpackTuckArchive(packed);
+		assert.equal("name" in unpacked.project, false);
+		assert.equal(unpacked.project.name, undefined);
 	});
 
 	test("rejects unknown extra entries in an archive", () => {
@@ -536,5 +658,17 @@ describe("tuckArchiveFileName", () => {
 		assert.ok(long.endsWith(".tuck"));
 		const trailing = tuckArchiveFileName("Trip ...   ");
 		assert.equal(trailing, "Trip.tuck");
+	});
+
+	test("caps surrogate pairs without splitting them", () => {
+		const loneSurrogate =
+			/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+		for (const label of ["😀".repeat(28), `${"a".repeat(54)}😀`]) {
+			const name = tuckArchiveFileName(label);
+			assert.equal(loneSurrogate.test(name), false, JSON.stringify(name));
+			assert.ok(name.endsWith(".tuck"), name);
+			const base = name.slice(0, -".tuck".length);
+			assert.ok([...base].length <= 55, `${[...base].length}`);
+		}
 	});
 });

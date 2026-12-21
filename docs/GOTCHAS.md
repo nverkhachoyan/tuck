@@ -127,7 +127,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Symptom:** Running Heal strokes on a 12 MP photo in Safari 27.2 peaked at 3.7–4.8 GB (and over 11 GB when ending MobileSAM's worker between strokes), even though the models total under 60 MB.
 - **Cause:** Two compounding costs. First, `ort.webgpu.bundle.min.mjs` uses `ort-wasm-simd-threaded.asyncify.wasm` (28.7 MB), whose Emscripten Asyncify control-flow rewrites bloat JavaScriptCore's WASM compiler (`WebKit Malloc` + `Untagged` reached ~1.5–2.2 GB across two workers). Second, running MobileSAM and MI-GAN in separate workers duplicated the WASM runtime, WebGPU device, and GPU buffer bucket pool (~0.5 GB extra even without Asyncify).
 - **Fix:** Share one ONNX Runtime worker across MobileSAM, MI-GAN, and U²-Net-p, and load the JSPI build (`ort.jspi.bundle.min.mjs` + `ort-wasm-simd-threaded.jspi.wasm`, 17.9 MB) where `WebAssembly.Suspending` exists, falling back to JSEP (`ort.bundle.min.mjs` + `ort-wasm-simd-threaded.jsep.wasm`) rather than Asyncify.
-- **Rule:** Never ship an Asyncify-instrumented ONNX Runtime WASM build to Safari, and keep WebGPU ONNX models in one shared worker.
+- **Rule:** `src/__tests__/invariants.test.ts` blocks Asyncify/`ort.webgpu` ONNX builds, and keep WebGPU ONNX models in one shared worker.
 
 **How to trace WebKit process memory on macOS:** Run `footprint -p <pid>` on `com.apple.WebKit.WebContent` and `com.apple.WebKit.GPU` (no sudo required for your own processes) to separate `Owned physical footprint (unmapped) (graphics)` (WebGPU/WebGL buffers) from `WebKit Malloc` (JSC/WASM compiler) and `WebAssembly Memory`.
 
@@ -165,7 +165,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Symptom:** Calling a `"worklet"` helper declared below its caller worked in Jest/Node but threw a Temporal Dead Zone `ReferenceError` at runtime in the web bundle.
 - **Cause:** Babel's worklet transform rewrites `"worklet"` `function` declarations into `const` bindings, removing JavaScript function hoisting.
 - **Fix:** Declare shared helper worklets (`colorWithOpacity`, `makeDropShadowFilterRaw`) above every worklet that calls them.
-- **Rule:** Always declare `"worklet"` helpers above their callers in the same file.
+- **Rule:** Always declare `"worklet"` helpers above their callers in the same file; `src/__tests__/invariants.test.ts` enforces this.
 
 ## Passive `useEffect` cleanups leak transient filters inside `drawOffscreen`
 
@@ -210,7 +210,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Symptom:** Drawing a `LoupeLayer` passed Jest and Web but crashed the native iOS UI thread with `Property 'LOUPE_SOURCE_DETACH_THRESHOLD' doesn't exist` inside `isLoupeSourceDetached(source, threshold = LOUPE_SOURCE_DETACH_THRESHOLD)`.
 - **Cause:** `react-native-worklets`'s Babel transform captures free module-level identifiers referenced inside a `"worklet"` function body, but misses identifiers referenced in default parameter initializers on native Hermes.
 - **Fix:** Accept an optional parameter (`threshold?: number`) and resolve the module constant inside the body (`const limit = threshold ?? LOUPE_SOURCE_DETACH_THRESHOLD`).
-- **Rule:** Never reference module-level constants in a `"worklet"` function's default parameters; use an optional parameter with a `??` fallback inside the function body.
+- **Rule:** Never reference module-level constants in a `"worklet"` function's default parameters; use an optional parameter with a `??` fallback inside the function body. `src/__tests__/invariants.test.ts` enforces this.
 
 ## Loading a font twice crashed Android at launch
 
@@ -219,7 +219,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Symptom:** A fresh install on a Pixel 3a died at launch, about once in ten, with a native `SIGBUS` in `expo.modules.font.FontVariationAxes.findFvarTable`.
 - **Cause:** In a native build `Asset.fromModule` returns a new `Asset` each call. `Font.loadAsync` and Skia each made one for the same font, so both downloaded to one cache path, and the second emptied the file while expo-font had it memory-mapped.
 - **Fix:** `bundledAsset` keeps one `Asset` per file, so a second load joins the download already running.
-- **Rule:** Get a bundled file with `bundledAsset`, not `Asset.fromModule`, when anything else might load the same file.
+- **Rule:** Get a bundled file with `bundledAsset`, not `Asset.fromModule`, when anything else might load the same file. `src/__tests__/invariants.test.ts` restricts `Asset.fromModule` to `platform/bundledAsset.ts`.
 
 ## The keyboard covered the Layers sheet
 
@@ -260,7 +260,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
   4. Dawn's Vulkan `ResourceMemoryAllocator` queues freed `VkDeviceMemory` at the next pending command serial; while idle with no subsequent submit, `DeviceTick` and `ReduceMemoryUsage` cannot release those slabs until an empty `fQueue.Submit(0, nullptr)` advances the serial.
   5. `PlatformContext.java` did not handle Android's `ComponentCallbacks2.onTrimMemory` / `onLowMemory`.
 - **Fix:** Dispose `picture`, `surface`, and `snapshot` deterministically in `drawOffscreen.ts`; downscale native export previews on a CPU `Skia.Surface.MakeRaster`; patch `react-native-skia` to trim the JS thread, `PresentThread`, render pool, Graphite `Context`, and Dawn (`Submit(0, nullptr)` + `DeviceTick` + `ReduceMemoryUsage`) after idle waves, readback completion/release, and Android memory-trim callbacks.
-- **Rule:** Never rely on `drawAsImage` for large native offscreen renders or upload a raster image to the GPU just to downscale it; when reclaiming Dawn Vulkan memory while idle, advance the command serial before calling `ReduceMemoryUsage`.
+- **Rule:** `src/__tests__/invariants.test.ts` bans `drawAsImage`/`drawAsImageFromPicture`; never upload a raster image to the GPU just to downscale it, and when reclaiming Dawn Vulkan memory while idle, advance the command serial before calling `ReduceMemoryUsage`.
 
 ## Android canvas stayed blank after a refused GPU frame
 

@@ -25,6 +25,16 @@ function allPoints(ops: readonly PathOp[]): { x: number; y: number }[] {
 	return points;
 }
 
+function polygonVertices(ops: readonly PathOp[]): { x: number; y: number }[] {
+	const points: { x: number; y: number }[] = [];
+	for (const op of ops) {
+		if (op.op === "move" || op.op === "line") {
+			points.push({ x: op.x, y: op.y });
+		}
+	}
+	return points;
+}
+
 function bounds(ops: readonly PathOp[]) {
 	const points = allPoints(ops);
 	return {
@@ -119,16 +129,117 @@ describe("imageShapeMaskOps", () => {
 		}
 	});
 
-	test("invalid or non-positive dimensions return an empty path", () => {
-		for (const [width, height] of [
+	test("hexagon and star vertices have exact geometry and orientation", () => {
+		const hexagon = imageShapeMaskOps("hexagon", 200, 200);
+		const hexStart = hexagon[0];
+		assert.equal(hexStart.op, "move");
+		if (hexStart.op !== "move") throw new Error("expected move");
+		assertClose(hexStart.x, 0);
+		assertClose(hexStart.y, -100);
+		const hexagonVertices = polygonVertices(hexagon);
+		assert.equal(hexagonVertices.length, 6);
+		const hexBox = bounds(hexagon);
+		const hexHalfWidth = (100 * Math.sqrt(3)) / 2;
+		assertClose(hexBox.minX, -hexHalfWidth);
+		assertClose(hexBox.maxX, hexHalfWidth);
+		for (const vertex of hexagonVertices) {
+			assertClose(Math.hypot(vertex.x, vertex.y), 100);
+		}
+
+		const star = imageShapeMaskOps("star", 200, 200);
+		const starStart = star[0];
+		assert.equal(starStart.op, "move");
+		if (starStart.op !== "move") throw new Error("expected move");
+		assertClose(starStart.x, 0);
+		assertClose(starStart.y, -100);
+		const starVertices = polygonVertices(star);
+		assert.equal(starVertices.length, 10);
+		starVertices.forEach((vertex, index) => {
+			const expectedRadius = index % 2 === 0 ? 100 : 42;
+			assertClose(Math.hypot(vertex.x, vertex.y), expectedRadius);
+		});
+	});
+
+	test("all masks reject every invalid dimension class", () => {
+		const invalid: [number, number][] = [
 			[0, 100],
 			[100, 0],
 			[-10, 100],
 			[100, -10],
+			[-0, 100],
 			[Number.NaN, 100],
 			[Number.POSITIVE_INFINITY, 100],
-		]) {
-			assert.deepEqual(imageShapeMaskOps("circle", width, height), []);
+			[100, Number.NEGATIVE_INFINITY],
+		];
+		for (const mask of imageShapeMasks) {
+			for (const [width, height] of invalid) {
+				assert.deepEqual(
+					imageShapeMaskOps(mask, width, height),
+					[],
+					`${mask} ${width}x${height}`,
+				);
+			}
+			const huge = imageShapeMaskOps(mask, 1e7, 1e7);
+			assert.ok(huge.length > 0, mask);
+			for (const point of allPoints(huge)) {
+				assert.equal(Number.isFinite(point.x), true, mask);
+				assert.equal(Number.isFinite(point.y), true, mask);
+			}
 		}
+	});
+
+	test("pill bounds are exact on square and portrait rectangles", () => {
+		for (const [width, height] of [
+			[200, 200],
+			[200, 400],
+		]) {
+			const ops = imageShapeMaskOps("pill", width, height);
+			const box = bounds(ops);
+			assertClose(box.minX, -width / 2);
+			assertClose(box.maxX, width / 2);
+			assertClose(box.minY, -height / 2);
+			assertClose(box.maxY, height / 2);
+			for (const point of allPoints(ops)) {
+				assert.equal(Number.isFinite(point.x), true);
+				assert.equal(Number.isFinite(point.y), true);
+			}
+		}
+	});
+
+	test("squircle control points follow anisotropic half extents", () => {
+		const hw = 200;
+		const hh = 100;
+		const ops = imageShapeMaskOps("squircle", hw * 2, hh * 2);
+		assert.equal(ops.length, 6);
+		assert.deepEqual(ops[0], { op: "move", x: 0, y: -hh });
+		const cubics: Extract<PathOp, { op: "cubic" }>[] = [];
+		for (const op of ops) {
+			if (op.op === "cubic") cubics.push(op);
+		}
+		assert.equal(cubics.length, 4);
+		assertClose(cubics[0].cp1x, hw * 0.88);
+		assertClose(cubics[0].cp1y, -hh);
+		assertClose(cubics[0].cp2x, hw);
+		assertClose(cubics[0].cp2y, -hh * 0.88);
+		assertClose(cubics[0].x, hw);
+		assertClose(cubics[0].y, 0);
+		assertClose(cubics[1].cp1x, hw);
+		assertClose(cubics[1].cp1y, hh * 0.88);
+		assertClose(cubics[1].cp2x, hw * 0.88);
+		assertClose(cubics[1].cp2y, hh);
+		assertClose(cubics[1].x, 0);
+		assertClose(cubics[1].y, hh);
+		assertClose(cubics[2].cp1x, -hw * 0.88);
+		assertClose(cubics[2].cp1y, hh);
+		assertClose(cubics[2].cp2x, -hw);
+		assertClose(cubics[2].cp2y, hh * 0.88);
+		assertClose(cubics[2].x, -hw);
+		assertClose(cubics[2].y, 0);
+		assertClose(cubics[3].cp1x, -hw);
+		assertClose(cubics[3].cp1y, -hh * 0.88);
+		assertClose(cubics[3].cp2x, -hw * 0.88);
+		assertClose(cubics[3].cp2y, -hh);
+		assertClose(cubics[3].x, 0);
+		assertClose(cubics[3].y, -hh);
 	});
 });

@@ -243,7 +243,7 @@ function createStepByStepGuide(): EditorDocument {
 				x: 480 + index * 480,
 				y: 660,
 				rotation: 0,
-				width: 90,
+				width: 120,
 				height: 0,
 			},
 			{

@@ -313,6 +313,22 @@ describe("nearestConnectorPort", () => {
 		const hit = nearestConnectorPort({ x: 25, y: 0 }, [a], 30);
 		assert.equal(hit?.anchor, "right");
 	});
+
+	test("snaps at the exact radius boundary and handles zero or negative radius", () => {
+		const a = target("a", 100, 100);
+		const boundary = nearestConnectorPort({ x: 170, y: 100 }, [a], 20);
+		assert.ok(boundary);
+		assert.equal(boundary.anchor, "right");
+		assert.equal(boundary.distance, 20);
+
+		const exact = nearestConnectorPort({ x: 150, y: 100 }, [a], 0);
+		assert.ok(exact);
+		assert.equal(exact.anchor, "right");
+		assert.equal(exact.distance, 0);
+		assert.equal(nearestConnectorPort({ x: 150.001, y: 100 }, [a], 0), null);
+
+		assert.equal(nearestConnectorPort({ x: 150, y: 100 }, [a], -1), null);
+	});
 });
 
 describe("lineEndpoints and lineFromEndpoints", () => {
@@ -358,6 +374,35 @@ describe("lineEndpoints and lineFromEndpoints", () => {
 		assert.deepEqual(next.labelStyle, line.labelStyle);
 		assert.deepEqual(next.startBinding, { layerId: "a", anchor: "right" });
 		assert.deepEqual(next.endBinding, { layerId: "b", anchor: "left" });
+	});
+
+	test("round-trips endpoints with negative scaleX and non-zero rotation", () => {
+		const cases: LineShape[] = [
+			{
+				...arrowLayer(100, 50, 0, 200),
+				transform: { x: 100, y: 50, scaleX: -2, scaleY: 1, rotation: 0 },
+			},
+			{
+				...arrowLayer(100, 50, 1.2, 200),
+				transform: {
+					x: 100,
+					y: 50,
+					scaleX: -2,
+					scaleY: 1,
+					rotation: 1.2,
+				},
+			},
+		];
+		for (const line of cases) {
+			const { start, end } = lineEndpoints(line);
+			const next = lineFromEndpoints(line, start, end);
+			const roundTripped = lineEndpoints(next);
+			assertPoint(roundTripped.start, start);
+			assertPoint(roundTripped.end, end);
+			assert.ok(Math.abs(next.length - 200) <= 1e-6);
+			assert.ok(Math.abs(next.transform.x - line.transform.x) <= 1e-6);
+			assert.ok(Math.abs(next.transform.y - line.transform.y) <= 1e-6);
+		}
 	});
 
 	test("handles near-zero length without NaN", () => {
@@ -579,6 +624,126 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 		restored = store.getState().document as EditorDocument;
 		line = lineOf(restored, arrow.id);
 		assert.deepEqual(line.startBinding, { layerId: a.id, anchor: "right" });
+	});
+
+	test("one-sided start binding moves only the bound endpoint", () => {
+		const a = boxLayer(100, 100);
+		const arrow = createShapeLayer(
+			"arrow",
+			{ x: 250, y: 100, rotation: 0, width: 150, height: 0 },
+			{ ...style, startBinding: { layerId: a.id, anchor: "right" } },
+		) as LineShape;
+		const initial = lineEndpoints(arrow);
+		const moved = {
+			...a,
+			transform: { ...a.transform, x: 200, y: 150 },
+		};
+		const next = recomputeBoundLines(
+			{ ...docWith(a, arrow), layers: [moved, arrow] },
+			[a.id],
+		);
+		const line = lineOf(next, arrow.id);
+		const ends = lineEndpoints(line);
+		const port = connectorPortPoint(layerOf(next, a.id), "right");
+		assertPoint(ends.start, port);
+		assertPoint(ends.end, initial.end);
+		const dx = initial.end.x - port.x;
+		const dy = initial.end.y - port.y;
+		assert.ok(Math.abs(line.length - Math.hypot(dx, dy)) <= 1e-6);
+		assert.ok(Math.abs(line.transform.rotation - Math.atan2(dy, dx)) <= 1e-6);
+	});
+
+	test("one-sided end binding moves only the bound endpoint", () => {
+		const b = boxLayer(400, 100);
+		const arrow = createShapeLayer(
+			"arrow",
+			{ x: 250, y: 100, rotation: 0, width: 150, height: 0 },
+			{ ...style, endBinding: { layerId: b.id, anchor: "left" } },
+		) as LineShape;
+		const initial = lineEndpoints(arrow);
+		const moved = {
+			...b,
+			transform: { ...b.transform, x: 500, y: 200 },
+		};
+		const next = recomputeBoundLines(
+			{ ...docWith(b, arrow), layers: [moved, arrow] },
+			[b.id],
+		);
+		const line = lineOf(next, arrow.id);
+		const ends = lineEndpoints(line);
+		const port = connectorPortPoint(layerOf(next, b.id), "left");
+		assertPoint(ends.start, initial.start);
+		assertPoint(ends.end, port);
+		const dx = port.x - initial.start.x;
+		const dy = port.y - initial.start.y;
+		assert.ok(Math.abs(line.length - Math.hypot(dx, dy)) <= 1e-6);
+		assert.ok(Math.abs(line.transform.rotation - Math.atan2(dy, dx)) <= 1e-6);
+	});
+
+	test("strips invalid direct binding targets while keeping the valid side", () => {
+		const invalidTargets: Layer[] = [
+			arrowLayer(100, 100, 0, 100),
+			createDrawingLayer({
+				type: "pen",
+				color: "#000000",
+				width: 8,
+				points: [0, 0, 50, 50],
+			}),
+			createRedactionBox(
+				{ x: 0, y: 0, width: 50, height: 50 },
+				{ type: "solid", color: "#000000" },
+			),
+			{ ...boxLayer(0, 0), locked: true },
+			{ ...boxLayer(0, 0), hidden: true },
+		];
+		for (const target of invalidTargets) {
+			const valid = boxLayer(400, 100);
+			const arrow = createShapeLayer(
+				"arrow",
+				{ x: 250, y: 100, rotation: 0, width: 150, height: 0 },
+				{
+					...style,
+					startBinding: { layerId: target.id, anchor: "right" },
+					endBinding: { layerId: valid.id, anchor: "left" },
+				},
+			) as LineShape;
+			const next = recomputeBoundLines(docWith(target, valid, arrow), [
+				arrow.id,
+			]);
+			const cleaned = lineOf(next, arrow.id);
+			assert.equal(cleaned.startBinding, undefined, target.type);
+			assert.equal("startBinding" in cleaned, false, target.type);
+			assert.deepEqual(cleaned.endBinding, {
+				layerId: valid.id,
+				anchor: "left",
+			});
+		}
+	});
+
+	test("uses a custom boxOf when recomputing moved bound targets", () => {
+		const a = boxLayer(100, 100);
+		const boxOf = () => ({ halfWidth: 10, halfHeight: 5 });
+		const arrow = createShapeLayer(
+			"arrow",
+			{ x: 250, y: 100, rotation: 0, width: 150, height: 0 },
+			{ ...style, startBinding: { layerId: a.id, anchor: "right" } },
+		) as LineShape;
+		const initial = lineEndpoints(arrow);
+		const moved = {
+			...a,
+			transform: { ...a.transform, x: 200, y: 150 },
+		};
+		const next = recomputeBoundLines(
+			{ ...docWith(a, arrow), layers: [moved, arrow] },
+			[a.id],
+			boxOf,
+		);
+		const line = lineOf(next, arrow.id);
+		const ends = lineEndpoints(line);
+		const customPort = connectorPortPoint(layerOf(next, a.id), "right", boxOf);
+		assertPoint(customPort, { x: 210, y: 150 });
+		assertPoint(ends.start, customPort);
+		assertPoint(ends.end, initial.end);
 	});
 
 	test("returns the same document when nothing changes and strips invalid bindings", () => {
@@ -827,6 +992,99 @@ describe("resequenceStepBadges", () => {
 		);
 		assert.equal(countSequenceBadges(document.layers), 2);
 		assert.equal(countSequenceBadges([badgeLayer(100, "OK")]), 0);
+	});
+
+	test("resequences numeric and letter badges independently without hidden or locked slots", () => {
+		const document = docWith(
+			badgeLayer(100, "1", "numbers"),
+			badgeLayer(200, "A", "letters"),
+			{ ...badgeLayer(300, "7", "numbers"), hidden: true },
+			{ ...badgeLayer(400, "Z", "letters"), locked: true },
+			badgeLayer(500, "5", "numbers"),
+			badgeLayer(600, "D", "letters"),
+		);
+		const next = resequenceStepBadges(document);
+		assert.deepEqual(badgeTexts(next), ["1", "A", "7", "Z", "2", "B"]);
+		const visible = next.layers.filter(
+			(layer) => !layer.hidden && !layer.locked,
+		) as BoxShape[];
+		assert.deepEqual(
+			visible
+				.filter((layer) => layer.badgeSequence !== "letters")
+				.map(shapeBadgeText),
+			["1", "2"],
+		);
+		assert.deepEqual(
+			visible
+				.filter((layer) => layer.badgeSequence === "letters")
+				.map(shapeBadgeText),
+			["A", "B"],
+		);
+	});
+});
+
+describe("defaultLayerBox", () => {
+	const base = createBlankDocument(1000, 800, "#FFFFFF");
+
+	test("clamps empty and long text widths while using a fixed line height", () => {
+		const text = createTextLayer(base, "x");
+		const empty = defaultLayerBox({
+			...text,
+			text: "",
+			fontSize: 20,
+			maxWidth: 300,
+		});
+		assert.deepEqual(empty, { halfWidth: 10, halfHeight: 12 });
+
+		const long = defaultLayerBox({
+			...text,
+			text: "x".repeat(100),
+			fontSize: 20,
+			maxWidth: 200,
+		});
+		assert.deepEqual(long, { halfWidth: 100, halfHeight: 12 });
+	});
+
+	test("uses the box or strokes extent for redaction layers", () => {
+		const effect = { type: "solid", color: "#000000" } as const;
+		const box = createRedactionBox(
+			{ x: 0, y: 0, width: 50, height: 20 },
+			effect,
+		);
+		assert.deepEqual(defaultLayerBox(box), {
+			halfWidth: 25,
+			halfHeight: 10,
+		});
+		const strokes = createRedactionStrokes(
+			{ type: "pen", width: 8, points: [0, 0, 50, 50] },
+			effect,
+		);
+		assert.deepEqual(defaultLayerBox(strokes), {
+			halfWidth: 29,
+			halfHeight: 29,
+		});
+	});
+
+	test("covers drawing, spotlight, and loupe layers", () => {
+		const drawing = createDrawingLayer({
+			type: "pen",
+			color: "#000000",
+			width: 12,
+			points: [0, 0, 100, 50],
+		});
+		assert.deepEqual(defaultLayerBox(drawing), {
+			halfWidth: 56,
+			halfHeight: 31,
+		});
+		const area = { x: 10, y: 20, width: 100, height: 80 };
+		assert.deepEqual(defaultLayerBox(createSpotlightLayer(area)), {
+			halfWidth: 50,
+			halfHeight: 40,
+		});
+		assert.deepEqual(defaultLayerBox(createLoupeLayer(area)), {
+			halfWidth: 50,
+			halfHeight: 40,
+		});
 	});
 });
 

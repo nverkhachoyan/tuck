@@ -79,6 +79,24 @@ describe("UTF-8 and CRC32", () => {
 		}
 	});
 
+	test("encodes lone surrogates as replacement characters and rejects extra invalid sequences", () => {
+		assert.deepEqual(
+			[...encodeUtf8("\ud800x\udc00")],
+			[0xef, 0xbf, 0xbd, 0x78, 0xef, 0xbf, 0xbd],
+		);
+		for (const invalid of [
+			[0xf0, 0x80, 0x80, 0x80],
+			[0xf5, 0x80, 0x80, 0x80],
+			[0xc3, 0x28],
+		]) {
+			assert.throws(
+				() => decodeUtf8(Uint8Array.from(invalid)),
+				Error,
+				JSON.stringify(invalid),
+			);
+		}
+	});
+
 	test("matches the standard CRC32 vector", () => {
 		assert.equal(crc32(bytes("123456789")), 0xcbf43926);
 		assert.equal(crc32(new Uint8Array(0)), 0);
@@ -153,6 +171,139 @@ describe("stored ZIP", () => {
 		assert.ok(central >= 0);
 		view.setUint16(central + 10, 8, true);
 		assert.throws(() => unpackZip(corrupted), /compression method/i);
+	});
+
+	test("rejects local headers that disagree with the central directory", () => {
+		const packed = packZip([{ name: "a.txt", data: bytes("abc") }]);
+		const local = findSignature(packed, 0x04034b50);
+		assert.equal(local, 0);
+		const mutate = (
+			label: string,
+			edit: (copy: Uint8Array, view: DataView) => void,
+		) => {
+			const copy = packed.slice();
+			const view = new DataView(copy.buffer, copy.byteOffset, copy.byteLength);
+			edit(copy, view);
+			assert.throws(() => unpackZip(copy), Error, label);
+		};
+
+		mutate("crc", (_, view) => {
+			view.setUint32(local + 14, view.getUint32(local + 14, true) ^ 1, true);
+		});
+		mutate("compressed size", (_, view) => {
+			view.setUint32(local + 18, view.getUint32(local + 18, true) + 1, true);
+		});
+		mutate("uncompressed size", (_, view) => {
+			view.setUint32(local + 22, view.getUint32(local + 22, true) + 1, true);
+		});
+		mutate("compression method", (_, view) => {
+			view.setUint16(local + 8, 8, true);
+		});
+		mutate("filename", (copy) => {
+			copy[local + 30] = "b".charCodeAt(0);
+		});
+	});
+
+	test("accepts an EOCD comment and rejects stray trailing bytes", () => {
+		const packed = packZip([{ name: "a.txt", data: bytes("abc") }]);
+		const eocd = findSignature(packed, 0x06054b50);
+		assert.equal(eocd, packed.length - 22);
+		const comment = bytes("comment");
+		const withComment = new Uint8Array(packed.length + comment.length);
+		withComment.set(packed);
+		withComment.set(comment, packed.length);
+		new DataView(withComment.buffer).setUint16(eocd + 20, comment.length, true);
+		assert.deepEqual(unpackZip(withComment).get("a.txt"), bytes("abc"));
+
+		const stray = new Uint8Array(packed.length + 1);
+		stray.set(packed);
+		stray[packed.length] = 0x41;
+		assert.throws(() => unpackZip(stray), /no end of central directory/i);
+	});
+
+	test("rejects multi-disk, Zip64, and encrypted markers", () => {
+		const packed = packZip([{ name: "a.txt", data: bytes("abc") }]);
+		const local = findSignature(packed, 0x04034b50);
+		const central = findSignature(packed, 0x02014b50);
+		const eocd = findSignature(packed, 0x06054b50);
+		assert.ok(local >= 0 && central >= 0 && eocd >= 0);
+		const mutate = (
+			label: string,
+			pattern: RegExp,
+			edit: (view: DataView) => void,
+		) => {
+			const copy = packed.slice();
+			const view = new DataView(copy.buffer, copy.byteOffset, copy.byteLength);
+			edit(view);
+			assert.throws(() => unpackZip(copy), pattern, label);
+		};
+
+		mutate("disk number", /multi-disk zip/i, (view) => {
+			view.setUint16(eocd + 4, 1, true);
+		});
+		mutate("start disk", /multi-disk zip/i, (view) => {
+			view.setUint16(eocd + 6, 1, true);
+		});
+		mutate("mismatched entries", /multi-disk zip/i, (view) => {
+			view.setUint16(eocd + 8, view.getUint16(eocd + 10, true) + 1, true);
+		});
+		mutate("zip64 entry count", /zip64/i, (view) => {
+			view.setUint16(eocd + 8, 0xffff, true);
+			view.setUint16(eocd + 10, 0xffff, true);
+		});
+		mutate("zip64 cd size", /zip64/i, (view) => {
+			view.setUint32(eocd + 12, 0xffffffff, true);
+		});
+		mutate("zip64 cd offset", /zip64/i, (view) => {
+			view.setUint32(eocd + 16, 0xffffffff, true);
+		});
+		mutate("central encrypted flag", /encrypted/i, (view) => {
+			view.setUint16(
+				central + 8,
+				view.getUint16(central + 8, true) | 0x01,
+				true,
+			);
+		});
+		mutate("local encrypted flag", /encrypted/i, (view) => {
+			view.setUint16(local + 6, view.getUint16(local + 6, true) | 0x01, true);
+		});
+	});
+
+	test("rejects out-of-range central directory bounds and trailing central bytes", () => {
+		const packed = packZip([{ name: "a.txt", data: bytes("abc") }]);
+		const eocd = findSignature(packed, 0x06054b50);
+		assert.ok(eocd >= 0);
+		const mutate = (label: string, edit: (view: DataView) => void) => {
+			const copy = packed.slice();
+			const view = new DataView(copy.buffer, copy.byteOffset, copy.byteLength);
+			edit(view);
+			assert.throws(() => unpackZip(copy), /out of bounds/i, label);
+		};
+
+		mutate("offset past EOCD", (view) => {
+			view.setUint32(eocd + 16, eocd + 1, true);
+		});
+		mutate("size past EOCD", (view) => {
+			view.setUint32(eocd + 12, view.getUint32(eocd + 12, true) + 10, true);
+		});
+
+		const trailing = new Uint8Array(packed.length + 1);
+		trailing.set(packed.subarray(0, eocd));
+		trailing[eocd] = 0x00;
+		trailing.set(packed.subarray(eocd), eocd + 1);
+		const newEocd = eocd + 1;
+		const view = new DataView(
+			trailing.buffer,
+			trailing.byteOffset,
+			trailing.byteLength,
+		);
+		const originalSize = new DataView(
+			packed.buffer,
+			packed.byteOffset,
+			packed.byteLength,
+		).getUint32(eocd + 12, true);
+		view.setUint32(newEocd + 12, originalSize + 1, true);
+		assert.throws(() => unpackZip(trailing), /trailing data/i);
 	});
 
 	test("rejects invalid and traversal entry names on pack", () => {
