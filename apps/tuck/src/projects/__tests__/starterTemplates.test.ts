@@ -1,8 +1,23 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { boundingBox } from "@/editor/document/geometry";
+import {
+	connectorPortPoint,
+	defaultLayerBox,
+	isConnectableTarget,
+	lineEndpoints,
+	recomputeBoundLines,
+} from "@/editor/layers/shape/connectorBindings";
 import { imageFiles, PROJECT_VERSION, parseSavedProject } from "../projectFile";
 import { STARTER_TEMPLATES } from "../starterTemplates";
+
+function assertClose(actual: number, expected: number, label: string) {
+	assert.ok(
+		Math.abs(actual - expected) <= 1e-6,
+		`${label}: ${actual} != ${expected}`,
+	);
+}
 
 describe("STARTER_TEMPLATES", () => {
 	test("every template produces a valid, image-free document", () => {
@@ -83,5 +98,83 @@ describe("STARTER_TEMPLATES", () => {
 		}
 		assert.equal(bindings.length, 2);
 		assert.equal(bindings[0].end, bindings[1].start);
+	});
+
+	test("Step-by-Step Guide bound arrows match their target ports and need no recompute", () => {
+		const template = STARTER_TEMPLATES.find(
+			(candidate) => candidate.id === "step-by-step",
+		);
+		assert.ok(template);
+		const document = template.createDocument();
+		const byId = new Map(document.layers.map((layer) => [layer.id, layer]));
+		const cards: string[] = [];
+		for (const layer of document.layers) {
+			if (layer.type !== "shape" || layer.shape !== "arrow") continue;
+			assert.ok(layer.startBinding);
+			assert.ok(layer.endBinding);
+			const startTarget = byId.get(layer.startBinding.layerId);
+			const endTarget = byId.get(layer.endBinding.layerId);
+			assert.ok(startTarget);
+			assert.ok(endTarget);
+			const ends = lineEndpoints(layer);
+			const expectedStart = connectorPortPoint(
+				startTarget,
+				layer.startBinding.anchor,
+			);
+			const expectedEnd = connectorPortPoint(
+				endTarget,
+				layer.endBinding.anchor,
+			);
+			assertClose(ends.start.x, expectedStart.x, `${layer.id} start x`);
+			assertClose(ends.start.y, expectedStart.y, `${layer.id} start y`);
+			assertClose(ends.end.x, expectedEnd.x, `${layer.id} end x`);
+			assertClose(ends.end.y, expectedEnd.y, `${layer.id} end y`);
+			cards.push(startTarget.id, endTarget.id);
+		}
+		const next = recomputeBoundLines(document, [...new Set(cards)]);
+		assert.equal(next, document);
+	});
+
+	test("every template layer stays inside its canvas bounds", () => {
+		for (const template of STARTER_TEMPLATES) {
+			const document = template.createDocument();
+			for (const layer of document.layers) {
+				const box = boundingBox(layer.transform, defaultLayerBox(layer));
+				const left = layer.transform.x - box.halfWidth;
+				const right = layer.transform.x + box.halfWidth;
+				const top = layer.transform.y - box.halfHeight;
+				const bottom = layer.transform.y + box.halfHeight;
+				assert.ok(left >= -1e-6, `${template.id} ${layer.id} left ${left}`);
+				assert.ok(
+					right <= document.width + 1e-6,
+					`${template.id} ${layer.id} right ${right}`,
+				);
+				assert.ok(top >= -1e-6, `${template.id} ${layer.id} top ${top}`);
+				assert.ok(
+					bottom <= document.height + 1e-6,
+					`${template.id} ${layer.id} bottom ${bottom}`,
+				);
+			}
+		}
+	});
+
+	test("every connector binding targets a connectable, unlocked layer", () => {
+		for (const template of STARTER_TEMPLATES) {
+			const document = template.createDocument();
+			const byId = new Map(document.layers.map((layer) => [layer.id, layer]));
+			for (const layer of document.layers) {
+				if (layer.type !== "shape" || layer.shape !== "arrow") continue;
+				for (const binding of [layer.startBinding, layer.endBinding]) {
+					if (!binding) continue;
+					const target = byId.get(binding.layerId);
+					assert.ok(target, `${template.id} ${binding.layerId}`);
+					assert.equal(
+						isConnectableTarget(target),
+						true,
+						`${template.id} ${layer.id} -> ${target.id}`,
+					);
+				}
+			}
+		}
 	});
 });
