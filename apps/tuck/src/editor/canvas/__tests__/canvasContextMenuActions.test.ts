@@ -243,6 +243,63 @@ describe("buildCanvasContextMenuEntries", () => {
 		assert.ok(!groupedLabels.includes("Group"));
 	});
 
+	test("offers Crop image as the primary action for a croppable unlocked image", () => {
+		const base = createBlankDocument(400, 300, null);
+		const image = createImageLayer(base, "file://photo.jpg", 200, 150, true);
+		const entriesFor = (layer: Layer, onCropImage?: () => void) =>
+			buildCanvasContextMenuEntries({
+				target: "layer",
+				document: { ...base, layers: [layer] },
+				selectedLayers: [layer],
+				wide: false,
+				rulersShown: false,
+				zen: false,
+				actions: makeActions(onCropImage ? { onCropImage } : {}),
+			});
+		let crops = 0;
+		const entries = entriesFor(image, () => {
+			crops += 1;
+		});
+		assert.equal(labelsOf(entries)[0], "Crop image");
+		const crop = entries[0];
+		assert.ok(crop && crop.type !== "divider" && crop.type !== "submenu");
+		assert.equal(crop.icon, "crop-outline");
+		crop.onPress();
+		assert.equal(crops, 1);
+
+		assert.equal(labelsOf(entriesFor(image)).includes("Crop image"), false);
+		assert.equal(
+			labelsOf(entriesFor({ ...image, locked: true }, noop)).includes(
+				"Crop image",
+			),
+			false,
+		);
+		assert.equal(
+			labelsOf(entriesFor({ ...image, sticker: true }, noop)).includes(
+				"Crop image",
+			),
+			false,
+		);
+		assert.equal(
+			labelsOf(
+				entriesFor({ ...image, mask: "file://mask.png" }, noop),
+			).includes("Crop image"),
+			false,
+		);
+		assert.equal(
+			labelsOf(
+				entriesFor(
+					{
+						...image,
+						maskStrokes: [{ type: "pen", width: 4, points: [0, 0, 10, 10] }],
+					},
+					noop,
+				),
+			).includes("Crop image"),
+			false,
+		);
+	});
+
 	test("marks Delete as danger and wires Arrange submenu with enabled/disabled bounds", () => {
 		const base = createBlankDocument(400, 300, null);
 		const bottom = createShapeLayer(

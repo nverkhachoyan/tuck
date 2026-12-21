@@ -52,7 +52,9 @@ const showEdge = colorScheme === "dark";
 export type SceneDraft = {
 	layer: Layer;
 	isNew: boolean;
-	render: (viewScale: DerivedValue<number>) => ReactNode;
+	render: (viewScale: DerivedValue<number>, uri?: string) => ReactNode;
+	// Drawn in document space above all layers and the canvas mat (e.g. crop handles).
+	renderOverlay?: (viewScale: DerivedValue<number>) => ReactNode;
 };
 
 type EditorSceneProps = {
@@ -192,7 +194,9 @@ export function EditorScene({
 					layer={layer}
 					canvasSize={canvasSize}
 					uri={uri}
-					draft={draft && layer.id === draftId ? draft.render(viewScale) : null}
+					draft={
+						draft && layer.id === draftId ? draft.render(viewScale, uri) : null
+					}
 					stroke={stroke}
 					live={live}
 					boundEndpoints={boundEndpoints}
@@ -336,6 +340,7 @@ export function EditorScene({
 					<SelectionHandles live={live} viewScale={viewScale} />
 				)}
 			</Group>
+			{draft?.renderOverlay?.(viewScale)}
 		</Group>
 	);
 }

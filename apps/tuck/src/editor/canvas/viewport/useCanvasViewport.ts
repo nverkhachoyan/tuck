@@ -7,6 +7,7 @@ import {
 } from "react-native";
 import { useDerivedValue } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
+import type { Point } from "../../document/geometry";
 import { maxCanvasTextureSize } from "../../render/photoCaches";
 import { fullImageLayerIds } from "../imageResolution";
 import { RULER_DEPTH } from "./rulerTicks";
@@ -38,6 +39,7 @@ export function useCanvasViewport({
 	containerRef,
 	previewUri,
 	previewLongSide,
+	onWheelZoom,
 }: {
 	document: EditorDocument;
 	insets: CanvasInsets;
@@ -45,6 +47,7 @@ export function useCanvasViewport({
 	containerRef: RefObject<ViewInstance | null>;
 	previewUri?: (uri: string) => string | null;
 	previewLongSide?: number;
+	onWheelZoom?: (factor: number, docFocal: Point) => boolean;
 }) {
 	const [size, setSize] = useState({ width: 0, height: 0 });
 	const handleLayout = (event: LayoutChangeEvent) => {
@@ -74,7 +77,7 @@ export function useCanvasViewport({
 		}),
 		[documentSize, size, bottom, tray, rulerDepth],
 	);
-	const canvasZoom = useCanvasZoom(frame, containerRef);
+	const canvasZoom = useCanvasZoom(frame, containerRef, onWheelZoom);
 	const { viewport, shownViewport } = canvasZoom;
 
 	const [fullImageIds, setFullImageIds] =

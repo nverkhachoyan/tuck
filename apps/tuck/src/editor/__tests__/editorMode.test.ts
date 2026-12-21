@@ -441,6 +441,34 @@ describe("settle", () => {
 		assert.deepEqual(settledFind.mode, { type: "idle" });
 		assert.equal(settledFind.sheet, "layers");
 	});
+
+	test("puts layer-bound Crop down when its image is gone, hidden, or locked, but leaves canvas Crop open", () => {
+		const imageCropping = run(initialEditorMode, {
+			type: "startTool",
+			start: { tool: "crop", layerId: null, openedFromLayerId: "photo" },
+		});
+		assert.equal(
+			settle(imageCropping, targets({ isCroppable: () => true })),
+			imageCropping,
+		);
+		const settled = settle(
+			imageCropping,
+			targets({ isCroppable: (id) => id !== "photo" }),
+		);
+		assert.deepEqual(settled.mode, { type: "idle" });
+
+		const canvasCropping = run(initialEditorMode, {
+			type: "startTool",
+			start: { tool: "crop", layerId: null, openedFromLayerId: null },
+		});
+		assert.equal(
+			settle(
+				canvasCropping,
+				targets({ isCroppable: () => false, hasPhoto: false }),
+			),
+			canvasCropping,
+		);
+	});
 });
 
 describe("openTray", () => {

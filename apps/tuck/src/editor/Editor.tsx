@@ -13,7 +13,7 @@ import {
 	takesKeys,
 	toolIn,
 } from "./editorMode";
-import { maxNewImageShortSide } from "./layers/image/image";
+import { canCropImage, maxNewImageShortSide } from "./layers/image/image";
 import { useStore } from "./store";
 import { selectSelectedLayer, selectSelectedLayers } from "./store/selectors";
 import { ActiveToolSession, createActiveToolStore } from "./tools/activeTool";
@@ -49,6 +49,10 @@ export function Editor({
 	const [modeState, dispatchMode] = useEditorMode(
 		{
 			isAdjustable: (id) => visibleImageLayer(document, id) !== undefined,
+			isCroppable: (id) => {
+				const layer = visibleImageLayer(document, id);
+				return layer !== undefined && canCropImage(layer);
+			},
 			hasPhoto: targetImage !== null,
 		},
 		wideWindow ? "select" : null,

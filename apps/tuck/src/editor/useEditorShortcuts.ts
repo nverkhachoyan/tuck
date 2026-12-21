@@ -47,6 +47,7 @@ export function useEditorShortcuts({
 	editSelected,
 	deleteSelected,
 	flipSelected,
+	cropImageShortcut,
 }: {
 	toolsByKey: ReadonlyMap<string, string>;
 	enabled: boolean;
@@ -69,6 +70,7 @@ export function useEditorShortcuts({
 	editSelected: () => void;
 	deleteSelected: () => void;
 	flipSelected: (axis: FlipAxis) => void;
+	cropImageShortcut?: () => void;
 }) {
 	const {
 		undo,
@@ -139,7 +141,11 @@ export function useEditorShortcuts({
 				selectAll();
 				break;
 			case "tool":
-				tools.startTool[command.tool]();
+				if (command.tool === "crop" && cropImageShortcut) {
+					cropImageShortcut();
+				} else {
+					tools.startTool[command.tool]();
+				}
 				break;
 			case "layers":
 				if (wide) toggleWideLayers();

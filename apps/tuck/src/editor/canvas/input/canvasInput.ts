@@ -9,8 +9,21 @@ import {
 	outlinedImage,
 	outlinedToolLayer,
 } from "../strokes/strokeBehaviors";
+import type { CanvasCursor } from "./canvasCursor";
 import type { CanvasTool } from "./canvasTool";
 import type { EditText } from "./useEditTextGesture";
+
+export type ImageCropInput = {
+	hitTest: (docPoint: Point, viewScale: number) => string | null;
+	cursorFor: (handle: string) => CanvasCursor;
+	onDragBegin: (handle: string, docPoint: Point) => void;
+	onDragUpdate: (docDx: number, docDy: number, viewScale: number) => void;
+	onDragEnd: () => void;
+	onZoomBegin: () => void;
+	onZoomUpdate: (factor: number, docFocal: Point) => void;
+	onZoomEnd: () => void;
+	onWheelZoom: (factor: number, docFocal: Point) => boolean;
+};
 
 export type CanvasInput =
 	// `marquee` draws a box from anywhere off the selection, and `box` only from
@@ -24,7 +37,8 @@ export type CanvasInput =
 			regions: readonly CanvasRegion[];
 			onTap: (region: CanvasRegion, point: Point) => void;
 	  }
-	| { type: "dial"; drag: DialDrag; imageId: string | null };
+	| { type: "dial"; drag: DialDrag; imageId: string | null }
+	| { type: "imageCrop"; crop: ImageCropInput };
 
 export type LiveAdjustment = {
 	layerId: string;
@@ -98,6 +112,13 @@ export function inputRules(
 				oneFinger: null,
 				cursor: "ew-resize",
 			};
+		case "imageCrop":
+			return {
+				selection: "still",
+				twoFingers: "selection",
+				oneFinger: zoomed ? "offSelection" : null,
+				cursor: "hover",
+			};
 	}
 }
 
@@ -137,6 +158,7 @@ export function outlinedLayerFor(
 		case "select":
 			return selectedLayer?.locked ? selectedLayer : null;
 		case "regions":
+		case "imageCrop":
 			return null;
 	}
 }

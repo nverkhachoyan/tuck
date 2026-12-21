@@ -419,9 +419,10 @@ describe("layerActionsFor and wideLayerActionsFor", () => {
 	const actions = (layer: Parameters<typeof layerActionsFor>[0]) =>
 		layerActionsFor(layer, BUILT_IN_TOOLBAR);
 
-	test("a photo can be redacted, found in, filled, cut, have its background removed, and adjusted", () => {
+	test("a photo can be cropped, redacted, found in, filled, cut, have its background removed, and adjusted", () => {
 		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
 		assert.deepEqual(actions(photo), [
+			"crop",
 			"redact",
 			"find",
 			"fill",
@@ -430,16 +431,24 @@ describe("layerActionsFor and wideLayerActionsFor", () => {
 			"adjust",
 		]);
 		assert.deepEqual(actions({ ...photo, hidden: true }), ["adjust"]);
+		assert.equal(actions({ ...photo, hidden: true }).includes("crop"), false);
+		assert.equal(actions({ ...photo, locked: true }).includes("crop"), false);
 		assert.equal(actions({ ...photo, opaque: false }).includes("fill"), false);
 	});
 
-	test("a cropped photo leaves out cut and remove background but keeps fill and find", () => {
+	test("a cropped photo leaves out cut and remove background but keeps crop, fill, and find", () => {
 		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
 		const cropped = {
 			...photo,
 			crop: { x: 0.1, y: 0.1, width: 0.5, height: 0.5 },
 		};
-		assert.deepEqual(actions(cropped), ["redact", "find", "fill", "adjust"]);
+		assert.deepEqual(actions(cropped), [
+			"crop",
+			"redact",
+			"find",
+			"fill",
+			"adjust",
+		]);
 	});
 
 	test("wide windows skip image layer actions because the rail and Properties own them", () => {
@@ -464,7 +473,7 @@ describe("layerActionsFor and wideLayerActionsFor", () => {
 		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
 		assert.deepEqual(
 			layerActionsFor(photo, BUILT_IN_TOOLBAR, (id) => id !== "removeBg"),
-			["redact", "find", "fill", "cut", "adjust"],
+			["crop", "redact", "find", "fill", "cut", "adjust"],
 		);
 	});
 
@@ -472,6 +481,18 @@ describe("layerActionsFor and wideLayerActionsFor", () => {
 		const sticker = createImageLayer(canvas, "sticker.png", 100, 100, false);
 		sticker.sticker = true;
 		assert.deepEqual(actions(sticker), ["adjust"]);
+		assert.equal(actions(sticker).includes("crop"), false);
+	});
+
+	test("a Cut cutout does not offer crop", () => {
+		const photo = createImageLayer(canvas, "photo.jpg", 100, 100, true);
+		const masked = { ...photo, mask: "file://mask.png" };
+		const stroked = {
+			...photo,
+			maskStrokes: [{ type: "pen" as const, width: 4, points: [0, 0, 10, 10] }],
+		};
+		assert.equal(actions(masked).includes("crop"), false);
+		assert.equal(actions(stroked).includes("crop"), false);
 	});
 
 	test("a drawing offers pen and eraser, while shape and redaction are styled directly", () => {

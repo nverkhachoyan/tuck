@@ -12,7 +12,11 @@ import { useAdjustTool } from "./adjust/useAdjustTool";
 import { CropStage } from "./crop/CropCanvas";
 import { CropDock } from "./crop/CropDock";
 import { CropPanel } from "./crop/CropPanel";
+import { ImageCropDock } from "./crop/ImageCropDock";
+import { ImageCropDraftView, ImageCropOverlay } from "./crop/ImageCropOverlay";
+import { ImageCropPanel } from "./crop/ImageCropPanel";
 import { useCropTool } from "./crop/useCropTool";
+import { useImageCropTool } from "./crop/useImageCropTool";
 import { CutBar } from "./cut/CutBar";
 import { CutOptions, CutPanel, TapModifierPill } from "./cut/CutPanel";
 import { CutResults } from "./cut/CutProperties";
@@ -235,6 +239,35 @@ function nextOf<Item>(
 	return items[(items.findIndex(isCurrent) + 1) % items.length];
 }
 
+const canvasCropSession = session(useCropTool, (controller) => ({
+	commit: controller.done,
+	reset: controller.changed ? controller.reset : undefined,
+	renderDock: () => <CropDock controller={controller} />,
+	renderRightPanel: () => <CropPanel controller={controller} />,
+	renderStage: (coveredBottom) => (
+		<CropStage controller={controller} coveredBottom={coveredBottom} />
+	),
+}));
+
+const imageCropSession = session(useImageCropTool, (controller) => ({
+	canvasInput: controller.canvasInput,
+	commit: controller.done,
+	draft: controller.layer
+		? {
+				layer: controller.layer,
+				isNew: false,
+				render: (_viewScale, uri) => (
+					<ImageCropDraftView controller={controller} uri={uri} />
+				),
+				renderOverlay: (viewScale) => (
+					<ImageCropOverlay controller={controller} viewScale={viewScale} />
+				),
+			}
+		: undefined,
+	renderDock: () => <ImageCropDock controller={controller} />,
+	renderRightPanel: () => <ImageCropPanel controller={controller} />,
+}));
+
 // Null for an action that never opens, and for Stickers, whose sheet is the
 // editor's own (`EditorOverlays`).
 const TOOL_SESSIONS: Readonly<
@@ -393,15 +426,10 @@ const TOOL_SESSIONS: Readonly<
 		renderRightPanel: () => <AdjustSliders controller={controller} />,
 	})),
 
-	crop: session(useCropTool, (controller) => ({
-		commit: controller.done,
-		reset: controller.changed ? controller.reset : undefined,
-		renderDock: () => <CropDock controller={controller} />,
-		renderRightPanel: () => <CropPanel controller={controller} />,
-		renderStage: (coveredBottom) => (
-			<CropStage controller={controller} coveredBottom={coveredBottom} />
-		),
-	})),
+	crop: (props) =>
+		props.mode.openedFromLayerId !== null
+			? imageCropSession(props)
+			: canvasCropSession(props),
 
 	text: session(useTextTool, (controller) => ({
 		canvasInput: controller.canvasInput,

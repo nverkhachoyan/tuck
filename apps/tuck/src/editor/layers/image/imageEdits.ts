@@ -4,15 +4,21 @@ import {
 	replaceLayer,
 	withLayers,
 } from "../../document/document";
+import type { Box, Transform } from "../../document/geometry";
+import type { Layer } from "../layer";
+import { recomputeBoundLines } from "../shape/connectorBindings";
 import type { Adjustments } from "./adjustments";
 import {
 	type CutStroke,
+	canCropImage,
 	type ImageFill,
 	type ImageLayer,
 	type ImageStyleEdit,
 	withAdjustments,
+	withImageCrop,
 	withImageStyle,
 } from "./image";
+import type { ImageCrop } from "./imageCrop";
 import { addMaskStroke, isCutOut, withInvertedCut, withMask } from "./mask";
 
 export function setAdjustments(
@@ -33,6 +39,46 @@ export function setImageStyle(
 	const target = findLayer(document, id);
 	if (target?.type !== "image") return document;
 	return replaceLayer(document, target, withImageStyle(target, patch));
+}
+
+export function cropImage(
+	document: EditorDocument,
+	id: string,
+	crop: ImageCrop | null,
+	transform?: Pick<Transform, "x" | "y"> &
+		Partial<Pick<Transform, "scaleX" | "scaleY">>,
+	boxOf?: (layer: Layer) => Box,
+): EditorDocument {
+	const target = findLayer(document, id);
+	if (target?.type !== "image" || !canCropImage(target)) return document;
+	const cropped = withImageCrop(target, crop, "frame");
+	const nextX = transform ? transform.x : cropped.transform.x;
+	const nextY = transform ? transform.y : cropped.transform.y;
+	const nextScaleX = transform?.scaleX ?? cropped.transform.scaleX;
+	const nextScaleY = transform?.scaleY ?? cropped.transform.scaleY;
+	const moved =
+		nextX !== cropped.transform.x ||
+		nextY !== cropped.transform.y ||
+		nextScaleX !== cropped.transform.scaleX ||
+		nextScaleY !== cropped.transform.scaleY;
+	if (cropped === target && !moved) return document;
+	const updated: ImageLayer = moved
+		? {
+				...cropped,
+				transform: {
+					...cropped.transform,
+					x: nextX,
+					y: nextY,
+					scaleX: nextScaleX,
+					scaleY: nextScaleY,
+				},
+			}
+		: cropped;
+	return recomputeBoundLines(
+		replaceLayer(document, target, updated),
+		[id],
+		boxOf,
+	);
 }
 
 export function setMask(

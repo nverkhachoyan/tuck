@@ -48,6 +48,7 @@ import {
 	NO_LAYERS,
 	useSelectionFrame,
 } from "../selection/useSelectionFrame";
+import { readShownViewport } from "../viewport/shownViewport";
 import type { CanvasView } from "../viewport/useCanvasViewport";
 import { useViewGesture } from "../viewport/useViewGesture";
 import { documentPointToView, viewPointToDocument } from "../viewport/viewport";
@@ -71,6 +72,7 @@ import {
 	useTwoFingerTap,
 } from "./useCanvasTap";
 import { useEditTextGesture } from "./useEditTextGesture";
+import { useImageCropGesture } from "./useImageCropGesture";
 import { useToolStroke } from "./useToolStroke";
 
 const ignore = () => {};
@@ -236,6 +238,7 @@ export function useCanvasGestures(
 	const editText = input.type === "editText" && !panning ? input : null;
 	const regions = input.type === "regions" && !panning ? input : null;
 	const dial = input.type === "dial" && !panning ? input : null;
+	const imageCrop = input.type === "imageCrop" && !panning ? input.crop : null;
 	const dragsSelection = rules.selection === "drags" && !panning;
 
 	const {
@@ -595,12 +598,34 @@ export function useCanvasGestures(
 		lookups,
 		alone: loneFinger.alone,
 	});
+	const { gesture: imageCropGesture, active: croppingImage } =
+		useImageCropGesture({
+			input: imageCrop,
+			shown: shownViewport,
+			onCursor: setCursor,
+		});
+	const viewOneFingerPan = useMemo(() => {
+		if (imageCrop !== null && zoom !== null) {
+			return (screenX: number, screenY: number) => {
+				"worklet";
+				const vp = readShownViewport(shownViewport);
+				if (vp.scale <= 0) return false;
+				return (
+					imageCrop.hitTest(
+						viewPointToDocument(vp, { x: screenX, y: screenY }),
+						vp.scale,
+					) === null
+				);
+			};
+		}
+		return shouldTakeOneFingerPan;
+	}, [imageCrop, zoom, shownViewport, shouldTakeOneFingerPan]);
 	const { gesture: viewGesture, active: viewing } = useViewGesture({
 		shown: shownViewport,
 		frame,
 		live,
 		twoFingers: rules.twoFingers === "view",
-		shouldTakeOneFingerDrag: shouldTakeOneFingerPan,
+		shouldTakeOneFingerDrag: viewOneFingerPan,
 		onCommit: commitViewport,
 	});
 	const undoGesture = useTwoFingerTap(onUndo ?? ignore, onUndo !== undefined);
@@ -608,6 +633,7 @@ export function useCanvasGestures(
 		() =>
 			painting.value ||
 			viewing.value ||
+			croppingImage.value ||
 			live.heldId.value !== null ||
 			marqueeBox.active.value,
 	);
@@ -667,6 +693,7 @@ export function useCanvasGestures(
 		textGesture,
 		regionGesture,
 		dialGesture,
+		imageCropGesture,
 		viewGesture,
 		undoGesture,
 	);

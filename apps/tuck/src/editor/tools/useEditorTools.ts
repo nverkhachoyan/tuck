@@ -13,7 +13,7 @@ import { visibleImageLayer } from "../document/framing";
 import { type Point, type Size, toLayerSpace } from "../document/geometry";
 import type { EditorHost } from "../editorHost";
 import { type EditorMode, type EditorModeAction, toolIn } from "../editorMode";
-import type { ImageLayer } from "../layers/image/image";
+import { canCropImage, type ImageLayer } from "../layers/image/image";
 import { imageCrop } from "../layers/image/imageCrop";
 import {
 	type ShapeLayer,
@@ -270,6 +270,13 @@ export function useEditorTools({
 		});
 	};
 
+	const cropImage = (image: ImageLayer) => {
+		if (image.hidden || !canCropImage(image)) return;
+		if (tool && tool !== "crop") putDownTool();
+		selectLayer(image.id);
+		startTool("crop", image, image.id);
+	};
+
 	const onBack = useEffectEvent(putDownTool);
 	useEffect(() => {
 		if (!tool || isDefaultTool || Platform.OS !== "android") return;
@@ -349,6 +356,7 @@ export function useEditorTools({
 		busyTools,
 		editTextLayer,
 		editShapeLabel,
+		cropImage,
 		done: finishTool,
 		cancel: cancelTool,
 		putDownTool,

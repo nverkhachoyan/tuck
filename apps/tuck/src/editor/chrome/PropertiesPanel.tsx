@@ -21,7 +21,7 @@ import { groupMemberPose } from "../canvas/selection/transformGestureMath";
 import { BlendChip } from "../controls/BlendControls";
 import { ColorChip } from "../controls/ColorControls";
 import { OptionSegments } from "../controls/OptionSegments";
-import { PanelButton } from "../controls/PanelButton";
+import { PanelButton, PanelButtons } from "../controls/PanelButton";
 import {
 	PanelSection,
 	PropertyRow,
@@ -54,7 +54,7 @@ import {
 	layerBlendMode,
 	supportsBlendMode,
 } from "../layers/base";
-import type { ImageLayer } from "../layers/image/image";
+import { canCropImage, type ImageLayer } from "../layers/image/image";
 import {
 	canStretch,
 	isFlippableLayer,
@@ -76,6 +76,7 @@ import { RedactProperties } from "../tools/redact/RedactPanel";
 import { ShapeLabelProperties } from "../tools/shape/ShapeLabelControls";
 import { ShapeProperties } from "../tools/shape/ShapeProperties";
 import { TextProperties } from "../tools/text/TextProperties";
+import { BUILT_IN_SPECS } from "../tools/toolSpecs";
 import { ImageFramePropertySection } from "./ImageFrameControls";
 import { InertArea } from "./InertArea";
 import { useAlignSelected } from "./LayerSelectionBar";
@@ -151,6 +152,7 @@ export type PropertiesPanelCallbacks = {
 	onRestylePreview: (document: EditorDocument | null) => void;
 	onEditCut: (image: ImageLayer) => void;
 	onRemoveBg: (image: ImageLayer) => void;
+	onCropImage?: (image: ImageLayer) => void;
 	onEditShapeLabel: (shape: ShapeLayer) => void;
 };
 
@@ -186,6 +188,22 @@ export function PropertiesPanel({
 					single={single}
 					liveFields={liveFields?.id === liveId ? liveFields : null}
 				/>
+				{single?.type === "image" &&
+					canCropImage(single) &&
+					callbacks.onCropImage && (
+						<PanelButtons>
+							<PanelButton
+								icon={BUILT_IN_SPECS.crop.icon}
+								label="Crop image"
+								text="Crop"
+								shortcut={BUILT_IN_SPECS.crop.key}
+								disabled={single.hidden}
+								onPress={() => {
+									if (!single.hidden) callbacks.onCropImage?.(single);
+								}}
+							/>
+						</PanelButtons>
+					)}
 			</PanelSection>
 			{single ? (
 				<LayerPropertySections layer={single} callbacks={callbacks} />

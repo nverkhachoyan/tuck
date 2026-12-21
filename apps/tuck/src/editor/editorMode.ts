@@ -66,6 +66,8 @@ export const initialEditorMode: EditorModeState = {
 export type ModeTargets = {
 	// Whether an image can still be worked on: it's there, and shown.
 	isAdjustable: (layerId: string) => boolean;
+	// Whether an image can still be cropped: present, shown, and croppable.
+	isCroppable?: (layerId: string) => boolean;
 	hasPhoto: boolean;
 };
 
@@ -392,6 +394,10 @@ function toolMode(
 }
 
 function targetGone(mode: ToolMode, targets: ModeTargets): boolean {
+	if (mode.tool === "crop" && mode.openedFromLayerId !== null) {
+		const check = targets.isCroppable ?? targets.isAdjustable;
+		return !check(mode.openedFromLayerId);
+	}
 	switch (BUILT_IN_SPECS[mode.tool].target) {
 		case "image":
 			return mode.layerId !== null && !targets.isAdjustable(mode.layerId);
