@@ -6,32 +6,33 @@ Paths below are relative to `apps/tuck/` unless rooted. The root `package.json` 
 
 ## Native Builds
 
-Dev build only (no Expo Go). Rebuild native binaries after changing `modules/`, `app.json`, or native dependencies; run `pnpm expo prebuild --clean` first whenever `app.json` or a config plugin changes (`ios/` and `android/` are generated and gitignored). After `pnpm expo install`, run `pnpm format`.
+Dev build only (no Expo Go). Rebuild native binaries after changing `modules/`, `app.json`, or native deps; run `pnpm expo prebuild --clean` first when `app.json` or a config plugin changes (`ios/`/`android/` are generated and gitignored). After `pnpm expo install`, run `pnpm format`.
 
 ### iOS quirks
-- **UTF-8 locale for CocoaPods:** Homebrew Ruby 4 fails with `Unicode Normalization not appropriate for ASCII-8BIT` unless UTF-8 is set:
+- **UTF-8 locale for CocoaPods:** Homebrew Ruby 4 fails with `Unicode Normalization not appropriate for ASCII-8BIT` without UTF-8:
   ```sh
   LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pnpm expo run:ios
   ```
 - **New local module:** `expo run:ios` doesn't run `pod install` automatically for a newly added folder under `modules/` — run `pod install` in `ios/` first.
-- **Precompiled Expo modules:** If a newer Xcode rejects prebuilt xcframeworks (`this SDK is not supported by the compiler`), run `pod install` with `EXPO_USE_PRECOMPILED_MODULES=0` and clean-rebuild JSI:
+- **Precompiled Expo modules:** If Xcode rejects prebuilt xcframeworks (`this SDK is not supported by the compiler`), run `pod install` with `EXPO_USE_PRECOMPILED_MODULES=0` and clean-rebuild JSI:
   ```sh
   PODS_ROOT=$PWD/ios/Pods node_modules/expo-modules-jsi/apple/scripts/build-xcframework.sh --clean
   ```
-- **Switching a device between Debug and Release:** The prebuilt React, Hermes and Expo frameworks are swapped by a build script that trusts each pod's `.last_build_configuration` file, and `pod install` can reset that file without swapping the framework. A Debug app that fails to link, or dies at launch with `Symbol not found … CDPDebugAPI`, has the Release ones. Write the flavor that's really there into those files, and the next build swaps them.
+- **Switching a device between Debug and Release:** The prebuilt React, Hermes, and Expo frameworks are swapped by a build script trusting each pod's `.last_build_configuration` file, which `pod install` can reset without swapping the framework.
+  - A Debug app that fails to link, or dies at launch with `Symbol not found … CDPDebugAPI`, has the Release frameworks. Write the real flavor into those files and the next build swaps them.
 
 ### Android SDK & Release builds
-- **Environment:** Export `ANDROID_HOME=~/Library/Android/sdk` (macOS) or `~/Android/Sdk` (Linux) and add `platform-tools` and `emulator` to `PATH`. Use a Google Play image AVD so Play services can download ML Kit models (ensure the emulator has network access once; otherwise detection reports models still downloading).
-- **Testing R8 in Release builds:** R8 shrinking can strip classes loaded via reflection (`modules/image-analysis/android/consumer-rules.pro`). Verify new native dependencies with a Release APK:
+- **Environment:** Export `ANDROID_HOME=~/Library/Android/sdk` (macOS) or `~/Android/Sdk` (Linux) and add `platform-tools`/`emulator` to `PATH`. Use a Google Play image AVD so Play services can download ML Kit models (needs network once; otherwise detection reports models still downloading).
+- **Testing R8 in Release builds:** R8 shrinking can strip reflection-loaded classes (`modules/image-analysis/android/consumer-rules.pro`). Verify new native deps with a Release APK:
   ```sh
   pnpm expo prebuild --platform android --clean
   (cd apps/tuck/android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a)
   adb install -r apps/tuck/android/app/build/outputs/apk/release/app-release.apk
   ```
-  Exercise Find, Cut, and Remove BG while watching `adb logcat` for `ClassNotFoundException`, `NoSuchMethodError`, or native crashes.
+  Exercise Find, Cut, and Remove BG while watching `adb logcat` for `ClassNotFoundException`, `NoSuchMethodError`, or crashes.
 - **Telemetry stripping checks (Android Release):**
-  - ONNX Runtime: `TelemetryInitializer` is stripped in `modules/image-analysis/android/src/main/AndroidManifest.xml`. Seeing `"Android telemetry is unavailable because the 1DS Java HttpClient was not initialized"` is expected; an `ORTTelemetry` line at launch means an ORT upgrade renamed it (check the merged release manifest).
-  - ML Kit: `TransportBackendDiscovery` is stripped the same way. Seeing `"Transport backend 'cct' is not registered"` is expected; if it disappears and `TransportRuntime.JobInfoScheduler` schedules uploads, a dependency reintroduced the backend.
+  - ONNX Runtime: `TelemetryInitializer` is stripped in `modules/image-analysis/android/src/main/AndroidManifest.xml`. `"Android telemetry is unavailable because the 1DS Java HttpClient was not initialized"` is expected; an `ORTTelemetry` line at launch means an ORT upgrade renamed it (check the merged manifest).
+  - ML Kit: `TransportBackendDiscovery` is stripped likewise. `"Transport backend 'cct' is not registered"` is expected; if it disappears and `TransportRuntime.JobInfoScheduler` schedules uploads, a dependency reintroduced the backend.
 
 ### Telemetry check (iOS)
 
@@ -60,27 +61,30 @@ To reload a fresh JS bundle against a specific Metro port:
 
 ## Dependencies & Tooling
 
-Run `pnpm install` at the repo root. `apps/docs` and `packages/skia-text-input` share dependencies with the app via `link:` paths (`link:../tuck/node_modules/…` and `link:../../apps/tuck/node_modules/…`), so `apps/tuck/package.json` is the single source of truth for versions (`pnpm expo install` upgrades all packages together). The sole exception is TypeScript 7, which root `pnpm typecheck`, `apps/docs`, `packages/skia-text-input`, `.zed/settings.json`, and `.vscode/settings.json` use (`link:../../node_modules/typescript`) while `apps/tuck` stays on TypeScript 6 until Expo CLI drops the JS API requirement.
-
+Run `pnpm install` at the repo root. `apps/docs` and `packages/skia-text-input` share app deps via `link:` paths (`link:../tuck/node_modules/…`, `link:../../apps/tuck/node_modules/…`), making `apps/tuck/package.json` the single version source.
+- **TypeScript versions:** Root `pnpm typecheck`, `apps/docs`, `packages/skia-text-input`, and editor settings use TypeScript 7 (`link:../../node_modules/typescript`); `apps/tuck` stays on TypeScript 6 until Expo CLI drops the JS API requirement.
 - **Never replace a `link:` with a version or `catalog:`:** two copies of `react-native` or a native library crash iOS at launch. Any library that peer-depends on a linked dependency must also be linked.
-- **Adding a shared dependency:** add to `apps/tuck/package.json` first, add the `link:` entry to the workspace package, install, and confirm it appears once under `snapshots:` in `pnpm-lock.yaml` (no `node_modules+` key) and `pnpm peers check` is clean. Fresh-install warnings about non-existent link dirs are harmless when `pnpm peers check` passes.
-- **Strict deps & install builds:** List every direct import (or resolve from its owning package). Install scripts need `allowBuilds` in `pnpm-workspace.yaml`. Same-day packages hit `minimumReleaseAge`; override in shell with `pnpm_config_minimum_release_age=0` (never commit exclusions). After upgrading deps, start Metro with `--clear`.
+- **Adding a shared dependency:** add to `apps/tuck/package.json` first, add the `link:` entry to the workspace package, install, and confirm it appears once under `snapshots:` in `pnpm-lock.yaml` (no `node_modules+` key) and `pnpm peers check` passes.
+  - Fresh-install warnings about non-existent link dirs are harmless when `pnpm peers check` passes.
+- **Strict deps & install builds:** List every direct import (or resolve from its owning package); install scripts need `allowBuilds` in `pnpm-workspace.yaml`.
+  - Same-day packages hit `minimumReleaseAge`; override in shell with `pnpm_config_minimum_release_age=0` (never commit exclusions). After upgrading deps, start Metro with `--clear`.
 
 ## Remote iOS Builds from Linux
 
 Metro, checks, web, and Android (with KVM `-gpu host`) run on Linux. For iOS native builds, offload to a Mac over SSH:
 - Start Metro on Linux with `REACT_NATIVE_PACKAGER_HOSTNAME=$(hostname) pnpm start` (App Transport Security treats bare hostnames as local networking, unlike `100.x` Tailscale IPs).
-- Run `TUCK_MAC=<ssh-host> pnpm ios:remote` (extra args forward to `expo run:ios`). It syncs the tree to `~/Dev/tuck-remote` on the Mac, builds, and launches against the Linux Metro.
-- The Mac needs Node and pnpm on a `zsh -lc` `PATH` and GNU rsync (`brew install rsync` — Apple's `openrsync` deletes gitignored `node_modules/` and `ios/` on `--delete`).
+- Run `TUCK_MAC=<ssh-host> pnpm ios:remote` (extra args forward to `expo run:ios`); it syncs to `~/Dev/tuck-remote` on the Mac, builds, and launches against Linux Metro.
+- The Mac needs Node/pnpm on a `zsh -lc` `PATH` and GNU rsync (`brew install rsync` — Apple `openrsync` deletes gitignored `node_modules/`/`ios/` on `--delete`).
 
 ## Devices & Profiling
 
-- **iOS 27 devices:** Launch via `xcrun devicectl device process launch --device <udid> --terminate-existing --payload-url <dev-client-url> com.nverk.tuck` and inspect crashes via `xcrun devicectl device info files --domain-type systemCrashLogs` (exit code 0 can still crash at launch).
+- **iOS 27 devices:** Launch via `xcrun devicectl device process launch --device <udid> --terminate-existing --payload-url <dev-client-url> com.nverk.tuck`; inspect crashes via `xcrun devicectl device info files --domain-type systemCrashLogs` (exit 0 can still crash at launch).
 - **iPad & keyboard:** Check wide layouts on the iPad Pro 13-inch simulator. Headless iOS simulators attach a hardware keyboard, so verify software keyboard layout on a real device.
-- **Color space check (iOS):** Read neutral gray pixels from `xcrun simctl io booted screenshot` (sRGB-tagged) — grays are identical in sRGB and Display P3, isolating filter math.
+- **Color space check (iOS):** Read neutral gray pixels from `xcrun simctl io booted screenshot` (sRGB) — grays match in sRGB/Display P3, isolating filter math.
 - **Process memory (iOS):** Enable Settings → Debug info in a dev build to show the Dev HUD's real process footprint and Jetsam headroom (`modules/process-memory`) beside the bitmap estimate. Repeat an open/edit/export/close cycle to verify footprint plateaus.
-- **Measuring performance & memory:** Before trusting or reporting a speedup or memory drop, check that both sides ran in matching mode (production/release vs dev, warm vs cold), run alternating repeats and report median + range, verify the work actually ran inside the timed path, and name what limits the number.
-- **Hermes JS heap over CDP:** Fetch the WebSocket URL from `http://127.0.0.1:<port>/json/list` and connect with `Origin: http://127.0.0.1:<port>`. Use `Runtime.evaluate` for `gc()` and `HermesInternal.getInstrumentedStats()`, `__r.getModules()` to locate modules, and `HeapProfiler.takeHeapSnapshot` to diff snapshots after forced GC (ignore React DevTools / React Refresh retainers in dev builds).
+- **Measuring performance & memory:** Before trusting a speedup or memory drop, verify both sides ran in matching mode (production vs dev, warm vs cold), run alternating repeats and report median + range, confirm the work ran inside the timed path, and name what limits the number.
+- **Hermes JS heap over CDP:** Fetch the WebSocket URL from `http://127.0.0.1:<port>/json/list` and connect with `Origin: http://127.0.0.1:<port>`.
+  - Use `Runtime.evaluate` for `gc()` and `HermesInternal.getInstrumentedStats()`, `__r.getModules()` to locate modules, and `HeapProfiler.takeHeapSnapshot` to diff snapshots after forced GC (ignore React DevTools / React Refresh retainers in dev builds).
 
 ## Web & Headless Chrome Testing
 
@@ -101,8 +105,9 @@ Key caveats behind those recipes:
 
 ## Testing Share Targets
 
-- **Web:** Submit a multipart form POST to `/share-target` from `about:blank` in headless Chrome over CDP (the app's CSP sets `form-action 'none'`). Test `file_handlers` by wrapping `LaunchQueue.prototype.setConsumer` via `Page.addScriptToEvaluateOnNewDocument` with a handle from `navigator.storage.getDirectory()`.
-- **iOS simulator:** `xcrun simctl addmedia` a photo and share from Photos, or copy into `shared-photos/` under `xcrun simctl get_app_container <udid> com.nverk.tuck group.com.nverk.tuck` and open the deep link. Terminate the app before judging cold starts (Fast Refresh replays the last link).
+- **Web:** Submit a multipart form POST to `/share-target` from `about:blank` in headless Chrome over CDP (the app's CSP sets `form-action 'none'`).
+  - Test `file_handlers` by wrapping `LaunchQueue.prototype.setConsumer` via `Page.addScriptToEvaluateOnNewDocument` with a handle from `navigator.storage.getDirectory()`.
+- **iOS simulator:** `xcrun simctl addmedia` a photo and share from Photos, or copy into `shared-photos/` under `xcrun simctl get_app_container <udid> com.nverk.tuck group.com.nverk.tuck` and open the deep link. Terminate first (Fast Refresh replays the last link).
 - **Android:**
   ```sh
   adb shell am start -a android.intent.action.SEND -t image/jpeg \
@@ -137,15 +142,15 @@ pyftsubset ArchivoNarrow_600SemiBold.ttf \
 ## Patched Dependencies
 
 Re-verify or carry forward when upgrading these packages:
-- **`patches/react-native-skia@3.9.0.patch`** (`src/` for Metro, `lib/module/` for `apps/docs` Vite, `cpp/` & `android/` for native):
+- **`patches/react-native-skia@3.9.0.patch`** (`src/` Metro, `lib/module/` docs Vite, `cpp/`/`android/` native):
   1. Web `colorSpace="srgb"`: check that canvas `getImageData(…, { colorSpace: "srgb" })` matches exported pixels on a P3 display.
   2. `LoadSkiaWeb` retry: block `/canvaskit.wasm`, open a project, unblock, and press "Try again" — it should recover.
-  3. Native Graphite/Dawn GPU memory trimming & Android `ComponentCallbacks2` (`onTrimMemory` / `onLowMemory`): open a 12 MP framed project, export, return to Projects, wait ~15 s, and check `dumpsys meminfo com.nverk.tuck` — `Gfx dev` and `EGL mtrack` should fall back near launch levels rather than retaining ~250–300 MB.
-  4. Native swapchain/submission failure recovery & Android `FrameScheduler` consume watchdog: check `:react-native-skia:testDebugUnitTest` (`FrameSchedulerTest`) and verify editing + `RUNNING_CRITICAL` + background/resume on Android never leaves a `TextureView` canvas stalled.
+  3. Native Graphite/Dawn GPU memory trimming & Android `ComponentCallbacks2` (`onTrimMemory`/`onLowMemory`): open a 12 MP framed project, export, return to Projects, wait ~15 s, and check `dumpsys meminfo com.nverk.tuck` — `Gfx dev`/`EGL mtrack` should return near launch levels instead of retaining ~250–300 MB.
+  4. Native swapchain/submission recovery & Android `FrameScheduler` watchdog: run `:react-native-skia:testDebugUnitTest` (`FrameSchedulerTest`), and verify editing + `RUNNING_CRITICAL` + background/resume never leaves a `TextureView` canvas stalled.
 - **`patches/expo-router@58.1.0.patch`** (`build/useScreens.js`):
-  - In a web export, block the project route's chunk (`index-….js`), open a project from Home, unblock, and press "Try again"; repeat by reopening from Home — both must re-request the chunk and open.
+  - In a web export, block the project chunk (`index-….js`), open a project, unblock, press "Try again"; repeat by reopening from Home — both must re-request and open.
 - **`patches/react-native-worklets@0.13.0.patch`**:
-  - Open and close a project repeatedly on iOS/Hermes while measuring the JS heap after `gc()` — closed editor fibers/worklets must not accumulate.
+  - Open/close a project repeatedly on iOS/Hermes measuring the JS heap after `gc()` — closed editor fibers/worklets must not accumulate.
 
 ## Releasing
 
