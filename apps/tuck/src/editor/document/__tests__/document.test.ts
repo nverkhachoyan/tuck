@@ -231,6 +231,17 @@ describe("hasTransparency", () => {
 		);
 	});
 
+	test("is true while only a see-through photo covers the canvas", () => {
+		const document = landscape();
+		document.layers[0].opacity = 0.5;
+		assert.equal(hasTransparency(document), true);
+		document.layers[0].opacity = 1;
+		assert.equal(hasTransparency(document), false);
+		document.layers[0].opacity = 0.5;
+		document.background = "#FFFFFF";
+		assert.equal(hasTransparency(document), false);
+	});
+
 	test("is true while only a cropped photo covers the canvas", () => {
 		const document = landscape();
 		document.layers[0] = withImageCrop(
