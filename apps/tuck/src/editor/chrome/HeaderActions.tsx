@@ -3,9 +3,11 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
 	Platform,
 	Pressable,
+	type StyleProp,
 	StyleSheet,
 	type TextStyle,
 	View,
+	type ViewStyle,
 } from "react-native";
 import { Highlight } from "@/ui/controls/Highlight";
 import { IconButton } from "@/ui/controls/IconButton";
@@ -140,12 +142,7 @@ function InspectorButton({
 					color={colors.textPrimary}
 				/>
 				{showBadge && count !== undefined && (
-					<View
-						pointerEvents="none"
-						style={[styles.badge, open && styles.badgeOnSelected]}
-					>
-						<Text style={styles.badgeText}>{count > 99 ? "99+" : count}</Text>
-					</View>
+					<CountBadge count={count} style={open && styles.badgeOnSelected} />
 				)}
 			</Pressable>
 			{tooltip}
@@ -170,17 +167,14 @@ export function LayersButton({
 	const iconColor = disabled ? colors.textTertiary : colors.textPrimary;
 	const label = count !== undefined ? `Layers, ${count}` : "Layers";
 	const badge = count !== undefined && (
-		<View
-			pointerEvents="none"
+		<CountBadge
+			count={count}
 			style={[
-				styles.badge,
 				variant === "tile" && styles.tileBadge,
 				selected && styles.badgeOnSelected,
 				disabled && styles.badgeDisabled,
 			]}
-		>
-			<Text style={styles.badgeText}>{count > 99 ? "99+" : count}</Text>
-		</View>
+		/>
 	);
 
 	if (variant === "tile") {
@@ -256,6 +250,23 @@ export function LayersButton({
 			</Pressable>
 			{tooltip}
 		</>
+	);
+}
+
+function CountBadge({
+	count,
+	style,
+}: {
+	count: number;
+	style: StyleProp<ViewStyle>;
+}) {
+	return (
+		<View pointerEvents="none" style={[styles.badge, style]}>
+			{/* The badge can't grow over its icon, and the button's label says the count. */}
+			<Text maxFontSizeMultiplier={1} style={styles.badgeText}>
+				{count > 99 ? "99+" : count}
+			</Text>
+		</View>
 	);
 }
 
