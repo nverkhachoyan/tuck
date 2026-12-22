@@ -1,16 +1,10 @@
 import { StyleSheet, View } from "react-native";
-import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { NumberField } from "@/ui/controls/NumberField";
 import { colors, compactControls, radii, space } from "@/ui/theme";
-import { OptionSegments } from "../../controls/OptionSegments";
 import { PanelButton, PanelButtons } from "../../controls/PanelButton";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
-import { GRADIENT_PRESETS } from "../../document/background";
-import { CANVAS_PADDING_PRESETS } from "../../document/documentEdits";
-import { useEditorContext } from "../editorContext";
 import {
 	AspectChoice,
-	PADDING_OPTIONS,
 	rotateActions,
 	StraightenDial,
 	useShownSize,
@@ -19,18 +13,7 @@ import { ASPECT_ROWS, ASPECTS } from "./cropOptions";
 import type { CropController } from "./useCropTool";
 
 export function CropPanel({ controller }: { controller: CropController }) {
-	const {
-		anchor,
-		aspect,
-		pickAspect,
-		resize,
-		paddingPreset,
-		applyPadding,
-		framePhoto,
-		background,
-		setBackground,
-	} = controller;
-	const { documentColors, recentColors, setCustomColor } = useEditorContext();
+	const { anchor, aspect, pickAspect, resize } = controller;
 	const size = useShownSize(controller.size);
 	return (
 		<View style={styles.panel}>
@@ -74,48 +57,8 @@ export function CropPanel({ controller }: { controller: CropController }) {
 						<StraightenDial controller={controller} />
 					</PropertyRow>
 				)}
-				{anchor.layer && (
-					<PropertyRow label="Padding" stacked>
-						<OptionSegments
-							label="Canvas padding"
-							variant="track"
-							stretch
-							options={PADDING_OPTIONS}
-							selected={
-								paddingPreset
-									? CANVAS_PADDING_PRESETS.indexOf(paddingPreset)
-									: -1
-							}
-							onSelect={(index) => {
-								const next = CANVAS_PADDING_PRESETS[index];
-								if (next) applyPadding(next);
-							}}
-						/>
-					</PropertyRow>
-				)}
-				<PropertyRow label="Background" stacked>
-					<BackgroundPicker
-						value={background}
-						presets={GRADIENT_PRESETS}
-						layout="popover"
-						wrap
-						documentColors={documentColors}
-						recentColors={recentColors}
-						onPick={setBackground}
-						onPreview={setBackground}
-						onPickCustomColor={setCustomColor}
-					/>
-				</PropertyRow>
 			</PropertyRows>
 			<PanelButtons>
-				{anchor.layer && (
-					<PanelButton
-						icon="image-frame"
-						label="Frame photo"
-						text="Frame photo"
-						onPress={framePhoto}
-					/>
-				)}
 				{rotateActions(controller).map(({ key, ...action }) => (
 					<PanelButton key={key} {...action} />
 				))}

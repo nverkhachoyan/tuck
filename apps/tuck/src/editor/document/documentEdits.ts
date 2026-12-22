@@ -104,7 +104,7 @@ function anchorCanvasSize(anchor: FramingAnchor): Size {
 }
 
 /** Clamps uniform padding so `base + 2 * pad` stays within side and pixel limits. */
-export function clampCanvasPadding(base: Size, padding: number): number {
+function clampCanvasPadding(base: Size, padding: number): number {
 	const wanted = Math.max(0, Math.round(padding));
 	if (wanted === 0) return 0;
 	const maxBySide = Math.floor(
@@ -119,10 +119,7 @@ export function clampCanvasPadding(base: Size, padding: number): number {
 	return Math.max(0, Math.min(wanted, maxBySide, maxByPixels));
 }
 
-export function canvasPaddingForSize(
-	size: Size,
-	preset: CanvasPaddingPreset,
-): number {
+function canvasPaddingForSize(size: Size, preset: CanvasPaddingPreset): number {
 	if (preset === "none") return 0;
 	const short = Math.min(size.width, size.height);
 	const raw = Math.max(
@@ -142,7 +139,7 @@ export function canvasPaddingForPreset(
 	);
 }
 
-export function defaultFrameCornerRadius(
+function defaultFrameCornerRadius(
 	layer: Pick<ImageLayer, "width" | "height">,
 ): number {
 	const raw = Math.max(

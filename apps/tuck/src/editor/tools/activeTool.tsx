@@ -9,6 +9,8 @@ import { shapeKinds } from "../layers/shape/shape";
 import { useStore } from "../store";
 import { AdjustPanel, AdjustSliders } from "./adjust/AdjustPanel";
 import { useAdjustTool } from "./adjust/useAdjustTool";
+import { CanvasDock } from "./canvas/CanvasDock";
+import { useCanvasTool } from "./canvas/useCanvasTool";
 import { CropStage } from "./crop/CropCanvas";
 import { CropDock } from "./crop/CropDock";
 import { CropPanel } from "./crop/CropPanel";
@@ -430,6 +432,12 @@ const TOOL_SESSIONS: Readonly<
 		props.mode.openedFromLayerId !== null
 			? imageCropSession(props)
 			: canvasCropSession(props),
+
+	canvas: session(useCanvasTool, (controller) => ({
+		canvasInput: controller.canvasInput,
+		restyling: controller.restyling,
+		renderDock: () => <CanvasDock controls={controller.controls} />,
+	})),
 
 	text: session(useTextTool, (controller) => ({
 		canvasInput: controller.canvasInput,

@@ -30,8 +30,9 @@ export type ToolEntry = {
 	icon: ToolIcon;
 	penGlyph?: ToolPenGlyph;
 	// The letter that picks it up; `shortcut` is its line in the shortcuts list.
-	key: string;
-	shortcut: string;
+	// A phone-only tool has neither.
+	key?: string;
+	shortcut?: string;
 	needsImage: boolean;
 	variants?: readonly ToolVariant[];
 	activeVariant?: string;

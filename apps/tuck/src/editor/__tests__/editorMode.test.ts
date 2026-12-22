@@ -14,6 +14,7 @@ import {
 	settle,
 	shortcutCommand,
 	takesKeys,
+	toolIn,
 } from "../editorMode";
 import type { Shortcut } from "../shortcuts";
 import type { ToolId } from "../tools/toolSpecs";
@@ -538,6 +539,7 @@ describe("takesKeys", () => {
 			}).mode;
 		assert.equal(takesKeys(open("text")), true);
 		assert.equal(takesKeys(open("crop")), true);
+		assert.equal(takesKeys(open("canvas")), false);
 		assert.equal(takesKeys({ type: "idle" }), false);
 		assert.equal(takesKeys(drawing.mode), false);
 	});
@@ -922,6 +924,22 @@ describe("the default tool", () => {
 		const state = run(drawing, { type: "setDefaultTool", tool: "select" });
 		assert.equal(state.mode, drawing.mode);
 		assert.ok(isDefaultSelect(run(state, { type: "endTool" })));
+	});
+
+	test("setDefaultTool puts down a phone-only tool as the window widens", () => {
+		const canvas = run(
+			initialEditorMode,
+			{ type: "startTool", start: { tool: "canvas", layerId: null } },
+			{ type: "startEyedropper", eyedropper: { apply: () => {} } },
+		);
+		const widened = run(canvas, { type: "setDefaultTool", tool: "select" });
+		assert.ok(isDefaultSelect(widened));
+		assert.equal(widened.eyedropper, null);
+		const pen = run(widened, {
+			type: "startTool",
+			start: { tool: "pen", layerId: null },
+		});
+		assert.equal(toolIn(pen.mode), "pen");
 	});
 
 	test("endTool arms it rather than going idle", () => {

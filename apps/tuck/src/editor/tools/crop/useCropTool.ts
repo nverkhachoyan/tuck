@@ -15,32 +15,18 @@ import {
 import { rect } from "react-native-skia";
 import { scheduleOnRN } from "react-native-worklets";
 import { blendViewports, fitRectToView } from "../../canvas/viewport/viewport";
-import {
-	DEFAULT_FRAME_BACKGROUND,
-	type DocumentBackground,
-} from "../../document/background";
 import type { EditorDocument } from "../../document/document";
-import {
-	type CanvasPaddingPreset,
-	canvasPaddingForSize,
-	defaultFrameCornerRadius,
-} from "../../document/documentEdits";
 import { documentFraming, framingAnchor } from "../../document/framing";
 import type { Rect, Size } from "../../document/geometry";
-import { canFrameImage, type ImageStyleEdit } from "../../layers/image/image";
-import { softShadow } from "../../layers/shadow";
 import { useStore } from "../../store";
 import type { ToolEnv } from "../toolEnv";
 import {
 	type CropState,
-	cropAnchorCanvasSize,
 	cropFraming,
 	cropPixels,
 	cropsEqual,
 	cropViewBounds,
 	flipCrop,
-	matchingCropPaddingPreset,
-	padCrop,
 	pickRatio,
 	type RatioPick,
 	resetCrop,
@@ -64,7 +50,7 @@ const CROP_INSET_PX = 20;
 
 const NO_AREA: Rect = { x: 0, y: 0, width: 0, height: 0 };
 
-export type CropTab = "crop" | "rotate" | "canvas";
+export type CropTab = "crop" | "rotate";
 
 export type CropController = ReturnType<typeof useCropTool>;
 
@@ -84,10 +70,6 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 	const [aspect, setAspect] = useState<AspectId>("free");
 	const ratio = useSharedValue<number | null>(null);
 	const lastPick = useRef<RatioPick | null>(null);
-	const [background, setBackground] = useState<DocumentBackground>(
-		document.background,
-	);
-	const [frameStyle, setFrameStyle] = useState<ImageStyleEdit | null>(null);
 	const [turnLayers, setTurnLayers] = useState(false);
 	const [tab, setTab] = useState<CropTab>("crop");
 	const dragging = useSharedValue(false);
@@ -103,8 +85,6 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 		setInitialCrop(start);
 		setSettledCrop(start);
 		setAspect("free");
-		setBackground(document.background);
-		setFrameStyle(null);
 		setTurnLayers(false);
 		setTab("crop");
 	}
@@ -213,63 +193,25 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 
 	const flip = () => update(flipCrop(crop.value));
 
-	const applyPadding = (preset: CanvasPaddingPreset) => {
-		const base = cropAnchorCanvasSize(
-			crop.value,
-			photoSize,
-			anchor.transform.scaleX,
-		);
-		const padding = canvasPaddingForSize(base, preset);
-		setAspect("free");
-		ratio.value = null;
-		update(padCrop(crop.value, photoSize, anchor.transform.scaleX, padding));
-	};
-
-	const framePhoto = () => {
-		const photo = anchor.layer;
-		if (!photo) return;
-		applyPadding("m");
-		setFrameStyle(
-			canFrameImage(photo)
-				? {
-						cornerRadius: defaultFrameCornerRadius(photo),
-						shadow: softShadow(),
-					}
-				: { shadow: softShadow() },
-		);
-		if (background === null) {
-			setBackground(DEFAULT_FRAME_BACKGROUND);
-		}
-	};
-
-	const paddingPreset = useMemo(
-		() =>
-			anchor.layer
-				? matchingCropPaddingPreset(
-						settledCrop,
-						photoSize,
-						anchor.transform.scaleX,
-					)
-				: null,
-		[anchor.layer, settledCrop, photoSize, anchor.transform.scaleX],
-	);
-
 	const reset = () => {
 		update(resetCrop(photoSize));
 		setAspect("free");
-		setFrameStyle(null);
 		ratio.value = null;
 	};
 
-	// An untouched crop keeps the framing, with the fill and frame that were picked.
+	// An untouched crop keeps the framing.
 	const done = () => {
 		const final = crop.value;
 		reframe(
 			cropsEqual(initialCrop, final)
-				? { ...documentFraming(document), background }
-				: cropFraming(final, photoSize, anchor.transform.scaleX, background),
+				? documentFraming(document)
+				: cropFraming(
+						final,
+						photoSize,
+						anchor.transform.scaleX,
+						document.background,
+					),
 			turnLayers,
-			frameStyle ?? undefined,
 		);
 	};
 
@@ -307,17 +249,10 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 		setArea,
 		size,
 		settle,
-		changed:
-			!cropsEqual(settledCrop, resetCrop(photoSize)) || frameStyle !== null,
+		changed: !cropsEqual(settledCrop, resetCrop(photoSize)),
 		aspect,
 		pickAspect,
 		resize,
-		paddingPreset,
-		applyPadding,
-		frameStyle,
-		framePhoto,
-		background,
-		setBackground,
 		turnLayers,
 		toggleTurnLayers: () => setTurnLayers((turn) => !turn),
 		turnLabel: turnLayersLabel(document.layers),

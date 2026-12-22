@@ -204,6 +204,15 @@ describe("inputRules", () => {
 		});
 	});
 
+	test("a view only pans, with one finger anywhere", () => {
+		assert.deepEqual(inputRules({ type: "view" }, false, shape), {
+			selection: "still",
+			twoFingers: "view",
+			oneFinger: "anywhere",
+			cursor: "grab",
+		});
+	});
+
 	test("turning a dial keeps one finger for it, zoomed or not", () => {
 		for (const zoomed of [false, true]) {
 			assert.deepEqual(inputRules(dial, zoomed), {

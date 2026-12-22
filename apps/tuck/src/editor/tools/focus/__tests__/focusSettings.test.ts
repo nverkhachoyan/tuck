@@ -44,6 +44,7 @@ describe("Focus tool settings, shortcuts, and hit-testing", () => {
 			used.set(key, id);
 		}
 		for (const [id, spec] of Object.entries(BUILT_IN_SPECS)) {
+			if (spec.key === undefined) continue;
 			expect(used.has(spec.key)).toBe(false);
 			used.set(spec.key, id);
 		}

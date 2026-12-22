@@ -82,7 +82,10 @@ export function useTwoFingerTap(onTap: () => void, enabled: boolean) {
 	});
 }
 
-/** Taps while the canvas shows regions: on one, or on the image they're in. */
+/**
+ * Taps while the canvas shows regions: on one, or on the image they're in. With
+ * only a view to pan, every tap is away from the tool.
+ */
 export function useRegionTap({
 	input,
 	scale,
@@ -92,7 +95,7 @@ export function useRegionTap({
 	tapOnNothing,
 	alone,
 }: {
-	input: Extract<CanvasInput, { type: "regions" }> | null;
+	input: Extract<CanvasInput, { type: "regions" | "view" }> | null;
 	scale: number;
 	lookups: CanvasLookups;
 	targets: readonly LayerTarget[];
@@ -104,6 +107,10 @@ export function useRegionTap({
 		(screenX: number, screenY: number) => {
 			if (!input || scale === 0) return;
 			const point = lookups.toDocument(screenX, screenY);
+			if (input.type === "view") {
+				lookups.tapAway(point);
+				return;
+			}
 			const hit = regionAt(input.regions, point, 10 / scale);
 			if (hit) {
 				tapOnNothing(null);

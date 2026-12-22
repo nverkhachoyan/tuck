@@ -99,7 +99,8 @@ Wiring: [docs/editor.md](./docs/editor.md).
 - **Canvas selection:** `1.5px` `selection-blue` outline over `3.5px` dark halo (`1px`/`2.5px` per multi-selection member), touch/pointer-sized handles.
 - **Photo slot hints:** Editor-only `colors.selection` pill with dark halo (never exported): full icon + `"Add photo"` at `≥ 116 pt` slot width, compact `36 × 36 pt` icon-only at `48–115 pt`, hidden below `48 pt` or during gestures / `takesKeys` tools / Original compare / Eyedropper.
 - **Image crop overlay:** Ghosted uncropped pixels dimmed under `colors.scrim` outside the frame, `colors.selection` frame and handles with halo, and a rule-of-thirds grid while dragging.
-- **Tidy & Fit canvas:** `Tidy` (`Row` / `Column` / `Grid`, `Gap` slider, grid `Columns`) lives in the arrange controls (wide SelectionBar popover and phone `More` sheet); `Fit to content` sits in empty-selection canvas Properties for unanchored canvases/templates.
+- **Canvas (phone):** Tune's `Canvas` holds the wide Canvas section's controls in two dock rows: padding track + `Frame` (or `Fit to content` without a starting photo), then a `W × H` button that opens the size sheet, a hairline, and the background swatches. Buttons are `controlFill`, never yellow.
+- **Tidy & Fit canvas:** `Tidy` (`Row` / `Column` / `Grid`, `Gap` slider, grid `Columns`) lives in the arrange controls (wide SelectionBar popover and phone `More` sheet); `Fit to content` sits in empty-selection canvas Properties (phone: `Canvas`) for unanchored canvases/templates.
 - **Wordmark:** `"Tuck"` in black Anton over a highlighter swipe (both palettes). Header/Home mark menu: 26 pt rounded yellow square around a two-bar T.
 - **Tooltips & focus (web):** `chrome-hover` bubbles + `seam-strong` hairline + narrow-numeral shortcuts. Focus: `2px` `ink` offset `2px` (`+html.tsx`), never browser blue.
 

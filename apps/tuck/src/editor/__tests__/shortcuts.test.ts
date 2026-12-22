@@ -394,6 +394,16 @@ describe("shortcutGroups", () => {
 		);
 	});
 
+	test("a tool with no key has no line and no letter", () => {
+		const canvas = toolbarEntries(["canvas", "pen"]);
+		assert.deepEqual([...toolsByKey(canvas)], [["D", "pen"]]);
+		const [toolGroup] = shortcutGroups(canvas);
+		assert.deepEqual(
+			toolGroup.items.map((item) => item.keys),
+			["D", "L"],
+		);
+	});
+
 	test("leaves out grouped tools that are unavailable", () => {
 		const [toolGroup] = shortcutGroups(entries, (id) => id !== "removeBg");
 		assert.deepEqual(

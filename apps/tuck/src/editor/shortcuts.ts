@@ -24,14 +24,16 @@ export function toolsByKey(
 	const available = tools.filter(
 		(tool) => !isAvailable || !isToolId(tool.id) || isAvailable(tool.id),
 	);
-	const map = new Map(available.map((tool) => [tool.key, tool.id]));
+	const map = new Map(
+		available.flatMap(({ id, key }) => (key ? [[key, id] as const] : [])),
+	);
 	// Keep Remove BG's shortcut beside Cut even if a custom toolbar omits it.
 	if (
 		available.some((tool) => tool.id === "cut") &&
 		(!isAvailable || isAvailable("removeBg"))
 	) {
 		const { key } = BUILT_IN_SPECS.removeBg;
-		if (!map.has(key)) map.set(key, "removeBg");
+		if (key && !map.has(key)) map.set(key, "removeBg");
 	}
 	return map;
 }
@@ -245,14 +247,9 @@ export function shortcutGroups(
 			title: "Tools",
 			items: [
 				...available.flatMap((tool) => [
-					{ keys: tool.key, action: tool.shortcut },
+					...shortcutLine(tool),
 					...(tool.id === "cut" && removeBgAvailable && !toolIds.has("removeBg")
-						? [
-								{
-									keys: BUILT_IN_SPECS.removeBg.key,
-									action: BUILT_IN_SPECS.removeBg.shortcut,
-								},
-							]
+						? shortcutLine(BUILT_IN_SPECS.removeBg)
 						: []),
 				]),
 				{ keys: LAYERS_KEY, action: "Toggle layers" },
@@ -262,6 +259,10 @@ export function shortcutGroups(
 		...modalGroups,
 		HELP_GROUP,
 	];
+}
+
+function shortcutLine({ key, shortcut }: Pick<ToolEntry, "key" | "shortcut">) {
+	return key && shortcut ? [{ keys: key, action: shortcut }] : [];
 }
 
 export type ShortcutGroup = {

@@ -5,6 +5,7 @@ import { Popover } from "@/ui/overlays/Popover";
 import { colors } from "@/ui/theme";
 import { ToolButton } from "../controls/ToolButton";
 import { BUILT_IN_TOOL_GROUPS, type ToolId } from "../tools/toolSpecs";
+import { wideToolSections } from "./editorChrome";
 import { ToolSections } from "./ToolSections";
 import { mapStarters, type Toolbox, ToolsPanel } from "./ToolsPanel";
 import { RAIL_WIDTH } from "./useEditorLayout";
@@ -76,7 +77,7 @@ export function EditorRail({
 			>
 				<View style={styles.allTools}>
 					<ToolSections
-						sections={sections}
+						sections={wideToolSections(sections)}
 						chosen={tool}
 						busy={busy}
 						hasImage={hasImage}

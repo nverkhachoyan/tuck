@@ -29,6 +29,7 @@ import {
 	type WideChromeInput,
 	wideChrome,
 	wideLayerActionsFor,
+	wideToolSections,
 } from "../editorChrome";
 
 const emptyPhone: PhoneChromeInput = {
@@ -57,6 +58,7 @@ const TOOLS: [ToolId, string, boolean][] = [
 	["adjust", "Adjust", true],
 	["cut", "Cut", true],
 	["crop", "Crop", true],
+	["canvas", "Canvas", false],
 ];
 
 describe("phoneChrome", () => {
@@ -312,7 +314,7 @@ describe("toolbarEntries", () => {
 				["Mark up", ["pen", "shape", "text", "focus", "sticker", "kits"]],
 				["Privacy", ["redact", "find"]],
 				["Cut & Heal", ["cut", "removeBg", "fill"]],
-				["Tune", ["crop", "adjust", "photo"]],
+				["Tune", ["crop", "canvas", "adjust", "photo"]],
 			],
 		);
 
@@ -325,9 +327,29 @@ describe("toolbarEntries", () => {
 			[
 				["Mark up", ["pen", "shape", "text", "focus", "sticker", "kits"]],
 				["Privacy", ["redact"]],
-				["Tune", ["crop", "photo"]],
+				["Tune", ["crop", "canvas", "photo"]],
 			],
 		);
+	});
+
+	test("the wide All tools card leaves out the phone's Canvas, which has no key", () => {
+		const sections = wideToolSections(
+			BUILT_IN_TOOL_SECTIONS.map((section) => ({
+				title: section.title,
+				tools: toolbarEntries(section.tools),
+			})),
+		);
+		assert.deepEqual(
+			sections.map((section) => section.tools.map((entry) => entry.id)),
+			[
+				["pen", "shape", "text", "focus", "eraser", "sticker", "kits"],
+				["redact", "find"],
+				["cut", "removeBg", "fill"],
+				["crop", "adjust", "photo", "select"],
+			],
+		);
+		assert.ok(!BUILT_IN_TOOLBAR.includes("canvas"));
+		assert.equal(BUILT_IN_SPECS.canvas.key, undefined);
 	});
 
 	test("phoneDockSections overlays live variant metadata from entriesById", () => {
@@ -582,6 +604,7 @@ describe("tool specs", () => {
 			focus: "marks",
 			redact: "marks",
 			fill: "each",
+			canvas: "each",
 		});
 	});
 
@@ -599,7 +622,11 @@ describe("tool specs", () => {
 	});
 
 	test("the drawing tools let go of the selection as they open and on Done", () => {
-		assert.deepEqual(toolsWith("startsUnselected"), ["eraser", "pen"]);
+		assert.deepEqual(toolsWith("startsUnselected"), [
+			"canvas",
+			"eraser",
+			"pen",
+		]);
 		assert.deepEqual(toolsWith("deselectsOnDone"), [
 			"eraser",
 			"find",
