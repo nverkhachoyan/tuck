@@ -10,9 +10,11 @@ import {
 } from "../../../document/document";
 import {
 	documentFraming,
+	framingAnchor,
 	framingsEqual,
 	reframeDocument,
 } from "../../../document/framing";
+import { createRedactionBox } from "../../../layers/redaction/redaction";
 import { createTextLayer } from "../../../layers/text/text";
 import {
 	boxWithRatio,
@@ -121,6 +123,36 @@ describe("cropFraming", () => {
 		assert.equal(framing.height, 1000);
 		assert.equal(framing.transform.x, 0);
 		assert.equal(framing.transform.y, 1500);
+	});
+
+	test.each([
+		["no flip", {}],
+		["a vertical flip", { flippedY: true }],
+		["both flips", { flipped: true, flippedY: true }],
+	])("keeps %s through a crop, with a redaction over its spot", (_, flips) => {
+		const document = landscape();
+		Object.assign(document.layers[0], flips);
+		const redaction = createRedactionBox(
+			{ x: 800, y: 400, width: 400, height: 200 },
+			{ type: "solid", color: "#000000" },
+		);
+		document.layers.push(redaction);
+		const anchor = framingAnchor(document);
+		const { crop } = pickRatio(startCrop(document), 1, null);
+		const cropped = reframeDocument(
+			document,
+			cropFraming(crop, anchor, 1, null),
+			false,
+		);
+		assert.equal(cropped.width, 3000);
+		const kept = documentFraming(cropped);
+		assert.equal(kept.flipped, anchor.flipped);
+		assert.equal(kept.flippedY, anchor.flippedY);
+		const { x, y } = cropped.layers[1].transform;
+		assert.deepEqual([x, y], [500, 500]);
+
+		const shown = cropSpaceTransform(redaction.transform, anchor, crop, true);
+		assert.deepEqual([shown.x, shown.y], [-1000, -1000]);
 	});
 
 	test("rounds a crop on the photo inward to whole pixels", () => {

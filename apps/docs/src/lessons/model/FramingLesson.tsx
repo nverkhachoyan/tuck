@@ -145,7 +145,7 @@ export function FramingLesson() {
 			const next = change(startCrop(base), photo);
 			const framing = cropFraming(
 				next,
-				photo,
+				anchor,
 				anchor.transform.scaleX,
 				base.background,
 			);

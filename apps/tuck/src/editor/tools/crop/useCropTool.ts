@@ -207,7 +207,7 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 				? documentFraming(document)
 				: cropFraming(
 						final,
-						photoSize,
+						anchor,
 						anchor.transform.scaleX,
 						document.background,
 					),
