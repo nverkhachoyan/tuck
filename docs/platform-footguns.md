@@ -78,4 +78,5 @@ For past bug postmortems and tracing recipes, see [GOTCHAS.md](./GOTCHAS.md). Fo
   - `expo-image-manipulator`: use `ImageManipulator.manipulate(uri)…renderAsync()` → `ImageRef.saveAsync()`.
   - `expo-media-library`: use `MediaLibrary.Asset.create(uri)` after `requestPermissionsAsync(true, ["photo"])` (`saveToLibraryAsync` throws).
   - `expo-file-system`: no web impl (add `.web.ts`); native `write`/`move`/`copy` are async (`*Sync` are sync) — always `await write` before `move`. `.web` counterpart parity and awaited `write`/`move`/`copy` calls are enforced by `src/__tests__/invariants.test.ts`.
+- **Haptics:** On Android, `expo-haptics`' `selectionAsync` and light `impactAsync` play a fixed waveform at 12% strength, which some phones can't make felt. Call `hapticTick` (`platform/haptics.ts`), which plays a system effect there.
 - **Hermes:** No `Array.prototype.toSorted` — sort a copy.
