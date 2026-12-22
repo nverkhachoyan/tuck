@@ -49,7 +49,8 @@ const SETTLE = { duration: 160 };
 
 // Where a mouse can hover, a row's buttons wait for it, leaving their room to
 // the name. On a touch wide inspector, Eye and Lock stay subtly visible while
-// Delete waits for selection to avoid accidental taps.
+// Delete waits for selection to avoid accidental taps. It keeps its room, or it
+// would open under a finger on Lock, whose press focuses the row.
 const REVEAL_ON_HOVER =
 	Platform.OS === "web" &&
 	typeof matchMedia === "function" &&
@@ -96,7 +97,7 @@ export function rowActionVisibility({
 	return {
 		eye: hidden ? "shown" : "subtle",
 		lock: locked ? "shown" : "subtle",
-		delete: "quiet",
+		delete: "reserved",
 	};
 }
 
