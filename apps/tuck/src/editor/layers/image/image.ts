@@ -284,6 +284,23 @@ export function imageFrameBounds(
 	};
 }
 
+/** Where the window bar draws: inside the border, if there is one. Null when
+ *  the border leaves it no width. */
+export function imageChromeBarBox(
+	card: Rect,
+	headerHeight: number,
+	borderWidth: number,
+): Rect | null {
+	const width = card.width - borderWidth * 2;
+	if (width <= 0) return null;
+	return {
+		x: card.x + borderWidth,
+		y: card.y + borderWidth,
+		width,
+		height: headerHeight,
+	};
+}
+
 type ImagePixelFields = Pick<
 	ImageLayer,
 	| "width"

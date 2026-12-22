@@ -19,6 +19,7 @@ import {
 	type ImageFrameChrome,
 	type ImageLayer,
 	imageBorderWidth,
+	imageChromeBarBox,
 	imageChromeHeight,
 	imageCornerRadius,
 	imageFrameBounds,
@@ -35,6 +36,7 @@ import {
 	withImageCrop,
 	withImageStyle,
 } from "../image";
+import { imageVisibleSize } from "../imageCrop";
 import { withMask } from "../mask";
 import { assertNear, drawnAt } from "./drawnAt";
 
@@ -935,5 +937,57 @@ describe("a window bar above the photo", () => {
 			"pixels",
 		);
 		assertNear(cropped.transform, { x: 250, y: 368 });
+	});
+});
+
+describe("imageChromeBarBox", () => {
+	const card = { x: -270, y: -164, width: 540, height: 328 };
+
+	test("spans the card's top without a border", () => {
+		assert.deepEqual(imageChromeBarBox(card, 28, 0), {
+			x: -270,
+			y: -164,
+			width: 540,
+			height: 28,
+		});
+	});
+
+	test("sits inside a border on every side, at its full height", () => {
+		assert.deepEqual(imageChromeBarBox(card, 28, 60), {
+			x: -210,
+			y: -104,
+			width: 420,
+			height: 28,
+		});
+	});
+
+	test("stays inside the widest border, or is left out", () => {
+		for (const [width, height] of [
+			[1600, 900],
+			[800, 800],
+			[900, 1600],
+		]) {
+			for (const crop of [null, { x: 0.2, y: 0.1, width: 0.3, height: 0.05 }]) {
+				const photo = createImageLayer(landscape(), "x", width, height, true);
+				const layer = withImageStyle(withImageCrop(photo, crop, "frame"), {
+					chrome: { style: "browser", theme: "dark", title: "" },
+					borderColor: "#000000",
+					borderWidth: 10_000,
+				});
+				const bounds = imageFrameBounds(layer);
+				const border = imageBorderWidth(layer);
+				const box = imageChromeBarBox(
+					{ x: 0, y: 0, width: bounds.width, height: bounds.height },
+					bounds.headerHeight,
+					border,
+				);
+				const visible = imageVisibleSize(layer);
+				assert.equal(box === null, visible.width <= visible.height);
+				if (!box) continue;
+				assert.ok(box.width > 0);
+				assert.equal(box.height, bounds.headerHeight);
+				assert.ok(box.y + box.height <= bounds.height - border);
+			}
+		}
 	});
 });
