@@ -15,7 +15,8 @@ import { createContext, useContext } from "react";
  * - `rulers`: whether the canvas shows its rulers, for a tool's `renderStage`.
  * - `cancel`: the open tool's Cancel.
  * - `previewUri`: the smaller preview for an image layer's URI, when there
- *   is one, for a tool's `renderStage` (Crop's).
+ *   is one, for a tool's `renderStage` (Crop's), and `previewLongSide` its
+ *   longer side at most, in pixels.
  * - `paste`: pastes the copied layers, or null while none are copied.
  */
 type QuickPhotoActions = {
@@ -39,6 +40,7 @@ export type EditorContextValue = {
 	rulers: boolean;
 	cancel: () => void;
 	previewUri?: (uri: string) => string | null;
+	previewLongSide?: number;
 	paste: (() => Promise<void>) | null;
 	quickPhotoActions: QuickPhotoActions | null;
 };

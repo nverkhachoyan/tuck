@@ -54,6 +54,9 @@ export function maxCanvasTextureSize(): number {
 	return 0;
 }
 
+// The browser's textures aren't held to a fixed budget.
+export const PHOTO_TEXTURE_BUDGET = Number.POSITIVE_INFINITY;
+
 export function imageMemorySnapshot(): ImageCacheSnapshot {
 	const raster = decodedImages.snapshot();
 	const photos = canvasPhotos.snapshot();

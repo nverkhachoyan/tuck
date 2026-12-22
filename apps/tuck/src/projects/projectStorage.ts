@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from "expo-file-system";
+import { PREVIEW_LONG_SIDE } from "../photos/photoScale";
 import { MISSING_IMAGE_MESSAGE, type ProjectStorage } from "./projectContract";
 
 // Native counterpart to projectStorage.web.ts. Previews live in cache so the OS
@@ -11,8 +12,13 @@ const PROJECT_FILES = [PROJECT, PROJECT_DRAFT, SUMMARY];
 
 const projectsDirectory = new Directory(Paths.document, "projects");
 const projectDirectory = (id: string) => new Directory(projectsDirectory, id);
-const previewDirectory = (id: string) =>
-	new Directory(Paths.cache, "previews", id);
+// Named for the size of what it holds. A kept preview is never remade, so
+// previews of another size need a folder of their own.
+const previewsDirectory = new Directory(
+	Paths.cache,
+	`previews-${PREVIEW_LONG_SIDE}`,
+);
+const previewDirectory = (id: string) => new Directory(previewsDirectory, id);
 
 // Native has one app instance; web holds a cross-tab lock.
 async function claimProject(_id: string): Promise<boolean> {
@@ -196,8 +202,19 @@ async function removeInactiveProject(
 	if (shouldRemove(await readProjectFile(id))) await removeProject(id);
 }
 
+// Older builds kept previews of up to 4096 px here.
+function removeOldPreviews() {
+	try {
+		const old = new Directory(Paths.cache, "previews");
+		if (old.exists) old.delete();
+	} catch (error) {
+		console.warn("Couldn't remove old previews", error);
+	}
+}
+
 // Includes preview-only folders left by older builds so listProjects cleans them up.
 async function listProjectIds(): Promise<string[]> {
+	removeOldPreviews();
 	const names = (directory: Directory) =>
 		directory.exists
 			? directory
@@ -206,10 +223,7 @@ async function listProjectIds(): Promise<string[]> {
 					.map((entry) => entry.name)
 			: [];
 	return [
-		...new Set([
-			...names(projectsDirectory),
-			...names(new Directory(Paths.cache, "previews")),
-		]),
+		...new Set([...names(projectsDirectory), ...names(previewsDirectory)]),
 	];
 }
 

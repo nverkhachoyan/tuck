@@ -1,5 +1,10 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
-import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
+import {
+	type LayoutChangeEvent,
+	Platform,
+	StyleSheet,
+	View,
+} from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import {
 	type DerivedValue,
@@ -22,6 +27,7 @@ import {
 	SELECTION_STROKE_PX,
 } from "../../canvas/selection/SelectionOverlay";
 import { noted, useBuilt, useFreeReplaced } from "../../canvas/useFreeReplaced";
+import { useFullImageIds } from "../../canvas/useFullImageIds";
 import { type RulerReading, RulerStrips } from "../../canvas/viewport/Rulers";
 import { RULER_DEPTH } from "../../canvas/viewport/rulerTicks";
 import type { DocumentViewport } from "../../canvas/viewport/viewport";
@@ -29,10 +35,10 @@ import { isLinearGradientBackground } from "../../document/background";
 import {
 	followsFrame,
 	type PhotoPlacement,
-	rebaseTransform,
 	turnsWithPhoto,
 } from "../../document/framing";
 import type { Size } from "../../document/geometry";
+import type { ImageLayer } from "../../layers/image/image";
 import { LayerContent } from "../../layers/LayerContent";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
@@ -40,7 +46,7 @@ import { buildPath } from "../../render/strokePaths";
 import { useEditorContext } from "../editorContext";
 import { CropControls } from "./CropDock";
 import type { CropHandle } from "./cropDrag";
-import { type CropState, cropAngle } from "./cropGeometry";
+import { type CropState, cropAngle, cropSpaceTransform } from "./cropGeometry";
 import { useCropGesture } from "./useCropGesture";
 import type { CropController } from "./useCropTool";
 
@@ -85,11 +91,12 @@ export function CropStage({
  * doesn't reach. With no locked photo, nothing is drawn for the anchor.
  */
 function CropCanvas({ controller }: { controller: CropController }) {
-	const { previewUri, rulers } = useEditorContext();
+	const { previewUri, previewLongSide, rulers } = useEditorContext();
 	const {
 		document,
 		anchor,
 		crop,
+		settledCrop,
 		viewport,
 		ratio,
 		dragging,
@@ -165,6 +172,40 @@ function CropCanvas({ controller }: { controller: CropController }) {
 		console.warn("Couldn't load an image layer", error);
 	}, []);
 
+	// Without loupes, which magnify nothing here.
+	const placedLayers = useMemo(
+		() =>
+			document.layers
+				.filter((layer) => layer.type !== "loupe")
+				.map((layer) => ({
+					...layer,
+					transform: cropSpaceTransform(
+						layer.transform,
+						anchor,
+						settledCrop,
+						turnsWithPhoto(layer, turnLayers),
+					),
+				})),
+		[document.layers, anchor, settledCrop, turnLayers],
+	);
+	// Web's previews are large enough to crop with.
+	const fullImageIds = useFullImageIds(
+		placedLayers,
+		{ previewUri, previewLongSide },
+		Platform.OS !== "web" && viewScale > 0
+			? {
+					viewScale,
+					visibleDocument: visible,
+					visibleFrame: visible,
+					drawnArea: visible,
+				}
+			: null,
+	);
+	const uriOf = (layer: ImageLayer) =>
+		fullImageIds.has(layer.id)
+			? layer.uri
+			: (previewUri?.(layer.uri) ?? layer.uri);
+
 	return (
 		<GestureDetector gesture={gesture}>
 			<View
@@ -197,7 +238,7 @@ function CropCanvas({ controller }: { controller: CropController }) {
 									<Group key={layer.id} transform={photoTransform}>
 										<LayerContent
 											layer={unflipped}
-											uri={previewUri?.(unflipped.uri) ?? unflipped.uri}
+											uri={uriOf(unflipped)}
 											onImageError={handleImageError}
 										/>
 									</Group>
@@ -205,11 +246,7 @@ function CropCanvas({ controller }: { controller: CropController }) {
 									<CropLayer
 										key={layer.id}
 										layer={layer}
-										uri={
-											layer.type === "image"
-												? (previewUri?.(layer.uri) ?? layer.uri)
-												: undefined
-										}
+										uri={layer.type === "image" ? uriOf(layer) : undefined}
 										anchor={anchor}
 										crop={crop}
 										turn={turnsWithPhoto(layer, turnLayers)}
@@ -239,10 +276,7 @@ function CropCanvas({ controller }: { controller: CropController }) {
 	);
 }
 
-/**
- * A layer where it'll land once the crop is applied: `rebaseTransform` into
- * crop space, where the anchor sits at the origin at one unit per pixel.
- */
+/** A layer where it'll land once the crop is applied. */
 function CropLayer({
 	layer,
 	uri,
@@ -268,20 +302,11 @@ function CropLayer({
 	);
 	const mirrors = followsFrame(layer);
 	const transform = useDerivedValue(() => {
-		const { flipped } = crop.value;
-		const to = {
-			transform: {
-				x: 0,
-				y: 0,
-				scaleX: 1,
-				scaleY: 1,
-				rotation: cropAngle(crop.value),
-			},
-			flipped,
-		};
-		const mirror = mirrors && flipped !== from.flipped ? -1 : 1;
+		const mirror = mirrors && crop.value.flipped !== from.flipped ? -1 : 1;
 		return [
-			...toTransformList(rebaseTransform(layer.transform, from, to, turn)),
+			...toTransformList(
+				cropSpaceTransform(layer.transform, from, crop.value, turn),
+			),
 			{ scaleX: mirror },
 		];
 	}, [layer.transform, from, turn, mirrors]);

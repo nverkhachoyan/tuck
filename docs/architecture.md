@@ -32,7 +32,7 @@ pnpm workspace; app paths below are relative to `apps/tuck/`.
 
 **`projects/` details:**
 - Storage: `projectFile.ts` (`PROJECT_VERSION = 6`, `SUMMARY_VERSION = "6.4"`, optional `template`), `projectStorage(.web).ts`, autosave queue, `projectService.ts`.
-- Summaries/previews: Home lists from a summary saved beside each project file, rebuilt when missing/stale; previews live alongside photos (IndexedDB web; purgeable `Paths.cache/previews/<id>/` native).
+- Summaries/previews: Home lists from a summary saved beside each project file, rebuilt when missing/stale; previews live alongside photos (IndexedDB web; purgeable `Paths.cache/previews-<size>/<id>/` native).
 - Templates: `starterTemplates.ts` (4 zero-asset starters importing only `@/editor/core` so Home never reaches Skia; `Before / After Split` and `Step-by-Step Guide` include real rectangle `photoSlot`s); `openProjects.ts` persists `template` and exposes `createProjectFromDocument`.
 - Archives: `storedZip.ts` (limits), `tuckArchive.ts` (manifest, `template`, photos), `projectTransfer(.web).ts`, archive import/export in `projectLibrary.ts`; Home accepts dropped `.tuck` via `usePhotoDrop.web.ts` (`onTuckFile`).
 

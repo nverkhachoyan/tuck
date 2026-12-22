@@ -504,6 +504,32 @@ describe("closing and reopening", () => {
 		await harness.projects.closeProject(id, rebuilt);
 	});
 
+	test("missing previews are made one at a time, once for layers sharing a file", async () => {
+		let active = 0;
+		let mostActive = 0;
+		const made: string[] = [];
+		const harness = createHarness(undefined, undefined, async (url) => {
+			active += 1;
+			mostActive = Math.max(mostActive, active);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			active -= 1;
+			made.push(url);
+			return "made-preview";
+		});
+		const { id, document } = await harness.projects.createProject(photo);
+		let edited = document;
+		for (let i = 0; i < 3; i++) {
+			const url = await harness.projects.addImage(id, `picked-${i}`, true);
+			edited = addPhoto(addPhoto(edited, url), url);
+		}
+		await harness.projects.closeProject(id, edited);
+
+		await harness.projects.openProject(id);
+		assert.equal(made.length, 4);
+		assert.equal(new Set(made).size, 4);
+		assert.equal(mostActive, 1);
+	});
+
 	test("an image too small for a preview, or one that fails, opens without", async () => {
 		const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
 		let fail = false;

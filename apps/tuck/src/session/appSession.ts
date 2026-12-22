@@ -4,6 +4,7 @@ import {
 	getOpenDocument,
 	openDocument,
 } from "@/editor/openDocument";
+import { PREVIEW_LONG_SIDE } from "@/photos/photoScale";
 import { loadSkia } from "@/platform/skia";
 import { deleteTemporaryFile } from "@/platform/temporaryFile";
 import { projects } from "@/projects/projectService";
@@ -13,11 +14,11 @@ import { createProjectSession } from "./projectSession";
 // pages never evaluate Skia statically.
 async function renderThumbnail(
 	document: EditorDocument,
-	previewUri?: (uri: string) => string | null,
+	previewUri: (uri: string) => string | null,
 ): Promise<string> {
 	await loadSkia();
 	const { renderThumbnail: render } = await import("@/editor");
-	return render(document, previewUri);
+	return render(document, previewUri, PREVIEW_LONG_SIDE);
 }
 
 /** The app's one project session controller, shared by every screen. */

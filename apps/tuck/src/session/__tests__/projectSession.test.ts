@@ -140,7 +140,7 @@ function createHarness(options?: {
 			const first = doc.layers[0];
 			const uri =
 				first?.type === "image"
-					? (previewUri?.(first.uri) ?? first.uri)
+					? (previewUri(first.uri) ?? first.uri)
 					: "blank";
 			thumbnails.push({ id: openDoc.key ?? undefined, uri });
 			return `data:image/jpeg;base64,${uri}`;
