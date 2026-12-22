@@ -262,8 +262,9 @@ function CountBadge({
 }) {
 	return (
 		<View pointerEvents="none" style={[styles.badge, style]}>
-			{/* The badge can't grow over its icon, and the button's label says the count. */}
-			<Text maxFontSizeMultiplier={1} style={styles.badgeText}>
+			{/* The badge can't grow over its icon, and the button's label says the
+			count. A cap of 1 isn't enough: Android still scales the line height. */}
+			<Text allowFontScaling={false} style={styles.badgeText}>
 				{count > 99 ? "99+" : count}
 			</Text>
 		</View>

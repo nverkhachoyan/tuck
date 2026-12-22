@@ -5,17 +5,16 @@ import { HeaderActions, LayersButton } from "../HeaderActions";
 
 const nothing = () => {};
 
-// Android draws no line that's taller than the room inside its box.
+// Android clips a line that's taller than the room inside its box, and
+// `maxFontSizeMultiplier` caps the font size there but not the line height.
 function expectNumberToFit(text: string) {
 	const number = screen.getByText(text);
 	const { lineHeight } = StyleSheet.flatten(number.props.style);
-	const cap = number.props.maxFontSizeMultiplier;
 	const { height, borderWidth } = StyleSheet.flatten(
 		number.parent?.props.style,
 	);
-	// React Native reads 0 as no cap at all.
-	expect(cap).toBeGreaterThanOrEqual(1);
-	expect(lineHeight * cap).toBeLessThanOrEqual(height - 2 * borderWidth);
+	expect(number.props.allowFontScaling).toBe(false);
+	expect(lineHeight).toBeLessThanOrEqual(height - 2 * borderWidth);
 }
 
 describe.each(["dock", "tile"] as const)("the %s Layers button", (variant) => {
