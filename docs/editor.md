@@ -37,7 +37,8 @@ Subfolders:
 | `cut/` | Masking, refinement, Apply (copy, adjust via `absorbsLastStep`, keep, remove, fill, redact, stickers). Remove BG shares `removeBackground`. |
 | `fill/` | Heal: `useFillTool` + `useFillQueue`, `fillSelection`, `grayMask`. Cut imports its helpers; nothing imports `cut/`. |
 | `adjust/` | Live color adjustments: active `dial` on phone, `AdjustPropertySection` on wide. |
-| `crop/` | Two sessions. Canvas crop (`openedFromLayerId: null`): opaque `CropStage`, padding presets, `Frame photo`, `BackgroundPicker`; Done commits once. In-place image crop (`openedFromLayerId` set): live `EditorCanvas` + `ImageCropOverlay`, `ImageCropDock`/`ImageCropPanel`, `imageCropDrag.ts`, `useImageCropTool.ts`; `spec.target = "none"` with `isCroppable` in `targetGone`. Entry points: selected image actions (`actsOn: canCropImage`), double-tap a placed image, desktop context menu `"Crop image"`, Properties `Crop`; `C` opens image crop when one croppable image is selected, else canvas crop. |
+| `crop/` | Two sessions. Canvas crop (`openedFromLayerId: null`): opaque `CropStage`, Crop and Rotate only; keeps `document.background`, which fills a box dragged past the photo; Done commits once. In-place image crop (`openedFromLayerId` set): live `EditorCanvas` + `ImageCropOverlay`, `ImageCropDock`/`ImageCropPanel`, `imageCropDrag.ts`, `useImageCropTool.ts`; `spec.target = "none"` with `isCroppable` in `targetGone`. Entry points: selected image actions (`actsOn: canCropImage`), double-tap a placed image, desktop context menu `"Crop image"`, Properties `Crop`; `C` opens image crop when one croppable image is selected, else canvas crop. |
+| `canvas/` | `useCanvasControls` (size, padding, `Frame photo`, `Fit to content`, background) behind both the phone's Canvas tool (`phoneOnly`, `CanvasDock` + size sheet, `undoSteps: "each"`, `view` canvas input) and the wide Canvas section (`CanvasProperties`). |
 | `stickers/` | `StickerSheetOverlay` on `LibraryOverlay` reading bundled + `savedStickers/`; always-on `useAddToStickers`. |
 | `text/` | In-place editing via `@tuck/skia-text-input`; 8 static fonts, real-face bold; 5 `TEXT_PRESETS`; reflow handles. |
 
@@ -51,7 +52,7 @@ Subfolders:
 
 - **Add a tool:**
   1. Create `tools/<name>/use<Name>Tool.ts` and views (`<Name>Panel.tsx`, etc.).
-  2. In `tools/toolSpecs.ts`, add its id to `ToolId`, spec to `BUILT_IN_SPECS`, buttons to `BUILT_IN_TOOLBAR` and `BUILT_IN_TOOL_SECTIONS`.
+  2. In `tools/toolSpecs.ts`, add its id to `ToolId`, spec to `BUILT_IN_SPECS`, buttons to `BUILT_IN_TOOLBAR` and `BUILT_IN_TOOL_SECTIONS`. A tool the wide editor offers elsewhere is `phoneOnly`: no key, sections only, left out by `wideToolSections`, and put down by `setDefaultTool` as the window widens.
   3. Add its `TOOL_SESSIONS` entry in `tools/activeTool.tsx`: hook and filled `ActiveToolController` slots (canvas input, Done, dock, bar, right panel, …).
   4. Wire a wide inspector section or closed-tool phone styling in `chrome/PropertiesPanel.tsx` / `chrome/PanelViews.tsx` (and `stylingToolFor`).
 - **Add a canvas stroke kind:**

@@ -33,7 +33,6 @@ import {
 	turnsWithPhoto,
 } from "../../document/framing";
 import type { Size } from "../../document/geometry";
-import { withImageStyle } from "../../layers/image/image";
 import { LayerContent } from "../../layers/LayerContent";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
@@ -98,13 +97,12 @@ function CropCanvas({ controller }: { controller: CropController }) {
 		// once the view has settled: the checkerboard is drawn for these.
 		visible,
 		viewScale,
-		background,
-		frameStyle,
 		turnLayers,
 		area,
 		setArea,
 		settle: onDragEnd,
 	} = controller;
+	const { background } = document;
 	const [size, setSize] = useState({ width: 0, height: 0 });
 	const [cursor, setCursor] = useState<CanvasCursor>("default");
 	const photoSize = useMemo(
@@ -159,11 +157,10 @@ function CropCanvas({ controller }: { controller: CropController }) {
 		{ scaleX: crop.value.flipped ? -1 : 1 },
 	]);
 	const photo = anchor.layer;
-	const unflipped = useMemo(() => {
-		if (!photo) return null;
-		const base = { ...photo, flipped: false };
-		return frameStyle ? withImageStyle(base, frameStyle) : base;
-	}, [photo, frameStyle]);
+	const unflipped = useMemo(
+		() => (photo ? { ...photo, flipped: false } : null),
+		[photo],
+	);
 	const handleImageError = useCallback((error: unknown) => {
 		console.warn("Couldn't load an image layer", error);
 	}, []);

@@ -1,9 +1,8 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useAnimatedReaction } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { BackgroundPicker } from "@/ui/color/BackgroundPicker";
 import { IconButton } from "@/ui/controls/IconButton";
 import { NumberField } from "@/ui/controls/NumberField";
 import { colors, space } from "@/ui/theme";
@@ -35,17 +34,7 @@ import {
 	ALIGNS,
 	FontChip,
 } from "../controls/TextControls";
-import {
-	type DocumentBackground,
-	GRADIENT_PRESETS,
-} from "../document/background";
 import type { EditorDocument } from "../document/document";
-import {
-	CANVAS_PADDING_PRESETS,
-	canvasPaddingForPreset,
-	matchingCanvasPaddingPreset,
-	setBackground as withBackground,
-} from "../document/documentEdits";
 import { framingAnchor } from "../document/framing";
 import type { Size } from "../document/geometry";
 import { assertNever } from "../document/values";
@@ -61,15 +50,13 @@ import {
 	type Layer,
 	layerKindName,
 } from "../layers/layer";
-import { defaultTidyGap } from "../layers/layerLayout";
 import { type ShapeLayer, shapeHasLabel } from "../layers/shape/shape";
 import { minTextWidth, textSelectionPadding } from "../layers/text/text";
 import { textLayerBounds } from "../layers/text/textLayerLayout";
 import { useStore } from "../store";
 import { AdjustPropertySection } from "../tools/adjust/AdjustPanel";
-import { PADDING_OPTIONS } from "../tools/crop/CropDock";
+import { CanvasProperties } from "../tools/canvas/CanvasProperties";
 import { CutProperties } from "../tools/cut/CutProperties";
-import { useEditorContext } from "../tools/editorContext";
 import { SpotlightProperties } from "../tools/focus/FocusPanel";
 import { LoupeProperties } from "../tools/focus/LoupeControls";
 import { PenProperties } from "../tools/pen/PenProperties";
@@ -343,124 +330,13 @@ function CanvasSection({
 	onRestylePreview: (document: EditorDocument | null) => void;
 }) {
 	const document = useStore((state) => state.document);
-	const {
-		resizeCanvas,
-		setBackground,
-		padCanvas,
-		applyCanvasFrame,
-		fitCanvasToContent,
-	} = useStore((state) => state.actions);
-	const { documentColors, recentColors, setCustomColor, startEyedropper } =
-		useEditorContext();
-	const width = document?.width ?? 0;
-	const height = document?.height ?? 0;
-	const background = document?.background ?? null;
-	const hasAnchor = document ? framingAnchor(document).layer !== null : false;
-	const hasVisibleLayers = document
-		? document.layers.some((layer) => !layer.hidden)
-		: false;
-	const paddingPreset = document ? matchingCanvasPaddingPreset(document) : null;
-
-	const previewBackground = useCallback(
-		(next: DocumentBackground) => {
-			const current = useStore.getState().document;
-			if (!current) return;
-			onRestylePreview(withBackground(current, next));
-		},
-		[onRestylePreview],
-	);
-	const endPreview = useCallback(
-		() => onRestylePreview(null),
-		[onRestylePreview],
-	);
-	useEffect(() => () => onRestylePreview(null), [onRestylePreview]);
-
-	const commitBackground = useCallback(
-		(next: DocumentBackground) => {
-			onRestylePreview(null);
-			setBackground(next);
-		},
-		[onRestylePreview, setBackground],
-	);
-
+	if (!document) return null;
 	return (
 		<PanelSection title="Canvas">
-			<View style={[styles.fields, styles.row]}>
-				<NumberField
-					label="W"
-					accessibilityLabel="Canvas width"
-					value={width}
-					onCommit={(typed) => resizeCanvas({ width: typed })}
-				/>
-				<View style={styles.between} />
-				<NumberField
-					label="H"
-					accessibilityLabel="Canvas height"
-					value={height}
-					onCommit={(typed) => resizeCanvas({ height: typed })}
-				/>
-			</View>
-			<PropertyRows>
-				{hasAnchor && document && (
-					<>
-						<PropertyRow label="Padding" stacked>
-							<OptionSegments
-								label="Canvas padding"
-								variant="track"
-								stretch
-								options={PADDING_OPTIONS}
-								selected={
-									paddingPreset
-										? CANVAS_PADDING_PRESETS.indexOf(paddingPreset)
-										: -1
-								}
-								onSelect={(index) => {
-									const preset = CANVAS_PADDING_PRESETS[index];
-									if (preset) {
-										padCanvas(canvasPaddingForPreset(document, preset));
-									}
-								}}
-							/>
-						</PropertyRow>
-						<View style={styles.frameRow}>
-							<PanelButton
-								icon="image-frame"
-								label="Frame photo"
-								text="Frame photo"
-								onPress={() => applyCanvasFrame()}
-							/>
-						</View>
-					</>
-				)}
-				{!hasAnchor && document && (
-					<View style={styles.frameRow}>
-						<PanelButton
-							icon="fit-to-screen-outline"
-							label="Fit canvas to content"
-							text="Fit to content"
-							disabled={!hasVisibleLayers}
-							onPress={() =>
-								fitCanvasToContent(defaultTidyGap(document), layerBounds)
-							}
-						/>
-					</View>
-				)}
-				<PropertyRow label="Background" stacked>
-					<BackgroundPicker
-						value={background}
-						presets={GRADIENT_PRESETS}
-						layout="popover"
-						wrap
-						documentColors={documentColors}
-						recentColors={recentColors}
-						onPick={commitBackground}
-						onPickCustomColor={setCustomColor}
-						onPreview={previewBackground}
-						onEndPreview={endPreview}
-						onStartEyedropper={startEyedropper}
-					/>
-				</PropertyRow>
-			</PropertyRows>
+			<CanvasProperties
+				document={document}
+				onRestylePreview={onRestylePreview}
+			/>
 		</PanelSection>
 	);
 }
@@ -831,9 +707,6 @@ const styles = StyleSheet.create({
 	flipRow: {
 		flexDirection: "row",
 		gap: space.xs,
-	},
-	frameRow: {
-		flexDirection: "row",
 	},
 	row: {
 		flexDirection: "row",

@@ -37,6 +37,8 @@ export type CanvasInput =
 			regions: readonly CanvasRegion[];
 			onTap: (region: CanvasRegion, point: Point) => void;
 	  }
+	// Only pans and zooms. A tap puts the tool down.
+	| { type: "view" }
 	| { type: "dial"; drag: DialDrag; imageId: string | null }
 	| { type: "imageCrop"; crop: ImageCropInput };
 
@@ -105,6 +107,13 @@ export function inputRules(
 				oneFinger: "anywhere",
 				cursor: "pointer",
 			};
+		case "view":
+			return {
+				selection: "still",
+				twoFingers: "view",
+				oneFinger: "anywhere",
+				cursor: "grab",
+			};
 		case "dial":
 			return {
 				selection: "still",
@@ -158,6 +167,7 @@ export function outlinedLayerFor(
 		case "select":
 			return selectedLayer?.locked ? selectedLayer : null;
 		case "regions":
+		case "view":
 		case "imageCrop":
 			return null;
 	}

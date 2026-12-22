@@ -237,6 +237,7 @@ export function useCanvasGestures(
 	const isBox = isSelect && input.box === true;
 	const editText = input.type === "editText" && !panning ? input : null;
 	const regions = input.type === "regions" && !panning ? input : null;
+	const view = input.type === "view" && !panning ? input : null;
 	const dial = input.type === "dial" && !panning ? input : null;
 	const imageCrop = input.type === "imageCrop" && !panning ? input.crop : null;
 	const dragsSelection = rules.selection === "drags" && !panning;
@@ -584,7 +585,7 @@ export function useCanvasGestures(
 		onCursor: setCursor,
 	});
 	const regionGesture = useRegionTap({
-		input: regions,
+		input: regions ?? view,
 		scale,
 		lookups,
 		targets,

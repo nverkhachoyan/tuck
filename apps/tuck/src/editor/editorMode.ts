@@ -191,7 +191,8 @@ export function settle(
 }
 
 // Arms `tool` when nothing else is open, and puts the old default tool down
-// when it was armed. A tool already open as `tool` becomes the default one.
+// when it was armed. A tool already open as `tool` becomes the default one. The
+// window widened when there's a `tool` to arm, so a phone-only tool gives way.
 function setDefaultTool(
 	state: EditorModeState,
 	tool: ToolId | null,
@@ -199,6 +200,19 @@ function setDefaultTool(
 	if (state.defaultTool === tool) return state;
 	const { mode } = state;
 	const next = { ...state, defaultTool: tool };
+	if (
+		mode.type === "tool" &&
+		tool !== null &&
+		BUILT_IN_SPECS[mode.tool].phoneOnly
+	) {
+		const fallback = defaultMode(tool, state.nextSessionId);
+		return {
+			...next,
+			mode: fallback.mode,
+			nextSessionId: fallback.nextSessionId,
+			eyedropper: null,
+		};
+	}
 	if (mode.type === "idle" || mode.isDefaultTool) {
 		const fallback = defaultMode(tool, state.nextSessionId);
 		return {

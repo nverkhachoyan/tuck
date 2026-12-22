@@ -17,14 +17,12 @@ export type ToolId =
 	| "cut"
 	| "removeBg"
 	| "crop"
+	| "canvas"
 	| "adjust";
 
 export type ToolSpec = {
 	label: string;
 	icon: ToolIcon;
-	// The letter that picks it up; `shortcut` is its line in the shortcuts list.
-	key: string;
-	shortcut: string;
 	// "photo" requires any photo; "image" binds to the started image and closes if hidden/removed.
 	target: "none" | "photo" | "image";
 	// Whether a selected layer's actions offer it.
@@ -52,7 +50,17 @@ export type ToolSpec = {
 	escapeCancels?: true;
 	// Its work isn't an edit until Done, so any other close drops it.
 	dropsWork?: true;
-};
+} & (
+	| {
+			// The letter that picks it up; `shortcut` is its line in the shortcuts list.
+			key: string;
+			shortcut: string;
+			phoneOnly?: undefined;
+	  }
+	// The wide editor offers the same thing elsewhere, so it has no key, and is
+	// put down when the window widens.
+	| { phoneOnly: true; key?: undefined; shortcut?: undefined }
+);
 
 const never = () => false;
 
@@ -233,6 +241,17 @@ export const BUILT_IN_SPECS: Readonly<Record<ToolId, ToolSpec>> = {
 		cancels: true,
 		escapeCancels: true,
 	},
+	canvas: {
+		label: "Canvas",
+		icon: "artboard",
+		target: "none",
+		actsOn: never,
+		tray: false,
+		sized: false,
+		undoSteps: "each",
+		startsUnselected: true,
+		phoneOnly: true,
+	},
 	adjust: {
 		label: "Adjust",
 		icon: "ion:options-outline",
@@ -289,7 +308,7 @@ export const BUILT_IN_TOOL_GROUPS: readonly BuiltInToolbarItem[] = [
 
 /**
  * Every tool by what it's for, driving both the phone's hybrid dock intent
- * tabs and the wide rail's All tools card.
+ * tabs and the wide rail's All tools card, which leaves out `phoneOnly` tools.
  */
 export const BUILT_IN_TOOL_SECTIONS: readonly {
 	title: string;
@@ -301,7 +320,7 @@ export const BUILT_IN_TOOL_SECTIONS: readonly {
 	},
 	{ title: "Privacy", tools: ["redact", "find"] },
 	{ title: "Cut & Heal", tools: ["cut", "removeBg", "fill"] },
-	{ title: "Tune", tools: ["crop", "adjust", "photo", "select"] },
+	{ title: "Tune", tools: ["crop", "canvas", "adjust", "photo", "select"] },
 ];
 
 // On a phone, selecting one of these layer types with no tool open shows its

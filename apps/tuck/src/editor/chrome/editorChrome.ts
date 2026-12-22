@@ -65,6 +65,18 @@ export function phoneDockSections(
 	});
 }
 
+/** The All tools card's sections, without the tools only a phone has. */
+export function wideToolSections(
+	sections: readonly ToolSection[],
+): ToolSection[] {
+	return sections.map(({ title, tools }) => ({
+		title,
+		tools: tools.filter(
+			({ id }) => !(isToolId(id) && BUILT_IN_SPECS[id].phoneOnly),
+		),
+	}));
+}
+
 /** Fixed segmented tabs up to 4 sections; auto-upgrades to scrollable pills + All Tools sheet above 4. */
 export function phoneDockTabMode(
 	sectionCount: number,

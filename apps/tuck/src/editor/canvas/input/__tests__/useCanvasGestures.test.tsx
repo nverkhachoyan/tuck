@@ -52,6 +52,7 @@ const INPUTS: CanvasInput[] = [
 		onDone: () => {},
 	},
 	{ type: "regions", imageId, regions: [], onTap: () => {} },
+	{ type: "view" },
 	{
 		type: "dial",
 		imageId,

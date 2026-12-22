@@ -85,6 +85,7 @@ export function dragPolicyFor(
 		case "imageCrop":
 			return { mode: "none" };
 		case "regions":
+		case "view":
 			return { mode: "pan" };
 	}
 }
