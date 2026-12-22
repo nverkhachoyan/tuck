@@ -57,23 +57,43 @@ describe("rowActionVisibility", () => {
 		});
 	});
 
-	test("preserves desktop hover-reveal behavior", () => {
-		const desktop = { ...base, revealOnHover: true };
-		assert.deepEqual(rowActionVisibility(desktop), {
-			eye: "quiet",
-			lock: "quiet",
-			delete: "quiet",
+	const combinations = [
+		{ hidden: false, locked: false, rest: ["quiet", "quiet", "quiet"] },
+		{ hidden: true, locked: false, rest: ["shown", "reserved", "reserved"] },
+		{ hidden: false, locked: true, rest: ["quiet", "shown", "reserved"] },
+		{ hidden: true, locked: true, rest: ["shown", "shown", "reserved"] },
+	] as const;
+
+	for (const { hidden, locked, rest } of combinations) {
+		const name = `hidden: ${hidden}, locked: ${locked}`;
+		const desktop = { ...base, revealOnHover: true, hidden, locked };
+
+		test(`keeps room at rest right of a shown button, ${name}`, () => {
+			const [eye, lock, remove] = rest;
+			assert.deepEqual(rowActionVisibility(desktop), {
+				eye,
+				lock,
+				delete: remove,
+			});
 		});
-		assert.deepEqual(
-			rowActionVisibility({ ...desktop, hidden: true, locked: true }),
-			{ eye: "shown", lock: "shown", delete: "quiet" },
-		);
-		assert.deepEqual(rowActionVisibility({ ...desktop, hovered: true }), {
-			eye: "shown",
-			lock: "shown",
-			delete: "shown",
+
+		test(`shows every button under a mouse or focus, ${name}`, () => {
+			const all = { eye: "shown", lock: "shown", delete: "shown" };
+			assert.deepEqual(rowActionVisibility({ ...desktop, hovered: true }), all);
+			assert.deepEqual(rowActionVisibility({ ...desktop, focused: true }), all);
 		});
-	});
+
+		test(`leaves touch layouts as they were, ${name}`, () => {
+			const touch = { ...base, hidden, locked };
+			const all = { eye: "shown", lock: "shown", delete: "shown" };
+			assert.deepEqual(rowActionVisibility(touch), {
+				eye: hidden ? "shown" : "subtle",
+				lock: locked ? "shown" : "subtle",
+				delete: "quiet",
+			});
+			assert.deepEqual(rowActionVisibility({ ...touch, compact: false }), all);
+		});
+	}
 });
 
 describe("moveItem", () => {
