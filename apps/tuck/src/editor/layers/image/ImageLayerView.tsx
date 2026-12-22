@@ -19,6 +19,7 @@ import { holdUntilDrawn } from "../../render/skiaMemory";
 import { layerBlendMode, type NonNormalBlendMode } from "../base";
 import { hasLayerShadow } from "../shadow";
 import { adjustmentMatrix, type ColorMatrix } from "./adjustments";
+import { CHROME_PALETTE } from "./chromePalette";
 import { ImageChromeBar } from "./ImageChromeBar";
 import { InsetImageBorder, ShadowedImageGroup } from "./ImageFrameGroup";
 import {
@@ -32,6 +33,7 @@ import {
 	canFrameImage,
 	type ImageLayer,
 	imageBorderWidth,
+	imageChromeBarBox,
 	imageCornerRadius,
 	imageFrameBounds,
 	imageShadowScale,
@@ -217,18 +219,44 @@ export function ImageLayerView({
 	) : (
 		flippedContent
 	);
-	const cardContent = chrome ? (
-		<>
-			<ImageChromeBar
-				chrome={chrome}
-				box={cardBox}
-				headerHeight={headerHeight}
-			/>
-			{mirrored}
-		</>
-	) : (
-		mirrored
+	const barBox = chrome
+		? imageChromeBarBox(cardBox, headerHeight, borderWidth)
+		: null;
+	const bar = chrome && barBox && (
+		<ImageChromeBar chrome={chrome} box={barBox} headerHeight={headerHeight} />
 	);
+	let cardContent = mirrored;
+	if (chrome && borderColor) {
+		// Over the photo, whose top the inset bar covers as the border covers its
+		// other sides.
+		cardContent = (
+			<>
+				{mirrored}
+				{barBox && (
+					<>
+						{/* Runs under the border, or the edges they share would let
+						what's behind the layer through. */}
+						<Rect
+							x={cardBox.x}
+							y={cardBox.y}
+							width={cardWidth}
+							height={headerHeight + borderWidth}
+							color={CHROME_PALETTE[chrome.theme].bar}
+						/>
+						{/* The traffic lights can be wider than a narrow bar. */}
+						<Group clip={barBox}>{bar}</Group>
+					</>
+				)}
+			</>
+		);
+	} else if (chrome) {
+		cardContent = (
+			<>
+				{bar}
+				{mirrored}
+			</>
+		);
+	}
 	const framed = maskPath ? (
 		<Group clip={maskPath}>
 			{mirrored}

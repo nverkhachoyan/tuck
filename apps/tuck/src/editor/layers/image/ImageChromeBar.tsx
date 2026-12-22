@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import {
 	Circle,
 	ClipOp,
+	Group,
 	Picture,
 	Rect,
 	RoundedRect,
@@ -22,15 +23,41 @@ import { textFontFamily } from "../text/text";
 import { CHROME_PALETTE, TRAFFIC_LIGHTS } from "./chromePalette";
 import type { ImageFrameChrome } from "./image";
 
-export function ImageChromeBar({
-	chrome,
-	box,
-	headerHeight,
-}: {
+type ChromeBarProps = {
 	chrome: ImageFrameChrome;
 	box: { x: number; y: number; width: number; height: number };
 	headerHeight: number;
-}) {
+};
+
+export function ImageChromeBar({ chrome, box, headerHeight }: ChromeBarProps) {
+	const { scale } = chrome;
+	if (scale === undefined) {
+		return (
+			<UnscaledChromeBar
+				chrome={chrome}
+				box={box}
+				headerHeight={headerHeight}
+			/>
+		);
+	}
+	// Every size in the bar has pixel limits, so all of it is scaled at once.
+	return (
+		<Group transform={[{ scale }]}>
+			<UnscaledChromeBar
+				chrome={chrome}
+				box={{
+					x: box.x / scale,
+					y: box.y / scale,
+					width: box.width / scale,
+					height: box.height / scale,
+				}}
+				headerHeight={headerHeight / scale}
+			/>
+		</Group>
+	);
+}
+
+function UnscaledChromeBar({ chrome, box, headerHeight }: ChromeBarProps) {
 	const palette = CHROME_PALETTE[chrome.theme];
 	const centerY = box.y + headerHeight / 2;
 	const hairline = Math.max(1, headerHeight * 0.035);

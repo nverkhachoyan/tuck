@@ -19,6 +19,7 @@ import {
 	type ImageFrameChrome,
 	type ImageLayer,
 	imageBorderWidth,
+	imageChromeBarBox,
 	imageChromeHeight,
 	imageCornerRadius,
 	imageFrameBounds,
@@ -35,6 +36,7 @@ import {
 	withImageCrop,
 	withImageStyle,
 } from "../image";
+import { imageVisibleSize } from "../imageCrop";
 import { withMask } from "../mask";
 import { assertNear, drawnAt } from "./drawnAt";
 
@@ -547,6 +549,80 @@ describe("image frame chrome", () => {
 	});
 });
 
+describe("a window bar's scale", () => {
+	const photo = createImageLayer(
+		{ width: 1000, height: 800 },
+		"file:///a.jpg",
+		600,
+		450,
+		true,
+	);
+	const scaled: ImageLayer = {
+		...photo,
+		chrome: { style: "macos", theme: "light", scale: 0.3 },
+	};
+
+	test("leaves the height of a bar without one as it was", () => {
+		for (let width = 1; width <= 8000; width += 0.5) {
+			const height = imageChromeHeight({
+				...photo,
+				width,
+				chrome: { style: "macos", theme: "light" },
+			});
+			assert.equal(
+				height,
+				Math.round(Math.min(Math.max(width * 0.042, 28), 64)),
+			);
+		}
+	});
+
+	test("works the height out in the bar's own units", () => {
+		// 600 / 0.3 is 2000 of the bar's units, where it's at its tallest.
+		assert.equal(imageChromeHeight(scaled), 64 * 0.3);
+	});
+
+	test("survives a change of window, and a new window starts without one", () => {
+		const browser = withImageStyle(scaled, {
+			chrome: {
+				...(scaled.chrome as ImageFrameChrome),
+				style: "browser",
+				title: "Docs",
+			},
+		});
+		assert.equal(browser.chrome?.scale, 0.3);
+		const removed = withImageStyle(browser, { chrome: null });
+		const added = withImageStyle(removed, {
+			chrome: { style: "macos", theme: "light" },
+		});
+		assert.equal(added.chrome?.scale, undefined);
+		assert.equal(imageChromeHeight(added), 28);
+	});
+
+	test("is kept when only it changes", () => {
+		const changed = withImageStyle(scaled, {
+			chrome: { style: "macos", theme: "light", scale: 0.5 },
+		});
+		assert.equal(changed.chrome?.scale, 0.5);
+	});
+
+	test("is stored only as a finite number above 0", () => {
+		assert.ok(isImageLayer(scaled));
+		assert.ok(
+			isImageLayer({
+				...scaled,
+				chrome: { ...scaled.chrome, scale: 0.004 },
+			}),
+		);
+		for (const scale of [0, -1, Number.NaN, Infinity, "2", null]) {
+			assert.equal(
+				isImageLayer({ ...scaled, chrome: { ...scaled.chrome, scale } }),
+				false,
+				String(scale),
+			);
+		}
+	});
+});
+
 describe("image shape masks", () => {
 	const photo = () => landscape().layers[0] as ImageLayer;
 	const macosLight: ImageFrameChrome = { style: "macos", theme: "light" };
@@ -861,5 +937,57 @@ describe("a window bar above the photo", () => {
 			"pixels",
 		);
 		assertNear(cropped.transform, { x: 250, y: 368 });
+	});
+});
+
+describe("imageChromeBarBox", () => {
+	const card = { x: -270, y: -164, width: 540, height: 328 };
+
+	test("spans the card's top without a border", () => {
+		assert.deepEqual(imageChromeBarBox(card, 28, 0), {
+			x: -270,
+			y: -164,
+			width: 540,
+			height: 28,
+		});
+	});
+
+	test("sits inside a border on every side, at its full height", () => {
+		assert.deepEqual(imageChromeBarBox(card, 28, 60), {
+			x: -210,
+			y: -104,
+			width: 420,
+			height: 28,
+		});
+	});
+
+	test("stays inside the widest border, or is left out", () => {
+		for (const [width, height] of [
+			[1600, 900],
+			[800, 800],
+			[900, 1600],
+		]) {
+			for (const crop of [null, { x: 0.2, y: 0.1, width: 0.3, height: 0.05 }]) {
+				const photo = createImageLayer(landscape(), "x", width, height, true);
+				const layer = withImageStyle(withImageCrop(photo, crop, "frame"), {
+					chrome: { style: "browser", theme: "dark", title: "" },
+					borderColor: "#000000",
+					borderWidth: 10_000,
+				});
+				const bounds = imageFrameBounds(layer);
+				const border = imageBorderWidth(layer);
+				const box = imageChromeBarBox(
+					{ x: 0, y: 0, width: bounds.width, height: bounds.height },
+					bounds.headerHeight,
+					border,
+				);
+				const visible = imageVisibleSize(layer);
+				assert.equal(box === null, visible.width <= visible.height);
+				if (!box) continue;
+				assert.ok(box.width > 0);
+				assert.equal(box.height, bounds.headerHeight);
+				assert.ok(box.y + box.height <= bounds.height - border);
+			}
+		}
 	});
 });

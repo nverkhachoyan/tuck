@@ -150,6 +150,7 @@ export function hasEdits(document: EditorDocument): boolean {
 		first.adjustments !== undefined ||
 		first.fills !== undefined ||
 		imageCrop(first) !== null ||
+		(first.opacity ?? 1) !== 1 ||
 		layerBlendMode(first) !== "normal" ||
 		hasImageStyle(first) ||
 		isCutOut(first) ||
@@ -180,6 +181,7 @@ export function originalCompareDocument(
 	const hasCrop = imageCrop(base) !== null;
 	const hasFills = base.fills !== undefined && base.fills.length > 0;
 	const hasStyle = hasImageStyle(base);
+	const hasOpacity = (base.opacity ?? 1) !== 1;
 	const hasBlend = layerBlendMode(base) !== "normal";
 	if (
 		!hasOverlayLayers &&
@@ -191,6 +193,7 @@ export function originalCompareDocument(
 		!hasCrop &&
 		!hasFills &&
 		!hasStyle &&
+		!hasOpacity &&
 		!hasBlend &&
 		document.background === null
 	) {
@@ -203,6 +206,7 @@ export function originalCompareDocument(
 		"pixels",
 	);
 	const {
+		opacity: _opacity,
 		blend: _blend,
 		flippedY: _flippedY,
 		adjustments: _adjustments,
@@ -277,6 +281,7 @@ export function hasTransparency(document: EditorDocument): boolean {
 		(layer) =>
 			layer.type === "image" &&
 			imageCrop(layer) === null &&
+			(layer.opacity ?? 1) === 1 &&
 			hidesSolidly(layer, corners),
 	);
 }

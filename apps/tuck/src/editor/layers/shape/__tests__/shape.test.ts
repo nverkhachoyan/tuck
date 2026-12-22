@@ -37,6 +37,7 @@ import {
 	shapeFillMode,
 	shapeHasLabel,
 	shapeInnerRatio,
+	shapeKinds,
 	shapeLabelAlign,
 	shapeLabelColor,
 	shapeLabelFont,
@@ -192,6 +193,32 @@ describe("convertShape", () => {
 		assert.equal("fillMode" in backToLine, false);
 		assert.equal("fill" in backToLine, false);
 		assert.equal("cornerRadius" in backToLine, false);
+	});
+
+	test("keeps a custom name and blend mode, whichever shape is picked", () => {
+		for (const source of [rectangle(), arrow()]) {
+			const named = { ...source, name: "My box", blend: "multiply" as const };
+			for (const kind of shapeKinds) {
+				const converted = convertShape(named, { shape: kind });
+				const back = convertShape(converted, { shape: source.shape });
+				for (const layer of [converted, back]) {
+					const change = `${source.shape} to ${kind}`;
+					assert.equal(layer.name, "My box", change);
+					assert.equal(layer.blend, "multiply", change);
+				}
+			}
+		}
+	});
+
+	test("adds no name or blend keys to a shape without them", () => {
+		for (const source of [rectangle(), arrow()]) {
+			for (const kind of shapeKinds) {
+				const converted = convertShape(source, { shape: kind });
+				const change = `${source.shape} to ${kind}`;
+				assert.equal("name" in converted, false, change);
+				assert.equal("blend" in converted, false, change);
+			}
+		}
 	});
 });
 

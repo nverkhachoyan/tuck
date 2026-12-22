@@ -18,6 +18,7 @@ import {
 	type ImageFrameChrome,
 	type ImageLayer,
 	imageBorderWidth,
+	imageChromeBarBox,
 	imageCornerRadius,
 	imageFrameBounds,
 	imageShadowScale,
@@ -1035,19 +1036,16 @@ const CHROME_PALETTE = {
 
 function ImageChromeBar({
 	chrome,
-	width,
-	cardHeight,
+	box,
 	headerHeight,
 }: {
 	chrome: ImageFrameChrome;
-	width: number;
-	cardHeight: number;
+	box: { x: number; y: number; width: number; height: number };
 	headerHeight: number;
 }) {
 	const textClipId = useId();
 	const palette = CHROME_PALETTE[chrome.theme];
-	const barX = -width / 2;
-	const barY = -cardHeight / 2;
+	const { x: barX, y: barY, width } = box;
 	const centerY = barY + headerHeight / 2;
 	const hairline = Math.max(1, headerHeight * 0.035);
 	const lightR = Math.max(2.5, Math.min(headerHeight * 0.12, 6));
@@ -1154,6 +1152,7 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 	const adjustId = `${id}-adjust`;
 	const clipId = `${id}-clip`;
 	const cropClipId = `${id}-crop`;
+	const barClipId = `${id}-bar`;
 	const shadowId = `${id}-shadow`;
 	const { adjustments } = layer;
 	const { width, height } = imageVisibleSize(layer);
@@ -1219,14 +1218,54 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 		/>
 	);
 
-	const chromeBar = chrome ? (
-		<ImageChromeBar
-			chrome={chrome}
-			width={width}
-			cardHeight={cardHeight}
-			headerHeight={headerHeight}
-		/>
-	) : null;
+	const barScale = chrome?.scale ?? 1;
+	const barBox = chrome
+		? imageChromeBarBox(
+				{ x: -width / 2, y: -cardHeight / 2, width, height: cardHeight },
+				headerHeight,
+				borderWidth,
+			)
+		: null;
+	const bar = chrome && barBox && (
+		<g transform={barScale === 1 ? undefined : `scale(${barScale})`}>
+			<ImageChromeBar
+				chrome={chrome}
+				box={{
+					x: barBox.x / barScale,
+					y: barBox.y / barScale,
+					width: barBox.width / barScale,
+					height: barBox.height / barScale,
+				}}
+				headerHeight={headerHeight / barScale}
+			/>
+		</g>
+	);
+	const card =
+		chrome && borderColor ? (
+			<>
+				{clippedRaw}
+				{barBox && (
+					<>
+						<rect
+							x={-width / 2}
+							y={-cardHeight / 2}
+							width={width}
+							height={headerHeight + borderWidth}
+							fill={CHROME_PALETTE[chrome.theme].bar}
+						/>
+						<clipPath id={barClipId}>
+							<rect {...barBox} />
+						</clipPath>
+						<g clipPath={`url(#${barClipId})`}>{bar}</g>
+					</>
+				)}
+			</>
+		) : (
+			<>
+				{bar}
+				{clippedRaw}
+			</>
+		);
 
 	const framed =
 		maskD !== null ? (
@@ -1244,14 +1283,12 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 			</g>
 		) : radius > 0 ? (
 			<g clipPath={`url(#${clipId})`}>
-				{chromeBar}
-				{clippedRaw}
+				{card}
 				{border}
 			</g>
 		) : (
 			<>
-				{chromeBar}
-				{clippedRaw}
+				{card}
 				{border}
 			</>
 		);
