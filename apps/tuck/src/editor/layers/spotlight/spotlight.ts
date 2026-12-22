@@ -1,5 +1,5 @@
 import type { Rect } from "../../document/geometry";
-import { isPositive } from "../../document/values";
+import { isPositive, MIN_STORED_SIZE } from "../../document/values";
 import { areaTransform, createLayerId, type LayerBase } from "../base";
 
 export type SpotlightShape = "rect" | "ellipse";
@@ -102,7 +102,7 @@ function normalizeBorderWidth(value: number | undefined): number | undefined {
 	if (value === undefined || !Number.isFinite(value) || value <= 0) {
 		return undefined;
 	}
-	return Math.round(value * 100) / 100;
+	return Math.max(MIN_STORED_SIZE, Math.round(value * 100) / 100);
 }
 
 export function createSpotlightLayer(

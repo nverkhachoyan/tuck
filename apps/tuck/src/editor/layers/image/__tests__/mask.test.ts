@@ -4,7 +4,7 @@ import { describe, test } from "@jest/globals";
 import { createDocumentFromImage } from "../../../document/document";
 import { toDocumentSpace } from "../../../document/geometry";
 import type { ImageLayer } from "../image";
-import { imagePixelToLocal } from "../image";
+import { imagePixelToLocal, isImageLayer } from "../image";
 import {
 	addMaskStroke,
 	canDrawCut,
@@ -122,6 +122,23 @@ describe("withInvertedCut", () => {
 });
 
 describe("addMaskStroke", () => {
+	test("keeps a brush too fine to store on a photo scaled far up", () => {
+		const layer = photo();
+		const scaledUp = {
+			...layer,
+			transform: { ...layer.transform, scaleX: 4000, scaleY: 4000 },
+		};
+		const painted = addMaskStroke(scaledUp, {
+			type: "eraser",
+			width: 10,
+			feather: 2,
+			points: [2000, 1500],
+		});
+		assert.equal(painted.maskStrokes?.[0].width, 0.01);
+		assert.equal(painted.maskStrokes?.[0].feather, 0.01);
+		assert.equal(isImageLayer(painted), true);
+	});
+
 	test("paints in the image's own pixels, centered on its middle", () => {
 		const layer = addMaskStroke(photo(), {
 			type: "pen",

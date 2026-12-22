@@ -146,6 +146,13 @@ describe("LoupeLayer model", () => {
 		).toBe(false);
 	});
 
+	test("keeps a border too thin to store on a layer scaled far up", () => {
+		const layer = createLoupeLayer({ x: 0, y: 0, width: 180, height: 180 });
+		const thinned = restyleLoupe(layer, { borderWidth: 1 / 250 });
+		expect(thinned.borderWidth).toBe(0.01);
+		expect(isLoupeLayer(thinned)).toBe(true);
+	});
+
 	test("isLoupeLayer rejects malformed saved data strictly", () => {
 		const valid = createLoupeLayer(
 			{ x: 10, y: 20, width: 160, height: 160 },

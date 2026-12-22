@@ -5,7 +5,7 @@ import {
 	shortSide,
 	toDocumentSpace,
 } from "../../document/geometry";
-import { isFields, isPositive } from "../../document/values";
+import { isFields, isPositive, MIN_STORED_SIZE } from "../../document/values";
 import {
 	areaTransform,
 	canvasArea,
@@ -172,7 +172,9 @@ const IMAGE_SHADOW_SCALE_SHARE = 0.2;
 const IMAGE_BORDER_DEFAULT_SHARE = 0.008;
 const IMAGE_BORDER_MAX_SHARE = 0.08;
 
-const roundFramePixel = (value: number) => Math.round(value * 100) / 100 + 0;
+const STORED_STEPS = 1 / MIN_STORED_SIZE;
+const roundFramePixel = (value: number) =>
+	Math.round(value * STORED_STEPS) / STORED_STEPS + 0;
 
 export function canFrameImage(
 	layer: Pick<ImageLayer, "sticker" | "mask" | "maskStrokes">,
@@ -550,8 +552,11 @@ export function withImageStyle(
 			nextBorderWidth = undefined;
 		} else {
 			const { width, height } = imageVisibleSize(layer);
-			nextBorderWidth = roundFramePixel(
-				Math.min(Math.min(width, height) / 2, patch.borderWidth),
+			nextBorderWidth = Math.max(
+				MIN_STORED_SIZE,
+				roundFramePixel(
+					Math.min(Math.min(width, height) / 2, patch.borderWidth),
+				),
 			);
 		}
 	}

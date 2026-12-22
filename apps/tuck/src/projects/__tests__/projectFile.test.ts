@@ -32,6 +32,7 @@ import {
 	withImageStyle,
 	withMask,
 } from "@/editor/core";
+import { replaceImage } from "@/editor/layers/image/photoSlots";
 import { setLayersBlend } from "@/editor/layers/layerEdits";
 import {
 	copyName,
@@ -235,6 +236,47 @@ describe("parseSavedProject", () => {
 		assert.deepEqual(project?.document, current);
 	});
 
+	const borderedPhoto = (borderWidth: unknown) => {
+		const document = mapImageUris(
+			documentWithText("TOP"),
+			() => "original.jpg",
+		);
+		const layers = document.layers.map((layer) =>
+			layer.type === "image"
+				? { ...layer, borderColor: "#000000", borderWidth }
+				: layer,
+		);
+		return savedJson({ document: { ...document, layers } } as never);
+	};
+
+	test("gives a border saved with no width the smallest one", () => {
+		const layer = parseSavedProject(borderedPhoto(0))?.document.layers[0];
+		assert.ok(layer?.type === "image");
+		assert.equal(layer.borderColor, "#000000");
+		assert.equal(layer.borderWidth, 0.01);
+	});
+
+	test("still rejects other damaged border widths", () => {
+		for (const borderWidth of [-1, null, "0", Number.NaN]) {
+			assert.equal(parseSavedProject(borderedPhoto(borderWidth)), null);
+		}
+	});
+
+	test("reads back a thin border after its photo was replaced by an icon", () => {
+		const photo = createDocumentFromImage("original.jpg", 4000, 3000, true);
+		const [layer] = photo.layers;
+		assert.ok(layer.type === "image");
+		const replaced = replaceImage(
+			withImageStyle(layer, { borderColor: "#000000", borderWidth: 1 }),
+			{ uri: "original.jpg", width: 16, height: 16, opaque: false },
+		);
+		const document = { ...photo, layers: [replaced] };
+		assert.deepEqual(
+			parseSavedProject(savedJson({ document }))?.document,
+			document,
+		);
+	});
+
 	test("reads a blank canvas, and a photo that isn't first", () => {
 		const blank = createBlankDocument(1080, 1920, "#000000");
 		assert.deepEqual(
@@ -326,7 +368,7 @@ describe("parseSavedProject", () => {
 		for (const badPatch of [
 			{ cornerRadius: -4 },
 			{ borderColor: "" },
-			{ borderWidth: 0 },
+			{ borderWidth: -4 },
 			{ shadow: "soft" },
 			{ shadow: { color: "#000000", blur: -0.1, offsetX: 0, offsetY: 0 } },
 			{ chrome: "macos" },

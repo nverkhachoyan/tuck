@@ -1,8 +1,11 @@
 import { type Point, type Rect, toLayerSpace } from "../../document/geometry";
+import { MIN_STORED_SIZE } from "../../document/values";
 import { type CutStroke, type ImageLayer, imageLocalToPixel } from "./image";
 
 // Rounded to keep saved projects small. Adding 0 turns a flipped -0 into 0.
 const roundPixel = (value: number) => Math.round(value * 100) / 100 + 0;
+const roundSize = (value: number) =>
+	Math.max(MIN_STORED_SIZE, roundPixel(value));
 
 // Drawn without its mask, a cut-out would show what it cut away. A selection
 // hides nothing, so it can draw right away.
@@ -89,10 +92,10 @@ export function addMaskStroke(
 			...(layer.maskStrokes ?? []),
 			{
 				type: stroke.type,
-				width: roundPixel(stroke.width / scale),
+				width: roundSize(stroke.width / scale),
 				...(stroke.feather === undefined
 					? {}
-					: { feather: roundPixel(stroke.feather / scale) }),
+					: { feather: roundSize(stroke.feather / scale) }),
 				points,
 			},
 		],

@@ -354,6 +354,34 @@ describe("image framing and shadows", () => {
 	});
 });
 
+describe("the thinnest border", () => {
+	const bordered = () =>
+		withImageStyle(createImageLayer(landscape(), "x", 16, 16, true), {
+			borderColor: "#000000",
+			borderWidth: 0.004,
+		});
+
+	test("stores the smallest width in place of one that rounds to nothing", () => {
+		const layer = bordered();
+		assert.equal(layer.borderWidth, 0.01);
+		assert.equal(isImageLayer(layer), true);
+	});
+
+	test("returns the same layer when the stored width doesn't change", () => {
+		const layer = bordered();
+		assert.equal(withImageStyle(layer, { borderWidth: 0.004 }), layer);
+		assert.equal(withImageStyle(layer, { borderWidth: 0.01 }), layer);
+	});
+
+	test("is still removed by a width of zero or less", () => {
+		for (const borderWidth of [0, -1]) {
+			const removed = withImageStyle(bordered(), { borderWidth });
+			assert.equal("borderColor" in removed, false);
+			assert.equal("borderWidth" in removed, false);
+		}
+	});
+});
+
 describe("image frame chrome", () => {
 	const photo = () => landscape().layers[0] as ImageLayer;
 	const macosLight: ImageFrameChrome = { style: "macos", theme: "light" };

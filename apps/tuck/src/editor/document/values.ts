@@ -35,3 +35,7 @@ export function clampCanvasSide(
 	);
 	return Math.min(most, Math.max(MIN_CANVAS_SIDE, Math.round(side)));
 }
+
+// Stored sizes are rounded to this step, and one that must stay above 0 can't
+// round below it: a saved 0 fails the layer's check on open.
+export const MIN_STORED_SIZE = 0.01;
