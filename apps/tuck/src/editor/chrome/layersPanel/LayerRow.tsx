@@ -55,7 +55,7 @@ const REVEAL_ON_HOVER =
 	typeof matchMedia === "function" &&
 	matchMedia("(hover: hover)").matches;
 
-export type RowActionState = "shown" | "subtle" | "quiet";
+export type RowActionState = "shown" | "subtle" | "reserved" | "quiet";
 
 export function rowActionVisibility({
 	revealOnHover,
@@ -79,11 +79,15 @@ export function rowActionVisibility({
 	delete: RowActionState;
 } {
 	if (revealOnHover) {
-		const revealed = focused || hovered;
+		if (focused || hovered) {
+			return { eye: "shown", lock: "shown", delete: "shown" };
+		}
+		// The buttons are right-aligned, so one opening to the right of a shown
+		// button would push it from under the pointer: it holds its room instead.
 		return {
-			eye: revealed || hidden ? "shown" : "quiet",
-			lock: revealed || locked ? "shown" : "quiet",
-			delete: revealed ? "shown" : "quiet",
+			eye: hidden ? "shown" : "quiet",
+			lock: locked ? "shown" : hidden ? "reserved" : "quiet",
+			delete: hidden || locked ? "reserved" : "quiet",
 		};
 	}
 	if (!compact || selected || focused) {
@@ -456,6 +460,7 @@ export function RowBody({
 		compact ? styles.compactAction : styles.action,
 		webTransition,
 		state === "subtle" && styles.subtle,
+		state === "reserved" && styles.reserved,
 		state === "quiet" && styles.quiet,
 	];
 	return (
@@ -604,6 +609,11 @@ const styles = StyleSheet.create({
 	},
 	subtle: {
 		opacity: 0.45,
+	},
+	// A touch or pen arrives without hovering first, and mustn't press it unseen.
+	reserved: {
+		opacity: 0,
+		pointerEvents: "none",
 	},
 	// Still there for the keyboard to reach, which shows it.
 	quiet: {
