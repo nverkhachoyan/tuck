@@ -26,21 +26,21 @@ describe("rowActionVisibility", () => {
 		locked: false,
 	};
 
-	test("keeps Eye and Lock subtly accessible on unselected touch inspector rows while gating Delete on selection", () => {
+	test("keeps Eye and Lock subtly accessible on unselected touch inspector rows while Delete holds its room until selection", () => {
 		assert.deepEqual(rowActionVisibility(base), {
 			eye: "subtle",
 			lock: "subtle",
-			delete: "quiet",
+			delete: "reserved",
 		});
 		assert.deepEqual(rowActionVisibility({ ...base, hidden: true }), {
 			eye: "shown",
 			lock: "subtle",
-			delete: "quiet",
+			delete: "reserved",
 		});
 		assert.deepEqual(rowActionVisibility({ ...base, locked: true }), {
 			eye: "subtle",
 			lock: "shown",
-			delete: "quiet",
+			delete: "reserved",
 		});
 		assert.deepEqual(rowActionVisibility({ ...base, selected: true }), {
 			eye: "shown",
@@ -83,14 +83,15 @@ describe("rowActionVisibility", () => {
 			assert.deepEqual(rowActionVisibility({ ...desktop, focused: true }), all);
 		});
 
-		test(`leaves touch layouts as they were, ${name}`, () => {
+		test(`keeps every touch button in its place, ${name}`, () => {
 			const touch = { ...base, hidden, locked };
 			const all = { eye: "shown", lock: "shown", delete: "shown" };
 			assert.deepEqual(rowActionVisibility(touch), {
 				eye: hidden ? "shown" : "subtle",
 				lock: locked ? "shown" : "subtle",
-				delete: "quiet",
+				delete: "reserved",
 			});
+			assert.deepEqual(rowActionVisibility({ ...touch, focused: true }), all);
 			assert.deepEqual(rowActionVisibility({ ...touch, compact: false }), all);
 		});
 	}
