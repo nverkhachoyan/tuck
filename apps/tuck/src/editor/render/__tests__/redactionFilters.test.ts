@@ -1,0 +1,106 @@
+/// <reference types="node" />
+import assert from "node:assert/strict";
+import { describe, test } from "@jest/globals";
+import {
+	AlphaType,
+	ColorType,
+	type SkCanvas,
+	type SkImageFilter,
+	Skia,
+	TileMode,
+} from "react-native-skia";
+import { identityTransform } from "../../layers/base";
+import { type FilterEffect, redactionFilter } from "../redactionFilters";
+
+const SIZE = 160;
+const STRIPE = 4;
+
+async function render(
+	drawContent: (canvas: SkCanvas) => void,
+	filter: SkImageFilter | null,
+): Promise<Uint8Array> {
+	const surface = Skia.Surface.MakeRaster(SIZE, SIZE);
+	assert.ok(surface);
+	const canvas = surface.getCanvas();
+	drawContent(canvas);
+	if (filter) {
+		canvas.saveLayer(undefined, null, filter);
+		canvas.restore();
+	}
+	const pixels = await surface.makeImageSnapshot().readPixels(0, 0, {
+		width: SIZE,
+		height: SIZE,
+		colorType: ColorType.RGBA_8888,
+		alphaType: AlphaType.Unpremul,
+	});
+	assert.ok(pixels instanceof Uint8Array);
+	return pixels;
+}
+
+function stripes(first: string, second: string | null, left = 0) {
+	return (canvas: SkCanvas) => {
+		const paint = Skia.Paint();
+		for (let x = left; x < SIZE; x += STRIPE) {
+			const color = (x / STRIPE) % 2 === 0 ? first : second;
+			if (!color) continue;
+			paint.setColor(Skia.Color(color));
+			canvas.drawRect(Skia.XYWHRect(x, 0, STRIPE, SIZE), paint);
+		}
+	};
+}
+
+// The most a channel changes from one stripe to the next, which is what makes
+// them readable.
+function contrast(pixels: Uint8Array, from: number, to: number): number {
+	const row = (SIZE / 2) * SIZE;
+	let most = 0;
+	for (let x = from; x + STRIPE < to; x++) {
+		for (let channel = 0; channel < 4; channel++) {
+			const here = pixels[(row + x) * 4 + channel];
+			const next = pixels[(row + x + STRIPE) * 4 + channel];
+			most = Math.max(most, Math.abs(here - next));
+		}
+	}
+	return most;
+}
+
+const effects: FilterEffect[] = [
+	{ type: "blur", radius: 12 },
+	{ type: "pixelate", size: 32 },
+];
+
+describe.each(effects)("redactionFilter with $type", (effect) => {
+	const filter = () => redactionFilter(effect, identityTransform);
+
+	test("hides see-through content", async () => {
+		const content = stripes("rgba(0,0,0,0.5)", "rgba(255,255,255,0.5)");
+		assert.equal(contrast(await render(content, null), 0, SIZE), 255);
+		// Away from the canvas's edges, where a stripe is cut from the average.
+		const pixels = await render(content, filter());
+		assert.ok(contrast(pixels, 40, 120) <= 16);
+	});
+
+	test("hides the shape of content on an empty canvas", async () => {
+		const pixels = await render(stripes("red", null), filter());
+		assert.ok(contrast(pixels, 0, SIZE) <= 2);
+	});
+
+	test("hides content beside an empty area", async () => {
+		const left = SIZE / 2;
+		const pixels = await render(stripes("black", "white", left), filter());
+		// Two flat pixelated squares meet in here, a step of their own.
+		assert.ok(contrast(pixels, left, 120) <= 24);
+	});
+
+	test("leaves an empty canvas empty", async () => {
+		const pixels = await render(() => {}, filter());
+		assert.ok(pixels.every((value) => value === 0));
+	});
+});
+
+test("a blur over opaque content is a plain blur", async () => {
+	const content = stripes("black", "white");
+	const plain = Skia.ImageFilter.MakeBlur(3, 3, TileMode.Clamp, null);
+	const blur = redactionFilter({ type: "blur", radius: 3 }, identityTransform);
+	assert.deepEqual(await render(content, blur), await render(content, plain));
+});
