@@ -305,3 +305,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** `<Canvas>` draws through Skia's custom reconciler, which mounts children outside the React tree that owns `EditorContext`, so context hooks see no provider.
 - **Fix:** Resolve context data above the canvas and pass it explicitly: `EditorScene` resolves the preview `uri` and calls `SceneDraft.render(viewScale, uri)`, which hands it to the crop draft view.
 - **Rule:** Never call React context hooks from components mounted inside `<Canvas>`; pass host/context data in as props instead.
+
+## Android ignored a share after a share had started the app
+
+*In `modules/share-target/app.plugin.js`.*
+
+- **Symptom:** After a share launched Tuck, the next share only brought Tuck forward, on the old project, and Tuck was missing from Recents.
+- **Cause:** `ShareActivity` had the app's task affinity, so it started Tuck's task and `MainActivity` joined it. Android took the next share for a relaunch of that task and never created `ShareActivity`; the task also inherited its `excludeFromRecents`.
+- **Fix:** `android:taskAffinity=""` on `ShareActivity`.
+- **Rule:** A trampoline activity that hands off to the app must not share its task affinity.

@@ -227,6 +227,9 @@ function withShareActivity(config) {
 				"android:name": name,
 				"android:label": label(config),
 				"android:exported": "true",
+				// No affinity, so it's never the root of Tuck's task: there Android
+				// only brings the task forward on the next share.
+				"android:taskAffinity": "",
 				"android:excludeFromRecents": "true",
 				"android:noHistory": "true",
 				"android:theme": "@android:style/Theme.Translucent.NoTitleBar",
