@@ -106,8 +106,6 @@ export function cropSpaceTransform(
 	const to = {
 		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: cropAngle(crop) },
 		flipped: crop.flipped,
-		// The tool has no vertical flip, so the photo keeps its own.
-		flippedY: anchor.flippedY,
 	};
 	return rebaseTransform(transform, anchor, to, turn);
 }

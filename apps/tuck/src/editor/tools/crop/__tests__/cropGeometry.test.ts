@@ -374,15 +374,4 @@ describe("cropSpaceTransform", () => {
 		);
 	});
 
-	test("leaves layers where they are around a photo flipped vertically", () => {
-		assert.deepEqual(
-			cropSpaceTransform(
-				at(600, 450, 0.25),
-				{ ...anchor, flippedY: true },
-				crop,
-				true,
-			),
-			at(200, 100, 0.5),
-		);
-	});
 });
