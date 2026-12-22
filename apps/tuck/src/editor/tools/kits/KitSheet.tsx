@@ -5,7 +5,6 @@ import {
 	Image,
 	Platform,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	TextInput,
 	type TextInputInstance,
@@ -15,6 +14,7 @@ import {
 } from "react-native";
 import { errorMessage } from "@/ui/errorMessage";
 import { interaction } from "@/ui/interaction";
+import { SheetScrollView } from "@/ui/overlays/SheetScrollView";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
@@ -179,11 +179,9 @@ function KitSheetBody({
 				</Text>
 			</View>
 		) : (
-			<ScrollView
+			<SheetScrollView
 				style={styles.scroll}
 				contentContainerStyle={styles.content}
-				showsVerticalScrollIndicator={false}
-				keyboardShouldPersistTaps="handled"
 			>
 				<View style={styles.grid}>
 					{kits.map((kit) => (
@@ -197,7 +195,7 @@ function KitSheetBody({
 						/>
 					))}
 				</View>
-			</ScrollView>
+			</SheetScrollView>
 		);
 
 	return (
@@ -468,6 +466,7 @@ function KitCard({
 const styles = StyleSheet.create({
 	sheetBody: {
 		width: "100%",
+		flexShrink: 1,
 	},
 	popoverBody: {
 		width: 340,

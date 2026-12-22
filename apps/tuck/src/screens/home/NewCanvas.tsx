@@ -9,7 +9,6 @@ import {
 import {
 	Platform,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	TextInput,
 	type TextInputInstance,
@@ -45,6 +44,7 @@ import { Announcement } from "@/ui/overlays/Announcement";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Dialog } from "@/ui/overlays/Dialog";
 import { Modal } from "@/ui/overlays/Modal";
+import { SheetScrollView } from "@/ui/overlays/SheetScrollView";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import {
@@ -330,10 +330,8 @@ function NewCanvasForm({
 	);
 
 	return (
-		<ScrollView
-			keyboardShouldPersistTaps="handled"
-			automaticallyAdjustKeyboardInsets
-			showsVerticalScrollIndicator={false}
+		<SheetScrollView
+			automaticallyAdjustKeyboardInsets={wide}
 			contentContainerStyle={styles.content}
 		>
 			<View style={wide ? styles.columns : styles.stack}>
@@ -353,7 +351,7 @@ function NewCanvasForm({
 					/>
 				</View>
 			</View>
-		</ScrollView>
+		</SheetScrollView>
 	);
 }
 

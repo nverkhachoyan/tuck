@@ -216,14 +216,14 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Fix:** `bundledAsset` keeps one `Asset` per file so a second load joins the running download.
 - **Rule:** Get bundled files with `bundledAsset`, not `Asset.fromModule`, when anything else might load the same file; `src/__tests__/invariants.test.ts` restricts `Asset.fromModule` to `platform/bundledAsset.ts`.
 
-## The keyboard covered the Layers sheet
+## The keyboard covered text fields in bottom sheets
 
-*In `LayersPanel` (`editor/chrome/layersPanel/LayersPanel.tsx`, [#561](https://github.com/nverkhachoyan/tuck/issues/561)).*
+*In `BottomSheet` (`ui/overlays/BottomSheet.tsx`), first fixed only in `LayersPanel` ([#561](https://github.com/nverkhachoyan/tuck/issues/561)), then for every sheet ([#610](https://github.com/nverkhachoyan/tuck/issues/610)).*
 
-- **Symptom:** On a phone-width window, renaming a layer opened the keyboard over the whole sheet, hiding the name being typed.
-- **Cause:** The sheet is pinned to the window bottom, and neither iOS nor edge-to-edge Android resizes the window for the keyboard.
-- **Fix:** The sheet ends at the keyboard's top edge while it's up, and its list scrolls to the focused field.
-- **Rule:** Give `useKeyboardOverlap` a view that doesn't move with the keyboard (measuring the sheet itself reads no overlap once lifted). Measure what the keyboard covers, not a neighbor: the docked inspector used the stage's overlap and lost its last 58 pt when the status bar moved in.
+- **Symptom:** On a phone, the keyboard covered the field being typed in: a layer's name, a kit's name (the whole Kits sheet), the Frame sheet's title or URL, and Empty canvas's width and height. Scrolling couldn't reach them.
+- **Cause:** A sheet is pinned to the window bottom, and neither iOS nor edge-to-edge Android resizes the window for the keyboard. The first fix sat in the Layers sheet, so the others kept the bug.
+- **Fix:** `BottomSheet` pads itself above the keyboard and shares the overlap through `SheetKeyboardContext`; `SheetScrollView` scrolls the focused field into view.
+- **Rule:** Scroll a sheet's fields with `SheetScrollView`, not `ScrollView`. Give `useKeyboardOverlap` a view that doesn't move with the keyboard (measuring the sheet itself reads no overlap once lifted). Measure what the keyboard covers, not a neighbor: the docked inspector used the stage's overlap and lost its last 58 pt when the status bar moved in.
 
 ## Sliders in a sheet did nothing on Android
 
