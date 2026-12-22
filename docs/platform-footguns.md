@@ -64,6 +64,7 @@ For past bug postmortems and tracing recipes, see [GOTCHAS.md](./GOTCHAS.md). Fo
 
 - **Flex traps:** `alignItems`/`justifyContent: "center"` collapses a `flex: 1` child's cross-axis to 0 (never wrap Skia `<Canvas>`). Avoid `flex: 0` (shrinks to 0 on web). Only use `flex: N` when the parent has a constrained size.
 - **Safe areas & hit targets:** Root `SafeAreaView` excludes the bottom edge — add `useSafeAreaInsets().bottom` to bottom padding on each screen/overlay (no negative offsets). Add `hitSlop` to small buttons.
+- **Text in a fixed-height box (Android):** `maxFontSizeMultiplier` caps the font size but not `lineHeight`, which keeps growing with the system text size until the text is pushed out of its box. Text that must not grow needs `allowFontScaling={false}`.
 
 ## Gestures & Worklets
 
