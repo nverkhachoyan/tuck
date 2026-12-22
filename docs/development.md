@@ -88,9 +88,25 @@ Metro, checks, web, and Android (with KVM `-gpu host`) run on Linux. For iOS nat
 
 ## Web & Headless Chrome Testing
 
-For repeatable web verification (launch, doctor, click/drag/type/file-inject, full-res Skia pixel readback, CanvasKit handle leaks, WebGL memory dumps, and PID-safe teardown), use the `verify-tuck` skill (`.agents/skills/verify-tuck/SKILL.md`) and its CLI helper `node scripts/verify-web.mjs --help`.
+Check web changes in the running app with `scripts/verify-web.mjs`, which drives headless Chrome on the agent ports. `--help` lists every command.
 
-Key caveats behind those recipes:
+```sh
+pnpm build:web
+node scripts/verify-web.mjs start --serve-export   # or --url http://127.0.0.1:<port> for your own Metro
+node scripts/verify-web.mjs doctor                 # expect "ok": true and "errors": []
+node scripts/verify-web.mjs snapshot               # the labels and text on screen now
+node scripts/verify-web.mjs cleanup                # stops only what this session started
+```
+
+- **Finding controls:** Take labels from `snapshot`, not from docs or memory.
+- **Layouts:** Check wide (1280×800, the default) and phone (`--width 390 --height 844 --mobile`) when changing layout or chrome. `--session <name>` runs both side by side.
+- **Evidence:** Go through the UI a person would use, and capture before and after (`screenshot`, `canvas-read`). Save it outside `/tmp/tuck-verify-<session>`, which `cleanup` deletes.
+- **Drags:** Use at least 10 `--steps`, or a stroke can count as a tap.
+- **Models:** Cut, Fill, and Find run slower in headless Chrome without a GPU; raise `--wait`.
+- **Export preview:** It's an `<img>`, not a canvas, so use `screenshot` instead of `canvas-read`.
+- **When the script breaks:** Find out first whether Tuck or the script is wrong, since the failure may be a real bug. If Tuck changed on purpose, update the script in the same PR and say what changed. Never drop a check, hide an error, or loosen what counts as passing just to get a clean run.
+
+Caveats for driving Chrome without the script, or changing it:
 
 - **Throttle warning:** Hidden browser tabs/panes throttle to ~2 fps and can stall WebGPU. Run timing-sensitive checks and GPU inference benchmarks in headless Chrome over CDP.
 - **Viewport size:** Without a display, `--window-size` can leave the viewport 1 px tall; open a window via `Target.createTarget` with `newWindow: true` and explicit dimensions.

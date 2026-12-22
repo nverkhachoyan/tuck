@@ -28,7 +28,7 @@ Grep callers only as a starting point; the real bugs live where grep stops (Skia
    2. **Cited** — exact `file:line` (including library source or local patch).
    3. **Traced** — walked the execution path step by step to show the failure cannot reach.
    4. **Executed** — a test or throwaway script importing the real code that fails loud if wrong.
-   5. **Observed live** — reproduced on the matching surface (e.g. via `verify-tuck` / `scripts/verify-web.mjs` or a simulator/device).
+   5. **Observed live** — reproduced on the matching surface (e.g. via `scripts/verify-web.mjs` or a simulator/device).
 
 ## 3. Try to break it (proof or drop)
 
