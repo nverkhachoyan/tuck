@@ -5,6 +5,7 @@ import {
 	createBlankDocument,
 	type EditorDocument,
 } from "../../../document/document";
+import { toDocumentSpace } from "../../../document/geometry";
 import { softShadow } from "../../shadow";
 import {
 	type BoxShape,
@@ -14,10 +15,14 @@ import {
 } from "../../shape/shape";
 import {
 	createImageLayer,
+	type ImageFrameChrome,
 	type ImageLayer,
+	imageChromeHeight,
 	imageCornerRadius,
+	imageFrameBounds,
 	imageShadowScale,
 	isImageLayer,
+	withImageCrop,
 	withImageStyle,
 } from "../image";
 import { imageVisibleSize } from "../imageCrop";
@@ -27,6 +32,7 @@ import {
 	replaceImage,
 	type SlotImage,
 } from "../photoSlots";
+import { assertNear } from "./drawnAt";
 
 const CANVAS = { width: 1000, height: 800 };
 
@@ -220,8 +226,8 @@ describe("replaceImage", () => {
 		assert.equal("fills" in replaced, false);
 
 		const expectedScale = 1600 / 1200;
-		assert.equal(replaced.transform.x, 300);
-		assert.equal(replaced.transform.y, 200);
+		// Stretched, so the bar's height changes and the photo's middle holds.
+		assertNear(photoMiddle(replaced), photoMiddle(source));
 		assert.equal(replaced.transform.rotation, 0.3);
 		assertClose(replaced.transform.scaleX, expectedScale);
 		assertClose(replaced.transform.scaleY, expectedScale);
@@ -241,6 +247,7 @@ describe("replaceImage", () => {
 			style: "browser",
 			theme: "dark",
 			title: "My Title",
+			scale: 1.125,
 		});
 
 		const oldShadowScale = imageShadowScale(source) * Math.sqrt(2 * 1.5);
@@ -338,6 +345,158 @@ describe("replaceImage", () => {
 		assert.equal(
 			thinBorderReplacedBy({ width: 4000, height: 3000 }, 400).borderWidth,
 			0.1,
+		);
+	});
+});
+
+const MACOS: ImageFrameChrome = { style: "macos", theme: "light" };
+
+function photo(width: number, height: number): SlotImage {
+	return { uri: `file:///${width}x${height}.jpg`, width, height, opaque: true };
+}
+
+function windowed(
+	edit: Partial<ImageLayer> = {},
+	chrome: ImageFrameChrome = MACOS,
+	cornerRadius = 0,
+): ImageLayer {
+	const plain: ImageLayer = {
+		...createImageLayer(CANVAS, "file:///old.jpg", 2000, 1500, true),
+		transform: { x: 1000, y: 750, scaleX: 1, scaleY: 1, rotation: 0 },
+		locked: true,
+	};
+	const framed = withImageStyle(plain, { chrome });
+	return { ...withImageStyle(framed, { cornerRadius }), ...edit };
+}
+
+function onCanvas(layer: ImageLayer) {
+	const { width, height, headerHeight } = imageFrameBounds(layer);
+	const { scaleX, scaleY } = layer.transform;
+	return {
+		width: width * scaleX,
+		height: height * scaleY,
+		bar: headerHeight * scaleY,
+		radius: imageCornerRadius(layer) * Math.min(scaleX, scaleY),
+	};
+}
+
+function photoMiddle(layer: ImageLayer) {
+	return toDocumentSpace(layer.transform, {
+		x: 0,
+		y: imageChromeHeight(layer) / 2,
+	});
+}
+
+function assertSameFrame(before: ImageLayer, after: ImageLayer) {
+	const was = onCanvas(before);
+	const is = onCanvas(after);
+	assertClose(is.width, was.width);
+	assertClose(is.height, was.height);
+	assertClose(is.bar, was.bar);
+	assertClose(is.radius, was.radius);
+	assertClose(after.transform.x, before.transform.x);
+	assertClose(after.transform.y, before.transform.y);
+}
+
+describe("replaceImage on a photo in a window", () => {
+	const turned = (transform: Partial<ImageLayer["transform"]>) => ({
+		transform: {
+			x: 1000,
+			y: 750,
+			scaleX: 1,
+			scaleY: 1,
+			rotation: 0,
+			...transform,
+		},
+	});
+	const cases: [string, ImageLayer, SlotImage][] = [
+		["a smaller photo", windowed(), photo(600, 450)],
+		["a larger photo", windowed(), photo(8000, 6000)],
+		["a tiny photo", windowed(), photo(16, 16)],
+		["another aspect ratio", windowed(), photo(900, 1600)],
+		[
+			"a cropped old photo",
+			windowed({ crop: { x: 0.1, y: 0.2, width: 0.5, height: 0.6 } }),
+			photo(600, 450),
+		],
+		[
+			"a rotated layer",
+			windowed(turned({ rotation: Math.PI / 6 })),
+			photo(600, 450),
+		],
+		["a vertical flip", windowed({ flippedY: true }), photo(600, 450)],
+		["a corner radius", windowed({}, MACOS, 40), photo(600, 450)],
+		["the largest radius", windowed({}, MACOS, 5000), photo(600, 450)],
+		[
+			"a browser window with a title",
+			windowed({}, { style: "browser", theme: "dark", title: "tuck.tools" }),
+			photo(600, 450),
+		],
+	];
+
+	for (const [name, before, image] of cases) {
+		test(`keeps the frame for ${name}`, () => {
+			const after = replaceImage(before, image);
+			assert.ok(isImageLayer(after));
+			assertSameFrame(before, after);
+			assert.equal(after.chrome?.style, before.chrome?.style);
+			assert.equal(after.chrome?.title, before.chrome?.title);
+			assert.equal("cornerRadius" in after, "cornerRadius" in before);
+		});
+	}
+
+	test("doesn't drift when replaced twice and back to the first size", () => {
+		const before = windowed();
+		const once = replaceImage(before, photo(600, 450));
+		assertClose(once.chrome?.scale ?? 1, 0.3);
+		const twice = replaceImage(once, photo(8000, 6000));
+		assertSameFrame(before, twice);
+		const back = replaceImage(twice, photo(2000, 1500));
+		assert.deepEqual(back.chrome, MACOS);
+		assert.equal(imageChromeHeight(back), imageChromeHeight(before));
+		assertSameFrame(before, back);
+	});
+
+	test("keeps a bar whose height lands halfway between two pixels", () => {
+		for (const width of [750, 1250]) {
+			const before: ImageLayer = {
+				...windowed(),
+				width,
+				height: (width * 3) / 4,
+			};
+			for (let next = 16; next <= 4000; next++) {
+				const after = replaceImage(before, photo(next, (next * 3) / 4));
+				assertClose(onCanvas(after).bar, onCanvas(before).bar);
+			}
+		}
+	});
+
+	test("keeps the middle of a stretched photo in place", () => {
+		const before = windowed(
+			turned({ scaleX: 2, scaleY: 0.5, rotation: Math.PI / 6 }),
+		);
+		const after = replaceImage(before, photo(600, 450));
+		assertNear(photoMiddle(after), photoMiddle(before));
+	});
+
+	test("keeps the middle of a cut-out photo, which drew no bar, in place", () => {
+		const before = windowed({
+			...turned({ rotation: Math.PI / 6 }),
+			mask: "file:///mask.png",
+		});
+		assert.equal(imageChromeHeight(before), 0);
+		const after = replaceImage(before, photo(600, 450));
+		assert.ok(imageChromeHeight(after) > 0);
+		assertNear(photoMiddle(after), photoMiddle(before));
+	});
+
+	test("crops afterwards to the same bar on the canvas as the first photo", () => {
+		const before = windowed();
+		const after = replaceImage(before, photo(600, 450));
+		const crop = { x: 0.25, y: 0, width: 0.5, height: 1 };
+		assertClose(
+			onCanvas(withImageCrop(after, crop, "pixels")).bar,
+			onCanvas(withImageCrop(before, crop, "pixels")).bar,
 		);
 	});
 });

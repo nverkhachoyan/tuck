@@ -1219,13 +1219,16 @@ function ImageView({ layer }: { layer: ImageLayer }) {
 		/>
 	);
 
+	const barScale = chrome?.scale ?? 1;
 	const chromeBar = chrome ? (
-		<ImageChromeBar
-			chrome={chrome}
-			width={width}
-			cardHeight={cardHeight}
-			headerHeight={headerHeight}
-		/>
+		<g transform={barScale === 1 ? undefined : `scale(${barScale})`}>
+			<ImageChromeBar
+				chrome={chrome}
+				width={width / barScale}
+				cardHeight={cardHeight / barScale}
+				headerHeight={headerHeight / barScale}
+			/>
+		</g>
 	) : null;
 
 	const framed =

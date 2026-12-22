@@ -451,6 +451,32 @@ describe("layerStyle same-type copy & apply", () => {
 		assert.equal(cut.cornerRadius, undefined);
 	});
 
+	test("a window bar's scale stays with its photo through copy/paste style", () => {
+		const photo = createImageLayer(CANVAS, "file:///a.jpg", 800, 600, true);
+		const source: ImageLayer = {
+			...photo,
+			chrome: { style: "browser", theme: "dark", title: "Docs", scale: 3 },
+		};
+		const target: ImageLayer = {
+			...photo,
+			chrome: { style: "macos", theme: "light", scale: 0.3 },
+		};
+		const window = { style: "browser", theme: "dark", title: "Docs" };
+
+		const copied = copyLayerStyle(source);
+		assert.deepEqual(copied.type === "image" && copied.chrome, window);
+		const plain = applyLayerStyle(photo, copied) as ImageLayer;
+		assert.deepEqual(plain.chrome, window);
+		const scaled = applyLayerStyle(target, copied) as ImageLayer;
+		assert.deepEqual(scaled.chrome, { ...window, scale: 0.3 });
+
+		const cleared = applyLayerStyle(
+			target,
+			copyLayerStyle(photo),
+		) as ImageLayer;
+		assert.equal("chrome" in cleared, false);
+	});
+
 	test("image shapeMask transfers on copy/paste style and respects mutual exclusion with chrome", () => {
 		const source = withImageStyle(
 			createImageLayer(CANVAS, "file:///source.jpg", 800, 600, true),

@@ -185,6 +185,26 @@ describe("parseSavedProject", () => {
 		assert.equal(project?.document.layers.length, 2);
 	});
 
+	test("keeps a window bar's scale, and rejects one that isn't above 0", () => {
+		const saved = (scale: unknown) => {
+			const document = mapImageUris(
+				documentWithText("TOP TEXT"),
+				() => "original.jpg",
+			);
+			const [photo] = document.layers as ImageLayer[];
+			document.layers[0] = {
+				...photo,
+				chrome: { style: "macos", theme: "light", scale: scale as number },
+			};
+			return parseSavedProject(savedJson({ document }));
+		};
+		const layer = saved(0.3)?.document.layers[0] as ImageLayer;
+		assert.equal(layer.chrome?.scale, 0.3);
+		for (const scale of [0, -1, "2", null]) {
+			assert.equal(saved(scale), null, String(scale));
+		}
+	});
+
 	test("keeps a thumbnail, and drops a malformed one but not the project", () => {
 		const thumbnail = { url: "data:image/jpeg;base64,AA", updatedAt: 2 };
 		assert.deepEqual(

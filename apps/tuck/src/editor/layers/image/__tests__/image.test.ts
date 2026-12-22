@@ -547,6 +547,80 @@ describe("image frame chrome", () => {
 	});
 });
 
+describe("a window bar's scale", () => {
+	const photo = createImageLayer(
+		{ width: 1000, height: 800 },
+		"file:///a.jpg",
+		600,
+		450,
+		true,
+	);
+	const scaled: ImageLayer = {
+		...photo,
+		chrome: { style: "macos", theme: "light", scale: 0.3 },
+	};
+
+	test("leaves the height of a bar without one as it was", () => {
+		for (let width = 1; width <= 8000; width += 0.5) {
+			const height = imageChromeHeight({
+				...photo,
+				width,
+				chrome: { style: "macos", theme: "light" },
+			});
+			assert.equal(
+				height,
+				Math.round(Math.min(Math.max(width * 0.042, 28), 64)),
+			);
+		}
+	});
+
+	test("works the height out in the bar's own units", () => {
+		// 600 / 0.3 is 2000 of the bar's units, where it's at its tallest.
+		assert.equal(imageChromeHeight(scaled), 64 * 0.3);
+	});
+
+	test("survives a change of window, and a new window starts without one", () => {
+		const browser = withImageStyle(scaled, {
+			chrome: {
+				...(scaled.chrome as ImageFrameChrome),
+				style: "browser",
+				title: "Docs",
+			},
+		});
+		assert.equal(browser.chrome?.scale, 0.3);
+		const removed = withImageStyle(browser, { chrome: null });
+		const added = withImageStyle(removed, {
+			chrome: { style: "macos", theme: "light" },
+		});
+		assert.equal(added.chrome?.scale, undefined);
+		assert.equal(imageChromeHeight(added), 28);
+	});
+
+	test("is kept when only it changes", () => {
+		const changed = withImageStyle(scaled, {
+			chrome: { style: "macos", theme: "light", scale: 0.5 },
+		});
+		assert.equal(changed.chrome?.scale, 0.5);
+	});
+
+	test("is stored only as a finite number above 0", () => {
+		assert.ok(isImageLayer(scaled));
+		assert.ok(
+			isImageLayer({
+				...scaled,
+				chrome: { ...scaled.chrome, scale: 0.004 },
+			}),
+		);
+		for (const scale of [0, -1, Number.NaN, Infinity, "2", null]) {
+			assert.equal(
+				isImageLayer({ ...scaled, chrome: { ...scaled.chrome, scale } }),
+				false,
+				String(scale),
+			);
+		}
+	});
+});
+
 describe("image shape masks", () => {
 	const photo = () => landscape().layers[0] as ImageLayer;
 	const macosLight: ImageFrameChrome = { style: "macos", theme: "light" };

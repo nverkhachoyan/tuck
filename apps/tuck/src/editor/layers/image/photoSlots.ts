@@ -1,12 +1,14 @@
 import type { EditorDocument } from "../../document/document";
-import { boundingBox } from "../../document/geometry";
+import { boundingBox, toDocumentSpace } from "../../document/geometry";
 import type { LayerShadow } from "../shadow";
 import { normalizeLayerShadow } from "../shadow";
 import { type BoxShape, isPhotoSlot, shapeShadowScale } from "../shape/shape";
 import { shapeBox } from "../shape/shapeGeometry";
 import {
+	type ImageFrameChrome,
 	type ImageLayer,
 	imageBorderWidth,
+	imageChromeHeight,
 	imageShadowScale,
 	imageShapeMask,
 	normalizeImageFrameChrome,
@@ -101,6 +103,18 @@ export function fillPhotoSlot(slot: BoxShape, image: SlotImage): ImageLayer {
 	});
 }
 
+function rescaleChrome(
+	chrome: ImageFrameChrome | null | undefined,
+	fromScale: number,
+	toScale: number,
+): ImageFrameChrome | undefined {
+	const normalized = normalizeImageFrameChrome(chrome);
+	if (!normalized) return undefined;
+	const { scale = 1, ...style } = normalized;
+	const next = (scale * fromScale) / toScale;
+	return Math.abs(next - 1) <= 1e-6 ? style : { ...style, scale: next };
+}
+
 export function replaceImage(layer: ImageLayer, image: SlotImage): ImageLayer {
 	const oldVisible = imageVisibleSize(layer);
 	const oldScaleX = Math.abs(layer.transform.scaleX) || 1;
@@ -141,8 +155,11 @@ export function replaceImage(layer: ImageLayer, image: SlotImage): ImageLayer {
 	const cropped = withImageCrop(base, crop, "frame");
 	const visible = imageVisibleSize(cropped);
 	const scale = frameWidth / visible.width;
+	const chrome = rescaleChrome(layer.chrome, oldScaleY, scale);
 	const placed: ImageLayer = {
 		...cropped,
+		// Before styling, so the radius is limited by the card with its bar.
+		...(chrome !== undefined ? { chrome } : {}),
 		transform: {
 			x: layer.transform.x,
 			y: layer.transform.y,
@@ -152,29 +169,36 @@ export function replaceImage(layer: ImageLayer, image: SlotImage): ImageLayer {
 		},
 	};
 	const nextCornerRadius =
-		layer.cornerRadius !== undefined && layer.cornerRadius > 0
-			? (layer.cornerRadius * Math.min(oldScaleX, oldScaleY)) / scale
-			: 0;
+		((layer.cornerRadius ?? 0) * Math.min(oldScaleX, oldScaleY)) / scale;
 	const oldBorderWidth = imageBorderWidth(layer);
 	const nextBorderWidth =
 		layer.borderColor && oldBorderWidth > 0
 			? (oldBorderWidth * Math.min(oldScaleX, oldScaleY)) / scale
 			: 0;
-	const chrome = normalizeImageFrameChrome(layer.chrome);
 	const shapeMask = imageShapeMask(layer);
 	const fromDocScale =
 		imageShadowScale(layer) * Math.sqrt(oldScaleX * oldScaleY);
 	const toDocScale = imageShadowScale(cropped) * scale;
 	const shadow = rescaleShadow(layer.shadow, fromDocScale, toDocScale);
-	return withImageStyle(placed, {
-		...(nextCornerRadius > 0 ? { cornerRadius: nextCornerRadius } : {}),
+	const styled = withImageStyle(placed, {
+		// 0 included, or the window would get its default radius.
+		cornerRadius: nextCornerRadius,
 		...(layer.borderColor && nextBorderWidth > 0
 			? { borderColor: layer.borderColor, borderWidth: nextBorderWidth }
 			: {}),
-		...(chrome !== undefined ? { chrome } : {}),
 		...(shapeMask !== null ? { shapeMask } : {}),
 		...(shadow !== undefined ? { shadow } : {}),
 	});
+	// The transform places the card's middle, and it's the photo's that stays.
+	const rise =
+		(imageChromeHeight(layer) * oldScaleY - imageChromeHeight(styled) * scale) /
+		2;
+	if (Math.abs(rise) < 1e-6) return styled;
+	const { x, y } = toDocumentSpace(
+		{ ...layer.transform, scaleX: 1, scaleY: 1 },
+		{ x: 0, y: rise },
+	);
+	return { ...styled, transform: { ...styled.transform, x, y } };
 }
 
 function median(values: readonly number[]): number {
