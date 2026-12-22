@@ -20,6 +20,7 @@ import {
 	cropAngle,
 	cropFraming,
 	cropPixels,
+	cropSpaceTransform,
 	cropsEqual,
 	cropViewBounds,
 	flipCrop,
@@ -348,5 +349,40 @@ describe("cropFraming's background", () => {
 		assert.deepEqual(framing.background, ocean);
 		assert.equal(framing.width, 1000);
 		assert.equal(framing.height, 800);
+	});
+});
+
+describe("cropSpaceTransform", () => {
+	const at = (x: number, y: number, scale: number, rotation = 0) => ({
+		x,
+		y,
+		scaleX: scale,
+		scaleY: scale,
+		rotation,
+	});
+	const anchor = {
+		transform: at(500, 400, 0.5),
+		flipped: false,
+		headerHeight: 0,
+	};
+	const crop = startCrop(createDocumentFromImage("photo", 1000, 800, true));
+
+	test("puts a layer in the photo's pixels, from its middle", () => {
+		assert.deepEqual(
+			cropSpaceTransform(at(600, 450, 0.25), anchor, crop, true),
+			at(200, 100, 0.5),
+		);
+	});
+
+	test("leaves layers where they are around a photo flipped vertically", () => {
+		assert.deepEqual(
+			cropSpaceTransform(
+				at(600, 450, 0.25),
+				{ ...anchor, flippedY: true },
+				crop,
+				true,
+			),
+			at(200, 100, 0.5),
+		);
 	});
 });

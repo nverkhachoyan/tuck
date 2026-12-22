@@ -240,6 +240,7 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 		document,
 		anchor,
 		crop,
+		settledCrop,
 		ratio,
 		dragging,
 		viewport,

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Platform } from "react-native";
 import {
 	AlphaType,
 	ColorType,
@@ -19,6 +20,7 @@ import { decodedImages } from "./decodedImages";
 import { decodeImageLayers } from "./decodeImageLayers";
 import { drawOffscreen } from "./drawOffscreen";
 import { loadLayerFonts } from "./fonts";
+import { layersWithPreviews } from "./imageResolution";
 import { keptBounds } from "./keptBounds";
 import { offscreenPhotos } from "./photoCaches";
 
@@ -112,25 +114,22 @@ export async function sampleColor(
 }
 
 // A data URL of a JPEG, or of a PNG when some of the canvas is transparent. It
-// decodes preview URIs instead of full camera photos where there are any.
+// decodes previews, at most `previewLongSide` pixels long, instead of full camera
+// photos where they're dense enough.
 export async function renderThumbnail(
 	document: EditorDocument,
-	resolvePreview?: (uri: string) => string | null,
+	previewUri: (uri: string) => string | null,
+	previewLongSide: number,
 ): Promise<string> {
-	const thumbnailDoc = resolvePreview
-		? {
-				...document,
-				layers: document.layers.map((layer) =>
-					layer.type === "image"
-						? { ...layer, uri: resolvePreview(layer.uri) ?? layer.uri }
-						: layer,
-				),
-			}
-		: document;
-	const image = await renderDocument(
-		thumbnailDoc,
-		Math.min(1, THUMBNAIL_SIZE / shortSide(document)),
+	const scale = Math.min(1, THUMBNAIL_SIZE / shortSide(document));
+	const layers = layersWithPreviews(
+		document,
+		scale,
+		previewUri,
+		// Web's previews are large enough for any thumbnail.
+		Platform.OS === "web" ? Number.POSITIVE_INFINITY : previewLongSide,
 	);
+	const image = await renderDocument({ ...document, layers }, scale);
 	try {
 		const png = hasTransparency(document);
 		const base64 = await measurePerfSpan("tuck:export-encode", () =>

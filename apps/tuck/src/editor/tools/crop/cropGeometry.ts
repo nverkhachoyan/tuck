@@ -1,12 +1,18 @@
 import type { DocumentBackground } from "../../document/background";
 import type { EditorDocument } from "../../document/document";
-import { type Framing, framingAnchor } from "../../document/framing";
+import {
+	type Framing,
+	framingAnchor,
+	type PhotoPlacement,
+	rebaseTransform,
+} from "../../document/framing";
 import {
 	cosSin,
 	normalizeAngle,
 	type Point,
 	type Rect,
 	type Size,
+	type Transform,
 } from "../../document/geometry";
 import {
 	clampCanvasSide,
@@ -84,6 +90,26 @@ export function cropsEqual(left: CropState, right: CropState): boolean {
 export function cropAngle(state: CropState): number {
 	"worklet";
 	return normalizeAngle(state.quarterTurns * QUARTER_TURN + state.straighten);
+}
+
+/**
+ * Where a layer lands in crop space, with the anchor at the origin at one unit
+ * per pixel. `turn` is whether it turns with the photo.
+ */
+export function cropSpaceTransform(
+	transform: Transform,
+	anchor: PhotoPlacement & { headerHeight: number },
+	crop: CropState,
+	turn: boolean,
+): Transform {
+	"worklet";
+	const to = {
+		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: cropAngle(crop) },
+		flipped: crop.flipped,
+		// The tool has no vertical flip, so the photo keeps its own.
+		flippedY: anchor.flippedY,
+	};
+	return rebaseTransform(transform, anchor, to, turn);
 }
 
 /** The photo's size as the quarter turns show it, before straightening. */

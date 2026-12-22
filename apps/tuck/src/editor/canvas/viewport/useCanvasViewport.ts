@@ -1,25 +1,18 @@
 import { type RefObject, useMemo, useState } from "react";
-import {
-	type LayoutChangeEvent,
-	PixelRatio,
-	Platform,
-	type ViewInstance,
-} from "react-native";
+import type { LayoutChangeEvent, ViewInstance } from "react-native";
 import { useDerivedValue } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
 import type { Point } from "../../document/geometry";
-import { maxCanvasTextureSize } from "../../render/photoCaches";
-import { fullImageLayerIds } from "../imageResolution";
+import { useFullImageIds } from "../useFullImageIds";
 import { RULER_DEPTH } from "./rulerTicks";
 import { useCanvasZoom } from "./useCanvasZoom";
 import {
 	PHOTO_INSET,
 	type ViewFrame,
+	viewRectToDocument,
 	visibleDocumentArea,
 	visibleFrameArea,
 } from "./viewport";
-
-const NO_FULL_IMAGES: ReadonlySet<string> = new Set();
 
 // What floating chrome covers of the canvas. The fit leaves out `tray`, a part
 // of `bottom`, so opening a tray holds the document still while zoom can still
@@ -39,6 +32,7 @@ export function useCanvasViewport({
 	containerRef,
 	previewUri,
 	previewLongSide,
+	croppedLayerId,
 	onWheelZoom,
 }: {
 	document: EditorDocument;
@@ -47,6 +41,7 @@ export function useCanvasViewport({
 	containerRef: RefObject<ViewInstance | null>;
 	previewUri?: (uri: string) => string | null;
 	previewLongSide?: number;
+	croppedLayerId?: string;
 	onWheelZoom?: (factor: number, docFocal: Point) => boolean;
 }) {
 	const [size, setSize] = useState({ width: 0, height: 0 });
@@ -80,24 +75,19 @@ export function useCanvasViewport({
 	const canvasZoom = useCanvasZoom(frame, containerRef, onWheelZoom);
 	const { viewport, shownViewport } = canvasZoom;
 
-	const [fullImageIds, setFullImageIds] =
-		useState<ReadonlySet<string>>(NO_FULL_IMAGES);
-	const pixelRatio =
-		Platform.OS === "web" ? window.devicePixelRatio || 1 : PixelRatio.get();
-	const nextFullImageIds =
-		previewUri && previewLongSide && viewport.scale > 0
-			? fullImageLayerIds(document.layers, fullImageIds, {
+	const fullImageIds = useFullImageIds(
+		document.layers,
+		{ previewUri, previewLongSide },
+		viewport.scale > 0
+			? {
 					viewScale: viewport.scale,
-					pixelRatio,
 					visibleDocument: visibleDocumentArea(frame, viewport),
 					visibleFrame: visibleFrameArea(frame, viewport),
-					previewLongSide,
-					maxTextureSize: maxCanvasTextureSize(),
-				})
-			: NO_FULL_IMAGES;
-	if (nextFullImageIds !== fullImageIds) {
-		setFullImageIds(nextFullImageIds);
-	}
+					drawnArea: viewRectToDocument(viewport, size),
+					croppedLayerId,
+				}
+			: null,
+	);
 
 	const shownTransform = useDerivedValue(() => [
 		{ translateX: shownViewport.offsetX.value },
@@ -112,6 +102,6 @@ export function useCanvasViewport({
 		documentSize,
 		frame,
 		shownTransform,
-		fullImageIds: nextFullImageIds,
+		fullImageIds,
 	};
 }

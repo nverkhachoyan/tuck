@@ -115,7 +115,8 @@ Visual sizing/density live in [DESIGN.md](../DESIGN.md); this covers wiring.
 - **Color space:** Previews set `colorSpace="srgb"` to match offscreen sRGB exports (skia patch on web).
 - **Images & offscreen:**
   - Masks/fills use `decodedImages`; canvas photos use `canvasPhotos` (delayed free via release counter; browser-decoded GPU images on web keep zoomed photos out of WASM heap).
-  - > 4096 px photos draw a preview zoomed out, swapping to full file once visible (directly or via a `LoupeLayer` source rect) and denser than preview.
+  - Photos over `PREVIEW_LONG_SIDE` (4096 px on web, 1280 px on iOS and Android) draw a preview zoomed out, swapping to the full file once visible (directly or via a `LoupeLayer` source rect) and denser than the preview (`render/imageResolution.ts`, used by the canvas and `CropCanvas` through `useFullImageIds`, and by thumbnails).
+  - On iOS and Android, Skia keeps 128 MB of textures; a frame that draws more uploads every photo again. Full files are given out only within `PHOTO_TEXTURE_BUDGET` (`render/photoCaches.ts`; unlimited on web): the photo in the image crop tool first, then the topmost. Photos without a preview count in full.
   - Offscreen uses `drawOffscreen` (reused surface + idle teardown on web, restoring `<Canvas>` context) and `offscreenPhotos`; export previews use a PNG data URL.
 - **Worklets:** `"worklet"` helpers in plain-TS files: `document/geometry.ts`, `document/background.ts`, `canvas/selection/snapping.ts`, `layers/base.ts`, `layers/strokes.ts`, `layers/image/*`, `layers/shape/*`, `layers/drawing/penWidths.ts`, `tools/crop/imageCropDrag.ts`, `render/shadowFilter.ts`.
 

@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import type { Size } from "@/editor/core";
 
 // Caps 48MP+ camera modes so imports fit storage limits. A 24MP iPhone photo
@@ -5,8 +6,10 @@ import type { Size } from "@/editor/core";
 export const MAX_PHOTO_PIXELS = 25_000_000;
 
 // Photos larger than this are scaled down for the canvas while keeping the
-// full file for export.
-export const PREVIEW_LONG_SIDE = 4096;
+// full file for export. iOS and Android need it small: every photo on screen
+// has to fit in the 128 MB of textures Skia keeps (see `PHOTO_TEXTURE_BUDGET`).
+// 1280 takes 5 MB, and is about as wide as a phone or tablet draws a canvas.
+export const PREVIEW_LONG_SIDE = Platform.OS === "web" ? 4096 : 1280;
 
 // Looks the same as 1, at about half the size on disk. Export uses 0.95.
 export const JPEG_QUALITY = 0.92;

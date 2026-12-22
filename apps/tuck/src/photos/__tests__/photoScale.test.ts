@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "@jest/globals";
+import { describe, jest, test } from "@jest/globals";
 import {
 	allAlphaOpaque,
 	MAX_PHOTO_PIXELS,
@@ -73,7 +73,7 @@ describe("photoScale", () => {
 				Number.POSITIVE_INFINITY,
 				PREVIEW_LONG_SIDE,
 			),
-			4096 / 5712,
+			PREVIEW_LONG_SIDE / 5712,
 		);
 		assert.equal(
 			photoScale(
@@ -82,11 +82,11 @@ describe("photoScale", () => {
 				Number.POSITIVE_INFINITY,
 				PREVIEW_LONG_SIDE,
 			),
-			4096 / 5712,
+			PREVIEW_LONG_SIDE / 5712,
 		);
 		assert.equal(
 			photoScale(
-				{ width: 2000, height: 1500 },
+				{ width: 1200, height: 900 },
 				Number.POSITIVE_INFINITY,
 				Number.POSITIVE_INFINITY,
 				PREVIEW_LONG_SIDE,
@@ -95,7 +95,7 @@ describe("photoScale", () => {
 		);
 		assert.equal(
 			photoScale(
-				{ width: 4096, height: 3072 },
+				{ width: PREVIEW_LONG_SIDE, height: 960 },
 				Number.POSITIVE_INFINITY,
 				Number.POSITIVE_INFINITY,
 				PREVIEW_LONG_SIDE,
@@ -114,15 +114,32 @@ describe("photoScale", () => {
 			height: 1500,
 		});
 		assert.deepEqual(previewSize({ width: 5712, height: 4284 }), {
-			width: 4096,
-			height: 3072,
+			width: 1280,
+			height: 960,
 		});
 		assert.deepEqual(previewSize({ width: 4284, height: 5712 }), {
-			width: 3072,
-			height: 4096,
+			width: 960,
+			height: 1280,
 		});
-		assert.equal(previewSize({ width: 4096, height: 3072 }), null);
-		assert.equal(previewSize({ width: 2000, height: 1500 }), null);
+		assert.equal(previewSize({ width: 1280, height: 960 }), null);
+		assert.equal(previewSize({ width: 1000, height: 750 }), null);
+	});
+
+	test.each([
+		["ios", 1280],
+		["android", 1280],
+		["web", 4096],
+	])("previews on %s are at most %i px long", (os, longSide) => {
+		jest.isolateModules(() => {
+			jest.doMock("react-native", () => ({ Platform: { OS: os } }));
+			const photos = require("../photoScale") as typeof import("../photoScale");
+			assert.equal(photos.PREVIEW_LONG_SIDE, longSide);
+			assert.deepEqual(photos.previewSize({ width: 5120, height: 2560 }), {
+				width: longSide,
+				height: longSide / 2,
+			});
+		});
+		jest.dontMock("react-native");
 	});
 });
 

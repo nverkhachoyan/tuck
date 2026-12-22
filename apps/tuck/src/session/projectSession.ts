@@ -59,7 +59,7 @@ export type ProjectSessionEnv = {
 	editor: SessionEditor;
 	renderThumbnail?: (
 		document: EditorDocument,
-		previewUri?: (uri: string) => string | null,
+		previewUri: (uri: string) => string | null,
 	) => Promise<string>;
 	getPreviewUri?: (projectId: string, uri: string) => string | null;
 	deleteTemporaryFile?: (uri: string) => void;
@@ -77,7 +77,7 @@ export function createProjectSession({
 		return (document: EditorDocument) =>
 			renderThumbnail(
 				document,
-				getPreviewUri ? (uri) => getPreviewUri(projectId, uri) : undefined,
+				(uri) => getPreviewUri?.(projectId, uri) ?? null,
 			);
 	}
 

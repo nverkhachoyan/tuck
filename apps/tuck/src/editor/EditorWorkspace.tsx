@@ -475,6 +475,7 @@ export function EditorWorkspace({
 		rulers: effectiveRulers,
 		cancel: tools.cancel,
 		previewUri,
+		previewLongSide: host.previewLongSide,
 		paste: clipboard.paste,
 		quickPhotoActions: tools.hasImage
 			? {

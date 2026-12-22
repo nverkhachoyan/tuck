@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, jest, test } from "@jest/globals";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { MAX_PICKED_PHOTOS, pickPhotos } from "../photoImport";
+import { MAX_PICKED_PHOTOS, makePreview, pickPhotos } from "../photoImport";
 
 jest.mock("expo-clipboard", () => ({ getImageAsync: jest.fn() }));
 jest.mock("expo-file-system", () => ({
@@ -51,9 +51,11 @@ function fakeRef(uri: string, width: number, height: number): FakeRef {
 }
 
 function setupManipulator({
+	size = { width: 400, height: 200 },
 	failInitial = new Set<string>(),
 	failResize = new Set<string>(),
 }: {
+	size?: { width: number; height: number };
 	failInitial?: Set<string>;
 	failResize?: Set<string>;
 } = {}) {
@@ -77,7 +79,7 @@ function setupManipulator({
 	manipulate.mockImplementation(((input: unknown) => {
 		if (typeof input === "string") {
 			const uri = input;
-			const full = fakeRef(uri, 400, 200);
+			const full = fakeRef(uri, size.width, size.height);
 			return {
 				renderAsync: () =>
 					run(() => {
@@ -250,5 +252,37 @@ describe("pickPhotos", () => {
 
 		launch.mockResolvedValueOnce({ canceled: false, assets: [] } as never);
 		expect(await pickPhotos()).toEqual({ status: "canceled" });
+	});
+});
+
+describe("previews", () => {
+	test("a photo picked from the library comes with a 1280 px preview", async () => {
+		const { refs } = setupManipulator({ size: { width: 2160, height: 1620 } });
+		launch.mockResolvedValue(picked(["file:///a.jpg"]));
+
+		expect(await pickPhotos()).toEqual({
+			status: "picked",
+			photos: [
+				{
+					uri: "encoded:file:///a.jpg:2160x1620",
+					width: 2160,
+					height: 1620,
+					opaque: true,
+					preview: "encoded:file:///a.jpg:1280x960",
+				},
+			],
+		});
+		for (const ref of refs) expect(ref.release).toHaveBeenCalledTimes(1);
+	});
+
+	test("makePreview makes the same one, and none for a photo that small", async () => {
+		const size = { width: 2160, height: 1620 };
+		setupManipulator({ size });
+		expect(await makePreview("file:///a.jpg", size, true)).toBe(
+			"encoded:file:///a.jpg:1280x960",
+		);
+		expect(
+			await makePreview("file:///b.jpg", { width: 1280, height: 960 }, true),
+		).toBeNull();
 	});
 });

@@ -40,6 +40,7 @@ import type { CanvasRegion } from "./RegionOutline";
 import { CaughtOutlines, MarqueeBox } from "./selection/SelectionOverlay";
 import { cutImageId, dimExceptId } from "./strokes/strokeBehaviors";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
+import { useCroppedLayerId } from "./useFullImageIds";
 import { MatGrid } from "./viewport/MatGrid";
 import { Rulers } from "./viewport/Rulers";
 import {
@@ -122,6 +123,14 @@ export function EditorCanvas({
 	const { document, live, input, selectedLayers, brushSizing } = gestureProps;
 	const containerRef = useRef<ViewInstance>(null);
 	useKeepTextFocus(containerRef, keepFocus);
+	// Web's previews are large enough to crop with.
+	const cropped =
+		Platform.OS !== "web" &&
+		input.type === "imageCrop" &&
+		draft?.layer.type === "image"
+			? draft.layer
+			: null;
+	const croppedLayerId = useCroppedLayerId(cropped, previewUri);
 	const view = useCanvasViewport({
 		document,
 		insets,
@@ -129,6 +138,7 @@ export function EditorCanvas({
 		containerRef,
 		previewUri,
 		previewLongSide,
+		croppedLayerId,
 		onWheelZoom:
 			input.type === "imageCrop" ? input.crop.onWheelZoom : undefined,
 	});

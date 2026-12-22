@@ -4,7 +4,7 @@ export type PickedImage = {
 	height: number;
 	// JPEG when every pixel is opaque, otherwise PNG.
 	opaque: boolean;
-	// Downscaled canvas copy when the image exceeds `PREVIEW_LONG_SIDE`.
+	// Downscaled canvas copy, for an image larger than the host's previews.
 	preview?: string;
 };
 
