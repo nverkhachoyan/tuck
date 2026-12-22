@@ -33,6 +33,7 @@ const QUARTER_TURN = Math.PI / 2;
 /** How far straightening turns the photo either way, in radians. */
 export const MAX_STRAIGHTEN = Math.PI / 4;
 
+// The crop tool has no vertical flip, so the photo's own isn't part of this.
 export type CropState = {
 	// Clockwise quarter turns, 0–3, and the straightening on top of them.
 	quarterTurns: number;
@@ -106,6 +107,7 @@ export function cropSpaceTransform(
 	const to = {
 		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: cropAngle(crop) },
 		flipped: crop.flipped,
+		flippedY: anchor.flippedY,
 	};
 	return rebaseTransform(transform, anchor, to, turn);
 }
@@ -384,7 +386,7 @@ export function sizeCrop(
  */
 export function cropFraming(
 	state: CropState,
-	photo: Size,
+	photo: Size & Pick<PhotoPlacement, "flippedY">,
 	scale: number,
 	background: DocumentBackground,
 ): Framing {
@@ -395,6 +397,7 @@ export function cropFraming(
 		height,
 		background,
 		flipped: state.flipped,
+		...(photo.flippedY ? { flippedY: true } : {}),
 		transform: {
 			x: (turned.width / 2) * scale - x,
 			y: (turned.height / 2) * scale - y,
