@@ -5,7 +5,7 @@ import {
 	type Transform,
 	toDocumentSpace,
 } from "../../document/geometry";
-import { isFields, isPositive } from "../../document/values";
+import { isFields, isPositive, MIN_STORED_SIZE } from "../../document/values";
 import { areaTransform, createLayerId, type LayerBase } from "../base";
 import {
 	isLayerShadow,
@@ -112,7 +112,7 @@ export function clampLoupeBorderWidth(value: number): number {
 	"worklet";
 	if (!Number.isFinite(value) || value <= 0) return DEFAULT_LOUPE_BORDER_WIDTH;
 	const clamped = Math.min(MAX_LOUPE_BORDER_WIDTH, value);
-	return Math.round(clamped * 100) / 100;
+	return Math.max(MIN_STORED_SIZE, Math.round(clamped * 100) / 100);
 }
 
 export function loupeShadowScale(width: number, height: number): number {

@@ -17,6 +17,7 @@ import {
 	type ImageLayer,
 	imageCornerRadius,
 	imageShadowScale,
+	isImageLayer,
 	withImageStyle,
 } from "../image";
 import { imageVisibleSize } from "../imageCrop";
@@ -302,6 +303,42 @@ describe("replaceImage", () => {
 		});
 		assert.equal(replaced.shapeMask, "circle");
 		assert.equal("chrome" in replaced, false);
+	});
+
+	function thinBorderReplacedBy(
+		from: { width: number; height: number },
+		to: number,
+	): ImageLayer {
+		const source = withImageStyle(
+			createImageLayer(from, "file:///old.jpg", from.width, from.height, true),
+			{ borderColor: "#000000", borderWidth: 1 },
+		);
+		const unscaled = { ...source.transform, scaleX: 1, scaleY: 1 };
+		return replaceImage(
+			{ ...source, transform: unscaled },
+			{ uri: "file:///icon.png", width: to, height: to, opaque: false },
+		);
+	}
+
+	test("keeps a border that shrinks below the smallest stored width", () => {
+		for (const [from, to] of [
+			[{ width: 4000, height: 3000 }, 16],
+			[{ width: 12000, height: 9000 }, 1],
+		] as const) {
+			const replaced = thinBorderReplacedBy(from, to);
+			assert.equal(replaced.borderColor, "#000000");
+			assert.equal(replaced.borderWidth, 0.01);
+			assert.equal(isImageLayer(replaced), true);
+		}
+	});
+
+	test("scales a border that stays above the smallest stored width", () => {
+		const replaced = thinBorderReplacedBy({ width: 4000, height: 3000 }, 24);
+		assert.equal(replaced.borderWidth, 0.01);
+		assert.equal(
+			thinBorderReplacedBy({ width: 4000, height: 3000 }, 400).borderWidth,
+			0.1,
+		);
 	});
 });
 

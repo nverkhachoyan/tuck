@@ -31,6 +31,7 @@ export {
 	MAX_CANVAS_PIXELS,
 	MAX_CANVAS_SIDE,
 	MIN_CANVAS_SIDE,
+	MIN_STORED_SIZE,
 } from "./document/values";
 export { createDrawingLayer } from "./layers/drawing/drawing";
 export {

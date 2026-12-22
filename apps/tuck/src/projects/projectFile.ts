@@ -5,6 +5,7 @@ import {
 	isLayer,
 	isPositive,
 	layerFiles,
+	MIN_STORED_SIZE,
 	withImageFiles,
 } from "@/editor/core";
 
@@ -259,7 +260,7 @@ function datedLabel(kind: SavedSummary["kind"], createdAt: number): string {
 
 function upgradeProject(value: unknown): unknown {
 	const upgraded = upgradeFromVersion1(value);
-	const opaque = upgradeImageOpacity(
+	const opaque = upgradeImageLayers(
 		isFields(upgraded) && upgraded.version === 2
 			? { ...upgraded, version: 3 }
 			: upgraded,
@@ -313,8 +314,7 @@ function markFindGroups(value: unknown): unknown {
 	};
 }
 
-// Pre-transparency image layers were always JPEG, so default missing opaque to true.
-function upgradeImageOpacity(value: unknown): unknown {
+function upgradeImageLayers(value: unknown): unknown {
 	if (
 		!isFields(value) ||
 		!isFields(value.document) ||
@@ -328,8 +328,16 @@ function upgradeImageOpacity(value: unknown): unknown {
 		document: {
 			...value.document,
 			layers: layers.map((layer) =>
-				isFields(layer) && layer.type === "image" && !("opaque" in layer)
-					? { ...layer, opaque: true }
+				isFields(layer) && layer.type === "image"
+					? {
+							...layer,
+							// Pre-transparency image layers were always JPEG.
+							...(!("opaque" in layer) && { opaque: true }),
+							// Some builds rounded a thin border to 0 on Replace photo.
+							...(layer.borderWidth === 0 && {
+								borderWidth: MIN_STORED_SIZE,
+							}),
+						}
 					: layer,
 			),
 		},

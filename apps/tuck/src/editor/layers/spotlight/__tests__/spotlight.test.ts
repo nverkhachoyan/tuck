@@ -27,6 +27,16 @@ import {
 import { addSpotlight, setSpotlightStyle } from "../spotlightEdits";
 
 describe("SpotlightLayer model & validator", () => {
+	test("keeps a border too thin to store on a layer scaled far up", () => {
+		const layer = createSpotlightLayer(
+			{ x: 0, y: 0, width: 100, height: 80 },
+			{ borderColor: "#FFFFFF" },
+		);
+		const thinned = restyleSpotlight(layer, { borderWidth: 1 / 250 });
+		expect(thinned.borderWidth).toBe(0.01);
+		expect(isSpotlightLayer(thinned)).toBe(true);
+	});
+
 	test("createSpotlightLayer applies defaults and centers transform on area", () => {
 		const layer = createSpotlightLayer({
 			x: 100,
