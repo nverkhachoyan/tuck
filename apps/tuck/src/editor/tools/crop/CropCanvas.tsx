@@ -253,14 +253,18 @@ function CropLayer({
 }: {
 	layer: Layer;
 	uri?: string;
-	anchor: PhotoPlacement;
+	anchor: PhotoPlacement & { headerHeight: number };
 	crop: SharedValue<CropState>;
 	turn: boolean;
 	onImageError: (error: unknown) => void;
 }) {
 	const from = useMemo(
-		() => ({ transform: anchor.transform, flipped: anchor.flipped }),
-		[anchor.transform, anchor.flipped],
+		() => ({
+			transform: anchor.transform,
+			flipped: anchor.flipped,
+			headerHeight: anchor.headerHeight,
+		}),
+		[anchor.transform, anchor.flipped, anchor.headerHeight],
 	);
 	const mirrors = followsFrame(layer);
 	const transform = useDerivedValue(() => {

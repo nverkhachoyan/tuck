@@ -4,7 +4,7 @@ import { describe, test } from "@jest/globals";
 import { createDocumentFromImage } from "../../../document/document";
 import { toDocumentSpace } from "../../../document/geometry";
 import type { ImageLayer } from "../image";
-import { imagePixelToLocal } from "../imageCrop";
+import { imagePixelToLocal } from "../image";
 import {
 	addMaskStroke,
 	canDrawCut,

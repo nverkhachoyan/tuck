@@ -1,6 +1,5 @@
 import { type Point, type Rect, toLayerSpace } from "../../document/geometry";
-import type { CutStroke, ImageLayer } from "./image";
-import { imageLocalToPixel } from "./imageCrop";
+import { type CutStroke, type ImageLayer, imageLocalToPixel } from "./image";
 
 // Rounded to keep saved projects small. Adding 0 turns a flipped -0 into 0.
 const roundPixel = (value: number) => Math.round(value * 100) / 100 + 0;

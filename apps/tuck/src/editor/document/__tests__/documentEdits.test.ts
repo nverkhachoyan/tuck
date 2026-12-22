@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { createDrawingLayer } from "../../layers/drawing/drawing";
+import { assertNear, drawnAt } from "../../layers/image/__tests__/drawnAt";
 import {
 	createImageLayer,
 	type ImageLayer,
@@ -443,5 +444,80 @@ describe("flipDocumentLayer", () => {
 			flipDocumentLayer(document, lockedArrow.id, "horizontal", boxOf),
 			document,
 		);
+	});
+});
+
+describe("flipping a photo with a window", () => {
+	const chrome = { style: "macos", theme: "light" } as const;
+	const black = { type: "solid", color: "#000000" } as const;
+	const pixel = { x: 100, y: 100 };
+
+	const boxOver = (photo: ImageLayer) => {
+		const at = drawnAt(photo, pixel);
+		return createRedactionBox(
+			{ x: at.x - 20, y: at.y - 10, width: 40, height: 20 },
+			black,
+		);
+	};
+	const covered = (extra: Partial<ImageLayer>): EditorDocument => {
+		const base = createDocumentFromImage("file:///a.png", 1280, 800, true);
+		const image = { ...(base.layers[0] as ImageLayer), chrome, ...extra };
+		return { ...base, layers: [image, boxOver(image)] };
+	};
+	const assertCovered = (document: EditorDocument) => {
+		const [image, box] = document.layers;
+		assertNear(box.transform, drawnAt(image as ImageLayer, pixel));
+	};
+
+	test("keeps the redaction over the same pixels", () => {
+		for (const extra of [
+			{ locked: true },
+			{ locked: false },
+			{
+				locked: false,
+				transform: { x: 600, y: 300, scaleX: 0.5, scaleY: 0.5, rotation: 0.4 },
+			},
+		]) {
+			const before = covered(extra);
+			for (const axis of ["vertical", "horizontal"] as const) {
+				const flipped = flipDocumentLayer(before, "photo", axis, boxOf);
+				assertCovered(flipped);
+				const back = flipDocumentLayer(flipped, "photo", axis, boxOf);
+				assertCovered(back);
+				assertNear(back.layers[1].transform, before.layers[1].transform);
+			}
+		}
+		for (const locked of [true, false]) {
+			const flipped = flipDocumentLayer(
+				covered({ locked }),
+				"photo",
+				"vertical",
+				boxOf,
+			);
+			assertNear(flipped.layers[1].transform, { x: 100, y: 727 });
+		}
+	});
+
+	test("takes another framed photo and its redaction along", () => {
+		const base = covered({ locked: true });
+		const other: ImageLayer = {
+			...createImageLayer(base, "file:///b.png", 1280, 800, true),
+			id: "other",
+			chrome,
+			transform: { x: 400, y: 300, scaleX: 0.25, scaleY: 0.25, rotation: 0.2 },
+		};
+		const before = {
+			...base,
+			layers: [base.layers[0], other, boxOver(other)],
+		};
+		const after = flipDocumentLayer(before, "photo", "vertical", boxOf);
+		const [, follower, box] = after.layers;
+		assertNear(box.transform, drawnAt(follower as ImageLayer, pixel));
+		// The follower's pixels land where the anchor's flip puts that spot.
+		const spot = drawnAt(other, pixel);
+		assertNear(drawnAt(follower as ImageLayer, pixel), {
+			x: spot.x,
+			y: 854 - spot.y,
+		});
 	});
 });

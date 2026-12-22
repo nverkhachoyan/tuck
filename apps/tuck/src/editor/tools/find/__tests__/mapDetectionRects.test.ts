@@ -273,3 +273,21 @@ describe("mapWordRects", () => {
 		);
 	});
 });
+
+describe("mapDetectionRects on a photo with a window", () => {
+	test("lands below the bar", () => {
+		const [mapped] = mapDetectionRects(
+			image({
+				width: 1280,
+				height: 800,
+				chrome: { style: "macos", theme: "light" },
+				transform: { x: 640, y: 400, scaleX: 1, scaleY: 1, rotation: 0 },
+			}),
+			[{ x: 600, y: 380, width: 80, height: 40 }],
+			{ width: 1280, height: 800 },
+			"faces",
+		);
+		close(mapped.transform.x, 640);
+		close(mapped.transform.y, 427);
+	});
+});

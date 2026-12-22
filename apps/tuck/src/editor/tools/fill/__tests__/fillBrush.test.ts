@@ -170,3 +170,21 @@ describe("stillFits", () => {
 		assert.equal(stillFits(photo, { ...photo, mask: "cut.png" }), false);
 	});
 });
+
+describe("fillMark on a photo with a window", () => {
+	// A 28px bar puts the photo from 228 to 628 on the canvas.
+	const framed = {
+		...photo,
+		chrome: { style: "macos", theme: "light" } as const,
+	};
+
+	test("takes a stroke into the pixels under it", () => {
+		const { stroke } = markAt([500, 428, 600, 428], framed);
+		assert.deepEqual(stroke.points, [0, 0, 50, 0]);
+	});
+
+	test("knows where the photo ends below the bar", () => {
+		assert.equal(fillMark(framed, brush([500, 200])), null);
+		assert.ok(fillMark(framed, brush([500, 640])));
+	});
+});

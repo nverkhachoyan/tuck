@@ -7,6 +7,11 @@ import {
 	createDocumentFromImage,
 	type EditorDocument,
 } from "../../../document/document";
+import {
+	createMaskedRedaction,
+	createRedactionBox,
+	createRedactionStrokes,
+} from "../../redaction/redaction";
 import { crispShadow, softShadow } from "../../shadow";
 import { lineEndpoints } from "../../shape/connectorBindings";
 import { createShapeLayer, type LineShape } from "../../shape/shape";
@@ -29,6 +34,7 @@ import {
 	setImageStyle,
 	setMask,
 } from "../imageEdits";
+import { assertNear, drawnAt } from "./drawnAt";
 
 const photo = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);
@@ -423,4 +429,145 @@ describe("cropImage", () => {
 			stickerDoc,
 		);
 	});
+});
+
+describe("edits that change the bar or the crop", () => {
+	const macos = { style: "macos", theme: "light" } as const;
+	const black = { type: "solid", color: "#000000" } as const;
+	const pixel = { x: 500, y: 300 };
+	const crop = { x: 0.1, y: 0.2, width: 0.5, height: 0.5 };
+
+	// A 1280×800 photo with a box, a brush stroke and a cut shape over `pixel`.
+	const covered = (extra: Partial<ImageLayer> = {}): EditorDocument => {
+		const base = createDocumentFromImage("file:///a.png", 1280, 800, true);
+		const photo = { ...image(base), ...extra };
+		const at = drawnAt(photo, pixel);
+		const redactions = [
+			createRedactionBox(
+				{ x: at.x - 20, y: at.y - 10, width: 40, height: 20 },
+				black,
+			),
+			createRedactionStrokes(
+				{ type: "pen", width: 20, points: [at.x, at.y, at.x, at.y] },
+				black,
+			),
+			createMaskedRedaction(
+				photo,
+				"file:///mask.png",
+				{ x: pixel.x - 20, y: pixel.y - 10, width: 40, height: 20 },
+				black,
+			),
+		];
+		return { ...base, layers: [photo, ...redactions] };
+	};
+	const assertCovered = (document: EditorDocument) => {
+		const at = drawnAt(image(document), pixel);
+		for (const redaction of document.layers.slice(1)) {
+			// A brushed one keeps its middle to a hundredth of a pixel.
+			const brushed =
+				redaction.type === "redaction" && redaction.shape === "strokes";
+			assertNear(redaction.transform, at, brushed ? 0.01 : 1e-6);
+		}
+	};
+	const smaller = {
+		locked: false,
+		transform: { x: 300, y: 200, scaleX: 0.25, scaleY: 0.25, rotation: 0 },
+	};
+	const turned = {
+		locked: false,
+		transform: { x: 500, y: 300, scaleX: 0.5, scaleY: 0.75, rotation: 0.6 },
+	};
+
+	test("a window on the canvas's own photo moves every layer with its pixels", () => {
+		for (const locked of [true, false]) {
+			const before = covered({ locked });
+			const after = setImageStyle(before, "photo", { chrome: macos });
+			assert.deepEqual(image(after).transform, image(before).transform);
+			assert.equal(after.layers[1].transform.y, 327);
+			assertCovered(after);
+			const removed = setImageStyle(after, "photo", { chrome: null });
+			for (const [index, layer] of removed.layers.entries()) {
+				assertNear(layer.transform, before.layers[index].transform);
+			}
+		}
+	});
+
+	test("a window on a smaller or turned photo leaves the others be", () => {
+		for (const placed of [smaller, turned]) {
+			const before = covered(placed);
+			const after = setImageStyle(before, "photo", { chrome: macos });
+			assertNear(drawnAt(image(after), pixel), drawnAt(image(before), pixel));
+			assert.deepEqual(after.layers.slice(1), before.layers.slice(1));
+			assertCovered(after);
+		}
+		const after = setImageStyle(covered(smaller), "photo", { chrome: macos });
+		assertNear(image(after).transform, { x: 300, y: 193.25 });
+	});
+
+	test("a turned photo covering the canvas carries the others along", () => {
+		const before = covered({
+			transform: { x: 640, y: 400, scaleX: 3, scaleY: 3, rotation: 0.3 },
+		});
+		const after = setImageStyle(before, "photo", { chrome: macos });
+		assert.deepEqual(image(after).transform, image(before).transform);
+		assertCovered(after);
+	});
+
+	test("an edit that keeps the bar moves nothing", () => {
+		const before = covered({ ...smaller, chrome: macos });
+		for (const patch of [
+			{ chrome: { style: "browser", theme: "dark" } },
+			{ borderColor: "#000000" },
+		] as const) {
+			const after = setImageStyle(before, "photo", patch);
+			assert.deepEqual(image(after).transform, image(before).transform);
+			assert.deepEqual(after.layers.slice(1), before.layers.slice(1));
+		}
+	});
+
+	test("a shape mask in a window's place keeps the pixels", () => {
+		const before = covered({ ...smaller, chrome: macos });
+		const after = setImageStyle(before, "photo", { shapeMask: "circle" });
+		assert.equal(image(after).chrome, undefined);
+		assertNear(drawnAt(image(after), pixel), drawnAt(image(before), pixel));
+		assertCovered(after);
+	});
+
+	for (const [name, frame] of [
+		["a window", { chrome: macos }],
+		["a crop", { crop }],
+		["a window and a crop", { chrome: macos, crop }],
+	] as const) {
+		test(`cutting a photo with ${name}, and restoring it, keeps its pixels`, () => {
+			for (const placed of [{ locked: true }, smaller, turned]) {
+				const before = covered({ ...placed, ...frame });
+				const cuts = [
+					setMask(before, "photo", "file:///cut.png"),
+					paintMask(before, "photo", {
+						...eraser,
+						points: [0, 0, 1, 1],
+					}),
+				];
+				for (const after of cuts) {
+					assertCovered(after);
+					const restored = setMask(after, "photo", null);
+					assertCovered(restored);
+					assertNear(image(restored).transform, image(before).transform);
+				}
+			}
+		});
+
+		test(`a cut copy of a photo with ${name} lies over it`, () => {
+			const before = covered({ ...turned, ...frame });
+			const after = addCutCopy(
+				before,
+				"photo",
+				{ mask: "file:///cut.png" },
+				"copy",
+			);
+			const copy = after.layers[1] as ImageLayer;
+			assertNear(drawnAt(copy, pixel), drawnAt(image(before), pixel));
+			assert.equal(after.layers[0], before.layers[0]);
+		});
+	}
 });

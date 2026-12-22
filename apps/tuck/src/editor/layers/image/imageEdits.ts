@@ -4,22 +4,93 @@ import {
 	replaceLayer,
 	withLayers,
 } from "../../document/document";
-import type { Box, Transform } from "../../document/geometry";
+import { framingAnchor } from "../../document/framing";
+import {
+	type Box,
+	type Size,
+	type Transform,
+	toDocumentSpace,
+	toLayerSpace,
+} from "../../document/geometry";
 import type { Layer } from "../layer";
 import { recomputeBoundLines } from "../shape/connectorBindings";
 import type { Adjustments } from "./adjustments";
 import {
 	type CutStroke,
 	canCropImage,
+	holdImagePixels,
 	type ImageFill,
 	type ImageLayer,
 	type ImageStyleEdit,
+	imageChromeHeight,
+	imageFrameBounds,
 	withAdjustments,
 	withImageCrop,
 	withImageStyle,
 } from "./image";
 import type { ImageCrop } from "./imageCrop";
 import { addMaskStroke, isCutOut, withInvertedCut, withMask } from "./mask";
+
+// In image pixels: a smaller gap at the canvas's edge is floating-point error.
+const COVER_TOLERANCE = 0.01;
+
+function coversCanvas({ width, height }: Size, layer: ImageLayer): boolean {
+	const card = imageFrameBounds(layer);
+	return [
+		{ x: 0, y: 0 },
+		{ x: width, y: 0 },
+		{ x: width, y: height },
+		{ x: 0, y: height },
+	].every((corner) => {
+		const local = toLayerSpace(layer.transform, corner);
+		return (
+			Math.abs(local.x) <= card.width / 2 + COVER_TOLERANCE &&
+			Math.abs(local.y) <= card.height / 2 + COVER_TOLERANCE
+		);
+	});
+}
+
+/**
+ * Replaces `target` with `next`, its pixels staying where they were on the
+ * canvas, so what hides or marks them still does. The canvas's own photo (the
+ * framing anchor, or one covering the canvas) instead keeps its card where it
+ * is when the window bar changes, or the bar would be off the canvas, and every
+ * layer moves along with its pixels.
+ */
+export function replacePhoto(
+	document: EditorDocument,
+	target: ImageLayer,
+	next: ImageLayer,
+): EditorDocument {
+	if (next === target) return document;
+	const replaced = replaceLayer(
+		document,
+		target,
+		holdImagePixels(target, next),
+	);
+	const barChange = imageChromeHeight(next) - imageChromeHeight(target);
+	if (
+		barChange === 0 ||
+		(framingAnchor(document).layer !== target &&
+			!coversCanvas(document, target))
+	) {
+		return replaced;
+	}
+	const moved = toDocumentSpace(target.transform, { x: 0, y: barChange / 2 });
+	const dx = moved.x - target.transform.x;
+	const dy = moved.y - target.transform.y;
+	return withLayers(
+		replaced,
+		replaced.layers.map((layer) => ({
+			...layer,
+			transform: {
+				...layer.transform,
+				x: layer.transform.x + dx,
+				y: layer.transform.y + dy,
+			},
+		})),
+	);
+}
 
 export function setAdjustments(
 	document: EditorDocument,
@@ -38,7 +109,7 @@ export function setImageStyle(
 ): EditorDocument {
 	const target = findLayer(document, id);
 	if (target?.type !== "image") return document;
-	return replaceLayer(document, target, withImageStyle(target, patch));
+	return replacePhoto(document, target, withImageStyle(target, patch));
 }
 
 export function cropImage(
@@ -89,7 +160,7 @@ export function setMask(
 ): EditorDocument {
 	const target = findLayer(document, id);
 	if (target?.type !== "image") return document;
-	return replaceLayer(document, target, withMask(target, mask, options));
+	return replacePhoto(document, target, withMask(target, mask, options));
 }
 
 // `mask` is the image's mask once the fill shows, where something hid it.
@@ -102,7 +173,7 @@ export function addFill(
 	const target = findLayer(document, id);
 	if (target?.type !== "image") return document;
 	const shown = mask === undefined ? target : withMask(target, mask);
-	return replaceLayer(document, target, {
+	return replacePhoto(document, target, {
 		...shown,
 		fills: [...(shown.fills ?? []), fill],
 	});
@@ -129,7 +200,7 @@ export function invertMask(
 ): EditorDocument {
 	const target = findLayer(document, id);
 	if (target?.type !== "image" || !isCutOut(target)) return document;
-	return replaceLayer(document, target, withInvertedCut(target, mask));
+	return replacePhoto(document, target, withInvertedCut(target, mask));
 }
 
 /**
@@ -144,7 +215,7 @@ export function paintMask(
 	const target = findLayer(document, id);
 	if (target?.type !== "image" || stroke.points.length < 2) return document;
 	if (stroke.type === "pen" && !isCutOut(target)) return document;
-	return replaceLayer(document, target, addMaskStroke(target, stroke));
+	return replacePhoto(document, target, addMaskStroke(target, stroke));
 }
 
 /**
@@ -175,7 +246,7 @@ export function addCutCopy(
 	const { layers } = document;
 	return withLayers(document, [
 		...layers.slice(0, index + 1),
-		copy,
+		holdImagePixels(source, copy),
 		...layers.slice(index + 1),
 	]);
 }

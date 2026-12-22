@@ -1,9 +1,11 @@
 import type { Rect } from "../../document/geometry";
-import type { CutStroke, ImageLayer } from "../../layers/image/image";
 import {
+	type CutStroke,
+	type ImageLayer,
+	imageChromeHeight,
 	imagePixelToLocal,
-	imageVisibleSize,
-} from "../../layers/image/imageCrop";
+} from "../../layers/image/image";
+import { imageVisibleSize } from "../../layers/image/imageCrop";
 import { addMaskStroke } from "../../layers/image/mask";
 import { boxesOverlap, lineBox, type MaskStroke } from "../../layers/strokes";
 
@@ -54,13 +56,17 @@ export function fillMark(
 	if (!stroke) return null;
 	const { points, width } = stroke;
 	const visible = imageVisibleSize(image);
+	const middle = imageChromeHeight(image) / 2;
 	for (let i = 0; i < points.length; i += 2) {
 		const local = imagePixelToLocal(image, {
 			x: points[i] + image.width / 2,
 			y: points[i + 1] + image.height / 2,
 		});
 		const outsideX = Math.max(0, Math.abs(local.x) - visible.width / 2);
-		const outsideY = Math.max(0, Math.abs(local.y) - visible.height / 2);
+		const outsideY = Math.max(
+			0,
+			Math.abs(local.y - middle) - visible.height / 2,
+		);
 		if (Math.hypot(outsideX, outsideY) < width / 2) {
 			return { imageId: image.id, painted, stroke };
 		}

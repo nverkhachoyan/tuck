@@ -195,7 +195,12 @@ export function originalCompareDocument(
 	) {
 		return null;
 	}
-	const uncropped = withImageCrop(base, null, "pixels");
+	// Without its bar, so only the crop moves it.
+	const uncropped = withImageCrop(
+		{ ...base, chrome: undefined },
+		null,
+		"pixels",
+	);
 	const {
 		blend: _blend,
 		flippedY: _flippedY,

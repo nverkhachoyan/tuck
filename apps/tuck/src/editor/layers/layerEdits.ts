@@ -21,6 +21,7 @@ import {
 	supportsBlendMode,
 } from "./base";
 import { restyleDrawing } from "./drawing/drawingEdits";
+import { replacePhoto } from "./image/imageEdits";
 import {
 	emptySlotsInReadingOrder,
 	fillPhotoSlot,
@@ -938,14 +939,13 @@ export function pasteLayerStyle(
 	ids: readonly string[],
 	style: CopiedLayerStyle,
 ): EditorDocument {
-	if (ids.length === 0) return document;
-	const chosen = new Set(ids);
-	let changed = false;
-	const nextLayers = document.layers.map((layer) => {
-		if (!chosen.has(layer.id) || layer.locked) return layer;
-		const next = applyLayerStyle(layer, style);
-		if (next !== layer) changed = true;
-		return next;
-	});
-	return changed ? withLayers(document, nextLayers) : document;
+	return [...new Set(ids)].reduce((next, id) => {
+		// From `next`, since a window added to one photo can move the others.
+		const layer = findUnlockedLayer(next, id);
+		if (!layer) return next;
+		const styled = applyLayerStyle(layer, style);
+		return layer.type === "image" && styled.type === "image"
+			? replacePhoto(next, layer, styled)
+			: replaceLayer(next, layer, styled);
+	}, document);
 }

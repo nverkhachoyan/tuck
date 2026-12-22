@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { createDocumentFromImage } from "../../../document/document";
+import { assertNear, drawnAt } from "../../image/__tests__/drawnAt";
 import type { ImageLayer } from "../../image/image";
 import { createMaskedRedaction, effectsEqual } from "../redaction";
 
@@ -46,6 +47,55 @@ describe("createMaskedRedaction", () => {
 		assert.equal(redaction.transform.rotation, Math.PI / 2);
 		assert.ok(Math.abs(redaction.transform.x - 875) < 1e-9);
 		assert.ok(Math.abs(redaction.transform.y - 900) < 1e-9);
+	});
+});
+
+describe("createMaskedRedaction on a framed photo", () => {
+	const black = { type: "solid", color: "#000000" } as const;
+	const crop = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+	const chrome = { style: "macos", theme: "light" } as const;
+	const framed = (extra: Partial<ImageLayer> = {}): ImageLayer => ({
+		...(createDocumentFromImage("file:///a.png", 1280, 800, true)
+			.layers[0] as ImageLayer),
+		...extra,
+	});
+	// Over the pixel (500, 300), given in the image as it shows.
+	const redact = (image: ImageLayer) =>
+		createMaskedRedaction(
+			image,
+			"file:///mask.png",
+			{
+				x: (image.flipped ? image.width - 500 : 500) - 20,
+				y: (image.flippedY ? image.height - 300 : 300) - 10,
+				width: 40,
+				height: 20,
+			},
+			black,
+		);
+
+	test("lands below the window bar", () => {
+		const redaction = createMaskedRedaction(
+			framed({ chrome }),
+			"file:///mask.png",
+			{ x: 590, y: 380, width: 100, height: 40 },
+			black,
+		);
+		assertNear(redaction.transform, { x: 640, y: 427 });
+	});
+
+	test("lies over its pixels, with a bar, a crop, flips, a turn and a scale", () => {
+		const transform = { x: 700, y: 500, scaleX: 1.5, scaleY: 2, rotation: 0.4 };
+		for (const frame of [{ chrome }, { crop }, { chrome, crop }]) {
+			for (const flips of [
+				{},
+				{ flipped: true },
+				{ flippedY: true },
+				{ flipped: true, flippedY: true },
+			]) {
+				const image = framed({ ...frame, ...flips, transform });
+				assertNear(redact(image).transform, drawnAt(image, { x: 500, y: 300 }));
+			}
+		}
 	});
 });
 
