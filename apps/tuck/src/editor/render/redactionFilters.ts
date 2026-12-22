@@ -1,4 +1,5 @@
 import {
+	BlendMode,
 	ColorChannel,
 	type SkImageFilter,
 	Skia,
@@ -13,6 +14,12 @@ const BLUR_REACH = 3;
 const PIXEL_BLUR = 1 / 3;
 // Where in its square each pass samples. `samplePixels` can't take under a half.
 const PIXEL_SAMPLES = [1 / 2, 11 / 16];
+
+// Alpha is raised until any trace of content is solid.
+const SOLID = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 255, 0];
+const SOLID_BLACK = [
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0,
+];
 
 export type FilterEffect = Exclude<RedactionEffect, { type: "solid" }>;
 
@@ -88,10 +95,29 @@ function pixelateFilter(size: number, transform: Transform): SkImageFilter {
 	return filter;
 }
 
+// A backdrop filter is drawn over what it read, which would show through wherever
+// the canvas isn't opaque. Black covers what filtered away to nothing. Frees `input`.
+function coverBackdrop(input: SkImageFilter): SkImageFilter {
+	"worklet";
+	const solid = Skia.ColorFilter.MakeMatrix(SOLID);
+	const black = Skia.ColorFilter.MakeMatrix(SOLID_BLACK);
+	const filtered = Skia.ImageFilter.MakeColorFilter(solid, input);
+	const cover = Skia.ImageFilter.MakeColorFilter(black, null);
+	const covered = Skia.ImageFilter.MakeBlend(
+		BlendMode.SrcOver,
+		cover,
+		filtered,
+	);
+	for (const part of [input, solid, black, filtered, cover]) part.dispose();
+	return covered;
+}
+
 export function blurFilter(radius: number, scaleX: number): SkImageFilter {
 	"worklet";
 	const sigma = layerBlur(radius, scaleX);
-	return Skia.ImageFilter.MakeBlur(sigma, sigma, TileMode.Clamp, null);
+	return coverBackdrop(
+		Skia.ImageFilter.MakeBlur(sigma, sigma, TileMode.Clamp, null),
+	);
 }
 
 export function redactionFilter(
@@ -102,7 +128,7 @@ export function redactionFilter(
 	if (effect.type === "blur") {
 		return blurFilter(effect.radius, transform.scaleX);
 	}
-	return pixelateFilter(effect.size, transform);
+	return coverBackdrop(pixelateFilter(effect.size, transform));
 }
 
 export function filterReach(
