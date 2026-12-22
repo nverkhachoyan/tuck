@@ -281,6 +281,7 @@ export function hasTransparency(document: EditorDocument): boolean {
 		(layer) =>
 			layer.type === "image" &&
 			imageCrop(layer) === null &&
+			(layer.opacity ?? 1) === 1 &&
 			hidesSolidly(layer, corners),
 	);
 }
