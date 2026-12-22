@@ -17,12 +17,11 @@ import {
 	type TextStyle,
 	View,
 } from "react-native";
-import { interaction } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Modal } from "@/ui/overlays/Modal";
 import { SheetScrollView } from "@/ui/overlays/SheetScrollView";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
-import { colors, radii, space, typography, webTransition } from "@/ui/theme";
+import { colors, radii, space, typography } from "@/ui/theme";
 import { ColorChip, ColorOptions } from "../controls/ColorControls";
 import { OptionSegments } from "../controls/OptionSegments";
 import { PanelButton } from "../controls/PanelButton";
@@ -33,7 +32,7 @@ import {
 } from "../controls/PropertyRow";
 import { ShadowSegments } from "../controls/ShadowControls";
 import { PixelSlider } from "../controls/SizeControls";
-import type { EditorDocument } from "../document/document";
+import { type EditorDocument, findLayer } from "../document/document";
 import {
 	canFrameImage,
 	hasImageStyle,
@@ -46,7 +45,6 @@ import {
 	MAX_IMAGE_CHROME_TITLE_LENGTH,
 	maxImageBorderWidth,
 	maxImageCornerRadius,
-	normalizeImageFrameChrome,
 } from "../layers/image/image";
 import { setImageStyle } from "../layers/image/imageEdits";
 import {
@@ -57,6 +55,8 @@ import {
 import { hasLayerShadow } from "../layers/shadow";
 import { useStore } from "../store";
 import { useColorTarget } from "../tools/editorContext";
+import { FrameTile } from "./FrameTile";
+import { WindowPicker } from "./WindowPicker";
 
 function useSelectedImageFrame(
 	layer: ImageLayer,
@@ -79,6 +79,17 @@ function useSelectedImageFrame(
 		},
 		[layer.id, onRestylePreview],
 	);
+	const commitChromeTitle = useCallback(
+		(title: string) => {
+			const document = useStore.getState().document;
+			const current = document && findLayer(document, layer.id);
+			// Removing the window closes its title field, whose unsaved title mustn't
+			// bring the window back.
+			if (current?.type !== "image" || !current.chrome) return;
+			commit({ chrome: { ...current.chrome, title } });
+		},
+		[commit, layer.id],
+	);
 	const endPreview = useCallback(
 		() => onRestylePreview?.(null),
 		[onRestylePreview],
@@ -96,14 +107,8 @@ function useSelectedImageFrame(
 				})
 		: undefined;
 
-	return { commit, preview, endPreview, reset };
+	return { commit, commitChromeTitle, preview, endPreview, reset };
 }
-
-const WINDOW_OPTIONS = [
-	{ title: "None" },
-	{ title: "macOS" },
-	{ title: "Browser" },
-] as const;
 
 const THEME_OPTIONS = [{ title: "Light" }, { title: "Dark" }] as const;
 
@@ -146,42 +151,24 @@ function ShapeMaskPicker({
 			accessibilityLabel="Shape mask"
 			style={styles.maskGrid}
 		>
-			{SHAPE_MASK_OPTIONS.map((option) => {
-				const selected = option.value === value;
-				return (
-					<Pressable
-						key={option.value ?? "none"}
-						accessibilityRole="radio"
-						accessibilityLabel={option.label}
-						accessibilityState={{ checked: selected }}
-						aria-checked={selected}
-						onPress={() => {
-							if (selected) return;
-							commit({ shapeMask: option.value });
-						}}
-						style={(state) => {
-							const { hovered, pressed } = interaction(state);
-							return [
-								styles.maskTile,
-								tall && styles.maskTileTall,
-								webTransition,
-								selected ? styles.maskTileSelected : styles.maskTileUnselected,
-								hovered && !selected && styles.maskTileHovered,
-								pressed && styles.maskTilePressed,
-							];
-						}}
-					>
-						<MaterialCommunityIcons
-							name={option.icon}
-							size={16}
-							color={colors.textPrimary}
-						/>
-						<Text numberOfLines={1} style={styles.maskLabel}>
-							{option.label}
-						</Text>
-					</Pressable>
-				);
-			})}
+			{SHAPE_MASK_OPTIONS.map((option) => (
+				<FrameTile
+					key={option.value ?? "none"}
+					label={option.label}
+					selected={option.value === value}
+					onSelect={() => commit({ shapeMask: option.value })}
+					style={[styles.maskTile, tall && styles.maskTileTall]}
+				>
+					<MaterialCommunityIcons
+						name={option.icon}
+						size={16}
+						color={colors.textPrimary}
+					/>
+					<Text numberOfLines={1} style={styles.maskLabel}>
+						{option.label}
+					</Text>
+				</FrameTile>
+			))}
 		</View>
 	);
 }
@@ -194,51 +181,6 @@ const fieldFocusStyle =
 
 function chromeTitleLabel(chrome: ImageFrameChrome): string {
 	return chrome.style === "browser" ? "URL" : "Title";
-}
-
-function withChromeTitle(
-	chrome: ImageFrameChrome,
-	title: string,
-): ImageFrameChrome {
-	return {
-		style: chrome.style,
-		theme: chrome.theme,
-		...(title ? { title } : {}),
-	};
-}
-
-function WindowSegments({
-	chrome,
-	commit,
-}: {
-	chrome: ImageFrameChrome | null | undefined;
-	commit: (patch: ImageStyleEdit) => void;
-}) {
-	const selected = !chrome ? 0 : chrome.style === "macos" ? 1 : 2;
-	return (
-		<OptionSegments
-			label="Window"
-			variant="track"
-			stretch
-			options={WINDOW_OPTIONS}
-			selected={selected}
-			onSelect={(index) => {
-				if (index === 0) {
-					if (chrome) commit({ chrome: null });
-					return;
-				}
-				const style = index === 1 ? "macos" : "browser";
-				if (chrome?.style === style) return;
-				commit({
-					chrome: {
-						style,
-						theme: chrome?.theme ?? "light",
-						...(chrome?.title ? { title: chrome.title } : {}),
-					},
-				});
-			}}
-		/>
-	);
 }
 
 function ThemeSegments({
@@ -268,11 +210,11 @@ function ThemeSegments({
 function ImageChromeTitleField({
 	chrome,
 	tall = false,
-	commit,
+	onCommit,
 }: {
 	chrome: ImageFrameChrome;
 	tall?: boolean;
-	commit: (patch: ImageStyleEdit) => void;
+	onCommit: (title: string) => void;
 }) {
 	const isBrowser = chrome.style === "browser";
 	const savedTitle = chrome.title ?? "";
@@ -281,24 +223,16 @@ function ImageChromeTitleField({
 	const inputRef = useRef<TextInputInstance | null>(null);
 	const draftRef = useRef<string | null>(null);
 	const cancelled = useRef(false);
-	const chromeRef = useRef(chrome);
-	chromeRef.current = chrome;
-	const commitRef = useRef(commit);
-	commitRef.current = commit;
+	const onCommitRef = useRef(onCommit);
+	onCommitRef.current = onCommit;
 
 	// Commits an unblurred edit if the field unmounts without blurring.
 	useEffect(() => {
 		return () => {
 			const typed = draftRef.current;
 			draftRef.current = null;
-			if (cancelled.current) return;
-			if (typed === null) return;
-			const current = chromeRef.current;
-			const nextTitle =
-				normalizeImageFrameChrome({ ...current, title: typed })?.title ?? "";
-			if (nextTitle !== (current.title ?? "")) {
-				commitRef.current({ chrome: withChromeTitle(current, nextTitle) });
-			}
+			if (cancelled.current || typed === null) return;
+			onCommitRef.current(typed);
 		};
 	}, []);
 
@@ -320,13 +254,7 @@ function ImageChromeTitleField({
 			cancelled.current = false;
 			return;
 		}
-		if (typed === null) return;
-		const current = chromeRef.current;
-		const nextTitle =
-			normalizeImageFrameChrome({ ...current, title: typed })?.title ?? "";
-		if (nextTitle !== (current.title ?? "")) {
-			commitRef.current({ chrome: withChromeTitle(current, nextTitle) });
-		}
+		if (typed !== null) onCommit(typed);
 	};
 
 	return (
@@ -533,6 +461,7 @@ function ImageFrameFields({
 	layer,
 	variant,
 	commit,
+	commitChromeTitle,
 	preview,
 	endPreview,
 	reset,
@@ -541,6 +470,7 @@ function ImageFrameFields({
 	layer: ImageLayer;
 	variant: FrameVariant;
 	commit: (patch: ImageStyleEdit) => void;
+	commitChromeTitle: (title: string) => void;
 	preview: (patch: ImageStyleEdit) => void;
 	endPreview: () => void;
 	reset?: () => void;
@@ -559,6 +489,30 @@ function ImageFrameFields({
 		<>
 			{frameable && (
 				<>
+					<FrameField label="Window" variant={variant}>
+						<WindowPicker
+							chrome={layer.chrome}
+							onPick={(chrome) => commit({ chrome })}
+						/>
+					</FrameField>
+					{layer.chrome && (
+						<>
+							<FrameField label="Theme" variant={variant}>
+								<ThemeSegments chrome={layer.chrome} commit={commit} />
+							</FrameField>
+							<FrameField
+								label={chromeTitleLabel(layer.chrome)}
+								variant={variant}
+							>
+								<ImageChromeTitleField
+									key={layer.id}
+									chrome={layer.chrome}
+									tall={variant === "sheet"}
+									onCommit={commitChromeTitle}
+								/>
+							</FrameField>
+						</>
+					)}
 					{shapeMask === null && (
 						<FrameField label="Corner radius" variant={variant}>
 							<ImageCornerRadiusSlider
@@ -601,27 +555,6 @@ function ImageFrameFields({
 								endPreview={endPreview}
 							/>
 						</FrameField>
-					)}
-					<FrameField label="Window" variant={variant}>
-						<WindowSegments chrome={layer.chrome} commit={commit} />
-					</FrameField>
-					{layer.chrome && (
-						<>
-							<FrameField label="Theme" variant={variant}>
-								<ThemeSegments chrome={layer.chrome} commit={commit} />
-							</FrameField>
-							<FrameField
-								label={chromeTitleLabel(layer.chrome)}
-								variant={variant}
-							>
-								<ImageChromeTitleField
-									key={layer.id}
-									chrome={layer.chrome}
-									tall={variant === "sheet"}
-									commit={commit}
-								/>
-							</FrameField>
-						</>
 					)}
 				</>
 			)}
@@ -677,10 +610,8 @@ export function ImageFramePropertySection({
 	layer: ImageLayer;
 	onRestylePreview?: (document: EditorDocument | null) => void;
 }) {
-	const { commit, preview, endPreview, reset } = useSelectedImageFrame(
-		layer,
-		onRestylePreview,
-	);
+	const { commit, commitChromeTitle, preview, endPreview, reset } =
+		useSelectedImageFrame(layer, onRestylePreview);
 
 	return (
 		<PanelSection title="Frame" onReset={reset}>
@@ -688,6 +619,7 @@ export function ImageFramePropertySection({
 				layer={layer}
 				variant="panel"
 				commit={commit}
+				commitChromeTitle={commitChromeTitle}
 				preview={preview}
 				endPreview={endPreview}
 			/>
@@ -704,16 +636,15 @@ export function ImageFrameSheetContent({
 	onRestylePreview?: (document: EditorDocument | null) => void;
 	onClose: () => void;
 }) {
-	const { commit, preview, endPreview, reset } = useSelectedImageFrame(
-		layer,
-		onRestylePreview,
-	);
+	const { commit, commitChromeTitle, preview, endPreview, reset } =
+		useSelectedImageFrame(layer, onRestylePreview);
 
 	return (
 		<ImageFrameFields
 			layer={layer}
 			variant="sheet"
 			commit={commit}
+			commitChromeTitle={commitChromeTitle}
 			preview={preview}
 			endPreview={endPreview}
 			reset={reset}
@@ -830,26 +761,11 @@ const styles = StyleSheet.create({
 	maskTile: {
 		minHeight: 36,
 		flexDirection: "row",
-		alignItems: "center",
 		gap: space.xxs,
 		paddingHorizontal: space.xs,
-		borderRadius: radii.small,
-		borderCurve: "continuous",
 	},
 	maskTileTall: {
 		minHeight: 44,
-	},
-	maskTileUnselected: {
-		backgroundColor: colors.controlFill,
-	},
-	maskTileSelected: {
-		backgroundColor: colors.selectedFill,
-	},
-	maskTileHovered: {
-		backgroundColor: colors.hoverOverlay,
-	},
-	maskTilePressed: {
-		backgroundColor: colors.pressedOverlay,
 	},
 	maskLabel: {
 		...typography.labelStrong,
