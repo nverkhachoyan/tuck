@@ -253,9 +253,12 @@ export function imageChromeHeight(
 	"worklet";
 	if (!canFrameImage(layer) || !layer.chrome) return 0;
 	if (imageShapeMask(layer) !== null) return 0;
-	const scale = layer.chrome.scale ?? 1;
-	const width = imageVisibleSize(layer).width / scale;
-	return Math.round(Math.min(Math.max(width * 0.042, 28), 64)) * scale;
+	const { scale } = layer.chrome;
+	const { width } = imageVisibleSize(layer);
+	// Snapped, or float error can round a width that lands halfway down.
+	const units =
+		scale === undefined ? width : Math.round((width / scale) * 1e6) / 1e6;
+	return Math.round(Math.min(Math.max(units * 0.042, 28), 64)) * (scale ?? 1);
 }
 
 export function imageFrameBounds(

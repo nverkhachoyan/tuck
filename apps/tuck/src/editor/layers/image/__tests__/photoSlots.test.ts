@@ -457,6 +457,20 @@ describe("replaceImage on a photo in a window", () => {
 		assertSameFrame(before, back);
 	});
 
+	test("keeps a bar whose height lands halfway between two pixels", () => {
+		for (const width of [750, 1250]) {
+			const before: ImageLayer = {
+				...windowed(),
+				width,
+				height: (width * 3) / 4,
+			};
+			for (let next = 16; next <= 4000; next++) {
+				const after = replaceImage(before, photo(next, (next * 3) / 4));
+				assertClose(onCanvas(after).bar, onCanvas(before).bar);
+			}
+		}
+	});
+
 	test("keeps the middle of a stretched photo in place", () => {
 		const before = windowed(
 			turned({ scaleX: 2, scaleY: 0.5, rotation: Math.PI / 6 }),
