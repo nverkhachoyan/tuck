@@ -287,6 +287,8 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 		hidden: layer.hidden,
 		locked: layer.locked,
 		...(layer.opacity !== undefined ? { opacity: layer.opacity } : {}),
+		...(layer.name !== undefined ? { name: layer.name } : {}),
+		...(layer.blend !== undefined ? { blend: layer.blend } : {}),
 		...(layer.resizable !== undefined ? { resizable: layer.resizable } : {}),
 	};
 
