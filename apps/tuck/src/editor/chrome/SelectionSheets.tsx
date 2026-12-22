@@ -1,9 +1,10 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ComponentProps } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { interaction } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Modal } from "@/ui/overlays/Modal";
+import { SheetScrollView } from "@/ui/overlays/SheetScrollView";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { BlendOptions } from "../controls/BlendControls";
@@ -158,10 +159,7 @@ export function SelectionSheets({
 							closeLabel="Close more actions"
 							onClose={onClose}
 						>
-							<ScrollView
-								showsVerticalScrollIndicator={false}
-								contentContainerStyle={styles.sheetBody}
-							>
+							<SheetScrollView contentContainerStyle={styles.sheetBody}>
 								{blend && !hasStyle && (
 									<>
 										<View style={styles.sheetSection}>
@@ -300,7 +298,7 @@ export function SelectionSheets({
 										/>
 									)}
 								</View>
-							</ScrollView>
+							</SheetScrollView>
 						</BottomSheet>
 					</View>
 				)}
@@ -311,16 +309,13 @@ export function SelectionSheets({
 							closeLabel="Close frame"
 							onClose={onClose}
 						>
-							<ScrollView
-								showsVerticalScrollIndicator={false}
-								contentContainerStyle={styles.styleSheetBody}
-							>
+							<SheetScrollView contentContainerStyle={styles.styleSheetBody}>
 								<ImageFrameSheetContent
 									layer={imageFrame}
 									onRestylePreview={onRestylePreview}
 									onClose={onClose}
 								/>
-							</ScrollView>
+							</SheetScrollView>
 						</BottomSheet>
 					</View>
 				)}
@@ -331,10 +326,7 @@ export function SelectionSheets({
 							closeLabel="Close style"
 							onClose={onClose}
 						>
-							<ScrollView
-								showsVerticalScrollIndicator={false}
-								contentContainerStyle={styles.styleSheetBody}
-							>
+							<SheetScrollView contentContainerStyle={styles.styleSheetBody}>
 								{font && (
 									<View style={styles.sheetSection}>
 										<Text style={styles.sectionLabel}>Font</Text>
@@ -427,7 +419,7 @@ export function SelectionSheets({
 										<BlendOptions value={blend.value} onPick={blend.onPick} />
 									</View>
 								)}
-							</ScrollView>
+							</SheetScrollView>
 						</BottomSheet>
 					</View>
 				)}

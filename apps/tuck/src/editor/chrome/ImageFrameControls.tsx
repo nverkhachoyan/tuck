@@ -11,7 +11,6 @@ import {
 	Keyboard,
 	Platform,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	TextInput,
 	type TextInputInstance,
@@ -21,6 +20,7 @@ import {
 import { interaction } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Modal } from "@/ui/overlays/Modal";
+import { SheetScrollView } from "@/ui/overlays/SheetScrollView";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import { ColorChip, ColorOptions } from "../controls/ColorControls";
@@ -757,16 +757,13 @@ export function ImageFrameSheetModal({
 							closeLabel="Close frame"
 							onClose={onClose}
 						>
-							<ScrollView
-								showsVerticalScrollIndicator={false}
-								contentContainerStyle={styles.sheetBody}
-							>
+							<SheetScrollView contentContainerStyle={styles.sheetBody}>
 								<ImageFrameSheetContent
 									layer={layer}
 									onRestylePreview={onRestylePreview}
 									onClose={onClose}
 								/>
-							</ScrollView>
+							</SheetScrollView>
 						</BottomSheet>
 					</View>
 				)}

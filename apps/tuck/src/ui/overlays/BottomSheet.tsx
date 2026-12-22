@@ -1,5 +1,11 @@
-import type { ReactNode } from "react";
-import { Platform, StyleSheet, View, type ViewStyle } from "react-native";
+import { createContext, type ReactNode, useRef } from "react";
+import {
+	Platform,
+	StyleSheet,
+	View,
+	type ViewInstance,
+	type ViewStyle,
+} from "react-native";
 import {
 	GestureDetector,
 	type PanGesture,
@@ -19,6 +25,7 @@ import { IconButton } from "../controls/IconButton";
 import { Surface } from "../controls/Surface";
 import { Text } from "../Text";
 import { colors, radii, space, typography } from "../theme";
+import { useKeyboardOverlap } from "../useKeyboardOverlap";
 
 const DECELERATE = Easing.bezier(0.2, 0, 0, 1);
 const ACCELERATE = Easing.bezier(0.3, 0, 1, 1);
@@ -29,8 +36,13 @@ const SHEET_OUT = SlideOutDown.duration(200).easing(ACCELERATE);
 const SWIPE_MOMENTUM = 0.15;
 const SWIPE_SETTLE = { duration: 200, easing: DECELERATE };
 
+/** How much of the window's bottom the keyboard covers below the sheet's content. */
+export const SheetKeyboardContext = createContext(0);
+
 // `onClose` should be stable, or each render rebuilds the swipe. The card drags
 // inside the view that slides in and out, so they don't fight over a transform.
+// The slot keeps its bottom edge and pads above the keyboard, so it stays
+// measurable; put text fields in a `SheetScrollView` to scroll them into view.
 export function BottomSheet({
 	title,
 	headerBadge,
@@ -45,6 +57,8 @@ export function BottomSheet({
 	children: ReactNode;
 }) {
 	const { bottom } = useSafeAreaInsets();
+	const slotRef = useRef<ViewInstance>(null);
+	const keyboardOverlap = useKeyboardOverlap(slotRef, true);
 	const drag = useSharedValue(0);
 	const height = useSharedValue(0);
 
@@ -74,9 +88,11 @@ export function BottomSheet({
 
 	return (
 		<Animated.View
+			ref={slotRef}
+			collapsable={false}
 			entering={SHEET_IN}
 			exiting={SHEET_OUT}
-			style={styles.sheetSlot}
+			style={[styles.sheetSlot, { paddingBottom: keyboardOverlap }]}
 		>
 			<Animated.View
 				onLayout={(event) => {
@@ -86,7 +102,10 @@ export function BottomSheet({
 			>
 				<Surface
 					style={styles.sheetCard}
-					contentStyle={[styles.shrink, { paddingBottom: bottom }]}
+					contentStyle={[
+						styles.shrink,
+						{ paddingBottom: keyboardOverlap > 0 ? 0 : bottom },
+					]}
 				>
 					<PanelHeader
 						title={title}
@@ -95,7 +114,9 @@ export function BottomSheet({
 						onClose={onClose}
 						swipe={swipe}
 					/>
-					{children}
+					<SheetKeyboardContext.Provider value={keyboardOverlap}>
+						{children}
+					</SheetKeyboardContext.Provider>
 				</Surface>
 			</Animated.View>
 		</Animated.View>

@@ -87,7 +87,7 @@ function LayersSheet({
 	...list
 }: LayerListProps & { open: boolean; onClose: () => void; inert: boolean }) {
 	const { top } = useSafeAreaInsets();
-	// The frame stays put while the sheet rises, so it can be measured again.
+	// Typing takes the whole window; `BottomSheet` clears the keyboard itself.
 	const frameRef = useRef<ViewInstance>(null);
 	const keyboardOverlap = useKeyboardOverlap(frameRef, open);
 	return (
@@ -95,10 +95,7 @@ function LayersSheet({
 			<InertArea
 				inert={inert}
 				dimmed={false}
-				style={[
-					styles.sheetArea,
-					keyboardOverlap > 0 && { top, bottom: keyboardOverlap },
-				]}
+				style={[styles.sheetArea, keyboardOverlap > 0 && { top }]}
 			>
 				{open && (
 					<BottomSheet

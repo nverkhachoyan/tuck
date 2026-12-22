@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
 	Platform,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	View,
 	type ViewInstance,
@@ -15,6 +14,7 @@ import { chosenOnWeb, interaction } from "../interaction";
 import { BottomSheet } from "../overlays/BottomSheet";
 import { Modal } from "../overlays/Modal";
 import { Popover } from "../overlays/Popover";
+import { SheetScrollView } from "../overlays/SheetScrollView";
 import { Text } from "../Text";
 import {
 	colors,
@@ -338,13 +338,9 @@ export function BackgroundPicker({
 									closeLabel="Close background picker"
 									onClose={close}
 								>
-									<ScrollView
-										showsVerticalScrollIndicator={false}
-										keyboardShouldPersistTaps="handled"
-										contentContainerStyle={styles.sheetBody}
-									>
+									<SheetScrollView contentContainerStyle={styles.sheetBody}>
 										{editor}
-									</ScrollView>
+									</SheetScrollView>
 								</BottomSheet>
 							</View>
 						)}

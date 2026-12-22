@@ -44,14 +44,15 @@ async function sheetBottom(keyboardOverlap: number) {
 			</GestureHandlerRootView>
 		</SafeAreaProvider>,
 	);
-	let bottom = 0;
+	let lifted = 0;
 	let view = screen.getByText("Layers").parent;
 	while (view) {
 		const style = StyleSheet.flatten(view.props.style) ?? {};
-		if (style.position === "absolute") bottom += Number(style.bottom ?? 0);
+		if (style.position === "absolute") lifted += Number(style.bottom ?? 0);
+		if (style.maxHeight === "100%") lifted += Number(style.paddingBottom ?? 0);
 		view = view.parent;
 	}
-	return bottom;
+	return lifted;
 }
 
 describe("LayersPanel", () => {
