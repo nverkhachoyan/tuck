@@ -16,6 +16,10 @@ export function sharedPhotoName(_url: string): string | null {
 	return null;
 }
 
+export function hasSharedPhoto(_name: string): boolean {
+	return false;
+}
+
 // What the browser hands an installed app opened with a file, as through
 // "Open with" on the desktop (the manifest's `file_handlers`). TypeScript's
 // DOM types don't have it yet.

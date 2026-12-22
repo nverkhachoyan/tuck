@@ -312,5 +312,5 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 
 - **Symptom:** After a share launched Tuck, the next share only brought Tuck forward, on the old project, and Tuck was missing from Recents.
 - **Cause:** `ShareActivity` had the app's task affinity, so it started Tuck's task and `MainActivity` joined it. Android took the next share for a relaunch of that task and never created `ShareActivity`; the task also inherited its `excludeFromRecents`.
-- **Fix:** `android:taskAffinity=""` on `ShareActivity`.
-- **Rule:** A trampoline activity that hands off to the app must not share its task affinity.
+- **Fix:** `android:taskAffinity=""` on `ShareActivity`. The share link is then the task's first intent, and Android sends it again when it restarts the app after ending it in the background, so `+native-intent.ts` opens Home if the link's photo is already gone.
+- **Rule:** A trampoline activity that hands off to the app must not share its task affinity. Treat a launch link as one that may arrive twice.
