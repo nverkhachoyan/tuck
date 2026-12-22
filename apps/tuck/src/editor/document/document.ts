@@ -6,6 +6,7 @@ import {
 import { isNeutral } from "../layers/image/adjustments";
 import {
 	hasImageStyle,
+	type ImageLayer,
 	imageCornerRadius,
 	imageFrameBounds,
 	imageShapeMask,
@@ -15,7 +16,7 @@ import { imageCrop } from "../layers/image/imageCrop";
 import { isCutOut } from "../layers/image/mask";
 import type { Layer } from "../layers/layer";
 import type { DocumentBackground } from "./background";
-import { toLayerSpace, transformsEqual } from "./geometry";
+import { type Point, toLayerSpace, transformsEqual } from "./geometry";
 
 // A group's layers stay in the document's one flat list, so rendering, export,
 // and hit testing ignore groups.
@@ -225,8 +226,42 @@ export function originalCompareDocument(
 	};
 }
 
-// In image pixels: a smaller gap at the canvas's edge is floating-point error.
+// In image pixels: a smaller gap at the card's edge is floating-point error.
 const COVER_TOLERANCE = 0.01;
+
+// Whether nothing under `layer` can show at any of `points`, in document space.
+// Leaves opacity to the caller.
+export function hidesSolidly(
+	layer: ImageLayer,
+	points: readonly Point[],
+): boolean {
+	if (
+		layer.hidden ||
+		!layer.opaque ||
+		isCutOut(layer) ||
+		imageShapeMask(layer) !== null ||
+		layerBlendMode(layer) !== "normal"
+	) {
+		return false;
+	}
+	const radius = imageCornerRadius(layer);
+	const { width, height } = imageFrameBounds(layer);
+	const halfWidth = width / 2 + COVER_TOLERANCE;
+	const halfHeight = height / 2 + COVER_TOLERANCE;
+	const innerX = Math.max(0, width / 2 - radius);
+	const innerY = Math.max(0, height / 2 - radius);
+	const radiusLimit = (radius + COVER_TOLERANCE) ** 2;
+	return points.every((point) => {
+		const local = toLayerSpace(layer.transform, point);
+		const ax = Math.abs(local.x);
+		const ay = Math.abs(local.y);
+		if (ax > halfWidth || ay > halfHeight) return false;
+		if (radius <= 0 || ax <= innerX || ay <= innerY) return true;
+		const dx = ax - innerX;
+		const dy = ay - innerY;
+		return dx * dx + dy * dy <= radiusLimit;
+	});
+}
 
 // Images that only cover the canvas together count as transparent, which exports
 // a larger file (PNG), never a wrong one.
@@ -238,34 +273,10 @@ export function hasTransparency(document: EditorDocument): boolean {
 		{ x: document.width, y: document.height },
 		{ x: 0, y: document.height },
 	];
-	return !document.layers.some((layer) => {
-		if (
-			layer.type !== "image" ||
-			layer.hidden ||
-			!layer.opaque ||
-			isCutOut(layer) ||
-			imageShapeMask(layer) !== null ||
-			imageCrop(layer) !== null ||
-			layerBlendMode(layer) !== "normal"
-		) {
-			return false;
-		}
-		const radius = imageCornerRadius(layer);
-		const { width, height } = imageFrameBounds(layer);
-		const halfWidth = width / 2 + COVER_TOLERANCE;
-		const halfHeight = height / 2 + COVER_TOLERANCE;
-		const innerX = Math.max(0, width / 2 - radius);
-		const innerY = Math.max(0, height / 2 - radius);
-		const radiusLimit = (radius + COVER_TOLERANCE) ** 2;
-		return corners.every((corner) => {
-			const local = toLayerSpace(layer.transform, corner);
-			const ax = Math.abs(local.x);
-			const ay = Math.abs(local.y);
-			if (ax > halfWidth || ay > halfHeight) return false;
-			if (radius <= 0 || ax <= innerX || ay <= innerY) return true;
-			const dx = ax - innerX;
-			const dy = ay - innerY;
-			return dx * dx + dy * dy <= radiusLimit;
-		});
-	});
+	return !document.layers.some(
+		(layer) =>
+			layer.type === "image" &&
+			imageCrop(layer) === null &&
+			hidesSolidly(layer, corners),
+	);
 }

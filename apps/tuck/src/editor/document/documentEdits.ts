@@ -8,7 +8,6 @@ import {
 	withImageStyle,
 } from "../layers/image/image";
 import { replacePhoto } from "../layers/image/imageEdits";
-import { isCutOut } from "../layers/image/mask";
 import { flipLayer, type Layer } from "../layers/layer";
 import {
 	mirrorRedaction,
@@ -24,7 +23,12 @@ import {
 	type DocumentBackground,
 	normalizeDocumentBackground,
 } from "./background";
-import { type EditorDocument, findLayer, replaceLayer } from "./document";
+import {
+	type EditorDocument,
+	findLayer,
+	hidesSolidly,
+	replaceLayer,
+} from "./document";
 import {
 	documentFraming,
 	type Framing,
@@ -39,6 +43,7 @@ import {
 	type Box,
 	cosSin,
 	normalizeAngle,
+	type Point,
 	type Size,
 	toDocumentSpace,
 	toLayerSpace,
@@ -375,12 +380,15 @@ function flipInPlace(
 		(layer, index): layer is RedactionLayer =>
 			index > at &&
 			layer.type === "redaction" &&
-			coverage(layer, target, boxOf) !== "none",
+			overlaps(layer, target, boxOf),
 	);
-	const hidesBelow =
-		target.opaque && !isCutOut(target) && (target.opacity ?? 1) === 1;
+	const flippedTarget = { ...target, transform: to.transform };
 	const coversAnother = (redaction: RedactionLayer) => {
-		const hidden = hidesBelow && coverage(redaction, target, boxOf) === "full";
+		const corners = boxCorners(redaction, boxOf);
+		const hidden =
+			(target.opacity ?? 1) === 1 &&
+			hidesSolidly(target, corners) &&
+			hidesSolidly(flippedTarget, corners);
 		return layers
 			.slice(hidden ? at + 1 : 0, layers.indexOf(redaction))
 			.some(
@@ -388,7 +396,7 @@ function flipInPlace(
 					layer !== target &&
 					layer.type !== "redaction" &&
 					!layer.hidden &&
-					coverage(redaction, layer, boxOf) !== "none",
+					overlaps(redaction, layer, boxOf),
 			);
 	};
 	const from = { ...target, headerHeight: imageChromeHeight(target) };
@@ -432,23 +440,26 @@ function flipInPlace(
 // In canvas pixels: less than this past an edge is floating-point error.
 const EDGE_TOLERANCE = 0.01;
 
-// How much of `layer`'s box lies over `under`'s, measured along `under`'s sides.
-function coverage(
+function boxCorners(layer: Layer, boxOf: (layer: Layer) => Box): Point[] {
+	const { halfWidth, halfHeight } = boxOf(layer);
+	return [-1, 1].flatMap((x) =>
+		[-1, 1].map((y) =>
+			toDocumentSpace(layer.transform, {
+				x: x * halfWidth,
+				y: y * halfHeight,
+			}),
+		),
+	);
+}
+
+// Whether `layer`'s box lies over `under`'s, measured along `under`'s sides.
+function overlaps(
 	layer: Layer,
 	under: Layer,
 	boxOf: (layer: Layer) => Box,
-): "none" | "part" | "full" {
-	const { halfWidth, halfHeight } = boxOf(layer);
-	const corners = [-1, 1].flatMap((x) =>
-		[-1, 1].map((y) =>
-			toLayerSpace(
-				under.transform,
-				toDocumentSpace(layer.transform, {
-					x: x * halfWidth,
-					y: y * halfHeight,
-				}),
-			),
-		),
+): boolean {
+	const corners = boxCorners(layer, boxOf).map((corner) =>
+		toLayerSpace(under.transform, corner),
 	);
 	const box = boxOf(under);
 	const sides = [
@@ -463,20 +474,10 @@ function coverage(
 			edge: EDGE_TOLERANCE / under.transform.scaleY,
 		},
 	];
-	if (
-		sides.some(
-			({ along, half, edge }) =>
-				Math.min(...along) >= half - edge || Math.max(...along) <= edge - half,
-		)
-	) {
-		return "none";
-	}
-	return sides.every(
+	return !sides.some(
 		({ along, half, edge }) =>
-			Math.min(...along) >= -half - edge && Math.max(...along) <= half + edge,
-	)
-		? "full"
-		: "part";
+			Math.min(...along) >= half - edge || Math.max(...along) <= edge - half,
+	);
 }
 
 export function setBackground(
