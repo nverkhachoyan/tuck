@@ -46,7 +46,14 @@ export type ImageFrameChrome = {
 	style: ImageChromeStyle;
 	theme: ImageChromeTheme;
 	title?: string;
+	// How many of the image's own pixels one unit of the bar takes; absent is 1.
+	// Replacing the photo sets it so the bar keeps its size on the canvas.
+	scale?: number;
 };
+
+function isChromeScale(value: unknown): value is number {
+	return isPositive(value) && Number.isFinite(value);
+}
 
 function isImageFrameChrome(value: unknown): value is ImageFrameChrome {
 	return (
@@ -55,7 +62,8 @@ function isImageFrameChrome(value: unknown): value is ImageFrameChrome {
 		(value.theme === "light" || value.theme === "dark") &&
 		(value.title === undefined ||
 			(typeof value.title === "string" &&
-				value.title.length <= MAX_IMAGE_CHROME_TITLE_LENGTH))
+				value.title.length <= MAX_IMAGE_CHROME_TITLE_LENGTH)) &&
+		(value.scale === undefined || isChromeScale(value.scale))
 	);
 }
 
@@ -80,6 +88,7 @@ export function normalizeImageFrameChrome(
 		style: chrome.style,
 		theme: chrome.theme,
 		...(trimmed.length > 0 ? { title: trimmed } : {}),
+		...(isChromeScale(chrome.scale) ? { scale: chrome.scale } : {}),
 	};
 }
 
@@ -93,7 +102,8 @@ function imageChromeEqual(
 	return (
 		left.style === right.style &&
 		left.theme === right.theme &&
-		(left.title ?? "") === (right.title ?? "")
+		(left.title ?? "") === (right.title ?? "") &&
+		(left.scale ?? 1) === (right.scale ?? 1)
 	);
 }
 
@@ -243,8 +253,9 @@ export function imageChromeHeight(
 	"worklet";
 	if (!canFrameImage(layer) || !layer.chrome) return 0;
 	if (imageShapeMask(layer) !== null) return 0;
-	const { width } = imageVisibleSize(layer);
-	return Math.round(Math.min(Math.max(width * 0.042, 28), 64));
+	const scale = layer.chrome.scale ?? 1;
+	const width = imageVisibleSize(layer).width / scale;
+	return Math.round(Math.min(Math.max(width * 0.042, 28), 64)) * scale;
 }
 
 export function imageFrameBounds(

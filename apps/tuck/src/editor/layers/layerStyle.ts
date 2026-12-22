@@ -132,6 +132,21 @@ export type CopiedLayerStyle =
 			opacity?: number;
 	  };
 
+// The bar's scale belongs to the photo it's on, not to the window's style.
+function chromeStyle(chrome: ImageFrameChrome): ImageFrameChrome {
+	const { scale: _scale, ...style } = chrome;
+	return style;
+}
+
+function withBarScale(
+	style: ImageFrameChrome,
+	current: ImageFrameChrome | null | undefined,
+): ImageFrameChrome {
+	return current?.scale === undefined
+		? { ...style }
+		: { ...style, scale: current.scale };
+}
+
 /** Extracts only visual styling from `layer` (never content, geometry, or `name`). */
 export function copyLayerStyle(layer: Layer): CopiedLayerStyle {
 	switch (layer.type) {
@@ -205,7 +220,7 @@ export function copyLayerStyle(layer: Layer): CopiedLayerStyle {
 					? { borderWidth: layer.borderWidth }
 					: {}),
 				shadow: layer.shadow ? { ...layer.shadow } : null,
-				chrome: layer.chrome ? { ...layer.chrome } : null,
+				chrome: layer.chrome ? chromeStyle(layer.chrome) : null,
 				shapeMask: imageShapeMask(layer),
 				...(layer.opacity !== undefined ? { opacity: layer.opacity } : {}),
 				...(layer.blend !== undefined ? { blend: layer.blend } : {}),
@@ -469,7 +484,7 @@ export function applyLayerStyle(layer: Layer, style: CopiedLayerStyle): Layer {
 						? { borderWidth: s.borderWidth }
 						: {}),
 					shadow: s.shadow ? { ...s.shadow } : null,
-					chrome: s.chrome ? { ...s.chrome } : null,
+					chrome: s.chrome ? withBarScale(s.chrome, layer.chrome) : null,
 					shapeMask: s.shapeMask,
 				});
 				return withBlend(withOpacity(framed, s.opacity), s.blend);
