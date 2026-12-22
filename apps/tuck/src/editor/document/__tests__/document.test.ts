@@ -21,6 +21,7 @@ import {
 	type EditorDocument,
 	hasEdits,
 	hasTransparency,
+	hidesSolidly,
 	originalCompareDocument,
 } from "../document";
 import { applyCanvasFrame } from "../documentEdits";
@@ -332,6 +333,31 @@ describe("hasTransparency", () => {
 		// The 64px header grows the card to 3064px tall, so the canvas corners
 		// at y = ±1500 land inside the card's 32px-rounded bounds.
 		assert.equal(hasTransparency(document), false);
+	});
+});
+
+describe("hidesSolidly", () => {
+	const photo = () => landscape().layers[0] as ImageLayer;
+	const corner = { x: 0, y: 0 };
+	const middle = { x: 2000, y: 1500 };
+
+	test("takes every point inside the card", () => {
+		assert.equal(hidesSolidly(photo(), [corner, middle]), true);
+		assert.equal(hidesSolidly(photo(), [middle, { x: 4001, y: 0 }]), false);
+		const rounded = { ...photo(), cornerRadius: 48 };
+		assert.equal(hidesSolidly(rounded, [middle]), true);
+		assert.equal(hidesSolidly(rounded, [middle, corner]), false);
+	});
+
+	test("goes by a cropped photo's card, and leaves opacity to the caller", () => {
+		const cropped = withImageCrop(
+			photo(),
+			{ x: 0.25, y: 0.25, width: 0.5, height: 0.5 },
+			"pixels",
+		);
+		assert.equal(hidesSolidly(cropped, [middle]), true);
+		assert.equal(hidesSolidly(cropped, [corner]), false);
+		assert.equal(hidesSolidly({ ...photo(), opacity: 0.5 }, [middle]), true);
 	});
 });
 

@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { nonNormalBlendModes } from "../../layers/base";
 import { createDrawingLayer } from "../../layers/drawing/drawing";
 import { assertNear, drawnAt } from "../../layers/image/__tests__/drawnAt";
 import {
@@ -9,6 +10,7 @@ import {
 	imageCornerRadius,
 } from "../../layers/image/image";
 import { withMask } from "../../layers/image/mask";
+import { imageShapeMasks } from "../../layers/image/shapeMask";
 import { type Layer, mirrorLayer } from "../../layers/layer";
 import {
 	createRedactionBox,
@@ -444,6 +446,152 @@ describe("flipDocumentLayer", () => {
 			flipDocumentLayer(document, lockedArrow.id, "horizontal", boxOf),
 			document,
 		);
+	});
+});
+
+describe("flipping a photo over another", () => {
+	const solid = { type: "solid", color: "#000000" } as const;
+	const axes = ["horizontal", "vertical"] as const;
+	const boxAt = (x: number, y: number, size = 100) =>
+		createRedactionBox({ x, y, width: size, height: size }, solid);
+	// 1000 pixels square, over the middle of a 2000-pixel photo.
+	const over = (extra: Partial<ImageLayer> = {}): ImageLayer => ({
+		...createImageLayer(
+			createBlankDocument(2000, 2000, null),
+			"file:///b.png",
+			1000,
+			1000,
+			true,
+		),
+		locked: false,
+		...extra,
+	});
+	const stack = (image: ImageLayer, box: Layer): EditorDocument => {
+		const base = createDocumentFromImage("file:///a.png", 2000, 2000, true);
+		return { ...base, layers: [...base.layers, image, box] };
+	};
+	const redactions = (document: EditorDocument) =>
+		document.layers.filter((layer) => layer.type === "redaction");
+
+	// Inside the photo's square, by its top left corner.
+	const inCorner = () => boxAt(520, 520);
+	const mirroredCorner = {
+		horizontal: { x: 1430, y: 570 },
+		vertical: { x: 570, y: 1430 },
+	};
+	const assertStaysAndCopies = (image: ImageLayer, message?: string) => {
+		for (const axis of axes) {
+			const box = inCorner();
+			const flipped = flipDocumentLayer(
+				stack(image, box),
+				image.id,
+				axis,
+				boxOf,
+			);
+			const [original, copy, ...more] = redactions(flipped);
+			assert.equal(original, box, message);
+			assert.notEqual(copy?.id, box.id, message);
+			assertNear(copy.transform, mirroredCorner[axis]);
+			assert.equal(more.length, 0, message);
+		}
+	};
+	const assertMoves = (document: EditorDocument, image: ImageLayer) => {
+		const [box] = redactions(document);
+		for (const axis of axes) {
+			const after = redactions(
+				flipDocumentLayer(document, image.id, axis, boxOf),
+			);
+			assert.equal(after.length, 1);
+			assert.equal(after[0].id, box.id);
+			assert.notDeepEqual(after[0].transform, box.transform);
+		}
+	};
+
+	test("keeps a redaction showing past a shape mask", () => {
+		for (const shapeMask of imageShapeMasks) {
+			assertStaysAndCopies(over({ shapeMask }), shapeMask);
+		}
+	});
+
+	test("keeps a redaction showing past a rounded corner", () => {
+		assertStaysAndCopies(over({ cornerRadius: 500 }));
+	});
+
+	test("keeps a redaction in the very corner of a slightly rounded photo", () => {
+		const image = over({ cornerRadius: 13 });
+		for (const axis of axes) {
+			const box = boxAt(500, 500);
+			const [original, ...copies] = redactions(
+				flipDocumentLayer(stack(image, box), image.id, axis, boxOf),
+			);
+			assert.equal(original, box);
+			assert.equal(copies.length, 1);
+		}
+	});
+
+	test("keeps a redaction over what a blended or hidden photo shows", () => {
+		for (const blend of nonNormalBlendModes) {
+			assertStaysAndCopies(over({ blend }), blend);
+		}
+		assertStaysAndCopies(over({ hidden: true }), "hidden");
+	});
+
+	test("keeps a redaction over what a faded or cut-out photo shows", () => {
+		assertStaysAndCopies(over({ opacity: 0.9 }));
+		assertStaysAndCopies(withMask(over(), "file:///mask.png"));
+	});
+
+	test("keeps a redaction a leaning photo won't cover once flipped", () => {
+		const transform = { ...over().transform, rotation: (12 * Math.PI) / 180 };
+		const image = over({ transform });
+		for (const axis of axes) {
+			const box = boxAt(1512, 651, 20);
+			const flipped = flipDocumentLayer(
+				stack(image, box),
+				image.id,
+				axis,
+				boxOf,
+			);
+			assert.equal(redactions(flipped).length, 2);
+			assert.equal(redactions(flipped)[0], box);
+		}
+	});
+
+	test("moves a redaction the photo covers", () => {
+		for (const extra of [{}, { cornerRadius: 13 }]) {
+			const image = over(extra);
+			assertMoves(stack(image, boxAt(600, 600)), image);
+		}
+		const image = over();
+		assertMoves(stack(image, inCorner()), image);
+	});
+
+	test("moves a redaction with nothing showing beneath", () => {
+		const image = over({ shapeMask: "circle" });
+		const box = inCorner();
+		const blank = createBlankDocument(2000, 2000, null);
+		assertMoves({ ...blank, layers: [image, box] }, image);
+		const document = stack(image, box);
+		document.layers[0] = { ...document.layers[0], hidden: true };
+		assertMoves(document, image);
+	});
+
+	test("adds no more when a round photo is flipped back", () => {
+		const image = over({ shapeMask: "circle" });
+		for (const axis of axes) {
+			const once = flipDocumentLayer(
+				stack(image, inCorner()),
+				image.id,
+				axis,
+				boxOf,
+			);
+			const twice = flipDocumentLayer(once, image.id, axis, boxOf);
+			assert.deepEqual(redactions(twice), redactions(once));
+			assert.equal(
+				twice.layers[1].type === "image" && twice.layers[1].flipped,
+				false,
+			);
+		}
 	});
 });
 
