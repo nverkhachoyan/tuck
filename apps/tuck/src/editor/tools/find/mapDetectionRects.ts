@@ -8,8 +8,8 @@ import {
 	type Size,
 	toDocumentSpace,
 } from "../../document/geometry";
-import type { ImageLayer } from "../../layers/image/image";
-import { imageCrop, imagePixelToLocal } from "../../layers/image/imageCrop";
+import { type ImageLayer, imagePixelToLocal } from "../../layers/image/image";
+import { imageCrop } from "../../layers/image/imageCrop";
 import type { RedactionBoxPlacement } from "../../layers/redaction/redaction";
 
 export type MappedDetectionRect = RedactionBoxPlacement & {

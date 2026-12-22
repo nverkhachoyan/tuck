@@ -27,6 +27,7 @@ import {
 } from "../../document/geometry";
 import {
 	canCropImage,
+	heldPixelsShift,
 	type ImageFrameChrome,
 	type ImageLayer,
 	imageChromeHeight,
@@ -35,7 +36,6 @@ import {
 	clampImageCrop,
 	coverCrop,
 	type ImageCrop,
-	imageContentOffset,
 	imageCrop,
 	isFullCrop,
 	MIN_IMAGE_CROP_PIXELS,
@@ -199,17 +199,8 @@ function draftHeaderHeight(meta: CropLayerMeta, crop: ImageCrop): number {
 	});
 }
 
-function draftContentOffset(meta: CropLayerMeta, crop: ImageCrop): Point {
-	"worklet";
-	return imageContentOffset({
-		width: meta.width,
-		height: meta.height,
-		crop,
-	});
-}
-
 // Mirrors `withImageCrop(..., "pixels")` so unchanged pixels stay fixed on screen.
-function applyCropPixels(
+export function applyCropPixels(
 	start: ImageCropDraft,
 	nextCrop: ImageCrop,
 	meta: CropLayerMeta,
@@ -218,12 +209,10 @@ function applyCropPixels(
 	const clamped = isFullCrop(nextCrop)
 		? FULL_CROP
 		: clampImageCrop(nextCrop, { width: meta.width, height: meta.height });
-	const o1 = draftContentOffset(meta, start.crop);
-	const o2 = draftContentOffset(meta, clamped);
-	let dx = o2.x - o1.x;
-	let dy = o2.y - o1.y;
-	if (meta.flipped) dx = -dx;
-	if (meta.flippedY) dy = -dy;
+	const shift = heldPixelsShift(
+		{ ...meta, crop: start.crop },
+		{ ...meta, crop: clamped },
+	);
 	const pos = toDocumentSpace(
 		{
 			...meta.transform,
@@ -232,7 +221,7 @@ function applyCropPixels(
 			scaleX: start.scaleX,
 			scaleY: start.scaleY,
 		},
-		{ x: -dx, y: -dy },
+		shift,
 	);
 	return {
 		crop: clamped,
@@ -241,6 +230,34 @@ function applyCropPixels(
 		scaleX: start.scaleX,
 		scaleY: start.scaleY,
 	};
+}
+
+// A new crop and scale with the middle of the photo's frame left where it was.
+// A window bar's size on canvas follows both, so the card's middle moves.
+export function reframedDraft(
+	current: ImageCropDraft,
+	crop: ImageCrop,
+	scaleX: number,
+	scaleY: number,
+	meta: CropLayerMeta,
+): ImageCropDraft {
+	"worklet";
+	const at = {
+		...meta.transform,
+		x: current.x,
+		y: current.y,
+		scaleX: current.scaleX,
+		scaleY: current.scaleY,
+	};
+	const middle = toDocumentSpace(at, {
+		x: 0,
+		y: draftHeaderHeight(meta, current.crop) / 2,
+	});
+	const { x, y } = toDocumentSpace(
+		{ ...at, x: middle.x, y: middle.y, scaleX, scaleY },
+		{ x: 0, y: -draftHeaderHeight(meta, crop) / 2 },
+	);
+	return { crop, x, y, scaleX, scaleY };
 }
 
 function cropZoomMetrics(
@@ -311,13 +328,13 @@ function zoomDraftAt(
 	// Scale the layer inversely with the crop shrink so the frame stays fixed on canvas.
 	const scaleFactor = current.crop.width / nextCrop.width;
 	return {
-		draft: {
-			crop: nextCrop,
-			x: current.x,
-			y: current.y,
-			scaleX: current.scaleX * scaleFactor,
-			scaleY: current.scaleY * scaleFactor,
-		},
+		draft: reframedDraft(
+			current,
+			nextCrop,
+			current.scaleX * scaleFactor,
+			current.scaleY * scaleFactor,
+			meta,
+		),
 		inside,
 	};
 }
@@ -443,11 +460,13 @@ export function useImageCropTool({
 			if (nextRatio === null) return;
 			const current = draft.value;
 			const nextCrop = withCropRatio(current.crop, nextRatio, imageSize);
-			const unzoomed: ImageCropDraft = {
-				...current,
-				scaleX: target.transform.scaleX,
-				scaleY: target.transform.scaleY,
-			};
+			const unzoomed = reframedDraft(
+				current,
+				current.crop,
+				target.transform.scaleX,
+				target.transform.scaleY,
+				metaOf(target),
+			);
 			const nextDraft = applyCropPixels(unzoomed, nextCrop, metaOf(target));
 			draft.value = nextDraft;
 			setSettledCrop(nextDraft.crop);
@@ -479,13 +498,13 @@ export function useImageCropTool({
 				},
 			);
 			const scaleFactor = base.draft.crop.width / nextCrop.width;
-			draft.value = {
-				crop: nextCrop,
-				x: base.draft.x,
-				y: base.draft.y,
-				scaleX: base.draft.scaleX * scaleFactor,
-				scaleY: base.draft.scaleY * scaleFactor,
-			};
+			draft.value = reframedDraft(
+				base.draft,
+				nextCrop,
+				base.draft.scaleX * scaleFactor,
+				base.draft.scaleY * scaleFactor,
+				metaOf(target),
+			);
 		},
 		[target, draft, ratio],
 	);
@@ -511,13 +530,13 @@ export function useImageCropTool({
 				},
 			);
 			const scaleFactor = base.draft.crop.width / nextCrop.width;
-			draft.value = {
-				crop: nextCrop,
-				x: base.draft.x,
-				y: base.draft.y,
-				scaleX: base.draft.scaleX * scaleFactor,
-				scaleY: base.draft.scaleY * scaleFactor,
-			};
+			draft.value = reframedDraft(
+				base.draft,
+				nextCrop,
+				base.draft.scaleX * scaleFactor,
+				base.draft.scaleY * scaleFactor,
+				metaOf(target),
+			);
 			setSettledCrop(nextCrop);
 		},
 		[target, draft, ratio],
@@ -531,11 +550,13 @@ export function useImageCropTool({
 
 	const reset = useCallback(() => {
 		if (!target) return;
-		const unzoomed: ImageCropDraft = {
-			...draft.value,
-			scaleX: target.transform.scaleX,
-			scaleY: target.transform.scaleY,
-		};
+		const unzoomed = reframedDraft(
+			draft.value,
+			draft.value.crop,
+			target.transform.scaleX,
+			target.transform.scaleY,
+			metaOf(target),
+		);
 		const nextDraft = isFullCrop(initial.crop)
 			? initial
 			: applyCropPixels(unzoomed, FULL_CROP, metaOf(target));

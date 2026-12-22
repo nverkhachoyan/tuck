@@ -3,9 +3,11 @@ import {
 	canFrameImage,
 	type ImageLayer,
 	type ImageStyleEdit,
+	imageChromeHeight,
 	maxImageCornerRadius,
 	withImageStyle,
 } from "../layers/image/image";
+import { replacePhoto } from "../layers/image/imageEdits";
 import { isCutOut } from "../layers/image/mask";
 import { flipLayer, type Layer } from "../layers/layer";
 import {
@@ -82,7 +84,7 @@ export function reframe(
 	if (!anchorStyle) return framed;
 	const anchor = framingAnchor(framed).layer;
 	if (!anchor) return framed;
-	return replaceLayer(framed, anchor, withImageStyle(anchor, anchorStyle));
+	return replacePhoto(framed, anchor, withImageStyle(anchor, anchorStyle));
 }
 
 function anchorCanvasSize(anchor: FramingAnchor): Size {
@@ -389,6 +391,7 @@ function flipInPlace(
 					coverage(redaction, layer, boxOf) !== "none",
 			);
 	};
+	const from = { ...target, headerHeight: imageChromeHeight(target) };
 	const copyIds = new Map<string, string>();
 	const next = layers.flatMap((layer): Layer[] => {
 		if (layer === target) {
@@ -405,7 +408,7 @@ function flipInPlace(
 		if (layer.type !== "redaction" || !over.includes(layer)) return [layer];
 		const mirrored = {
 			...mirrorRedaction(layer, axis),
-			transform: rebaseTransform(layer.transform, target, to, true),
+			transform: rebaseTransform(layer.transform, from, to, true),
 		};
 		if (over.some((other) => redactsSame(other, mirrored))) return [layer];
 		if (!coversAnother(layer)) return [mirrored];

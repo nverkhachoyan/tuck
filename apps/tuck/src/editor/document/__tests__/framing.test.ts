@@ -270,6 +270,7 @@ describe("framingAnchor", () => {
 			layer: null,
 			width: 4000,
 			height: 3000,
+			headerHeight: 0,
 			transform: { x: 2000, y: 1500, scaleX: 1, scaleY: 1, rotation: 0 },
 			flipped: false,
 		});
@@ -345,7 +346,7 @@ describe("reframing a canvas without a photo", () => {
 describe("rebaseTransform", () => {
 	test("leaves a layer alone when the photo doesn't move", () => {
 		const photo = { transform: photoLayer(documentWithText()).transform };
-		const placement = { ...photo, flipped: false };
+		const placement = { ...photo, flipped: false, headerHeight: 0 };
 		const transform: Transform = {
 			x: 12,
 			y: 34,

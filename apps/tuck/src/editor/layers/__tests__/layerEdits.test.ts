@@ -8,6 +8,7 @@ import {
 } from "../../document/document";
 import type { Box } from "../../document/geometry";
 import { identityTransform } from "../base";
+import { assertNear, drawnAt } from "../image/__tests__/drawnAt";
 import type { ImageLayer } from "../image/image";
 import type { SlotImage } from "../image/photoSlots";
 import type { Layer } from "../layer";
@@ -29,6 +30,7 @@ import {
 	moveLayer,
 	nudgeLayer,
 	nudgeLayers,
+	pasteLayerStyle,
 	pasteLayers,
 	renameLayer,
 	renameLayerGroup,
@@ -45,6 +47,7 @@ import {
 	ungroupLayers,
 } from "../layerEdits";
 import { addLoupe } from "../loupe/loupeEdits";
+import { createRedactionBox } from "../redaction/redaction";
 import { addRedactionBoxes } from "../redaction/redactionEdits";
 import {
 	connectorPortPoint,
@@ -1165,5 +1168,37 @@ describe("fillSlots", () => {
 		);
 		assert.equal(ellipseResult.document, ellipseDoc);
 		assert.deepEqual(ellipseResult.rest, images);
+	});
+});
+
+describe("pasting a window onto a photo", () => {
+	test("keeps what's over it on the same pixels", () => {
+		const base = createDocumentFromImage("file:///a.png", 1280, 800, true);
+		const photo = { ...(base.layers[0] as ImageLayer), locked: false };
+		const at = drawnAt(photo, { x: 100, y: 100 });
+		const box = createRedactionBox(
+			{ x: at.x - 20, y: at.y - 10, width: 40, height: 20 },
+			black,
+		);
+		const after = pasteLayerStyle(
+			{ ...base, layers: [photo, box] },
+			["photo"],
+			{
+				type: "image",
+				adjustments: null,
+				cornerRadius: 0,
+				borderColor: null,
+				shadow: null,
+				chrome: { style: "macos", theme: "light" },
+				shapeMask: null,
+				opacity: 1,
+			},
+		);
+		const [image, redaction] = after.layers;
+		assert.equal(redaction.transform.y, 127);
+		assertNear(
+			redaction.transform,
+			drawnAt(image as ImageLayer, { x: 100, y: 100 }),
+		);
 	});
 });

@@ -90,45 +90,6 @@ export function imageVisibleSize(layer: CropFields): Size {
 	};
 }
 
-/** Layer-local (frame-centered, flips applied) → image pixels (unflipped, top-left origin).
- *  With the flips undone, pixel = local + cropCenterInPixels. */
-export function imageLocalToPixel(
-	layer: CropFields & Pick<ImageLayer, "flipped" | "flippedY">,
-	point: Point,
-): Point {
-	"worklet";
-	const crop = imageCrop(layer);
-	const centerX =
-		crop === null ? layer.width / 2 : (crop.x + crop.width / 2) * layer.width;
-	const centerY =
-		crop === null
-			? layer.height / 2
-			: (crop.y + crop.height / 2) * layer.height;
-	const x = layer.flipped ? -point.x : point.x;
-	const y = layer.flippedY === true ? -point.y : point.y;
-	return { x: x + centerX, y: y + centerY };
-}
-
-export function imagePixelToLocal(
-	layer: CropFields & Pick<ImageLayer, "flipped" | "flippedY">,
-	point: Point,
-): Point {
-	"worklet";
-	const crop = imageCrop(layer);
-	const centerX =
-		crop === null ? layer.width / 2 : (crop.x + crop.width / 2) * layer.width;
-	const centerY =
-		crop === null
-			? layer.height / 2
-			: (crop.y + crop.height / 2) * layer.height;
-	const dx = point.x - centerX;
-	const dy = point.y - centerY;
-	return {
-		x: layer.flipped ? -dx : dx,
-		y: layer.flippedY === true ? -dy : dy,
-	};
-}
-
 /** Where the full image's center sits relative to the frame center, in unflipped image pixels. */
 export function imageContentOffset(layer: CropFields): Point {
 	"worklet";

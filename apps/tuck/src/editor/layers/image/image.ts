@@ -1,4 +1,5 @@
 import {
+	type Point,
 	type Rect,
 	type Size,
 	shortSide,
@@ -28,7 +29,6 @@ import {
 import {
 	clampImageCrop,
 	type ImageCrop,
-	imageContentOffset,
 	imageCrop,
 	imageVisibleSize,
 	isFullCrop,
@@ -214,21 +214,7 @@ export function withImageCrop(
 	}
 	const { crop: _crop, ...rest } = layer;
 	const cropped: ImageLayer = next === null ? rest : { ...rest, crop: next };
-	if (keep === "frame") return cropped;
-	const o1 = imageContentOffset(layer);
-	const o2 = imageContentOffset(cropped);
-	const d = { x: o2.x - o1.x, y: o2.y - o1.y };
-	if (layer.flipped) d.x = -d.x;
-	if (layer.flippedY) d.y = -d.y;
-	const position = toDocumentSpace(layer.transform, { x: -d.x, y: -d.y });
-	return {
-		...cropped,
-		transform: {
-			...layer.transform,
-			x: position.x,
-			y: position.y,
-		},
-	};
+	return keep === "frame" ? cropped : holdImagePixels(layer, cropped);
 }
 
 export function imageShapeMask(
@@ -280,6 +266,85 @@ export function imageFrameBounds(
 		height: height + headerHeight,
 		headerHeight,
 	};
+}
+
+type ImagePixelFields = Pick<
+	ImageLayer,
+	| "width"
+	| "height"
+	| "crop"
+	| "chrome"
+	| "shapeMask"
+	| "sticker"
+	| "mask"
+	| "maskStrokes"
+	| "flipped"
+	| "flippedY"
+>;
+
+/** Layer-local (card-centered, so a window bar puts the photo's middle half
+ *  its height down; flips applied) → image pixels (unflipped, top-left origin). */
+export function imageLocalToPixel(
+	layer: ImagePixelFields,
+	point: Point,
+): Point {
+	"worklet";
+	const crop = imageCrop(layer);
+	const centerX =
+		crop === null ? layer.width / 2 : (crop.x + crop.width / 2) * layer.width;
+	const centerY =
+		crop === null
+			? layer.height / 2
+			: (crop.y + crop.height / 2) * layer.height;
+	const dy = point.y - imageChromeHeight(layer) / 2;
+	const x = layer.flipped ? -point.x : point.x;
+	const y = layer.flippedY === true ? -dy : dy;
+	return { x: x + centerX, y: y + centerY };
+}
+
+export function imagePixelToLocal(
+	layer: ImagePixelFields,
+	point: Point,
+): Point {
+	"worklet";
+	const crop = imageCrop(layer);
+	const centerX =
+		crop === null ? layer.width / 2 : (crop.x + crop.width / 2) * layer.width;
+	const centerY =
+		crop === null
+			? layer.height / 2
+			: (crop.y + crop.height / 2) * layer.height;
+	const dx = point.x - centerX;
+	const dy = point.y - centerY;
+	return {
+		x: layer.flipped ? -dx : dx,
+		y: (layer.flippedY === true ? -dy : dy) + imageChromeHeight(layer) / 2,
+	};
+}
+
+/** How far, in layer-local units, `next` has to move from `prev`'s place for
+ *  the image's pixels to stay where they were on the canvas. */
+export function heldPixelsShift(
+	prev: ImagePixelFields,
+	next: ImagePixelFields,
+): Point {
+	"worklet";
+	const held = imagePixelToLocal(next, imageLocalToPixel(prev, { x: 0, y: 0 }));
+	if (Math.abs(held.x) < 1e-9 && Math.abs(held.y) < 1e-9) {
+		return { x: 0, y: 0 };
+	}
+	return { x: -held.x, y: -held.y };
+}
+
+/** `next` moved so its pixels stay where `prev` showed them. */
+export function holdImagePixels(
+	prev: ImageLayer,
+	next: ImageLayer,
+): ImageLayer {
+	const shift = heldPixelsShift(prev, next);
+	if (shift.x === 0 && shift.y === 0) return next;
+	const { x, y } = toDocumentSpace(prev.transform, shift);
+	return { ...next, transform: { ...next.transform, x, y } };
 }
 
 export function maxImageCornerRadius(

@@ -5,11 +5,11 @@ import { neutralAdjustments } from "../../layers/image/adjustments";
 import {
 	createImageLayer,
 	type ImageLayer,
+	imagePixelToLocal,
 	withAdjustments,
 	withImageCrop,
 	withImageStyle,
 } from "../../layers/image/image";
-import { imagePixelToLocal } from "../../layers/image/imageCrop";
 import { withMask } from "../../layers/image/mask";
 import { softShadow } from "../../layers/shadow";
 import { createTextLayer } from "../../layers/text/text";

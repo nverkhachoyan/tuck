@@ -2,13 +2,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import type { ImageLayer } from "../image";
+import { imageLocalToPixel, imagePixelToLocal } from "../image";
 import {
 	clampImageCrop,
 	coverCrop,
 	imageContentOffset,
 	imageCrop,
-	imageLocalToPixel,
-	imagePixelToLocal,
 	imageVisibleSize,
 	isFullCrop,
 	isImageCrop,

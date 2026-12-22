@@ -5,7 +5,7 @@ import {
 } from "../../document/geometry";
 import { type Fields, isFields, isPositive } from "../../document/values";
 import { createLayerId, identityTransform, type LayerBase } from "../base";
-import type { ImageLayer } from "../image/image";
+import { type ImageLayer, imagePixelToLocal } from "../image/image";
 import {
 	type FlipAxis,
 	isMaskStroke,
@@ -124,10 +124,15 @@ export function createMaskedRedaction(
 	rect: Rect,
 	effect: RedactionEffect,
 ): RedactionMask {
-	const center = toDocumentSpace(image.transform, {
-		x: rect.x + rect.width / 2 - image.width / 2,
-		y: rect.y + rect.height / 2 - image.height / 2,
-	});
+	const x = rect.x + rect.width / 2;
+	const y = rect.y + rect.height / 2;
+	const center = toDocumentSpace(
+		image.transform,
+		imagePixelToLocal(image, {
+			x: image.flipped ? image.width - x : x,
+			y: image.flippedY ? image.height - y : y,
+		}),
+	);
 	return {
 		type: "redaction",
 		id: createLayerId("redaction"),

@@ -1,5 +1,9 @@
 import { centeredTransform } from "../layers/base";
-import { type ImageLayer, imageFrameBounds } from "../layers/image/image";
+import {
+	type ImageLayer,
+	imageChromeHeight,
+	imageFrameBounds,
+} from "../layers/image/image";
 import { flipLayer, type Layer, mirrorLayer } from "../layers/layer";
 import { backgroundsEqual, type DocumentBackground } from "./background";
 import type { EditorDocument } from "./document";
@@ -10,6 +14,7 @@ import {
 	multiplyMatrices,
 	normalizeAngle,
 	type Transform,
+	toDocumentSpace,
 	transformMatrix,
 	transformsEqual,
 } from "./geometry";
@@ -34,6 +39,8 @@ export type PhotoPlacement = {
 export type FramingAnchor = PhotoPlacement & {
 	width: number;
 	height: number;
+	// The window bar's part of `height`, above the photo.
+	headerHeight: number;
 	// null when the canvas stands in.
 	layer: ImageLayer | null;
 };
@@ -44,12 +51,13 @@ export function framingAnchor(document: EditorDocument): FramingAnchor {
 			layer.type === "image" && layer.locked && !layer.hidden,
 	);
 	if (layer) {
-		const { width, height } = imageFrameBounds(layer);
+		const { width, height, headerHeight } = imageFrameBounds(layer);
 		const { transform, flipped, flippedY } = layer;
 		return {
 			layer,
 			width,
 			height,
+			headerHeight,
 			transform,
 			flipped,
 			...(flippedY ? { flippedY: true } : {}),
@@ -60,6 +68,7 @@ export function framingAnchor(document: EditorDocument): FramingAnchor {
 		layer: null,
 		width,
 		height,
+		headerHeight: 0,
 		transform: centeredTransform(width, height),
 		flipped: false,
 	};
@@ -132,17 +141,18 @@ export function framingsEqual(left: Framing, right: Framing): boolean {
 }
 
 const MIRROR_X: Matrix = { a: -1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
-const MIRROR_Y: Matrix = { a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 0 };
 
 /**
  * A layer's transform after the photo moves from one placement to another,
  * keeping it over the same spot of the photo. It keeps its angle on the canvas
  * unless `turn` is set, when it turns with the photo instead. Mirroring what
  * the layer draws, for one that isn't text, is left to `mirrorLayer`/`flipLayer`.
+ * A vertical mirror is about the photo's middle, half of `from.headerHeight`
+ * below its origin, since a window bar stays on top.
  */
 export function rebaseTransform(
 	transform: Transform,
-	from: PhotoPlacement,
+	from: PhotoPlacement & { headerHeight: number },
 	to: PhotoPlacement,
 	turn: boolean,
 ): Transform {
@@ -152,7 +162,10 @@ export function rebaseTransform(
 	const flip = flipX !== flipY;
 	let map = invertMatrix(transformMatrix(from.transform));
 	if (flipX) map = multiplyMatrices(MIRROR_X, map);
-	if (flipY) map = multiplyMatrices(MIRROR_Y, map);
+	if (flipY) {
+		const mirrorY = { a: 1, b: 0, c: 0, d: -1, tx: 0, ty: from.headerHeight };
+		map = multiplyMatrices(mirrorY, map);
+	}
 	map = multiplyMatrices(transformMatrix(to.transform), map);
 	const { x, y } = applyMatrix(map, transform);
 	const scale = to.transform.scaleX / from.transform.scaleX;
@@ -217,6 +230,27 @@ export function reframeDocument(
 		if (mirroredY) next = flipLayer(next, "vertical");
 		return next;
 	};
+	const follow = (layer: Layer): Layer => {
+		let transform = rebaseTransform(
+			layer.transform,
+			anchor,
+			to,
+			turnsWithPhoto(layer, turnLayers),
+		);
+		// A follower's own bar stays on top while its photo flips under it.
+		if (mirroredY && layer.type === "image") {
+			const { x, y } = toDocumentSpace(transform, {
+				x: 0,
+				y: -imageChromeHeight(layer),
+			});
+			transform = { ...transform, x, y };
+		}
+		const mirrored =
+			(mirroredX || mirroredY) && followsFrame(layer)
+				? mirrorFollower(layer)
+				: layer;
+		return { ...mirrored, transform };
+	};
 	return {
 		...document,
 		width,
@@ -225,19 +259,7 @@ export function reframeDocument(
 		layers: !moved
 			? document.layers
 			: document.layers.map((layer) =>
-					layer === anchor.layer
-						? applyAnchor(layer)
-						: {
-								...((mirroredX || mirroredY) && followsFrame(layer)
-									? mirrorFollower(layer)
-									: layer),
-								transform: rebaseTransform(
-									layer.transform,
-									anchor,
-									to,
-									turnsWithPhoto(layer, turnLayers),
-								),
-							},
+					layer === anchor.layer ? applyAnchor(layer) : follow(layer),
 				),
 	};
 }

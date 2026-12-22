@@ -22,6 +22,8 @@ import {
 	imageChromeHeight,
 	imageCornerRadius,
 	imageFrameBounds,
+	imageLocalToPixel,
+	imagePixelToLocal,
 	imageShadowScale,
 	imageShapeMask,
 	isImageLayer,
@@ -33,8 +35,8 @@ import {
 	withImageCrop,
 	withImageStyle,
 } from "../image";
-import { imagePixelToLocal } from "../imageCrop";
 import { withMask } from "../mask";
+import { assertNear, drawnAt } from "./drawnAt";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);
@@ -741,5 +743,95 @@ describe("image crops", () => {
 			headerHeight: 0,
 		});
 		assert.equal(imageChromeHeight(base), 0);
+	});
+});
+
+describe("a window bar above the photo", () => {
+	const framed = (extra: Partial<ImageLayer> = {}): ImageLayer => ({
+		...createImageLayer(
+			{ width: 1280, height: 800 },
+			"file:///a.png",
+			1280,
+			800,
+			true,
+		),
+		transform: { x: 640, y: 400, scaleX: 1, scaleY: 1, rotation: 0 },
+		chrome: { style: "macos", theme: "light" },
+		...extra,
+	});
+	const crop = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+
+	test("puts the photo's middle half the bar below the layer's", () => {
+		assert.equal(imageChromeHeight(framed()), 54);
+		assert.deepEqual(imagePixelToLocal(framed(), { x: 640, y: 400 }), {
+			x: 0,
+			y: 27,
+		});
+		assert.deepEqual(imageLocalToPixel(framed(), { x: 0, y: 27 }), {
+			x: 640,
+			y: 400,
+		});
+		assert.deepEqual(
+			imagePixelToLocal(framed({ flippedY: true }), { x: 640, y: 0 }),
+			{ x: 0, y: 427 },
+		);
+		assert.deepEqual(
+			imagePixelToLocal(framed({ flipped: true }), { x: 0, y: 0 }),
+			{ x: 640, y: -373 },
+		);
+		assert.deepEqual(imagePixelToLocal(framed({ crop }), { x: 640, y: 400 }), {
+			x: 0,
+			y: 14,
+		});
+	});
+
+	test("converts there and back as the photo is drawn", () => {
+		for (const extra of [
+			{},
+			{ flipped: true },
+			{ flippedY: true },
+			{ crop },
+			{ crop, flipped: true, flippedY: true },
+		]) {
+			const layer = framed(extra);
+			const pixel = { x: 500, y: 320 };
+			const local = imagePixelToLocal(layer, pixel);
+			assertNear(
+				toDocumentSpace(layer.transform, local),
+				drawnAt(layer, pixel),
+			);
+			assertNear(imageLocalToPixel(layer, local), pixel);
+		}
+	});
+
+	test("keeps pixels still when a narrower crop shrinks the bar", () => {
+		const pixel = { x: 100, y: 100 };
+		for (const flips of [{}, { flipped: true }, { flippedY: true }]) {
+			const full: ImageLayer = {
+				...framed(flips),
+				width: 2000,
+				height: 1000,
+				transform: { x: 1000, y: 600, scaleX: 2, scaleY: 2, rotation: 0.3 },
+			};
+			const cropped = withImageCrop(
+				full,
+				{ x: 0, y: 0, width: 0.25, height: 0.5 },
+				"pixels",
+			);
+			assert.equal(imageChromeHeight(full), 64);
+			assert.equal(imageChromeHeight(cropped), 28);
+			assertNear(drawnAt(cropped, pixel), drawnAt(full, pixel));
+		}
+		const cropped = withImageCrop(
+			{
+				...framed(),
+				width: 2000,
+				height: 1000,
+				transform: { x: 1000, y: 600, scaleX: 1, scaleY: 1, rotation: 0 },
+			},
+			{ x: 0, y: 0, width: 0.25, height: 0.5 },
+			"pixels",
+		);
+		assertNear(cropped.transform, { x: 250, y: 368 });
 	});
 });
