@@ -19,10 +19,14 @@ export function sharedPhotoName(url: string): string | null {
 		: null;
 }
 
+// False once the photo has been opened, which deletes the shared copy.
+export function hasSharedPhoto(name: string): boolean {
+	return sharedFile(name)?.exists ?? false;
+}
+
 // The shared copy is deleted either way. Throws if it's gone or can't be read.
 export async function importSharedPhoto(name: string): Promise<PickedPhoto> {
-	const folder = sharedFolder();
-	const file = folder && NAME.test(name) ? new File(folder, name) : null;
+	const file = sharedFile(name);
 	if (!file?.exists) {
 		throw new Error("The photo is no longer there. Try sharing it again.");
 	}
@@ -35,6 +39,11 @@ export async function importSharedPhoto(name: string): Promise<PickedPhoto> {
 			console.warn("Couldn't delete the shared photo", error);
 		}
 	}
+}
+
+function sharedFile(name: string): File | null {
+	const folder = sharedFolder();
+	return folder && NAME.test(name) ? new File(folder, name) : null;
 }
 
 // On iOS, the app group's folder: the app has only the one, which it shares
