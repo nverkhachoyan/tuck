@@ -149,6 +149,9 @@ describe("hasEdits", () => {
 			(document) => {
 				photo(document).blend = "screen";
 			},
+			(document) => {
+				photo(document).opacity = 0.5;
+			},
 		];
 		for (const edit of edits) {
 			const document = landscape();
@@ -161,6 +164,13 @@ describe("hasEdits", () => {
 		const document = landscape();
 		document.layers[0].locked = false;
 		assert.equal(hasEdits(document), false);
+	});
+
+	test("doesn't count an opacity put back to full", () => {
+		const document = landscape();
+		document.layers[0].opacity = 1;
+		assert.equal(hasEdits(document), false);
+		assert.equal(originalCompareDocument(document), null);
 	});
 
 	test("counts hiding the photo, but not deleting it", () => {
@@ -219,6 +229,17 @@ describe("hasTransparency", () => {
 			hasTransparency(createBlankDocument(10, 10, "#FFFFFF")),
 			false,
 		);
+	});
+
+	test("is true while only a see-through photo covers the canvas", () => {
+		const document = landscape();
+		document.layers[0].opacity = 0.5;
+		assert.equal(hasTransparency(document), true);
+		document.layers[0].opacity = 1;
+		assert.equal(hasTransparency(document), false);
+		document.layers[0].opacity = 0.5;
+		document.background = "#FFFFFF";
+		assert.equal(hasTransparency(document), false);
 	});
 
 	test("is true while only a cropped photo covers the canvas", () => {
@@ -396,6 +417,7 @@ describe("originalCompareDocument", () => {
 		base.flippedY = true;
 		base.hidden = true;
 		base.blend = "multiply";
+		base.opacity = 0.5;
 		base.fills = [
 			{ uri: "file:///fill.png", x: 10, y: 20, width: 100, height: 80 },
 		];
@@ -433,6 +455,7 @@ describe("originalCompareDocument", () => {
 		assert.equal(compareBase.flippedY, undefined);
 		assert.equal(compareBase.blend, undefined);
 		assert.equal("blend" in compareBase, false);
+		assert.equal(compareBase.opacity, undefined);
 		assert.equal(compareBase.adjustments, undefined);
 		assert.equal(compareBase.mask, undefined);
 		assert.equal(compareBase.maskStrokes, undefined);
@@ -488,6 +511,9 @@ describe("originalCompareDocument", () => {
 			},
 			(document) => {
 				(document.layers[0] as ImageLayer).blend = "screen";
+			},
+			(document) => {
+				document.layers[0].opacity = 0.5;
 			},
 			(document) => {
 				document.layers[0].hidden = true;
