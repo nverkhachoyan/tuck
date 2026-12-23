@@ -76,7 +76,7 @@ export function FontPicker({
 			{textFonts.map((font) => {
 				const selected = font === value;
 				return (
-					<MeasuredItem key={font}>
+					<MeasuredItem key={font} chosen={selected}>
 						<Chip
 							selected={selected}
 							onPress={() => onPick(font)}

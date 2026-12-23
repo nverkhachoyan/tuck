@@ -279,6 +279,11 @@ export function BackgroundPicker({
 		</View>,
 	];
 
+	const chosenKey =
+		QUICK_SOLIDS.find(({ color }) => fillsEqual(shown, color))?.label ??
+		presets.find((preset) => fillsEqual(shown, preset.background))?.id ??
+		(customSelected ? "custom" : null);
+
 	const editor = (
 		<CustomBackgroundEditor
 			value={shown}
@@ -303,7 +308,9 @@ export function BackgroundPicker({
 				<View style={styles.wrapRow}>{swatches}</View>
 			) : (
 				<FadeRow style={styles.scrollRow} fadeColor={fadeColor}>
-					<FadeGroup style={styles.inlineRow}>{swatches}</FadeGroup>
+					<FadeGroup style={styles.inlineRow} chosenKey={chosenKey}>
+						{swatches}
+					</FadeGroup>
 				</FadeRow>
 			)}
 			{layout === "popover" ? (
@@ -713,7 +720,7 @@ function MiniSwatchRow({
 		<View style={styles.extraSection}>
 			<Text style={styles.sectionLabel}>{title}</Text>
 			<FadeRow style={styles.extraRow} fadeColor={colors.surface}>
-				<FadeGroup style={styles.inlineRow}>
+				<FadeGroup style={styles.inlineRow} chosenKey={current}>
 					{swatches.map((color) => (
 						<RingChoice
 							key={color}

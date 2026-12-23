@@ -32,7 +32,11 @@ export function ContextBar({
 			<Text style={styles.name} numberOfLines={1}>
 				{title}
 			</Text>
-			<FadeRow style={styles.scroll} contentStyle={styles.scrollContent}>
+			<FadeRow
+				style={styles.scroll}
+				contentStyle={styles.scrollContent}
+				contentKey={title}
+			>
 				<BarSections>
 					{children}
 					{after}

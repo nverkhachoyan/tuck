@@ -298,7 +298,7 @@ function TextStylePanel({
 				<View style={styles.tabsScroll} accessibilityRole="tablist">
 					<FadeRow style={styles.tabsScroll} contentStyle={styles.tabs}>
 						{TABS.map(({ tab: value, label }) => (
-							<MeasuredItem key={value}>
+							<MeasuredItem key={value} chosen={tab === value}>
 								<DockTab
 									label={label}
 									active={tab === value}
@@ -387,7 +387,7 @@ function SubTabPanel<T extends string>({
 				{options.map(({ id, label }) => {
 					const selected = id === active;
 					return (
-						<MeasuredItem key={id}>
+						<MeasuredItem key={id} chosen={selected}>
 							<Pressable
 								accessibilityRole="tab"
 								accessibilityState={{ selected }}

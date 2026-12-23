@@ -102,10 +102,17 @@ export function ColorSwatches({
 	spread?: boolean;
 	onPick: (color: string | null) => void;
 }) {
+	// The key of the swatch shown as chosen.
+	let chosenKey = value?.toUpperCase() ?? (noneLabel ? "none" : null);
+	if (custom && isCustomColor(value)) chosenKey = "custom";
 	return (
-		<FadeGroup style={[styles.swatches, spread && styles.spread]}>
+		<FadeGroup
+			style={[styles.swatches, spread && styles.spread]}
+			chosenKey={chosenKey}
+		>
 			{noneLabel && (
 				<RingChoice
+					key="none"
 					label={noneLabel}
 					selected={value === null}
 					onPress={() => onPick(null)}
@@ -126,7 +133,7 @@ export function ColorSwatches({
 				</RingChoice>
 			))}
 			{custom && (
-				<View ref={custom.anchorRef} collapsable={false}>
+				<View key="custom" ref={custom.anchorRef} collapsable={false}>
 					<RingChoice
 						label="Custom color"
 						selected={isCustomColor(value)}
@@ -165,7 +172,7 @@ function SwatchSection({
 		<View style={styles.extraSection}>
 			<Text style={styles.sectionLabel}>{title}</Text>
 			<FadeRow style={styles.extraRow} fadeColor={colors.surface}>
-				<FadeGroup style={styles.extraSwatches}>
+				<FadeGroup style={styles.extraSwatches} chosenKey={active}>
 					{swatches.map((color) => (
 						<RingChoice
 							key={color}

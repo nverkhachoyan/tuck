@@ -168,7 +168,10 @@ export function InlineTextColorPicker({
 							<MeasuredItem>
 								<Text style={styles.swatchSectionLabel}>In this project</Text>
 							</MeasuredItem>
-							<FadeGroup style={styles.inlineSwatchGroup}>
+							<FadeGroup
+								style={styles.inlineSwatchGroup}
+								chosenKey={currentHex}
+							>
 								{documentColors.map((color) => (
 									<RingChoice
 										key={color}
@@ -195,7 +198,10 @@ export function InlineTextColorPicker({
 							<MeasuredItem>
 								<Text style={styles.swatchSectionLabel}>Recent</Text>
 							</MeasuredItem>
-							<FadeGroup style={styles.inlineSwatchGroup}>
+							<FadeGroup
+								style={styles.inlineSwatchGroup}
+								chosenKey={currentHex}
+							>
 								{dedupedRecent.map((color) => (
 									<RingChoice
 										key={color}

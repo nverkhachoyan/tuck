@@ -143,7 +143,7 @@ export function TextPresetStrip({
 				{TEXT_PRESETS.map((preset) => {
 					const selected = active === preset.id;
 					return (
-						<MeasuredItem key={preset.id}>
+						<MeasuredItem key={preset.id} chosen={selected}>
 							<Chip
 								selected={selected}
 								onPress={() => onPick(preset.id)}
