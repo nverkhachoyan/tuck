@@ -59,7 +59,12 @@ import {
 	StrokeStyleGlyph,
 	shapeDotSize,
 } from "./ShapeStyleControls";
-import { type ShapeSettings, withShapeKind } from "./shapeSettings";
+import {
+	type ShapeSettings,
+	settingsFillMode,
+	withFillMode,
+	withShapeKind,
+} from "./shapeSettings";
 import { type ShapeController, useSelectedShapeStyle } from "./useShapeTool";
 
 const PHOTO_SLOT_OPTIONS = [{ title: "Off" }, { title: "On" }] as const;
@@ -83,7 +88,7 @@ export function ShapeStyleDock({
 	const { settings, change, preview, endPreview } = controller;
 	const { setShapePhotoSlot } = useStore((state) => state.actions);
 	const isBox = !isLineShape(settings.shape);
-	const hasFill = isBox && settings.fillMode !== "outline";
+	const hasFill = isBox && settingsFillMode(settings) !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
 	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
 	const fillColor = useColorTarget((color) =>
@@ -167,7 +172,7 @@ export function ShapeStyleDock({
 							<BarChip
 								label="Fill and geometry"
 								placement="above"
-								text={FILL_MODE_LABELS[settings.fillMode]}
+								text={FILL_MODE_LABELS[settingsFillMode(settings)]}
 							>
 								<View style={styles.dockPopover}>
 									<Segmented
@@ -175,11 +180,13 @@ export function ShapeStyleDock({
 										options={shapeFillModes.map((mode) => ({
 											title: FILL_MODE_LABELS[mode],
 										}))}
-										selected={shapeFillModes.indexOf(settings.fillMode)}
+										selected={shapeFillModes.indexOf(
+											settingsFillMode(settings),
+										)}
 										onSelect={(index) => {
 											const next = shapeFillModes[index];
-											if (next && next !== settings.fillMode) {
-												change({ ...settings, fillMode: next });
+											if (next && next !== settingsFillMode(settings)) {
+												change(withFillMode(settings, next));
 											}
 										}}
 									/>
@@ -351,7 +358,7 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 	const { bottomInset, rightInset, closeTray } = useEditorContext();
 	const { height: windowHeight } = useWindowDimensions();
 	const isBox = !isLineShape(settings.shape);
-	const hasFill = isBox && settings.fillMode !== "outline";
+	const hasFill = isBox && settingsFillMode(settings) !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
 	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
 	const fillColor = useColorTarget((color) =>
@@ -406,11 +413,11 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 						options={shapeFillModes.map((mode) => ({
 							title: FILL_MODE_LABELS[mode],
 						}))}
-						selected={shapeFillModes.indexOf(settings.fillMode)}
+						selected={shapeFillModes.indexOf(settingsFillMode(settings))}
 						onSelect={(index) => {
 							const next = shapeFillModes[index];
-							if (next && next !== settings.fillMode) {
-								change({ ...settings, fillMode: next });
+							if (next && next !== settingsFillMode(settings)) {
+								change(withFillMode(settings, next));
 							}
 						}}
 					/>
@@ -500,7 +507,7 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 
 function StyleGlyph({ settings }: { settings: ShapeSettings }) {
 	const isBox = !isLineShape(settings.shape);
-	const fillMode = isBox ? settings.fillMode : "outline";
+	const fillMode = isBox ? settingsFillMode(settings) : "outline";
 	const fill = settings.fillColor ?? settings.color;
 	const borderStyle =
 		settings.strokeStyle === "dashed"

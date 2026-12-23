@@ -5,11 +5,17 @@ import { crispShadow, softShadow } from "../../../layers/shadow";
 import {
 	createShapeLayer,
 	SHAPE_SIZES,
+	type ShapeKind,
 	type ShapeLayer,
+	type ShapeStyle,
 } from "../../../layers/shape/shape";
+import { restyleShape } from "../../../layers/shape/shapeEdits";
 import {
 	defaultShapeSettings,
 	parseShapeSettings,
+	type ShapeSettings,
+	settingsCornerRadius,
+	settingsFillMode,
 	shapePatch,
 	shapePresetIndex,
 	shapeSizePx,
@@ -19,6 +25,7 @@ import {
 	stepShapeSize,
 	withBothLineTips,
 	withCornerRadius,
+	withFillMode,
 	withPolygonSides,
 	withSelectedShape,
 	withShapeKind,
@@ -403,11 +410,11 @@ describe("parseShapeSettings", () => {
 	test("applies smart defaults for callout and step badge and converts badge sequence values", () => {
 		const asCallout = withShapeKind(defaultShapeSettings, "callout");
 		assert.equal(asCallout.shape, "callout");
-		assert.ok(asCallout.cornerRadius > 0);
+		assert.ok(settingsCornerRadius(asCallout) > 0);
 
 		const asBadge = withShapeKind(defaultShapeSettings, "badge");
 		assert.equal(asBadge.shape, "badge");
-		assert.equal(asBadge.fillMode, "filled");
+		assert.equal(settingsFillMode(asBadge), "filled");
 
 		const badgeStyle = shapeStyleFor(
 			{ ...asBadge, badgeSequence: "letters" },
@@ -529,5 +536,186 @@ describe("parseShapeSettings", () => {
 			shadowedLayer,
 		);
 		assert.equal(clearedPatch.shadow, null);
+	});
+});
+
+const canvas = { width: 1000, height: 1000 };
+
+const styleAfter = (settings: ShapeSettings, ...kinds: ShapeKind[]) =>
+	shapeStyleFor(kinds.reduce(withShapeKind, settings), canvas);
+
+const layerOf = (shape: ShapeKind, style: Partial<ShapeStyle> = {}) =>
+	createShapeLayer(
+		shape,
+		{ x: 0, y: 0, rotation: 0, width: 200, height: 100 },
+		{ color: "#FF3B30", strokeWidth: 8, ...style },
+	);
+
+// What picking `shape` for a selected layer does to it.
+function converted(
+	saved: ShapeSettings,
+	layer: ReturnType<typeof layerOf>,
+	shape: ShapeKind,
+) {
+	const before = withSelectedShape(saved, layer, canvas);
+	const patch = shapePatch(
+		before,
+		withShapeKind(before, shape),
+		canvas,
+		layer.transform.scaleX,
+		layer,
+	);
+	const next = restyleShape(layer, patch);
+	assert.equal(next.shape, shape);
+	return next as typeof next & { fillMode?: string; cornerRadius?: number };
+}
+
+describe("callout and badge styles", () => {
+	test("a callout leaves the next rectangle sharp", () => {
+		assert.equal(styleAfter(defaultShapeSettings, "callout").cornerRadius, 16);
+		const rectangle = styleAfter(defaultShapeSettings, "callout", "rectangle");
+		assert.equal(rectangle.cornerRadius, undefined);
+	});
+
+	test("a badge leaves the next rectangle outlined", () => {
+		assert.equal(styleAfter(defaultShapeSettings, "badge").fillMode, "filled");
+		const rectangle = styleAfter(defaultShapeSettings, "badge", "rectangle");
+		assert.equal(rectangle.fillMode, undefined);
+	});
+
+	test("a sharp callout and an outlined badge stay that way", () => {
+		const callout = withCornerRadius(
+			withShapeKind(defaultShapeSettings, "callout"),
+			0,
+		);
+		assert.equal(
+			styleAfter(callout, "rectangle", "callout").cornerRadius,
+			undefined,
+		);
+		const badge = withFillMode(
+			withShapeKind(defaultShapeSettings, "badge"),
+			"outline",
+		);
+		assert.equal(styleAfter(badge, "rectangle", "badge").fillMode, undefined);
+	});
+
+	test("a selected callout or badge keeps its radius and fill to itself", () => {
+		const fromCallout = withSelectedShape(
+			defaultShapeSettings,
+			layerOf("callout", { cornerRadius: 30 }),
+			canvas,
+		);
+		assert.equal(settingsCornerRadius(fromCallout), 30);
+		assert.equal(styleAfter(fromCallout, "rectangle").cornerRadius, undefined);
+
+		const fromBadge = withSelectedShape(
+			defaultShapeSettings,
+			layerOf("badge", { fillMode: "tinted" }),
+			canvas,
+		);
+		assert.equal(settingsFillMode(fromBadge), "tinted");
+		assert.equal(styleAfter(fromBadge, "rectangle").fillMode, undefined);
+	});
+
+	test("a sharp shape turned into a callout gets the callout's radius", () => {
+		const own = withShapeKind(
+			withCornerRadius(withShapeKind(defaultShapeSettings, "callout"), 40),
+			"rectangle",
+		);
+		assert.equal(
+			converted(defaultShapeSettings, layerOf("rectangle"), "callout")
+				.cornerRadius,
+			16,
+		);
+		assert.equal(
+			converted(own, layerOf("rectangle"), "callout").cornerRadius,
+			40,
+		);
+		// An ellipse has no corners, whatever radius the next rectangle would get.
+		const rounded = withCornerRadius(own, 30);
+		assert.equal(
+			converted(rounded, layerOf("ellipse"), "callout").cornerRadius,
+			40,
+		);
+		assert.equal(
+			converted(rounded, layerOf("rectangle", { cornerRadius: 24 }), "callout")
+				.cornerRadius,
+			24,
+		);
+	});
+
+	test("a callout turned into another shape keeps its radius", () => {
+		const sharedRadius = withCornerRadius(defaultShapeSettings, 30);
+		assert.equal(
+			converted(sharedRadius, layerOf("callout"), "rectangle").cornerRadius,
+			undefined,
+		);
+		assert.equal(
+			converted(
+				defaultShapeSettings,
+				layerOf("callout", { cornerRadius: 24 }),
+				"rectangle",
+			).cornerRadius,
+			24,
+		);
+	});
+
+	test("an outlined shape turned into a badge gets the badge's fill", () => {
+		const tintedBadges = withShapeKind(
+			withFillMode(withShapeKind(defaultShapeSettings, "badge"), "tinted"),
+			"rectangle",
+		);
+		assert.equal(
+			converted(defaultShapeSettings, layerOf("rectangle"), "badge").fillMode,
+			"filled",
+		);
+		assert.equal(
+			converted(tintedBadges, layerOf("ellipse"), "badge").fillMode,
+			"tinted",
+		);
+		assert.equal(
+			converted(
+				tintedBadges,
+				layerOf("rectangle", { fillMode: "filled" }),
+				"badge",
+			).fillMode,
+			"filled",
+		);
+	});
+
+	test("a badge turned into another shape keeps its fill", () => {
+		assert.equal(
+			converted(
+				defaultShapeSettings,
+				layerOf("badge", { fillMode: "filled" }),
+				"rectangle",
+			).fillMode,
+			"filled",
+		);
+		assert.equal(
+			converted(
+				withFillMode(defaultShapeSettings, "filled"),
+				layerOf("badge"),
+				"rectangle",
+			).fillMode,
+			undefined,
+		);
+	});
+
+	test("settings saved before get the callout and badge defaults", () => {
+		const parsed = parseShapeSettings({
+			shape: "rectangle",
+			fillMode: "outline",
+			cornerRadius: 0,
+		});
+		assert.equal(parsed.calloutCornerRadius, 16);
+		assert.equal(parsed.badgeFillMode, "filled");
+
+		const kept = parseShapeSettings({
+			calloutCornerRadius: 0,
+			badgeFillMode: "outline",
+		});
+		assert.equal(kept.calloutCornerRadius, 0);
+		assert.equal(kept.badgeFillMode, "outline");
 	});
 });

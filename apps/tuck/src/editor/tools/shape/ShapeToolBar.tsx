@@ -31,13 +31,19 @@ import {
 	shapeDotSize,
 	strokeStyleOptions,
 } from "./ShapeStyleControls";
-import { shapeSizePx, withShapeKind } from "./shapeSettings";
+import {
+	settingsCornerRadius,
+	settingsFillMode,
+	shapeSizePx,
+	withFillMode,
+	withShapeKind,
+} from "./shapeSettings";
 import type { ShapeController } from "./useShapeTool";
 
 export function ShapeBar({ controller }: { controller: ShapeController }) {
 	const { settings, change, preview, endPreview, shortSide } = controller;
 	const isBox = !isLineShape(settings.shape);
-	const hasFill = isBox && settings.fillMode !== "outline";
+	const hasFill = isBox && settingsFillMode(settings) !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
 	const quickIndex = QUICK_SHAPES.indexOf(settings.shape);
 	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
@@ -95,11 +101,11 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 						options={shapeFillModes.map((mode) => ({
 							title: FILL_MODE_LABELS[mode],
 						}))}
-						selected={shapeFillModes.indexOf(settings.fillMode)}
+						selected={shapeFillModes.indexOf(settingsFillMode(settings))}
 						onSelect={(index) => {
 							const next = shapeFillModes[index];
-							if (next && next !== settings.fillMode) {
-								change({ ...settings, fillMode: next });
+							if (next && next !== settingsFillMode(settings)) {
+								change(withFillMode(settings, next));
 							}
 						}}
 					/>
@@ -172,7 +178,7 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 					<BarChip
 						label="Corner radius"
 						icon="rounded-corner"
-						text={`${settings.cornerRadius} px`}
+						text={`${settingsCornerRadius(settings)} px`}
 						textStyle={numerals}
 					>
 						<ShapeCornerRadiusSlider controller={controller} />

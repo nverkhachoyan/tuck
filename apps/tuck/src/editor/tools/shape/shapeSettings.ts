@@ -61,11 +61,16 @@ export type ShapeSettings = {
 	color: string;
 	// Stroke width as a share of the canvas's shorter side.
 	size: number;
+	// A badge has a fill of its own, and a callout a corner radius, so picking or
+	// restyling one leaves the other shapes alone. Read and write both through
+	// `settingsFillMode` and `settingsCornerRadius` and their setters.
 	fillMode: ShapeFillMode;
+	badgeFillMode: ShapeFillMode;
 	// Explicit fill color override, or null to match stroke `color`.
 	fillColor: string | null;
 	// Box corner radius in document pixels (0 = sharp corners).
 	cornerRadius: number;
+	calloutCornerRadius: number;
 	strokeStyle: ShapeStrokeStyle;
 	// Polygon side count (3–12, default 6).
 	sides: number;
@@ -103,8 +108,10 @@ export const defaultShapeSettings: ShapeSettings = {
 	color: "#FF3B30",
 	size: SHAPE_SIZES[2],
 	fillMode: "outline",
+	badgeFillMode: "filled",
 	fillColor: null,
 	cornerRadius: 0,
+	calloutCornerRadius: DEFAULT_CALLOUT_CORNER_RADIUS,
 	strokeStyle: "solid",
 	sides: DEFAULT_POLYGON_SIDES,
 	points: DEFAULT_STAR_POINTS,
@@ -154,13 +161,35 @@ export function withShapeSizePx(
 	return withShapeSize(settings, Math.max(1, Math.round(px)) / side);
 }
 
+const cornerRadiusKey = (shape: ShapeKind) =>
+	shape === "callout" ? "calloutCornerRadius" : "cornerRadius";
+
+const fillModeKey = (shape: ShapeKind) =>
+	shape === "badge" ? "badgeFillMode" : "fillMode";
+
+export function settingsCornerRadius(settings: ShapeSettings): number {
+	return settings[cornerRadiusKey(settings.shape)];
+}
+
 export function withCornerRadius(
 	settings: ShapeSettings,
 	radius: number,
 ): ShapeSettings {
 	const next = clampCornerRadius(radius);
-	if (next === settings.cornerRadius) return settings;
-	return { ...settings, cornerRadius: next };
+	if (next === settingsCornerRadius(settings)) return settings;
+	return { ...settings, [cornerRadiusKey(settings.shape)]: next };
+}
+
+export function settingsFillMode(settings: ShapeSettings): ShapeFillMode {
+	return settings[fillModeKey(settings.shape)];
+}
+
+export function withFillMode(
+	settings: ShapeSettings,
+	mode: ShapeFillMode,
+): ShapeSettings {
+	if (mode === settingsFillMode(settings)) return settings;
+	return { ...settings, [fillModeKey(settings.shape)]: mode };
 }
 
 export function withPolygonSides(
@@ -191,32 +220,14 @@ export function withStarInnerRatio(
 }
 
 /**
- * Switches shape kind while applying sensible defaults:
- * - `"line"` / `"arrow"`: keeps default tips intuitive while preserving custom combos.
- * - `"callout"`: gives sharp bubbles a default rounded corner radius.
- * - `"badge"`: defaults hollow outline to crisp filled badge with auto-contrast numeral.
+ * Switches shape kind. `"line"` / `"arrow"` keep default tips intuitive while
+ * preserving custom combos.
  */
 export function withShapeKind(
 	settings: ShapeSettings,
 	shape: ShapeKind,
 ): ShapeSettings {
 	if (shape === settings.shape) return settings;
-	if (shape === "callout") {
-		return {
-			...settings,
-			shape,
-			...(settings.cornerRadius === 0
-				? { cornerRadius: DEFAULT_CALLOUT_CORNER_RADIUS }
-				: {}),
-		};
-	}
-	if (shape === "badge") {
-		return {
-			...settings,
-			shape,
-			...(settings.fillMode === "outline" ? { fillMode: "filled" } : {}),
-		};
-	}
 	if (!isLineShape(shape)) return { ...settings, shape };
 	const hasDefaultTips =
 		settings.startTip === "none" &&
@@ -282,6 +293,16 @@ function parseSavedSize(
 	return defaultShapeSettings.size;
 }
 
+function parseFillMode(saved: unknown, fallback: ShapeFillMode): ShapeFillMode {
+	return shapeFillModes.find((mode) => mode === saved) ?? fallback;
+}
+
+function parseCornerRadius(saved: unknown, fallback: number): number {
+	return typeof saved === "number" && Number.isFinite(saved) && saved >= 0
+		? Math.round(saved)
+		: fallback;
+}
+
 /**
  * Parses saved shape preferences, including legacy `sizeIndex` and
  * `brushSettings.sizes.shape` records.
@@ -295,8 +316,10 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 		sizeIndex,
 		sizes,
 		fillMode,
+		badgeFillMode,
 		fillColor,
 		cornerRadius,
+		calloutCornerRadius,
 		strokeStyle,
 		sides,
 		points,
@@ -321,16 +344,20 @@ export function parseShapeSettings(saved: unknown): ShapeSettings {
 		shape: parsedShape,
 		color: isHexColor(color) ? color : defaultShapeSettings.color,
 		size: parseSavedSize(size, sizeIndex, savedSizes),
-		fillMode:
-			shapeFillModes.find((mode) => mode === fillMode) ??
-			defaultShapeSettings.fillMode,
+		fillMode: parseFillMode(fillMode, defaultShapeSettings.fillMode),
+		badgeFillMode: parseFillMode(
+			badgeFillMode,
+			defaultShapeSettings.badgeFillMode,
+		),
 		fillColor: isHexColor(fillColor) ? fillColor : null,
-		cornerRadius:
-			typeof cornerRadius === "number" &&
-			Number.isFinite(cornerRadius) &&
-			cornerRadius >= 0
-				? Math.round(cornerRadius)
-				: defaultShapeSettings.cornerRadius,
+		cornerRadius: parseCornerRadius(
+			cornerRadius,
+			defaultShapeSettings.cornerRadius,
+		),
+		calloutCornerRadius: parseCornerRadius(
+			calloutCornerRadius,
+			defaultShapeSettings.calloutCornerRadius,
+		),
 		strokeStyle:
 			shapeStrokeStyles.find((style) => style === strokeStyle) ??
 			defaultShapeSettings.strokeStyle,
@@ -389,14 +416,16 @@ export function shapeStyleFor(
 				: {}),
 		};
 	}
+	const fillMode = settingsFillMode(settings);
+	const cornerRadius = settingsCornerRadius(settings);
 	return {
 		...base,
-		...(settings.fillMode !== "outline" ? { fillMode: settings.fillMode } : {}),
-		...(settings.fillMode !== "outline" && settings.fillColor !== null
+		...(fillMode !== "outline" ? { fillMode } : {}),
+		...(fillMode !== "outline" && settings.fillColor !== null
 			? { fill: settings.fillColor }
 			: {}),
-		...(supportsCornerRadius(settings.shape) && settings.cornerRadius > 0
-			? { cornerRadius: settings.cornerRadius }
+		...(supportsCornerRadius(settings.shape) && cornerRadius > 0
+			? { cornerRadius }
 			: {}),
 		...(settings.shape === "polygon" && settings.sides !== DEFAULT_POLYGON_SIDES
 			? { sides: settings.sides }
@@ -453,14 +482,16 @@ export function withSelectedShape(
 			endTip: lineEndTip(layer.shape, layer),
 		};
 	}
-	const mode = shapeFillMode(layer);
+	const filled = withFillMode(sized, shapeFillMode(layer));
+	const styled = supportsCornerRadius(layer.shape)
+		? withCornerRadius(
+				filled,
+				(layer.cornerRadius ?? 0) * layer.transform.scaleX,
+			)
+		: filled;
 	return {
-		...sized,
-		fillMode: mode,
+		...styled,
 		fillColor: layer.fill ?? null,
-		cornerRadius: supportsCornerRadius(layer.shape)
-			? Math.round((layer.cornerRadius ?? 0) * layer.transform.scaleX)
-			: settings.cornerRadius,
 		sides: layer.shape === "polygon" ? shapeSides(layer) : settings.sides,
 		points: layer.shape === "star" ? shapePoints(layer) : settings.points,
 		innerRatio:
@@ -487,8 +518,6 @@ export function shapePatch(
 		} else if (after.shape === "star") {
 			edit.points = after.points;
 			edit.innerRatio = after.innerRatio;
-		} else if (after.shape === "callout" && after.cornerRadius > 0) {
-			edit.cornerRadius = after.cornerRadius / layerScale;
 		} else if (after.shape === "badge") {
 			edit.badgeSequence = after.badgeSequence;
 			edit.badgeText = defaultBadgeText(after.badgeSequence);
@@ -508,17 +537,31 @@ export function shapePatch(
 	if (!shadowsEqual(after.shadow, before.shadow)) {
 		edit.shadow = after.shadow ? { ...after.shadow } : null;
 	}
-	if (after.fillMode !== before.fillMode) {
-		edit.fillMode = after.fillMode;
-		if (after.fillMode !== "outline" && after.fillColor !== null) {
+	// A shape that becomes a badge or callout, or stops being one, keeps the fill
+	// or radius it has. Only one with none takes the new kind's own.
+	const fillMode = settingsFillMode(after);
+	const fillChanged =
+		(before.shape === "badge") === (after.shape === "badge")
+			? fillMode !== settingsFillMode(before)
+			: after.shape === "badge" && settingsFillMode(before) === "outline";
+	if (fillChanged) {
+		edit.fillMode = fillMode;
+		if (fillMode !== "outline" && after.fillColor !== null) {
 			edit.fill = after.fillColor;
 		}
 	}
 	if (after.fillColor !== before.fillColor) {
 		edit.fill = after.fillColor;
 	}
-	if (after.cornerRadius !== before.cornerRadius) {
-		edit.cornerRadius = after.cornerRadius / layerScale;
+	const cornerRadius = settingsCornerRadius(after);
+	const radiusChanged =
+		(before.shape === "callout") === (after.shape === "callout")
+			? cornerRadius !== settingsCornerRadius(before)
+			: after.shape === "callout" &&
+				(!supportsCornerRadius(before.shape) ||
+					settingsCornerRadius(before) === 0);
+	if (radiusChanged) {
+		edit.cornerRadius = cornerRadius / layerScale;
 	}
 	if (after.sides !== before.sides) {
 		edit.sides = after.sides;

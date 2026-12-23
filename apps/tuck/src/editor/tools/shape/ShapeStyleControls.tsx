@@ -19,6 +19,7 @@ import {
 	shapeStrokeStyles,
 } from "../../layers/shape/shape";
 import {
+	settingsCornerRadius,
 	shapePresetIndex,
 	shapeSizePx,
 	shapeSizeToSlider,
@@ -187,7 +188,7 @@ export function ShapeCornerRadiusSlider({
 	controller: ShapeStyleControls;
 }) {
 	const max = Math.max(1, maxCornerRadius);
-	const saved = Math.min(settings.cornerRadius, max);
+	const saved = Math.min(settingsCornerRadius(settings), max);
 	return (
 		<PixelSlider
 			label="Corner radius"
