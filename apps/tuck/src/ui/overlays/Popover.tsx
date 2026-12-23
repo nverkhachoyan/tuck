@@ -152,14 +152,11 @@ function PopoverFrame({
 
 	const viewport = frameSize ?? windowSize;
 	const insets = { top: safeTop, bottom: keyboardOverlap };
-	const cardPadding =
+	const contentPadding =
 		padding === "none" ? 0 : padding === "compact" ? space.xxs : space.sm;
 	const scrollMaxHeight =
 		keyboardOverlap > 0
-			? Math.max(
-					48,
-					popoverMaxHeight(viewport.height, insets) - cardPadding * 2 - 2,
-				)
+			? Math.max(48, popoverMaxHeight(viewport.height, insets) - 2)
 			: undefined;
 
 	const position =
@@ -228,8 +225,6 @@ function PopoverFrame({
 				role="dialog"
 				style={[
 					styles.card,
-					padding === "compact" && styles.cardCompact,
-					padding === "none" && styles.cardFlush,
 					position ?? styles.measuring,
 					position ? animatedStyle : null,
 				]}
@@ -249,7 +244,11 @@ function PopoverFrame({
 					scrollEventThrottle={16}
 					onLayout={scrollFocus.onLayout}
 				>
-					<View ref={contentRef}>{children}</View>
+					{/* Padded inside the scroll view, which clips a ring reaching past
+					the content's edge. */}
+					<View ref={contentRef} style={{ padding: contentPadding }}>
+						{children}
+					</View>
 				</ScrollView>
 			</Animated.View>
 		</View>
@@ -263,7 +262,6 @@ const styles = StyleSheet.create({
 	card: {
 		position: "absolute",
 		maxWidth: "100%",
-		padding: space.sm,
 		borderRadius: radii.medium,
 		borderCurve: "continuous",
 		borderWidth: StyleSheet.hairlineWidth,
@@ -273,12 +271,6 @@ const styles = StyleSheet.create({
 	},
 	scroll: {
 		flexGrow: 0,
-	},
-	cardCompact: {
-		padding: space.xxs,
-	},
-	cardFlush: {
-		padding: 0,
 	},
 	// Measured once drawn, still invisible, then placed.
 	measuring: {
