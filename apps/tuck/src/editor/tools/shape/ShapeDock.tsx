@@ -68,6 +68,8 @@ import {
 import { type ShapeController, useSelectedShapeStyle } from "./useShapeTool";
 
 const PHOTO_SLOT_OPTIONS = [{ title: "Off" }, { title: "On" }] as const;
+// Of the window's height, so the shape being styled stays in view above it.
+const TRAY_HEIGHT_SHARE = 0.4;
 
 export function ShapeStyleDock({
 	layer,
@@ -344,7 +346,6 @@ export function ShapePanel({
 				placement="above"
 			>
 				<ShapePickerGrid
-					compact
 					selected={settings.shape}
 					onSelect={(shape) => {
 						if (shape !== settings.shape)
@@ -380,17 +381,8 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 			rightInset={rightInset}
 			onClose={closeTray}
 			dismissOnOutsidePress={false}
-			maxHeight={Math.round(windowHeight * 0.56)}
+			maxHeight={Math.round(windowHeight * TRAY_HEIGHT_SHARE)}
 		>
-			<ToolOption label="Shape">
-				<ShapePickerGrid
-					selected={settings.shape}
-					onSelect={(shape) => {
-						if (shape !== settings.shape)
-							change(withShapeKind(settings, shape));
-					}}
-				/>
-			</ToolOption>
 			{!isBox && <LineTrayOptions controller={controller} />}
 			{settings.shape === "badge" && (
 				<BadgeTrayOptions controller={controller} />
