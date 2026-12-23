@@ -14,7 +14,7 @@ import type { EditorDocument } from "../document/document";
 import type { Size } from "../document/geometry";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
-import { belowLoupeLayers } from "../layers/loupe/loupe";
+import { loupeSceneLayers } from "../layers/loupe/loupe";
 import { LayerView } from "./LayerView";
 
 /**
@@ -102,7 +102,7 @@ export function LayersRenderScene({
 						/>
 					)}
 					<LayersRenderScene
-						layers={belowLoupeLayers(layers, index)}
+						layers={loupeSceneLayers(layers, index)}
 						images={images}
 						canvasSize={canvasSize}
 					/>

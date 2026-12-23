@@ -12,7 +12,7 @@ import { assertNever } from "../document/values";
 import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
-import { belowLoupeLayers } from "../layers/loupe/loupe";
+import { loupeSceneLayers } from "../layers/loupe/loupe";
 import { isLine } from "../layers/shape/shape";
 import { DocumentBackgroundFill } from "../render/DocumentRenderScene";
 import { CanvasBackground } from "./CanvasBackground";
@@ -254,8 +254,8 @@ export function EditorScene({
 									background={document.background}
 								/>
 							)}
-							{belowLoupeLayers(document.layers, index).map((below) =>
-								renderLayer(below),
+							{loupeSceneLayers(document.layers, index).map((magnified) =>
+								renderLayer(magnified),
 							)}
 						</>
 					) : undefined;

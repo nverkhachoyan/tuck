@@ -244,7 +244,7 @@ function LiveMaskedPicture({
 	mask: SkImage;
 	live: LiveTransform;
 }) {
-	const { id, effect, width, height, flipped, transform } = layer;
+	const { id, effect, width, height, flipped, flippedY, transform } = layer;
 	const committed = maskedRedactionPicture(layer, mask);
 	const built = useBuilt();
 	const current = useDerivedValue(
@@ -260,7 +260,7 @@ function LiveMaskedPicture({
 						recordMaskedRedaction(
 							effect,
 							mask,
-							{ width, height, flipped },
+							{ width, height, flipped, flippedY },
 							current.value,
 						),
 					),
