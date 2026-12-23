@@ -35,6 +35,7 @@ export function ContextBar({
 			<FadeRow
 				style={styles.scroll}
 				contentStyle={styles.scrollContent}
+				fadeColor={colors.chrome2}
 				contentKey={title}
 			>
 				<BarSections>
