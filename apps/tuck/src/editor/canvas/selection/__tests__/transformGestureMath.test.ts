@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "@jest/globals";
 import {
 	type Box,
+	type GroupTransformChange,
 	groupBounds,
 	type Transform,
 	toDocumentSpace,
@@ -14,6 +15,7 @@ import { shapeBox } from "../../../layers/shape/shapeGeometry";
 import type { AxisLines } from "../snapping";
 import {
 	anchorTopEdge,
+	changeSince,
 	clampScale,
 	computeControlDrag,
 	computeLineEndDrag,
@@ -22,6 +24,7 @@ import {
 	computeSnappedMove,
 	computeSnappedRotation,
 	type GroupMember,
+	groupMemberPose,
 	liveGroupFrame,
 } from "../transformGestureMath";
 
@@ -544,5 +547,50 @@ describe("liveGroupFrame", () => {
 		close(live.box.halfWidth, committed.box.halfWidth);
 		close(live.box.halfHeight, committed.box.halfHeight);
 		assert.ok(live.box.halfHeight > start.box.halfHeight * 0.5 + 1);
+	});
+});
+
+describe("changeSince", () => {
+	const members: GroupMember[] = [
+		{ transform: { ...UNIT, rotation: 0.3 }, box: BOX, resizeMode: "stretch" },
+		{ transform: { ...UNIT, x: 260, y: 180 }, box: BOX, resizeMode: "box" },
+	];
+	const committed: GroupTransformChange = {
+		pivot: { x: 180, y: 140 },
+		dx: 40,
+		dy: -25,
+		scale: 1.5,
+		rotation: 0.4,
+	};
+	const total: GroupTransformChange = {
+		pivot: { x: 180, y: 140 },
+		dx: 90,
+		dy: 10,
+		scale: 2.4,
+		rotation: 1.1,
+	};
+
+	it("leaves out what the document already has", () => {
+		const after = members.map((member) => ({
+			...member,
+			...groupMemberPose(member, committed),
+		}));
+		// Any member tells the committed change, whether its box or its scale took it.
+		for (const [i, member] of members.entries()) {
+			const change = changeSince(total, member, after[i]);
+			for (const [j, moved] of after.entries()) {
+				const actual = groupMemberPose(moved, change);
+				const expected = groupMemberPose(members[j], total);
+				close(actual.transform.x, expected.transform.x);
+				close(actual.transform.y, expected.transform.y);
+				close(actual.transform.scaleX, expected.transform.scaleX);
+				close(actual.transform.rotation, expected.transform.rotation);
+				close(actual.box.halfWidth, expected.box.halfWidth);
+			}
+		}
+	});
+
+	it("is the same change when nothing was committed", () => {
+		assert.equal(changeSince(total, members[0], { ...members[0] }), total);
 	});
 });

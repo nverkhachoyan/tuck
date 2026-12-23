@@ -57,6 +57,18 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Fix:** Write updated member transforms to `live.groupMembers` in the same layout-effect sync that resets the delta, and read both from shared values.
 - **Rule:** Never mix React-closure values with shared values written in `useLayoutEffect` inside a `useDerivedValue`; move both to shared values and update together.
 
+## A selected layer moved before the rest
+
+*In `editor/canvas/selection/liveTransform.ts` (`SyncSelection`), `editor/canvas/viewport/shownViewport.ts` (`SyncViewport`), and `editor/canvas/live/useResting.ts` ([#704](https://github.com/nverkhachoyan/tuck/issues/704)).*
+
+- **Symptom:** With one layer selected, a crop, undo, or redo drew it in its new place 1–4 frames before the other layers and the canvas, so a redaction slipped off what it hid.
+- **Cause:** `<Canvas>` children render in Skia's own React root, which commits after the app's. The app's layout effect wrote the new pose to `live`, which the tree still on screen draws from too. The viewport went ahead in the same way.
+- **Fix:** Write them from a layout effect inside `<Canvas>`, through `scheduleOnUI`. Skia queues stopping the old mapper and drawing the new tree as it commits, just before layout effects run, so the write follows in the same batch.
+- **Rule:** Only gestures write from outside `<Canvas>` what it draws from. A plain `.value =` in there is still early on web, where it repaints the old tree. A component that mounts with a new selection reads `live` before the write, so keep it mounted (`SelectionHandles`), and a resting value that changes with the document goes through `useResting`, not a closure.
+- **Trap:** A drag can start after React has the last one's result and before `live` does. A group's change is relative, so its commit subtracts what the document already has (`changeSince`).
+
+**How to trace:** Read the canvas's pixels after every frame around the step. The bad frames are too short to see or screenshot.
+
 ## A joined stroke jumped for a frame on release
 
 *In `editor/canvas/SceneLayer.tsx` and `editor/canvas/live/LiveRedaction.tsx` ([#474](https://github.com/nverkhachoyan/tuck/issues/474)).*

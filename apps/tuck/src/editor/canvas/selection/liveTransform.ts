@@ -1,5 +1,4 @@
-import { useMemo } from "react";
-import { Platform } from "react-native";
+import { useLayoutEffect, useMemo } from "react";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { scheduleOnUI } from "react-native-worklets";
 import type {
@@ -255,18 +254,30 @@ function applySync(
 	live.activeId.value = id;
 }
 
-// Syncs live values atomically on the UI thread, writing the members' state with
-// the group reset so member derived values do not flash their pre-commit pose.
-export function syncLiveTransform(
-	live: LiveTransform,
-	id: string | null,
-	layer: LiveLayerState | undefined,
-	groupIds: readonly string[] = NO_GROUP_IDS,
-	groupMembers: readonly GroupMember[] = NO_MEMBERS,
-) {
-	// On web, scheduleOnUI waits a frame while direct calls land immediately.
-	if (Platform.OS === "web") applySync(live, id, layer, groupIds, groupMembers);
-	else scheduleOnUI(applySync, live, id, layer, groupIds, groupMembers);
+export type SelectionFrame = {
+	id: string | null;
+	state: LiveLayerState | undefined;
+	groupIds: readonly string[];
+	groupMembers: readonly GroupMember[];
+};
+
+// Goes inside `<Canvas>`, whose own React tree commits some frames after the app's.
+// The tree still on screen draws from `live` too, so a write from outside would move
+// the selection ahead of every other layer. Skia queues the new tree's first draw on
+// the UI thread before this layout effect runs, so queueing the write behind it
+// shows both in one frame.
+export function SyncSelection({
+	live,
+	frame,
+}: {
+	live: LiveTransform;
+	frame: SelectionFrame;
+}) {
+	useLayoutEffect(() => {
+		const { id, state, groupIds, groupMembers } = frame;
+		scheduleOnUI(applySync, live, id, state, groupIds, groupMembers);
+	}, [live, frame]);
+	return null;
 }
 
 // Claims a layer picked on the UI thread before the selection reaches React.

@@ -30,18 +30,17 @@ import {
 	layerEndpointHalfLength,
 	resizeMode,
 } from "./layerTargets";
+import { SELECTION_GROUP_ID, type SelectionFrame } from "./liveTransform";
 import {
-	type LiveLayerState,
-	type LiveTransform,
-	SELECTION_GROUP_ID,
-	syncLiveTransform,
-} from "./liveTransform";
-import { anchorTopEdge, type GroupMember } from "./transformGestureMath";
+	anchorTopEdge,
+	changeSince,
+	type GroupMember,
+} from "./transformGestureMath";
 
 export const NO_LAYERS: readonly Layer[] = [];
 export const NO_IDS: readonly string[] = [];
 const NO_MEMBERS: readonly GroupMember[] = [];
-const NO_FRAME = {
+const NO_FRAME: SelectionFrame = {
 	id: null,
 	state: undefined,
 	groupIds: NO_IDS,
@@ -80,16 +79,19 @@ export function useSelectionFrame({
 	selectionRule,
 	selectedLayer,
 	selectedLayers,
-	live,
 	onCommitGroupTransform,
+	onDuplicateLayersAt,
 	onResizeBox,
 }: {
 	document: EditorDocument;
 	selectionRule: InputRules["selection"];
 	selectedLayer: Layer | undefined;
 	selectedLayers: readonly Layer[];
-	live: LiveTransform;
 	onCommitGroupTransform?: (change: GroupTransformChange) => void;
+	onDuplicateLayersAt?: (
+		ids: readonly string[],
+		change: GroupTransformChange,
+	) => void;
 	onResizeBox?: (
 		id: string,
 		transform: Transform,
@@ -110,12 +112,7 @@ export function useSelectionFrame({
 	// changes. A ref, so it's turned in the render its committed rotation lands in.
 	const groupTurn = useRef<GroupTurn | null>(null);
 
-	const selectionFrame = useMemo((): {
-		id: string | null;
-		state: LiveLayerState | undefined;
-		groupIds: readonly string[];
-		groupMembers: readonly GroupMember[];
-	} => {
+	const selectionFrame = useMemo((): SelectionFrame => {
 		if (movableLayers.length === 0) {
 			return NO_FRAME;
 		}
@@ -178,18 +175,20 @@ export function useSelectionFrame({
 		[document],
 	);
 
+	// A drag can end with handlers from before the last commit.
+	const latest = useRef({ movableLayers, selectionFrame });
 	useLayoutEffect(() => {
-		syncLiveTransform(
-			live,
-			selectionFrame.id,
-			selectionFrame.state,
-			selectionFrame.groupIds,
-			selectionFrame.groupMembers,
-		);
-	}, [live, selectionFrame]);
+		latest.current = { movableLayers, selectionFrame };
+	}, [movableLayers, selectionFrame]);
 
 	const handleCommitGroup = useCallback(
-		(change: GroupTransformChange) => {
+		(measured: GroupTransformChange, from: readonly GroupMember[]) => {
+			const { movableLayers, selectionFrame } = latest.current;
+			const { groupMembers } = selectionFrame;
+			const change =
+				from.length === groupMembers.length && from.length > 0
+					? changeSince(measured, from[0], groupMembers[0])
+					: measured;
 			if (change.rotation !== 0) {
 				groupTurn.current = {
 					rotation: normalizeAngle(
@@ -205,7 +204,25 @@ export function useSelectionFrame({
 			}
 			onCommitGroupTransform?.(change);
 		},
-		[movableLayers, onCommitGroupTransform, selectionFrame.state],
+		[onCommitGroupTransform],
+	);
+
+	const handleDuplicate = useCallback(
+		(
+			ids: readonly string[],
+			change: GroupTransformChange,
+			from: readonly GroupMember[],
+		) => {
+			const { groupIds, groupMembers } = latest.current.selectionFrame;
+			const index = groupIds.indexOf(ids[0]);
+			onDuplicateLayersAt?.(
+				ids,
+				index >= 0 && from.length > 0
+					? changeSince(change, from[0], groupMembers[index])
+					: change,
+			);
+		},
+		[onDuplicateLayersAt],
 	);
 
 	const handleResize = useCallback(
@@ -245,6 +262,7 @@ export function useSelectionFrame({
 		selectionFrame,
 		groups,
 		handleCommitGroup,
+		handleDuplicate,
 		handleResize,
 	};
 }

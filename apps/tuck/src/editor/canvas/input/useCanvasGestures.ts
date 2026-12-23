@@ -247,14 +247,15 @@ export function useCanvasGestures(
 		selectionFrame,
 		groups,
 		handleCommitGroup,
+		handleDuplicate,
 		handleResize,
 	} = useSelectionFrame({
 		document,
 		selectionRule: rules.selection,
 		selectedLayer,
 		selectedLayers,
-		live,
 		onCommitGroupTransform,
+		onDuplicateLayersAt,
 		onResizeBox,
 	});
 	const sharedGroups = useSharedValue<readonly GroupFrame[]>([]);
@@ -521,7 +522,8 @@ export function useCanvasGestures(
 		onSelectGroup: onSelectLayers,
 		onCommit: onCommitTransform,
 		onCommitGroup: handleCommitGroup,
-		onDuplicateCommit: canAltDuplicate ? onDuplicateLayersAt : undefined,
+		onDuplicateCommit:
+			canAltDuplicate && onDuplicateLayersAt ? handleDuplicate : undefined,
 		onResize: handleResize,
 		onCommitLineEndpoints,
 		onCommitControl,
@@ -725,6 +727,7 @@ export function useCanvasGestures(
 		selection: {
 			// What the handles are on: a layer, `SELECTION_GROUP_ID`, or nothing.
 			id: selectionFrame.id,
+			frame: selectionFrame,
 			members: selectionFrame.groupIds.length > 0 ? movableLayers : NO_LAYERS,
 			layerIds: selectedLayerIds,
 			transforms: rules.selection === "transforms",

@@ -44,6 +44,7 @@ import {
 	liveTransformOf,
 } from "../selection/liveTransform";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
+import { useResting } from "./useResting";
 
 export function LiveRedaction({
 	layer,
@@ -82,17 +83,19 @@ function LiveRedactionBox({
 	live: LiveTransform;
 }) {
 	const { id, width, height, effect } = layer;
-	const restingBox = useMemo(
-		() => ({ halfWidth: width / 2, halfHeight: height / 2 }),
-		[width, height],
+	const resting = useResting(
+		useMemo(
+			() => ({ halfWidth: width / 2, halfHeight: height / 2 }),
+			[width, height],
+		),
 	);
 	const halfW = useDerivedValue(
-		() => liveBoxOf(live, id, restingBox).halfWidth,
-		[id, restingBox],
+		() => liveBoxOf(live, id, resting.value).halfWidth,
+		[live, id, resting],
 	);
 	const halfH = useDerivedValue(
-		() => liveBoxOf(live, id, restingBox).halfHeight,
-		[id, restingBox],
+		() => liveBoxOf(live, id, resting.value).halfHeight,
+		[live, id, resting],
 	);
 	const box = useDerivedValue<SkRect>(() => {
 		const w = halfW.value;
@@ -141,9 +144,10 @@ function LiveBlurBox({
 }) {
 	const { id, transform } = layer;
 	const built = useBuilt();
+	const resting = useResting(transform);
 	const scaleX = useDerivedValue(
-		() => liveTransformOf(live, id, transform).scaleX,
-		[id, transform],
+		() => liveTransformOf(live, id, resting.value).scaleX,
+		[live, id, resting],
 	);
 	const filter = useDerivedValue(
 		() => noted(built, blurFilter(radius, scaleX.value)),
@@ -166,9 +170,10 @@ function LivePixelateBox({
 }) {
 	const { id, transform } = layer;
 	const built = useBuilt();
+	const resting = useResting(transform);
 	const current = useDerivedValue(
-		() => liveTransformOf(live, id, transform),
-		[id, transform],
+		() => liveTransformOf(live, id, resting.value),
+		[live, id, resting],
 	);
 	const filter = useDerivedValue(
 		() => noted(built, redactionFilter(effect, current.value)),
@@ -244,28 +249,30 @@ function LiveMaskedPicture({
 	mask: SkImage;
 	live: LiveTransform;
 }) {
-	const { id, effect, width, height, flipped, flippedY, transform } = layer;
+	const { id } = layer;
 	const committed = maskedRedactionPicture(layer, mask);
 	const built = useBuilt();
+	const resting = useResting(
+		useMemo(() => ({ layer, mask, committed }), [layer, mask, committed]),
+	);
 	const current = useDerivedValue(
-		() => liveTransformOf(live, id, transform),
-		[id, transform],
+		() => liveTransformOf(live, id, resting.value.layer.transform),
+		[live, id, resting],
 	);
-	const picture = useDerivedValue(
-		() =>
-			transformsEqual(current.value, transform)
-				? committed
-				: noted(
-						built,
-						recordMaskedRedaction(
-							effect,
-							mask,
-							{ width, height, flipped, flippedY },
-							current.value,
-						),
+	const picture = useDerivedValue(() => {
+		const rest = resting.value;
+		return transformsEqual(current.value, rest.layer.transform)
+			? rest.committed
+			: noted(
+					built,
+					recordMaskedRedaction(
+						rest.layer.effect,
+						rest.mask,
+						rest.layer,
+						current.value,
 					),
-		[layer, mask, current],
-	);
+				);
+	}, [built, resting, current]);
 	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }

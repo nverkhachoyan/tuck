@@ -1,0 +1,341 @@
+/// <reference types="node" />
+import assert from "node:assert/strict";
+import { beforeEach, describe, expect, jest, test } from "@jest/globals";
+import { renderHook } from "@testing-library/react-native";
+import { useEffect, useRef } from "react";
+import * as reanimated from "react-native-reanimated";
+import { AlphaType, ColorType, Group, Skia } from "react-native-skia";
+import { SkiaSGRoot } from "react-native-skia/lib/module/sksg/Reconciler";
+import * as worklets from "react-native-worklets";
+import {
+	createBlankDocument,
+	type EditorDocument,
+} from "../../document/document";
+import type { Transform } from "../../document/geometry";
+import type { Layer } from "../../layers/layer";
+import {
+	createRedactionBox,
+	type RedactionBox,
+} from "../../layers/redaction/redaction";
+import { recomputeBoundLines } from "../../layers/shape/connectorBindings";
+import { createShapeLayer, type ShapeStyle } from "../../layers/shape/shape";
+import { EditorScene } from "../EditorScene";
+import { layerBounds } from "../selection/layerBounds";
+import {
+	type LiveTransform,
+	SyncSelection,
+	useLiveTransform,
+} from "../selection/liveTransform";
+import { NO_LAYERS, useSelectionFrame } from "../selection/useSelectionFrame";
+import { SyncViewport, useShownViewport } from "../viewport/shownViewport";
+import type { DocumentViewport } from "../viewport/viewport";
+
+const WIDTH = 240;
+const HEIGHT = 120;
+const HIDDEN = "#FF0000";
+const secret = createShapeLayer(
+	"rectangle",
+	{ x: 60, y: 60, width: 20, height: 20, rotation: 0 },
+	{ color: HIDDEN, strokeWidth: 12 },
+);
+const redaction = createRedactionBox(
+	{ x: 35, y: 35, width: 50, height: 50 },
+	{ type: "solid", color: "#000000" },
+) as RedactionBox;
+
+// The UI thread: queued jobs run when a frame does, then mappers until they settle.
+let jobs: (() => void)[] = [];
+const mappers = new Map<number, () => void>();
+let nextMapper = 1;
+
+function runFrame() {
+	const queue = jobs;
+	jobs = [];
+	for (const job of queue) job();
+	for (let pass = 0; pass < 4; pass++) {
+		for (const mapper of [...mappers.values()]) mapper();
+	}
+}
+
+function mutable<T>(value: T) {
+	return { value, _isReanimatedSharedValue: true } as never;
+}
+
+beforeEach(() => {
+	// Skia's own reconciler renders outside any `act`.
+	Object.assign(global, { IS_REACT_ACT_ENVIRONMENT: false });
+	jobs = [];
+	mappers.clear();
+	jest.spyOn(worklets, "scheduleOnUI").mockImplementation(((
+		job: (...args: unknown[]) => void,
+		...args: unknown[]
+	) => {
+		jobs.push(() => job(...args));
+	}) as never);
+	jest.spyOn(reanimated, "makeMutable").mockImplementation(mutable);
+	jest.spyOn(reanimated, "startMapper").mockImplementation((mapper) => {
+		const id = nextMapper++;
+		mappers.set(id, mapper);
+		return id;
+	});
+	jest.spyOn(reanimated, "stopMapper").mockImplementation((id) => {
+		mappers.delete(id);
+	});
+	jest.spyOn(reanimated, "useSharedValue").mockImplementation(((
+		initial: unknown,
+	) => {
+		const ref = useRef<never | null>(null);
+		ref.current ??= mutable(initial);
+		return ref.current;
+	}) as never);
+	// As Reanimated has it: a new closure is taken up only in a passive effect.
+	jest.spyOn(reanimated, "useDerivedValue").mockImplementation(((
+		updater: () => unknown,
+	) => {
+		const ref = useRef<{ value: unknown } | null>(null);
+		ref.current ??= mutable(updater()) as { value: unknown };
+		const derived = ref.current;
+		useEffect(() => {
+			const id = nextMapper++;
+			mappers.set(id, () => {
+				derived.value = updater();
+			});
+			return () => {
+				mappers.delete(id);
+			};
+		});
+		return derived;
+	}) as never);
+});
+
+function at<T extends Layer>(layer: T, dx: number): T {
+	const transform: Transform = {
+		...layer.transform,
+		x: layer.transform.x + dx,
+	};
+	return { ...layer, transform };
+}
+
+function filled(
+	x: number,
+	size: number,
+	strokeWidth: number,
+	style: Partial<ShapeStyle>,
+) {
+	return createShapeLayer(
+		"rectangle",
+		{ x, y: 60, width: size, height: size, rotation: 0 },
+		{ color: "#000000", strokeWidth, ...style },
+	);
+}
+
+function documentOf(...layers: Layer[]): EditorDocument {
+	return { ...createBlankDocument(WIDTH, HEIGHT, "#FFFFFF"), layers };
+}
+
+async function openCanvas(document: EditorDocument, selectedId: string | null) {
+	const root = new SkiaSGRoot(Skia as never);
+	const app = await renderHook(
+		(props: { document: EditorDocument; selectedId: string | null }) => {
+			const live = useLiveTransform();
+			const selected = props.document.layers.filter(
+				(layer) => layer.id === props.selectedId,
+			);
+			const { selectionFrame } = useSelectionFrame({
+				document: props.document,
+				selectionRule: "transforms",
+				selectedLayer: selected[0],
+				selectedLayers: selected.length > 0 ? selected : NO_LAYERS,
+				live,
+			} as Parameters<typeof useSelectionFrame>[0]);
+			return { live, selectionFrame, document: props.document };
+		},
+		{ initialProps: { document, selectedId } },
+	);
+	const paint = async () => {
+		const surface = Skia.Surface.MakeOffscreen(WIDTH, HEIGHT);
+		assert.ok(surface);
+		root.drawOnCanvas(surface.getCanvas());
+		surface.flush();
+		const pixels = await surface.makeImageSnapshot().readPixels(0, 0, {
+			width: WIDTH,
+			height: HEIGHT,
+			colorType: ColorType.RGBA_8888,
+			alphaType: AlphaType.Unpremul,
+		});
+		assert.ok(pixels);
+		let left = WIDTH;
+		let right = 0;
+		let hidden = 0;
+		for (let i = 0; i < pixels.length; i += 4) {
+			const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+			if (r - g > 100 && r - b > 100) hidden++;
+			if (r + g + b > 0) continue;
+			const x = (i / 4) % WIDTH;
+			left = Math.min(left, x);
+			right = Math.max(right, x + 1);
+		}
+		// To the ten, as the selection's outline covers its edges.
+		const width = Math.round((right - left) / 10) * 10;
+		return { hidden, center: (left + right) / 2, width };
+	};
+	// Skia's tree, up to its first drawn frame: its passive effects haven't run.
+	const drawTree = async () => {
+		const { live, selectionFrame, document } = app.result.current;
+		await root.render(
+			<Group>
+				<EditorScene
+					document={document}
+					selectedLayerId={selectionFrame.id}
+					draft={null}
+					viewScale={mutable(1)}
+					settledScale={1}
+					live={live}
+					stroke={null}
+					outlinedLayer={null}
+					groupMembers={[]}
+					marquee={
+						{ active: mutable(false), replaces: mutable(false) } as never
+					}
+					adjusting={null}
+					cuttingOutId={null}
+					dimExcept={null}
+					regions={[]}
+					onImageError={() => {}}
+				/>
+				<SyncSelection live={live} frame={selectionFrame} />
+			</Group>,
+		);
+		runFrame();
+		return paint();
+	};
+	await drawTree();
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	runFrame();
+	return {
+		live: app.result.current.live as LiveTransform,
+		paint,
+		drawTree,
+		// The app's tree commits, and Skia's hasn't yet.
+		commit: async (document: EditorDocument, selectedId: string | null) => {
+			await app.rerender({ document, selectedId });
+			runFrame();
+			return paint();
+		},
+	};
+}
+
+const OLD = { hidden: 0, center: 60, width: 50 };
+const NEW = { hidden: 0, center: 120, width: 50 };
+
+describe("a document change that isn't a drag", () => {
+	test.each([
+		["the layer under a redaction", secret.id],
+		["the redaction", redaction.id],
+	])(
+		"draws with %s selected only once Skia has the whole of it",
+		async (_, id) => {
+			const canvas = await openCanvas(documentOf(secret, redaction), id);
+			expect(await canvas.paint()).toEqual(OLD);
+			const moved = documentOf(at(secret, 60), at(redaction, 60));
+			expect(await canvas.commit(moved, id)).toEqual(OLD);
+			expect(await canvas.drawTree()).toEqual(NEW);
+		},
+	);
+
+	test("resizes a redaction it also deselects in the frame that moves it", async () => {
+		const small = { ...at(redaction, -20), width: 10 };
+		const canvas = await openCanvas(documentOf(secret, small), small.id);
+		const canvasAfter = documentOf(secret, { ...redaction });
+		await canvas.commit(canvasAfter, secret.id);
+		expect(await canvas.drawTree()).toEqual(OLD);
+	});
+
+	test.each([
+		["fill", { fillMode: "filled" as const }],
+		["fill and outline", { fillMode: "filled" as const, fill: "#010101" }],
+	])(
+		"resizes a shape with a %s it also deselects in the frame that moves it",
+		async (_, style) => {
+			const shape = filled(60, 50, 12, style);
+			const small = { ...shape, ...filled(40, 10, 4, style), id: shape.id };
+			const canvas = await openCanvas(documentOf(secret, small), small.id);
+			await canvas.commit(documentOf(secret, shape), secret.id);
+			expect(await canvas.drawTree()).toEqual(OLD);
+		},
+	);
+
+	test("resizes the connector of a shape along with the shape it deselects", async () => {
+		const gray = { color: "#CCCCCC", fillMode: "filled" as const };
+		const shape = filled(30, 20, 4, gray);
+		const wide = { ...shape, width: 120 } as typeof shape;
+		const target = filled(220, 50, 4, gray);
+		const line = createShapeLayer(
+			"line",
+			{ x: 0, y: 0, width: 1, height: 0, rotation: 0 },
+			{
+				color: HIDDEN,
+				strokeWidth: 4,
+				startBinding: { layerId: shape.id, anchor: "right" },
+				endBinding: { layerId: target.id, anchor: "left" },
+			},
+		);
+		const connected = (box: typeof shape) =>
+			recomputeBoundLines(documentOf(box, target, line), [box.id]);
+		const lineOf = async (box: typeof shape, selectedId: string) =>
+			(await (await openCanvas(connected(box), selectedId)).paint()).hidden;
+		const long = await lineOf(shape, shape.id);
+		const short = await lineOf(wide, target.id);
+		expect(long - short).toBeGreaterThan(150);
+
+		const canvas = await openCanvas(connected(shape), shape.id);
+		await canvas.commit(connected(wide), target.id);
+		expect((await canvas.drawTree()).hidden).toBe(short);
+		await canvas.commit(connected(shape), shape.id);
+		expect((await canvas.drawTree()).hidden).toBe(long);
+	});
+});
+
+describe("a drag", () => {
+	test("stays where it was let go until and after its document is drawn", async () => {
+		const canvas = await openCanvas(documentOf(redaction), redaction.id);
+		canvas.live.heldId.value = redaction.id;
+		canvas.live.x.value += 60;
+		runFrame();
+		expect(await canvas.paint()).toEqual(NEW);
+		canvas.live.heldId.value = null;
+		const moved = documentOf(at(redaction, 60));
+		expect(await canvas.commit(moved, redaction.id)).toEqual(NEW);
+		expect(await canvas.drawTree()).toEqual(NEW);
+	});
+
+	test("keeps its pose while held, through a commit", async () => {
+		const canvas = await openCanvas(documentOf(redaction), redaction.id);
+		canvas.live.heldId.value = redaction.id;
+		canvas.live.x.value += 60;
+		const renamed = documentOf({ ...redaction });
+		expect(await canvas.commit(renamed, redaction.id)).toEqual(NEW);
+		expect(await canvas.drawTree()).toEqual(NEW);
+		expect(canvas.live.halfWidth.value).toBe(layerBounds(redaction).halfWidth);
+	});
+});
+
+test("the viewport eases from where it is once Skia has the new document", async () => {
+	const root = new SkiaSGRoot(Skia as never);
+	const first = { scale: 1, offsetX: 0, offsetY: 0 };
+	const next = { scale: 2, offsetX: 10, offsetY: 20 };
+	const app = await renderHook(
+		(props: { target: DocumentViewport }) => useShownViewport(props.target),
+		{ initialProps: { target: { scale: 0, offsetX: 0, offsetY: 0 } } },
+	);
+	await app.rerender({ target: first });
+	const shown = app.result.current;
+	expect(shown.scale.value).toBe(1);
+	await app.rerender({ target: next });
+	runFrame();
+	expect(shown.scale.value).toBe(1);
+	await root.render(<SyncViewport shown={shown} target={next} />);
+	runFrame();
+	expect(shown.scale.value).toBe(2);
+	expect(shown.offsetY.value).toBe(20);
+});

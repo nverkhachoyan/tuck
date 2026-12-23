@@ -70,7 +70,7 @@ For past bug postmortems and tracing recipes, see [GOTCHAS.md](./GOTCHAS.md). Fo
 
 - **Pan & tap:** `usePanGesture` with `minDistance: 0` activates at touch-down on web but only on move on iOS — commit in `onFinalize` and cancel on multi-touch manually (`numberOfPointers`, `onTouchesDown`) instead of `maxPointers`.
 - **RNGH `ScrollView` on web:** `onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER` emits a new object every render — update state only when `handlerTag` changes.
-- **Worklets:** Worklets can only call worklets. `scheduleOnUI` is next-frame on web (call directly when sync order matters; use `scheduleOnUI` on native for atomic read/write). Wrap large immutable data with `shareOnce` (`canvas/selection/layerTargets.ts`) to avoid per-update UI-thread copies.
+- **Worklets:** Worklets can only call worklets. `scheduleOnUI` is next-frame on web (call directly when sync order matters; use `scheduleOnUI` on native for atomic read/write). What a `<Canvas>` draws from is the exception: write it with `scheduleOnUI` from a layout effect inside the `<Canvas>` on every platform, so it lands with the tree it belongs to ([GOTCHAS](GOTCHAS.md#a-selected-layer-moved-before-the-rest)). Wrap large immutable data with `shareOnce` (`canvas/selection/layerTargets.ts`) to avoid per-update UI-thread copies.
 
 ## Expo & Native APIs
 
