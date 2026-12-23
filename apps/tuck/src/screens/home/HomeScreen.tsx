@@ -78,7 +78,7 @@ export default function HomeScreen() {
 		listed,
 		finishSession,
 		choosePhoto,
-		openImage,
+		openImages,
 		pasteImage,
 		startBlankCanvas,
 		startStarterTemplate,
@@ -216,10 +216,10 @@ export default function HomeScreen() {
 		!startOpen &&
 		!templatePickerOpen;
 	const { dragging } = usePhotoDrop({
-		enabled: active,
-		onPhoto: async (uri) => {
-			await openImage(uri);
-		},
+		// Still listening while something opens, so the browser doesn't open a
+		// file dropped meanwhile in place of the app. The drop is ignored.
+		enabled: active || (focused && status === "opening"),
+		onPhotos: openImages,
 		onTuckFile: async (bytes) => {
 			if (await importProjectBytes(bytes)) {
 				setScrollTopKey((count) => count + 1);
@@ -568,7 +568,7 @@ export default function HomeScreen() {
 					)}
 				</HomeSheet>
 			)}
-			{dragging && <DropOverlay label="Drop to open" />}
+			{active && dragging && <DropOverlay label="Drop to open" />}
 		</View>
 	);
 }

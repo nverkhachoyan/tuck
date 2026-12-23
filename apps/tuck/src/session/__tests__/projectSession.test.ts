@@ -1,7 +1,11 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, jest, test } from "@jest/globals";
-import { createTextLayer, type EditorDocument } from "@/editor/core";
+import {
+	createImageLayer,
+	createTextLayer,
+	type EditorDocument,
+} from "@/editor/core";
 import { createOpenProjects } from "../../projects/openProjects";
 import type { ProjectStorage } from "../../projects/projectContract";
 import { parseSavedProject } from "../../projects/projectFile";
@@ -33,11 +37,14 @@ function createHarness(options?: {
 	shouldFailWrite?: (id: string) => boolean;
 	shouldFailClaim?: (id: string) => boolean;
 	beforeOpenRead?: (id: string) => Promise<void>;
+	shouldFailStore?: (file: string, uri: string) => boolean;
 }) {
 	const files = new Map<string, string>();
 	const images = new Map<string, Set<string>>();
 	const deletedTemps: string[] = [];
 	const thumbnails: Array<{ id: string | undefined; uri: string }> = [];
+
+	const additions: string[][] = [];
 
 	let openDoc: {
 		document: EditorDocument | null;
@@ -57,6 +64,15 @@ function createHarness(options?: {
 		closeDocument() {
 			openDoc = { document: null, key: null };
 		},
+		addImageLayers(added) {
+			const { document } = openDoc;
+			if (!document || added.length === 0) return;
+			additions.push(added.map((image) => image.uri));
+			const layers = added.map(({ uri, width, height, opaque }) =>
+				createImageLayer(document, uri, width, height, opaque),
+			);
+			editor.edit({ ...document, layers: [...document.layers, ...layers] });
+		},
 		edit(document) {
 			openDoc = { ...openDoc, document };
 		},
@@ -67,7 +83,8 @@ function createHarness(options?: {
 			return !options?.shouldFailClaim?.(id);
 		},
 		async releaseProject() {},
-		async storeImage(id, file) {
+		async storeImage(id, file, uri) {
+			if (options?.shouldFailStore?.(file, uri)) throw new Error("Disk full");
 			images.set(id, new Set(images.get(id)).add(file));
 			return `blob:${id}/${file}`;
 		},
@@ -152,6 +169,7 @@ function createHarness(options?: {
 	});
 
 	return {
+		additions,
 		files,
 		images,
 		deletedTemps,
@@ -302,5 +320,175 @@ describe("projectSession", () => {
 			() => session.open(UNSAVED_PROJECT),
 			new RegExp(UNSAVED_REOPEN_MESSAGE),
 		);
+	});
+
+	describe("startFromPhotos", () => {
+		const uris = ["blob:a", "blob:b", "blob:c"];
+
+		// A photo per URI, except the ones that can't be read.
+		function reader(unreadable: string[] = []) {
+			const reads: Array<[string, number | undefined]> = [];
+			const read = async (uri: string, options?: { maxShortSide?: number }) => {
+				reads.push([uri, options?.maxShortSide]);
+				if (unreadable.includes(uri)) throw new Error(`Can't read ${uri}`);
+				return {
+					...photo,
+					uri: `${uri}.jpg`,
+					preview: `${uri}-preview.jpg`,
+				};
+			};
+			return { reads, read };
+		}
+
+		function skipped() {
+			const messages: string[] = [];
+			return {
+				messages,
+				onSkip: (error: unknown) => messages.push((error as Error).message),
+			};
+		}
+
+		function imageUris(document: EditorDocument | null) {
+			return document?.layers.map((layer) =>
+				layer.type === "image" ? layer.uri : layer.type,
+			);
+		}
+
+		test("one photo starts a project as startFromPhoto does", async () => {
+			const { session, editor, additions } = createHarness();
+			const { reads, read } = reader();
+			const { messages, onSkip } = skipped();
+
+			const started = await session.startFromPhotos(["blob:a"], read, onSkip);
+
+			assert.ok(started?.id);
+			assert.deepEqual(reads, [["blob:a", undefined]]);
+			assert.equal(editor.getOpenDocument().document, started.document);
+			assert.deepEqual(imageUris(started.document), [
+				`blob:${started.id}/original.jpg`,
+			]);
+			assert.deepEqual(additions, []);
+			assert.deepEqual(messages, []);
+		});
+
+		test("three photos make one project, the later two added in one step at the editor's size", async () => {
+			const { session, editor, additions } = createHarness();
+			const { reads, read } = reader();
+			const { messages, onSkip } = skipped();
+
+			const started = await session.startFromPhotos(uris, read, onSkip);
+
+			assert.ok(started?.id);
+			assert.deepEqual(reads, [
+				["blob:a", undefined],
+				["blob:b", 600],
+				["blob:c", 600],
+			]);
+			assert.equal(additions.length, 1);
+			assert.equal(additions[0]?.length, 2);
+			const layers = editor.getOpenDocument().document?.layers ?? [];
+			assert.equal(layers.length, 3);
+			assert.equal(layers[0]?.id, "photo");
+			assert.equal(layers.filter((layer) => layer.id === "photo").length, 1);
+			assert.deepEqual(messages, []);
+
+			await session.end();
+			const reopened = await session.open(started.id);
+			assert.equal(reopened?.document.layers.length, 3);
+		});
+
+		test("when the first photo can't be read, the next one starts the project", async () => {
+			const { session, editor } = createHarness();
+			const { reads, read } = reader(["blob:a"]);
+			const { messages, onSkip } = skipped();
+
+			const started = await session.startFromPhotos(uris, read, onSkip);
+
+			assert.ok(started?.id);
+			assert.deepEqual(reads, [
+				["blob:a", undefined],
+				["blob:b", undefined],
+				["blob:c", 600],
+			]);
+			assert.equal(editor.getOpenDocument().document?.layers.length, 2);
+			assert.equal(editor.getOpenDocument().document?.layers[0]?.id, "photo");
+			assert.deepEqual(messages, ["Can't read blob:a"]);
+		});
+
+		test("a later photo that can't be read is left out", async () => {
+			const { session, editor } = createHarness();
+			const { read } = reader(["blob:b"]);
+			const { messages, onSkip } = skipped();
+
+			await session.startFromPhotos(uris, read, onSkip);
+
+			assert.equal(editor.getOpenDocument().document?.layers.length, 2);
+			assert.deepEqual(messages, ["Can't read blob:b"]);
+		});
+
+		test("a later photo that can't be stored is left out and its temporary files deleted", async () => {
+			const { session, editor, deletedTemps } = createHarness({
+				shouldFailStore: (_file, uri) => uri === "blob:b.jpg",
+			});
+			const { read } = reader();
+			const { messages, onSkip } = skipped();
+
+			const started = await session.startFromPhotos(uris, read, onSkip);
+
+			assert.ok(started?.id);
+			assert.equal(editor.getOpenDocument().document?.layers.length, 2);
+			assert.deepEqual(messages, ["Disk full"]);
+			assert.deepEqual(deletedTemps, ["blob:b.jpg", "blob:b-preview.jpg"]);
+		});
+
+		test("when none can be read, nothing opens and the last failure is thrown", async () => {
+			const { session, files } = createHarness();
+			const { read } = reader(uris);
+			const { messages, onSkip } = skipped();
+
+			await assert.rejects(
+				() => session.startFromPhotos(uris, read, onSkip),
+				/Can't read blob:c/,
+			);
+			assert.equal(session.hasOpenSession(), false);
+			assert.equal(files.size, 0);
+			assert.deepEqual(messages, ["Can't read blob:a", "Can't read blob:b"]);
+		});
+
+		test("a project that can't be saved still opens with every photo", async () => {
+			jest.spyOn(console, "warn").mockImplementation(() => {});
+			const { session, editor, deletedTemps } = createHarness({
+				shouldFailClaim: () => true,
+			});
+			const { read } = reader();
+			const { messages, onSkip } = skipped();
+
+			const started = await session.startFromPhotos(uris, read, onSkip);
+
+			assert.equal(started?.id, null);
+			assert.deepEqual(imageUris(editor.getOpenDocument().document), [
+				"blob:a.jpg",
+				"blob:b.jpg",
+				"blob:c.jpg",
+			]);
+			assert.deepEqual(deletedTemps, [
+				"blob:a-preview.jpg",
+				"blob:b-preview.jpg",
+				"blob:c-preview.jpg",
+			]);
+			assert.deepEqual(messages, []);
+		});
+
+		test("nothing is read while a session is open", async () => {
+			const { session } = createHarness();
+			await session.startBlank(canvas);
+			const { reads, read } = reader();
+
+			assert.equal(
+				await session.startFromPhotos(uris, read, skipped().onSkip),
+				null,
+			);
+			assert.deepEqual(reads, []);
+		});
 	});
 });

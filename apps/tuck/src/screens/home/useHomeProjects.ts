@@ -37,6 +37,7 @@ import {
 	openCopy as openSessionCopy,
 	startBlank,
 	startFromPhoto,
+	startFromPhotos,
 	startFromTemplate as startSessionTemplate,
 	updateThumbnail,
 } from "@/session/appSession";
@@ -181,10 +182,13 @@ export function useHomeProjects() {
 			{ action: "choose" },
 		);
 
-	const openImage = (uri: string) =>
+	const openImages = (uris: string[]) =>
 		open(
 			"Couldn't open image",
-			async () => startFromPhoto(await importPhoto(uri)),
+			() =>
+				startFromPhotos(uris, importPhoto, (error) =>
+					showAlert("Couldn't add photo", errorMessage(error)),
+				),
 			{ action: "choose" },
 		);
 
@@ -450,7 +454,7 @@ export function useHomeProjects() {
 		listed,
 		finishSession,
 		choosePhoto,
-		openImage,
+		openImages,
 		pasteImage,
 		startBlankCanvas,
 		startStarterTemplate,

@@ -167,15 +167,12 @@ describe("usePhotoDrop.web", () => {
 		expect(jest.mocked(URL.revokeObjectURL)).toHaveBeenCalledTimes(24);
 	});
 
-	test("keeps onPhoto handling the first image for Home", async () => {
-		const onPhoto = jest.fn<(uri: string) => Promise<void>>(async () => {});
-		await renderHook(() => usePhotoDrop({ enabled: true, onPhoto }));
+	test("hands a single image over as a list of one", async () => {
+		const onPhotos = jest.fn<(uris: string[]) => Promise<void>>(async () => {});
+		await renderHook(() => usePhotoDrop({ enabled: true, onPhotos }));
 
-		await dispatchDrop([
-			file("a.png", "image/png"),
-			file("b.png", "image/png"),
-		]);
-		expect(onPhoto.mock.calls).toEqual([["blob:1"]]);
+		await dispatchDrop([file("a.png", "image/png")]);
+		expect(onPhotos.mock.calls).toEqual([[["blob:1"]]]);
 
 		await flush();
 		expect(jest.mocked(URL.revokeObjectURL).mock.calls).toEqual([["blob:1"]]);
@@ -203,13 +200,12 @@ describe("usePhotoDrop.web", () => {
 	});
 
 	test("preserves .tuck drops for onTuckFile instead of treating them as photos", async () => {
-		const onPhoto = jest.fn<(uri: string) => Promise<void>>(async () => {});
 		const onPhotos = jest.fn<(uris: string[]) => Promise<void>>(async () => {});
 		const onTuckFile = jest.fn<(bytes: Uint8Array) => Promise<void>>(
 			async () => {},
 		);
 		await renderHook(() =>
-			usePhotoDrop({ enabled: true, onPhoto, onPhotos, onTuckFile }),
+			usePhotoDrop({ enabled: true, onPhotos, onTuckFile }),
 		);
 
 		const event = await dispatchDrop([
@@ -225,7 +221,6 @@ describe("usePhotoDrop.web", () => {
 			Array.from(new TextEncoder().encode("bytes")),
 		);
 		expect(onPhotos).not.toHaveBeenCalled();
-		expect(onPhoto).not.toHaveBeenCalled();
 		expect(jest.mocked(URL.createObjectURL)).not.toHaveBeenCalled();
 	});
 

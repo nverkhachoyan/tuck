@@ -10,28 +10,23 @@ const MAX_DROPPED_PHOTOS = 12;
 
 /**
  * Listens on the window for images pasted (a screenshot on the clipboard,
- * say) or dropped, and hands `onPhotos`, or else `onPhoto` for the first image,
- * blob URLs that are revoked once the promise the callback returns settles. A
- * paste into a text field is left alone.
+ * say) or dropped, and hands `onPhotos` blob URLs that are revoked once the
+ * promise it returns settles. A paste into a text field is left alone.
  */
 export function usePhotoDrop({
 	enabled,
-	onPhoto,
 	onPhotos,
 	onTuckFile,
 }: {
 	enabled: boolean;
-	onPhoto?: (uri: string) => void | Promise<void>;
-	onPhotos?: (uris: string[], point?: DropClientPoint) => void | Promise<void>;
+	onPhotos: (uris: string[], point?: DropClientPoint) => void | Promise<void>;
 	onTuckFile?: (bytes: Uint8Array) => Promise<void>;
 }): { dragging: boolean } {
 	const [dragging, setDragging] = useState(false);
 	// The latest callbacks, so new ones each render don't re-add listeners.
-	const handler = useRef(onPhoto);
 	const photosHandler = useRef(onPhotos);
 	const tuckHandler = useRef(onTuckFile);
 	useEffect(() => {
-		handler.current = onPhoto;
 		photosHandler.current = onPhotos;
 		tuckHandler.current = onTuckFile;
 	});
@@ -41,25 +36,15 @@ export function usePhotoDrop({
 		// Enter and leave fire for every element crossed; the drag has left
 		// the page once they balance.
 		let depth = 0;
-		const hand = (files: FileList | undefined, point?: DropClientPoint) => {
+		const hand = (images: File[], point?: DropClientPoint) => {
+			if (images.length === 0) return;
+			const uris = images.map((file) => URL.createObjectURL(file));
 			const photos = photosHandler.current;
-			if (photos) {
-				const images = imagesOf(files);
-				if (images.length === 0) return;
-				const uris = images.map((file) => URL.createObjectURL(file));
-				const delivered =
-					point === undefined ? photos(uris) : photos(uris, point);
-				void Promise.resolve(delivered).finally(() => {
-					for (const uri of uris) URL.revokeObjectURL(uri);
-				});
-				return;
-			}
-			const photo = handler.current;
-			if (!photo) return;
-			const file = firstImage(files);
-			if (!file) return;
-			const uri = URL.createObjectURL(file);
-			void Promise.resolve(photo(uri)).finally(() => URL.revokeObjectURL(uri));
+			const delivered =
+				point === undefined ? photos(uris) : photos(uris, point);
+			void Promise.resolve(delivered).finally(() => {
+				for (const uri of uris) URL.revokeObjectURL(uri);
+			});
 		};
 		const endDrag = () => {
 			depth = 0;
@@ -68,14 +53,10 @@ export function usePhotoDrop({
 
 		const handlePaste = (event: ClipboardEvent) => {
 			if (isTextField(event.target)) return;
-			const files = event.clipboardData?.files;
-			if (photosHandler.current) {
-				if (imagesOf(files).length === 0) return;
-			} else if (!handler.current || !firstImage(files)) {
-				return;
-			}
+			const images = imagesOf(event.clipboardData?.files);
+			if (images.length === 0) return;
 			event.preventDefault();
-			hand(files);
+			hand(images);
 		};
 		const handleDragEnter = (event: DragEvent) => {
 			if (!carriesFiles(event)) return;
@@ -122,7 +103,7 @@ export function usePhotoDrop({
 				Number.isFinite(event.clientY)
 					? { clientX: event.clientX, clientY: event.clientY }
 					: undefined;
-			hand(files, point);
+			hand(imagesOf(files), point);
 		};
 
 		window.addEventListener("paste", handlePaste);
@@ -147,10 +128,6 @@ function imagesOf(files: FileList | undefined) {
 	return Array.from(files ?? [])
 		.filter((file) => file.type.startsWith("image/"))
 		.slice(0, MAX_DROPPED_PHOTOS);
-}
-
-function firstImage(files: FileList | undefined) {
-	return Array.from(files ?? []).find((file) => file.type.startsWith("image/"));
 }
 
 function carriesFiles(event: DragEvent) {
