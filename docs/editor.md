@@ -111,6 +111,7 @@ Visual sizing/density live in [DESIGN.md](../DESIGN.md); this covers wiring.
     - Everything that measures or draws a line takes a `LineFrame` (its angle and both ends' sides). `live.elbow` holds what the UI thread needs to route again mid-drag; `measureLiveElbow` must follow every write that moves the line.
     - Routes don't avoid other layers, and a side ignores its shape's own rotation.
   - Deleting a step badge resequences labels; 1-tap `Resequence` when ≥ 2.
+  - Copying one (duplicate, drag a copy, paste, kit) never changes the badges already there: if a copy's number is taken, the copies of that sequence count on from the highest (`renumberCopiedBadges`).
 - **Text:** `TextLayer` supports outline, background (`lines`/`block`), radius, opacity, line height, letter spacing, and uppercase via bidirectional `DisplayTextMap` mapping stored/display UTF-16 offsets.
   - `recordText` wraps background/outline/fill in one `MakeDropShadow` `saveLayer` (`shadowReach`). Width drags use Paragraph-free 60fps `LiveText`.
 - **Spotlight & Loupe:**

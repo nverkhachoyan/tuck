@@ -106,6 +106,7 @@ import {
 	defaultLayerBox,
 	recomputeBoundLines,
 	remapBindingsOnDuplicate,
+	renumberCopiedBadges,
 	resequenceStepBadges,
 } from "../layers/shape/connectorBindings";
 import { isPhotoSlot } from "../layers/shape/shape";
@@ -566,13 +567,15 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		},
 
 		duplicateSelectedLayer: () => {
+			const { document } = get();
 			const layer = selectSelectedLayer(get());
-			if (!layer) return;
+			if (!document || !layer) return;
 			const copy = duplicateLayer(layer);
-			const remapped =
-				remapBindingsOnDuplicate([copy], new Map([[layer.id, copy.id]]))[0] ??
-				copy;
-			addOnTop("editor/duplicateSelectedLayer", remapped);
+			const [prepared = copy] = renumberCopiedBadges(
+				document,
+				remapBindingsOnDuplicate([copy], new Map([[layer.id, copy.id]])),
+			);
+			addOnTop("editor/duplicateSelectedLayer", prepared);
 		},
 
 		deleteSelectedLayers: () => {

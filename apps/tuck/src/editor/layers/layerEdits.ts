@@ -43,6 +43,7 @@ import {
 	isSequenceBadge,
 	recomputeBoundLines,
 	remapBindingsOnDuplicate,
+	renumberCopiedBadges,
 	resequenceStepBadges,
 } from "./shape/connectorBindings";
 import { isLine, isPhotoSlot, type LineShape } from "./shape/shape";
@@ -543,9 +544,12 @@ export function duplicateLayers(
 		.map((layer) => ({ source: layer, copy: duplicateLayer(layer) }));
 	if (pairs.length === 0) return { document, copyIds: [] };
 	const idMap = new Map(pairs.map(({ source, copy }) => [source.id, copy.id]));
-	const copies = remapBindingsOnDuplicate(
-		pairs.map(({ copy }) => copy),
-		idMap,
+	const copies = renumberCopiedBadges(
+		document,
+		remapBindingsOnDuplicate(
+			pairs.map(({ copy }) => copy),
+			idMap,
+		),
 	);
 	return {
 		document: withLayers(document, [...document.layers, ...copies]),
@@ -579,7 +583,7 @@ export function duplicateLayersAt(
 	const newIds = new Map(
 		sources.map((layer) => [layer.id, createLayerId(layer.type)]),
 	);
-	const copies = remapBindingsOnDuplicate(
+	const remapped = remapBindingsOnDuplicate(
 		sources.map((layer) => {
 			const moved = transformLayerAbout(layer, change);
 			return {
@@ -589,6 +593,7 @@ export function duplicateLayersAt(
 		}),
 		newIds,
 	);
+	const copies = renumberCopiedBadges(document, remapped);
 	const copiedGroups = (document.groups ?? []).flatMap((group) => {
 		const whole = unlockedIds(document, group.layerIds);
 		return whole.length >= 2 && whole.every((id) => wanted.has(id))
@@ -658,7 +663,7 @@ export function pasteLayers(
 	const newIds = new Map(
 		copied.layers.map((layer) => [layer.id, createLayerId(layer.type)]),
 	);
-	const pasted = remapBindingsOnDuplicate(
+	const remapped = remapBindingsOnDuplicate(
 		copied.layers.map((layer) => ({
 			...layer,
 			id: newIds.get(layer.id) ?? layer.id,
@@ -670,6 +675,7 @@ export function pasteLayers(
 		})),
 		newIds,
 	);
+	const pasted = renumberCopiedBadges(document, remapped);
 	const groups = copied.groups.map((group) =>
 		createLayerGroup(
 			group.name,

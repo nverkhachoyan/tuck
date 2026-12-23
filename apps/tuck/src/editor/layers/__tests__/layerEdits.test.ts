@@ -54,6 +54,7 @@ import {
 	defaultLayerBox,
 	lineEndpoints,
 } from "../shape/connectorBindings";
+import { type BoxShape, shapeBadgeText } from "../shape/shape";
 import { addShape, setLineEndpoints } from "../shape/shapeEdits";
 import { addSpotlight } from "../spotlight/spotlightEdits";
 import type { TextLayer } from "../text/text";
@@ -1200,5 +1201,172 @@ describe("pasting a window onto a photo", () => {
 			redaction.transform,
 			drawnAt(image as ImageLayer, { x: 100, y: 100 }),
 		);
+	});
+});
+
+describe("copying step badges", () => {
+	const boxOf = (_layer: Layer): Box => ({ halfWidth: 20, halfHeight: 20 });
+	const badgeStyle = { color: "#ff0000", strokeWidth: 4 };
+	const badges = (
+		...texts: (string | undefined)[]
+	): { document: EditorDocument; ids: string[] } => {
+		let d = createBlankDocument(400, 300, null);
+		for (const [i, badgeText] of texts.entries()) {
+			d = addShape(
+				d,
+				"badge",
+				{ x: 50 + i * 50, y: 50, rotation: 0, width: 40, height: 40 },
+				badgeStyle,
+			);
+			const layers = d.layers.slice();
+			const badge = layers[i] as BoxShape;
+			layers[i] = badgeText === undefined ? badge : { ...badge, badgeText };
+			d = { ...d, layers };
+		}
+		return { document: d, ids: d.layers.map((layer) => layer.id) };
+	};
+	const letters = (document: EditorDocument): EditorDocument => ({
+		...document,
+		layers: document.layers.map((layer) => ({
+			...(layer as BoxShape),
+			badgeSequence: "letters",
+		})),
+	});
+	const texts = (document: EditorDocument) =>
+		document.layers.map((layer) => shapeBadgeText(layer as BoxShape));
+	const nudge = {
+		dx: 10,
+		dy: 10,
+		scale: 1,
+		rotation: 0,
+		pivot: { x: 0, y: 0 },
+	};
+	const paths = {
+		duplicate: (document: EditorDocument, ids: string[]) =>
+			duplicateLayers(document, ids).document,
+		"drag a copy": (document: EditorDocument, ids: string[]) =>
+			duplicateLayersAt(document, ids, nudge).document,
+		paste: (document: EditorDocument, ids: string[]) => {
+			const copied = copyLayers(document, ids);
+			assert.ok(copied);
+			return pasteLayers(document, copied, [], boxOf).document;
+		},
+	};
+
+	for (const [name, copy] of Object.entries(paths)) {
+		describe(name, () => {
+			test("numbers the copy after the highest", () => {
+				const { document: start, ids } = badges(undefined, "2", "3");
+				const next = copy(start, [ids[0]]);
+				assert.deepEqual(texts(next).sort(), ["1", "2", "3", "4"]);
+				for (const layer of start.layers)
+					assert.ok(next.layers.includes(layer));
+			});
+
+			test("numbers several copies from the lowest up", () => {
+				const { document: start, ids } = badges("3", "2", undefined);
+				const next = copy(start, [ids[0], ids[1]]);
+				const added = next.layers.filter((layer) => !ids.includes(layer.id));
+				assert.deepEqual(
+					added.map((layer) => shapeBadgeText(layer as BoxShape)),
+					["5", "4"],
+				);
+			});
+
+			test("numbers copies with the same number in layer order", () => {
+				const { document: start, ids } = badges("2", "2");
+				const next = copy(start, ids);
+				const added = next.layers.filter((layer) => !ids.includes(layer.id));
+				assert.deepEqual(
+					added.map((layer) => shapeBadgeText(layer as BoxShape)),
+					["3", "4"],
+				);
+			});
+
+			test("letters count on their own", () => {
+				const { document: lettered } = badges(undefined, "B");
+				const { document: numbered } = badges("7");
+				const start = {
+					...numbered,
+					layers: [...letters(lettered).layers, ...numbered.layers],
+				};
+				const next = copy(start, [start.layers[0].id, start.layers[2].id]);
+				const added = next.layers.filter(
+					(layer) => !start.layers.some((old) => old.id === layer.id),
+				);
+				assert.deepEqual(
+					added.map((layer) => shapeBadgeText(layer as BoxShape)),
+					["C", "8"],
+				);
+			});
+
+			test("copies custom text as it is", () => {
+				const { document: start, ids } = badges("NEW", "0", "007");
+				assert.deepEqual(texts(copy(start, ids)).sort(), [
+					"0",
+					"0",
+					"007",
+					"007",
+					"NEW",
+					"NEW",
+				]);
+			});
+
+			test("counts a hidden badge holding the highest number", () => {
+				const { document: start, ids } = badges(undefined, "9");
+				const next = copy(setLayerFlag(start, ids[1], "hidden", true), [
+					ids[0],
+				]);
+				assert.deepEqual(texts(next).sort(), ["1", "10", "9"]);
+			});
+		});
+	}
+
+	test("leaves the default number implied", () => {
+		const { document: start, ids } = badges(undefined);
+		const copied = copyLayers(start, ids);
+		assert.ok(copied);
+		const { document: next } = pasteLayers(
+			createBlankDocument(400, 300, null),
+			copied,
+			[],
+			boxOf,
+		);
+		assert.equal("badgeText" in next.layers[0], false);
+	});
+
+	test("inserting a 1, 2, 3 kit twice counts on the second time", () => {
+		const { document: kit, ids } = badges(undefined, "2", "3");
+		const copied = copyLayers(kit, ids);
+		assert.ok(copied);
+		const blank = createBlankDocument(400, 300, null);
+		const once = pasteLayers(blank, copied, [], boxOf).document;
+		assert.deepEqual(texts(once), ["1", "2", "3"]);
+		const twice = pasteLayers(once, copied, [], boxOf).document;
+		assert.deepEqual(texts(twice), ["1", "2", "3", "4", "5", "6"]);
+	});
+
+	test("pasting a cut badge takes a new number if Cut closed the gap", () => {
+		const { document: start, ids } = badges(undefined, "2", "3");
+		const paste = (id: string) => {
+			const copied = copyLayers(start, [id]);
+			assert.ok(copied);
+			return texts(
+				pasteLayers(deleteLayers(start, [id]), copied, [], boxOf).document,
+			);
+		};
+		assert.deepEqual(paste(ids[1]), ["1", "2", "3"]);
+		assert.deepEqual(paste(ids[2]), ["1", "2", "3"]);
+	});
+
+	test("pasting a cut badge keeps its number when nothing took it", () => {
+		const { document: start, ids } = badges(undefined, "5");
+		const copied = copyLayers(start, [ids[1]]);
+		assert.ok(copied);
+		const cut = { ...start, layers: [start.layers[0]] };
+		assert.deepEqual(texts(pasteLayers(cut, copied, [], boxOf).document), [
+			"1",
+			"5",
+		]);
 	});
 });
