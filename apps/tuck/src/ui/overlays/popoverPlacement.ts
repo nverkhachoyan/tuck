@@ -73,6 +73,33 @@ export function placePopover(
 	};
 }
 
+/**
+ * Where a submenu goes beside its menu: the side it fits on, or else in place of
+ * the menu, and the top that keeps it inside the window.
+ */
+export function placeSubmenu(
+	menu: PopoverRect,
+	rowTop: number,
+	card: { width: number; height: number },
+	viewport: { width: number; height: number },
+): { side: "right" | "left" | "inPlace"; top: number } {
+	const right = menu.x + menu.width + POPOVER_GAP;
+	const left = menu.x - POPOVER_GAP - card.width;
+	return {
+		side:
+			right + card.width <= viewport.width - POPOVER_MARGIN
+				? "right"
+				: left >= POPOVER_MARGIN
+					? "left"
+					: "inPlace",
+		top: clampBetween(
+			rowTop,
+			POPOVER_MARGIN,
+			viewport.height - POPOVER_MARGIN - card.height,
+		),
+	};
+}
+
 function clamp(start: number, size: number, viewport: number) {
 	return clampBetween(start, POPOVER_MARGIN, viewport - POPOVER_MARGIN - size);
 }

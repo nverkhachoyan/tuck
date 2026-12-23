@@ -4,6 +4,7 @@ import {
 	type ComponentProps,
 	type ReactNode,
 	useEffect,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
@@ -17,6 +18,7 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { interaction } from "../interaction";
+import { placeSubmenu, popoverMaxHeight } from "../overlays/popoverPlacement";
 import { Text } from "../Text";
 import {
 	colors,
@@ -57,8 +59,31 @@ type MenuDivider = {
 
 export type MenuEntry = MenuCommand | MenuSubmenu | MenuDivider;
 
-// Minimum viewport width where a cascading submenu fits beside a left-anchored menu.
+// Narrower windows drill in place without measuring for a side.
 const CASCADE_MIN_WIDTH = 560;
+
+type OpenSubmenu = {
+	label: string;
+	byHover: boolean;
+	// Measured for one window size. `top` is relative to the menu.
+	place?: {
+		side: "right" | "left" | "inPlace";
+		top: number;
+		width: number;
+		height: number;
+	};
+};
+
+// Returns whether there was a row to take the focus.
+function focusFirstRow(container: ViewInstance | null) {
+	const row = (
+		container as unknown as HTMLElement | null
+	)?.querySelector<HTMLElement>(
+		'[role="menuitem"]:not([aria-disabled="true"])',
+	);
+	row?.focus();
+	return row != null;
+}
 
 /** A popover's list of commands. On web, the arrow keys move between them. */
 export function MenuList({ children }: { children: ReactNode }) {
@@ -197,8 +222,9 @@ export function MenuRow({
 
 /**
  * Renders structured menu entries with hairline dividers and 1-level submenus.
- * On desktop wide windows, submenus cascade beside the menu on hover/click/→;
- * on touch or narrow windows, tapping a submenu drills in-place with a back row.
+ * With a fine pointer, submenus cascade beside the menu on hover/click/→, on the
+ * side where they fit. On touch, in narrow windows and where neither side fits,
+ * opening one drills in place with a back row.
  */
 export function MenuTree({
 	items,
@@ -207,21 +233,75 @@ export function MenuTree({
 	items: readonly MenuEntry[];
 	onClose: () => void;
 }) {
-	const { width } = useWindowDimensions();
+	const { width, height } = useWindowDimensions();
 	const cascade = compactControls && width >= CASCADE_MIN_WIDTH;
-	const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
-	const [subTop, setSubTop] = useState(0);
+	const [open, setOpen] = useState<OpenSubmenu | null>(null);
 	const rowTops = useRef<Record<string, number>>({});
 	const treeRef = useRef<ViewInstance>(null);
 	const subRef = useRef<ViewInstance>(null);
 
 	const activeSub =
-		openSubmenu === null
+		open === null
 			? null
 			: (items.find(
 					(entry): entry is MenuSubmenu =>
-						entry.type === "submenu" && entry.label === openSubmenu,
+						entry.type === "submenu" && entry.label === open.label,
 				) ?? null);
+	const place =
+		open?.place?.width === width && open.place.height === height
+			? open.place
+			: null;
+	const inPlace = activeSub !== null && (!cascade || place?.side === "inPlace");
+
+	const openSubmenu = (label: string, byHover: boolean) =>
+		setOpen((current) =>
+			current?.label === label ? { ...current, byHover } : { label, byHover },
+		);
+
+	const back = () => {
+		const label = open?.label;
+		setOpen(null);
+		if (!compactControls || !label) return;
+		requestAnimationFrame(() => {
+			(treeRef.current as unknown as HTMLElement | null)
+				?.querySelector<HTMLElement>(
+					`[role="menuitem"][aria-label="${CSS.escape(label)}"]`,
+				)
+				?.focus();
+		});
+	};
+
+	// The submenu renders hidden until it has been measured.
+	useLayoutEffect(() => {
+		if (!cascade || !open || place) return;
+		const tree = treeRef.current as unknown as HTMLElement | null;
+		const card = subRef.current as unknown as HTMLElement | null;
+		if (!tree || !card) return;
+		const { x, y } = tree.getBoundingClientRect();
+		// Layout sizes, as a menu that's still scaling in has a smaller rect.
+		const next = placeSubmenu(
+			{ x, y, width: tree.offsetWidth, height: tree.offsetHeight },
+			y + (rowTops.current[open.label] ?? 0) - space.xxs,
+			{ width: card.offsetWidth, height: card.offsetHeight },
+			{ width, height },
+		);
+		// A hover never swaps out the menu under the pointer.
+		if (next.side === "inPlace" && open.byHover) {
+			setOpen(null);
+			return;
+		}
+		setOpen({
+			...open,
+			place: { side: next.side, top: next.top - y, width, height },
+		});
+	}, [cascade, open, place, width, height]);
+
+	// The row that opened it is gone, and took the focus with it.
+	useEffect(() => {
+		if (!compactControls || !inPlace) return;
+		// The back row, where every command is disabled.
+		if (!focusFirstRow(subRef.current)) focusFirstRow(treeRef.current);
+	}, [inPlace]);
 
 	// Desktop keyboard navigation: → opens the focused submenu, ← returns to parent.
 	useEffect(() => {
@@ -234,112 +314,107 @@ export function MenuTree({
 				if (focused?.getAttribute("aria-haspopup") === "menu") {
 					const label = focused.getAttribute("aria-label");
 					if (label) {
-						setSubTop(rowTops.current[label] ?? 0);
-						setOpenSubmenu(label);
-						requestAnimationFrame(() => {
-							const sub = subRef.current as unknown as HTMLElement | null;
-							sub
-								?.querySelector<HTMLElement>(
-									'[role="menuitem"]:not([aria-disabled="true"])',
-								)
-								?.focus();
-						});
+						openSubmenu(label, false);
+						requestAnimationFrame(() => focusFirstRow(subRef.current));
 						event.preventDefault();
 						event.stopPropagation();
 					}
 				}
-			} else if (event.key === "ArrowLeft" && openSubmenu) {
-				const parentLabel = openSubmenu;
-				setOpenSubmenu(null);
-				requestAnimationFrame(() => {
-					const trigger = root.querySelector<HTMLElement>(
-						`[role="menuitem"][aria-label="${CSS.escape(parentLabel)}"]`,
-					);
-					trigger?.focus();
-				});
+			} else if (event.key === "ArrowLeft" && open) {
+				back();
 				event.preventDefault();
 				event.stopPropagation();
 			}
 		};
 		root.addEventListener("keydown", onKeyDown);
 		return () => root.removeEventListener("keydown", onKeyDown);
-	}, [cascade, openSubmenu]);
+	});
 
 	const run = (onPress: () => void) => {
 		onClose();
 		onPress();
 	};
 
-	// Touch / narrow in-place drill-down view.
-	if (!cascade && activeSub) {
-		return (
-			<MenuList>
-				<MenuRow
-					icon="chevron-back"
-					label={activeSub.label}
-					onPress={() => setOpenSubmenu(null)}
-				/>
-				<MenuDividerRow />
-				{renderLeafEntries(activeSub.items, run)}
-			</MenuList>
-		);
-	}
-
 	return (
 		<View ref={treeRef} style={styles.tree}>
 			<MenuList>
-				{items.map((entry, index) => {
-					if (entry.type === "divider") {
-						return <MenuDividerRow key={dividerKey(items, index)} />;
-					}
-					if (entry.type === "submenu") {
-						const active = openSubmenu === entry.label;
-						const openThis = () => {
-							setSubTop(rowTops.current[entry.label] ?? 0);
-							setOpenSubmenu(entry.label);
-						};
-						return (
-							<View
-								key={entry.label}
-								onLayout={(event) => {
-									rowTops.current[entry.label] = event.nativeEvent.layout.y;
-								}}
-							>
-								<MenuRow
-									icon={entry.icon}
-									label={entry.label}
-									hasSubmenu
-									active={active}
-									onHoverIn={cascade ? openThis : undefined}
-									onPress={openThis}
-								/>
-							</View>
-						);
-					}
-					return (
+				{inPlace ? (
+					<>
 						<MenuRow
-							key={entry.label}
-							icon={entry.icon}
-							label={entry.label}
-							shortcut={entry.shortcut}
-							checked={entry.checked}
-							danger={entry.danger}
-							disabled={entry.disabled}
-							onHoverIn={
-								cascade && openSubmenu !== null
-									? () => setOpenSubmenu(null)
-									: undefined
-							}
-							onPress={() => run(entry.onPress)}
+							icon="chevron-back"
+							label={activeSub.label}
+							onPress={back}
 						/>
-					);
-				})}
+						<MenuDividerRow />
+						<View ref={subRef} style={styles.group}>
+							{renderLeafEntries(activeSub.items, run)}
+						</View>
+					</>
+				) : (
+					items.map((entry, index) => {
+						if (entry.type === "divider") {
+							return <MenuDividerRow key={dividerKey(items, index)} />;
+						}
+						if (entry.type === "submenu") {
+							return (
+								<View
+									key={entry.label}
+									onLayout={(event) => {
+										rowTops.current[entry.label] = event.nativeEvent.layout.y;
+									}}
+								>
+									<MenuRow
+										icon={entry.icon}
+										label={entry.label}
+										hasSubmenu
+										active={open?.label === entry.label}
+										onHoverIn={
+											cascade ? () => openSubmenu(entry.label, true) : undefined
+										}
+										onPress={() => openSubmenu(entry.label, false)}
+									/>
+								</View>
+							);
+						}
+						return (
+							<MenuRow
+								key={entry.label}
+								icon={entry.icon}
+								label={entry.label}
+								shortcut={entry.shortcut}
+								checked={entry.checked}
+								danger={entry.danger}
+								disabled={entry.disabled}
+								onHoverIn={
+									cascade && open !== null ? () => setOpen(null) : undefined
+								}
+								onPress={() => run(entry.onPress)}
+							/>
+						);
+					})
+				)}
 			</MenuList>
-			{cascade && activeSub && (
-				// Invisible left padding bridges the 4px gap so moving diagonally into
-				// the submenu never drops hover back onto an adjacent parent row.
-				<View style={[styles.submenuAnchor, { top: subTop - 4 }]}>
-					<View ref={subRef} style={styles.submenuCard}>
+			{activeSub && !inPlace && (
+				<View
+					style={[
+						styles.submenuAnchor,
+						place === null
+							? styles.submenuMeasuring
+							: [
+									place.side === "left"
+										? styles.submenuLeft
+										: styles.submenuRight,
+									{ top: place.top },
+								],
+					]}
+				>
+					<View
+						ref={subRef}
+						style={[
+							styles.submenuCard,
+							{ maxHeight: popoverMaxHeight(height) },
+						]}
+					>
 						<MenuList>{renderLeafEntries(activeSub.items, run)}</MenuList>
 					</View>
 				</View>
@@ -388,6 +463,9 @@ const styles = StyleSheet.create({
 		minWidth: 184,
 		gap: 2,
 	},
+	group: {
+		gap: 2,
+	},
 	divider: {
 		height: StyleSheet.hairlineWidth,
 		marginVertical: space.xxs,
@@ -433,12 +511,27 @@ const styles = StyleSheet.create({
 	},
 	submenuAnchor: {
 		position: "absolute",
-		left: "100%",
-		paddingLeft: 8,
 		...(Platform.OS === "web"
-			? ({ zIndex: 10 } as unknown as ViewStyle)
+			? // Its own width, however little room there is where it sits.
+				({ zIndex: 10, width: "max-content" } as unknown as ViewStyle)
 			: null),
 	},
+	// The padding bridges the gap to the menu, so moving diagonally into the
+	// submenu never drops hover back onto an adjacent parent row.
+	submenuRight: {
+		left: "100%",
+		paddingLeft: 8,
+	},
+	submenuLeft: {
+		right: "100%",
+		paddingRight: 8,
+	},
+	// Hidden this way it can't take the focus or the pointer.
+	submenuMeasuring: {
+		top: 0,
+		left: 0,
+		visibility: "hidden",
+	} as unknown as ViewStyle,
 	submenuCard: {
 		padding: space.xxs,
 		borderRadius: radii.medium,
@@ -447,5 +540,8 @@ const styles = StyleSheet.create({
 		borderColor: colors.cardEdge,
 		backgroundColor: colors.surface,
 		boxShadow: floatingShadow,
+		...(Platform.OS === "web"
+			? ({ overflowY: "auto" } as unknown as ViewStyle)
+			: null),
 	},
 });
