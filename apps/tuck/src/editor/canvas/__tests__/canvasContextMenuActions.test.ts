@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { describe, test } from "@jest/globals";
+import { describe, jest, test } from "@jest/globals";
 import type { MenuEntry } from "@/ui/controls/Menu";
 import {
 	createBlankDocument,
@@ -20,6 +20,11 @@ import {
 	buildCanvasContextMenuEntries,
 	type CanvasContextMenuActions,
 } from "../canvasContextMenuActions";
+
+// Only the web draws this menu, and these tests read the shortcuts it passes.
+jest.mock("@/ui/overlays/Tooltip", () => ({
+	formatShortcut: (shortcut: string) => shortcut,
+}));
 
 const noop = () => {};
 

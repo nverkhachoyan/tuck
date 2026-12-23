@@ -99,7 +99,7 @@ function buildProjectActions({
 			{
 				icon: "trash-outline",
 				label: `Delete ${selectedCount} projects`,
-				shortcut: Platform.OS === "web" ? formatShortcut("Delete") : undefined,
+				shortcut: formatShortcut("Delete"),
 				danger: true,
 				skipRestore: true,
 				onPress: onDeleteSelected,
@@ -143,7 +143,7 @@ function buildProjectActions({
 			{
 				icon: "copy-outline",
 				label: "Duplicate",
-				shortcut: Platform.OS === "web" ? formatShortcut("mod+D") : undefined,
+				shortcut: formatShortcut("mod+D"),
 				onPress: () => onDuplicate(ready.id),
 			},
 		);
@@ -153,7 +153,7 @@ function buildProjectActions({
 			{
 				icon: "create-outline",
 				label: "Rename",
-				shortcut: Platform.OS === "web" ? "F2" : undefined,
+				shortcut: formatShortcut("F2"),
 				skipRestore: true,
 				onPress: () => onStartRename(ready.id),
 			},
@@ -173,7 +173,7 @@ function buildProjectActions({
 		{
 			icon: "trash-outline",
 			label: "Delete",
-			shortcut: Platform.OS === "web" ? formatShortcut("Delete") : undefined,
+			shortcut: formatShortcut("Delete"),
 			danger: true,
 			skipRestore: true,
 			focusCardOnWeb: true,

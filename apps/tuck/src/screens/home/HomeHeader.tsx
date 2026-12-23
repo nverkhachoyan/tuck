@@ -3,7 +3,6 @@ import { useRouter } from "expo-router";
 import { type RefObject, useRef, useState } from "react";
 import {
 	ActivityIndicator,
-	Platform,
 	Pressable,
 	StyleSheet,
 	type TextInputInstance,
@@ -88,13 +87,13 @@ export function HomeHeader({
 	const newItems: MenuEntry[] = [
 		{
 			...NEW_PROJECT_CHOICES.photo,
-			shortcut: Platform.OS === "web" ? formatShortcut("mod+O") : undefined,
+			shortcut: formatShortcut("mod+O"),
 			disabled: newProject.disabled,
 			onPress: newProject.onChoosePhoto,
 		},
 		{
 			...NEW_PROJECT_CHOICES.clipboard,
-			shortcut: Platform.OS === "web" ? formatShortcut("mod+V") : undefined,
+			shortcut: formatShortcut("mod+V"),
 			disabled: newProject.disabled,
 			onPress: newProject.onPaste,
 		},
@@ -200,9 +199,7 @@ export function HomeHeader({
 									value={inlineSearch.value}
 									onChange={inlineSearch.onChange}
 									inputRef={inlineSearch.inputRef}
-									shortcutHint={
-										Platform.OS === "web" ? formatShortcut("mod+K") : undefined
-									}
+									shortcutHint={formatShortcut("mod+K")}
 									style={styles.inlineSearch}
 								/>
 							)}
@@ -316,16 +313,12 @@ function SplitNewProjectButton({
 				<MenuList>
 					<MenuRow
 						{...NEW_PROJECT_CHOICES.photo}
-						shortcut={
-							Platform.OS === "web" ? formatShortcut("mod+O") : undefined
-						}
+						shortcut={formatShortcut("mod+O")}
 						onPress={() => choice.run(actions.onChoosePhoto)}
 					/>
 					<MenuRow
 						{...NEW_PROJECT_CHOICES.clipboard}
-						shortcut={
-							Platform.OS === "web" ? formatShortcut("mod+V") : undefined
-						}
+						shortcut={formatShortcut("mod+V")}
 						onPress={() => choice.run(actions.onPaste)}
 					/>
 					<MenuRow

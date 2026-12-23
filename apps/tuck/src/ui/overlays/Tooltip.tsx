@@ -19,6 +19,7 @@ export function useTooltip(
 	return { anchor: {}, tooltip: null };
 }
 
-export function formatShortcut(shortcut: string) {
-	return shortcut;
+// Keys are only handled on the web, so menus here have no shortcut to show.
+export function formatShortcut(_shortcut: string): string | undefined {
+	return undefined;
 }
