@@ -15,6 +15,7 @@ import {
 import {
 	Platform,
 	Pressable,
+	ScrollView,
 	StyleSheet,
 	TextInput,
 	type TextInputInstance,
@@ -59,6 +60,7 @@ import {
 	ExportSummaryCard,
 	FileSizeBadge,
 } from "./ExportPreview";
+import { DIALOG_LAYOUT } from "./exportDialogPosition";
 import {
 	clampJpegQuality,
 	DEFAULT_JPEG_QUALITY,
@@ -77,6 +79,7 @@ import { type ExportSize, exportSizes } from "./exportSizes";
 import { canShareImages, saveLabels } from "./saveImage";
 import { useEncodedExport } from "./useEncodedExport";
 import { useExportActions, useSheetFit } from "./useExportActions";
+import { useExportDialogPosition } from "./useExportDialogPosition";
 import { useOriginalPreview, useRenderedDocument } from "./useRenderedDocument";
 
 export default function ExportScreen() {
@@ -240,6 +243,14 @@ function ScreenContent({
 	}, []);
 
 	const sheet = useSheetFit();
+	const hasQuality = format === "jpeg" || format === "webp";
+	const dialog = useExportDialogPosition({
+		enabled: wide,
+		windowWidth,
+		windowHeight: sheet.height,
+		shown: { quality: hasQuality, size: sizes.length > 1, back: saved },
+		sliderHeight: SLIDER_HIT,
+	});
 	const formats = supportedExportFormats();
 	const formatHint =
 		format === "png"
@@ -259,7 +270,7 @@ function ScreenContent({
 	const showShortcutHints = Platform.OS === "web" && compactControls;
 
 	const controls = (
-		<View style={styles.controlsGroup}>
+		<View style={styles.controlsGroup} onLayout={dialog.measure("controls")}>
 			<View style={styles.field}>
 				<View style={styles.fieldHeader}>
 					<Text style={styles.fieldLabel}>File name</Text>
@@ -329,8 +340,11 @@ function ScreenContent({
 					/>
 				</View>
 			)}
-			<View style={styles.field}>
-				<View style={styles.fieldHeader}>
+			<View style={styles.field} onLayout={dialog.measure("formatField")}>
+				<View
+					style={styles.fieldHeader}
+					onLayout={dialog.measure("fieldHeader")}
+				>
 					<Text style={styles.fieldLabel}>Format</Text>
 					<Text style={styles.fieldMeta}>{formatHint}</Text>
 				</View>
@@ -350,7 +364,7 @@ function ScreenContent({
 					}}
 				/>
 			</View>
-			{(format === "jpeg" || format === "webp") && (
+			{hasQuality && (
 				<View style={styles.field}>
 					<View style={styles.fieldHeader}>
 						<Text style={styles.fieldLabel}>Quality</Text>
@@ -394,7 +408,7 @@ function ScreenContent({
 	);
 
 	const actions = (
-		<View style={styles.actionsGroup}>
+		<View style={styles.actionsGroup} onLayout={dialog.measure("actions")}>
 			{saved ? (
 				<DoneLabel label={saveLabels.done} />
 			) : (
@@ -407,7 +421,10 @@ function ScreenContent({
 					onPress={handleSave}
 				/>
 			)}
-			<View style={styles.secondaryActions}>
+			<View
+				style={styles.secondaryActions}
+				onLayout={dialog.measure("buttonRow")}
+			>
 				{canShare && (
 					<View style={styles.secondaryAction}>
 						<Button
@@ -456,32 +473,57 @@ function ScreenContent({
 					onPress={close}
 					accessibilityLabel="Close export"
 				/>
-				<Surface style={styles.dialog} contentStyle={styles.dialogContent}>
+				<Surface
+					style={[
+						styles.dialog,
+						{ marginTop: dialog.top, opacity: dialog.placed ? 1 : 0 },
+					]}
+					contentStyle={[
+						styles.dialogContent,
+						{
+							minHeight: Math.min(DIALOG_LAYOUT.minHeight, dialog.maxHeight),
+							maxHeight: dialog.maxHeight,
+						},
+					]}
+				>
 					<View style={styles.dialogPreview}>
-						<ExportPreview
-							state={state}
-							aspect={activeDocument.width / activeDocument.height}
-							caption={`${dimensions} · sRGB · ${exportFormats[format].label}`}
-							onBlack={format === "jpeg" && transparent}
-							checkered={(format === "png" || format === "webp") && transparent}
-							canCompareOriginal={compareDocument !== null}
-							originalPreview={originalPreview}
-							onRetry={retry}
-						/>
+						{/* Out of flow, so only the controls decide the height. */}
+						<View style={StyleSheet.absoluteFill}>
+							<ExportPreview
+								state={state}
+								aspect={activeDocument.width / activeDocument.height}
+								caption={`${dimensions} · sRGB · ${exportFormats[format].label}`}
+								onBlack={format === "jpeg" && transparent}
+								checkered={
+									(format === "png" || format === "webp") && transparent
+								}
+								canCompareOriginal={compareDocument !== null}
+								originalPreview={originalPreview}
+								onRetry={retry}
+							/>
+						</View>
 					</View>
 					<View style={styles.dialogControls}>
-						<View style={styles.dialogTop}>
-							<View style={styles.dialogHeader}>
-								<View style={styles.dialogTitleRow}>
-									<Text style={styles.dialogTitle} accessibilityRole="header">
-										Export
-									</Text>
-									{sizeBadge}
-								</View>
-								<IconButton icon="close" label="Close" onPress={close} />
+						<View
+							style={styles.dialogHeader}
+							onLayout={dialog.measure("header")}
+						>
+							<View style={styles.dialogTitleRow}>
+								<Text style={styles.dialogTitle} accessibilityRole="header">
+									Export
+								</Text>
+								{sizeBadge}
 							</View>
-							{controls}
+							<IconButton icon="close" label="Close" onPress={close} />
 						</View>
+						<ScrollView
+							style={styles.dialogScroll}
+							contentContainerStyle={styles.dialogScrollContent}
+							alwaysBounceVertical={false}
+							keyboardShouldPersistTaps="handled"
+						>
+							{controls}
+						</ScrollView>
 						{actions}
 					</View>
 				</Surface>
@@ -607,9 +649,8 @@ const styles = StyleSheet.create({
 		top: 0,
 		left: 0,
 		right: 0,
-		justifyContent: "center",
 		alignItems: "center",
-		padding: space.lg,
+		paddingHorizontal: space.lg,
 	},
 	scrim: {
 		backgroundColor: colors.sheetScrim,
@@ -620,13 +661,10 @@ const styles = StyleSheet.create({
 	dialog: {
 		width: "100%",
 		maxWidth: 660,
-		minHeight: 380,
-		maxHeight: "88%",
 		borderRadius: radii.medium + 2,
 	},
 	dialogContent: {
 		flexDirection: "row",
-		minHeight: 380,
 	},
 	dialogPreview: {
 		flex: 1.05,
@@ -635,12 +673,17 @@ const styles = StyleSheet.create({
 	},
 	dialogControls: {
 		flex: 1,
-		padding: space.md,
-		justifyContent: "space-between",
-		gap: space.md,
+		padding: DIALOG_LAYOUT.padding,
+		gap: DIALOG_LAYOUT.gap,
 	},
-	dialogTop: {
-		gap: space.md,
+	// Reaches into the padding around it, so it doesn't clip focus rings.
+	dialogScroll: {
+		marginHorizontal: -DIALOG_LAYOUT.padding,
+		marginVertical: -space.xxs,
+	},
+	dialogScrollContent: {
+		paddingHorizontal: DIALOG_LAYOUT.padding,
+		paddingVertical: space.xxs,
 	},
 	dialogHeader: {
 		flexDirection: "row",
@@ -670,10 +713,10 @@ const styles = StyleSheet.create({
 		paddingBottom: space.md,
 	},
 	controlsGroup: {
-		gap: space.sm,
+		gap: DIALOG_LAYOUT.rowGap,
 	},
 	field: {
-		gap: 6,
+		gap: DIALOG_LAYOUT.fieldGap,
 	},
 	fieldHeader: {
 		flexDirection: "row",
@@ -755,7 +798,7 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.textPrimary,
 	},
 	actionsGroup: {
-		gap: space.xs,
+		gap: DIALOG_LAYOUT.actionGap,
 	},
 	secondaryActions: {
 		flexDirection: "row",
