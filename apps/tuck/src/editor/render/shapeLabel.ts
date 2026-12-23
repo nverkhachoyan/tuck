@@ -14,7 +14,7 @@ import {
 	type SkTypeface,
 } from "react-native-skia";
 import type { Point, Rect } from "../document/geometry";
-import type { LineFrame } from "../layers/shape/elbowRoute";
+import { type LineFrame, lineFrame } from "../layers/shape/elbowRoute";
 import {
 	isLine,
 	isLineShape,
@@ -31,6 +31,8 @@ import {
 	lineLabelPillPadding,
 	shapeLabelBox,
 	shapeLabelBoxFor,
+	shapeLabelTurn,
+	turnedRect,
 } from "../layers/shape/shapeGeometry";
 import {
 	type TextAlign,
@@ -52,13 +54,17 @@ type ShapeLabelBounds = {
 
 export type ShapeLabelLayout = {
 	picture: SkPicture;
-	// Top-left of the laid-out paragraph in layer-local coordinates.
+	// Top-left of the laid-out paragraph in the label's own space, which is the
+	// layer's except on an elbow (`shapeLabelTransform`).
 	originX: number;
 	originY: number;
 	width: number;
 	height: number;
-	// Visual bounds covering text (and backdrop pill on lines/arrows).
+	// Layer-space bounds covering text (and backdrop pill on lines/arrows).
 	bounds: ShapeLabelBounds;
+	// The same in the label's own space, and the angle it turns into the layer's.
+	levelBounds: ShapeLabelBounds;
+	turn: number;
 };
 
 const skTextAlign: Record<TextAlign, SkTextAlign> = {
@@ -126,6 +132,31 @@ function buildLabelParagraph(
 	return freeWhenCollected(paragraph);
 }
 
+function labelBoundsOf({ x, y, width, height }: Rect): ShapeLabelBounds {
+	return { minX: x, minY: y, maxX: x + width, maxY: y + height };
+}
+
+// Records in the label's own space; `level` is what's drawn there.
+function beginLabel(
+	recorder: ReturnType<typeof Skia.PictureRecorder>,
+	level: Rect,
+	turn: number,
+) {
+	"worklet";
+	const cull = turnedRect(level, turn);
+	const canvas = recorder.beginRecording(
+		Skia.XYWHRect(cull.x, cull.y, cull.width, cull.height),
+	);
+	if (turn !== 0) {
+		canvas.rotate(
+			(turn * 180) / Math.PI,
+			level.x + level.width / 2,
+			level.y + level.height / 2,
+		);
+	}
+	return canvas;
+}
+
 function layoutShapeLabelFor(
 	layer: ShapeLayer,
 	text: string,
@@ -152,62 +183,60 @@ function layoutShapeLabelFor(
 	const originX = line ? cx - width / 2 : box.x;
 	const originY = cy - height / 2;
 
-	let bounds: ShapeLabelBounds;
+	const turn = shapeLabelTurn(layer.shape, layer, lineFrame(layer));
+	const pad = line ? lineLabelPillPadding(fontSize) : { x: 2, y: 2 };
+	const level: Rect = {
+		x: originX - pad.x,
+		y: originY - pad.y,
+		width: width + pad.x * 2,
+		height: height + pad.y * 2,
+	};
+	const drawn = line ? level : { x: originX, y: originY, width, height };
+	const reach = line ? Math.max(fontSize, 8) : fontSize * 1.5;
 	const recorder = Skia.PictureRecorder();
+	const canvas = beginLabel(
+		recorder,
+		{
+			x: drawn.x - reach,
+			y: drawn.y - reach,
+			width: drawn.width + reach * 2,
+			height: drawn.height + reach * 2,
+		},
+		turn,
+	);
 	if (line) {
-		const pad = lineLabelPillPadding(fontSize);
-		const pillX = originX - pad.x;
-		const pillY = originY - pad.y;
-		const pillW = width + pad.x * 2;
-		const pillH = height + pad.y * 2;
-		const radius = Math.min(pillH / 2, pad.radius);
-		const reach = Math.max(fontSize, 8);
-		bounds = {
-			minX: pillX,
-			minY: pillY,
-			maxX: pillX + pillW,
-			maxY: pillY + pillH,
-		};
-		const canvas = recorder.beginRecording(
-			Skia.XYWHRect(
-				pillX - reach,
-				pillY - reach,
-				pillW + reach * 2,
-				pillH + reach * 2,
-			),
+		const radius = Math.min(
+			level.height / 2,
+			lineLabelPillPadding(fontSize).radius,
 		);
 		const pillPaint = Skia.Paint();
 		pillPaint.setAntiAlias(true);
 		pillPaint.setStyle(PaintStyle.Fill);
 		pillPaint.setColor(Skia.Color(layer.color));
 		canvas.drawRRect(
-			Skia.RRectXY(Skia.XYWHRect(pillX, pillY, pillW, pillH), radius, radius),
+			Skia.RRectXY(
+				Skia.XYWHRect(level.x, level.y, level.width, level.height),
+				radius,
+				radius,
+			),
 			pillPaint,
 		);
-		paragraph.paint(canvas, originX, originY);
 		pillPaint.dispose();
-	} else {
-		const reach = fontSize * 1.5;
-		bounds = {
-			minX: originX - 2,
-			minY: originY - 2,
-			maxX: originX + width + 2,
-			maxY: originY + height + 2,
-		};
-		const canvas = recorder.beginRecording(
-			Skia.XYWHRect(
-				originX - reach,
-				originY - reach,
-				width + reach * 2,
-				height + reach * 2,
-			),
-		);
-		paragraph.paint(canvas, originX, originY);
 	}
+	paragraph.paint(canvas, originX, originY);
 	const picture = freeWhenCollected(recorder.finishRecordingAsPicture());
 	recorder.dispose();
 	paragraph.dispose();
-	return { picture, originX, originY, width, height, bounds };
+	return {
+		picture,
+		originX,
+		originY,
+		width,
+		height,
+		bounds: labelBoundsOf(turnedRect(level, turn)),
+		levelBounds: labelBoundsOf(level),
+		turn,
+	};
 }
 
 /**
@@ -247,7 +276,7 @@ export function shapeDraftLabelLayout(layer: ShapeLayer): ShapeLabelLayout {
 	return cachedDraftLayout(layer);
 }
 
-function toLayerRect(layer: ShapeLayer, rect: Rect): Rect {
+function toLabelRect(layer: ShapeLayer, rect: Rect): Rect {
 	const { originX, originY } = cachedDraftLayout(layer);
 	return {
 		x: rect.x + originX,
@@ -257,12 +286,14 @@ function toLayerRect(layer: ShapeLayer, rect: Rect): Rect {
 	};
 }
 
+// Carets, selections, and hit points are all in the label's own space
+// (`shapeLabelTransform`).
 export function shapeLabelCaretRect(
 	layer: ShapeLayer,
 	index: number,
 	affinity?: CaretAffinity,
 ): Rect {
-	return toLayerRect(
+	return toLabelRect(
 		layer,
 		cachedCaretLayout(layer).caretRect(index, affinity),
 	);
@@ -274,7 +305,7 @@ export function shapeLabelSelectionRects(
 ): Rect[] {
 	return cachedCaretLayout(layer)
 		.selectionRects(selection)
-		.map((rect) => toLayerRect(layer, rect));
+		.map((rect) => toLabelRect(layer, rect));
 }
 
 export function shapeLabelHitTest(
@@ -298,6 +329,41 @@ export function shapeLabelVisualLineRange(
 	affinity?: CaretAffinity,
 ): TextSelection {
 	return cachedCaretLayout(layer).visualLineRange(index, affinity);
+}
+
+/**
+ * A committed label's picture turned by `by` more about `levelBounds`' middle,
+ * for an elbow turning without its label changing.
+ */
+export function turnedLabelPicture(
+	picture: SkPicture,
+	levelBounds: ShapeLabelBounds,
+	by: number,
+): SkPicture {
+	"worklet";
+	const level = {
+		x: levelBounds.minX,
+		y: levelBounds.minY,
+		width: levelBounds.maxX - levelBounds.minX,
+		height: levelBounds.maxY - levelBounds.minY,
+	};
+	// Already turned once, the picture can reach past `level` on any side.
+	const reach = Math.max(level.width, level.height) / 2;
+	const recorder = Skia.PictureRecorder();
+	const canvas = beginLabel(
+		recorder,
+		{
+			x: level.x - reach,
+			y: level.y - reach,
+			width: level.width + reach * 2,
+			height: level.height + reach * 2,
+		},
+		by,
+	);
+	canvas.drawPicture(picture);
+	const turned = recorder.finishRecordingAsPicture();
+	recorder.dispose();
+	return turned;
 }
 
 /**
@@ -354,6 +420,7 @@ export function shapeLabelLivePicture(
 	paint.setStyle(PaintStyle.Fill);
 	paint.setColor(Skia.Color(color));
 
+	const turn = shapeLabelTurn(shape, params, frame);
 	const recorder = Skia.PictureRecorder();
 	let pillPaint: ReturnType<typeof Skia.Paint> | null = null;
 	if (line) {
@@ -364,13 +431,15 @@ export function shapeLabelLivePicture(
 		const pillH = blockH + pad.y * 2;
 		const radius = Math.min(pillH / 2, pad.radius);
 		const reach = Math.max(fontSize, 8);
-		const canvas = recorder.beginRecording(
-			Skia.XYWHRect(
-				pillX - reach,
-				pillY - reach,
-				pillW + reach * 2,
-				pillH + reach * 2,
-			),
+		const canvas = beginLabel(
+			recorder,
+			{
+				x: pillX - reach,
+				y: pillY - reach,
+				width: pillW + reach * 2,
+				height: pillH + reach * 2,
+			},
+			turn,
 		);
 		pillPaint = Skia.Paint();
 		pillPaint.setAntiAlias(true);

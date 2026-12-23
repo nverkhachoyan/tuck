@@ -16,14 +16,22 @@ import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { EditTextMenu } from "../../canvas/input/useEditTextGesture";
 import { layerBounds } from "../../canvas/selection/layerBounds";
 import { type EditorDocument, findLayer } from "../../document/document";
-import type { Point, Rect } from "../../document/geometry";
+import {
+	type Point,
+	type Rect,
+	toDocumentSpace,
+	toLayerSpace,
+} from "../../document/geometry";
 import type { InitialTextEdit } from "../../editorMode";
 import {
 	type ShapeLabelStyleEdit,
 	type ShapeLayer,
 	supportsShapeLabel,
 } from "../../layers/shape/shape";
-import { shapeVisualBox } from "../../layers/shape/shapeGeometry";
+import {
+	shapeLabelTransform,
+	shapeVisualBox,
+} from "../../layers/shape/shapeGeometry";
 import {
 	applyTextLayerEdit,
 	createTextLayer,
@@ -475,6 +483,10 @@ export function useTextTool({
 		(): CanvasInput => ({
 			type: "editText",
 			layer: displayLayer,
+			textTransform:
+				target.kind === "text"
+					? displayLayer.transform
+					: shapeLabelTransform(target.layer),
 			text: editedText,
 			selection: clampedSelection,
 			indexAt: (point, padding) =>
@@ -586,13 +598,23 @@ function shapeHitIn(
 	padding: number | null,
 ): HitTestResult | null {
 	if (padding !== null) {
+		// The box and bounds are the layer's; `point` is the label's.
+		const inLayer = toLayerSpace(
+			editedLayer.transform,
+			toDocumentSpace(shapeLabelTransform(editedLayer), point),
+		);
 		const box = shapeVisualBox(editedLayer);
 		const labelBounds = shapeDraftLabelLayout(displayLayer).bounds;
 		const minX = Math.min(-box.halfWidth, labelBounds.minX) - padding;
 		const maxX = Math.max(box.halfWidth, labelBounds.maxX) + padding;
 		const minY = Math.min(-box.halfHeight, labelBounds.minY) - padding;
 		const maxY = Math.max(box.halfHeight, labelBounds.maxY) + padding;
-		if (point.x < minX || point.x > maxX || point.y < minY || point.y > maxY) {
+		if (
+			inLayer.x < minX ||
+			inLayer.x > maxX ||
+			inLayer.y < minY ||
+			inLayer.y > maxY
+		) {
 			return null;
 		}
 	}

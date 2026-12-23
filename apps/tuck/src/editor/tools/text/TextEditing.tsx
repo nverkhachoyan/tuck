@@ -67,8 +67,18 @@ export function TextDraft({
 		const shape = target.layer;
 		const displayShape = displayLayer as ShapeLayer;
 		const isEmpty = editedText === "";
-		const labelPic = shapeDraftLabelLayout(displayShape).picture;
+		const {
+			picture: labelPic,
+			turn,
+			levelBounds,
+		} = shapeDraftLabelLayout(displayShape);
 		const shapeOpacity = shape.opacity ?? 1;
+		// The caret and selection are laid out level with the label, which an
+		// elbow turns about its middle.
+		const labelMiddle = {
+			x: (levelBounds.minX + levelBounds.maxX) / 2,
+			y: (levelBounds.minY + levelBounds.maxY) / 2,
+		};
 		const compositionRects =
 			composition && composition.start < composition.end
 				? shapeLabelSelectionRects(shape, {
@@ -90,43 +100,45 @@ export function TextDraft({
 				) : (
 					<Picture picture={labelPic} />
 				)}
-				{!collapsed && (
-					<SelectionHighlight
-						rects={shapeLabelSelectionRects(shape, selection)}
-						color={colors.selection}
-						opacity={SELECTION_HIGHLIGHT_OPACITY}
-					/>
-				)}
-				{compositionRects.length > 0 && (
-					<CompositionUnderline
-						rects={compositionRects}
-						pixel={pixel}
-						color={colors.selection}
-					/>
-				)}
-				{focused && collapsed && (
-					<Caret
-						rect={shapeLabelCaretRect(
-							displayShape,
-							selection.start,
-							selection.affinity,
-						)}
-						pixel={pixel}
-						color={colors.selection}
-						haloColor={SELECTION_HALO}
-						fadeMs={CARET_FADE_MS}
-						blinkResetKey={editedText}
-					/>
-				)}
-				{showHandles && !collapsed && (
-					<SelectionHandles
-						startRect={shapeLabelCaretRect(shape, selection.start)}
-						endRect={shapeLabelCaretRect(shape, selection.end, "upstream")}
-						pixel={pixel}
-						color={colors.selection}
-						haloColor={SELECTION_HALO}
-					/>
-				)}
+				<Group origin={labelMiddle} transform={[{ rotate: turn }]}>
+					{!collapsed && (
+						<SelectionHighlight
+							rects={shapeLabelSelectionRects(shape, selection)}
+							color={colors.selection}
+							opacity={SELECTION_HIGHLIGHT_OPACITY}
+						/>
+					)}
+					{compositionRects.length > 0 && (
+						<CompositionUnderline
+							rects={compositionRects}
+							pixel={pixel}
+							color={colors.selection}
+						/>
+					)}
+					{focused && collapsed && (
+						<Caret
+							rect={shapeLabelCaretRect(
+								displayShape,
+								selection.start,
+								selection.affinity,
+							)}
+							pixel={pixel}
+							color={colors.selection}
+							haloColor={SELECTION_HALO}
+							fadeMs={CARET_FADE_MS}
+							blinkResetKey={editedText}
+						/>
+					)}
+					{showHandles && !collapsed && (
+						<SelectionHandles
+							startRect={shapeLabelCaretRect(shape, selection.start)}
+							endRect={shapeLabelCaretRect(shape, selection.end, "upstream")}
+							pixel={pixel}
+							color={colors.selection}
+							haloColor={SELECTION_HALO}
+						/>
+					)}
+				</Group>
 			</>
 		);
 	}

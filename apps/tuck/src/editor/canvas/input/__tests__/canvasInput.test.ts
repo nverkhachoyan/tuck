@@ -94,6 +94,7 @@ const regions: CanvasInput = {
 const editText = (layer: Layer): CanvasInput => ({
 	type: "editText",
 	layer,
+	textTransform: layer.transform,
 	text: "",
 	indexAt: () => null,
 	onSelect: () => {},

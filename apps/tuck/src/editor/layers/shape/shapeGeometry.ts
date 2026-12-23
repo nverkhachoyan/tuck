@@ -1,4 +1,11 @@
-import type { Box, Point, Rect } from "../../document/geometry";
+import {
+	type Box,
+	boundingBox,
+	type Point,
+	type Rect,
+	type Transform,
+	toDocumentSpace,
+} from "../../document/geometry";
 import { elbowRouteInLayer, type LineFrame, lineFrame } from "./elbowRoute";
 import { lineBounds } from "./lineGeometry";
 import {
@@ -383,6 +390,39 @@ export function lineLabelPillPadding(fontSize: number): {
 	};
 }
 
+/**
+ * The angle a shape's label turns about its middle, in layer space. An elbow's
+ * undoes the line's own, so it reads level on the canvas; every other label
+ * follows its layer.
+ */
+export function shapeLabelTurn(
+	shape: ShapeKind,
+	params: ShapeParams | null | undefined,
+	frame: LineFrame,
+): number {
+	"worklet";
+	// Subtracted from 0 so a level line turns by 0, not -0.
+	return isLineShape(shape) && lineRouting(params as LineParams) === "elbow"
+		? 0 - frame.rotation
+		: 0;
+}
+
+/** The upright box around `rect` once it turns by `turn` about its middle. */
+export function turnedRect(rect: Rect, turn: number): Rect {
+	"worklet";
+	if (turn === 0) return rect;
+	const { halfWidth, halfHeight } = boundingBox(
+		{ x: 0, y: 0, rotation: turn, scaleX: 1, scaleY: 1 },
+		{ halfWidth: rect.width / 2, halfHeight: rect.height / 2 },
+	);
+	return {
+		x: rect.x + rect.width / 2 - halfWidth,
+		y: rect.y + rect.height / 2 - halfHeight,
+		width: halfWidth * 2,
+		height: halfHeight * 2,
+	};
+}
+
 /** Safe interior text rect (layer-local space) for a shape geometry. */
 export function shapeLabelBoxFor(
 	shape: ShapeKind,
@@ -475,8 +515,30 @@ export function shapeLabelBox(layer: ShapeLayer): Rect {
 	);
 }
 
-// Conservative layer-space estimate for a line/arrow label pill (plain TS, no Skia)
-// used for visual bounds, marquee intersection, and hit-test coverage.
+/**
+ * Where the space a shape's label is laid out in lands on the canvas: the
+ * layer's own, turned about the label's middle by `shapeLabelTurn`.
+ */
+export function shapeLabelTransform(layer: ShapeLayer): Transform {
+	const turn = shapeLabelTurn(layer.shape, layer, lineFrame(layer));
+	const { transform } = layer;
+	if (turn === 0) return transform;
+	const box = shapeLabelBox(layer);
+	const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	// Lines scale evenly, so turning before or after the scale is the same.
+	const turned = { ...transform, rotation: transform.rotation + turn };
+	const from = toDocumentSpace(turned, middle);
+	const to = toDocumentSpace(transform, middle);
+	return {
+		...turned,
+		x: transform.x + to.x - from.x,
+		y: transform.y + to.y - from.y,
+	};
+}
+
+// Conservative estimate for a line/arrow label pill (plain TS, no Skia) used for
+// visual bounds, marquee intersection, and hit-test coverage. It's in the
+// label's own space, which an elbow turns about the pill's middle.
 export function estimateLineLabelPill(layer: ShapeLayer): Rect | null {
 	"worklet";
 	if (!isLine(layer) || !shapeHasLabel(layer)) return null;
@@ -517,8 +579,12 @@ export function shapeVisualBox(layer: ShapeLayer): Box {
 	"worklet";
 	const box = shapeBox(layer);
 	if (isLine(layer)) {
-		const pill = estimateLineLabelPill(layer);
-		if (!pill) return box;
+		const level = estimateLineLabelPill(layer);
+		if (!level) return box;
+		const pill = turnedRect(
+			level,
+			shapeLabelTurn(layer.shape, layer, lineFrame(layer)),
+		);
 		return {
 			halfWidth: Math.max(
 				box.halfWidth,

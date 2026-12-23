@@ -91,7 +91,9 @@ import {
 	roundedPolygonOps,
 	shapeBox,
 	shapeLabelBox,
+	shapeLabelTurn,
 	shapeVertices,
+	shapeVisualBox,
 	strokeDashIntervals,
 } from "@src/editor/layers/shape/shapeGeometry.ts";
 import {
@@ -517,8 +519,10 @@ function ShapeLabelSvg({ layer }: { layer: ShapeLayer }) {
 		);
 	}
 
+	const turn = shapeLabelTurn(layer.shape, layer, lineFrame(layer));
+
 	return (
-		<g>
+		<g transform={`rotate(${(turn * 180) / Math.PI} ${cx} ${cy})`}>
 			{pill}
 			<text
 				x={textX}
@@ -963,6 +967,8 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 	const scale = shapeShadowScale(layer);
 	const reach = shadowReach(shadow, scale);
 	const box = shapeBox(layer);
+	// A line's label pill can reach well past the line itself.
+	const region = isLine(layer) ? shapeVisualBox(layer) : box;
 	const baseClip =
 		!isLine(layer) && layer.shape === "callout"
 			? calloutVisualBounds(
@@ -972,10 +978,10 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 					calloutTail(box.halfWidth, box.halfHeight, layer),
 				)
 			: {
-					minX: -box.halfWidth,
-					minY: -box.halfHeight,
-					maxX: box.halfWidth,
-					maxY: box.halfHeight,
+					minX: -region.halfWidth,
+					minY: -region.halfHeight,
+					maxX: region.halfWidth,
+					maxY: region.halfHeight,
 				};
 	const strokePad =
 		shapeStrokeStyle(layer) === "rough"
