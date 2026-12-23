@@ -253,6 +253,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 								halfHeight,
 								cornerRadius,
 								needsStroke ? inset / 2 : 0,
+								layer.strokeWidth,
 								strokeStyle,
 								roughSeed,
 								layer,
@@ -316,7 +317,9 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 	const paintedStrokeWidth =
 		strokeStyle === "rough" ? roughStrokeWidth(thickness) : thickness;
 	const clipPad =
-		strokeStyle === "rough" ? roughClipMargin(layer.strokeWidth) : 1;
+		strokeStyle === "rough"
+			? roughClipMargin(layer.shape, halfWidth, halfHeight, layer.strokeWidth)
+			: 1;
 	const filledStroke = shapeStrokeIsFilled(
 		layer.shape,
 		strokeStyle,

@@ -83,6 +83,7 @@ export function buildLiveBoxFillPath(
 		halfH,
 		cornerRadius,
 		needsStroke ? inset / 2 : 0,
+		strokeWidth,
 		strokeStyle,
 		roughSeed,
 		params,
