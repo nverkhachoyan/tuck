@@ -71,7 +71,7 @@ export default function EditorScreen() {
 				</Text>
 				<Text style={styles.statusMessage}>
 					{session.gone
-						? "This project was deleted or closed without edits."
+						? "This project was deleted, or it was an empty canvas."
 						: session.message}
 				</Text>
 				<View style={styles.statusActions}>

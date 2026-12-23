@@ -200,7 +200,7 @@ describe("autosave", () => {
 			});
 		});
 		const { projects } = harness;
-		const { id, document } = await projects.createProject(photo);
+		const { id, document } = await projects.createBlankProject(canvas);
 
 		projects.queueAutosave(id, addText(document, "EDITED"));
 		projects.flushAutosave();
@@ -220,7 +220,7 @@ describe("autosave", () => {
 		const harness = createHarness();
 		const { projects } = harness;
 
-		const a = await projects.createProject(photo);
+		const a = await projects.createBlankProject(canvas);
 		projects.queueAutosave(a.id, addText(a.document, "A"));
 		const closeA = projects.closeProject(a.id, a.document);
 		jest.advanceTimersByTime(1000);
@@ -228,7 +228,7 @@ describe("autosave", () => {
 		await tick();
 		assert.equal(harness.writes, 0);
 
-		const b = await projects.createProject(photo);
+		const b = await projects.createBlankProject(canvas);
 		const c = await projects.createProject(photo);
 		projects.queueAutosave(c.id, addText(c.document, "C"));
 		await projects.closeProject(b.id, b.document);
@@ -336,12 +336,56 @@ describe("autosave", () => {
 });
 
 describe("closing and reopening", () => {
-	test("closing a photo that was never edited removes its project", async () => {
+	test("a photo closed without an edit is a project, with a thumbnail", async () => {
 		const harness = createHarness();
 		const { id, document } = await harness.projects.createProject(photo);
+		await harness.projects.closeProject(
+			id,
+			document,
+			async () => "data:image/a",
+		);
+		assert.equal(harness.images.get(id)?.has(PHOTO_FILE), true);
+		const [listed] = await harness.projects.listProjects();
+		assert.ok(listed.status === "ready");
+		assert.equal(listed.thumbnail, "data:image/a");
+	});
+
+	test("a photo is kept over a reload, and its thumbnail drawn later", async () => {
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createProject(photo);
+		harness.projects.queueAutosave(id, document);
+		harness.projects.flushAutosave();
+		await tick();
+		harness.restart();
+
+		const [listed] = await harness.projects.listProjects();
+		assert.ok(listed?.status === "ready");
+		assert.equal(listed.thumbnail, null);
+		assert.equal(listed.thumbnailOutdated, true);
+		assert.equal(
+			await harness.projects.updateThumbnail(id, async () => "data:image/a"),
+			"data:image/a",
+		);
+	});
+
+	test("a photo undone back to how it started is kept", async () => {
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createProject(photo);
+		harness.projects.queueAutosave(id, addText(document, "UNDONE"));
+		harness.projects.flushAutosave();
+		await tick();
 		await harness.projects.closeProject(id, document);
-		assert.equal(harness.images.size, 0);
-		assert.deepEqual(await harness.projects.listProjects(), []);
+		assert.equal(savedProject(harness, id).document.layers.length, 1);
+	});
+
+	test("a new photo is unsaved until its first save", async () => {
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createProject(photo);
+		assert.equal(harness.projects.hasUnsavedChanges(id, document), true);
+		harness.projects.queueAutosave(id, document);
+		harness.projects.flushAutosave();
+		await tick();
+		assert.equal(harness.projects.hasUnsavedChanges(id, document), false);
 	});
 
 	test("closing saves the last edits, and the project is listed", async () => {
@@ -394,12 +438,76 @@ describe("closing and reopening", () => {
 		assert.equal(reopened?.background, "#FFFFFF");
 	});
 
-	test("closing a blank canvas that was never edited removes it", async () => {
+	test("an untouched empty canvas is never stored, and closing drops it", async () => {
 		const harness = createHarness();
 		const { id, document } = await harness.projects.createBlankProject(canvas);
+		assert.equal(harness.projects.hasUnsavedChanges(id, document), false);
+		harness.projects.queueAutosave(id, document);
+		harness.projects.flushAutosave();
+		await tick();
+		assert.equal(harness.writes, 0);
 		await harness.projects.closeProject(id, document);
-		assert.equal(harness.files.size, 0);
 		assert.deepEqual(await harness.projects.listProjects(), []);
+	});
+
+	for (const [change, changed] of [
+		["background", { background: "#000000" }],
+		["size", { width: 500 }],
+	] as const) {
+		test(`an empty canvas with a new ${change} is kept`, async () => {
+			const harness = createHarness();
+			const { id, document } =
+				await harness.projects.createBlankProject(canvas);
+			const edited = { ...document, ...changed };
+			assert.equal(harness.projects.hasUnsavedChanges(id, edited), true);
+			await harness.projects.closeProject(id, edited);
+			assert.deepEqual(savedProject(harness, id).document, edited);
+		});
+	}
+
+	test("a canvas emptied again is dropped, with what autosave stored", async () => {
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createBlankProject(canvas);
+		const url = await harness.projects.addImage(id, "picked", true);
+		harness.projects.queueAutosave(id, addPhoto(document, url));
+		harness.projects.flushAutosave();
+		await tick();
+		assert.equal(harness.files.has(id), true);
+
+		await harness.projects.closeProject(id, document);
+		assert.equal(harness.files.has(id), false);
+		assert.equal(harness.images.has(id), false);
+		assert.deepEqual(await harness.projects.listProjects(), []);
+	});
+
+	for (const [name, start] of [
+		[
+			"photo",
+			(harness: ReturnType<typeof createHarness>) =>
+				harness.projects.createProject(photo),
+		],
+		[
+			"canvas",
+			(harness: ReturnType<typeof createHarness>) =>
+				harness.projects.createBlankProject(canvas),
+		],
+	] as const) {
+		test(`a reopened ${name} is kept when emptied`, async () => {
+			const harness = createHarness();
+			const { id, document } = await start(harness);
+			await harness.projects.closeProject(id, addText(document, "CAPTION"));
+			const reopened = await harness.projects.openProject(id);
+			assert.ok(reopened);
+			await harness.projects.closeProject(id, { ...reopened, layers: [] });
+			assert.deepEqual(savedProject(harness, id).document.layers, []);
+		});
+	}
+
+	test("a new photo project is kept when its photo is deleted", async () => {
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createProject(photo);
+		await harness.projects.closeProject(id, { ...document, layers: [] });
+		assert.deepEqual(savedProject(harness, id).document.layers, []);
 	});
 
 	test("a deleted photo's file goes once the project closes", async () => {
@@ -625,15 +733,38 @@ describe("renaming the open project", () => {
 		assert.equal(savedProject(harness, id).updatedAt, updatedAt);
 	});
 
-	test("an unsaved project keeps the name for its first save", async () => {
+	test("naming an untouched empty canvas stores it without moving it", async () => {
+		let now = 0;
+		jest.spyOn(Date, "now").mockImplementation(() => (now += 1000));
 		const harness = createHarness();
-		const { id, document } = await harness.projects.createProject(photo);
+		const { id, document } = await harness.projects.createBlankProject(canvas);
 		await harness.projects.renameOpenProject(id, "Keeper");
+		const saved = savedProject(harness, id);
+		assert.equal(saved.name, "Keeper");
+		assert.equal(saved.updatedAt, saved.createdAt);
+		assert.equal(harness.projects.hasUnsavedChanges(id, document), false);
+
+		await harness.projects.closeProject(id, document);
+		const [listed] = await harness.projects.listProjects();
+		assert.ok(listed.status === "ready");
+		assert.equal(listed.label, "Keeper");
+		assert.equal(listed.updatedAt, saved.createdAt);
+	});
+
+	test("an empty canvas whose name is cleared again is dropped", async () => {
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createBlankProject(canvas);
+		await harness.projects.renameOpenProject(id, "Keeper");
+		await harness.projects.renameOpenProject(id, "  ");
+		await harness.projects.closeProject(id, document);
 		assert.equal(harness.files.has(id), false);
-		harness.projects.queueAutosave(id, addText(document, "FIRST"));
-		harness.projects.flushAutosave();
-		await tick();
-		assert.equal(savedProject(harness, id).name, "Keeper");
+	});
+
+	test("a blank name doesn't store an untouched empty canvas", async () => {
+		const harness = createHarness();
+		const { id } = await harness.projects.createBlankProject(canvas);
+		await harness.projects.renameOpenProject(id, "  ");
+		assert.equal(harness.writes, 0);
 	});
 
 	test("a blank name clears it", async () => {
