@@ -17,14 +17,16 @@ import {
 import { PREVIEW_LONG_SIDE } from "@/photos/photoScale";
 import { deleteTemporaryFile } from "@/platform/temporaryFile";
 import { NAME_MAX_LENGTH, projectName } from "@/projects/projectFile";
-import { editorHref, exportHref } from "@/projects/projectRoute";
-import { exportTuckFile } from "@/projects/projectTransfer";
+import { editorHref, exportHref, type homeHref } from "@/projects/projectRoute";
+import { projects } from "@/projects/projectService";
+import { exportTuckFile, pickTuckFile } from "@/projects/projectTransfer";
 import {
 	addImage,
 	end,
 	exportArchive,
 	previewUri,
 	rename,
+	save,
 	title as sessionTitle,
 	startFromPhoto,
 } from "@/session/appSession";
@@ -40,6 +42,7 @@ import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { colors, space, typography } from "@/ui/theme";
 import { EditorOpening, leaveEditor } from "./EditorOpening";
+import { importTuckProject, leaveForHome } from "./newProjectFromEditor";
 
 export default function EditorScreen() {
 	const router = useRouter();
@@ -122,6 +125,11 @@ function OpenProject({ document }: { document: EditorDocument }) {
 		}
 	};
 
+	const homeExit = {
+		dismissTo: (href: ReturnType<typeof homeHref>) => router.dismissTo(href),
+		end,
+	};
+
 	const host: EditorHost = {
 		pickPhoto,
 		pickPhotos,
@@ -185,12 +193,17 @@ function OpenProject({ document }: { document: EditorDocument }) {
 						deleteTemporaryFile(uri);
 					}
 				}),
-			// Home, under the editor, opens Empty canvas once this session ends.
-			canvas: () => {
-				router.dismissTo("/?new=canvas");
-				end().catch((error) =>
-					console.warn("Couldn't close the project", error),
-				);
+			canvas: () => leaveForHome(homeExit, "canvas"),
+			template: () => leaveForHome(homeExit, "template"),
+			importProject: () => {
+				importTuckProject({
+					...homeExit,
+					pick: pickTuckFile,
+					save,
+					importArchive: projects.importProjectArchive,
+				}).catch((error: unknown) => {
+					showAlert("Couldn't import project", errorMessage(error));
+				});
 			},
 		},
 		openSettings: () => router.push("/settings"),

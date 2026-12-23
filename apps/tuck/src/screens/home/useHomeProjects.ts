@@ -398,11 +398,13 @@ export function useHomeProjects() {
 		}
 	};
 
+	const announceImport = () => setAnnouncement("Imported project");
+
 	const importBytes = async (bytes: Uint8Array): Promise<boolean> => {
 		try {
 			await projectService.importProjectArchive(bytes);
 			await refreshProjects();
-			setAnnouncement("Imported project");
+			announceImport();
 			return true;
 		} catch (error) {
 			showAlert("Couldn't import project", errorMessage(error));
@@ -462,6 +464,7 @@ export function useHomeProjects() {
 		exportProject,
 		importProjectFile,
 		importProjectBytes,
+		announceImport,
 	};
 }
 

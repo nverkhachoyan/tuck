@@ -14,6 +14,7 @@ import { IconButton } from "@/ui/controls/IconButton";
 import { MarkMenu } from "@/ui/controls/MarkMenu";
 import { type MenuEntry, MenuList, MenuRow } from "@/ui/controls/Menu";
 import { interaction } from "@/ui/interaction";
+import { NEW_PROJECT_CHOICES } from "@/ui/newProjectChoices";
 import { Popover } from "@/ui/overlays/Popover";
 import { formatShortcut, useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
@@ -56,7 +57,7 @@ export type HomeNewProjectActions = {
 	onImportProject: () => void;
 };
 
-const PHOTO_LABEL = Platform.OS === "web" ? "Upload photo" : "Open photo";
+const PHOTO_LABEL = NEW_PROJECT_CHOICES.photo.label;
 const SPLIT_HEIGHT = compactControls ? 30 : 34;
 
 /**
@@ -85,34 +86,29 @@ export function HomeHeader({
 	const numeralsReady = useFontReady(NUMERAL_FAMILY);
 	const newItems: MenuEntry[] = [
 		{
-			icon: "images-outline",
-			label: PHOTO_LABEL,
+			...NEW_PROJECT_CHOICES.photo,
 			shortcut: Platform.OS === "web" ? formatShortcut("mod+O") : undefined,
 			disabled: newProject.disabled,
 			onPress: newProject.onChoosePhoto,
 		},
 		{
-			icon: "clipboard-outline",
-			label: "From clipboard",
+			...NEW_PROJECT_CHOICES.clipboard,
 			shortcut: Platform.OS === "web" ? formatShortcut("mod+V") : undefined,
 			disabled: newProject.disabled,
 			onPress: newProject.onPaste,
 		},
 		{
-			icon: "square-outline",
-			label: "Empty canvas…",
+			...NEW_PROJECT_CHOICES.canvas,
 			disabled: newProject.disabled,
 			onPress: newProject.onEmptyCanvas,
 		},
 		{
-			icon: "layers-outline",
-			label: "From template…",
+			...NEW_PROJECT_CHOICES.template,
 			disabled: newProject.disabled,
 			onPress: newProject.onFromTemplate,
 		},
 		{
-			icon: "archive-outline",
-			label: "Import .tuck…",
+			...NEW_PROJECT_CHOICES.importProject,
 			disabled: newProject.disabled,
 			onPress: newProject.onImportProject,
 		},
@@ -329,34 +325,29 @@ function SplitNewProjectButton({
 			>
 				<MenuList>
 					<MenuRow
-						icon="images-outline"
-						label={PHOTO_LABEL}
+						{...NEW_PROJECT_CHOICES.photo}
 						shortcut={
 							Platform.OS === "web" ? formatShortcut("mod+O") : undefined
 						}
 						onPress={() => runFromMenu(actions.onChoosePhoto)}
 					/>
 					<MenuRow
-						icon="clipboard-outline"
-						label="From clipboard"
+						{...NEW_PROJECT_CHOICES.clipboard}
 						shortcut={
 							Platform.OS === "web" ? formatShortcut("mod+V") : undefined
 						}
 						onPress={() => runFromMenu(actions.onPaste)}
 					/>
 					<MenuRow
-						icon="square-outline"
-						label="Empty canvas…"
+						{...NEW_PROJECT_CHOICES.canvas}
 						onPress={() => runFromMenu(actions.onEmptyCanvas)}
 					/>
 					<MenuRow
-						icon="layers-outline"
-						label="From template…"
+						{...NEW_PROJECT_CHOICES.template}
 						onPress={() => runFromMenu(actions.onFromTemplate)}
 					/>
 					<MenuRow
-						icon="archive-outline"
-						label="Import .tuck…"
+						{...NEW_PROJECT_CHOICES.importProject}
 						onPress={() => runFromMenu(actions.onImportProject)}
 					/>
 				</MenuList>

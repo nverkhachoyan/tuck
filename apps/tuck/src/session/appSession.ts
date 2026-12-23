@@ -49,6 +49,7 @@ export const {
 	open,
 	openCopy,
 	useProjectAsTemplate,
+	save,
 	end,
 	updateThumbnail,
 	addImage,

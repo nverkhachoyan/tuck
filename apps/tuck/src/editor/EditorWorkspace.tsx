@@ -659,6 +659,14 @@ export function EditorWorkspace({
 												tools.leaveTool();
 												host.newProject?.canvas();
 											},
+											template: () => {
+												tools.leaveTool();
+												host.newProject?.template();
+											},
+											importProject: () => {
+												tools.leaveTool();
+												host.newProject?.importProject();
+											},
 										},
 										onExport: headerActions.onExport,
 										onExportProject:

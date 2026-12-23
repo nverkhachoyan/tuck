@@ -32,6 +32,8 @@ export type EditorNewProject = {
 	photo: () => void;
 	clipboard: () => void;
 	canvas: () => void;
+	template: () => void;
+	importProject: () => void;
 };
 
 export type EditorHelp = {

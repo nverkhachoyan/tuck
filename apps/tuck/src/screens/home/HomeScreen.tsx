@@ -1,4 +1,4 @@
-import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
 	BackHandler,
@@ -23,7 +23,7 @@ import {
 } from "@/projects/canvasSize";
 import type { ProjectSummary } from "@/projects/projectFile";
 import { editorHref } from "@/projects/projectRoute";
-import { openSessionKey } from "@/session/useProjectSession";
+import { openSessionKey, useHasOpenSession } from "@/session/useProjectSession";
 import { PageHead } from "@/site";
 import { Button } from "@/ui/controls/Button";
 import { Announcement } from "@/ui/overlays/Announcement";
@@ -62,6 +62,7 @@ import {
 import { TemplatePickerDialog, TemplatePickerSheet } from "./TemplatePicker";
 import { useHomeProjects } from "./useHomeProjects";
 import { useHomeShortcuts } from "./useHomeShortcuts";
+import { useStartParam } from "./useStartParam";
 
 // Matches Editor's wide threshold so iPad mini portrait (744 pt) and 2/3 Split
 // View get wide Home + wide Editor consistently.
@@ -92,6 +93,7 @@ export default function HomeScreen() {
 		exportProject,
 		importProjectFile,
 		importProjectBytes,
+		announceImport,
 	} = useHomeProjects();
 	const applyUpdate = useUpdateReady();
 	const { width } = useWindowDimensions();
@@ -244,13 +246,19 @@ export default function HomeScreen() {
 		delete: selectedIds.length > 0 ? deleteSelected : undefined,
 	});
 
-	// `/?new=canvas`, from the editor's Empty canvas… or an old /create link.
-	const { new: openNew } = useLocalSearchParams<{ new?: string }>();
-	useEffect(() => {
-		if (openNew !== "canvas" || !focused || status !== "idle") return;
-		setNewCanvas({ chosen: null });
-		router.setParams({ new: undefined });
-	}, [openNew, focused, status, router]);
+	// From the editor's New project menu, or an old /create link.
+	const sessionOpen = useHasOpenSession();
+	useStartParam(
+		{ focused, idle: status === "idle", sessionOpen },
+		{
+			canvas: () => setNewCanvas({ chosen: null }),
+			template: () => setTemplatePickerOpen(true),
+			imported: () => {
+				announceImport();
+				setScrollTopKey((count) => count + 1);
+			},
+		},
+	);
 
 	// Empty-only chrome waits until `listed` so returning users don't see a
 	// flash of hero actions before their projects mount.

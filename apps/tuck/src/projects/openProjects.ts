@@ -537,6 +537,7 @@ export function createOpenProjects(
 		createProjectFromDocument,
 		openProject,
 		addImage,
+		saveProject,
 		closeProject,
 		exportOpenProjectArchive,
 	};
