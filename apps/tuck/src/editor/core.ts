@@ -38,6 +38,8 @@ export {
 	createImageLayer,
 	createStickerLayer,
 	type ImageLayer,
+	maxNewImageShortSide,
+	type PickedImageRef,
 	withAdjustments,
 	withImageFiles,
 	withImageStyle,

@@ -5,6 +5,8 @@ import {
 	createDocumentFromImage,
 	type DocumentBackground,
 	type EditorDocument,
+	maxNewImageShortSide,
+	type PickedImageRef,
 } from "@/editor/core";
 import type { createOpenProjects } from "../projects/openProjects";
 import { NEWER_VERSION_MESSAGE } from "../projects/projectContract";
@@ -20,6 +22,7 @@ export type SessionEditor = {
 	getOpenDocument(): { document: EditorDocument | null; key: string | null };
 	openDocument(document: EditorDocument, key: string | null): void;
 	closeDocument(): void;
+	addImageLayers(images: readonly PickedImageRef[]): void;
 };
 
 export type SessionPhoto = {
@@ -108,6 +111,54 @@ export function createProjectSession({
 				};
 			});
 		editor.openDocument(opened.document, opened.id);
+		return opened;
+	}
+
+	// The first photo that can be read starts the project; the rest are added
+	// above it as one undo step. `onSkip` hears of each one left out. Throws only
+	// if none could start it.
+	async function startFromPhotos(
+		uris: readonly string[],
+		importPhoto: (
+			uri: string,
+			options?: { maxShortSide: number },
+		) => Promise<SessionPhoto>,
+		onSkip: (error: unknown) => void,
+	): Promise<{ id: string | null; document: EditorDocument } | null> {
+		if (editor.getOpenDocument().document) return null;
+		const rest = [...uris];
+		let first: SessionPhoto | null = null;
+		for (let uri = rest.shift(); uri !== undefined; uri = rest.shift()) {
+			try {
+				first = await importPhoto(uri);
+				break;
+			} catch (error) {
+				if (rest.length === 0) throw error;
+				onSkip(error);
+			}
+		}
+		if (!first) return null;
+		const opened = await startFromPhoto(first);
+		if (!opened) return null;
+		const maxShortSide = maxNewImageShortSide(opened.document);
+		const added: PickedImageRef[] = [];
+		for (const uri of rest) {
+			try {
+				const photo = await importPhoto(uri, { maxShortSide });
+				const { width, height, opaque, preview } = photo;
+				try {
+					const stored = await addImage(opened.id, photo.uri, opaque, preview);
+					added.push({ uri: stored, width, height, opaque });
+				} catch (error) {
+					deleteTemporaryFile?.(photo.uri);
+					if (preview) deleteTemporaryFile?.(preview);
+					throw error;
+				}
+			} catch (error) {
+				onSkip(error);
+			}
+		}
+		editor.addImageLayers(added);
 		return opened;
 	}
 
@@ -234,6 +285,7 @@ export function createProjectSession({
 		hasOpenSession,
 		hasSavedSession,
 		startFromPhoto,
+		startFromPhotos,
 		startBlank,
 		startFromTemplate,
 		open,

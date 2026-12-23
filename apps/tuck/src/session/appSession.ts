@@ -1,5 +1,6 @@
 import type { EditorDocument } from "@/editor/core";
 import {
+	addImageLayers,
 	closeDocument,
 	getOpenDocument,
 	openDocument,
@@ -28,6 +29,7 @@ export const appSession = createProjectSession({
 		getOpenDocument,
 		openDocument,
 		closeDocument,
+		addImageLayers,
 	},
 	renderThumbnail,
 	getPreviewUri: projects.previewUri,
@@ -41,6 +43,7 @@ export const {
 	hasOpenSession,
 	hasSavedSession,
 	startFromPhoto,
+	startFromPhotos,
 	startBlank,
 	startFromTemplate,
 	open,

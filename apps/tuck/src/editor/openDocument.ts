@@ -1,4 +1,5 @@
 import type { EditorDocument } from "./document/document";
+import type { PickedImageRef } from "./layers/image/image";
 import { useStore } from "./store";
 import type { EditorState } from "./store/editorSlice";
 import { selectAppDocument } from "./store/selectors";
@@ -26,6 +27,10 @@ export function getOpenDocument(): OpenDocument {
 
 export function openDocument(document: EditorDocument, key: string | null) {
 	useStore.getState().actions.openDocument(document, key);
+}
+
+export function addImageLayers(images: readonly PickedImageRef[]) {
+	useStore.getState().actions.addImageLayers(images);
 }
 
 export function closeDocument() {
