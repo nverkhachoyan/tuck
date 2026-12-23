@@ -50,6 +50,18 @@ export function createLayerGroup(
 	};
 }
 
+// The layer id of the photo a project started from, which no other layer gets.
+// Saved version 1 projects call it `background`.
+const STARTING_PHOTO_ID = "photo";
+const V1_STARTING_PHOTO_ID = "background";
+
+function isStartingPhoto(layer: Layer | undefined): layer is ImageLayer {
+	return (
+		layer?.type === "image" &&
+		(layer.id === STARTING_PHOTO_ID || layer.id === V1_STARTING_PHOTO_ID)
+	);
+}
+
 // The photo starts locked, so Crop frames it until it's unlocked.
 export function createDocumentFromImage(
 	uri: string,
@@ -65,7 +77,7 @@ export function createDocumentFromImage(
 		layers: [
 			{
 				type: "image",
-				id: "photo",
+				id: STARTING_PHOTO_ID,
 				uri,
 				width,
 				height,
@@ -162,8 +174,8 @@ export function hasEdits(document: EditorDocument): boolean {
 }
 
 /**
- * Derives a transient compare document showing only the unedited base photo, or
- * null when there is no base photo or no visible edits over it. Keeps canvas
+ * Derives a transient compare document showing only the unedited starting photo,
+ * or null when it isn't the bottom layer or has no visible edits over it. Keeps canvas
  * dimensions and the base layer's id, uri, and transform so swapping into
  * `EditorCanvas` never resets zoom/pan or re-decodes the image.
  */
@@ -171,7 +183,7 @@ export function originalCompareDocument(
 	document: EditorDocument,
 ): EditorDocument | null {
 	const base = document.layers[0];
-	if (base?.type !== "image" || base.sticker) return null;
+	if (!isStartingPhoto(base) || base.sticker) return null;
 	const hasOverlayLayers = document.layers.some(
 		(layer, index) => index > 0 && !layer.hidden,
 	);
