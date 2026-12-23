@@ -1,7 +1,11 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { describe, test } from "@jest/globals";
-import { placePopover, popoverMaxHeight } from "../popoverPlacement";
+import { describe, expect, test } from "@jest/globals";
+import {
+	placePopover,
+	placeSubmenu,
+	popoverMaxHeight,
+} from "../popoverPlacement";
 
 const viewport = { width: 800, height: 600 };
 const card = { width: 200, height: 120 };
@@ -158,5 +162,58 @@ describe("popoverMaxHeight", () => {
 	test("subtracts top and bottom insets plus both outer margins", () => {
 		assert.equal(popoverMaxHeight(807, { top: 24, bottom: 340 }), 427);
 		assert.equal(popoverMaxHeight(300, { top: 200, bottom: 200 }), 0);
+	});
+});
+
+describe("placeSubmenu", () => {
+	const window = { width: 768, height: 1024 };
+	const size = { width: 184, height: 160 };
+	const menu = (x: number) => ({ x, y: 300, width: 184, height: 320 });
+
+	test("opens to the right where it fits", () => {
+		expect(placeSubmenu(menu(40), 400, size, window)).toEqual({
+			side: "right",
+			top: 400,
+		});
+	});
+
+	test("opens to the left where only that fits", () => {
+		expect(placeSubmenu(menu(425), 400, size, window)).toEqual({
+			side: "left",
+			top: 400,
+		});
+	});
+
+	test("opens in place where neither side fits", () => {
+		expect(
+			placeSubmenu(menu(190), 400, size, { width: 564, height: 1024 }).side,
+		).toBe("inPlace");
+	});
+
+	test("moves up from near the bottom", () => {
+		expect(placeSubmenu(menu(40), 950, size, window).top).toBe(856);
+	});
+
+	test("starts at the top margin where it's taller than the window", () => {
+		expect(
+			placeSubmenu(
+				menu(40),
+				100,
+				{ width: 184, height: 700 },
+				{
+					width: 768,
+					height: 500,
+				},
+			).top,
+		).toBe(8);
+	});
+
+	test("takes a side with exactly the margin to spare", () => {
+		// The menu ends 8 short of a submenu that ends 8 short of the window.
+		expect(placeSubmenu(menu(384), 400, size, window).side).toBe("right");
+		expect(placeSubmenu(menu(385), 400, size, window).side).toBe("left");
+		const narrow = { width: 500, height: 1024 };
+		expect(placeSubmenu(menu(200), 400, size, narrow).side).toBe("left");
+		expect(placeSubmenu(menu(199), 400, size, narrow).side).toBe("inPlace");
 	});
 });

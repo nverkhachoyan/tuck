@@ -76,15 +76,16 @@ function ContextMenuFrame({
 	onCloseRef.current = onClose;
 	const [position, setPosition] = useState<{ left: number; top: number }>();
 	const [entered, setEntered] = useState(false);
+	const placeRef = useRef<() => void>(() => {});
 
 	useLayoutEffect(() => {
 		const place = () => {
 			const card = cardRef.current as unknown as HTMLElement | null;
 			if (!card) return;
-			const rect = card.getBoundingClientRect();
+			// Layout sizes, as a card that's still scaling in has a smaller rect.
 			const next = clampMenuPosition(
 				{ x, y },
-				{ width: rect.width, height: rect.height },
+				{ width: card.offsetWidth, height: card.offsetHeight },
 				{ width: window.innerWidth, height: window.innerHeight },
 			);
 			setPosition((current) =>
@@ -93,6 +94,7 @@ function ContextMenuFrame({
 					: next,
 			);
 		};
+		placeRef.current = place;
 		place();
 		window.addEventListener("resize", place);
 		return () => window.removeEventListener("resize", place);
@@ -189,6 +191,7 @@ function ContextMenuFrame({
 					target === "layer" ? "Layer context menu" : "Canvas context menu"
 				}
 				tabIndex={-1}
+				onLayout={() => placeRef.current()}
 				style={[styles.card, fixed, position, animatedStyle]}
 			>
 				<MenuTree items={items} onClose={onClose} />
