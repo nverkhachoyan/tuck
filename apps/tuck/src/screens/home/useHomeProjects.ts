@@ -45,6 +45,7 @@ import { useHasOpenSession } from "@/session/useProjectSession";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { displayLabel } from "./projectGrid";
+import { deleteConfirmation } from "./projectSelection";
 
 // A null id edits a photo that couldn't be saved.
 type Opened = { id: string | null; document: EditorDocument } | null;
@@ -280,55 +281,48 @@ export function useHomeProjects() {
 			singleTarget?.status === "ready"
 				? displayLabel(singleTarget.label)
 				: "project";
-		showAlert(
-			unique.length === 1
-				? "Delete project?"
-				: `Delete ${unique.length} projects?`,
-			unique.length === 1
-				? "Photos and edits in this project will be deleted."
-				: "Photos and edits in these projects will be deleted.",
-			[
-				{ text: "Cancel", style: "cancel" },
-				{
-					text: "Delete",
-					style: "destructive",
-					onPress: () =>
-						run("loading", async () => {
-							setAnnouncement(null);
-							let deletedCount = 0;
-							let firstError: unknown = null;
-							for (const id of unique) {
-								try {
-									await projectService.deleteProject(id);
-									deletedCount += 1;
-								} catch (error) {
-									firstError ??= error;
-								}
+		const { title, message } = deleteConfirmation(unique, projects);
+		showAlert(title, message, [
+			{ text: "Cancel", style: "cancel" },
+			{
+				text: "Delete",
+				style: "destructive",
+				onPress: () =>
+					run("loading", async () => {
+						setAnnouncement(null);
+						let deletedCount = 0;
+						let firstError: unknown = null;
+						for (const id of unique) {
+							try {
+								await projectService.deleteProject(id);
+								deletedCount += 1;
+							} catch (error) {
+								firstError ??= error;
 							}
-							await refreshProjects();
-							if (firstError !== null) {
-								showAlert(
-									unique.length === 1
-										? "Couldn't delete project"
-										: "Couldn't delete all projects",
-									errorMessage(firstError),
-								);
-							} else if (deletedCount > 0) {
-								onDeleted?.();
-							}
-							if (deletedCount > 0) {
-								setAnnouncement(
-									unique.length === 1
-										? `Deleted ${singleName}`
-										: deletedCount === 1
-											? "Deleted 1 project"
-											: `Deleted ${deletedCount} projects`,
-								);
-							}
-						}),
-				},
-			],
-		);
+						}
+						await refreshProjects();
+						if (firstError !== null) {
+							showAlert(
+								unique.length === 1
+									? "Couldn't delete project"
+									: "Couldn't delete all projects",
+								errorMessage(firstError),
+							);
+						} else if (deletedCount > 0) {
+							onDeleted?.();
+						}
+						if (deletedCount > 0) {
+							setAnnouncement(
+								unique.length === 1
+									? `Deleted ${singleName}`
+									: deletedCount === 1
+										? "Deleted 1 project"
+										: `Deleted ${deletedCount} projects`,
+							);
+						}
+					}),
+			},
+		]);
 	};
 
 	const confirmDeleteProject = (id: string) => confirmDeleteProjects([id]);

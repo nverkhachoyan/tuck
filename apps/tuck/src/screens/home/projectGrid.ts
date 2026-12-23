@@ -147,6 +147,10 @@ export function parseHomeView(saved: unknown): HomeView {
 	return saved === "list" ? "list" : "grid";
 }
 
+export function isTemplate(project: ProjectSummary): boolean {
+	return project.status === "ready" && project.template === true;
+}
+
 /**
  * The projects matching `search` by name (ignoring case and accents) and `filter`
  * by kind, in the chosen order: newest edit or creation first, or by name. Projects

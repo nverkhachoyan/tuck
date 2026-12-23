@@ -1,8 +1,10 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, it } from "@jest/globals";
+import type { ProjectSummary } from "@/projects/projectFile";
 import {
 	allShownSelected,
+	deleteConfirmation,
 	pruneSelectedProjects,
 	selectProjectRange,
 	toggleProjectSelection,
@@ -52,5 +54,66 @@ describe("projectSelection", () => {
 		assert.equal(allShownSelected(["a", "b"], ["a", "b"]), true);
 		assert.equal(allShownSelected(["a"], ["a", "b"]), false);
 		assert.equal(allShownSelected([], []), false);
+	});
+});
+
+describe("deleteConfirmation", () => {
+	const saved = (id: string, template = false): ProjectSummary => ({
+		status: "ready",
+		id,
+		createdAt: 0,
+		updatedAt: 0,
+		width: 100,
+		height: 100,
+		thumbnail: null,
+		label: id,
+		kind: "Canvas",
+		layerCount: 1,
+		thumbnailOutdated: false,
+		...(template && { template: true }),
+	});
+	const library: ProjectSummary[] = [
+		saved("a"),
+		saved("b"),
+		saved("t", true),
+		saved("u", true),
+		{ status: "unavailable", id: "x" },
+	];
+	const ask = (...ids: string[]) => deleteConfirmation(ids, library);
+
+	it("names one project, and one template as a template", () => {
+		assert.deepEqual(ask("a"), {
+			title: "Delete project?",
+			message: "Photos and edits in this project will be deleted.",
+		});
+		assert.deepEqual(ask("t"), {
+			title: "Delete template?",
+			message: "Photos and edits in this template will be deleted.",
+		});
+		assert.equal(ask("x").title, "Delete project?");
+	});
+
+	it("says how many of several are templates", () => {
+		assert.deepEqual(ask("a", "b"), {
+			title: "Delete 2 projects?",
+			message: "Photos and edits in these projects will be deleted.",
+		});
+		assert.deepEqual(ask("a", "t", "x"), {
+			title: "Delete 3 projects?",
+			message:
+				"Photos and edits in these projects will be deleted. 1 of them is a template.",
+		});
+		assert.deepEqual(ask("a", "t", "u"), {
+			title: "Delete 3 projects?",
+			message:
+				"Photos and edits in these projects will be deleted. 2 of them are templates.",
+		});
+	});
+
+	it("calls a selection of only templates templates", () => {
+		assert.deepEqual(ask("t", "u"), {
+			title: "Delete 2 templates?",
+			message: "Photos and edits in these templates will be deleted.",
+		});
 	});
 });

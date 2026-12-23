@@ -33,7 +33,7 @@ import {
 	webTransition,
 } from "@/ui/theme";
 import { useFontReady } from "@/ui/useFontReady";
-import { displayLabel, formatDate } from "./projectGrid";
+import { displayLabel, formatDate, isTemplate } from "./projectGrid";
 
 const nightPrint = colorScheme === "dark";
 // How long a click on the name waits for a second click, which renames.
@@ -84,12 +84,14 @@ export function ProjectCard({
 	const item = useProjectItem(props);
 	const { project, opening, renaming, selected } = props;
 	const frameHeight = height ?? width;
-	const template = item.isTemplate;
 	const numeralsReady = useFontReady(NUMERAL_FAMILY);
 	const layerCount =
 		showLayerCount && project.status === "ready" && project.layerCount > 1
 			? project.layerCount
 			: null;
+	// The checkbox and More button take the print's top corners.
+	const badgeLeft = item.showCheckbox ? 36 : 6;
+	const badgeRight = item.showMore ? 42 : 6;
 	return (
 		<View {...item.rootProps} style={{ width }}>
 			<Pressable {...item.pressProps} style={styles.card}>
@@ -132,8 +134,17 @@ export function ProjectCard({
 										</Text>
 									</View>
 								)}
-								{template && !props.selecting && (
-									<View pointerEvents="none" style={styles.templatePill}>
+								{item.isTemplate && (
+									<View
+										pointerEvents="none"
+										style={[
+											styles.templatePill,
+											{
+												left: badgeLeft,
+												maxWidth: width - badgeLeft - badgeRight,
+											},
+										]}
+									>
 										<Text numberOfLines={1} style={styles.templatePillText}>
 											Template
 										</Text>
@@ -181,7 +192,7 @@ export function ProjectCard({
 				<View style={styles.selectBadge}>
 					<SelectCheckbox
 						selected={selected}
-						label={item.label}
+						label={item.spokenName}
 						onSurface
 						onPress={item.pressCheckbox}
 					/>
@@ -217,7 +228,7 @@ export function ProjectRow(props: ProjectItemProps) {
 			{selecting && (
 				<SelectCheckbox
 					selected={selected}
-					label={item.label}
+					label={item.spokenName}
 					onPress={item.pressCheckbox}
 				/>
 			)}
@@ -386,6 +397,8 @@ function useProjectItem({
 	const label = unavailable
 		? "Unavailable project"
 		: displayLabel(project.label);
+	const template = isTemplate(project);
+	const spokenName = template ? `${label}, template` : label;
 	const date = unavailable
 		? "Needs a newer version of the app"
 		: formatDate(project.updatedAt);
@@ -527,7 +540,7 @@ function useProjectItem({
 		accessibilityRole: (selecting ? "checkbox" : "button") as
 			| "checkbox"
 			| "button",
-		accessibilityLabel: `${label}, ${date}${spokenSize}`,
+		accessibilityLabel: `${spokenName}, ${date}${spokenSize}`,
 		accessibilityState: selecting
 			? { checked: selected, disabled: pressDisabled, busy: opening }
 			: { disabled: pressDisabled, busy: opening },
@@ -537,7 +550,9 @@ function useProjectItem({
 				? selected
 					? "Deselects the project"
 					: "Selects the project"
-				: "Opens the project",
+				: template
+					? "Opens a copy of the template"
+					: "Opens the project",
 	};
 
 	const nameField = unavailable ? (
@@ -565,10 +580,11 @@ function useProjectItem({
 		moreRef,
 		nameField,
 		label,
+		spokenName,
 		date,
 		size,
 		unavailable,
-		isTemplate: project.status === "ready" && project.template === true,
+		isTemplate: template,
 		isNaming,
 		lifted:
 			pointerOver && !isNaming && (!unavailable || selecting) && !disabled,
@@ -741,7 +757,6 @@ const styles = StyleSheet.create({
 	},
 	templatePill: {
 		position: "absolute",
-		left: 6,
 		top: 6,
 		paddingHorizontal: 6,
 		paddingVertical: 2,

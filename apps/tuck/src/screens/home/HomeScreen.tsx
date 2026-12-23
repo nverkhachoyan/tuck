@@ -433,7 +433,6 @@ export default function HomeScreen() {
 							scrollTopKey={scrollTopKey}
 							bottomInset={bottom + (wide ? 0 : NEW_PROJECT_CLEARANCE)}
 							view={view}
-							filter={filter}
 							selecting={isSelecting}
 							selectedIds={selectedIds}
 							onOpen={openProject}

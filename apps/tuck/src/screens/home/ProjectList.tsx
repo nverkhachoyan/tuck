@@ -32,8 +32,8 @@ import {
 	displayLabel,
 	GRID_GAP,
 	GRID_PADDING,
-	type HomeFilter,
 	type HomeView,
+	isTemplate,
 	masonryColumns,
 	masonryLayout,
 	printHeight,
@@ -87,7 +87,7 @@ function buildProjectActions({
 	onDeleteSelected: () => void;
 }): ProjectAction[] {
 	const ready = project.status === "ready" ? project : null;
-	const isTemplate = ready?.template === true;
+	const template = isTemplate(project);
 	if (selected && selectedCount > 1) {
 		return [
 			{
@@ -106,7 +106,7 @@ function buildProjectActions({
 		];
 	}
 	const actions: ProjectAction[] = [];
-	if (ready && isTemplate) {
+	if (ready && template) {
 		actions.push(
 			{
 				icon: "copy-outline",
@@ -126,7 +126,7 @@ function buildProjectActions({
 			},
 		);
 	}
-	if (ready && !isTemplate) {
+	if (ready && !template) {
 		actions.push(
 			{
 				icon: "documents-outline",
@@ -193,7 +193,6 @@ type ProjectListProps = {
 	scrollTopKey: number;
 	bottomInset?: number;
 	view: HomeView;
-	filter?: HomeFilter;
 	selecting: boolean;
 	selectedIds: readonly string[];
 	onOpen: (id: string) => void;
@@ -220,7 +219,6 @@ export function ProjectList({
 	scrollTopKey,
 	bottomInset = 0,
 	view,
-	filter = "all",
 	selecting,
 	selectedIds,
 	onOpen,
@@ -288,7 +286,6 @@ export function ProjectList({
 	);
 
 	const useSheet = !wide;
-	const openTemplatesAsCopy = filter === "template";
 	const isMasonry = view === "grid";
 	const alwaysShowMore = !wide || !compactControls;
 	const { columns: columnCount, cardWidth } = masonryLayout(width, wide);
@@ -368,7 +365,7 @@ export function ProjectList({
 		selected: selectedSet.has(project.id),
 		alwaysShowMore,
 		useSheet,
-		onOpen: openTemplatesAsCopy ? onUseAsTemplate : onOpen,
+		onOpen: isTemplate(project) ? onUseAsTemplate : onOpen,
 		onRename,
 		onDuplicate,
 		onDelete,

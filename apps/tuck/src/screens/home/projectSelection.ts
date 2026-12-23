@@ -1,3 +1,6 @@
+import type { ProjectSummary } from "@/projects/projectFile";
+import { isTemplate } from "./projectGrid";
+
 /** Toggle one project id in a selection, updating the range anchor. */
 export function toggleProjectSelection(
 	selectedIds: readonly string[],
@@ -64,4 +67,33 @@ export function allShownSelected(
 	if (shownIds.length === 0) return false;
 	const chosen = new Set(selectedIds);
 	return shownIds.every((id) => chosen.has(id));
+}
+
+/** What to ask before deleting the projects in `ids`. */
+export function deleteConfirmation(
+	ids: readonly string[],
+	projects: readonly ProjectSummary[],
+): { title: string; message: string } {
+	const count = ids.length;
+	const chosen = new Set(ids);
+	const templates = projects.filter(
+		(project) => chosen.has(project.id) && isTemplate(project),
+	).length;
+	const onlyTemplates = templates === count;
+	const noun = onlyTemplates ? "template" : "project";
+	const mixedNote =
+		templates === 0 || onlyTemplates
+			? ""
+			: templates === 1
+				? " 1 of them is a template."
+				: ` ${templates} of them are templates.`;
+	return count === 1
+		? {
+				title: `Delete ${noun}?`,
+				message: `Photos and edits in this ${noun} will be deleted.`,
+			}
+		: {
+				title: `Delete ${count} ${noun}s?`,
+				message: `Photos and edits in these ${noun}s will be deleted.${mixedNote}`,
+			};
 }
