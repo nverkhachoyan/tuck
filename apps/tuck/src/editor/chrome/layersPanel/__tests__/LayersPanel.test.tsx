@@ -30,7 +30,8 @@ async function sheetBottom(keyboardOverlap: number) {
 					bottomInset={0}
 					onClose={noop}
 					onSelect={noop}
-					onMove={noop}
+					onMoveEntry={noop}
+					onMoveInGroup={noop}
 					onSetBackground={noop}
 					onSetHidden={noop}
 					onSetLocked={noop}

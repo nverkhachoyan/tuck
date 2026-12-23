@@ -2,13 +2,18 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { swatchName } from "../../../controls/ColorControls";
-import type { LayerGroup } from "../../../document/document";
+import {
+	createBlankDocument,
+	type EditorDocument,
+	type LayerGroup,
+} from "../../../document/document";
 import {
 	createDrawingLayer,
 	type DrawingLayer,
 	type Stroke,
 } from "../../../layers/drawing/drawing";
-import type { Layer } from "../../../layers/layer";
+import { type Layer, reorderLayer } from "../../../layers/layer";
+import { moveLayerEntry, moveLayerInGroup } from "../../../layers/layerEdits";
 import { createTextLayer } from "../../../layers/text/text";
 import {
 	layerListEntries,
@@ -16,6 +21,7 @@ import {
 	markName,
 	markTile,
 } from "../layerListEntries";
+import { moveItem } from "../reorderStack";
 
 // Bottom first, as the document holds them.
 const layers: Layer[] = ["a", "b", "c", "d"].map((id) => ({
@@ -58,6 +64,115 @@ describe("layerListEntries", () => {
 			"a",
 		]);
 		assert.deepEqual(rows([group("empty", ["gone"])]), ["d", "c", "b", "a"]);
+	});
+});
+
+describe("moving a row", () => {
+	// Repeatable, so a failure can be run again.
+	const randomFrom = (seed: number) => {
+		let state = seed;
+		return (below: number) => {
+			state = (state * 48271) % 2147483647;
+			return state % below;
+		};
+	};
+	const randomDocument = (seed: number, groupCount: number) => {
+		const random = randomFrom(seed);
+		const blank = createBlankDocument(100, 100, null);
+		const ids = Array.from({ length: 2 + random(8) }, (_, i) => `layer${i}`);
+		const members = Array.from({ length: groupCount }, () => [] as string[]);
+		// Runs of layers in one group are together. Others are spread out.
+		let place = random(groupCount + 1);
+		for (const id of ids) {
+			if (random(2) === 0) place = random(groupCount + 1);
+			members[place]?.push(id);
+		}
+		const document: EditorDocument = {
+			...blank,
+			layers: ids.map((id) => ({ ...createTextLayer(blank, id), id })),
+			groups: members
+				.map((layerIds, i) => group(`group${i}`, layerIds))
+				.filter(({ layerIds }) => layerIds.length > 0),
+		};
+		return { document, random };
+	};
+	const entriesOf = (document: EditorDocument) =>
+		layerListEntries(document.layers, document.groups ?? []).map((entry) =>
+			entry.type === "layer"
+				? { id: entry.layer.id, layerIds: [entry.layer.id] }
+				: {
+						id: entry.group.id,
+						layerIds: entry.layers.map((layer) => layer.id),
+					},
+		);
+	const seeds = Array.from({ length: 300 }, (_, i) => i + 1);
+
+	test("lists the rows as the drag showed them", () => {
+		for (const seed of seeds) {
+			const { document, random } = randomDocument(seed, 3);
+			const before = entriesOf(document);
+			const from = random(before.length);
+			const to = random(before.length);
+			if (from === to) continue;
+			const shown = moveItem(before, from, to);
+			const moved = moveLayerEntry(
+				document,
+				before[from].id,
+				shown[to + 1]?.id ?? null,
+			);
+			assert.deepEqual(entriesOf(moved), shown, `seed ${seed}`);
+		}
+	});
+
+	test("without groups, moves the layer to the slot's place in the stack", () => {
+		for (const seed of seeds) {
+			const { document, random } = randomDocument(seed, 0);
+			const topFirst = entriesOf(document);
+			const from = random(topFirst.length);
+			const to = random(topFirst.length);
+			const below = moveItem(topFirst, from, to)[to + 1]?.id ?? null;
+			const moved = moveLayerEntry(document, topFirst[from].id, below);
+			assert.deepEqual(
+				moved.layers,
+				reorderLayer(
+					document.layers,
+					topFirst[from].id,
+					topFirst.length - 1 - to,
+				),
+				`seed ${seed}`,
+			);
+		}
+	});
+
+	test("inside a group, moves no layer outside it", () => {
+		for (const seed of seeds) {
+			const { document, random } = randomDocument(seed, 2);
+			const groups = document.groups ?? [];
+			if (groups.length === 0) continue;
+			const { id, layerIds } = groups[random(groups.length)];
+			const before =
+				entriesOf(document).find((entry) => entry.id === id)?.layerIds ?? [];
+			const from = random(before.length);
+			const to = random(before.length);
+			const shown = moveItem(before, from, to);
+			const moved = moveLayerInGroup(
+				document,
+				before[from],
+				shown[to + 1] ?? null,
+			);
+			assert.deepEqual(
+				entriesOf(moved).find((entry) => entry.id === id)?.layerIds,
+				shown,
+				`seed ${seed}`,
+			);
+			document.layers.forEach((layer, index) => {
+				if (layerIds.includes(layer.id)) {
+					assert.ok(layerIds.includes(moved.layers[index].id));
+				} else {
+					assert.equal(moved.layers[index], layer);
+				}
+			});
+		}
 	});
 });
 

@@ -233,7 +233,7 @@ export function IdentityLesson() {
 
 	const moveShape = (toIndex: number, detail: string) =>
 		setStore((current) =>
-			attempt(current, "moveLayer", detail, (document) => {
+			attempt(current, "moveLayerEntry", detail, (document) => {
 				const layers = reorderLayer(
 					document.layers,
 					shapeOf(document).id,

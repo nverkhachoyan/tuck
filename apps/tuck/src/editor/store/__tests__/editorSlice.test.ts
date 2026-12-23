@@ -464,7 +464,7 @@ describe("editorSlice", () => {
 		const actions = store.getState().actions;
 		actions.addTextLayer("BOTTOM");
 		const selectedLayerId = selectSelectedLayerId(store.getState());
-		actions.moveLayer(text.id, 2);
+		actions.moveLayerEntry(text.id, selectedLayerId);
 		assert.equal(textLayers(store).at(-1)?.id, text.id);
 		assert.equal(selectSelectedLayerId(store.getState()), selectedLayerId);
 	});
@@ -522,7 +522,7 @@ describe("editorSlice", () => {
 		const ids = () =>
 			store.getState().document?.layers.map((layer) => layer.id);
 
-		actions.moveLayer(photoId, 1);
+		actions.moveLayerEntry(photoId, text.id);
 		assert.deepEqual(ids(), [text.id, photoId]);
 		actions.setLayerHidden(photoId, true);
 		assert.equal(store.getState().document?.layers[1].hidden, true);
@@ -618,7 +618,8 @@ describe("editorSlice", () => {
 		actions.addImageLayer("x", 1, 1, true);
 		actions.updateSelectedText({ text: "y" });
 		actions.duplicateSelectedLayer();
-		actions.moveLayer("x", 1);
+		actions.moveLayerEntry("x", null);
+		actions.moveLayerInGroup("x", null);
 		actions.nudgeLayer("x", 1, 0);
 		actions.setLayerHidden("x", true);
 		actions.deleteLayer("x");
@@ -635,7 +636,7 @@ describe("editorSlice", () => {
 		const id = selectSelectedLayerId(store.getState()) ?? "";
 		actions.updateSelectedText({ text: "changed" });
 		actions.addTextLayer("more");
-		actions.moveLayer(id, 2);
+		actions.moveLayerEntry(id, null);
 		actions.setLayerHidden(id, true);
 		actions.deleteLayer(id);
 		assert.deepEqual(document, snapshot);
@@ -1600,7 +1601,7 @@ describe("editorSlice", () => {
 			const [, b] = textLayers(store);
 			actions.selectLayers([a.id, b.id]);
 
-			actions.moveLayer(a.id, 2);
+			actions.moveLayerEntry(a.id, b.id);
 			assert.deepEqual(store.getState().selectedLayerIds, [b.id, a.id]);
 		});
 
