@@ -253,6 +253,7 @@ export type ShortcutCommand =
 	| { type: "closeShortcuts" }
 	| { type: "stopEyedropper" }
 	| { type: "closeTools" }
+	| { type: "closeLayers" }
 	| { type: "closeInspector" }
 	| { type: "putDownTool" }
 	| { type: "putDownAndSelectAll" }
@@ -270,6 +271,9 @@ export type ShortcutLayout = {
 	wide?: boolean;
 	// Whether the 744–1023 pt floating inspector is open and closes on Escape.
 	floatingInspectorOpen?: boolean;
+	// Whether a dialog is up over the editor. It closes itself on Escape's
+	// keyup, so the keydown mustn't close what it sits on.
+	dialogOpen?: boolean;
 };
 
 // "held" is a key used up doing nothing, and null is one left to the browser.
@@ -284,6 +288,7 @@ export function shortcutCommand(
 		layersToggle = true,
 		wide = false,
 		floatingInspectorOpen = false,
+		dialogOpen = false,
 	} = layout;
 	if (state.shortcutsOpen) {
 		return shortcut.type === "help" || shortcut.type === "deselect"
@@ -309,6 +314,10 @@ export function shortcutCommand(
 	}
 	if (state.sheet === "tools" && shortcut.type === "deselect") {
 		return { type: "closeTools" };
+	}
+	// A window widened with the sheet open keeps `sheet`, but shows the panel.
+	if (state.sheet === "layers" && !wide && shortcut.type === "deselect") {
+		return dialogOpen ? null : { type: "closeLayers" };
 	}
 	// Escape stops picking, or puts the tool down, keeping its work as Back does.
 	// The selection holds still while a tool is in use, but for what it draws.

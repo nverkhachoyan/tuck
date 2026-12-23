@@ -154,6 +154,58 @@ describe("editorModeReducer", () => {
 		assert.equal(run(layers, { type: "closeTools" }), layers);
 	});
 
+	test("Escape closes the phone layers sheet before a tool or the selection", () => {
+		const deselect: Shortcut = { type: "deselect" };
+		const toggle = { type: "toggleLayers" } as const;
+		const picking = run(initialEditorMode, {
+			type: "startEyedropper",
+			eyedropper: eyedropper(),
+		});
+		for (const [state, selection] of [
+			[run(initialEditorMode, toggle), null],
+			[run(initialEditorMode, toggle), "layer"],
+			[run(initialEditorMode, toggle), "many"],
+			[run(drawing, toggle), null],
+			[run(drawing, toggle), "drawn"],
+			[run(picking, toggle), "layer"],
+		] as const) {
+			assert.equal(state.sheet, "layers");
+			assert.deepEqual(command(state, selection, deselect), {
+				type: "closeLayers",
+			});
+			const closed = run(state, { type: "closeLayers" });
+			assert.equal(closed.sheet, null);
+			assert.equal(closed.mode, state.mode);
+			assert.equal(closed.eyedropper, state.eyedropper);
+		}
+		const closed = run(initialEditorMode, toggle, { type: "closeLayers" });
+		assert.equal(command(closed, "layer", deselect), deselect);
+	});
+
+	test("Escape passes over a layers sheet left open in a wide window", () => {
+		const deselect: Shortcut = { type: "deselect" };
+		const wide = { wide: true, layersToggle: false };
+		const layers = run(initialEditorMode, { type: "toggleLayers" });
+		assert.equal(shortcutCommand(layers, "layer", deselect, wide), deselect);
+		const drawingUnder = run(drawing, { type: "toggleLayers" });
+		assert.deepEqual(shortcutCommand(drawingUnder, null, deselect, wide), {
+			type: "putDownTool",
+		});
+	});
+
+	test("Escape is left to a dialog open over the layers sheet", () => {
+		const layers = run(initialEditorMode, { type: "toggleLayers" });
+		assert.equal(
+			shortcutCommand(
+				layers,
+				"layer",
+				{ type: "deselect" },
+				{ dialogOpen: true },
+			),
+			null,
+		);
+	});
+
 	test("a tool keeps the layer whose actions opened it", () => {
 		const state = run(initialEditorMode, {
 			type: "startTool",
