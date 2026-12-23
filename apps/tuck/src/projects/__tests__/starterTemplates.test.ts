@@ -41,17 +41,13 @@ describe("STARTER_TEMPLATES", () => {
 		}
 	});
 
-	test("every template has distinct metadata and a two-color accent", () => {
+	test("every template has distinct metadata", () => {
 		const ids = new Set<string>();
 		for (const template of STARTER_TEMPLATES) {
 			assert.equal(ids.has(template.id), false, template.id);
 			ids.add(template.id);
 			assert.ok(template.name.length > 0, template.id);
 			assert.ok(template.description.length > 0, template.id);
-			assert.equal(template.accent.length, 2, template.id);
-			for (const color of template.accent) {
-				assert.match(color, /^#[0-9a-f]{6}$/i, template.id);
-			}
 		}
 		assert.deepEqual(
 			STARTER_TEMPLATES.map((template) => template.id),
@@ -209,6 +205,30 @@ describe("STARTER_TEMPLATES", () => {
 			template("changelog-banner").layers.filter(isPhotoSlot).length,
 			0,
 		);
+	});
+
+	test("Before / After leaves room above each slot for a window bar", () => {
+		const template = STARTER_TEMPLATES.find(
+			(candidate) => candidate.id === "before-after",
+		);
+		assert.ok(template);
+		const document = template.createDocument();
+		const slots = document.layers.filter(isPhotoSlot);
+		assert.equal(slots.length, 2);
+		for (const slot of slots) {
+			const label = document.layers.find(
+				(layer) =>
+					layer.type === "text" && layer.transform.x === slot.transform.x,
+			);
+			assert.ok(label, slot.id);
+			const slotTop =
+				slot.transform.y -
+				boundingBox(slot.transform, defaultLayerBox(slot)).halfHeight;
+			const labelBottom =
+				label.transform.y +
+				boundingBox(label.transform, defaultLayerBox(label)).halfHeight;
+			assert.ok(slotTop - labelBottom >= 50, `${slotTop - labelBottom}`);
+		}
 	});
 
 	test("every template layer stays inside its canvas bounds", () => {

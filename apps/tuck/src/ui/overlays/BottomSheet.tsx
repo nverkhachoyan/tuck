@@ -36,6 +36,14 @@ const SHEET_OUT = SlideOutDown.duration(200).easing(ACCELERATE);
 const SWIPE_MOMENTUM = 0.15;
 const SWIPE_SETTLE = { duration: 200, easing: DECELERATE };
 
+// The column a panel's title sits in, for content that lines up under it.
+export const PANEL_COLUMN = {
+	width: "100%",
+	maxWidth: 560,
+	alignSelf: "center",
+} as const;
+export const PANEL_INSET = 20;
+
 /** How much of the window's bottom the keyboard covers below the sheet's content. */
 export const SheetKeyboardContext = createContext(0);
 
@@ -180,14 +188,12 @@ const styles = StyleSheet.create({
 		borderBottomRightRadius: 0,
 	},
 	header: {
-		width: "100%",
-		maxWidth: 560,
-		alignSelf: "center",
+		...PANEL_COLUMN,
 		height: 52,
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "space-between",
-		paddingLeft: 20,
+		paddingLeft: PANEL_INSET,
 		paddingRight: 22,
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: colors.border,

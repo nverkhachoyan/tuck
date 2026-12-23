@@ -7,9 +7,12 @@ import {
 	type StarterTemplate,
 } from "@/projects/starterTemplates";
 import { CheckerFill } from "@/ui/color/CheckerFill";
-import { gradientBackground } from "@/ui/color/gradient";
 import { interaction } from "@/ui/interaction";
-import { BottomSheet } from "@/ui/overlays/BottomSheet";
+import {
+	BottomSheet,
+	PANEL_COLUMN,
+	PANEL_INSET,
+} from "@/ui/overlays/BottomSheet";
 import { Dialog } from "@/ui/overlays/Dialog";
 import { Text } from "@/ui/Text";
 import {
@@ -21,6 +24,7 @@ import {
 	webTransition,
 } from "@/ui/theme";
 import { displayLabel } from "./projectGrid";
+import { StarterPreview } from "./StarterPreview";
 
 type SavedTemplate = Extract<ProjectSummary, { status: "ready" }>;
 
@@ -216,7 +220,6 @@ function StarterTemplateCard({
 	template: StarterTemplate;
 	onPress: () => void;
 }) {
-	const [from, to] = template.accent;
 	return (
 		<Pressable
 			onPress={onPress}
@@ -232,15 +235,7 @@ function StarterTemplateCard({
 				];
 			}}
 		>
-			<View style={[styles.print, styles.starterPreview]}>
-				<View
-					style={[
-						StyleSheet.absoluteFill,
-						gradientBackground(`linear-gradient(135deg, ${from}, ${to})`),
-					]}
-				/>
-				<StarterSchematic id={template.id} />
-			</View>
+			<StarterPreview template={template} />
 			<Text numberOfLines={1} style={styles.cardTitle}>
 				{template.name}
 			</Text>
@@ -254,54 +249,12 @@ function StarterTemplateCard({
 	);
 }
 
-function StarterSchematic({ id }: { id: string }) {
-	if (id === "step-by-step") {
-		return (
-			<View style={styles.schematicSteps}>
-				{[0, 1, 2].map((step) => (
-					<View key={step} style={styles.schematicStep}>
-						<View style={styles.schematicStepBadge} />
-						<View style={styles.schematicStepCard} />
-					</View>
-				))}
-			</View>
-		);
-	}
-	if (id === "before-after") {
-		return (
-			<View style={styles.schematicSplit}>
-				<View style={styles.schematicPanel} />
-				<View style={styles.schematicPanel} />
-			</View>
-		);
-	}
-	if (id === "changelog-banner") {
-		return (
-			<View style={styles.schematicCenter}>
-				<View style={[styles.schematicCard, styles.bannerCard]}>
-					<View style={styles.schematicBadge} />
-					<View style={styles.schematicLines}>
-						<View style={styles.schematicTitleBar} />
-						<View style={styles.schematicCaptionBar} />
-					</View>
-				</View>
-			</View>
-		);
-	}
-	return (
-		<View style={styles.schematicCenter}>
-			<View style={[styles.schematicCard, styles.socialCard]}>
-				<View style={styles.schematicTitleBar} />
-				<View style={styles.schematicCaptionBar} />
-			</View>
-		</View>
-	);
-}
-
 const styles = StyleSheet.create({
 	content: {
+		...PANEL_COLUMN,
 		gap: space.lg,
-		padding: space.md,
+		paddingHorizontal: PANEL_INSET,
+		paddingVertical: space.md,
 	},
 	section: {
 		gap: space.xs,
@@ -319,6 +272,7 @@ const styles = StyleSheet.create({
 		minWidth: 0,
 	},
 	card: {
+		flexGrow: 1,
 		gap: 6,
 		padding: space.xs,
 		borderRadius: radii.medium,
@@ -343,10 +297,6 @@ const styles = StyleSheet.create({
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.cardEdge,
 	},
-	starterPreview: {
-		height: 88,
-		borderWidth: 0,
-	},
 	cardTitle: {
 		...typography.labelStrong,
 		color: colors.textPrimary,
@@ -356,103 +306,8 @@ const styles = StyleSheet.create({
 		color: colors.textSecondary,
 	},
 	cardMeta: {
+		marginTop: "auto",
 		...typography.caption,
 		color: colors.textSecondary,
-	},
-	schematicCenter: {
-		flex: 1,
-		width: "100%",
-		alignItems: "center",
-		justifyContent: "center",
-		padding: space.xs,
-	},
-	schematicCard: {
-		borderRadius: 4,
-		backgroundColor: colors.surface,
-		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.cardEdge,
-	},
-	socialCard: {
-		width: "72%",
-		height: "78%",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: 5,
-		paddingHorizontal: space.xs,
-	},
-	bannerCard: {
-		width: "88%",
-		height: "58%",
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 6,
-		paddingHorizontal: space.xs,
-	},
-	schematicBadge: {
-		width: 14,
-		height: 14,
-		borderRadius: 7,
-		backgroundColor: colors.textSecondary,
-	},
-	schematicLines: {
-		flex: 1,
-		gap: 4,
-	},
-	schematicTitleBar: {
-		width: "64%",
-		height: 5,
-		borderRadius: 2,
-		backgroundColor: colors.textPrimary,
-	},
-	schematicCaptionBar: {
-		width: "44%",
-		height: 4,
-		borderRadius: 2,
-		backgroundColor: colors.textTertiary,
-	},
-	schematicSteps: {
-		flex: 1,
-		width: "100%",
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: 6,
-		paddingHorizontal: space.sm,
-	},
-	schematicStep: {
-		flex: 1,
-		alignItems: "center",
-		gap: 4,
-	},
-	schematicStepBadge: {
-		width: 10,
-		height: 10,
-		borderRadius: 5,
-		backgroundColor: colors.textSecondary,
-	},
-	schematicStepCard: {
-		width: "100%",
-		height: 32,
-		borderRadius: 3,
-		backgroundColor: colors.surface,
-		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.cardEdge,
-	},
-	schematicSplit: {
-		flex: 1,
-		width: "100%",
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: 8,
-		paddingHorizontal: space.sm,
-	},
-	schematicPanel: {
-		flex: 1,
-		height: 42,
-		borderRadius: 3,
-		backgroundColor: colors.surface,
-		borderWidth: StyleSheet.hairlineWidth,
-		borderColor: colors.cardEdge,
 	},
 });

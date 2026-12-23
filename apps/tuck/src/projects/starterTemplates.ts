@@ -14,8 +14,6 @@ export type StarterTemplate = {
 	description: string;
 	width: number;
 	height: number;
-	// Visual preview hint for Home's TemplatePicker cards (gradient/mat colors).
-	accent: readonly [string, string];
 	createDocument: () => EditorDocument;
 };
 
@@ -294,7 +292,7 @@ function createBeforeAfterSplit(): EditorDocument {
 		textLayer(
 			document,
 			label.text,
-			{ x: label.x - 130, y: 140, width: 260, height: 80 },
+			{ x: label.x - 130, y: 100, width: 260, height: 80 },
 			38,
 			{
 				font: "sans",
@@ -322,7 +320,6 @@ export const STARTER_TEMPLATES: readonly StarterTemplate[] = [
 		description: "A bold square card for feeds and stories.",
 		width: 1080,
 		height: 1080,
-		accent: ["#5B4BFF", "#EC4899"],
 		createDocument: createSocialCard,
 	},
 	{
@@ -331,7 +328,6 @@ export const STARTER_TEMPLATES: readonly StarterTemplate[] = [
 		description: "Announce what's new with a crisp 16:9 banner.",
 		width: 1600,
 		height: 900,
-		accent: ["#2F6BFF", "#38C6F4"],
 		createDocument: createChangelogBanner,
 	},
 	{
@@ -340,7 +336,6 @@ export const STARTER_TEMPLATES: readonly StarterTemplate[] = [
 		description: "Walk through three steps with numbered cards.",
 		width: 1440,
 		height: 1080,
-		accent: ["#10B981", "#06B6D4"],
 		createDocument: createStepByStepGuide,
 	},
 	{
@@ -349,7 +344,6 @@ export const STARTER_TEMPLATES: readonly StarterTemplate[] = [
 		description: "Compare two photos side by side.",
 		width: 1600,
 		height: 900,
-		accent: ["#18191A", "#2F6BFF"],
 		createDocument: createBeforeAfterSplit,
 	},
 ];
