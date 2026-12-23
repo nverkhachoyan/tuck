@@ -2,7 +2,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { crispShadow, softShadow } from "../../../layers/shadow";
-import { createShapeLayer, SHAPE_SIZES } from "../../../layers/shape/shape";
+import {
+	createShapeLayer,
+	SHAPE_SIZES,
+	type ShapeLayer,
+} from "../../../layers/shape/shape";
 import {
 	defaultShapeSettings,
 	parseShapeSettings,
@@ -357,6 +361,33 @@ describe("parseShapeSettings", () => {
 		);
 		assert.equal(toCurved.routing, "curved");
 		assert.ok((toCurved.bend ?? 0) < 0);
+
+		// A curve's bend means something else to an elbow, and the other way round.
+		const bent = {
+			...straightLayer,
+			routing: "curved",
+			bend: 33,
+		} as ShapeLayer;
+		const bendAs = (lineRouting: "curved" | "elbow", layer: ShapeLayer) =>
+			shapePatch(
+				{
+					...synced,
+					lineRouting: lineRouting === "curved" ? "elbow" : "curved",
+				},
+				{ ...synced, lineRouting },
+				{ width: 1000, height: 1000 },
+				1,
+				layer,
+			).bend;
+		assert.equal(bendAs("elbow", bent), -55);
+		assert.equal(bendAs("curved", bent), -55);
+		assert.equal(
+			bendAs("elbow", {
+				...bent,
+				startBinding: { layerId: "a", anchor: "right" },
+			} as ShapeLayer),
+			0,
+		);
 
 		const toStraight = shapePatch(
 			{ ...synced, lineRouting: "curved" },

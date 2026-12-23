@@ -1,4 +1,5 @@
 import type { Box, Point } from "../../document/geometry";
+import { elbowRouteInLayer, type LineFrame } from "./elbowRoute";
 import {
 	isLegacyStraightLine,
 	type LineParams,
@@ -61,6 +62,8 @@ export type LineTipMetrics = {
 export type LineEndGeometry = {
 	routing: LineRouting;
 	bend: number;
+	// An elbow's corners, ends included; null for any other line.
+	route: Point[] | null;
 	startTip: LineTip;
 	endTip: LineTip;
 	startTangent: Point;
@@ -140,7 +143,8 @@ export function lineEndGeometry(
 	shape: LineShapeKind,
 	halfLength: number,
 	strokeWidth: number,
-	params?: LineParams | null,
+	params: LineParams | null | undefined,
+	frame: LineFrame,
 ): LineEndGeometry {
 	"worklet";
 	const startTip = lineStartTip(params);
@@ -148,41 +152,58 @@ export function lineEndGeometry(
 	const rawRouting = lineRouting(params);
 	const rawBend = lineBend(params);
 	const routing: LineRouting =
-		rawRouting !== "straight" && Math.abs(rawBend) >= 0.01
-			? rawRouting
-			: "straight";
+		rawRouting === "curved" && Math.abs(rawBend) < 0.01
+			? "straight"
+			: rawRouting;
 	const bend = routing === "straight" ? 0 : rawBend;
 	const bothTips = startTip !== "none" && endTip !== "none";
 	const length = halfLength * 2;
+	const route =
+		routing === "elbow"
+			? elbowRouteInLayer(halfLength, strokeWidth, bend, frame).points
+			: null;
 
 	let startTangent: Point;
 	let endTangent: Point;
-	let avail: number;
+	let startAvail: number;
+	let endAvail: number;
 	if (routing === "curved") {
 		startTangent = normalizeVec(-halfLength, -2 * bend, -1, 0);
 		endTangent = normalizeVec(halfLength, -2 * bend, 1, 0);
 		const approxArc = Math.hypot(halfLength, bend * 2) * 2;
-		avail = bothTips ? approxArc * 0.42 : approxArc / 2;
-	} else if (routing === "elbow") {
-		const dirY = bend > 0 ? -1 : 1;
-		startTangent = { x: 0, y: dirY };
-		endTangent = { x: 0, y: dirY };
-		avail = Math.abs(bend);
+		startAvail = bothTips ? approxArc * 0.42 : approxArc / 2;
+		endAvail = startAvail;
+	} else if (route !== null && route.length > 2) {
+		const [first, second] = route;
+		const last = route[route.length - 1];
+		const beforeLast = route[route.length - 2];
+		startAvail = Math.hypot(first.x - second.x, first.y - second.y);
+		endAvail = Math.hypot(last.x - beforeLast.x, last.y - beforeLast.y);
+		startTangent = {
+			x: (first.x - second.x) / startAvail,
+			y: (first.y - second.y) / startAvail,
+		};
+		endTangent = {
+			x: (last.x - beforeLast.x) / endAvail,
+			y: (last.y - beforeLast.y) / endAvail,
+		};
 	} else {
 		startTangent = { x: -1, y: 0 };
 		endTangent = { x: 1, y: 0 };
-		avail = bothTips ? length * 0.42 : length / 2;
+		startAvail = bothTips ? length * 0.42 : length / 2;
+		endAvail = startAvail;
 	}
 
 	return {
 		routing,
 		bend,
+		route,
 		startTip,
 		endTip,
 		startTangent,
 		endTangent,
-		startMetrics: lineTipMetrics(startTip, strokeWidth, avail),
-		endMetrics: lineTipMetrics(endTip, strokeWidth, avail),
+		startMetrics: lineTipMetrics(startTip, strokeWidth, startAvail),
+		endMetrics: lineTipMetrics(endTip, strokeWidth, endAvail),
 	};
 }
 
@@ -206,7 +227,7 @@ function quadParamForDistance(
 	return t;
 }
 
-// Exact circular-arc cubic fillet for an orthogonal 90° elbow corner at V
+// Exact circular-arc cubic fillet for a square elbow corner at V
 // between P and N (keeps lineGeometry.ts free of runtime imports from shapeGeometry.ts).
 function rightAngleFillet(
 	px: number,
@@ -415,10 +436,11 @@ export function lineTipPaths(
 	shape: LineShapeKind,
 	halfLength: number,
 	strokeWidth: number,
-	params?: LineParams | null,
+	params: LineParams | null | undefined,
+	frame: LineFrame,
 ): { filled: PathOp[]; stroked: PathOp[] } {
 	"worklet";
-	const geo = lineEndGeometry(shape, halfLength, strokeWidth, params);
+	const geo = lineEndGeometry(shape, halfLength, strokeWidth, params, frame);
 	const filled: PathOp[] = [];
 	const stroked: PathOp[] = [];
 	pushTipOps(
@@ -444,19 +466,92 @@ export function lineTipPaths(
 	return { filled, stroked };
 }
 
+function elbowShaftOps(
+	route: readonly Point[],
+	startInset: number,
+	endInset: number,
+	strokeWidth: number,
+): PathOp[] {
+	"worklet";
+	const last = route.length - 1;
+	const lengths: number[] = [];
+	for (let i = 0; i < last; i++) {
+		lengths.push(
+			Math.hypot(route[i + 1].x - route[i].x, route[i + 1].y - route[i].y),
+		);
+	}
+	const startLength = lengths[0];
+	const endLength = lengths[last - 1];
+	const startIn = Math.min(startInset, startLength);
+	const endIn = Math.min(endInset, endLength);
+	let radius = Math.min(
+		Math.min(startLength - startIn, endLength - endIn) * 0.6,
+		Math.max(strokeWidth * 1.5, 14),
+	);
+	for (let i = 1; i < last - 1; i++) {
+		radius = Math.min(radius, lengths[i] * 0.25);
+	}
+	const along = (from: Point, to: Point, distance: number, length: number) => ({
+		x: from.x + ((to.x - from.x) / length) * distance,
+		y: from.y + ((to.y - from.y) / length) * distance,
+	});
+	const start = along(route[0], route[1], startIn, startLength);
+	const end = along(route[last], route[last - 1], endIn, endLength);
+	const ops: PathOp[] = [{ op: "move", x: start.x, y: start.y }];
+	let x = start.x;
+	let y = start.y;
+	for (let i = 1; i <= last; i++) {
+		const corner = route[i];
+		const to = i < last - 1 ? route[i + 1] : end;
+		const from = i > 1 ? route[i - 1] : start;
+		const fillet =
+			i < last
+				? rightAngleFillet(
+						from.x,
+						from.y,
+						corner.x,
+						corner.y,
+						to.x,
+						to.y,
+						radius,
+					)
+				: null;
+		const { inX, inY } = fillet ?? { inX: end.x, inY: end.y };
+		if (Math.hypot(inX - x, inY - y) > 0.01) {
+			ops.push({ op: "line", x: inX, y: inY });
+		}
+		if (fillet === null) break;
+		if (fillet.rounded) {
+			ops.push({
+				op: "cubic",
+				cp1x: fillet.cp1x,
+				cp1y: fillet.cp1y,
+				cp2x: fillet.cp2x,
+				cp2y: fillet.cp2y,
+				x: fillet.outX,
+				y: fillet.outY,
+			});
+		}
+		x = fillet.outX;
+		y = fillet.outY;
+	}
+	return ops;
+}
+
 /**
  * Builds midline `PathOp[]` for a straight, quadratic curved, or rounded-corner
- * 90° elbow shaft in layer-local space, trimmed cleanly for its tips.
+ * elbow shaft in layer-local space, trimmed cleanly for its tips.
  */
 export function lineShaftOps(
 	shape: LineShapeKind,
 	halfLength: number,
 	strokeWidth: number,
 	strokeStyle: ShapeStrokeStyle,
-	params?: LineParams | null,
+	params: LineParams | null | undefined,
+	frame: LineFrame,
 ): PathOp[] {
 	"worklet";
-	const geo = lineEndGeometry(shape, halfLength, strokeWidth, params);
+	const geo = lineEndGeometry(shape, halfLength, strokeWidth, params, frame);
 	const dashed = strokeStyle === "dashed" || strokeStyle === "dotted";
 	const startInset = dashed
 		? geo.startMetrics.dashedInset
@@ -465,7 +560,11 @@ export function lineShaftOps(
 		? geo.endMetrics.dashedInset
 		: geo.endMetrics.solidInset;
 
-	if (geo.routing === "straight") {
+	if (geo.route !== null && geo.route.length > 2) {
+		return elbowShaftOps(geo.route, startInset, endInset, strokeWidth);
+	}
+
+	if (geo.routing !== "curved") {
 		const sx = -halfLength + startInset;
 		const ex = halfLength - endInset;
 		if (sx >= ex) {
@@ -482,87 +581,23 @@ export function lineShaftOps(
 		];
 	}
 
-	if (geo.routing === "curved") {
-		const t0 = quadParamForDistance(halfLength, geo.bend, startInset);
-		const t1 = 1 - quadParamForDistance(halfLength, geo.bend, endInset);
-		if (t0 >= t1) return [];
-		const ax = (2 * t0 - 1) * halfLength;
-		const ay = 4 * t0 * (1 - t0) * geo.bend;
-		const cx = (2 * t1 - 1) * halfLength;
-		const cy = 4 * t1 * (1 - t1) * geo.bend;
-		const bx = (t0 + t1 - 1) * halfLength;
-		const by = 2 * ((1 - t0) * t1 + t0 * (1 - t1)) * geo.bend;
-		const cp1x = ax + (2 / 3) * (bx - ax);
-		const cp1y = ay + (2 / 3) * (by - ay);
-		const cp2x = cx + (2 / 3) * (bx - cx);
-		const cp2y = cy + (2 / 3) * (by - cy);
-		return [
-			{ op: "move", x: ax, y: ay },
-			{ op: "cubic", cp1x, cp1y, cp2x, cp2y, x: cx, y: cy },
-		];
-	}
-
-	// "elbow": 3-segment rounded-corner 90° orthogonal path passing through (0, bend).
-	const sign = geo.bend >= 0 ? 1 : -1;
-	const absBend = Math.abs(geo.bend);
-	const sIn = Math.min(startInset, absBend);
-	const eIn = Math.min(endInset, absBend);
-	const sy = sign * sIn;
-	const ey = sign * eIn;
-	const cornerR = Math.min(
-		Math.max(0, absBend - Math.max(sIn, eIn)) * 0.6,
-		halfLength * 0.5,
-		Math.max(strokeWidth * 1.5, 14),
-	);
-	const f1 = rightAngleFillet(
-		-halfLength,
-		sy,
-		-halfLength,
-		geo.bend,
-		halfLength,
-		geo.bend,
-		cornerR,
-	);
-	const f2 = rightAngleFillet(
-		-halfLength,
-		geo.bend,
-		halfLength,
-		geo.bend,
-		halfLength,
-		ey,
-		cornerR,
-	);
-	const ops: PathOp[] = [{ op: "move", x: -halfLength, y: sy }];
-	if (Math.hypot(f1.inX - -halfLength, f1.inY - sy) > 0.01) {
-		ops.push({ op: "line", x: f1.inX, y: f1.inY });
-	}
-	if (f1.rounded) {
-		ops.push({
-			op: "cubic",
-			cp1x: f1.cp1x,
-			cp1y: f1.cp1y,
-			cp2x: f1.cp2x,
-			cp2y: f1.cp2y,
-			x: f1.outX,
-			y: f1.outY,
-		});
-	}
-	ops.push({ op: "line", x: f2.inX, y: f2.inY });
-	if (f2.rounded) {
-		ops.push({
-			op: "cubic",
-			cp1x: f2.cp1x,
-			cp1y: f2.cp1y,
-			cp2x: f2.cp2x,
-			cp2y: f2.cp2y,
-			x: f2.outX,
-			y: f2.outY,
-		});
-	}
-	if (Math.hypot(halfLength - f2.outX, ey - f2.outY) > 0.01) {
-		ops.push({ op: "line", x: halfLength, y: ey });
-	}
-	return ops;
+	const t0 = quadParamForDistance(halfLength, geo.bend, startInset);
+	const t1 = 1 - quadParamForDistance(halfLength, geo.bend, endInset);
+	if (t0 >= t1) return [];
+	const ax = (2 * t0 - 1) * halfLength;
+	const ay = 4 * t0 * (1 - t0) * geo.bend;
+	const cx = (2 * t1 - 1) * halfLength;
+	const cy = 4 * t1 * (1 - t1) * geo.bend;
+	const bx = (t0 + t1 - 1) * halfLength;
+	const by = 2 * ((1 - t0) * t1 + t0 * (1 - t1)) * geo.bend;
+	const cp1x = ax + (2 / 3) * (bx - ax);
+	const cp1y = ay + (2 / 3) * (by - ay);
+	const cp2x = cx + (2 / 3) * (bx - cx);
+	const cp2y = cy + (2 / 3) * (by - cy);
+	return [
+		{ op: "move", x: ax, y: ay },
+		{ op: "cubic", cp1x, cp1y, cp2x, cp2y, x: cx, y: cy },
+	];
 }
 
 function expandTipBounds(
@@ -603,15 +638,38 @@ function expandTipBounds(
 	}
 }
 
+function expandStrokeBounds(
+	bounds: { maxX: number; maxY: number },
+	route: readonly Point[],
+	reach: number,
+): void {
+	"worklet";
+	const last = route.length - 1;
+	for (let i = 0; i <= last; i++) {
+		let { x, y } = route[i];
+		if (i === 0 || i === last) {
+			// A round cap ends on the end itself, so its middle is set back.
+			const next = route[i === 0 ? 1 : last - 1];
+			const length = Math.hypot(next.x - x, next.y - y);
+			const inset = Math.min(reach, length) / length;
+			x += (next.x - x) * inset;
+			y += (next.y - y) * inset;
+		}
+		bounds.maxX = Math.max(bounds.maxX, Math.abs(x) + reach);
+		bounds.maxY = Math.max(bounds.maxY, Math.abs(y) + reach);
+	}
+}
+
 /**
  * Exact symmetric bounding box for a line/arrow covering its endpoints, curve
- * or elbow apex, stroke thickness, and both oriented tip spreads.
+ * apex or elbow corners, stroke thickness, and both oriented tip spreads.
  */
 export function lineBounds(
 	shape: LineShapeKind,
 	halfLength: number,
 	strokeWidth: number,
-	params?: LineParams | null,
+	params: LineParams | null | undefined,
+	frame: LineFrame,
 ): Box {
 	"worklet";
 	if (isLegacyStraightLine(shape, params)) {
@@ -620,11 +678,15 @@ export function lineBounds(
 			halfHeight: lineReach(shape, strokeWidth),
 		};
 	}
-	const geo = lineEndGeometry(shape, halfLength, strokeWidth, params);
+	const geo = lineEndGeometry(shape, halfLength, strokeWidth, params, frame);
+	const elbow = geo.route !== null && geo.route.length > 2 ? geo.route : null;
 	const bounds = {
 		maxX: halfLength,
-		maxY: Math.max(strokeWidth / 2, Math.abs(geo.bend) + strokeWidth / 2),
+		maxY: strokeWidth / 2 + (geo.routing === "curved" ? Math.abs(geo.bend) : 0),
 	};
+	if (elbow !== null) {
+		expandStrokeBounds(bounds, elbow, strokeWidth / 2);
+	}
 	expandTipBounds(
 		bounds,
 		geo.startTip,

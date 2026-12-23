@@ -105,6 +105,11 @@ Visual sizing/density live in [DESIGN.md](../DESIGN.md); this covers wiring.
 - **Gradients:** `LinearGradientBackground` uses CSS Images Level 3 half-length endpoints (`gradientEndpoints`) so Skia, CSS previews, and `apps/docs` SVG gradients match. `CropCanvas` evaluates over the live crop `box`, not viewport bounds.
 - **Connectors & badges:** Line bindings snap to unlocked connectable layers' five anchors within `CONNECTOR_SNAP_PX` (20 px), with port dots and haptics.
   - Edits recompute endpoints, detach moved/resized lines, remap duplicated/pasted copies (dropping un-copied targets); `liveBoundLinePose` updates live poses on the UI thread.
+  - An elbow is routed once, in canvas axes, by `elbowRoute` (`layers/shape/elbowRoute.ts`); its shaft, tips, bounds, label, handle, and hit test all come from those points, turned back into layer space by the line's `rotation`. An end attached to a side leaves it outward for at least 6 stroke widths (24 units minimum); free ends, or ones on a center, make a U or a step.
+    - `bend` moves the middle run of a three- or five-segment route along the one canvas axis it can move on. One-corner and four-segment routes ignore it and have no handle. The run is clamped where it's drawn, and the saved `bend` stays what the pointer gave.
+    - In four- and five-segment routes a run stays at least half a stub from the leg it would double back along, moved outward or past that end's level. The two end legs keep the levels the ends give them, however close.
+    - Everything that measures or draws a line takes a `LineFrame` (its angle and both ends' sides). `live.elbow` holds what the UI thread needs to route again mid-drag; `measureLiveElbow` must follow every write that moves the line.
+    - Routes don't avoid other layers, and a side ignores its shape's own rotation.
   - Deleting a step badge resequences labels; 1-tap `Resequence` when ≥ 2.
 - **Text:** `TextLayer` supports outline, background (`lines`/`block`), radius, opacity, line height, letter spacing, and uppercase via bidirectional `DisplayTextMap` mapping stored/display UTF-16 offsets.
   - `recordText` wraps background/outline/fill in one `MakeDropShadow` `saveLayer` (`shadowReach`). Width drags use Paragraph-free 60fps `LiveText`.

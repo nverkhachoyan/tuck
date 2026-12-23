@@ -36,6 +36,7 @@ import {
 import { freeWhenCollected } from "../../render/skiaMemory";
 import { layerBlendMode, type NonNormalBlendMode } from "../base";
 import { hasLayerShadow, type LayerShadow, shadowReach } from "../shadow";
+import { lineFrame } from "./elbowRoute";
 import { roughClipMargin, roughStrokeWidth } from "./roughPath";
 import {
 	calloutTail,
@@ -201,6 +202,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 	const { halfWidth, halfHeight } = box;
 	const line = isLine(layer);
 	const halfLen = line ? layer.length / 2 : halfWidth;
+	const frame = lineFrame(layer);
 	let built = paths.get(layer);
 	if (!built) {
 		const cornerRadius =
@@ -268,6 +270,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 							strokeStyle,
 							roughSeed,
 							layer,
+							frame,
 						),
 					)
 				: null,
@@ -279,6 +282,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 								halfLen,
 								layer.strokeWidth,
 								layer,
+								frame,
 							),
 						)
 					: null,
@@ -290,6 +294,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 								halfLen,
 								layer.strokeWidth,
 								layer,
+								frame,
 							),
 						)
 					: null,

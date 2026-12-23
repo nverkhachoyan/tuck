@@ -30,6 +30,7 @@ import {
 	layerEndpointHalfLength,
 	resizeMode,
 } from "./layerTargets";
+import { liveElbowOf } from "./liveElbow";
 import { SELECTION_GROUP_ID, type SelectionFrame } from "./liveTransform";
 import {
 	anchorTopEdge,
@@ -59,15 +60,17 @@ function groupFrame(
 		layers.every(
 			(layer) => turn.members.get(layer.id) === layer.transform.rotation,
 		);
+	const ids = layers.map((layer) => layer.id);
 	const members = layers.map((layer) => ({
 		transform: layer.transform,
 		box: layerBounds(layer),
 		resizeMode: resizeMode(layer),
+		elbow: liveElbowOf(layer, ids),
 	}));
 	const bounds = groupBounds(members, turned ? turn.rotation : 0);
 	return (
 		bounds && {
-			ids: layers.map((layer) => layer.id),
+			ids,
 			members,
 			state: { ...bounds, resizeMode: "none" },
 		}
@@ -149,6 +152,7 @@ export function useSelectionFrame({
 					controlMode: control.mode,
 					control: control.point,
 					endpointHalfLength: layerEndpointHalfLength(only),
+					elbow: liveElbowOf(only),
 					textMetrics,
 				},
 				groupIds: NO_IDS,

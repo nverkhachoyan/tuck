@@ -321,6 +321,37 @@ describe("setLayerControl", () => {
 		assert.equal(adjusted.routing, "elbow");
 		assert.equal(adjusted.bend, 65);
 
+		// Attached side to side, its run moves across the canvas and not the line.
+		const attached = createShapeLayer(
+			"line",
+			{ x: 0, y: 0, rotation: Math.PI / 4, width: 400, height: 0 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 8,
+				routing: "elbow",
+				startBinding: { layerId: "a", anchor: "right" },
+			},
+		);
+		const pulled = setLayerControl(attached, {
+			x: 50 * Math.SQRT1_2,
+			y: -50 * Math.SQRT1_2,
+		}) as ShapeLayer;
+		assert.equal(pulled.shape === "line" && pulled.bend, 50);
+
+		// With one corner there's nothing to pull.
+		const cornered = createShapeLayer(
+			"line",
+			{ x: 0, y: 0, rotation: Math.PI / 4, width: 400, height: 0 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 8,
+				routing: "elbow",
+				startBinding: { layerId: "a", anchor: "right" },
+				endBinding: { layerId: "b", anchor: "top" },
+			},
+		);
+		assert.equal(setLayerControl(cornered, { x: 0, y: 65 }), null);
+
 		// Non-line/non-callout layers without control handles return null.
 		assert.equal(setLayerControl(rectangle(), { x: 10, y: 10 }), null);
 

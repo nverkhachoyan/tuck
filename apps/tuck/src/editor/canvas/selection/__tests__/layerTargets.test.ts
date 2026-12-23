@@ -10,10 +10,37 @@ import {
 } from "../../../layers/redaction/redaction";
 import { createShapeLayer } from "../../../layers/shape/shape";
 import { createTextLayer } from "../../../layers/text/text";
-import { resizeMode } from "../layerTargets";
+import { layerControl, resizeMode } from "../layerTargets";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 1200, 900, true);
+
+describe("layerControl", () => {
+	const attached = (endAnchor: "left" | "top") =>
+		createShapeLayer(
+			"arrow",
+			{ x: 0, y: 0, rotation: Math.atan2(200, 400), width: 447.2, height: 0 },
+			{
+				color: "#FF3B30",
+				strokeWidth: 8,
+				routing: "elbow",
+				bend: 80,
+				startBinding: { layerId: "a", anchor: "right" },
+				endBinding: { layerId: "b", anchor: endAnchor },
+			},
+		);
+
+	test("sits on an elbow's middle run, off the line between its ends", () => {
+		const { mode, point } = layerControl(attached("left"));
+		assert.equal(mode, "bend");
+		assert.ok(Math.abs(point.x - 80 * (400 / Math.hypot(400, 200))) < 1e-6);
+		assert.ok(Math.abs(point.y + 80 * (200 / Math.hypot(400, 200))) < 1e-6);
+	});
+
+	test("is left out where an elbow has no run to move", () => {
+		assert.equal(layerControl(attached("top")).mode, "none");
+	});
+});
 
 describe("resizeMode", () => {
 	test("returns textWidth for text layers and falls back to stretch only for legacy resizable text", () => {

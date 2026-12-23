@@ -1,4 +1,5 @@
 import type { Box, Point, Rect } from "../../document/geometry";
+import { elbowRouteInLayer, type LineFrame, lineFrame } from "./elbowRoute";
 import { lineBounds } from "./lineGeometry";
 import {
 	type BoxShape,
@@ -341,16 +342,30 @@ export function calloutVisualBounds(
 export function shapeBox(layer: ShapeLayer): Box {
 	"worklet";
 	return isLine(layer)
-		? lineBounds(layer.shape, layer.length / 2, layer.strokeWidth, layer)
+		? lineBounds(
+				layer.shape,
+				layer.length / 2,
+				layer.strokeWidth,
+				layer,
+				lineFrame(layer),
+			)
 		: { halfWidth: layer.width / 2, halfHeight: layer.height / 2 };
 }
 
-/** Layer-space shaft midpoint: `(0, 0)` when straight, `(0, bend)` for curved/elbow. */
-export function lineMidpoint(params?: LineParams | null): Point {
+/** Where a line's label sits, in layer space: on its shaft, halfway or on an elbow's middle run. */
+export function lineMidpoint(
+	halfLength: number,
+	strokeWidth: number,
+	params: LineParams | null | undefined,
+	frame: LineFrame,
+): Point {
 	"worklet";
 	const routing = lineRouting(params);
 	if (routing === "straight") return { x: 0, y: 0 };
 	const bend = lineBend(params);
+	if (routing === "elbow") {
+		return elbowRouteInLayer(halfLength, strokeWidth, bend, frame).middle;
+	}
 	return { x: 0, y: Math.abs(bend) >= 0.01 ? bend : 0 };
 }
 
@@ -374,11 +389,12 @@ export function shapeLabelBoxFor(
 	halfWidth: number,
 	halfHeight: number,
 	strokeWidth: number,
-	params?: ShapeParams | null,
+	params: ShapeParams | null | undefined,
+	frame: LineFrame,
 ): Rect {
 	"worklet";
 	if (isLineShape(shape)) {
-		const mid = lineMidpoint(params);
+		const mid = lineMidpoint(halfWidth, strokeWidth, params, frame);
 		const length = Math.max(0, halfWidth * 2);
 		const width = Math.max(120, Math.min(Math.max(length * 0.85, 120), 420));
 		const height = Math.max(40, strokeWidth * 5);
@@ -446,6 +462,7 @@ export function shapeLabelBox(layer: ShapeLayer): Rect {
 			layer.strokeWidth / 2,
 			layer.strokeWidth,
 			layer,
+			lineFrame(layer),
 		);
 	}
 	return shapeLabelBoxFor(
@@ -454,6 +471,7 @@ export function shapeLabelBox(layer: ShapeLayer): Rect {
 		layer.height / 2,
 		layer.strokeWidth,
 		layer,
+		lineFrame(layer),
 	);
 }
 
@@ -482,7 +500,12 @@ export function estimateLineLabelPill(layer: ShapeLayer): Rect | null {
 	const estH = estLines * fontSize * 1.25;
 	const w = estW + pad.x * 2;
 	const h = estH + pad.y * 2;
-	const mid = lineMidpoint(layer);
+	const mid = lineMidpoint(
+		layer.length / 2,
+		layer.strokeWidth,
+		layer,
+		lineFrame(layer),
+	);
 	return { x: mid.x - w / 2, y: mid.y - h / 2, width: w, height: h };
 }
 

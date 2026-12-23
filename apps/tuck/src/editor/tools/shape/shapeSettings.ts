@@ -10,6 +10,7 @@ import {
 	normalizeLayerShadow,
 	shadowsEqual,
 } from "../../layers/shadow";
+import { lineFrame } from "../../layers/shape/elbowRoute";
 import {
 	type BadgeSequence,
 	badgeSequences,
@@ -22,14 +23,12 @@ import {
 	DEFAULT_STAR_INNER_RATIO,
 	DEFAULT_STAR_POINTS,
 	defaultBadgeText,
-	defaultBendForLength,
 	defaultEndTip,
 	formatBadgeSequenceValue,
 	isLine,
 	isLineShape,
 	type LineRouting,
 	type LineTip,
-	lineBend,
 	lineEndTip,
 	lineRouting,
 	lineRoutings,
@@ -53,6 +52,7 @@ import {
 	shapeSides,
 	shapeStrokeStyle,
 	shapeStrokeStyles,
+	startingBend,
 	supportsCornerRadius,
 } from "../../layers/shape/shape";
 
@@ -533,12 +533,13 @@ export function shapePatch(
 		edit.routing = after.lineRouting;
 		if (after.lineRouting === "straight") {
 			edit.bend = 0;
-		} else if (
-			selectedLayer &&
-			isLine(selectedLayer) &&
-			Math.abs(lineBend(selectedLayer)) < 0.01
-		) {
-			edit.bend = defaultBendForLength(after.lineRouting, selectedLayer.length);
+		} else if (selectedLayer && isLine(selectedLayer)) {
+			edit.bend = startingBend(
+				after.lineRouting,
+				selectedLayer.length,
+				edit.strokeWidth ?? selectedLayer.strokeWidth,
+				lineFrame(selectedLayer),
+			);
 		}
 	}
 	if (after.startTip !== before.startTip) {

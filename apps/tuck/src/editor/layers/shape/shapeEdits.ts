@@ -9,13 +9,13 @@ import { isPositive } from "../../document/values";
 import { normalizeLayerShadow, shadowsEqual } from "../shadow";
 import type { FlipAxis } from "../strokes";
 import { lineFromEndpoints } from "./connectorBindings";
+import { lineSide } from "./elbowRoute";
 import {
 	type BoxShapeKind,
 	type CalloutTail,
 	type ConnectorBinding,
 	calloutTail,
 	createShapeLayer,
-	defaultBendForLength,
 	defaultEndTip,
 	isLine,
 	isLineShape,
@@ -36,6 +36,7 @@ import {
 	type ShapeStyle,
 	shapePoints,
 	shapeSides,
+	startingBend,
 } from "./shape";
 
 function labelStylesEqual(
@@ -324,7 +325,11 @@ export function convertShape(layer: ShapeLayer, patch: ShapeEdit): ShapeLayer {
 		patch.bend !== undefined
 			? patch.bend
 			: routing && routing !== "straight"
-				? defaultBendForLength(routing, length)
+				? startingBend(routing, length, base.strokeWidth, {
+						rotation: layer.transform.rotation,
+						startSide: lineSide(patch.startBinding?.anchor),
+						endSide: lineSide(patch.endBinding?.anchor),
+					})
 				: undefined;
 	return {
 		...base,

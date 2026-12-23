@@ -4,6 +4,7 @@
  * docs render identical sketchy strokes without frame-to-frame shimmer.
  */
 import type { Point } from "../../document/geometry";
+import type { LineFrame } from "./elbowRoute";
 import {
 	arrowHead,
 	type LineTipMetrics,
@@ -440,7 +441,8 @@ export function roughShapeStrokeOps(
 	strokeWidth: number,
 	cornerRadius: number,
 	seed: number,
-	params?: ShapeParams | null,
+	params: ShapeParams | null | undefined,
+	frame: LineFrame,
 ): RoughOp[] {
 	"worklet";
 	if (isLineShape(shape)) {
@@ -483,8 +485,15 @@ export function roughShapeStrokeOps(
 			return ops;
 		}
 
-		const geo = lineEndGeometry(shape, halfWidth, strokeWidth, params);
-		const shaft = lineShaftOps(shape, halfWidth, strokeWidth, "dashed", params);
+		const geo = lineEndGeometry(shape, halfWidth, strokeWidth, params, frame);
+		const shaft = lineShaftOps(
+			shape,
+			halfWidth,
+			strokeWidth,
+			"dashed",
+			params,
+			frame,
+		);
 		let curX = 0;
 		let curY = 0;
 		let segIdx = 0;

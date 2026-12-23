@@ -1,3 +1,4 @@
+import { cosSin } from "../../document/geometry";
 import { isFields, isPositive } from "../../document/values";
 import {
 	createLayerId,
@@ -12,6 +13,7 @@ import {
 	normalizeLayerShadow,
 } from "../shadow";
 import { type TextAlign, type TextFont, textFonts } from "../text/text";
+import { elbowStub, type LineFrame, lineSide } from "./elbowRoute";
 
 // Built-in shape kinds; `ShapeLayerView` and `render/shapePaths.ts` draw each.
 export const shapeKinds = [
@@ -194,8 +196,9 @@ export type LineShape = ShapeBase & {
 	startTip?: LineTip;
 	endTip?: LineTip;
 	routing?: LineRouting;
-	// Signed perpendicular offset in layer-local units: quadratic Bezier midpoint
-	// y for "curved", or orthogonal detour height for "elbow"; absent = 0.
+	// In layer-local units; absent = 0. For "curved", the y of the curve's middle.
+	// For "elbow", how far its middle run sits from the point halfway between the
+	// ends, along the canvas axis the run can move on. `elbowRoute` signs and clamps it.
 	bend?: number;
 	startBinding?: ConnectorBinding;
 	endBinding?: ConnectorBinding;
@@ -358,15 +361,25 @@ export function lineBend(params?: Pick<LineParams, "bend"> | null): number {
 	return typeof bend === "number" && Number.isFinite(bend) ? bend : 0;
 }
 
-export function defaultBendForLength(
+/** The bend a new line has, or one just switched to `routing`. */
+export function startingBend(
 	routing: LineRouting,
 	length: number,
+	strokeWidth: number,
+	{ rotation, startSide, endSide }: LineFrame,
 ): number {
 	"worklet";
 	if (routing === "straight" || !Number.isFinite(length) || length <= 0) {
 		return 0;
 	}
-	return -Math.round(Math.min(Math.max(length * 0.22, 16), 140));
+	const bend = -Math.round(Math.min(Math.max(length * 0.22, 16), 140));
+	if (routing === "curved") return bend;
+	if (startSide !== null || endSide !== null) return 0;
+	const stub = elbowStub(strokeWidth);
+	const { cos, sin } = cosSin(rotation);
+	const shorter = length * Math.min(Math.abs(cos), Math.abs(sin));
+	// Ends this near level leave no room for a step between them, so it's a U.
+	return shorter >= stub * 2 ? 0 : Math.min(bend, -(shorter / 2 + stub));
 }
 
 export function isLegacyStraightLine(
@@ -990,7 +1003,11 @@ export function createShapeLayer(
 			style.bend !== undefined
 				? style.bend
 				: routing && routing !== "straight"
-					? defaultBendForLength(routing, width)
+					? startingBend(routing, width, style.strokeWidth, {
+							rotation,
+							startSide: lineSide(style.startBinding?.anchor),
+							endSide: lineSide(style.endBinding?.anchor),
+						})
 					: undefined;
 		return {
 			...base,

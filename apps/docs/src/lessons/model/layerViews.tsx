@@ -46,6 +46,7 @@ import {
 	shadowOpacity,
 	shadowReach,
 } from "@src/editor/layers/shadow.ts";
+import { lineFrame } from "@src/editor/layers/shape/elbowRoute.ts";
 import {
 	arrowHead,
 	lineShaftOps,
@@ -85,7 +86,6 @@ import {
 	calloutPathOps,
 	calloutVisualBounds,
 	lineLabelPillPadding,
-	lineMidpoint,
 	outlineThickness,
 	type PathOp,
 	roundedPolygonOps,
@@ -481,8 +481,8 @@ function ShapeLabelSvg({ layer }: { layer: ShapeLayer }) {
 	const lines = text.split("\n");
 	const totalH = lines.length * lineHeight;
 	const line = isLine(layer);
-	const cx = line ? lineMidpoint(layer).x : box.x + box.width / 2;
-	const cy = line ? lineMidpoint(layer).y : box.y + box.height / 2;
+	const cx = box.x + box.width / 2;
+	const cy = box.y + box.height / 2;
 	const anchor =
 		align === "left" ? "start" : align === "right" ? "end" : "middle";
 	const textX = line
@@ -658,6 +658,7 @@ function ShapeBody({ layer }: { layer: ShapeLayer }) {
 					0,
 					roughSeed,
 					layer,
+					lineFrame(layer),
 				),
 			);
 			const roughStroke = (
@@ -710,9 +711,22 @@ function ShapeBody({ layer }: { layer: ShapeLayer }) {
 		const dash = strokeDashIntervals(strokeStyle, strokeWidth);
 		const dashArray = dash ? `${dash[0]} ${dash[1]}` : undefined;
 		const shaftD = pathOpsToSvgD(
-			lineShaftOps(layer.shape, half, strokeWidth, strokeStyle, layer),
+			lineShaftOps(
+				layer.shape,
+				half,
+				strokeWidth,
+				strokeStyle,
+				layer,
+				lineFrame(layer),
+			),
 		);
-		const tips = lineTipPaths(layer.shape, half, strokeWidth, layer);
+		const tips = lineTipPaths(
+			layer.shape,
+			half,
+			strokeWidth,
+			layer,
+			lineFrame(layer),
+		);
 		const filledTipsD = pathOpsToSvgD(tips.filled);
 		const strokedTipsD = pathOpsToSvgD(tips.stroked);
 		return (
@@ -809,6 +823,7 @@ function ShapeBody({ layer }: { layer: ShapeLayer }) {
 				cornerRadius,
 				roughSeed,
 				layer,
+				lineFrame(layer),
 			),
 		);
 		return (
