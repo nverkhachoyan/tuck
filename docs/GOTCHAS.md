@@ -326,3 +326,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** `ShareActivity` had the app's task affinity, so it started Tuck's task and `MainActivity` joined it. Android took the next share for a relaunch of that task and never created `ShareActivity`; the task also inherited its `excludeFromRecents`.
 - **Fix:** `android:taskAffinity=""` on `ShareActivity`. The share link is then the task's first intent, and Android sends it again when it restarts the app after ending it in the background, so `+native-intent.ts` opens Home if the link's photo is already gone.
 - **Rule:** A trampoline activity that hands off to the app must not share its task affinity. Treat a launch link as one that may arrive twice.
+
+## The eyedropper picked what was under a blur
+
+*In `editor/render/renderDocument.tsx`.*
+
+- **Symptom:** A color picked inside a Blur or Pixelate redaction was close to what it hid, not what export shows.
+- **Cause:** `sampleColor` drew only the pixels it averaged, and a backdrop filter reads nothing past its surface.
+- **Fix:** Draw a window as wide as the redactions reach (`redactionReach`), cut to the canvas, inside a layer its size: web's shared offscreen surface can be larger, and filters would clamp at its edges instead.
+- **Rule:** A partial render of a document with backdrop filters needs their reach around it, and its own layer to bound what they read.

@@ -6,12 +6,13 @@ import {
 	Fill,
 	Group,
 	ImageFormat,
+	rect,
 	type SkImage,
 } from "react-native-skia";
 import { measurePerfSpan } from "@/platform/perf";
 import { averageColor } from "@/ui/color/color";
 import { type EditorDocument, hasTransparency } from "../document/document";
-import { type Rect, shortSide } from "../document/geometry";
+import { type Rect, rectFromCorners, shortSide } from "../document/geometry";
 import { CutCoverage } from "../layers/image/ImagePixels";
 import type { ImageLayer } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
@@ -23,6 +24,7 @@ import { loadLayerFonts } from "./fonts";
 import { layersWithPreviews } from "./imageResolution";
 import { keptBounds } from "./keptBounds";
 import { offscreenPhotos } from "./photoCaches";
+import { redactionReach } from "./redactionFilters";
 
 // A thumbnail's shorter side, in pixels: a project card's print on a phone
 // at 3x.
@@ -68,7 +70,7 @@ export async function renderDocument(
 const SAMPLE_RADIUS = 2;
 
 // The color export would draw around `point`, in document space, or null outside
-// the canvas or where it's transparent. Only the pixels it averages are drawn.
+// the canvas or where it's transparent.
 export async function sampleColor(
 	document: EditorDocument,
 	point: { x: number; y: number },
@@ -81,29 +83,39 @@ export async function sampleColor(
 	) {
 		return null;
 	}
-	const size = SAMPLE_RADIUS * 2 + 1;
-	const left = Math.floor(point.x) - SAMPLE_RADIUS;
-	const top = Math.floor(point.y) - SAMPLE_RADIUS;
+	const { window, sample } = sampleWindow(document, point);
 	const decoded = await decodeImageLayers(
 		document.layers,
 		decodedImages,
 		offscreenPhotos,
 	);
 	try {
+		// Web's surface can be larger than asked for. A layer the window's size
+		// keeps filters clamping at its edges rather than the surface's.
 		const image = await drawOffscreen(
-			<Group transform={[{ translateX: -left }, { translateY: -top }]}>
-				<DocumentRenderScene document={document} images={decoded.images} />
+			<Group clip={rect(0, 0, window.width, window.height)}>
+				<Group layer>
+					<Group
+						transform={[{ translateX: -window.x }, { translateY: -window.y }]}
+					>
+						<DocumentRenderScene document={document} images={decoded.images} />
+					</Group>
+				</Group>
 			</Group>,
-			{ width: size, height: size },
+			{ width: window.width, height: window.height },
 		);
 		if (!image) return null;
 		try {
-			const pixels = await image.readPixels(0, 0, {
-				width: size,
-				height: size,
-				colorType: ColorType.RGBA_8888,
-				alphaType: AlphaType.Unpremul,
-			});
+			const pixels = await image.readPixels(
+				sample.x - window.x,
+				sample.y - window.y,
+				{
+					width: sample.width,
+					height: sample.height,
+					colorType: ColorType.RGBA_8888,
+					alphaType: AlphaType.Unpremul,
+				},
+			);
 			return pixels ? averageColor(pixels) : null;
 		} finally {
 			image.dispose();
@@ -111,6 +123,33 @@ export async function sampleColor(
 	} finally {
 		decoded.release();
 	}
+}
+
+// The pixels the eyedropper averages, and the window it draws to get them: a
+// redaction filters what's already drawn around it.
+function sampleWindow(
+	document: EditorDocument,
+	point: { x: number; y: number },
+): { window: Rect; sample: Rect } {
+	const size = SAMPLE_RADIUS * 2 + 1;
+	const around = {
+		x: Math.floor(point.x) - SAMPLE_RADIUS,
+		y: Math.floor(point.y) - SAMPLE_RADIUS,
+		width: size,
+		height: size,
+	};
+	const margin = Math.ceil(redactionReach(document.layers));
+	if (margin === 0) return { window: around, sample: around };
+	// Cut to the canvas, so filters clamp at its edges as export's do.
+	const cut = ({ x, y, width, height }: Rect, grow: number) =>
+		rectFromCorners(
+			{ x: Math.max(0, x - grow), y: Math.max(0, y - grow) },
+			{
+				x: Math.min(Math.round(document.width), x + width + grow),
+				y: Math.min(Math.round(document.height), y + height + grow),
+			},
+		);
+	return { window: cut(around, margin), sample: cut(around, 0) };
 }
 
 // A data URL of a JPEG, or of a PNG when some of the canvas is transparent. It
