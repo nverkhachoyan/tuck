@@ -17,3 +17,4 @@ patchedDependencies:
 overrides:
   "glob@>=9.0.0 <14.0.6": ^14.0.9
   "minimatch@>=7.0.0 <11.0.1": ^11.0.2
+  "parse5@>=7.0.0 <8.1.1": ^8.1.1
