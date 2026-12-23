@@ -159,7 +159,8 @@ export type ImageLayer = LayerBase & {
 	borderWidth?: number;
 	// Optional drop shadow following the card or cutout/sticker alpha silhouette.
 	shadow?: LayerShadow | null;
-	// Optional window chrome header above the image; ignored on stickers and masked cutouts.
+	// Optional window chrome header above the image; ignored on stickers and masked
+	// cutouts, and kept but not drawn under a `shapeMask`.
 	chrome?: ImageFrameChrome | null;
 	// Optional parametric silhouette mask; ignored on stickers and masked cutouts.
 	shapeMask?: ImageShapeMask | null;
@@ -506,34 +507,24 @@ export function withImageStyle(
 	patch: ImageStyleEdit,
 ): ImageLayer {
 	const frameable = canFrameImage(layer);
+	// A masked photo keeps its window, undrawn, for when the mask goes. So a
+	// window named alone removes the mask, and one named with a mask doesn't.
+	let nextChrome: ImageFrameChrome | undefined = layer.chrome ?? undefined;
 	let nextShapeMask: ImageShapeMask | undefined =
 		frameable && isImageShapeMask(layer.shapeMask)
 			? layer.shapeMask
 			: undefined;
-	let nextChrome: ImageFrameChrome | undefined = layer.chrome ?? undefined;
-	if (nextShapeMask !== undefined) nextChrome = undefined;
-
-	if (patch.shapeMask !== undefined) {
-		if (patch.shapeMask === null) {
-			nextShapeMask = undefined;
-		} else if (frameable && isImageShapeMask(patch.shapeMask)) {
-			nextShapeMask = patch.shapeMask;
-			if (patch.chrome === undefined || patch.chrome === null) {
-				nextChrome = undefined;
-			}
-		}
-	}
-
 	if (patch.chrome !== undefined) {
-		if (patch.chrome === null) {
-			nextChrome = undefined;
-		} else if (frameable) {
-			const normalized = normalizeImageFrameChrome(patch.chrome);
-			nextChrome = normalized;
-			if (normalized !== undefined) nextShapeMask = undefined;
-		} else {
-			nextChrome = undefined;
-		}
+		nextChrome =
+			frameable && patch.chrome !== null
+				? normalizeImageFrameChrome(patch.chrome)
+				: undefined;
+		if (nextChrome !== undefined) nextShapeMask = undefined;
+	}
+	if (patch.shapeMask === null) {
+		nextShapeMask = undefined;
+	} else if (frameable && isImageShapeMask(patch.shapeMask)) {
+		nextShapeMask = patch.shapeMask;
 	}
 
 	let nextCornerRadius = layer.cornerRadius;
@@ -548,6 +539,7 @@ export function withImageStyle(
 		}
 	} else if (
 		nextChrome !== undefined &&
+		nextShapeMask === undefined &&
 		!layer.chrome &&
 		layer.cornerRadius === undefined &&
 		frameable

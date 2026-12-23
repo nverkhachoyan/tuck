@@ -528,7 +528,7 @@ describe("edits that change the bar or the crop", () => {
 	test("a shape mask in a window's place keeps the pixels", () => {
 		const before = covered({ ...smaller, chrome: macos });
 		const after = setImageStyle(before, "photo", { shapeMask: "circle" });
-		assert.equal(image(after).chrome, undefined);
+		assert.deepEqual(image(after).chrome, macos);
 		assertNear(drawnAt(image(after), pixel), drawnAt(image(before), pixel));
 		assertCovered(after);
 	});

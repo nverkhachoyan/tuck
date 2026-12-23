@@ -312,6 +312,25 @@ describe("replaceImage", () => {
 		assert.equal("chrome" in replaced, false);
 	});
 
+	test("keeps the window remembered under a shapeMask", () => {
+		const source = withImageStyle(
+			createImageLayer(CANVAS, "file:///old.jpg", 800, 600, true),
+			{
+				chrome: { style: "browser", theme: "dark", title: "Docs" },
+				shapeMask: "circle",
+			},
+		);
+		const replaced = replaceImage(source, {
+			uri: "file:///new.jpg",
+			width: 400,
+			height: 400,
+			opaque: true,
+		});
+		assert.equal(replaced.shapeMask, "circle");
+		assert.equal(replaced.chrome?.title, "Docs");
+		assert.equal(replaced.chrome?.theme, "dark");
+	});
+
 	function thinBorderReplacedBy(
 		from: { width: number; height: number },
 		to: number,
