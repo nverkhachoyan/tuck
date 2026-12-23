@@ -542,21 +542,30 @@ function srgbLinear(channel: number): number {
 	return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 }
 
-function isLightHex(hex: string): boolean {
+/** Relative luminance from 0 to 1, or null when `hex` isn't `#RRGGBB`. */
+export function hexLuminance(hex: string): number | null {
 	"worklet";
-	if (hex.length !== 7 || hex.charCodeAt(0) !== 35) return false;
+	if (hex.length !== 7 || hex.charCodeAt(0) !== 35) return null;
 	const r1 = hexChannelValue(hex.charCodeAt(1));
 	const r2 = hexChannelValue(hex.charCodeAt(2));
 	const g1 = hexChannelValue(hex.charCodeAt(3));
 	const g2 = hexChannelValue(hex.charCodeAt(4));
 	const b1 = hexChannelValue(hex.charCodeAt(5));
 	const b2 = hexChannelValue(hex.charCodeAt(6));
-	if (r1 < 0 || r2 < 0 || g1 < 0 || g2 < 0 || b1 < 0 || b2 < 0) return false;
-	const lum =
+	if (r1 < 0 || r2 < 0 || g1 < 0 || g2 < 0 || b1 < 0 || b2 < 0) return null;
+	return (
 		0.2126 * srgbLinear(r1 * 16 + r2) +
 		0.7152 * srgbLinear(g1 * 16 + g2) +
-		0.0722 * srgbLinear(b1 * 16 + b2);
-	return lum > 0.5;
+		0.0722 * srgbLinear(b1 * 16 + b2)
+	);
+}
+
+// Document content, so it doesn't follow the app's day and night colors.
+export const INK_ON_LIGHT = "#18191A";
+
+function isLightHex(hex: string): boolean {
+	"worklet";
+	return (hexLuminance(hex) ?? 0) > 0.5;
 }
 
 export function badgeTextColor(
@@ -566,7 +575,7 @@ export function badgeTextColor(
 ): string {
 	"worklet";
 	if (fillMode !== "filled") return color;
-	return isLightHex(fillColor ?? color) ? "#18191A" : "#FFFFFF";
+	return isLightHex(fillColor ?? color) ? INK_ON_LIGHT : "#FFFFFF";
 }
 
 export function clampPolygonSides(sides: number): number {

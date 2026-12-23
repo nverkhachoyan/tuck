@@ -231,7 +231,7 @@ export function StrokesLesson() {
 				<p>
 					Draw a loop, switch to <strong>Probe</strong>, and press its middle.
 					The point is inside the drawing's box, but not near its ink. The
-					editor's <code>findLayerAt</code> asks both, so a tap inside a circle
+					editor's <code>hitsShape</code> asks both, so a tap inside a circle
 					drawn around something reaches what's under it. Probe where you
 					erased, too: <code>hitTestDrawing</code> skips ink a later eraser
 					cleared, so that tap passes through as well.
@@ -283,9 +283,9 @@ export function StrokesLesson() {
 			name: "pruneErased",
 		},
 		{
-			label: "findLayerAt",
+			label: "hitsShape",
 			file: "src/editor/canvas/selection/hitTest.ts",
-			name: "findLayerAt",
+			name: "hitsShape",
 		},
 	];
 	const tab = tabs.find((candidate) => candidate.label === tabName) ?? tabs[0];

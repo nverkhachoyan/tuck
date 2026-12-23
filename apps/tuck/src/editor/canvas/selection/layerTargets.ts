@@ -19,6 +19,7 @@ import type { MaskStroke } from "../../layers/strokes";
 import type { ControlMode, ResizeMode } from "./handleGeometry";
 import {
 	HIT_PADDING_PX,
+	hitsShape,
 	type LayerTarget,
 	type ShapeFillHit,
 	type Shared,
@@ -54,6 +55,24 @@ export function layerTargets(
 				anchored: isAnchored(layer),
 			};
 		});
+}
+
+// Whether `layer` draws over `point`: a tap's test without the finger's padding
+// or what locking takes away.
+export function layerCovers(layer: Layer, point: Point): boolean {
+	const strokes = layerStrokes(layer);
+	const hit = hitsShape(
+		{
+			transform: layer.transform,
+			hitBox: layerVisualBounds(layer),
+			hitPadding: 0,
+			strokes: strokes && { value: strokes },
+			fillShape: layerFillShape(layer),
+		},
+		point,
+	);
+	// A spotlight draws its dimming around the part it lights.
+	return layer.type === "spotlight" ? !hit : hit;
 }
 
 // A locked image is the photo, drawn and hit only within the canvas.
