@@ -4,6 +4,7 @@ import type { LayerShadow } from "../shadow";
 import { normalizeLayerShadow } from "../shadow";
 import { type BoxShape, isPhotoSlot, shapeShadowScale } from "../shape/shape";
 import { shapeBox } from "../shape/shapeGeometry";
+import { frameScale } from "./frameUnits";
 import {
 	type ImageFrameChrome,
 	type ImageLayer,
@@ -91,8 +92,7 @@ export function fillPhotoSlot(slot: BoxShape, image: SlotImage): ImageLayer {
 	const clampedRadius = Number.isFinite(rawRadius)
 		? Math.max(0, Math.min(rawRadius, Math.min(slot.width, slot.height) / 2))
 		: 0;
-	const cornerRadius =
-		(clampedRadius * Math.min(slotScaleX, slotScaleY)) / scale;
+	const cornerRadius = (clampedRadius * frameScale(slot.transform)) / scale;
 	const fromDocScale =
 		shapeShadowScale(slot) * Math.sqrt(slotScaleX * slotScaleY);
 	const toDocScale = imageShadowScale(cropped) * scale;
@@ -168,12 +168,12 @@ export function replaceImage(layer: ImageLayer, image: SlotImage): ImageLayer {
 			rotation: layer.transform.rotation,
 		},
 	};
-	const nextCornerRadius =
-		((layer.cornerRadius ?? 0) * Math.min(oldScaleX, oldScaleY)) / scale;
+	const oldFrameScale = frameScale(layer.transform);
+	const nextCornerRadius = ((layer.cornerRadius ?? 0) * oldFrameScale) / scale;
 	const oldBorderWidth = imageBorderWidth(layer);
 	const nextBorderWidth =
 		layer.borderColor && oldBorderWidth > 0
-			? (oldBorderWidth * Math.min(oldScaleX, oldScaleY)) / scale
+			? (oldBorderWidth * oldFrameScale) / scale
 			: 0;
 	const shapeMask = imageShapeMask(layer);
 	const fromDocScale =
