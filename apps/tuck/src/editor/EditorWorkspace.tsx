@@ -216,13 +216,6 @@ export function EditorWorkspace({
 		supportsShapeLabel(selectedLayer.shape)
 			? selectedLayer
 			: null;
-	const croppableImage =
-		selectedLayers.length === 1 &&
-		selectedLayer?.type === "image" &&
-		!selectedLayer.hidden &&
-		canCropImage(selectedLayer)
-			? selectedLayer
-			: null;
 	const copyingPngRef = useRef(false);
 	const editSelected = (point?: Point) => {
 		if (editableText) tools.editTextLayer(editableText, point);
@@ -435,9 +428,6 @@ export function EditorWorkspace({
 		editSelected,
 		deleteSelected,
 		flipSelected,
-		cropImageShortcut: croppableImage
-			? () => tools.cropImage(croppableImage)
-			: undefined,
 	});
 	useToolKeys({
 		enabled: focused && draftOpen && !modeState.shortcutsOpen,
