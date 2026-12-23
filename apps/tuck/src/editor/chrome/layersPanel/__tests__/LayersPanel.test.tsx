@@ -176,6 +176,12 @@ describe("a collapsed group in Layers", () => {
 		expect(groupFill()).toBe(colors.rowSelected);
 		expect(screen.queryByText(/of \d+ selected/)).toBeNull();
 	});
+
+	test("isn't marked once all of it is hidden, whatever stays selected", async () => {
+		const hidden = members.map((member) => ({ ...member, hidden: true }));
+		await render(panel(["bottom", "top"], hidden));
+		expectUnmarked();
+	});
 });
 
 describe("LayersPanel", () => {

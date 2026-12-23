@@ -52,7 +52,8 @@ export function GroupRow({
 		selectedIds.has(layer.id),
 	).length;
 	// An open group's own rows show what's selected in it.
-	const partlySelected = !expanded && !selected && selectedCount > 0;
+	const partlySelected =
+		!expanded && !disabled && !selected && selectedCount > 0;
 	const counted = `${selectedCount} of ${layers.length}`;
 	return (
 		<Animated.View style={reorder.style}>
