@@ -8,7 +8,6 @@ import { BlurMask, Fill, Group, Rect, rect } from "react-native-skia";
 import { scheduleOnRN } from "react-native-worklets";
 import { colorScheme, colors } from "@/ui/theme";
 import type { EditorDocument } from "../document/document";
-import { assertNever } from "../document/values";
 import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
@@ -72,8 +71,8 @@ type EditorSceneProps = {
 	marquee: LiveMarquee;
 	adjusting: LiveAdjustment | null;
 	cuttingOutId: string | null;
-	// Dims every other drawing and shape, on screen only.
-	dimExcept: string | null;
+	// Faded, on screen only. Must be stable between renders.
+	dimmedIds: ReadonlySet<string>;
 	regions: readonly CanvasRegion[];
 	// Must be stable so image layers do not re-decode on every render.
 	onImageError: (error: unknown) => void;
@@ -95,7 +94,7 @@ export function EditorScene({
 	marquee,
 	adjusting,
 	cuttingOutId,
-	dimExcept,
+	dimmedIds,
 	regions,
 	onImageError,
 	previewUri,
@@ -176,7 +175,11 @@ export function EditorScene({
 		}
 		return map;
 	}, [document.layers]);
-	const renderLayer = (layer: Layer, loupeSubscene?: ReactNode) => {
+	const renderLayer = (
+		layer: Layer,
+		loupeSubscene?: ReactNode,
+		inDimmedLens = false,
+	) => {
 		const uri =
 			layer.type === "image"
 				? fullImageIds?.has(layer.id)
@@ -187,8 +190,8 @@ export function EditorScene({
 			adjusting?.layerId === layer.id ? adjusting.matrix : undefined;
 		const selectionColor =
 			cuttingOutId === layer.id ? colors.selection : undefined;
-		const dimmed =
-			dimExcept !== null && layer.id !== dimExcept && isDimmable(layer);
+		// A faded loupe fades what its lens shows, which mustn't fade again.
+		const dimmed = !inDimmedLens && dimmedIds.has(layer.id);
 		const clip = isClippedToCanvas(layer) ? canvas : undefined;
 		const boundEndpoints = boundLineSourcesById.get(layer.id) ?? null;
 		const liveNode = (
@@ -258,7 +261,7 @@ export function EditorScene({
 								/>
 							)}
 							{loupeSceneLayers(document.layers, index).map((magnified) =>
-								renderLayer(magnified),
+								renderLayer(magnified, undefined, dimmedIds.has(layer.id)),
 							)}
 						</>
 					) : undefined;
@@ -346,20 +349,4 @@ export function EditorScene({
 			{draft?.renderOverlay?.(viewScale)}
 		</Group>
 	);
-}
-
-function isDimmable(layer: Layer): boolean {
-	switch (layer.type) {
-		case "drawing":
-		case "shape":
-			return true;
-		case "image":
-		case "text":
-		case "redaction":
-		case "spotlight":
-		case "loupe":
-			return false;
-		default:
-			return assertNever(layer);
-	}
 }

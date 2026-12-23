@@ -199,7 +199,7 @@ async function openCanvas(document: EditorDocument, selectedId: string | null) {
 					}
 					adjusting={null}
 					cuttingOutId={null}
-					dimExcept={null}
+					dimmedIds={new Set()}
 					regions={[]}
 					onImageError={() => {}}
 				/>

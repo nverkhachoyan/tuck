@@ -77,7 +77,7 @@ type ClipBounds = {
 	maxY: number;
 };
 
-const SKIA_BLEND_MODE: Record<NonNormalBlendMode, BlendMode> = {
+export const SKIA_BLEND_MODE: Record<NonNormalBlendMode, BlendMode> = {
 	multiply: BlendMode.Multiply,
 	screen: BlendMode.Screen,
 	overlay: BlendMode.Overlay,
