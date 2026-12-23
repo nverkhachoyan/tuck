@@ -6,6 +6,7 @@ import {
 	TileMode,
 } from "react-native-skia";
 import { type Point, type Transform, toLayerSpace } from "../document/geometry";
+import type { Layer } from "../layers/layer";
 import type { RedactionEffect } from "../layers/redaction/redaction";
 
 // In sigmas: past three, a Gaussian's weights round to nothing.
@@ -147,4 +148,27 @@ export function filterReach(
 				(1 + PIXEL_BLUR * BLUR_REACH)
 			);
 	}
+}
+
+// How far the pixels around a point can change what `layers` draw there, in
+// document pixels. Stacked redactions read each other's output, so theirs add up.
+export function redactionReach(layers: readonly Layer[]): number {
+	let reach = 0;
+	// What redactions drawn over a lens read of what it magnifies.
+	let aboveLens = 0;
+	let zoom = 0;
+	for (const layer of layers) {
+		if (layer.hidden) continue;
+		if (layer.type === "loupe") zoom = Math.max(zoom, layer.zoom);
+		if (layer.type !== "redaction") continue;
+		const { scaleX, scaleY, rotation } = layer.transform;
+		// A layer's reach stretches with its longer axis, and turns with it.
+		const own =
+			filterReach(layer.effect, layer.transform) *
+			Math.max(scaleX, scaleY) *
+			(Math.abs(Math.cos(rotation)) + Math.abs(Math.sin(rotation)));
+		reach += own;
+		if (zoom > 0) aboveLens += own;
+	}
+	return zoom > 0 ? reach * zoom + aboveLens : reach;
 }

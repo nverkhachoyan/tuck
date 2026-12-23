@@ -9,8 +9,19 @@ import {
 	Skia,
 	TileMode,
 } from "react-native-skia";
+import type { Transform } from "../../document/geometry";
 import { identityTransform } from "../../layers/base";
-import { type FilterEffect, redactionFilter } from "../redactionFilters";
+import type { Layer } from "../../layers/layer";
+import { createLoupeLayer } from "../../layers/loupe/loupe";
+import {
+	createRedactionBox,
+	type RedactionEffect,
+} from "../../layers/redaction/redaction";
+import {
+	type FilterEffect,
+	redactionFilter,
+	redactionReach,
+} from "../redactionFilters";
 
 const SIZE = 160;
 const STRIPE = 4;
@@ -103,4 +114,60 @@ test("a blur over opaque content is a plain blur", async () => {
 	const plain = Skia.ImageFilter.MakeBlur(3, 3, TileMode.Clamp, null);
 	const blur = redactionFilter({ type: "blur", radius: 3 }, identityTransform);
 	assert.deepEqual(await render(content, blur), await render(content, plain));
+});
+
+describe("redactionReach", () => {
+	const area = { x: 0, y: 0, width: 100, height: 100 };
+	const box = (effect: RedactionEffect, transform?: Partial<Transform>) => ({
+		...createRedactionBox(area, effect),
+		transform: { ...identityTransform, ...transform },
+	});
+	const blur = (transform?: Partial<Transform>) =>
+		box({ type: "blur", radius: 10 }, transform);
+	const pixelate = box({ type: "pixelate", size: 16 });
+	const solid = box({ type: "solid", color: "#000000" });
+	const loupe = createLoupeLayer(area, { zoom: 3 });
+	const reaches = (layers: Layer[], expected: number) =>
+		assert.ok(
+			Math.abs(redactionReach(layers) - expected) < 1e-9,
+			`${redactionReach(layers)} isn't ${expected}`,
+		);
+
+	test("is nothing where no redaction filters", () => {
+		reaches([], 0);
+		reaches([solid, loupe], 0);
+		reaches([{ ...blur(), hidden: true }], 0);
+	});
+
+	test("is how far a blur or a pixelation reads", () => {
+		reaches([blur()], 30);
+		reaches([pixelate], 32);
+	});
+
+	test("stays in document pixels on a scaled layer", () => {
+		reaches([blur({ scaleX: 4, scaleY: 4 })], 30);
+		reaches([blur({ scaleX: 0.5, scaleY: 0.5 })], 30);
+	});
+
+	test("stretches with the longer axis of an unevenly scaled layer", () => {
+		reaches([blur({ scaleX: 1, scaleY: 4 })], 120);
+		reaches([blur({ scaleX: 4, scaleY: 1 })], 30);
+	});
+
+	test("covers a turned layer's corners", () => {
+		reaches([blur({ rotation: Math.PI / 4 })], 30 * Math.SQRT2);
+	});
+
+	test("adds up stacked redactions", () => {
+		reaches([blur(), pixelate, solid], 62);
+	});
+
+	test("is magnified by a lens", () => {
+		reaches([blur(), loupe], 90);
+		reaches([blur(), { ...loupe, hidden: true }], 30);
+	});
+
+	test("adds what a redaction over a lens reads of it", () => {
+		reaches([loupe, blur()], 120);
+	});
 });
