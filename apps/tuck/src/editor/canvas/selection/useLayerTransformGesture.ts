@@ -29,7 +29,11 @@ import {
 	lineEndpoints,
 	nearestConnectorPort,
 } from "../../layers/shape/connectorBindings";
-import type { ConnectorBinding } from "../../layers/shape/shape";
+import { lineSide } from "../../layers/shape/elbowRoute";
+import type {
+	ConnectorAnchor,
+	ConnectorBinding,
+} from "../../layers/shape/shape";
 import { minTextWidth } from "../../layers/text/text";
 import { measureLiveTextHalfHeight } from "../../render/liveText";
 import {
@@ -44,6 +48,7 @@ import {
 } from "../viewport/viewport";
 import { type GroupFrame, groupAt } from "./groupSelection";
 import {
+	type ControlMode,
 	type Handle,
 	type ResizeHandle,
 	rotateByDrag,
@@ -56,11 +61,15 @@ import {
 	insidePaddedBox,
 	type LayerTarget,
 } from "./hitTest";
+import type { LineSides, LiveElbow } from "./liveElbow";
 import {
 	holdGroup,
 	holdLayer,
 	type LiveTransform,
+	liveElbowHandle,
+	liveElbowSides,
 	liveGroupChange,
+	measureLiveElbow,
 	NO_SPACING_GUIDES,
 	readLiveBox,
 	readLiveHandleExtras,
@@ -86,13 +95,17 @@ import {
 
 const NO_LINES: AxisLines = { edges: [], centers: [] };
 const NO_SIBLINGS: readonly SnapRect[] = [];
+const ACROSS: Point = { x: 0, y: 1 };
 
 type PanStart = {
 	transform: Transform;
 	box: Box;
 	endpointHalfLength: number;
+	controlMode: ControlMode;
 	controlX: number;
 	controlY: number;
+	elbow: LiveElbow | null;
+	elbowSides: LineSides | null;
 };
 
 function resetLiveToStart(live: LiveTransform, start: PanStart) {
@@ -105,6 +118,8 @@ function resetLiveToStart(live: LiveTransform, start: PanStart) {
 	live.halfWidth.value = start.box.halfWidth;
 	live.halfHeight.value = start.box.halfHeight;
 	live.endpointHalfLength.value = start.endpointHalfLength;
+	live.elbow.value = start.elbow;
+	live.controlMode.value = start.controlMode;
 	live.controlX.value = start.controlX;
 	live.controlY.value = start.controlY;
 	live.controlActive.value = false;
@@ -213,8 +228,11 @@ export function useLayerTransformGesture({
 		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
 		box: { halfWidth: 0, halfHeight: 0 },
 		endpointHalfLength: 0,
+		controlMode: "none",
 		controlX: 0,
 		controlY: 0,
+		elbow: null,
+		elbowSides: null,
 	});
 	// How many of pan, pinch, and rotate are running; the last to end commits.
 	const activeCount = useSharedValue(0);
@@ -299,6 +317,7 @@ export function useLayerTransformGesture({
 		);
 		settle(live.x, x, movedTo.snappedX);
 		settle(live.y, y, movedTo.snappedY);
+		measureLiveElbow(live);
 		live.guideX.value = movedTo.guideX;
 		live.guideY.value = movedTo.guideY;
 		live.spacingGuides.value =
@@ -312,11 +331,13 @@ export function useLayerTransformGesture({
 		const { scaleX, scaleY } = computeScaledPair(scale, fromScaleX, fromScaleY);
 		live.scaleX.value = scaleX;
 		live.scaleY.value = scaleY;
+		measureLiveElbow(live);
 	};
 
 	const rotateTo = (angle: number) => {
 		"worklet";
 		settle(live.rotation, angle, computeSnappedRotation(angle));
+		measureLiveElbow(live);
 	};
 
 	const resizeTo = (handle: ResizeHandle, from: Point, to: Point) => {
@@ -371,6 +392,26 @@ export function useLayerTransformGesture({
 			live.halfHeight.value = nextHalfHeight;
 		}
 		resizedBox.value = next.resizedBox;
+	};
+
+	// The end being dragged leaves from the port it's snapped to right now.
+	const reattachElbow = (
+		side: "start" | "end",
+		anchor: ConnectorAnchor | undefined,
+	) => {
+		"worklet";
+		const { elbow, elbowSides } = panStart.value;
+		if (elbow === null || elbowSides === null) return;
+		const dragged = lineSide(anchor);
+		live.elbow.value = {
+			...elbow,
+			sides:
+				side === "start"
+					? { startSide: dragged, endSide: elbowSides.endSide }
+					: { startSide: elbowSides.startSide, endSide: dragged },
+			attachedAt: readLiveTransform(live),
+		};
+		measureLiveElbow(live);
 	};
 
 	const dragEndTo = (handle: ResizeHandle, from: Point, to: Point) => {
@@ -430,6 +471,7 @@ export function useLayerTransformGesture({
 				dist >= 1e-6 ? normalizeAngle(Math.atan2(dy, dx)) : start.rotation;
 			live.endpointHalfLength.value = halfLength;
 			live.halfWidth.value = halfLength + extraX;
+			reattachElbow(side, hit.anchor);
 			resizedBox.value = true;
 			return;
 		}
@@ -449,6 +491,7 @@ export function useLayerTransformGesture({
 		live.y.value = line.y;
 		live.endpointHalfLength.value = line.halfWidth;
 		live.halfWidth.value = line.halfWidth + extraX;
+		reattachElbow(side, undefined);
 		resizedBox.value = true;
 	};
 
@@ -456,8 +499,18 @@ export function useLayerTransformGesture({
 		"worklet";
 		const { transform: start, box, controlY } = panStart.value;
 		const mode = live.controlMode.value;
-		const next = computeControlDrag(start, mode, to, viewport.scale);
-		if (mode === "bend") {
+		const elbow = live.elbow.value;
+		const bendAxis = elbow ? liveElbowHandle(live, elbow).bendAxis : ACROSS;
+		if (bendAxis === null) return;
+		const next = computeControlDrag(start, mode, to, viewport.scale, bendAxis);
+		if (elbow) {
+			if (next.snapped && elbow.bend !== 0) scheduleOnRN(hapticTick);
+			live.elbow.value = {
+				...elbow,
+				bend: next.x * bendAxis.x + next.y * bendAxis.y,
+			};
+			measureLiveElbow(live);
+		} else if (mode === "bend") {
 			if (next.snapped && live.controlY.value !== 0) {
 				scheduleOnRN(hapticTick);
 			}
@@ -578,10 +631,16 @@ export function useLayerTransformGesture({
 			} else if (controlMoved.value) {
 				live.duplicating.value = false;
 				if (onCommitControl) {
-					scheduleOnRN(onCommitControl, id, {
-						x: live.controlX.value,
-						y: live.controlY.value,
-					});
+					// An elbow's run can stop short of its bend.
+					const elbow = live.elbow.value;
+					const axis = elbow && liveElbowHandle(live, elbow).bendAxis;
+					scheduleOnRN(
+						onCommitControl,
+						id,
+						elbow && axis
+							? { x: axis.x * elbow.bend, y: axis.y * elbow.bend }
+							: { x: live.controlX.value, y: live.controlY.value },
+					);
 				}
 			} else if (resizedBox.value) {
 				live.duplicating.value = false;
@@ -725,10 +784,14 @@ export function useLayerTransformGesture({
 			) {
 				pickUp();
 			}
+			const elbow = live.elbow.value;
 			panStart.value = {
 				transform: readLiveTransform(live),
 				box: readLiveBox(live),
 				endpointHalfLength: live.endpointHalfLength.value,
+				controlMode: live.controlMode.value,
+				elbow,
+				elbowSides: elbow && liveElbowSides(live, elbow),
 				controlX: live.controlX.value,
 				controlY: live.controlY.value,
 			};

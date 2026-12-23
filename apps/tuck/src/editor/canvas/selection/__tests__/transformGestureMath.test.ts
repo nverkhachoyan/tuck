@@ -10,8 +10,10 @@ import {
 	toDocumentSpace,
 } from "../../../document/geometry";
 import { transformLayerAbout } from "../../../layers/layer";
-import { createShapeLayer } from "../../../layers/shape/shape";
+import { detachLineBindings } from "../../../layers/shape/connectorBindings";
+import { createShapeLayer, type LineShape } from "../../../layers/shape/shape";
 import { shapeBox } from "../../../layers/shape/shapeGeometry";
+import { liveElbowOf } from "../liveElbow";
 import type { AxisLines } from "../snapping";
 import {
 	anchorTopEdge,
@@ -450,6 +452,7 @@ describe("computeLineEndDrag", () => {
 });
 
 describe("computeControlDrag", () => {
+	const across = { x: 0, y: 1 };
 	const horizontal: Transform = {
 		x: 200,
 		y: 100,
@@ -461,11 +464,17 @@ describe("computeControlDrag", () => {
 	it("constrains bend control drags to x = 0 and snaps cleanly to 0 within SNAP_PX", () => {
 		// 5 screen px at viewScale = 1 is within SNAP_PX (8) -> snaps to 0.
 		assert.deepEqual(
-			computeControlDrag(horizontal, "bend", { x: 245, y: 95 }, 1),
+			computeControlDrag(horizontal, "bend", { x: 245, y: 95 }, 1, across),
 			{ x: 0, y: 0, snapped: true },
 		);
 		// Outside SNAP_PX -> keeps exact layer-local y and ignores x drift.
-		const bent = computeControlDrag(horizontal, "bend", { x: 245, y: 40 }, 1);
+		const bent = computeControlDrag(
+			horizontal,
+			"bend",
+			{ x: 245, y: 40 },
+			1,
+			across,
+		);
 		close(bent.x, 0);
 		close(bent.y, -60);
 		assert.equal(bent.snapped, false);
@@ -481,22 +490,99 @@ describe("computeControlDrag", () => {
 			rotation: Math.PI / 2,
 		};
 		// Moving 50px left in doc space = +50 along layer +y.
-		const bent = computeControlDrag(vertical, "bend", { x: 150, y: 120 }, 1);
+		const bent = computeControlDrag(
+			vertical,
+			"bend",
+			{ x: 150, y: 120 },
+			1,
+			across,
+		);
 		close(bent.x, 0);
 		close(bent.y, 50);
 		assert.equal(bent.snapped, false);
 
 		// At viewScale = 2, snap tolerance is 4 doc units -> 6 doc units does not snap.
-		const zoomed = computeControlDrag(horizontal, "bend", { x: 200, y: 94 }, 2);
+		const zoomed = computeControlDrag(
+			horizontal,
+			"bend",
+			{ x: 200, y: 94 },
+			2,
+			across,
+		);
 		close(zoomed.y, -6);
 		assert.equal(zoomed.snapped, false);
 	});
 
+	it("keeps to an elbow's own axis, wherever that lies in the layer", () => {
+		// The line runs down and right at 45°, and its run moves left and right.
+		const tilted: Transform = { ...horizontal, rotation: Math.PI / 4 };
+		const axis = { x: Math.SQRT1_2, y: -Math.SQRT1_2 };
+		const pulled = computeControlDrag(
+			tilted,
+			"bend",
+			{ x: 260, y: 175 },
+			1,
+			axis,
+		);
+		close(pulled.x, 60 * axis.x);
+		close(pulled.y, 60 * axis.y);
+		assert.deepEqual(
+			computeControlDrag(tilted, "bend", { x: 206, y: 175 }, 1, axis),
+			{ x: 0, y: 0, snapped: true },
+		);
+	});
+
 	it("returns unconstrained layer-space coordinates for free point mode", () => {
-		const pt = computeControlDrag(horizontal, "point", { x: 240, y: 165 }, 1);
+		const pt = computeControlDrag(
+			horizontal,
+			"point",
+			{ x: 240, y: 165 },
+			1,
+			across,
+		);
 		close(pt.x, 40);
 		close(pt.y, 65);
 		assert.equal(pt.snapped, false);
+	});
+});
+
+describe("groupMemberPose", () => {
+	const ends = { startSide: "right", endSide: "left" } as const;
+	const line = createShapeLayer(
+		"arrow",
+		{ x: 500, y: 300, rotation: Math.PI + 0.5, width: 400, height: 0 },
+		{
+			color: "#FF3B30",
+			strokeWidth: 12,
+			routing: "elbow",
+			bend: 50,
+			startBinding: { layerId: "a", anchor: ends.startSide },
+			endBinding: { layerId: "b", anchor: ends.endSide },
+		},
+	);
+	const change = {
+		pivot: { x: 100, y: 100 },
+		dx: 20,
+		dy: -10,
+		scale: 0.5,
+		rotation: 0.3,
+	};
+
+	it.each([
+		["with its shapes", ["a", "b"]],
+		["without its shapes", []],
+	])("measures an elbow moved %s as the commit will", (_, movedWith) => {
+		const member: GroupMember = {
+			transform: line.transform,
+			box: shapeBox(line),
+			resizeMode: "endpoints",
+			elbow: liveElbowOf(line, movedWith),
+		};
+		const moved = transformLayerAbout(line, change) as LineShape;
+		const saved = movedWith.length > 0 ? moved : detachLineBindings(moved);
+		const { box } = groupMemberPose(member, change);
+		close(box.halfWidth, shapeBox(saved).halfWidth);
+		close(box.halfHeight, shapeBox(saved).halfHeight);
 	});
 });
 

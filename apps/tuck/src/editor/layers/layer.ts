@@ -30,10 +30,12 @@ import {
 	type RedactionEffect,
 	type RedactionLayer,
 } from "./redaction/redaction";
+import { elbowRouteInLayer, lineFrame } from "./shape/elbowRoute";
 import {
 	isLine,
 	isShapeLayer,
 	type LineRouting,
+	lineBend,
 	lineRouting,
 	SHAPE_NAMES,
 	type ShapeLayer,
@@ -223,9 +225,19 @@ export function resizeLayerBox(
 export function setLayerControl(layer: Layer, point: Point): Layer | null {
 	if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
 	if (layer.type === "shape" && isLine(layer)) {
-		const nextBend =
-			Math.abs(point.y) < 0.01 ? 0 : Math.round(point.y * 100) / 100;
 		const currentRouting = lineRouting(layer);
+		const bendAxis =
+			currentRouting === "elbow"
+				? elbowRouteInLayer(
+						layer.length / 2,
+						layer.strokeWidth,
+						lineBend(layer),
+						lineFrame(layer),
+					).bendAxis
+				: { x: 0, y: 1 };
+		if (bendAxis === null) return null;
+		const bend = point.x * bendAxis.x + point.y * bendAxis.y;
+		const nextBend = Math.abs(bend) < 0.01 ? 0 : Math.round(bend * 100) / 100;
 		const nextRouting: LineRouting =
 			currentRouting === "straight" && nextBend !== 0
 				? "curved"

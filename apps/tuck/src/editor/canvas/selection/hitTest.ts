@@ -26,6 +26,7 @@ import {
 	segmentDistanceSquared,
 } from "../../layers/strokes";
 import type { ControlMode, ResizeMode } from "./handleGeometry";
+import type { LiveElbow } from "./liveElbow";
 
 export const HIT_PADDING_PX = 14;
 
@@ -62,6 +63,7 @@ export type LayerTarget = {
 	controlMode?: ControlMode;
 	control?: Point;
 	endpointHalfLength?: number;
+	elbow?: LiveElbow;
 	// Redactions only move when dragged from on themselves, never from empty space.
 	anchored: boolean;
 };

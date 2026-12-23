@@ -5,6 +5,7 @@ import {
 	type SkPicture,
 	type SkTypeface,
 } from "react-native-skia";
+import type { LineFrame } from "../layers/shape/elbowRoute";
 import {
 	arrowHead,
 	lineShaftOps,
@@ -140,9 +141,10 @@ export function shapeMidlinePath(
 	halfWidth: number,
 	halfHeight: number,
 	strokeWidth: number,
-	cornerRadius = 0,
-	strokeStyle: ShapeStrokeStyle = "solid",
-	params?: ShapeParams | null,
+	cornerRadius: number,
+	strokeStyle: ShapeStrokeStyle,
+	params: ShapeParams | null | undefined,
+	frame: LineFrame,
 ): SkPath {
 	"worklet";
 	if (shape === "callout") {
@@ -171,7 +173,7 @@ export function shapeMidlinePath(
 	}
 	if (isLineShape(shape)) {
 		return opsToSkPath(
-			lineShaftOps(shape, halfWidth, strokeWidth, strokeStyle, params),
+			lineShaftOps(shape, halfWidth, strokeWidth, strokeStyle, params, frame),
 		);
 	}
 	const builder = Skia.PathBuilder.Make();
@@ -219,11 +221,12 @@ export function shapeFilledTipsPath(
 	shape: LineShapeKind,
 	halfLength: number,
 	strokeWidth: number,
-	params?: LineParams | null,
+	params: LineParams | null | undefined,
+	frame: LineFrame,
 ): SkPath {
 	"worklet";
 	return opsToSkPath(
-		lineTipPaths(shape, halfLength, strokeWidth, params).filled,
+		lineTipPaths(shape, halfLength, strokeWidth, params, frame).filled,
 	);
 }
 
@@ -233,11 +236,12 @@ export function shapeStrokedTipsPath(
 	shape: LineShapeKind,
 	halfLength: number,
 	strokeWidth: number,
-	params?: LineParams | null,
+	params: LineParams | null | undefined,
+	frame: LineFrame,
 ): SkPath {
 	"worklet";
 	return opsToSkPath(
-		lineTipPaths(shape, halfLength, strokeWidth, params).stroked,
+		lineTipPaths(shape, halfLength, strokeWidth, params, frame).stroked,
 	);
 }
 
@@ -249,7 +253,8 @@ export function shapeStrokePath(
 	cornerRadius: number,
 	strokeStyle: ShapeStrokeStyle,
 	roughSeed: number,
-	params?: ShapeParams | null,
+	params: ShapeParams | null | undefined,
+	frame: LineFrame,
 ): SkPath {
 	"worklet";
 	if (shapeStrokeIsFilled(shape, strokeStyle, params)) {
@@ -265,6 +270,7 @@ export function shapeStrokePath(
 				cornerRadius,
 				roughSeed,
 				params,
+				frame,
 			),
 		);
 	}
@@ -276,6 +282,7 @@ export function shapeStrokePath(
 		cornerRadius,
 		strokeStyle,
 		params,
+		frame,
 	);
 }
 

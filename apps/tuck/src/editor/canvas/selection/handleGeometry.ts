@@ -17,7 +17,7 @@ export type ResizeMode = "none" | "box" | "stretch" | "endpoints" | "textWidth";
 
 // How the custom on-canvas `"control"` handle moves in layer-local space:
 // - "none": layer has no custom control handle
-// - "bend": constrained perpendicular to x = 0, snaps to 0 near center (lines/arrows)
+// - "bend": along one axis through the origin, snaps to 0 near center (lines/arrows)
 // - "point": free 2D point in layer space (e.g. callout tail tip)
 export type ControlMode = "none" | "bend" | "point";
 
@@ -161,7 +161,10 @@ export function shownHandlesFor(
 		const handles: Handle[] = lengthPx >= target * 2 ? [...ENDS] : [];
 		if (hasControl) {
 			const controlOffsetPx =
-				Math.abs(extras?.control?.y ?? 0) * scaleY * viewScale;
+				Math.hypot(
+					(extras?.control?.x ?? 0) * scaleX,
+					(extras?.control?.y ?? 0) * scaleY,
+				) * viewScale;
 			if (lengthPx >= target * 2 || controlOffsetPx >= target) {
 				handles.push("control");
 			}

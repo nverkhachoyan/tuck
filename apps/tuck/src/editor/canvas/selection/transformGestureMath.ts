@@ -11,6 +11,7 @@ import {
 	transformAbout,
 	transformsEqual,
 } from "../../document/geometry";
+import type { LineFrame } from "../../layers/shape/elbowRoute";
 import {
 	type ControlMode,
 	handleSides,
@@ -19,6 +20,7 @@ import {
 	resizeByDrag,
 	resizeLockedByDrag,
 } from "./handleGeometry";
+import { elbowBox, type LiveElbow } from "./liveElbow";
 import { dragLineEnd } from "./shapeDrag";
 import {
 	type AxisLines,
@@ -319,23 +321,30 @@ export function computeLineEndDrag(
 }
 
 // Computes the layer-space target for a dragged `"control"` handle.
-// For `"bend"`, constrains x to 0 and snaps y cleanly back to 0 within SNAP_PX.
+// For `"bend"`, keeps to the unit vector `bendAxis` through the layer's origin and
+// snaps cleanly back to 0 within SNAP_PX.
 // For `"point"`, returns the unconstrained layer-space pointer position.
 export function computeControlDrag(
 	start: Transform,
 	controlMode: ControlMode,
 	to: Point,
 	viewScale: number,
+	bendAxis: Point,
 ): { x: number; y: number; snapped: boolean } {
 	"worklet";
 	const local = toLayerSpace(start, to);
 	if (controlMode === "bend") {
 		const scaleY = Math.max(Math.abs(start.scaleY), 1e-4);
 		const snapTol = viewScale > 0 ? SNAP_PX / (viewScale * scaleY) : 0;
-		if (Math.abs(local.y) <= snapTol) {
+		const bend = local.x * bendAxis.x + local.y * bendAxis.y;
+		if (Math.abs(bend) <= snapTol) {
 			return { x: 0, y: 0, snapped: true };
 		}
-		return { x: 0, y: local.y, snapped: false };
+		return {
+			x: bendAxis.x * bend + 0,
+			y: bendAxis.y * bend + 0,
+			snapped: false,
+		};
 	}
 	if (controlMode === "point") {
 		return { x: local.x, y: local.y, snapped: false };
@@ -347,11 +356,34 @@ export type GroupMember = {
 	transform: Transform;
 	box: Box;
 	resizeMode: ResizeMode;
+	elbow?: LiveElbow;
 };
+
+export function isUnchanged({
+	dx,
+	dy,
+	scale,
+	rotation,
+}: GroupTransformChange): boolean {
+	"worklet";
+	return dx === 0 && dy === 0 && scale === 1 && rotation === 0;
+}
+
+export function groupElbowFrame(
+	transform: Transform,
+	elbow: LiveElbow,
+	change: GroupTransformChange,
+): LineFrame {
+	"worklet";
+	return {
+		rotation: transform.rotation + change.rotation,
+		...(isUnchanged(change) ? elbow.sides : elbow.movedSides),
+	};
+}
 
 // Matches `transformLayerAbout`: a member that resizes its box takes the scale there.
 export function groupMemberPose(
-	{ transform, box, resizeMode }: GroupMember,
+	{ transform, box, resizeMode, elbow }: GroupMember,
 	change: GroupTransformChange,
 ): { transform: Transform; box: Box } {
 	"worklet";
@@ -360,8 +392,24 @@ export function groupMemberPose(
 		return { transform: moved, box };
 	}
 	const { scale } = change;
+	const kept = {
+		...moved,
+		scaleX: transform.scaleX,
+		scaleY: transform.scaleY,
+	};
+	if (elbow) {
+		return {
+			transform: kept,
+			box: elbowBox(
+				elbow,
+				elbow.halfLength * scale,
+				elbow.bend * scale,
+				groupElbowFrame(transform, elbow, change),
+			),
+		};
+	}
 	return {
-		transform: { ...moved, scaleX: transform.scaleX, scaleY: transform.scaleY },
+		transform: kept,
 		box: {
 			halfWidth: box.halfWidth * scale,
 			halfHeight:
@@ -380,8 +428,10 @@ export function changeSince(
 ): GroupTransformChange {
 	const from = before.transform;
 	const to = after.transform;
-	const scale =
-		(after.box.halfWidth * to.scaleX) / (before.box.halfWidth * from.scaleX);
+	// An elbow's box doesn't grow in step with its length.
+	const sizeBefore = before.elbow?.halfLength ?? before.box.halfWidth;
+	const sizeAfter = after.elbow?.halfLength ?? after.box.halfWidth;
+	const scale = (sizeAfter * to.scaleX) / (sizeBefore * from.scaleX);
 	if (scale === 1 && transformsEqual(from, to)) return change;
 	const rotation = to.rotation - from.rotation;
 	const center = {

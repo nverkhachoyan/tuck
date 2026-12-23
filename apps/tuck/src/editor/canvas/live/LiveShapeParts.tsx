@@ -16,6 +16,7 @@ import {
 	shadowOpacity,
 	shadowReach,
 } from "../../layers/shadow";
+import type { LineFrame } from "../../layers/shape/elbowRoute";
 import { lineBounds } from "../../layers/shape/lineGeometry";
 import { roughStrokeWidth } from "../../layers/shape/roughPath";
 import {
@@ -107,6 +108,7 @@ export function liveShapeBounds(
 	halfH: number,
 	strokeWidth: number,
 	lineParams: LineParams | null,
+	frame: LineFrame,
 	tail: CalloutTail | null,
 ): { minX: number; minY: number; maxX: number; maxY: number } {
 	"worklet";
@@ -115,7 +117,8 @@ export function liveShapeBounds(
 			shape as LineShapeKind,
 			halfW,
 			strokeWidth,
-			lineParams ?? undefined,
+			lineParams,
+			frame,
 		);
 		return {
 			minX: -bounds.halfWidth,

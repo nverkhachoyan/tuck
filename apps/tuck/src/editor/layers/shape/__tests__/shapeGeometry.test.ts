@@ -1,14 +1,31 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { type Point, toDocumentSpace } from "../../../document/geometry";
 import { hitTestDrawing } from "../../strokes";
 import {
+	elbowRoute,
+	elbowStub,
+	type LineFrame,
+	type LineSide,
+	lineFrame,
+} from "../elbowRoute";
+import {
 	arrowHead,
+	lineBounds,
 	lineEndGeometry,
 	lineShaftOps,
 	lineTipPaths,
 } from "../lineGeometry";
-import { createShapeLayer, isLine, type ShapeKind } from "../shape";
+import {
+	type ConnectorAnchor,
+	createShapeLayer,
+	isLine,
+	type LineShape,
+	type ShapeKind,
+	type ShapeStyle,
+} from "../shape";
+import { flipShape } from "../shapeEdits";
 import {
 	calloutPathOps,
 	calloutTailEdge,
@@ -30,6 +47,11 @@ const shape = (kind: ShapeKind, width: number, height: number) =>
 		{ x: 0, y: 0, rotation: 0, width, height },
 		{ color: "#FF3B30", strokeWidth: 10 },
 	);
+
+const level = { rotation: 0, startSide: null, endSide: null };
+
+const midpointOf = (line: LineShape) =>
+	lineMidpoint(line.length / 2, line.strokeWidth, line, lineFrame(line));
 
 describe("arrowHead", () => {
 	test("is sized by the line's thickness", () => {
@@ -352,40 +374,64 @@ describe("shapeVertices, roundedPolygonOps, and polygonal outlines/erasing", () 
 
 describe("curved and elbow lines: bounds, tangents, tips, hit-testing, and erasing", () => {
 	test("computes exact outward tangent angles at both ends for straight, curved, and elbow paths", () => {
-		const straight = lineEndGeometry("arrow", 100, 10, {
-			routing: "straight",
-			bend: 0,
-		});
+		const straight = lineEndGeometry(
+			"arrow",
+			100,
+			10,
+			{
+				routing: "straight",
+				bend: 0,
+			},
+			level,
+		);
 		assert.deepEqual(straight.startTangent, { x: -1, y: 0 });
 		assert.deepEqual(straight.endTangent, { x: 1, y: 0 });
 
 		// Curved arc bowing upward (bend = -50, halfLength = 100):
 		// Quadratic control point is (0, -100), so outward end tangent is along (100, +100) = +45°
 		// and outward start tangent is along (-100, +100) = +135°.
-		const curved = lineEndGeometry("arrow", 100, 10, {
-			routing: "curved",
-			bend: -50,
-			startTip: "arrow",
-			endTip: "arrow",
-		});
+		const curved = lineEndGeometry(
+			"arrow",
+			100,
+			10,
+			{
+				routing: "curved",
+				bend: -50,
+				startTip: "arrow",
+				endTip: "arrow",
+			},
+			level,
+		);
 		assert.ok(Math.abs(curved.endTangent.x - Math.SQRT1_2) < 1e-9);
 		assert.ok(Math.abs(curved.endTangent.y - Math.SQRT1_2) < 1e-9);
 		assert.ok(Math.abs(curved.startTangent.x + Math.SQRT1_2) < 1e-9);
 		assert.ok(Math.abs(curved.startTangent.y - Math.SQRT1_2) < 1e-9);
 
 		// Elbow bowing upward (bend = -80): both vertical legs descend into y = 0, so both tips point +y (0, 1).
-		const elbowUp = lineEndGeometry("arrow", 100, 10, {
-			routing: "elbow",
-			bend: -80,
-		});
+		const elbowUp = lineEndGeometry(
+			"arrow",
+			100,
+			10,
+			{
+				routing: "elbow",
+				bend: -80,
+			},
+			level,
+		);
 		assert.deepEqual(elbowUp.startTangent, { x: 0, y: 1 });
 		assert.deepEqual(elbowUp.endTangent, { x: 0, y: 1 });
 
 		// Elbow bowing downward (bend = +80): both tips point -y (0, -1).
-		const elbowDown = lineEndGeometry("arrow", 100, 10, {
-			routing: "elbow",
-			bend: 80,
-		});
+		const elbowDown = lineEndGeometry(
+			"arrow",
+			100,
+			10,
+			{
+				routing: "elbow",
+				bend: 80,
+			},
+			level,
+		);
 		assert.deepEqual(elbowDown.startTangent, { x: 0, y: -1 });
 		assert.deepEqual(elbowDown.endTangent, { x: 0, y: -1 });
 	});
@@ -430,15 +476,28 @@ describe("curved and elbow lines: bounds, tangents, tips, hit-testing, and erasi
 	test("generates shaft and tip ops for all 5 tips across straight, curved, and elbow paths", () => {
 		for (const routing of ["straight", "curved", "elbow"] as const) {
 			const bend = routing === "straight" ? 0 : -70;
-			const shaft = lineShaftOps("arrow", 120, 10, "solid", { routing, bend });
+			const shaft = lineShaftOps(
+				"arrow",
+				120,
+				10,
+				"solid",
+				{ routing, bend },
+				level,
+			);
 			assert.ok(shaft.length >= 2);
 			for (const tip of ["none", "arrow", "chevron", "dot", "bar"] as const) {
-				const tips = lineTipPaths("arrow", 120, 10, {
-					routing,
-					bend,
-					startTip: tip,
-					endTip: tip,
-				});
+				const tips = lineTipPaths(
+					"arrow",
+					120,
+					10,
+					{
+						routing,
+						bend,
+						startTip: tip,
+						endTip: tip,
+					},
+					level,
+				);
 				if (tip === "none") {
 					assert.equal(tips.filled.length, 0);
 					assert.equal(tips.stroked.length, 0);
@@ -653,7 +712,7 @@ describe("shapeLabelBox and labeled visual/hit bounds", () => {
 			{ color: "#FF3B30", strokeWidth: 8 },
 		);
 		assert.ok(isLine(straight));
-		assert.deepEqual(lineMidpoint(straight), { x: 0, y: 0 });
+		assert.deepEqual(midpointOf(straight), { x: 0, y: 0 });
 		assert.deepEqual(shapeVisualBox(straight), shapeBox(straight));
 		const straightLabelBox = shapeLabelBox(straight);
 		assert.equal(straightLabelBox.x + straightLabelBox.width / 2, 0);
@@ -671,7 +730,7 @@ describe("shapeLabelBox and labeled visual/hit bounds", () => {
 			},
 		);
 		assert.ok(isLine(curvedLabeled));
-		assert.deepEqual(lineMidpoint(curvedLabeled), { x: 0, y: -80 });
+		assert.deepEqual(midpointOf(curvedLabeled), { x: 0, y: -80 });
 		const curvedBox = shapeLabelBox(curvedLabeled);
 		assert.equal(curvedBox.x + curvedBox.width / 2, 0);
 		assert.equal(curvedBox.y + curvedBox.height / 2, -80);
@@ -693,7 +752,7 @@ describe("shapeLabelBox and labeled visual/hit bounds", () => {
 			},
 		);
 		assert.ok(isLine(elbowLabeled));
-		assert.deepEqual(lineMidpoint(elbowLabeled), { x: 0, y: 70 });
+		assert.deepEqual(midpointOf(elbowLabeled), { x: 0, y: 70 });
 		const elbowBox = shapeLabelBox(elbowLabeled);
 		assert.equal(elbowBox.y + elbowBox.height / 2, 70);
 		assert.ok(shapeOutline(elbowLabeled).length >= 2);
@@ -713,5 +772,421 @@ describe("shapeLabelBox and labeled visual/hit bounds", () => {
 			{ color: "#FF3B30", strokeWidth: 8, label: "Click me" },
 		);
 		assert.equal(shapeOutline(labeledHollow).length, 2);
+	});
+});
+
+const STRAIGHT_SHAFT = [
+	{ op: "move", x: -95, y: 0 },
+	{ op: "line", x: 77.5, y: 0 },
+];
+const CURVED_SHAFT = [
+	{ op: "move", x: -97.32431285040202, y: -4.2238250255765895 },
+	{
+		op: "cubic",
+		cp1x: -35.709465415997855,
+		cp1y: -100.16978803254844,
+		cp2x: 25.905382018406314,
+		cp2y: -105.00240485476264,
+		x: 87.52022945281048,
+		y: -18.721675492219237,
+	},
+];
+const CURVED_BOX = { halfWidth: 122.70196459610622, halfHeight: 85 };
+const ELBOW_SHAFT = [
+	{ op: "move", x: -100, y: 5 },
+	{ op: "line", x: -100, y: 50 },
+	{
+		op: "cubic",
+		cp1x: -100,
+		cp1y: 58.28427125,
+		cp2x: -93.28427125,
+		cp2y: 65,
+		x: -85,
+		y: 65,
+	},
+	{ op: "line", x: 85, y: 65 },
+	{
+		op: "cubic",
+		cp1x: 93.28427125,
+		cp1y: 65,
+		cp2x: 100,
+		cp2y: 58.28427125,
+		x: 100,
+		y: 50,
+	},
+	{ op: "line", x: 100, y: 5 },
+];
+
+describe("elbows on the canvas", () => {
+	type Ends = {
+		start: Point;
+		end: Point;
+		startAnchor?: ConnectorAnchor;
+		endAnchor?: ConnectorAnchor;
+	};
+	const elbow = (
+		{ start, end, startAnchor, endAnchor }: Ends,
+		style: Partial<ShapeStyle> = {},
+	) => {
+		const dx = end.x - start.x;
+		const dy = end.y - start.y;
+		const layer = createShapeLayer(
+			"arrow",
+			{
+				x: (start.x + end.x) / 2,
+				y: (start.y + end.y) / 2,
+				rotation: Math.atan2(dy, dx),
+				width: Math.hypot(dx, dy),
+				height: 0,
+			},
+			{
+				color: "#FF3B30",
+				strokeWidth: 8,
+				routing: "elbow",
+				...(startAnchor && {
+					startBinding: { layerId: "a", anchor: startAnchor },
+				}),
+				...(endAnchor && { endBinding: { layerId: "b", anchor: endAnchor } }),
+				...style,
+			},
+		);
+		assert.ok(isLine(layer));
+		return layer;
+	};
+	const onCanvas = (layer: LineShape, points: readonly number[]) => {
+		const placed: Point[] = [];
+		for (let i = 0; i < points.length; i += 2) {
+			placed.push(
+				toDocumentSpace(layer.transform, { x: points[i], y: points[i + 1] }),
+			);
+		}
+		return placed;
+	};
+
+	test("draws level and upright legs, and enters a side from outside", () => {
+		const layer = elbow({
+			start: { x: 100, y: 100 },
+			end: { x: 500, y: 300 },
+			startAnchor: "right",
+			endAnchor: "left",
+		});
+		const [shaft, tip] = shapeOutline(layer);
+		const drawn = onCanvas(layer, shaft.points);
+		const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+		assert.ok(near(drawn[0].y, 100) && near(drawn[1].y, 100));
+		assert.ok(drawn.some(({ x, y }) => near(x, 300) && y > 110 && y < 290));
+		const [base, point] = onCanvas(layer, tip.points);
+		assert.ok(near(base.y, 300) && near(point.y, 300));
+		assert.ok(near(point.x, 500) && base.x < point.x - 10);
+	});
+
+	const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+	const routeFrom = (
+		end: Point,
+		bend: number,
+		startSide: LineSide | null,
+		endSide: LineSide | null,
+		strokeWidth = 8,
+	) => {
+		const halfLength = Math.hypot(end.x, end.y) / 2;
+		const frame: LineFrame = {
+			rotation: Math.atan2(end.y, end.x),
+			startSide,
+			endSide,
+		};
+		const route = elbowRoute(halfLength, strokeWidth, bend, frame);
+		const placed = ({ x, y }: Point) => ({
+			x: x + end.x / 2,
+			y: y + end.y / 2,
+		});
+		return {
+			points: route.points.map(placed),
+			middle: placed(route.middle),
+			bendAxis: route.bendAxis,
+		};
+	};
+
+	test.each<
+		[LineSide | null, LineSide | null, number[], number, number[], number[]]
+	>([
+		["right", "left", [400, 200], 0, [200, 0, 200, 200], [200, 100]],
+		["right", "left", [400, 200], 500, [352, 0, 352, 200], [352, 100]],
+		["right", "left", [80, 200], 30, [40, 0, 40, 200], [40, 100]],
+		[
+			"right",
+			"left",
+			[-300, 200],
+			0,
+			[48, 0, 48, 100, -348, 100, -348, 200],
+			[-150, 100],
+		],
+		["right", "right", [200, 300], 0, [248, 0, 248, 300], [248, 150]],
+		["bottom", "top", [300, 400], 0, [0, 200, 300, 200], [150, 200]],
+		["right", "top", [300, 200], 0, [300, 0], [150, 0]],
+		["right", "top", [300, -200], 0, [48, 0, 48, -248, 300, -248], [174, -248]],
+		["right", null, [300, 200], 0, [150, 0, 150, 200], [150, 100]],
+		[null, "left", [300, 200], 0, [150, 0, 150, 200], [150, 100]],
+		["right", "left", [400, 0.4], 90, [], [200, 0.2]],
+		[null, null, [400, 0], -100, [0, -100, 400, -100], [200, -100]],
+		[null, null, [400, 200], 0, [0, 100, 400, 100], [200, 100]],
+		[null, null, [200, 400], 0, [100, 0, 100, 400], [100, 200]],
+	])(
+		"routes %s to %s, to %j with bend %d",
+		(startSide, endSide, to, bend, corners, middle) => {
+			const end = { x: to[0], y: to[1] };
+			const route = routeFrom(end, bend, startSide, endSide);
+			const expected = [0, 0, ...corners, ...to];
+			assert.equal(route.points.length * 2, expected.length);
+			route.points.forEach(({ x, y }, i) => {
+				assert.ok(near(x, expected[i * 2]), `${x} at corner ${i}`);
+				assert.ok(near(y, expected[i * 2 + 1]), `${y} at corner ${i}`);
+			});
+			assert.ok(
+				near(route.middle.x, middle[0]) && near(route.middle.y, middle[1]),
+			);
+			const hasRun = startSide === null && endSide === null;
+			const segments = route.points.length - 1;
+			assert.equal(
+				route.bendAxis !== null,
+				hasRun || segments === 3 || segments === 5,
+			);
+		},
+	);
+
+	test("stays level, upright, and outward for every pair of sides", () => {
+		const sides = [null, "left", "right", "top", "bottom"] as const;
+		const out = {
+			left: { x: -1, y: 0 },
+			right: { x: 1, y: 0 },
+			top: { x: 0, y: -1 },
+			bottom: { x: 0, y: 1 },
+		};
+		const steps = [-411, -173, -61, -23, 29, 67, 181, 397];
+		const stub = elbowStub(8);
+		let routes = 0;
+		for (const startSide of sides) {
+			for (const endSide of sides) {
+				for (const x of steps) {
+					for (const y of steps) {
+						for (const bend of [0, -137, 71]) {
+							const { points } = routeFrom({ x, y }, bend, startSide, endSide);
+							const at = `${startSide} to ${endSide}, ${x},${y} bend ${bend}`;
+							const legs = points.slice(1).map((point, i) => ({
+								x: point.x - points[i].x,
+								y: point.y - points[i].y,
+							}));
+							const last = legs[legs.length - 1];
+							legs.forEach((leg, i) => {
+								assert.ok(near(leg.x, 0) !== near(leg.y, 0), `skewed: ${at}`);
+								if (i === 0) return;
+								const before = legs[i - 1];
+								const along = before.x * leg.x + before.y * leg.y;
+								assert.ok(Math.abs(along) < 1e-3, `doubles back: ${at}`);
+							});
+							// Ends that face each other less than two stubs apart share the gap.
+							if (startSide) {
+								const { x: ox, y: oy } = out[startSide];
+								const reach = legs[0].x * ox + legs[0].y * oy;
+								assert.ok(reach >= stub / 2 - 1e-6, `start: ${at}`);
+							}
+							if (endSide) {
+								const { x: ox, y: oy } = out[endSide];
+								const reach = -(last.x * ox + last.y * oy);
+								assert.ok(reach >= stub / 2 - 1e-6, `end: ${at}`);
+							}
+							routes++;
+						}
+					}
+				}
+			}
+		}
+		assert.equal(routes, 25 * 64 * 3);
+	});
+
+	test("mirrors a free elbow exactly when it's flipped", () => {
+		const ends = [
+			{ x: 400, y: 150 },
+			{ x: 150, y: 400 },
+			{ x: -400, y: 150 },
+			{ x: -150, y: -400 },
+			{ x: 400, y: 0 },
+			{ x: 0, y: -400 },
+		];
+		for (const end of ends) {
+			for (const bend of [0, -90, 60]) {
+				const layer = elbow({ start: { x: 0, y: 0 }, end }, { bend });
+				const cornersOf = (line: LineShape) => {
+					const { transform, length, strokeWidth } = line;
+					const { points } = elbowRoute(
+						length / 2,
+						strokeWidth,
+						line.bend ?? 0,
+						lineFrame(line),
+					);
+					return points.map(({ x, y }) => ({
+						x: x + transform.x,
+						y: y + transform.y,
+					}));
+				};
+				const before = cornersOf(layer);
+				for (const axis of ["horizontal", "vertical"] as const) {
+					const flipped = flipShape(layer, axis);
+					assert.ok(isLine(flipped));
+					const { x: cx, y: cy } = layer.transform;
+					const mirrored = before.map(({ x, y }) =>
+						axis === "horizontal" ? { x: 2 * cx - x, y } : { x, y: 2 * cy - y },
+					);
+					// Across, the line keeps pointing right by swapping its ends.
+					if (axis === "horizontal") mirrored.reverse();
+					cornersOf(flipped).forEach(({ x, y }, i) => {
+						assert.ok(near(x, mirrored[i].x) && near(y, mirrored[i].y));
+					});
+				}
+			}
+		}
+	});
+
+	test("follows the free rule once flipping lets go of its shapes", () => {
+		const attached = elbow({
+			start: { x: 0, y: 0 },
+			end: { x: 400, y: 200 },
+			startAnchor: "right",
+			endAnchor: "left",
+		});
+		assert.equal(midpointOf(attached).x, 0);
+		const flipped = flipShape(attached, "vertical");
+		assert.ok(isLine(flipped));
+		assert.deepEqual(lineFrame(flipped), {
+			rotation: flipped.transform.rotation,
+			startSide: null,
+			endSide: null,
+		});
+	});
+
+	test("keeps an elbow with no bend an elbow, and treats a center as no side", () => {
+		const saved = elbow(
+			{
+				start: { x: 0, y: 0 },
+				end: { x: 400, y: 200 },
+				startAnchor: "center",
+			},
+			{ bend: 0 },
+		);
+		assert.equal("bend" in saved, false);
+		const [shaft] = shapeOutline(saved);
+		const drawn = onCanvas(saved, shaft.points);
+		assert.ok(near(drawn[0].x, 0) && near(drawn[1].x, 0));
+		assert.ok(drawn.some(({ x, y }) => near(y, 100) && x > 10 && x < 390));
+	});
+
+	test("covers a route that reaches past both of its ends", () => {
+		for (const strokeStyle of ["solid", "dashed", "rough"] as const) {
+			const layer = elbow(
+				{
+					start: { x: 0, y: 0 },
+					end: { x: -300, y: 200 },
+					startAnchor: "right",
+					endAnchor: "left",
+				},
+				{ strokeStyle, startTip: "arrow", endTip: "bar", bend: 260 },
+			);
+			const { halfWidth, halfHeight } = shapeBox(layer);
+			for (const { points, width } of shapeOutline(layer)) {
+				for (let i = 0; i < points.length; i += 2) {
+					// A tip's own thickness is counted by the tip.
+					const reach = points.length > 4 ? width / 2 : 0;
+					assert.ok(Math.abs(points[i]) + reach <= halfWidth + 1e-6);
+					assert.ok(Math.abs(points[i + 1]) + reach <= halfHeight + 1e-6);
+				}
+			}
+		}
+	});
+
+	test("puts its label on the middle run, off the line between its ends", () => {
+		const layer = elbow(
+			{
+				start: { x: 0, y: 0 },
+				end: { x: 400, y: 200 },
+				startAnchor: "right",
+				endAnchor: "left",
+			},
+			{ bend: 80, label: "Step 1" },
+		);
+		const box = shapeLabelBox(layer);
+		const middle = toDocumentSpace(layer.transform, {
+			x: box.x + box.width / 2,
+			y: box.y + box.height / 2,
+		});
+		assert.ok(near(middle.x, 280) && near(middle.y, 100));
+	});
+
+	test("points each tip along its own end's segment", () => {
+		const layer = elbow({
+			start: { x: 0, y: 0 },
+			end: { x: 300, y: 200 },
+			startAnchor: "right",
+			endAnchor: "top",
+		});
+		const geo = lineEndGeometry(
+			layer.shape,
+			layer.length / 2,
+			layer.strokeWidth,
+			layer,
+			lineFrame(layer),
+		);
+		const { transform } = layer;
+		const turned = ({ x, y }: Point) => {
+			const { x: px, y: py } = toDocumentSpace(transform, { x, y });
+			return [px - transform.x, py - transform.y];
+		};
+		const [sx, sy] = turned(geo.startTangent);
+		const [ex, ey] = turned(geo.endTangent);
+		assert.ok(near(sx, -1) && near(sy, 0));
+		assert.ok(near(ex, 0) && near(ey, 1));
+	});
+
+	test("starts level with its shapes, as a step, or as a U when there's no room", () => {
+		const starting = (end: Point, startAnchor?: ConnectorAnchor) =>
+			elbow({ start: { x: 0, y: 0 }, end, startAnchor }).bend ?? 0;
+		assert.equal(starting({ x: 400, y: 20 }, "right"), 0);
+		assert.equal(starting({ x: 400, y: 97 }), 0);
+		assert.equal(starting({ x: 97, y: -400 }), 0);
+		// Half the 60 between them, and the stub's 48.
+		assert.ok(near(starting({ x: 200, y: 60 }), -78));
+		assert.equal(starting({ x: 600, y: 0 }), -132);
+	});
+
+	test("ignores the angle and sides of a straight or curved line", () => {
+		const sided: LineFrame = {
+			rotation: 0.7,
+			startSide: "right",
+			endSide: "top",
+		};
+		const tips = { startTip: "bar", endTip: "arrow" } as const;
+		const straight = { routing: "straight", bend: 0, ...tips } as const;
+		const curved = { routing: "curved", bend: -80, ...tips } as const;
+		assert.deepEqual(
+			lineShaftOps("arrow", 100, 10, "solid", straight, sided),
+			STRAIGHT_SHAFT,
+		);
+		assert.deepEqual(
+			lineShaftOps("arrow", 100, 10, "solid", curved, sided),
+			CURVED_SHAFT,
+		);
+		assert.deepEqual(lineBounds("arrow", 100, 10, curved, sided), CURVED_BOX);
+	});
+
+	test("draws a level free elbow as a U with rounded corners", () => {
+		assert.deepEqual(
+			lineShaftOps(
+				"arrow",
+				100,
+				10,
+				"solid",
+				{ routing: "elbow", bend: 65, startTip: "bar", endTip: "bar" },
+				level,
+			),
+			ELBOW_SHAFT,
+		);
 	});
 });

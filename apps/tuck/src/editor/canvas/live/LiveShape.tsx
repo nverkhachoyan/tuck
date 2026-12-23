@@ -11,6 +11,7 @@ import {
 	type SkRect,
 } from "react-native-skia";
 import { layerBlendMode, type NonNormalBlendMode } from "../../layers/base";
+import { type LineFrame, lineFrame } from "../../layers/shape/elbowRoute";
 import { roughClipMargin } from "../../layers/shape/roughPath";
 import {
 	type BoxShapeKind,
@@ -42,6 +43,7 @@ import {
 	supportsCornerRadius,
 } from "../../layers/shape/shape";
 import {
+	lineMidpoint,
 	shapeBox,
 	strokeDashIntervals,
 } from "../../layers/shape/shapeGeometry";
@@ -64,9 +66,10 @@ import {
 import {
 	type BoundLineSources,
 	type LiveTransform,
+	liveBendOf,
 	liveBoundLinePose,
 	liveBoxOf,
-	liveControlYOf,
+	liveElbowFrameOf,
 	liveEndpointHalfLengthOf,
 } from "../selection/liveTransform";
 import {
@@ -107,6 +110,9 @@ function liveLineParams(
 		bend,
 	};
 }
+
+// What a line that isn't an elbow ignores, never changed so its paths aren't rebuilt.
+const LEVEL: LineFrame = { rotation: 0, startSide: null, endSide: null };
 
 export function LiveShape({
 	layer,
@@ -266,6 +272,17 @@ function LiveShapePaths({
 	const bend = line ? lineBend(layer) : 0;
 	const halfLength = line ? layer.length / 2 : 0;
 	const { halfWidth, halfHeight } = shapeBox(layer);
+	const elbow = routing === "elbow";
+	const { rotation, startSide, endSide } = elbow ? lineFrame(layer) : LEVEL;
+	const restingFrame = useResting(
+		useMemo(
+			(): LineFrame => ({ rotation, startSide, endSide }),
+			[rotation, startSide, endSide],
+		),
+	);
+	const { x: middleX, y: middleY } = line
+		? lineMidpoint(halfLength, strokeWidth, layer, lineFrame(layer))
+		: { x: 0, y: 0 };
 	const isCallout = !line && shape === "callout";
 	const hasExplicitTail = isCallout && layer.tail !== undefined;
 	const { x: tailX, y: tailY } = isCallout
@@ -278,6 +295,7 @@ function LiveShapePaths({
 				halfHeight,
 				halfLength,
 				bend,
+				middle: { x: middleX, y: middleY },
 				tail: isCallout
 					? { x: tailX, y: tailY, explicit: hasExplicitTail }
 					: null,
@@ -287,6 +305,8 @@ function LiveShapePaths({
 				halfHeight,
 				halfLength,
 				bend,
+				middleX,
+				middleY,
 				isCallout,
 				tailX,
 				tailY,
@@ -311,25 +331,49 @@ function LiveShapePaths({
 		() => liveBoxOf(live, id, restingSize.value).halfHeight,
 		[live, id, restingSize],
 	);
-	const halfLen = useDerivedValue(() => {
-		const resting = restingSize.value.halfLength;
-		if (!line) return resting;
+	const boundPose = useDerivedValue(() => {
 		const binding = restingBinding.value;
-		const bound = binding
+		return line && binding
 			? liveBoundLinePose(
 					live,
 					id,
 					binding.transform,
-					resting * 2,
+					restingSize.value.halfLength * 2,
 					binding.sources,
 				)
 			: null;
-		return bound?.halfLength ?? liveEndpointHalfLengthOf(live, id, resting);
 	}, [live, line, id, restingSize, restingBinding]);
+	const halfLen = useDerivedValue(() => {
+		const resting = restingSize.value.halfLength;
+		if (!line) return resting;
+		return (
+			boundPose.value?.halfLength ?? liveEndpointHalfLengthOf(live, id, resting)
+		);
+	}, [live, line, id, restingSize, boundPose]);
+	const frameVal = useDerivedValue(() => {
+		const resting = restingFrame.value;
+		if (!elbow) return resting;
+		return liveElbowFrameOf(
+			live,
+			id,
+			resting,
+			boundPose.value?.transform.rotation ?? null,
+		);
+	}, [live, elbow, id, restingFrame, boundPose]);
 	const liveBendVal = useDerivedValue(
-		() => (line ? liveControlYOf(live, id, restingSize.value.bend) : 0),
+		() => (line ? liveBendOf(live, id, restingSize.value.bend) : 0),
 		[live, line, id, restingSize],
 	);
+	const middleVal = useDerivedValue(() => {
+		if (!line) return restingSize.value.middle;
+		const outline = restingOutline.value;
+		return lineMidpoint(
+			halfLen.value,
+			outline.strokeWidth,
+			liveLineParams(outline, liveBendVal.value),
+			frameVal.value,
+		);
+	}, [line, restingSize, restingOutline, halfLen, liveBendVal, frameVal]);
 	const liveTailVal = useDerivedValue<CalloutTail | null>(() => {
 		const resting = restingSize.value;
 		const tail = resting.tail;
@@ -369,6 +413,7 @@ function LiveShapePaths({
 							"rough",
 							outline.roughSeed,
 							lineParams,
+							frameVal.value,
 						)
 					: shapeMidlinePath(
 							outline.shape,
@@ -378,6 +423,7 @@ function LiveShapePaths({
 							0,
 							outline.strokeStyle,
 							lineParams,
+							frameVal.value,
 						);
 			return noted(built, builtPath);
 		}
@@ -393,6 +439,7 @@ function LiveShapePaths({
 				outline.strokeStyle,
 				outline.roughSeed,
 				tail ? { ...outline.boxParams, tail } : outline.boxParams,
+				LEVEL,
 			),
 		);
 	}, [
@@ -403,6 +450,7 @@ function LiveShapePaths({
 		halfH,
 		halfLen,
 		liveBendVal,
+		frameVal,
 		liveTailVal,
 	]);
 	// `needsFill` (boxes) and `needsFilledTips` (lines) are mutually exclusive.
@@ -416,6 +464,7 @@ function LiveShapePaths({
 					halfLen.value,
 					outline.strokeWidth,
 					liveLineParams(outline, liveBendVal.value),
+					frameVal.value,
 				),
 			);
 		}
@@ -445,6 +494,7 @@ function LiveShapePaths({
 		halfH,
 		halfLen,
 		liveBendVal,
+		frameVal,
 		liveTailVal,
 	]);
 	const strokedTipsPathVal = useDerivedValue<SkPath | null>(() => {
@@ -457,9 +507,10 @@ function LiveShapePaths({
 				halfLen.value,
 				outline.strokeWidth,
 				liveLineParams(outline, liveBendVal.value),
+				frameVal.value,
 			),
 		);
-	}, [needsStrokedTips, line, restingOutline, halfLen, liveBendVal]);
+	}, [needsStrokedTips, line, restingOutline, halfLen, liveBendVal, frameVal]);
 	const labelPictureVal = useDerivedValue<SkPicture | null>(() => {
 		const label = restingLabel.value;
 		const outline = restingOutline.value;
@@ -481,7 +532,8 @@ function LiveShapePaths({
 		const resting = restingSize.value;
 		const atRest = line
 			? Math.abs(halfLen.value - resting.halfLength) < 0.5 &&
-				Math.abs(liveBendVal.value - resting.bend) < 0.5
+				Math.abs(middleVal.value.x - resting.middle.x) < 0.5 &&
+				Math.abs(middleVal.value.y - resting.middle.y) < 0.5
 			: Math.abs(halfW.value - resting.halfWidth) < 0.5 &&
 				Math.abs(halfH.value - resting.halfHeight) < 0.5;
 		if (atRest && label.picture) return label.picture;
@@ -492,6 +544,7 @@ function LiveShapePaths({
 			halfH.value,
 			outline.strokeWidth,
 			line ? liveLineParams(outline, liveBendVal.value) : outline.boxParams,
+			frameVal.value,
 			label.fontSize,
 			label.color,
 			label.align,
@@ -510,6 +563,7 @@ function LiveShapePaths({
 		halfH,
 		halfLen,
 		liveBendVal,
+		frameVal,
 	]);
 	useFreeReplaced(
 		built,
@@ -567,15 +621,17 @@ function LiveShapePaths({
 			halfH.value,
 			outline.strokeWidth,
 			line ? liveLineParams(outline, liveBendVal.value) : null,
+			frameVal.value,
 			liveTailVal.value,
 		);
 		let { minX, minY, maxX, maxY } = bounds;
 		const labelBounds = restingLabel.value.bounds;
 		if (labelBounds) {
-			const dy = line ? liveBendVal.value - restingSize.value.bend : 0;
-			minX = Math.min(minX, labelBounds.minX);
+			const dx = middleVal.value.x - restingSize.value.middle.x;
+			const dy = middleVal.value.y - restingSize.value.middle.y;
+			minX = Math.min(minX, labelBounds.minX + dx);
 			minY = Math.min(minY, labelBounds.minY + dy);
-			maxX = Math.max(maxX, labelBounds.maxX);
+			maxX = Math.max(maxX, labelBounds.maxX + dx);
 			maxY = Math.max(maxY, labelBounds.maxY + dy);
 		}
 		return expandBoundsWithShadow(
@@ -603,6 +659,7 @@ function LiveShapePaths({
 		halfH,
 		halfLen,
 		liveBendVal,
+		frameVal,
 		liveTailVal,
 		hasShadow,
 		shadowColor,

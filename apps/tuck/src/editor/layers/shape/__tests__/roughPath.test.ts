@@ -23,6 +23,8 @@ function coordsOf(ops: readonly RoughOp[]): number[] {
 	return out;
 }
 
+const level = { rotation: 0, startSide: null, endSide: null };
+
 describe("roughPath determinism and stability", () => {
 	const shapes: readonly ShapeKind[] = [
 		"rectangle",
@@ -38,8 +40,26 @@ describe("roughPath determinism and stability", () => {
 	test.each(shapes)(
 		"produces identical ops for the same seed (%s)",
 		(shape) => {
-			const a = roughShapeStrokeOps(shape, 120, 70, 10, 16, 424242);
-			const b = roughShapeStrokeOps(shape, 120, 70, 10, 16, 424242);
+			const a = roughShapeStrokeOps(
+				shape,
+				120,
+				70,
+				10,
+				16,
+				424242,
+				null,
+				level,
+			);
+			const b = roughShapeStrokeOps(
+				shape,
+				120,
+				70,
+				10,
+				16,
+				424242,
+				null,
+				level,
+			);
 			assert.deepEqual(a, b);
 			assert.ok(a.length > 0);
 			for (const n of coordsOf(a)) {
@@ -51,8 +71,8 @@ describe("roughPath determinism and stability", () => {
 	test.each(shapes)(
 		"produces distinct ops for different seeds (%s)",
 		(shape) => {
-			const a = roughShapeStrokeOps(shape, 120, 70, 10, 0, 111);
-			const b = roughShapeStrokeOps(shape, 120, 70, 10, 0, 222);
+			const a = roughShapeStrokeOps(shape, 120, 70, 10, 0, 111, null, level);
+			const b = roughShapeStrokeOps(shape, 120, 70, 10, 0, 222, null, level);
 			assert.notDeepEqual(a, b);
 		},
 	);
@@ -74,7 +94,16 @@ describe("roughPath determinism and stability", () => {
 			["arrow", 0],
 		];
 		for (const [shape, cornerRadius] of cases) {
-			const base = roughShapeStrokeOps(shape, 150, 90, 12, cornerRadius, 98765);
+			const base = roughShapeStrokeOps(
+				shape,
+				150,
+				90,
+				12,
+				cornerRadius,
+				98765,
+				null,
+				level,
+			);
 			const nudged = roughShapeStrokeOps(
 				shape,
 				151,
@@ -82,6 +111,8 @@ describe("roughPath determinism and stability", () => {
 				12,
 				cornerRadius,
 				98765,
+				null,
+				level,
 			);
 			assert.equal(base.length, nudged.length);
 			const baseCoords = coordsOf(base);
@@ -117,7 +148,16 @@ describe("roughPath determinism and stability", () => {
 			["line", 150, 7, 0],
 			["arrow", 150, 35, 0],
 		] as const) {
-			const ops = roughShapeStrokeOps(shape, halfW, halfH, strokeWidth, r, 777);
+			const ops = roughShapeStrokeOps(
+				shape,
+				halfW,
+				halfH,
+				strokeWidth,
+				r,
+				777,
+				null,
+				level,
+			);
 			for (const op of ops) {
 				if (op.op === "move" || op.op === "line") {
 					assert.ok(Math.abs(op.x) <= halfW + margin);
@@ -182,6 +222,7 @@ describe("roughPath determinism and stability", () => {
 			16,
 			4242,
 			calloutParams,
+			level,
 		);
 		const cStrokeB = roughShapeStrokeOps(
 			"callout",
@@ -191,6 +232,7 @@ describe("roughPath determinism and stability", () => {
 			16,
 			4242,
 			calloutParams,
+			level,
 		);
 		assert.deepEqual(cStrokeA, cStrokeB);
 		assert.ok(cStrokeA.length > 8);
@@ -213,8 +255,26 @@ describe("roughPath determinism and stability", () => {
 			[50, 50],
 			[90, 40],
 		] as const) {
-			const bStrokeA = roughShapeStrokeOps("badge", hw, hh, 8, 0, 5150);
-			const bStrokeB = roughShapeStrokeOps("badge", hw, hh, 8, 0, 5150);
+			const bStrokeA = roughShapeStrokeOps(
+				"badge",
+				hw,
+				hh,
+				8,
+				0,
+				5150,
+				null,
+				level,
+			);
+			const bStrokeB = roughShapeStrokeOps(
+				"badge",
+				hw,
+				hh,
+				8,
+				0,
+				5150,
+				null,
+				level,
+			);
 			assert.deepEqual(bStrokeA, bStrokeB);
 			assert.ok(bStrokeA.length > 4);
 			const bFill = roughShapeFillOps("badge", hw, hh, 0, 4, 5150);
@@ -234,8 +294,26 @@ describe("roughPath determinism and stability", () => {
 					startTip: tip,
 					endTip: tip,
 				};
-				const a = roughShapeStrokeOps("arrow", 120, 80, 10, 0, 777, params);
-				const b = roughShapeStrokeOps("arrow", 120, 80, 10, 0, 777, params);
+				const a = roughShapeStrokeOps(
+					"arrow",
+					120,
+					80,
+					10,
+					0,
+					777,
+					params,
+					level,
+				);
+				const b = roughShapeStrokeOps(
+					"arrow",
+					120,
+					80,
+					10,
+					0,
+					777,
+					params,
+					level,
+				);
 				assert.deepEqual(a, b);
 				assert.ok(a.length >= 2);
 				for (const n of coordsOf(a)) {

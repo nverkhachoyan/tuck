@@ -22,18 +22,19 @@ import {
 	CONNECTOR_SNAP_PX,
 	nearestConnectorPort,
 } from "../../layers/shape/connectorBindings";
+import { type LineFrame, lineSide } from "../../layers/shape/elbowRoute";
 import { lineReach } from "../../layers/shape/lineGeometry";
 import { roughClipMargin } from "../../layers/shape/roughPath";
 import {
 	type BoxShapeKind,
 	calloutTail,
-	defaultBendForLength,
 	isLineShape,
 	type LineShapeKind,
 	lineRouting,
 	shapeBadgeText,
 	shapeShadowScaleForBox,
 	shapeShadowScaleForLine,
+	startingBend,
 	supportsCornerRadius,
 } from "../../layers/shape/shape";
 import { strokeDashIntervals } from "../../layers/shape/shapeGeometry";
@@ -148,6 +149,8 @@ function LiveNewShapePaths({
 				to: rawTo,
 				startSnapped: false,
 				endSnapped: false,
+				startSide: null,
+				endSide: null,
 				portState: null,
 				portKey: "",
 			};
@@ -165,6 +168,8 @@ function LiveNewShapePaths({
 			to: endHit ? endHit.point : rawTo,
 			startSnapped: startHit !== null,
 			endSnapped: endHit !== null,
+			startSide: lineSide(startHit?.anchor),
+			endSide: lineSide(endHit?.anchor),
 			portState:
 				activeHit && matchedTarget
 					? { target: matchedTarget, activeAnchor: activeHit.anchor }
@@ -209,17 +214,30 @@ function LiveNewShapePaths({
 		const { x = 0, y = 0, rotation = 0 } = placement.value ?? {};
 		return toTransformList({ ...identityTransform, x, y, rotation });
 	});
+	const frameVal = useDerivedValue(
+		(): LineFrame => ({
+			rotation: placement.value?.rotation ?? 0,
+			startSide: snappedLine.value?.startSide ?? null,
+			endSide: snappedLine.value?.endSide ?? null,
+		}),
+	);
+	const drawn = useDerivedValue(() => {
+		if (!line || style.bend !== undefined) return style;
+		return {
+			...style,
+			bend: startingBend(
+				routing,
+				placement.value?.width ?? 0,
+				style.strokeWidth,
+				frameVal.value,
+			),
+		};
+	});
 	const built = useBuilt();
 	const strokePathVal = useDerivedValue<SkPath | null>(() => {
 		if (!needsStroke) return null;
 		const shown = placement.value;
 		if (!shown || shown.width === 0) return noted(built, strokePath([]));
-		const params = line
-			? {
-					...style,
-					bend: style.bend ?? defaultBendForLength(routing, shown.width),
-				}
-			: style;
 		return noted(
 			built,
 			shapeStrokePath(
@@ -230,7 +248,8 @@ function LiveNewShapePaths({
 				cornerRadius,
 				strokeStyle,
 				roughSeed,
-				params,
+				drawn.value,
+				frameVal.value,
 			),
 		);
 	});
@@ -239,17 +258,14 @@ function LiveNewShapePaths({
 		if (needsFilledTips && line) {
 			const shown = placement.value;
 			if (!shown || shown.width === 0) return noted(built, strokePath([]));
-			const params = {
-				...style,
-				bend: style.bend ?? defaultBendForLength(routing, shown.width),
-			};
 			return noted(
 				built,
 				shapeFilledTipsPath(
 					shape as LineShapeKind,
 					shown.width / 2,
 					style.strokeWidth,
-					params,
+					drawn.value,
+					frameVal.value,
 				),
 			);
 		}
@@ -277,17 +293,14 @@ function LiveNewShapePaths({
 		if (!needsStrokedTips || !line) return null;
 		const shown = placement.value;
 		if (!shown || shown.width === 0) return noted(built, strokePath([]));
-		const params = {
-			...style,
-			bend: style.bend ?? defaultBendForLength(routing, shown.width),
-		};
 		return noted(
 			built,
 			shapeStrokedTipsPath(
 				shape as LineShapeKind,
 				shown.width / 2,
 				style.strokeWidth,
-				params,
+				drawn.value,
+				frameVal.value,
 			),
 		);
 	});
@@ -363,12 +376,8 @@ function LiveNewShapePaths({
 			hw,
 			hh,
 			style.strokeWidth,
-			line
-				? {
-						...style,
-						bend: style.bend ?? defaultBendForLength(routing, shown.width),
-					}
-				: null,
+			line ? drawn.value : null,
+			frameVal.value,
 			shape === "callout" ? calloutTail(hw, hh, style) : null,
 		);
 		return expandBoundsWithShadow(
@@ -389,7 +398,8 @@ function LiveNewShapePaths({
 		hasShadow,
 		line,
 		shape,
-		routing,
+		drawn,
+		frameVal,
 		style,
 		clipPad,
 		shadowColor,

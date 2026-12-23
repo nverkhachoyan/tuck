@@ -7,20 +7,33 @@ import type {
 	Point,
 	Transform,
 } from "../../document/geometry";
-import { normalizeAngle, toDocumentSpace } from "../../document/geometry";
+import {
+	normalizeAngle,
+	toDocumentSpace,
+	transformsEqual,
+} from "../../document/geometry";
 import {
 	type ConnectorPortTarget,
 	connectorPortLocalPoint,
 	lineEndpoints,
 } from "../../layers/shape/connectorBindings";
+import type { LineFrame } from "../../layers/shape/elbowRoute";
 import type { ConnectorAnchor } from "../../layers/shape/shape";
 import type { LiveTextMetrics } from "../../render/liveText";
 import type { GroupFrame } from "./groupSelection";
 import type { ControlMode, HandleExtras, ResizeMode } from "./handleGeometry";
+import {
+	elbowBox,
+	elbowHandle,
+	type LineSides,
+	type LiveElbow,
+} from "./liveElbow";
 import type { SpacingGuide } from "./snapping";
 import {
 	type GroupMember,
+	groupElbowFrame,
 	groupMemberPose,
+	isUnchanged,
 	liveGroupFrame,
 } from "./transformGestureMath";
 
@@ -68,8 +81,8 @@ export type LiveTransform = {
 	halfWidth: SharedValue<number>;
 	halfHeight: SharedValue<number>;
 	resizeMode: SharedValue<ResizeMode>;
-	// Custom on-canvas `"control"` handle in layer-local units (line midpoint
-	// bend `(0, bend)`, callout tail tip `(tailX, tailY)`, etc.).
+	// Custom on-canvas `"control"` handle in layer-local units (a curve's
+	// `(0, bend)`, the middle of an elbow's run, a callout's tail tip, etc.).
 	controlMode: SharedValue<ControlMode>;
 	controlX: SharedValue<number>;
 	controlY: SharedValue<number>;
@@ -77,6 +90,8 @@ export type LiveTransform = {
 	// Chord half-length (`layer.length / 2`) for `"endpoints"` layers, separate
 	// from `halfWidth` which may widen for angled curved/elbow tips.
 	endpointHalfLength: SharedValue<number>;
+	// Set while the active layer is an elbow. Its box and control follow from it.
+	elbow: SharedValue<LiveElbow | null>;
 	// Calibrated metrics for live UI-thread text reflow when `resizeMode === "textWidth"`.
 	textMetrics: SharedValue<LiveTextMetrics | null>;
 	// The document's lines a drag has snapped onto, vertical at x = `guideX`.
@@ -111,6 +126,7 @@ export function useLiveTransform(): LiveTransform {
 	const controlY = useSharedValue(0);
 	const controlActive = useSharedValue(false);
 	const endpointHalfLength = useSharedValue(0);
+	const elbow = useSharedValue<LiveElbow | null>(null);
 	const textMetrics = useSharedValue<LiveTextMetrics | null>(null);
 	const guideX = useSharedValue<number | null>(null);
 	const guideY = useSharedValue<number | null>(null);
@@ -140,6 +156,7 @@ export function useLiveTransform(): LiveTransform {
 			controlY,
 			controlActive,
 			endpointHalfLength,
+			elbow,
 			textMetrics,
 			guideX,
 			guideY,
@@ -168,6 +185,7 @@ export function useLiveTransform(): LiveTransform {
 			controlY,
 			controlActive,
 			endpointHalfLength,
+			elbow,
 			textMetrics,
 			guideX,
 			guideY,
@@ -185,6 +203,7 @@ export type LiveLayerState = {
 	controlMode?: ControlMode;
 	control?: Point;
 	endpointHalfLength?: number;
+	elbow?: LiveElbow;
 	textMetrics?: LiveTextMetrics | null;
 };
 
@@ -204,6 +223,7 @@ function writeLayer(live: LiveTransform, layer: LiveLayerState) {
 	live.controlActive.value = false;
 	live.endpointHalfLength.value =
 		layer.endpointHalfLength ?? layer.box.halfWidth;
+	live.elbow.value = layer.elbow ?? null;
 	live.textMetrics.value = layer.textMetrics ?? null;
 }
 
@@ -345,20 +365,60 @@ export function liveEndpointHalfLengthOf(
 	return restingHalfLength;
 }
 
-export function liveControlYOf(
+export function liveBendOf(
 	live: LiveTransform,
 	id: string,
-	restingY: number,
+	restingBend: number,
 ): number {
 	"worklet";
-	if (live.activeId.value === id) return live.controlY.value;
+	if (live.activeId.value === id) {
+		return live.elbow.value?.bend ?? live.controlY.value;
+	}
 	if (
 		live.activeId.value === SELECTION_GROUP_ID &&
 		live.groupIds.value.includes(id)
 	) {
-		return restingY * live.scaleX.value;
+		return restingBend * live.scaleX.value;
 	}
-	return restingY;
+	return restingBend;
+}
+
+export function liveElbowSides(
+	live: LiveTransform,
+	elbow: LiveElbow,
+): LineSides {
+	"worklet";
+	return transformsEqual(readLiveTransform(live), elbow.attachedAt)
+		? elbow.sides
+		: elbow.movedSides;
+}
+
+export function liveElbowHandle(
+	live: LiveTransform,
+	elbow: LiveElbow,
+): { middle: Point; bendAxis: Point | null } {
+	"worklet";
+	return elbowHandle(elbow, live.endpointHalfLength.value, elbow.bend, {
+		rotation: live.rotation.value,
+		...liveElbowSides(live, elbow),
+	});
+}
+
+/** Measures the active elbow again. Call it after each write that moves the line. */
+export function measureLiveElbow(live: LiveTransform) {
+	"worklet";
+	const elbow = live.elbow.value;
+	if (elbow === null) return;
+	const box = elbowBox(elbow, live.endpointHalfLength.value, elbow.bend, {
+		rotation: live.rotation.value,
+		...liveElbowSides(live, elbow),
+	});
+	const { middle, bendAxis } = liveElbowHandle(live, elbow);
+	live.halfWidth.value = box.halfWidth;
+	live.halfHeight.value = box.halfHeight;
+	live.controlMode.value = bendAxis === null ? "none" : "bend";
+	live.controlX.value = middle.x;
+	live.controlY.value = middle.y;
 }
 
 export function liveGroupChange(live: LiveTransform): GroupTransformChange {
@@ -471,6 +531,31 @@ export function liveBoundLinePose(
 		},
 		halfLength: length / 2,
 	};
+}
+
+/**
+ * How an elbow sits on the canvas right now. `boundRotation` is its angle while
+ * a shape it's attached to moves. Returns `resting` itself for a line at rest,
+ * so nothing built from it is built again.
+ */
+export function liveElbowFrameOf(
+	live: LiveTransform,
+	id: string,
+	resting: LineFrame,
+	boundRotation: number | null,
+): LineFrame {
+	"worklet";
+	const elbow = live.elbow.value;
+	if (live.activeId.value === id && elbow !== null) {
+		return { rotation: live.rotation.value, ...liveElbowSides(live, elbow) };
+	}
+	if (boundRotation !== null) return { ...resting, rotation: boundRotation };
+	if (live.activeId.value !== SELECTION_GROUP_ID) return resting;
+	const member = live.groupMembers.value[live.groupIds.value.indexOf(id)];
+	const change = liveGroupChange(live);
+	return member?.elbow && !isUnchanged(change)
+		? groupElbowFrame(member.transform, member.elbow, change)
+		: resting;
 }
 
 // A group's frame is measured from its members, as the commit will measure it.

@@ -23,6 +23,7 @@ import { EditorScene } from "../EditorScene";
 import { layerBounds } from "../selection/layerBounds";
 import {
 	type LiveTransform,
+	measureLiveElbow,
 	SyncSelection,
 	useLiveTransform,
 } from "../selection/liveTransform";
@@ -152,7 +153,7 @@ async function openCanvas(document: EditorDocument, selectedId: string | null) {
 		},
 		{ initialProps: { document, selectedId } },
 	);
-	const paint = async () => {
+	const readPixels = async () => {
 		const surface = Skia.Surface.MakeOffscreen(WIDTH, HEIGHT);
 		assert.ok(surface);
 		root.drawOnCanvas(surface.getCanvas());
@@ -164,6 +165,10 @@ async function openCanvas(document: EditorDocument, selectedId: string | null) {
 			alphaType: AlphaType.Unpremul,
 		});
 		assert.ok(pixels);
+		return pixels;
+	};
+	const paint = async () => {
+		const pixels = await readPixels();
 		let left = WIDTH;
 		let right = 0;
 		let hidden = 0;
@@ -178,6 +183,13 @@ async function openCanvas(document: EditorDocument, selectedId: string | null) {
 		// To the ten, as the selection's outline covers its edges.
 		const width = Math.round((right - left) / 10) * 10;
 		return { hidden, center: (left + right) / 2, width };
+	};
+	const redAt = async (points: readonly (readonly [number, number])[]) => {
+		const pixels = await readPixels();
+		return points.map(([x, y]) => {
+			const i = (y * WIDTH + x) * 4;
+			return pixels[i] - pixels[i + 1] > 100;
+		});
 	};
 	// Skia's tree, up to its first drawn frame: its passive effects haven't run.
 	const drawTree = async () => {
@@ -215,6 +227,7 @@ async function openCanvas(document: EditorDocument, selectedId: string | null) {
 	return {
 		live: app.result.current.live as LiveTransform,
 		paint,
+		redAt,
 		drawTree,
 		// The app's tree commits, and Skia's hasn't yet.
 		commit: async (document: EditorDocument, selectedId: string | null) => {
@@ -293,6 +306,82 @@ describe("a document change that isn't a drag", () => {
 		expect((await canvas.drawTree()).hidden).toBe(short);
 		await canvas.commit(connected(shape), shape.id);
 		expect((await canvas.drawTree()).hidden).toBe(long);
+	});
+});
+
+describe("an attached elbow", () => {
+	const gray = { color: "#CCCCCC", fillMode: "filled" as const };
+	const boxAt = (id: string, x: number, y: number) => {
+		const box = { ...filled(x, 20, 2, gray), id };
+		return { ...box, transform: { ...box.transform, y } };
+	};
+	const left = boxAt("left", 20, 20);
+	const right = boxAt("right", 200, 20);
+	const rightAt = (y: number) => boxAt("right", 200, y);
+	const line = createShapeLayer(
+		"line",
+		{ x: 0, y: 0, width: 1, height: 0, rotation: 0 },
+		{
+			color: HIDDEN,
+			strokeWidth: 4,
+			routing: "elbow",
+			bend: 0,
+			startBinding: { layerId: left.id, anchor: "right" },
+			endBinding: { layerId: right.id, anchor: "left" },
+		},
+	);
+	const connected = (target: typeof right) =>
+		recomputeBoundLines(documentOf(left, target, line), [left.id, target.id]);
+	// On the start's leg, the middle run, the end's leg, and the line between the ends.
+	const legs = [
+		[60, 20],
+		[110, 42],
+		[160, 100],
+		[70, 40],
+	] as const;
+	const stepped = [true, true, true, false];
+
+	test("is routed again as its shape moves, and lands where it was shown", async () => {
+		const canvas = await openCanvas(connected(right), right.id);
+		expect(await canvas.redAt(legs)).toEqual([true, false, false, false]);
+		canvas.live.heldId.value = right.id;
+		canvas.live.y.value = 100;
+		runFrame();
+		expect(await canvas.redAt(legs)).toEqual(stepped);
+		canvas.live.heldId.value = null;
+		await canvas.commit(connected(rightAt(100)), right.id);
+		expect(await canvas.redAt(legs)).toEqual(stepped);
+		await canvas.drawTree();
+		expect(await canvas.redAt(legs)).toEqual(stepped);
+	});
+
+	test("lets go of its shapes while it's moved, and follows its bend", async () => {
+		const canvas = await openCanvas(connected(rightAt(100)), line.id);
+		expect(await canvas.redAt(legs)).toEqual(stepped);
+		const { live } = canvas;
+		const elbow = live.elbow.value;
+		assert.ok(elbow);
+		live.elbow.value = { ...elbow, bend: 30 };
+		measureLiveElbow(live);
+		runFrame();
+		expect(
+			await canvas.redAt([
+				[110, 42],
+				[140, 42],
+			]),
+		).toEqual([false, true]);
+		live.elbow.value = elbow;
+		live.y.value += 10;
+		measureLiveElbow(live);
+		runFrame();
+		// Free ends this far apart sideways leave upright, into a level run.
+		expect(
+			await canvas.redAt([
+				[60, 70],
+				[150, 70],
+				[60, 30],
+			]),
+		).toEqual([true, true, false]);
 	});
 });
 

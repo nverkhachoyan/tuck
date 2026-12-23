@@ -5,6 +5,7 @@ import {
 	segmentDistanceSquared,
 	segmentsNear,
 } from "../strokes";
+import { lineFrame } from "./elbowRoute";
 import {
 	arrowHead,
 	type LineTipMetrics,
@@ -343,13 +344,21 @@ function outlineStrokes(layer: ShapeLayer): MaskStroke[] {
 			return base;
 		}
 		const halfLen = layer.length / 2;
-		const geo = lineEndGeometry(layer.shape, halfLen, strokeWidth, layer);
+		const frame = lineFrame(layer);
+		const geo = lineEndGeometry(
+			layer.shape,
+			halfLen,
+			strokeWidth,
+			layer,
+			frame,
+		);
 		const shaftOps = lineShaftOps(
 			layer.shape,
 			halfLen,
 			strokeWidth,
 			"solid",
 			layer,
+			frame,
 		);
 		const sampled = samplePathOps(
 			shaftOps,

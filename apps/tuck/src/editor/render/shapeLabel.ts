@@ -14,6 +14,7 @@ import {
 	type SkTypeface,
 } from "react-native-skia";
 import type { Point, Rect } from "../document/geometry";
+import type { LineFrame } from "../layers/shape/elbowRoute";
 import {
 	isLine,
 	isLineShape,
@@ -28,7 +29,6 @@ import {
 } from "../layers/shape/shape";
 import {
 	lineLabelPillPadding,
-	lineMidpoint,
 	shapeLabelBox,
 	shapeLabelBoxFor,
 } from "../layers/shape/shapeGeometry";
@@ -312,6 +312,7 @@ export function shapeLabelLivePicture(
 	halfHeight: number,
 	strokeWidth: number,
 	params: ShapeParams | null,
+	frame: LineFrame,
 	fontSize: number,
 	color: string,
 	align: TextAlign,
@@ -327,6 +328,7 @@ export function shapeLabelLivePicture(
 		halfHeight,
 		strokeWidth,
 		params,
+		frame,
 	);
 	const maxW = Math.max(16, box.width);
 	const font = Skia.Font(typeface, fontSize);
@@ -342,8 +344,8 @@ export function shapeLabelLivePicture(
 	}
 	const blockW = line ? Math.max(1, Math.min(longestW, maxW)) : maxW;
 	const blockH = Math.max(lineHeight, wrapped.length * lineHeight);
-	const cx = line ? lineMidpoint(params).x : box.x + box.width / 2;
-	const cy = line ? lineMidpoint(params).y : box.y + box.height / 2;
+	const cx = box.x + box.width / 2;
+	const cy = box.y + box.height / 2;
 	const originX = line ? cx - blockW / 2 : box.x;
 	const originY = cy - blockH / 2;
 

@@ -4,10 +4,12 @@ import type { Point } from "../../document/geometry";
 import { assertNever } from "../../document/values";
 import type { Layer } from "../../layers/layer";
 import { loupeCornerRadius, loupeSource } from "../../layers/loupe/loupe";
+import { elbowRouteInLayer, lineFrame } from "../../layers/shape/elbowRoute";
 import {
 	calloutTail,
 	isLine,
 	lineBend,
+	lineRouting,
 	supportsCornerRadius,
 } from "../../layers/shape/shape";
 import { isFilledShape } from "../../layers/shape/shapeGeometry";
@@ -22,6 +24,7 @@ import {
 	type Shared,
 } from "./hitTest";
 import { layerBounds, layerVisualBounds } from "./layerBounds";
+import { liveElbowOf } from "./liveElbow";
 
 // `viewScale` is screen pixels per document unit and must be > 0.
 export function layerTargets(
@@ -47,6 +50,7 @@ export function layerTargets(
 				controlMode: control.mode,
 				control: control.point,
 				endpointHalfLength: layerEndpointHalfLength(layer),
+				elbow: liveElbowOf(layer),
 				anchored: isAnchored(layer),
 			};
 		});
@@ -92,6 +96,15 @@ export function layerControl(layer: Layer): {
 	point: Point;
 } {
 	if (layer.type === "shape" && isLine(layer)) {
+		if (lineRouting(layer) === "elbow") {
+			const { middle, bendAxis } = elbowRouteInLayer(
+				layer.length / 2,
+				layer.strokeWidth,
+				lineBend(layer),
+				lineFrame(layer),
+			);
+			return { mode: bendAxis === null ? "none" : "bend", point: middle };
+		}
 		return { mode: "bend", point: { x: 0, y: lineBend(layer) } };
 	}
 	if (layer.type === "shape" && layer.shape === "callout") {
