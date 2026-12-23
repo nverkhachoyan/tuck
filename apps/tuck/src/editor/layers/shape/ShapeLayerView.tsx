@@ -253,6 +253,7 @@ export function ShapeLayerView({ layer }: { layer: ShapeLayer }) {
 								halfHeight,
 								cornerRadius,
 								needsStroke ? inset / 2 : 0,
+								layer.strokeWidth,
 								strokeStyle,
 								roughSeed,
 								layer,

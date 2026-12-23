@@ -43,11 +43,18 @@ export function roughStrokeWidth(strokeWidth: number): number {
 	return Math.max(1, strokeWidth * ROUGH_STROKE_SCALE);
 }
 
+// Stroke width grows with the canvas, so the wobble's pixel amounts grow with it
+// past the default 14px stroke of a 1080px canvas.
+function roughScale(strokeWidth: number): number {
+	"worklet";
+	return Math.max(1, strokeWidth / 14);
+}
+
 // Conservative pixel margin beyond `shapeBox` that rough overshoots and bows
 // can reach, used to bound saved-layer clips cleanly.
 export function roughClipMargin(strokeWidth: number): number {
 	"worklet";
-	return Math.ceil(strokeWidth * 0.75 + 10);
+	return Math.ceil(strokeWidth * 0.75 + 10 * roughScale(strokeWidth));
 }
 
 // Worklet helpers are declared above callers (worklets don't hoist functions).
@@ -82,8 +89,13 @@ function pushRoughSegment(
 	const ny = ux;
 
 	// Continuous wrt `len` and `strokeWidth` so resizing never jumps or shimmers.
-	const maxOffset = Math.min(strokeWidth * 0.32 + 1.1, len * 0.055, 5.5);
-	const maxBow = Math.min(len * 0.022, strokeWidth * 0.45 + 2.2, 6.5);
+	const k = roughScale(strokeWidth);
+	const maxOffset = Math.min(
+		strokeWidth * 0.32 + 1.1 * k,
+		len * 0.055,
+		5.5 * k,
+	);
+	const maxBow = Math.min(len * 0.022, strokeWidth * 0.45 + 2.2 * k, 6.5 * k);
 
 	for (let pass = 0; pass < passes; pass++) {
 		const scale = pass === 0 ? 1 : 1.35;
@@ -143,7 +155,8 @@ function pushRoughQuarterArc(
 	const t2x = -s1;
 	const t2y = c1;
 
-	const maxJitter = Math.min(r * 0.09, strokeWidth * 0.25 + 0.9, 3.2);
+	const k = roughScale(strokeWidth);
+	const maxJitter = Math.min(r * 0.09, strokeWidth * 0.25 + 0.9 * k, 3.2 * k);
 	const handle = r * CIRCLE_KAPPA;
 
 	for (let pass = 0; pass < passes; pass++) {
@@ -205,11 +218,16 @@ function pushRoughEllipse(
 	"worklet";
 	if (rx < 0.25 || ry < 0.25) return;
 	const minR = Math.min(rx, ry);
+	const k = roughScale(strokeWidth);
 	const radialWobble = Math.min(
 		0.032,
-		(strokeWidth * 0.28 + 1.4) / Math.max(12, minR),
+		(strokeWidth * 0.28 + 1.4 * k) / Math.max(12 * k, minR),
 	);
-	const centerJitter = Math.min(strokeWidth * 0.18 + 0.6, minR * 0.03, 2.5);
+	const centerJitter = Math.min(
+		strokeWidth * 0.18 + 0.6 * k,
+		minR * 0.03,
+		2.5 * k,
+	);
 	const stepAngle = (Math.PI * 2) / ELLIPSE_STEPS;
 
 	for (let pass = 0; pass < 2; pass++) {
@@ -288,7 +306,12 @@ function pushRoughCubicArc(
 	"worklet";
 	const chord = Math.hypot(x2 - x1, y2 - y1);
 	if (chord < 0.25) return;
-	const maxJitter = Math.min(chord * 0.07, strokeWidth * 0.25 + 0.9, 3.0);
+	const k = roughScale(strokeWidth);
+	const maxJitter = Math.min(
+		chord * 0.07,
+		strokeWidth * 0.25 + 0.9 * k,
+		3.0 * k,
+	);
 	for (let pass = 0; pass < passes; pass++) {
 		const scale = pass === 0 ? 1 : 1.3;
 		const base = 200 + cornerIndex * 24 + pass * 10;
@@ -394,9 +417,10 @@ function pushRoughTip(
 		const cy = py(-r, 0);
 		const steps = 8;
 		const stepAngle = (Math.PI * 2) / steps;
+		const k = roughScale(strokeWidth);
 		const radialWobble = Math.min(
 			0.08,
-			(strokeWidth * 0.2 + 0.8) / Math.max(6, r),
+			(strokeWidth * 0.2 + 0.8 * k) / Math.max(6 * k, r),
 		);
 		for (let pass = 0; pass < 2; pass++) {
 			const scale = pass === 0 ? 1 : 1.25;
@@ -791,6 +815,7 @@ export function roughShapeFillOps(
 	halfHeight: number,
 	cornerRadius: number,
 	inset: number,
+	strokeWidth: number,
 	seed: number,
 	params?: ShapeParams | null,
 ): RoughOp[] {
@@ -798,10 +823,12 @@ export function roughShapeFillOps(
 	const hw = halfWidth - inset;
 	const hh = halfHeight - inset;
 	if (hw < 0.25 || hh < 0.25) return [];
+	// The stroke wobbles by its width clamped to the box, and the fill follows it.
+	const k = roughScale(Math.min(strokeWidth, halfWidth * 2, halfHeight * 2));
 
 	if (shape === "ellipse" || (shape === "badge" && Math.abs(hw - hh) < 0.5)) {
 		const minR = Math.min(hw, hh);
-		const radialWobble = Math.min(0.024, 1.8 / Math.max(12, minR));
+		const radialWobble = Math.min(0.024, (1.8 * k) / Math.max(12 * k, minR));
 		const startAngle = randUnit(seed, 400) * 0.3;
 		const stepAngle = (Math.PI * 2) / ELLIPSE_STEPS;
 		const xs: number[] = [];
@@ -828,7 +855,7 @@ export function roughShapeFillOps(
 					hw,
 					hh,
 				);
-	const maxBow = Math.min(Math.min(hw, hh) * 0.03, 3.5);
+	const maxBow = Math.min(Math.min(hw, hh) * 0.03, 3.5 * k);
 	const ops: RoughOp[] = [];
 
 	if (shape === "callout") {
@@ -863,7 +890,7 @@ export function roughShapeFillOps(
 		const count = Math.floor(verts.length / 2);
 		if (count < 3) return [];
 		if (r < 0.5) {
-			const j = Math.min(Math.min(hw, hh) * 0.02, 2.2);
+			const j = Math.min(Math.min(hw, hh) * 0.02, 2.2 * k);
 			const jx: number[] = [];
 			const jy: number[] = [];
 			for (let i = 0; i < count; i++) {
@@ -925,7 +952,7 @@ export function roughShapeFillOps(
 	}
 
 	if (r < 0.5) {
-		const j = Math.min(Math.min(hw, hh) * 0.02, 2.2);
+		const j = Math.min(Math.min(hw, hh) * 0.02, 2.2 * k);
 		const x0 = -hw + randUnit(seed, 600) * j;
 		const y0 = -hh + randUnit(seed, 601) * j;
 		const x1 = hw + randUnit(seed, 602) * j;

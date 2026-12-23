@@ -809,6 +809,7 @@ function ShapeBody({ layer }: { layer: ShapeLayer }) {
 							box.halfHeight,
 							cornerRadius,
 							inset / 2,
+							strokeWidth,
 							roughSeed,
 							layer,
 						),
