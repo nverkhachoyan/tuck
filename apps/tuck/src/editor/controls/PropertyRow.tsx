@@ -21,7 +21,11 @@ export function PanelSection({
 	return (
 		<View style={styles.section}>
 			<View style={styles.sectionHead}>
-				<Text style={styles.sectionTitle} accessibilityRole="header">
+				<Text
+					style={styles.sectionTitle}
+					numberOfLines={1}
+					accessibilityRole="header"
+				>
 					{title}
 				</Text>
 				{onReset && <TextButton label="Reset" onPress={onReset} />}
@@ -72,6 +76,7 @@ const styles = StyleSheet.create({
 	sectionTitle: {
 		...typography.labelStrong,
 		color: colors.textPrimary,
+		flexShrink: 1,
 	},
 	rows: {
 		paddingHorizontal: PANEL_PADDING,
