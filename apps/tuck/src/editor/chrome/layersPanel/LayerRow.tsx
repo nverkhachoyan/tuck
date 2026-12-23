@@ -7,7 +7,6 @@ import {
 	useState,
 } from "react";
 import {
-	type AccessibilityActionEvent,
 	type GestureResponderEvent,
 	Platform,
 	Pressable,
@@ -16,19 +15,8 @@ import {
 	View,
 	type ViewStyle,
 } from "react-native";
-import {
-	GestureDetector,
-	type NativeGesture,
-	usePanGesture,
-} from "react-native-gesture-handler";
-import Animated, {
-	type SharedValue,
-	useAnimatedStyle,
-	useSharedValue,
-	withTiming,
-} from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
-import { hapticTick } from "@/platform/haptics";
+import { GestureDetector } from "react-native-gesture-handler";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { IconButton } from "@/ui/controls/IconButton";
 import { NameField } from "@/ui/controls/NameField";
 import { chosenOnWeb } from "@/ui/interaction";
@@ -43,9 +31,9 @@ import {
 import type { Layer } from "../../layers/layer";
 import { LAYER_NAME_MAX_LENGTH, layerName } from "../../layers/layerEdits";
 import { LayerThumbnail, layerLabel } from "./LayerThumbnail";
+import { type Reorder, type ReorderStack, useReorder } from "./reorderStack";
 
 export const ROW_HEIGHT = compactControls ? 38 : 52;
-const SETTLE = { duration: 160 };
 
 // Where a mouse can hover, a row's buttons wait for it, leaving their room to
 // the name. On a touch wide inspector, Eye and Lock stay subtly visible while
@@ -103,48 +91,6 @@ export function rowActionVisibility({
 
 const RowHovered = createContext(false);
 
-// The handle's drag runs these on the UI thread. The panel lists the layers top
-// first, one slot per row.
-
-export function moveItem<T>(
-	items: readonly T[],
-	from: number,
-	to: number,
-): T[] {
-	"worklet";
-	const next = items.slice();
-	const [item] = next.splice(from, 1);
-	next.splice(to, 0, item);
-	return next;
-}
-
-/**
- * Where a row dragged `dy` from `startSlot` is drawn, kept within the list
- * of `count` rows, and the slot it would drop into from there.
- */
-export function dragRow(
-	startSlot: number,
-	dy: number,
-	rowHeight: number,
-	count: number,
-): { top: number; slot: number } {
-	"worklet";
-	const top = Math.min(
-		Math.max(startSlot * rowHeight + dy, 0),
-		(count - 1) * rowHeight,
-	);
-	return { top, slot: Math.round(top / rowHeight) };
-}
-
-/**
- * The index in `document.layers` of the row at `slot`, of `count` rows: slot
- * 0 is the top layer.
- */
-export function layerIndexForSlot(slot: number, count: number): number {
-	"worklet";
-	return count - 1 - slot;
-}
-
 export type LayerRowActions = {
 	onPress: (ids: readonly string[], event: GestureResponderEvent) => void;
 	// Where Properties can show a locked layer.
@@ -158,107 +104,33 @@ export type LayerRowActions = {
 export function LayerRow({
 	layer,
 	slot,
-	count,
-	order,
-	dragId,
-	scrollGesture,
+	stack,
 	selected,
 	compact,
 	onPress,
 	selectsLocked,
-	onMove,
 	onRename,
 	...actions
 }: {
 	layer: Layer;
 	slot: number;
-	count: number;
-	order: SharedValue<string[]>;
-	dragId: SharedValue<string | null>;
-	scrollGesture: NativeGesture | null;
+	stack: ReorderStack;
 	selected: boolean;
 	compact: boolean;
-	onMove: (id: string, toIndex: number) => void;
 } & LayerRowActions) {
 	const { id, hidden, locked } = layer;
 	const label = layerLabel(layer);
-	const startSlot = useSharedValue(0);
-	const dragTop = useSharedValue(0);
-	const [hovered, setHovered] = useState(false);
+	const reorder = useReorder(id, slot, stack);
 	const [renaming, setRenaming] = useState(false);
 	const inputRef = useRef<TextInputInstance>(null);
-
-	// The scroll view waits for the handle, so dragging it never scrolls.
-	const pan = usePanGesture({
-		minDistance: 0,
-		block: scrollGesture ?? undefined,
-		onActivate: () => {
-			if (dragId.value !== null) return;
-			dragId.value = id;
-			startSlot.value = order.value.indexOf(id);
-			dragTop.value = startSlot.value * ROW_HEIGHT;
-		},
-		onUpdate: (event) => {
-			if (dragId.value !== id) return;
-			const next = dragRow(
-				startSlot.value,
-				event.translationY,
-				ROW_HEIGHT,
-				count,
-			);
-			dragTop.value = next.top;
-			const current = order.value.indexOf(id);
-			if (next.slot !== current) {
-				order.value = moveItem(order.value, current, next.slot);
-				scheduleOnRN(hapticTick);
-			}
-		},
-		onFinalize: () => {
-			if (dragId.value !== id) return;
-			dragId.value = null;
-			const end = order.value.indexOf(id);
-			if (end !== startSlot.value) {
-				scheduleOnRN(onMove, id, layerIndexForSlot(end, count));
-			}
-		},
-	});
-
-	const position = useAnimatedStyle(() => {
-		const dragging = dragId.value === id;
-		const index = order.value.indexOf(id);
-		return {
-			top: dragging
-				? dragTop.value
-				: withTiming((index === -1 ? slot : index) * ROW_HEIGHT, SETTLE),
-			zIndex: dragging ? 1 : 0,
-			backgroundColor: dragging
-				? colors.surfacePressed
-				: selected
-					? colors.rowSelected
-					: hovered
-						? colors.hoverOverlay
-						: "transparent",
-			transform: [{ scale: withTiming(dragging ? 1.02 : 1, SETTLE) }],
-		};
-	}, [id, slot, selected, hovered]);
-
-	const move = (event: AccessibilityActionEvent) => {
-		const index = layerIndexForSlot(slot, count);
-		onMove(
-			id,
-			event.nativeEvent.actionName === "moveUp" ? index + 1 : index - 1,
-		);
-	};
-
 	return (
-		<Animated.View
-			style={[styles.row, styles.stackedRow, position]}
-			onPointerEnter={(event) => {
-				if (event.nativeEvent.pointerType === "mouse") setHovered(true);
-			}}
-			onPointerLeave={() => setHovered(false)}
-		>
-			<RowHovered.Provider value={hovered}>
+		<Animated.View style={reorder.style}>
+			<Row
+				reorder={reorder}
+				label={label}
+				selected={selected}
+				compact={compact}
+			>
 				<RowBody
 					id={id}
 					label={label}
@@ -271,7 +143,8 @@ export function LayerRow({
 					selected={selected}
 					compact={compact}
 					onPress={(event) => onPress([id], event)}
-					onMove={move}
+					onMoveUp={reorder.onMoveUp}
+					onMoveDown={reorder.onMoveDown}
 					onRename={onRename ? () => setRenaming(true) : undefined}
 					field={
 						renaming &&
@@ -296,7 +169,49 @@ export function LayerRow({
 				>
 					<LayerRowContent layer={layer} label={label} />
 				</RowBody>
-			</RowHovered.Provider>
+			</Row>
+		</Animated.View>
+	);
+}
+
+/** A layer's or a group's own row, with the handle that drags its block. */
+export function Row({
+	reorder: { id, dragId, pan },
+	label,
+	selected,
+	compact,
+	children,
+}: {
+	reorder: Reorder;
+	label: string;
+	selected: boolean;
+	compact: boolean;
+	children: ReactNode;
+}) {
+	const [hovered, setHovered] = useState(false);
+	// The dragged block has a fill of its own.
+	const fill = useAnimatedStyle(
+		() => ({
+			backgroundColor:
+				dragId.value === id
+					? "transparent"
+					: selected
+						? colors.rowSelected
+						: hovered
+							? colors.hoverOverlay
+							: "transparent",
+		}),
+		[id, selected, hovered],
+	);
+	return (
+		<Animated.View
+			style={[styles.row, fill]}
+			onPointerEnter={(event) => {
+				if (event.nativeEvent.pointerType === "mouse") setHovered(true);
+			}}
+			onPointerLeave={() => setHovered(false)}
+		>
+			<RowHovered.Provider value={hovered}>{children}</RowHovered.Provider>
 			<GestureDetector gesture={pan}>
 				<View
 					style={[
@@ -314,89 +229,6 @@ export function LayerRow({
 				</View>
 			</GestureDetector>
 		</Animated.View>
-	);
-}
-
-export function StaticLayerRow({
-	layer,
-	selected,
-	compact,
-	onPress,
-	selectsLocked,
-	onRename,
-	...actions
-}: {
-	layer: Layer;
-	selected: boolean;
-	compact: boolean;
-} & LayerRowActions) {
-	const { id, hidden, locked } = layer;
-	const label = layerLabel(layer);
-	const [renaming, setRenaming] = useState(false);
-	const inputRef = useRef<TextInputInstance>(null);
-	return (
-		<StaticRow selected={selected}>
-			<RowBody
-				id={id}
-				label={label}
-				hidden={hidden}
-				locked={locked}
-				disabled={
-					hidden || (locked && !selectsLocked && layer.type !== "image")
-				}
-				selected={selected}
-				compact={compact}
-				onPress={(event) => onPress([id], event)}
-				onRename={onRename ? () => setRenaming(true) : undefined}
-				field={
-					renaming &&
-					onRename && (
-						<View style={styles.renameRow}>
-							<LayerThumbnail key={layer.type} layer={layer} />
-							<NameField
-								inputRef={inputRef}
-								label={label}
-								accessibilityLabel={`Layer name, ${label}`}
-								maxLength={LAYER_NAME_MAX_LENGTH}
-								normalize={layerName}
-								autoFocus
-								style={styles.nameField}
-								onRename={(name) => onRename(id, name)}
-								onDone={() => setRenaming(false)}
-							/>
-						</View>
-					)
-				}
-				{...actions}
-			>
-				<LayerRowContent layer={layer} label={label} />
-			</RowBody>
-		</StaticRow>
-	);
-}
-
-export function StaticRow({
-	selected,
-	children,
-}: {
-	selected: boolean;
-	children: ReactNode;
-}) {
-	const [hovered, setHovered] = useState(false);
-	return (
-		<View
-			style={[
-				styles.row,
-				styles.staticRow,
-				selected ? styles.rowSelected : hovered && styles.rowHovered,
-			]}
-			onPointerEnter={(event) => {
-				if (event.nativeEvent.pointerType === "mouse") setHovered(true);
-			}}
-			onPointerLeave={() => setHovered(false)}
-		>
-			<RowHovered.Provider value={hovered}>{children}</RowHovered.Provider>
-		</View>
 	);
 }
 
@@ -423,7 +255,8 @@ export function RowBody({
 	onSetHidden,
 	onSetLocked,
 	onDelete,
-	onMove,
+	onMoveUp,
+	onMoveDown,
 	onRename,
 	field,
 	children,
@@ -436,7 +269,9 @@ export function RowBody({
 	selected: boolean;
 	compact: boolean;
 	onPress: (event: GestureResponderEvent) => void;
-	onMove?: (event: AccessibilityActionEvent) => void;
+	// Left out at the top and the bottom of what the row moves within.
+	onMoveUp?: () => void;
+	onMoveDown?: () => void;
 	onRename?: () => void;
 	// Shown in place of the row's button, which a click inside would press.
 	field?: ReactNode;
@@ -483,18 +318,15 @@ export function RowBody({
 					accessibilityLabel={label}
 					accessibilityState={{ selected, disabled }}
 					{...chosenOnWeb(selected)}
-					accessibilityActions={
-						onMove && onRename
-							? MOVE_AND_RENAME_ACTIONS
-							: onMove
-								? MOVE_ACTIONS
-								: onRename
-									? RENAME_ACTIONS
-									: undefined
-					}
-					onAccessibilityAction={(event) => {
-						if (event.nativeEvent.actionName === "rename") onRename?.();
-						else onMove?.(event);
+					accessibilityActions={[
+						...(onMoveUp ? [{ name: "moveUp", label: "Move up" }] : []),
+						...(onMoveDown ? [{ name: "moveDown", label: "Move down" }] : []),
+						...(onRename ? [{ name: "rename", label: "Rename" }] : []),
+					]}
+					onAccessibilityAction={({ nativeEvent: { actionName } }) => {
+						if (actionName === "moveUp") onMoveUp?.();
+						else if (actionName === "moveDown") onMoveDown?.();
+						else onRename?.();
 					}}
 				>
 					{children}
@@ -531,15 +363,6 @@ export function RowBody({
 	);
 }
 
-const MOVE_ACTIONS = [
-	{ name: "moveUp", label: "Move up" },
-	{ name: "moveDown", label: "Move down" },
-];
-
-const RENAME_ACTIONS = [{ name: "rename", label: "Rename" }];
-
-const MOVE_AND_RENAME_ACTIONS = [...MOVE_ACTIONS, ...RENAME_ACTIONS];
-
 const handleCursor =
 	Platform.OS === "web" ? ({ cursor: "grab" } as unknown as ViewStyle) : null;
 
@@ -548,24 +371,8 @@ const styles = StyleSheet.create({
 		height: ROW_HEIGHT,
 		flexDirection: "row",
 		alignItems: "center",
-		marginHorizontal: 8,
 		paddingLeft: compactControls ? 8 : 12,
 		borderRadius: radii.small,
-	},
-	staticRow: {
-		paddingRight: compactControls ? 8 : 12,
-	},
-	stackedRow: {
-		position: "absolute",
-		left: 0,
-		right: 0,
-	},
-	// The draggable row animates its fills in its `position` style.
-	rowSelected: {
-		backgroundColor: colors.rowSelected,
-	},
-	rowHovered: {
-		backgroundColor: colors.hoverOverlay,
 	},
 	main: {
 		flex: 1,

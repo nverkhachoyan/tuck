@@ -30,7 +30,6 @@ import {
 import {
 	duplicateLayer,
 	type Layer,
-	reorderLayer,
 	resizeLayerBox,
 	setLayerControl,
 	transformLayerAbout,
@@ -364,14 +363,67 @@ export function ungroupLayers(
 	return { ...document, groups: groups.filter((group) => group.id !== id) };
 }
 
-export function moveLayer(
+/**
+ * Moves a row of the Layers list, a layer or a whole group, directly above the
+ * topmost layer of the row `belowId`, or to the bottom for null. A group's
+ * layers come together, in order.
+ */
+export function moveLayerEntry(
 	document: EditorDocument,
 	id: string,
-	toIndex: number,
+	belowId: string | null,
 ): EditorDocument {
-	const reordered = reorderLayer(document.layers, id, toIndex);
-	if (reordered === document.layers) return document;
-	return withLayers(document, reordered);
+	const { layers, groups } = document;
+	const idsOf = (entryId: string) =>
+		groups?.find((group) => group.id === entryId)?.layerIds ?? [entryId];
+	const ids = idsOf(id);
+	const moved = layers.filter((layer) => ids.includes(layer.id));
+	const rest = layers.filter((layer) => !ids.includes(layer.id));
+	const placeOf = (layerId: string) =>
+		rest.findIndex((layer) => layer.id === layerId);
+	const at =
+		belowId === null ? 0 : Math.max(...idsOf(belowId).map(placeOf)) + 1;
+	if (belowId !== null && at === 0) return document;
+	return withStack(document, [
+		...rest.slice(0, at),
+		...moved,
+		...rest.slice(at),
+	]);
+}
+
+/**
+ * Moves a layer directly above another of its group, or to the group's bottom
+ * for null, among the places in the stack the group already holds.
+ */
+export function moveLayerInGroup(
+	document: EditorDocument,
+	id: string,
+	belowId: string | null,
+): EditorDocument {
+	const { layers, groups } = document;
+	const group = groups?.find((candidate) => candidate.layerIds.includes(id));
+	if (!group) return document;
+	const inGroup = (layer: Layer) => group.layerIds.includes(layer.id);
+	const members = layers.filter(inGroup);
+	const rest = members.filter((layer) => layer.id !== id);
+	const at = rest.findIndex((layer) => layer.id === belowId) + 1;
+	if (belowId !== null && at === 0) return document;
+	const reordered = [
+		...rest.slice(0, at),
+		...members.filter((layer) => layer.id === id),
+		...rest.slice(at),
+	];
+	let place = 0;
+	return withStack(
+		document,
+		layers.map((layer) => (inGroup(layer) ? reordered[place++] : layer)),
+	);
+}
+
+function withStack(document: EditorDocument, layers: Layer[]): EditorDocument {
+	return layers.every((layer, index) => layer === document.layers[index])
+		? document
+		: withLayers(document, layers);
 }
 
 export function transformLayer(

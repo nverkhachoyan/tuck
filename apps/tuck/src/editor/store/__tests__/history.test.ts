@@ -49,9 +49,36 @@ describe("history", () => {
 		const actions = store.getState().actions;
 		actions.addTextLayer("BOTTOM");
 		const before = store.getState().document;
-		actions.moveLayer(text.id, 2);
+		actions.moveLayerEntry(text.id, null);
+		assert.notEqual(store.getState().document, before);
 		actions.undo();
 		assert.equal(store.getState().document, before);
+	});
+
+	test("moving a group, or a layer inside it, is one undo step each", () => {
+		const { store, text } = storeWithText();
+		const actions = store.getState().actions;
+		actions.addTextLayer("SECOND");
+		const second = textLayers(store)[1];
+		actions.selectLayers([text.id, second.id]);
+		actions.groupSelectedLayers();
+		const grouped = store.getState().document;
+		const groupId = grouped?.groups?.[0].id ?? "";
+
+		actions.moveLayerEntry(groupId, null);
+		const moved = store.getState().document;
+		assert.notEqual(moved, grouped);
+		actions.moveLayerInGroup(text.id, second.id);
+		assert.deepEqual(store.getState().document?.layers.slice(0, 2), [
+			second,
+			text,
+		]);
+		assert.deepEqual(store.getState().selectedLayerIds, [second.id, text.id]);
+
+		actions.undo();
+		assert.equal(store.getState().document, moved);
+		actions.undo();
+		assert.equal(store.getState().document, grouped);
 	});
 
 	test("a run of nudges to one layer is a single undo step", () => {
@@ -126,7 +153,10 @@ describe("history", () => {
 		actions.selectLayer(null);
 		actions.selectLayer(text.id);
 		actions.updateSelectedText({ text: text.text, align: text.align });
-		actions.moveLayer(text.id, 1);
+		actions.moveLayerEntry(
+			text.id,
+			store.getState().document?.layers[0].id ?? null,
+		);
 		actions.nudgeLayer(text.id, 0, 0);
 		actions.setLayerHidden(text.id, false);
 		actions.deleteLayer("missing");

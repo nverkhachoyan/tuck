@@ -27,7 +27,8 @@ import {
 	groupsSelectedWhole,
 	LAYER_NAME_MAX_LENGTH,
 	layerName,
-	moveLayer,
+	moveLayerEntry,
+	moveLayerInGroup,
 	nudgeLayer,
 	nudgeLayers,
 	pasteLayerStyle,
@@ -57,7 +58,7 @@ import {
 import { type BoxShape, shapeBadgeText } from "../shape/shape";
 import { addShape, setLineEndpoints } from "../shape/shapeEdits";
 import { addSpotlight } from "../spotlight/spotlightEdits";
-import type { TextLayer } from "../text/text";
+import { createTextLayer, type TextLayer } from "../text/text";
 import { addTextLayer } from "../text/textEdits";
 
 // The photo, locked, under an unlocked text layer.
@@ -191,13 +192,96 @@ describe("renameLayerGroup", () => {
 	});
 });
 
-describe("moveLayer", () => {
-	test("reorders the stack, and leaves it be in place", () => {
-		const start = document();
-		const moved = moveLayer(start, textId(start), 0);
-		assert.equal(moved.layers[0].id, textId(start));
-		assert.equal(moveLayer(start, textId(start), 1), start);
-		assert.equal(moveLayer(start, "gone", 0), start);
+// A stack of text layers named by their ids, bottom first. Each group is its
+// layers' ids, and is named by them.
+const stackOf = (ids: string, ...groups: string[]): EditorDocument => {
+	const blank = createBlankDocument(100, 100, null);
+	return {
+		...blank,
+		layers: [...ids].map((id) => ({ ...createTextLayer(blank, id), id })),
+		groups: groups.map((layerIds) => ({
+			id: layerIds.toUpperCase(),
+			name: layerIds,
+			layerIds: [...layerIds],
+		})),
+	};
+};
+const stackIds = (document: EditorDocument) =>
+	document.layers.map((layer) => layer.id).join("");
+
+describe("moveLayerEntry", () => {
+	test("puts a layer directly above another, or at the bottom", () => {
+		const start = stackOf("abcd");
+		assert.equal(stackIds(moveLayerEntry(start, "a", "c")), "bcad");
+		assert.equal(stackIds(moveLayerEntry(start, "d", "a")), "adbc");
+		assert.equal(stackIds(moveLayerEntry(start, "c", null)), "cabd");
+	});
+
+	test("moves a group that's together, first or last too", () => {
+		const start = stackOf("abcd", "bc");
+		assert.equal(stackIds(moveLayerEntry(start, "BC", "d")), "adbc");
+		assert.equal(stackIds(moveLayerEntry(start, "BC", null)), "bcad");
+		const last = stackOf("abcd", "ab");
+		assert.equal(stackIds(moveLayerEntry(last, "AB", "c")), "cabd");
+		const first = stackOf("abcd", "cd");
+		assert.equal(stackIds(moveLayerEntry(first, "CD", "a")), "acdb");
+	});
+
+	test("brings a spread-out group together, in order", () => {
+		const start = stackOf("abcde", "ace");
+		assert.equal(stackIds(moveLayerEntry(start, "ACE", "b")), "baced");
+		assert.equal(stackIds(moveLayerEntry(start, "ACE", null)), "acebd");
+	});
+
+	test("goes above a group's topmost layer, leaving a spread-out one be", () => {
+		const start = stackOf("abcde", "bd");
+		assert.equal(stackIds(moveLayerEntry(start, "a", "BD")), "bcdae");
+		assert.equal(stackIds(moveLayerEntry(start, "e", null)), "eabcd");
+	});
+
+	test("keeps the groups and their layers", () => {
+		const start = stackOf("abcd", "bc");
+		const moved = moveLayerEntry(start, "BC", null);
+		assert.deepEqual(moved.groups, start.groups);
+		assert.equal(moved.layers[0], start.layers[1]);
+	});
+
+	test("leaves the document be when nothing moves", () => {
+		const start = stackOf("abcd", "bc");
+		assert.equal(moveLayerEntry(start, "d", "BC"), start);
+		assert.equal(moveLayerEntry(start, "BC", "a"), start);
+		assert.equal(moveLayerEntry(start, "a", null), start);
+		assert.equal(moveLayerEntry(start, "gone", "a"), start);
+		assert.equal(moveLayerEntry(start, "a", "gone"), start);
+	});
+});
+
+describe("moveLayerInGroup", () => {
+	test("reorders a group that's together", () => {
+		const start = stackOf("abcde", "bcd");
+		assert.equal(stackIds(moveLayerInGroup(start, "b", "d")), "acdbe");
+		assert.equal(stackIds(moveLayerInGroup(start, "d", null)), "adbce");
+		assert.equal(stackIds(moveLayerInGroup(start, "d", "b")), "abdce");
+	});
+
+	test("keeps to the places a spread-out group holds", () => {
+		const start = stackOf("abcdef", "ace");
+		assert.equal(stackIds(moveLayerInGroup(start, "a", "e")), "cbedaf");
+		assert.equal(stackIds(moveLayerInGroup(start, "e", null)), "ebadcf");
+	});
+
+	test("keeps the groups", () => {
+		const start = stackOf("abcd", "bc");
+		assert.deepEqual(moveLayerInGroup(start, "b", "c").groups, start.groups);
+	});
+
+	test("leaves the document be when nothing moves", () => {
+		const start = stackOf("abcd", "bc");
+		assert.equal(moveLayerInGroup(start, "c", "b"), start);
+		assert.equal(moveLayerInGroup(start, "b", null), start);
+		assert.equal(moveLayerInGroup(start, "a", "b"), start);
+		assert.equal(moveLayerInGroup(start, "b", "a"), start);
+		assert.equal(moveLayerInGroup(start, "gone", null), start);
 	});
 });
 

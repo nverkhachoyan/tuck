@@ -21,10 +21,9 @@ import type { EditorDocument, LayerGroup } from "../../document/document";
 import type { Layer } from "../../layers/layer";
 import type { EditorStoreActions } from "../../store/editorSlice";
 import { InertArea } from "../InertArea";
-import { FlatLayerList } from "./FlatLayerList";
-import { GroupedLayerList } from "./GroupedLayerList";
 import { type LayerRowActions, ROW_HEIGHT } from "./LayerRow";
 import { layerRange } from "./layerListEntries";
+import { ReorderableLayerList } from "./ReorderableLayerList";
 
 type LayerListProps = Omit<LayerRowActions, "onPress" | "selectsLocked"> & {
 	layers: Layer[];
@@ -32,7 +31,8 @@ type LayerListProps = Omit<LayerRowActions, "onPress" | "selectsLocked"> & {
 	background: DocumentBackground;
 	selectedLayerIds: readonly string[];
 	onSelect: (ids: readonly string[]) => void;
-	onMove: (id: string, toIndex: number) => void;
+	onMoveEntry: (id: string, belowId: string | null) => void;
+	onMoveInGroup: (id: string, belowId: string | null) => void;
 	onSetBackground: (background: DocumentBackground) => void;
 	onSetGroupHidden: (id: string, hidden: boolean) => void;
 	onSetGroupLocked: (id: string, locked: boolean) => void;
@@ -117,7 +117,6 @@ function LayersSheet({
 
 function LayerList({
 	onSelect,
-	onMove,
 	onSetHidden,
 	onSetLocked,
 	onDelete,
@@ -172,27 +171,16 @@ function LayerList({
 		onDelete,
 		onRename,
 	};
-	const contentContainerStyle = [styles.column, styles.content];
-	const footer = inspector ? null : (
-		<BackgroundRow value={background} onPick={onSetBackground} />
-	);
-	return props.groups.length > 0 ? (
-		<GroupedLayerList
+	return (
+		<ReorderableLayerList
 			{...props}
 			rowActions={rowActions}
-			contentContainerStyle={contentContainerStyle}
-			footer={footer}
-		/>
-	) : (
-		<FlatLayerList
-			layers={props.layers}
-			selectedLayerIds={props.selectedLayerIds}
-			compact={props.compact}
-			keyboardOverlap={props.keyboardOverlap}
-			rowActions={rowActions}
-			onMove={onMove}
-			contentContainerStyle={contentContainerStyle}
-			footer={footer}
+			contentContainerStyle={[styles.column, styles.content]}
+			footer={
+				inspector ? null : (
+					<BackgroundRow value={background} onPick={onSetBackground} />
+				)
+			}
 		/>
 	);
 }
@@ -224,7 +212,8 @@ function BackgroundRow({
 type LayerListActions = Pick<
 	EditorStoreActions,
 	| "selectLayers"
-	| "moveLayer"
+	| "moveLayerEntry"
+	| "moveLayerInGroup"
 	| "setLayerHidden"
 	| "setLayerLocked"
 	| "deleteLayer"
@@ -255,7 +244,8 @@ export function layerListProps({
 		background: document.background,
 		selectedLayerIds,
 		onSelect: actions.selectLayers,
-		onMove: actions.moveLayer,
+		onMoveEntry: actions.moveLayerEntry,
+		onMoveInGroup: actions.moveLayerInGroup,
 		onSetHidden: actions.setLayerHidden,
 		onSetLocked: actions.setLayerLocked,
 		onDelete: actions.deleteLayer,

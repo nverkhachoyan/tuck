@@ -1,15 +1,16 @@
 import { describe, expect, jest, test } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Platform, StyleSheet } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { createDocumentFromImage } from "../../../document/document";
-import type * as LayerRowModule from "../LayerRow";
+import type * as LayersPanelModule from "../LayersPanel";
 
 // LayerRow reads whether a mouse can hover as it loads.
 jest.replaceProperty(Platform, "OS", "web");
 globalThis.matchMedia = ((query: string) => ({
 	matches: query === "(hover: hover)",
 })) as typeof matchMedia;
-const { StaticLayerRow } = require("../LayerRow") as typeof LayerRowModule;
+const { LayersPanel } = require("../LayersPanel") as typeof LayersPanelModule;
 
 const [photo] = createDocumentFromImage("photo.jpg", 4, 2, true).layers;
 const noop = () => {};
@@ -48,16 +49,30 @@ describe("a layer row under a mouse", () => {
 		"leaves a button shown at rest where it is, %j",
 		async ({ state, shown }) => {
 			await render(
-				<StaticLayerRow
-					layer={{ ...photo, ...state }}
-					selected={false}
-					compact
-					selectsLocked
-					onPress={noop}
-					onSetHidden={noop}
-					onSetLocked={noop}
-					onDelete={noop}
-				/>,
+				<GestureHandlerRootView>
+					<LayersPanel
+						layout="inspector"
+						open
+						layers={[{ ...photo, ...state }]}
+						groups={[]}
+						background={null}
+						selectedLayerIds={[]}
+						bottomInset={0}
+						onClose={noop}
+						onSelect={noop}
+						onMoveEntry={noop}
+						onMoveInGroup={noop}
+						onSetBackground={noop}
+						onSetHidden={noop}
+						onSetLocked={noop}
+						onDelete={noop}
+						onRename={noop}
+						onSetGroupHidden={noop}
+						onSetGroupLocked={noop}
+						onDeleteGroup={noop}
+						onRenameGroup={noop}
+					/>
+				</GestureHandlerRootView>,
 			);
 			const rest = shown.map(offsetFromRight);
 			await fireEvent(

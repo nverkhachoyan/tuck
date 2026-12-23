@@ -7,12 +7,7 @@ import { createLoupeLayer } from "../../../layers/loupe/loupe";
 import { createShapeLayer } from "../../../layers/shape/shape";
 import { createSpotlightLayer } from "../../../layers/spotlight/spotlight";
 import { createTextLayer } from "../../../layers/text/text";
-import {
-	dragRow,
-	layerIndexForSlot,
-	moveItem,
-	rowActionVisibility,
-} from "../LayerRow";
+import { rowActionVisibility } from "../LayerRow";
 import { layerLabel } from "../LayerThumbnail";
 
 describe("rowActionVisibility", () => {
@@ -95,36 +90,6 @@ describe("rowActionVisibility", () => {
 			assert.deepEqual(rowActionVisibility({ ...touch, compact: false }), all);
 		});
 	}
-});
-
-describe("moveItem", () => {
-	test("moves an item down or up, leaving the input alone", () => {
-		const items = ["a", "b", "c", "d"];
-		assert.deepEqual(moveItem(items, 0, 2), ["b", "c", "a", "d"]);
-		assert.deepEqual(moveItem(items, 3, 1), ["a", "d", "b", "c"]);
-		assert.deepEqual(items, ["a", "b", "c", "d"]);
-	});
-});
-
-describe("dragRow", () => {
-	test("follows the drag and drops into the nearest slot", () => {
-		assert.deepEqual(dragRow(1, 20, 50, 4), { top: 70, slot: 1 });
-		assert.deepEqual(dragRow(1, 30, 50, 4), { top: 80, slot: 2 });
-		assert.deepEqual(dragRow(2, -80, 50, 4), { top: 20, slot: 0 });
-	});
-
-	test("stays within the list", () => {
-		assert.deepEqual(dragRow(0, -40, 50, 4), { top: 0, slot: 0 });
-		assert.deepEqual(dragRow(2, 500, 50, 4), { top: 150, slot: 3 });
-	});
-});
-
-describe("layerIndexForSlot", () => {
-	test("maps the top row to the last layer and the bottom row to the first", () => {
-		// Three layers: slots 0..2 are layers 2..0.
-		assert.equal(layerIndexForSlot(0, 3), 2);
-		assert.equal(layerIndexForSlot(2, 3), 0);
-	});
 });
 
 describe("layerLabel", () => {
