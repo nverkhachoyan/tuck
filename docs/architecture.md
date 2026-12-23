@@ -27,7 +27,7 @@ pnpm workspace; app paths below are relative to `apps/tuck/`.
 | `platform/` | OS ports (`preferenceStore`/`usePreference`, haptics, temp files, `perf.ts`, `usePhotoDrop`, `skia(.web).ts`/`withSkia.tsx`, service worker) plus `indexedDb.ts`, the shared web IndexedDB helper (`createIndexedDatabase`) used by `projects/`, `savedKits/`, and `savedStickers/`. |
 
 **`screens/` details:**
-- Home: `Templates` filter, `Template` badge, template pickers (saved + `STARTER_TEMPLATES`), template actions.
+- Home: `Templates` filter, `Template` badge, template pickers (saved + `STARTER_TEMPLATES`), template actions. A template's card opens a copy wherever it's listed; only `Edit template` opens the template.
 - Export v2: `supportedExportFormats()` (JPEG/PNG/WebP + quality), `documentFromSelection` for Selection Only, save/share/copy (`Cmd+Shift+C` quick copy PNG shares the selection document).
 
 **`projects/` details:**
