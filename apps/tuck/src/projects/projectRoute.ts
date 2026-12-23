@@ -22,3 +22,10 @@ export function exportHref(projectId: string | null) {
 		params: { id: projectRouteId(projectId) },
 	} as const;
 }
+
+/** What Home does on arrival, as `/?new=…` in its URL. */
+export type HomeStart = "canvas" | "template" | "imported";
+
+export function homeHref(start: HomeStart) {
+	return `/?new=${start}` as const;
+}

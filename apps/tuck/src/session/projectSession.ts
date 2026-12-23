@@ -47,6 +47,7 @@ type SessionProjects = Pick<
 	| "openProject"
 	| "closeProject"
 	| "addImage"
+	| "saveProject"
 	| "openProjectName"
 	| "openProjectCreatedAt"
 	| "renameOpenProject"
@@ -195,6 +196,13 @@ export function createProjectSession({
 		return opened;
 	}
 
+	async function save(): Promise<void> {
+		const { document, key: projectId } = editor.getOpenDocument();
+		if (document && projectId !== null) {
+			await projects.saveProject(projectId, document);
+		}
+	}
+
 	// A failed save throws before the editor is cleared, so the session stays open
 	// for a retry.
 	async function end(): Promise<void> {
@@ -291,6 +299,7 @@ export function createProjectSession({
 		open,
 		openCopy,
 		useProjectAsTemplate,
+		save,
 		end,
 		updateThumbnail,
 		addImage,

@@ -181,6 +181,33 @@ function createHarness(options?: {
 }
 
 describe("projectSession", () => {
+	test("save writes pending edits, so a later import stays the newest project", async () => {
+		let now = 1000;
+		jest.spyOn(Date, "now").mockImplementation(() => ++now);
+		const { session, editor, projects } = createHarness();
+		const started = await session.startFromPhoto(photo);
+		assert.ok(started?.id);
+		editor.edit(addText(started.document, "HELLO"));
+
+		await session.save();
+		const { bytes } = await projects.exportProjectArchive(started.id);
+		const imported = await projects.importProjectArchive(bytes);
+		await session.end();
+
+		const listed = await projects.listProjects();
+		assert.deepEqual(
+			listed.map((project) => project.id),
+			[imported, started.id],
+		);
+	});
+
+	test("save leaves an untouched empty canvas unwritten", async () => {
+		const { session, files } = createHarness();
+		await session.startBlank(canvas);
+		await session.save();
+		assert.equal(files.size, 0);
+	});
+
 	test("closes an edited project with its preview-mapped thumbnail and reopens it", async () => {
 		const { session, editor, files } = createHarness();
 		const started = await session.startFromPhoto(photo);

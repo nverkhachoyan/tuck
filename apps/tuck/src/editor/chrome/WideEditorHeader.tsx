@@ -1,6 +1,5 @@
 import { type ReactNode, useRef, useState } from "react";
 import {
-	Platform,
 	Pressable,
 	StyleSheet,
 	type TextInputInstance,
@@ -10,6 +9,7 @@ import { MarkMenu } from "@/ui/controls/MarkMenu";
 import type { MenuEntry } from "@/ui/controls/Menu";
 import { NameField } from "@/ui/controls/NameField";
 import { interaction } from "@/ui/interaction";
+import { NEW_PROJECT_CHOICES } from "@/ui/newProjectChoices";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
 import {
@@ -25,8 +25,6 @@ import type { ZoomTarget } from "../canvas/viewport/viewport";
 import type { Size } from "../document/geometry";
 import type { EditorHelp, EditorNewProject, EditorRename } from "../editorHost";
 import { INSPECTOR_KEY, ZEN_SHORTCUT } from "../shortcuts";
-
-const PHOTO_LABEL = Platform.OS === "web" ? "Upload photo" : "Open photo";
 
 /**
  * The wide editor's header: the Tuck mark menu, editable document name,
@@ -80,20 +78,13 @@ export function WideEditorHeader({
 				icon: "add",
 				label: "New project",
 				items: [
+					{ ...NEW_PROJECT_CHOICES.photo, onPress: newProject.photo },
+					{ ...NEW_PROJECT_CHOICES.clipboard, onPress: newProject.clipboard },
+					{ ...NEW_PROJECT_CHOICES.canvas, onPress: newProject.canvas },
+					{ ...NEW_PROJECT_CHOICES.template, onPress: newProject.template },
 					{
-						icon: "images-outline",
-						label: PHOTO_LABEL,
-						onPress: newProject.photo,
-					},
-					{
-						icon: "clipboard-outline",
-						label: "From clipboard",
-						onPress: newProject.clipboard,
-					},
-					{
-						icon: "square-outline",
-						label: "Empty canvas…",
-						onPress: newProject.canvas,
+						...NEW_PROJECT_CHOICES.importProject,
+						onPress: newProject.importProject,
 					},
 				],
 			});
