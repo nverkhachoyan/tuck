@@ -86,7 +86,7 @@ Visual sizing/density live in [DESIGN.md](../DESIGN.md); this covers wiring.
 - **Direct drawing:** Layers draw straight onto the canvas (no outer saved layer) so backdrop filters and highlighter `multiply` blend against everything beneath.
 - **Blend modes:** The 7 curated modes apply to images/shapes/text/drawings on paint.
   - Multi-part content isolates in `<Group layer={<Paint opacity blendMode>}>` inside an outer `<Group clip>`, so opacity/blend apply once without seam bleed; `ShadowedImageGroup` combines blend/opacity/shadow in one `saveLayer`; live shapes/text mirror.
-  - `originalCompareDocument` strips `blend` (non-normal base blend is an edit); `hasTransparency` treats non-normal or shape-masked opaque images as transparent.
+  - `originalCompareDocument` returns null unless the bottom layer is the photo the project started from (id `photo`, `background` in version 1 saves). It strips `blend` (non-normal base blend is an edit); `hasTransparency` treats non-normal or shape-masked opaque images as transparent.
 - **Redactions:** Stroke/mask record an `SkPicture` with an explicit `saveLayer` backdrop; boxes use `BackdropFilter`. Pixelation (`redactionFilters.ts`) chains blur, displacement, shader, offset, morphology for Skia Web.
 - **Drawings:** Only drawings needing isolation (non-normal blend, eraser, dimming, active stroke) allocate a saved layer clipped to `inkRect`; highlighters multiply on group paint so overlapping strokes don't double-darken.
 - **Pen:** Tapered strokes fill as one outline whose pieces wind the same way (no sharp-turn hole, no darker see-through overlap); preview, layer, export share it.

@@ -11,10 +11,12 @@ import {
 	withImageStyle,
 } from "../../layers/image/image";
 import { withMask } from "../../layers/image/mask";
+import { replaceImage } from "../../layers/image/photoSlots";
 import { softShadow } from "../../layers/shadow";
 import { createTextLayer } from "../../layers/text/text";
 import { GRADIENT_PRESETS } from "../background";
 import {
+	addLayerOnTop,
 	createBlankDocument,
 	createDocumentFromImage,
 	createLayerGroup,
@@ -23,12 +25,23 @@ import {
 	hasTransparency,
 	hidesSolidly,
 	originalCompareDocument,
+	replaceLayer,
+	withLayers,
 } from "../document";
 import { applyCanvasFrame } from "../documentEdits";
 import { toDocumentSpace } from "../geometry";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);
+
+const addedPhoto = () =>
+	createImageLayer(
+		{ width: 1080, height: 1080 },
+		"file:///added.jpg",
+		400,
+		300,
+		true,
+	);
 
 describe("createDocumentFromImage", () => {
 	test("is sized to the photo, with the photo as its only layer", () => {
@@ -383,6 +396,62 @@ describe("hidesSolidly", () => {
 });
 
 describe("originalCompareDocument", () => {
+	test("is null on an empty canvas, whatever photos were added to it", () => {
+		const blank = createBlankDocument(1080, 1080, "#FFFFFF");
+		const one = addLayerOnTop(blank, addedPhoto());
+		assert.equal(originalCompareDocument(one), null);
+		assert.equal(
+			originalCompareDocument(addLayerOnTop(one, addedPhoto())),
+			null,
+		);
+	});
+
+	test("is null once another photo is below the starting one", () => {
+		const added = addLayerOnTop(landscape(), addedPhoto());
+		assert.equal(originalCompareDocument(added)?.layers[0].id, "photo");
+		const [start, extra] = added.layers;
+		assert.equal(
+			originalCompareDocument(withLayers(added, [extra, start])),
+			null,
+		);
+	});
+
+	test("is null once the starting photo is deleted", () => {
+		const added = addLayerOnTop(
+			addLayerOnTop(landscape(), addedPhoto()),
+			addedPhoto(),
+		);
+		assert.equal(
+			originalCompareDocument(withLayers(added, added.layers.slice(1))),
+			null,
+		);
+	});
+
+	test("knows the starting photo of a saved version 1 project", () => {
+		const document = landscape();
+		document.layers[0].id = "background";
+		document.background = "#FFFFFF";
+		assert.equal(originalCompareDocument(document)?.layers[0].id, "background");
+	});
+
+	test("still offers the starting photo after it's replaced", () => {
+		const document = landscape();
+		const replaced = replaceImage(document.layers[0] as ImageLayer, {
+			uri: "file:///other.jpg",
+			width: 800,
+			height: 600,
+			opaque: true,
+		});
+		const compare = originalCompareDocument(
+			addLayerOnTop(
+				replaceLayer(document, document.layers[0], replaced),
+				createTextLayer(document, "Note"),
+			),
+		);
+		assert.ok(compare);
+		assert.equal((compare.layers[0] as ImageLayer).uri, "file:///other.jpg");
+	});
+
 	test("returns null when there is no base photo or no visible edits", () => {
 		assert.equal(originalCompareDocument(landscape()), null);
 		assert.equal(
