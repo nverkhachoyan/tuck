@@ -31,7 +31,12 @@ import {
 	defaultLayerBox,
 	lineEndpoints,
 } from "../../layers/shape/connectorBindings";
-import { SHAPE_SIZES, type ShapeLayer } from "../../layers/shape/shape";
+import {
+	type BoxShape,
+	SHAPE_SIZES,
+	type ShapeLayer,
+	shapeBadgeText,
+} from "../../layers/shape/shape";
 import type { MaskStroke } from "../../layers/strokes";
 import {
 	selectSelectedLayer,
@@ -301,6 +306,26 @@ describe("editorSlice", () => {
 		assert.notEqual(copy.id, text.id);
 		assert.equal(copy.text, text.text);
 		assert.equal(selectSelectedLayerId(store.getState()), copy.id);
+	});
+
+	test("duplicating a step badge gives the copy the next number", () => {
+		const store = createTestStore();
+		const actions = store.getState().actions;
+		actions.openDocument(createBlankDocument(400, 300, null), "project-1");
+		actions.addShape(
+			"badge",
+			{ x: 50, y: 50, rotation: 0, width: 40, height: 40 },
+			{ color: "#ff0000", strokeWidth: 4 },
+		);
+		const [badge] = store.getState().document?.layers ?? [];
+		actions.selectLayer(badge.id);
+		actions.duplicateSelectedLayer();
+		const [original, copy] = store.getState().document?.layers ?? [];
+		assert.equal(original, badge);
+		assert.equal(shapeBadgeText(copy as BoxShape), "2");
+		assert.equal(selectSelectedLayerId(store.getState()), copy.id);
+		actions.undo();
+		assert.deepEqual(store.getState().document?.layers, [badge]);
 	});
 
 	test("any layer type can be selected and duplicated", () => {

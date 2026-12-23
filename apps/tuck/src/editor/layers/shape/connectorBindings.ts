@@ -18,7 +18,9 @@ import {
 	incrementBadgeText,
 	isLine,
 	type LineShape,
+	nextBadgeText,
 	normalizeBadgeText,
+	parseBadgeSequenceValue,
 	shapeBadgeSequence,
 	shapeBadgeText,
 } from "./shape";
@@ -326,6 +328,41 @@ function withBadgeText(layer: BoxShape, text: string): BoxShape {
 		return rest;
 	}
 	return { ...rest, badgeText: trimmed };
+}
+
+/**
+ * Gives copied step badges numbers of their own; `document` is without the
+ * copies, and its badges keep theirs. A sequence's copies all keep their
+ * numbers unless one is taken, and then all count on from the highest.
+ */
+export function renumberCopiedBadges(
+	document: EditorDocument,
+	copies: readonly Layer[],
+): Layer[] {
+	const taken = new Set(
+		document.layers.flatMap((layer) =>
+			layer.type === "shape" && layer.shape === "badge"
+				? [shapeBadgeText(layer)]
+				: [],
+		),
+	);
+	const renumbered = new Map<string, BoxShape>();
+	for (const sequence of ["numbers", "letters"] as const) {
+		const counted = copies.filter(isSequenceBadge).flatMap((layer) => {
+			if (shapeBadgeSequence(layer) !== sequence) return [];
+			const value = parseBadgeSequenceValue(shapeBadgeText(layer), sequence);
+			return value === null ? [] : [{ layer, value }];
+		});
+		if (!counted.some(({ layer }) => taken.has(shapeBadgeText(layer)))) {
+			continue;
+		}
+		let next = nextBadgeText(document.layers, sequence);
+		for (const { layer } of counted.sort((a, b) => a.value - b.value)) {
+			renumbered.set(layer.id, withBadgeText(layer, next));
+			next = incrementBadgeText(next, sequence);
+		}
+	}
+	return copies.map((layer) => renumbered.get(layer.id) ?? layer);
 }
 
 export function resequenceStepBadges(document: EditorDocument): EditorDocument {
