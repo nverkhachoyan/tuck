@@ -30,7 +30,7 @@ import {
 	ShapeSizeOptions,
 	strokeStyleOptions,
 } from "./ShapeStyleControls";
-import { withShapeKind } from "./shapeSettings";
+import { settingsFillMode, withFillMode, withShapeKind } from "./shapeSettings";
 import { useSelectedShapeStyle } from "./useShapeTool";
 
 const PHOTO_SLOT_OPTIONS = [{ title: "Off" }, { title: "On" }] as const;
@@ -52,7 +52,7 @@ export function ShapeProperties({
 	const { settings, change, preview, endPreview } = controller;
 	const { setShapePhotoSlot } = useStore((state) => state.actions);
 	const isBox = !isLineShape(settings.shape);
-	const hasFill = isBox && settings.fillMode !== "outline";
+	const hasFill = isBox && settingsFillMode(settings) !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
 	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
 	const fillColor = useColorTarget((color) =>
@@ -109,11 +109,11 @@ export function ShapeProperties({
 						options={shapeFillModes.map((mode) => ({
 							title: FILL_MODE_LABELS[mode],
 						}))}
-						selected={shapeFillModes.indexOf(settings.fillMode)}
+						selected={shapeFillModes.indexOf(settingsFillMode(settings))}
 						onSelect={(index) => {
 							const next = shapeFillModes[index];
-							if (next && next !== settings.fillMode) {
-								change({ ...settings, fillMode: next });
+							if (next && next !== settingsFillMode(settings)) {
+								change(withFillMode(settings, next));
 							}
 						}}
 					/>
