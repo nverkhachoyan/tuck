@@ -268,22 +268,19 @@ export function loupeSubsceneTransform(
 }
 
 /**
- * Returns the visible layers strictly below `index` excluding any `loupe`
- * layers, guaranteeing zero recursion when rendering a loupe's subscene.
+ * What the lens of the loupe at `index` magnifies, in document order: the visible
+ * layers below it, and every visible redaction above it, so a lens never shows what
+ * a redaction hides. Never another loupe, which would recurse.
  */
-export function belowLoupeLayers<T extends { type: string; hidden: boolean }>(
+export function loupeSceneLayers<T extends { type: string; hidden: boolean }>(
 	layers: readonly T[],
 	index: number,
 ): T[] {
-	const end = Math.max(0, Math.min(index, layers.length));
-	const result: T[] = [];
-	for (let i = 0; i < end; i++) {
-		const candidate = layers[i];
-		if (!candidate.hidden && candidate.type !== "loupe") {
-			result.push(candidate);
-		}
-	}
-	return result;
+	return layers.filter(
+		(layer, i) =>
+			!layer.hidden &&
+			(i < index ? layer.type !== "loupe" : layer.type === "redaction"),
+	);
 }
 
 function normalizeCornerRadius(value: number | undefined): number | undefined {

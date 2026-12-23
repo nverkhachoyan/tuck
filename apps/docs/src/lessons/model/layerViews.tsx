@@ -36,6 +36,7 @@ import {
 	loupeConnectorEndpoints,
 	loupeCornerRadius,
 	loupeReticleRadius,
+	loupeSceneLayers,
 	loupeShadowScale,
 	loupeShowsConnector,
 	loupeSource,
@@ -1727,34 +1728,29 @@ export function DocumentScene({ document }: { document: EditorDocument }) {
 			: isLinearGradientBackground(background)
 				? `url(#${id}-gradient)`
 				: background;
-	let scene: ReactNode = (
-		<rect width={width} height={height} fill={backgroundFill} />
-	);
-	let nonLoupeScene: ReactNode = scene;
-	for (const layer of document.layers) {
-		const placed = (
-			<PlacedLayer
-				layer={layer}
-				below={layer.type === "loupe" ? nonLoupeScene : scene}
-				canvasWidth={width}
-				canvasHeight={height}
-			/>
+	const drawLayers = (layers: readonly Layer[]): ReactNode => {
+		let scene: ReactNode = (
+			<rect width={width} height={height} fill={backgroundFill} />
 		);
-		scene = (
-			<>
-				{scene}
-				{placed}
-			</>
-		);
-		if (layer.type !== "loupe") {
-			nonLoupeScene = (
+		layers.forEach((layer, index) => {
+			scene = (
 				<>
-					{nonLoupeScene}
-					{placed}
+					{scene}
+					<PlacedLayer
+						layer={layer}
+						below={
+							layer.type === "loupe"
+								? drawLayers(loupeSceneLayers(layers, index))
+								: scene
+						}
+						canvasWidth={width}
+						canvasHeight={height}
+					/>
 				</>
 			);
-		}
-	}
+		});
+		return scene;
+	};
 	return (
 		<>
 			<defs>
@@ -1791,7 +1787,7 @@ export function DocumentScene({ document }: { document: EditorDocument }) {
 				</clipPath>
 			</defs>
 			<rect className="canvas" width={width} height={height} />
-			<g clipPath={`url(#${id}-canvas)`}>{scene}</g>
+			<g clipPath={`url(#${id}-canvas)`}>{drawLayers(document.layers)}</g>
 		</>
 	);
 }

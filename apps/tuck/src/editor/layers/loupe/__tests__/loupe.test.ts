@@ -24,15 +24,17 @@ import {
 import {
 	duplicateLayer,
 	isLayer,
+	type Layer,
 	layerKindName,
 	resizeLayerBox,
 	setLayerControl,
 	transformLayerAbout,
 } from "../../layer";
+import { createRedactionBox } from "../../redaction/redaction";
 import { crispShadow, softShadow } from "../../shadow";
 import { createShapeLayer } from "../../shape/shape";
+import { createSpotlightLayer } from "../../spotlight/spotlight";
 import {
-	belowLoupeLayers,
 	clampLoupeBorderWidth,
 	clampLoupeCornerRadius,
 	clampLoupeZoom,
@@ -47,6 +49,7 @@ import {
 	loupeConnectorEndpoints,
 	loupeCornerRadius,
 	loupeReticleRadius,
+	loupeSceneLayers,
 	loupeShadowScale,
 	loupeShowsConnector,
 	loupeSource,
@@ -275,60 +278,69 @@ describe("LoupeLayer connector, bounds, and subscene math", () => {
 		expect(mappedOffset.x).toBeCloseTo(transform.x + 25, 6);
 		expect(mappedOffset.y).toBeCloseTo(transform.y, 6);
 	});
+});
 
-	test("belowLoupeLayers filters strictly below index, skips hidden and other loupe layers", () => {
-		const baseDoc = createDocumentFromImage(
-			"file:///photo.jpg",
-			800,
-			600,
-			true,
-		);
-		const shapeBelow = createShapeLayer(
+describe("loupeSceneLayers", () => {
+	const area = { x: 100, y: 100, width: 150, height: 150 };
+	const photo = createDocumentFromImage("file:///photo.jpg", 800, 600, true)
+		.layers[0];
+	const shape = () =>
+		createShapeLayer(
 			"rectangle",
 			{ x: 40, y: 40, width: 100, height: 100, rotation: 0 },
 			{ color: "#FF3B30", strokeWidth: 4 },
 		);
-		const hiddenShape = {
-			...createShapeLayer(
-				"ellipse",
-				{ x: 60, y: 60, width: 100, height: 100, rotation: 0 },
-				{ color: "#34C759", strokeWidth: 4 },
-			),
-			hidden: true,
-		};
-		const firstLoupe = createLoupeLayer({
-			x: 100,
-			y: 100,
-			width: 150,
-			height: 150,
-		});
-		const secondLoupe = createLoupeLayer({
-			x: 250,
-			y: 250,
-			width: 150,
-			height: 150,
-		});
-		const shapeAbove = createShapeLayer(
-			"rectangle",
-			{ x: 300, y: 300, width: 80, height: 80, rotation: 0 },
-			{ color: "#0A84FF", strokeWidth: 4 },
-		);
-		const layers = [
-			baseDoc.layers[0],
-			shapeBelow,
-			hiddenShape,
-			firstLoupe,
-			secondLoupe,
-			shapeAbove,
-		];
+	const loupe = () => createLoupeLayer(area);
+	const redaction = () =>
+		createRedactionBox(area, { type: "blur", radius: 12 });
+	const hide = (layer: Layer): Layer => ({ ...layer, hidden: true });
 
-		// For secondLoupe (index 4): includes photo + shapeBelow, skips hiddenShape, firstLoupe, itself, and shapeAbove.
-		const below = belowLoupeLayers(layers, 4);
-		expect(below.map((l) => l.id)).toEqual([
-			baseDoc.layers[0].id,
-			shapeBelow.id,
-		]);
-		expect(below.some((l) => l.type === "loupe")).toBe(false);
+	function expectScene(layers: Layer[], lens: Layer, expected: Layer[]) {
+		expect(
+			loupeSceneLayers(layers, layers.indexOf(lens)).map(({ id }) => id),
+		).toEqual(expected.map(({ id }) => id));
+	}
+
+	test("includes a visible redaction above the loupe, after what's below it", () => {
+		const [below, lens, above] = [shape(), loupe(), redaction()];
+		expectScene([photo, below, lens, above], lens, [photo, below, above]);
+	});
+
+	test("keeps redactions on both sides in document order", () => {
+		const lens = loupe();
+		const [first, second, third, fourth] = [
+			redaction(),
+			redaction(),
+			redaction(),
+			redaction(),
+		];
+		const below = shape();
+		expectScene(
+			[photo, first, below, second, lens, third, shape(), fourth],
+			lens,
+			[photo, first, below, second, third, fourth],
+		);
+	});
+
+	test("leaves out hidden redactions, and hidden layers below", () => {
+		const lens = loupe();
+		expectScene(
+			[photo, hide(shape()), hide(redaction()), lens, hide(redaction())],
+			lens,
+			[photo],
+		);
+	});
+
+	test("leaves out every other layer above the loupe", () => {
+		const lens = loupe();
+		const spotlight = createSpotlightLayer(area);
+		expectScene([photo, lens, shape(), spotlight], lens, [photo]);
+	});
+
+	test("never includes a loupe", () => {
+		const [below, lens, above] = [loupe(), loupe(), loupe()];
+		const hiding = redaction();
+		expectScene([photo, below, lens, above, hiding], lens, [photo, hiding]);
 	});
 });
 

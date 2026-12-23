@@ -110,7 +110,7 @@ Visual sizing/density live in [DESIGN.md](../DESIGN.md); this covers wiring.
   - `recordText` wraps background/outline/fill in one `MakeDropShadow` `saveLayer` (`shadowReach`). Width drags use Paragraph-free 60fps `LiveText`.
 - **Spotlight & Loupe:**
   - `SpotlightLayerView` builds an `EvenOdd` veil via `SkPathBuilder.setFillType` before `buildPath` (disposed via `holdUntilDrawn` on web) and relies on the outer scene clip; live resizes use `LiveSpotlight`.
-  - `LoupeLayerView` magnifies `belowLoupeLayers` through a clipped-subscene `<Group transform>` with zero `MakeMatrixTransform`/`MakePicture` filters (forbidden on Skia Web) and skips other `LoupeLayer`s (no recursion).
+  - `LoupeLayerView` magnifies `loupeSceneLayers` (the visible layers below it, plus every visible redaction above it, so a lens never shows what a redaction hides) through a clipped-subscene `<Group transform>` with zero `MakeMatrixTransform`/`MakePicture` filters (forbidden on Skia Web) and skips other `LoupeLayer`s (no recursion).
   - Detached sources draw connector + reticle; `LayerShadow` uses `makeDropShadowFilterRaw` + `holdUntilDrawn`; live edits use `LiveLoupe`.
 - **Color space:** Previews set `colorSpace="srgb"` to match offscreen sRGB exports (skia patch on web).
 - **Images & offscreen:**

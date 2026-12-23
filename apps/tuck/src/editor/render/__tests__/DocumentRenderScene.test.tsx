@@ -1,0 +1,162 @@
+/// <reference types="node" />
+import assert from "node:assert/strict";
+import { beforeAll, describe, test } from "@jest/globals";
+import {
+	AlphaType,
+	ColorType,
+	drawAsPicture,
+	type SkImage,
+	Skia,
+} from "react-native-skia";
+import {
+	createBlankDocument,
+	type EditorDocument,
+} from "../../document/document";
+import { createImageLayer } from "../../layers/image/image";
+import type { Layer } from "../../layers/layer";
+import { createLoupeLayer } from "../../layers/loupe/loupe";
+import {
+	createMaskedRedaction,
+	createRedactionBox,
+	createRedactionStrokes,
+	type RedactionEffect,
+	type RedactionLayer,
+} from "../../layers/redaction/redaction";
+import { crispShadow } from "../../layers/shadow";
+import { DocumentRenderScene } from "../DocumentRenderScene";
+
+const WIDTH = 360;
+const HEIGHT = 200;
+const STRIPE = 4;
+const SECRET = { x: 40, y: 40, width: 40, height: 40 };
+const COVER = { x: 30, y: 30, width: 60, height: 60 };
+const LENS = { x: 200, y: 50, width: 100, height: 100 };
+
+function makeImage(
+	size: number,
+	colorAt: (x: number) => [number, number, number],
+): SkImage {
+	const pixels = new Uint8Array(size * size * 4);
+	for (let i = 0; i < size * size; i++) {
+		pixels.set([...colorAt(i % size), 255], i * 4);
+	}
+	const image = Skia.Image.MakeRaster(
+		{
+			width: size,
+			height: size,
+			colorType: ColorType.RGBA_8888,
+			alphaType: AlphaType.Unpremul,
+		},
+		Skia.Data.fromBytes(pixels),
+		size * 4,
+	);
+	assert.ok(image);
+	return image;
+}
+
+const canvas = createBlankDocument(WIDTH, HEIGHT, "#FFFFFF");
+const placed = createImageLayer(
+	canvas,
+	"secret",
+	SECRET.width,
+	SECRET.height,
+	true,
+);
+const secret = {
+	...placed,
+	transform: { ...placed.transform, x: 60, y: 60, scaleX: 1, scaleY: 1 },
+};
+
+const effects: RedactionEffect[] = [
+	{ type: "solid", color: "#000000" },
+	{ type: "blur", radius: 12 },
+	{ type: "pixelate", size: 24 },
+];
+const kinds: Record<
+	RedactionLayer["shape"],
+	(effect: RedactionEffect) => RedactionLayer
+> = {
+	box: (effect) => createRedactionBox(COVER, effect),
+	strokes: (effect) =>
+		createRedactionStrokes(
+			{ type: "pen", points: [35, 60, 85, 60], width: COVER.height },
+			effect,
+		),
+	mask: (effect) =>
+		createMaskedRedaction(
+			secret,
+			"mask",
+			{ x: -10, y: -10, width: COVER.width, height: COVER.height },
+			effect,
+		),
+};
+const cases = Object.entries(kinds).flatMap(([shape, create]) =>
+	effects.map((effect) => ({ shape, type: effect.type, create, effect })),
+);
+
+// Reads the lens alone, from a render of the whole document.
+async function drawLens(layers: Layer[]): Promise<Uint8Array> {
+	const images = new Map([
+		[
+			"secret",
+			makeImage(SECRET.width, (x) =>
+				Math.floor(x / STRIPE) % 2 === 0 ? [255, 0, 0] : [255, 255, 255],
+			),
+		],
+		["mask", makeImage(COVER.width, () => [255, 255, 255])],
+	]);
+	const document: EditorDocument = { ...canvas, layers };
+	const picture = await drawAsPicture(
+		<DocumentRenderScene document={document} images={images} />,
+	);
+	const surface = Skia.Surface.MakeOffscreen(WIDTH, HEIGHT);
+	assert.ok(surface);
+	surface.getCanvas().drawPicture(picture);
+	surface.flush();
+	const pixels = await surface.makeImageSnapshot().readPixels(LENS.x, LENS.y, {
+		width: LENS.width,
+		height: LENS.height,
+		colorType: ColorType.RGBA_8888,
+		alphaType: AlphaType.Unpremul,
+	});
+	assert.ok(pixels instanceof Uint8Array);
+	return pixels;
+}
+
+function showsSecret(pixels: Uint8Array): boolean {
+	for (let i = 0; i < pixels.length; i += 4) {
+		if (pixels[i] - pixels[i + 1] > 200) return true;
+	}
+	return false;
+}
+
+describe.each([
+	{ name: "with a shadow", shadow: crispShadow() },
+	{ name: "without a shadow", shadow: null },
+])("a loupe $name", ({ shadow }) => {
+	// `drawAsPicture` renders through Skia's own reconciler, outside any `act`.
+	beforeAll(() => {
+		Object.assign(global, { IS_REACT_ACT_ENVIRONMENT: false });
+	});
+
+	const loupe = createLoupeLayer(LENS, {
+		source: { x: 60 - 250, y: 60 - 100 },
+		borderColor: "#00FF00",
+		shadow,
+	});
+
+	test("magnifies what isn't redacted", async () => {
+		assert.ok(showsSecret(await drawLens([secret, loupe])));
+	});
+
+	test.each(cases)(
+		"hides what a $type $shape redaction above it hides",
+		async ({ create, effect }) => {
+			const redaction = create(effect);
+			const above = await drawLens([secret, loupe, redaction]);
+			assert.ok(!showsSecret(above));
+			const below = await drawLens([secret, redaction, loupe]);
+			assert.ok(Buffer.from(above).equals(Buffer.from(below)));
+		},
+	);
+});
