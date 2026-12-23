@@ -155,7 +155,7 @@ export function CanvasOverlays({
 					actions={editMenu.actions}
 					{...editMenuAnchors(
 						viewport,
-						editText.layer.transform,
+						editText.textTransform,
 						editMenu.localBounds,
 					)}
 					containerSize={uncovered}

@@ -45,7 +45,9 @@ import {
 import {
 	lineMidpoint,
 	shapeBox,
+	shapeLabelTurn,
 	strokeDashIntervals,
+	turnedRect,
 } from "../../layers/shape/shapeGeometry";
 import {
 	getBadgeFallbackTypeface,
@@ -55,6 +57,7 @@ import {
 import {
 	layoutShapeLabel,
 	shapeLabelLivePicture,
+	turnedLabelPicture,
 } from "../../render/shapeLabel";
 import {
 	badgeLabelPicture,
@@ -193,7 +196,8 @@ function LiveShapePaths({
 	const badgeFallback = needsBadgeLabel ? getBadgeFallbackTypeface() : null;
 	const restingLabelLayout = needsTextLabel ? layoutShapeLabel(layer) : null;
 	const restingLabelPic = restingLabelLayout?.picture ?? null;
-	const restingLabelBounds = restingLabelLayout?.bounds ?? null;
+	const restingLabelBounds = restingLabelLayout?.levelBounds ?? null;
+	const restingLabelTurn = restingLabelLayout?.turn ?? 0;
 	const labelText = needsTextLabel ? (layer.label ?? "") : "";
 	const labelFontSize = needsTextLabel ? shapeLabelFontSize(layer) : 0;
 	const labelColor = needsTextLabel ? shapeLabelColor(layer) : "";
@@ -216,7 +220,8 @@ function LiveShapePaths({
 				align: labelAlign,
 				face: labelFace,
 				picture: restingLabelPic,
-				bounds: restingLabelBounds,
+				levelBounds: restingLabelBounds,
+				turn: restingLabelTurn,
 			}),
 			[
 				badgeLabel,
@@ -232,6 +237,7 @@ function LiveShapePaths({
 				labelFace,
 				restingLabelPic,
 				restingLabelBounds,
+				restingLabelTurn,
 			],
 		),
 	);
@@ -530,20 +536,30 @@ function LiveShapePaths({
 		}
 		if (!needsTextLabel) return null;
 		const resting = restingSize.value;
+		const lineParams = line ? liveLineParams(outline, liveBendVal.value) : null;
 		const atRest = line
 			? Math.abs(halfLen.value - resting.halfLength) < 0.5 &&
 				Math.abs(middleVal.value.x - resting.middle.x) < 0.5 &&
 				Math.abs(middleVal.value.y - resting.middle.y) < 0.5
 			: Math.abs(halfW.value - resting.halfWidth) < 0.5 &&
 				Math.abs(halfH.value - resting.halfHeight) < 0.5;
-		if (atRest && label.picture) return label.picture;
+		if (atRest && label.picture && label.levelBounds) {
+			const turnBy =
+				shapeLabelTurn(outline.shape, lineParams, frameVal.value) - label.turn;
+			return turnBy === 0
+				? label.picture
+				: noted(
+						built,
+						turnedLabelPicture(label.picture, label.levelBounds, turnBy),
+					);
+		}
 		const pic = shapeLabelLivePicture(
 			label.text,
 			outline.shape,
 			line ? halfLen.value : halfW.value,
 			halfH.value,
 			outline.strokeWidth,
-			line ? liveLineParams(outline, liveBendVal.value) : outline.boxParams,
+			lineParams ?? outline.boxParams,
 			frameVal.value,
 			label.fontSize,
 			label.color,
@@ -625,14 +641,29 @@ function LiveShapePaths({
 			liveTailVal.value,
 		);
 		let { minX, minY, maxX, maxY } = bounds;
-		const labelBounds = restingLabel.value.bounds;
-		if (labelBounds) {
+		const { levelBounds } = restingLabel.value;
+		if (levelBounds) {
+			const labelBounds = turnedRect(
+				{
+					x: levelBounds.minX,
+					y: levelBounds.minY,
+					width: levelBounds.maxX - levelBounds.minX,
+					height: levelBounds.maxY - levelBounds.minY,
+				},
+				line
+					? shapeLabelTurn(
+							outline.shape,
+							liveLineParams(outline, liveBendVal.value),
+							frameVal.value,
+						)
+					: 0,
+			);
 			const dx = middleVal.value.x - restingSize.value.middle.x;
 			const dy = middleVal.value.y - restingSize.value.middle.y;
-			minX = Math.min(minX, labelBounds.minX + dx);
-			minY = Math.min(minY, labelBounds.minY + dy);
-			maxX = Math.max(maxX, labelBounds.maxX + dx);
-			maxY = Math.max(maxY, labelBounds.maxY + dy);
+			minX = Math.min(minX, labelBounds.x + dx);
+			minY = Math.min(minY, labelBounds.y + dy);
+			maxX = Math.max(maxX, labelBounds.x + labelBounds.width + dx);
+			maxY = Math.max(maxY, labelBounds.y + labelBounds.height + dy);
 		}
 		return expandBoundsWithShadow(
 			minX,

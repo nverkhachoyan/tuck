@@ -14,6 +14,7 @@ import { useSimultaneousGestures } from "react-native-gesture-handler";
 import {
 	type Point,
 	type Rect,
+	type Transform,
 	toDocumentSpace,
 	toLayerSpace,
 } from "../../document/geometry";
@@ -28,14 +29,18 @@ import { TAP_SLOP_PX } from "./pointerTravel";
 
 export type EditTextMenu = {
 	actions: readonly EditMenuAction[];
-	/** Selection bounding box in the layer's local space. */
+	/** Selection bounding box in text space. */
 	localBounds: Rect;
 };
 
-// `indexAt`/`hitTest` take a layer-space point, returning null more than `padding`
-// layer units off the text. A null `padding` returns the nearest index instead.
+// `indexAt`/`hitTest` take a point in text space, returning null more than
+// `padding` layer units off the text. A null `padding` returns the nearest index instead.
 export type EditText = {
 	layer: Layer;
+	// Where the space the text is laid out in lands on the canvas: the layer's
+	// transform, except where the text turns apart from its layer. Points and
+	// rects here are in that space.
+	textTransform: Transform;
 	text: string;
 	selection?: TextSelection;
 	indexAt: (point: Point, padding: number | null) => number | null;
@@ -69,7 +74,7 @@ export function useEditTextGesture({
 			clamp: boolean,
 		): HitTestResult | null => {
 			if (!edit || scale === 0) return null;
-			const { transform } = edit.layer;
+			const transform = edit.textTransform;
 			const point = viewPointToDocument(viewport, { x: screenX, y: screenY });
 			const padding = HIT_PADDING_PX / (scale * transform.scaleX);
 			const local = toLayerSpace(transform, point);
@@ -84,7 +89,7 @@ export function useEditTextGesture({
 
 	const handlePoints = useMemo((): SelectionHandlePoints | null => {
 		if (!edit?.handleLocalPoints || scale === 0) return null;
-		const { transform } = edit.layer;
+		const transform = edit.textTransform;
 		// Match `SelectionHandles` knob centers (`±knobRadius` screen px along local Y).
 		const knobOffset = DEFAULT_HANDLE_KNOB_RADIUS / (scale * transform.scaleX);
 		return {

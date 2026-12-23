@@ -75,6 +75,7 @@ const DIAL: CanvasInput = {
 const EDIT_TEXT: CanvasInput = {
 	type: "editText",
 	layer: drawingLayer,
+	textTransform: drawingLayer.transform,
 	text: "",
 	indexAt: () => null,
 	onSelect: () => {},

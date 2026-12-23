@@ -45,6 +45,7 @@ const INPUTS: CanvasInput[] = [
 	{
 		type: "editText",
 		layer: createTextLayer(document, "Hello"),
+		textTransform: createTextLayer(document, "Hello").transform,
 		text: "Hello",
 		indexAt: () => 0,
 		onSelect: () => {},

@@ -109,6 +109,7 @@ Visual sizing/density live in [DESIGN.md](../DESIGN.md); this covers wiring.
     - `bend` moves the middle run of a three- or five-segment route along the one canvas axis it can move on. One-corner and four-segment routes ignore it and have no handle. The run is clamped where it's drawn, and the saved `bend` stays what the pointer gave.
     - In four- and five-segment routes a run stays at least half a stub from the leg it would double back along, moved outward or past that end's level. The two end legs keep the levels the ends give them, however close.
     - Everything that measures or draws a line takes a `LineFrame` (its angle and both ends' sides). `live.elbow` holds what the UI thread needs to route again mid-drag; `measureLiveElbow` must follow every write that moves the line.
+    - An elbow's label stays level on the canvas. It's laid out in its own space, the layer's turned back by `rotation` about the label's middle (`shapeLabelTurn`, `shapeLabelTransform`): the picture, its bounds, and hit testing turn it into layer space, and the text editor's carets, selections, and presses stay in it. Labels on straight and curved lines follow the line.
     - Routes don't avoid other layers, and a side ignores its shape's own rotation.
   - Deleting a step badge resequences labels; 1-tap `Resequence` when ≥ 2.
 - **Text:** `TextLayer` supports outline, background (`lines`/`block`), radius, opacity, line height, letter spacing, and uppercase via bidirectional `DisplayTextMap` mapping stored/display UTF-16 offsets.

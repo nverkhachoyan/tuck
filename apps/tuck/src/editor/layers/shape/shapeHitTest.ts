@@ -1,4 +1,4 @@
-import type { Point } from "../../document/geometry";
+import { cosSin, type Point } from "../../document/geometry";
 import {
 	hitTestDrawing,
 	type MaskStroke,
@@ -36,6 +36,7 @@ import {
 	roundedPolygonOps,
 	shapeBox,
 	shapeLabelBox,
+	shapeLabelTurn,
 	shapeVertices,
 } from "./shapeGeometry";
 
@@ -303,26 +304,31 @@ function pushTipOutlineStrokes(
 	}
 }
 
+// Along the middle of a line label's pill, turned with it.
+function lineLabelStroke(layer: ShapeLayer): MaskStroke | null {
+	const pill = estimateLineLabelPill(layer);
+	if (!pill) return null;
+	const middle = { x: pill.x + pill.width / 2, y: pill.y + pill.height / 2 };
+	const start = pill.x + pill.height / 2;
+	const end = Math.max(start, pill.x + pill.width - pill.height / 2);
+	const turn = shapeLabelTurn(layer.shape, layer, lineFrame(layer));
+	const { cos, sin } = cosSin(turn);
+	const turned = (x: number) =>
+		turn === 0
+			? [x, middle.y]
+			: [middle.x + (x - middle.x) * cos, middle.y + (x - middle.x) * sin];
+	return {
+		type: "pen",
+		width: pill.height,
+		points: [...turned(start), ...turned(end)],
+	};
+}
+
 function outlineStrokes(layer: ShapeLayer): MaskStroke[] {
 	const box = shapeBox(layer);
 	const { strokeWidth } = layer;
 	if (isLine(layer)) {
-		const labelPill = estimateLineLabelPill(layer);
-		const labelStroke: MaskStroke | null = labelPill
-			? {
-					type: "pen",
-					width: labelPill.height,
-					points: [
-						labelPill.x + labelPill.height / 2,
-						labelPill.y + labelPill.height / 2,
-						Math.max(
-							labelPill.x + labelPill.height / 2,
-							labelPill.x + labelPill.width - labelPill.height / 2,
-						),
-						labelPill.y + labelPill.height / 2,
-					],
-				}
-			: null;
+		const labelStroke = lineLabelStroke(layer);
 		if (isLegacyStraightLine(layer.shape, layer)) {
 			const end = Math.max(0, box.halfWidth - strokeWidth / 2);
 			const line: MaskStroke = {

@@ -20,6 +20,7 @@ import {
 	shapeHasLabel,
 	supportsShapeLabel,
 } from "../layers/shape/shape";
+import { shapeLabelTransform } from "../layers/shape/shapeGeometry";
 import type { TextLayer } from "../layers/text/text";
 import { textIndexAt } from "../layers/text/textLayerLayout";
 import { shapeLabelIndexAt } from "../render/shapeLabel";
@@ -257,7 +258,7 @@ export function useEditorTools({
 		selectLayer(layer.id);
 		const at =
 			point && shapeHasLabel(layer)
-				? toLayerSpace(layer.transform, point)
+				? toLayerSpace(shapeLabelTransform(layer), point)
 				: null;
 		const cursorIndex = at ? shapeLabelIndexAt(layer, at) : undefined;
 		dispatchMode({
