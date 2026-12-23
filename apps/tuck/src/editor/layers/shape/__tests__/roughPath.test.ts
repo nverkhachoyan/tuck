@@ -143,7 +143,6 @@ describe("roughPath determinism and stability", () => {
 
 	test("keeps rough stroke coordinates within shape bounds + roughClipMargin", () => {
 		const strokeWidth = 14;
-		const margin = roughClipMargin(strokeWidth);
 		for (const [shape, halfW, halfH, r] of [
 			["rectangle", 120, 80, 0],
 			["rectangle", 120, 80, 24],
@@ -156,6 +155,7 @@ describe("roughPath determinism and stability", () => {
 			["line", 150, 7, 0],
 			["arrow", 150, 35, 0],
 		] as const) {
+			const margin = roughClipMargin(shape, halfW, halfH, strokeWidth);
 			const ops = roughShapeStrokeOps(
 				shape,
 				halfW,
@@ -611,7 +611,6 @@ describe("roughPath on large canvases", () => {
 
 	test("keeps a 52px stroke inside roughClipMargin", () => {
 		const strokeWidth = 52;
-		const allowed = roughClipMargin(strokeWidth);
 		const half = roughStrokeWidth(strokeWidth) / 2;
 		for (const entry of strokeCases) {
 			const [name, shape, halfWidth, halfHeight, , params] = entry;
@@ -637,6 +636,12 @@ describe("roughPath on large canvases", () => {
 					maxY: size.halfHeight,
 				};
 			}
+			const allowed = roughClipMargin(
+				shape,
+				halfWidth * s,
+				halfHeight * s,
+				strokeWidth,
+			);
 			let over = Number.NEGATIVE_INFINITY;
 			for (let seed = 0; seed < 500; seed++) {
 				const ops = roughShapeStrokeOps(
@@ -663,6 +668,67 @@ describe("roughPath on large canvases", () => {
 				over <= allowed,
 				`${name} reaches ${over} past its box, margin ${allowed}`,
 			);
+		}
+	});
+
+	test.each([
+		["ellipse", 1900, 400],
+		["ellipse", 400, 1900],
+		["ellipse", 1900, 1900],
+		["badge", 1900, 1900],
+	] as const)(
+		"covers a large %s (%i by %i half size) without overshooting",
+		(shape, halfWidth, halfHeight) => {
+			for (const strokeWidth of [6, 14, 52]) {
+				const allowed = roughClipMargin(
+					shape,
+					halfWidth,
+					halfHeight,
+					strokeWidth,
+				);
+				const half = roughStrokeWidth(strokeWidth) / 2;
+				let over = Number.NEGATIVE_INFINITY;
+				for (let seed = 0; seed < 2000; seed++) {
+					const ops = roughShapeStrokeOps(
+						shape,
+						halfWidth,
+						halfHeight,
+						strokeWidth,
+						0,
+						seed,
+						null,
+						level,
+					);
+					for (const [x, y] of drawnPoints(ops)) {
+						over = Math.max(
+							over,
+							Math.abs(x) + half - halfWidth,
+							Math.abs(y) + half - halfHeight,
+						);
+					}
+				}
+				const reached = `${strokeWidth}px reaches ${over}, margin ${allowed}`;
+				assert.ok(over <= allowed, reached);
+				// Every random number at its extreme at once is rarer than any seed
+				// here. A thick stroke's own margin, which a box gets, is the floor.
+				const floor = roughClipMargin("rectangle", 1, 1, strokeWidth);
+				assert.ok(allowed <= Math.max(floor, over * 1.75), reached);
+			}
+		},
+	);
+
+	test("keeps the stroke's own margin for every other shape", () => {
+		for (const [strokeWidth, margin] of [
+			[6, 15],
+			[14, 21],
+			[52, 77],
+		] as const) {
+			for (const shape of ["rectangle", "star", "callout", "arrow"] as const) {
+				assert.equal(roughClipMargin(shape, 1900, 400, strokeWidth), margin);
+			}
+			// A pill badge is a rounded box, and a small ellipse stays well inside.
+			assert.equal(roughClipMargin("badge", 1900, 400, strokeWidth), margin);
+			assert.equal(roughClipMargin("ellipse", 100, 70, strokeWidth), margin);
 		}
 	});
 });

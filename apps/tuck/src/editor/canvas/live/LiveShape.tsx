@@ -640,7 +640,12 @@ function LiveShapePaths({
 			maxX,
 			maxY,
 			outline.strokeStyle === "rough"
-				? roughClipMargin(outline.strokeWidth)
+				? roughClipMargin(
+						outline.shape,
+						halfW.value,
+						halfH.value,
+						outline.strokeWidth,
+					)
 				: 1,
 			hasShadow,
 			shadowColor,

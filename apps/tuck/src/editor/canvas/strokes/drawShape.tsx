@@ -363,8 +363,6 @@ function LiveNewShapePaths({
 		shadowAlpha,
 	} = useLiveShapeShadowFilter(style.shadow, hasShadow, shadowScaleVal);
 
-	const clipPad =
-		strokeStyle === "rough" ? roughClipMargin(style.strokeWidth) : 1;
 	const clipRect = useDerivedValue<SkRect>(() => {
 		const shown = placement.value;
 		if (!hasShadow || !shown || shown.width === 0) return rect(0, 0, 1, 1);
@@ -385,7 +383,9 @@ function LiveNewShapePaths({
 			bounds.minY,
 			bounds.maxX,
 			bounds.maxY,
-			clipPad,
+			strokeStyle === "rough"
+				? roughClipMargin(shape, hw, hh, style.strokeWidth)
+				: 1,
 			true,
 			shadowColor,
 			shadowBlur,
@@ -401,7 +401,7 @@ function LiveNewShapePaths({
 		drawn,
 		frameVal,
 		style,
-		clipPad,
+		strokeStyle,
 		shadowColor,
 		shadowBlur,
 		shadowOffsetX,

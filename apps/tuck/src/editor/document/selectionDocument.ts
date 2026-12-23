@@ -8,6 +8,7 @@ import {
 } from "../layers/shadow";
 import { roughClipMargin } from "../layers/shape/roughPath";
 import { shapeShadowScale } from "../layers/shape/shape";
+import { shapeBox } from "../layers/shape/shapeGeometry";
 import { spotlightBorderWidth } from "../layers/spotlight/spotlight";
 import type { EditorDocument } from "./document";
 import { type Box, type Point, toDocumentSpace } from "./geometry";
@@ -53,9 +54,15 @@ function layerMargins(layer: Layer): Margins {
 		margins.bottom = reach.bottom + AA_MARGIN;
 	}
 	if (layer.type === "shape") {
+		const box = shapeBox(layer);
 		const pad =
 			layer.strokeStyle === "rough"
-				? roughClipMargin(layer.strokeWidth)
+				? roughClipMargin(
+						layer.shape,
+						box.halfWidth,
+						box.halfHeight,
+						layer.strokeWidth,
+					)
 				: Math.ceil(layer.strokeWidth / 2) + AA_MARGIN;
 		margins.left += pad;
 		margins.top += pad;

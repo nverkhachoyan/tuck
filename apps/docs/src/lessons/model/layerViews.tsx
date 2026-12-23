@@ -979,7 +979,12 @@ function ShapeView({ layer }: { layer: ShapeLayer }) {
 				};
 	const strokePad =
 		shapeStrokeStyle(layer) === "rough"
-			? roughClipMargin(layer.strokeWidth)
+			? roughClipMargin(
+					layer.shape,
+					box.halfWidth,
+					box.halfHeight,
+					layer.strokeWidth,
+				)
 			: 4;
 	const pad = shapeHasLabel(layer)
 		? Math.max(strokePad, shapeLabelFontSize(layer) * 2)

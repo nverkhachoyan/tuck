@@ -50,11 +50,57 @@ function roughScale(strokeWidth: number): number {
 	return Math.max(1, strokeWidth / 14);
 }
 
+// How far the second ellipse pass strays compared with the first.
+const ELLIPSE_SECOND_PASS = 1.25;
+
+function roughEllipseWobble(
+	rx: number,
+	ry: number,
+	strokeWidth: number,
+): { radial: number; center: number } {
+	"worklet";
+	const minR = Math.min(rx, ry);
+	const k = roughScale(strokeWidth);
+	return {
+		radial: Math.min(
+			0.032,
+			(strokeWidth * 0.28 + 1.4 * k) / Math.max(12 * k, minR),
+		),
+		center: Math.min(strokeWidth * 0.18 + 0.6 * k, minR * 0.03, 2.5 * k),
+	};
+}
+
+function isRoughEllipse(shape: ShapeKind, a: number, b: number): boolean {
+	"worklet";
+	return shape === "ellipse" || (shape === "badge" && Math.abs(a - b) < 0.5);
+}
+
 // Conservative pixel margin beyond `shapeBox` that rough overshoots and bows
 // can reach, used to bound saved-layer clips cleanly.
-export function roughClipMargin(strokeWidth: number): number {
+export function roughClipMargin(
+	shape: ShapeKind,
+	halfWidth: number,
+	halfHeight: number,
+	strokeWidth: number,
+): number {
 	"worklet";
-	return Math.ceil(strokeWidth * 0.75 + 10 * roughScale(strokeWidth));
+	const margin = Math.ceil(strokeWidth * 0.75 + 10 * roughScale(strokeWidth));
+	const thickness = Math.min(strokeWidth, halfWidth * 2, halfHeight * 2);
+	const a = halfWidth - thickness / 2;
+	const b = halfHeight - thickness / 2;
+	if (!isRoughEllipse(shape, a, b)) return margin;
+	// An ellipse also wobbles by a share of its radius, so a large one reaches
+	// further. With every point at its widest the smoothed outline gets to
+	// 1.017 radii plus 1.19 per unit of wobble, which holds for 12 steps
+	// jittered by 0.08 of a step.
+	const { radial, center } = roughEllipseWobble(a, b, thickness);
+	const bulge = 0.017 + 1.19 * radial * ELLIPSE_SECOND_PASS;
+	const reach =
+		Math.max(a, b) * bulge +
+		center * ELLIPSE_SECOND_PASS +
+		roughStrokeWidth(thickness) / 2 -
+		thickness / 2;
+	return Math.max(margin, Math.ceil(reach));
 }
 
 // Worklet helpers are declared above callers (worklets don't hoist functions).
@@ -217,26 +263,16 @@ function pushRoughEllipse(
 ): void {
 	"worklet";
 	if (rx < 0.25 || ry < 0.25) return;
-	const minR = Math.min(rx, ry);
-	const k = roughScale(strokeWidth);
-	const radialWobble = Math.min(
-		0.032,
-		(strokeWidth * 0.28 + 1.4 * k) / Math.max(12 * k, minR),
-	);
-	const centerJitter = Math.min(
-		strokeWidth * 0.18 + 0.6 * k,
-		minR * 0.03,
-		2.5 * k,
-	);
+	const { radial, center } = roughEllipseWobble(rx, ry, strokeWidth);
 	const stepAngle = (Math.PI * 2) / ELLIPSE_STEPS;
 
 	for (let pass = 0; pass < 2; pass++) {
-		const scale = pass === 0 ? 1 : 1.25;
+		const scale = pass === 0 ? 1 : ELLIPSE_SECOND_PASS;
 		const base = 400 + pass * 64;
 		const startAngle =
 			randUnit(seed, base) * 0.3 + (pass === 1 ? Math.PI * 0.45 : 0);
-		const cx = randUnit(seed, base + 1) * centerJitter * scale;
-		const cy = randUnit(seed, base + 2) * centerJitter * scale;
+		const cx = randUnit(seed, base + 1) * center * scale;
+		const cy = randUnit(seed, base + 2) * center * scale;
 		// Overlap slightly past 2*pi like a hand-drawn circle whose ends cross.
 		const pointCount = pass === 0 ? ELLIPSE_STEPS + 3 : ELLIPSE_STEPS + 2;
 		const xs: number[] = [];
@@ -246,8 +282,7 @@ function pushRoughEllipse(
 				startAngle +
 				i * stepAngle +
 				randUnit(seed, base + 4 + i * 2) * stepAngle * 0.08 * scale;
-			const wobble =
-				1 + randUnit(seed, base + 5 + i * 2) * radialWobble * scale;
+			const wobble = 1 + randUnit(seed, base + 5 + i * 2) * radial * scale;
 			xs.push(cx + rx * wobble * Math.cos(angle));
 			ys.push(cy + ry * wobble * Math.sin(angle));
 		}
@@ -591,7 +626,7 @@ export function roughShapeStrokeOps(
 	const b = Math.max(0, halfHeight - thickness / 2);
 	if (a < 0.25 || b < 0.25) return [];
 
-	if (shape === "ellipse" || (shape === "badge" && Math.abs(a - b) < 0.5)) {
+	if (isRoughEllipse(shape, a, b)) {
 		const ops: RoughOp[] = [];
 		pushRoughEllipse(ops, a, b, thickness, seed);
 		return ops;
