@@ -1,4 +1,4 @@
-import type { EditorDocument } from "@/editor/core";
+import { type EditorDocument, THUMBNAIL_DRAWING_VERSION } from "@/editor/core";
 import {
 	createProjectId,
 	imageUrls,
@@ -13,6 +13,7 @@ import {
 import {
 	copyName,
 	imageFiles,
+	isThumbnailCurrent,
 	listedProject,
 	mapImageUris,
 	PROJECT_VERSION,
@@ -148,7 +149,7 @@ export function createProjectLibrary(
 				updatedAt: now,
 				document: saved.document,
 				thumbnail:
-					thumbnail?.updatedAt === saved.updatedAt
+					thumbnail && isThumbnailCurrent(saved)
 						? { ...thumbnail, updatedAt: now }
 						: thumbnail,
 				name: projectName(name) ?? undefined,
@@ -250,9 +251,13 @@ export function createProjectLibrary(
 			const saved = json === null ? null : parseOpenableProject(json);
 			if (!saved) return null;
 			const { updatedAt } = saved;
-			if (saved.thumbnail?.updatedAt === updatedAt) return null;
+			if (isThumbnailCurrent(saved)) return null;
 			const url = await renderSaved(id, saved.document, render);
-			const written = await writeClosedThumbnail(id, { url, updatedAt });
+			const written = await writeClosedThumbnail(id, {
+				url,
+				updatedAt,
+				drawingVersion: THUMBNAIL_DRAWING_VERSION,
+			});
 			return written ? url : null;
 		} catch (error) {
 			console.warn("Couldn't update the project's thumbnail", error);

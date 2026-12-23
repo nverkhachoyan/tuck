@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {
 	createImageLayer,
+	createRedactionBox,
 	createTextLayer,
 	type EditorDocument,
 	type ImageLayer,
@@ -208,6 +209,14 @@ export function addText(
 	};
 }
 
+export function addRedaction(document: EditorDocument): EditorDocument {
+	const box = createRedactionBox(
+		{ x: 0, y: 0, width: 100, height: 50 },
+		{ type: "solid", color: "#000000" },
+	);
+	return { ...document, layers: [...document.layers, box] };
+}
+
 export function addPhoto(
 	document: EditorDocument,
 	url: string,
@@ -233,6 +242,27 @@ export function savedProject(
 	const saved = parseSavedProject(harness.files.get(id) ?? "");
 	assert.ok(saved);
 	return saved;
+}
+
+// As a build from before drawing versions left it: no number on the thumbnail,
+// and a summary that carries the picture.
+export function saveAsOlderBuild(
+	harness: ReturnType<typeof createHarness>,
+	id: string,
+) {
+	const saved = savedProject(harness, id);
+	assert.ok(saved.thumbnail);
+	const { url, updatedAt } = saved.thumbnail;
+	const json = JSON.stringify({ ...saved, thumbnail: { url, updatedAt } });
+	const kept = harness.summaries.get(id);
+	assert.ok(kept);
+	const summary = JSON.stringify({
+		...JSON.parse(kept.summary),
+		version: "6.4",
+		thumbnail: { url, updatedAt },
+	});
+	harness.files.set(id, json);
+	harness.summaries.set(id, { json, summary });
 }
 
 export async function createSavedProject(

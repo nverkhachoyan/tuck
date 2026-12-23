@@ -756,6 +756,13 @@ describe("kit round-trip", () => {
 		approx(pastedBounds.transform.y, area.y + area.height / 2, 1e-4);
 	});
 
+	test("the index keeps a thumbnail's drawing version, whatever it holds", () => {
+		const numbered = kit({ drawingVersion: 1 });
+		assert.deepEqual(parseKitIndex(serializeKitIndex([numbered])), [numbered]);
+		const malformed = kit({ drawingVersion: "1" as never });
+		assert.equal(parseKitIndex(serializeKitIndex([malformed])).length, 1);
+	});
+
 	test("thumbnail cap matches the kit thumbnail size", () => {
 		assert.equal(SAVED_KIT_THUMBNAIL_MAX_SIDE, 360);
 	});

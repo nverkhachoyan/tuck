@@ -1,16 +1,23 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { afterEach, describe, jest, test } from "@jest/globals";
-import { createImageLayer, type EditorDocument, withMask } from "@/editor/core";
+import {
+	createImageLayer,
+	type EditorDocument,
+	THUMBNAIL_DRAWING_VERSION,
+	withMask,
+} from "@/editor/core";
 import { formatCreatedAt, isImageFile, PHOTO_FILE } from "../projectFile";
 import {
 	addPhoto,
+	addRedaction,
 	addText,
 	canvas,
 	createHarness,
 	createSavedProject,
 	imageLayers,
 	photo,
+	saveAsOlderBuild,
 	savedProject,
 	tick,
 } from "./testStorage";
@@ -853,6 +860,7 @@ describe("thumbnails", () => {
 		assert.deepEqual(saved.thumbnail, {
 			url: "data:image/a",
 			updatedAt: saved.updatedAt,
+			drawingVersion: THUMBNAIL_DRAWING_VERSION,
 		});
 		const [listed] = await harness.projects.listProjects();
 		assert.ok(listed.status === "ready");
@@ -877,6 +885,31 @@ describe("thumbnails", () => {
 		);
 		assert.equal(drawn.length, 0);
 	});
+
+	for (const [name, redact, expected] of [
+		["an old one over a redaction is redrawn", true, "data:image/b"],
+		["an old one with nothing redacted is kept", false, "data:image/a"],
+	] as const) {
+		test(`closing without an edit: ${name}`, async () => {
+			const harness = createHarness();
+			const { id, document } = await harness.projects.createProject(photo);
+			const edited = addText(document, "SECRET");
+			await harness.projects.closeProject(
+				id,
+				redact ? addRedaction(edited) : edited,
+				render("data:image/a"),
+			);
+			saveAsOlderBuild(harness, id);
+			const reopened = await harness.projects.openProject(id);
+			assert.ok(reopened);
+			await harness.projects.closeProject(id, reopened, render("data:image/b"));
+			assert.equal(savedProject(harness, id).thumbnail?.url, expected);
+			const [listed] = await harness.projects.listProjects();
+			assert.ok(listed.status === "ready");
+			assert.equal(listed.thumbnail, expected);
+			assert.equal(listed.thumbnailOutdated, false);
+		});
+	}
 
 	test("saves keep the old thumbnail until closing replaces it", async () => {
 		let now = 0;
@@ -903,6 +936,7 @@ describe("thumbnails", () => {
 		assert.deepEqual(closed.thumbnail, {
 			url: "data:image/b",
 			updatedAt: closed.updatedAt,
+			drawingVersion: THUMBNAIL_DRAWING_VERSION,
 		});
 	});
 

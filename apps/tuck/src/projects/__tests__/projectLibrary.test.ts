@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, jest, test } from "@jest/globals";
-import type { EditorDocument } from "@/editor/core";
+import { type EditorDocument, THUMBNAIL_DRAWING_VERSION } from "@/editor/core";
 import { isProjectOpenElsewhere } from "../projectContract";
 import { PHOTO_FILE, PROJECT_VERSION, type SavedProject } from "../projectFile";
 import { decodeUtf8, unpackZip } from "../storedZip";
@@ -13,11 +13,13 @@ import {
 } from "../tuckArchive";
 import {
 	addPhoto,
+	addRedaction,
 	addText,
 	createHarness,
 	createSavedProject,
 	imageLayers,
 	photo,
+	saveAsOlderBuild,
 	savedProject,
 	tick,
 } from "./testStorage";
@@ -71,7 +73,11 @@ describe("thumbnails after a session that ended without closing", () => {
 		const after = savedProject(harness, id);
 		assert.deepEqual(after, {
 			...before,
-			thumbnail: { url: "data:image/a", updatedAt: before.updatedAt },
+			thumbnail: {
+				url: "data:image/a",
+				updatedAt: before.updatedAt,
+				drawingVersion: THUMBNAIL_DRAWING_VERSION,
+			},
 		});
 		const updated = await listedProject(harness);
 		assert.equal(updated.thumbnail, "data:image/a");
@@ -100,6 +106,7 @@ describe("thumbnails after a session that ended without closing", () => {
 		assert.deepEqual(saved.thumbnail, {
 			url: "data:image/b",
 			updatedAt: saved.updatedAt,
+			drawingVersion: THUMBNAIL_DRAWING_VERSION,
 		});
 	});
 
@@ -173,6 +180,71 @@ describe("thumbnails after a session that ended without closing", () => {
 		assert.equal(warn.mock.calls.length, 1);
 		assert.ok(harness.released.includes(`blob:${id}/${PHOTO_FILE}`));
 		assert.equal(harness.files.get(id), before);
+	});
+});
+
+describe("thumbnails drawn before a redaction fix", () => {
+	async function saveOld(harness: ReturnType<typeof createHarness>) {
+		const { id, document } = await harness.projects.createProject(photo);
+		await harness.projects.closeProject(
+			id,
+			addRedaction(addText(document, "SECRET")),
+			async () => "data:image/old",
+		);
+		saveAsOlderBuild(harness, id);
+		return id;
+	}
+
+	test("isn't listed, is drawn once more, and then stays", async () => {
+		const harness = createHarness();
+		const id = await saveOld(harness);
+		const [before] = await harness.projects.listProjects();
+		assert.ok(before.status === "ready");
+		assert.equal(before.thumbnail, null);
+		assert.equal(before.thumbnailOutdated, true);
+
+		assert.equal(
+			await harness.projects.updateThumbnail(id, async () => "data:image/new"),
+			"data:image/new",
+		);
+		assert.equal(
+			savedProject(harness, id).thumbnail?.drawingVersion,
+			THUMBNAIL_DRAWING_VERSION,
+		);
+		const [after] = await harness.projects.listProjects();
+		assert.ok(after.status === "ready");
+		assert.equal(after.thumbnail, "data:image/new");
+		assert.equal(after.thumbnailOutdated, false);
+		assert.equal(
+			await harness.projects.updateThumbnail(id, async () => "data:image/b"),
+			null,
+		);
+	});
+
+	test("stays unlisted in a copy", async () => {
+		const harness = createHarness();
+		const id = await saveOld(harness);
+		await harness.projects.duplicateProject(id, "Copy");
+		const projects = await harness.projects.listProjects();
+		assert.equal(projects.length, 2);
+		for (const project of projects) {
+			assert.ok(project.status === "ready");
+			assert.equal(project.thumbnail, null);
+			assert.equal(project.thumbnailOutdated, true);
+		}
+	});
+
+	test("a copy of a redrawn one keeps its drawing version", async () => {
+		const harness = createHarness();
+		const id = await saveOld(harness);
+		await harness.projects.updateThumbnail(id, async () => "data:image/new");
+		await harness.projects.duplicateProject(id, "Copy");
+		const projects = await harness.projects.listProjects();
+		for (const project of projects) {
+			assert.ok(project.status === "ready");
+			assert.equal(project.thumbnail, "data:image/new");
+			assert.equal(project.thumbnailOutdated, false);
+		}
 	});
 });
 
@@ -442,6 +514,7 @@ describe("renaming and duplicating", () => {
 		assert.deepEqual(copied.thumbnail, {
 			url: "data:image/a",
 			updatedAt: copied.updatedAt,
+			drawingVersion: THUMBNAIL_DRAWING_VERSION,
 		});
 		const reopened = await harness.projects.openProject(copy.id);
 		assert.deepEqual(

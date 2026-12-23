@@ -4,6 +4,7 @@ import {
 	type DocumentBackground,
 	type EditorDocument,
 	hasEdits,
+	THUMBNAIL_DRAWING_VERSION,
 } from "@/editor/core";
 import { createAutosaveQueue } from "./autosaveQueue";
 import {
@@ -19,6 +20,7 @@ import {
 } from "./projectContract";
 import {
 	imageFiles,
+	isThumbnailCurrent,
 	mapImageUris,
 	newImageFile,
 	PHOTO_FILE,
@@ -395,9 +397,18 @@ export function createOpenProjects(
 		const project = openProjects.get(id);
 		if (!project || project.saved === null) return;
 		const { updatedAt } = project;
-		if (project.thumbnail?.updatedAt === updatedAt) return;
+		const current = isThumbnailCurrent({
+			document: project.saved.document,
+			updatedAt,
+			thumbnail: project.thumbnail ?? undefined,
+		});
+		if (current) return;
 		try {
-			const thumbnail = { url: await render(document), updatedAt };
+			const thumbnail = {
+				url: await render(document),
+				updatedAt,
+				drawingVersion: THUMBNAIL_DRAWING_VERSION,
+			};
 			await queueWrite(project, async () => {
 				const { saved } = project;
 				if (saved === null || project.updatedAt !== updatedAt) return;

@@ -13,7 +13,10 @@ import {
 import type { EditorHost } from "../../editorHost";
 import { createImageLayer, type ImageLayer } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
-import type { RedactionMask } from "../../layers/redaction/redaction";
+import {
+	type RedactionMask,
+	THUMBNAIL_DRAWING_VERSION,
+} from "../../layers/redaction/redaction";
 import { defaultLayerBox } from "../../layers/shape/connectorBindings";
 import { createShapeLayer } from "../../layers/shape/shape";
 import { renderLayers } from "../../render/renderDocument";
@@ -218,6 +221,7 @@ describe("saveKitFromSelection thumbnails", () => {
 		assert.equal(renderMock.mock.calls.length, 0);
 		assert.equal(kit.thumbnail, undefined);
 		assert.equal("thumbnail" in kit, false);
+		assert.equal("drawingVersion" in kit, false);
 		assert.equal(kit.layerCount, 2);
 	});
 
@@ -239,6 +243,7 @@ describe("saveKitFromSelection thumbnails", () => {
 		);
 		assert.equal(kit.layerCount, 2);
 		assert.equal(kit.thumbnail, "data:image/png;base64,AAAA");
+		assert.equal(kit.drawingVersion, THUMBNAIL_DRAWING_VERSION);
 	});
 
 	test("disposes the rendered image when encoding thumbnail fails", async () => {

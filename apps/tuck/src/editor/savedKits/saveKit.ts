@@ -8,6 +8,7 @@ import { type Box, groupBounds, type Rect } from "../document/geometry";
 import type { EditorHost } from "../editorHost";
 import type { Layer } from "../layers/layer";
 import { type CopiedLayers, copyLayers } from "../layers/layerEdits";
+import { THUMBNAIL_DRAWING_VERSION } from "../layers/redaction/redaction";
 import { renderLayers } from "../render/renderDocument";
 import {
 	addKit,
@@ -96,7 +97,9 @@ export async function saveKitFromSelection(
 		height,
 		layerCount: copied.layers.length,
 		usedAt: now,
-		...(thumbnail === undefined ? {} : { thumbnail }),
+		...(thumbnail === undefined
+			? {}
+			: { thumbnail, drawingVersion: THUMBNAIL_DRAWING_VERSION }),
 	};
 
 	const assetTempUris = new Map<string, string>();

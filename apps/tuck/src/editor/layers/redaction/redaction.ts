@@ -14,6 +14,20 @@ import {
 	recenterDrawing,
 } from "../strokes";
 
+// Raise whenever a fix changes what a redaction hides.
+export const THUMBNAIL_DRAWING_VERSION = 1;
+
+/** Whether a thumbnail of `layers` hides what their redactions hide now. */
+export function isThumbnailSafe(
+	layers: readonly { type: string }[],
+	drawingVersion: number | undefined,
+): boolean {
+	return (
+		drawingVersion === THUMBNAIL_DRAWING_VERSION ||
+		!layers.some((layer) => layer.type === "redaction")
+	);
+}
+
 // `radius` and `size` are in document pixels so scaling a redaction never weakens it.
 export type RedactionEffect =
 	| { type: "solid"; color: string }
