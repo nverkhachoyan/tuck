@@ -153,7 +153,7 @@ export function ToolsDock({
 								{sections.map((section) => {
 									const selected = section.title === activeSection?.title;
 									return (
-										<MeasuredItem key={section.title}>
+										<MeasuredItem key={section.title} chosen={selected}>
 											<Pressable
 												hitSlop={{ top: 6, bottom: 6 }}
 												onPress={() => selectTab(section.title)}

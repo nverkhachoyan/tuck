@@ -18,7 +18,7 @@ export function ImageCropDock({
 		<View style={styles.dock}>
 			<FadeRow style={styles.ratios} contentStyle={styles.ratioContent}>
 				{ASPECTS.map(({ id, label }) => (
-					<MeasuredItem key={id}>
+					<MeasuredItem key={id} chosen={id === controller.aspect}>
 						<AspectChoice
 							label={label}
 							selected={id === controller.aspect}

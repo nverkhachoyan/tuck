@@ -101,7 +101,11 @@ export function ShapeStyleDock({
 	return (
 		<View style={styles.dockColumn}>
 			{/* Scrolls once a label's chip and a line's chips crowd a phone's width. */}
-			<FadeRow style={styles.dockChips} contentStyle={styles.dockChipsContent}>
+			<FadeRow
+				style={styles.dockChips}
+				contentStyle={styles.dockChipsContent}
+				contentKey={layer.id}
+			>
 				<BarSections>
 					<BarGroup>
 						<ShapePickerChip

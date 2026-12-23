@@ -2,7 +2,6 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ComponentProps, useState } from "react";
 import {
 	Pressable,
-	ScrollView,
 	type StyleProp,
 	StyleSheet,
 	View,
@@ -15,6 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Chip } from "@/ui/controls/Chip";
+import { FadeRow, MeasuredItem } from "@/ui/controls/FadeRow";
 import { Highlight } from "@/ui/controls/Highlight";
 import { interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
@@ -178,20 +178,17 @@ function TabControls({ controller }: { controller: CropController }) {
 			{tab === "crop" ? (
 				<>
 					<CropSize size={controller.size} />
-					<ScrollView
-						horizontal
-						showsHorizontalScrollIndicator={false}
-						contentContainerStyle={styles.aspects}
-					>
+					<FadeRow contentStyle={styles.aspects} fadeColor={colors.canvasWell}>
 						{ASPECTS.map(({ id, label }) => (
-							<AspectChoice
-								key={id}
-								label={label}
-								selected={id === aspect}
-								onPress={() => controller.pickAspect(id)}
-							/>
+							<MeasuredItem key={id} chosen={id === aspect}>
+								<AspectChoice
+									label={label}
+									selected={id === aspect}
+									onPress={() => controller.pickAspect(id)}
+								/>
+							</MeasuredItem>
 						))}
-					</ScrollView>
+					</FadeRow>
 				</>
 			) : (
 				<>
@@ -320,6 +317,7 @@ const styles = StyleSheet.create({
 		gap: 4,
 	},
 	aspects: {
+		flexDirection: "row",
 		gap: 8,
 		paddingHorizontal: 16,
 	},
