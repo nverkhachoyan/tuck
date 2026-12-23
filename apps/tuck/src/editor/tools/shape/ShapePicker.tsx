@@ -72,14 +72,12 @@ export function isQuickShape(shape: ShapeKind): boolean {
 export function ShapePickerGrid({
 	selected,
 	onSelect,
-	compact = false,
 }: {
 	selected: ShapeKind;
 	onSelect: (shape: ShapeKind) => void;
-	compact?: boolean;
 }) {
 	return (
-		<View style={[styles.picker, compact && styles.pickerCompact]}>
+		<View style={styles.picker}>
 			{SHAPE_CATEGORIES.map((category) => (
 				<View key={category.id} style={styles.category}>
 					<Text style={styles.categoryTitle}>{category.title}</Text>
@@ -98,7 +96,6 @@ export function ShapePickerGrid({
 										const { hovered, pressed } = interaction(state);
 										return [
 											styles.tile,
-											compact && styles.tileCompact,
 											webTransition,
 											isChosen && styles.tileChosen,
 											!isChosen && hovered && styles.tileHovered,
@@ -108,7 +105,7 @@ export function ShapePickerGrid({
 								>
 									<MaterialCommunityIcons
 										name={SHAPE_ICONS[kind]}
-										size={compact ? 20 : 22}
+										size={20}
 										color={colors.textPrimary}
 									/>
 									<Text
@@ -154,7 +151,6 @@ export function ShapePickerChip({
 		>
 			{(close) => (
 				<ShapePickerGrid
-					compact
 					selected={selected}
 					onSelect={(kind) => {
 						if (kind !== selected) onSelect(kind);
@@ -362,8 +358,6 @@ const FLAT_LINE = 4;
 const styles = StyleSheet.create({
 	picker: {
 		gap: space.sm,
-	},
-	pickerCompact: {
 		width: 248,
 	},
 	category: {
@@ -380,8 +374,8 @@ const styles = StyleSheet.create({
 		gap: space.xxs,
 	},
 	tile: {
-		width: 78,
-		minHeight: 54,
+		width: 80,
+		minHeight: compactControls ? 50 : 54,
 		paddingVertical: 6,
 		paddingHorizontal: 4,
 		borderRadius: radii.small,
@@ -389,10 +383,6 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "center",
 		gap: 3,
-	},
-	tileCompact: {
-		width: 80,
-		minHeight: compactControls ? 50 : 54,
 	},
 	tileChosen: {
 		backgroundColor: colors.rowSelected,
