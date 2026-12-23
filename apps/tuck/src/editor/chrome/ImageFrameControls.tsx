@@ -33,6 +33,7 @@ import {
 import { ShadowSegments } from "../controls/ShadowControls";
 import { PixelSlider } from "../controls/SizeControls";
 import { type EditorDocument, findLayer } from "../document/document";
+import { canvasPixelRange, frameScale } from "../layers/image/frameUnits";
 import {
 	canFrameImage,
 	hasImageStyle,
@@ -321,21 +322,23 @@ function ImageCornerRadiusSlider({
 	preview: (patch: ImageStyleEdit) => void;
 	endPreview: () => void;
 }) {
-	const max = Math.max(1, Math.round(maxImageCornerRadius(layer)));
-	const saved = Math.min(max, Math.round(imageCornerRadius(layer)));
+	const { max, toShown, toStored } = canvasPixelRange(
+		maxImageCornerRadius(layer),
+		frameScale(layer.transform),
+	);
 	return (
 		<PixelSlider
 			label="Corner radius"
-			value={saved}
+			value={toShown(imageCornerRadius(layer))}
 			min={0}
 			max={max}
 			step={Math.max(1, Math.round(max * 0.04))}
 			numeric={
 				showNumeric ? { accessibilityLabel: "Corner radius in pixels" } : false
 			}
-			onPreview={(cornerRadius) => preview({ cornerRadius })}
+			onPreview={(shown) => preview({ cornerRadius: toStored(shown) })}
 			onEndPreview={endPreview}
-			onCommit={(cornerRadius) => commit({ cornerRadius })}
+			onCommit={(shown) => commit({ cornerRadius: toStored(shown) })}
 		/>
 	);
 }
@@ -353,12 +356,14 @@ function ImageBorderWidthSlider({
 	preview: (patch: ImageStyleEdit) => void;
 	endPreview: () => void;
 }) {
-	const max = Math.max(1, maxImageBorderWidth(layer));
-	const saved = Math.min(max, Math.max(1, Math.round(imageBorderWidth(layer))));
+	const { max, toShown, toStored } = canvasPixelRange(
+		maxImageBorderWidth(layer),
+		frameScale(layer.transform),
+	);
 	return (
 		<PixelSlider
 			label="Border width"
-			value={saved}
+			value={Math.max(1, toShown(imageBorderWidth(layer)))}
 			min={1}
 			max={max}
 			step={Math.max(1, Math.round(max * 0.05))}
@@ -366,9 +371,9 @@ function ImageBorderWidthSlider({
 				showNumeric ? { accessibilityLabel: "Border width in pixels" } : false
 			}
 			thumbColor={layer.borderColor ?? colors.textPrimary}
-			onPreview={(borderWidth) => preview({ borderWidth })}
+			onPreview={(shown) => preview({ borderWidth: toStored(shown) })}
 			onEndPreview={endPreview}
-			onCommit={(borderWidth) => commit({ borderWidth })}
+			onCommit={(shown) => commit({ borderWidth: toStored(shown) })}
 		/>
 	);
 }
