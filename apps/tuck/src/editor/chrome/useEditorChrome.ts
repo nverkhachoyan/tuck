@@ -4,6 +4,7 @@ import type { EditorDocument } from "../document/document";
 import type { Size } from "../document/geometry";
 import { type EditorMode, toolIn } from "../editorMode";
 import { type Layer, layerKindName } from "../layers/layer";
+import { selectionTitle } from "../layers/layerEdits";
 import { useStore } from "../store";
 import type { ActiveTool } from "../tools/activeTool";
 import {
@@ -58,12 +59,11 @@ export function useEditorChrome({
 	const { variants, busyTools, putDownTool, startTool } = tools;
 	const { selectLayer } = useStore((state) => state.actions);
 	const doneMeta = activeTool?.doneMeta;
-	const layerName =
-		selectedLayers.length > 1
-			? `${selectedLayers.length} layers`
-			: selectedLayer
-				? layerKindName(selectedLayer)
-				: null;
+	const layerName = useStore(({ document }) =>
+		document && selectedLayers.length > 0
+			? selectionTitle(document, selectedLayers)
+			: null,
+	);
 	const chrome = wide
 		? wideChrome({
 				tool,

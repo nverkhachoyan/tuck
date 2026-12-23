@@ -44,12 +44,8 @@ import {
 	supportsBlendMode,
 } from "../layers/base";
 import { canCropImage, type ImageLayer } from "../layers/image/image";
-import {
-	canStretch,
-	isFlippableLayer,
-	type Layer,
-	layerKindName,
-} from "../layers/layer";
+import { canStretch, isFlippableLayer, type Layer } from "../layers/layer";
+import { selectionTitle } from "../layers/layerEdits";
 import { type ShapeLayer, shapeHasLabel } from "../layers/shape/shape";
 import { minTextWidth, textSelectionPadding } from "../layers/text/text";
 import { textLayerBounds } from "../layers/text/textLayerLayout";
@@ -159,6 +155,9 @@ export function PropertiesPanel({
 	callbacks: PropertiesPanelCallbacks;
 }) {
 	const liveFields = useLiveFields(live, layers);
+	const title = useStore(({ document }) =>
+		document ? selectionTitle(document, layers) : "",
+	);
 	if (layers.length === 0) {
 		return <CanvasSection onRestylePreview={callbacks.onRestylePreview} />;
 	}
@@ -166,9 +165,7 @@ export function PropertiesPanel({
 	const liveId = single ? single.id : SELECTION_GROUP_ID;
 	return (
 		<>
-			<PanelSection
-				title={single ? layerKindName(single) : `${layers.length} layers`}
-			>
+			<PanelSection title={title}>
 				<PropertyFields
 					// A fresh lock for each selection (re-keyed by type for in-place slot fills).
 					key={single ? `${single.type}:${single.id}` : "group"}

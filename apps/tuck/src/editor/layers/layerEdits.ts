@@ -30,6 +30,7 @@ import {
 import {
 	duplicateLayer,
 	type Layer,
+	layerKindName,
 	resizeLayerBox,
 	setLayerControl,
 	transformLayerAbout,
@@ -298,6 +299,25 @@ export function groupOfLayers(
 	return document.groups?.find(
 		(group) => unlockedIds(document, group.layerIds).join(" ") === key,
 	);
+}
+
+/** The one name the header and inspector give `layers`. */
+export function selectionTitle(
+	document: EditorDocument,
+	layers: readonly Layer[],
+): string {
+	if (layers.length === 1) return layers[0].name ?? layerKindName(layers[0]);
+	const ids = layers.map((layer) => layer.id);
+	const group = document.groups?.find((candidate) =>
+		ids.every((id) => candidate.layerIds.includes(id)),
+	);
+	// A group locked throughout has no unlocked layers to match, so it's whole
+	// only with all of its layers.
+	const whole =
+		group &&
+		(group.layerIds.length === ids.length ||
+			groupOfLayers(document, ids) === group);
+	return whole ? group.name : `${layers.length} layers`;
 }
 
 /**
