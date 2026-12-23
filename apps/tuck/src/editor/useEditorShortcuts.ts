@@ -85,6 +85,7 @@ export function useEditorShortcuts({
 			layersToggle: !wide,
 			wide,
 			floatingInspectorOpen,
+			dialogOpen: window.document.querySelector('[aria-modal="true"]') !== null,
 		});
 		if (command === null) return false;
 		if (command !== "held") runShortcut(command);
@@ -96,6 +97,7 @@ export function useEditorShortcuts({
 			case "closeShortcuts":
 			case "stopEyedropper":
 			case "closeTools":
+			case "closeLayers":
 				dispatchMode({ type: command.type });
 				break;
 			case "undo":
