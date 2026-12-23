@@ -35,8 +35,8 @@ const KEYBOARD_GAP = 8;
 const HOME_INDICATOR_OVERLAP = Platform.OS === "android" ? 0 : 8;
 // The narrowest phone, at the default text size, whose footer fits a selection's
 // action beside its title (widened when the thumb-arc Layers button shares the right).
-const ACTION_AND_TITLE_WIDTH = 370;
-const ACTION_LAYERS_AND_TITLE_WIDTH = 410;
+const ACTION_AND_TITLE_WIDTH = 386;
+const ACTION_LAYERS_AND_TITLE_WIDTH = 426;
 export const PANEL_GAP = compactControls ? space.xs : space.sm;
 const PANEL_IN = FadeIn.duration(220).easing(Easing.bezier(0.2, 0, 0, 1));
 const PANEL_OUT = FadeOut.duration(120);
@@ -136,7 +136,10 @@ export function DockFooter({
 	selectionAction?: LayerAction;
 	layers?: LayersToggle;
 } & ModeActionProps) {
-	const { cancel, done, remove } = modeActionButtons(actions, "dock");
+	const { cancel, done, doneIsText, remove } = modeActionButtons(
+		actions,
+		"dock",
+	);
 	const { width, fontScale } = useWindowDimensions();
 	const doneIsPhrase =
 		actions.doneVariant === "primary" &&
@@ -155,7 +158,9 @@ export function DockFooter({
 				{cancel}
 				{remove}
 				{actions.onReset && (
-					<TextButton label="Reset" onPress={actions.onReset} />
+					<View style={styles.textButton}>
+						<TextButton label="Reset" onPress={actions.onReset} />
+					</View>
 				)}
 				{selectionAction && <BarButton {...selectionAction} />}
 			</View>
@@ -166,7 +171,11 @@ export function DockFooter({
 			)}
 			<View style={[styles.footerEnd, styles.footerEndRight]}>
 				{layers && <LayersButton {...layers} variant="dock" />}
-				{done}
+				{done && doneIsText ? (
+					<View style={styles.textButton}>{done}</View>
+				) : (
+					done
+				)}
 			</View>
 		</View>
 	);
@@ -212,6 +221,11 @@ const styles = StyleSheet.create({
 	},
 	footerEndRight: {
 		justifyContent: "flex-end",
+	},
+	// A text button's box reaches past its label, which at the footer's end
+	// would put it off the screen.
+	textButton: {
+		marginHorizontal: space.xs,
 	},
 	title: {
 		...typography.bodyStrong,
