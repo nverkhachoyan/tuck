@@ -25,8 +25,9 @@ import type { TextLayer } from "../layers/text/text";
 import { textIndexAt } from "../layers/text/textLayerLayout";
 import { shapeLabelIndexAt } from "../render/shapeLabel";
 import { useStore } from "../store";
-import { selectSelectedLayer } from "../store/selectors";
+import { selectSelectedLayer, selectSelectedLayers } from "../store/selectors";
 import type { ActiveToolStore } from "./activeTool";
+import { photoToCrop } from "./crop/cropTarget";
 import { useRemoveBg } from "./cut/useRemoveBg";
 import { useFillQueue } from "./fill/useFillQueue";
 import { useSaveToKit } from "./kits/useSaveToKit";
@@ -86,6 +87,7 @@ export function useEditorTools({
 		(state) => state.actions,
 	);
 	const selectedLayer = useStore(selectSelectedLayer);
+	const selectedLayers = useStore(selectSelectedLayers);
 	const tool = toolIn(mode);
 	const isDefaultTool = mode.type === "tool" && mode.isDefaultTool;
 	const targetImageId = mode.type === "tool" ? mode.layerId : null;
@@ -291,22 +293,33 @@ export function useEditorTools({
 		return () => subscription.remove();
 	}, [tool, isDefaultTool]);
 
+	const startCrop = () => {
+		// An open crop switches to the canvas crop, though its photo is selected.
+		const photo = tool === "crop" ? null : photoToCrop(selectedLayers);
+		if (photo) cropImage(photo);
+		else startTool("crop");
+	};
+
 	const starters: ToolStarters = {
 		...Object.fromEntries(
 			TOOL_IDS.map((next) => [next, () => startTool(next)]),
 		),
+		crop: startCrop,
 		photo: addPhoto,
 		kits: () => {
 			if (tool && !isDefaultTool) putDownTool();
 			openKits();
 		},
 	};
-	const layerStarters: ToolStarters = Object.fromEntries(
-		TOOL_IDS.map((next) => [
-			next,
-			() => startTool(next, undefined, selectedLayer?.id ?? null),
-		]),
-	);
+	const layerStarters: ToolStarters = {
+		...Object.fromEntries(
+			TOOL_IDS.map((next) => [
+				next,
+				() => startTool(next, undefined, selectedLayer?.id ?? null),
+			]),
+		),
+		crop: startCrop,
+	};
 
 	const busyTools: ToolId[] = [];
 	if (removeBg.busy) busyTools.push("removeBg");
