@@ -86,7 +86,11 @@ function useSelectedImageFrame(
 			// Removing the window closes its title field, whose unsaved title mustn't
 			// bring the window back.
 			if (current?.type !== "image" || !current.chrome) return;
-			commit({ chrome: { ...current.chrome, title } });
+			// Naming the mask too, or the window in this edit would remove it.
+			commit({
+				chrome: { ...current.chrome, title },
+				shapeMask: current.shapeMask,
+			});
 		},
 		[commit, layer.id],
 	);
@@ -478,6 +482,7 @@ function ImageFrameFields({
 }) {
 	const frameable = canFrameImage(layer);
 	const shapeMask = imageShapeMask(layer);
+	const chrome = shapeMask === null ? layer.chrome : null;
 	const shadow = hasLayerShadow(layer.shadow) ? layer.shadow : null;
 	const borderColor = useColorTarget((color) => commit({ borderColor: color }));
 	const shadowColor = useColorTarget((color) => {
@@ -492,21 +497,24 @@ function ImageFrameFields({
 					<FrameField label="Window" variant={variant}>
 						<WindowPicker
 							chrome={layer.chrome}
-							onPick={(chrome) => commit({ chrome })}
+							masked={shapeMask !== null}
+							onPick={(picked) => {
+								// None already shows as chosen under a mask, and tapping
+								// it mustn't forget the window kept there.
+								if (picked === null && shapeMask !== null) return;
+								commit({ chrome: picked });
+							}}
 						/>
 					</FrameField>
-					{layer.chrome && (
+					{chrome && (
 						<>
 							<FrameField label="Theme" variant={variant}>
-								<ThemeSegments chrome={layer.chrome} commit={commit} />
+								<ThemeSegments chrome={chrome} commit={commit} />
 							</FrameField>
-							<FrameField
-								label={chromeTitleLabel(layer.chrome)}
-								variant={variant}
-							>
+							<FrameField label={chromeTitleLabel(chrome)} variant={variant}>
 								<ImageChromeTitleField
 									key={layer.id}
-									chrome={layer.chrome}
+									chrome={chrome}
 									tall={variant === "sheet"}
 									onCommit={commitChromeTitle}
 								/>

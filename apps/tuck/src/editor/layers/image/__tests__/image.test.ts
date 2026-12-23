@@ -31,6 +31,7 @@ import {
 	MAX_IMAGE_CHROME_TITLE_LENGTH,
 	MAX_IMAGE_SHADOW_SCALE,
 	MIN_IMAGE_SHADOW_SCALE,
+	maxImageCornerRadius,
 	maxNewImageShortSide,
 	withAdjustments,
 	withImageCrop,
@@ -663,12 +664,12 @@ describe("image shape masks", () => {
 		assert.equal(imageShapeMask({ ...cut, shapeMask: "star" }), null);
 	});
 
-	test("shapeMask and chrome exclude each other in both directions", () => {
+	test("a shape mask hides chrome, and choosing chrome removes it", () => {
 		const chromed = withImageStyle(photo(), { chrome: macosLight });
 		assert.ok(chromed.chrome);
 		const masked = withImageStyle(chromed, { shapeMask: "star" });
 		assert.equal(masked.shapeMask, "star");
-		assert.equal("chrome" in masked, false);
+		assert.deepEqual(masked.chrome, macosLight);
 
 		const chromedAgain = withImageStyle(masked, { chrome: macosLight });
 		assert.ok(chromedAgain.chrome);
@@ -989,5 +990,94 @@ describe("imageChromeBarBox", () => {
 				assert.ok(box.y + box.height <= bounds.height - border);
 			}
 		}
+	});
+});
+
+describe("a window remembered under a shape mask", () => {
+	const photo = () =>
+		createDocumentFromImage("a", 1600, 1200, false).layers[0] as ImageLayer;
+	const window: ImageFrameChrome = {
+		style: "browser",
+		theme: "dark",
+		title: "example.com",
+	};
+	const windowed = () => withImageStyle(photo(), { chrome: window });
+	const masked = () => withImageStyle(windowed(), { shapeMask: "circle" });
+
+	test("choosing a mask keeps the window, undrawn", () => {
+		const layer = masked();
+		assert.equal(layer.shapeMask, "circle");
+		assert.deepEqual(layer.chrome, window);
+		assert.equal(imageChromeHeight(layer), 0);
+		const other = withImageStyle(layer, { shapeMask: "star" });
+		assert.deepEqual(other.chrome, window);
+	});
+
+	test("choosing a window removes the mask", () => {
+		const layer = withImageStyle(masked(), {
+			chrome: { style: "macos", theme: "dark" },
+		});
+		assert.equal("shapeMask" in layer, false);
+		assert.deepEqual(layer.chrome, { style: "macos", theme: "dark" });
+		const same = withImageStyle(masked(), { chrome: window });
+		assert.equal("shapeMask" in same, false);
+		assert.deepEqual(same.chrome, window);
+	});
+
+	test("removing the mask brings the window back at the radius it had", () => {
+		const before = windowed();
+		const layer = withImageStyle(masked(), { shapeMask: null });
+		assert.equal("shapeMask" in layer, false);
+		assert.deepEqual(layer.chrome, window);
+		assert.equal(layer.cornerRadius, before.cornerRadius);
+		assert.deepEqual(imageFrameBounds(layer), imageFrameBounds(before));
+		const square = withImageStyle(before, { cornerRadius: 0 });
+		const again = withImageStyle(
+			withImageStyle(square, { shapeMask: "circle" }),
+			{ shapeMask: null },
+		);
+		assert.equal("cornerRadius" in again, false);
+	});
+
+	test("an edit that names both keeps the mask and stores the window", () => {
+		const layer = withImageStyle(photo(), {
+			chrome: window,
+			shapeMask: "circle",
+		});
+		assert.equal(layer.shapeMask, "circle");
+		assert.deepEqual(layer.chrome, window);
+		assert.equal("cornerRadius" in layer, false);
+		const renamed = withImageStyle(masked(), {
+			chrome: { ...window, title: "tuck.tools" },
+			shapeMask: "circle",
+		});
+		assert.equal(renamed.shapeMask, "circle");
+		assert.equal(renamed.chrome?.title, "tuck.tools");
+	});
+
+	test("an edit that clears both clears both", () => {
+		const layer = withImageStyle(masked(), {
+			chrome: null,
+			shapeMask: null,
+		});
+		assert.equal("chrome" in layer, false);
+		assert.equal("shapeMask" in layer, false);
+	});
+
+	test("other style edits keep both", () => {
+		const layer = withImageStyle(masked(), { borderColor: "#000000" });
+		assert.equal(layer.shapeMask, "circle");
+		assert.deepEqual(layer.chrome, window);
+	});
+
+	test("has the bounds of a masked photo without one", () => {
+		const bare = withImageStyle(photo(), { shapeMask: "circle" });
+		assert.deepEqual(imageFrameBounds(masked()), imageFrameBounds(bare));
+		assert.equal(maxImageCornerRadius(masked()), maxImageCornerRadius(bare));
+		assert.deepEqual(
+			imageLocalToPixel(masked(), { x: 3, y: 4 }),
+			imageLocalToPixel(bare, { x: 3, y: 4 }),
+		);
+		assert.equal(isImageLayer(masked()), true);
 	});
 });

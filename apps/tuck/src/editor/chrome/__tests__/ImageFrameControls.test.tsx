@@ -155,7 +155,6 @@ describe.each([
 	test.each([
 		["None", () => windowTile("None")],
 		["Reset", () => screen.getByRole("button", { name: /^Reset/ })],
-		["a mask", () => screen.getByRole("radio", { name: "Circle" })],
 	])(
 		"an unsaved title doesn't bring the window back after %s",
 		async (_, control) => {
@@ -167,6 +166,54 @@ describe.each([
 			expect(undoSteps()).toBe(1);
 		},
 	);
+
+	test("a title being typed is kept, and so is the mask, when one is chosen", async () => {
+		const { unmount } = await open(Controls, {
+			chrome: { style: "browser", theme: "dark" },
+		});
+		const field = screen.getByLabelText("Browser URL");
+		await fireEvent.changeText(field, "example.com");
+		await fireEvent.press(screen.getByRole("radio", { name: "Circle" }));
+		await unmount();
+		expect(photo().shapeMask).toBe("circle");
+		expect(photo().chrome).toEqual({
+			style: "browser",
+			theme: "dark",
+			title: "example.com",
+		});
+		expect(undoSteps()).toBe(2);
+		actions.undo();
+		expect(photo().shapeMask).toBe("circle");
+		expect(photo().chrome?.title).toBeUndefined();
+		actions.undo();
+		expect(photo().shapeMask).toBeUndefined();
+		expect(photo().chrome).toEqual({ style: "browser", theme: "dark" });
+	});
+
+	test("under a mask Window shows None, and picking one starts from what it was", async () => {
+		const chrome = { style: "macos", theme: "dark", title: "Notes" } as const;
+		await open(Controls, { chrome, shapeMask: "circle" });
+		expect(windowTile("None")).toBeChecked();
+		expect(windowTile("macOS")).not.toBeChecked();
+		expect(shownFields().slice(0, 2)).toEqual(["Window", "Mask"]);
+		await fireEvent.press(windowTile("None"));
+		expect(undoSteps()).toBe(0);
+		expect(photo().chrome).toEqual(chrome);
+		await fireEvent.press(windowTile("Browser"));
+		expect(photo().shapeMask).toBeUndefined();
+		expect(photo().chrome).toEqual({ ...chrome, style: "browser" });
+		expect(undoSteps()).toBe(1);
+	});
+
+	test("Reset forgets the window under a mask", async () => {
+		await open(Controls, {
+			chrome: { style: "macos", theme: "dark" },
+			shapeMask: "circle",
+		});
+		await fireEvent.press(screen.getByRole("button", { name: /^Reset/ }));
+		expect(photo().chrome).toBeUndefined();
+		expect(photo().shapeMask).toBeUndefined();
+	});
 
 	test("an unsaved title is kept when the controls close, or the style changes", async () => {
 		const { unmount } = await open(Controls, {

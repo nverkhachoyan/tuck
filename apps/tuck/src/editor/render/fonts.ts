@@ -16,7 +16,7 @@ import {
 } from "react-native-skia";
 import { bundledAsset } from "@/platform/bundledAsset";
 import type { EditorDocument } from "../document/document";
-import { canFrameImage } from "../layers/image/image";
+import { imageChromeHeight } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
 import { shapeHasLabel, shapeLabelFont } from "../layers/shape/shape";
 import {
@@ -235,7 +235,9 @@ export async function loadLayerFonts(layers: readonly Layer[]): Promise<void> {
 			layer.type === "shape" && shapeHasLabel(layer),
 	);
 	const chromeTitles = layers.flatMap((layer) =>
-		layer.type === "image" && canFrameImage(layer) && layer.chrome?.title
+		layer.type === "image" &&
+		imageChromeHeight(layer) > 0 &&
+		layer.chrome?.title
 			? [layer.chrome.title]
 			: [],
 	);

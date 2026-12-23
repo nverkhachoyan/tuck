@@ -18,12 +18,16 @@ const WINDOW_OPTIONS: readonly {
 
 export function WindowPicker({
 	chrome,
+	masked,
 	onPick,
 }: {
 	chrome: ImageFrameChrome | null | undefined;
+	/** A shape mask hides `chrome`, which a pick still starts from. */
+	masked: boolean;
 	onPick: (chrome: ImageFrameChrome | null) => void;
 }) {
 	const theme = chrome?.theme ?? "light";
+	const shown = masked ? null : (chrome?.style ?? null);
 	return (
 		<View
 			accessibilityRole="radiogroup"
@@ -34,7 +38,7 @@ export function WindowPicker({
 				<FrameTile
 					key={label}
 					label={label}
-					selected={style === (chrome?.style ?? null)}
+					selected={style === shown}
 					onSelect={() => onPick(style && { ...chrome, style, theme })}
 					style={styles.tile}
 				>

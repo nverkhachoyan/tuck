@@ -477,6 +477,30 @@ describe("layerStyle same-type copy & apply", () => {
 		assert.equal("chrome" in cleared, false);
 	});
 
+	test("pasting a masked style brings its window, not the target's", () => {
+		const source = withImageStyle(
+			createImageLayer(CANVAS, "file:///source.jpg", 800, 600, true),
+			{
+				chrome: { style: "browser", theme: "dark", title: "Docs" },
+				shapeMask: "circle",
+			},
+		);
+		const target = withImageStyle(
+			createImageLayer(CANVAS, "file:///target.jpg", 400, 400, true),
+			{ chrome: { style: "macos", theme: "light", title: "Old" } },
+		);
+		const applied = applyLayerStyle(
+			target,
+			copyLayerStyle(source),
+		) as ImageLayer;
+		assert.equal(applied.shapeMask, "circle");
+		assert.deepEqual(applied.chrome, {
+			style: "browser",
+			theme: "dark",
+			title: "Docs",
+		});
+	});
+
 	test("image shapeMask transfers on copy/paste style and respects mutual exclusion with chrome", () => {
 		const source = withImageStyle(
 			createImageLayer(CANVAS, "file:///source.jpg", 800, 600, true),
