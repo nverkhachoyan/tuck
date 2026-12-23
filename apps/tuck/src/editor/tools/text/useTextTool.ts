@@ -59,6 +59,7 @@ import {
 } from "../../render/shapeLabel";
 import { useStore } from "../../store";
 import type { ToolEnv } from "../toolEnv";
+import { newTextStyle } from "./newTextStyle";
 import {
 	applyShapeLabelStyleDraft,
 	parseTextStyle,
@@ -166,7 +167,8 @@ export function useTextTool({
 		deleteLayer,
 		selectLayer,
 	} = useStore((state) => state.actions);
-	// New text starts in the style text was last given.
+	// New text starts in the style text was last given, unless `newTextStyle`
+	// darkens it.
 	const [textStyle, setTextStyle] = useTextStylePreference();
 	const inputRef = useRef<HiddenTextInputHandle>(null);
 	const committed = useRef(false);
@@ -206,7 +208,7 @@ export function useTextTool({
 				layer: createTextLayer(
 					document,
 					"",
-					textLayerStylePatch(textStyle),
+					newTextStyle(document, textStyle, area),
 					area,
 				),
 				isNew: true,

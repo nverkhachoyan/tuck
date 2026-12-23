@@ -68,43 +68,46 @@ export type LayerTarget = {
 	anchored: boolean;
 };
 
+type HitShape = Pick<
+	LayerTarget,
+	"transform" | "hitBox" | "hitPadding" | "strokes" | "fillShape"
+>;
+
 // A layer of strokes is hit only near its ink, so a tap inside a drawn circle
 // reaches what's under it. Filled shapes test their exact interior silhouette.
+export function hitsShape(target: HitShape, point: Point): boolean {
+	"worklet";
+	if (!target.hitBox || !hitTestBox(target.transform, target.hitBox, point)) {
+		return false;
+	}
+	if (target.fillShape) {
+		return pointInBoxShape(
+			target.fillShape.shape,
+			target.fillShape.halfWidth,
+			target.fillShape.halfHeight,
+			target.fillShape.cornerRadius,
+			toLayerSpace(target.transform, point),
+			target.hitPadding,
+			target.fillShape,
+		);
+	}
+	return (
+		!target.strokes ||
+		hitTestDrawing(
+			{ strokes: target.strokes.value },
+			toLayerSpace(target.transform, point),
+			target.hitPadding,
+		)
+	);
+}
+
 export function findLayerAt(
 	targets: readonly LayerTarget[],
 	point: Point,
 ): LayerTarget | null {
 	"worklet";
 	for (let i = targets.length - 1; i >= 0; i--) {
-		const target = targets[i];
-		if (!target.hitBox || !hitTestBox(target.transform, target.hitBox, point))
-			continue;
-		if (target.fillShape) {
-			if (
-				pointInBoxShape(
-					target.fillShape.shape,
-					target.fillShape.halfWidth,
-					target.fillShape.halfHeight,
-					target.fillShape.cornerRadius,
-					toLayerSpace(target.transform, point),
-					target.hitPadding,
-					target.fillShape,
-				)
-			) {
-				return target;
-			}
-			continue;
-		}
-		if (
-			!target.strokes ||
-			hitTestDrawing(
-				{ strokes: target.strokes.value },
-				toLayerSpace(target.transform, point),
-				target.hitPadding,
-			)
-		) {
-			return target;
-		}
+		if (hitsShape(targets[i], point)) return targets[i];
 	}
 	return null;
 }
