@@ -35,7 +35,11 @@ import { HomeHeader } from "./HomeHeader";
 import { HomeHero, Notice, prerendering } from "./HomeHero";
 import { HomeSheet, NewCanvasDialog, NewCanvasSheet } from "./NewCanvas";
 import { ProjectList } from "./ProjectList";
-import { HomeFilterStrip, ProjectsSelectionBar } from "./ProjectsBar";
+import {
+	HomeFilterStrip,
+	type HomeOptions,
+	ProjectsSelectionBar,
+} from "./ProjectsBar";
 import {
 	HOME_SORT_PREFERENCE,
 	HOME_VIEW_PREFERENCE,
@@ -252,6 +256,14 @@ export default function HomeScreen() {
 	// flash of hero actions before their projects mount.
 	const showEmpty = !hasProjects && (listed || prerendering);
 	const blocked = status !== "idle";
+	const options: HomeOptions = {
+		sort,
+		onSort: setSort,
+		view,
+		onView: setView,
+		selectDisabled: shownIds.length === 0 || blocked || isSelecting,
+		onSelect: () => setSelecting(true),
+	};
 
 	const handleDuplicate = async (id: string) => {
 		if (await duplicateProject(id)) {
@@ -376,11 +388,7 @@ export default function HomeScreen() {
 							}
 						: undefined
 				}
-				options={
-					!wide && hasProjects
-						? { sort, onSort: setSort, view, onView: setView }
-						: undefined
-				}
+				options={!wide && hasProjects ? options : undefined}
 				search={
 					!wide && hasProjects
 						? {
@@ -411,14 +419,7 @@ export default function HomeScreen() {
 					<HomeFilterStrip
 						filter={filter}
 						onFilter={setFilter}
-						canSelect={shownIds.length > 0}
-						disabled={blocked}
-						onSelect={() => setSelecting(true)}
-						viewControls={
-							wide
-								? { sort, onSort: setSort, view, onView: setView }
-								: undefined
-						}
+						options={wide ? options : undefined}
 					/>
 				)}
 				{hasProjects ? (
