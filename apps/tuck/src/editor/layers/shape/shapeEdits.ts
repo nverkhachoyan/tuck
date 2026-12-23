@@ -23,6 +23,7 @@ import {
 	lineBend,
 	lineEndTip,
 	lineStartTip,
+	newShapeStyle,
 	normalizeBoxFields,
 	normalizeLabelFields,
 	normalizeLineFields,
@@ -470,7 +471,8 @@ export function addShape(
 ): EditorDocument {
 	const { width, height } = placement;
 	if (width <= 0 || (height <= 0 && !isLineShape(shape))) return document;
-	return addLayerOnTop(document, createShapeLayer(shape, placement, style));
+	const made = newShapeStyle(shape, placement, style, shortSide(document));
+	return addLayerOnTop(document, createShapeLayer(shape, placement, made));
 }
 
 export function setShapeStyle(

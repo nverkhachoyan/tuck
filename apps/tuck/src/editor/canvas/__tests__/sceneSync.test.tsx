@@ -19,6 +19,7 @@ import {
 } from "../../layers/redaction/redaction";
 import { recomputeBoundLines } from "../../layers/shape/connectorBindings";
 import { createShapeLayer, type ShapeStyle } from "../../layers/shape/shape";
+import { addShape } from "../../layers/shape/shapeEdits";
 import { EditorScene } from "../EditorScene";
 import { layerBounds } from "../selection/layerBounds";
 import {
@@ -28,6 +29,7 @@ import {
 	useLiveTransform,
 } from "../selection/liveTransform";
 import { NO_LAYERS, useSelectionFrame } from "../selection/useSelectionFrame";
+import type { LiveStroke } from "../strokes/strokeTypes";
 import { SyncViewport, useShownViewport } from "../viewport/shownViewport";
 import type { DocumentViewport } from "../viewport/viewport";
 
@@ -134,7 +136,14 @@ function documentOf(...layers: Layer[]): EditorDocument {
 	return { ...createBlankDocument(WIDTH, HEIGHT, "#FFFFFF"), layers };
 }
 
-async function openCanvas(document: EditorDocument, selectedId: string | null) {
+async function openCanvas(
+	document: EditorDocument,
+	selectedId: string | null,
+	{
+		stroke = null,
+		zoom = 1,
+	}: { stroke?: LiveStroke | null; zoom?: number } = {},
+) {
 	const root = new SkiaSGRoot(Skia as never);
 	const app = await renderHook(
 		(props: { document: EditorDocument; selectedId: string | null }) => {
@@ -195,7 +204,7 @@ async function openCanvas(document: EditorDocument, selectedId: string | null) {
 	const drawTree = async () => {
 		const { live, selectionFrame, document } = app.result.current;
 		await root.render(
-			<Group>
+			<Group transform={[{ scale: zoom }]}>
 				<EditorScene
 					document={document}
 					selectedLayerId={selectionFrame.id}
@@ -203,7 +212,7 @@ async function openCanvas(document: EditorDocument, selectedId: string | null) {
 					viewScale={mutable(1)}
 					settledScale={1}
 					live={live}
-					stroke={null}
+					stroke={stroke}
 					outlinedLayer={null}
 					groupMembers={[]}
 					marquee={
@@ -226,6 +235,7 @@ async function openCanvas(document: EditorDocument, selectedId: string | null) {
 	runFrame();
 	return {
 		live: app.result.current.live as LiveTransform,
+		readPixels,
 		paint,
 		redAt,
 		drawTree,
@@ -427,4 +437,45 @@ test("the viewport eases from where it is once Skia has the new document", async
 	runFrame();
 	expect(shown.scale.value).toBe(2);
 	expect(shown.offsetY.value).toBe(20);
+});
+
+test("draws a new callout on a large canvas as it lands, with its longer tail", async () => {
+	const size = { width: 8000, height: 4000 };
+	const zoom = WIDTH / size.width;
+	const blank = createBlankDocument(size.width, size.height, "#FFFFFF");
+	const style: ShapeStyle = {
+		color: "#000000",
+		strokeWidth: 80,
+		fillMode: "filled",
+	};
+	// Dragged to a box 3000 by 2400, its bottom edge at y = 2800.
+	const stroke = {
+		tool: { type: "drawShape", shape: "callout", style },
+		points: mutable([2000, 400, 5000, 2800]),
+		id: mutable(1),
+		landedId: 0,
+		previewsInLayer: () => false,
+		previewsNewLayer: true,
+	} as unknown as LiveStroke;
+
+	const live = await openCanvas(blank, null, { stroke, zoom });
+	const landed = await openCanvas(
+		addShape(
+			blank,
+			"callout",
+			{ x: 3500, y: 1600, rotation: 0, width: 3000, height: 2400 },
+			style,
+		),
+		null,
+		{ zoom },
+	);
+	const pixels = await landed.readPixels();
+	expect(await live.readPixels()).toEqual(pixels);
+	let bottom = 0;
+	for (let i = 0; i < pixels.length; i += 4) {
+		if (Number(pixels[i]) > 128) continue;
+		bottom = Math.floor(i / 4 / WIDTH);
+	}
+	// A 72 px tail and its outline would end at y = 2912; this one is 266 px.
+	expect(bottom).toBeGreaterThan(2912 * zoom);
 });
