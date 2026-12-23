@@ -6,7 +6,12 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { ProjectSummary } from "@/projects/projectFile";
 import { ProjectCard } from "../ProjectCard";
 import { ProjectList } from "../ProjectList";
-import { type HomeFilter, type HomeView, queryProjects } from "../projectGrid";
+import {
+	formatDate,
+	type HomeFilter,
+	type HomeView,
+	queryProjects,
+} from "../projectGrid";
 
 const saved = (name: string, template: boolean): ProjectSummary => ({
 	status: "ready",
@@ -200,5 +205,38 @@ describe("the Template badge", () => {
 		});
 		expect(screen.getByLabelText("Select Trip, template")).toBeTruthy();
 		expect(badge()).toMatchObject({ left: 36, maxWidth: 58 });
+	});
+});
+
+describe("the line under a card's name", () => {
+	const styleOf = (text: string) =>
+		StyleSheet.flatten(screen.getByText(text).props.style);
+
+	test.each([false, true])(
+		"shortens the date and never the size, renaming %s",
+		async (renaming) => {
+			await renderCard({ project: beach, renaming });
+			expect(styleOf(formatDate(0))).toMatchObject({
+				flexShrink: 1,
+				minWidth: 0,
+			});
+			expect(screen.getByText(formatDate(0)).props.numberOfLines).toBe(1);
+			expect(styleOf("· 1600 × 900")).toMatchObject({ flexShrink: 0 });
+		},
+	);
+
+	test("is only the reason on a project that can't open", async () => {
+		await renderCard({ project: { status: "unavailable", id: "future" } });
+		expect(styleOf("Needs a newer version of the app")).toMatchObject({
+			flexShrink: 1,
+		});
+		expect(screen.queryByText(/·/)).toBeNull();
+	});
+
+	test("is spoken with the date and the size", async () => {
+		await renderCard({ project: beach });
+		expect(card("Beach").props.accessibilityLabel).toBe(
+			`Beach, ${formatDate(0)}, 1600 by 900`,
+		);
 	});
 });
