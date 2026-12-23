@@ -29,8 +29,7 @@ import {
 } from "@/ui/theme";
 import { useFontReady } from "@/ui/useFontReady";
 import { useWindowButtonsInset } from "@/ui/useWindowButtonsInset";
-import { OptionsMenu, SearchField } from "./ProjectsBar";
-import type { HomeSort, HomeView } from "./projectGrid";
+import { type HomeOptions, OptionsMenu, SearchField } from "./ProjectsBar";
 import type { HomeBusyAction } from "./useHomeProjects";
 
 type HeaderSearch = {
@@ -45,13 +44,6 @@ type HeaderInlineSearch = {
 	value: string;
 	onChange: (value: string) => void;
 	inputRef?: RefObject<TextInputInstance | null>;
-};
-
-type HeaderOptions = {
-	sort: HomeSort;
-	onSort: (sort: HomeSort) => void;
-	view: HomeView;
-	onView: (view: HomeView) => void;
 };
 
 export type HomeNewProjectActions = {
@@ -83,7 +75,7 @@ export function HomeHeader({
 	count?: number;
 	search?: HeaderSearch;
 	inlineSearch?: HeaderInlineSearch;
-	options?: HeaderOptions;
+	options?: HomeOptions;
 	newProject: HomeNewProjectActions;
 	showPlus?: boolean;
 	showSettings?: boolean;
@@ -228,14 +220,7 @@ export function HomeHeader({
 									onPress={search.onOpen}
 								/>
 							)}
-							{options && (
-								<OptionsMenu
-									sort={options.sort}
-									onSort={options.onSort}
-									view={options.view}
-									onView={options.onView}
-								/>
-							)}
+							{options && <OptionsMenu {...options} />}
 							{showSettings && (
 								<IconButton
 									icon="settings-outline"

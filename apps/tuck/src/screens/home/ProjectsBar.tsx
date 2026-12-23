@@ -269,34 +269,31 @@ const FILTERS: { filter: HomeFilter; label: string }[] = [
 	{ filter: "template", label: "Templates" },
 ];
 
-type WideViewControls = {
+export type HomeOptions = {
 	sort: HomeSort;
 	onSort: (sort: HomeSort) => void;
 	view: HomeView;
 	onView: (view: HomeView) => void;
+	selectDisabled: boolean;
+	onSelect: () => void;
 };
 
 /**
- * Mat ribbon over Home's projects: `All | Photos | Canvases` filter on the left,
- * `Select` (plus inline `Sort ▾` and `Grid | List` on wide) on the right.
+ * Mat ribbon over Home's projects: the kind filter, which fills the row on a
+ * phone. Wide passes `options` to show sort, view, and `Select` on the right;
+ * a phone has them in the header's `OptionsMenu`.
  */
 export function HomeFilterStrip({
 	filter,
 	onFilter,
-	canSelect,
-	disabled,
-	onSelect,
-	viewControls,
+	options,
 }: {
 	filter: HomeFilter;
 	onFilter: (filter: HomeFilter) => void;
-	canSelect: boolean;
-	disabled: boolean;
-	onSelect: () => void;
-	viewControls?: WideViewControls;
+	options?: HomeOptions;
 }) {
-	const selectDisabled = !canSelect || disabled;
-	const compact = Boolean(viewControls) && compactControls;
+	const fill = !options;
+	const compact = !fill && compactControls;
 	return (
 		<View style={styles.filterStrip}>
 			<ScrollView
@@ -306,7 +303,7 @@ export function HomeFilterStrip({
 				contentContainerStyle={styles.filterScrollContent}
 			>
 				<View
-					style={styles.filterTrack}
+					style={[styles.filterTrack, fill && styles.filterTrackFill]}
 					accessibilityRole="radiogroup"
 					accessibilityLabel="Filter projects"
 				>
@@ -325,6 +322,7 @@ export function HomeFilterStrip({
 									const { pressed, hovered } = interaction(state);
 									return [
 										styles.filterOption,
+										fill && styles.filterOptionFill,
 										compact && styles.ribbonOptionCompact,
 										webTransition,
 										chosen
@@ -347,62 +345,64 @@ export function HomeFilterStrip({
 					})}
 				</View>
 			</ScrollView>
-			<View style={styles.ribbonControls}>
-				{viewControls && (
-					<>
-						<SortMenuButton
-							sort={viewControls.sort}
-							onSort={viewControls.onSort}
+			{options && (
+				<View style={styles.ribbonControls}>
+					<SortMenuButton
+						sort={options.sort}
+						onSort={options.onSort}
+						compact={compact}
+					/>
+					<View
+						style={styles.filterTrack}
+						accessibilityRole="radiogroup"
+						accessibilityLabel="View"
+					>
+						<ViewSegmentOption
+							icon="grid-outline"
+							label="Grid"
+							chosen={options.view === "grid"}
 							compact={compact}
+							inline
+							onPress={() => options.onView("grid")}
 						/>
-						<View
-							style={styles.filterTrack}
-							accessibilityRole="radiogroup"
-							accessibilityLabel="View"
-						>
-							<ViewSegmentOption
-								icon="grid-outline"
-								label="Grid"
-								chosen={viewControls.view === "grid"}
-								compact={compact}
-								inline
-								onPress={() => viewControls.onView("grid")}
-							/>
-							<ViewSegmentOption
-								icon="list-outline"
-								label="List"
-								chosen={viewControls.view === "list"}
-								compact={compact}
-								inline
-								onPress={() => viewControls.onView("list")}
-							/>
-						</View>
-					</>
-				)}
-				<Pressable
-					hitSlop={4}
-					disabled={selectDisabled}
-					onPress={onSelect}
-					accessibilityRole="button"
-					accessibilityLabel="Select projects"
-					accessibilityState={{ disabled: selectDisabled }}
-					style={(state) => {
-						const { pressed, hovered } = interaction(state);
-						return [
-							styles.selectButton,
-							compact && styles.ribbonButtonCompact,
-							webTransition,
-							!selectDisabled && hovered && styles.selectButtonHovered,
-							!selectDisabled && pressed && styles.selectButtonPressed,
-							selectDisabled && styles.chipDisabled,
-						];
-					}}
-				>
-					<Text numberOfLines={1} style={styles.chipLabel}>
-						Select
-					</Text>
-				</Pressable>
-			</View>
+						<ViewSegmentOption
+							icon="list-outline"
+							label="List"
+							chosen={options.view === "list"}
+							compact={compact}
+							inline
+							onPress={() => options.onView("list")}
+						/>
+					</View>
+					<Pressable
+						hitSlop={4}
+						disabled={options.selectDisabled}
+						onPress={options.onSelect}
+						accessibilityRole="button"
+						accessibilityLabel="Select projects"
+						accessibilityState={{ disabled: options.selectDisabled }}
+						style={(state) => {
+							const { pressed, hovered } = interaction(state);
+							return [
+								styles.selectButton,
+								compact && styles.ribbonButtonCompact,
+								webTransition,
+								!options.selectDisabled &&
+									hovered &&
+									styles.selectButtonHovered,
+								!options.selectDisabled &&
+									pressed &&
+									styles.selectButtonPressed,
+								options.selectDisabled && styles.chipDisabled,
+							];
+						}}
+					>
+						<Text numberOfLines={1} style={styles.chipLabel}>
+							Select
+						</Text>
+					</Pressable>
+				</View>
+			)}
 		</View>
 	);
 }
@@ -491,12 +491,9 @@ export function OptionsMenu({
 	onSort,
 	view,
 	onView,
-}: {
-	sort: HomeSort;
-	onSort: (sort: HomeSort) => void;
-	view: HomeView;
-	onView: (view: HomeView) => void;
-}) {
+	selectDisabled,
+	onSelect,
+}: HomeOptions) {
 	const [open, setOpen] = useState(false);
 	const anchorRef = useRef<ViewInstance>(null);
 	return (
@@ -549,6 +546,16 @@ export function OptionsMenu({
 							}}
 						/>
 					))}
+					<View style={styles.menuDivider} />
+					<MenuRow
+						icon="checkmark-circle-outline"
+						label="Select projects"
+						disabled={selectDisabled}
+						onPress={() => {
+							setOpen(false);
+							onSelect();
+						}}
+					/>
 				</MenuList>
 			</Popover>
 		</>
@@ -763,6 +770,7 @@ const styles = StyleSheet.create({
 		minWidth: 0,
 	},
 	filterScrollContent: {
+		flexGrow: 1,
 		alignItems: "center",
 	},
 	filterTrack: {
@@ -774,6 +782,9 @@ const styles = StyleSheet.create({
 		borderCurve: "continuous",
 		backgroundColor: colors.segmentTrack,
 	},
+	filterTrackFill: {
+		flexGrow: 1,
+	},
 	filterOption: {
 		minWidth: 44,
 		height: 30,
@@ -782,6 +793,11 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 		borderRadius: 6,
 		borderCurve: "continuous",
+	},
+	// Grows from its label's width, so the padding is only the least it can have.
+	filterOptionFill: {
+		flexGrow: 1,
+		paddingHorizontal: space.xs,
 	},
 	ribbonOptionCompact: {
 		height: 26,
