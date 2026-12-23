@@ -28,6 +28,7 @@ import {
 	buildCanvasContextMenuEntries,
 	type CanvasContextMenuConfig,
 } from "./canvasContextMenuActions";
+import { dimmedLayerIds } from "./dimmedLayers";
 import { EditorScene, type SceneDraft } from "./EditorScene";
 import { cursorStyle } from "./input/canvasCursor";
 import { type LiveAdjustment, outlinedLayerFor } from "./input/canvasInput";
@@ -155,6 +156,23 @@ export function EditorCanvas({
 	const interaction = useCanvasGestures(gestureProps, view);
 	const { nudgeSelection, tool, selection, liveStroke } = interaction;
 	const { showsBox, marqueeBox, sharedTargets } = interaction;
+	const erasingId = dimExceptId(tool);
+	const croppingId =
+		input.type === "imageCrop" ? (draft?.layer.id ?? null) : null;
+	const dimmedIds = useMemo(
+		() =>
+			dimmedLayerIds(
+				document.layers,
+				comparingOriginal
+					? null
+					: croppingId !== null
+						? { type: "imageCrop", layerId: croppingId }
+						: erasingId !== null
+							? { type: "eraser", layerId: erasingId }
+							: null,
+			),
+		[document.layers, comparingOriginal, croppingId, erasingId],
+	);
 	const outlinedLayer = comparingOriginal
 		? null
 		: outlinedLayerFor(input, {
@@ -286,7 +304,7 @@ export function EditorCanvas({
 									marquee={marqueeBox}
 									adjusting={adjusting}
 									cuttingOutId={comparingOriginal ? null : cutImageId(tool)}
-									dimExcept={comparingOriginal ? null : dimExceptId(tool)}
+									dimmedIds={dimmedIds}
 									regions={
 										!comparingOriginal && input.type === "regions"
 											? input.regions

@@ -1,16 +1,33 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
-import { beforeEach, describe, jest, test } from "@jest/globals";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	jest,
+	test,
+} from "@jest/globals";
 import { renderHook } from "@testing-library/react-native";
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import * as reanimated from "react-native-reanimated";
-import { AlphaType, ColorType, Group, Skia } from "react-native-skia";
+import {
+	AlphaType,
+	ColorType,
+	Group,
+	Skia,
+	type SkTypefaceFontProvider,
+} from "react-native-skia";
 import { SkiaSGRoot } from "react-native-skia/lib/module/sksg/Reconciler";
 import {
 	createBlankDocument,
 	type EditorDocument,
 } from "../../document/document";
 import { identityTransform } from "../../layers/base";
+import { createImageLayer, type ImageLayer } from "../../layers/image/image";
+import { LayerContent } from "../../layers/LayerContent";
 import type { Layer } from "../../layers/layer";
 import { createLoupeLayer } from "../../layers/loupe/loupe";
 import {
@@ -21,15 +38,24 @@ import {
 	type RedactionMask,
 } from "../../layers/redaction/redaction";
 import { createShapeLayer } from "../../layers/shape/shape";
-import { useDecodedImage } from "../../render/useDecodedImage";
-import { EditorScene } from "../EditorScene";
+import { createSpotlightLayer } from "../../layers/spotlight/spotlight";
+import { createTextLayer } from "../../layers/text/text";
+import { useDecodedFills, useDecodedImage } from "../../render/useDecodedImage";
+import { dimmedLayerIds } from "../dimmedLayers";
+import { EditorScene, type SceneDraft } from "../EditorScene";
 import { layerBounds } from "../selection/layerBounds";
 import {
 	type LiveTransform,
 	useLiveTransform,
 } from "../selection/liveTransform";
 
+let mockProvider: SkTypefaceFontProvider;
+
 jest.mock("../../render/useDecodedImage");
+jest.mock("../../render/fonts", () => ({
+	...jest.requireActual<object>("../../render/fonts"),
+	getFontProvider: () => mockProvider,
+}));
 
 const WIDTH = 360;
 const HEIGHT = 200;
@@ -49,6 +75,21 @@ const loupe = createLoupeLayer(
 		connector: false,
 	},
 );
+
+beforeAll(() => {
+	const typeface = Skia.Typeface.MakeFromData(
+		Skia.Data.fromBytes(
+			new Uint8Array(
+				readFileSync(
+					resolve(__dirname, "../../../../assets/fonts/Inter-Regular.ttf"),
+				),
+			),
+		),
+	);
+	assert.ok(typeface);
+	mockProvider = Skia.TypefaceFontProvider.Make();
+	mockProvider.registerFont(typeface, "Inter-Regular");
+});
 
 // Reanimated's own mock returns derived values Skia doesn't take for shared
 // ones, and never runs a mapper.
@@ -84,17 +125,12 @@ function topHalfMask(size: number) {
 	return image;
 }
 
-async function draw(element: ReactElement) {
-	// Skia's own reconciler renders outside any `act`.
-	Object.assign(global, { IS_REACT_ACT_ENVIRONMENT: false });
-	const root = new SkiaSGRoot(Skia as never);
-	await root.render(element);
+async function paint(root: SkiaSGRoot) {
 	// The mappers that place each layer start in effects.
 	await new Promise((resolve) => setTimeout(resolve));
 	const surface = Skia.Surface.MakeOffscreen(WIDTH, HEIGHT);
 	assert.ok(surface);
 	root.drawOnCanvas(surface.getCanvas());
-	root.unmount();
 	surface.flush();
 	const pixels = await surface.makeImageSnapshot().readPixels(0, 0, {
 		width: WIDTH,
@@ -105,29 +141,39 @@ async function draw(element: ReactElement) {
 	assert.ok(pixels);
 	return ({ x, y }: { x: number; y: number }) => {
 		const i = (y * WIDTH + x) * 4;
-		return pixels[i] - pixels[i + 1] > 200;
+		return [pixels[i], pixels[i + 1], pixels[i + 2]] as const;
 	};
 }
 
-// Whether the secret's color shows at a point, with `dragged` moved to the secret's x and `y`.
-async function drawDrag(layers: Layer[], dragged: Layer | null, y = SECRET.y) {
-	const hook = await renderHook(() => useLiveTransform());
-	const live: LiveTransform = hook.result.current;
-	if (dragged) {
-		const { halfWidth, halfHeight } = layerBounds(dragged);
-		live.activeId.value = dragged.id;
-		live.x.value = SECRET.x;
-		live.y.value = y;
-		live.halfWidth.value = halfWidth;
-		live.halfHeight.value = halfHeight;
-	}
+function createRoot() {
+	// Skia's own reconciler renders outside any `act`.
+	Object.assign(global, { IS_REACT_ACT_ENVIRONMENT: false });
+	return new SkiaSGRoot(Skia as never);
+}
+
+async function draw(element: ReactElement) {
+	const root = createRoot();
+	await root.render(element);
+	const pixel = await paint(root);
+	root.unmount();
+	return pixel;
+}
+
+function scene(
+	layers: Layer[],
+	live: LiveTransform,
+	{
+		draft = null,
+		dimmedIds = new Set<string>(),
+	}: { draft?: SceneDraft | null; dimmedIds?: ReadonlySet<string> } = {},
+) {
 	const document: EditorDocument = { ...canvas, layers };
-	return draw(
+	return (
 		<Group>
 			<EditorScene
 				document={document}
 				selectedLayerId={null}
-				draft={null}
+				draft={draft}
 				viewScale={sharedValue(1)}
 				settledScale={1}
 				live={live}
@@ -139,12 +185,35 @@ async function drawDrag(layers: Layer[], dragged: Layer | null, y = SECRET.y) {
 				}
 				adjusting={null}
 				cuttingOutId={null}
-				dimExcept={null}
+				dimmedIds={dimmedIds}
 				regions={[]}
 				onImageError={() => {}}
 			/>
-		</Group>,
+		</Group>
 	);
+}
+
+async function liveTransform(): Promise<LiveTransform> {
+	const hook = await renderHook(() => useLiveTransform());
+	return hook.result.current;
+}
+
+// Whether the secret's color shows at a point, with `dragged` moved to the secret's x and `y`.
+async function drawDrag(layers: Layer[], dragged: Layer | null, y = SECRET.y) {
+	const live = await liveTransform();
+	if (dragged) {
+		const { halfWidth, halfHeight } = layerBounds(dragged);
+		live.activeId.value = dragged.id;
+		live.x.value = SECRET.x;
+		live.y.value = y;
+		live.halfWidth.value = halfWidth;
+		live.halfHeight.value = halfHeight;
+	}
+	const pixel = await draw(scene(layers, live));
+	return (point: { x: number; y: number }) => {
+		const [r, g] = pixel(point);
+		return r - g > 200;
+	};
 }
 
 const effects: RedactionEffect[] = [
@@ -217,4 +286,253 @@ describe("a redaction dragged over what a loupe below it magnifies", () => {
 			assert.ok(!dragged(LENS));
 		},
 	);
+});
+
+function solidImage(color: string, width = 4, height = 4) {
+	const surface = Skia.Surface.MakeOffscreen(width, height);
+	assert.ok(surface);
+	surface.getCanvas().drawColor(Skia.Color(color));
+	surface.flush();
+	return surface.makeImageSnapshot();
+}
+
+function stripedImage(size: number) {
+	const surface = Skia.Surface.MakeOffscreen(size, size);
+	assert.ok(surface);
+	surface.getCanvas().drawColor(Skia.Color("#FFFFFF"));
+	const black = Skia.Paint();
+	black.setColor(Skia.Color("#000000"));
+	for (let x = 0; x < size; x += 16) {
+		surface.getCanvas().drawRect({ x, y: 0, width: 8, height: size }, black);
+	}
+	surface.flush();
+	return surface.makeImageSnapshot();
+}
+
+function photo(uri: string, x: number, y: number, width: number) {
+	return {
+		...createImageLayer(canvas, uri, width, width, true),
+		transform: { ...identityTransform, x, y },
+	};
+}
+
+const box = (x: number, y: number, size: number, color: string) =>
+	createShapeLayer(
+		"rectangle",
+		{ x, y, width: size, height: size, rotation: 0 },
+		{ color, strokeWidth: 2, fillMode: "filled" },
+	);
+
+// White, so what's faded over it keeps a third of its own color.
+const cropped = photo("#FFFFFF", 180, 100, 360);
+
+async function drawCrop(
+	layers: Layer[],
+	cropping: boolean,
+	target: ImageLayer = cropped,
+) {
+	const draft: SceneDraft = {
+		layer: target,
+		isNew: false,
+		render: () => <LayerContent layer={target} onImageError={() => {}} />,
+	};
+	return draw(
+		scene(
+			layers,
+			await liveTransform(),
+			cropping
+				? {
+						draft,
+						dimmedIds: dimmedLayerIds(layers, {
+							type: "imageCrop",
+							layerId: target.id,
+						}),
+					}
+				: {},
+		),
+	);
+}
+
+function near(actual: readonly number[], expected: readonly number[]) {
+	assert.ok(
+		actual.every((value, i) => Math.abs(value - expected[i]) <= 3),
+		`${actual} is not ${expected}`,
+	);
+}
+
+// What's a third as strong as `color` over white.
+const faded = (color: readonly number[]) =>
+	color.map((value) => Math.round(255 - (255 - value) * 0.33));
+
+describe("cropping a photo", () => {
+	const mounted = jest.fn();
+	beforeEach(() => {
+		const images = new Map<string, ReturnType<typeof solidImage>>();
+		mounted.mockClear();
+		jest.mocked(useDecodedImage).mockImplementation((uri) => {
+			// Once for each time what draws it mounts.
+			useState(() => uri !== null && mounted(uri));
+			if (uri === null) return null;
+			const image =
+				images.get(uri) ??
+				(uri === "stripes" ? stripedImage(360) : solidImage(uri));
+			images.set(uri, image);
+			return image;
+		});
+		const fills = new Map();
+		jest.mocked(useDecodedFills).mockReturnValue(fills);
+	});
+
+	const RED = [255, 0, 0] as const;
+	const text = {
+		...createTextLayer(canvas, "M", {
+			color: "#FF0000",
+			backgroundColor: "#FF0000",
+		}),
+		transform: { ...identityTransform, x: 60, y: 60 },
+	};
+	const shape = box(160, 60, 40, "#FF0000");
+	const above = photo("#000000", 260, 60, 40);
+
+	test("fades a text, a shape and a photo above it", async () => {
+		const layers = [cropped, text, shape, above];
+		const at = [text.transform, shape.transform, above.transform];
+		const resting = await drawCrop(layers, false);
+		near(resting(at[0]), RED);
+		near(resting(at[1]), RED);
+		near(resting(at[2]), [0, 0, 0]);
+		const cropping = await drawCrop(layers, true);
+		near(cropping(at[0]), faded(RED));
+		near(cropping(at[1]), faded(RED));
+		near(cropping(at[2]), faded([0, 0, 0]));
+	});
+
+	test("leaves the layers below it as they are", async () => {
+		const below = photo("#000000", 100, 100, 40);
+		const small = photo("#FFFFFF", 260, 100, 40);
+		const layers = [below, small];
+		const pixel = await draw(
+			scene(layers, await liveTransform(), {
+				dimmedIds: dimmedLayerIds(layers, {
+					type: "imageCrop",
+					layerId: small.id,
+				}),
+			}),
+		);
+		near(pixel(below.transform), [0, 0, 0]);
+	});
+
+	test("keeps a faded photo's own opacity and blend mode", async () => {
+		const see = { ...above, opacity: 0.5 };
+		near(
+			(await drawCrop([cropped, see], true))(above.transform),
+			[213, 213, 213],
+		);
+		const green = photo("#00FF00", 100, 100, 60);
+		const yellow: ImageLayer = {
+			...photo("#FFFF00", 100, 100, 40),
+			blend: "multiply",
+		};
+		// Over the faded green: drawn normally, its red would be 199.
+		const pixel = await drawCrop([cropped, green, yellow], true);
+		near(pixel(yellow.transform), [171, 255, 115]);
+	});
+
+	test("fades a spotlight's darkening", async () => {
+		const spotlight = createSpotlightLayer(
+			{ x: 100, y: 50, width: 60, height: 60 },
+			{ dimColor: "#000000", dimOpacity: 0.6, borderWidth: 0 },
+		);
+		const outside = { x: 300, y: 170 };
+		const layers = [cropped, spotlight];
+		near((await drawCrop(layers, false))(outside), [102, 102, 102]);
+		near((await drawCrop(layers, true))(outside), faded([102, 102, 102]));
+	});
+
+	test.each(effects)(
+		"draws a $type redaction above it as before",
+		async (effect) => {
+			const striped = photo("stripes", 180, 100, 360);
+			const layers = [striped, createRedactionBox(AWAY, effect)];
+			const resting = await drawCrop(layers, false, striped);
+			const cropping = await drawCrop(layers, true, striped);
+			for (let x = AWAY.x + 2; x < AWAY.x + AWAY.width; x += 3) {
+				for (let y = AWAY.y + 2; y < AWAY.y + AWAY.height; y += 8) {
+					near(cropping({ x, y }), resting({ x, y }));
+				}
+			}
+		},
+	);
+
+	test.each(effects)(
+		"shows none of a faded layer through a solid redaction, nor a $type one more of it",
+		async (effect) => {
+			const under = photo("#000000", 70, 130, 40);
+			const layers = [cropped, under, createRedactionBox(AWAY, effect)];
+			const resting = await drawCrop(layers, false);
+			const cropping = await drawCrop(layers, true);
+			for (let x = AWAY.x + 2; x < AWAY.x + AWAY.width; x += 8) {
+				for (let y = AWAY.y + 2; y < AWAY.y + AWAY.height; y += 8) {
+					if (effect.type === "solid") {
+						near(cropping({ x, y }), resting({ x, y }));
+					} else {
+						assert.ok(cropping({ x, y })[0] >= resting({ x, y })[0] - 3);
+					}
+				}
+			}
+		},
+	);
+
+	const source = box(SECRET.x, SECRET.y, 12, "#FF0000");
+
+	test("fades a loupe above it once, lens and all", async () => {
+		const pixel = await drawCrop([cropped, source, loupe], true);
+		near(pixel(SECRET), faded(RED));
+		near(pixel(LENS), faded(RED));
+	});
+
+	const covers = effects.flatMap((effect) =>
+		["under", "over"].map((place) => ({ type: effect.type, effect, place })),
+	);
+
+	test.each(covers)(
+		"shows in a faded loupe what it showed, faded: $type redaction $place it",
+		async ({ effect, place }) => {
+			const redaction = createRedactionBox(
+				{ x: SECRET.x - 30, y: SECRET.y - 30, width: 60, height: 60 },
+				effect,
+			);
+			const layers =
+				place === "under"
+					? [cropped, source, redaction, loupe]
+					: [cropped, source, loupe, redaction];
+			const resting = await drawCrop(layers, false);
+			const cropping = await drawCrop(layers, true);
+			for (let dx = -12; dx <= 12; dx += 3) {
+				for (let dy = -12; dy <= 12; dy += 3) {
+					const at = { x: LENS.x + dx, y: LENS.y + dy };
+					near(cropping(at), faded(resting(at)));
+				}
+			}
+		},
+	);
+
+	test("doesn't remount a layer when the crop opens or closes", async () => {
+		const layers = [cropped, above, createRedactionBox(AWAY, effects[0])];
+		const live = await liveTransform();
+		const root = createRoot();
+		await root.render(scene(layers, live));
+		await paint(root);
+		mounted.mockClear();
+		const dimmedIds = dimmedLayerIds(layers, {
+			type: "imageCrop",
+			layerId: cropped.id,
+		});
+		await root.render(scene(layers, live, { dimmedIds }));
+		near((await paint(root))(above.transform), faded([0, 0, 0]));
+		await root.render(scene(layers, live));
+		near((await paint(root))(above.transform), [0, 0, 0]);
+		expect(mounted).not.toHaveBeenCalled();
+		root.unmount();
+	});
 });

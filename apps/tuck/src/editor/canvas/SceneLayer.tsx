@@ -6,13 +6,15 @@ import {
 	startMapper,
 	stopMapper,
 } from "react-native-reanimated";
-import { Group } from "react-native-skia";
+import { Group, Skia } from "react-native-skia";
 import type { Size, Transform } from "../document/geometry";
 import { assertNever } from "../document/values";
+import { layerBlendMode } from "../layers/base";
 import type { ColorMatrix } from "../layers/image/adjustments";
 import { LayerContent } from "../layers/LayerContent";
 import type { Layer } from "../layers/layer";
 import { type TransformList, toTransformList } from "../layers/layerTransform";
+import { SKIA_BLEND_MODE } from "../layers/shape/ShapeLayerView";
 import { isLine } from "../layers/shape/shape";
 import { LiveLoupe, LiveSpotlight } from "./live/LiveFocus";
 import { LiveRedaction } from "./live/LiveRedaction";
@@ -124,6 +126,7 @@ export function SceneLayer({
 		restingLength,
 	);
 
+	const fade = useFadePaint(layer, dimmed);
 	const activeStroke = stroke?.previewsInLayer(layer) ? stroke : null;
 	const inLayer =
 		!draft &&
@@ -141,7 +144,7 @@ export function SceneLayer({
 		});
 
 	return (
-		<Group transform={transform}>
+		<Group transform={transform} layer={fade}>
 			{draft ??
 				inLayer ??
 				renderBaseLayer(
@@ -158,6 +161,24 @@ export function SceneLayer({
 				)}
 		</Group>
 	);
+}
+
+// Fades a finished layer as one picture, for the types that take no opacity of
+// their own. A paint rather than a `<Paint>` child, which would remount what's
+// inside as it comes and goes, blanking a photo for a frame.
+function useFadePaint(layer: Layer, dimmed: boolean) {
+	const fades = dimmed && layer.type !== "drawing" && layer.type !== "shape";
+	const blendMode = layerBlendMode(layer);
+	return useMemo(() => {
+		if (!fades) return undefined;
+		const paint = Skia.Paint();
+		paint.setAlphaf(DIMMED_OPACITY);
+		// What's inside blends with nothing, so the blend moves out here.
+		if (blendMode !== "normal") {
+			paint.setBlendMode(SKIA_BLEND_MODE[blendMode]);
+		}
+		return paint;
+	}, [fades, blendMode]);
 }
 
 function renderBaseLayer(
