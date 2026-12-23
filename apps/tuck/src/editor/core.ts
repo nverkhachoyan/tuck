@@ -49,6 +49,8 @@ export {
 	createMaskedRedaction,
 	createRedactionBox,
 	createRedactionStrokes,
+	isThumbnailSafe,
+	THUMBNAIL_DRAWING_VERSION,
 } from "./layers/redaction/redaction";
 export {
 	crispShadow,

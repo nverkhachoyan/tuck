@@ -4,8 +4,10 @@ import {
 	isFields,
 	isLayer,
 	isPositive,
+	isThumbnailSafe,
 	layerFiles,
 	MIN_STORED_SIZE,
+	THUMBNAIL_DRAWING_VERSION,
 	withImageFiles,
 } from "@/editor/core";
 
@@ -15,7 +17,8 @@ export const PROJECT_VERSION = 6;
 
 // Bump when `summarize` changes, or when a build saves something older ones list
 // as unavailable without bumping PROJECT_VERSION: they'd trust its summary.
-const SUMMARY_VERSION = `${PROJECT_VERSION}.4`;
+// The drawing version remakes summaries whose thumbnail may no longer be safe.
+const SUMMARY_VERSION = `${PROJECT_VERSION}.5.${THUMBNAIL_DRAWING_VERSION}`;
 
 export const PHOTO_FILE = "original.jpg";
 
@@ -43,7 +46,11 @@ export type SavedProject = {
 };
 
 // Saves carry the previous thumbnail over, so updatedAt can lag the document.
-export type ProjectThumbnail = { url: string; updatedAt: number };
+export type ProjectThumbnail = {
+	url: string;
+	updatedAt: number;
+	drawingVersion?: number;
+};
 
 export type ProjectKind = "Photo" | "Canvas";
 
@@ -74,6 +81,18 @@ export type ProjectSummary =
 	  }
 	| { id: string; status: "unavailable" };
 
+/** Whether the project's thumbnail can stand, without drawing another. */
+export function isThumbnailCurrent({
+	document,
+	updatedAt,
+	thumbnail,
+}: Pick<SavedProject, "document" | "updatedAt" | "thumbnail">): boolean {
+	return (
+		thumbnail?.updatedAt === updatedAt &&
+		isThumbnailSafe(document.layers, thumbnail.drawingVersion)
+	);
+}
+
 export function summarize({
 	document,
 	...saved
@@ -88,7 +107,11 @@ export function summarize({
 		kind: projectKind(document),
 		layerCount: document.layers.length,
 		name: saved.name ?? projectText(document) ?? undefined,
-		thumbnail,
+		// Home shows what's listed here, so an unsafe picture is left out.
+		thumbnail:
+			thumbnail && isThumbnailSafe(document.layers, thumbnail.drawingVersion)
+				? thumbnail
+				: undefined,
 		...(saved.template === true && { template: true }),
 	};
 	return JSON.stringify(summary);
@@ -414,7 +437,9 @@ function isThumbnail(value: unknown): value is ProjectThumbnail {
 		isFields(value) &&
 		typeof value.url === "string" &&
 		value.url.startsWith("data:image/") &&
-		typeof value.updatedAt === "number"
+		typeof value.updatedAt === "number" &&
+		(value.drawingVersion === undefined ||
+			typeof value.drawingVersion === "number")
 	);
 }
 

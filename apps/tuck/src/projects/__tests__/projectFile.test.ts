@@ -28,6 +28,7 @@ import {
 	shadowReach,
 	shadowsEqual,
 	softShadow,
+	THUMBNAIL_DRAWING_VERSION,
 	withAdjustments,
 	withImageStyle,
 	withMask,
@@ -1403,7 +1404,10 @@ describe("summarize and listedProject", () => {
 			updatedAt: 200,
 			document: photoDoc,
 		});
-		assert.equal(JSON.parse(photoSummary).version, "6.4");
+		assert.equal(
+			JSON.parse(photoSummary).version,
+			`6.5.${THUMBNAIL_DRAWING_VERSION}`,
+		);
 		const listedPhoto = listedProject("p1", photoSummary);
 		assert.ok(listedPhoto && listedPhoto.status === "ready");
 		assert.equal(listedPhoto.kind, "Photo");
@@ -1490,5 +1494,71 @@ describe("summarize and listedProject", () => {
 				null,
 			);
 		}
+	});
+});
+
+describe("thumbnails of projects with a redaction", () => {
+	const url = "data:image/jpeg;base64,AA";
+
+	function redacted(hidden = false): EditorDocument {
+		const document = documentWithText("SECRET");
+		document.layers.push({
+			...createRedactionBox(
+				{ x: 0, y: 0, width: 100, height: 50 },
+				{ type: "solid", color: "#000000" },
+			),
+			hidden,
+		});
+		return document;
+	}
+
+	function listed(document: EditorDocument, drawingVersion?: number) {
+		const summary = summarize({
+			createdAt: 100,
+			updatedAt: 200,
+			document,
+			thumbnail: { url, updatedAt: 200, drawingVersion },
+		});
+		const project = listedProject("p1", summary);
+		assert.ok(project && project.status === "ready");
+		return { summary, project };
+	}
+
+	test("leaves out one that older drawing code made, hidden redaction or not", () => {
+		for (const hidden of [false, true]) {
+			for (const version of [undefined, THUMBNAIL_DRAWING_VERSION - 1]) {
+				const { summary, project } = listed(redacted(hidden), version);
+				assert.equal(summary.includes(url), false);
+				assert.equal(project.thumbnail, null);
+				assert.equal(project.thumbnailOutdated, true);
+			}
+		}
+	});
+
+	test("keeps one that current drawing code made", () => {
+		const { project } = listed(redacted(), THUMBNAIL_DRAWING_VERSION);
+		assert.equal(project.thumbnail, url);
+		assert.equal(project.thumbnailOutdated, false);
+	});
+
+	test("keeps an older one when nothing is redacted", () => {
+		const { project } = listed(documentWithText("TOP"));
+		assert.equal(project.thumbnail, url);
+		assert.equal(project.thumbnailOutdated, false);
+	});
+
+	test("remakes a summary saved before drawing versions", () => {
+		const { summary } = listed(documentWithText("TOP"));
+		const old = { ...JSON.parse(summary), version: "6.4" };
+		assert.equal(listedProject("p1", JSON.stringify(old)), null);
+	});
+
+	test("drops a thumbnail whose drawing version isn't a number", () => {
+		const thumbnail = { url, updatedAt: 2, drawingVersion: "1" };
+		const project = parseSavedProject(
+			savedJson({ thumbnail: thumbnail as never }),
+		);
+		assert.ok(project);
+		assert.equal(project.thumbnail, undefined);
 	});
 });

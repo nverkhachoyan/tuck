@@ -37,6 +37,8 @@ export type SavedKit = {
 	// When it was saved or last placed: the most recent come first.
 	usedAt: number;
 	thumbnail?: string;
+	// The `THUMBNAIL_DRAWING_VERSION` that drew the thumbnail.
+	drawingVersion?: number;
 };
 
 export type SavedKitPayload = {
