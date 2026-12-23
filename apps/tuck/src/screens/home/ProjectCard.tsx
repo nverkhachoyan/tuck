@@ -650,15 +650,22 @@ function SelectCheckbox({
 function Detail({ item }: { item: ProjectItem }) {
 	const numeralsReady = useFontReady(NUMERAL_FAMILY);
 	return (
-		<Text key={String(numeralsReady)} style={styles.date} numberOfLines={1}>
-			{item.date}
+		<View style={styles.detail}>
+			<Text style={[styles.date, styles.detailDate]} numberOfLines={1}>
+				{item.date}
+			</Text>
 			{item.size && (
-				<>
-					{" · "}
-					<Text style={numerals}>{item.size}</Text>
-				</>
+				<Text
+					key={String(numeralsReady)}
+					style={[styles.date, styles.detailSize]}
+					numberOfLines={1}
+				>
+					{/* The web trims an ordinary space at the start of a line of text. */}
+					{"\u00a0· "}
+					<Text style={numeralsReady && numerals}>{item.size}</Text>
+				</Text>
 			)}
-		</Text>
+		</View>
 	);
 }
 
@@ -815,6 +822,18 @@ const styles = StyleSheet.create({
 	date: {
 		...typography.caption,
 		color: colors.textOnMat,
+	},
+	// The system font and the numerals font on one baseline.
+	detail: {
+		flexDirection: "row",
+		alignItems: "baseline",
+	},
+	detailDate: {
+		flexShrink: 1,
+		minWidth: 0,
+	},
+	detailSize: {
+		flexShrink: 0,
 	},
 	// Where the caption sits in the card, with room for the field's padding.
 	editingCaption: {
