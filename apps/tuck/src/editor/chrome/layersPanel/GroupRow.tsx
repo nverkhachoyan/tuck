@@ -48,12 +48,20 @@ export function GroupRow({
 	const disabled = selectableIds.length === 0;
 	const selected =
 		!disabled && selectableIds.every((id) => selectedIds.has(id));
+	const selectedCount = layers.filter((layer) =>
+		selectedIds.has(layer.id),
+	).length;
+	// An open group's own rows show what's selected in it.
+	const partlySelected =
+		!expanded && !disabled && !selected && selectedCount > 0;
+	const counted = `${selectedCount} of ${layers.length}`;
 	return (
 		<Animated.View style={reorder.style}>
 			<Row
 				reorder={reorder}
 				label={group.name}
 				selected={selected}
+				partlySelected={partlySelected}
 				compact={compact}
 			>
 				<View style={styles.chevron}>
@@ -67,6 +75,11 @@ export function GroupRow({
 				<RowBody
 					id={group.id}
 					label={group.name}
+					accessibilityLabel={
+						partlySelected
+							? `${group.name}, ${counted} layers selected`
+							: undefined
+					}
 					hidden={layers.every((layer) => layer.hidden)}
 					locked={layers.every((layer) => layer.locked)}
 					disabled={disabled}
@@ -93,10 +106,15 @@ export function GroupRow({
 					}
 					{...actions}
 				>
-					<Text style={styles.label} numberOfLines={1}>
-						{group.name}
-						<Text style={styles.count}> · {layers.length}</Text>
-					</Text>
+					<View style={styles.title}>
+						<Text style={styles.label} numberOfLines={1}>
+							{group.name}
+						</Text>
+						<Text style={styles.count}>
+							{" · "}
+							{partlySelected ? `${counted} selected` : layers.length}
+						</Text>
+					</View>
 				</RowBody>
 			</Row>
 			{children}
@@ -113,12 +131,20 @@ const styles = StyleSheet.create({
 		paddingLeft: 12,
 		paddingRight: 11,
 	},
+	title: {
+		flex: 1,
+		flexDirection: "row",
+		alignItems: "baseline",
+	},
+	// The name gives way to the count.
 	label: {
 		...(compactControls ? typography.labelStrong : typography.bodyStrong),
-		flex: 1,
+		flexShrink: 1,
 		color: colors.textPrimary,
 	},
 	count: {
+		...(compactControls ? typography.labelStrong : typography.bodyStrong),
+		flexShrink: 0,
 		...numerals,
 		fontWeight: "500",
 		color: colors.textSecondary,

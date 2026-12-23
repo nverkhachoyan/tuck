@@ -179,12 +179,15 @@ export function Row({
 	reorder: { id, dragId, pan },
 	label,
 	selected,
+	partlySelected = false,
 	compact,
 	children,
 }: {
 	reorder: Reorder;
 	label: string;
 	selected: boolean;
+	// Some of what's inside the row is selected, and no row of its own shows it.
+	partlySelected?: boolean;
 	compact: boolean;
 	children: ReactNode;
 }) {
@@ -197,11 +200,11 @@ export function Row({
 					? "transparent"
 					: selected
 						? colors.rowSelected
-						: hovered
+						: partlySelected || hovered
 							? colors.hoverOverlay
 							: "transparent",
 		}),
-		[id, selected, hovered],
+		[id, selected, partlySelected, hovered],
 	);
 	return (
 		<Animated.View
@@ -246,6 +249,7 @@ function LayerRowContent({ layer, label }: { layer: Layer; label: string }) {
 export function RowBody({
 	id,
 	label,
+	accessibilityLabel = label,
 	hidden,
 	locked,
 	disabled,
@@ -263,6 +267,8 @@ export function RowBody({
 }: {
 	id: string;
 	label: string;
+	// The row's own, where it says more than the name its buttons go by.
+	accessibilityLabel?: string;
 	hidden: boolean;
 	locked: boolean;
 	disabled: boolean;
@@ -315,7 +321,7 @@ export function RowBody({
 					onLongPress={onRename}
 					{...focus}
 					accessibilityRole="button"
-					accessibilityLabel={label}
+					accessibilityLabel={accessibilityLabel}
 					accessibilityState={{ selected, disabled }}
 					{...chosenOnWeb(selected)}
 					accessibilityActions={[
