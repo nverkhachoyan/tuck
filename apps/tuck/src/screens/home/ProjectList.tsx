@@ -17,6 +17,7 @@ import { interaction } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Popover } from "@/ui/overlays/Popover";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
+import { useAfterPopover } from "@/ui/overlays/useAfterPopover";
 import { Text } from "@/ui/Text";
 import {
 	colors,
@@ -244,7 +245,7 @@ export function ProjectList({
 	const pointAnchorRef = useRef<ViewInstance | null>(null);
 	const menuReturnToRef = useRef<RefObject<ViewInstance | null> | null>(null);
 	const skipMenuRestoreRef = useRef(false);
-	const afterMenu = useRef<(() => void) | null>(null);
+	const menuChoice = useAfterPopover(() => setMenu(null));
 	const afterSheet = useRef<(() => void) | null>(null);
 
 	useEffect(() => {
@@ -325,10 +326,7 @@ export function ProjectList({
 		{ skipRestore = false }: { skipRestore?: boolean } = {},
 	) => {
 		if (skipRestore) skipMenuRestoreRef.current = true;
-		setMenu(null);
-		// Wait for iOS Popover Modal dismissal before alerts or inline rename focus.
-		if (Platform.OS === "ios") afterMenu.current = action;
-		else action();
+		menuChoice.run(action);
 	};
 
 	const runAfterSheet = (action: () => void) => {
@@ -433,11 +431,7 @@ export function ProjectList({
 					anchor={menu?.anchor ?? emptyAnchorRef}
 					open={menu !== null}
 					onClose={closeContextMenu}
-					onDismiss={() => {
-						const action = afterMenu.current;
-						afterMenu.current = null;
-						action?.();
-					}}
+					onDismiss={menuChoice.onDismiss}
 					padding="compact"
 					label={
 						menu

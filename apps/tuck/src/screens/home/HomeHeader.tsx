@@ -17,6 +17,7 @@ import { interaction } from "@/ui/interaction";
 import { NEW_PROJECT_CHOICES } from "@/ui/newProjectChoices";
 import { Popover } from "@/ui/overlays/Popover";
 import { formatShortcut, useTooltip } from "@/ui/overlays/Tooltip";
+import { useAfterPopover } from "@/ui/overlays/useAfterPopover";
 import { Text } from "@/ui/Text";
 import {
 	colors,
@@ -238,19 +239,12 @@ function SplitNewProjectButton({
 	actions: HomeNewProjectActions;
 }) {
 	const anchorRef = useRef<ViewInstance>(null);
-	const afterPopover = useRef<(() => void) | null>(null);
 	const [open, setOpen] = useState(false);
+	const choice = useAfterPopover(() => setOpen(false));
 	const primaryTip = useTooltip(PHOTO_LABEL, "mod+O");
 	const moreTip = useTooltip("More ways to start");
 	const disabled = Boolean(actions.disabled);
 	const choosing = actions.busyAction === "choose";
-
-	const runFromMenu = (action: () => void) => {
-		setOpen(false);
-		// Wait for iOS Popover Modal dismissal before presenting a picker, alert, or dialog.
-		if (Platform.OS === "ios") afterPopover.current = action;
-		else action();
-	};
 
 	return (
 		<>
@@ -315,11 +309,7 @@ function SplitNewProjectButton({
 				anchor={anchorRef}
 				open={open}
 				onClose={() => setOpen(false)}
-				onDismiss={() => {
-					const action = afterPopover.current;
-					afterPopover.current = null;
-					action?.();
-				}}
+				onDismiss={choice.onDismiss}
 				label="New project"
 				padding="compact"
 			>
@@ -329,26 +319,26 @@ function SplitNewProjectButton({
 						shortcut={
 							Platform.OS === "web" ? formatShortcut("mod+O") : undefined
 						}
-						onPress={() => runFromMenu(actions.onChoosePhoto)}
+						onPress={() => choice.run(actions.onChoosePhoto)}
 					/>
 					<MenuRow
 						{...NEW_PROJECT_CHOICES.clipboard}
 						shortcut={
 							Platform.OS === "web" ? formatShortcut("mod+V") : undefined
 						}
-						onPress={() => runFromMenu(actions.onPaste)}
+						onPress={() => choice.run(actions.onPaste)}
 					/>
 					<MenuRow
 						{...NEW_PROJECT_CHOICES.canvas}
-						onPress={() => runFromMenu(actions.onEmptyCanvas)}
+						onPress={() => choice.run(actions.onEmptyCanvas)}
 					/>
 					<MenuRow
 						{...NEW_PROJECT_CHOICES.template}
-						onPress={() => runFromMenu(actions.onFromTemplate)}
+						onPress={() => choice.run(actions.onFromTemplate)}
 					/>
 					<MenuRow
 						{...NEW_PROJECT_CHOICES.importProject}
-						onPress={() => runFromMenu(actions.onImportProject)}
+						onPress={() => choice.run(actions.onImportProject)}
 					/>
 				</MenuList>
 			</Popover>
