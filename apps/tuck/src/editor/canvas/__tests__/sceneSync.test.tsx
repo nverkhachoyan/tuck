@@ -17,7 +17,8 @@ import {
 	createRedactionBox,
 	type RedactionBox,
 } from "../../layers/redaction/redaction";
-import { createShapeLayer } from "../../layers/shape/shape";
+import { recomputeBoundLines } from "../../layers/shape/connectorBindings";
+import { createShapeLayer, type ShapeStyle } from "../../layers/shape/shape";
 import { EditorScene } from "../EditorScene";
 import { layerBounds } from "../selection/layerBounds";
 import {
@@ -113,6 +114,19 @@ function at<T extends Layer>(layer: T, dx: number): T {
 		x: layer.transform.x + dx,
 	};
 	return { ...layer, transform };
+}
+
+function filled(
+	x: number,
+	size: number,
+	strokeWidth: number,
+	style: Partial<ShapeStyle>,
+) {
+	return createShapeLayer(
+		"rectangle",
+		{ x, y: 60, width: size, height: size, rotation: 0 },
+		{ color: "#000000", strokeWidth, ...style },
+	);
 }
 
 function documentOf(...layers: Layer[]): EditorDocument {
@@ -235,6 +249,50 @@ describe("a document change that isn't a drag", () => {
 		const canvasAfter = documentOf(secret, { ...redaction });
 		await canvas.commit(canvasAfter, secret.id);
 		expect(await canvas.drawTree()).toEqual(OLD);
+	});
+
+	test.each([
+		["fill", { fillMode: "filled" as const }],
+		["fill and outline", { fillMode: "filled" as const, fill: "#010101" }],
+	])(
+		"resizes a shape with a %s it also deselects in the frame that moves it",
+		async (_, style) => {
+			const shape = filled(60, 50, 12, style);
+			const small = { ...shape, ...filled(40, 10, 4, style), id: shape.id };
+			const canvas = await openCanvas(documentOf(secret, small), small.id);
+			await canvas.commit(documentOf(secret, shape), secret.id);
+			expect(await canvas.drawTree()).toEqual(OLD);
+		},
+	);
+
+	test("resizes the connector of a shape along with the shape it deselects", async () => {
+		const gray = { color: "#CCCCCC", fillMode: "filled" as const };
+		const shape = filled(30, 20, 4, gray);
+		const wide = { ...shape, width: 120 } as typeof shape;
+		const target = filled(220, 50, 4, gray);
+		const line = createShapeLayer(
+			"line",
+			{ x: 0, y: 0, width: 1, height: 0, rotation: 0 },
+			{
+				color: HIDDEN,
+				strokeWidth: 4,
+				startBinding: { layerId: shape.id, anchor: "right" },
+				endBinding: { layerId: target.id, anchor: "left" },
+			},
+		);
+		const connected = (box: typeof shape) =>
+			recomputeBoundLines(documentOf(box, target, line), [box.id]);
+		const lineOf = async (box: typeof shape, selectedId: string) =>
+			(await (await openCanvas(connected(box), selectedId)).paint()).hidden;
+		const long = await lineOf(shape, shape.id);
+		const short = await lineOf(wide, target.id);
+		expect(long - short).toBeGreaterThan(150);
+
+		const canvas = await openCanvas(connected(shape), shape.id);
+		await canvas.commit(connected(wide), target.id);
+		expect((await canvas.drawTree()).hidden).toBe(short);
+		await canvas.commit(connected(shape), shape.id);
+		expect((await canvas.drawTree()).hidden).toBe(long);
 	});
 });
 
