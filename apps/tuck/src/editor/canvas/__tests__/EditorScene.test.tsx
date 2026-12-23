@@ -125,9 +125,11 @@ function topHalfMask(size: number) {
 	return image;
 }
 
-async function paint(root: SkiaSGRoot) {
-	// The mappers that place each layer start in effects.
-	await new Promise((resolve) => setTimeout(resolve));
+async function paint(root: SkiaSGRoot, element: ReactElement) {
+	await root.render(element);
+	// The mappers that place each layer start in effects, which React runs
+	// before it renders again.
+	await root.render(element);
 	const surface = Skia.Surface.MakeOffscreen(WIDTH, HEIGHT);
 	assert.ok(surface);
 	root.drawOnCanvas(surface.getCanvas());
@@ -153,8 +155,7 @@ function createRoot() {
 
 async function draw(element: ReactElement) {
 	const root = createRoot();
-	await root.render(element);
-	const pixel = await paint(root);
+	const pixel = await paint(root, element);
 	root.unmount();
 	return pixel;
 }
@@ -521,17 +522,16 @@ describe("cropping a photo", () => {
 		const layers = [cropped, above, createRedactionBox(AWAY, effects[0])];
 		const live = await liveTransform();
 		const root = createRoot();
-		await root.render(scene(layers, live));
-		await paint(root);
+		await paint(root, scene(layers, live));
 		mounted.mockClear();
 		const dimmedIds = dimmedLayerIds(layers, {
 			type: "imageCrop",
 			layerId: cropped.id,
 		});
-		await root.render(scene(layers, live, { dimmedIds }));
-		near((await paint(root))(above.transform), faded([0, 0, 0]));
-		await root.render(scene(layers, live));
-		near((await paint(root))(above.transform), [0, 0, 0]);
+		const dimmed = await paint(root, scene(layers, live, { dimmedIds }));
+		near(dimmed(above.transform), faded([0, 0, 0]));
+		const shown = await paint(root, scene(layers, live));
+		near(shown(above.transform), [0, 0, 0]);
 		expect(mounted).not.toHaveBeenCalled();
 		root.unmount();
 	});
