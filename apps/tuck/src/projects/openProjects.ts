@@ -3,7 +3,6 @@ import {
 	createDocumentFromImage,
 	type DocumentBackground,
 	type EditorDocument,
-	hasEdits,
 	THUMBNAIL_DRAWING_VERSION,
 } from "@/editor/core";
 import { createAutosaveQueue } from "./autosaveQueue";
@@ -42,6 +41,8 @@ type OpenProject = {
 	previews: Map<string, string>;
 	createdAt: number;
 	reopened: boolean;
+	// The document it was created or opened with.
+	start: SavedDocument;
 	// What was last written, so unchanged saves don't rewrite or bump list order.
 	saved: SavedDocument | null;
 	updatedAt: number;
@@ -51,6 +52,41 @@ type OpenProject = {
 	// Serializes autosaves and closing writes in document order.
 	writing: Promise<void>;
 };
+
+// Only an empty canvas nothing was done with is dropped. A layer also covers
+// every new photo.
+function isWorthKeeping(
+	{ reopened, name, start }: OpenProject,
+	{ document, json }: SavedDocument,
+): boolean {
+	return (
+		reopened ||
+		name !== null ||
+		document.layers.length > 0 ||
+		json !== start.json
+	);
+}
+
+function asWritten(document: EditorDocument): SavedDocument {
+	return { document, json: JSON.stringify(document) };
+}
+
+// The open document with each image's URL swapped for its stored filename.
+function withStoredFiles(
+	id: string,
+	images: Map<string, string>,
+	document: EditorDocument,
+): SavedDocument {
+	return asWritten(
+		mapImageUris(document, (uri) => {
+			const file = images.get(uri);
+			if (file === undefined) {
+				throw new Error(`${uri} isn't part of project ${id}`);
+			}
+			return file;
+		}),
+	);
+}
 
 // Splices the document's JSON in, so autosave doesn't stringify it twice.
 function serializeOpenProject(
@@ -172,22 +208,16 @@ export function createOpenProjects(
 
 	function savedDocument(id: string, document: EditorDocument) {
 		const project = openProjects.get(id);
-		if (!project) return null;
-		return mapImageUris(document, (uri) => {
-			const file = project.images.get(uri);
-			if (file === undefined) {
-				throw new Error(`${uri} isn't part of project ${id}`);
-			}
-			return file;
-		});
+		return project ? withStoredFiles(id, project.images, document) : null;
 	}
 
 	function hasUnsavedChanges(id: string, document: EditorDocument) {
 		const project = openProjects.get(id);
+		const saved = savedDocument(id, document);
+		if (!project || !saved) return false;
 		return (
-			!!project &&
-			(hasEdits(document) || project.saved !== null) &&
-			JSON.stringify(savedDocument(id, document)) !== project.saved?.json
+			(project.saved !== null || isWorthKeeping(project, saved)) &&
+			saved.json !== project.saved?.json
 		);
 	}
 
@@ -265,6 +295,7 @@ export function createOpenProjects(
 				previews,
 				createdAt,
 				reopened: false,
+				start: withStoredFiles(id, images, document),
 				saved: null,
 				updatedAt: createdAt,
 				thumbnail: null,
@@ -300,15 +331,14 @@ export function createOpenProjects(
 			const images = new Map([...urls].map(([file, url]) => [url, file]));
 			const previews = new Map<string, string>();
 			await openPreviews(id, document, images, previews);
+			const start = asWritten(saved.document);
 			const project: OpenProject = {
 				images,
 				previews,
 				createdAt: saved.createdAt,
 				reopened: true,
-				saved: {
-					document: saved.document,
-					json: JSON.stringify(saved.document),
-				},
+				start,
+				saved: start,
 				updatedAt: saved.updatedAt,
 				thumbnail: saved.thumbnail ?? null,
 				name: saved.name ?? null,
@@ -331,7 +361,7 @@ export function createOpenProjects(
 		const project = openProjects.get(id);
 		if (!project) throw new Error("This project isn't open.");
 		await project.writing;
-		const named = savedDocument(id, document);
+		const named = savedDocument(id, document)?.document;
 		if (!named) throw new Error("This project isn't open.");
 		const files = new Map<string, Uint8Array>();
 		for (const file of imageFiles(named)) {
@@ -359,13 +389,11 @@ export function createOpenProjects(
 	): Promise<void> {
 		const project = openProjects.get(id);
 		if (!project) return;
-		const named = savedDocument(id, document);
-		if (!named) return;
-		const saved = { document: named, json: JSON.stringify(named) };
+		const saved = savedDocument(id, document);
+		if (!saved) return;
 		return queueWrite(project, async () => {
 			if (saved.json === project.saved?.json) return;
-			// A newly picked photo is not a project until an edit has existed.
-			if (!hasEdits(document) && project.saved === null) return;
+			if (project.saved === null && !isWorthKeeping(project, saved)) return;
 			const updatedAt = Date.now();
 			await writeProject(id, project, saved, updatedAt, project.thumbnail);
 			project.saved = saved;
@@ -375,7 +403,7 @@ export function createOpenProjects(
 
 	/**
 	 * Names the open project from `text` (a blank one goes back to its
-	 * date), written now if it's saved, or else with its first save. Keeps
+	 * date) and writes it, so a name alone keeps a new project. Keeps
 	 * `updatedAt`, so the list's order holds.
 	 */
 	function renameOpenProject(id: string, text: string): Promise<void> {
@@ -383,9 +411,11 @@ export function createOpenProjects(
 		if (!project) return Promise.reject(new Error("This project isn't open."));
 		project.name = projectName(text);
 		return queueWrite(project, async () => {
-			const { saved, updatedAt, thumbnail } = project;
-			if (saved === null) return;
+			const { updatedAt, thumbnail } = project;
+			const saved = project.saved ?? project.start;
+			if (project.saved === null && !isWorthKeeping(project, saved)) return;
 			await writeProject(id, project, saved, updatedAt, thumbnail);
+			project.saved = saved;
 		});
 	}
 
@@ -446,7 +476,7 @@ export function createOpenProjects(
 		try {
 			const saved = savedDocument(id, document);
 			if (!saved) return;
-			const used = imageFiles(saved);
+			const used = imageFiles(saved.document);
 			for (const file of await storage.listImages(id)) {
 				if (!used.has(file)) await storage.removeImage(id, file);
 			}
@@ -465,7 +495,8 @@ export function createOpenProjects(
 			const project = openProjects.get(id);
 			if (!project) return;
 			await project.writing;
-			if (hasEdits(document) || project.reopened) {
+			const saved = savedDocument(id, document);
+			if (saved && isWorthKeeping(project, saved)) {
 				await saveProject(id, document);
 				if (renderThumbnail) {
 					await refreshThumbnail(id, document, renderThumbnail);
