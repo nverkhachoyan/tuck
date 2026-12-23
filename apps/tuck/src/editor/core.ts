@@ -70,4 +70,4 @@ export {
 export { createShapeLayer, isPhotoSlot } from "./layers/shape/shape";
 export { createSpotlightLayer } from "./layers/spotlight/spotlight";
 export type { MaskStroke } from "./layers/strokes";
-export { createTextLayer } from "./layers/text/text";
+export { createTextLayer, TEXT_BOX_PADDING } from "./layers/text/text";
