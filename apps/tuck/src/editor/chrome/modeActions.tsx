@@ -67,6 +67,8 @@ export function modeActionButtons(
 			? doneIcon
 			: undefined;
 	return {
+		// Done is a word with no glyph or fill around it.
+		doneIsText: doneVariant !== "primary" && !doneGlyph,
 		remove: onDelete ? (
 			<DockButton
 				icon="trash-outline"
