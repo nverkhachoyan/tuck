@@ -435,6 +435,41 @@ export function calloutTail(
 	return defaultCalloutTail(halfWidth, halfHeight);
 }
 
+function roundTail(tail: CalloutTail): CalloutTail {
+	"worklet";
+	return {
+		x: Math.round(tail.x * 100) / 100,
+		y: Math.round(tail.y * 100) / 100,
+	};
+}
+
+// The short side, in px, of the canvas that `defaultCalloutTail`'s limits suit.
+const CALLOUT_TAIL_CANVAS = 1080;
+
+/**
+ * The style a shape dragged out to `placement` is made with. A callout with no
+ * saved tail works one out within limits in px, so on a larger canvas it's saved
+ * with one whose limits grew with the canvas.
+ */
+export function newShapeStyle(
+	shape: ShapeKind,
+	placement: Pick<ShapePlacement, "width" | "height">,
+	style: ShapeStyle,
+	canvasShortSide: number,
+): ShapeStyle {
+	"worklet";
+	const scale = canvasShortSide / CALLOUT_TAIL_CANVAS;
+	if (shape !== "callout" || style.tail || scale <= 1) return style;
+	const tail = defaultCalloutTail(
+		placement.width / 2 / scale,
+		placement.height / 2 / scale,
+	);
+	return {
+		...style,
+		tail: roundTail({ x: tail.x * scale, y: tail.y * scale }),
+	};
+}
+
 export function shapeBadgeSequence(
 	params?: Pick<ShapeParams, "badgeSequence"> | null,
 ): BadgeSequence {
@@ -836,13 +871,6 @@ export function normalizeStrokeFields(
 	return {
 		...(nextStyle !== undefined ? { strokeStyle: nextStyle } : {}),
 		...(nextSeed !== undefined ? { roughSeed: nextSeed } : {}),
-	};
-}
-
-function roundTail(tail: CalloutTail): CalloutTail {
-	return {
-		x: Math.round(tail.x * 100) / 100,
-		y: Math.round(tail.y * 100) / 100,
 	};
 }
 

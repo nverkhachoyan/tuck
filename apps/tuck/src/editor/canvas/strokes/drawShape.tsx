@@ -16,6 +16,7 @@ import {
 } from "react-native-skia";
 import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
+import { shortSide } from "../../document/geometry";
 import { identityTransform } from "../../layers/base";
 import { toTransformList } from "../../layers/layerTransform";
 import {
@@ -31,6 +32,7 @@ import {
 	isLineShape,
 	type LineShapeKind,
 	lineRouting,
+	newShapeStyle,
 	shapeBadgeText,
 	shapeShadowScaleForBox,
 	shapeShadowScaleForLine,
@@ -78,10 +80,12 @@ function LiveNewShape({
 	stroke,
 	tool,
 	viewScale,
+	canvasShortSide,
 }: {
 	stroke: LiveStroke;
 	tool: DrawShapeTool;
 	viewScale: DerivedValue<number>;
+	canvasShortSide: number;
 }) {
 	const { shape, style } = tool;
 	const line = isLineShape(shape);
@@ -104,6 +108,7 @@ function LiveNewShape({
 			stroke={stroke}
 			tool={tool}
 			viewScale={viewScale}
+			canvasShortSide={canvasShortSide}
 			appearance={appearance}
 		/>
 	);
@@ -113,11 +118,13 @@ function LiveNewShapePaths({
 	stroke,
 	tool,
 	viewScale,
+	canvasShortSide,
 	appearance,
 }: {
 	stroke: LiveStroke;
 	tool: DrawShapeTool;
 	viewScale: DerivedValue<number>;
+	canvasShortSide: number;
 	appearance: LiveShapeStyle;
 }) {
 	const {
@@ -222,7 +229,13 @@ function LiveNewShapePaths({
 		}),
 	);
 	const drawn = useDerivedValue(() => {
-		if (!line || style.bend !== undefined) return style;
+		if (!line) {
+			const shown = placement.value;
+			return shown
+				? newShapeStyle(shape, shown, style, canvasShortSide)
+				: style;
+		}
+		if (style.bend !== undefined) return style;
 		return {
 			...style,
 			bend: startingBend(
@@ -285,7 +298,7 @@ function LiveNewShapePaths({
 				strokeStyle,
 				roughSeed,
 				needsStroke,
-				style,
+				drawn.value,
 			),
 		);
 	});
@@ -376,7 +389,7 @@ function LiveNewShapePaths({
 			style.strokeWidth,
 			line ? drawn.value : null,
 			frameVal.value,
-			shape === "callout" ? calloutTail(hw, hh, style) : null,
+			shape === "callout" ? calloutTail(hw, hh, drawn.value) : null,
 		);
 		return expandBoundsWithShadow(
 			bounds.minX,
@@ -400,7 +413,7 @@ function LiveNewShapePaths({
 		shape,
 		drawn,
 		frameVal,
-		style,
+		style.strokeWidth,
 		strokeStyle,
 		shadowColor,
 		shadowBlur,
@@ -449,7 +462,13 @@ function LiveNewShapePaths({
 }
 
 export const drawShapeStrokeRenderer: StrokeRenderer<DrawShapeTool> = {
-	renderNewLayer: (stroke, tool, viewScale) => (
-		<LiveNewShape stroke={stroke} tool={tool} viewScale={viewScale} />
-	),
+	renderNewLayer: (stroke, tool, viewScale, documentSize) =>
+		documentSize ? (
+			<LiveNewShape
+				stroke={stroke}
+				tool={tool}
+				viewScale={viewScale}
+				canvasShortSide={shortSide(documentSize)}
+			/>
+		) : null,
 };

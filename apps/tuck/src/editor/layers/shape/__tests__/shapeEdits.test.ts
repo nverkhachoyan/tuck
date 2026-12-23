@@ -5,9 +5,12 @@ import {
 	createBlankDocument,
 	type EditorDocument,
 } from "../../../document/document";
+import { resizeLayerBox, transformLayerAbout } from "../../layer";
 import {
 	type BoxShape,
+	calloutTail,
 	createShapeLayer,
+	defaultCalloutTail,
 	SHAPE_SIZES,
 	type ShapeLayer,
 } from "../shape";
@@ -46,6 +49,90 @@ describe("addShape", () => {
 			addShape(document, "line", { ...place, height: 0 }, style).layers.length,
 			1,
 		);
+	});
+});
+
+describe("a new callout's tail", () => {
+	// A callout `width` by `height` on a square canvas `side` px wide.
+	const drawn = (side: number, width: number, height: number) =>
+		top<BoxShape>(
+			addShape(
+				createBlankDocument(side, side, "#ffffff"),
+				"callout",
+				{ x: side / 2, y: side / 2, rotation: 0, width, height },
+				style,
+			),
+		);
+	const shared = (side: number, width: number, height: number) => {
+		const layer = drawn(side, width * side, height * side);
+		const tail = calloutTail(layer.width / 2, layer.height / 2, layer);
+		return { x: tail.x / side, y: tail.y / side };
+	};
+
+	for (const [name, width, height] of [
+		["a tiny", 0.03, 0.02],
+		["a quarter-canvas", 0.25, 0.15],
+		["a huge", 0.9, 0.8],
+	] as const) {
+		test(`is in proportion to the canvas for ${name} callout`, () => {
+			const small = shared(1080, width, height);
+			const large = shared(4000, width, height);
+			assert.ok(Math.abs(large.x - small.x) < 1e-5);
+			assert.ok(Math.abs(large.y - small.y) < 1e-5);
+		});
+	}
+
+	test("isn't saved on a canvas of the reference size or smaller", () => {
+		for (const [width, height] of [
+			[400, 300],
+			[1080, 1080],
+			[1440, 1080],
+			[1080, 4000],
+		]) {
+			const document = createBlankDocument(width, height, "#ffffff");
+			const layer = top<BoxShape>(addShape(document, "callout", place, style));
+			assert.equal("tail" in layer, false);
+			assert.deepEqual(
+				calloutTail(layer.width / 2, layer.height / 2, layer),
+				defaultCalloutTail(layer.width / 2, layer.height / 2),
+			);
+		}
+	});
+
+	test("is the style's own when it has one", () => {
+		const document = createBlankDocument(4000, 4000, "#ffffff");
+		const tail = { x: 12, y: 90 };
+		const layer = top<BoxShape>(
+			addShape(document, "callout", place, { ...style, tail }),
+		);
+		assert.deepEqual(layer.tail, tail);
+	});
+
+	test("isn't given to other shapes", () => {
+		const document = createBlankDocument(4000, 4000, "#ffffff");
+		const layer = top<BoxShape>(addShape(document, "rectangle", place, style));
+		assert.equal("tail" in layer, false);
+	});
+
+	test("stays in proportion when the callout is resized or scaled", () => {
+		const layer = drawn(4000, 1000, 600);
+		assert.ok(layer.tail);
+		const resized = resizeLayerBox(layer, layer.transform, 2000, 1200);
+		assert.deepEqual((resized as BoxShape).tail, {
+			x: layer.tail.x * 2,
+			y: layer.tail.y * 2,
+		});
+		const scaled = transformLayerAbout(layer, {
+			pivot: { x: 0, y: 0 },
+			dx: 0,
+			dy: 0,
+			scale: 0.5,
+			rotation: 0,
+		});
+		assert.deepEqual((scaled as BoxShape).tail, {
+			x: layer.tail.x / 2,
+			y: layer.tail.y / 2,
+		});
 	});
 });
 
