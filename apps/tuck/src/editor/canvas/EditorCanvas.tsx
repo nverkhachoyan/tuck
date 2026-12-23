@@ -37,12 +37,14 @@ import {
 } from "./input/useCanvasGestures";
 import { useKeepTextFocus } from "./input/useEditTextGesture";
 import type { CanvasRegion } from "./RegionOutline";
+import { SyncSelection } from "./selection/liveTransform";
 import { CaughtOutlines, MarqueeBox } from "./selection/SelectionOverlay";
 import { cutImageId, dimExceptId } from "./strokes/strokeBehaviors";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { useCroppedLayerId } from "./useFullImageIds";
 import { MatGrid } from "./viewport/MatGrid";
 import { Rulers } from "./viewport/Rulers";
+import { SyncViewport } from "./viewport/shownViewport";
 import {
 	type CanvasInsets,
 	useCanvasViewport,
@@ -303,6 +305,8 @@ export function EditorCanvas({
 								)}
 							</Group>
 						)}
+						<SyncViewport shown={shownViewport} target={view.viewport} />
+						<SyncSelection live={live} frame={selection.frame} />
 						{tool &&
 							!comparingOriginal &&
 							strokeRendererOf(tool).renderOverlay?.({

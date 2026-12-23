@@ -1,9 +1,5 @@
-import { type ReactNode, useLayoutEffect } from "react";
-import {
-	type DerivedValue,
-	useDerivedValue,
-	useSharedValue,
-} from "react-native-reanimated";
+import { type ReactNode, useMemo } from "react";
+import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import {
 	Group,
 	ImageFilter,
@@ -55,6 +51,7 @@ import {
 	SELECTION_GROUP_ID,
 } from "../selection/liveTransform";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
+import { useResting } from "./useResting";
 
 export function LiveSpotlight({
 	layer,
@@ -73,37 +70,12 @@ export function LiveSpotlight({
 	const canvasWidth = canvasSize.width;
 	const canvasHeight = canvasSize.height;
 
-	// Sync resting pose and box in `useLayoutEffect` alongside `live` reset so
-	// release never flashes a 1-frame veil mismatch (docs/GOTCHAS.md).
-	const resting = useSharedValue({
-		x: transform.x,
-		y: transform.y,
-		scaleX: transform.scaleX,
-		scaleY: transform.scaleY,
-		rotation: transform.rotation,
-		halfWidth: width / 2,
-		halfHeight: height / 2,
-	});
-	useLayoutEffect(() => {
-		resting.value = {
-			x: transform.x,
-			y: transform.y,
-			scaleX: transform.scaleX,
-			scaleY: transform.scaleY,
-			rotation: transform.rotation,
-			halfWidth: width / 2,
-			halfHeight: height / 2,
-		};
-	}, [
-		resting,
-		transform.x,
-		transform.y,
-		transform.scaleX,
-		transform.scaleY,
-		transform.rotation,
-		width,
-		height,
-	]);
+	const resting = useResting(
+		useMemo(
+			() => ({ ...transform, halfWidth: width / 2, halfHeight: height / 2 }),
+			[transform, width, height],
+		),
+	);
 
 	const built = useBuilt();
 	const currentTransform = useDerivedValue(() => {
@@ -245,46 +217,20 @@ function LiveLoupeBody({
 	const shadowOffsetY = shadow?.offsetY ?? 0;
 	const shadowAlpha = shadow ? shadowOpacity(shadow) : 0;
 
-	// Sync resting pose, box, and source in `useLayoutEffect` alongside `live`
-	// reset so release never flashes a 1-frame magnification mismatch.
-	const resting = useSharedValue({
-		x: transform.x,
-		y: transform.y,
-		scaleX: transform.scaleX,
-		scaleY: transform.scaleY,
-		rotation: transform.rotation,
-		halfWidth: width / 2,
-		halfHeight: height / 2,
-		sourceX: restingSource.x,
-		sourceY: restingSource.y,
-		hasExplicitSource,
-	});
-	useLayoutEffect(() => {
-		resting.value = {
-			x: transform.x,
-			y: transform.y,
-			scaleX: transform.scaleX,
-			scaleY: transform.scaleY,
-			rotation: transform.rotation,
-			halfWidth: width / 2,
-			halfHeight: height / 2,
-			sourceX: restingSource.x,
-			sourceY: restingSource.y,
-			hasExplicitSource,
-		};
-	}, [
-		resting,
-		transform.x,
-		transform.y,
-		transform.scaleX,
-		transform.scaleY,
-		transform.rotation,
-		width,
-		height,
-		restingSource.x,
-		restingSource.y,
-		hasExplicitSource,
-	]);
+	const { x: sourceX, y: sourceY } = restingSource;
+	const resting = useResting(
+		useMemo(
+			() => ({
+				...transform,
+				halfWidth: width / 2,
+				halfHeight: height / 2,
+				sourceX,
+				sourceY,
+				hasExplicitSource,
+			}),
+			[transform, width, height, sourceX, sourceY, hasExplicitSource],
+		),
+	);
 
 	const currentTransform = useDerivedValue(() => {
 		const fallback = resting.value;

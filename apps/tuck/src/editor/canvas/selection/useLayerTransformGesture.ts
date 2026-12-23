@@ -81,6 +81,7 @@ import {
 	computeScaledPair,
 	computeSnappedMove,
 	computeSnappedRotation,
+	type GroupMember,
 } from "./transformGestureMath";
 
 const NO_LINES: AxisLines = { edges: [], centers: [] };
@@ -162,10 +163,15 @@ export function useLayerTransformGesture({
 	onSelect?: (id: string) => void;
 	onSelectGroup?: (ids: readonly string[]) => void;
 	onCommit: (id: string, transform: Transform) => void;
-	onCommitGroup?: (change: GroupTransformChange) => void;
+	// `from` is the group the change is measured from.
+	onCommitGroup?: (
+		change: GroupTransformChange,
+		from: readonly GroupMember[],
+	) => void;
 	onDuplicateCommit?: (
 		ids: readonly string[],
 		change: GroupTransformChange,
+		from: readonly GroupMember[],
 	) => void;
 	// `box` is in layer-space units.
 	onResize: (id: string, transform: Transform, box: Box) => void;
@@ -558,12 +564,16 @@ export function useLayerTransformGesture({
 				if (unchanged) {
 					live.duplicating.value = false;
 				} else {
-					scheduleOnRN(onDuplicateCommit, ids, change);
+					scheduleOnRN(onDuplicateCommit, ids, change, live.groupMembers.value);
 				}
 			} else if (id === SELECTION_GROUP_ID) {
 				live.duplicating.value = false;
 				if (onCommitGroup) {
-					scheduleOnRN(onCommitGroup, liveGroupChange(live));
+					scheduleOnRN(
+						onCommitGroup,
+						liveGroupChange(live),
+						live.groupMembers.value,
+					);
 				}
 			} else if (controlMoved.value) {
 				live.duplicating.value = false;

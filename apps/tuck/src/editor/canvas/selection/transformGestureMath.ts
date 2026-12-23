@@ -3,11 +3,13 @@ import {
 	boundingBox,
 	type GroupTransformChange,
 	groupBounds,
+	normalizeAngle,
 	type Point,
 	type Transform,
 	toDocumentSpace,
 	toLayerSpace,
 	transformAbout,
+	transformsEqual,
 } from "../../document/geometry";
 import {
 	type ControlMode,
@@ -365,6 +367,37 @@ export function groupMemberPose(
 			halfHeight:
 				resizeMode === "endpoints" ? box.halfHeight : box.halfHeight * scale,
 		},
+	};
+}
+
+// `change`, measured from `before`, as the change that puts the group in the same place
+// from `after`. Both are the group's first member. A drag that starts before the last
+// one's result is drawn still measures from the members as they were before it.
+export function changeSince(
+	change: GroupTransformChange,
+	before: GroupMember,
+	after: GroupMember,
+): GroupTransformChange {
+	const from = before.transform;
+	const to = after.transform;
+	const scale =
+		(after.box.halfWidth * to.scaleX) / (before.box.halfWidth * from.scaleX);
+	if (scale === 1 && transformsEqual(from, to)) return change;
+	const rotation = to.rotation - from.rotation;
+	const center = {
+		x: change.pivot.x + change.dx,
+		y: change.pivot.y + change.dy,
+	};
+	const pivot = transformAbout(
+		{ ...from, ...change.pivot },
+		{ pivot: from, dx: to.x - from.x, dy: to.y - from.y, scale, rotation },
+	);
+	return {
+		pivot: { x: pivot.x, y: pivot.y },
+		dx: center.x - pivot.x,
+		dy: center.y - pivot.y,
+		scale: change.scale / scale,
+		rotation: normalizeAngle(change.rotation - rotation),
 	};
 }
 

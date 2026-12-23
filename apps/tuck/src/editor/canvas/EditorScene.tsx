@@ -111,7 +111,10 @@ export function EditorScene({
 	// Doubled, as the canvas clips away its inner half.
 	const edge = useScreenPixels(viewScale, EDGE_PX * 2);
 	const selectionOpacity = useDerivedValue(() =>
-		marquee.active.value && marquee.replaces.value ? 0 : 1,
+		live.activeId.value === null ||
+		(marquee.active.value && marquee.replaces.value)
+			? 0
+			: 1,
 	);
 	const [duplicatingPreview, setDuplicatingPreview] = useState(false);
 	useAnimatedReaction(
@@ -212,8 +215,8 @@ export function EditorScene({
 			return <Fragment key={`${layer.id}:${layer.type}`}>{liveNode}</Fragment>;
 		}
 		// Keeps the original visible at its starting transform while the live
-		// copy moves; `restingOpacity` drops synchronously with `syncLiveTransform`
-		// on commit so release has zero 1-frame flicker.
+		// copy moves; `restingOpacity` drops with `SyncSelection`, in the frame that
+		// first draws the committed document.
 		return (
 			<Fragment key={`${layer.id}:${layer.type}`}>
 				<Group clip={clip} opacity={restingOpacity}>
@@ -336,9 +339,9 @@ export function EditorScene({
 						viewScale={viewScale}
 					/>
 				)}
-				{selectedLayerId !== null && (
-					<SelectionHandles live={live} viewScale={viewScale} />
-				)}
+				{/* Mounted with nothing selected too: `live` gets a new selection after
+				    the tree that shows it, too late for handles that mount with it. */}
+				<SelectionHandles live={live} viewScale={viewScale} />
 			</Group>
 			{draft?.renderOverlay?.(viewScale)}
 		</Group>
