@@ -19,16 +19,16 @@ import { renderDocument, sampleColor } from "../renderDocument";
 
 // Room around the scene, so a window is cut by the canvas's edges only where a
 // case means it to be.
-const WIDTH = 1600;
-const HEIGHT = 1200;
-const AT = { x: 601, y: 451 };
+const WIDTH = 1000;
+const HEIGHT = 700;
+const AT = { x: 301, y: 251 };
 const blur: RedactionEffect = { type: "blur", radius: 24 };
 const pixelate: RedactionEffect = { type: "pixelate", size: 32 };
 
 const solid = (rect: Rect) =>
 	createRedactionBox(rect, { type: "solid", color: "#FF00FF" });
 // Bars of uneven widths and spacing, so no two places average alike.
-const content = Array.from({ length: 40 }, (_, i) =>
+const content = Array.from({ length: 25 }, (_, i) =>
 	solid({
 		x: 10 + i * 41 + (i % 4) * 7,
 		y: 0,
@@ -110,9 +110,9 @@ const inInner = [
 const full = { x: 0, y: 0, width: WIDTH, height: HEIGHT };
 const atCanvasEdges: [number, number][] = [
 	[0, 0],
-	[12, 600],
-	[WIDTH - 3, 600],
-	[800, HEIGHT - 1],
+	[12, 500],
+	[WIDTH - 3, 500],
+	[600, HEIGHT - 1],
 	[WIDTH - 1, HEIGHT - 1],
 ];
 
