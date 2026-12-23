@@ -1003,6 +1003,192 @@ describe("elbows on the canvas", () => {
 		assert.equal(routes, 25 * 64 * 3);
 	});
 
+	// Where snapping and a handle dragged level with an end put things, and just off it.
+	const alignedOffsets = (stub: number) => {
+		const offsets = new Set<number>();
+		for (const stubs of [0, 0.5, 1, 2, 6]) {
+			for (const nudge of [0, 0.5, 1, 2]) {
+				for (const x of [stubs * stub + nudge, stubs * stub - nudge]) {
+					offsets.add(x);
+					offsets.add(0 - x);
+				}
+			}
+		}
+		return [...offsets];
+	};
+	const everySide = [null, "left", "right", "top", "bottom"] as const;
+
+	test("never runs back over or right beside itself where things line up", () => {
+		const strokeWidth = 4;
+		const stub = elbowStub(strokeWidth);
+		const gap = stub / 2;
+		const offsets = alignedOffsets(stub);
+		const wrong = { skewed: 0, reversed: 0, tooClose: 0, inward: 0 };
+		const examples: string[] = [];
+		let routes = 0;
+		const check = (
+			end: Point,
+			bend: number,
+			startSide: LineSide | null,
+			endSide: LineSide | null,
+		) => {
+			const { points } = routeFrom(end, bend, startSide, endSide, strokeWidth);
+			routes++;
+			// Ends within half a unit of level are joined by one line, slant and all.
+			if (points.length === 2) return;
+			const legs = points.slice(1).map((to, i) => {
+				const from = points[i];
+				return { from, to, x: to.x - from.x, y: to.y - from.y };
+			});
+			const report = (fault: keyof typeof wrong) => {
+				wrong[fault]++;
+				if (examples.length < 5) {
+					const at = points.map(({ x, y }) => `${x},${y}`).join(" ");
+					examples.push(`${fault} ${startSide}-${endSide} ${bend}: ${at}`);
+				}
+			};
+			const isLevel = (leg: Point) => Math.abs(leg.x) > Math.abs(leg.y);
+			legs.forEach((leg, i) => {
+				if (Math.min(Math.abs(leg.x), Math.abs(leg.y)) > 1e-6) report("skewed");
+				const before = legs[i - 1];
+				if (before && before.x * leg.x + before.y * leg.y < -1e-6) {
+					report("reversed");
+				}
+				const other = legs[i - 2];
+				if (!other || legs.length <= 3 || isLevel(other) !== isLevel(leg)) {
+					return;
+				}
+				const [along, across] = isLevel(leg)
+					? (["x", "y"] as const)
+					: (["y", "x"] as const);
+				const shared =
+					Math.min(
+						Math.max(leg.from[along], leg.to[along]),
+						Math.max(other.from[along], other.to[along]),
+					) -
+					Math.max(
+						Math.min(leg.from[along], leg.to[along]),
+						Math.min(other.from[along], other.to[along]),
+					);
+				const apart = Math.abs(leg.from[across] - other.from[across]);
+				if (shared > 1e-6 && apart < gap - 1e-6) report("tooClose");
+			});
+			const reach = (leg: Point, side: LineSide) =>
+				side === "left"
+					? -leg.x
+					: side === "right"
+						? leg.x
+						: side === "top"
+							? -leg.y
+							: leg.y;
+			const last = legs[legs.length - 1];
+			// Ends that face each other less than two stubs apart share the space.
+			const least = (legs.length === 3 ? gap : stub) - 1e-6;
+			if (startSide && reach(legs[0], startSide) < least) report("inward");
+			if (endSide && reach({ x: -last.x, y: -last.y }, endSide) < least) {
+				report("inward");
+			}
+		};
+		for (const x of offsets) {
+			for (const y of offsets) {
+				if (x === 0 && y === 0) continue;
+				for (const bend of new Set([0, y / 2, -y / 2, x / 2, -x / 2])) {
+					for (const startSide of everySide) {
+						for (const endSide of everySide) {
+							check({ x, y }, bend, startSide, endSide);
+						}
+					}
+				}
+			}
+		}
+		assert.ok(routes > 100_000);
+		assert.deepEqual(
+			{ ...wrong, examples },
+			{ skewed: 0, reversed: 0, tooClose: 0, inward: 0, examples: [] },
+		);
+	});
+
+	test.each<[LineSide, LineSide, number[], number, number[]]>([
+		// The run would land on an end's level: past it, or short of it.
+		[
+			"left",
+			"right",
+			[-12, -300],
+			-150,
+			[-24, 0, -24, -312, 12, -312, 12, -300],
+		],
+		[
+			"left",
+			"right",
+			[-12, -300],
+			-149,
+			[-24, 0, -24, -288, 12, -288, 12, -300],
+		],
+		["left", "right", [-12, -300], 150, [-24, 0, -24, 12, 12, 12, 12, -300]],
+		// No room between the ends, so outside both.
+		["left", "right", [100, 20], 0, [-24, 0, -24, 32, 124, 32, 124, 20]],
+		["left", "right", [100, 20], -1, [-24, 0, -24, -12, 124, -12, 124, 20]],
+		["right", "top", [-300, 24], 0, [24, 0, 24, -12, -300, -12]],
+		["left", "top", [-24, -300], 0, [-36, 0, -36, -324, -24, -324]],
+	])(
+		"holds its run off %s to %s, to %j with bend %d",
+		(startSide, endSide, to, bend, corners) => {
+			const { points } = routeFrom(
+				{ x: to[0], y: to[1] },
+				bend,
+				startSide,
+				endSide,
+				4,
+			);
+			const drawn = points.flatMap(({ x, y }) => [x, y]);
+			const expected = [0, 0, ...corners, ...to];
+			assert.equal(drawn.length, expected.length);
+			drawn.forEach((value, i) => {
+				assert.ok(near(value, expected[i]), `${drawn}`);
+			});
+		},
+	);
+
+	test("takes the same route from a pose measured live as from the saved one", () => {
+		const strokeWidth = 4;
+		const offsets = alignedOffsets(elbowStub(strokeWidth));
+		let differ = 0;
+		for (const x of offsets) {
+			for (const y of offsets) {
+				if (x === 0 && y === 0) continue;
+				const halfLength = Math.hypot(x, y) / 2;
+				const rotation = Math.atan2(y, x);
+				for (const startSide of everySide) {
+					for (const endSide of everySide) {
+						for (const bend of [0, y / 2, -x / 2]) {
+							const sides = { startSide, endSide };
+							const saved = elbowRoute(halfLength, strokeWidth, bend, {
+								rotation,
+								...sides,
+							}).points;
+							// A bend is saved to the hundredth.
+							const live = elbowRoute(
+								halfLength * (1 + 1e-12),
+								strokeWidth,
+								bend - 0.004,
+								{ rotation: rotation - 1e-12, ...sides },
+							).points;
+							const same =
+								live.length === saved.length &&
+								live.every(
+									(point, i) =>
+										Math.abs(point.x - saved[i].x) < 1e-6 &&
+										Math.abs(point.y - saved[i].y) < 1e-6,
+								);
+							if (!same) differ++;
+						}
+					}
+				}
+			}
+		}
+		assert.equal(differ, 0);
+	});
+
 	test("mirrors a free elbow exactly when it's flipped", () => {
 		const ends = [
 			{ x: 400, y: 150 },

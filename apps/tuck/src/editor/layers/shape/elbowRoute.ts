@@ -167,6 +167,28 @@ function freeRoute(
 	return throughRun([start, a, b, end], a, b, axis);
 }
 
+// Keeps the run between two stubs off both ends' levels, at ±`level`. A bend right on
+// a level counts as past it. With no room between the levels it goes outside both.
+function heldRun(bend: number, level: number, gap: number): number {
+	"worklet";
+	const side = bend < 0 ? -1 : 1;
+	const reach = Math.abs(bend);
+	return level < gap - EPSILON || reach >= level - EPSILON
+		? side * Math.max(reach, level + gap)
+		: side * Math.min(reach, level - gap);
+}
+
+// Moves a run at `at` further `out` until it's `gap` away from one at `beside`.
+function heldApart(
+	at: number,
+	beside: number,
+	out: number,
+	gap: number,
+): number {
+	"worklet";
+	return Math.abs(at - beside) < gap - EPSILON ? beside + out * gap : at;
+}
+
 // Both legs are level. `startOut` and `endOut` are 0 for an end with no side.
 function parallelRoute(
 	start: Point,
@@ -185,8 +207,9 @@ function parallelRoute(
 	if (opposed && gap < stub - EPSILON) {
 		const a = { x: start.x + startOut * stub, y: start.y };
 		const d = { x: end.x + endOut * stub, y: end.y };
-		const b = { x: a.x, y: bend };
-		const c = { x: d.x, y: bend };
+		const y = heldRun(bend, Math.abs(end.y), stub / 2);
+		const b = { x: a.x, y };
+		const c = { x: d.x, y };
 		return throughRun([start, a, b, c, d, end], b, c, { x: 0, y: 1 });
 	}
 	let x = bend;
@@ -223,9 +246,10 @@ function crossedRoute(
 	) {
 		return withoutRun([start, { x: end.x, y: start.y }, end]);
 	}
-	const a = { x: start.x + startOut * stub, y: start.y };
-	const c = { x: end.x, y: end.y + endOut * stub };
-	return withoutRun([start, a, { x: a.x, y: c.y }, c, end]);
+	const gap = stub / 2;
+	const x = heldApart(start.x + startOut * stub, end.x, startOut, gap);
+	const y = heldApart(end.y + endOut * stub, start.y, endOut, gap);
+	return withoutRun([start, { x, y: start.y }, { x, y }, { x: end.x, y }, end]);
 }
 
 function swapped({ x, y }: Point): Point {
@@ -250,10 +274,12 @@ function swappedRoute(route: ElbowRoute): ElbowRoute {
 export function elbowRoute(
 	halfLength: number,
 	strokeWidth: number,
-	bend: number,
+	unroundedBend: number,
 	{ rotation, startSide, endSide }: LineFrame,
 ): ElbowRoute {
 	"worklet";
+	// As it's saved, so a drag shows the run on the side of an end it will land on.
+	const bend = Math.round(unroundedBend * 100) / 100;
 	const { cos, sin } = cosSin(rotation);
 	const end = { x: halfLength * cos, y: halfLength * sin };
 	const start = { x: -end.x, y: -end.y };
