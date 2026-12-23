@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import { interaction } from "../interaction";
 import { Popover } from "../overlays/Popover";
 import { useTooltip } from "../overlays/Tooltip";
+import { useAfterPopover } from "../overlays/useAfterPopover";
 import { colors, radii, space, webTransition } from "../theme";
 import { type MenuEntry, MenuTree } from "./Menu";
 
@@ -15,6 +16,7 @@ export function MarkMenu({ items }: { items: readonly MenuEntry[] }) {
 	const [open, setOpen] = useState(false);
 	const { anchor, tooltip } = useTooltip("Menu");
 	const close = () => setOpen(false);
+	const choice = useAfterPopover(close);
 	return (
 		<>
 			<Pressable
@@ -46,10 +48,11 @@ export function MarkMenu({ items }: { items: readonly MenuEntry[] }) {
 				anchor={anchorRef}
 				open={open}
 				onClose={close}
+				onDismiss={choice.onDismiss}
 				label="Menu"
 				padding="compact"
 			>
-				<MenuTree items={items} onClose={close} />
+				<MenuTree items={items} onChoose={choice.run} />
 			</Popover>
 		</>
 	);

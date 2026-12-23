@@ -164,7 +164,7 @@ const OTHER_KEYS: Record<string, string> = { Delete: "Del", Escape: "Esc" };
 
 // Formats shortcuts like "mod+shift+Z" as "⇧⌘Z" on Apple platforms and
 // "Ctrl+Shift+Z" elsewhere.
-export function formatShortcut(shortcut: string) {
+export function formatShortcut(shortcut: string): string | undefined {
 	const parts = shortcut.split("+");
 	const key = parts[parts.length - 1];
 	const modifiers = isMac ? MAC_MODIFIERS : OTHER_MODIFIERS;

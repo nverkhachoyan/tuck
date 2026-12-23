@@ -107,8 +107,8 @@ export function ToolButton({
 }) {
 	const inRail = useContext(InRail);
 	const small = inRail && compactControls;
-	// The rail shows icons alone, each with its key letter in a corner; the
-	// label is for the tooltip and a screen reader.
+	// The rail shows icons alone, with the key letter in a corner on the web;
+	// the label is for the tooltip and a screen reader.
 	const iconOnly = inRail;
 	const hasTooltip = Boolean(shortcut || iconOnly);
 	const { anchor, tooltip } = useTooltip(
@@ -247,7 +247,7 @@ export function ToolButton({
 										/>
 									))
 								)}
-								{iconOnly && shortcut && (
+								{Platform.OS === "web" && iconOnly && shortcut && (
 									<Text
 										style={[
 											styles.railKey,

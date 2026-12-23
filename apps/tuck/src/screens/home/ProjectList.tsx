@@ -17,6 +17,7 @@ import { interaction } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Popover } from "@/ui/overlays/Popover";
 import { formatShortcut } from "@/ui/overlays/Tooltip";
+import { useAfterPopover } from "@/ui/overlays/useAfterPopover";
 import { Text } from "@/ui/Text";
 import {
 	colors,
@@ -98,7 +99,7 @@ function buildProjectActions({
 			{
 				icon: "trash-outline",
 				label: `Delete ${selectedCount} projects`,
-				shortcut: Platform.OS === "web" ? formatShortcut("Delete") : undefined,
+				shortcut: formatShortcut("Delete"),
 				danger: true,
 				skipRestore: true,
 				onPress: onDeleteSelected,
@@ -142,7 +143,7 @@ function buildProjectActions({
 			{
 				icon: "copy-outline",
 				label: "Duplicate",
-				shortcut: Platform.OS === "web" ? formatShortcut("mod+D") : undefined,
+				shortcut: formatShortcut("mod+D"),
 				onPress: () => onDuplicate(ready.id),
 			},
 		);
@@ -152,7 +153,7 @@ function buildProjectActions({
 			{
 				icon: "create-outline",
 				label: "Rename",
-				shortcut: Platform.OS === "web" ? "F2" : undefined,
+				shortcut: formatShortcut("F2"),
 				skipRestore: true,
 				onPress: () => onStartRename(ready.id),
 			},
@@ -172,7 +173,7 @@ function buildProjectActions({
 		{
 			icon: "trash-outline",
 			label: "Delete",
-			shortcut: Platform.OS === "web" ? formatShortcut("Delete") : undefined,
+			shortcut: formatShortcut("Delete"),
 			danger: true,
 			skipRestore: true,
 			focusCardOnWeb: true,
@@ -244,7 +245,7 @@ export function ProjectList({
 	const pointAnchorRef = useRef<ViewInstance | null>(null);
 	const menuReturnToRef = useRef<RefObject<ViewInstance | null> | null>(null);
 	const skipMenuRestoreRef = useRef(false);
-	const afterMenu = useRef<(() => void) | null>(null);
+	const menuChoice = useAfterPopover(() => setMenu(null));
 	const afterSheet = useRef<(() => void) | null>(null);
 
 	useEffect(() => {
@@ -325,10 +326,7 @@ export function ProjectList({
 		{ skipRestore = false }: { skipRestore?: boolean } = {},
 	) => {
 		if (skipRestore) skipMenuRestoreRef.current = true;
-		setMenu(null);
-		// Wait for iOS Popover Modal dismissal before alerts or inline rename focus.
-		if (Platform.OS === "ios") afterMenu.current = action;
-		else action();
+		menuChoice.run(action);
 	};
 
 	const runAfterSheet = (action: () => void) => {
@@ -433,11 +431,7 @@ export function ProjectList({
 					anchor={menu?.anchor ?? emptyAnchorRef}
 					open={menu !== null}
 					onClose={closeContextMenu}
-					onDismiss={() => {
-						const action = afterMenu.current;
-						afterMenu.current = null;
-						action?.();
-					}}
+					onDismiss={menuChoice.onDismiss}
 					padding="compact"
 					label={
 						menu

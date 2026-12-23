@@ -173,7 +173,7 @@ export function WideEditorHeader({
 			items.push({
 				icon: "keypad-outline",
 				label: "Keyboard shortcuts",
-				shortcut: "?",
+				shortcut: formatShortcut("?"),
 				onPress: onShortcuts,
 			});
 		}

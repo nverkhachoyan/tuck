@@ -194,7 +194,13 @@ function ContextMenuFrame({
 				onLayout={() => placeRef.current()}
 				style={[styles.card, fixed, position, animatedStyle]}
 			>
-				<MenuTree items={items} onClose={onClose} />
+				<MenuTree
+					items={items}
+					onChoose={(action) => {
+						onClose();
+						action();
+					}}
+				/>
 			</View>
 		</View>,
 		document.body,

@@ -228,10 +228,11 @@ export function MenuRow({
  */
 export function MenuTree({
 	items,
-	onClose,
+	onChoose,
 }: {
 	items: readonly MenuEntry[];
-	onClose: () => void;
+	// Closes the menu and runs the command.
+	onChoose: (action: () => void) => void;
 }) {
 	const { width, height } = useWindowDimensions();
 	const cascade = compactControls && width >= CASCADE_MIN_WIDTH;
@@ -330,11 +331,6 @@ export function MenuTree({
 		return () => root.removeEventListener("keydown", onKeyDown);
 	});
 
-	const run = (onPress: () => void) => {
-		onClose();
-		onPress();
-	};
-
 	return (
 		<View ref={treeRef} style={styles.tree}>
 			<MenuList>
@@ -347,7 +343,7 @@ export function MenuTree({
 						/>
 						<MenuDividerRow />
 						<View ref={subRef} style={styles.group}>
-							{renderLeafEntries(activeSub.items, run)}
+							{renderLeafEntries(activeSub.items, onChoose)}
 						</View>
 					</>
 				) : (
@@ -388,7 +384,7 @@ export function MenuTree({
 								onHoverIn={
 									cascade && open !== null ? () => setOpen(null) : undefined
 								}
-								onPress={() => run(entry.onPress)}
+								onPress={() => onChoose(entry.onPress)}
 							/>
 						);
 					})
@@ -415,7 +411,7 @@ export function MenuTree({
 							{ maxHeight: popoverMaxHeight(height) },
 						]}
 					>
-						<MenuList>{renderLeafEntries(activeSub.items, run)}</MenuList>
+						<MenuList>{renderLeafEntries(activeSub.items, onChoose)}</MenuList>
 					</View>
 				</View>
 			)}
@@ -433,7 +429,7 @@ function dividerKey(entries: readonly MenuEntry[], at: number) {
 
 function renderLeafEntries(
 	entries: readonly MenuEntry[],
-	run: (onPress: () => void) => void,
+	onChoose: (action: () => void) => void,
 ) {
 	return entries.map((entry, index) => {
 		if (entry.type === "divider") {
@@ -449,7 +445,7 @@ function renderLeafEntries(
 				checked={entry.checked}
 				danger={entry.danger}
 				disabled={entry.disabled}
-				onPress={() => run(entry.onPress)}
+				onPress={() => onChoose(entry.onPress)}
 			/>
 		);
 	});

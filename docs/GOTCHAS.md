@@ -335,3 +335,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** `sampleColor` drew only the pixels it averaged, and a backdrop filter reads nothing past its surface.
 - **Fix:** Draw a window as wide as the redactions reach (`redactionReach`), cut to the canvas, inside a layer its size: web's shared offscreen surface can be larger, and filters would clamp at its edges instead.
 - **Rule:** A partial render of a document with backdrop filters needs their reach around it, and its own layer to bound what they read.
+
+## A picker opened from the Tuck menu never came
+
+*In `ui/overlays/useAfterPopover.ts`.*
+
+- **Symptom:** On iOS, Open photo in the Tuck menu closed the menu, showed no picker and left Home busy until a restart.
+- **Cause:** The command ran while the popover's `Modal` was still up. iOS drops a picker, share sheet or alert presented then, and the picker's promise never settles.
+- **Fix:** On iOS, run a menu's command from the popover's `onDismiss`; elsewhere run it at once, as the web needs the click.
+- **Rule:** Run a popover menu's commands through `useAfterPopover`.
