@@ -15,7 +15,6 @@ import {
 import {
 	Platform,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	TextInput,
 	type TextInputInstance,
@@ -44,6 +43,7 @@ import { Slider } from "@/ui/controls/Slider";
 import { Surface } from "@/ui/controls/Surface";
 import { isMac } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
+import { SheetScrollView } from "@/ui/overlays/SheetScrollView";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import {
 	colors,
@@ -260,54 +260,52 @@ function ScreenContent({
 
 	const controls = (
 		<View style={styles.controlsGroup}>
-			{wide && (
-				<View style={styles.field}>
-					<View style={styles.fieldHeader}>
-						<Text style={styles.fieldLabel}>File name</Text>
-					</View>
-					<View
-						style={[
-							styles.filenameRow,
-							filenameFocused && styles.filenameRowFocused,
-							busy !== null && styles.fieldDisabled,
-						]}
-					>
-						<TextInput
-							ref={filenameInputRef}
-							maxFontSizeMultiplier={MAX_TEXT_SCALE}
-							value={fileStem}
-							editable={busy === null}
-							placeholder={defaultStem}
-							placeholderTextColor={colors.textTertiary}
-							accessibilityLabel="File name"
-							autoCapitalize="none"
-							autoCorrect={false}
-							returnKeyType="done"
-							maxLength={80}
-							onFocus={() => {
-								filenameFocusedRef.current = true;
-								setFilenameFocused(true);
-							}}
-							onBlur={() => {
-								filenameFocusedRef.current = false;
-								setFilenameFocused(false);
-								setFileStem((current) =>
-									current.trim() ? exportFileStem(current) : "",
-								);
-							}}
-							onChangeText={(next) => {
-								setFileStem(next);
-								changed();
-							}}
-							onSubmitEditing={() => filenameInputRef.current?.blur()}
-							style={[styles.filenameInput, noOutline]}
-						/>
-						<Text style={styles.filenameExtension} accessible={false}>
-							.{exportFormats[format].extension}
-						</Text>
-					</View>
+			<View style={styles.field}>
+				<View style={styles.fieldHeader}>
+					<Text style={styles.fieldLabel}>File name</Text>
 				</View>
-			)}
+				<View
+					style={[
+						styles.filenameRow,
+						filenameFocused && styles.filenameRowFocused,
+						busy !== null && styles.fieldDisabled,
+					]}
+				>
+					<TextInput
+						ref={filenameInputRef}
+						maxFontSizeMultiplier={MAX_TEXT_SCALE}
+						value={fileStem}
+						editable={busy === null}
+						placeholder={defaultStem}
+						placeholderTextColor={colors.textTertiary}
+						accessibilityLabel="File name"
+						autoCapitalize="none"
+						autoCorrect={false}
+						returnKeyType="done"
+						maxLength={80}
+						onFocus={() => {
+							filenameFocusedRef.current = true;
+							setFilenameFocused(true);
+						}}
+						onBlur={() => {
+							filenameFocusedRef.current = false;
+							setFilenameFocused(false);
+							setFileStem((current) =>
+								current.trim() ? exportFileStem(current) : "",
+							);
+						}}
+						onChangeText={(next) => {
+							setFileStem(next);
+							changed();
+						}}
+						onSubmitEditing={() => filenameInputRef.current?.blur()}
+						style={[styles.filenameInput, noOutline]}
+					/>
+					<Text style={styles.filenameExtension} accessible={false}>
+						.{exportFormats[format].extension}
+					</Text>
+				</View>
+			</View>
 			{selectionDocument !== null && (
 				<View style={styles.field}>
 					<View style={styles.fieldHeader}>
@@ -513,10 +511,8 @@ function ScreenContent({
 						closeLabel="Close"
 						onClose={close}
 					>
-						<ScrollView
+						<SheetScrollView
 							bounces={false}
-							keyboardShouldPersistTaps="handled"
-							showsVerticalScrollIndicator={false}
 							contentContainerStyle={styles.content}
 						>
 							<ExportSummaryCard
@@ -533,7 +529,7 @@ function ScreenContent({
 							/>
 							{controls}
 							{actions}
-						</ScrollView>
+						</SheetScrollView>
 					</BottomSheet>
 				</View>
 			)}
