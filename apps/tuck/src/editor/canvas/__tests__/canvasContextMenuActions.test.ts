@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { describe, test } from "@jest/globals";
 import type { MenuEntry } from "@/ui/controls/Menu";
 import {
@@ -267,7 +268,7 @@ describe("buildCanvasContextMenuEntries", () => {
 		assert.equal(labelsOf(entries)[0], "Crop image");
 		const crop = entries[0];
 		assert.ok(crop && crop.type !== "divider" && crop.type !== "submenu");
-		assert.equal(crop.icon, "crop-outline");
+		assert.equal(crop.icon, "crop");
 		crop.onPress();
 		assert.equal(crops, 1);
 
@@ -343,7 +344,7 @@ describe("buildCanvasContextMenuEntries", () => {
 		assert.ok(
 			addPhoto && addPhoto.type !== "divider" && addPhoto.type !== "submenu",
 		);
-		assert.equal(addPhoto.icon, "image-outline");
+		assert.equal(addPhoto.icon, "mci:image-plus");
 		addPhoto.onPress();
 		assert.equal(fills, 1);
 
@@ -557,7 +558,7 @@ describe("buildCanvasContextMenuEntries", () => {
 			(entry) => entry.type === "submenu" && entry.label === "Tidy",
 		);
 		assert.ok(tidy && tidy.type === "submenu");
-		assert.equal(tidy.icon, "grid-outline");
+		assert.equal(tidy.icon, "mci:view-grid-outline");
 		assert.deepEqual(
 			tidy.items.map((item) =>
 				item.type === "divider" || item.type === "submenu" ? null : item.label,
@@ -595,5 +596,131 @@ describe("buildCanvasContextMenuEntries", () => {
 			}),
 		);
 		assert.equal(lockedLabels.includes("Tidy"), false);
+	});
+});
+
+const ICONS: Record<string, string> = {
+	"Edit text": "mci:cursor-text",
+	"Edit label": "mci:cursor-text",
+	"Edit drawing": "mci:draw",
+	"Add photo": "mci:image-plus",
+	"Crop image": "crop",
+	"Replace photo": "mci:image-refresh-outline",
+	Copy: "mci:content-copy",
+	Cut: "mci:content-cut",
+	Paste: "clipboard-outline",
+	Duplicate: "mci:content-duplicate",
+	"Copy style": "mci:format-paint",
+	"Paste style": "mci:content-paste",
+	Arrange: "mci:arrange-bring-forward",
+	Tidy: "mci:view-grid-outline",
+	"Flip horizontal": "mci:flip-horizontal",
+	"Flip vertical": "mci:flip-vertical",
+	Group: "mci:group",
+	Ungroup: "mci:ungroup",
+	"Add to stickers": "mci:sticker-plus-outline",
+	"Save to kit": "mci:view-grid-plus-outline",
+	"Select all": "mci:select-all",
+	"Fit canvas to content": "resize-outline",
+	"Zoom to fit": "mci:fit-to-screen-outline",
+	"Zoom to 100%": "expand-outline",
+	Rulers: "mci:ruler-square",
+	"Zen mode": "mci:fullscreen",
+	Lock: "lock-closed-outline",
+	Hide: "eye-off-outline",
+	Delete: "trash-outline",
+};
+
+function everyMenu(): MenuEntry[][] {
+	const base = createBlankDocument(400, 300, null);
+	const box = { x: 150, y: 120, width: 100, height: 60, rotation: 0 };
+	const shape = createShapeLayer("rectangle", box, SHAPE_STYLE);
+	const other = createShapeLayer("ellipse", box, SHAPE_STYLE);
+	const slot = createShapeLayer("rectangle", box, {
+		...SHAPE_STYLE,
+		photoSlot: true,
+	});
+	const image = createImageLayer(base, "file://photo.jpg", 200, 150, true);
+	const drawing = createDrawingLayer({
+		type: "pen",
+		color: "#000000",
+		width: 4,
+		points: [0, 0, 20, 20],
+	});
+	const actions = makeActions({
+		onCropImage: noop,
+		onReplaceImage: noop,
+		onFillSlot: noop,
+		onFitCanvas: noop,
+		onTidy: noop,
+		onPaste: noop,
+		onPasteStyle: noop,
+		addToStickers: { label: "Add to stickers", onPress: noop },
+		saveToKit: { label: "Save to kit", onPress: noop },
+	});
+	const menu = (selectedLayers: Layer[], groups: string[] = []) =>
+		buildCanvasContextMenuEntries({
+			target: selectedLayers.length === 0 ? "canvas" : "layer",
+			document: {
+				...base,
+				layers: selectedLayers.length === 0 ? [shape] : selectedLayers,
+				groups: groups.map((id) => ({
+					id,
+					name: id,
+					layerIds: selectedLayers.map((layer) => layer.id),
+				})),
+			},
+			selectedLayers,
+			wide: true,
+			rulersShown: true,
+			zen: false,
+			actions,
+		});
+	const emptyWithoutAnchor = buildCanvasContextMenuEntries({
+		target: "canvas",
+		document: base,
+		selectedLayers: [],
+		wide: true,
+		rulersShown: false,
+		zen: false,
+		actions,
+	});
+	return [
+		menu([image]),
+		menu([createTextLayer(base, "Hello")]),
+		menu([shape]),
+		menu([slot]),
+		menu([drawing]),
+		menu([shape, other], ["g1"]),
+		menu([shape, other]),
+		menu([]),
+		emptyWithoutAnchor,
+	];
+}
+
+describe("context menu icons", () => {
+	test("every action shows its icon, and no two in one menu share one", () => {
+		const seen = new Set<string>();
+		for (const entries of everyMenu()) {
+			const icons: string[] = [];
+			for (const entry of entries) {
+				if (entry.type === "divider") continue;
+				seen.add(entry.label);
+				assert.equal(entry.icon, ICONS[entry.label], entry.label);
+				icons.push(String(entry.icon));
+			}
+			assert.deepEqual(icons, [...new Set(icons)]);
+		}
+		assert.deepEqual([...seen].sort(), Object.keys(ICONS).sort());
+	});
+
+	test("every mci: icon is a MaterialCommunityIcons glyph", () => {
+		const names = Object.values(ICONS).flatMap((icon) =>
+			icon.startsWith("mci:") ? [icon.slice("mci:".length)] : [],
+		);
+		assert.deepEqual(
+			names.filter((name) => !(name in MaterialCommunityIcons.glyphMap)),
+			[],
+		);
 	});
 });

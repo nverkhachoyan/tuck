@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
 	type ComponentProps,
 	type ReactNode,
@@ -27,7 +28,9 @@ import {
 	webTransition,
 } from "../theme";
 
-type MenuIcon = ComponentProps<typeof Ionicons>["name"];
+type IoniconName = ComponentProps<typeof Ionicons>["name"];
+type CommunityIconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+type MenuIcon = IoniconName | `mci:${CommunityIconName}`;
 
 type MenuCommand = {
 	type?: "item";
@@ -97,6 +100,18 @@ function MenuDividerRow() {
 	return <View style={styles.divider} />;
 }
 
+function MenuGlyph({ icon, color }: { icon: MenuIcon; color: string }) {
+	return icon.startsWith("mci:") ? (
+		<MaterialCommunityIcons
+			name={icon.slice("mci:".length) as CommunityIconName}
+			size={16}
+			color={color}
+		/>
+	) : (
+		<Ionicons name={icon as IoniconName} size={16} color={color} />
+	);
+}
+
 export function MenuRow({
 	icon,
 	label,
@@ -156,7 +171,7 @@ export function MenuRow({
 				];
 			}}
 		>
-			{icon && <Ionicons name={icon} size={16} color={ink} />}
+			{icon && <MenuGlyph icon={icon} color={ink} />}
 			<Text
 				numberOfLines={1}
 				style={[

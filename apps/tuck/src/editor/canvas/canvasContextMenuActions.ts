@@ -81,7 +81,7 @@ function editEntriesForLayer(
 			return actions.onEditText
 				? [
 						{
-							icon: "create-outline",
+							icon: "mci:cursor-text",
 							label: "Edit text",
 							shortcut: formatShortcut("Enter"),
 							onPress: actions.onEditText,
@@ -93,7 +93,7 @@ function editEntriesForLayer(
 				return actions.onFillSlot
 					? [
 							{
-								icon: "image-outline",
+								icon: "mci:image-plus",
 								label: "Add photo",
 								onPress: actions.onFillSlot,
 							},
@@ -103,7 +103,7 @@ function editEntriesForLayer(
 			return supportsShapeLabel(layer.shape) && actions.onEditShapeLabel
 				? [
 						{
-							icon: "create-outline",
+							icon: "mci:cursor-text",
 							label: "Edit label",
 							shortcut: formatShortcut("Enter"),
 							onPress: actions.onEditShapeLabel,
@@ -114,7 +114,7 @@ function editEntriesForLayer(
 			return actions.onEditDrawing
 				? [
 						{
-							icon: "brush-outline",
+							icon: "mci:draw",
 							label: "Edit drawing",
 							onPress: actions.onEditDrawing,
 						},
@@ -125,14 +125,14 @@ function editEntriesForLayer(
 			const entries: MenuEntry[] = [];
 			if (actions.onCropImage) {
 				entries.push({
-					icon: "crop-outline",
+					icon: "crop",
 					label: "Crop image",
 					onPress: actions.onCropImage,
 				});
 			}
 			if (actions.onReplaceImage) {
 				entries.push({
-					icon: "images-outline",
+					icon: "mci:image-refresh-outline",
 					label: "Replace photo",
 					onPress: actions.onReplaceImage,
 				});
@@ -171,7 +171,7 @@ export function buildCanvasContextMenuEntries({
 			});
 		}
 		entries.push({
-			icon: "scan-outline",
+			icon: "mci:select-all",
 			label: "Select all",
 			shortcut: formatShortcut("mod+A"),
 			disabled: !hasUnlockedLayers,
@@ -190,7 +190,7 @@ export function buildCanvasContextMenuEntries({
 		entries.push({ type: "divider" });
 		entries.push(
 			{
-				icon: "contract-outline",
+				icon: "mci:fit-to-screen-outline",
 				label: "Zoom to fit",
 				shortcut: formatShortcut("mod+0"),
 				onPress: () => actions.onZoom("fit"),
@@ -206,14 +206,14 @@ export function buildCanvasContextMenuEntries({
 			entries.push(
 				{ type: "divider" },
 				{
-					icon: "grid-outline",
+					icon: "mci:ruler-square",
 					label: "Rulers",
 					shortcut: formatShortcut("shift+R"),
 					checked: rulersShown,
 					onPress: actions.onToggleRulers,
 				},
 				{
-					icon: "eye-outline",
+					icon: "mci:fullscreen",
 					label: "Zen mode",
 					shortcut: formatShortcut(ZEN_SHORTCUT),
 					checked: zen,
@@ -247,13 +247,13 @@ export function buildCanvasContextMenuEntries({
 
 	entries.push(
 		{
-			icon: "copy-outline",
+			icon: "mci:content-copy",
 			label: "Copy",
 			shortcut: formatShortcut("mod+C"),
 			onPress: actions.onCopy,
 		},
 		{
-			icon: "cut-outline",
+			icon: "mci:content-cut",
 			label: "Cut",
 			shortcut: formatShortcut("mod+X"),
 			disabled: movable === 0,
@@ -269,7 +269,7 @@ export function buildCanvasContextMenuEntries({
 		});
 	}
 	entries.push({
-		icon: "duplicate-outline",
+		icon: "mci:content-duplicate",
 		label: "Duplicate",
 		shortcut: formatShortcut("mod+D"),
 		onPress: actions.onDuplicate,
@@ -279,7 +279,7 @@ export function buildCanvasContextMenuEntries({
 		entries.push({ type: "divider" });
 		if (single) {
 			entries.push({
-				icon: "color-wand-outline",
+				icon: "mci:format-paint",
 				label: "Copy style",
 				shortcut: formatShortcut("alt+mod+C"),
 				onPress: actions.onCopyStyle,
@@ -287,7 +287,7 @@ export function buildCanvasContextMenuEntries({
 		}
 		if (actions.onPasteStyle && movable > 0) {
 			entries.push({
-				icon: "color-fill-outline",
+				icon: "mci:content-paste",
 				label: "Paste style",
 				shortcut: formatShortcut("alt+mod+V"),
 				onPress: actions.onPasteStyle,
@@ -299,7 +299,7 @@ export function buildCanvasContextMenuEntries({
 	if (movable > 0) {
 		transformEntries.push({
 			type: "submenu",
-			icon: "layers-outline",
+			icon: "mci:arrange-bring-forward",
 			label: "Arrange",
 			items: [
 				{
@@ -331,7 +331,7 @@ export function buildCanvasContextMenuEntries({
 		const tidy = actions.onTidy;
 		transformEntries.push({
 			type: "submenu",
-			icon: "grid-outline",
+			icon: "mci:view-grid-outline",
 			label: "Tidy",
 			items: [
 				{ label: "Row", onPress: () => tidy("row") },
@@ -343,13 +343,13 @@ export function buildCanvasContextMenuEntries({
 	if (canFlip) {
 		transformEntries.push(
 			{
-				icon: "swap-horizontal-outline",
+				icon: "mci:flip-horizontal",
 				label: "Flip horizontal",
 				shortcut: formatShortcut("shift+H"),
 				onPress: () => actions.onFlip("horizontal"),
 			},
 			{
-				icon: "swap-vertical-outline",
+				icon: "mci:flip-vertical",
 				label: "Flip vertical",
 				shortcut: formatShortcut("shift+V"),
 				onPress: () => actions.onFlip("vertical"),
@@ -358,14 +358,14 @@ export function buildCanvasContextMenuEntries({
 	}
 	if (movable >= 2 && !grouped) {
 		transformEntries.push({
-			icon: "albums-outline",
+			icon: "mci:group",
 			label: "Group",
 			shortcut: formatShortcut("mod+G"),
 			onPress: actions.onGroup,
 		});
 	} else if (grouped) {
 		transformEntries.push({
-			icon: "albums-outline",
+			icon: "mci:ungroup",
 			label: "Ungroup",
 			shortcut: formatShortcut("mod+shift+G"),
 			onPress: actions.onUngroup,
@@ -373,7 +373,7 @@ export function buildCanvasContextMenuEntries({
 	}
 	if (actions.addToStickers) {
 		transformEntries.push({
-			icon: "sparkles-outline",
+			icon: "mci:sticker-plus-outline",
 			label: actions.addToStickers.label,
 			disabled: actions.addToStickers.disabled,
 			onPress: actions.addToStickers.onPress,
@@ -381,7 +381,7 @@ export function buildCanvasContextMenuEntries({
 	}
 	if (actions.saveToKit) {
 		transformEntries.push({
-			icon: "grid-outline",
+			icon: "mci:view-grid-plus-outline",
 			label: actions.saveToKit.label,
 			disabled: actions.saveToKit.disabled,
 			onPress: actions.saveToKit.onPress,
