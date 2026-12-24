@@ -33,7 +33,9 @@ export function useAddToStickers(
 		try {
 			const [layer] = layers;
 			await saveSticker(
-				layers.length === 1 && layer.type === "image" && looksLikeItsFile(layer)
+				layers.length === 1 &&
+					layer.type === "image" &&
+					looksLikeItsFile(layer, canvasSize)
 					? await importPhoto(layer.uri, {
 							maxLongSide: SAVED_STICKER_MAX_SIDE,
 						})

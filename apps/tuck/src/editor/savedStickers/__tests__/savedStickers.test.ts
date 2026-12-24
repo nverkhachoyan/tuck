@@ -141,9 +141,10 @@ describe("a layer alone as a sticker", () => {
 
 	test("is its file only when nothing changes how it looks", () => {
 		const layer = photo();
-		assert.ok(looksLikeItsFile(layer));
-		const moved = { ...layer.transform, x: 5 };
-		assert.ok(looksLikeItsFile({ ...layer, transform: moved }));
+		const canvas = { width: 1000, height: 1000 };
+		assert.ok(looksLikeItsFile(layer, canvas));
+		const moved = { ...layer.transform, x: layer.transform.x + 5 };
+		assert.ok(looksLikeItsFile({ ...layer, transform: moved }, canvas));
 		const stretched = { ...layer.transform, scaleX: 3 };
 		const turned = { ...layer.transform, rotation: 1 };
 		for (const change of [
@@ -160,9 +161,38 @@ describe("a layer alone as a sticker", () => {
 			{ transform: turned },
 		]) {
 			assert.equal(
-				looksLikeItsFile({ ...layer, ...change } as typeof layer),
+				looksLikeItsFile({ ...layer, ...change } as typeof layer, canvas),
 				false,
 			);
 		}
+	});
+
+	test("isn't its file once the canvas crops the photo", () => {
+		const whole = { width: 400, height: 200 };
+		const x = 200;
+		const y = 100;
+		const layer = {
+			...photo(),
+			...whole,
+			locked: true,
+			transform: { x, y, scaleX: 1, scaleY: 1, rotation: 0 },
+		};
+		assert.ok(looksLikeItsFile(layer, whole));
+		for (const [dx, dy] of [
+			[1, 0],
+			[-1, 0],
+			[0, 1],
+			[0, -1],
+		]) {
+			const transform = { ...layer.transform, x: x + dx, y: y + dy };
+			assert.equal(looksLikeItsFile({ ...layer, transform }, whole), false);
+		}
+		// Less than a pixel over is the crop tool's rounding.
+		const nudged = { ...layer.transform, x: x + 0.6 };
+		assert.ok(looksLikeItsFile({ ...layer, transform: nudged }, whole));
+		// A placed image shows past the canvas's edge, so none of it is cropped.
+		assert.ok(
+			looksLikeItsFile({ ...layer, locked: false }, { width: 10, height: 10 }),
+		);
 	});
 });

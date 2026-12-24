@@ -3,11 +3,16 @@
 // sticker's, so removing it later never breaks a project.
 // `stickerStorage.ts` (or `.web.ts`) keeps them; this is the pure part.
 
+import { boundingBox, type Size } from "../document/geometry";
 import { layerBlendMode } from "../layers/base";
-import { hasImageStyle, type ImageLayer } from "../layers/image/image";
+import {
+	hasImageStyle,
+	type ImageLayer,
+	imageFrameBounds,
+} from "../layers/image/image";
 import { imageCrop } from "../layers/image/imageCrop";
 import { isCutOut } from "../layers/image/mask";
-import type { Layer } from "../layers/layer";
+import { isClippedToCanvas, type Layer } from "../layers/layer";
 
 /** An image ready to become a sticker or a layer, as a URI it may take. */
 export type StickerImage = {
@@ -97,8 +102,11 @@ export function fullSizeLayer(layer: Layer): Layer {
 	};
 }
 
-/** Whether an image looks just like its file, so the file can be the sticker. */
-export function looksLikeItsFile(layer: ImageLayer): boolean {
+/**
+ * Whether an image on a `canvasSize` canvas looks just like its file, so the
+ * file can be the sticker.
+ */
+export function looksLikeItsFile(layer: ImageLayer, canvasSize: Size): boolean {
 	const { transform, opacity = 1 } = layer;
 	return (
 		!isCutOut(layer) &&
@@ -111,8 +119,29 @@ export function looksLikeItsFile(layer: ImageLayer): boolean {
 		!hasImageStyle(layer) &&
 		opacity === 1 &&
 		transform.rotation === 0 &&
-		transform.scaleX === transform.scaleY
+		transform.scaleX === transform.scaleY &&
+		!isCropped(layer, canvasSize)
 	);
+}
+
+// Whether the canvas cuts off at least a pixel. Cropping lands the canvas on
+// whole pixels, which can leave less than one of the photo hanging over.
+function isCropped(layer: ImageLayer, canvasSize: Size): boolean {
+	if (!isClippedToCanvas(layer)) return false;
+	const { x, y } = layer.transform;
+	const frame = imageFrameBounds(layer);
+	const { halfWidth, halfHeight } = boundingBox(layer.transform, {
+		halfWidth: frame.width / 2,
+		halfHeight: frame.height / 2,
+	});
+	const overhang = Math.max(
+		halfWidth - x,
+		halfHeight - y,
+		x + halfWidth - canvasSize.width,
+		y + halfHeight - canvasSize.height,
+	);
+	// A millionth of a pixel of rounding error doesn't hide a whole one.
+	return overhang > 1 - 1e-6;
 }
 
 function isPositive(value: unknown): boolean {
