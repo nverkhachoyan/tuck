@@ -18,9 +18,16 @@ export type ResizeMode = "none" | "box" | "stretch" | "endpoints" | "textWidth";
 // How the custom on-canvas `"control"` handle moves in layer-local space:
 // - "none": layer has no custom control handle
 // - "bend": along one axis through the origin, snaps to 0 near center (lines/arrows)
-// - "point": free 2D point in layer space (e.g. callout tail tip), scaled with the box
+// - "point": free 2D point in layer space (e.g. callout tail tip), which stays on
+//   its spot in the document as the box is resized
 // - "defaultTail": the tip of a callout with no saved tail, worked out from its box
-export type ControlMode = "none" | "bend" | "point" | "defaultTail";
+// - "defaultSource": the source of a loupe with none of its own, always its center
+export type ControlMode =
+	| "none"
+	| "bend"
+	| "point"
+	| "defaultTail"
+	| "defaultSource";
 
 // Optional layer-specific handle metadata passed into handle placement & hit tests.
 export type HandleExtras = {

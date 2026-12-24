@@ -401,8 +401,8 @@ export function useLayerTransformGesture({
 			const control = computeResizedControl(
 				controlMode,
 				{ x: controlX, y: controlY },
-				box,
-				next.box,
+				start,
+				{ transform: nextTransform, box: next.box },
 			);
 			live.controlX.value = control.x;
 			live.controlY.value = control.y;
@@ -537,7 +537,7 @@ export function useLayerTransformGesture({
 				basePad,
 				Math.abs(next.y) + Math.min(basePad, 16),
 			);
-		} else if (mode === "point" || mode === "defaultTail") {
+		} else if (mode !== "none") {
 			live.controlX.value = next.x;
 			live.controlY.value = next.y;
 		}

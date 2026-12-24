@@ -3,6 +3,7 @@ import {
 	boundingBox,
 	type GroupTransformChange,
 	groupBounds,
+	heldInPlace,
 	normalizeAngle,
 	type Point,
 	type Transform,
@@ -295,24 +296,16 @@ export function computeResizedFrame(
 export function computeResizedControl(
 	controlMode: ControlMode,
 	control: Point,
-	from: Box,
-	to: Box,
+	start: Transform,
+	next: { transform: Transform; box: Box },
 ): Point {
 	"worklet";
 	if (controlMode === "defaultTail") {
-		return defaultCalloutTail(to.halfWidth, to.halfHeight);
+		return defaultCalloutTail(next.box.halfWidth, next.box.halfHeight);
 	}
-	if (controlMode !== "point") return control;
-	return {
-		x:
-			from.halfWidth > 0
-				? control.x * (to.halfWidth / from.halfWidth)
-				: control.x,
-		y:
-			from.halfHeight > 0
-				? control.y * (to.halfHeight / from.halfHeight)
-				: control.y,
-	};
+	return controlMode === "point"
+		? heldInPlace(control, start, next.transform)
+		: control;
 }
 
 export function computeLineEndDrag(
@@ -349,7 +342,7 @@ export function computeLineEndDrag(
 // Computes the layer-space target for a dragged `"control"` handle.
 // For `"bend"`, keeps to the unit vector `bendAxis` through the layer's origin and
 // snaps cleanly back to 0 within SNAP_PX.
-// For `"point"` and `"defaultTail"`, returns the unconstrained layer-space pointer position.
+// Every other mode but `"none"` returns the unconstrained layer-space pointer position.
 export function computeControlDrag(
 	start: Transform,
 	controlMode: ControlMode,
@@ -372,10 +365,8 @@ export function computeControlDrag(
 			snapped: false,
 		};
 	}
-	if (controlMode === "point" || controlMode === "defaultTail") {
-		return { x: local.x, y: local.y, snapped: false };
-	}
-	return { x: 0, y: 0, snapped: false };
+	if (controlMode === "none") return { x: 0, y: 0, snapped: false };
+	return { x: local.x, y: local.y, snapped: false };
 }
 
 export type GroupMember = {

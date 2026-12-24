@@ -152,6 +152,30 @@ export function toDocumentSpace(transform: Transform, point: Point): Point {
 	};
 }
 
+/**
+ * A point in a layer's local space, moved so that it stays on the same spot in
+ * the document as the layer goes from one transform to another: to hundredths,
+ * except where that would change it by no more than float noise.
+ */
+export function heldInPlace(
+	point: Point,
+	from: Transform,
+	to: Transform,
+): Point {
+	"worklet";
+	const moved = toLayerSpace(to, toDocumentSpace(from, point));
+	return {
+		x:
+			Math.abs(moved.x - point.x) < 1e-6
+				? point.x
+				: Math.round(moved.x * 100) / 100,
+		y:
+			Math.abs(moved.y - point.y) < 1e-6
+				? point.y
+				: Math.round(moved.y * 100) / 100,
+	};
+}
+
 /** A layer's local-space box's corners, in document space. */
 export function boxCorners(transform: Transform, box: Box): Point[] {
 	"worklet";
