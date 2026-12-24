@@ -578,7 +578,8 @@ export function EditorWorkspace({
 				actions.transformLayer(id, transform, layerBounds),
 			onCommitGroupTransform: (change) =>
 				actions.transformSelectedLayers(change, layerBounds),
-			onDuplicateLayersAt: actions.duplicateLayersAt,
+			onDuplicateLayersAt: (ids, change) =>
+				actions.duplicateLayersAt(ids, change, layerBounds),
 			onResizeBox: (id, transform, width, height) =>
 				actions.resizeBox(id, transform, width, height, layerBounds),
 			onCommitLineEndpoints: actions.setLineEndpoints,

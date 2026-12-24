@@ -26,6 +26,7 @@ import {
 	pasteLayers,
 	resizeBox,
 	setLayerFlag,
+	setLayersFlag,
 	transformLayer,
 	transformLayers,
 } from "../../layerEdits";
@@ -139,7 +140,7 @@ function boundScene() {
 	) as LineShape;
 	const document = docWith(a, b, arrow);
 	return {
-		document: recomputeBoundLines(document, [a.id, b.id]),
+		document: recomputeBoundLines(document, [a.id, b.id], defaultLayerBox),
 		a,
 		b,
 		arrow,
@@ -465,6 +466,7 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 			{ ...a.transform, x: 200, y: 150 },
 			200,
 			100,
+			defaultLayerBox,
 		);
 		line = lineOf(resized, arrow.id);
 		assertPoint(
@@ -577,7 +579,7 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 		assert.equal(lineOf(moved, arrow.id).startBinding, undefined);
 		assert.equal(lineOf(moved, arrow.id).endBinding, undefined);
 
-		const nudged = nudgeLayer(document, arrow.id, 10, 0);
+		const nudged = nudgeLayer(document, arrow.id, 10, 0, defaultLayerBox);
 		assert.equal(lineOf(nudged, arrow.id).startBinding, undefined);
 
 		const groupMoved = transformLayers(
@@ -595,7 +597,13 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 		assert.equal(lineOf(groupMoved, arrow.id).startBinding, undefined);
 		assert.equal(lineOf(groupMoved, arrow.id).endBinding, undefined);
 
-		const groupNudged = nudgeLayers(document, [arrow.id], 10, 0);
+		const groupNudged = nudgeLayers(
+			document,
+			[arrow.id],
+			10,
+			0,
+			defaultLayerBox,
+		);
 		assert.equal(lineOf(groupNudged, arrow.id).startBinding, undefined);
 
 		const withTarget = transformLayers(
@@ -709,6 +717,7 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 		const next = recomputeBoundLines(
 			{ ...docWith(a, arrow), layers: [moved, arrow] },
 			[a.id],
+			defaultLayerBox,
 		);
 		const line = lineOf(next, arrow.id);
 		const ends = lineEndpoints(line);
@@ -736,6 +745,7 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 		const next = recomputeBoundLines(
 			{ ...docWith(b, arrow), layers: [moved, arrow] },
 			[b.id],
+			defaultLayerBox,
 		);
 		const line = lineOf(next, arrow.id);
 		const ends = lineEndpoints(line);
@@ -775,9 +785,11 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 					endBinding: { layerId: valid.id, anchor: "left" },
 				},
 			) as LineShape;
-			const next = recomputeBoundLines(docWith(target, valid, arrow), [
-				arrow.id,
-			]);
+			const next = recomputeBoundLines(
+				docWith(target, valid, arrow),
+				[arrow.id],
+				defaultLayerBox,
+			);
 			const cleaned = lineOf(next, arrow.id);
 			assert.equal(cleaned.startBinding, undefined, target.type);
 			assert.equal("startBinding" in cleaned, false, target.type);
@@ -816,8 +828,11 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 
 	test("returns the same document when nothing changes and strips invalid bindings", () => {
 		const { document, a, b, arrow } = boundScene();
-		assert.equal(recomputeBoundLines(document, []), document);
-		assert.equal(recomputeBoundLines(document, [a.id]), document);
+		assert.equal(recomputeBoundLines(document, [], defaultLayerBox), document);
+		assert.equal(
+			recomputeBoundLines(document, [a.id], defaultLayerBox),
+			document,
+		);
 
 		const dangling = {
 			...document,
@@ -830,7 +845,7 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 					: layer,
 			),
 		};
-		const cleaned = recomputeBoundLines(dangling, ["missing"]);
+		const cleaned = recomputeBoundLines(dangling, ["missing"], defaultLayerBox);
 		const line = lineOf(cleaned, arrow.id);
 		assert.equal(line.startBinding, undefined);
 		assert.deepEqual(line.endBinding, { layerId: b.id, anchor: "left" });
@@ -847,7 +862,10 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 			),
 		};
 		assert.equal(
-			lineOf(recomputeBoundLines(selfBound, [arrow.id]), arrow.id).startBinding,
+			lineOf(
+				recomputeBoundLines(selfBound, [arrow.id], defaultLayerBox),
+				arrow.id,
+			).startBinding,
 			undefined,
 		);
 	});
@@ -947,6 +965,7 @@ describe("remapBindingsOnDuplicate and duplicate/paste wiring", () => {
 				scale: 1,
 				rotation: 0,
 			},
+			defaultLayerBox,
 		);
 		const [aCopy, bCopy, arrowCopy] = copyIds.map((id) => layerOf(next, id));
 		const line = arrowCopy as LineShape;
@@ -973,6 +992,121 @@ describe("remapBindingsOnDuplicate and duplicate/paste wiring", () => {
 		assert.notEqual(copy.id, arrow.id);
 		assert.equal(copy.startBinding, undefined);
 		assert.equal(copy.endBinding, undefined);
+	});
+});
+
+describe("an arrow to a text, whose size only the UI can measure", () => {
+	// Far from what `defaultLayerBox` guesses for it.
+	const measured = (layer: Layer) =>
+		layer.type === "text"
+			? { halfWidth: 250, halfHeight: 90 }
+			: defaultLayerBox(layer);
+
+	function textScene(from: Layer) {
+		const text = createTextLayer(
+			createBlankDocument(1000, 800, "#ffffff"),
+			"Hello",
+		);
+		text.transform = { ...text.transform, x: 600, y: 300 };
+		const arrow = createShapeLayer(
+			"arrow",
+			{ x: 300, y: 300, rotation: 0, width: 100, height: 0 },
+			{
+				...style,
+				startBinding: { layerId: from.id, anchor: "right" },
+				endBinding: { layerId: text.id, anchor: "left" },
+			},
+		) as LineShape;
+		const document = recomputeBoundLines(
+			docWith(from, text, arrow),
+			[text.id],
+			measured,
+		);
+		return { document, text, arrow };
+	}
+
+	function assertOnText(document: EditorDocument, arrow: string, text: string) {
+		assertPoint(
+			lineEndpoints(lineOf(document, arrow)).end,
+			connectorPortPoint(layerOf(document, text), "left", measured),
+		);
+	}
+
+	test("an Alt-drag copy keeps its end on the copied text", () => {
+		const box = boxLayer(100, 300);
+		const { document, text, arrow } = textScene(box);
+		const { document: next, copyIds } = duplicateLayersAt(
+			document,
+			[box.id, text.id, arrow.id],
+			{ pivot: { x: 0, y: 0 }, dx: 40, dy: 200, scale: 1, rotation: 0 },
+			measured,
+		);
+		const [, textCopy, arrowCopy] = copyIds;
+		assertOnText(next, arrowCopy, textCopy);
+	});
+
+	test("replacing the photo it starts on keeps its end on the text", () => {
+		const image = createImageLayer(
+			createBlankDocument(1000, 800, "#ffffff"),
+			"file:///old.jpg",
+			400,
+			300,
+			true,
+		);
+		const { document, text, arrow } = textScene(image);
+		const store = createTestStore();
+		const actions = store.getState().actions;
+		actions.openDocument(document, "project-1");
+		actions.replaceImageLayer(
+			image.id,
+			{ uri: "file:///new.jpg", width: 300, height: 600, opaque: true },
+			measured,
+		);
+		const next = store.getState().document;
+		assert.ok(next && next !== document);
+		assertOnText(next, arrow.id, text.id);
+	});
+
+	test("filling the photo slot it starts on keeps its end on the text", () => {
+		const slot: BoxShape = { ...boxLayer(100, 300), photoSlot: true };
+		const { document, text, arrow } = textScene(slot);
+		const store = createTestStore();
+		const actions = store.getState().actions;
+		actions.openDocument(document, "project-1");
+		actions.fillPhotoSlots(
+			slot.id,
+			[{ uri: "file:///a.jpg", width: 600, height: 400, opaque: true }],
+			measured,
+		);
+		const next = store.getState().document;
+		assert.ok(next && next !== document);
+		assertOnText(next, arrow.id, text.id);
+	});
+
+	test("hiding, locking and deleting an end's layer leave the line exactly in place", () => {
+		const box = boxLayer(100, 300);
+		const other = boxLayer(100, 600);
+		const scene = textScene(box);
+		const document = { ...scene.document, layers: [...scene.document.layers] };
+		document.layers.push(other);
+		const group = groupLayers(document, [box.id, other.id]);
+		assert.ok(group.groupId);
+		const before = lineOf(document, scene.arrow.id);
+		const edits = [
+			setLayerFlag(document, box.id, "hidden", true),
+			setLayerFlag(document, box.id, "locked", true),
+			setLayersFlag(document, [box.id], "hidden", true),
+			deleteLayer(document, box.id),
+			deleteLayers(document, [box.id]),
+			deleteLayerGroup(group.document, group.groupId),
+		];
+		for (const next of edits) {
+			const line = lineOf(next, scene.arrow.id);
+			assert.equal(line.startBinding, undefined);
+			assert.deepEqual(line.endBinding, before.endBinding);
+			assert.equal(line.transform, before.transform);
+			assert.equal(line.length, before.length);
+		}
 	});
 });
 

@@ -3,6 +3,7 @@ import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
 import { emptySlotAtPoint } from "./canvas/PhotoSlotHints";
+import { layerBounds } from "./canvas/selection/layerBounds";
 import { useWideWindow } from "./chrome/useEditorLayout";
 import type { EditorDocument } from "./document/document";
 import { targetImageLayer, visibleImageLayer } from "./document/framing";
@@ -127,18 +128,23 @@ export function Editor({
 			}
 			if (stored.length > 0) {
 				const area = canvasRef.current?.visibleArea();
-				if (target?.slotId) fillPhotoSlots(target.slotId, stored, area);
+				if (target?.slotId)
+					fillPhotoSlots(target.slotId, stored, layerBounds, area);
 				else addImageLayers(stored, area);
 			}
 		},
 		onReplaceImage: async (layerId, image) => {
 			const uri = await host.addImage(image.uri, image.opaque, image.preview);
-			replaceImageLayer(layerId, {
-				uri,
-				width: image.width,
-				height: image.height,
-				opaque: image.opaque,
-			});
+			replaceImageLayer(
+				layerId,
+				{
+					uri,
+					width: image.width,
+					height: image.height,
+					opaque: image.opaque,
+				},
+				layerBounds,
+			);
 		},
 	});
 

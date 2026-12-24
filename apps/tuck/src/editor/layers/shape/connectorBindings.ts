@@ -235,10 +235,39 @@ function withLineBindings(
 	};
 }
 
+function withValidBindings(
+	line: LineShape,
+	byId: ReadonlyMap<string, Layer>,
+): LineShape {
+	const startBinding = validBinding(line.startBinding, line.id, byId);
+	const endBinding = validBinding(line.endBinding, line.id, byId);
+	return startBinding === line.startBinding && endBinding === line.endBinding
+		? line
+		: withLineBindings(line, startBinding, endBinding);
+}
+
+/**
+ * Detaches the line ends whose layer was deleted, hidden or locked. No end
+ * moves, so it needs no layer's size.
+ */
+export function detachInvalidBindings(
+	document: EditorDocument,
+): EditorDocument {
+	const byId = new Map(document.layers.map((layer) => [layer.id, layer]));
+	let changed = false;
+	const layers = document.layers.map((layer) => {
+		if (layer.type !== "shape" || !isLine(layer)) return layer;
+		const next = withValidBindings(layer, byId);
+		if (next !== layer) changed = true;
+		return next;
+	});
+	return changed ? { ...document, layers } : document;
+}
+
 export function recomputeBoundLines(
 	document: EditorDocument,
 	changedIds: ReadonlySet<string> | readonly string[],
-	boxOf?: (layer: Layer) => Box,
+	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	const changed: ReadonlySet<string> =
 		changedIds instanceof Set ? changedIds : new Set(changedIds);
@@ -247,15 +276,8 @@ export function recomputeBoundLines(
 	let documentChanged = false;
 	const layers = document.layers.map((layer) => {
 		if (layer.type !== "shape" || !isLine(layer)) return layer;
-		const startBinding = validBinding(layer.startBinding, layer.id, byId);
-		const endBinding = validBinding(layer.endBinding, layer.id, byId);
-		let next = layer;
-		if (
-			startBinding !== layer.startBinding ||
-			endBinding !== layer.endBinding
-		) {
-			next = withLineBindings(layer, startBinding, endBinding);
-		}
+		let next = withValidBindings(layer, byId);
+		const { startBinding, endBinding } = next;
 		const touchesChanged =
 			(startBinding !== undefined && changed.has(startBinding.layerId)) ||
 			(endBinding !== undefined && changed.has(endBinding.layerId));
