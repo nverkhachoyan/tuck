@@ -28,8 +28,8 @@ import {
 import {
 	type LiveTransform,
 	liveBoxOf,
+	liveMemberOf,
 	liveTransformOf,
-	SELECTION_GROUP_ID,
 } from "../selection/liveTransform";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { AnimatedLoupe } from "./AnimatedLoupe";
@@ -195,13 +195,10 @@ export function LiveLoupe({
 				!isLoupeSourceDetached(source);
 			return centers ? { x: 0, y: 0 } : source;
 		}
-		if (
-			live.activeId.value === SELECTION_GROUP_ID &&
-			live.groupIds.value.includes(id) &&
-			rest.hasExplicitSource
-		) {
+		const source = liveMemberOf(live, id)?.control;
+		if (source) {
 			const scale = live.scaleX.value;
-			return { x: rest.sourceX * scale, y: rest.sourceY * scale };
+			return { x: source.x * scale, y: source.y * scale };
 		}
 		return { x: rest.sourceX, y: rest.sourceY };
 	}, [live, id, resting]);

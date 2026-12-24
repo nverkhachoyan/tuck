@@ -403,6 +403,18 @@ export function readLiveHandleExtras(live: LiveTransform): HandleExtras {
 	};
 }
 
+// The dragged group's member `id` as it was when `groupMembers` was written. A
+// document value can't stand in for it: it may already hold an earlier drag's scale.
+export function liveMemberOf(
+	live: LiveTransform,
+	id: string,
+): GroupMember | undefined {
+	"worklet";
+	return live.activeId.value === SELECTION_GROUP_ID
+		? live.groupMembers.value[live.groupIds.value.indexOf(id)]
+		: undefined;
+}
+
 export function liveEndpointHalfLengthOf(
 	live: LiveTransform,
 	id: string,
@@ -410,13 +422,8 @@ export function liveEndpointHalfLengthOf(
 ): number {
 	"worklet";
 	if (live.activeId.value === id) return live.endpointHalfLength.value;
-	if (
-		live.activeId.value === SELECTION_GROUP_ID &&
-		live.groupIds.value.includes(id)
-	) {
-		return restingHalfLength * live.scaleX.value;
-	}
-	return restingHalfLength;
+	const half = liveMemberOf(live, id)?.endpointHalfLength;
+	return half === undefined ? restingHalfLength : half * live.scaleX.value;
 }
 
 export function liveBendOf(
@@ -428,13 +435,9 @@ export function liveBendOf(
 	if (live.activeId.value === id) {
 		return live.elbow.value?.bend ?? live.controlY.value;
 	}
-	if (
-		live.activeId.value === SELECTION_GROUP_ID &&
-		live.groupIds.value.includes(id)
-	) {
-		return restingBend * live.scaleX.value;
-	}
-	return restingBend;
+	const member = liveMemberOf(live, id);
+	const bend = member?.elbow?.bend ?? member?.control?.y;
+	return bend === undefined ? restingBend : bend * live.scaleX.value;
 }
 
 export function liveElbowSides(
@@ -566,10 +569,7 @@ export function liveEffectSizeOf(
 		// had the last one's result.
 		return Math.max(effectSize(resting), coveredSize(live, cover));
 	}
-	const member =
-		live.activeId.value === SELECTION_GROUP_ID
-			? live.groupMembers.value[live.groupIds.value.indexOf(id)]
-			: undefined;
+	const member = liveMemberOf(live, id);
 	return member?.effect?.type === resting.type
 		? effectSize(member.effect) * liveGroupGrowth(live)
 		: effectSize(resting);
@@ -580,8 +580,7 @@ function livePoseOf(
 	id: string,
 ): { transform: Transform; box: Box } | null {
 	"worklet";
-	if (live.activeId.value !== SELECTION_GROUP_ID) return null;
-	const member = live.groupMembers.value[live.groupIds.value.indexOf(id)];
+	const member = liveMemberOf(live, id);
 	return member ? groupMemberPose(member, liveGroupChange(live)) : null;
 }
 
@@ -691,10 +690,10 @@ export function liveElbowFrameOf(
 		return { rotation: live.rotation.value, ...liveElbowSides(live, elbow) };
 	}
 	if (boundRotation !== null) return { ...resting, rotation: boundRotation };
-	if (live.activeId.value !== SELECTION_GROUP_ID) return resting;
-	const member = live.groupMembers.value[live.groupIds.value.indexOf(id)];
+	const member = liveMemberOf(live, id);
+	if (!member) return resting;
 	const change = liveGroupChange(live);
-	return member?.elbow && !isUnchanged(change)
+	return member.elbow && !isUnchanged(change)
 		? groupElbowFrame(member.transform, member.elbow, change)
 		: resting;
 }

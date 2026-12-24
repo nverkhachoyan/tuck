@@ -16,6 +16,7 @@ import type { Transform } from "../../document/geometry";
 import { createDrawingLayer } from "../../layers/drawing/drawing";
 import type { Layer } from "../../layers/layer";
 import { transformLayer, transformLayers } from "../../layers/layerEdits";
+import { createLoupeLayer } from "../../layers/loupe/loupe";
 import {
 	createRedactionBox,
 	createRedactionStrokes,
@@ -452,7 +453,38 @@ describe("a document that commits while a second drag is running", () => {
 		{ type: "blur", radius: 4 },
 	);
 
+	const shape = (
+		kind: "line" | "callout",
+		style: Partial<ShapeStyle> = {},
+		rotation = 0,
+	) =>
+		createShapeLayer(
+			kind,
+			{ x: 75, y: 55, width: 40, height: 20, rotation },
+			{ color: "#000000", strokeWidth: 4, ...style },
+		);
+	const loupe = (source?: { x: number; y: number }) =>
+		createLoupeLayer({ x: 75, y: 45, width: 30, height: 30 }, { source });
+
 	test.each([
+		["a straight line in a group", shape("line"), true],
+		[
+			"a curved line in a group",
+			shape("line", { routing: "curved", bend: 12 }),
+			true,
+		],
+		[
+			"an elbow in a group",
+			shape("line", { routing: "elbow", bend: 6 }, Math.PI / 6),
+			true,
+		],
+		[
+			"a callout in a group",
+			{ ...shape("callout"), tail: { x: -10, y: 24 } },
+			true,
+		],
+		["a loupe in a group", loupe({ x: -30, y: 4 }), true],
+		["a loupe without a source of its own in a group", loupe(), true],
 		["a redaction alone", redaction, false],
 		["a redaction in a group", redaction, true],
 		["blurred strokes alone", strokes, false],
