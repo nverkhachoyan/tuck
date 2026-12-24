@@ -171,6 +171,8 @@ Re-verify or carry forward when upgrading these packages:
   4. Native swapchain/submission recovery & Android `FrameScheduler` watchdog: run `:react-native-skia:testDebugUnitTest` (`FrameSchedulerTest`), and verify editing + `RUNNING_CRITICAL` + background/resume never leaves a `TextureView` canvas stalled.
 - **`patches/expo-router@58.1.0.patch`** (`build/useScreens.js`):
   - In a web export, block the project chunk (`index-….js`), open a project, unblock, press "Try again"; repeat by reopening from Home — both must re-request and open.
+- **`patches/react-native-reanimated@4.7.1.patch`** (`src/`, which only native bundles read):
+  - Log the gesture callbacks ([GOTCHAS.md](./GOTCHAS.md#quick-drags-were-lost-while-gesture-handlers-were-swapped)), then on an Android phone send six `adb shell input swipe` calls in one command over a selected layer, ten times, on a dev bundle and on `EXPO_NO_METRO_LAZY=1 pnpm start --no-dev --minify`. Each swipe must log `onBegin`, `onActivate`, `onDeactivate` and `onFinalize`. Drop the patch once upstream's `updateEventHandler` serializes the new handler before it removes the old one.
 - **`patches/react-native-worklets@0.13.0.patch`**:
   - Open/close a project repeatedly on iOS/Hermes measuring the JS heap after `gc()` — closed editor fibers/worklets must not accumulate.
 

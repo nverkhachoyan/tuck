@@ -1,0 +1,88 @@
+diff --git a/src/WorkletEventHandler.native.ts b/src/WorkletEventHandler.native.ts
+index d89048ea114f135277fb806b490104b89d496f35..d98e4b324cd14d20c1b668672d6da70958aac371 100644
+--- a/src/WorkletEventHandler.native.ts
++++ b/src/WorkletEventHandler.native.ts
+@@ -1,5 +1,9 @@
+ 'use strict';
+-import { registerEventHandler, unregisterEventHandler } from './core';
++import {
++  prepareEventHandler,
++  registerEventHandler,
++  unregisterEventHandler,
++} from './core';
+ import type { IWorkletEventHandler, ReanimatedEvent } from './hook/commonTypes';
+ 
+ export class WorkletEventHandler<
+@@ -27,18 +31,23 @@ export class WorkletEventHandler<
+     this.worklet = newWorklet;
+     this.eventNames = newEvents;
+ 
+-    // Detach all events
+-    this.#registrations.forEach((registrationIDs) => {
+-      registrationIDs.forEach((id) => unregisterEventHandler(id));
+-      // No need to remove registrationIDs from map, since it gets overwritten when attaching
+-    });
++    // Events that arrive while no handler is registered are dropped, and
++    // serializing one takes long enough to lose touches. Serialize them all
++    // before detaching any.
++    const prepared = Array.from(this.#viewTags, (tag) => ({
++      tag,
++      registers: this.eventNames.map((eventName) =>
++        prepareEventHandler(this.worklet, eventName, tag)
++      ),
++    }));
+ 
+-    // Attach new events with new worklet
+-    Array.from(this.#viewTags).forEach((tag) => {
+-      const newRegistrations = this.eventNames.map((eventName) =>
+-        registerEventHandler(this.worklet, eventName, tag)
++    // A view's old handlers go before its new ones, so no event reaches both.
++    prepared.forEach(({ tag, registers }) => {
++      this.#registrations.get(tag)?.forEach((id) => unregisterEventHandler(id));
++      this.#registrations.set(
++        tag,
++        registers.map((register) => register())
+       );
+-      this.#registrations.set(tag, newRegistrations);
+     });
+   }
+ 
+diff --git a/src/core.ts b/src/core.ts
+index 91a126a868c1b334cc92ee8f2a2c1c036dad7767..147dafdb3c859debf88f6cac73aa30323cb4529f 100644
+--- a/src/core.ts
++++ b/src/core.ts
+@@ -87,6 +87,15 @@ export function registerEventHandler<TEvent>(
+   eventName: string,
+   emitterReactTag = -1
+ ): number {
++  return prepareEventHandler(eventHandler, eventName, emitterReactTag)();
++}
++
++// Serializes the handler now and returns the call that registers it.
++export function prepareEventHandler<TEvent>(
++  eventHandler: (event: TEvent) => void,
++  eventName: string,
++  emitterReactTag = -1
++): () => number {
+   function handleEvent(_eventTimestamp: number, event: TEvent) {
+     'worklet';
+     eventHandler(event);
+@@ -104,11 +113,13 @@ export function registerEventHandler<TEvent>(
+       requestAnimationFrame(runMappers);
+     }
+   }
+-  return ReanimatedModule.registerEventHandler(
+-    createSerializable(handleEvent as WorkletFunction),
+-    eventName,
+-    emitterReactTag
+-  );
++  const serialized = createSerializable(handleEvent as WorkletFunction);
++  return () =>
++    ReanimatedModule.registerEventHandler(
++      serialized,
++      eventName,
++      emitterReactTag
++    );
+ }
+ 
+ export function unregisterEventHandler(id: number): void {
