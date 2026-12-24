@@ -14,6 +14,7 @@ import {
 } from "react-native-reanimated";
 import { rect } from "react-native-skia";
 import { scheduleOnRN } from "react-native-worklets";
+import { layerBounds } from "../../canvas/selection/layerBounds";
 import { blendViewports, fitRectToView } from "../../canvas/viewport/viewport";
 import type { EditorDocument } from "../../document/document";
 import { documentFraming, framingAnchor } from "../../document/framing";
@@ -212,6 +213,7 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 						document.background,
 					),
 			turnLayers,
+			layerBounds,
 		);
 	};
 

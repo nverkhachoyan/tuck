@@ -22,6 +22,11 @@ import {
 } from "../../../document/geometry";
 import { createLoupeLayer, type LoupeLayer } from "../../../layers/loupe/loupe";
 import { createRedactionBox } from "../../../layers/redaction/redaction";
+import {
+	defaultLayerBox,
+	lineEndpoints,
+} from "../../../layers/shape/connectorBindings";
+import { createShapeLayer, type LineShape } from "../../../layers/shape/shape";
 import { createTextLayer } from "../../../layers/text/text";
 import {
 	boxWithRatio,
@@ -29,7 +34,8 @@ import {
 	cropAngle,
 	cropFraming,
 	cropPixels,
-	cropSpaceSource,
+	cropSpaceLine,
+	cropSpacePoint,
 	cropSpaceTransform,
 	cropsEqual,
 	cropViewBounds,
@@ -523,7 +529,7 @@ describe("a loupe's source under the crop", () => {
 
 				const shown = toDocumentSpace(
 					cropSpaceTransform(loupe.transform, anchor, crop, turnLayers),
-					cropSpaceSource(
+					cropSpacePoint(
 						loupe.source as Point,
 						loupe.transform,
 						anchor,
@@ -541,6 +547,85 @@ describe("a loupe's source under the crop", () => {
 				const inCrop = detailOn(centered, crop.flipped);
 				near(shown.x, inCrop.x);
 				near(shown.y, inCrop.y);
+			});
+		}
+	}
+});
+
+describe("a line in the crop preview", () => {
+	const start = resetCrop(photo);
+	const document = landscape();
+	const anchor = framingAnchor(document);
+	const target = createTextLayer(document, "HERE");
+	target.transform = { ...target.transform, x: 800, y: 600 };
+	const arrow = createShapeLayer(
+		"arrow",
+		{ x: 2500, y: 2000, width: 900, height: 0, rotation: 0.5 },
+		{
+			color: "#FF0000",
+			strokeWidth: 12,
+			routing: "curved",
+			bend: 200,
+			label: "Here",
+			startTip: "bar",
+			startBinding: { layerId: target.id, anchor: "right" },
+		},
+	) as LineShape;
+	document.layers.push(target, arrow);
+	const box = { halfWidth: 150, halfHeight: 40 };
+	const boxOf = (layer: (typeof document.layers)[number]) =>
+		layer.type === "text" ? box : defaultLayerBox(layer);
+
+	const crops: [string, CropState][] = [
+		["flipped", flipCrop(start)],
+		["turned a quarter", rotateLeft(start)],
+		["straightened", straightenTo(start, 0.2, photo)],
+		["turned and flipped", flipCrop(rotateLeft(start))],
+	];
+
+	for (const [name, crop] of crops) {
+		for (const turnLayers of [true, false]) {
+			test(`is as saved, ${name}, turn layers ${turnLayers}`, () => {
+				const applied = reframeDocument(
+					document,
+					cropFraming(crop, photo, 1, document.background),
+					turnLayers,
+					boxOf,
+				);
+				const saved = applied.layers[2] as LineShape;
+				const shown = cropSpaceLine(
+					arrow,
+					anchor,
+					crop,
+					{ transform: target.transform, box, turn: turnLayers },
+					null,
+				);
+				assert.deepEqual(
+					[shown.startBinding, shown.endBinding],
+					[saved.startBinding, saved.endBinding],
+				);
+				assert.deepEqual(
+					[shown.startTip, shown.endTip],
+					[saved.startTip, saved.endTip],
+				);
+				assert.equal(shown.bend, saved.bend);
+				near(shown.length, saved.length, 1e-6);
+				const photoInCrop = {
+					x: 0,
+					y: 0,
+					scaleX: 1,
+					scaleY: 1,
+					rotation: cropAngle(crop),
+				};
+				for (const end of ["start", "end"] as const) {
+					const onSaved = toLayerSpace(
+						applied.layers[0].transform,
+						lineEndpoints(saved)[end],
+					);
+					const onShown = toLayerSpace(photoInCrop, lineEndpoints(shown)[end]);
+					near(onShown.x, onSaved.x, 1e-6);
+					near(onShown.y, onSaved.y, 1e-6);
+				}
 			});
 		}
 	}

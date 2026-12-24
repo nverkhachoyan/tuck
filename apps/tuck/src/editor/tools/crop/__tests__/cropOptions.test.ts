@@ -12,6 +12,7 @@ import {
 } from "../../../layers/image/image";
 import type { Layer } from "../../../layers/layer";
 import { createRedactionBox } from "../../../layers/redaction/redaction";
+import { createShapeLayer } from "../../../layers/shape/shape";
 import { createTextLayer } from "../../../layers/text/text";
 import { turnedSize } from "../cropGeometry";
 import {
@@ -117,6 +118,18 @@ describe("turnLayersLabel", () => {
 			createStickerLayer(photo, "file:///s.png", 40, 30, false),
 		);
 		assert.equal(turnLayersLabel(stickers), "Turn layers");
+	});
+
+	test("leaves lines and arrows out, which always turn too", () => {
+		const [line, arrow] = (["line", "arrow"] as const).map((shape) =>
+			createShapeLayer(
+				shape,
+				{ x: 0, y: 0, width: 100, height: 0, rotation: 0 },
+				{ color: "#FF0000", strokeWidth: 4 },
+			),
+		);
+		assert.equal(turnLayersLabel(withLayers(line, arrow)), null);
+		assert.equal(turnLayersLabel(withLayers(line, text())), "Turn text");
 	});
 
 	test("counts every layer on a blank canvas", () => {

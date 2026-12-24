@@ -77,6 +77,7 @@ export function reframe(
 	framing: Framing,
 	turnLayers: boolean,
 	anchorStyle?: ImageStyleEdit,
+	boxOf?: (layer: Layer) => Box,
 ): EditorDocument {
 	const normalizedFraming: Framing = {
 		...framing,
@@ -84,7 +85,7 @@ export function reframe(
 	};
 	const framed = framingsEqual(documentFraming(document), normalizedFraming)
 		? document
-		: reframeDocument(document, normalizedFraming, turnLayers);
+		: reframeDocument(document, normalizedFraming, turnLayers, boxOf);
 	if (!anchorStyle) return framed;
 	const anchor = framingAnchor(framed).layer;
 	if (!anchor) return framed;
@@ -345,6 +346,7 @@ export function flipDocumentLayer(
 					transform: nextTransform,
 				},
 				false,
+				boxOf,
 			);
 			return recomputeBoundLines(next, [id], boxOf);
 		}

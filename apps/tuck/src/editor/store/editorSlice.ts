@@ -17,6 +17,7 @@ import {
 	resizeCanvas,
 	setBackground,
 } from "../document/documentEdits";
+import type { Framing } from "../document/framing";
 import type { Box, GroupTransformChange, Rect } from "../document/geometry";
 import { boundingBox } from "../document/geometry";
 import { canvasArea, createLayerId } from "../layers/base";
@@ -408,7 +409,14 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		setLayerResizable: edit("editor/setLayerResizable", setLayerResizable),
 		setLayersOpacity: edit("editor/setLayersOpacity", setLayersOpacity),
 		setLayersBlend: edit("editor/setLayersBlend", setLayersBlend),
-		reframe: edit("editor/reframe", reframe),
+		reframe: (
+			framing: Framing,
+			turnLayers: boolean,
+			boxOf: (layer: Layer) => Box,
+		) =>
+			setDocument("editor/reframe", (document) =>
+				reframe(document, framing, turnLayers, undefined, boxOf),
+			),
 		flipImage: (id: string, boxOf: (layer: Layer) => Box) =>
 			setDocument(
 				"editor/flipImage",

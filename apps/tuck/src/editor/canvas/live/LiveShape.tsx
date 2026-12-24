@@ -117,15 +117,30 @@ function liveLineParams(
 // What a line that isn't an elbow ignores, never changed so its paths aren't rebuilt.
 const LEVEL: LineFrame = { rotation: 0, startSide: null, endSide: null };
 
+/**
+ * A line's length, bend, tips, and frame, or a callout's tail, to draw in place
+ * of the layer's own: for previewing an edit that no drag of `live` makes.
+ */
+export type ShapePose = {
+	halfLength: number;
+	bend: number;
+	startTip: LineTip;
+	endTip: LineTip;
+	frame: LineFrame;
+	tail: CalloutTail | null;
+};
+
 export function LiveShape({
 	layer,
 	live,
 	boundEndpoints,
+	pose,
 	opacity = 1,
 }: {
 	layer: ShapeLayer;
 	live: LiveTransform;
 	boundEndpoints?: BoundLineSources | null;
+	pose?: DerivedValue<ShapePose>;
 	opacity?: number | DerivedValue<number>;
 }) {
 	const line = isLine(layer);
@@ -151,6 +166,7 @@ export function LiveShape({
 			layer={layer}
 			live={live}
 			boundEndpoints={boundEndpoints}
+			pose={pose}
 			opacity={opacity}
 			appearance={appearance}
 		/>
@@ -161,12 +177,14 @@ function LiveShapePaths({
 	layer,
 	live,
 	boundEndpoints,
+	pose,
 	opacity,
 	appearance,
 }: {
 	layer: ShapeLayer;
 	live: LiveTransform;
 	boundEndpoints?: BoundLineSources | null;
+	pose?: DerivedValue<ShapePose>;
 	opacity: number | DerivedValue<number>;
 	appearance: LiveShapeStyle;
 }) {
@@ -245,7 +263,7 @@ function LiveShapePaths({
 	const startTip = line ? lineStartTip(layer) : "none";
 	const endTip = line ? lineEndTip(layer.shape, layer) : "none";
 	const routing = line ? lineRouting(layer) : "straight";
-	const restingOutline = useResting(
+	const layerOutline = useResting(
 		useMemo(
 			() => ({
 				shape,
@@ -274,6 +292,14 @@ function LiveShapePaths({
 			],
 		),
 	);
+
+	// A pose may run a line the other way, which swaps its tips.
+	const restingOutline = useDerivedValue(() => {
+		const outline = layerOutline.value;
+		if (!pose) return outline;
+		const { startTip, endTip } = pose.value;
+		return { ...outline, startTip, endTip };
+	}, [layerOutline, pose]);
 
 	const bend = line ? lineBend(layer) : 0;
 	const halfLength = line ? layer.length / 2 : 0;
@@ -352,24 +378,28 @@ function LiveShapePaths({
 	const halfLen = useDerivedValue(() => {
 		const resting = restingSize.value.halfLength;
 		if (!line) return resting;
+		if (pose) return pose.value.halfLength;
 		return (
 			boundPose.value?.halfLength ?? liveEndpointHalfLengthOf(live, id, resting)
 		);
-	}, [live, line, id, restingSize, boundPose]);
+	}, [live, line, id, restingSize, boundPose, pose]);
 	const frameVal = useDerivedValue(() => {
 		const resting = restingFrame.value;
 		if (!elbow) return resting;
+		if (pose) return pose.value.frame;
 		return liveElbowFrameOf(
 			live,
 			id,
 			resting,
 			boundPose.value?.transform.rotation ?? null,
 		);
-	}, [live, elbow, id, restingFrame, boundPose]);
-	const liveBendVal = useDerivedValue(
-		() => (line ? liveBendOf(live, id, restingSize.value.bend) : 0),
-		[live, line, id, restingSize],
-	);
+	}, [live, elbow, id, restingFrame, boundPose, pose]);
+	const liveBendVal = useDerivedValue(() => {
+		if (!line) return 0;
+		return pose
+			? pose.value.bend
+			: liveBendOf(live, id, restingSize.value.bend);
+	}, [live, line, id, restingSize, pose]);
 	const middleVal = useDerivedValue(() => {
 		if (!line) return restingSize.value.middle;
 		const outline = restingOutline.value;
@@ -384,6 +414,7 @@ function LiveShapePaths({
 		const resting = restingSize.value;
 		const tail = resting.tail;
 		if (!tail) return null;
+		if (pose) return pose.value.tail;
 		if (live.activeId.value === id) {
 			if (
 				live.controlActive.value ||
@@ -402,7 +433,7 @@ function LiveShapePaths({
 			};
 		}
 		return defaultCalloutTail(w, h);
-	}, [live, id, restingSize, halfW, halfH]);
+	}, [live, id, restingSize, halfW, halfH, pose]);
 	const strokePathVal = useDerivedValue<SkPath | null>(() => {
 		if (!needsStroke) return null;
 		const outline = restingOutline.value;

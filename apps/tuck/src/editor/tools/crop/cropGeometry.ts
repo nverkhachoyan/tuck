@@ -4,10 +4,12 @@ import {
 	type Framing,
 	framingAnchor,
 	type PhotoPlacement,
+	rebaseLine,
 	rebasePoint,
 	rebaseTransform,
 } from "../../document/framing";
 import {
+	type Box,
 	cosSin,
 	normalizeAngle,
 	type Point,
@@ -21,6 +23,7 @@ import {
 	MAX_CANVAS_SIDE,
 	MIN_CANVAS_SIDE,
 } from "../../document/values";
+import type { LineShape } from "../../layers/shape/shape";
 
 // The crop tool's geometry, in "crop space": the photo's own pixels, centered
 // on the origin, turned and mirrored the way the canvas will show them. With
@@ -122,7 +125,7 @@ export function cropSpaceTransform(
 }
 
 /** A point in a layer's own space, as `cropSpaceTransform` places the layer. */
-export function cropSpaceSource(
+export function cropSpacePoint(
 	point: Point,
 	transform: Transform,
 	anchor: PhotoPlacement & { headerHeight: number },
@@ -136,6 +139,42 @@ export function cropSpaceSource(
 		cropSpaceTransform(transform, anchor, crop, turn),
 		anchor,
 		cropPlacement(anchor, crop),
+	);
+}
+
+/** A layer a line's end is attached to, and whether it turns with the photo. */
+export type CropLineTarget = { transform: Transform; box: Box; turn: boolean };
+
+/** A line where `rebaseLine` will put it, in crop space. */
+export function cropSpaceLine(
+	line: LineShape,
+	anchor: PhotoPlacement & { headerHeight: number },
+	crop: CropState,
+	startTarget: CropLineTarget | null,
+	endTarget: CropLineTarget | null,
+): LineShape {
+	"worklet";
+	const attached = (target: CropLineTarget | null) => {
+		"worklet";
+		return target
+			? {
+					transform: target.transform,
+					moved: cropSpaceTransform(
+						target.transform,
+						anchor,
+						crop,
+						target.turn,
+					),
+					box: target.box,
+				}
+			: null;
+	};
+	return rebaseLine(
+		line,
+		anchor,
+		cropPlacement(anchor, crop),
+		attached(startTarget),
+		attached(endTarget),
 	);
 }
 
