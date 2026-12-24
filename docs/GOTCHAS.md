@@ -75,8 +75,8 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 
 - **Symptom:** When a new Pen stroke joined the previous mark (`continuesMark`/`openedFromLayer`), the mark jumped opposite its growing bounding box for one frame on release, then snapped back. Standalone strokes were fine.
 - **Cause:** `addStroke` → `recenterDrawing` keeps layer `id` while shifting `layer.transform` by `+(centerX, centerY)` and points by `-(centerX, centerY)`. `<Canvas>` commits the updated `<Picture>` in `useLayoutEffect`, while `SceneLayer` stayed mounted and updated its transform closure only in a passive `useEffect` — drawing at the old transform for one frame.
-- **Fix:** Initialize a fresh `makeMutable` synchronously from `layer.transform` whenever coordinates change (`useLayerTransformList` in `SceneLayer.tsx`, committed picture mutable in `LiveFilteredStrokes`), driving drags with `startMapper` and skipping unrelated writes.
-- **Rule:** Never drive a Skia prop that must stay atomic with a React-committed `<Picture>` from a long-lived `useDerivedValue` closing over a React prop; start a fresh mutable or key the leaf component when it changes.
+- **Fix:** Keep one value per layer and hand its mapper what the document changes through `useResting`, queued behind Skia's drawing of the new tree (`useLayerTransformList` in `SceneLayer.tsx`, `LiveFilteredStrokes`). A fresh value per commit also avoids the jump, but ignores a running drag until a passive effect ([#758](https://github.com/nverkhachoyan/tuck/issues/758)).
+- **Rule:** Never drive a Skia prop that must stay atomic with a React-committed `<Picture>` from a `useDerivedValue` closing over a React prop; use `useResting`, or key the leaf component when it changes.
 
 ## A second finger counted as a tap
 

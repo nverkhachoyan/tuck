@@ -1,12 +1,5 @@
-import { useEffect, useMemo } from "react";
-import {
-	type DerivedValue,
-	makeMutable,
-	type SharedValue,
-	startMapper,
-	stopMapper,
-	useDerivedValue,
-} from "react-native-reanimated";
+import { useMemo } from "react";
+import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
 import {
 	BackdropFilter,
 	ImageFilter,
@@ -218,41 +211,44 @@ function LiveFilteredStrokes({
 	effect: FilterEffect;
 	live: LiveTransform;
 }) {
-	const { id, transform } = layer;
+	const { id } = layer;
 	const committed = strokesPicture(layer);
-	const marks = maskMarks(layer.strokes);
-	const box = drawingBox(layer);
 	const built = useBuilt();
-	// Fresh mutable per committed picture so a recentered stroke layer never
-	// replays the prior recording for a frame behind `SceneLayer`'s transform.
-	const picture = useMemo(() => makeMutable(committed), [committed]);
-	useEffect(() => {
-		const mapperId = startMapper(
-			() => {
-				"worklet";
-				const next = liveTransformOf(live, id, transform);
-				const size = liveEffectSizeOf(live, id, effect);
-				const wanted =
-					transformsEqual(next, transform) && size === effectSize(effect)
-						? committed
-						: noted(
-								built,
-								recordLayerStrokes(
-									withEffectSize(effect, size),
-									marks,
-									box,
-									next,
-								),
-							);
-				if (picture.value !== wanted) picture.value = wanted;
-			},
-			[live],
-			[picture as unknown as SharedValue],
-		);
-		return () => {
-			stopMapper(mapperId);
-		};
-	}, [live, id, transform, committed, effect, marks, box, built, picture]);
+	const resting = useResting(
+		useMemo(
+			() => ({
+				transform: layer.transform,
+				effect,
+				marks: maskMarks(layer.strokes),
+				box: drawingBox(layer),
+				committed,
+			}),
+			[layer, effect, committed],
+		),
+	);
+	const current = useDerivedValue(
+		() => liveTransformOf(live, id, resting.value.transform),
+		[live, id, resting],
+	);
+	const size = useDerivedValue(
+		() => liveEffectSizeOf(live, id, resting.value.effect),
+		[live, id, resting],
+	);
+	const picture = useDerivedValue(() => {
+		const rest = resting.value;
+		return transformsEqual(current.value, rest.transform) &&
+			size.value === effectSize(rest.effect)
+			? rest.committed
+			: noted(
+					built,
+					recordLayerStrokes(
+						withEffectSize(rest.effect, size.value),
+						rest.marks,
+						rest.box,
+						current.value,
+					),
+				);
+	}, [built, resting, current, size]);
 	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }

@@ -446,6 +446,61 @@ describe("a drag", () => {
 	});
 });
 
+describe("a document that commits while a second drag is running", () => {
+	const strokes = createRedactionStrokes(
+		{ type: "pen", width: 24, points: [50, 60, 70, 60] },
+		{ type: "blur", radius: 4 },
+	);
+
+	test.each([
+		["a redaction alone", redaction, false],
+		["a redaction in a group", redaction, true],
+		["blurred strokes alone", strokes, false],
+		["blurred strokes in a group", strokes, true],
+	])("leaves %s with the drag", async (_, layer, grouped) => {
+		const document = documentOf(secret, layer);
+		const selected = grouped ? [secret.id, layer.id] : layer.id;
+		const canvas = await openCanvas(document, selected);
+		const { live } = canvas;
+		const held = grouped ? SELECTION_GROUP_ID : layer.id;
+		const dragTo = (dx: number, scale: number) => {
+			live.heldId.value = held;
+			live.x.value += dx;
+			live.scaleX.value = scale;
+			live.scaleY.value = scale;
+			runFrame();
+		};
+		const { x, y } = live.coversFrom.value.transform;
+		dragTo(30, 1.5);
+		noteCommitted(live);
+		live.heldId.value = null;
+		dragTo(30, 2);
+		const dragged = await canvas.readPixels();
+
+		const first = grouped
+			? transformLayers(
+					document,
+					[secret.id, layer.id],
+					{ pivot: { x, y }, dx: 30, dy: 0, scale: 1.5, rotation: 0 },
+					layerBounds,
+				)
+			: transformLayer(
+					document,
+					layer.id,
+					{
+						...layer.transform,
+						x: layer.transform.x + 30,
+						scaleX: 1.5,
+						scaleY: 1.5,
+					},
+					layerBounds,
+				);
+		await canvas.commit(first, selected);
+		await canvas.drawTree();
+		expect(await canvas.readPixels()).toEqual(dragged);
+	});
+});
+
 describe("a redaction dragged larger along with what it hides", () => {
 	const middle = { x: 120, y: 60 };
 	const stripes = [-9, -3, 3, 9].map((dx) => ({
