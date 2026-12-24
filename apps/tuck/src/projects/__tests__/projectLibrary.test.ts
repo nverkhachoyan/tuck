@@ -248,6 +248,116 @@ describe("thumbnails drawn before a redaction fix", () => {
 	});
 });
 
+describe("pictures older than a redaction", () => {
+	// A project with a picture, then redacted by a session that never closed it.
+	async function redactAndRestart(
+		harness: ReturnType<typeof createHarness>,
+		edit = addRedaction,
+	) {
+		let now = 0;
+		jest.spyOn(Date, "now").mockImplementation(() => (now += 1000));
+		const { id, document } = await harness.projects.createProject(photo);
+		const captioned = addText(document, "SECRET");
+		await harness.projects.closeProject(
+			id,
+			captioned,
+			async () => "data:image/bare",
+		);
+		const reopened = await harness.projects.openProject(id);
+		assert.ok(reopened);
+		const withheld: string[] = [];
+		harness.projects.subscribeThumbnailWithheld((from) => withheld.push(from));
+		harness.projects.queueAutosave(id, edit(reopened));
+		harness.projects.flushAutosave();
+		await tick();
+		harness.restart();
+		return { id, withheld };
+	}
+
+	async function onlyProject(harness: ReturnType<typeof createHarness>) {
+		const [listed] = await harness.projects.listProjects();
+		assert.ok(listed.status === "ready");
+		return listed;
+	}
+
+	test("isn't listed once the redaction is saved, and is drawn again", async () => {
+		const harness = createHarness();
+		const { id, withheld } = await redactAndRestart(harness);
+		assert.deepEqual(withheld, [id]);
+		const listed = await onlyProject(harness);
+		assert.equal(listed.thumbnail, null);
+		assert.equal(listed.thumbnailOutdated, true);
+
+		assert.equal(
+			await harness.projects.updateThumbnail(id, async () => "data:image/new"),
+			"data:image/new",
+		);
+		assert.equal((await onlyProject(harness)).thumbnail, "data:image/new");
+	});
+
+	test("is still listed after an edit that redacts nothing", async () => {
+		const harness = createHarness();
+		const { withheld } = await redactAndRestart(harness, (document) =>
+			addText(document, "MORE"),
+		);
+		assert.deepEqual(withheld, []);
+		const listed = await onlyProject(harness);
+		assert.equal(listed.thumbnail, "data:image/bare");
+		assert.equal(listed.thumbnailOutdated, true);
+	});
+
+	test("isn't listed from a summary an earlier build kept", async () => {
+		const harness = createHarness();
+		const { id } = await redactAndRestart(harness);
+		const kept = harness.summaries.get(id);
+		assert.ok(kept);
+		const { thumbnail } = savedProject(harness, id);
+		assert.equal(thumbnail?.url, "data:image/bare");
+		harness.summaries.set(id, {
+			json: kept.json,
+			summary: JSON.stringify({
+				...JSON.parse(kept.summary),
+				version: "6.5.1",
+				thumbnail,
+			}),
+		});
+
+		assert.equal((await onlyProject(harness)).thumbnail, null);
+	});
+
+	for (const [name, change] of [
+		[
+			"a rename",
+			async (harness: ReturnType<typeof createHarness>, id: string) => {
+				await harness.projects.renameProject(id, "Renamed");
+			},
+		],
+		[
+			"a copy",
+			async (harness: ReturnType<typeof createHarness>, id: string) => {
+				await harness.projects.duplicateProject(id, "Copy");
+			},
+		],
+		[
+			"a change of template",
+			async (harness: ReturnType<typeof createHarness>, id: string) => {
+				await harness.projects.setProjectTemplate(id, true);
+			},
+		],
+	] as const) {
+		test(`stays unlisted after ${name}`, async () => {
+			const harness = createHarness();
+			const { id } = await redactAndRestart(harness);
+			await change(harness, id);
+			for (const listed of await harness.projects.listProjects()) {
+				assert.ok(listed.status === "ready");
+				assert.equal(listed.thumbnail, null);
+				assert.equal(listed.thumbnailOutdated, true);
+			}
+		});
+	}
+});
+
 describe("listing and deleting", () => {
 	test("listing removes never-saved projects and keeps unreadable ones", async () => {
 		const harness = createHarness();

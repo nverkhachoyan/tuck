@@ -18,7 +18,10 @@ export const PROJECT_VERSION = 6;
 // Bump when `summarize` changes, or when a build saves something older ones list
 // as unavailable without bumping PROJECT_VERSION: they'd trust its summary.
 // The drawing version remakes summaries whose thumbnail may no longer be safe.
-const SUMMARY_VERSION = `${PROJECT_VERSION}.5.${THUMBNAIL_DRAWING_VERSION}`;
+const SUMMARY_VERSION = `${PROJECT_VERSION}.6.${THUMBNAIL_DRAWING_VERSION}`;
+
+// Older drawing code showed what was cropped off a photo through a loupe.
+const LOUPE_DRAWING_VERSION = 2;
 
 export const PHOTO_FILE = "original.jpg";
 
@@ -81,15 +84,28 @@ export type ProjectSummary =
 	  }
 	| { id: string; status: "unavailable" };
 
-/** Whether the project's thumbnail can stand, without drawing another. */
-export function isThumbnailCurrent({
-	document,
+type Pictured = Pick<SavedProject, "document" | "updatedAt" | "thumbnail">;
+
+/** Whether the project's thumbnail may be shown, if only until a newer one is drawn. */
+export function isThumbnailShowable({
+	document: { layers },
 	updatedAt,
 	thumbnail,
-}: Pick<SavedProject, "document" | "updatedAt" | "thumbnail">): boolean {
+}: Pictured): boolean {
+	if (!thumbnail) return false;
+	const has = (type: string) => layers.some((layer) => layer.type === type);
+	const { drawingVersion = 0 } = thumbnail;
+	if (drawingVersion < LOUPE_DRAWING_VERSION && has("loupe")) return false;
+	// An older picture may show what has been redacted since.
+	if (thumbnail.updatedAt !== updatedAt && has("redaction")) return false;
+	return isThumbnailSafe(layers, drawingVersion);
+}
+
+/** Whether the project's thumbnail can stand, without drawing another. */
+export function isThumbnailCurrent(project: Pictured): boolean {
 	return (
-		thumbnail?.updatedAt === updatedAt &&
-		isThumbnailSafe(document.layers, thumbnail.drawingVersion)
+		project.thumbnail?.updatedAt === project.updatedAt &&
+		isThumbnailShowable(project)
 	);
 }
 
@@ -107,11 +123,10 @@ export function summarize({
 		kind: projectKind(document),
 		layerCount: document.layers.length,
 		name: saved.name ?? projectText(document) ?? undefined,
-		// Home shows what's listed here, so an unsafe picture is left out.
-		thumbnail:
-			thumbnail && isThumbnailSafe(document.layers, thumbnail.drawingVersion)
-				? thumbnail
-				: undefined,
+		// Home shows what's listed here, so a picture it mustn't show is left out.
+		thumbnail: isThumbnailShowable({ document, updatedAt, thumbnail })
+			? thumbnail
+			: undefined,
 		...(saved.template === true && { template: true }),
 	};
 	return JSON.stringify(summary);
