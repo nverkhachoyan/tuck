@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { PROJECT_VERSION, parseSavedProject } from "@/projects/projectFile";
+import { layerBounds } from "../../../canvas/selection/layerBounds";
 import {
 	createBlankDocument,
 	type EditorDocument,
@@ -438,11 +439,16 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 	test("moving, resizing, rotating, aligning, and flipping a target updates attached endpoints", () => {
 		const { document, a, b, arrow } = boundScene();
 
-		const moved = transformLayer(document, a.id, {
-			...a.transform,
-			x: 200,
-			y: 150,
-		});
+		const moved = transformLayer(
+			document,
+			a.id,
+			{
+				...a.transform,
+				x: 200,
+				y: 150,
+			},
+			layerBounds,
+		);
 		let line = lineOf(moved, arrow.id);
 		assertPoint(
 			lineEndpoints(line).start,
@@ -466,12 +472,17 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 			connectorPortPoint(layerOf(resized, a.id), "right"),
 		);
 
-		const rotated = transformLayer(resized, a.id, {
-			...a.transform,
-			x: 200,
-			y: 150,
-			rotation: Math.PI / 2,
-		});
+		const rotated = transformLayer(
+			resized,
+			a.id,
+			{
+				...a.transform,
+				x: 200,
+				y: 150,
+				rotation: Math.PI / 2,
+			},
+			layerBounds,
+		);
 		line = lineOf(rotated, arrow.id);
 		assertPoint(
 			lineEndpoints(line).start,
@@ -504,13 +515,18 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 
 	test("moving both targets and connector together keeps zero drift", () => {
 		const { document, a, b, arrow } = boundScene();
-		const next = transformLayers(document, [a.id, b.id, arrow.id], {
-			pivot: { x: 250, y: 100 },
-			dx: 40,
-			dy: -25,
-			scale: 1,
-			rotation: 0,
-		});
+		const next = transformLayers(
+			document,
+			[a.id, b.id, arrow.id],
+			{
+				pivot: { x: 250, y: 100 },
+				dx: 40,
+				dy: -25,
+				scale: 1,
+				rotation: 0,
+			},
+			layerBounds,
+		);
 		const line = lineOf(next, arrow.id);
 		assertPoint(
 			lineEndpoints(line).start,
@@ -523,13 +539,18 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 		assert.equal(line.transform.x, arrow.transform.x + 40);
 		assert.equal(line.transform.y, arrow.transform.y - 25);
 
-		const scaled = transformLayers(document, [a.id, b.id, arrow.id], {
-			pivot: { x: 250, y: 100 },
-			dx: 0,
-			dy: 0,
-			scale: 1.5,
-			rotation: Math.PI / 2,
-		});
+		const scaled = transformLayers(
+			document,
+			[a.id, b.id, arrow.id],
+			{
+				pivot: { x: 250, y: 100 },
+				dx: 0,
+				dy: 0,
+				scale: 1.5,
+				rotation: Math.PI / 2,
+			},
+			layerBounds,
+		);
 		const scaledLine = lineOf(scaled, arrow.id);
 		assertPoint(
 			lineEndpoints(scaledLine).start,
@@ -544,36 +565,51 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 	test("moving only the connector detaches its bindings", () => {
 		const { document, a, b, arrow } = boundScene();
 
-		const moved = transformLayer(document, arrow.id, {
-			...arrow.transform,
-			x: 300,
-		});
+		const moved = transformLayer(
+			document,
+			arrow.id,
+			{
+				...arrow.transform,
+				x: 300,
+			},
+			layerBounds,
+		);
 		assert.equal(lineOf(moved, arrow.id).startBinding, undefined);
 		assert.equal(lineOf(moved, arrow.id).endBinding, undefined);
 
 		const nudged = nudgeLayer(document, arrow.id, 10, 0);
 		assert.equal(lineOf(nudged, arrow.id).startBinding, undefined);
 
-		const groupMoved = transformLayers(document, [arrow.id], {
-			pivot: { x: 0, y: 0 },
-			dx: 10,
-			dy: 0,
-			scale: 1,
-			rotation: 0,
-		});
+		const groupMoved = transformLayers(
+			document,
+			[arrow.id],
+			{
+				pivot: { x: 0, y: 0 },
+				dx: 10,
+				dy: 0,
+				scale: 1,
+				rotation: 0,
+			},
+			layerBounds,
+		);
 		assert.equal(lineOf(groupMoved, arrow.id).startBinding, undefined);
 		assert.equal(lineOf(groupMoved, arrow.id).endBinding, undefined);
 
 		const groupNudged = nudgeLayers(document, [arrow.id], 10, 0);
 		assert.equal(lineOf(groupNudged, arrow.id).startBinding, undefined);
 
-		const withTarget = transformLayers(document, [a.id, arrow.id], {
-			pivot: { x: 0, y: 0 },
-			dx: 10,
-			dy: 0,
-			scale: 1,
-			rotation: 0,
-		});
+		const withTarget = transformLayers(
+			document,
+			[a.id, arrow.id],
+			{
+				pivot: { x: 0, y: 0 },
+				dx: 10,
+				dy: 0,
+				scale: 1,
+				rotation: 0,
+			},
+			layerBounds,
+		);
 		const boundLine = lineOf(withTarget, arrow.id);
 		assert.deepEqual(boundLine.startBinding, {
 			layerId: a.id,

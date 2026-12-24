@@ -8,7 +8,9 @@ import type {
 	Transform,
 } from "../../document/geometry";
 import {
+	liesOver,
 	normalizeAngle,
+	scaleGrowth,
 	toDocumentSpace,
 	transformsEqual,
 } from "../../document/geometry";
@@ -16,6 +18,8 @@ import {
 	effectSize,
 	enlargedEffectSize,
 	type RedactionEffect,
+	strengthenedEffectSize,
+	withEffectSize,
 } from "../../layers/redaction/redaction";
 import {
 	type ConnectorPortTarget,
@@ -72,6 +76,22 @@ type GroupCommitted = { scale: number; growth: number };
 
 const NOTHING_COMMITTED: GroupCommitted = { scale: 1, growth: 1 };
 
+// A redaction that holds still while layers under it are dragged, and gets
+// stronger as they grow.
+export type LiveCover = {
+	id: string;
+	// As `strengthenRedactions` will have left it after the drags so far.
+	effect: RedactionEffect;
+	// Its box, in document space.
+	corners: readonly Point[];
+	// The dragged layers below it: indices into `groupMembers`, or 0 for one alone.
+	under: readonly number[];
+};
+
+export const NO_COVERS: readonly LiveCover[] = [];
+
+type Pose = { transform: Transform; box: Box };
+
 // What gestures write each frame and the active layer, or group, draws from; the
 // document gets only the result. A sync leaves whatever `heldId` holds alone.
 export type LiveTransform = {
@@ -81,6 +101,10 @@ export type LiveTransform = {
 	// The members as the document has them, in `groupIds`' order.
 	groupMembers: SharedValue<readonly GroupMember[]>;
 	groupCommitted: SharedValue<GroupCommitted>;
+	covers: SharedValue<readonly LiveCover[]>;
+	// The selection's pose as the document has it, or as the last drag left it,
+	// which is what the next commit measures growth and overlap from.
+	coversFrom: SharedValue<Pose>;
 	groupStartX: SharedValue<number>;
 	groupStartY: SharedValue<number>;
 	groupStartRotation: SharedValue<number>;
@@ -123,6 +147,11 @@ export function useLiveTransform(): LiveTransform {
 	const groupIds = useSharedValue<readonly string[]>(NO_GROUP_IDS);
 	const groupMembers = useSharedValue<readonly GroupMember[]>(NO_MEMBERS);
 	const groupCommitted = useSharedValue(NOTHING_COMMITTED);
+	const covers = useSharedValue(NO_COVERS);
+	const coversFrom = useSharedValue<Pose>({
+		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+		box: { halfWidth: 0, halfHeight: 0 },
+	});
 	const groupStartX = useSharedValue(0);
 	const groupStartY = useSharedValue(0);
 	const groupStartRotation = useSharedValue(0);
@@ -154,6 +183,8 @@ export function useLiveTransform(): LiveTransform {
 			groupIds,
 			groupMembers,
 			groupCommitted,
+			covers,
+			coversFrom,
 			groupStartX,
 			groupStartY,
 			groupStartRotation,
@@ -184,6 +215,8 @@ export function useLiveTransform(): LiveTransform {
 			groupIds,
 			groupMembers,
 			groupCommitted,
+			covers,
+			coversFrom,
 			groupStartX,
 			groupStartY,
 			groupStartRotation,
@@ -220,6 +253,8 @@ export type LiveLayerState = {
 	endpointHalfLength?: number;
 	elbow?: LiveElbow;
 	textMetrics?: LiveTextMetrics | null;
+	// The redactions that dragging it may strengthen.
+	covers?: readonly LiveCover[];
 };
 
 function writeLayer(live: LiveTransform, layer: LiveLayerState) {
@@ -240,6 +275,8 @@ function writeLayer(live: LiveTransform, layer: LiveLayerState) {
 		layer.endpointHalfLength ?? layer.box.halfWidth;
 	live.elbow.value = layer.elbow ?? null;
 	live.textMetrics.value = layer.textMetrics ?? null;
+	live.covers.value = layer.covers ?? NO_COVERS;
+	live.coversFrom.value = { transform: layer.transform, box: layer.box };
 }
 
 function clearGroup(live: LiveTransform) {
@@ -285,6 +322,7 @@ function applySync(
 			}
 		} else {
 			clearGroup(live);
+			live.covers.value = NO_COVERS;
 		}
 	}
 	live.activeId.value = id;
@@ -437,17 +475,25 @@ export function measureLiveElbow(live: LiveTransform) {
 	live.controlY.value = middle.y;
 }
 
-export function liveGroupChange(live: LiveTransform): GroupTransformChange {
+function groupChangeAt(
+	live: LiveTransform,
+	{ x, y, scaleX, rotation }: Transform,
+): GroupTransformChange {
 	"worklet";
 	const startX = live.groupStartX.value;
 	const startY = live.groupStartY.value;
 	return {
 		pivot: { x: startX, y: startY },
-		dx: live.x.value - startX,
-		dy: live.y.value - startY,
-		scale: live.scaleX.value,
-		rotation: live.rotation.value - live.groupStartRotation.value,
+		dx: x - startX,
+		dy: y - startY,
+		scale: scaleX,
+		rotation: rotation - live.groupStartRotation.value,
 	};
+}
+
+export function liveGroupChange(live: LiveTransform): GroupTransformChange {
+	"worklet";
+	return groupChangeAt(live, readLiveTransform(live));
 }
 
 function liveGroupGrowth(live: LiveTransform): number {
@@ -456,9 +502,47 @@ function liveGroupGrowth(live: LiveTransform): number {
 	return enlargedEffectSize(growth, live.scaleX.value / scale);
 }
 
-/** Call it as a group's drag commits. */
-export function noteGroupCommitted(live: LiveTransform) {
+// Where dragged layer `index` is with the selection posed at `selection`.
+function coveredPose(
+	live: LiveTransform,
+	index: number,
+	selection: Pose,
+): Pose {
 	"worklet";
+	return live.activeId.value === SELECTION_GROUP_ID
+		? groupMemberPose(
+				live.groupMembers.value[index],
+				groupChangeAt(live, selection.transform),
+			)
+		: selection;
+}
+
+// Matches `strengthenRedactions` for a commit of the selection as it is now.
+function coveredSize(live: LiveTransform, cover: LiveCover): number {
+	"worklet";
+	const now = { transform: readLiveTransform(live), box: readLiveBox(live) };
+	let growth = 1;
+	for (const index of cover.under) {
+		const from = coveredPose(live, index, live.coversFrom.value);
+		if (!liesOver(cover.corners, from.transform, from.box)) continue;
+		const to = coveredPose(live, index, now);
+		growth = Math.max(growth, scaleGrowth(from.transform, to.transform));
+	}
+	const size = effectSize(cover.effect);
+	return strengthenedEffectSize(size, size, growth);
+}
+
+/** Call it as a drag commits. */
+export function noteCommitted(live: LiveTransform) {
+	"worklet";
+	live.covers.value = live.covers.value.map((cover) => ({
+		...cover,
+		effect: withEffectSize(cover.effect, coveredSize(live, cover)),
+	}));
+	live.coversFrom.value = {
+		transform: readLiveTransform(live),
+		box: readLiveBox(live),
+	};
 	live.groupCommitted.value = {
 		scale: live.scaleX.value,
 		growth: liveGroupGrowth(live),
@@ -466,8 +550,9 @@ export function noteGroupCommitted(live: LiveTransform) {
 }
 
 /**
- * The size of redaction `id`'s effect as `transformLayerAbout` will save it. Only a
- * group's drag changes it: a redaction resized alone doesn't enlarge what it hides.
+ * The size of redaction `id`'s effect as a commit of the drag will save it: it
+ * grows with a group it's dragged in, or with what it covers. A redaction
+ * resized alone doesn't enlarge what it hides.
  */
 export function liveEffectSizeOf(
 	live: LiveTransform,
@@ -475,6 +560,12 @@ export function liveEffectSizeOf(
 	resting: RedactionEffect,
 ): number {
 	"worklet";
+	const cover = live.covers.value.find((one) => one.id === id);
+	if (cover?.effect.type === resting.type) {
+		// Never below the document's, should a drag have been claimed before it
+		// had the last one's result.
+		return Math.max(effectSize(resting), coveredSize(live, cover));
+	}
 	const member =
 		live.activeId.value === SELECTION_GROUP_ID
 			? live.groupMembers.value[live.groupIds.value.indexOf(id)]

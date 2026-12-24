@@ -2,7 +2,14 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { renderHook } from "@testing-library/react-native";
+import {
+	createBlankDocument,
+	type EditorDocument,
+	findLayer,
+} from "../../../document/document";
+import { createImageLayer } from "../../../layers/image/image";
 import { type Layer, transformLayerAbout } from "../../../layers/layer";
+import { transformLayer, transformLayers } from "../../../layers/layerEdits";
 import {
 	createRedactionBox,
 	createRedactionStrokes,
@@ -12,14 +19,15 @@ import {
 } from "../../../layers/redaction/redaction";
 import type { GroupFrame } from "../groupSelection";
 import { layerBounds } from "../layerBounds";
-import { resizeMode } from "../layerTargets";
+import { redactionCovers, resizeMode } from "../layerTargets";
 import {
 	holdGroup,
 	holdLayer,
 	type LiveTransform,
 	liveEffectSizeOf,
 	liveGroupChange,
-	noteGroupCommitted,
+	noteCommitted,
+	readLiveTransform,
 	useLiveTransform,
 } from "../liveTransform";
 import { changeSince } from "../transformGestureMath";
@@ -93,7 +101,7 @@ describe("liveEffectSizeOf", () => {
 					saved,
 					changeSince(liveGroupChange(live), before.members[0], members[0]),
 				);
-				noteGroupCommitted(live);
+				noteCommitted(live);
 				assert.ok(saved.type === "redaction");
 				assert.ok(Math.abs(shown - effectSize(saved.effect)) < 1e-9);
 				assert.equal(liveEffectSizeOf(live, start.id, start.effect), shown);
@@ -114,5 +122,145 @@ describe("liveEffectSizeOf", () => {
 		holdLayer(result.current, layer.id, state);
 		scaleTo(result.current, 4);
 		assert.equal(liveEffectSizeOf(result.current, layer.id, layer.effect), 8);
+	});
+});
+
+describe("liveEffectSizeOf for a redaction over what's dragged", () => {
+	const blank = createBlankDocument(1000, 1000, "#ffffff");
+	// 100 × 100 in the middle of the canvas.
+	const photoAt = (id: string): Layer => ({
+		...createImageLayer(blank, "file:///p.png", 400, 400, true),
+		id,
+		transform: { x: 500, y: 500, scaleX: 0.25, scaleY: 0.25, rotation: 0 },
+	});
+	const photo = photoAt("photo");
+	const near = createRedactionBox(
+		{ x: 450, y: 450, width: 100, height: 100 },
+		{ type: "blur", radius: 8 },
+	);
+	// Under it only once the photo has grown.
+	const far = createRedactionBox(
+		{ x: 560, y: 450, width: 100, height: 100 },
+		{ type: "pixelate", size: 20 },
+	);
+	const documentOf = (...layers: Layer[]): EditorDocument => ({
+		...blank,
+		layers,
+	});
+	const redactionIn = (document: EditorDocument, id: string) => {
+		const layer = findLayer(document, id);
+		assert.ok(layer?.type === "redaction");
+		return layer;
+	};
+
+	function hold(live: LiveTransform, document: EditorDocument) {
+		holdLayer(live, photo.id, {
+			transform: photo.transform,
+			box: layerBounds(photo),
+			resizeMode: "none",
+			covers: redactionCovers(document, [photo]),
+		});
+	}
+
+	test.each([[[4]], [[0.5]], [[4, 2]], [[2, 4, 1, 2]], [[0.5, 1]], [[4, 8]]])(
+		"is what's saved after drags of a photo to %j, none drawn yet",
+		async (ends) => {
+			const start = documentOf(photo, near, far);
+			const { result } = await renderHook(() => useLiveTransform());
+			const live = result.current;
+			hold(live, start);
+			let saved = start;
+			const check = () => {
+				for (const { id } of [near, far]) {
+					const resting = redactionIn(start, id).effect;
+					assert.equal(
+						liveEffectSizeOf(live, id, resting),
+						effectSize(redactionIn(saved, id).effect),
+					);
+				}
+			};
+			for (const end of ends) {
+				scaleTo(live, 0.25 * end);
+				const shown = [near, far].map((layer) =>
+					liveEffectSizeOf(live, layer.id, layer.effect),
+				);
+				saved = transformLayer(
+					saved,
+					photo.id,
+					readLiveTransform(live),
+					layerBounds,
+				);
+				noteCommitted(live);
+				assert.deepEqual(
+					shown,
+					[near, far].map(({ id }) =>
+						effectSize(redactionIn(saved, id).effect),
+					),
+				);
+				check();
+			}
+			// Drawn: the next sync writes the document's redactions.
+			hold(live, saved);
+			assert.equal(
+				liveEffectSizeOf(live, near.id, near.effect),
+				effectSize(redactionIn(saved, near.id).effect),
+			);
+		},
+	);
+
+	test("shows the start strength again as a drag shrinks back", async () => {
+		const { result } = await renderHook(() => useLiveTransform());
+		const live = result.current;
+		hold(live, documentOf(photo, near));
+		for (const [scale, size] of [
+			[1, 32],
+			[0.5, 16],
+			[0.125, 8],
+		]) {
+			scaleTo(live, scale);
+			assert.equal(liveEffectSizeOf(live, near.id, near.effect), size);
+		}
+	});
+
+	test("follows the axis that's stretched most", async () => {
+		const { result } = await renderHook(() => useLiveTransform());
+		const live = result.current;
+		hold(live, documentOf(photo, near));
+		live.scaleX.value = 0.75;
+		assert.equal(liveEffectSizeOf(live, near.id, near.effect), 24);
+	});
+
+	test.each([
+		["left out of it", [near]],
+		["locked in it", [{ ...near, locked: true }]],
+	])("is what's saved for a group with the redaction %s", async (_, rest) => {
+		const other = photoAt("other");
+		const start = documentOf(photo, other, ...rest);
+		const members = [photo, other];
+		const { result } = await renderHook(() => useLiveTransform());
+		const live = result.current;
+		const frame = frameOf(members);
+		holdGroup(live, {
+			...frame,
+			state: { ...frame.state, covers: redactionCovers(start, members) },
+		});
+		let saved = start;
+		for (const end of [4, 8, 2]) {
+			scaleTo(live, end);
+			const shown = liveEffectSizeOf(live, near.id, near.effect);
+			const from = frameOf(
+				frame.ids.map((id) => findLayer(saved, id) as Layer),
+			).members;
+			saved = transformLayers(
+				saved,
+				[...frame.ids],
+				changeSince(liveGroupChange(live), frame.members[0], from[0]),
+				layerBounds,
+			);
+			noteCommitted(live);
+			const size = effectSize(redactionIn(saved, near.id).effect);
+			assert.ok(Math.abs(shown - size) < 1e-9);
+			assert.equal(liveEffectSizeOf(live, near.id, near.effect), shown);
+		}
 	});
 });

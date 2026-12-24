@@ -37,7 +37,10 @@ import {
 } from "./layer";
 import { applyLayerStyle, type CopiedLayerStyle } from "./layerStyle";
 import type { RedactionEffect } from "./redaction/redaction";
-import { setRedactionEffect } from "./redaction/redactionEdits";
+import {
+	setRedactionEffect,
+	strengthenRedactions,
+} from "./redaction/redactionEdits";
 import {
 	detachLineBindings,
 	isSequenceBadge,
@@ -450,14 +453,18 @@ export function transformLayer(
 	document: EditorDocument,
 	id: string,
 	transform: Transform,
-	boxOf?: (layer: Layer) => Box,
+	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	const target = findUnlockedLayer(document, id);
 	if (!target || transformsEqual(target.transform, transform)) return document;
 	const bound = isBoundLine(target);
 	const moved = bound ? detachLineBindings(target) : target;
 	const next = replaceLayer(document, target, { ...moved, transform });
-	return bound ? next : recomputeBoundLines(next, [id], boxOf);
+	return strengthenRedactions(
+		document,
+		bound ? next : recomputeBoundLines(next, [id], boxOf),
+		boxOf,
+	);
 }
 
 /**
@@ -936,7 +943,7 @@ export function transformLayers(
 	document: EditorDocument,
 	ids: readonly string[],
 	change: GroupTransformChange,
-	boxOf?: (layer: Layer) => Box,
+	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	if (
 		ids.length === 0 ||
@@ -962,7 +969,11 @@ export function transformLayers(
 	if (!changed) return document;
 	const detached = detachFreeBoundLines(nextLayers, movedIds);
 	const next = withLayers(document, detached);
-	return recomputeBoundLines(next, movedIds, boxOf);
+	return strengthenRedactions(
+		document,
+		recomputeBoundLines(next, movedIds, boxOf),
+		boxOf,
+	);
 }
 
 function restyleLayer(

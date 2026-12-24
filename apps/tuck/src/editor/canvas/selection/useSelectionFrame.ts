@@ -28,10 +28,16 @@ import { layerBounds } from "./layerBounds";
 import {
 	layerControl,
 	layerEndpointHalfLength,
+	redactionCovers,
 	resizeMode,
 } from "./layerTargets";
 import { liveElbowOf } from "./liveElbow";
-import { SELECTION_GROUP_ID, type SelectionFrame } from "./liveTransform";
+import {
+	type LiveCover,
+	NO_COVERS,
+	SELECTION_GROUP_ID,
+	type SelectionFrame,
+} from "./liveTransform";
 import {
 	anchorTopEdge,
 	changeSince,
@@ -53,6 +59,7 @@ type GroupTurn = { rotation: number; members: ReadonlyMap<string, number> };
 function groupFrame(
 	layers: readonly Layer[],
 	turn: GroupTurn | null,
+	covers: readonly LiveCover[],
 ): GroupFrame | null {
 	const turned =
 		turn !== null &&
@@ -73,7 +80,7 @@ function groupFrame(
 		bounds && {
 			ids,
 			members,
-			state: { ...bounds, resizeMode: "none" },
+			state: { ...bounds, resizeMode: "none", covers },
 		}
 	);
 }
@@ -116,6 +123,15 @@ export function useSelectionFrame({
 	// changes. A ref, so it's turned in the render its committed rotation lands in.
 	const groupTurn = useRef<GroupTurn | null>(null);
 
+	// Apart from the frame, which stays the same without any as the document changes.
+	const covers = useMemo(
+		() =>
+			movableLayers.length === 0
+				? NO_COVERS
+				: redactionCovers(document, movableLayers),
+		[document, movableLayers],
+	);
+
 	const selectionFrame = useMemo((): SelectionFrame => {
 		if (movableLayers.length === 0) {
 			return NO_FRAME;
@@ -155,12 +171,13 @@ export function useSelectionFrame({
 					endpointHalfLength: layerEndpointHalfLength(only),
 					elbow: liveElbowOf(only),
 					textMetrics,
+					covers,
 				},
 				groupIds: NO_IDS,
 				groupMembers: NO_MEMBERS,
 			};
 		}
-		const frame = groupFrame(movableLayers, groupTurn.current);
+		const frame = groupFrame(movableLayers, groupTurn.current, covers);
 		return frame
 			? {
 					id: SELECTION_GROUP_ID,
@@ -169,13 +186,18 @@ export function useSelectionFrame({
 					groupMembers: frame.members,
 				}
 			: NO_FRAME;
-	}, [movableLayers]);
+	}, [movableLayers, covers]);
 
 	// The groups a tap or drag selects whole, framed as the selection will be.
 	const groups = useMemo(
 		() =>
 			groupsSelectedWhole(document).flatMap(
-				(layers) => groupFrame(layers, groupTurn.current) ?? [],
+				(layers) =>
+					groupFrame(
+						layers,
+						groupTurn.current,
+						redactionCovers(document, layers),
+					) ?? [],
 			),
 		[document],
 	);

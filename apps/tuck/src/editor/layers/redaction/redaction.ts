@@ -41,7 +41,8 @@ export function isThumbnailSafe(
 }
 
 // `radius` and `size` are in document pixels so scaling a redaction never weakens it.
-// Scaled up along with what it hides, it takes `enlargeEffect` to stay as strong.
+// Scaled up along with what it hides, it takes `enlargeEffect` to stay as strong,
+// and `strengthenRedactions` when what it covers grows without it.
 export type RedactionEffect =
 	| { type: "solid"; color: string }
 	| { type: "blur"; radius: number }
@@ -98,6 +99,21 @@ export function withEffectSize(
 export function enlargedEffectSize(size: number, scale: number): number {
 	"worklet";
 	return size * Math.max(1, scale);
+}
+
+/**
+ * The size of a redaction that was `before` and is `now`, once what it covered
+ * has grown by `growth`. An edit that enlarged it too isn't counted twice.
+ */
+export function strengthenedEffectSize(
+	before: number,
+	now: number,
+	growth: number,
+): number {
+	"worklet";
+	const wanted = enlargedEffectSize(before, growth);
+	// Ratios of scales are inexact, so a hair more than it has isn't more.
+	return wanted > now * (1 + 1e-9) ? wanted : now;
 }
 
 export function enlargeEffect(

@@ -71,7 +71,7 @@ import {
 	liveGroupChange,
 	measureLiveElbow,
 	NO_SPACING_GUIDES,
-	noteGroupCommitted,
+	noteCommitted,
 	readLiveBox,
 	readLiveHandleExtras,
 	readLiveTransform,
@@ -611,6 +611,7 @@ export function useLayerTransformGesture({
 			return;
 		}
 		if (moved.value && id !== null && holding()) {
+			noteCommitted(live);
 			if (duplicating && onDuplicateCommit) {
 				const start = panStart.value.transform;
 				const current = readLiveTransform(live);
@@ -633,13 +634,11 @@ export function useLayerTransformGesture({
 				if (unchanged) {
 					live.duplicating.value = false;
 				} else {
-					noteGroupCommitted(live);
 					scheduleOnRN(onDuplicateCommit, ids, change, live.groupMembers.value);
 				}
 			} else if (id === SELECTION_GROUP_ID) {
 				live.duplicating.value = false;
 				if (onCommitGroup) {
-					noteGroupCommitted(live);
 					scheduleOnRN(
 						onCommitGroup,
 						liveGroupChange(live),

@@ -13,6 +13,7 @@ import {
 	toLayerSpace,
 } from "../../document/geometry";
 import type { Layer } from "../layer";
+import { strengthenRedactions } from "../redaction/redactionEdits";
 import {
 	recomputeBoundLines,
 	recomputeImageEnds,
@@ -121,9 +122,11 @@ export function cropImage(
 	document: EditorDocument,
 	id: string,
 	crop: ImageCrop | null,
-	transform?: Pick<Transform, "x" | "y"> &
-		Partial<Pick<Transform, "scaleX" | "scaleY">>,
-	boxOf?: (layer: Layer) => Box,
+	transform:
+		| (Pick<Transform, "x" | "y"> &
+				Partial<Pick<Transform, "scaleX" | "scaleY">>)
+		| undefined,
+	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	const target = findLayer(document, id);
 	if (target?.type !== "image" || !canCropImage(target)) return document;
@@ -150,9 +153,9 @@ export function cropImage(
 				},
 			}
 		: cropped;
-	return recomputeBoundLines(
-		replaceLayer(document, target, updated),
-		[id],
+	return strengthenRedactions(
+		document,
+		recomputeBoundLines(replaceLayer(document, target, updated), [id], boxOf),
 		boxOf,
 	);
 }

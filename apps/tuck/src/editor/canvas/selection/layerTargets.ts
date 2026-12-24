@@ -1,6 +1,6 @@
 import { makeMutable } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
-import type { Point } from "../../document/geometry";
+import { boxCorners, type Point } from "../../document/geometry";
 import { assertNever } from "../../document/values";
 import { isClippedToCanvas, type Layer } from "../../layers/layer";
 import { loupeCornerRadius, loupeSource } from "../../layers/loupe/loupe";
@@ -26,6 +26,7 @@ import {
 } from "./hitTest";
 import { layerBounds, layerVisualBounds } from "./layerBounds";
 import { liveElbowOf } from "./liveElbow";
+import { type LiveCover, NO_COVERS } from "./liveTransform";
 
 // `viewScale` is screen pixels per document unit and must be > 0.
 export function layerTargets(
@@ -53,6 +54,7 @@ export function layerTargets(
 				endpointHalfLength: layerEndpointHalfLength(layer),
 				elbow: liveElbowOf(layer),
 				anchored: isAnchored(layer),
+				covers: layer.locked ? NO_COVERS : redactionCovers(document, [layer]),
 			};
 		});
 }
@@ -73,6 +75,34 @@ export function layerCovers(layer: Layer, point: Point): boolean {
 	);
 	// A spotlight draws its dimming around the part it lights.
 	return layer.type === "spotlight" ? !hit : hit;
+}
+
+/** The redactions that hold still while `moving` layers under them are dragged. */
+export function redactionCovers(
+	document: EditorDocument,
+	moving: readonly Layer[],
+): readonly LiveCover[] {
+	const indices = new Map(moving.map((layer, index) => [layer.id, index]));
+	const below: number[] = [];
+	const covers: LiveCover[] = [];
+	for (const layer of document.layers) {
+		const index = indices.get(layer.id);
+		if (index !== undefined) {
+			if (layer.type !== "redaction") below.push(index);
+		} else if (
+			layer.type === "redaction" &&
+			layer.effect.type !== "solid" &&
+			below.length > 0
+		) {
+			covers.push({
+				id: layer.id,
+				effect: layer.effect,
+				corners: boxCorners(layer.transform, layerBounds(layer)),
+				under: [...below],
+			});
+		}
+	}
+	return covers.length > 0 ? covers : NO_COVERS;
 }
 
 function isAnchored(layer: Layer): boolean {
