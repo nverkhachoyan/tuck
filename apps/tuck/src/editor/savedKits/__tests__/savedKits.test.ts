@@ -12,6 +12,7 @@ import { createImageLayer, type ImageLayer } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
 import { copyLayers, pasteLayers } from "../../layers/layerEdits";
 import type { RedactionMask } from "../../layers/redaction/redaction";
+import { createRedactionBox } from "../../layers/redaction/redaction";
 import {
 	connectorPortPoint,
 	defaultLayerBox,
@@ -551,6 +552,20 @@ describe("normalizeKitPayload", () => {
 });
 
 describe("fitKitToArea", () => {
+	test("keeps a redaction's effect when the kit is shrunk to fit", () => {
+		const effect = { type: "blur", radius: 8 } as const;
+		const redaction = createRedactionBox(
+			{ x: -500, y: -250, width: 1000, height: 500 },
+			effect,
+		);
+		const [fitted] = fitKitToArea(
+			{ layers: [redaction], groups: [] },
+			{ width: 1000, height: 500 },
+			{ x: 0, y: 0, width: 500, height: 500 },
+		).layers;
+		assert.deepEqual(fitted.type === "redaction" && fitted.effect, effect);
+	});
+
 	test("scales oversized kits to 85% of the area and centers them", () => {
 		const box = boxLayer(200, 0, 100, 60);
 		const line = createShapeLayer(

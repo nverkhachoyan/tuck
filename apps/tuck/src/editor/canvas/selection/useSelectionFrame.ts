@@ -66,6 +66,7 @@ function groupFrame(
 		box: layerBounds(layer),
 		resizeMode: resizeMode(layer),
 		elbow: liveElbowOf(layer, ids),
+		effect: layer.type === "redaction" ? layer.effect : undefined,
 	}));
 	const bounds = groupBounds(members, turned ? turn.rotation : 0);
 	return (

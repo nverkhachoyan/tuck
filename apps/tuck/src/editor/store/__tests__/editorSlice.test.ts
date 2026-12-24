@@ -2068,6 +2068,63 @@ describe("editorSlice", () => {
 			assert.equal(store.getState().document, before);
 		});
 
+		describe("a photo's blur scaled along with it", () => {
+			const enlarge = {
+				pivot: { x: 850, y: 850 },
+				dx: 0,
+				dy: 0,
+				scale: 4,
+				rotation: 0,
+			};
+			const effectsIn = (store: ReturnType<typeof createTestStore>) =>
+				(store.getState().document?.layers ?? []).flatMap((layer) =>
+					layer.type === "redaction" ? [layer.effect] : [],
+				);
+			function blurredText() {
+				const { store } = storeWithText();
+				const { actions } = store.getState();
+				actions.addRedactionBox(
+					{ x: 800, y: 800, width: 100, height: 100 },
+					{ type: "blur", radius: 8 },
+				);
+				actions.selectAll();
+				return { store, actions };
+			}
+
+			test("grows, and undo and redo take the growth along", () => {
+				const { store, actions } = blurredText();
+				actions.transformSelectedLayers(enlarge);
+				assert.deepEqual(effectsIn(store), [{ type: "blur", radius: 32 }]);
+				actions.undo();
+				assert.deepEqual(effectsIn(store), [{ type: "blur", radius: 8 }]);
+				actions.redo();
+				assert.deepEqual(effectsIn(store), [{ type: "blur", radius: 32 }]);
+			});
+
+			test("grows in the copy alone when it's duplicated larger", () => {
+				const { store, actions } = blurredText();
+				actions.duplicateLayersAt(store.getState().selectedLayerIds, enlarge);
+				assert.deepEqual(effectsIn(store), [
+					{ type: "blur", radius: 8 },
+					{ type: "blur", radius: 32 },
+				]);
+			});
+
+			test("stays as large in a plain duplicate", () => {
+				const { store, actions } = blurredText();
+				actions.transformSelectedLayers(enlarge);
+				actions.duplicateLayersAt(store.getState().selectedLayerIds, {
+					...enlarge,
+					dx: 20,
+					scale: 1,
+				});
+				assert.deepEqual(effectsIn(store), [
+					{ type: "blur", radius: 32 },
+					{ type: "blur", radius: 32 },
+				]);
+			});
+		});
+
 		test("duplicateLayersAt commits clone(s) and group in one atomic undo step and ignores no-ops", () => {
 			const { store, text } = storeWithText();
 			const actions = store.getState().actions;

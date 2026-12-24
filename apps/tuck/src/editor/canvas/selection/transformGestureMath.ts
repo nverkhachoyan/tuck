@@ -11,6 +11,7 @@ import {
 	transformAbout,
 	transformsEqual,
 } from "../../document/geometry";
+import type { RedactionEffect } from "../../layers/redaction/redaction";
 import type { LineFrame } from "../../layers/shape/elbowRoute";
 import {
 	type ControlMode,
@@ -357,6 +358,8 @@ export type GroupMember = {
 	box: Box;
 	resizeMode: ResizeMode;
 	elbow?: LiveElbow;
+	// A redaction's.
+	effect?: RedactionEffect;
 };
 
 export function isUnchanged({
@@ -382,6 +385,7 @@ export function groupElbowFrame(
 }
 
 // Matches `transformLayerAbout`: a member that resizes its box takes the scale there.
+// A redaction's effect depends on more than `change`: see `liveEffectSizeOf`.
 export function groupMemberPose(
 	{ transform, box, resizeMode, elbow }: GroupMember,
 	change: GroupTransformChange,

@@ -13,6 +13,11 @@ import {
 	transformsEqual,
 } from "../../document/geometry";
 import {
+	effectSize,
+	enlargedEffectSize,
+	type RedactionEffect,
+} from "../../layers/redaction/redaction";
+import {
 	type ConnectorPortTarget,
 	connectorPortLocalPoint,
 	lineEndpoints,
@@ -61,6 +66,12 @@ const NO_GROUP_IDS: readonly string[] = [];
 const NO_MEMBERS: readonly GroupMember[] = [];
 export const NO_SPACING_GUIDES: readonly SpacingGuide[] = [];
 
+// How far drags already committed have taken `groupMembers`, which a sync hasn't
+// replaced yet: their scale, and how much they enlarged the redactions' effects.
+type GroupCommitted = { scale: number; growth: number };
+
+const NOTHING_COMMITTED: GroupCommitted = { scale: 1, growth: 1 };
+
 // What gestures write each frame and the active layer, or group, draws from; the
 // document gets only the result. A sync leaves whatever `heldId` holds alone.
 export type LiveTransform = {
@@ -69,6 +80,7 @@ export type LiveTransform = {
 	groupIds: SharedValue<readonly string[]>;
 	// The members as the document has them, in `groupIds`' order.
 	groupMembers: SharedValue<readonly GroupMember[]>;
+	groupCommitted: SharedValue<GroupCommitted>;
 	groupStartX: SharedValue<number>;
 	groupStartY: SharedValue<number>;
 	groupStartRotation: SharedValue<number>;
@@ -110,6 +122,7 @@ export function useLiveTransform(): LiveTransform {
 	const heldId = useSharedValue<string | null>(null);
 	const groupIds = useSharedValue<readonly string[]>(NO_GROUP_IDS);
 	const groupMembers = useSharedValue<readonly GroupMember[]>(NO_MEMBERS);
+	const groupCommitted = useSharedValue(NOTHING_COMMITTED);
 	const groupStartX = useSharedValue(0);
 	const groupStartY = useSharedValue(0);
 	const groupStartRotation = useSharedValue(0);
@@ -140,6 +153,7 @@ export function useLiveTransform(): LiveTransform {
 			heldId,
 			groupIds,
 			groupMembers,
+			groupCommitted,
 			groupStartX,
 			groupStartY,
 			groupStartRotation,
@@ -169,6 +183,7 @@ export function useLiveTransform(): LiveTransform {
 			heldId,
 			groupIds,
 			groupMembers,
+			groupCommitted,
 			groupStartX,
 			groupStartY,
 			groupStartRotation,
@@ -241,6 +256,7 @@ function writeGroup(live: LiveTransform, { ids, members, state }: GroupFrame) {
 	live.groupStartRotation.value = state.transform.rotation;
 	live.groupIds.value = ids;
 	live.groupMembers.value = members;
+	live.groupCommitted.value = NOTHING_COMMITTED;
 }
 
 function applySync(
@@ -432,6 +448,40 @@ export function liveGroupChange(live: LiveTransform): GroupTransformChange {
 		scale: live.scaleX.value,
 		rotation: live.rotation.value - live.groupStartRotation.value,
 	};
+}
+
+function liveGroupGrowth(live: LiveTransform): number {
+	"worklet";
+	const { scale, growth } = live.groupCommitted.value;
+	return enlargedEffectSize(growth, live.scaleX.value / scale);
+}
+
+/** Call it as a group's drag commits. */
+export function noteGroupCommitted(live: LiveTransform) {
+	"worklet";
+	live.groupCommitted.value = {
+		scale: live.scaleX.value,
+		growth: liveGroupGrowth(live),
+	};
+}
+
+/**
+ * The size of redaction `id`'s effect as `transformLayerAbout` will save it. Only a
+ * group's drag changes it: a redaction resized alone doesn't enlarge what it hides.
+ */
+export function liveEffectSizeOf(
+	live: LiveTransform,
+	id: string,
+	resting: RedactionEffect,
+): number {
+	"worklet";
+	const member =
+		live.activeId.value === SELECTION_GROUP_ID
+			? live.groupMembers.value[live.groupIds.value.indexOf(id)]
+			: undefined;
+	return member?.effect?.type === resting.type
+		? effectSize(member.effect) * liveGroupGrowth(live)
+		: effectSize(resting);
 }
 
 function livePoseOf(

@@ -23,6 +23,7 @@ import {
 	flipLayer,
 	isFlippableLayer,
 	isLayer,
+	type Layer,
 	layerKindName,
 	reorderLayer,
 	resizeLayerBox,
@@ -36,6 +37,7 @@ import {
 	createRedactionStrokes,
 	type RedactionBox,
 	type RedactionEffect,
+	type RedactionLayer,
 } from "../redaction/redaction";
 import { createShapeLayer, type ShapeLayer } from "../shape/shape";
 import { createSpotlightLayer } from "../spotlight/spotlight";
@@ -284,6 +286,47 @@ describe("transformLayerAbout", () => {
 			half,
 		);
 		assert.equal(text.transform.scaleY, 0.5);
+	});
+
+	const box = createRedactionBox(
+		{ x: 0, y: 0, width: 40, height: 20 },
+		{ type: "solid", color: "#000000" },
+	);
+	const redactions: Record<RedactionLayer["shape"], RedactionLayer> = {
+		box,
+		strokes: createRedactionStrokes(
+			{ type: "pen", width: 20, points: [0, 0, 40, 0] },
+			box.effect,
+		),
+		mask: { ...box, shape: "mask", mask: "mask.png" },
+	};
+	const effects = [
+		["blur", (radius: number): RedactionEffect => ({ type: "blur", radius })],
+		[
+			"pixelate",
+			(size: number): RedactionEffect => ({ type: "pixelate", size }),
+		],
+	] as const;
+
+	test.each(
+		(["box", "strokes", "mask"] as const).flatMap((shape) =>
+			effects.map(([name, of]) => [shape, name, of] as const),
+		),
+	)("a %s's %s grows with what it hides, and never shrinks", (shape, _, of) => {
+		const effectAfter = (...scales: number[]) =>
+			scales.reduce<Layer>(
+				(layer, scale) => transformLayerAbout(layer, { ...half, scale }),
+				{ ...redactions[shape], effect: of(8) },
+			) as RedactionLayer;
+		assert.deepEqual(effectAfter(4).effect, of(32));
+		assert.deepEqual(effectAfter(0.5).effect, of(8));
+		assert.deepEqual(effectAfter(4, 0.5).effect, of(32));
+		assert.deepEqual(effectAfter(1).effect, of(8));
+	});
+
+	test("leaves a solid redaction's color alone", () => {
+		const scaled = transformLayerAbout(box, { ...half, scale: 4 });
+		assert.equal(scaled.type === "redaction" && scaled.effect, box.effect);
 	});
 
 	test("returns the same layer when nothing changes", () => {

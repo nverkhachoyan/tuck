@@ -1,7 +1,11 @@
 import { useMigratedPreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
 import { type Size, shortSide } from "../document/geometry";
-import type { RedactionEffect } from "../layers/redaction/redaction";
+import {
+	effectSize,
+	enlargeEffect,
+	type RedactionEffect,
+} from "../layers/redaction/redaction";
 
 /**
  * How a new redaction looks, whichever tool adds it: Redact, Find, or Cut
@@ -74,9 +78,13 @@ export function redactionEffect(look: RedactLook, size: Size): RedactionEffect {
 	}
 }
 
+// A canvas whose size changed slightly still shows the strength that was picked.
+const STRENGTH_SLACK = 0.9;
+
 /**
- * `look` showing an existing redaction's effect: its color, or the strength
- * closest to its blur or pixels, on a canvas of `size`.
+ * `look` showing an existing redaction's effect: its color, or the strongest
+ * strength its blur or pixels reach, on a canvas of `size`. A scaled one is
+ * between two, and the stronger would claim more than it hides.
  */
 export function withEffect<T extends RedactLook>(
 	look: T,
@@ -91,12 +99,11 @@ export function withEffect<T extends RedactLook>(
 			? [BLUR_STRENGTHS, effect.radius]
 			: [PIXEL_SIZES, effect.size];
 	const share = value / shortSide(size);
-	let strength = 0;
-	strengths.forEach((candidate, index) => {
-		if (Math.abs(candidate - share) < Math.abs(strengths[strength] - share)) {
-			strength = index;
-		}
-	});
+	const strength = Math.max(
+		0,
+		strengths.filter((candidate) => share >= candidate * STRENGTH_SLACK)
+			.length - 1,
+	);
 	return { ...look, effect: effect.type, strength };
 }
 
@@ -108,6 +115,44 @@ export function sameEffect(left: RedactLook, right: RedactLook) {
 			? left.color === right.color
 			: left.strength === right.strength)
 	);
+}
+
+/**
+ * A redaction's effect once its controls, showing `shown`, are changed to
+ * `next`. One enlarged past its strength stays as far past it until another
+ * strength is picked.
+ */
+export function changeEffect(
+	effect: RedactionEffect,
+	shown: RedactLook,
+	next: RedactLook,
+	size: Size,
+): RedactionEffect {
+	if (sameEffect(shown, next)) return effect;
+	const preset = redactionEffect(next, size);
+	return effect.type === "solid" || next.strength !== shown.strength
+		? preset
+		: enlargeEffect(
+				preset,
+				effectSize(effect) / effectSize(redactionEffect(shown, size)),
+			);
+}
+
+/** `changeEffect` for several redactions, which all take the strongest it gives. */
+export function changeSharedEffect(
+	effects: readonly RedactionEffect[],
+	look: RedactLook,
+	change: Partial<RedactLook>,
+	size: Size,
+): RedactionEffect {
+	return effects
+		.map((effect) => {
+			const shown = withEffect(look, effect, size);
+			return changeEffect(effect, shown, { ...shown, ...change }, size);
+		})
+		.reduce((strongest, effect) =>
+			effectSize(effect) > effectSize(strongest) ? effect : strongest,
+		);
 }
 
 export function useRedactLook() {

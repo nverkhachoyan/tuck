@@ -51,6 +51,57 @@ function applyCrop(document: EditorDocument, state: CropState) {
 	return reframeDocument(document, framing, false);
 }
 
+describe("cropping a photo that was shrunk on its canvas", () => {
+	test("keeps the photo's scale, so its blur hides as much", () => {
+		const original = landscape();
+		const [image] = original.layers;
+		const scale = 0.25;
+		const small: EditorDocument = {
+			...original,
+			layers: [
+				{
+					...image,
+					transform: { ...image.transform, scaleX: scale, scaleY: scale },
+				},
+				createRedactionBox(
+					{ x: 1900, y: 1400, width: 200, height: 200 },
+					{ type: "blur", radius: 8 },
+				),
+			],
+		};
+		const start = startCrop(small);
+		const state = pickRatio(start, 1, null).crop;
+		const cropped = reframeDocument(
+			small,
+			cropFraming(state, photo, scale, small.background),
+			false,
+		);
+		const [photoAfter, blur] = cropped.layers;
+		assert.equal(cropped.width, 3000);
+		assert.equal(photoAfter.transform.scaleX, scale);
+		assert.equal(blur.transform.scaleX, 1);
+		assert.deepEqual(blur.type === "redaction" && blur.effect, {
+			type: "blur",
+			radius: 8,
+		});
+	});
+
+	test("previews the blur enlarged as much as the photo", () => {
+		const placement = {
+			transform: { x: 500, y: 500, scaleX: 0.25, scaleY: 0.25, rotation: 0 },
+			flipped: false,
+			headerHeight: 0,
+		};
+		const { scaleX } = cropSpaceTransform(
+			{ x: 500, y: 500, scaleX: 1, scaleY: 1, rotation: 0 },
+			placement,
+			resetCrop(photo),
+			true,
+		);
+		assert.equal(scaleX, 4);
+	});
+});
+
 describe("startCrop", () => {
 	test("starts a new document at the whole photo", () => {
 		assert.deepEqual(startCrop(landscape()), resetCrop(photo));
