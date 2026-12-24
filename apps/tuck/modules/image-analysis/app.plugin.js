@@ -1,4 +1,9 @@
-const { AndroidConfig, withAndroidManifest } = require("expo/config-plugins");
+const path = require("node:path");
+const {
+	AndroidConfig,
+	withAndroidManifest,
+	withPodfile,
+} = require("expo/config-plugins");
 
 // The ML Kit models Play services should download when the app is installed,
 // rather than the first time they're used.
@@ -27,4 +32,30 @@ function withMlKitDependencies(config) {
 	});
 }
 
-module.exports = withMlKitDependencies;
+// CocoaPods' own podspecs download ONNX Runtime from download.onnxruntime.ai, which
+// is down (microsoft/onnxruntime#34408). The ones in `pods/` are copies that take the
+// same version from NuGet and GitHub. Once the host is back, delete them and this.
+function withOnnxRuntimePods(config) {
+	return withPodfile(config, (config) => {
+		const podfile = config.modResults;
+		if (podfile.contents.includes("pod 'onnxruntime-c'")) return config;
+		const pods = path
+			.relative(
+				config.modRequest.platformProjectRoot,
+				path.join(__dirname, "pods"),
+			)
+			.replaceAll(path.sep, "/");
+		const target = `target '${config.modRequest.projectName}' do\n`;
+		if (!podfile.contents.includes(target)) {
+			throw new Error(`The Podfile has no "${target.trim()}".`);
+		}
+		podfile.contents = podfile.contents.replace(
+			target,
+			`${target}  pod 'onnxruntime-c', :podspec => '${pods}/onnxruntime-c.podspec.json'\n` +
+				`  pod 'onnxruntime-objc', :podspec => '${pods}/onnxruntime-objc.podspec.json', :modular_headers => true\n`,
+		);
+		return config;
+	});
+}
+
+module.exports = (config) => withOnnxRuntimePods(withMlKitDependencies(config));

@@ -18,6 +18,7 @@ Dev build only (no Expo Go). Rebuild native binaries after changing `modules/`, 
   ```sh
   PODS_ROOT=$PWD/ios/Pods node_modules/expo-modules-jsi/apple/scripts/build-xcframework.sh --clean
   ```
+- **ONNX Runtime pods:** `download.onnxruntime.ai` is down ([microsoft/onnxruntime#34408](https://github.com/microsoft/onnxruntime/issues/34408)), so `modules/image-analysis/pods/` holds podspecs that take the same version from NuGet and GitHub, and `modules/image-analysis/app.plugin.js` adds them to the Podfile. To upgrade, change the version, URL, and `sha256` in both along with `ImageAnalysis.podspec`.
 - **Switching a device between Debug and Release:** The prebuilt React, Hermes, and Expo frameworks are swapped by a build script trusting each pod's `.last_build_configuration` file, which `pod install` can reset without swapping the framework.
   - A Debug app that fails to link, or dies at launch with `Symbol not found … CDPDebugAPI`, has the Release frameworks. Write the real flavor into those files and the next build swaps them.
 
