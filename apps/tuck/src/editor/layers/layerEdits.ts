@@ -28,6 +28,7 @@ import {
 	type SlotImage,
 } from "./image/photoSlots";
 import {
+	duplicateDistance,
 	duplicateLayer,
 	type Layer,
 	layerKindName,
@@ -609,19 +610,25 @@ export function deleteLayers(
 }
 
 /**
- * Duplicates each unlocked layer in `ids`, offset as `duplicateLayer` does, all
- * on top in their bottom-to-top document order. Returns the document itself
- * when nothing matches, and the new copies' ids for the store to select.
+ * Duplicates each unlocked layer in `ids`, all on top in their bottom-to-top
+ * document order and all offset by the largest distance any would get alone.
+ * Returns the document itself when nothing matches, and the new copies' ids for
+ * the store to select.
  */
 export function duplicateLayers(
 	document: EditorDocument,
 	ids: readonly string[],
 ): { document: EditorDocument; copyIds: string[] } {
 	const wanted = new Set(unlockedIds(document, ids));
-	const pairs = document.layers
-		.filter((layer) => wanted.has(layer.id))
-		.map((layer) => ({ source: layer, copy: duplicateLayer(layer) }));
-	if (pairs.length === 0) return { document, copyIds: [] };
+	const sources = document.layers.filter((layer) => wanted.has(layer.id));
+	if (sources.length === 0) return { document, copyIds: [] };
+	// Offsets of their own would slide a redaction off what it covers, and an
+	// arrow off what it points at.
+	const distance = Math.max(...sources.map(duplicateDistance));
+	const pairs = sources.map((source) => ({
+		source,
+		copy: duplicateLayer(source, distance),
+	}));
 	const idMap = new Map(pairs.map(({ source, copy }) => [source.id, copy.id]));
 	const copies = renumberCopiedBadges(
 		document,
