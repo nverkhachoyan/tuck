@@ -4,6 +4,7 @@ import {
 	type Framing,
 	framingAnchor,
 	type PhotoPlacement,
+	rebasePoint,
 	rebaseTransform,
 } from "../../document/framing";
 import {
@@ -93,6 +94,19 @@ export function cropAngle(state: CropState): number {
 	return normalizeAngle(state.quarterTurns * QUARTER_TURN + state.straighten);
 }
 
+// Crop space as a placement of the photo: at the origin, one unit per pixel.
+function cropPlacement(
+	anchor: PhotoPlacement,
+	crop: CropState,
+): PhotoPlacement {
+	"worklet";
+	return {
+		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: cropAngle(crop) },
+		flipped: crop.flipped,
+		flippedY: anchor.flippedY,
+	};
+}
+
 /**
  * Where a layer lands in crop space, with the anchor at the origin at one unit
  * per pixel. `turn` is whether it turns with the photo.
@@ -104,12 +118,25 @@ export function cropSpaceTransform(
 	turn: boolean,
 ): Transform {
 	"worklet";
-	const to = {
-		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: cropAngle(crop) },
-		flipped: crop.flipped,
-		flippedY: anchor.flippedY,
-	};
-	return rebaseTransform(transform, anchor, to, turn);
+	return rebaseTransform(transform, anchor, cropPlacement(anchor, crop), turn);
+}
+
+/** A point in a layer's own space, as `cropSpaceTransform` places the layer. */
+export function cropSpaceSource(
+	point: Point,
+	transform: Transform,
+	anchor: PhotoPlacement & { headerHeight: number },
+	crop: CropState,
+	turn: boolean,
+): Point {
+	"worklet";
+	return rebasePoint(
+		point,
+		transform,
+		cropSpaceTransform(transform, anchor, crop, turn),
+		anchor,
+		cropPlacement(anchor, crop),
+	);
 }
 
 /** The photo's size as the quarter turns show it, before straightening. */

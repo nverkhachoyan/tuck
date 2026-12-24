@@ -1,49 +1,30 @@
 import { type ReactNode, useMemo } from "react";
-import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
+import { useDerivedValue } from "react-native-reanimated";
 import {
 	Group,
-	ImageFilter,
 	Oval,
-	Paint,
 	Path,
 	RoundedRect,
 	rect,
 	rrect,
-	type SkImageFilter,
 	type SkPath,
 	type SkRect,
 	type SkRRect,
 } from "react-native-skia";
 import type { Point, Size } from "../../document/geometry";
 import {
-	LOUPE_CONNECTOR_HALO_COLOR,
-	LOUPE_INNER_HAIRLINE_COLOR,
-	LOUPE_RETICLE_HALO_COLOR,
-	loupeConnectorPath,
-	loupeConnectorStrokeWidth,
-	loupeInnerHairlineRRect,
-	loupeLayerClipRect,
-	loupeLensRRect,
-	loupeReticleDotPath,
-	loupeReticlePath,
-	loupeReticleStrokeWidth,
-} from "../../layers/loupe/LoupeLayerView";
-import {
 	isLoupeSourceDetached,
 	type LoupeLayer,
 	type LoupeSubsceneTransform,
-	loupeShadowScale,
 	loupeSource,
 	loupeSubsceneTransform,
 } from "../../layers/loupe/loupe";
-import { hasLayerShadow, shadowOpacity } from "../../layers/shadow";
 import { spotlightVeilPath } from "../../layers/spotlight/SpotlightLayerView";
 import {
 	clampSpotlightCornerRadius,
 	type SpotlightLayer,
 	spotlightBorderWidth,
 } from "../../layers/spotlight/spotlight";
-import { makeDropShadowFilterRaw } from "../../render/shadowFilter";
 import {
 	type LiveTransform,
 	liveBoxOf,
@@ -51,6 +32,7 @@ import {
 	SELECTION_GROUP_ID,
 } from "../selection/liveTransform";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
+import { AnimatedLoupe } from "./AnimatedLoupe";
 import { useResting } from "./useResting";
 
 export function LiveSpotlight({
@@ -172,51 +154,9 @@ export function LiveLoupe({
 	live: LiveTransform;
 	subscene?: ReactNode;
 }) {
-	const hasShadow = hasLayerShadow(layer.shadow);
-	return (
-		<LiveLoupeBody
-			key={hasShadow ? 1 : 0}
-			layer={layer}
-			live={live}
-			subscene={subscene}
-			hasShadow={hasShadow}
-		/>
-	);
-}
-
-function LiveLoupeBody({
-	layer,
-	live,
-	subscene,
-	hasShadow,
-}: {
-	layer: LoupeLayer;
-	live: LiveTransform;
-	subscene?: ReactNode;
-	hasShadow: boolean;
-}) {
-	const {
-		id,
-		shape,
-		width,
-		height,
-		zoom,
-		connector,
-		borderColor,
-		borderWidth,
-		transform,
-	} = layer;
-	const opacity = layer.opacity ?? 1;
-	const rawCornerRadius = shape === "rect" ? (layer.cornerRadius ?? 0) : 0;
+	const { id, width, height, zoom, transform } = layer;
 	const restingSource = loupeSource(layer);
 	const hasExplicitSource = layer.source !== undefined;
-	const shadow = hasShadow ? (layer.shadow ?? null) : null;
-	const shadowColor = shadow?.color ?? "";
-	const shadowBlur = shadow?.blur ?? 0;
-	const shadowOffsetX = shadow?.offsetX ?? 0;
-	const shadowOffsetY = shadow?.offsetY ?? 0;
-	const shadowAlpha = shadow ? shadowOpacity(shadow) : 0;
-
 	const { x: sourceX, y: sourceY } = restingSource;
 	const resting = useResting(
 		useMemo(
@@ -272,202 +212,19 @@ function LiveLoupeBody({
 		return { x: rest.sourceX, y: rest.sourceY };
 	}, [live, id, resting, halfW, halfH]);
 
-	const showConnector = useDerivedValue(
-		() => connector !== false && isLoupeSourceDetached(liveSource.value),
-		[connector, liveSource],
-	);
 	const subsceneTransform = useDerivedValue<LoupeSubsceneTransform>(() => {
 		return (
 			loupeSubsceneTransform(currentTransform.value, liveSource.value, zoom) ??
 			IDENTITY_LOUPE_TRANSFORM
 		);
 	}, [currentTransform, liveSource, zoom]);
-	const lensRRect = useDerivedValue<SkRRect>(
-		() => loupeLensRRect(shape, halfW.value, halfH.value, rawCornerRadius),
-		[shape, halfW, halfH, rawCornerRadius],
+	return (
+		<AnimatedLoupe
+			layer={layer}
+			halfWidth={halfW}
+			halfHeight={halfH}
+			source={liveSource}
+			lens={subscene && <Group transform={subsceneTransform}>{subscene}</Group>}
+		/>
 	);
-	const innerRRect = useDerivedValue<SkRRect>(
-		() =>
-			loupeInnerHairlineRRect(
-				shape,
-				halfW.value,
-				halfH.value,
-				rawCornerRadius,
-				borderWidth,
-			),
-		[shape, halfW, halfH, rawCornerRadius, borderWidth],
-	);
-
-	const built = useBuilt();
-	const connectorPath = useDerivedValue<SkPath>(
-		() =>
-			noted(
-				built,
-				loupeConnectorPath(
-					shape,
-					halfW.value,
-					halfH.value,
-					rawCornerRadius,
-					borderWidth,
-					liveSource.value,
-					showConnector.value,
-				),
-			),
-		[
-			built,
-			shape,
-			rawCornerRadius,
-			borderWidth,
-			halfW,
-			halfH,
-			liveSource,
-			showConnector,
-		],
-	);
-	const reticlePath = useDerivedValue<SkPath>(
-		() =>
-			noted(
-				built,
-				loupeReticlePath(
-					halfW.value,
-					halfH.value,
-					borderWidth,
-					liveSource.value,
-					showConnector.value,
-				),
-			),
-		[built, borderWidth, halfW, halfH, liveSource, showConnector],
-	);
-	const reticleDotPath = useDerivedValue<SkPath>(
-		() =>
-			noted(
-				built,
-				loupeReticleDotPath(borderWidth, liveSource.value, showConnector.value),
-			),
-		[built, borderWidth, liveSource, showConnector],
-	);
-	useFreeReplaced(built, connectorPath, reticlePath, reticleDotPath);
-
-	const shadowBuilt = useBuilt();
-	const shadowScaleVal = useDerivedValue(
-		() => (hasShadow ? loupeShadowScale(halfW.value * 2, halfH.value * 2) : 0),
-		[hasShadow, halfW, halfH],
-	);
-	const shadowFilterVal = useDerivedValue<SkImageFilter | null>(() => {
-		if (!hasShadow) return null;
-		return noted(
-			shadowBuilt,
-			makeDropShadowFilterRaw(
-				shadowColor,
-				shadowBlur,
-				shadowOffsetX,
-				shadowOffsetY,
-				shadowAlpha,
-				shadowScaleVal.value,
-			),
-		);
-	}, [
-		hasShadow,
-		shadowBuilt,
-		shadowColor,
-		shadowBlur,
-		shadowOffsetX,
-		shadowOffsetY,
-		shadowAlpha,
-		shadowScaleVal,
-	]);
-	useFreeReplaced(shadowBuilt, shadowFilterVal);
-
-	const clipRect = useDerivedValue<SkRect>(
-		() =>
-			loupeLayerClipRect(
-				halfW.value,
-				halfH.value,
-				borderWidth,
-				liveSource.value,
-				showConnector.value,
-				shadow,
-			),
-		[halfW, halfH, borderWidth, liveSource, showConnector, shadow],
-	);
-
-	if (opacity <= 0) return null;
-
-	const connectorStroke = loupeConnectorStrokeWidth(borderWidth);
-	const reticleStroke = loupeReticleStrokeWidth(borderWidth);
-
-	const content = (
-		<Group>
-			<Path
-				path={connectorPath}
-				style="stroke"
-				strokeWidth={connectorStroke + 2}
-				strokeCap="round"
-				color={LOUPE_CONNECTOR_HALO_COLOR}
-			/>
-			<Path
-				path={connectorPath}
-				style="stroke"
-				strokeWidth={connectorStroke}
-				strokeCap="round"
-				color={borderColor}
-			/>
-			<Path
-				path={reticlePath}
-				style="stroke"
-				strokeWidth={reticleStroke + 2}
-				color={LOUPE_RETICLE_HALO_COLOR}
-			/>
-			<Path
-				path={reticlePath}
-				style="stroke"
-				strokeWidth={reticleStroke}
-				color={borderColor}
-			/>
-			<Path path={reticleDotPath} color={borderColor} />
-			<Group clip={lensRRect}>
-				{subscene && <Group transform={subsceneTransform}>{subscene}</Group>}
-			</Group>
-			<RoundedRect
-				rect={innerRRect}
-				style="stroke"
-				strokeWidth={1}
-				color={LOUPE_INNER_HAIRLINE_COLOR}
-			/>
-			<RoundedRect
-				rect={lensRRect}
-				style="stroke"
-				strokeWidth={borderWidth}
-				color={borderColor}
-			/>
-		</Group>
-	);
-
-	if (hasShadow) {
-		return (
-			<Group clip={clipRect}>
-				<Group
-					layer={
-						<Paint opacity={opacity < 1 ? opacity : undefined}>
-							<ImageFilter
-								filter={shadowFilterVal as DerivedValue<SkImageFilter>}
-							/>
-						</Paint>
-					}
-				>
-					{content}
-				</Group>
-			</Group>
-		);
-	}
-
-	if (opacity < 1) {
-		return (
-			<Group clip={clipRect}>
-				<Group layer={<Paint opacity={opacity} />}>{content}</Group>
-			</Group>
-		);
-	}
-
-	return content;
 }

@@ -21,6 +21,7 @@ import {
 	type CanvasCursor,
 	cursorStyle,
 } from "../../canvas/input/canvasCursor";
+import { AnimatedLoupe } from "../../canvas/live/AnimatedLoupe";
 import {
 	SELECTION_HALO,
 	SELECTION_HALO_PX,
@@ -37,16 +38,22 @@ import {
 	type PhotoPlacement,
 	turnsWithPhoto,
 } from "../../document/framing";
-import type { Size } from "../../document/geometry";
+import type { Point, Size } from "../../document/geometry";
 import type { ImageLayer } from "../../layers/image/image";
 import { LayerContent } from "../../layers/LayerContent";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
+import type { LoupeLayer } from "../../layers/loupe/loupe";
 import { buildPath } from "../../render/strokePaths";
 import { useEditorContext } from "../editorContext";
 import { CropControls } from "./CropDock";
 import type { CropHandle } from "./cropDrag";
-import { type CropState, cropAngle, cropSpaceTransform } from "./cropGeometry";
+import {
+	type CropState,
+	cropAngle,
+	cropSpaceSource,
+	cropSpaceTransform,
+} from "./cropGeometry";
 import { useCropGesture } from "./useCropGesture";
 import type { CropController } from "./useCropTool";
 
@@ -313,8 +320,50 @@ function CropLayer({
 
 	return (
 		<Group transform={transform}>
-			<LayerContent layer={layer} uri={uri} onImageError={onImageError} />
+			{layer.type === "loupe" && layer.source ? (
+				<CropLoupe
+					layer={layer}
+					source={layer.source}
+					anchor={from}
+					crop={crop}
+					turn={turn}
+				/>
+			) : (
+				<LayerContent layer={layer} uri={uri} onImageError={onImageError} />
+			)}
 		</Group>
+	);
+}
+
+// The source stays on its spot of the photo, which in the loupe's own space
+// moves as the crop turns the photo under it.
+function CropLoupe({
+	layer,
+	source,
+	anchor,
+	crop,
+	turn,
+}: {
+	layer: LoupeLayer;
+	source: Point;
+	anchor: PhotoPlacement & { headerHeight: number };
+	crop: SharedValue<CropState>;
+	turn: boolean;
+}) {
+	const { width, height, transform } = layer;
+	const halfWidth = useDerivedValue(() => width / 2, [width]);
+	const halfHeight = useDerivedValue(() => height / 2, [height]);
+	const moved = useDerivedValue(
+		() => cropSpaceSource(source, transform, anchor, crop.value, turn),
+		[source, transform, anchor, crop, turn],
+	);
+	return (
+		<AnimatedLoupe
+			layer={layer}
+			halfWidth={halfWidth}
+			halfHeight={halfHeight}
+			source={moved}
+		/>
 	);
 }
 

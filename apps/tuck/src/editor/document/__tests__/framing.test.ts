@@ -7,6 +7,7 @@ import {
 	type ImageLayer,
 } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
+import { createLoupeLayer, type LoupeLayer } from "../../layers/loupe/loupe";
 import {
 	createMaskedRedaction,
 	createRedactionBox,
@@ -20,6 +21,7 @@ import {
 	createDocumentFromImage,
 	type EditorDocument,
 } from "../document";
+import { flipDocumentLayer } from "../documentEdits";
 import {
 	documentFraming,
 	type Framing,
@@ -30,7 +32,12 @@ import {
 	targetImageLayer,
 	visibleImageLayer,
 } from "../framing";
-import { normalizeAngle, type Transform } from "../geometry";
+import {
+	normalizeAngle,
+	type Point,
+	type Transform,
+	toDocumentSpace,
+} from "../geometry";
 
 const near = (actual: number, expected: number) =>
 	assert.ok(
@@ -340,6 +347,97 @@ describe("reframing a canvas without a photo", () => {
 			scaleY: 1,
 			rotation: 0,
 		});
+	});
+});
+
+// A loupe at (600, 400) of a 1000×600 photo, magnifying (200, 200).
+function documentWithLoupe(source?: Point): EditorDocument {
+	const document = createDocumentFromImage("photo", 1000, 600, true);
+	const loupe = createLoupeLayer(
+		{ x: 500, y: 300, width: 200, height: 200 },
+		{ source },
+	);
+	document.layers.push(loupe);
+	return document;
+}
+
+const loupeOf = (document: EditorDocument) => document.layers[1] as LoupeLayer;
+
+function sampled(document: EditorDocument): Point {
+	const { transform, source } = loupeOf(document);
+	assert.ok(source);
+	return toDocumentSpace(transform, source);
+}
+
+describe("reframing a loupe", () => {
+	const detail = { x: -400, y: -200 };
+	const noBoxes = () => ({ halfWidth: 0, halfHeight: 0 });
+
+	test("keeps its source on the detail when the photo flips either way", () => {
+		const document = documentWithLoupe(detail);
+		const photoId = photoLayer(document).id;
+		for (const [axis, at] of [
+			["horizontal", { x: 800, y: 200 }],
+			["vertical", { x: 200, y: 400 }],
+		] as const) {
+			const flipped = flipDocumentLayer(document, photoId, axis, noBoxes);
+			assert.deepEqual(sampled(flipped), at);
+		}
+	});
+
+	test("finds the detail under a window bar, which stays on top", () => {
+		const document = documentWithLoupe(detail);
+		const photo = photoLayer(document);
+		document.layers[0] = {
+			...photo,
+			chrome: { style: "browser", theme: "light" },
+		};
+		const { headerHeight, transform } = framingAnchor(document);
+		assert.ok(headerHeight > 0);
+		// The photo's own point under the source, mirrored about its middle.
+		const local = { x: 200 - transform.x, y: 200 - transform.y };
+		const flipped = flipDocumentLayer(document, photo.id, "vertical", noBoxes);
+		const after = sampled(flipped);
+		near(after.x, 200);
+		assert.ok(
+			Math.abs(
+				after.y - (photoLayer(flipped).transform.y + headerHeight - local.y),
+			) < 0.01,
+		);
+	});
+
+	test("turns its source with the photo, whether or not it turns itself", () => {
+		const document = documentWithLoupe(detail);
+		for (const turnLayers of [true, false]) {
+			const turned = reframeDocument(document, turnLeft(document), turnLayers);
+			assert.deepEqual(sampled(turned), { x: 200, y: 800 });
+		}
+	});
+
+	test("leaves its source as it was in a plain crop", () => {
+		const document = documentWithLoupe({ x: -400.33, y: -199.67 });
+		const cropped = reframeDocument(
+			document,
+			{
+				...documentFraming(document),
+				width: 700,
+				transform: { ...photoLayer(document).transform, x: 376.1, y: 290.7 },
+			},
+			false,
+		);
+		assert.deepEqual(loupeOf(cropped).source, loupeOf(document).source);
+	});
+
+	test("leaves a lens that samples its own middle without a source", () => {
+		const document = documentWithLoupe();
+		const turned = reframeDocument(document, turnLeft(document), true);
+		assert.ok(!("source" in loupeOf(turned)));
+	});
+
+	test("changes nothing when nothing moves", () => {
+		const document = documentWithLoupe(detail);
+		const same = reframeDocument(document, documentFraming(document), true);
+		assert.equal(same.layers, document.layers);
 	});
 });
 

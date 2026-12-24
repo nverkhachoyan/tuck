@@ -14,6 +14,13 @@ import {
 	framingsEqual,
 	reframeDocument,
 } from "../../../document/framing";
+import {
+	type Point,
+	type Transform,
+	toDocumentSpace,
+	toLayerSpace,
+} from "../../../document/geometry";
+import { createLoupeLayer, type LoupeLayer } from "../../../layers/loupe/loupe";
 import { createRedactionBox } from "../../../layers/redaction/redaction";
 import { createTextLayer } from "../../../layers/text/text";
 import {
@@ -22,6 +29,7 @@ import {
 	cropAngle,
 	cropFraming,
 	cropPixels,
+	cropSpaceSource,
 	cropSpaceTransform,
 	cropsEqual,
 	cropViewBounds,
@@ -456,4 +464,84 @@ describe("cropSpaceTransform", () => {
 			at(200, 100, 0.5),
 		);
 	});
+});
+
+// A loupe, itself turned and scaled, magnifying a detail of a 1000×600 photo
+// that sits at (-300, -100) from the photo's middle.
+function documentWithLoupe(): EditorDocument {
+	const document = createDocumentFromImage("photo", 1000, 600, true);
+	const loupe = createLoupeLayer({ x: 500, y: 300, width: 200, height: 120 });
+	loupe.transform = {
+		...loupe.transform,
+		scaleX: 1.5,
+		scaleY: 1.5,
+		rotation: 0.4,
+	};
+	loupe.source = toLayerSpace(loupe.transform, { x: 200, y: 200 });
+	document.layers.push(loupe);
+	return document;
+}
+
+// Where the photo draws the detail: it mirrors in its own space.
+const detailOn = (transform: Transform, flipped: boolean): Point =>
+	toDocumentSpace(transform, { x: flipped ? 300 : -300, y: -100 });
+
+describe("a loupe's source under the crop", () => {
+	const document = documentWithLoupe();
+	const anchor = framingAnchor(document);
+	const loupe = document.layers[1] as LoupeLayer;
+	const size = { width: 1000, height: 600 };
+	const start = startCrop(document);
+	const straightened = straightenTo(start, 0.2, size);
+	const crops: [string, CropState][] = [
+		[
+			"moved and trimmed",
+			{ ...start, box: { x: -420, y: -250, width: 600, height: 400 } },
+		],
+		["flipped", flipCrop(start)],
+		["turned a quarter", rotateLeft(start)],
+		["straightened", straightened],
+		["straightened, turned and flipped", flipCrop(rotateLeft(straightened))],
+	];
+
+	for (const [name, crop] of crops) {
+		for (const turnLayers of [true, false]) {
+			test(`stays on its detail, ${name}, turn layers ${turnLayers}`, () => {
+				const applied = reframeDocument(
+					document,
+					cropFraming(crop, size, 1, document.background),
+					turnLayers,
+				);
+				const [photoAfter, loupeAfter] = applied.layers;
+				const after = loupeAfter as LoupeLayer;
+				assert.ok(after.source);
+				const spot = toDocumentSpace(after.transform, after.source);
+				const detail = detailOn(photoAfter.transform, crop.flipped);
+				// The saved source is rounded to hundredths of a layer unit.
+				near(spot.x, detail.x, 0.02);
+				near(spot.y, detail.y, 0.02);
+
+				const shown = toDocumentSpace(
+					cropSpaceTransform(loupe.transform, anchor, crop, turnLayers),
+					cropSpaceSource(
+						loupe.source as Point,
+						loupe.transform,
+						anchor,
+						crop,
+						turnLayers,
+					),
+				);
+				const centered = {
+					x: 0,
+					y: 0,
+					scaleX: 1,
+					scaleY: 1,
+					rotation: cropAngle(crop),
+				};
+				const inCrop = detailOn(centered, crop.flipped);
+				near(shown.x, inCrop.x);
+				near(shown.y, inCrop.y);
+			});
+		}
+	}
 });
