@@ -22,7 +22,7 @@ Dev build only (no Expo Go). Rebuild native binaries after changing `modules/`, 
   - A Debug app that fails to link, or dies at launch with `Symbol not found … CDPDebugAPI`, has the Release frameworks. Write the real flavor into those files and the next build swaps them.
 
 ### Android SDK & Release builds
-- **Environment:** Export `ANDROID_HOME=~/Library/Android/sdk` (macOS) or `~/Android/Sdk` (Linux) and add `platform-tools`/`emulator` to `PATH`. Use a Google Play image AVD so Play services can download ML Kit models (needs network once; otherwise detection reports models still downloading).
+- **Environment:** Use JDK 17. Export `ANDROID_HOME=~/Library/Android/sdk` (macOS) or `~/Android/Sdk` (Linux) and add `platform-tools`/`emulator` to `PATH`. Use a Google Play image AVD so Play services can download ML Kit models (needs network once; otherwise detection reports models still downloading).
 - **Testing R8 in Release builds:** R8 shrinking can strip reflection-loaded classes (`modules/image-analysis/android/consumer-rules.pro`). Verify new native deps with a Release APK:
   ```sh
   pnpm expo prebuild --platform android --clean
@@ -73,8 +73,13 @@ Run `pnpm install` at the repo root. `apps/docs` and `packages/skia-text-input` 
 
 Metro, checks, web, and Android (with KVM `-gpu host`) run on Linux. For iOS native builds, offload to a Mac over SSH:
 - Start Metro on Linux with `REACT_NATIVE_PACKAGER_HOSTNAME=$(hostname) pnpm start` (App Transport Security treats bare hostnames as local networking, unlike `100.x` Tailscale IPs).
-- Run `TUCK_MAC=<ssh-host> pnpm ios:remote` (extra args forward to `expo run:ios`); it syncs to `~/Dev/tuck-remote` on the Mac, builds, and launches against Linux Metro.
-- The Mac needs Node/pnpm on a `zsh -lc` `PATH` and GNU rsync (`brew install rsync` — Apple `openrsync` deletes gitignored `node_modules/`/`ios/` on `--delete`).
+- Run `TUCK_MAC=<ssh-host> pnpm ios:remote` (extra args forward to `expo run:ios`; set `RCT_METRO_PORT` if Metro isn't on 8081). It sends the working tree, uncommitted files included, to the Mac's clone (`~/Dev/tuck`) as a commit on no branch, builds there, and launches against Linux Metro.
+  - It stops if that clone has uncommitted changes, and leaves it on the sent commit: `git switch main` there puts it back.
+  - After an `app.json` or config plugin change, regenerate the Mac's `ios/` too: `pnpm expo prebuild --platform ios --clean` there, on the sent commit.
+- The Mac needs Node/pnpm on a `zsh -lc` `PATH`.
+- Code signing fails over SSH (`errSecInternalComponent`), so builds for a physical device have to start in the Mac's desktop session.
+
+The `device-checks` skill covers which machine does what, and tapping through the app on simulators and devices.
 
 ## Devices & Profiling
 

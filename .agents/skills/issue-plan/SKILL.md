@@ -23,7 +23,7 @@ Turns a bug report, feature request, chore, or investigation into a single concr
 3. Search open and closed issues first to avoid duplicating or colliding with existing work.
 4. Identify the **invariants** the change must preserve (performance, memory, platform parity, module boundaries, public APIs) and the **runtime surface** required to verify it (Jest/Node tests, web export/CDP, simulator/emulator, or physical device).
 
-5. **For a bug, reproduce it before filing** where you can: follow the steps from a fresh start, measure the result, and run a control without the trigger. Record each platform as reproduced, not reproduced or not tested. If you can't reproduce it, say so and ask before filing. For several bug reports at once, use `bug-epic`.
+5. **For a bug, reproduce it before filing** where you can: follow the steps from a fresh start, measure the result, and run a control without the trigger. `device-checks` covers iOS and Android. Record each platform as reproduced, not reproduced or not tested. If you can't reproduce it, say so and ask before filing. For several bug reports at once, use `bug-epic`.
 
 ## 2. Align before filing
 

@@ -62,6 +62,8 @@ one turn) or when the task is too ambiguous to specify cleanly.
   `git reset --hard`. Use an isolated worktree (`isolation: "worktree"`) only
   when running concurrent editing workers or when a separate PR per child is
   explicitly needed.
+- **Other machines:** A delegate on the Mac works in its one clone, never a
+  worktree, and only for what `device-checks` says needs it.
 
 ## Step 1: Prepare a high-signal brief
 

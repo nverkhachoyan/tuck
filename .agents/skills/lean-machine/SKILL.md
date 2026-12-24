@@ -17,6 +17,8 @@ Normally AGENTS.md lets an agent stop only processes it started. Invoking
 this skill widens that for the rest of the session: stop whatever is idle
 and in the way, without asking each time, and report what went.
 
+The commands below are for the Mac. From Linux, run them there over `ssh`.
+
 It doesn't override the protected list below, and it doesn't carry into
 other sessions.
 
@@ -61,6 +63,7 @@ protected list applies. Prefer the tool's own shutdown to a signal.
 | Orphaned dev servers | `node` running Metro, Expo, Vite, or `serve` on an agent port (8082–8099, 5180–5189), PPID 1 or its session gone | `kill <pid>` |
 | Headless Chrome | Chrome with `--remote-debugging-port=933x` or a scratchpad `--user-data-dir` | `kill <pid>`, then delete the profile directory |
 | Test and type-check leftovers | `jest`/`node --test` workers, `tsc --watch`, `biome` with PPID 1 | `kill <pid>` |
+| `agent-device` leftovers | `xcodebuild test-without-building` for `AgentDeviceRunner`, PPID 1, with no daemon using it. It keeps booting its simulator | `kill <pid>`, then shut the simulator down |
 | Xcode leftovers with Xcode closed | `SourceKitService`, `XCBBuildService`, an `xcodebuild` no build is running | `kill <pid>` |
 
 Each stop is by PID, after reading that PID's command line: never `pkill`,
