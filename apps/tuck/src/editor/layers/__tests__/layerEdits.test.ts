@@ -9,7 +9,7 @@ import {
 import type { Box } from "../../document/geometry";
 import { identityTransform } from "../base";
 import { assertNear, drawnAt } from "../image/__tests__/drawnAt";
-import type { ImageLayer } from "../image/image";
+import { createImageLayer, type ImageLayer } from "../image/image";
 import type { SlotImage } from "../image/photoSlots";
 import type { Layer } from "../layer";
 import {
@@ -47,6 +47,7 @@ import {
 	transformLayers,
 	ungroupLayers,
 } from "../layerEdits";
+import type { CopiedLayerStyle } from "../layerStyle";
 import { addLoupe } from "../loupe/loupeEdits";
 import { createRedactionBox } from "../redaction/redaction";
 import { addRedactionBoxes } from "../redaction/redactionEdits";
@@ -55,7 +56,12 @@ import {
 	defaultLayerBox,
 	lineEndpoints,
 } from "../shape/connectorBindings";
-import { type BoxShape, shapeBadgeText } from "../shape/shape";
+import {
+	type BoxShape,
+	createShapeLayer,
+	type LineShape,
+	shapeBadgeText,
+} from "../shape/shape";
 import { addShape, setLineEndpoints } from "../shape/shapeEdits";
 import { addSpotlight } from "../spotlight/spotlightEdits";
 import { createTextLayer, type TextLayer } from "../text/text";
@@ -1256,7 +1262,52 @@ describe("fillSlots", () => {
 	});
 });
 
+const windowStyle: CopiedLayerStyle = {
+	type: "image",
+	adjustments: null,
+	cornerRadius: 0,
+	borderColor: null,
+	shadow: null,
+	chrome: { style: "macos", theme: "light" },
+	shapeMask: null,
+	opacity: 1,
+};
+
 describe("pasting a window onto a photo", () => {
+	test("moves an arrow between two photos onto both new edges", () => {
+		const blank = createBlankDocument(2000, 1000, null);
+		const photo = (id: string, x: number): ImageLayer => ({
+			...createImageLayer(blank, `file:///${id}.png`, 600, 400, true),
+			id,
+			transform: { x, y: 500, scaleX: 1, scaleY: 1, rotation: 0 },
+		});
+		const left = photo("left", 400);
+		const right = photo("right", 1600);
+		const arrow: LineShape = {
+			...(createShapeLayer(
+				"arrow",
+				{ x: 1000, y: 300, width: 1200, height: 0, rotation: 0 },
+				{ color: "#FF3B30", strokeWidth: 4 },
+			) as LineShape),
+			startBinding: { layerId: "left", anchor: "top" },
+			endBinding: { layerId: "right", anchor: "top" },
+		};
+		const after = pasteLayerStyle(
+			{ ...blank, layers: [left, right, arrow] },
+			["left", "right"],
+			windowStyle,
+		);
+		const [first, second, line] = after.layers as [
+			ImageLayer,
+			ImageLayer,
+			LineShape,
+		];
+		const { start, end } = lineEndpoints(line);
+		assertNear(start, connectorPortPoint(first, "top"));
+		assertNear(end, connectorPortPoint(second, "top"));
+		assert.ok(start.y < 300 && end.y < 300);
+	});
+
 	test("keeps what's over it on the same pixels", () => {
 		const base = createDocumentFromImage("file:///a.png", 1280, 800, true);
 		const photo = { ...(base.layers[0] as ImageLayer), locked: false };
@@ -1268,16 +1319,7 @@ describe("pasting a window onto a photo", () => {
 		const after = pasteLayerStyle(
 			{ ...base, layers: [photo, box] },
 			["photo"],
-			{
-				type: "image",
-				adjustments: null,
-				cornerRadius: 0,
-				borderColor: null,
-				shadow: null,
-				chrome: { style: "macos", theme: "light" },
-				shapeMask: null,
-				opacity: 1,
-			},
+			windowStyle,
 		);
 		const [image, redaction] = after.layers;
 		assert.equal(redaction.transform.y, 127);

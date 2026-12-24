@@ -284,6 +284,40 @@ export function recomputeBoundLines(
 	return documentChanged ? { ...document, layers } : document;
 }
 
+/**
+ * Moves the line ends attached to image `id` onto its ports, for an edit that
+ * changed only its box. Other ends stay: their layers didn't change, and a
+ * text's box could only be estimated here.
+ */
+export function recomputeImageEnds(
+	document: EditorDocument,
+	id: string,
+): EditorDocument {
+	const image = document.layers.find((layer) => layer.id === id);
+	if (image?.type !== "image") return document;
+	let changed = false;
+	const layers = document.layers.map((layer) => {
+		if (layer.type !== "shape" || !isLine(layer)) return layer;
+		const { startBinding, endBinding } = layer;
+		if (startBinding?.layerId !== id && endBinding?.layerId !== id) {
+			return layer;
+		}
+		const { start, end } = lineEndpoints(layer);
+		const next = lineFromEndpoints(
+			layer,
+			startBinding?.layerId === id
+				? connectorPortPoint(image, startBinding.anchor)
+				: start,
+			endBinding?.layerId === id
+				? connectorPortPoint(image, endBinding.anchor)
+				: end,
+		);
+		if (next !== layer) changed = true;
+		return next;
+	});
+	return changed ? { ...document, layers } : document;
+}
+
 function remapBinding(
 	binding: ConnectorBinding | undefined,
 	idMap: ReadonlyMap<string, string>,
