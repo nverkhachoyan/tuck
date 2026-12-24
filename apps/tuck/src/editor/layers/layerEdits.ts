@@ -599,9 +599,28 @@ export function deleteLayers(
 	return resequenceAfterDelete(detachInvalidBindings(next), deleted);
 }
 
+function groupsForCopies(
+	document: EditorDocument,
+	newIds: ReadonlyMap<string, string>,
+): LayerGroup[] {
+	return (document.groups ?? []).flatMap((group) => {
+		const whole = unlockedIds(document, group.layerIds);
+		return whole.length >= 2 && whole.every((id) => newIds.has(id))
+			? [
+					createLayerGroup(
+						group.name,
+						whole.flatMap((id) => newIds.get(id) ?? []),
+						group.from,
+					),
+				]
+			: [];
+	});
+}
+
 /**
  * Duplicates each unlocked layer in `ids`, all on top in their bottom-to-top
- * document order and all offset by the largest distance any would get alone.
+ * document order and all offset by the largest distance any would get alone,
+ * preserving any group whose unlocked layers are all included.
  * Returns the document itself when nothing matches, and the new copies' ids for
  * the store to select.
  */
@@ -628,7 +647,10 @@ export function duplicateLayers(
 		),
 	);
 	return {
-		document: withLayers(document, [...document.layers, ...copies]),
+		document: {
+			...withLayers(document, [...document.layers, ...copies]),
+			groups: [...(document.groups ?? []), ...groupsForCopies(document, idMap)],
+		},
 		copyIds: copies.map((copy) => copy.id),
 	};
 }
@@ -671,18 +693,6 @@ export function duplicateLayersAt(
 		newIds,
 	);
 	const copies = renumberCopiedBadges(document, remapped);
-	const copiedGroups = (document.groups ?? []).flatMap((group) => {
-		const whole = unlockedIds(document, group.layerIds);
-		return whole.length >= 2 && whole.every((id) => wanted.has(id))
-			? [
-					createLayerGroup(
-						group.name,
-						whole.flatMap((id) => newIds.get(id) ?? []),
-						group.from,
-					),
-				]
-			: [];
-	});
 	const topmost = document.layers.reduce(
 		(top, layer, i) => (wanted.has(layer.id) ? i : top),
 		-1,
@@ -696,7 +706,7 @@ export function duplicateLayersAt(
 	const copyIds = copies.map((copy) => copy.id);
 	const next = {
 		...withLayers(document, layers),
-		groups: [...(document.groups ?? []), ...copiedGroups],
+		groups: [...(document.groups ?? []), ...groupsForCopies(document, newIds)],
 	};
 	return {
 		document: recomputeBoundLines(next, copyIds, boxOf),

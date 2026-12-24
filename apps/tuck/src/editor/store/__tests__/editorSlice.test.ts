@@ -1680,6 +1680,26 @@ describe("editorSlice", () => {
 			assert.deepEqual(store.getState().selectedLayerIds, [a.id, b.id]);
 		});
 
+		test("duplicating a group adds its copy as a group, and one undo removes both", () => {
+			const { store, text: a } = storeWithText();
+			const actions = store.getState().actions;
+			actions.addTextLayer("B");
+			const [, b] = textLayers(store);
+			actions.selectLayers([a.id, b.id]);
+			actions.groupSelectedLayers();
+			const before = store.getState().document;
+			const steps = store.getState().past.length;
+
+			actions.duplicateSelectedLayers();
+			const { document, selectedLayerIds, past } = store.getState();
+			assert.equal(document?.groups?.length, 2);
+			assert.deepEqual(document?.groups?.[1].layerIds, selectedLayerIds);
+			assert.equal(past.length, steps + 1);
+
+			actions.undo();
+			assert.equal(store.getState().document, before);
+		});
+
 		test("groupSelectedLayers and ungroupSelection each take one step and keep the selection", () => {
 			const { store, text: a } = storeWithText();
 			const actions = store.getState().actions;

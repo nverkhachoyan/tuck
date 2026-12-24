@@ -565,6 +565,53 @@ describe("duplicateLayers", () => {
 		assert.ok(copies[1].transform.y > c.transform.y);
 	});
 
+	test("copies a group with its name when all its unlocked layers are duplicated", () => {
+		const { document: stacked, a, b, c } = stack();
+		const grouped = setLayerFlag(
+			groupLayers(stacked, [a.id, b.id, c.id]).document,
+			c.id,
+			"locked",
+			true,
+		);
+		const [source] = grouped.groups ?? [];
+		const { document: next, copyIds } = duplicateLayers(grouped, [a.id, b.id]);
+		assert.equal(next.groups?.length, 2);
+		assert.equal(next.groups?.[0], source);
+		assert.notEqual(next.groups?.[1].id, source.id);
+		assert.equal(next.groups?.[1].name, source.name);
+		assert.deepEqual(next.groups?.[1].layerIds, copyIds);
+		assert.equal(groupOfLayers(next, copyIds), next.groups?.[1]);
+	});
+
+	test("keeps a found group's origin on its copy", () => {
+		const start = found();
+		const { document: next } = duplicateLayers(
+			start,
+			start.groups?.[0].layerIds ?? [],
+		);
+		assert.equal(next.groups?.[1].from, "find");
+	});
+
+	test("leaves copies loose for part of a group, one unlocked layer, or loose layers", () => {
+		const { document: stacked, a, b, c, d } = stack();
+		const grouped = groupLayers(stacked, [a.id, b.id, c.id]).document;
+		const oneUnlocked = setLayerFlag(
+			groupLayers(stacked, [a.id, b.id]).document,
+			b.id,
+			"locked",
+			true,
+		);
+		for (const [start, ids] of [
+			[grouped, [a.id, b.id, d.id]],
+			[oneUnlocked, [a.id, d.id]],
+			[stacked, [a.id, d.id]],
+		] as const) {
+			const { document: next, copyIds } = duplicateLayers(start, ids);
+			assert.equal(copyIds.length, ids.length);
+			assert.deepEqual(next.groups, start.groups);
+		}
+	});
+
 	test("leaves locked layers out, as copying does, and out of the offset", () => {
 		const { document: start, a } = stack();
 		const { document: next, copyIds } = duplicateLayers(start, ["photo", a.id]);
