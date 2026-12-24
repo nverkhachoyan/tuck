@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { layerBounds } from "../../../canvas/selection/layerBounds";
 import {
 	addLayerOnTop,
 	createBlankDocument,
@@ -395,7 +396,13 @@ describe("cropImage", () => {
 		};
 		const doc = addLayerOnTop(addLayerOnTop(blank, placed), arrow);
 		const crop = { x: 0, y: 0, width: 0.5, height: 1 };
-		const next = cropImage(doc, placed.id, crop, { x: 400, y: 500 });
+		const next = cropImage(
+			doc,
+			placed.id,
+			crop,
+			{ x: 400, y: 500 },
+			layerBounds,
+		);
 		const nextImage = next.layers[0] as ImageLayer;
 		const nextArrow = next.layers[1] as LineShape;
 		assert.deepEqual(nextImage.crop, crop);
@@ -407,10 +414,19 @@ describe("cropImage", () => {
 		assert.ok(Math.abs(endpoints.end.y - 500) < 1e-6);
 
 		// Identity no-op when neither crop nor transform changes.
-		assert.equal(cropImage(next, placed.id, crop, { x: 400, y: 500 }), next);
+		assert.equal(
+			cropImage(next, placed.id, crop, { x: 400, y: 500 }, layerBounds),
+			next,
+		);
 
 		// Clearing with null or full omits `crop`.
-		const reset = cropImage(next, placed.id, null, { x: 500, y: 500 });
+		const reset = cropImage(
+			next,
+			placed.id,
+			null,
+			{ x: 500, y: 500 },
+			layerBounds,
+		);
 		assert.equal("crop" in (reset.layers[0] as ImageLayer), false);
 		assert.equal((reset.layers[0] as ImageLayer).transform.x, 500);
 	});
@@ -418,7 +434,13 @@ describe("cropImage", () => {
 	test("ignores locked images, stickers, and cutouts", () => {
 		const doc = photo();
 		assert.equal(
-			cropImage(doc, "photo", { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }),
+			cropImage(
+				doc,
+				"photo",
+				{ x: 0.1, y: 0.1, width: 0.5, height: 0.5 },
+				undefined,
+				layerBounds,
+			),
 			doc,
 		);
 		const blank = createBlankDocument(500, 500, null);
@@ -428,12 +450,18 @@ describe("cropImage", () => {
 		};
 		const stickerDoc = addLayerOnTop(blank, sticker);
 		assert.equal(
-			cropImage(stickerDoc, sticker.id, {
-				x: 0.1,
-				y: 0.1,
-				width: 0.5,
-				height: 0.5,
-			}),
+			cropImage(
+				stickerDoc,
+				sticker.id,
+				{
+					x: 0.1,
+					y: 0.1,
+					width: 0.5,
+					height: 0.5,
+				},
+				undefined,
+				layerBounds,
+			),
 			stickerDoc,
 		);
 	});

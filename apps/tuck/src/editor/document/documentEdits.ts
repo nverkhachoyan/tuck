@@ -41,12 +41,11 @@ import {
 } from "./framing";
 import {
 	type Box,
+	boxCorners,
 	cosSin,
+	liesOver,
 	normalizeAngle,
-	type Point,
 	type Size,
-	toDocumentSpace,
-	toLayerSpace,
 } from "./geometry";
 import { clampCanvasSide, MAX_CANVAS_PIXELS, MAX_CANVAS_SIDE } from "./values";
 
@@ -384,7 +383,7 @@ function flipInPlace(
 	);
 	const flippedTarget = { ...target, transform: to.transform };
 	const coversAnother = (redaction: RedactionLayer) => {
-		const corners = boxCorners(redaction, boxOf);
+		const corners = boxCorners(redaction.transform, boxOf(redaction));
 		const hidden =
 			(target.opacity ?? 1) === 1 &&
 			hidesSolidly(target, corners) &&
@@ -437,46 +436,15 @@ function flipInPlace(
 	};
 }
 
-// In canvas pixels: less than this past an edge is floating-point error.
-const EDGE_TOLERANCE = 0.01;
-
-function boxCorners(layer: Layer, boxOf: (layer: Layer) => Box): Point[] {
-	const { halfWidth, halfHeight } = boxOf(layer);
-	return [-1, 1].flatMap((x) =>
-		[-1, 1].map((y) =>
-			toDocumentSpace(layer.transform, {
-				x: x * halfWidth,
-				y: y * halfHeight,
-			}),
-		),
-	);
-}
-
-// Whether `layer`'s box lies over `under`'s, measured along `under`'s sides.
 function overlaps(
 	layer: Layer,
 	under: Layer,
 	boxOf: (layer: Layer) => Box,
 ): boolean {
-	const corners = boxCorners(layer, boxOf).map((corner) =>
-		toLayerSpace(under.transform, corner),
-	);
-	const box = boxOf(under);
-	const sides = [
-		{
-			along: corners.map(({ x }) => x),
-			half: box.halfWidth,
-			edge: EDGE_TOLERANCE / under.transform.scaleX,
-		},
-		{
-			along: corners.map(({ y }) => y),
-			half: box.halfHeight,
-			edge: EDGE_TOLERANCE / under.transform.scaleY,
-		},
-	];
-	return !sides.some(
-		({ along, half, edge }) =>
-			Math.min(...along) >= half - edge || Math.max(...along) <= edge - half,
+	return liesOver(
+		boxCorners(layer.transform, boxOf(layer)),
+		under.transform,
+		boxOf(under),
 	);
 }
 

@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { layerBounds } from "../../canvas/selection/layerBounds";
 import {
 	createBlankDocument,
 	createDocumentFromImage,
@@ -295,16 +296,19 @@ describe("transformLayer", () => {
 	test("moves an unlocked layer", () => {
 		const start = document();
 		const transform = { ...text(start).transform, rotation: 1 };
-		const next = transformLayer(start, textId(start), transform);
+		const next = transformLayer(start, textId(start), transform, layerBounds);
 		assert.deepEqual(text(next).transform, transform);
-		assert.equal(transformLayer(next, textId(start), { ...transform }), next);
+		assert.equal(
+			transformLayer(next, textId(start), { ...transform }, layerBounds),
+			next,
+		);
 	});
 
 	test("leaves a locked layer where it is", () => {
 		const start = document();
 		const photo = start.layers[0] as ImageLayer;
 		const transform = { ...photo.transform, x: 0 };
-		assert.equal(transformLayer(start, "photo", transform), start);
+		assert.equal(transformLayer(start, "photo", transform, layerBounds), start);
 	});
 });
 
@@ -648,17 +652,28 @@ describe("transformLayers", () => {
 	test("transforms unlocked listed layers about a pivot", () => {
 		const { document: start, a, b } = stack();
 		const placed = transformLayer(
-			transformLayer(start, a.id, { ...a.transform, x: 100, y: 200 }),
+			transformLayer(
+				start,
+				a.id,
+				{ ...a.transform, x: 100, y: 200 },
+				layerBounds,
+			),
 			b.id,
 			{ ...b.transform, x: 300, y: 200 },
+			layerBounds,
 		);
-		const next = transformLayers(placed, ["photo", a.id, b.id], {
-			pivot: { x: 200, y: 200 },
-			dx: 20,
-			dy: 10,
-			scale: 2,
-			rotation: Math.PI / 2,
-		});
+		const next = transformLayers(
+			placed,
+			["photo", a.id, b.id],
+			{
+				pivot: { x: 200, y: 200 },
+				dx: 20,
+				dy: 10,
+				scale: 2,
+				rotation: Math.PI / 2,
+			},
+			layerBounds,
+		);
 		assert.equal(next.layers[0], placed.layers[0]);
 		assert.equal(next.layers[1].transform.x, 220);
 		assert.equal(next.layers[1].transform.y, 10);
@@ -672,13 +687,18 @@ describe("transformLayers", () => {
 		const start = found();
 		const [open, shut] = start.layers.slice(-2).map((layer) => layer.id);
 		const locked = setLayerFlag(start, shut, "locked", true);
-		const next = transformLayers(locked, [open, shut], {
-			pivot: { x: 0, y: 0 },
-			dx: 0,
-			dy: 0,
-			scale: 2,
-			rotation: 0,
-		});
+		const next = transformLayers(
+			locked,
+			[open, shut],
+			{
+				pivot: { x: 0, y: 0 },
+				dx: 0,
+				dy: 0,
+				scale: 2,
+				rotation: 0,
+			},
+			layerBounds,
+		);
 		const [grown, kept] = next.layers.slice(-2);
 		assert.equal(
 			grown.type === "redaction" && grown.shape === "box" && grown.width,
@@ -691,23 +711,33 @@ describe("transformLayers", () => {
 	test("returns the same document on a no-op change or locked layers", () => {
 		const { document: start, a } = stack();
 		assert.equal(
-			transformLayers(start, [a.id], {
-				pivot: { x: 0, y: 0 },
-				dx: 0,
-				dy: 0,
-				scale: 1,
-				rotation: 0,
-			}),
+			transformLayers(
+				start,
+				[a.id],
+				{
+					pivot: { x: 0, y: 0 },
+					dx: 0,
+					dy: 0,
+					scale: 1,
+					rotation: 0,
+				},
+				layerBounds,
+			),
 			start,
 		);
 		assert.equal(
-			transformLayers(start, ["photo"], {
-				pivot: { x: 0, y: 0 },
-				dx: 10,
-				dy: 0,
-				scale: 1,
-				rotation: 0,
-			}),
+			transformLayers(
+				start,
+				["photo"],
+				{
+					pivot: { x: 0, y: 0 },
+					dx: 10,
+					dy: 0,
+					scale: 1,
+					rotation: 0,
+				},
+				layerBounds,
+			),
 			start,
 		);
 	});

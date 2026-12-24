@@ -10,25 +10,29 @@ import * as worklets from "react-native-worklets";
 import {
 	createBlankDocument,
 	type EditorDocument,
+	findLayer,
 } from "../../document/document";
 import type { Transform } from "../../document/geometry";
+import { createDrawingLayer } from "../../layers/drawing/drawing";
 import type { Layer } from "../../layers/layer";
-import { transformLayers } from "../../layers/layerEdits";
+import { transformLayer, transformLayers } from "../../layers/layerEdits";
 import {
 	createRedactionBox,
 	createRedactionStrokes,
+	effectSize,
 	type RedactionBox,
 	type RedactionEffect,
 } from "../../layers/redaction/redaction";
 import { recomputeBoundLines } from "../../layers/shape/connectorBindings";
 import { createShapeLayer, type ShapeStyle } from "../../layers/shape/shape";
 import { addShape } from "../../layers/shape/shapeEdits";
+import { addStroke } from "../../layers/strokes";
 import { EditorScene } from "../EditorScene";
 import { layerBounds } from "../selection/layerBounds";
 import {
 	type LiveTransform,
 	measureLiveElbow,
-	noteGroupCommitted,
+	noteCommitted,
 	SELECTION_GROUP_ID,
 	SyncSelection,
 	useLiveTransform,
@@ -459,17 +463,22 @@ describe("a redaction dragged larger along with what it hides", () => {
 		runFrame();
 	}
 	function release(live: LiveTransform) {
-		noteGroupCommitted(live);
+		noteCommitted(live);
 		live.heldId.value = null;
 	}
 	const saved = (document: EditorDocument, ids: string[], scale: number) =>
-		transformLayers(document, ids, {
-			pivot: middle,
-			dx: 0,
-			dy: 0,
-			scale,
-			rotation: 0,
-		});
+		transformLayers(
+			document,
+			ids,
+			{
+				pivot: middle,
+				dx: 0,
+				dy: 0,
+				scale,
+				rotation: 0,
+			},
+			layerBounds,
+		);
 	// Along the middle, clear of the selection's outline and the redaction's edges.
 	const across = (pixels: ArrayLike<number>) =>
 		Array.from(
@@ -544,6 +553,142 @@ describe("a redaction dragged larger along with what it hides", () => {
 			).toBeLessThanOrEqual(1);
 		},
 	);
+});
+
+describe("a redaction over what's dragged larger without it", () => {
+	const middle = { x: 120, y: 60 };
+	const stripes = (id: string) => {
+		const [first, ...rest] = [-9, -3, 3, 9].map((dx) => ({
+			type: "pen" as const,
+			color: "#000000",
+			width: 3,
+			points: [middle.x + dx, 50, middle.x + dx, 70],
+		}));
+		return rest.reduce(addStroke, { ...createDrawingLayer(first), id });
+	};
+	// Apart from the stripes and the redaction, to be dragged in a group.
+	const aside = {
+		...stripes("aside"),
+		transform: { ...stripes("aside").transform, x: 20 },
+	};
+	const blur: RedactionEffect = { type: "blur", radius: 4 };
+	const pixels: RedactionEffect = { type: "pixelate", size: 10 };
+	const rect = { x: 100, y: 48, width: 40, height: 24 };
+	const brush = { type: "pen" as const, width: 24, points: [106, 60, 134, 60] };
+	const redactions = [
+		["blurred box", createRedactionBox(rect, blur)],
+		["pixelated box", createRedactionBox(rect, pixels)],
+		["blurred strokes", createRedactionStrokes(brush, blur)],
+		["pixelated strokes", createRedactionStrokes(brush, pixels)],
+	] as const;
+	// Along the middle, clear of the selection's outline and the redaction's edges.
+	const across = (pixels: ArrayLike<number>) =>
+		Array.from(
+			{ length: 21 },
+			(_, i) => pixels[(middle.y * WIDTH + middle.x - 10 + i) * 4],
+		);
+	const furthest = (left: number[], right: number[]) =>
+		Math.max(...left.map((value, i) => Math.abs(value - right[i])));
+
+	describe.each([
+		["alone", ["stripes"]],
+		["in a group", ["stripes", "aside"]],
+	])("dragged %s", (_, ids) => {
+		const grouped = ids.length > 1;
+		const saved = (document: EditorDocument, scale: number): EditorDocument => {
+			if (grouped) {
+				return transformLayers(
+					document,
+					ids,
+					{ pivot: middle, dx: 0, dy: 0, scale, rotation: 0 },
+					layerBounds,
+				);
+			}
+			const layer = findLayer(document, ids[0]);
+			assert.ok(layer);
+			return transformLayer(
+				document,
+				layer.id,
+				{ ...layer.transform, scaleX: scale, scaleY: scale },
+				layerBounds,
+			);
+		};
+		// A group's drag scales about its own middle, so keep it on the stripes'.
+		const layers = (redaction: Layer) =>
+			grouped
+				? [
+						{ ...aside, transform: { ...aside.transform, x: middle.x } },
+						stripes("stripes"),
+						redaction,
+					]
+				: [stripes("stripes"), redaction];
+
+		function drag(live: LiveTransform, scale: number) {
+			live.heldId.value = grouped ? SELECTION_GROUP_ID : ids[0];
+			live.scaleX.value = scale;
+			live.scaleY.value = scale;
+			runFrame();
+		}
+		function release(live: LiveTransform) {
+			noteCommitted(live);
+			live.heldId.value = null;
+		}
+
+		test.each(redactions)(
+			"a %s looks the same during the drag as saved, through the next one",
+			async (_, redaction) => {
+				const document = documentOf(...layers(redaction));
+				const selected = grouped ? ids : ids[0];
+				const canvas = await openCanvas(document, selected);
+				const look = async () => across(await canvas.readPixels());
+				drag(canvas.live, 2);
+				const dragged = await look();
+				release(canvas.live);
+				const large = saved(document, 2);
+				const size = findLayer(large, redaction.id);
+				assert.ok(size?.type === "redaction");
+				expect(effectSize(size.effect)).toBe(effectSize(redaction.effect) * 2);
+				await canvas.commit(large, selected);
+				expect(furthest(await look(), dragged)).toBeLessThanOrEqual(1);
+				await canvas.drawTree();
+				expect(furthest(await look(), dragged)).toBeLessThanOrEqual(1);
+				const fresh = await openCanvas(large, selected);
+				expect(
+					furthest(across(await fresh.readPixels()), dragged),
+				).toBeLessThanOrEqual(1);
+			},
+		);
+
+		test.each(redactions)(
+			"a %s is right in a second drag before the first is drawn",
+			async (_, redaction) => {
+				const document = documentOf(...layers(redaction));
+				const selected = grouped ? ids : ids[0];
+				const canvas = await openCanvas(document, selected);
+				const look = async () => across(await canvas.readPixels());
+				drag(canvas.live, 2);
+				release(canvas.live);
+				drag(canvas.live, 3);
+				const dragged = await look();
+				const large = saved(document, 2);
+				await canvas.commit(large, selected);
+				await canvas.drawTree();
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				runFrame();
+				expect(furthest(await look(), dragged)).toBeLessThanOrEqual(1);
+				release(canvas.live);
+				// From the document with the first drag, on to where this one ended.
+				const larger = saved(large, grouped ? 1.5 : 3);
+				await canvas.commit(larger, selected);
+				await canvas.drawTree();
+				expect(furthest(await look(), dragged)).toBeLessThanOrEqual(1);
+				const fresh = await openCanvas(larger, selected);
+				expect(
+					furthest(across(await fresh.readPixels()), dragged),
+				).toBeLessThanOrEqual(1);
+			},
+		);
+	});
 });
 
 test("the viewport eases from where it is once Skia has the new document", async () => {

@@ -711,7 +711,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 
 		transformSelectedLayers: (
 			change: GroupTransformChange,
-			boxOf?: (layer: Layer) => Box,
+			boxOf: (layer: Layer) => Box,
 		) => {
 			const { selectedLayerIds } = get();
 			if (selectedLayerIds.length === 0) return;

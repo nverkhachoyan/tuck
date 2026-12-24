@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { layerBounds } from "../../canvas/selection/layerBounds";
 import { createBlankDocument } from "../../document/document";
 import type { DrawingLayer, Stroke } from "../../layers/drawing/drawing";
 import { neutralAdjustments } from "../../layers/image/adjustments";
@@ -125,7 +126,11 @@ describe("history", () => {
 		const actions = store.getState().actions;
 		const before = store.getState().document;
 		actions.updateSelectedText({ color: "#FF3B30" });
-		actions.transformLayer(text.id, { ...text.transform, x: 1, rotation: 1 });
+		actions.transformLayer(
+			text.id,
+			{ ...text.transform, x: 1, rotation: 1 },
+			layerBounds,
+		);
 		const after = store.getState().document;
 
 		actions.undo();
@@ -170,10 +175,10 @@ describe("history", () => {
 		actions.undo();
 		const before = store.getState();
 
-		actions.transformLayer(text.id, text.transform);
+		actions.transformLayer(text.id, text.transform, layerBounds);
 		assert.equal(store.getState(), before);
 
-		actions.transformLayer("missing", { ...text.transform, x: 1 });
+		actions.transformLayer("missing", { ...text.transform, x: 1 }, layerBounds);
 		assert.equal(store.getState(), before);
 	});
 
@@ -182,7 +187,7 @@ describe("history", () => {
 		const actions = store.getState().actions;
 		const documents = [store.getState().document];
 		for (let x = 1; x <= MAX_HISTORY + 5; x++) {
-			actions.transformLayer(text.id, { ...text.transform, x });
+			actions.transformLayer(text.id, { ...text.transform, x }, layerBounds);
 			documents.push(store.getState().document);
 		}
 		assert.equal(store.getState().past.length, MAX_HISTORY);

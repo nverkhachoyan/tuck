@@ -1,6 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { NumberField } from "@/ui/controls/NumberField";
 import { space } from "@/ui/theme";
+import { layerBounds } from "../../canvas/selection/layerBounds";
 import { ColorChip } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
@@ -52,11 +53,15 @@ export function TextProperties({
 		if (size < MIN_TEXT_SIZE) return;
 		const { id, transform } = layer;
 		const scale = size / textSize(layer);
-		transformLayer(id, {
-			...transform,
-			scaleX: transform.scaleX * scale,
-			scaleY: transform.scaleY * scale,
-		});
+		transformLayer(
+			id,
+			{
+				...transform,
+				scaleX: transform.scaleX * scale,
+				scaleY: transform.scaleY * scale,
+			},
+			layerBounds,
+		);
 	};
 
 	const colorRow = (key: TextColorKey, noneLabel?: string) => (

@@ -27,6 +27,7 @@ import {
 } from "../../layers/strokes";
 import type { ControlMode, ResizeMode } from "./handleGeometry";
 import type { LiveElbow } from "./liveElbow";
+import type { LiveCover } from "./liveTransform";
 
 export const HIT_PADDING_PX = 14;
 
@@ -66,6 +67,7 @@ export type LayerTarget = {
 	elbow?: LiveElbow;
 	// Redactions only move when dragged from on themselves, never from empty space.
 	anchored: boolean;
+	covers?: readonly LiveCover[];
 };
 
 type HitShape = Pick<

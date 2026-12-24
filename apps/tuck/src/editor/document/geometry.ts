@@ -152,6 +152,55 @@ export function toDocumentSpace(transform: Transform, point: Point): Point {
 	};
 }
 
+/** A layer's local-space box's corners, in document space. */
+export function boxCorners(transform: Transform, box: Box): Point[] {
+	"worklet";
+	const { halfWidth, halfHeight } = box;
+	return [
+		toDocumentSpace(transform, { x: -halfWidth, y: -halfHeight }),
+		toDocumentSpace(transform, { x: -halfWidth, y: halfHeight }),
+		toDocumentSpace(transform, { x: halfWidth, y: -halfHeight }),
+		toDocumentSpace(transform, { x: halfWidth, y: halfHeight }),
+	];
+}
+
+// In canvas pixels: less than this past an edge is floating-point error.
+const EDGE_TOLERANCE = 0.01;
+
+// Whether the box with document-space `corners` lies over a layer's box,
+// measured along that layer's sides.
+export function liesOver(
+	corners: readonly Point[],
+	transform: Transform,
+	box: Box,
+): boolean {
+	"worklet";
+	const local = corners.map((corner) => toLayerSpace(transform, corner));
+	const past = (along: number[], half: number, edge: number) => {
+		return (
+			Math.min(...along) >= half - edge || Math.max(...along) <= edge - half
+		);
+	};
+	return !(
+		past(
+			local.map(({ x }) => x),
+			box.halfWidth,
+			EDGE_TOLERANCE / transform.scaleX,
+		) ||
+		past(
+			local.map(({ y }) => y),
+			box.halfHeight,
+			EDGE_TOLERANCE / transform.scaleY,
+		)
+	);
+}
+
+/** How much larger a layer is drawn at `to` than at `from`, 1 if it isn't. */
+export function scaleGrowth(from: Transform, to: Transform): number {
+	"worklet";
+	return Math.max(1, to.scaleX / from.scaleX, to.scaleY / from.scaleY);
+}
+
 /** An affine map: (x, y) → (a·x + c·y + tx, b·x + d·y + ty). */
 export type Matrix = {
 	a: number;

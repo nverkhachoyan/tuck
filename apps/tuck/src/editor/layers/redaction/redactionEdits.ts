@@ -4,17 +4,28 @@ import {
 	type EditorDocument,
 	findLayer,
 	replaceLayer,
+	withLayers,
 } from "../../document/document";
-import type { Rect } from "../../document/geometry";
+import {
+	type Box,
+	boxCorners,
+	liesOver,
+	type Rect,
+	scaleGrowth,
+} from "../../document/geometry";
+import type { Layer } from "../layer";
 import { addStroke, type MaskStroke } from "../strokes";
 import {
 	createMaskedRedaction,
 	createPlacedRedactionBox,
 	createRedactionBox,
 	createRedactionStrokes,
+	effectSize,
 	effectsEqual,
 	type RedactionBoxPlacement,
 	type RedactionEffect,
+	strengthenedEffectSize,
+	withEffectSize,
 } from "./redaction";
 
 /** A box in document space, on top. */
@@ -110,4 +121,51 @@ export function setRedactionEffect(
 		return document;
 	}
 	return replaceLayer(document, target, { ...target, effect });
+}
+
+/**
+ * `after` with each redaction as much stronger as the layers it covered in
+ * `before` grew, so enlarging one without its redaction doesn't make what was
+ * hidden readable. Locked and hidden redactions too.
+ */
+export function strengthenRedactions(
+	before: EditorDocument,
+	after: EditorDocument,
+	boxOf: (layer: Layer) => Box,
+): EditorDocument {
+	const next = new Map(after.layers.map((layer) => [layer.id, layer]));
+	const grown = before.layers.flatMap((layer, index) => {
+		const to = next.get(layer.id);
+		if (layer.type === "redaction" || !to) return [];
+		const growth = scaleGrowth(layer.transform, to.transform);
+		return growth > 1 ? [{ layer, index, growth }] : [];
+	});
+	if (grown.length === 0) return after;
+	let changed = false;
+	const layers = after.layers.map((layer) => {
+		if (layer.type !== "redaction") return layer;
+		const at = before.layers.findIndex((other) => other.id === layer.id);
+		const was = before.layers[at];
+		if (was?.type !== "redaction") return layer;
+		const corners = boxCorners(was.transform, boxOf(was));
+		const growth = Math.max(
+			1,
+			...grown
+				.filter(
+					(under) =>
+						under.index < at &&
+						liesOver(corners, under.layer.transform, boxOf(under.layer)),
+				)
+				.map((under) => under.growth),
+		);
+		const size = strengthenedEffectSize(
+			effectSize(was.effect),
+			effectSize(layer.effect),
+			growth,
+		);
+		if (size === effectSize(layer.effect)) return layer;
+		changed = true;
+		return { ...layer, effect: withEffectSize(layer.effect, size) };
+	});
+	return changed ? withLayers(after, layers) : after;
 }

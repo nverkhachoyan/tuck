@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
+import { layerBounds } from "../../canvas/selection/layerBounds";
 import {
 	DEFAULT_FRAME_BACKGROUND,
 	GRADIENT_PRESETS,
@@ -416,7 +417,7 @@ describe("editorSlice", () => {
 		actions.selectLayer(null);
 		const transform = { x: 10, y: 20, scaleX: 2, scaleY: 2, rotation: 0.5 };
 
-		actions.transformLayer(text.id, transform);
+		actions.transformLayer(text.id, transform, layerBounds);
 
 		assert.deepEqual(textLayers(store)[0].transform, transform);
 		assert.equal(selectSelectedLayerId(store.getState()), null);
@@ -506,13 +507,17 @@ describe("editorSlice", () => {
 		const before = store.getState();
 		const photoId = before.document?.layers[0].id ?? "";
 		actions.nudgeLayer(photoId, 1, 0);
-		actions.transformLayer(photoId, {
-			x: 0,
-			y: 0,
-			scaleX: 1,
-			scaleY: 1,
-			rotation: 0,
-		});
+		actions.transformLayer(
+			photoId,
+			{
+				x: 0,
+				y: 0,
+				scaleX: 1,
+				scaleY: 1,
+				rotation: 0,
+			},
+			layerBounds,
+		);
 		assert.equal(store.getState(), before);
 	});
 
@@ -1775,13 +1780,17 @@ describe("editorSlice", () => {
 			actions.addTextLayer("C");
 			const [a, b, c] = textLayers(store);
 			const place = (id: string, x: number, y: number) =>
-				actions.transformLayer(id, {
-					x,
-					y,
-					scaleX: 1,
-					scaleY: 1,
-					rotation: 0,
-				});
+				actions.transformLayer(
+					id,
+					{
+						x,
+						y,
+						scaleX: 1,
+						scaleY: 1,
+						rotation: 0,
+					},
+					layerBounds,
+				);
 			place(a.id, 100, 100);
 			place(b.id, 300, 150);
 			place(c.id, 200, 300);
@@ -1819,13 +1828,17 @@ describe("editorSlice", () => {
 			actions.openDocument(createBlankDocument(1000, 1000, null), "project-1");
 			actions.addTextLayer("A");
 			const [text] = textLayers(store);
-			actions.transformLayer(text.id, {
-				x: 100,
-				y: 100,
-				scaleX: 1,
-				scaleY: 1,
-				rotation: 0,
-			});
+			actions.transformLayer(
+				text.id,
+				{
+					x: 100,
+					y: 100,
+					scaleX: 1,
+					scaleY: 1,
+					rotation: 0,
+				},
+				layerBounds,
+			);
 			const before = store.getState().document;
 			const steps = store.getState().past.length;
 			const boxOf = (_layer: Layer): Box => ({
@@ -1888,13 +1901,16 @@ describe("editorSlice", () => {
 			actions.selectLayers([a.id, b.id]);
 			const steps = store.getState().past.length;
 
-			actions.transformSelectedLayers({
-				pivot: { x: a.transform.x, y: a.transform.y },
-				dx: 50,
-				dy: -25,
-				scale: 1.5,
-				rotation: 0,
-			});
+			actions.transformSelectedLayers(
+				{
+					pivot: { x: a.transform.x, y: a.transform.y },
+					dx: 50,
+					dy: -25,
+					scale: 1.5,
+					rotation: 0,
+				},
+				layerBounds,
+			);
 			assert.equal(store.getState().past.length, steps + 1);
 			const [afterA, afterB] = textLayers(store);
 			assert.equal(afterA.transform.x, a.transform.x + 50);
@@ -2077,6 +2093,8 @@ describe("editorSlice", () => {
 				scale: 4,
 				rotation: 0,
 			};
+			// No fonts are loaded to lay the text out.
+			const boxOf = () => ({ halfWidth: 50, halfHeight: 50 });
 			const effectsIn = (store: ReturnType<typeof createTestStore>) =>
 				(store.getState().document?.layers ?? []).flatMap((layer) =>
 					layer.type === "redaction" ? [layer.effect] : [],
@@ -2094,7 +2112,7 @@ describe("editorSlice", () => {
 
 			test("grows, and undo and redo take the growth along", () => {
 				const { store, actions } = blurredText();
-				actions.transformSelectedLayers(enlarge);
+				actions.transformSelectedLayers(enlarge, boxOf);
 				assert.deepEqual(effectsIn(store), [{ type: "blur", radius: 32 }]);
 				actions.undo();
 				assert.deepEqual(effectsIn(store), [{ type: "blur", radius: 8 }]);
@@ -2111,9 +2129,26 @@ describe("editorSlice", () => {
 				]);
 			});
 
+			test("grows as what it covers is enlarged alone, undone in one step", () => {
+				const { store, actions } = blurredText();
+				const [text] = textLayers(store);
+				const before = store.getState().document;
+				const { x, y } = text.transform;
+				const scale = 4;
+				actions.transformLayer(
+					text.id,
+					{ x, y, scaleX: scale, scaleY: scale, rotation: 0 },
+					// Over the redaction, wherever the text was put.
+					() => ({ halfWidth: 1000, halfHeight: 1000 }),
+				);
+				assert.deepEqual(effectsIn(store), [{ type: "blur", radius: 32 }]);
+				actions.undo();
+				assert.equal(store.getState().document, before);
+			});
+
 			test("stays as large in a plain duplicate", () => {
 				const { store, actions } = blurredText();
-				actions.transformSelectedLayers(enlarge);
+				actions.transformSelectedLayers(enlarge, boxOf);
 				actions.duplicateLayersAt(store.getState().selectedLayerIds, {
 					...enlarge,
 					dx: 20,
