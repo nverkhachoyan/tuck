@@ -2,7 +2,7 @@ import { makeMutable } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
 import type { Point } from "../../document/geometry";
 import { assertNever } from "../../document/values";
-import type { Layer } from "../../layers/layer";
+import { isClippedToCanvas, type Layer } from "../../layers/layer";
 import { loupeCornerRadius, loupeSource } from "../../layers/loupe/loupe";
 import { elbowRouteInLayer, lineFrame } from "../../layers/shape/elbowRoute";
 import {
@@ -73,25 +73,6 @@ export function layerCovers(layer: Layer, point: Point): boolean {
 	);
 	// A spotlight draws its dimming around the part it lights.
 	return layer.type === "spotlight" ? !hit : hit;
-}
-
-// A locked image is the photo, drawn and hit only within the canvas.
-// A spotlight's dim veil covers the canvas and clips cleanly to its rect.
-export function isClippedToCanvas(layer: Layer): boolean {
-	switch (layer.type) {
-		case "image":
-			return layer.locked;
-		case "spotlight":
-			return true;
-		case "text":
-		case "drawing":
-		case "redaction":
-		case "shape":
-		case "loupe":
-			return false;
-		default:
-			return assertNever(layer);
-	}
 }
 
 function isAnchored(layer: Layer): boolean {

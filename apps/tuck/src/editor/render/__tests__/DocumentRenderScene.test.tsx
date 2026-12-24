@@ -160,3 +160,21 @@ describe.each([
 		},
 	);
 });
+
+// The crop cut the canvas at its right edge, and the image is just past it.
+test.each([
+	{ name: "the photo", locked: true, shown: false },
+	{ name: "a placed image", locked: false, shown: true },
+])(
+	"a loupe at the canvas's edge matches the editor for $name",
+	async ({ locked, shown }) => {
+		Object.assign(global, { IS_REACT_ACT_ENVIRONMENT: false });
+		const pastEdge = {
+			...secret,
+			locked,
+			transform: { ...secret.transform, x: WIDTH + SECRET.width / 2, y: 100 },
+		};
+		const loupe = createLoupeLayer(LENS, { source: { x: WIDTH - 250, y: 0 } });
+		assert.equal(showsSecret(await drawLens([pastEdge, loupe])), shown);
+	},
+);

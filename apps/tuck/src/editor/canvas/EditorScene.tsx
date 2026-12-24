@@ -9,7 +9,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { colorScheme, colors } from "@/ui/theme";
 import type { EditorDocument } from "../document/document";
 import { LayerContent } from "../layers/LayerContent";
-import type { Layer } from "../layers/layer";
+import { isClippedToCanvas, type Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
 import { loupeSceneLayers } from "../layers/loupe/loupe";
 import { isLine } from "../layers/shape/shape";
@@ -19,7 +19,6 @@ import type { LiveAdjustment } from "./input/canvasInput";
 import { type CanvasRegion, RegionOutline } from "./RegionOutline";
 import { SceneLayer } from "./SceneLayer";
 import { layerBounds } from "./selection/layerBounds";
-import { isClippedToCanvas } from "./selection/layerTargets";
 import {
 	type BoundLineSources,
 	type LiveTransform,

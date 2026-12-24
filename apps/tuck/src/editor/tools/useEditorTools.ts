@@ -138,7 +138,7 @@ export function useEditorTools({
 		startToolOnImage,
 	});
 	const fillQueue = useFillQueue(host.addImage);
-	const addToStickers = useAddToStickers(host.importPhoto);
+	const addToStickers = useAddToStickers(host.importPhoto, document);
 	const saveToKit = useSaveToKit({ notify });
 	const variants = useToolVariants();
 

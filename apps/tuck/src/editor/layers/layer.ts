@@ -94,6 +94,25 @@ export function layerKindName(layer: Layer): string {
 	}
 }
 
+// A locked image is the photo, drawn and hit only within the canvas.
+// A spotlight's dim veil covers the canvas and clips cleanly to its rect.
+export function isClippedToCanvas(layer: Layer): boolean {
+	switch (layer.type) {
+		case "image":
+			return layer.locked;
+		case "spotlight":
+			return true;
+		case "text":
+		case "drawing":
+		case "redaction":
+		case "shape":
+		case "loupe":
+			return false;
+		default:
+			return assertNever(layer);
+	}
+}
+
 /** A saved layer this version can open. Each type checks its own fields. */
 export function isLayer(value: unknown): value is Layer {
 	if (
