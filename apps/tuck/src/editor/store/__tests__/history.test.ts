@@ -1,4 +1,5 @@
 /// <reference types="node" />
+
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import { layerBounds } from "../../canvas/selection/layerBounds";
@@ -6,6 +7,7 @@ import { createBlankDocument } from "../../document/document";
 import type { DrawingLayer, Stroke } from "../../layers/drawing/drawing";
 import { neutralAdjustments } from "../../layers/image/adjustments";
 import { createLoupeLayer, type LoupeLayer } from "../../layers/loupe/loupe";
+import { defaultLayerBox } from "../../layers/shape/connectorBindings";
 import { MAX_HISTORY, stepsByMark } from "../history";
 import {
 	selectAppDocument,
@@ -58,7 +60,13 @@ describe("history", () => {
 			{ ...document, layers: [...document.layers, loupe] },
 			"project-1",
 		);
-		actions.resizeBox(loupe.id, { ...loupe.transform, x: 530 }, 260, 100);
+		actions.resizeBox(
+			loupe.id,
+			{ ...loupe.transform, x: 530 },
+			260,
+			100,
+			defaultLayerBox,
+		);
 		const resized = store.getState().document?.layers.at(-1) as LoupeLayer;
 		assert.deepEqual(resized.source, { x: 270, y: -100 });
 		actions.undo();
@@ -108,7 +116,8 @@ describe("history", () => {
 		const actions = store.getState().actions;
 		const before = store.getState().document;
 		const { past } = store.getState();
-		for (let i = 0; i < 5; i++) actions.nudgeLayer(text.id, 1, 0);
+		for (let i = 0; i < 5; i++)
+			actions.nudgeLayer(text.id, 1, 0, defaultLayerBox);
 		assert.equal(store.getState().past.length, past.length + 1);
 		assert.equal(textLayers(store)[0].transform.x, text.transform.x + 5);
 
@@ -123,22 +132,22 @@ describe("history", () => {
 		const other = textLayers(store)[1];
 		const { past } = store.getState();
 
-		actions.nudgeLayer(text.id, 1, 0);
-		actions.nudgeLayer(other.id, 1, 0);
+		actions.nudgeLayer(text.id, 1, 0, defaultLayerBox);
+		actions.nudgeLayer(other.id, 1, 0, defaultLayerBox);
 		actions.updateSelectedText({ color: "#FF3B30" });
-		actions.nudgeLayer(other.id, 1, 0);
+		actions.nudgeLayer(other.id, 1, 0, defaultLayerBox);
 		actions.undo();
-		actions.nudgeLayer(other.id, 1, 0);
+		actions.nudgeLayer(other.id, 1, 0, defaultLayerBox);
 		assert.equal(store.getState().past.length, past.length + 4);
 	});
 
 	test("a nudge that joins a run still clears the redo stack", () => {
 		const { store, text } = storeWithText();
 		const actions = store.getState().actions;
-		actions.nudgeLayer(text.id, 1, 0);
+		actions.nudgeLayer(text.id, 1, 0, defaultLayerBox);
 		actions.updateSelectedText({ color: "#FF3B30" });
 		actions.undo();
-		actions.nudgeLayer(text.id, 1, 0);
+		actions.nudgeLayer(text.id, 1, 0, defaultLayerBox);
 		assert.deepEqual(store.getState().future, []);
 	});
 
@@ -183,7 +192,7 @@ describe("history", () => {
 			text.id,
 			store.getState().document?.layers[0].id ?? null,
 		);
-		actions.nudgeLayer(text.id, 0, 0);
+		actions.nudgeLayer(text.id, 0, 0, defaultLayerBox);
 		actions.setLayerHidden(text.id, false);
 		actions.deleteLayer("missing");
 		assert.equal(store.getState().past, past);

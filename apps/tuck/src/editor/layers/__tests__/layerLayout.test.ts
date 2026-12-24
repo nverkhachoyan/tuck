@@ -545,6 +545,7 @@ describe("tidyLayers and fitCanvasToLayers", () => {
 				layers: [a, b, arrow],
 			},
 			[a.id, b.id],
+			defaultLayerBox,
 		);
 		const next = tidyLayers(
 			start,
@@ -641,6 +642,7 @@ describe("tidyLayers and fitCanvasToLayers", () => {
 				layers: [a, b, arrow],
 			},
 			[a.id, b.id],
+			defaultLayerBox,
 		);
 		const next = fitCanvasToLayers(start, 20, defaultLayerBox);
 		assert.equal(next.width, 440);

@@ -105,7 +105,6 @@ import {
 	setRedactionEffect,
 } from "../layers/redaction/redactionEdits";
 import {
-	defaultLayerBox,
 	recomputeBoundLines,
 	remapBindingsOnDuplicate,
 	renumberCopiedBadges,
@@ -505,6 +504,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		fillPhotoSlots: (
 			startSlotId: string,
 			images: readonly SlotImage[],
+			boxOf: (layer: Layer) => Box,
 			area?: Rect,
 		) => {
 			const { document } = get();
@@ -513,7 +513,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 				document,
 				startSlotId,
 				images,
-				defaultLayerBox,
+				boxOf,
 			);
 			const beforeById = new Map<string, Layer>(
 				document.layers.map((layer) => [layer.id, layer]),
@@ -543,7 +543,11 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			);
 		},
 
-		replaceImageLayer: (id: string, image: SlotImage) => {
+		replaceImageLayer: (
+			id: string,
+			image: SlotImage,
+			boxOf: (layer: Layer) => Box,
+		) => {
 			const { document } = get();
 			if (!document) return;
 			const layer = findLayer(document, id);
@@ -552,7 +556,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			const next = recomputeBoundLines(
 				replaceLayer(document, layer, replaced),
 				[id],
-				defaultLayerBox,
+				boxOf,
 			);
 			setDocument(
 				"editor/replaceImage",
@@ -612,6 +616,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		duplicateLayersAt: (
 			ids: readonly string[],
 			change: GroupTransformChange,
+			boxOf: (layer: Layer) => Box,
 		) => {
 			const { document } = get();
 			if (!document || ids.length === 0) return;
@@ -619,6 +624,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 				document,
 				ids,
 				change,
+				boxOf,
 			);
 			if (next === document) return;
 			setDocument("editor/duplicateLayersAt", () => next, copyIds);
@@ -773,7 +779,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			id: string,
 			dx: number,
 			dy: number,
-			boxOf?: (layer: Layer) => Box,
+			boxOf: (layer: Layer) => Box,
 		) => {
 			const { document } = get();
 			if (!document) return;
@@ -791,7 +797,7 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		nudgeSelectedLayers: (
 			dx: number,
 			dy: number,
-			boxOf?: (layer: Layer) => Box,
+			boxOf: (layer: Layer) => Box,
 		) => {
 			const { document, selectedLayerIds } = get();
 			if (!document || selectedLayerIds.length === 0) return;

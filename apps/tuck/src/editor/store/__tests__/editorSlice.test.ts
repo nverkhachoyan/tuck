@@ -266,7 +266,7 @@ describe("editorSlice", () => {
 		actions.addImageLayer("file:///b.jpg", 400, 300, true);
 		const [first, second] = store.getState().document?.layers ?? [];
 		assert.equal(selectSelectedLayerId(store.getState()), second.id);
-		actions.nudgeLayer(first.id, 10, 0);
+		actions.nudgeLayer(first.id, 10, 0, defaultLayerBox);
 		assert.equal(store.getState().document?.layers[0].transform.x, 550);
 	});
 
@@ -497,7 +497,7 @@ describe("editorSlice", () => {
 	test("nudging moves a layer by a document-space offset", () => {
 		const { store, text } = storeWithText();
 		const actions = store.getState().actions;
-		actions.nudgeLayer(text.id, 5, -3);
+		actions.nudgeLayer(text.id, 5, -3, defaultLayerBox);
 		const { x, y } = textLayers(store)[0].transform;
 		assert.equal(x, text.transform.x + 5);
 		assert.equal(y, text.transform.y - 3);
@@ -508,7 +508,7 @@ describe("editorSlice", () => {
 		const actions = store.getState().actions;
 		const before = store.getState();
 		const photoId = before.document?.layers[0].id ?? "";
-		actions.nudgeLayer(photoId, 1, 0);
+		actions.nudgeLayer(photoId, 1, 0, defaultLayerBox);
 		actions.transformLayer(
 			photoId,
 			{
@@ -550,7 +550,7 @@ describe("editorSlice", () => {
 		const photoId = store.getState().document?.layers[0].id ?? "";
 		actions.setLayerLocked(photoId, false);
 		actions.selectLayer(photoId);
-		actions.nudgeLayer(photoId, 10, 0);
+		actions.nudgeLayer(photoId, 10, 0, defaultLayerBox);
 		const moved = store.getState().document?.layers[0];
 		assert.equal(moved?.transform.x, 2010);
 
@@ -632,7 +632,7 @@ describe("editorSlice", () => {
 		actions.duplicateSelectedLayer();
 		actions.moveLayerEntry("x", null);
 		actions.moveLayerInGroup("x", null);
-		actions.nudgeLayer("x", 1, 0);
+		actions.nudgeLayer("x", 1, 0, defaultLayerBox);
 		actions.setLayerHidden("x", true);
 		actions.deleteLayer("x");
 		actions.undo();
@@ -1087,7 +1087,7 @@ describe("editorSlice", () => {
 			actions.selectLayer(text.id);
 			const steps = store.getState().past.length;
 			const moved = { ...redaction.transform, x: 280 };
-			actions.resizeBox(redaction.id, moved, 360, 80);
+			actions.resizeBox(redaction.id, moved, 360, 80, defaultLayerBox);
 			const [resized] = redactions(store);
 			assert.equal(resized.shape === "box" && resized.width, 360);
 			assert.equal(resized.shape === "box" && resized.height, 80);
@@ -1107,10 +1107,10 @@ describe("editorSlice", () => {
 			const [boxed, brushed] = redactions(store);
 			const before = store.getState().document;
 			const resize = actions.resizeBox;
-			resize(boxed.id, boxed.transform, 300, 50);
-			resize(boxed.id, boxed.transform, 0, 50);
-			resize(brushed.id, brushed.transform, 300, 50);
-			resize("missing", boxed.transform, 300, 50);
+			resize(boxed.id, boxed.transform, 300, 50, defaultLayerBox);
+			resize(boxed.id, boxed.transform, 0, 50, defaultLayerBox);
+			resize(brushed.id, brushed.transform, 300, 50, defaultLayerBox);
+			resize("missing", boxed.transform, 300, 50, defaultLayerBox);
 			assert.equal(store.getState().document, before);
 		});
 
@@ -1335,7 +1335,7 @@ describe("editorSlice", () => {
 			actions.addShape("arrow", place, style);
 			const [line] = shapes(store);
 			const turned = { ...line.transform, rotation: 1 };
-			actions.resizeBox(line.id, turned, 320, 60);
+			actions.resizeBox(line.id, turned, 320, 60, defaultLayerBox);
 			const [resized] = shapes(store);
 			assert.equal(resized.shape === "arrow" && resized.length, 320);
 			assert.deepEqual(resized.transform, turned);
@@ -1534,7 +1534,7 @@ describe("editorSlice", () => {
 			actions.selectLayers([c.id, "missing", a.id, a.id]);
 			assert.equal(store.getState(), stateBefore);
 
-			actions.nudgeLayer(a.id, 5, 0);
+			actions.nudgeLayer(a.id, 5, 0, defaultLayerBox);
 			assert.notEqual(selectSelectedLayers(store.getState()), selectedBefore);
 
 			actions.selectLayers([b.id]);
@@ -1888,7 +1888,8 @@ describe("editorSlice", () => {
 			const before = store.getState().document;
 			const steps = store.getState().past.length;
 
-			for (let i = 0; i < 4; i++) actions.nudgeSelectedLayers(3, -2);
+			for (let i = 0; i < 4; i++)
+				actions.nudgeSelectedLayers(3, -2, defaultLayerBox);
 			assert.equal(store.getState().past.length, steps + 1);
 			const [afterA, afterB] = textLayers(store);
 			assert.equal(afterA.transform.x, a.transform.x + 12);
@@ -2128,7 +2129,11 @@ describe("editorSlice", () => {
 
 			test("grows in the copy alone when it's duplicated larger", () => {
 				const { store, actions } = blurredText();
-				actions.duplicateLayersAt(store.getState().selectedLayerIds, enlarge);
+				actions.duplicateLayersAt(
+					store.getState().selectedLayerIds,
+					enlarge,
+					defaultLayerBox,
+				);
 				assert.deepEqual(effectsIn(store), [
 					{ type: "blur", radius: 8 },
 					{ type: "blur", radius: 32 },
@@ -2155,11 +2160,15 @@ describe("editorSlice", () => {
 			test("stays as large in a plain duplicate", () => {
 				const { store, actions } = blurredText();
 				actions.transformSelectedLayers(enlarge, boxOf);
-				actions.duplicateLayersAt(store.getState().selectedLayerIds, {
-					...enlarge,
-					dx: 20,
-					scale: 1,
-				});
+				actions.duplicateLayersAt(
+					store.getState().selectedLayerIds,
+					{
+						...enlarge,
+						dx: 20,
+						scale: 1,
+					},
+					defaultLayerBox,
+				);
 				assert.deepEqual(effectsIn(store), [
 					{ type: "blur", radius: 32 },
 					{ type: "blur", radius: 32 },
@@ -2180,35 +2189,47 @@ describe("editorSlice", () => {
 			const steps = store.getState().past.length;
 
 			// Zero movement leaves document and history untouched.
-			actions.duplicateLayersAt([text.id, second.id], {
-				pivot: { x: 0, y: 0 },
-				dx: 0,
-				dy: 0,
-				scale: 1,
-				rotation: 0,
-			});
+			actions.duplicateLayersAt(
+				[text.id, second.id],
+				{
+					pivot: { x: 0, y: 0 },
+					dx: 0,
+					dy: 0,
+					scale: 1,
+					rotation: 0,
+				},
+				defaultLayerBox,
+			);
 			assert.equal(store.getState().document, before);
 			assert.equal(store.getState().past.length, steps);
 
 			// Locked-only leaves document and history untouched.
-			actions.duplicateLayersAt(["photo"], {
-				pivot: { x: 0, y: 0 },
-				dx: 40,
-				dy: 40,
-				scale: 1,
-				rotation: 0,
-			});
+			actions.duplicateLayersAt(
+				["photo"],
+				{
+					pivot: { x: 0, y: 0 },
+					dx: 40,
+					dy: 40,
+					scale: 1,
+					rotation: 0,
+				},
+				defaultLayerBox,
+			);
 			assert.equal(store.getState().document, before);
 			assert.equal(store.getState().past.length, steps);
 
 			// Valid Alt-drag commit pushes one undo step, preserves group, and selects clones.
-			actions.duplicateLayersAt([text.id, second.id], {
-				pivot: { x: 0, y: 0 },
-				dx: 80,
-				dy: -30,
-				scale: 1,
-				rotation: 0,
-			});
+			actions.duplicateLayersAt(
+				[text.id, second.id],
+				{
+					pivot: { x: 0, y: 0 },
+					dx: 80,
+					dy: -30,
+					scale: 1,
+					rotation: 0,
+				},
+				defaultLayerBox,
+			);
 			assert.equal(store.getState().past.length, steps + 1);
 			const after = store.getState().document;
 			assert.equal(after?.layers.length, (before?.layers.length ?? 0) + 2);
@@ -2254,7 +2275,7 @@ describe("editorSlice", () => {
 				{ uri: "file:///e.jpg", width: 600, height: 400, opaque: true },
 			];
 
-			actions.fillPhotoSlots(middle, images);
+			actions.fillPhotoSlots(middle, images, defaultLayerBox);
 			const document = store.getState().document;
 			assert.ok(document);
 			assert.equal(store.getState().past.length, steps + 1);
@@ -2308,10 +2329,10 @@ describe("editorSlice", () => {
 			);
 
 			const emptyState = store.getState();
-			actions.fillPhotoSlots(middle, []);
+			actions.fillPhotoSlots(middle, [], defaultLayerBox);
 			assert.equal(store.getState(), emptyState);
 			const invalidState = store.getState();
-			actions.fillPhotoSlots("missing", images);
+			actions.fillPhotoSlots("missing", images, defaultLayerBox);
 			assert.equal(store.getState().past.length, invalidState.past.length + 1);
 		});
 
@@ -2337,12 +2358,16 @@ describe("editorSlice", () => {
 			const beforeSelection = store.getState().selectedLayerIds;
 			const steps = store.getState().past.length;
 
-			actions.replaceImageLayer(imageId, {
-				uri: "file:///new.jpg",
-				width: 800,
-				height: 400,
-				opaque: false,
-			});
+			actions.replaceImageLayer(
+				imageId,
+				{
+					uri: "file:///new.jpg",
+					width: 800,
+					height: 400,
+					opaque: false,
+				},
+				defaultLayerBox,
+			);
 			const after = store.getState().document;
 			assert.ok(after && beforeLayer?.type === "image");
 			assert.equal(store.getState().past.length, steps + 1);
@@ -2386,18 +2411,26 @@ describe("editorSlice", () => {
 			assert.deepEqual(store.getState().selectedLayerIds, [imageId]);
 
 			const stable = store.getState();
-			actions.replaceImageLayer("missing", {
-				uri: "file:///missing.jpg",
-				width: 100,
-				height: 100,
-				opaque: true,
-			});
-			actions.replaceImageLayer(text.id, {
-				uri: "file:///text.jpg",
-				width: 100,
-				height: 100,
-				opaque: true,
-			});
+			actions.replaceImageLayer(
+				"missing",
+				{
+					uri: "file:///missing.jpg",
+					width: 100,
+					height: 100,
+					opaque: true,
+				},
+				defaultLayerBox,
+			);
+			actions.replaceImageLayer(
+				text.id,
+				{
+					uri: "file:///text.jpg",
+					width: 100,
+					height: 100,
+					opaque: true,
+				},
+				defaultLayerBox,
+			);
 			assert.equal(store.getState(), stable);
 		});
 

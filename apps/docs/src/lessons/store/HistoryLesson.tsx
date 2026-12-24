@@ -1,4 +1,5 @@
 import type { Layer } from "@src/editor/layers/layer.ts";
+import { defaultLayerBox } from "@src/editor/layers/shape/connectorBindings.ts";
 import type { EditorSlice } from "@src/editor/store/editorSlice.ts";
 import { MAX_HISTORY } from "@src/editor/store/history.ts";
 import {
@@ -291,7 +292,7 @@ export function HistoryLesson() {
 									disabled={!selected || selected.locked}
 									onClick={() =>
 										selectedLayerId &&
-										actions.nudgeLayer(selectedLayerId, 40, 0)
+										actions.nudgeLayer(selectedLayerId, 40, 0, defaultLayerBox)
 									}
 								>
 									nudgeLayer →

@@ -128,7 +128,11 @@ describe("STARTER_TEMPLATES", () => {
 			assertClose(ends.end.y, expectedEnd.y, `${layer.id} end y`);
 			cards.push(startTarget.id, endTarget.id);
 		}
-		const next = recomputeBoundLines(document, [...new Set(cards)]);
+		const next = recomputeBoundLines(
+			document,
+			[...new Set(cards)],
+			defaultLayerBox,
+		);
 		assert.equal(next, document);
 	});
 

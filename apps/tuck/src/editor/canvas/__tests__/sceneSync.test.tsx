@@ -23,7 +23,10 @@ import {
 	type RedactionBox,
 	type RedactionEffect,
 } from "../../layers/redaction/redaction";
-import { recomputeBoundLines } from "../../layers/shape/connectorBindings";
+import {
+	defaultLayerBox,
+	recomputeBoundLines,
+} from "../../layers/shape/connectorBindings";
 import { createShapeLayer, type ShapeStyle } from "../../layers/shape/shape";
 import { addShape } from "../../layers/shape/shapeEdits";
 import { addStroke } from "../../layers/strokes";
@@ -320,7 +323,11 @@ describe("a document change that isn't a drag", () => {
 			},
 		);
 		const connected = (box: typeof shape) =>
-			recomputeBoundLines(documentOf(box, target, line), [box.id]);
+			recomputeBoundLines(
+				documentOf(box, target, line),
+				[box.id],
+				defaultLayerBox,
+			);
 		const lineOf = async (box: typeof shape, selectedId: string) =>
 			(await (await openCanvas(connected(box), selectedId)).paint()).hidden;
 		const long = await lineOf(shape, shape.id);
@@ -357,7 +364,11 @@ describe("an attached elbow", () => {
 		},
 	);
 	const connected = (target: typeof right) =>
-		recomputeBoundLines(documentOf(left, target, line), [left.id, target.id]);
+		recomputeBoundLines(
+			documentOf(left, target, line),
+			[left.id, target.id],
+			defaultLayerBox,
+		);
 	// On the start's leg, the middle run, the end's leg, and the line between the ends.
 	const legs = [
 		[60, 20],

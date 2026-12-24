@@ -43,6 +43,7 @@ import {
 	strengthenRedactions,
 } from "./redaction/redactionEdits";
 import {
+	detachInvalidBindings,
 	detachLineBindings,
 	isSequenceBadge,
 	recomputeBoundLines,
@@ -133,7 +134,7 @@ export function setLayerFlag(
 	const target = findLayer(document, id);
 	if (!target || target[flag] === value) return document;
 	const next = replaceLayer(document, target, { ...target, [flag]: value });
-	return value ? recomputeBoundLines(next, [id]) : next;
+	return value ? detachInvalidBindings(next) : next;
 }
 
 export function fillSlots(
@@ -194,16 +195,13 @@ export function setLayersFlag(
 	const changes = (layer: Layer) =>
 		wanted.has(layer.id) && layer[flag] !== value;
 	if (!document.layers.some(changes)) return document;
-	const changedIds: string[] = [];
 	const next = withLayers(
 		document,
-		document.layers.map((layer) => {
-			if (!changes(layer)) return layer;
-			changedIds.push(layer.id);
-			return { ...layer, [flag]: value };
-		}),
+		document.layers.map((layer) =>
+			changes(layer) ? { ...layer, [flag]: value } : layer,
+		),
 	);
-	return value ? recomputeBoundLines(next, changedIds) : next;
+	return value ? detachInvalidBindings(next) : next;
 }
 
 export function deleteLayer(
@@ -216,7 +214,7 @@ export function deleteLayer(
 		document,
 		document.layers.filter((layer) => layer.id !== id),
 	);
-	return resequenceAfterDelete(recomputeBoundLines(next, [id]), [target]);
+	return resequenceAfterDelete(detachInvalidBindings(next), [target]);
 }
 
 /** The group and every layer in it. */
@@ -233,11 +231,7 @@ export function deleteLayerGroup(
 		layers: document.layers.filter((layer) => !ids.has(layer.id)),
 		groups: (document.groups ?? []).filter((candidate) => candidate !== group),
 	};
-	const synced = recomputeBoundLines(
-		next,
-		deleted.map((layer) => layer.id),
-	);
-	return resequenceAfterDelete(synced, deleted);
+	return resequenceAfterDelete(detachInvalidBindings(next), deleted);
 }
 
 export const LAYER_NAME_MAX_LENGTH = 40;
@@ -479,7 +473,7 @@ export function resizeBox(
 	transform: Transform,
 	width: number,
 	height: number,
-	boxOf?: (layer: Layer) => Box,
+	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	const target = findUnlockedLayer(document, id);
 	const resized = target && resizeLayerBox(target, transform, width, height);
@@ -576,7 +570,7 @@ export function nudgeLayer(
 	id: string,
 	dx: number,
 	dy: number,
-	boxOf?: (layer: Layer) => Box,
+	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	const target = findUnlockedLayer(document, id);
 	if (!target || (dx === 0 && dy === 0)) return document;
@@ -602,11 +596,7 @@ export function deleteLayers(
 		document,
 		document.layers.filter((layer) => !doomed.has(layer.id)),
 	);
-	const synced = recomputeBoundLines(
-		next,
-		deleted.map((layer) => layer.id),
-	);
-	return resequenceAfterDelete(synced, deleted);
+	return resequenceAfterDelete(detachInvalidBindings(next), deleted);
 }
 
 /**
@@ -653,6 +643,7 @@ export function duplicateLayersAt(
 	document: EditorDocument,
 	ids: readonly string[],
 	change: GroupTransformChange,
+	boxOf: (layer: Layer) => Box,
 ): { document: EditorDocument; copyIds: string[] } {
 	if (
 		ids.length === 0 ||
@@ -708,7 +699,7 @@ export function duplicateLayersAt(
 		groups: [...(document.groups ?? []), ...copiedGroups],
 	};
 	return {
-		document: recomputeBoundLines(next, copyIds),
+		document: recomputeBoundLines(next, copyIds, boxOf),
 		copyIds,
 	};
 }
@@ -921,7 +912,7 @@ export function nudgeLayers(
 	ids: readonly string[],
 	dx: number,
 	dy: number,
-	boxOf?: (layer: Layer) => Box,
+	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	if (ids.length === 0 || (dx === 0 && dy === 0)) return document;
 	const selected = new Set(ids);

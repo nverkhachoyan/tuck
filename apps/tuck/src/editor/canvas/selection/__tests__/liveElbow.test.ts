@@ -4,7 +4,10 @@ import { describe, test } from "@jest/globals";
 import { createBlankDocument, findLayer } from "../../../document/document";
 import { toDocumentSpace } from "../../../document/geometry";
 import { setLayerControl } from "../../../layers/layer";
-import { recomputeBoundLines } from "../../../layers/shape/connectorBindings";
+import {
+	defaultLayerBox,
+	recomputeBoundLines,
+} from "../../../layers/shape/connectorBindings";
 import {
 	elbowRouteInLayer,
 	elbowStub,
@@ -86,6 +89,7 @@ function connected(
 			layers: [start, end, line],
 		},
 		["start", "end"],
+		defaultLayerBox,
 	);
 	const saved = findLayer(document, "line");
 	assert.ok(saved?.type === "shape" && isLine(saved));

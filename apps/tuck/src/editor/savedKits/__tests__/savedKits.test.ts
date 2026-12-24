@@ -675,6 +675,7 @@ describe("kit round-trip", () => {
 				groups: [group],
 			},
 			[a.id, b.id],
+			defaultLayerBox,
 		);
 		const snapshot = JSON.parse(JSON.stringify(document));
 		const originalArrow = document.layers.find(

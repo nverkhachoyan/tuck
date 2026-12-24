@@ -319,7 +319,14 @@ describe("resizeBox", () => {
 	test("resizes an unlocked box", () => {
 		const start = found();
 		const [box] = start.groups?.[0]?.layerIds ?? [];
-		const next = resizeBox(start, box, identityTransform, 80, 20);
+		const next = resizeBox(
+			start,
+			box,
+			identityTransform,
+			80,
+			20,
+			defaultLayerBox,
+		);
 		const resized = next.layers.find((layer) => layer.id === box);
 		assert.equal(
 			resized?.type === "redaction" && resized.shape === "box" && resized.width,
@@ -330,10 +337,19 @@ describe("resizeBox", () => {
 	test("leaves the document be for no change, no area, or a locked box", () => {
 		const start = found();
 		const [box] = start.groups?.[0]?.layerIds ?? [];
-		assert.equal(resizeBox(start, box, identityTransform, 40, 20), start);
-		assert.equal(resizeBox(start, box, identityTransform, 0, 20), start);
+		assert.equal(
+			resizeBox(start, box, identityTransform, 40, 20, defaultLayerBox),
+			start,
+		);
+		assert.equal(
+			resizeBox(start, box, identityTransform, 0, 20, defaultLayerBox),
+			start,
+		);
 		const locked = setLayerFlag(start, box, "locked", true);
-		assert.equal(resizeBox(locked, box, identityTransform, 80, 20), locked);
+		assert.equal(
+			resizeBox(locked, box, identityTransform, 80, 20, defaultLayerBox),
+			locked,
+		);
 	});
 });
 
@@ -357,15 +373,18 @@ describe("nudgeLayer", () => {
 	test("moves an unlocked layer by the offset", () => {
 		const start = document();
 		const { x, y } = text(start).transform;
-		const next = nudgeLayer(start, textId(start), 3, -4);
+		const next = nudgeLayer(start, textId(start), 3, -4, defaultLayerBox);
 		assert.equal(text(next).transform.x, x + 3);
 		assert.equal(text(next).transform.y, y - 4);
 	});
 
 	test("leaves the document be for no offset or a locked layer", () => {
 		const start = document();
-		assert.equal(nudgeLayer(start, textId(start), 0, 0), start);
-		assert.equal(nudgeLayer(start, "photo", 3, 0), start);
+		assert.equal(
+			nudgeLayer(start, textId(start), 0, 0, defaultLayerBox),
+			start,
+		);
+		assert.equal(nudgeLayer(start, "photo", 3, 0, defaultLayerBox), start);
 	});
 });
 
@@ -717,7 +736,13 @@ describe("arrangeLayers", () => {
 describe("nudgeLayers", () => {
 	test("nudges unlocked listed layers and ignores locked ones", () => {
 		const { document: start, a, b } = stack();
-		const next = nudgeLayers(start, ["photo", a.id, b.id], 10, -5);
+		const next = nudgeLayers(
+			start,
+			["photo", a.id, b.id],
+			10,
+			-5,
+			defaultLayerBox,
+		);
 		assert.equal(next.layers[0], start.layers[0]);
 		assert.equal(next.layers[1].transform.x, a.transform.x + 10);
 		assert.equal(next.layers[2].transform.y, b.transform.y - 5);
@@ -726,9 +751,9 @@ describe("nudgeLayers", () => {
 
 	test("returns the same document for zero offset or no unlocked targets", () => {
 		const { document: start, a } = stack();
-		assert.equal(nudgeLayers(start, [a.id], 0, 0), start);
-		assert.equal(nudgeLayers(start, ["photo"], 5, 5), start);
-		assert.equal(nudgeLayers(start, [], 5, 5), start);
+		assert.equal(nudgeLayers(start, [a.id], 0, 0, defaultLayerBox), start);
+		assert.equal(nudgeLayers(start, ["photo"], 5, 5, defaultLayerBox), start);
+		assert.equal(nudgeLayers(start, [], 5, 5, defaultLayerBox), start);
 	});
 });
 
@@ -1147,7 +1172,12 @@ describe("duplicateLayersAt", () => {
 		start = { ...start, layers: [...start.layers, unlockedPhoto] };
 
 		// Single text layer placed right above itself at exact (dx, dy).
-		const resText = duplicateLayersAt(start, [origText.id], shift(120, -45));
+		const resText = duplicateLayersAt(
+			start,
+			[origText.id],
+			shift(120, -45),
+			defaultLayerBox,
+		);
 		assert.equal(resText.copyIds.length, 1);
 		const copyText = resText.document.layers.find(
 			(layer) => layer.id === resText.copyIds[0],
@@ -1167,6 +1197,7 @@ describe("duplicateLayersAt", () => {
 			start,
 			[spotId, loupeId, unlockedPhoto.id],
 			shift(50, 75),
+			defaultLayerBox,
 		);
 		assert.equal(resAll.copyIds.length, 3);
 		const [copySpot, copyLoupe, copyImg] = resAll.copyIds.map((id) =>
@@ -1203,7 +1234,12 @@ describe("duplicateLayersAt", () => {
 		assert.ok(grouped.groupId);
 
 		// Whole group duplication creates a new group with the cloned member ids.
-		const whole = duplicateLayersAt(grouped.document, ids, shift(30, 40));
+		const whole = duplicateLayersAt(
+			grouped.document,
+			ids,
+			shift(30, 40),
+			defaultLayerBox,
+		);
 		assert.equal(whole.copyIds.length, 2);
 		assert.equal(whole.document.groups?.length, 2);
 		const clonedGroup = whole.document.groups?.[1];
@@ -1215,6 +1251,7 @@ describe("duplicateLayersAt", () => {
 			grouped.document,
 			[ids[0]],
 			shift(30, 40),
+			defaultLayerBox,
 		);
 		assert.equal(partial.copyIds.length, 1);
 		assert.equal(partial.document.groups?.length, 1);
@@ -1225,12 +1262,22 @@ describe("duplicateLayersAt", () => {
 		const unlockedId = textId(start);
 
 		// Zero movement is a strict identity no-op.
-		const zero = duplicateLayersAt(start, [unlockedId], shift(0, 0));
+		const zero = duplicateLayersAt(
+			start,
+			[unlockedId],
+			shift(0, 0),
+			defaultLayerBox,
+		);
 		assert.equal(zero.document, start);
 		assert.deepEqual(zero.copyIds, []);
 
 		// Locked-only selection is a strict identity no-op.
-		const lockedOnly = duplicateLayersAt(start, ["photo"], shift(50, 50));
+		const lockedOnly = duplicateLayersAt(
+			start,
+			["photo"],
+			shift(50, 50),
+			defaultLayerBox,
+		);
 		assert.equal(lockedOnly.document, start);
 		assert.deepEqual(lockedOnly.copyIds, []);
 
@@ -1239,6 +1286,7 @@ describe("duplicateLayersAt", () => {
 			start,
 			["photo", unlockedId],
 			shift(50, 50),
+			defaultLayerBox,
 		);
 		assert.equal(mixed.copyIds.length, 1);
 		assert.equal(mixed.document.layers.length, start.layers.length + 1);
@@ -1485,7 +1533,7 @@ describe("copying step badges", () => {
 		duplicate: (document: EditorDocument, ids: string[]) =>
 			duplicateLayers(document, ids).document,
 		"drag a copy": (document: EditorDocument, ids: string[]) =>
-			duplicateLayersAt(document, ids, nudge).document,
+			duplicateLayersAt(document, ids, nudge, defaultLayerBox).document,
 		paste: (document: EditorDocument, ids: string[]) => {
 			const copied = copyLayers(document, ids);
 			assert.ok(copied);
