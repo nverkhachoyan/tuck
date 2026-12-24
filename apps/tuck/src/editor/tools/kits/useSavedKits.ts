@@ -4,8 +4,8 @@ import type { Rect } from "../../document/geometry";
 import type { EditorHost } from "../../editorHost";
 import type { CopiedLayers } from "../../layers/layerEdits";
 import {
+	isRedactionDrawingCurrent,
 	isThumbnailSafe,
-	THUMBNAIL_DRAWING_VERSION,
 } from "../../layers/redaction/redaction";
 import {
 	listKits,
@@ -54,7 +54,7 @@ export function useSavedKits() {
 				const unchecked = loaded.filter(
 					(kit) =>
 						kit.thumbnail !== undefined &&
-						kit.drawingVersion !== THUMBNAIL_DRAWING_VERSION,
+						!isRedactionDrawingCurrent(kit.drawingVersion),
 				);
 				setKits(
 					loaded.map((kit) => {

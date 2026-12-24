@@ -20,6 +20,7 @@ import {
 import {
 	imageFiles,
 	isThumbnailCurrent,
+	isThumbnailShowable,
 	mapImageUris,
 	newImageFile,
 	PHOTO_FILE,
@@ -113,6 +114,15 @@ export function createOpenProjects(
 	makePreview?: MakePreview,
 ) {
 	const openProjects = new Map<string, OpenProject>();
+	const withheldListeners = new Set<(id: string) => void>();
+
+	// Home stays mounted under the editor, still holding what it last listed.
+	function subscribeThumbnailWithheld(listener: (id: string) => void) {
+		withheldListeners.add(listener);
+		return () => {
+			withheldListeners.delete(listener);
+		};
+	}
 
 	// Serializes closes so an immediate reopen reads the just-saved state.
 	let closing: Promise<unknown> = Promise.resolve();
@@ -130,25 +140,29 @@ export function createOpenProjects(
 		return written;
 	}
 
-	function writeProject(
+	async function writeProject(
 		id: string,
 		project: OpenProject,
 		saved: SavedDocument,
 		updatedAt: number,
 		thumbnail: ProjectThumbnail | null,
 	): Promise<void> {
-		return storage.writeProjectFile(
+		const written = {
+			createdAt: project.createdAt,
+			updatedAt,
+			document: saved.document,
+			thumbnail: thumbnail ?? undefined,
+			name: project.name ?? undefined,
+			...(project.template && { template: true }),
+		};
+		await storage.writeProjectFile(
 			id,
 			serializeOpenProject(project, saved, updatedAt, thumbnail),
-			summarize({
-				createdAt: project.createdAt,
-				updatedAt,
-				document: saved.document,
-				thumbnail: thumbnail ?? undefined,
-				name: project.name ?? undefined,
-				...(project.template && { template: true }),
-			}),
+			summarize(written),
 		);
+		if (thumbnail && !isThumbnailShowable(written)) {
+			for (const listener of withheldListeners) listener(id);
+		}
 	}
 
 	const autosave = createAutosaveQueue({
@@ -523,6 +537,7 @@ export function createOpenProjects(
 
 	return {
 		coordination,
+		subscribeThumbnailWithheld,
 		subscribeAutosave: autosave.subscribeAutosave,
 		getAutosaveError: autosave.getAutosaveError,
 		openProjectName,

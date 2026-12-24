@@ -14,8 +14,19 @@ import {
 	recenterDrawing,
 } from "../strokes";
 
-// Raise whenever a fix changes what a redaction hides.
-export const THUMBNAIL_DRAWING_VERSION = 1;
+// Stamped on every new thumbnail. Raise whenever a fix changes what one may show.
+// 2: a loupe's lens stopped showing what's cropped off its photo.
+export const THUMBNAIL_DRAWING_VERSION = 2;
+
+// The last of those versions to change what a redaction hides.
+const REDACTION_DRAWING_VERSION = 1;
+
+/** Whether a thumbnail's redactions, if it has any, were drawn as they are now. */
+export function isRedactionDrawingCurrent(
+	drawingVersion: number | undefined,
+): boolean {
+	return (drawingVersion ?? 0) >= REDACTION_DRAWING_VERSION;
+}
 
 /** Whether a thumbnail of `layers` hides what their redactions hide now. */
 export function isThumbnailSafe(
@@ -23,7 +34,7 @@ export function isThumbnailSafe(
 	drawingVersion: number | undefined,
 ): boolean {
 	return (
-		drawingVersion === THUMBNAIL_DRAWING_VERSION ||
+		isRedactionDrawingCurrent(drawingVersion) ||
 		!layers.some((layer) => layer.type === "redaction")
 	);
 }

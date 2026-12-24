@@ -1406,7 +1406,7 @@ describe("summarize and listedProject", () => {
 		});
 		assert.equal(
 			JSON.parse(photoSummary).version,
-			`6.5.${THUMBNAIL_DRAWING_VERSION}`,
+			`6.6.${THUMBNAIL_DRAWING_VERSION}`,
 		);
 		const listedPhoto = listedProject("p1", photoSummary);
 		assert.ok(listedPhoto && listedPhoto.status === "ready");
@@ -1512,12 +1512,16 @@ describe("thumbnails of projects with a redaction", () => {
 		return document;
 	}
 
-	function listed(document: EditorDocument, drawingVersion?: number) {
+	function listed(
+		document: EditorDocument,
+		drawingVersion?: number,
+		drawnAt = 200,
+	) {
 		const summary = summarize({
 			createdAt: 100,
 			updatedAt: 200,
 			document,
-			thumbnail: { url, updatedAt: 200, drawingVersion },
+			thumbnail: { url, updatedAt: drawnAt, drawingVersion },
 		});
 		const project = listedProject("p1", summary);
 		assert.ok(project && project.status === "ready");
@@ -1526,7 +1530,7 @@ describe("thumbnails of projects with a redaction", () => {
 
 	test("leaves out one that older drawing code made, hidden redaction or not", () => {
 		for (const hidden of [false, true]) {
-			for (const version of [undefined, THUMBNAIL_DRAWING_VERSION - 1]) {
+			for (const version of [undefined, 0]) {
 				const { summary, project } = listed(redacted(hidden), version);
 				assert.equal(summary.includes(url), false);
 				assert.equal(project.thumbnail, null);
@@ -1545,6 +1549,40 @@ describe("thumbnails of projects with a redaction", () => {
 		const { project } = listed(documentWithText("TOP"));
 		assert.equal(project.thumbnail, url);
 		assert.equal(project.thumbnailOutdated, false);
+	});
+
+	test("leaves out one older than the document, hidden redaction or not", () => {
+		for (const hidden of [false, true]) {
+			const { summary, project } = listed(
+				redacted(hidden),
+				THUMBNAIL_DRAWING_VERSION,
+				199,
+			);
+			assert.equal(summary.includes(url), false);
+			assert.equal(project.thumbnail, null);
+			assert.equal(project.thumbnailOutdated, true);
+		}
+	});
+
+	test("keeps an outdated one when nothing is redacted", () => {
+		const document = documentWithText("TOP");
+		const { project } = listed(document, THUMBNAIL_DRAWING_VERSION, 199);
+		assert.equal(project.thumbnail, url);
+		assert.equal(project.thumbnailOutdated, true);
+	});
+
+	test("leaves out an older drawing of a loupe", () => {
+		const document = documentWithText("TOP");
+		document.layers.push(
+			createLoupeLayer({ x: 0, y: 0, width: 100, height: 100 }),
+		);
+		for (const version of [undefined, 1]) {
+			const { project } = listed(document, version);
+			assert.equal(project.thumbnail, null);
+			assert.equal(project.thumbnailOutdated, true);
+		}
+		const { project } = listed(document, THUMBNAIL_DRAWING_VERSION);
+		assert.equal(project.thumbnail, url);
 	});
 
 	test("remakes a summary saved before drawing versions", () => {

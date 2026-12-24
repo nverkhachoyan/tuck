@@ -97,6 +97,20 @@ export function useHomeProjects() {
 		[],
 	);
 
+	useEffect(
+		() =>
+			projectService.subscribeThumbnailWithheld((id) =>
+				setProjects((current) =>
+					current.map((listed) =>
+						listed.id === id && listed.status === "ready"
+							? { ...listed, thumbnail: null, thumbnailOutdated: true }
+							: listed,
+					),
+				),
+			),
+		[],
+	);
+
 	const updateThumbnails = useCallback(async (list: ProjectSummary[]) => {
 		const pass = ++thumbnailPass.current;
 		for (const project of list) {
