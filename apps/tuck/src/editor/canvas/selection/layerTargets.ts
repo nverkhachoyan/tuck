@@ -109,7 +109,7 @@ export function layerControl(layer: Layer): {
 	}
 	if (layer.type === "shape" && layer.shape === "callout") {
 		return {
-			mode: "point",
+			mode: layer.tail === undefined ? "defaultTail" : "point",
 			point: calloutTail(layer.width / 2, layer.height / 2, layer),
 		};
 	}

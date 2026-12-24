@@ -9,10 +9,16 @@ import {
 	type Transform,
 	toDocumentSpace,
 } from "../../../document/geometry";
-import { transformLayerAbout } from "../../../layers/layer";
+import {
+	type Layer,
+	resizeLayerBox,
+	transformLayerAbout,
+} from "../../../layers/layer";
+import { createLoupeLayer } from "../../../layers/loupe/loupe";
 import { detachLineBindings } from "../../../layers/shape/connectorBindings";
 import { createShapeLayer, type LineShape } from "../../../layers/shape/shape";
 import { shapeBox } from "../../../layers/shape/shapeGeometry";
+import { layerControl } from "../layerTargets";
 import { liveElbowOf } from "../liveElbow";
 import type { AxisLines } from "../snapping";
 import {
@@ -21,6 +27,7 @@ import {
 	clampScale,
 	computeControlDrag,
 	computeLineEndDrag,
+	computeResizedControl,
 	computeResizedFrame,
 	computeScaledPair,
 	computeSnappedMove,
@@ -357,6 +364,39 @@ describe("computeResizedFrame", () => {
 		// Left edge started at 100 - 20 = 80; new center must be 80 + 38 = 118.
 		close(clampedTiny.transform.x, 118);
 	});
+});
+
+describe("computeResizedControl", () => {
+	const area = { x: 0, y: 0, width: 200, height: 100 };
+	const callout = (tail?: { x: number; y: number }) =>
+		createShapeLayer(
+			"callout",
+			{ ...area, rotation: 0 },
+			{ color: "#000000", strokeWidth: 4, tail },
+		);
+	const cases: [string, Layer][] = [
+		["a loupe on its own spot", createLoupeLayer(area)],
+		[
+			"a loupe with its source moved away",
+			createLoupeLayer(area, { source: { x: 180, y: -60 } }),
+		],
+		["a callout with a saved tail", callout({ x: 90, y: 130 })],
+		["a callout with no saved tail", callout()],
+	];
+
+	for (const [name, layer] of cases) {
+		it(`keeps the handle where the resize will save it, for ${name}`, () => {
+			const from: Box = { halfWidth: 100, halfHeight: 50 };
+			const to: Box = { halfWidth: 150, halfHeight: 125 };
+			const { mode, point } = layerControl(layer);
+			const live = computeResizedControl(mode, point, from, to);
+			const saved = resizeLayerBox(layer, layer.transform, 300, 250);
+			assert.ok(saved);
+			const { point: expected } = layerControl(saved);
+			close(live.x, expected.x, 0.01);
+			close(live.y, expected.y, 0.01);
+		});
+	}
 });
 
 describe("anchorTopEdge", () => {
