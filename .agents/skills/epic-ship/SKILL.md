@@ -58,7 +58,7 @@ Facilitates the end-to-end execution of a GitHub Epic by dispatching fresh sub-a
   1. **No dependency edge** between the sub-issues (neither depends on the other's code, types, measurements, or decisions).
   2. **Disjoint files and shared surfaces** (no overlapping source files, shared barrel/index edits, `package.json`/lockfile changes, or shared config/schema edits that could conflict or invalidate each other's CI).
   3. **Workspace isolation:** Every concurrent sub-agent runs in its own isolated git worktree / branch checkout — never let two concurrent sub-agents edit the same working tree.
-  4. **Resource partitioning:** Assign disjoint agent port ranges (per `AGENTS.md`, never touching port `8081`) when sub-agents run dev servers or web verification, and avoid running competing simulator/emulator sessions concurrently.
+  4. **Resource partitioning:** Assign disjoint agent port ranges (per `AGENTS.md`, never touching port `8081`) when sub-agents run dev servers or web verification, and let only one sub-agent at a time use the Mac, its simulator, or a device (`device-checks`).
   5. **Serialized landing & epic updates:** Parallel sub-agents stop at finished changes (`coordinator` landing) or at a **green PR ready to merge** (`worker` landing), and never merge or edit the epic. Once the wave's PRs are green, the primary agent serializes landing them one at a time and updates the epic centrally so concurrent sub-agents never race on `gh issue edit` or merge against stale `main`.
 
 ## 3. Brief each fresh sub-agent
@@ -106,7 +106,7 @@ After each sub-agent (or parallel wave) finishes, verify before dispatching the 
 
 Once every sub-issue on `#<epic>` is closed:
 
-1. If the epic ends with a device check, run it once on merged `main` for everything that shipped, using the test kit. If a fix fails there, reopen its sub-issue with the evidence and send it through the same loop. The epic stays open until this passes or the user waives it.
+1. If the epic ends with a device check, run it once on merged `main` for everything that shipped, using `device-checks` and the test kit. If a fix fails there, reopen its sub-issue with the evidence and send it through the same loop. The epic stays open until this passes or the user waives it.
 2. Verify `gh api "repos/<owner>/<repo>/issues/<epic>/sub_issues"` shows zero open sub-issues, every `Done when` item on `#<epic>` is checked, and local `main` is clean and synced (`git pull --ff-only`).
 3. Post the overall wrap-up comment on `#<epic>` (all merged PR links, cumulative file/line deltas, verification summary, and any filed follow-up or `needs device` issues) and close `#<epic>`.
 4. Report concisely to the user:
