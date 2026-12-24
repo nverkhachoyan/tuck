@@ -5,6 +5,7 @@ import { AlphaType, ColorType, type SkImage, Skia } from "react-native-skia";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
 import { layerVisualBounds } from "../../canvas/selection/layerBounds";
 import { createBlankDocument } from "../../document/document";
+import type { Size } from "../../document/geometry";
 import { createImageLayer } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
 import { createLoupeLayer } from "../../layers/loupe/loupe";
@@ -69,8 +70,13 @@ const spotlight = createSpotlightLayer({
 	height: 40,
 });
 
-async function draw(layers: Layer[]) {
-	const sticker = await drawSticker(layers, layerVisualBounds, canvas);
+// Without a size, as the Cut tool draws its selection.
+async function draw(layers: Layer[], size: Size | null = canvas) {
+	const sticker = await drawSticker(
+		layers,
+		layerVisualBounds,
+		size ?? undefined,
+	);
 	const bytes = jest.mocked(writeTemporaryPng).mock.lastCall?.[0];
 	assert.ok(bytes);
 	const image = Skia.Image.MakeFromEncoded(Skia.Data.fromBytes(bytes));
@@ -107,9 +113,77 @@ describe("drawSticker", () => {
 		expect(sticker.width / sticker.height).toBeCloseTo(400 / 200, 1);
 	});
 
-	// As the Cut tool draws it, moved off the canvas.
 	test("draws all of the photo's selection alone", async () => {
-		expect(await draw([photo])).toMatchObject(PHOTO);
+		expect(await draw([photo], null)).toMatchObject({ ...PHOTO, red: true });
+	});
+
+	test("keeps what was cropped off a photo alone out", async () => {
+		expect(await draw([photo])).toMatchObject({
+			width: 300,
+			height: 200,
+			red: false,
+		});
+	});
+
+	test("crops a flipped, adjusted photo where the canvas does", async () => {
+		const flipped = {
+			...photo,
+			flipped: true,
+			adjustments: {
+				brightness: 0,
+				contrast: 0.1,
+				saturation: 0,
+				temperature: 0,
+			},
+			// Its red end is now on the left, past the canvas's edge.
+			transform: { ...photo.transform, x: 100 },
+		};
+		expect(await draw([flipped])).toMatchObject({
+			width: 300,
+			height: 200,
+			red: false,
+		});
+	});
+
+	test("keeps the pixels of a photo shown smaller than it is", async () => {
+		const small = {
+			...photo,
+			transform: {
+				...photo.transform,
+				x: 100,
+				y: 50,
+				scaleX: 0.5,
+				scaleY: 0.5,
+			},
+		};
+		expect(await draw([small], { width: 150, height: 100 })).toMatchObject({
+			width: 300,
+			height: 200,
+			red: false,
+		});
+	});
+
+	test("cuts a straightened photo's corners off at the canvas", async () => {
+		const straightened = {
+			...photo,
+			transform: { ...photo.transform, x: 70, y: 50, rotation: 0.1 },
+		};
+		expect(
+			await draw([straightened], { width: 150, height: 100 }),
+		).toMatchObject({ width: 150, height: 100, red: false });
+	});
+
+	test("draws all of a photo the canvas is larger than", async () => {
+		expect(await draw([photo], { width: 600, height: 300 })).toMatchObject(
+			PHOTO,
+		);
+	});
+
+	test("makes nothing of a photo that's all off the canvas", async () => {
+		for (const x of [-300, 600]) {
+			const gone = { ...photo, transform: { ...photo.transform, x } };
+			await expect(draw([gone])).rejects.toThrow("nothing to see");
+		}
 	});
 
 	test("leaves out a spotlight's dimming", async () => {

@@ -1,7 +1,13 @@
 import { ImageFormat } from "react-native-skia";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
-import { type Box, groupBounds, type Size } from "../document/geometry";
-import type { Layer } from "../layers/layer";
+import {
+	type Box,
+	groupBounds,
+	type Rect,
+	rectFromCorners,
+	type Size,
+} from "../document/geometry";
+import { isClippedToCanvas, type Layer } from "../layers/layer";
 import { renderLayers } from "../render/renderDocument";
 import {
 	fullSizeLayer,
@@ -43,16 +49,23 @@ export function onStickerSaved(listener: Listener): () => void {
 }
 
 /**
- * The layers as one sticker's image, just as they're shown, trimmed to what they
- * draw on a transparent background.
+ * The layers as one sticker's image, just as they're shown on a `canvasSize`
+ * canvas, trimmed to what they draw on a transparent background. Without a
+ * canvas size, a layer alone is drawn whole.
  */
 export async function drawSticker(
 	layers: readonly Layer[],
 	boundsOf: (layer: Layer) => Box,
-	canvasSize: Size,
+	canvasSize?: Size,
 ): Promise<StickerImage> {
 	const alone = layers.length === 1;
-	const drawn = alone ? layers.map(fullSizeLayer) : [...layers];
+	// The canvas crops the photo, so it stays in place even alone. Any other
+	// layer alone is moved off the canvas to draw at its full size.
+	const inPlace =
+		canvasSize && (!alone || isClippedToCanvas(layers[0]))
+			? canvasSize
+			: undefined;
+	const drawn = alone && !inPlace ? layers.map(fullSizeLayer) : [...layers];
 	const bounds = groupBounds(
 		drawn.map((layer) => ({
 			transform: layer.transform,
@@ -61,22 +74,27 @@ export async function drawSticker(
 	);
 	if (!bounds) throw new Error("Nothing is selected.");
 	const { transform, box } = bounds;
+	const area = {
+		x: transform.x - box.halfWidth,
+		y: transform.y - box.halfHeight,
+		width: box.halfWidth * 2,
+		height: box.halfHeight * 2,
+	};
+	const [first] = drawn;
 	const image = await renderLayers(
 		drawn,
-		{
-			x: transform.x - box.halfWidth,
-			y: transform.y - box.halfHeight,
-			width: box.halfWidth * 2,
-			height: box.halfHeight * 2,
-		},
+		// Trimming leaves a margin, which would be empty past the canvas's edge.
+		alone && inPlace ? withinCanvas(area, inPlace) : area,
 		{
 			maxSide: SAVED_STICKER_MAX_SIDE,
 			// A photo has no more detail than its own pixels. The rest draws sharp
 			// at any size, so a small one still makes a sticker to use large.
-			maxScale: alone && drawn[0].type === "image" ? 1 : Infinity,
+			maxScale:
+				alone && first.type === "image"
+					? 1 / Math.max(first.transform.scaleX, first.transform.scaleY)
+					: Infinity,
 		},
-		// A layer alone is moved off the canvas to draw at its full size.
-		alone ? undefined : canvasSize,
+		inPlace,
 	);
 	try {
 		return {
@@ -88,4 +106,17 @@ export async function drawSticker(
 	} finally {
 		image.dispose();
 	}
+}
+
+// Empty, at the canvas's edge, when `area` is all outside it.
+function withinCanvas(area: Rect, { width, height }: Size): Rect {
+	const clamp = (value: number, max: number) =>
+		Math.min(max, Math.max(0, value));
+	return rectFromCorners(
+		{ x: clamp(area.x, width), y: clamp(area.y, height) },
+		{
+			x: clamp(area.x + area.width, width),
+			y: clamp(area.y + area.height, height),
+		},
+	);
 }

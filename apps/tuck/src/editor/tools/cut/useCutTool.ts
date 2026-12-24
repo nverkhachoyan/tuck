@@ -316,9 +316,7 @@ export function useCutTool({
 	};
 	const saveAsSticker = (selectionImage: ImageLayer) =>
 		runAction("saveSticker", "Couldn't add to stickers", async () => {
-			await saveSticker(
-				await drawSticker([selectionImage], layerBounds, documentSize),
-			);
+			await saveSticker(await drawSticker([selectionImage], layerBounds));
 			setSavedSticker(selectionImage);
 			cutOut.announce("Added to your stickers");
 		});
