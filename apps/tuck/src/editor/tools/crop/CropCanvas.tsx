@@ -22,6 +22,12 @@ import {
 	cursorStyle,
 } from "../../canvas/input/canvasCursor";
 import { AnimatedLoupe } from "../../canvas/live/AnimatedLoupe";
+import { LiveShape, type ShapePose } from "../../canvas/live/LiveShape";
+import { layerBounds } from "../../canvas/selection/layerBounds";
+import {
+	type LiveTransform,
+	useLiveTransform,
+} from "../../canvas/selection/liveTransform";
 import {
 	SELECTION_HALO,
 	SELECTION_HALO_PX,
@@ -44,6 +50,16 @@ import { LayerContent } from "../../layers/LayerContent";
 import type { Layer } from "../../layers/layer";
 import { toTransformList } from "../../layers/layerTransform";
 import type { LoupeLayer } from "../../layers/loupe/loupe";
+import { lineFrame } from "../../layers/shape/elbowRoute";
+import {
+	type BoxShape,
+	calloutTail,
+	isLine,
+	type LineShape,
+	lineBend,
+	lineEndTip,
+	lineStartTip,
+} from "../../layers/shape/shape";
 import { buildPath } from "../../render/strokePaths";
 import { useEditorContext } from "../editorContext";
 import { CropControls } from "./CropDock";
@@ -51,7 +67,8 @@ import type { CropHandle } from "./cropDrag";
 import {
 	type CropState,
 	cropAngle,
-	cropSpaceSource,
+	cropSpaceLine,
+	cropSpacePoint,
 	cropSpaceTransform,
 } from "./cropGeometry";
 import { useCropGesture } from "./useCropGesture";
@@ -170,6 +187,17 @@ function CropCanvas({ controller }: { controller: CropController }) {
 		{ rotate: cropAngle(crop.value) },
 		{ scaleX: crop.value.flipped ? -1 : 1 },
 	]);
+	// Without the anchor's layer, which worklets needn't copy.
+	const from = useMemo(
+		() => ({
+			transform: anchor.transform,
+			flipped: anchor.flipped,
+			headerHeight: anchor.headerHeight,
+		}),
+		[anchor.transform, anchor.flipped, anchor.headerHeight],
+	);
+	// Never dragged: `LiveShape` draws each pose over the layer at rest.
+	const live = useLiveTransform();
 	const photo = anchor.layer;
 	const unflipped = useMemo(
 		() => (photo ? { ...photo, flipped: false } : null),
@@ -249,14 +277,25 @@ function CropCanvas({ controller }: { controller: CropController }) {
 											onImageError={handleImageError}
 										/>
 									</Group>
+								) : layer.type === "shape" && isLine(layer) ? (
+									<CropLine
+										key={layer.id}
+										layer={layer}
+										layers={document.layers}
+										anchor={from}
+										crop={crop}
+										turnLayers={turnLayers}
+										live={live}
+									/>
 								) : (
 									<CropLayer
 										key={layer.id}
 										layer={layer}
 										uri={layer.type === "image" ? uriOf(layer) : undefined}
-										anchor={anchor}
+										anchor={from}
 										crop={crop}
 										turn={turnsWithPhoto(layer, turnLayers)}
+										live={live}
 										onImageError={handleImageError}
 									/>
 								),
@@ -290,6 +329,7 @@ function CropLayer({
 	anchor,
 	crop,
 	turn,
+	live,
 	onImageError,
 }: {
 	layer: Layer;
@@ -297,26 +337,19 @@ function CropLayer({
 	anchor: PhotoPlacement & { headerHeight: number };
 	crop: SharedValue<CropState>;
 	turn: boolean;
+	live: LiveTransform;
 	onImageError: (error: unknown) => void;
 }) {
-	const from = useMemo(
-		() => ({
-			transform: anchor.transform,
-			flipped: anchor.flipped,
-			headerHeight: anchor.headerHeight,
-		}),
-		[anchor.transform, anchor.flipped, anchor.headerHeight],
-	);
 	const mirrors = followsFrame(layer);
 	const transform = useDerivedValue(() => {
-		const mirror = mirrors && crop.value.flipped !== from.flipped ? -1 : 1;
+		const mirror = mirrors && crop.value.flipped !== anchor.flipped ? -1 : 1;
 		return [
 			...toTransformList(
-				cropSpaceTransform(layer.transform, from, crop.value, turn),
+				cropSpaceTransform(layer.transform, anchor, crop.value, turn),
 			),
 			{ scaleX: mirror },
 		];
-	}, [layer.transform, from, turn, mirrors]);
+	}, [layer.transform, anchor, turn, mirrors]);
 
 	return (
 		<Group transform={transform}>
@@ -324,9 +357,17 @@ function CropLayer({
 				<CropLoupe
 					layer={layer}
 					source={layer.source}
-					anchor={from}
+					anchor={anchor}
 					crop={crop}
 					turn={turn}
+				/>
+			) : layer.type === "shape" && layer.shape === "callout" ? (
+				<CropCallout
+					layer={layer as BoxShape}
+					anchor={anchor}
+					crop={crop}
+					turn={turn}
+					live={live}
 				/>
 			) : (
 				<LayerContent layer={layer} uri={uri} onImageError={onImageError} />
@@ -354,7 +395,7 @@ function CropLoupe({
 	const halfWidth = useDerivedValue(() => width / 2, [width]);
 	const halfHeight = useDerivedValue(() => height / 2, [height]);
 	const moved = useDerivedValue(
-		() => cropSpaceSource(source, transform, anchor, crop.value, turn),
+		() => cropSpacePoint(source, transform, anchor, crop.value, turn),
 		[source, transform, anchor, crop, turn],
 	);
 	return (
@@ -364,6 +405,91 @@ function CropLoupe({
 			halfHeight={halfHeight}
 			source={moved}
 		/>
+	);
+}
+
+// The tail's tip stays on its spot of the photo, as a loupe's source does.
+function CropCallout({
+	layer,
+	anchor,
+	crop,
+	turn,
+	live,
+}: {
+	layer: BoxShape;
+	anchor: PhotoPlacement & { headerHeight: number };
+	crop: SharedValue<CropState>;
+	turn: boolean;
+	live: LiveTransform;
+}) {
+	const tip = useMemo(
+		() => calloutTail(layer.width / 2, layer.height / 2, layer),
+		[layer],
+	);
+	const pose = useDerivedValue<ShapePose>(
+		() => ({
+			halfLength: 0,
+			bend: 0,
+			startTip: "none",
+			endTip: "none",
+			frame: lineFrame(layer),
+			tail: cropSpacePoint(tip, layer.transform, anchor, crop.value, turn),
+		}),
+		[tip, layer, anchor, crop, turn],
+	);
+	return <LiveShape layer={layer} live={live} pose={pose} />;
+}
+
+// A line's ends stay on their spots, which changes its geometry, not only where
+// it is, and what it's attached to moves too.
+function CropLine({
+	layer,
+	layers,
+	anchor,
+	crop,
+	turnLayers,
+	live,
+}: {
+	layer: LineShape;
+	layers: readonly Layer[];
+	anchor: PhotoPlacement & { headerHeight: number };
+	crop: SharedValue<CropState>;
+	turnLayers: boolean;
+	live: LiveTransform;
+}) {
+	const [start, end] = useMemo(
+		() =>
+			[layer.startBinding, layer.endBinding].map((binding) => {
+				const target = layers.find(({ id }) => id === binding?.layerId);
+				return target
+					? {
+							transform: target.transform,
+							box: layerBounds(target),
+							turn: turnsWithPhoto(target, turnLayers),
+						}
+					: null;
+			}),
+		[layer, layers, turnLayers],
+	);
+	const next = useDerivedValue(
+		() => cropSpaceLine(layer, anchor, crop.value, start, end),
+		[layer, anchor, crop, start, end],
+	);
+	const transform = useDerivedValue(() =>
+		toTransformList(next.value.transform),
+	);
+	const pose = useDerivedValue<ShapePose>(() => ({
+		halfLength: next.value.length / 2,
+		bend: lineBend(next.value),
+		startTip: lineStartTip(next.value),
+		endTip: lineEndTip(next.value.shape, next.value),
+		frame: lineFrame(next.value),
+		tail: null,
+	}));
+	return (
+		<Group transform={transform}>
+			<LiveShape layer={layer} live={live} pose={pose} />
+		</Group>
 	);
 }
 

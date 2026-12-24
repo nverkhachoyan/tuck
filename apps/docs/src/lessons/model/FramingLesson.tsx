@@ -184,9 +184,10 @@ export function FramingLesson() {
 					Press <strong>Rotate left</strong>. The canvas becomes 900 × 1200 and
 					the photo turns, and every other layer moves to stay over the same
 					spot on the photo: the table's last column doesn't change. The text
-					and arrow keep their angle on the canvas, but the redaction turned
-					anyway, as redactions always do: upright over a turned face, its
-					corners would show what it hides.
+					keeps its angle on the canvas, but the arrow and the redaction turned
+					anyway, as they always do: an arrow only means something between its
+					two spots, and an upright redaction over a turned face would show at
+					its corners what it hides.
 				</p>
 			),
 			done: (s) => s.tried.has("rotateLeft"),
@@ -208,8 +209,9 @@ export function FramingLesson() {
 			body: (
 				<p>
 					Press <strong>Flip</strong>. The photo mirrors, and the layers move to
-					their mirrored spots, but none of them is mirrored itself: the text
-					stays readable. Only the anchor's <code>flipped</code> changes.
+					their mirrored spots. The arrow still joins the same two spots, so it
+					points the other way, but the text is never mirrored: it stays
+					readable. Of the photo itself, only <code>flipped</code> changes.
 				</p>
 			),
 			done: (s) => s.tried.has("flipCrop"),

@@ -52,8 +52,8 @@ export function aspectRatio(id: AspectId, turned: Size): number | null {
 
 /**
  * What the choice to turn other layers with the photo is called, or null
- * when no visible layer could take it. Photos and redactions always turn (see
- * `followsFrame`), so they have no say.
+ * when no visible layer could take it. Photos, redactions, and lines always
+ * turn (see `followsFrame`), so they have no say.
  */
 export function turnLayersLabel(layers: readonly Layer[]): string | null {
 	const choosable = layers.filter((layer) => !followsFrame(layer));

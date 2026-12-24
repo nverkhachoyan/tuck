@@ -35,6 +35,8 @@ import {
 } from "../../layers/shape/connectorBindings";
 import {
 	type BoxShape,
+	createShapeLayer,
+	isLine,
 	SHAPE_SIZES,
 	type ShapeLayer,
 	shapeBadgeText,
@@ -564,10 +566,14 @@ describe("editorSlice", () => {
 		const actions = store.getState().actions;
 		const before = store.getState();
 		const framing = documentFraming(before.document ?? photo());
-		actions.reframe(framing, false);
+		actions.reframe(framing, false, defaultLayerBox);
 		assert.equal(store.getState(), before);
 
-		actions.reframe({ ...framing, width: 2000, height: 1000 }, false);
+		actions.reframe(
+			{ ...framing, width: 2000, height: 1000 },
+			false,
+			defaultLayerBox,
+		);
 		assert.equal(store.getState().document?.width, 2000);
 		assert.equal(store.getState().document?.height, 1000);
 		actions.undo();
@@ -2471,4 +2477,37 @@ test("undoing a flip puts a loupe's source back with the photo", () => {
 	assert.deepEqual(sourceNow(), { x: 1200, y: -900 });
 	actions.undo();
 	assert.deepEqual(sourceNow(), { x: -1200, y: -900 });
+});
+
+test("undoing a flipped crop puts arrows and callout tails back", () => {
+	const store = createTestStore();
+	const actions = store.getState().actions;
+	const document = photo();
+	document.layers.push(
+		createShapeLayer(
+			"arrow",
+			{ x: 1800, y: 1300, width: 400, height: 0, rotation: 0.3 },
+			{ color: "#FF0000", strokeWidth: 8, routing: "curved", bend: 90 },
+		),
+		createShapeLayer(
+			"callout",
+			{ x: 900, y: 700, width: 400, height: 200, rotation: 0 },
+			{ color: "#FF0000", strokeWidth: 8 },
+		),
+	);
+	actions.openDocument(document, "project-1");
+	const before = store.getState().document;
+	assert.ok(before);
+
+	actions.reframe(
+		{ ...documentFraming(before), flipped: true },
+		false,
+		defaultLayerBox,
+	);
+	const [, arrow, bubble] = store.getState().document?.layers ?? [];
+	assert.ok(arrow.type === "shape" && isLine(arrow));
+	assert.equal(arrow.bend, -90);
+	assert.ok(bubble.type === "shape" && !isLine(bubble) && bubble.tail);
+	actions.undo();
+	assert.equal(store.getState().document, before);
 });
