@@ -20,8 +20,10 @@ Turns a bug report, feature request, chore, or investigation into a single concr
 
 1. Read the repository's instructions (`AGENTS.md`, `.github/ISSUE_TEMPLATE/`, `.github/workflows/`) for issue templates, labels, CI checks, and architecture rules.
 2. Inspect the actual codebase at `HEAD` (`git rev-parse --short HEAD`) rather than guessing file paths, symbol names, or behavior.
-3. Search open issues first to avoid duplicating or colliding with existing work.
+3. Search open and closed issues first to avoid duplicating or colliding with existing work.
 4. Identify the **invariants** the change must preserve (performance, memory, platform parity, module boundaries, public APIs) and the **runtime surface** required to verify it (Jest/Node tests, web export/CDP, simulator/emulator, or physical device).
+
+5. **For a bug, reproduce it before filing** where you can: follow the steps from a fresh start, measure the result, and run a control without the trigger. Record each platform as reproduced, not reproduced or not tested. If you can't reproduce it, say so and ask before filing. For several bug reports at once, use `bug-epic`.
 
 ## 2. Align before filing
 
@@ -53,7 +55,7 @@ Ground the body in `HEAD`:
 
 ## 4. Emit the handoff prompt
 
-End your reply with:
+If the user asked you to start the work, start one new thread with this prompt (`t3_thread_launch` in T3 Code, without `notifyOnCompletion`), give its link, and stop without following it. Otherwise end your reply with:
 - The created issue link (and parent epic link, if attached).
 - A self-contained, ready-to-paste prompt for a fresh session to implement `#<issue>` using `/issue-ship`:
   - Read `#<issue>` (and its parent epic, if linked) and `AGENTS.md`.

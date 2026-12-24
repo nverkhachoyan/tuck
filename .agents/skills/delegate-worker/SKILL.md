@@ -27,15 +27,33 @@ invariants, verification commands, and shipping rules.
 | Unit tests, mechanical refactors, docs updates | Visual, GPU/canvas, gesture/worklet, or cross-platform runtime bugs that unit tests cannot prove |
 | Bounded feature slices with an explicit spec | Reviewing diffs, catching subtle bugs, and landing changes |
 
+A visual or runtime bug can go to a worker when the issue already has a measured
+repro. The brief must then ask for the same measurement before and after the fix.
+
 Skip delegation when a change is trivial (a few lines you can edit directly in
 one turn) or when the task is too ambiguous to specify cleanly.
 
 ## Worker defaults
 
-- **Model & reasoning:** Use the requested worker model (never silently switch
-  if it is unavailable). Default to **low** reasoning/thinking for scoped
-  implementation, **off/minimal** for pure read-only scouting, and **high** only
-  for trickier multi-file logic.
+- **Model & reasoning:** Use the models the user or the calling skill names, and
+  never silently switch if one is unavailable. Otherwise:
+
+  | Role | Default |
+  | --- | --- |
+  | Implementer | `claudeAgent/claude-sonnet-5-6`, high |
+  | Escalation | `claudeAgent/claude-opus-5-6`, medium |
+  | Read-only scout | the implementer's model, low |
+
+- **Escalation:** An attempt fails when its checks fail, the bug still
+  reproduces, or review finds a substantive gap. Send the second attempt to the
+  same worker, which already has the context. After two failed attempts, reset
+  the checkout and brief the escalation model from scratch, with a few lines on
+  what was tried and why it failed. If that fails twice too, stop and ask the
+  user. Start with the escalation model only when the task is clearly too complex
+  for the default.
+- **Dispatch:** In T3 Code, use `delegate_task` with `target` set to the
+  provider, model and `options.effort`. Elsewhere, use the harness's own
+  subagents. Wait for the result to arrive; don't poll.
 - **Isolation:** Run read-only scouting and **synchronous** single-worker edits
   in the **shared checkout** (`isolation: "shared"`) on a clean feature branch
   so workers reuse existing `node_modules/`, workspace builds, and native/web
@@ -80,8 +98,9 @@ delegating an edit:
      from the worker or reserved for the flagship.
    - **Checkout hygiene:** Leave changes uncommitted in the checkout (unless
      committing is explicitly requested), clean up any dev servers or background
-     processes started, and return a concise summary plus the exact commands run
-     and their results.
+     processes started, and start no subagents.
+   - **Report:** Under 200 words: cause, files changed, before and after
+     measurements, checks run, evidence paths, and open doubts. No logs or diffs.
    - *Worktree tip (parallel runs only):* If a fresh worktree is missing
      workspace dependencies, the worker can run the repo's offline/frozen
      install (e.g., `pnpm install --frozen-lockfile --prefer-offline`) before
@@ -89,7 +108,9 @@ delegating an edit:
 
 ## Step 2: Review the diff before integrating
 
-Never rely on the worker's summary alone:
+Never rely on the worker's summary alone, and don't redo its work either: skip
+checks it already passed unless the code changed since, and open evidence only
+where the numbers leave a doubt.
 
 1. Inspect `git status --short` and the full `git diff` in the worker's
    checkout.

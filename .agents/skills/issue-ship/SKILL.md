@@ -6,13 +6,23 @@ description: >-
   while preserving invariants, passes all local CI and runtime verification,
   opens a PR, squash merges on green CI, syncs main, updates the issue and
   parent epic (closing the epic on its final sub-issue), and emits a
-  ready-to-paste handoff prompt if open epic sub-issues remain.
+  ready-to-paste handoff prompt if open epic sub-issues remain. Also has an
+  implement-only mode for workers whose coordinator reviews and lands the change.
 disable-model-invocation: true
 ---
 
 # Issue Ship
 
 Ships one GitHub issue cleanly from `main` to squash merge, whether it is a standalone issue or a sub-issue of a tracked Epic.
+
+## Modes
+
+- **Full (default):** every step below.
+- **Implement only:** when the brief says so. The coordinator has already created the branch and will review, commit and land the change.
+  - Do step 1 without the branch, metrics or epic. The brief has what you need from the epic.
+  - Do step 2, but leave the changes uncommitted.
+  - In step 3, run the targeted tests, format/lint, dead-code check and typecheck, and leave the rest to CI. Still verify on the matching runtime, before and after the fix.
+  - Skip steps 4–6. Stop your servers, start no subagents, and send the report described in `delegate-worker`.
 
 ## 1. Read & verify starting state
 
@@ -34,7 +44,7 @@ Ships one GitHub issue cleanly from `main` to squash merge, whether it is a stan
 ## 3. Verify locally before pushing
 
 1. Run the repository's full CI check suite (from `AGENTS.md` / `.github/workflows/`), fixing every failure before opening the PR. Do not skip slow checks (builds, dead-code checks, docs builds) when the workflow runs them.
-2. **Match verification to the touched surface.** Jest loads iOS files in Node and does not prove `.web` variants, gestures/worklets, Skia GPU drawing, or native behavior. If the issue touches those areas, verify on the matching runtime before opening the PR (e.g. `scripts/verify-web.mjs` for web, canvas, or export; simulator/emulator for native) and include concrete command/output or artifact evidence in the PR body. If a physical-device check cannot run in this session, say so explicitly and file a `needs device` issue rather than claiming full verification.
+2. **Match verification to the touched surface.** Jest loads iOS files in Node and does not prove `.web` variants, gestures/worklets, Skia GPU drawing, or native behavior. If the issue touches those areas, verify on the matching runtime before opening the PR (e.g. `scripts/verify-web.mjs` for web, canvas, or export; simulator/emulator for native) and include concrete command/output or artifact evidence in the PR body. If a physical-device check cannot run in this session, say so explicitly and file a `needs device` issue rather than claiming full verification. Skip that issue if the epic already ends with a device check that covers it.
 
 ## 4. Open PR, wait for CI, squash merge
 
