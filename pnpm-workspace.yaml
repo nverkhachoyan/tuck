@@ -11,6 +11,7 @@ allowBuilds:
 
 patchedDependencies:
   expo-router@58.1.0: patches/expo-router@58.1.0.patch
+  react-native-reanimated@4.7.1: patches/react-native-reanimated@4.7.1.patch
   react-native-skia@3.9.0: patches/react-native-skia@3.9.0.patch
   react-native-worklets@0.13.0: patches/react-native-worklets@0.13.0.patch
 

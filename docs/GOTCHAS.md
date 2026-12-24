@@ -344,3 +344,14 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** The command ran while the popover's `Modal` was still up. iOS drops a picker, share sheet or alert presented then, and the picker's promise never settles.
 - **Fix:** On iOS, run a menu's command from the popover's `onDismiss`; elsewhere run it at once, as the web needs the click.
 - **Rule:** Run a popover menu's commands through `useAfterPopover`.
+
+## Quick drags were lost while gesture handlers were swapped
+
+*In `patches/react-native-reanimated@4.7.1.patch`.*
+
+- **Symptom:** On Android, a drag or stroke started right after another did nothing, and sometimes no later drag was saved until the editor was reopened. Release bundles had it too, with touches less than about 150 ms apart.
+- **Cause:** Reanimated's `updateEventHandler` removed every handler and only then serialized the new ones, which takes tens of milliseconds. Events in between were dropped. A drag that lost its `onDeactivate` left the count of active gestures above zero, so nothing committed again.
+- **Fix:** Serialize the new handlers first, then swap them in back to back.
+- **Rule:** A gesture callback can be lost, not only run late. Replace a native listener by building the new one before removing the old, without ever letting both answer one event.
+
+**How to trace lost gesture callbacks:** log `onBegin`, `onActivate`, `onDeactivate` and `onFinalize` from the worklets, send back-to-back swipes with `adb shell input swipe`, and look for a gap in the sequence (`adb logcat -s ReactNativeJS`). Swipes 200 ms apart don't show it in a release bundle.
