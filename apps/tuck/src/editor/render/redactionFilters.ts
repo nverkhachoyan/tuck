@@ -113,11 +113,19 @@ function coverBackdrop(input: SkImageFilter): SkImageFilter {
 	return covered;
 }
 
-export function blurFilter(radius: number, scaleX: number): SkImageFilter {
+export function blurFilter(
+	radius: number,
+	scaleX: number,
+	scaleY: number,
+): SkImageFilter {
 	"worklet";
-	const sigma = layerBlur(radius, scaleX);
 	return coverBackdrop(
-		Skia.ImageFilter.MakeBlur(sigma, sigma, TileMode.Clamp, null),
+		Skia.ImageFilter.MakeBlur(
+			layerBlur(radius, scaleX),
+			layerBlur(radius, scaleY),
+			TileMode.Clamp,
+			null,
+		),
 	);
 }
 
@@ -127,7 +135,7 @@ export function redactionFilter(
 ): SkImageFilter {
 	"worklet";
 	if (effect.type === "blur") {
-		return blurFilter(effect.radius, transform.scaleX);
+		return blurFilter(effect.radius, transform.scaleX, transform.scaleY);
 	}
 	return coverBackdrop(pixelateFilter(effect.size, transform));
 }
@@ -141,7 +149,10 @@ export function filterReach(
 		case "solid":
 			return 0;
 		case "blur":
-			return layerBlur(effect.radius, transform.scaleX) * BLUR_REACH;
+			return (
+				layerBlur(effect.radius, Math.min(transform.scaleX, transform.scaleY)) *
+				BLUR_REACH
+			);
 		case "pixelate":
 			return (
 				(effect.size / Math.min(transform.scaleX, transform.scaleY)) *
