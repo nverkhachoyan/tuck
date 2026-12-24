@@ -1,13 +1,13 @@
 import { describe, expect, test } from "@jest/globals";
 import { findLayerAt } from "../../../canvas/selection/hitTest";
 import {
-	isClippedToCanvas,
 	layerTargets,
 	resizeMode,
 } from "../../../canvas/selection/layerTargets";
 import { strokeIntent } from "../../../canvas/strokes/strokeBehaviors";
 import { sliderToValue, valueToSlider } from "../../../controls/SizeControls";
 import { createBlankDocument } from "../../../document/document";
+import { isClippedToCanvas } from "../../../layers/layer";
 import {
 	createLoupeLayer,
 	defaultLoupeStyle,

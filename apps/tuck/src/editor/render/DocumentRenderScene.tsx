@@ -12,7 +12,7 @@ import {
 } from "../document/background";
 import type { EditorDocument } from "../document/document";
 import type { Size } from "../document/geometry";
-import type { Layer } from "../layers/layer";
+import { isClippedToCanvas, type Layer } from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
 import { loupeSceneLayers } from "../layers/loupe/loupe";
 import { LayerView } from "./LayerView";
@@ -111,7 +111,7 @@ export function LayersRenderScene({
 		return (
 			<Group
 				key={`${layer.id}:${layer.type}`}
-				clip={layer.type === "spotlight" ? canvasClip : undefined}
+				clip={isClippedToCanvas(layer) ? canvasClip : undefined}
 			>
 				<Group transform={toTransformList(layer.transform)}>
 					<LayerView

@@ -12,7 +12,12 @@ import {
 import { measurePerfSpan } from "@/platform/perf";
 import { averageColor } from "@/ui/color/color";
 import { type EditorDocument, hasTransparency } from "../document/document";
-import { type Rect, rectFromCorners, shortSide } from "../document/geometry";
+import {
+	type Rect,
+	rectFromCorners,
+	type Size,
+	shortSide,
+} from "../document/geometry";
 import { CutCoverage } from "../layers/image/ImagePixels";
 import type { ImageLayer } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
@@ -187,15 +192,20 @@ const TRIM_SIZE = 512;
 
 // The visible layers alone on a transparent background, trimmed to what they
 // draw inside `area`, in document space. At most `maxSide` pixels long, and at
-// most `maxScale` pixels to a document unit. Throws when they draw nothing.
+// most `maxScale` pixels to a document unit. Layers still where they are on the
+// canvas need its `canvasSize`, which clips the photo as the editor does.
+// Throws when they draw nothing.
 export async function renderLayers(
 	layers: Layer[],
 	area: Rect,
 	limits: { maxSide: number; maxScale: number },
+	canvasSize?: Size,
 ): Promise<SkImage> {
 	await loadLayerFonts(layers);
-	const { image } = await renderTrimmed(layers, area, limits, (images) => (
-		<LayersRenderScene layers={layers} images={images} />
+	// A spotlight dims the canvas around it, which is no part of the layers.
+	const drawn = layers.filter((layer) => layer.type !== "spotlight");
+	const { image } = await renderTrimmed(drawn, area, limits, (images) => (
+		<LayersRenderScene layers={drawn} images={images} canvasSize={canvasSize} />
 	));
 	return image;
 }

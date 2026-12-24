@@ -3,6 +3,7 @@ import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { layerVisualBounds } from "../../canvas/selection/layerBounds";
 import type { LayerAction } from "../../controls/toolList";
+import type { Size } from "../../document/geometry";
 import type { EditorHost } from "../../editorHost";
 import type { Layer } from "../../layers/layer";
 import {
@@ -16,7 +17,10 @@ import { drawSticker, saveSticker } from "../../savedStickers/saveSticker";
  * Adds the selection to the saved stickers as it looks, several layers as one
  * sticker. It's offered again once one of them changes.
  */
-export function useAddToStickers(importPhoto: EditorHost["importPhoto"]) {
+export function useAddToStickers(
+	importPhoto: EditorHost["importPhoto"],
+	canvasSize: Size,
+) {
 	const [last, setLast] = useState<{
 		layers: readonly Layer[];
 		status: "adding" | "added";
@@ -33,7 +37,7 @@ export function useAddToStickers(importPhoto: EditorHost["importPhoto"]) {
 					? await importPhoto(layer.uri, {
 							maxLongSide: SAVED_STICKER_MAX_SIDE,
 						})
-					: await drawSticker(layers, layerVisualBounds),
+					: await drawSticker(layers, layerVisualBounds, canvasSize),
 			);
 			setLast({ layers, status: "added" });
 		} catch (error) {

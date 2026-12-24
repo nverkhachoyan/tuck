@@ -1,6 +1,6 @@
 import { ImageFormat } from "react-native-skia";
 import { writeTemporaryPng } from "@/platform/temporaryFile";
-import { type Box, groupBounds } from "../document/geometry";
+import { type Box, groupBounds, type Size } from "../document/geometry";
 import type { Layer } from "../layers/layer";
 import { renderLayers } from "../render/renderDocument";
 import {
@@ -49,6 +49,7 @@ export function onStickerSaved(listener: Listener): () => void {
 export async function drawSticker(
 	layers: readonly Layer[],
 	boundsOf: (layer: Layer) => Box,
+	canvasSize: Size,
 ): Promise<StickerImage> {
 	const alone = layers.length === 1;
 	const drawn = alone ? layers.map(fullSizeLayer) : [...layers];
@@ -74,6 +75,8 @@ export async function drawSticker(
 			// at any size, so a small one still makes a sticker to use large.
 			maxScale: alone && drawn[0].type === "image" ? 1 : Infinity,
 		},
+		// A layer alone is moved off the canvas to draw at its full size.
+		alone ? undefined : canvasSize,
 	);
 	try {
 		return {
