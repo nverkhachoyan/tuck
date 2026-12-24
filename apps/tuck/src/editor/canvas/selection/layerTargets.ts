@@ -145,7 +145,7 @@ export function layerControl(layer: Layer): {
 	}
 	if (layer.type === "loupe") {
 		return {
-			mode: "point",
+			mode: layer.source === undefined ? "defaultSource" : "point",
 			point: loupeSource(layer),
 		};
 	}

@@ -416,13 +416,7 @@ function LiveShapePaths({
 		if (!tail) return null;
 		if (pose) return pose.value.tail;
 		if (live.activeId.value === id) {
-			if (
-				live.controlActive.value ||
-				Math.abs(live.controlX.value - tail.x) > 0.01 ||
-				Math.abs(live.controlY.value - tail.y) > 0.01
-			) {
-				return { x: live.controlX.value, y: live.controlY.value };
-			}
+			return { x: live.controlX.value, y: live.controlY.value };
 		}
 		const w = halfW.value;
 		const h = halfH.value;

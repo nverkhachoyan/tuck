@@ -114,14 +114,11 @@ describe("a new callout's tail", () => {
 		assert.equal("tail" in layer, false);
 	});
 
-	test("stays in proportion when the callout is resized or scaled", () => {
+	test("holds when the callout is resized, and scales with a group", () => {
 		const layer = drawn(4000, 1000, 600);
 		assert.ok(layer.tail);
 		const resized = resizeLayerBox(layer, layer.transform, 2000, 1200);
-		assert.deepEqual((resized as BoxShape).tail, {
-			x: layer.tail.x * 2,
-			y: layer.tail.y * 2,
-		});
+		assert.deepEqual((resized as BoxShape).tail, layer.tail);
 		const scaled = transformLayerAbout(layer, {
 			pivot: { x: 0, y: 0 },
 			dx: 0,

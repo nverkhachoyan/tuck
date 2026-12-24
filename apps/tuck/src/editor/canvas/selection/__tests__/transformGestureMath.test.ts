@@ -2,6 +2,8 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "@jest/globals";
+import { createDocumentFromImage } from "../../../document/document";
+import { flipImage } from "../../../document/documentEdits";
 import {
 	type Box,
 	type GroupTransformChange,
@@ -18,6 +20,8 @@ import { createLoupeLayer } from "../../../layers/loupe/loupe";
 import { detachLineBindings } from "../../../layers/shape/connectorBindings";
 import { createShapeLayer, type LineShape } from "../../../layers/shape/shape";
 import { shapeBox } from "../../../layers/shape/shapeGeometry";
+import type { ResizeHandle } from "../handleGeometry";
+import { layerBounds } from "../layerBounds";
 import { layerControl } from "../layerTargets";
 import { liveElbowOf } from "../liveElbow";
 import type { AxisLines } from "../snapping";
@@ -384,18 +388,81 @@ describe("computeResizedControl", () => {
 		["a callout with no saved tail", callout()],
 	];
 
+	// The layer as the flipped photo leaves it, or turned where it is.
+	const poses: [string, (layer: Layer) => Layer][] = [
+		["upright", (layer) => layer],
+		[
+			"rotated",
+			(layer) => ({
+				...layer,
+				transform: { ...layer.transform, rotation: 0.52 },
+			}),
+		],
+		[
+			"on a flipped photo",
+			(layer) => {
+				const photo = createDocumentFromImage("file:///a.jpg", 800, 600, true);
+				const [image] = photo.layers;
+				const flipped = flipImage(
+					{ ...photo, layers: [image, layer] },
+					image.id,
+					layerBounds,
+				);
+				return flipped.layers[1];
+			},
+		],
+	];
+	const handles: ResizeHandle[] = [
+		"left",
+		"right",
+		"top",
+		"bottom",
+		"top-left",
+		"top-right",
+		"bottom-left",
+		"bottom-right",
+	];
+	const NONE: AxisLines = { edges: [], centers: [] };
+
 	for (const [name, layer] of cases) {
-		it(`keeps the handle where the resize will save it, for ${name}`, () => {
-			const from: Box = { halfWidth: 100, halfHeight: 50 };
-			const to: Box = { halfWidth: 150, halfHeight: 125 };
-			const { mode, point } = layerControl(layer);
-			const live = computeResizedControl(mode, point, from, to);
-			const saved = resizeLayerBox(layer, layer.transform, 300, 250);
-			assert.ok(saved);
-			const { point: expected } = layerControl(saved);
-			close(live.x, expected.x, 0.01);
-			close(live.y, expected.y, 0.01);
-		});
+		for (const [pose, posed] of poses) {
+			it.each(handles)(
+				`keeps the handle where the resize will save it from %s, for ${name}, ${pose}`,
+				(handle) => {
+					const before = posed(layer);
+					const start = before.transform;
+					const { mode, point } = layerControl(before);
+					const next = computeResizedFrame(
+						start,
+						{ halfWidth: 100, halfHeight: 50 },
+						handle,
+						{ x: 0, y: 0 },
+						{ x: 37, y: 23 },
+						{ x: NONE, y: NONE },
+						1,
+						false,
+						"box",
+					);
+					const live = computeResizedControl(mode, point, start, next);
+					const saved = resizeLayerBox(
+						before,
+						next.transform,
+						next.box.halfWidth * 2,
+						next.box.halfHeight * 2,
+					);
+					assert.ok(saved);
+					const { mode: savedMode, point: expected } = layerControl(saved);
+					assert.equal(savedMode, mode);
+					close(live.x, expected.x);
+					close(live.y, expected.y);
+					if (mode !== "point") return;
+					const held = toDocumentSpace(start, point);
+					const spot = toDocumentSpace(saved.transform, expected);
+					close(spot.x, held.x, 0.01);
+					close(spot.y, held.y, 0.01);
+				},
+			);
+		}
 	}
 });
 

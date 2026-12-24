@@ -5,6 +5,7 @@ import { layerBounds } from "../../canvas/selection/layerBounds";
 import { createBlankDocument } from "../../document/document";
 import type { DrawingLayer, Stroke } from "../../layers/drawing/drawing";
 import { neutralAdjustments } from "../../layers/image/adjustments";
+import { createLoupeLayer, type LoupeLayer } from "../../layers/loupe/loupe";
 import { MAX_HISTORY, stepsByMark } from "../history";
 import {
 	selectAppDocument,
@@ -43,6 +44,26 @@ describe("history", () => {
 		actions.undo();
 		assert.deepEqual(textLayers(store), [text]);
 		assert.equal(selectSelectedLayerId(store.getState()), text.id);
+	});
+
+	test("one undo puts back a loupe's size and source after a resize", () => {
+		const store = createTestStore();
+		const actions = store.getState().actions;
+		const loupe = createLoupeLayer(
+			{ x: 400, y: 250, width: 200, height: 100 },
+			{ source: { x: 300, y: -100 } },
+		);
+		const document = photo();
+		actions.openDocument(
+			{ ...document, layers: [...document.layers, loupe] },
+			"project-1",
+		);
+		actions.resizeBox(loupe.id, { ...loupe.transform, x: 530 }, 260, 100);
+		const resized = store.getState().document?.layers.at(-1) as LoupeLayer;
+		assert.deepEqual(resized.source, { x: 270, y: -100 });
+		actions.undo();
+		assert.deepEqual(store.getState().document?.layers.at(-1), loupe);
+		assert.equal(selectCanUndo(store.getState()), false);
 	});
 
 	test("undoing a move restores the order", () => {

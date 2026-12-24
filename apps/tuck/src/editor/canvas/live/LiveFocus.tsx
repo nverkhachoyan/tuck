@@ -187,19 +187,13 @@ export function LiveLoupe({
 	const liveSource = useDerivedValue<Point>(() => {
 		const rest = resting.value;
 		if (live.activeId.value === id) {
-			if (live.controlActive.value) {
-				const candidate = { x: live.controlX.value, y: live.controlY.value };
-				return isLoupeSourceDetached(candidate) ? candidate : { x: 0, y: 0 };
-			}
-			const w = halfW.value;
-			const h = halfH.value;
-			if (rest.hasExplicitSource && rest.halfWidth > 0 && rest.halfHeight > 0) {
-				return {
-					x: rest.sourceX * (w / rest.halfWidth),
-					y: rest.sourceY * (h / rest.halfHeight),
-				};
-			}
-			return { x: rest.sourceX, y: rest.sourceY };
+			const source = { x: live.controlX.value, y: live.controlY.value };
+			// A drag saves no source this close to the center. One that a resize
+			// held there is kept.
+			const centers =
+				(live.controlActive.value || !rest.hasExplicitSource) &&
+				!isLoupeSourceDetached(source);
+			return centers ? { x: 0, y: 0 } : source;
 		}
 		if (
 			live.activeId.value === SELECTION_GROUP_ID &&
@@ -210,7 +204,7 @@ export function LiveLoupe({
 			return { x: rest.sourceX * scale, y: rest.sourceY * scale };
 		}
 		return { x: rest.sourceX, y: rest.sourceY };
-	}, [live, id, resting, halfW, halfH]);
+	}, [live, id, resting]);
 
 	const subsceneTransform = useDerivedValue<LoupeSubsceneTransform>(() => {
 		return (

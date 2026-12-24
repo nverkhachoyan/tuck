@@ -1,5 +1,6 @@
 import {
 	type GroupTransformChange,
+	heldInPlace,
 	isTransform,
 	normalizeAngle,
 	type Point,
@@ -176,7 +177,8 @@ export function layerFiles(layer: Layer): string[] {
  * A layer with a box or wrap column its handles resize, resized to `width` by
  * `height` with its center (and, for a line, its angle) moved to `transform`:
  * a redaction's box, a shape (whose length as a line is `width`), or a text
- * layer's fixed wrap width. Null when it has no such box, or nothing would change.
+ * layer's fixed wrap width. A callout's saved tail and a loupe's source stay on
+ * their spots in the document. Null when it has no such box, or nothing would change.
  */
 export function resizeLayerBox(
 	layer: Layer,
@@ -205,32 +207,12 @@ export function resizeLayerBox(
 	) {
 		if (!moved && layer.width === width && layer.height === height) return null;
 		if (layer.type === "shape" && layer.tail !== undefined) {
-			const sx = layer.width > 0 ? width / layer.width : 1;
-			const sy = layer.height > 0 ? height / layer.height : 1;
-			return {
-				...layer,
-				transform,
-				width,
-				height,
-				tail: {
-					x: Math.round(layer.tail.x * sx * 100) / 100,
-					y: Math.round(layer.tail.y * sy * 100) / 100,
-				},
-			};
+			const tail = heldInPlace(layer.tail, layer.transform, transform);
+			return { ...layer, transform, width, height, tail };
 		}
 		if (layer.type === "loupe" && layer.source !== undefined) {
-			const sx = layer.width > 0 ? width / layer.width : 1;
-			const sy = layer.height > 0 ? height / layer.height : 1;
-			return {
-				...layer,
-				transform,
-				width,
-				height,
-				source: {
-					x: Math.round(layer.source.x * sx * 100) / 100,
-					y: Math.round(layer.source.y * sy * 100) / 100,
-				},
-			};
+			const source = heldInPlace(layer.source, layer.transform, transform);
+			return { ...layer, transform, width, height, source };
 		}
 		return { ...layer, transform, width, height };
 	}

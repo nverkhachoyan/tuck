@@ -390,7 +390,7 @@ describe("LoupeLayer edits, selection, resize, and control handle", () => {
 		if (resized?.type === "loupe") {
 			expect(resized.width).toBe(300);
 			expect(resized.height).toBe(100);
-			expect(resized.source).toEqual({ x: 150, y: -25 });
+			expect(resized.source).toEqual({ x: 100, y: -50 });
 		}
 
 		const groupScaled = transformLayerAbout(loupe, {

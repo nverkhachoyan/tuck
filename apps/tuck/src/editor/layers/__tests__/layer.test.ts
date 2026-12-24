@@ -5,7 +5,10 @@ import {
 	createDocumentFromImage,
 	type EditorDocument,
 } from "../../document/document";
-import type { GroupTransformChange } from "../../document/geometry";
+import {
+	type GroupTransformChange,
+	toDocumentSpace,
+} from "../../document/geometry";
 import {
 	identityTransform,
 	isLayerBlendMode,
@@ -31,7 +34,7 @@ import {
 	sharedStyle,
 	transformLayerAbout,
 } from "../layer";
-import { createLoupeLayer } from "../loupe/loupe";
+import { createLoupeLayer, type LoupeLayer } from "../loupe/loupe";
 import {
 	createRedactionBox,
 	createRedactionStrokes,
@@ -39,7 +42,7 @@ import {
 	type RedactionEffect,
 	type RedactionLayer,
 } from "../redaction/redaction";
-import { createShapeLayer, type ShapeLayer } from "../shape/shape";
+import { createShapeLayer, isLine, type ShapeLayer } from "../shape/shape";
 import { createSpotlightLayer } from "../spotlight/spotlight";
 import { createTextLayer, type TextLayer } from "../text/text";
 
@@ -142,6 +145,102 @@ describe("resizeLayerBox", () => {
 			resizeLayerBox(redaction, moved, 30, 20)?.transform.x,
 			moved.x,
 		);
+	});
+
+	const area = { x: 400, y: 250, width: 200, height: 100 };
+	const aimedLoupe = () =>
+		createLoupeLayer(area, { source: { x: 300, y: -100 } });
+	const aimedCallout = () =>
+		createShapeLayer(
+			"callout",
+			{ ...area, rotation: 0 },
+			{ color: "#000000", strokeWidth: 4, tail: { x: 300, y: -100 } },
+		);
+	const localOf = (layer: Layer | null) =>
+		layer?.type === "loupe"
+			? layer.source
+			: layer?.type === "shape" && !isLine(layer)
+				? layer.tail
+				: undefined;
+	// Where the loupe's source or the callout's tail is in the document.
+	const spotOf = (layer: Layer) => {
+		const local = localOf(layer);
+		assert.ok(local);
+		return toDocumentSpace(layer.transform, local);
+	};
+
+	test.each([
+		["loupe", aimedLoupe()],
+		["callout", aimedCallout()],
+	])("keeps a %s aimed at its spot as a side moves its center", (_, layer) => {
+		const right = { ...layer.transform, x: layer.transform.x + 30 };
+		const wider = resizeLayerBox(layer, right, 260, 100);
+		assert.deepEqual(localOf(wider), {
+			x: 270,
+			y: -100,
+		});
+
+		const turned: Layer = {
+			...layer,
+			transform: { ...layer.transform, rotation: Math.PI / 2 },
+		};
+		const down = { ...turned.transform, y: turned.transform.y + 30 };
+		const resized = resizeLayerBox(turned, down, 260, 100);
+		assert.ok(resized);
+		assert.deepEqual(spotOf(resized), spotOf(turned));
+	});
+
+	test("keeps a source that a resize leaves at the center", () => {
+		const loupe = aimedLoupe();
+		const over = {
+			...loupe.transform,
+			x: loupe.transform.x + 300,
+			y: loupe.transform.y - 100,
+		};
+		const resized = resizeLayerBox(loupe, over, 800, 400);
+		assert.ok(resized?.type === "loupe");
+		assert.deepEqual(resized.source, { x: 0, y: 0 });
+	});
+
+	test("leaves a source or tail that was never set", () => {
+		const loupe = createLoupeLayer(area);
+		const callout = createShapeLayer(
+			"callout",
+			{ ...area, rotation: 0 },
+			{ color: "#000000", strokeWidth: 4 },
+		);
+		const wider = { ...loupe.transform, x: loupe.transform.x + 30 };
+		const resizedLoupe = resizeLayerBox(loupe, wider, 260, 100);
+		assert.ok(resizedLoupe?.type === "loupe");
+		assert.equal(resizedLoupe.source, undefined);
+		const resizedCallout = resizeLayerBox(callout, wider, 260, 100);
+		assert.ok(resizedCallout);
+		assert.equal(localOf(resizedCallout), undefined);
+	});
+
+	test("doesn't walk the spot away over many small resizes", () => {
+		const aimed = aimedLoupe();
+		const start: Layer = {
+			...aimed,
+			transform: { ...aimed.transform, rotation: 0.52 },
+		};
+		let layer: Layer = start;
+		const dragRightSide = (width: number) => {
+			const center = toDocumentSpace(layer.transform, {
+				x: (width - (layer as LoupeLayer).width) / 2,
+				y: 0,
+			});
+			const transform = { ...layer.transform, ...center };
+			layer = resizeLayerBox(layer, transform, width, 100) ?? layer;
+		};
+		for (let step = 1; step <= 100; step++) {
+			dragRightSide(200 + step / 7);
+			const held = spotOf(layer);
+			assert.ok(Math.abs(held.x - spotOf(start).x) < 0.01);
+			assert.ok(Math.abs(held.y - spotOf(start).y) < 0.01);
+			dragRightSide(200);
+			assert.deepEqual(localOf(layer), localOf(start));
+		}
 	});
 
 	test("takes a line's width as its length, and turns it", () => {
@@ -398,7 +497,8 @@ describe("setLayerControl", () => {
 		// Non-line/non-callout layers without control handles return null.
 		assert.equal(setLayerControl(rectangle(), { x: 10, y: 10 }), null);
 
-		// Callout updates its 2D tail tip and scales it on resize/group transform.
+		// Callout updates its 2D tail tip, holds it on a resize, and scales it on
+		// a group transform.
 		const callout = createShapeLayer(
 			"callout",
 			{ x: 500, y: 300, rotation: 0, width: 200, height: 120 },
@@ -419,7 +519,7 @@ describe("setLayerControl", () => {
 			240,
 		) as ShapeLayer;
 		assert.ok(resizedCallout && resizedCallout.shape === "callout");
-		assert.deepEqual(resizedCallout.tail, { x: 320.5, y: -191 });
+		assert.deepEqual(resizedCallout.tail, { x: 160.25, y: -95.5 });
 
 		const groupScaledCallout = transformLayerAbout(movedTail, {
 			pivot: { x: 500, y: 300 },
