@@ -22,6 +22,7 @@ import {
 	imageFrameBounds,
 } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
+import { createLoupeLayer, type LoupeLayer } from "../../layers/loupe/loupe";
 import {
 	createRedactionBox,
 	type RedactionLayer,
@@ -2413,4 +2414,26 @@ describe("editorSlice", () => {
 			assert.equal("photoSlot" in off, false);
 		});
 	});
+});
+
+test("undoing a flip puts a loupe's source back with the photo", () => {
+	const store = createTestStore();
+	const actions = store.getState().actions;
+	const document = photo();
+	const loupe = createLoupeLayer(
+		{ x: 1800, y: 1300, width: 400, height: 400 },
+		{ source: { x: -1200, y: -900 } },
+	);
+	document.layers.push(loupe);
+	actions.openDocument(document, "project-1");
+	const sourceNow = () =>
+		(store.getState().document?.layers[1] as LoupeLayer | undefined)?.source;
+
+	actions.flipLayer(document.layers[0].id, "horizontal", () => ({
+		halfWidth: 0,
+		halfHeight: 0,
+	}));
+	assert.deepEqual(sourceNow(), { x: 1200, y: -900 });
+	actions.undo();
+	assert.deepEqual(sourceNow(), { x: -1200, y: -900 });
 });

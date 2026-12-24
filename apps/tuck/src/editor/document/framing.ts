@@ -13,8 +13,10 @@ import {
 	type Matrix,
 	multiplyMatrices,
 	normalizeAngle,
+	type Point,
 	type Transform,
 	toDocumentSpace,
+	toLayerSpace,
 	transformMatrix,
 	transformsEqual,
 } from "./geometry";
@@ -182,6 +184,24 @@ export function rebaseTransform(
 }
 
 /**
+ * A point a layer keeps in its own space, such as a loupe's source, after the
+ * photo moves and the layer goes from `transform` to `moved`: still over the
+ * same spot of the photo, however much the layer itself turned.
+ */
+export function rebasePoint(
+	point: Point,
+	transform: Transform,
+	moved: Transform,
+	from: PhotoPlacement & { headerHeight: number },
+	to: PhotoPlacement,
+): Point {
+	"worklet";
+	const spot = toDocumentSpace(transform, point);
+	const at = { ...transform, x: spot.x, y: spot.y };
+	return toLayerSpace(moved, rebaseTransform(at, from, to, false));
+}
+
+/**
  * Whether a layer always turns and mirrors with the frame. A photo is part of
  * the picture, and a redaction that didn't follow would show what it hides.
  */
@@ -244,6 +264,21 @@ export function reframeDocument(
 				y: -imageChromeHeight(layer),
 			});
 			transform = { ...transform, x, y };
+		}
+		if (layer.type === "loupe" && layer.source) {
+			const { x, y } = rebasePoint(
+				layer.source,
+				layer.transform,
+				transform,
+				anchor,
+				to,
+			);
+			// Stored to hundredths, so a plain crop leaves it exactly as it was.
+			const source = {
+				x: Math.round(x * 100) / 100,
+				y: Math.round(y * 100) / 100,
+			};
+			return { ...layer, transform, source };
 		}
 		const mirrored =
 			(mirroredX || mirroredY) && followsFrame(layer)
