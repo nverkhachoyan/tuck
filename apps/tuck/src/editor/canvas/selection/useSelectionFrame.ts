@@ -72,6 +72,8 @@ function groupFrame(
 		transform: layer.transform,
 		box: layerBounds(layer),
 		resizeMode: resizeMode(layer),
+		endpointHalfLength: layerEndpointHalfLength(layer),
+		control: layerControl(layer).point,
 		elbow: liveElbowOf(layer, ids),
 		effect: layer.type === "redaction" ? layer.effect : undefined,
 	}));

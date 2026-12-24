@@ -373,6 +373,10 @@ export type GroupMember = {
 	transform: Transform;
 	box: Box;
 	resizeMode: ResizeMode;
+	// A line's.
+	endpointHalfLength?: number;
+	// A curve's `(0, bend)`, or a loupe's source. An elbow's bend is on `elbow`.
+	control?: Point;
 	elbow?: LiveElbow;
 	// A redaction's.
 	effect?: RedactionEffect;
