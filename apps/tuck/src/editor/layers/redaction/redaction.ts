@@ -41,6 +41,7 @@ export function isThumbnailSafe(
 }
 
 // `radius` and `size` are in document pixels so scaling a redaction never weakens it.
+// Scaled up along with what it hides, it takes `enlargeEffect` to stay as strong.
 export type RedactionEffect =
 	| { type: "solid"; color: string }
 	| { type: "blur"; radius: number }
@@ -58,6 +59,52 @@ export function effectsEqual(
 		case "pixelate":
 			return right.type === "pixelate" && left.size === right.size;
 	}
+}
+
+/** A blur's radius or a pixelation's size. A solid color has none, so 0. */
+export function effectSize(effect: RedactionEffect): number {
+	"worklet";
+	switch (effect.type) {
+		case "solid":
+			return 0;
+		case "blur":
+			return effect.radius;
+		case "pixelate":
+			return effect.size;
+	}
+}
+
+/** Returns `effect` itself when it already has that size. */
+export function withEffectSize(
+	effect: RedactionEffect,
+	size: number,
+): RedactionEffect {
+	"worklet";
+	if (size === effectSize(effect)) return effect;
+	switch (effect.type) {
+		case "solid":
+			return effect;
+		case "blur":
+			return { type: "blur", radius: size };
+		case "pixelate":
+			return { type: "pixelate", size };
+	}
+}
+
+/**
+ * An effect's size once the redaction is scaled along with what it hides. It
+ * never shrinks, so two scales in turn can leave it larger than their product.
+ */
+export function enlargedEffectSize(size: number, scale: number): number {
+	"worklet";
+	return size * Math.max(1, scale);
+}
+
+export function enlargeEffect(
+	effect: RedactionEffect,
+	scale: number,
+): RedactionEffect {
+	return withEffectSize(effect, enlargedEffectSize(effectSize(effect), scale));
 }
 
 type RedactionBase = LayerBase & {

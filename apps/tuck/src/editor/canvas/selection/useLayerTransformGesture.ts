@@ -71,6 +71,7 @@ import {
 	liveGroupChange,
 	measureLiveElbow,
 	NO_SPACING_GUIDES,
+	noteGroupCommitted,
 	readLiveBox,
 	readLiveHandleExtras,
 	readLiveTransform,
@@ -617,11 +618,13 @@ export function useLayerTransformGesture({
 				if (unchanged) {
 					live.duplicating.value = false;
 				} else {
+					noteGroupCommitted(live);
 					scheduleOnRN(onDuplicateCommit, ids, change, live.groupMembers.value);
 				}
 			} else if (id === SELECTION_GROUP_ID) {
 				live.duplicating.value = false;
 				if (onCommitGroup) {
+					noteGroupCommitted(live);
 					scheduleOnRN(
 						onCommitGroup,
 						liveGroupChange(live),

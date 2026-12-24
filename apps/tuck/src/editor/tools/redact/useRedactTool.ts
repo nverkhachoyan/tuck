@@ -3,9 +3,8 @@ import { usePreference } from "@/platform/usePreference";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
 import {
+	changeEffect,
 	type RedactLook,
-	redactionEffect,
-	sameEffect,
 	useRedactLook,
 	withEffect,
 } from "../../controls/redactLook";
@@ -36,9 +35,10 @@ export function useSelectedRedactionStyle(
 	);
 	const change = (next: RedactLook) => {
 		changeLook(next);
-		if (!sameEffect(settings, next)) {
-			setRedactionEffect(layer.id, redactionEffect(next, documentSize));
-		}
+		setRedactionEffect(
+			layer.id,
+			changeEffect(layer.effect, settings, next, documentSize),
+		);
 	};
 	return { settings, change };
 }
@@ -83,10 +83,10 @@ export function useRedactTool({ documentSize }: Pick<ToolEnv, "documentSize">) {
 		const { effect, color, strength, tool, brushSize, eraserSize } = next;
 		changeLook({ effect, color, strength });
 		setChosen({ tool, brushSize, eraserSize });
-		if (selectedRedaction && !sameEffect(settings, next)) {
+		if (selectedRedaction) {
 			setRedactionEffect(
 				selectedRedaction.id,
-				redactionEffect(next, documentSize),
+				changeEffect(selectedRedaction.effect, settings, next, documentSize),
 			);
 		}
 	};

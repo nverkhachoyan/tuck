@@ -1,6 +1,6 @@
 import {
+	changeSharedEffect,
 	type RedactLook,
-	redactionEffect,
 	useRedactLook,
 	withEffect,
 } from "../controls/redactLook";
@@ -56,8 +56,14 @@ export function useSharedStyle(layers: readonly Layer[]): SharedStyle {
 						value: shownLook,
 						onPick: (change) =>
 							restyleSelectedLayers({
-								effect: redactionEffect(
-									{ ...(shownLook ?? look), ...change },
+								effect: changeSharedEffect(
+									layers.flatMap((layer) =>
+										layer.type === "redaction" && !layer.locked
+											? [layer.effect]
+											: [],
+									),
+									look,
+									change,
 									size,
 								),
 							}),

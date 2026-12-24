@@ -18,11 +18,13 @@ import {
 } from "react-native-skia";
 import { transformsEqual } from "../../document/geometry";
 import { RedactionLayerView } from "../../layers/redaction/RedactionLayerView";
-import type {
-	RedactionBox,
-	RedactionLayer,
-	RedactionMask,
-	RedactionStrokes,
+import {
+	effectSize,
+	type RedactionBox,
+	type RedactionLayer,
+	type RedactionMask,
+	type RedactionStrokes,
+	withEffectSize,
 } from "../../layers/redaction/redaction";
 import { drawingBox } from "../../layers/strokes";
 import {
@@ -41,6 +43,7 @@ import { useDecodedImage } from "../../render/useDecodedImage";
 import {
 	type LiveTransform,
 	liveBoxOf,
+	liveEffectSizeOf,
 	liveTransformOf,
 } from "../selection/liveTransform";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
@@ -121,29 +124,41 @@ function LiveFilteredBox({
 	live: LiveTransform;
 }) {
 	if (effect.type === "blur") {
-		return (
-			<LiveBlurBox layer={layer} radius={effect.radius} box={box} live={live} />
-		);
+		return <LiveBlurBox layer={layer} effect={effect} box={box} live={live} />;
 	}
 	return (
 		<LivePixelateBox layer={layer} effect={effect} box={box} live={live} />
 	);
 }
 
+// A number, so the filter is built again only when it changes.
+function useLiveEffectSize(
+	live: LiveTransform,
+	id: string,
+	effect: FilterEffect,
+): DerivedValue<number> {
+	const resting = useResting(effect);
+	return useDerivedValue(
+		() => liveEffectSizeOf(live, id, resting.value),
+		[live, id, resting],
+	);
+}
+
 // Derived in two steps, as numbers, so unrelated `live` writes keep the same scales and don't rebuild the filter.
 function LiveBlurBox({
 	layer,
-	radius,
+	effect,
 	box,
 	live,
 }: {
 	layer: RedactionBox;
-	radius: number;
+	effect: Extract<FilterEffect, { type: "blur" }>;
 	box: DerivedValue<SkRect>;
 	live: LiveTransform;
 }) {
 	const { id, transform } = layer;
 	const built = useBuilt();
+	const radius = useLiveEffectSize(live, id, effect);
 	const resting = useResting(transform);
 	const scaleX = useDerivedValue(
 		() => liveTransformOf(live, id, resting.value).scaleX,
@@ -154,7 +169,7 @@ function LiveBlurBox({
 		[live, id, resting],
 	);
 	const filter = useDerivedValue(
-		() => noted(built, blurFilter(radius, scaleX.value, scaleY.value)),
+		() => noted(built, blurFilter(radius.value, scaleX.value, scaleY.value)),
 		[radius, scaleX, scaleY],
 	);
 	useFreeReplaced(built, filter);
@@ -174,14 +189,19 @@ function LivePixelateBox({
 }) {
 	const { id, transform } = layer;
 	const built = useBuilt();
+	const size = useLiveEffectSize(live, id, effect);
 	const resting = useResting(transform);
 	const current = useDerivedValue(
 		() => liveTransformOf(live, id, resting.value),
 		[live, id, resting],
 	);
 	const filter = useDerivedValue(
-		() => noted(built, redactionFilter(effect, current.value)),
-		[effect, current],
+		() =>
+			noted(
+				built,
+				redactionFilter({ type: "pixelate", size: size.value }, current.value),
+			),
+		[size, current],
 	);
 	useFreeReplaced(built, filter);
 	return <BackdropFilter clip={box} filter={<ImageFilter filter={filter} />} />;
@@ -211,9 +231,19 @@ function LiveFilteredStrokes({
 			() => {
 				"worklet";
 				const next = liveTransformOf(live, id, transform);
-				const wanted = transformsEqual(next, transform)
-					? committed
-					: noted(built, recordLayerStrokes(effect, marks, box, next));
+				const size = liveEffectSizeOf(live, id, effect);
+				const wanted =
+					transformsEqual(next, transform) && size === effectSize(effect)
+						? committed
+						: noted(
+								built,
+								recordLayerStrokes(
+									withEffectSize(effect, size),
+									marks,
+									box,
+									next,
+								),
+							);
 				if (picture.value !== wanted) picture.value = wanted;
 			},
 			[live],
@@ -263,20 +293,25 @@ function LiveMaskedPicture({
 		() => liveTransformOf(live, id, resting.value.layer.transform),
 		[live, id, resting],
 	);
+	const size = useDerivedValue(
+		() => liveEffectSizeOf(live, id, resting.value.layer.effect),
+		[live, id, resting],
+	);
 	const picture = useDerivedValue(() => {
 		const rest = resting.value;
-		return transformsEqual(current.value, rest.layer.transform)
+		return transformsEqual(current.value, rest.layer.transform) &&
+			size.value === effectSize(rest.layer.effect)
 			? rest.committed
 			: noted(
 					built,
 					recordMaskedRedaction(
-						rest.layer.effect,
+						withEffectSize(rest.layer.effect, size.value),
 						rest.mask,
 						rest.layer,
 						current.value,
 					),
 				);
-	}, [built, resting, current]);
+	}, [built, resting, current, size]);
 	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }

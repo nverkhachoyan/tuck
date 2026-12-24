@@ -25,6 +25,7 @@ import {
 } from "./loupe/loupe";
 import {
 	effectsEqual,
+	enlargeEffect,
 	isRedactionLayer,
 	mirrorRedaction,
 	type RedactionEffect,
@@ -373,6 +374,7 @@ export function mirrorLayer(layer: Layer): Layer {
 /**
  * A layer moved by a group's change. A shape or box redaction takes the scale
  * into its box, as its handles would resize it, so its stroke keeps its width.
+ * What a redaction hides is taken to scale with it.
  */
 export function transformLayerAbout(
 	layer: Layer,
@@ -407,6 +409,9 @@ export function transformLayerAbout(
 			transform: kept,
 			width: layer.width * scale,
 			height: layer.height * scale,
+			...(layer.type === "redaction"
+				? { effect: enlargeEffect(layer.effect, scale) }
+				: {}),
 			...(layer.type === "shape" && layer.tail !== undefined
 				? {
 						tail: {
@@ -423,6 +428,13 @@ export function transformLayerAbout(
 						},
 					}
 				: {}),
+		};
+	}
+	if (layer.type === "redaction") {
+		return {
+			...layer,
+			transform,
+			effect: enlargeEffect(layer.effect, scale),
 		};
 	}
 	return { ...layer, transform };

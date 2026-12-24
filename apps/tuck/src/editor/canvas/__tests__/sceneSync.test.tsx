@@ -13,9 +13,12 @@ import {
 } from "../../document/document";
 import type { Transform } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
+import { transformLayers } from "../../layers/layerEdits";
 import {
 	createRedactionBox,
+	createRedactionStrokes,
 	type RedactionBox,
+	type RedactionEffect,
 } from "../../layers/redaction/redaction";
 import { recomputeBoundLines } from "../../layers/shape/connectorBindings";
 import { createShapeLayer, type ShapeStyle } from "../../layers/shape/shape";
@@ -25,6 +28,8 @@ import { layerBounds } from "../selection/layerBounds";
 import {
 	type LiveTransform,
 	measureLiveElbow,
+	noteGroupCommitted,
+	SELECTION_GROUP_ID,
 	SyncSelection,
 	useLiveTransform,
 } from "../selection/liveTransform";
@@ -138,7 +143,7 @@ function documentOf(...layers: Layer[]): EditorDocument {
 
 async function openCanvas(
 	document: EditorDocument,
-	selectedId: string | null,
+	selectedId: string | null | readonly string[],
 	{
 		stroke = null,
 		zoom = 1,
@@ -146,10 +151,14 @@ async function openCanvas(
 ) {
 	const root = new SkiaSGRoot(Skia as never);
 	const app = await renderHook(
-		(props: { document: EditorDocument; selectedId: string | null }) => {
+		(props: {
+			document: EditorDocument;
+			selectedId: string | null | readonly string[];
+		}) => {
 			const live = useLiveTransform();
-			const selected = props.document.layers.filter(
-				(layer) => layer.id === props.selectedId,
+			const ids = [props.selectedId ?? []].flat();
+			const selected = props.document.layers.filter((layer) =>
+				ids.includes(layer.id),
 			);
 			const { selectionFrame } = useSelectionFrame({
 				document: props.document,
@@ -240,7 +249,10 @@ async function openCanvas(
 		redAt,
 		drawTree,
 		// The app's tree commits, and Skia's hasn't yet.
-		commit: async (document: EditorDocument, selectedId: string | null) => {
+		commit: async (
+			document: EditorDocument,
+			selectedId: string | null | readonly string[],
+		) => {
 			await app.rerender({ document, selectedId });
 			runFrame();
 			return paint();
@@ -417,6 +429,121 @@ describe("a drag", () => {
 		expect(await canvas.drawTree()).toEqual(NEW);
 		expect(canvas.live.halfWidth.value).toBe(layerBounds(redaction).halfWidth);
 	});
+});
+
+describe("a redaction dragged larger along with what it hides", () => {
+	const middle = { x: 120, y: 60 };
+	const stripes = [-9, -3, 3, 9].map((dx) => ({
+		...createShapeLayer(
+			"rectangle",
+			{ x: middle.x + dx, y: middle.y, width: 3, height: 20, rotation: 0 },
+			{ color: "#000000", strokeWidth: 0, fillMode: "filled" },
+		),
+	}));
+	const shapes = {
+		box: (effect: RedactionEffect) =>
+			createRedactionBox({ x: 100, y: 48, width: 40, height: 24 }, effect),
+		strokes: (effect: RedactionEffect) =>
+			createRedactionStrokes(
+				{ type: "pen", width: 24, points: [106, 60, 134, 60] },
+				effect,
+			),
+	};
+	const blur: RedactionEffect = { type: "blur", radius: 4 };
+	const pixels: RedactionEffect = { type: "pixelate", size: 10 };
+
+	function drag(live: LiveTransform, scale: number) {
+		live.heldId.value = SELECTION_GROUP_ID;
+		live.scaleX.value = scale;
+		live.scaleY.value = scale;
+		runFrame();
+	}
+	function release(live: LiveTransform) {
+		noteGroupCommitted(live);
+		live.heldId.value = null;
+	}
+	const saved = (document: EditorDocument, ids: string[], scale: number) =>
+		transformLayers(document, ids, {
+			pivot: middle,
+			dx: 0,
+			dy: 0,
+			scale,
+			rotation: 0,
+		});
+	// Along the middle, clear of the selection's outline and the redaction's edges.
+	const across = (pixels: ArrayLike<number>) =>
+		Array.from(
+			{ length: 21 },
+			(_, i) => pixels[(middle.y * WIDTH + middle.x - 10 + i) * 4],
+		);
+	const contrast = (values: number[]) =>
+		Math.max(...values) - Math.min(...values);
+	const settle = async () => {
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		runFrame();
+	};
+	const furthest = (left: number[], right: number[]) =>
+		Math.max(...left.map((value, i) => Math.abs(value - right[i])));
+
+	test.each([
+		["blurred box", shapes.box(blur)],
+		["pixelated box", shapes.box(pixels)],
+		["blurred strokes", shapes.strokes(blur)],
+		["pixelated strokes", shapes.strokes(pixels)],
+	])("a %s looks the same before and after it's saved", async (_, layer) => {
+		const document = documentOf(...stripes, layer);
+		const ids = document.layers.map(({ id }) => id);
+		const canvas = await openCanvas(document, ids);
+		const look = async () => across(await canvas.readPixels());
+		drag(canvas.live, 3);
+		const dragged = await look();
+		release(canvas.live);
+		const large = saved(document, ids, 3);
+		await canvas.commit(large, ids);
+		expect(await look()).toEqual(dragged);
+		await canvas.drawTree();
+		expect(furthest(await look(), dragged)).toBeLessThanOrEqual(1);
+		const fresh = await openCanvas(large, ids);
+		expect(
+			furthest(across(await fresh.readPixels()), dragged),
+		).toBeLessThanOrEqual(1);
+	});
+
+	test.each([
+		["blurred box", shapes.box(blur)],
+		["pixelated box", shapes.box(pixels)],
+		["blurred strokes", shapes.strokes(blur)],
+		["pixelated strokes", shapes.strokes(pixels)],
+	])(
+		"a %s dragged back before that's drawn keeps what was saved",
+		async (_, layer) => {
+			const document = documentOf(...stripes, layer);
+			const ids = document.layers.map(({ id }) => id);
+			const canvas = await openCanvas(document, ids);
+			const look = async () => across(await canvas.readPixels());
+			drag(canvas.live, 3);
+			release(canvas.live);
+			drag(canvas.live, 1.5);
+			const dragged = await look();
+			const hidden = contrast(dragged) + 5;
+			const large = saved(document, ids, 3);
+			await canvas.commit(large, ids);
+			await canvas.drawTree();
+			// Layers held through a commit show it for this frame.
+			expect(contrast(await look())).toBeLessThanOrEqual(hidden);
+			await settle();
+			expect(furthest(await look(), dragged)).toBeLessThanOrEqual(1);
+			release(canvas.live);
+			const back = saved(large, ids, 0.5);
+			await canvas.commit(back, ids);
+			await canvas.drawTree();
+			expect(furthest(await look(), dragged)).toBeLessThanOrEqual(1);
+			const fresh = await openCanvas(back, ids);
+			expect(
+				furthest(across(await fresh.readPixels()), dragged),
+			).toBeLessThanOrEqual(1);
+		},
+	);
 });
 
 test("the viewport eases from where it is once Skia has the new document", async () => {

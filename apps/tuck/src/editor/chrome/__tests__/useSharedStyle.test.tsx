@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, jest, test } from "@jest/globals";
+import { act, renderHook } from "@testing-library/react-native";
+import { createBlankDocument } from "../../document/document";
+import {
+	createRedactionBox,
+	type RedactionEffect,
+	type RedactionLayer,
+} from "../../layers/redaction/redaction";
+import { useStore } from "../../store";
+import { useSelectedRedactionStyle } from "../../tools/redact/useRedactTool";
+import { useSharedStyle } from "../useSharedStyle";
+
+jest.mock("../../tools/editorContext", () => ({ useColorTarget: () => ({}) }));
+
+const enlarged: RedactionEffect = { type: "blur", radius: 128 };
+const { actions } = useStore.getState();
+let projects = 0;
+
+const redactions = () =>
+	(useStore.getState().document?.layers ?? []).filter(
+		(layer): layer is RedactionLayer => layer.type === "redaction",
+	);
+const effects = () => redactions().map(({ effect }) => effect);
+
+beforeEach(() => {
+	const at = (x: number) =>
+		createRedactionBox({ x, y: 0, width: 100, height: 100 }, enlarged);
+	actions.openDocument(
+		{
+			...createBlankDocument(1000, 1000, "#FFFFFF"),
+			layers: [at(0), at(200)],
+		},
+		`project-${++projects}`,
+	);
+	actions.selectAll();
+});
+
+describe("the strength buttons of an enlarged blur", () => {
+	test("shared by a selection, keep it unless another strength is picked", async () => {
+		const { result } = await renderHook(() => useSharedStyle(redactions()));
+		expect(result.current.effect?.value?.strength).toBe(2);
+		await act(() => result.current.effect?.onPick({ strength: 2 }));
+		await act(() => result.current.effect?.onPick({ effect: "blur" }));
+		expect(effects()).toEqual([enlarged, enlarged]);
+		expect(useStore.getState().past).toHaveLength(0);
+		await act(() => result.current.effect?.onPick({ strength: 0 }));
+		expect(effects()).toEqual([
+			{ type: "blur", radius: 8 },
+			{ type: "blur", radius: 8 },
+		]);
+	});
+
+	test("in Properties, keep it unless another strength is picked", async () => {
+		const { result } = await renderHook(() =>
+			useSelectedRedactionStyle(redactions()[0], { width: 1000, height: 1000 }),
+		);
+		const { settings, change } = result.current;
+		expect(settings.strength).toBe(2);
+		await act(() => change({ ...settings, strength: 2 }));
+		expect(effects()[0]).toEqual(enlarged);
+		await act(() => change({ ...settings, strength: 1 }));
+		expect(effects()[0]).toEqual({ type: "blur", radius: 16 });
+	});
+});
