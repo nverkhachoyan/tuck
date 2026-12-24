@@ -1530,7 +1530,7 @@ describe("thumbnails of projects with a redaction", () => {
 
 	test("leaves out one that older drawing code made, hidden redaction or not", () => {
 		for (const hidden of [false, true]) {
-			for (const version of [undefined, 0]) {
+			for (const version of [undefined, 0, 1, 2]) {
 				const { summary, project } = listed(redacted(hidden), version);
 				assert.equal(summary.includes(url), false);
 				assert.equal(project.thumbnail, null);

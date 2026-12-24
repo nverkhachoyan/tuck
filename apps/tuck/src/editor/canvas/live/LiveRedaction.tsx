@@ -130,7 +130,7 @@ function LiveFilteredBox({
 	);
 }
 
-// Derived in two steps so unrelated `live` writes keep the same scale and don't rebuild the filter.
+// Derived in two steps, as numbers, so unrelated `live` writes keep the same scales and don't rebuild the filter.
 function LiveBlurBox({
 	layer,
 	radius,
@@ -149,9 +149,13 @@ function LiveBlurBox({
 		() => liveTransformOf(live, id, resting.value).scaleX,
 		[live, id, resting],
 	);
+	const scaleY = useDerivedValue(
+		() => liveTransformOf(live, id, resting.value).scaleY,
+		[live, id, resting],
+	);
 	const filter = useDerivedValue(
-		() => noted(built, blurFilter(radius, scaleX.value)),
-		[radius, scaleX],
+		() => noted(built, blurFilter(radius, scaleX.value, scaleY.value)),
+		[radius, scaleX, scaleY],
 	);
 	useFreeReplaced(built, filter);
 	return <BackdropFilter clip={box} filter={<ImageFilter filter={filter} />} />;

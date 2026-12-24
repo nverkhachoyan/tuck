@@ -16,10 +16,11 @@ import {
 
 // Stamped on every new thumbnail. Raise whenever a fix changes what one may show.
 // 2: a loupe's lens stopped showing what's cropped off its photo.
-export const THUMBNAIL_DRAWING_VERSION = 2;
+// 3: a blur on an unevenly scaled redaction began hiding as much down as across.
+export const THUMBNAIL_DRAWING_VERSION = 3;
 
 // The last of those versions to change what a redaction hides.
-const REDACTION_DRAWING_VERSION = 1;
+const REDACTION_DRAWING_VERSION = 3;
 
 /** Whether a thumbnail's redactions, if it has any, were drawn as they are now. */
 export function isRedactionDrawingCurrent(
