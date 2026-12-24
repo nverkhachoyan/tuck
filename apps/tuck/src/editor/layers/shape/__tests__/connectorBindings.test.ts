@@ -626,6 +626,38 @@ describe("recomputeBoundLines and layer edit wiring", () => {
 		assert.deepEqual(line.startBinding, { layerId: a.id, anchor: "right" });
 	});
 
+	test("a window on a target moves its arrow, and undo puts both back", () => {
+		const store = createTestStore();
+		const { actions } = store.getState();
+		const blank = createBlankDocument(1000, 1000, null);
+		const photo = createImageLayer(blank, "file:///a.png", 600, 400, true);
+		const port = connectorPortPoint(photo, "top");
+		const arrow = lineFromEndpoints(
+			createShapeLayer(
+				"arrow",
+				{ x: 0, y: 0, rotation: 0, width: 100, height: 0 },
+				{ ...style, endBinding: { layerId: photo.id, anchor: "top" } },
+			) as LineShape,
+			{ x: port.x, y: port.y - 200 },
+			port,
+		);
+		actions.openDocument({ ...blank, layers: [photo, arrow] }, "project-1");
+		const original = store.getState().document as EditorDocument;
+
+		actions.setImageStyle(photo.id, {
+			chrome: { style: "macos", theme: "light" },
+		});
+		const framed = store.getState().document as EditorDocument;
+		assertPoint(
+			lineEndpoints(lineOf(framed, arrow.id)).end,
+			connectorPortPoint(layerOf(framed, photo.id), "top"),
+		);
+		assert.ok(lineOf(framed, arrow.id).length < 200);
+
+		actions.undo();
+		assert.equal(store.getState().document, original);
+	});
+
 	test("one-sided start binding moves only the bound endpoint", () => {
 		const a = boxLayer(100, 100);
 		const arrow = createShapeLayer(

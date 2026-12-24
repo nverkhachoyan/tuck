@@ -13,7 +13,10 @@ import {
 	toLayerSpace,
 } from "../../document/geometry";
 import type { Layer } from "../layer";
-import { recomputeBoundLines } from "../shape/connectorBindings";
+import {
+	recomputeBoundLines,
+	recomputeImageEnds,
+} from "../shape/connectorBindings";
 import type { Adjustments } from "./adjustments";
 import {
 	type CutStroke,
@@ -55,7 +58,7 @@ function coversCanvas({ width, height }: Size, layer: ImageLayer): boolean {
  * canvas, so what hides or marks them still does. The canvas's own photo (the
  * framing anchor, or one covering the canvas) instead keeps its card where it
  * is when the window bar changes, or the bar would be off the canvas, and every
- * layer moves along with its pixels.
+ * layer moves along with its pixels. Arrows attached to it follow a bar change.
  */
 export function replacePhoto(
 	document: EditorDocument,
@@ -69,17 +72,17 @@ export function replacePhoto(
 		holdImagePixels(target, next),
 	);
 	const barChange = imageChromeHeight(next) - imageChromeHeight(target);
+	if (barChange === 0) return replaced;
 	if (
-		barChange === 0 ||
-		(framingAnchor(document).layer !== target &&
-			!coversCanvas(document, target))
+		framingAnchor(document).layer !== target &&
+		!coversCanvas(document, target)
 	) {
-		return replaced;
+		return recomputeImageEnds(replaced, target.id);
 	}
 	const moved = toDocumentSpace(target.transform, { x: 0, y: barChange / 2 });
 	const dx = moved.x - target.transform.x;
 	const dy = moved.y - target.transform.y;
-	return withLayers(
+	const shifted = withLayers(
 		replaced,
 		replaced.layers.map((layer) => ({
 			...layer,
@@ -90,6 +93,8 @@ export function replacePhoto(
 			},
 		})),
 	);
+	// After the shift, so an arrow's attached end isn't moved by it twice.
+	return recomputeImageEnds(shifted, target.id);
 }
 
 export function setAdjustments(

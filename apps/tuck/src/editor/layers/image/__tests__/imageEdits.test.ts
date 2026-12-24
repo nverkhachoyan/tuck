@@ -13,8 +13,16 @@ import {
 	createRedactionStrokes,
 } from "../../redaction/redaction";
 import { crispShadow, softShadow } from "../../shadow";
-import { lineEndpoints } from "../../shape/connectorBindings";
-import { createShapeLayer, type LineShape } from "../../shape/shape";
+import {
+	connectorPortPoint,
+	lineEndpoints,
+} from "../../shape/connectorBindings";
+import {
+	type ConnectorAnchor,
+	connectorAnchors,
+	createShapeLayer,
+	type LineShape,
+} from "../../shape/shape";
 import { createTextLayer } from "../../text/text";
 import { neutralAdjustments } from "../adjustments";
 import {
@@ -570,4 +578,156 @@ describe("edits that change the bar or the crop", () => {
 			assert.equal(after.layers[0], before.layers[0]);
 		});
 	}
+});
+
+describe("arrows attached to a photo whose window bar changes", () => {
+	const macos = { style: "macos", theme: "light" } as const;
+	const blank = createBlankDocument(1000, 1000, null);
+	const placed = (transform: Partial<ImageLayer["transform"]> = {}) => ({
+		...createImageLayer(blank, "file:///p.png", 600, 400, true),
+		id: "photo",
+		locked: false,
+		transform: {
+			x: 500,
+			y: 500,
+			scaleX: 1,
+			scaleY: 1,
+			rotation: 0,
+			...transform,
+		},
+	});
+	// The canvas's own photo takes every layer along as its bar changes.
+	const placements = [
+		{ name: "smaller", photo: placed(), carried: false },
+		{
+			name: "turned and scaled",
+			photo: placed({ scaleX: 0.5, scaleY: 0.75, rotation: 0.6 }),
+			carried: false,
+		},
+		{
+			name: "covering the canvas",
+			photo: placed({ scaleX: 3, scaleY: 3, rotation: 0.3 }),
+			carried: true,
+		},
+	];
+	const free = { x: 60, y: 40 };
+	const arrow = (
+		id: string,
+		startAnchor: ConnectorAnchor | null,
+		endAnchor: ConnectorAnchor | null,
+	): LineShape => ({
+		...(createShapeLayer(
+			"arrow",
+			{ x: free.x + 50, y: free.y, width: 100, height: 0, rotation: 0 },
+			{ color: "#FF3B30", strokeWidth: 4 },
+		) as LineShape),
+		id,
+		...(startAnchor && {
+			startBinding: { layerId: "photo", anchor: startAnchor },
+		}),
+		...(endAnchor && { endBinding: { layerId: "photo", anchor: endAnchor } }),
+	});
+	const arrows = [
+		...connectorAnchors.flatMap((anchor) => [
+			arrow(`start-${anchor}`, anchor, null),
+			arrow(`end-${anchor}`, null, anchor),
+		]),
+		arrow("both", "left", "top"),
+		{ ...arrow("elbow", null, "top"), routing: "elbow" as const, bend: 30 },
+	];
+	const framed = (photoLayer: ImageLayer): EditorDocument => ({
+		...blank,
+		layers: [photoLayer, ...arrows],
+	});
+	const lines = (document: EditorDocument) =>
+		document.layers.slice(1) as LineShape[];
+	// Attached ends are on their ports; the rest moved only if carried.
+	const assertFollowed = (
+		before: EditorDocument,
+		after: EditorDocument,
+		carried: boolean,
+	) => {
+		const was = drawnAt(image(before), { x: 0, y: 0 });
+		const now = drawnAt(image(after), { x: 0, y: 0 });
+		const shift = carried
+			? { x: now.x - was.x, y: now.y - was.y }
+			: { x: 0, y: 0 };
+		for (const [index, line] of lines(after).entries()) {
+			const old = lineEndpoints(lines(before)[index]);
+			const ends = lineEndpoints(line);
+			for (const [end, binding] of [
+				["start", line.startBinding],
+				["end", line.endBinding],
+			] as const) {
+				assertNear(
+					ends[end],
+					binding
+						? connectorPortPoint(image(after), binding.anchor)
+						: { x: old[end].x + shift.x, y: old[end].y + shift.y },
+				);
+			}
+		}
+	};
+
+	for (const { name, photo: photoLayer, carried } of placements) {
+		test(`follow adding, rescaling and removing it, ${name}`, () => {
+			// A window on and off again attaches every arrow as drawn.
+			const bare = setImageStyle(
+				setImageStyle(framed(photoLayer), "photo", { chrome: macos }),
+				"photo",
+				{ chrome: null },
+			);
+			const added = setImageStyle(bare, "photo", { chrome: macos });
+			assertFollowed(bare, added, carried);
+			const rescaled = setImageStyle(added, "photo", {
+				chrome: { ...macos, style: "browser", scale: 2 },
+			});
+			assert.notDeepEqual(lines(rescaled), lines(added));
+			assertFollowed(added, rescaled, carried);
+			const removed = setImageStyle(rescaled, "photo", { chrome: null });
+			assertFollowed(rescaled, removed, carried);
+			assert.equal(lines(removed).at(-1)?.bend, 30);
+			const masked = setImageStyle(added, "photo", { shapeMask: "circle" });
+			assertFollowed(added, masked, carried);
+			assertFollowed(added, setMask(added, "photo", "file:///c.png"), carried);
+		});
+	}
+
+	test("stay the same objects through edits that keep the bar's height", () => {
+		const bare = framed(placed());
+		const window = setImageStyle(bare, "photo", { chrome: macos });
+		const edits = [
+			setImageStyle(window, "photo", {
+				chrome: { style: "browser", theme: "dark", title: "tuck.tools" },
+			}),
+			setImageStyle(window, "photo", { cornerRadius: 40 }),
+			setMask(bare, "photo", "file:///cut.png"),
+		];
+		const originals = [window, window, bare];
+		for (const [index, after] of edits.entries()) {
+			assert.notEqual(after, originals[index]);
+			for (const [at, line] of lines(after).entries()) {
+				assert.equal(line, lines(originals[index])[at]);
+			}
+		}
+	});
+
+	test("leave an end on another layer where its drawn box put it", () => {
+		const text = createTextLayer(blank, "a long label");
+		const between: LineShape = {
+			...arrow("between", null, "top"),
+			startBinding: { layerId: text.id, anchor: "right" },
+		};
+		const before: EditorDocument = {
+			...blank,
+			layers: [placed(), text, between],
+		};
+		const after = setImageStyle(before, "photo", { chrome: macos });
+		const line = after.layers[2] as LineShape;
+		assertNear(lineEndpoints(line).start, lineEndpoints(between).start);
+		assertNear(
+			lineEndpoints(line).end,
+			connectorPortPoint(image(after), "top"),
+		);
+	});
 });
