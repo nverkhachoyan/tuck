@@ -502,19 +502,27 @@ function layerColors(layer: Layer): string[] {
 
 /**
  * A copy of a layer with a new id, nudged down and right so it's visibly
- * separate from the original instead of hiding it.
+ * separate from the original instead of hiding it. Layers copied together
+ * pass one `distance`, so the copies keep their places to each other.
  */
-export function duplicateLayer<T extends Layer>(layer: T): T {
-	const offset = duplicateOffset(layer) * layer.transform.scaleX;
+export function duplicateLayer<T extends Layer>(
+	layer: T,
+	distance = duplicateDistance(layer),
+): T {
 	return {
 		...layer,
 		id: createLayerId(layer.type),
 		transform: {
 			...layer.transform,
-			x: layer.transform.x + offset,
-			y: layer.transform.y + offset,
+			x: layer.transform.x + distance,
+			y: layer.transform.y + distance,
 		},
 	};
+}
+
+/** How far a layer's copy is nudged on its own, in document units. */
+export function duplicateDistance(layer: Layer): number {
+	return duplicateOffset(layer) * layer.transform.scaleX;
 }
 
 // In the layer's own units: half a line of text, a tenth of an image or a

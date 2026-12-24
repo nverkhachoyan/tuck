@@ -12,7 +12,7 @@ import { identityTransform } from "../base";
 import { assertNear, drawnAt } from "../image/__tests__/drawnAt";
 import { createImageLayer, type ImageLayer } from "../image/image";
 import type { SlotImage } from "../image/photoSlots";
-import type { Layer } from "../layer";
+import { duplicateLayer, type Layer } from "../layer";
 import {
 	arrangeLayers,
 	canArrangeLayers,
@@ -50,7 +50,10 @@ import {
 } from "../layerEdits";
 import type { CopiedLayerStyle } from "../layerStyle";
 import { addLoupe } from "../loupe/loupeEdits";
-import { createRedactionBox } from "../redaction/redaction";
+import {
+	createRedactionBox,
+	createRedactionStrokes,
+} from "../redaction/redaction";
 import { addRedactionBoxes } from "../redaction/redactionEdits";
 import {
 	connectorPortPoint,
@@ -543,12 +546,93 @@ describe("duplicateLayers", () => {
 		assert.ok(copies[1].transform.y > c.transform.y);
 	});
 
-	test("leaves locked layers out, as copying does", () => {
+	test("leaves locked layers out, as copying does, and out of the offset", () => {
 		const { document: start, a } = stack();
 		const { document: next, copyIds } = duplicateLayers(start, ["photo", a.id]);
 		assert.equal(copyIds.length, 1);
-		assert.equal(next.layers.at(-1)?.type, "text");
+		const copy = next.layers.at(-1) as TextLayer;
+		assert.equal(copy.transform.x, duplicateLayer(a).transform.x);
 		assert.equal(duplicateLayers(start, ["photo"]).document, start);
+	});
+
+	const blank = createBlankDocument(2000, 1500, null);
+	// Alone, its copy would move 100; a small redaction's only a few.
+	const photo: ImageLayer = {
+		...createImageLayer(blank, "file:///photo.png", 1200, 1000, true),
+		id: "placed",
+		transform: { x: 900, y: 700, scaleX: 1, scaleY: 1, rotation: 0 },
+	};
+	const boxRedaction = createRedactionBox(
+		{ x: 600, y: 500, width: 200, height: 40 },
+		black,
+	);
+	const brushRedaction = createRedactionStrokes(
+		{
+			type: "pen",
+			points: [600, 500, 760, 520],
+			width: 30,
+		},
+		black,
+	);
+
+	// Every copy is its source moved by the same distance, the largest alone.
+	const assertMovedTogether = (sources: readonly Layer[]) => {
+		const start = { ...blank, layers: [...sources] };
+		const { document: next, copyIds } = duplicateLayers(
+			start,
+			sources.map((layer) => layer.id),
+		);
+		const distance = Math.max(
+			...sources.map(
+				(layer) => duplicateLayer(layer).transform.x - layer.transform.x,
+			),
+		);
+		const copies = next.layers.slice(sources.length);
+		assert.equal(copies.length, copyIds.length);
+		for (const [i, source] of sources.entries()) {
+			assertNear(copies[i].transform, {
+				x: source.transform.x + distance,
+				y: source.transform.y + distance,
+			});
+			assert.equal(copies[i].transform.scaleX, source.transform.scaleX);
+			assert.equal(copies[i].transform.rotation, source.transform.rotation);
+		}
+		return copies;
+	};
+
+	for (const [name, sources] of [
+		["a photo and its box redaction", [photo, boxRedaction]],
+		["a photo and its brushed redaction", [photo, brushRedaction]],
+		["a redaction under its photo", [boxRedaction, photo]],
+	] as const) {
+		test(`keeps ${name} in their places`, () => {
+			assertMovedTogether(sources);
+		});
+	}
+
+	test("keeps an arrow on two layers of different sizes", () => {
+		const badge = createShapeLayer(
+			"rectangle",
+			{ x: 1800, y: 700, width: 100, height: 60, rotation: 0 },
+			{ color: "#FF3B30", strokeWidth: 4 },
+		);
+		const arrow: LineShape = {
+			...(createShapeLayer(
+				"arrow",
+				{ x: 1625, y: 700, width: 250, height: 0, rotation: 0 },
+				{ color: "#FF3B30", strokeWidth: 4 },
+			) as LineShape),
+			startBinding: { layerId: photo.id, anchor: "right" },
+			endBinding: { layerId: badge.id, anchor: "left" },
+		};
+		const [photoCopy, badgeCopy, line] = assertMovedTogether([
+			photo,
+			badge,
+			arrow,
+		]);
+		const { start, end } = lineEndpoints(line as LineShape);
+		assertNear(start, connectorPortPoint(photoCopy, "right"));
+		assertNear(end, connectorPortPoint(badgeCopy, "left"));
 	});
 
 	test("returns the same document when nothing matches", () => {
