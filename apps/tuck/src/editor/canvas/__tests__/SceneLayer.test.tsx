@@ -9,6 +9,7 @@ import {
 import { renderHook } from "@testing-library/react-native";
 import { useRef } from "react";
 import * as reanimated from "react-native-reanimated";
+import * as worklets from "react-native-worklets";
 import type { Transform } from "../../document/geometry";
 import { toTransformList } from "../../layers/layerTransform";
 import { useLayerTransformList } from "../SceneLayer";
@@ -18,13 +19,31 @@ type MappedWorklet = () => void;
 
 let nextMapperId = 1;
 const mappers = new Map<number, MappedWorklet>();
+let jobs: (() => void)[] = [];
+
+function runFrame() {
+	for (const job of jobs.splice(0)) job();
+	for (const mapper of mappers.values()) mapper();
+}
 
 beforeEach(() => {
 	nextMapperId = 1;
 	mappers.clear();
-	jest
-		.spyOn(reanimated, "makeMutable")
-		.mockImplementation(<T,>(initial: T) => ({ value: initial }) as never);
+	jobs = [];
+	jest.spyOn(worklets, "scheduleOnUI").mockImplementation(((
+		job: (...args: unknown[]) => void,
+		...args: unknown[]
+	) => {
+		jobs.push(() => job(...args));
+	}) as never);
+	// The mock's is new on every render, and Reanimated's isn't.
+	jest.spyOn(reanimated, "useSharedValue").mockImplementation(((
+		initial: unknown,
+	) => {
+		const ref = useRef<{ value: unknown } | null>(null);
+		ref.current ??= { value: initial };
+		return ref.current;
+	}) as never);
 	jest.spyOn(reanimated, "startMapper").mockImplementation((worklet) => {
 		const id = nextMapperId++;
 		mappers.set(id, worklet);
@@ -47,90 +66,72 @@ const baseTransform: Transform = {
 	rotation: 0,
 };
 
-describe("useLayerTransformList", () => {
-	test("updates transform synchronously on render when resting changes before mappers run", async () => {
-		const observedInRender: unknown[] = [];
-		const hook = await renderHook(
-			({ transform }: { transform: Transform }) => {
-				const live = useLiveTransform();
-				const list = useLayerTransformList(live, "drawing-1", transform);
-				observedInRender.push(list.value);
-				return { live, list };
-			},
-			{ initialProps: { transform: baseTransform } },
-		);
+function renderList(initial: Transform) {
+	return renderHook(
+		({ transform }: { transform: Transform }) => {
+			const live = useLiveTransform();
+			const kept = useRef(live).current;
+			return {
+				live: kept,
+				list: useLayerTransformList(kept, "drawing-1", transform),
+			};
+		},
+		{ initialProps: { transform: initial } },
+	);
+}
 
-		expect(observedInRender[0]).toEqual(toTransformList(baseTransform));
+describe("useLayerTransformList", () => {
+	test("shows the resting transform at once, and a new one only in a queued frame", async () => {
+		const hook = await renderList(baseTransform);
+		const { list } = hook.result.current;
+		expect(list.value).toEqual(toTransformList(baseTransform));
+		runFrame();
 
 		const recentered: Transform = { ...baseTransform, x: 250, y: 210 };
 		await hook.rerender({ transform: recentered });
+		// The tree still on screen draws from this value.
+		expect(list.value).toEqual(toTransformList(baseTransform));
+		runFrame();
 
-		// The render itself sees the new transform before any mapper runs.
-		expect(observedInRender.at(-1)).toEqual(toTransformList(recentered));
-		expect(hook.result.current.list.value).toEqual(toTransformList(recentered));
+		expect(hook.result.current.list).toBe(list);
+		expect(list.value).toEqual(toTransformList(recentered));
+		expect(reanimated.startMapper).toHaveBeenCalledTimes(1);
 		await hook.unmount();
 		expect(mappers.size).toBe(0);
 	});
 
-	test("keeps the same mutable and mapper when resting is cloned with identical values", async () => {
-		const hook = await renderHook(
-			({ transform }: { transform: Transform }) => {
-				const liveRef = useRef<ReturnType<typeof useLiveTransform> | null>(
-					null,
-				);
-				const live = useLiveTransform();
-				liveRef.current ??= live;
-				return useLayerTransformList(liveRef.current, "drawing-1", transform);
-			},
-			{ initialProps: { transform: baseTransform } },
-		);
-
-		const firstList = hook.result.current;
-		const startsBefore = jest.mocked(reanimated.startMapper).mock.calls.length;
+	test("queues nothing when resting is cloned with identical values", async () => {
+		const hook = await renderList(baseTransform);
+		runFrame();
 
 		await hook.rerender({ transform: { ...baseTransform } });
 
-		expect(hook.result.current).toBe(firstList);
-		expect(jest.mocked(reanimated.startMapper).mock.calls.length).toBe(
-			startsBefore,
-		);
+		expect(jobs).toEqual([]);
 		await hook.unmount();
 	});
 
 	test("skips writes when live moves an unrelated layer and updates when it moves this layer", async () => {
-		const hook = await renderHook(() => {
-			const live = useLiveTransform();
-			const list = useLayerTransformList(live, "drawing-1", baseTransform);
-			return { live, list };
-		});
-
-		const initialArray = hook.result.current.list.value;
-		const [runMapper] = [...mappers.values()];
-		expect(runMapper).toBeDefined();
+		const hook = await renderList(baseTransform);
+		runFrame();
+		const { live, list } = hook.result.current;
+		const initialArray = list.value;
 
 		// Another layer is active: mapper must leave the transform array untouched.
-		hook.result.current.live.activeId.value = "other-layer";
-		hook.result.current.live.x.value = 999;
-		runMapper();
-		expect(hook.result.current.list.value).toBe(initialArray);
+		live.activeId.value = "other-layer";
+		live.x.value = 999;
+		runFrame();
+		expect(list.value).toBe(initialArray);
 
 		// This layer is active: mapper writes the live transform list.
-		hook.result.current.live.activeId.value = "drawing-1";
-		hook.result.current.live.x.value = 320;
-		hook.result.current.live.y.value = 410;
-		hook.result.current.live.scaleX.value = 1.5;
-		hook.result.current.live.scaleY.value = 1.5;
-		hook.result.current.live.rotation.value = 0.25;
-		runMapper();
-		expect(hook.result.current.list.value).toEqual(
-			toTransformList({
-				x: 320,
-				y: 410,
-				scaleX: 1.5,
-				scaleY: 1.5,
-				rotation: 0.25,
-			}),
-		);
+		const moved = { x: 320, y: 410, scaleX: 1.5, scaleY: 1.5, rotation: 0.25 };
+		live.activeId.value = "drawing-1";
+		live.x.value = moved.x;
+		live.y.value = moved.y;
+		live.scaleX.value = moved.scaleX;
+		live.scaleY.value = moved.scaleY;
+		live.rotation.value = moved.rotation;
+		runFrame();
+		expect(list.value).toEqual(toTransformList(moved));
 
 		await hook.unmount();
 		expect(mappers.size).toBe(0);

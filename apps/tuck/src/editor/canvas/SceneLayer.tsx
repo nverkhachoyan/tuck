@@ -1,10 +1,10 @@
 import { type ReactNode, useEffect, useMemo } from "react";
 import {
 	type DerivedValue,
-	makeMutable,
 	type SharedValue,
 	startMapper,
 	stopMapper,
+	useSharedValue,
 } from "react-native-reanimated";
 import { Group, Skia } from "react-native-skia";
 import type { Size, Transform } from "../document/geometry";
@@ -20,6 +20,7 @@ import { LiveLoupe, LiveSpotlight } from "./live/LiveFocus";
 import { LiveRedaction } from "./live/LiveRedaction";
 import { LiveShape } from "./live/LiveShape";
 import { LiveText } from "./live/LiveText";
+import { useResting } from "./live/useResting";
 import {
 	type BoundLineSources,
 	type LiveTransform,
@@ -29,33 +30,40 @@ import {
 import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";
 
-// Starts a fresh mutable when the resting transform changes so Skia's
-// layout-effect commit reads the new transform on frame 1 instead of waiting
-// for a `useDerivedValue` passive effect (e.g. `recenterDrawing`), while
-// skipping writes when `live` moves an unrelated layer.
+// One value and mapper for the layer's life, so a commit never draws a pose that a
+// running drag has moved past. What the document changes reaches the mapper behind
+// Skia's drawing of the new tree (`useResting`), so both show in one frame.
 export function useLayerTransformList(
 	live: LiveTransform,
 	id: string,
-	resting: Transform,
-	boundEndpoints?: BoundLineSources | null,
+	transform: Transform,
+	boundEndpoints: BoundLineSources | null = null,
 	restingLength = 0,
-): DerivedValue<TransformList> {
-	const { x, y, scaleX, scaleY, rotation } = resting;
-	const value = useMemo(
-		() => makeMutable(toTransformList({ x, y, scaleX, scaleY, rotation })),
-		[x, y, scaleX, scaleY, rotation],
+): SharedValue<TransformList> {
+	const { x, y, scaleX, scaleY, rotation } = transform;
+	const resting = useResting(
+		useMemo(
+			() => ({
+				transform: { x, y, scaleX, scaleY, rotation },
+				boundEndpoints,
+				length: restingLength,
+			}),
+			[x, y, scaleX, scaleY, rotation, boundEndpoints, restingLength],
+		),
 	);
+	// Frame 1 comes before the mapper runs.
+	const value = useSharedValue(toTransformList(transform));
 	useEffect(() => {
-		const fallback: Transform = { x, y, scaleX, scaleY, rotation };
 		const mapperId = startMapper(
 			() => {
 				"worklet";
+				const { transform, boundEndpoints, length } = resting.value;
 				const bound = boundEndpoints
-					? liveBoundLinePose(live, id, fallback, restingLength, boundEndpoints)
+					? liveBoundLinePose(live, id, transform, length, boundEndpoints)
 					: null;
 				const next = bound
 					? bound.transform
-					: liveTransformOf(live, id, fallback);
+					: liveTransformOf(live, id, transform);
 				const shown = value.value;
 				if (
 					shown[0].translateX === next.x &&
@@ -68,24 +76,13 @@ export function useLayerTransformList(
 				}
 				value.value = toTransformList(next);
 			},
-			[live],
+			[live, resting],
 			[value as unknown as SharedValue],
 		);
 		return () => {
 			stopMapper(mapperId);
 		};
-	}, [
-		live,
-		id,
-		x,
-		y,
-		scaleX,
-		scaleY,
-		rotation,
-		value,
-		boundEndpoints,
-		restingLength,
-	]);
+	}, [live, id, resting, value]);
 	return value;
 }
 
