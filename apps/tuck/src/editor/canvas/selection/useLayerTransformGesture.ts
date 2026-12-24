@@ -87,6 +87,7 @@ import {
 	anchorTopEdge,
 	computeControlDrag,
 	computeLineEndDrag,
+	computeResizedControl,
 	computeResizedFrame,
 	computeScaledPair,
 	computeSnappedMove,
@@ -343,7 +344,13 @@ export function useLayerTransformGesture({
 
 	const resizeTo = (handle: ResizeHandle, from: Point, to: Point) => {
 		"worklet";
-		const { transform: start, box } = panStart.value;
+		const {
+			transform: start,
+			box,
+			controlMode,
+			controlX,
+			controlY,
+		} = panStart.value;
 		const mode = live.resizeMode.value;
 		const textMetrics = mode === "textWidth" ? live.textMetrics.value : null;
 		const minBoxWidth = textMetrics
@@ -391,6 +398,14 @@ export function useLayerTransformGesture({
 		} else {
 			live.halfWidth.value = next.box.halfWidth;
 			live.halfHeight.value = nextHalfHeight;
+			const control = computeResizedControl(
+				controlMode,
+				{ x: controlX, y: controlY },
+				box,
+				next.box,
+			);
+			live.controlX.value = control.x;
+			live.controlY.value = control.y;
 		}
 		resizedBox.value = next.resizedBox;
 	};
@@ -522,7 +537,7 @@ export function useLayerTransformGesture({
 				basePad,
 				Math.abs(next.y) + Math.min(basePad, 16),
 			);
-		} else if (mode === "point") {
+		} else if (mode === "point" || mode === "defaultTail") {
 			live.controlX.value = next.x;
 			live.controlY.value = next.y;
 		}

@@ -13,6 +13,7 @@ import {
 } from "../../document/geometry";
 import type { RedactionEffect } from "../../layers/redaction/redaction";
 import type { LineFrame } from "../../layers/shape/elbowRoute";
+import { defaultCalloutTail } from "../../layers/shape/shape";
 import {
 	type ControlMode,
 	handleSides,
@@ -290,6 +291,30 @@ export function computeResizedFrame(
 	};
 }
 
+/** Where a layer's control goes as its box is resized, as `resizeLayerBox` saves it. */
+export function computeResizedControl(
+	controlMode: ControlMode,
+	control: Point,
+	from: Box,
+	to: Box,
+): Point {
+	"worklet";
+	if (controlMode === "defaultTail") {
+		return defaultCalloutTail(to.halfWidth, to.halfHeight);
+	}
+	if (controlMode !== "point") return control;
+	return {
+		x:
+			from.halfWidth > 0
+				? control.x * (to.halfWidth / from.halfWidth)
+				: control.x,
+		y:
+			from.halfHeight > 0
+				? control.y * (to.halfHeight / from.halfHeight)
+				: control.y,
+	};
+}
+
 export function computeLineEndDrag(
 	start: Transform,
 	halfLength: number,
@@ -324,7 +349,7 @@ export function computeLineEndDrag(
 // Computes the layer-space target for a dragged `"control"` handle.
 // For `"bend"`, keeps to the unit vector `bendAxis` through the layer's origin and
 // snaps cleanly back to 0 within SNAP_PX.
-// For `"point"`, returns the unconstrained layer-space pointer position.
+// For `"point"` and `"defaultTail"`, returns the unconstrained layer-space pointer position.
 export function computeControlDrag(
 	start: Transform,
 	controlMode: ControlMode,
@@ -347,7 +372,7 @@ export function computeControlDrag(
 			snapped: false,
 		};
 	}
-	if (controlMode === "point") {
+	if (controlMode === "point" || controlMode === "defaultTail") {
 		return { x: local.x, y: local.y, snapped: false };
 	}
 	return { x: 0, y: 0, snapped: false };
