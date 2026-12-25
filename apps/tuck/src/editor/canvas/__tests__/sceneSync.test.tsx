@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, expect, jest, test } from "@jest/globals";
 import { renderHook } from "@testing-library/react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import type { SharedValue } from "react-native-reanimated";
 import * as reanimated from "react-native-reanimated";
 import { AlphaType, ColorType, Group, Skia } from "react-native-skia";
 import { SkiaSGRoot } from "react-native-skia/lib/module/sksg/Reconciler";
@@ -14,6 +15,7 @@ import {
 } from "../../document/document";
 import type { Transform } from "../../document/geometry";
 import { createDrawingLayer } from "../../layers/drawing/drawing";
+import { eraseWholeStrokes } from "../../layers/drawing/drawingEdits";
 import type { Layer } from "../../layers/layer";
 import { transformLayer, transformLayers } from "../../layers/layerEdits";
 import { createLoupeLayer } from "../../layers/loupe/loupe";
@@ -30,9 +32,10 @@ import {
 } from "../../layers/shape/connectorBindings";
 import { createShapeLayer, type ShapeStyle } from "../../layers/shape/shape";
 import { addShape } from "../../layers/shape/shapeEdits";
-import { addStroke } from "../../layers/strokes";
+import { addStroke, recenterDrawing } from "../../layers/strokes";
 import { EditorScene } from "../EditorScene";
 import { layerBounds } from "../selection/layerBounds";
+import { layerTargets } from "../selection/layerTargets";
 import {
 	type LiveTransform,
 	measureLiveElbow,
@@ -43,6 +46,7 @@ import {
 } from "../selection/liveTransform";
 import { NO_LAYERS, useSelectionFrame } from "../selection/useSelectionFrame";
 import type { LiveStroke } from "../strokes/strokeTypes";
+import { useEraseTracking } from "../strokes/useEraseTracking";
 import { SyncViewport, useShownViewport } from "../viewport/shownViewport";
 import type { DocumentViewport } from "../viewport/viewport";
 
@@ -851,67 +855,231 @@ test("draws a new callout on a large canvas as it lands, with its longer tail", 
 	expect(bottom).toBeGreaterThan(2912 * zoom);
 });
 
-test("draws the strokes an erase leaves unfaded in their first frame", async () => {
-	// Once for each time something that reacts to the stroke mounts.
-	const mounted = jest.fn();
-	jest.spyOn(reanimated, "useAnimatedReaction").mockImplementation(((
-		prepare: () => unknown,
-		react: (value: unknown, before: unknown) => void,
-	) => {
-		useState(mounted);
-		useEffect(() => {
-			const id = nextMapper++;
-			mappers.set(id, () => react(prepare(), null));
-			return () => {
-				mappers.delete(id);
-			};
-		});
-	}) as never);
-	const line = (y: number) => ({
+describe("the Stroke eraser", () => {
+	const tool = {
+		type: "erase",
+		mode: "stroke",
+		width: 1,
+		scope: null,
+	} as const;
+	const TOPS = [15, 45, 75, 105];
+	const pen = (y: number) => ({
 		type: "pen" as const,
 		color: HIDDEN,
 		width: 8,
 		points: [-40, y, 40, y],
 	});
-	const drawingAt = (x: number) => {
-		const drawing = createDrawingLayer(line(0));
-		return {
+	const drawingAt = (x: number, tops: readonly number[]): Layer => {
+		const drawing = createDrawingLayer(pen(0));
+		return recenterDrawing({
 			...drawing,
-			transform: { ...drawing.transform, x, y: 60 },
-			strokes: [line(-30), line(0), line(30)],
-		};
+			transform: { ...drawing.transform, x, y: 0 },
+			strokes: tops.map(pen),
+		});
 	};
-	const layer = drawingAt(60);
-	const untouched = drawingAt(180);
-	const lines = [
-		[60, 30],
-		[60, 60],
-		[60, 90],
-	] as const;
-	const erasing = {
-		tool: { type: "erase", mode: "stroke", width: 1, scope: null },
-		id: mutable(1),
-		landedId: 0,
-		previewsInLayer: () => true,
-		previewsNewLayer: false,
-		crossedStrokes: mutable({ [layer.id]: [0] }),
-		hoveredStroke: null,
-	} as unknown as LiveStroke;
 
-	const canvas = await openCanvas(documentOf(layer, untouched), null, {
-		stroke: erasing,
+	// The shared values Reanimated reruns a mapper for: it looks in arrays and plain
+	// objects, and not in what another worklet closes over.
+	const inputsOf = (value: unknown): { value: unknown }[] => {
+		if (Array.isArray(value)) return value.flatMap(inputsOf);
+		if (!value || Object.getPrototypeOf(value) !== Object.prototype) return [];
+		return "_isReanimatedSharedValue" in (value as object)
+			? [value as { value: unknown }]
+			: Object.values(value).flatMap(inputsOf);
+	};
+
+	async function openEraser(first: EditorDocument) {
+		const hover = {
+			x: mutable(0) as SharedValue<number>,
+			y: mutable(0) as SharedValue<number>,
+			shown: mutable(false) as SharedValue<boolean>,
+		};
+		const strokePoints = mutable([]) as SharedValue<number[]>;
+		const strokeId = mutable(0) as SharedValue<number>;
+		jest.spyOn(reanimated, "useAnimatedReaction").mockImplementation(((
+			prepare: () => unknown,
+			react: (value: unknown, before: unknown) => void,
+		) => {
+			useEffect(() => {
+				const id = nextMapper++;
+				const inputs = inputsOf((prepare as { __closure?: unknown }).__closure);
+				let seen: unknown[] | null = null;
+				mappers.set(id, () => {
+					const now = inputs.map((input) => input.value);
+					if (seen?.every((value, i) => value === now[i])) return;
+					seen = now;
+					react(prepare(), null);
+				});
+				return () => {
+					mappers.delete(id);
+				};
+			});
+		}) as never);
+		const app = await renderHook(
+			(props: { document: EditorDocument; landedStrokeId: number }) => {
+				const targets = useMemo(
+					() => layerTargets(props.document, 1),
+					[props.document],
+				);
+				return useEraseTracking({
+					tool,
+					viewport: { scale: 1, offsetX: 0, offsetY: 0 },
+					scale: 4,
+					document: props.document,
+					targets,
+					strokePoints,
+					strokeId,
+					landedStrokeId: props.landedStrokeId,
+					hover,
+				});
+			},
+			{ initialProps: { document: first, landedStrokeId: 0 } },
+		);
+		let landedId = 0;
+		const stroke = () =>
+			({
+				tool,
+				points: strokePoints,
+				id: strokeId,
+				landedId,
+				previewsInLayer: () => true,
+				previewsNewLayer: false,
+				...app.result.current.fields,
+			}) as unknown as LiveStroke;
+		const canvas = await openCanvas(first, null, { stroke: stroke() });
+		// Each drawing's lines from the top: whole, faded, or gone.
+		const look = async () => {
+			const pixels = await canvas.readPixels();
+			return [60, 180]
+				.map((x) =>
+					TOPS.map((y) => {
+						const green = Number(pixels[(y * WIDTH + x) * 4 + 1]);
+						return green < 60 ? "F" : green > 245 ? "-" : "f";
+					}).join(""),
+				)
+				.join(" ");
+		};
+		const segment = (points: number[]) =>
+			app.result.current.onSegment?.(points);
+		return {
+			look,
+			press: (x: number, y: number) => {
+				strokeId.value += 1;
+				strokePoints.value = [x, y];
+				segment([]);
+				segment(strokePoints.value);
+				runFrame();
+			},
+			moveTo: (x: number, y: number) => {
+				const from = strokePoints.value.slice(-2);
+				strokePoints.value = [...strokePoints.value, x, y];
+				segment([...from, x, y]);
+				runFrame();
+			},
+			cancel: () => {
+				strokePoints.value = [];
+				segment([]);
+				runFrame();
+			},
+			hoverOver: async (x: number, y: number) => {
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				hover.x.value = x;
+				hover.y.value = y;
+				hover.shown.value = true;
+				runFrame();
+			},
+			// The app's tree has the document, and Skia's doesn't yet.
+			land: async (document: EditorDocument) => {
+				landedId = strokeId.value;
+				await app.rerender({ document, landedStrokeId: landedId });
+				await canvas.commit(document, null);
+			},
+			undo: async (document: EditorDocument) => {
+				await app.rerender({ document, landedStrokeId: landedId });
+				await canvas.commit(document, null);
+			},
+			// Up to the new tree's first frame.
+			draw: () => canvas.drawTree(stroke()),
+		};
+	}
+
+	test("keeps a line faded until it's gone, and fades only what the next swipe crosses", async () => {
+		const drawing = drawingAt(60, TOPS);
+		const beside = drawingAt(180, TOPS);
+		const first = documentOf(drawing, beside);
+		const eraser = await openEraser(first);
+		eraser.press(60, 5);
+		eraser.moveTo(60, 20);
+		expect(await eraser.look()).toBe("fFFF FFFF");
+
+		const landed = eraseWholeStrokes(first, [60, 5, 60, 20], 3.5, null);
+		await eraser.land(landed);
+		expect(await eraser.look()).toBe("fFFF FFFF");
+		eraser.press(60, 60);
+		expect(await eraser.look()).toBe("fFFF FFFF");
+		eraser.moveTo(60, 80);
+		expect(await eraser.look()).toBe("fFfF FFFF");
+		eraser.moveTo(180, 80);
+		expect(await eraser.look()).toBe("fFfF FFfF");
+
+		await eraser.draw();
+		expect(await eraser.look()).toBe("-FfF FFfF");
+		eraser.moveTo(180, 110);
+		expect(await eraser.look()).toBe("-FfF FFff");
 	});
-	expect(await canvas.redAt(lines)).toEqual([false, true, true]);
-	mounted.mockClear();
 
-	await canvas.commit(
-		documentOf({ ...layer, strokes: layer.strokes.slice(1) }, untouched),
-		null,
-	);
-	await canvas.drawTree({ ...erasing, landedId: 1 });
-	expect(await canvas.redAt(lines)).toEqual([false, true, true]);
-	// The erased drawing starts over, and the other keeps its strokes.
-	expect(mounted).toHaveBeenCalledTimes(1);
+	test("keeps every swipe the canvas hasn't caught up with faded", async () => {
+		const first = documentOf(drawingAt(60, TOPS), drawingAt(180, TOPS));
+		const eraser = await openEraser(first);
+		eraser.press(60, 15);
+		const second = eraseWholeStrokes(first, [60, 15], 3.5, null);
+		await eraser.land(second);
+		eraser.press(60, 45);
+		const third = eraseWholeStrokes(second, [60, 45], 3.5, null);
+		await eraser.draw();
+		await eraser.land(third);
+		eraser.press(60, 105);
+		expect(await eraser.look()).toBe("-fFf FFFF");
+		await eraser.draw();
+		expect(await eraser.look()).toBe("--Ff FFFF");
+	});
+
+	test("leaves only the erase on its way faded when the next swipe is cancelled", async () => {
+		const first = documentOf(drawingAt(60, TOPS), drawingAt(180, TOPS));
+		const eraser = await openEraser(first);
+		eraser.press(60, 15);
+		await eraser.land(eraseWholeStrokes(first, [60, 15], 3.5, null));
+		eraser.press(60, 75);
+		eraser.moveTo(60, 110);
+		expect(await eraser.look()).toBe("fFff FFFF");
+		eraser.cancel();
+		expect(await eraser.look()).toBe("fFFF FFFF");
+		await eraser.draw();
+		expect(await eraser.look()).toBe("-FFF FFFF");
+	});
+
+	test("keeps the line under the pointer faded through an undo and a redo", async () => {
+		const first = documentOf(drawingAt(60, TOPS), drawingAt(180, TOPS));
+		const eraser = await openEraser(first);
+		eraser.press(60, 15);
+		const landed = eraseWholeStrokes(first, [60, 15], 3.5, null);
+		await eraser.land(landed);
+		await eraser.draw();
+		await eraser.hoverOver(180, 45);
+		expect(await eraser.look()).toBe("-FFF FfFF");
+		await eraser.hoverOver(60, 105);
+		expect(await eraser.look()).toBe("-FFf FFFF");
+		for (const [document, seen] of [
+			[first, "FFFf FFFF"],
+			[landed, "-FFf FFFF"],
+		] as const) {
+			const before = await eraser.look();
+			await eraser.undo(document);
+			expect(await eraser.look()).toBe(before);
+			await eraser.draw();
+			expect(await eraser.look()).toBe(seen);
+		}
+	});
 });
 
 test("draws a brushed redaction in place in its first frame after an undo, with the brush up", async () => {

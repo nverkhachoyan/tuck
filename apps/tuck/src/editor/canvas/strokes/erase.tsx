@@ -1,9 +1,8 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import {
-	type DerivedValue,
+	type SharedValue,
 	useAnimatedReaction,
 	useDerivedValue,
-	useSharedValue,
 } from "react-native-reanimated";
 import { Group } from "react-native-skia";
 import { scheduleOnRN } from "react-native-worklets";
@@ -23,24 +22,6 @@ import {
 } from "./strokeTypes";
 
 type EraseTool = Extract<CanvasTool, { type: "erase" }>;
-
-const NO_STROKES: readonly number[] = [];
-
-function DimmedStroke({
-	index,
-	dimmed,
-	children,
-}: {
-	index: number;
-	dimmed: DerivedValue<readonly number[]>;
-	children: ReactNode;
-}) {
-	const opacity = useDerivedValue<number>(
-		() => (dimmed.value.includes(index) ? DIMMED_OPACITY : 1),
-		[index],
-	);
-	return <Group opacity={opacity}>{children}</Group>;
-}
 
 // Joins the live erase path only once `nearDrawings` flags it, so untouched
 // drawings avoid paying for a saved layer.
@@ -85,75 +66,19 @@ function ErasedDrawing({
 	);
 }
 
-function StrokeErasedDrawing({
-	layer,
-	stroke,
-	opacity,
-	onImageError,
-}: {
-	layer: DrawingLayer;
-	stroke: LiveStroke;
-	opacity: number | undefined;
-	onImageError: (error: unknown) => void;
-}) {
-	const { id } = layer;
-	const count = layer.strokes.length;
-	const { crossedStrokes, hoveredStroke } = stroke;
-	// Written only when what's dimmed changes, since every stroke reads it.
-	const dimmedStrokes = useSharedValue<readonly number[]>(NO_STROKES);
-	useAnimatedReaction(
-		(): readonly number[] => {
-			const touched =
-				stroke.id.value > stroke.landedId
-					? (crossedStrokes?.value[id] ?? NO_STROKES)
-					: NO_STROKES;
-			const hovered = hoveredStroke?.value;
-			return hovered && hovered.id === id && hovered.index < count
-				? [...touched, hovered.index]
-				: touched;
-		},
-		(now) => {
-			const before = dimmedStrokes.value;
-			if (
-				now.length !== before.length ||
-				now.some((index, i) => index !== before[i])
-			) {
-				dimmedStrokes.value = now;
-			}
-		},
-		[id, count, stroke],
-	);
-	return (
-		<LayerContent
-			layer={layer}
-			opacity={opacity}
-			wrapStroke={(index, drawn) => (
-				<DimmedStroke index={index} dimmed={dimmedStrokes}>
-					{drawn}
-				</DimmedStroke>
-			)}
-			onImageError={onImageError}
-		/>
-	);
-}
-
 function CrossedShape({
 	layer,
 	live,
-	stroke,
+	crossed,
 }: {
 	layer: ShapeLayer;
 	live: LiveTransform;
-	stroke: LiveStroke;
+	crossed: SharedValue<readonly string[]>;
 }) {
 	const { id } = layer;
-	const { crossed } = stroke;
 	const opacity = useDerivedValue<number>(
-		() =>
-			stroke.id.value > stroke.landedId && crossed?.value.includes(id)
-				? DIMMED_OPACITY
-				: 1,
-		[id, stroke],
+		() => (crossed.value.includes(id) ? DIMMED_OPACITY : 1),
+		[id, crossed],
 	);
 	return <LiveShape layer={layer} live={live} opacity={opacity} />;
 }
@@ -175,20 +100,25 @@ export const eraseStrokeRenderer: StrokeRenderer<EraseTool> = {
 			if (dimmed) {
 				return <LiveShape layer={layer} live={live} opacity={DIMMED_OPACITY} />;
 			}
-			return stroke.crossed ? (
-				<CrossedShape layer={layer} live={live} stroke={stroke} />
+			return stroke.erase ? (
+				<CrossedShape
+					layer={layer}
+					live={live}
+					crossed={stroke.erase.fades.crossedShapes}
+				/>
 			) : (
 				<LiveShape layer={layer} live={live} />
 			);
 		}
-		if (layer.type === "drawing" && stroke.crossedStrokes) {
+		const opacities = stroke.erase?.opacities.get(layer.id);
+		if (layer.type === "drawing" && opacities) {
 			return (
-				<StrokeErasedDrawing
-					// Strokes are dimmed by place, and an erased one's goes to the next.
-					key={layer.strokes.length}
+				<LayerContent
 					layer={layer}
-					stroke={stroke}
 					opacity={dimmed ? DIMMED_OPACITY : undefined}
+					wrapStroke={(index, drawn) => (
+						<Group opacity={opacities[index]}>{drawn}</Group>
+					)}
 					onImageError={onImageError}
 				/>
 			);

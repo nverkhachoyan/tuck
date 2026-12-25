@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Platform } from "react-native";
 import {
 	type SharedValue,
@@ -27,6 +27,16 @@ import {
 	type DocumentViewport,
 	viewPointToDocument,
 } from "../viewport/viewport";
+import {
+	crossSegment,
+	dropSwipe,
+	hoverStroke,
+	opacitiesFor,
+	type StrokeOpacities,
+	type StrokeTarget,
+	showFades,
+	useEraseFades,
+} from "./eraseFades";
 import { strokeReaches } from "./strokeBehaviors";
 import type { HoveredStroke, LiveStroke } from "./strokeTypes";
 
@@ -38,6 +48,47 @@ export type CanvasHover = {
 };
 
 const tick = Platform.OS !== "web";
+
+function strokeUnderPointer(
+	pointer: {
+		x: SharedValue<number> | null;
+		y: SharedValue<number> | null;
+		shown: SharedValue<boolean> | null;
+		strokeId: SharedValue<number>;
+		strokePoints: SharedValue<number[]>;
+		viewport: DocumentViewport;
+		reach: number;
+	},
+	shown: readonly StrokeTarget[],
+	shownLandedId: number,
+): HoveredStroke | null {
+	"worklet";
+	if (!pointer.x || !pointer.y || !pointer.shown?.value) return null;
+	if (
+		pointer.strokeId.value > shownLandedId &&
+		pointer.strokePoints.value.length > 0
+	) {
+		return null;
+	}
+	const point = viewPointToDocument(pointer.viewport, {
+		x: pointer.x.value,
+		y: pointer.y.value,
+	});
+	for (let i = shown.length - 1; i >= 0; i--) {
+		const target = shown[i];
+		const hits = strokesHitBy(
+			target.strokes.value,
+			target.transform,
+			[point.x, point.y],
+			pointer.reach,
+			target.boxes.value,
+		);
+		if (hits.length > 0) {
+			return { id: target.id, index: hits[hits.length - 1] };
+		}
+	}
+	return null;
+}
 
 export function useEraseTracking({
 	tool,
@@ -61,9 +112,8 @@ export function useEraseTracking({
 	hover: CanvasHover | null;
 }) {
 	const erasing = tool?.type === "erase" && tool.mode === "eraser";
-	const strokeErasing = tool?.type === "erase" && tool.mode === "stroke";
-	const crossed = useSharedValue<string[]>([]);
-	const crossedStrokes = useSharedValue<Record<string, number[]>>({});
+	const fades = useEraseFades();
+	const [keptOpacities] = useState(() => new Map<string, StrokeOpacities>());
 	const nearDrawings = useSharedValue<Record<string, boolean>>({});
 	const eraseTargets = useMemo(
 		() =>
@@ -121,7 +171,7 @@ export function useEraseTracking({
 		}
 		return list;
 	}, [tool, targets, document]);
-	const strokeTargets = useMemo(
+	const strokeTargets = useMemo<readonly StrokeTarget[]>(
 		() =>
 			tool?.type === "erase" && tool.mode === "stroke"
 				? targets.flatMap((target) => {
@@ -131,15 +181,21 @@ export function useEraseTracking({
 							target.strokes
 							? [
 									{
-										...target,
+										id: target.id,
+										transform: target.transform,
 										strokes: target.strokes,
 										boxes: shareOnce(strokeBoxes(layer.strokes)),
+										opacities: opacitiesFor(
+											keptOpacities,
+											layer.id,
+											layer.strokes.length,
+										),
 									},
 								]
 							: [];
 					})
 				: [],
-		[tool, targets, document],
+		[tool, targets, document, keptOpacities],
 	);
 	// In document units.
 	const touchReach = scale > 0 ? HIT_PADDING_PX / scale : 0;
@@ -152,19 +208,12 @@ export function useEraseTracking({
 	// Runs the tests `erasesShape` and `eraseWholeStrokes` do, so what dims as it's
 	// crossed is what the document erases.
 	const onSegment = useMemo(() => {
-		if (
-			crossable.length === 0 &&
-			strokeTargets.length === 0 &&
-			eraseTargets.length === 0
-		) {
-			return null;
-		}
+		if (tool?.type !== "erase") return null;
 		return (points: number[]) => {
 			"worklet";
 			if (points.length === 0) {
-				crossed.value = [];
-				crossedStrokes.value = {};
 				nearDrawings.value = {};
+				dropSwipe(fades, strokeId.value);
 				return;
 			}
 			// A drawing joins the live eraser a width ahead of it, so it
@@ -187,116 +236,92 @@ export function useEraseTracking({
 				}
 			}
 			if (near) nearDrawings.value = { ...nearDrawings.value, ...near };
-			let touched = false;
-			const next = { ...crossedStrokes.value };
-			for (const target of strokeTargets) {
-				const before = next[target.id] ?? [];
-				const fresh = strokesHitBy(
-					target.strokes.value,
-					target.transform,
-					points,
-					touchReach,
-					target.boxes.value,
-				).filter((index) => !before.includes(index));
-				if (fresh.length > 0) {
-					next[target.id] = [...before, ...fresh];
-					touched = true;
+			const hitShapes = (crossed: readonly string[]) => {
+				"worklet";
+				const hits: string[] = [];
+				for (const target of crossable) {
+					if (crossed.includes(target.id)) continue;
+					const reach = eraserWidth / 2 / target.transform.scaleX;
+					const fill = target.fillShape;
+					const outline = target.strokes
+						? { strokes: target.strokes.value }
+						: null;
+					const near = fill
+						? (point: Point) => {
+								"worklet";
+								return pointInBoxShape(
+									fill.shape,
+									fill.halfWidth,
+									fill.halfHeight,
+									fill.cornerRadius,
+									point,
+									reach,
+									fill,
+								);
+							}
+						: (point: Point) => {
+								"worklet";
+								return outline ? hitTestDrawing(outline, point, reach) : false;
+							};
+					if (segmentsNear(points, target.transform, reach, near)) {
+						hits.push(target.id);
+					}
 				}
-			}
-			if (touched) {
-				crossedStrokes.value = next;
-				if (tick) scheduleOnRN(hapticTick);
-			}
-			const hits: string[] = [];
-			for (const target of crossable) {
-				if (crossed.value.includes(target.id)) continue;
-				const reach = eraserWidth / 2 / target.transform.scaleX;
-				const fill = target.fillShape;
-				const outline = target.strokes
-					? { strokes: target.strokes.value }
-					: null;
-				const near = fill
-					? (point: Point) => {
-							"worklet";
-							return pointInBoxShape(
-								fill.shape,
-								fill.halfWidth,
-								fill.halfHeight,
-								fill.cornerRadius,
-								point,
-								reach,
-								fill,
-							);
-						}
-					: (point: Point) => {
-							"worklet";
-							return outline ? hitTestDrawing(outline, point, reach) : false;
-						};
-				if (segmentsNear(points, target.transform, reach, near)) {
-					hits.push(target.id);
-				}
-			}
-			if (hits.length > 0) crossed.value = [...crossed.value, ...hits];
+				return hits;
+			};
+			const fresh = crossSegment(
+				fades,
+				strokeId.value,
+				points,
+				strokePoints.value,
+				touchReach,
+				hitShapes,
+			);
+			if (tick && fresh) scheduleOnRN(hapticTick);
 		};
 	}, [
+		tool?.type,
 		crossable,
-		crossed,
 		eraserWidth,
-		strokeTargets,
-		crossedStrokes,
 		touchReach,
 		eraseTargets,
 		nearDrawings,
+		fades,
+		strokeId,
+		strokePoints,
 	]);
-	// Written only when the hovered stroke changes, since every stroke reads it.
 	const hoverX = hover?.x ?? null;
 	const hoverY = hover?.y ?? null;
 	const hoverShown = hover?.shown ?? null;
-	const hoveredStroke = useSharedValue<HoveredStroke | null>(null);
-	useAnimatedReaction(
-		(): HoveredStroke | null => {
-			if (!strokeErasing || !hoverX || !hoverY || !hoverShown?.value) {
-				return null;
-			}
-			if (strokeId.value > landedStrokeId && strokePoints.value.length > 0) {
-				return null;
-			}
-			const point = viewPointToDocument(viewport, {
-				x: hoverX.value,
-				y: hoverY.value,
-			});
-			for (let i = strokeTargets.length - 1; i >= 0; i--) {
-				const target = strokeTargets[i];
-				const hits = strokesHitBy(
-					target.strokes.value,
-					target.transform,
-					[point.x, point.y],
-					touchReach,
-					target.boxes.value,
-				);
-				if (hits.length > 0) {
-					return { id: target.id, index: hits[hits.length - 1] };
-				}
-			}
-			return null;
-		},
-		(now) => {
-			const before = hoveredStroke.value;
-			if (now?.id !== before?.id || now?.index !== before?.index) {
-				hoveredStroke.value = now;
-			}
-		},
-		[
-			strokeErasing,
-			hoverX,
-			hoverY,
-			hoverShown,
-			landedStrokeId,
+	// A plain object, since Reanimated finds a mapper's inputs in one and not in what
+	// another worklet closes over.
+	const pointer = useMemo(
+		() => ({
+			x: hoverX,
+			y: hoverY,
+			shown: hoverShown,
+			strokeId,
+			strokePoints,
 			viewport,
-			strokeTargets,
-			touchReach,
-		],
+			reach: touchReach,
+		}),
+		[hoverX, hoverY, hoverShown, strokeId, strokePoints, viewport, touchReach],
 	);
+	const { shownTargets, shownLandedId } = fades;
+	useAnimatedReaction(
+		() => strokeUnderPointer(pointer, shownTargets.value, shownLandedId.value),
+		(now) => hoverStroke(fades, now),
+		[pointer, fades, shownTargets, shownLandedId],
+	);
+	const showErase = useCallback(() => {
+		"worklet";
+		showFades(
+			fades,
+			strokeTargets,
+			landedStrokeId,
+			strokeUnderPointer(pointer, strokeTargets, landedStrokeId),
+		);
+	}, [fades, strokeTargets, landedStrokeId, pointer]);
 	// Kept non-empty when the stroke lands so the canvas does not blink before
 	// the committed document renders; `ErasedDrawing` detaches it on render.
 	const built = useBuilt();
@@ -306,33 +331,25 @@ export function useEraseTracking({
 	);
 	useFreeReplaced(built, erasePath);
 
+	const mode = tool?.type === "erase" ? tool.mode : null;
 	const fields = useMemo<
-		Pick<
-			LiveStroke,
-			| "erasePath"
-			| "nearDrawings"
-			| "crossed"
-			| "crossedStrokes"
-			| "hoveredStroke"
-		>
+		Pick<LiveStroke, "erasePath" | "nearDrawings" | "erase">
 	>(
 		() => ({
 			erasePath: erasing ? erasePath : null,
 			nearDrawings: erasing ? nearDrawings : null,
-			crossed: tool?.type === "erase" ? crossed : null,
-			crossedStrokes: strokeErasing ? crossedStrokes : null,
-			hoveredStroke: strokeErasing ? hoveredStroke : null,
+			erase: mode
+				? {
+						mode,
+						fades,
+						show: showErase,
+						opacities: new Map(
+							strokeTargets.map(({ id, opacities }) => [id, opacities]),
+						),
+					}
+				: null,
 		}),
-		[
-			erasing,
-			strokeErasing,
-			tool?.type,
-			erasePath,
-			nearDrawings,
-			crossed,
-			crossedStrokes,
-			hoveredStroke,
-		],
+		[erasing, mode, erasePath, nearDrawings, fades, showErase, strokeTargets],
 	);
 
 	return { onSegment, fields };
