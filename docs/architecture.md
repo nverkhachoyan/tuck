@@ -31,8 +31,8 @@ pnpm workspace; app paths below are relative to `apps/tuck/`.
 - Export v2: `supportedExportFormats()` (JPEG/PNG/WebP + quality), `documentFromSelection` for Selection Only, save/share/copy (`Cmd+Shift+C` quick copy PNG shares the selection document).
 
 **`projects/` details:**
-- Storage: `projectFile.ts` (`PROJECT_VERSION = 6`, `SUMMARY_VERSION = "6.5.<drawing version>"`, optional `template`), `projectStorage(.web).ts`, autosave queue, `projectService.ts`.
-- Summaries/previews: Home lists from a summary saved beside each project file, rebuilt when missing/stale; previews live alongside photos (IndexedDB web; purgeable `Paths.cache/previews-<size>/<id>/` native). A thumbnail of a project with a redaction is listed only if the current `THUMBNAIL_DRAWING_VERSION` drew it, so raise that whenever a fix changes what a redaction hides; saved kits follow the same rule.
+- Storage: `projectFile.ts` (`PROJECT_VERSION = 6`, `SUMMARY_VERSION = "6.7.<drawing version>"`, optional `template`), `projectStorage(.web).ts`, autosave queue, `projectService.ts`.
+- Summaries/previews: Home lists from a summary saved beside each project file, rebuilt when missing/stale; previews live alongside photos (IndexedDB web; purgeable `Paths.cache/previews-<size>/<id>/` native). A thumbnail older than its document is never listed, whatever the document holds: it may show what was since cropped, deleted, or covered, so Home shows a placeholder until a new one is drawn. One of a project with a redaction must also be drawn by the current `THUMBNAIL_DRAWING_VERSION`, so raise that whenever a fix changes what a redaction hides; saved kits follow that rule too.
 - Templates: `starterTemplates.ts` (4 zero-asset starters importing only `@/editor/core` so Home never reaches Skia; `Before / After Split` and `Step-by-Step Guide` include real rectangle `photoSlot`s); `openProjects.ts` persists `template` and exposes `createProjectFromDocument`.
 - Archives: `storedZip.ts` (limits), `tuckArchive.ts` (manifest, `template`, photos), `projectTransfer(.web).ts`, archive import/export in `projectLibrary.ts`; Home accepts dropped `.tuck` via `usePhotoDrop.web.ts` (`onTuckFile`).
 

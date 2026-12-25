@@ -20,7 +20,6 @@ import {
 import {
 	imageFiles,
 	isThumbnailCurrent,
-	isThumbnailShowable,
 	mapImageUris,
 	newImageFile,
 	PHOTO_FILE,
@@ -160,7 +159,7 @@ export function createOpenProjects(
 			serializeOpenProject(project, saved, updatedAt, thumbnail),
 			summarize(written),
 		);
-		if (thumbnail && !isThumbnailShowable(written)) {
+		if (thumbnail && !isThumbnailCurrent(written)) {
 			for (const listener of withheldListeners) listener(id);
 		}
 	}
