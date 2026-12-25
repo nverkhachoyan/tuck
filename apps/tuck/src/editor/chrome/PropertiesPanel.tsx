@@ -63,7 +63,7 @@ import { TextProperties } from "../tools/text/TextProperties";
 import { BUILT_IN_SPECS } from "../tools/toolSpecs";
 import { ImageFramePropertySection } from "./ImageFrameControls";
 import { InertArea } from "./InertArea";
-import { useAlignSelected } from "./LayerSelectionBar";
+import { useAlignSelected, useLayoutItemCount } from "./LayerSelectionBar";
 import {
 	groupPropertiesOf,
 	isHeightReadOnly,
@@ -425,7 +425,9 @@ function PropertyFields({
 	const anchorId = useStore(
 		({ document }) => document && framingAnchor(document).layer?.id,
 	);
-	const { onAlign, onDistribute } = useAlignSelected(layers);
+	const { onAlign, onDistribute } = useAlignSelected(
+		useLayoutItemCount(layers),
+	);
 	const [boxFree, setBoxFree] = useState(false);
 	const items = layers.map((layer) => ({
 		transform: layer.transform,
