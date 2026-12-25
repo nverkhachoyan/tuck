@@ -11,7 +11,7 @@ import {
 	test,
 } from "@jest/globals";
 import { renderHook } from "@testing-library/react-native";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import * as reanimated from "react-native-reanimated";
 import {
 	AlphaType,
@@ -166,14 +166,22 @@ function scene(
 	{
 		draft = null,
 		dimmedIds = new Set<string>(),
-	}: { draft?: SceneDraft | null; dimmedIds?: ReadonlySet<string> } = {},
+		selected,
+		groups,
+	}: {
+		draft?: SceneDraft | null;
+		dimmedIds?: ReadonlySet<string>;
+		selected?: Layer;
+		groups?: EditorDocument["groups"];
+	} = {},
 ) {
-	const document: EditorDocument = { ...canvas, layers };
+	const document: EditorDocument = { ...canvas, layers, groups };
 	return (
 		<Group>
 			<EditorScene
 				document={document}
-				selectedLayerId={null}
+				selectedLayerId={selected?.id ?? null}
+				selectedLayers={selected ? [selected] : []}
 				draft={draft}
 				viewScale={sharedValue(1)}
 				settledScale={1}
@@ -285,6 +293,63 @@ describe("a redaction dragged over what a loupe below it magnifies", () => {
 			);
 			assert.ok(!dragged(SECRET));
 			assert.ok(!dragged(LENS));
+		},
+	);
+});
+
+describe("dragging a copy of a group with a locked redaction", () => {
+	test.each(cases)(
+		"hides it in the preview too: $type $shape",
+		async ({ create, effect }) => {
+			jest.mocked(useDecodedImage).mockReturnValue(topHalfMask(80));
+			const redaction = { ...create(effect), locked: true };
+			// The mask covers its top half only.
+			const y = redaction.shape === "mask" ? 140 : 160;
+			const x = redaction.transform.x;
+			const hidden = box(x, y, 12, "#FF0000");
+			const groups = [
+				{ id: "g", name: "Group 1", layerIds: [hidden.id, redaction.id] },
+			];
+			const live = await liveTransform();
+			live.activeId.value = hidden.id;
+			live.x.value = x + 150;
+			live.y.value = y - 60;
+			live.halfWidth.value = layerBounds(hidden).halfWidth;
+			live.halfHeight.value = layerBounds(hidden).halfHeight;
+			live.duplicating.value = true;
+			// The animated reaction that shows the preview doesn't run in Node.
+			const shown = jest
+				.spyOn(reanimated, "useAnimatedReaction")
+				.mockImplementation(((
+					prepare: () => unknown,
+					react: (now: unknown, before: unknown) => void,
+				) => {
+					useEffect(() => react(prepare(), null));
+				}) as never);
+			try {
+				const isRed = async (groups: EditorDocument["groups"]) => {
+					const root = createRoot();
+					const element = scene([hidden, redaction], live, {
+						selected: hidden,
+						groups,
+					});
+					await root.render(element);
+					await new Promise((done) => setTimeout(done));
+					const pixel = await paint(root, element);
+					root.unmount();
+					return [
+						{ x, y },
+						{ x: x + 150, y: y - 60 },
+					].map((point) => {
+						const [r, g] = pixel(point);
+						return r - g > 200;
+					});
+				};
+				assert.deepEqual(await isRed([]), [false, true]);
+				assert.deepEqual(await isRed(groups), [false, false]);
+			} finally {
+				shown.mockRestore();
+			}
 		},
 	);
 });

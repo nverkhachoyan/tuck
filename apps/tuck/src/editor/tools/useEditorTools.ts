@@ -139,7 +139,7 @@ export function useEditorTools({
 	});
 	const fillQueue = useFillQueue(host.addImage);
 	const addToStickers = useAddToStickers(host.importPhoto, document);
-	const saveToKit = useSaveToKit({ notify });
+	const saveToKit = useSaveToKit({ document, notify });
 	const variants = useToolVariants();
 
 	// The session ends at once rather than as the tool unmounts, so Back, which

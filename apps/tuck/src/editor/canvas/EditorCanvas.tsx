@@ -291,6 +291,7 @@ export function EditorCanvas({
 								<EditorScene
 									document={document}
 									selectedLayerId={selection.id}
+									selectedLayers={selectedLayers}
 									draft={draft}
 									viewScale={shownViewport.scale}
 									settledScale={scale}

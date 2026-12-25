@@ -10,6 +10,7 @@ import { colorScheme, colors } from "@/ui/theme";
 import type { EditorDocument } from "../document/document";
 import { LayerContent } from "../layers/LayerContent";
 import { isClippedToCanvas, type Layer } from "../layers/layer";
+import { layersToCopy } from "../layers/layerEdits";
 import { toTransformList } from "../layers/layerTransform";
 import { loupeSceneLayers } from "../layers/loupe/loupe";
 import { isLine } from "../layers/shape/shape";
@@ -58,6 +59,8 @@ export type SceneDraft = {
 type EditorSceneProps = {
 	document: EditorDocument;
 	selectedLayerId: string | null;
+	// Locked ones too.
+	selectedLayers: readonly Layer[];
 	draft: SceneDraft | null;
 	viewScale: DerivedValue<number>;
 	// Settled scale avoids redrawing the checkerboard on every frame of a zoom.
@@ -82,6 +85,7 @@ type EditorSceneProps = {
 export function EditorScene({
 	document,
 	selectedLayerId,
+	selectedLayers,
 	draft,
 	viewScale,
 	settledScale,
@@ -132,6 +136,29 @@ export function EditorScene({
 		}
 		return new Set([selectedLayerId]);
 	}, [duplicatingPreview, selectedLayerId, groupMembers]);
+	// A drag moves only unlocked layers, so the copies of locked redactions follow
+	// it on their own, or the preview would show what they hide.
+	const followingIds = useMemo(() => {
+		if (!movingIds) return null;
+		return new Set(
+			layersToCopy(
+				document,
+				selectedLayers.map((layer) => layer.id),
+			).flatMap((layer) => (layer.locked ? layer.id : [])),
+		);
+	}, [movingIds, document, selectedLayers]);
+	const draggedFrom = document.layers.find(
+		(layer) => layer.id === selectedLayerId,
+	)?.transform;
+	const fromX = draggedFrom?.x ?? null;
+	const fromY = draggedFrom?.y ?? null;
+	const following = useDerivedValue(
+		() => [
+			{ translateX: live.x.value - (fromX ?? live.groupStartX.value) },
+			{ translateY: live.y.value - (fromY ?? live.groupStartY.value) },
+		],
+		[live, fromX, fromY],
+	);
 	const boundLineSourcesById = useMemo(() => {
 		const map = new Map<string, BoundLineSources>();
 		const hasBound = document.layers.some(
@@ -213,6 +240,18 @@ export function EditorScene({
 				/>
 			</Group>
 		);
+		if (followingIds?.has(layer.id)) {
+			return (
+				<Fragment key={`${layer.id}:${layer.type}`}>
+					{liveNode}
+					<Group transform={following} opacity={restingOpacity}>
+						<Group transform={toTransformList(layer.transform)}>
+							<LayerContent layer={layer} onImageError={onImageError} />
+						</Group>
+					</Group>
+				</Fragment>
+			);
+		}
 		if (!movingIds?.has(layer.id)) {
 			return <Fragment key={`${layer.id}:${layer.type}`}>{liveNode}</Fragment>;
 		}

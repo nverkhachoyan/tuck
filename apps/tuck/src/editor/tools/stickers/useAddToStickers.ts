@@ -3,9 +3,10 @@ import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { layerVisualBounds } from "../../canvas/selection/layerBounds";
 import type { LayerAction } from "../../controls/toolList";
-import type { Size } from "../../document/geometry";
+import type { EditorDocument } from "../../document/document";
 import type { EditorHost } from "../../editorHost";
 import type { Layer } from "../../layers/layer";
+import { layersToCopy } from "../../layers/layerEdits";
 import {
 	layersForSticker,
 	looksLikeItsFile,
@@ -19,7 +20,7 @@ import { drawSticker, saveSticker } from "../../savedStickers/saveSticker";
  */
 export function useAddToStickers(
 	importPhoto: EditorHost["importPhoto"],
-	canvasSize: Size,
+	document: EditorDocument,
 ) {
 	const [last, setLast] = useState<{
 		layers: readonly Layer[];
@@ -35,11 +36,11 @@ export function useAddToStickers(
 			await saveSticker(
 				layers.length === 1 &&
 					layer.type === "image" &&
-					looksLikeItsFile(layer, canvasSize)
+					looksLikeItsFile(layer, document)
 					? await importPhoto(layer.uri, {
 							maxLongSide: SAVED_STICKER_MAX_SIDE,
 						})
-					: await drawSticker(layers, layerVisualBounds, canvasSize),
+					: await drawSticker(layers, layerVisualBounds, document),
 			);
 			setLast({ layers, status: "added" });
 		} catch (error) {
@@ -49,7 +50,14 @@ export function useAddToStickers(
 	};
 
 	return (selected: readonly Layer[]): LayerAction | null => {
-		const layers = layersForSticker(selected);
+		const ids = selected.map((layer) => layer.id);
+		const copied = new Set(layersToCopy(document, ids));
+		// Unlike a copy of the layers, their picture has the locked ones too.
+		const layers = layersForSticker(
+			document.layers.filter(
+				(layer) => copied.has(layer) || ids.includes(layer.id),
+			),
+		);
 		if (layers.length === 0) return null;
 		const isLast =
 			last?.layers.length === layers.length &&
