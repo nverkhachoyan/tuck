@@ -363,7 +363,7 @@ describe("editorSlice", () => {
 		const { store, text } = storeWithText();
 		const actions = store.getState().actions;
 		actions.addTextLayer("BOTTOM", { align: "left" });
-		actions.updateSelectedText({ color: "#FF3B30" });
+		actions.updateSelectedText({ color: "#FF3B30" }, defaultLayerBox);
 
 		const [first, last] = textLayers(store);
 		assert.equal(first, text, "unselected layer is untouched");
@@ -388,7 +388,11 @@ describe("editorSlice", () => {
 		const { store, text } = storeWithText();
 		const actions = store.getState().actions;
 		actions.addTextLayer("BOTTOM");
-		actions.updateTextLayer(text.id, { text: "TOP", font: "serif" });
+		actions.updateTextLayer(
+			text.id,
+			{ text: "TOP", font: "serif" },
+			defaultLayerBox,
+		);
 
 		const [first, last] = textLayers(store);
 		assert.equal(first.text, "TOP");
@@ -403,8 +407,8 @@ describe("editorSlice", () => {
 	test("font and background box are edited like the other styles", () => {
 		const { store, text } = storeWithText();
 		const actions = store.getState().actions;
-		actions.updateSelectedText({ font: "marker" });
-		actions.updateSelectedText({ backgroundColor: "#000000" });
+		actions.updateSelectedText({ font: "marker" }, defaultLayerBox);
+		actions.updateSelectedText({ backgroundColor: "#000000" }, defaultLayerBox);
 		assert.equal(textLayers(store)[0].font, "marker");
 		assert.equal(textLayers(store)[0].backgroundColor, "#000000");
 
@@ -628,7 +632,7 @@ describe("editorSlice", () => {
 		const before = store.getState();
 		actions.addTextLayer("x");
 		actions.addImageLayer("x", 1, 1, true);
-		actions.updateSelectedText({ text: "y" });
+		actions.updateSelectedText({ text: "y" }, defaultLayerBox);
 		actions.duplicateSelectedLayer();
 		actions.moveLayerEntry("x", null);
 		actions.moveLayerInGroup("x", null);
@@ -646,7 +650,7 @@ describe("editorSlice", () => {
 		const document = store.getState().document;
 		const snapshot = structuredClone(document);
 		const id = selectSelectedLayerId(store.getState()) ?? "";
-		actions.updateSelectedText({ text: "changed" });
+		actions.updateSelectedText({ text: "changed" }, defaultLayerBox);
 		actions.addTextLayer("more");
 		actions.moveLayerEntry(id, null);
 		actions.setLayerHidden(id, true);
@@ -1972,10 +1976,13 @@ describe("editorSlice", () => {
 			const { store } = mixedSelection();
 			const before = store.getState().document;
 			const steps = store.getState().past.length;
-			store.getState().actions.restyleSelectedLayers({
-				color: "#34C759",
-				effect: { type: "blur", radius: 40 },
-			});
+			store.getState().actions.restyleSelectedLayers(
+				{
+					color: "#34C759",
+					effect: { type: "blur", radius: 40 },
+				},
+				defaultLayerBox,
+			);
 			const layers = store.getState().document?.layers ?? [];
 			const [drawing] = layers.filter((layer) => layer.type === "drawing");
 			const [shape] = layers.filter((layer) => layer.type === "shape");
@@ -2004,19 +2011,22 @@ describe("editorSlice", () => {
 			actions.selectLayers(
 				(store.getState().document?.layers ?? []).map((layer) => layer.id),
 			);
-			actions.restyleSelectedLayers({ color: "#34C759" });
+			actions.restyleSelectedLayers({ color: "#34C759" }, defaultLayerBox);
 			assert.equal(textLayers(store)[0].color, text.color);
 		});
 
 		test("a restyle that changes nothing adds no undo step", () => {
 			const { store } = mixedSelection();
 			const actions = store.getState().actions;
-			actions.restyleSelectedLayers({ color: "#FF3B30" });
+			actions.restyleSelectedLayers({ color: "#FF3B30" }, defaultLayerBox);
 			const steps = store.getState().past.length;
-			actions.restyleSelectedLayers({
-				effect: { type: "solid", color: "#000000" },
-			});
-			actions.restyleSelectedLayers({});
+			actions.restyleSelectedLayers(
+				{
+					effect: { type: "solid", color: "#000000" },
+				},
+				defaultLayerBox,
+			);
+			actions.restyleSelectedLayers({}, defaultLayerBox);
 			assert.equal(store.getState().past.length, steps);
 		});
 
@@ -2062,7 +2072,7 @@ describe("editorSlice", () => {
 			actions.selectAll();
 			const before = store.getState().document;
 			const steps = store.getState().past.length;
-			actions.restyleSelectedLayers({ width: 3 });
+			actions.restyleSelectedLayers({ width: 3 }, defaultLayerBox);
 			const layers = store.getState().document?.layers ?? [];
 			const drawing = layers.find((layer) => layer.id === scaled.id);
 			const shape = layers.find((layer) => layer.type === "shape");
@@ -2098,7 +2108,10 @@ describe("editorSlice", () => {
 			const before = store.getState().document;
 			const steps = store.getState().past.length;
 
-			actions.restyleSelectedLayers({ font: "serif", align: "left" });
+			actions.restyleSelectedLayers(
+				{ font: "serif", align: "left" },
+				defaultLayerBox,
+			);
 			const [first, second] = textLayers(store);
 			assert.equal(first.font, "serif");
 			assert.equal("fontWeight" in first, false);

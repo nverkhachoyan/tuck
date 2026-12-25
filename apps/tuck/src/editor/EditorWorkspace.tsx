@@ -75,6 +75,7 @@ import {
 } from "./tools/toolSpecs";
 import { type EditorTools, isToolAvailable } from "./tools/useEditorTools";
 import type { useAddImage } from "./useAddImage";
+import { useArrowsFollowFonts } from "./useArrowsFollowFonts";
 import type { useEditNotice } from "./useEditNotice";
 import {
 	offersShortcutsHelp,
@@ -179,6 +180,7 @@ export function EditorWorkspace({
 				: selectedLayers,
 		[restyling, selectedLayers],
 	);
+	useArrowsFollowFonts(document);
 	const shownDocument = useRedrawn(restyling ?? document);
 	const shownSelection = useRedrawn(drawnSelection);
 

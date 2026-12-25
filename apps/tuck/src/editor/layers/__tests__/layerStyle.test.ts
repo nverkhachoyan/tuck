@@ -21,6 +21,7 @@ import {
 	type RedactionLayer,
 } from "../redaction/redaction";
 import { crispShadow, softShadow } from "../shadow";
+import { defaultLayerBox } from "../shape/connectorBindings";
 import {
 	type BoxShape,
 	createShapeLayer,
@@ -970,13 +971,17 @@ describe("pasteLayerStyle (document edit)", () => {
 		const style = copyLayerStyle(source);
 
 		// All-locked selection is a reference-equal no-op.
-		assert.equal(pasteLayerStyle(document, [lockedText.id], style), document);
+		assert.equal(
+			pasteLayerStyle(document, [lockedText.id], style, defaultLayerBox),
+			document,
+		);
 
 		// Multi-selection updates unlocked targets in one document update.
 		const next = pasteLayerStyle(
 			document,
 			[unlockedText.id, lockedText.id, unlockedShape.id],
 			style,
+			defaultLayerBox,
 		);
 		assert.notEqual(next, document);
 		assert.equal((next.layers[1] as TextLayer).color, "#FF3B30");

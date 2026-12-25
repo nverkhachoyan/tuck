@@ -134,7 +134,7 @@ describe("history", () => {
 
 		actions.nudgeLayer(text.id, 1, 0, defaultLayerBox);
 		actions.nudgeLayer(other.id, 1, 0, defaultLayerBox);
-		actions.updateSelectedText({ color: "#FF3B30" });
+		actions.updateSelectedText({ color: "#FF3B30" }, defaultLayerBox);
 		actions.nudgeLayer(other.id, 1, 0, defaultLayerBox);
 		actions.undo();
 		actions.nudgeLayer(other.id, 1, 0, defaultLayerBox);
@@ -145,7 +145,7 @@ describe("history", () => {
 		const { store, text } = storeWithText();
 		const actions = store.getState().actions;
 		actions.nudgeLayer(text.id, 1, 0, defaultLayerBox);
-		actions.updateSelectedText({ color: "#FF3B30" });
+		actions.updateSelectedText({ color: "#FF3B30" }, defaultLayerBox);
 		actions.undo();
 		actions.nudgeLayer(text.id, 1, 0, defaultLayerBox);
 		assert.deepEqual(store.getState().future, []);
@@ -155,7 +155,7 @@ describe("history", () => {
 		const { store, text } = storeWithText();
 		const actions = store.getState().actions;
 		const before = store.getState().document;
-		actions.updateSelectedText({ color: "#FF3B30" });
+		actions.updateSelectedText({ color: "#FF3B30" }, defaultLayerBox);
 		actions.transformLayer(
 			text.id,
 			{ ...text.transform, x: 1, rotation: 1 },
@@ -175,9 +175,9 @@ describe("history", () => {
 	test("a new edit after undo clears the redo stack", () => {
 		const { store } = storeWithText();
 		const actions = store.getState().actions;
-		actions.updateSelectedText({ color: "#FF3B30" });
+		actions.updateSelectedText({ color: "#FF3B30" }, defaultLayerBox);
 		actions.undo();
-		actions.updateSelectedText({ color: "#34C759" });
+		actions.updateSelectedText({ color: "#34C759" }, defaultLayerBox);
 		assert.deepEqual(store.getState().future, []);
 	});
 
@@ -187,7 +187,10 @@ describe("history", () => {
 		const { past } = store.getState();
 		actions.selectLayer(null);
 		actions.selectLayer(text.id);
-		actions.updateSelectedText({ text: text.text, align: text.align });
+		actions.updateSelectedText(
+			{ text: text.text, align: text.align },
+			defaultLayerBox,
+		);
 		actions.moveLayerEntry(
 			text.id,
 			store.getState().document?.layers[0].id ?? null,
@@ -201,7 +204,7 @@ describe("history", () => {
 	test("no-op transforms preserve history and redo", () => {
 		const { store, text } = storeWithText();
 		const actions = store.getState().actions;
-		actions.updateSelectedText({ color: "#FF3B30" });
+		actions.updateSelectedText({ color: "#FF3B30" }, defaultLayerBox);
 		actions.undo();
 		const before = store.getState();
 

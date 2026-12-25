@@ -6,6 +6,7 @@ import {
 	type EditorDocument,
 } from "../../../document/document";
 import { crispShadow, softShadow } from "../../../layers/shadow";
+import { defaultLayerBox } from "../../../layers/shape/connectorBindings";
 import {
 	createTextLayer,
 	defaultTextStyle,
@@ -85,7 +86,7 @@ describe("TEXT_PRESETS and first-run default", () => {
 			const editById = textPresetEdit(preset.id);
 			assert.deepEqual(editByObject, editById);
 
-			document = updateTextLayer(document, id, editById);
+			document = updateTextLayer(document, id, editById, defaultLayerBox);
 			const layer = top(document);
 
 			// Preserves text and alignment across every preset switch.
@@ -100,7 +101,10 @@ describe("TEXT_PRESETS and first-run default", () => {
 			assert.equal("textCase" in layer, false);
 
 			// Re-applying the same preset is a strict no-op.
-			assert.equal(updateTextLayer(document, id, editByObject), document);
+			assert.equal(
+				updateTextLayer(document, id, editByObject, defaultLayerBox),
+				document,
+			);
 
 			// Preferences round-trip the preset cleanly as well.
 			savedStyle = parseTextStyle(

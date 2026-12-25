@@ -4,8 +4,10 @@ import {
 	findLayer,
 	replaceLayer,
 } from "../../document/document";
-import type { Rect } from "../../document/geometry";
+import type { Box, Rect } from "../../document/geometry";
+import type { Layer } from "../layer";
 import { shadowsEqual } from "../shadow";
+import { recomputeBoundLines } from "../shape/connectorBindings";
 import {
 	applyTextLayerEdit,
 	createTextLayer,
@@ -48,6 +50,7 @@ export function updateTextLayer(
 	document: EditorDocument,
 	id: string,
 	patch: TextLayerEdit,
+	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	const target = findLayer(document, id);
 	if (target?.type !== "text") return document;
@@ -56,5 +59,5 @@ export function updateTextLayer(
 	if (textEditsEqual(target, next)) {
 		return document;
 	}
-	return replaceLayer(document, target, next);
+	return recomputeBoundLines(replaceLayer(document, target, next), [id], boxOf);
 }

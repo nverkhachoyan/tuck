@@ -31,6 +31,7 @@ import {
 	transformLayers,
 } from "../../layerEdits";
 import { alignLayers } from "../../layerLayout";
+import { copyLayerStyle } from "../../layerStyle";
 import { createLoupeLayer } from "../../loupe/loupe";
 import {
 	createRedactionBox,
@@ -1107,6 +1108,181 @@ describe("an arrow to a text, whose size only the UI can measure", () => {
 			assert.equal(line.transform, before.transform);
 			assert.equal(line.length, before.length);
 		}
+	});
+});
+
+describe("an arrow to a layer whose size or kind an edit changes", () => {
+	// Every field a text's size depends on counts, so skipping any would show.
+	const measured = (layer: Layer) =>
+		layer.type === "text"
+			? {
+					halfWidth:
+						layer.text.length * 10 +
+						(layer.letterSpacing ?? 0) * 100 +
+						(layer.font === "mono" ? 40 : 0) +
+						(layer.backgroundColor === null ? 0 : 15),
+					halfHeight: 30 * (layer.lineHeight ?? 1),
+				}
+			: defaultLayerBox(layer);
+
+	function scene() {
+		const canvas = createBlankDocument(1000, 800, "#ffffff");
+		const [a, b] = ["Hello", "World"].map((text, i) => {
+			const layer = createTextLayer(canvas, text);
+			layer.transform = { ...layer.transform, x: 300, y: 200 + i * 300 };
+			return layer;
+		});
+		const box = boxLayer(700, 600);
+		const joining = arrowLayer(0, 0, 0, 100, {
+			routing: "elbow",
+			bend: 20,
+			startBinding: { layerId: a.id, anchor: "right" },
+			endBinding: { layerId: b.id, anchor: "right" },
+		});
+		const pointing = arrowLayer(800, 200, Math.PI, 200, {
+			endBinding: { layerId: a.id, anchor: "right" },
+		});
+		const toBox = arrowLayer(700, 300, 0, 100, {
+			endBinding: { layerId: box.id, anchor: "top" },
+		});
+		const document = recomputeBoundLines(
+			docWith(a, b, box, joining, pointing, toBox),
+			[a.id, b.id, box.id],
+			measured,
+		);
+		const store = createTestStore();
+		const { actions } = store.getState();
+		actions.openDocument(document, "project-1");
+		const current = () => {
+			const { document: next } = store.getState();
+			assert.ok(next);
+			return next;
+		};
+		const assertAttached = () => {
+			const next = current();
+			const joined = lineEndpoints(lineOf(next, joining.id));
+			const [portA, portB] = [a, b].map(({ id }) =>
+				connectorPortPoint(layerOf(next, id), "right", measured),
+			);
+			assertPoint(joined.start, portA);
+			assertPoint(joined.end, portB);
+			const pointed = lineEndpoints(lineOf(next, pointing.id));
+			assertPoint(pointed.end, portA);
+			assertPoint(
+				pointed.start,
+				lineEndpoints(lineOf(document, pointing.id)).start,
+			);
+		};
+		assertAttached();
+		return {
+			store,
+			actions,
+			document,
+			a,
+			b,
+			box,
+			pointing,
+			toBox,
+			current,
+			assertAttached,
+		};
+	}
+
+	test("typing and restyling a text move the arrow in the same undo step", () => {
+		for (const patch of [
+			{ text: "Hello and more" },
+			{ font: "mono" as const },
+			{ letterSpacing: 0.2 },
+			{ lineHeight: 2 },
+			{ backgroundColor: "#000000" },
+		]) {
+			const { store, actions, document, a, current, assertAttached } = scene();
+			actions.updateTextLayer(a.id, patch, measured);
+			assert.notEqual(current(), document);
+			assertAttached();
+			assert.equal(store.getState().past.length, 1);
+			actions.undo();
+			assert.equal(current(), document);
+			actions.redo();
+			assertAttached();
+		}
+	});
+
+	test("an edit that changes nothing is no undo step", () => {
+		const { store, actions, document, a, current } = scene();
+		actions.updateTextLayer(a.id, { text: a.text, font: a.font }, measured);
+		assert.equal(current(), document);
+		assert.equal(store.getState().past.length, 0);
+	});
+
+	test("restyling several layers moves an arrow between two of them", () => {
+		const { store, actions, document, a, b, box, current, assertAttached } =
+			scene();
+		actions.selectLayers([a.id, b.id, box.id]);
+		actions.restyleSelectedLayers({ font: "mono" }, measured);
+		assertAttached();
+		assert.equal(store.getState().past.length, 1);
+		actions.undo();
+		assert.equal(current(), document);
+	});
+
+	test("a pasted style moves the arrow, and pasting it again does nothing", () => {
+		const { store, actions, a, b, current, assertAttached } = scene();
+		const copied = copyLayerStyle({ ...a, font: "mono", letterSpacing: 0.3 });
+		actions.selectLayers([a.id, b.id]);
+		actions.pasteLayerStyle(copied, measured);
+		assertAttached();
+		const pasted = current();
+		actions.pasteLayerStyle(copied, measured);
+		assert.equal(current(), pasted);
+		assert.equal(store.getState().past.length, 1);
+	});
+
+	test("a box turned into a line lets go of its arrow where it is", () => {
+		const { actions, document, box, toBox, current } = scene();
+		const before = lineOf(document, toBox.id);
+		actions.setShapeStyle(box.id, { shape: "ellipse" });
+		assert.equal(lineOf(current(), toBox.id), before);
+		actions.setShapeStyle(box.id, { shape: "line" });
+		const after = lineOf(current(), toBox.id);
+		assert.equal(after.endBinding, undefined);
+		assert.equal(after.transform, before.transform);
+		assert.equal(after.length, before.length);
+	});
+
+	test("fonts that load later move only arrows placed with the old size", () => {
+		const { store, actions, document, a, pointing, current, assertAttached } =
+			scene();
+		const edited = { ...a, text: "Hello, world" };
+		// Placed by the text's old size.
+		actions.openDocument(
+			{
+				...document,
+				layers: document.layers.map((layer) => (layer === a ? edited : layer)),
+			},
+			"project-1",
+		);
+		actions.followRemeasuredLayers(new Map([[edited, measured(a)]]), measured);
+		assertAttached();
+		assert.equal(store.getState().past.length, 0);
+
+		// Left off by an earlier version.
+		const off = {
+			...document,
+			layers: document.layers
+				.filter((layer) => layer.type === "text" || layer.id === pointing.id)
+				.map((layer) =>
+					layer.id === pointing.id
+						? { ...layer, transform: { ...layer.transform, x: 500 } }
+						: layer,
+				),
+		};
+		actions.openDocument(off, "project-2");
+		actions.followRemeasuredLayers(
+			new Map([[a, { halfWidth: 1, halfHeight: 1 }]]),
+			measured,
+		);
+		assert.equal(current(), off);
 	});
 });
 

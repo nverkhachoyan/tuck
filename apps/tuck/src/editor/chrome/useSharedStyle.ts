@@ -1,3 +1,4 @@
+import { layerBounds } from "../canvas/selection/layerBounds";
 import {
 	changeSharedEffect,
 	type RedactLook,
@@ -38,7 +39,7 @@ export function useSharedStyle(layers: readonly Layer[]): SharedStyle {
 	const { look } = useRedactLook();
 	const shownLook = style.effect ? withEffect(look, style.effect, size) : null;
 	const colorTarget = useColorTarget((color) =>
-		restyleSelectedLayers({ color }),
+		restyleSelectedLayers({ color }, layerBounds),
 	);
 	return {
 		color:
@@ -47,7 +48,7 @@ export function useSharedStyle(layers: readonly Layer[]): SharedStyle {
 				: {
 						...colorTarget,
 						value: style.color,
-						onPick: (color) => restyleSelectedLayers({ color }),
+						onPick: (color) => restyleSelectedLayers({ color }, layerBounds),
 					},
 		effect:
 			style.effect === undefined
@@ -55,39 +56,42 @@ export function useSharedStyle(layers: readonly Layer[]): SharedStyle {
 				: {
 						value: shownLook,
 						onPick: (change) =>
-							restyleSelectedLayers({
-								effect: changeSharedEffect(
-									layers.flatMap((layer) =>
-										layer.type === "redaction" && !layer.locked
-											? [layer.effect]
-											: [],
+							restyleSelectedLayers(
+								{
+									effect: changeSharedEffect(
+										layers.flatMap((layer) =>
+											layer.type === "redaction" && !layer.locked
+												? [layer.effect]
+												: [],
+										),
+										look,
+										change,
+										size,
 									),
-									look,
-									change,
-									size,
-								),
-							}),
+								},
+								layerBounds,
+							),
 					},
 		width:
 			style.width === undefined
 				? undefined
 				: {
 						value: style.width,
-						onPick: (width) => restyleSelectedLayers({ width }),
+						onPick: (width) => restyleSelectedLayers({ width }, layerBounds),
 					},
 		font:
 			style.font === undefined
 				? undefined
 				: {
 						value: style.font,
-						onPick: (font) => restyleSelectedLayers({ font }),
+						onPick: (font) => restyleSelectedLayers({ font }, layerBounds),
 					},
 		align:
 			style.align === undefined
 				? undefined
 				: {
 						value: style.align,
-						onPick: (align) => restyleSelectedLayers({ align }),
+						onPick: (align) => restyleSelectedLayers({ align }, layerBounds),
 					},
 	};
 }

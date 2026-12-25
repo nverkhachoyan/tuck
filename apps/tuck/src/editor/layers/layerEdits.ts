@@ -1042,6 +1042,7 @@ function restyleLayer(
 	document: EditorDocument,
 	id: string,
 	{ color, effect, width, font, align }: LayerRestyle,
+	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	const layer = findLayer(document, id);
 	if (!layer || layer.locked) return document;
@@ -1061,7 +1062,7 @@ function restyleLayer(
 			if (align !== undefined) textEdit.align = align;
 			return Object.keys(textEdit).length === 0
 				? document
-				: updateTextLayer(document, id, textEdit);
+				: updateTextLayer(document, id, textEdit, boxOf);
 		}
 		default:
 			return document;
@@ -1076,9 +1077,13 @@ export function restyleLayers(
 	document: EditorDocument,
 	ids: readonly string[],
 	patch: LayerRestyle,
+	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	if (ids.length === 0) return document;
-	return ids.reduce((next, id) => restyleLayer(next, id, patch), document);
+	return ids.reduce(
+		(next, id) => restyleLayer(next, id, patch, boxOf),
+		document,
+	);
 }
 
 /**
@@ -1089,8 +1094,9 @@ export function pasteLayerStyle(
 	document: EditorDocument,
 	ids: readonly string[],
 	style: CopiedLayerStyle,
+	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
-	return [...new Set(ids)].reduce((next, id) => {
+	const pasted = [...new Set(ids)].reduce((next, id) => {
 		// From `next`, since a window added to one photo can move the others.
 		const layer = findUnlockedLayer(next, id);
 		if (!layer) return next;
@@ -1099,4 +1105,7 @@ export function pasteLayerStyle(
 			? replacePhoto(next, layer, styled)
 			: replaceLayer(next, layer, styled);
 	}, document);
+	return pasted === document
+		? document
+		: recomputeBoundLines(pasted, ids, boxOf);
 }

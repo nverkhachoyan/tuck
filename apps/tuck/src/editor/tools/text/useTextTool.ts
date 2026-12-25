@@ -125,7 +125,7 @@ export function useSelectedTextStyle(
 	const style = useCallback(
 		(patch: TextLayerEdit) => {
 			setTextStyle((current) => withTextEdit(current, patch));
-			updateTextLayer(layer.id, patch);
+			updateTextLayer(layer.id, patch, layerBounds);
 		},
 		[layer.id, setTextStyle, updateTextLayer],
 	);
@@ -135,7 +135,9 @@ export function useSelectedTextStyle(
 			if (!onRestylePreview) return;
 			const document = useStore.getState().document;
 			if (!document) return;
-			onRestylePreview(restyledTextDocument(document, layer.id, patch));
+			onRestylePreview(
+				restyledTextDocument(document, layer.id, patch, layerBounds),
+			);
 		},
 		[layer.id, onRestylePreview],
 	);
@@ -326,7 +328,7 @@ export function useTextTool({
 				selectLayer(null);
 			}
 		} else if (text) {
-			updateTextLayer(layer.id, { text, ...committedStyle });
+			updateTextLayer(layer.id, { text, ...committedStyle }, layerBounds);
 		} else {
 			deleteLayer(layer.id);
 		}

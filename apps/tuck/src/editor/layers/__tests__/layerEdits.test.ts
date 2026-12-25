@@ -1288,10 +1288,15 @@ describe("restyleLayers", () => {
 		const allIds = start.layers.map((layer) => layer.id);
 
 		// Switching to another dual-weight font preserves fontWeight on unlocked text layers.
-		const rounded = restyleLayers(start, allIds, {
-			font: "rounded",
-			align: "center",
-		});
+		const rounded = restyleLayers(
+			start,
+			allIds,
+			{
+				font: "rounded",
+				align: "center",
+			},
+			defaultLayerBox,
+		);
 		const [t1, t2, tLocked] = rounded.layers.filter(
 			(layer): layer is TextLayer => layer.type === "text",
 		);
@@ -1304,7 +1309,12 @@ describe("restyleLayers", () => {
 		assert.equal(tLocked.font, "sans");
 
 		// Switching to a single-weight display font clears fontWeight cleanly via normalizeTextLayer.
-		const classic = restyleLayers(rounded, allIds, { font: "classic" });
+		const classic = restyleLayers(
+			rounded,
+			allIds,
+			{ font: "classic" },
+			defaultLayerBox,
+		);
 		const [c1, c2] = classic.layers.filter(
 			(layer): layer is TextLayer => layer.type === "text",
 		);
@@ -1318,11 +1328,21 @@ describe("restyleLayers", () => {
 			.filter((layer) => layer.type !== "text")
 			.map((layer) => layer.id);
 		assert.equal(
-			restyleLayers(classic, shapeOnlyIds, { font: "serif", align: "left" }),
+			restyleLayers(
+				classic,
+				shapeOnlyIds,
+				{ font: "serif", align: "left" },
+				defaultLayerBox,
+			),
 			classic,
 		);
 		assert.equal(
-			restyleLayers(classic, allIds, { font: "classic", align: "center" }),
+			restyleLayers(
+				classic,
+				allIds,
+				{ font: "classic", align: "center" },
+				defaultLayerBox,
+			),
 			classic,
 		);
 	});
@@ -1650,6 +1670,7 @@ describe("pasting a window onto a photo", () => {
 			{ ...blank, layers: [left, right, arrow] },
 			["left", "right"],
 			windowStyle,
+			defaultLayerBox,
 		);
 		const [first, second, line] = after.layers as [
 			ImageLayer,
@@ -1674,6 +1695,7 @@ describe("pasting a window onto a photo", () => {
 			{ ...base, layers: [photo, box] },
 			["photo"],
 			windowStyle,
+			defaultLayerBox,
 		);
 		const [image, redaction] = after.layers;
 		assert.equal(redaction.transform.y, 127);
