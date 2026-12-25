@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, expect, jest, test } from "@jest/globals";
 import { renderHook } from "@testing-library/react-native";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as reanimated from "react-native-reanimated";
 import { AlphaType, ColorType, Group, Skia } from "react-native-skia";
 import { SkiaSGRoot } from "react-native-skia/lib/module/sksg/Reconciler";
@@ -218,7 +218,7 @@ async function openCanvas(
 		});
 	};
 	// Skia's tree, up to its first drawn frame: its passive effects haven't run.
-	const drawTree = async () => {
+	const drawTree = async (shownStroke = stroke) => {
 		const { live, selectionFrame, document } = app.result.current;
 		await root.render(
 			<Group transform={[{ scale: zoom }]}>
@@ -229,7 +229,7 @@ async function openCanvas(
 					viewScale={mutable(1)}
 					settledScale={1}
 					live={live}
-					stroke={stroke}
+					stroke={shownStroke}
 					outlinedLayer={null}
 					groupMembers={[]}
 					marquee={
@@ -848,4 +848,67 @@ test("draws a new callout on a large canvas as it lands, with its longer tail", 
 	}
 	// A 72 px tail and its outline would end at y = 2912; this one is 266 px.
 	expect(bottom).toBeGreaterThan(2912 * zoom);
+});
+
+test("draws the strokes an erase leaves unfaded in their first frame", async () => {
+	// Once for each time something that reacts to the stroke mounts.
+	const mounted = jest.fn();
+	jest.spyOn(reanimated, "useAnimatedReaction").mockImplementation(((
+		prepare: () => unknown,
+		react: (value: unknown, before: unknown) => void,
+	) => {
+		useState(mounted);
+		useEffect(() => {
+			const id = nextMapper++;
+			mappers.set(id, () => react(prepare(), null));
+			return () => {
+				mappers.delete(id);
+			};
+		});
+	}) as never);
+	const line = (y: number) => ({
+		type: "pen" as const,
+		color: HIDDEN,
+		width: 8,
+		points: [-40, y, 40, y],
+	});
+	const drawingAt = (x: number) => {
+		const drawing = createDrawingLayer(line(0));
+		return {
+			...drawing,
+			transform: { ...drawing.transform, x, y: 60 },
+			strokes: [line(-30), line(0), line(30)],
+		};
+	};
+	const layer = drawingAt(60);
+	const untouched = drawingAt(180);
+	const lines = [
+		[60, 30],
+		[60, 60],
+		[60, 90],
+	] as const;
+	const erasing = {
+		tool: { type: "erase", mode: "stroke", width: 1, scope: null },
+		id: mutable(1),
+		landedId: 0,
+		previewsInLayer: () => true,
+		previewsNewLayer: false,
+		crossedStrokes: mutable({ [layer.id]: [0] }),
+		hoveredStroke: null,
+	} as unknown as LiveStroke;
+
+	const canvas = await openCanvas(documentOf(layer, untouched), null, {
+		stroke: erasing,
+	});
+	expect(await canvas.redAt(lines)).toEqual([false, true, true]);
+	mounted.mockClear();
+
+	await canvas.commit(
+		documentOf({ ...layer, strokes: layer.strokes.slice(1) }, untouched),
+		null,
+	);
+	await canvas.drawTree({ ...erasing, landedId: 1 });
+	expect(await canvas.redAt(lines)).toEqual([false, true, true]);
+	// The erased drawing starts over, and the other keeps its strokes.
+	expect(mounted).toHaveBeenCalledTimes(1);
 });
