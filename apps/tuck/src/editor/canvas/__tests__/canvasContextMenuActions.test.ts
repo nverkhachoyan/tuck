@@ -601,6 +601,23 @@ describe("buildCanvasContextMenuEntries", () => {
 			}),
 		);
 		assert.equal(lockedLabels.includes("Tidy"), false);
+
+		const cover = createRedactionBox(
+			{ x: 80, y: 80, width: 20, height: 20 },
+			{ type: "solid", color: "#000000" },
+		);
+		const coveredLabels = labelsOf(
+			buildCanvasContextMenuEntries({
+				target: "layer",
+				document: { ...document, layers: [a, b, cover] },
+				selectedLayers: [a, cover],
+				wide: true,
+				rulersShown: false,
+				zen: false,
+				actions: makeActions({ onTidy: noop }),
+			}),
+		);
+		assert.equal(coveredLabels.includes("Tidy"), false);
 	});
 });
 

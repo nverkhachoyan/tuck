@@ -287,6 +287,28 @@ function unlockedIds(document: EditorDocument, ids: readonly string[]) {
 }
 
 /**
+ * `ids` and every layer of the groups they take whole, hidden and locked ones
+ * too: selecting a group in the Layers list leaves those out.
+ */
+export function withWholeGroups(
+	document: EditorDocument,
+	ids: readonly string[],
+): ReadonlySet<string> {
+	const taken = new Set(unlockedIds(document, ids));
+	const wanted = new Set(ids);
+	const byId = new Map(document.layers.map((layer) => [layer.id, layer]));
+	for (const { layerIds } of document.groups ?? []) {
+		if (!layerIds.some((id) => taken.has(id))) continue;
+		const whole = layerIds.every((id) => {
+			const layer = byId.get(id);
+			return !layer || layer.locked || layer.hidden || taken.has(id);
+		});
+		if (whole) for (const id of layerIds) wanted.add(id);
+	}
+	return wanted;
+}
+
+/**
  * The layers a copy of `ids` takes, bottom to top as the document has them: the
  * unlocked ones, and the locked redactions among `ids` or in a group copied
  * whole, so what they hide stays hidden. None when all of `ids` are locked.
@@ -297,17 +319,7 @@ export function layersToCopy(
 ): Layer[] {
 	const taken = new Set(unlockedIds(document, ids));
 	if (taken.size === 0) return [];
-	const wanted = new Set(ids);
-	const byId = new Map(document.layers.map((layer) => [layer.id, layer]));
-	for (const { layerIds } of document.groups ?? []) {
-		if (!layerIds.some((id) => taken.has(id))) continue;
-		// Selecting a group in the Layers list leaves its hidden layers out.
-		const whole = layerIds.every((id) => {
-			const layer = byId.get(id);
-			return !layer || layer.locked || layer.hidden || taken.has(id);
-		});
-		if (whole) for (const id of layerIds) wanted.add(id);
-	}
+	const wanted = withWholeGroups(document, ids);
 	return document.layers.filter(
 		(layer) =>
 			taken.has(layer.id) ||

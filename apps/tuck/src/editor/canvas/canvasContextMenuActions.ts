@@ -10,10 +10,11 @@ import {
 	canArrangeLayers,
 	groupOfLayers,
 } from "../layers/layerEdits";
-import type { TidyLayout } from "../layers/layerLayout";
+import { countLayoutItems, type TidyLayout } from "../layers/layerLayout";
 import { isPhotoSlot, supportsShapeLabel } from "../layers/shape/shape";
 import type { FlipAxis } from "../layers/strokes";
 import { ZEN_SHORTCUT } from "../shortcuts";
+import { layerBounds } from "./selection/layerBounds";
 import type { ZoomTarget } from "./viewport/viewport";
 
 type ContextMenuTarget = "layer" | "canvas";
@@ -327,7 +328,11 @@ export function buildCanvasContextMenuEntries({
 			],
 		});
 	}
-	if (movable >= 2 && actions.onTidy) {
+	if (
+		movable >= 2 &&
+		actions.onTidy &&
+		countLayoutItems(document, ids, layerBounds) >= 2
+	) {
 		const tidy = actions.onTidy;
 		transformEntries.push({
 			type: "submenu",

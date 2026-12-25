@@ -13,12 +13,14 @@ import type { Layer } from "../layer";
 import { setLayerFlag } from "../layerEdits";
 import {
 	alignLayers,
+	countLayoutItems,
 	defaultTidyGap,
 	distributeLayers,
 	fitCanvasToLayers,
 	MAX_TIDY_GAP_SHARE,
 	tidyLayers,
 } from "../layerLayout";
+import { createRedactionBox } from "../redaction/redaction";
 import {
 	connectorPortPoint,
 	defaultLayerBox,
@@ -652,5 +654,339 @@ describe("tidyLayers and fitCanvasToLayers", () => {
 		const endpoints = lineEndpoints(layerOf(arrow.id) as LineShape);
 		assertPoint(endpoints.start, connectorPortPoint(layerOf(a.id), "right"));
 		assertPoint(endpoints.end, connectorPortPoint(layerOf(b.id), "left"));
+	});
+});
+
+describe("layouts with redactions and attached lines", () => {
+	const style = { color: "#FF3B30", strokeWidth: 8 };
+	const tidy = { layout: "column", gap: 20, columns: null } as const;
+	const box = (id: string, x: number, y: number, width = 100, height = 60) => ({
+		...createShapeLayer(
+			"rectangle",
+			{ x, y, rotation: 0, width, height },
+			style,
+		),
+		id,
+	});
+	const redaction = (
+		id: string,
+		x: number,
+		y: number,
+		width = 40,
+		height = 20,
+	) => ({
+		...createRedactionBox(
+			{ x: x - width / 2, y: y - height / 2, width, height },
+			{ type: "solid", color: "#000000" },
+		),
+		id,
+	});
+	const line = (
+		id: string,
+		from: [number, number],
+		to: [number, number],
+		bindings: Pick<LineShape, "startBinding" | "endBinding">,
+	): Layer => ({
+		...createShapeLayer(
+			"arrow",
+			{
+				x: (from[0] + to[0]) / 2,
+				y: (from[1] + to[1]) / 2,
+				rotation: Math.atan2(to[1] - from[1], to[0] - from[0]),
+				width: Math.hypot(to[0] - from[0], to[1] - from[1]),
+				height: 0,
+			},
+			style,
+		),
+		...bindings,
+		id,
+	});
+	const documentOf = (layers: Layer[], grouped?: string[]): EditorDocument => ({
+		...createBlankDocument(1000, 800, null),
+		layers,
+		groups: grouped ? [{ id: "g", name: "Group", layerIds: grouped }] : [],
+	});
+	const idsOf = (document: EditorDocument) =>
+		document.layers.map((layer) => layer.id);
+	const shifts = (before: EditorDocument, after: EditorDocument) =>
+		Object.fromEntries(
+			before.layers.map((layer, index) => {
+				const { x, y } = after.layers[index].transform;
+				return [
+					layer.id,
+					[
+						Math.round(x - layer.transform.x),
+						Math.round(y - layer.transform.y),
+					],
+				];
+			}),
+		);
+	// The redaction sticks out of the photo on the left.
+	const covered = () =>
+		documentOf([
+			box("photo", 200, 200),
+			redaction("cover", 150, 200),
+			box("label", 500, 400),
+			box("other", 900, 420),
+		]);
+
+	test("a redaction moves with what it hides, which alone is measured", () => {
+		const start = covered();
+		const ids = idsOf(start);
+		const tidied = tidyLayers(start, ids, tidy, defaultLayerBox);
+		assert.deepEqual(shifts(start, tidied), {
+			photo: [0, 0],
+			cover: [0, 0],
+			label: [-300, -120],
+			other: [-700, -60],
+		});
+		assert.deepEqual(
+			shifts(start, alignLayers(start, ids, "right", defaultLayerBox)),
+			{ photo: [700, 0], cover: [700, 0], label: [400, 0], other: [0, 0] },
+		);
+		const first = {
+			...start,
+			layers: [box("first", 100, 300), ...start.layers],
+		};
+		assert.deepEqual(
+			shifts(
+				first,
+				distributeLayers(
+					first,
+					["first", "photo", "cover", "other"],
+					"horizontal",
+					defaultLayerBox,
+				),
+			),
+			{
+				first: [0, 0],
+				photo: [300, 0],
+				cover: [300, 0],
+				label: [0, 0],
+				other: [0, 0],
+			},
+		);
+	});
+
+	test("redactions over shared layers keep them all together", () => {
+		const start = documentOf([
+			box("a", 100, 100),
+			box("b", 220, 100),
+			box("c", 340, 100),
+			redaction("ab", 160, 100),
+			redaction("bc", 280, 100),
+			box("label", 500, 400),
+		]);
+		const next = shifts(
+			start,
+			alignLayers(start, idsOf(start), "bottom", defaultLayerBox),
+		);
+		for (const id of ["a", "b", "c", "ab", "bc"]) {
+			assert.deepEqual(next[id], [0, 300], id);
+		}
+		assert.equal(countLayoutItems(start, idsOf(start), defaultLayerBox), 2);
+	});
+
+	test("a redaction over nothing selected is an item of its own", () => {
+		const under = documentOf([
+			redaction("below", 200, 200),
+			box("photo", 200, 200),
+			redaction("lone", 600, 200),
+			redaction("over", 610, 210),
+		]);
+		assert.equal(countLayoutItems(under, idsOf(under), defaultLayerBox), 4);
+		const start = covered();
+		const pair = {
+			...start,
+			layers: [...start.layers, redaction("second", 220, 260)],
+		};
+		assert.deepEqual(
+			shifts(
+				pair,
+				alignLayers(pair, ["cover", "second"], "left", defaultLayerBox),
+			).second,
+			[-70, 0],
+		);
+	});
+
+	test("a redaction over only a locked layer stays with it", () => {
+		const start = documentOf([
+			{ ...box("photo", 200, 200), locked: true },
+			redaction("cover", 200, 200),
+			box("label", 500, 100),
+			box("other", 900, 420),
+		]);
+		const whole = { ...start, groups: documentOf([], idsOf(start)).groups };
+		const unlocked = ["cover", "label", "other"];
+		for (const [document, ids] of [
+			[start, idsOf(start)],
+			[whole, unlocked],
+		] as const) {
+			const next = alignLayers(document, ids, "right", defaultLayerBox);
+			assert.deepEqual(shifts(document, next), {
+				photo: [0, 0],
+				cover: [0, 0],
+				label: [400, 0],
+				other: [0, 0],
+			});
+		}
+		assert.equal(countLayoutItems(start, unlocked, defaultLayerBox), 3);
+		const both = {
+			...whole,
+			layers: [
+				...whole.layers.slice(0, 1),
+				box("note", 220, 200, 40, 20),
+				...whole.layers.slice(1),
+			],
+		};
+		const next = shifts(
+			both,
+			alignLayers(both, ["note", ...unlocked], "right", defaultLayerBox),
+		);
+		assert.deepEqual(next.cover, next.note);
+		assert.notDeepEqual(next.cover, [0, 0]);
+		assert.deepEqual(next.photo, [0, 0]);
+	});
+
+	test("a photo and its redaction alone have nothing to lay out", () => {
+		const start = covered();
+		const ids = ["photo", "cover"];
+		assert.equal(countLayoutItems(start, ids, defaultLayerBox), 1);
+		assert.equal(tidyLayers(start, ids, tidy, defaultLayerBox), start);
+		assert.equal(alignLayers(start, ids, "right", defaultLayerBox), start);
+	});
+
+	test("locked and hidden redactions of the whole group go along", () => {
+		for (const flag of ["locked", "hidden"] as const) {
+			const flagged = setLayerFlag(covered(), "cover", flag, true);
+			const whole = {
+				...flagged,
+				groups: documentOf([], idsOf(flagged)).groups,
+			};
+			// As the Layers list selects it, without the locked and hidden ones.
+			const ids = ["photo", "label", "other"];
+			const right = shifts(
+				whole,
+				alignLayers(whole, ids, "right", defaultLayerBox),
+			);
+			assert.deepEqual(right.cover, right.photo, flag);
+			assert.deepEqual(right.cover, [700, 0], flag);
+			const loose = shifts(
+				flagged,
+				alignLayers(flagged, ids, "right", defaultLayerBox),
+			);
+			assert.deepEqual(loose.cover, [0, 0], flag);
+		}
+	});
+
+	test("a redaction goes with the group's hidden photo under it", () => {
+		const hidden = setLayerFlag(covered(), "photo", "hidden", true);
+		const start = { ...hidden, groups: documentOf([], idsOf(hidden)).groups };
+		const next = shifts(
+			start,
+			alignLayers(start, ["cover", "label", "other"], "right", defaultLayerBox),
+		);
+		assert.deepEqual(next.cover, [700, 0]);
+		assert.deepEqual(next.photo, [700, 0]);
+	});
+
+	test("a hidden layer of the group that no redaction is on stays", () => {
+		const hidden = setLayerFlag(covered(), "other", "hidden", true);
+		const start = { ...hidden, groups: documentOf([], idsOf(hidden)).groups };
+		assert.deepEqual(
+			shifts(
+				start,
+				alignLayers(
+					start,
+					["photo", "cover", "label"],
+					"bottom",
+					defaultLayerBox,
+				),
+			).other,
+			[0, 0],
+		);
+	});
+
+	test("a line follows what it's attached to and takes no place", () => {
+		const start = documentOf([
+			box("a", 200, 200),
+			box("b", 500, 400),
+			line("one", [550, 400], [700, 500], {
+				startBinding: { layerId: "b", anchor: "right" },
+			}),
+			line("two", [250, 200], [450, 400], {
+				startBinding: { layerId: "a", anchor: "right" },
+				endBinding: { layerId: "b", anchor: "left" },
+			}),
+		]);
+		const next = tidyLayers(start, idsOf(start), tidy, defaultLayerBox);
+		const { a, b, one } = shifts(start, next);
+		assert.deepEqual(a, [0, 0]);
+		assert.deepEqual(b, [-300, -120]);
+		assert.deepEqual(one, b);
+		const [first, second, attached, between] = next.layers as ShapeLayer[];
+		assert.equal((attached as LineShape).startBinding?.layerId, "b");
+		const ends = lineEndpoints(between as LineShape);
+		assertPoint(ends.start, connectorPortPoint(first, "right"));
+		assertPoint(ends.end, connectorPortPoint(second, "left"));
+	});
+
+	test("a line attached only to something else is an item of its own", () => {
+		const start = documentOf([
+			box("a", 200, 200),
+			box("b", 500, 400),
+			line("one", [550, 400], [700, 500], {
+				startBinding: { layerId: "b", anchor: "right" },
+			}),
+		]);
+		assert.equal(countLayoutItems(start, ["a", "one"], defaultLayerBox), 2);
+	});
+
+	test("a redaction over a line keeps what the line is attached to with it", () => {
+		const start = documentOf([
+			box("a", 200, 200),
+			box("b", 600, 200),
+			line("two", [250, 200], [550, 200], {
+				startBinding: { layerId: "a", anchor: "right" },
+				endBinding: { layerId: "b", anchor: "left" },
+			}),
+			redaction("cover", 400, 200),
+			box("label", 400, 600),
+		]);
+		const { a, b, two, cover } = shifts(
+			start,
+			alignLayers(start, idsOf(start), "bottom", defaultLayerBox),
+		);
+		assert.deepEqual([a, b, two, cover], Array(4).fill([0, 400]));
+	});
+
+	test("layers in line keep their document order whatever their size", () => {
+		const start = documentOf([
+			box("wide", 114.7, 114.7),
+			box("narrow", 114.7, 114.7),
+		]);
+		// (114.7 − 64.9 + 114.7 + 64.9) / 2 isn't 114.7 in floating point.
+		const boxOf = (layer: Layer): Box => ({
+			halfWidth: layer.id === "wide" ? 64.9 : 30,
+			halfHeight: 20,
+		});
+		const next = tidyLayers(start, idsOf(start), tidy, boxOf);
+		const [wide, narrow] = next.layers;
+		assert.ok(wide.transform.y < narrow.transform.y);
+	});
+
+	test("asks for each layer's box without padding", () => {
+		const start = covered();
+		const paddable = (layer: Layer, padding = 0): Box => {
+			const { halfWidth, halfHeight } = defaultLayerBox(layer);
+			return {
+				halfWidth: halfWidth + padding,
+				halfHeight: halfHeight + padding,
+			};
+		};
+		assert.deepEqual(
+			tidyLayers(start, idsOf(start), tidy, paddable),
+			tidyLayers(start, idsOf(start), tidy, defaultLayerBox),
+		);
 	});
 });

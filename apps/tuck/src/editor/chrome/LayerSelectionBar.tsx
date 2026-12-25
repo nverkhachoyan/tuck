@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { layerBounds } from "../canvas/selection/layerBounds";
 import { BarButton, BarGroup } from "../controls/BarControls";
 import type { LayerAction } from "../controls/toolList";
@@ -16,6 +16,7 @@ import { canStretch, isFlippableLayer, type Layer } from "../layers/layer";
 import { canArrangeLayers, groupOfLayers } from "../layers/layerEdits";
 import {
 	type Alignment,
+	countLayoutItems,
 	type DistributeAxis,
 	defaultTidyGap,
 	MAX_TIDY_GAP_SHARE,
@@ -29,18 +30,32 @@ import { SelectionBar, SelectionBarItems } from "./SelectionBar";
 import type { TidyControlsProps } from "./TidyControls";
 import { useSharedStyle } from "./useSharedStyle";
 
-export function useAlignSelected(layers: readonly Layer[]) {
+export function useLayoutItemCount(layers: readonly Layer[]): number {
+	const document = useStore((state) => state.document);
+	return useMemo(
+		() =>
+			document
+				? countLayoutItems(
+						document,
+						layers.map((layer) => layer.id),
+						layerBounds,
+					)
+				: 0,
+		[document, layers],
+	);
+}
+
+export function useAlignSelected(itemCount: number) {
 	const { alignSelectedLayers, distributeSelectedLayers } = useStore(
 		(state) => state.actions,
 	);
-	const movable = layers.filter((layer) => !layer.locked).length;
 	return {
 		onAlign:
-			movable >= 2
+			itemCount >= 2
 				? (alignment: Alignment) => alignSelectedLayers(alignment, layerBounds)
 				: undefined,
 		onDistribute:
-			movable >= 3
+			itemCount >= 3
 				? (axis: DistributeAxis) => distributeSelectedLayers(axis, layerBounds)
 				: undefined,
 	};
@@ -88,7 +103,8 @@ export function LayerSelectionBar({
 		tidySelectedLayers,
 	} = useStore((state) => state.actions);
 	const style = useSharedStyle(layers);
-	const align = useAlignSelected(layers);
+	const itemCount = useLayoutItemCount(layers);
+	const align = useAlignSelected(itemCount);
 	const endRestylePreview = useCallback(
 		() => onRestylePreview?.(null),
 		[onRestylePreview],
@@ -156,9 +172,9 @@ export function LayerSelectionBar({
 	const copyStyle = single ? onCopyStyle : undefined;
 	const pasteStyle = movable > 0 ? onPasteStyle : undefined;
 	const tidy: TidyControlsProps | undefined =
-		movable >= 2
+		itemCount >= 2
 			? {
-					movableCount: movable,
+					itemCount,
 					defaultGap: defaultTidyGap(document),
 					maxGap: Math.round(shortSide(document) * MAX_TIDY_GAP_SHARE),
 					onTidy: (options: TidyOptions) => {

@@ -7,7 +7,7 @@ import { PixelSlider } from "../controls/SizeControls";
 import type { TidyLayout, TidyOptions } from "../layers/layerLayout";
 
 export type TidyControlsProps = {
-	movableCount: number;
+	itemCount: number;
 	defaultGap: number;
 	maxGap: number;
 	onTidy: (options: TidyOptions) => void;
@@ -27,7 +27,7 @@ const COLUMN_OPTIONS = [2, 3, 4, 5, 6].map((columns) => ({
 
 /** Shared Tidy controls for the wide popover and the phone `More` sheet. */
 export function TidyControls({
-	movableCount,
+	itemCount,
 	defaultGap,
 	maxGap,
 	onTidy,
@@ -35,11 +35,11 @@ export function TidyControls({
 	onEndPreviewTidy,
 }: TidyControlsProps) {
 	const [layout, setLayout] = useState<TidyLayout>(
-		movableCount <= 3 ? "row" : "grid",
+		itemCount <= 3 ? "row" : "grid",
 	);
 	const [gap, setGap] = useState(defaultGap);
 	const [columns, setColumns] = useState(
-		Math.min(6, Math.max(2, Math.ceil(Math.sqrt(movableCount)))),
+		Math.min(6, Math.max(2, Math.ceil(Math.sqrt(itemCount)))),
 	);
 
 	useEffect(() => () => onEndPreviewTidy?.(), [onEndPreviewTidy]);
