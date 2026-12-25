@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { layerBounds } from "./canvas/selection/layerBounds";
 import { findLayer } from "./document/document";
 import { type CopiedLayerStyle, copyLayerStyle } from "./layers/layerStyle";
 import { useStore } from "./store";
@@ -57,7 +58,7 @@ export function pasteSelectedStyle(
 	const state = useStore.getState();
 	const before = state.document;
 	if (!before || state.selectedLayerIds.length === 0) return false;
-	state.actions.pasteLayerStyle(copied);
+	state.actions.pasteLayerStyle(copied, layerBounds);
 	if (useStore.getState().document === before) return false;
 	notify?.("Style pasted");
 	return true;

@@ -8,7 +8,7 @@ import { normalizeAngle, type Point, shortSide } from "../../document/geometry";
 import { isPositive } from "../../document/values";
 import { normalizeLayerShadow, shadowsEqual } from "../shadow";
 import type { FlipAxis } from "../strokes";
-import { lineFromEndpoints } from "./connectorBindings";
+import { detachInvalidBindings, lineFromEndpoints } from "./connectorBindings";
 import { lineSide } from "./elbowRoute";
 import {
 	type BoxShapeKind,
@@ -482,7 +482,11 @@ export function setShapeStyle(
 ): EditorDocument {
 	const target = findLayer(document, id);
 	if (target?.type !== "shape") return document;
-	return replaceLayer(document, target, convertShape(target, edit));
+	const converted = convertShape(target, edit);
+	const next = replaceLayer(document, target, converted);
+	return isLine(converted) && !isLine(target)
+		? detachInvalidBindings(next)
+		: next;
 }
 
 // `size` is a quick pick (`SHAPE_SIZES`).

@@ -307,6 +307,44 @@ export function recomputeBoundLines(
 }
 
 /**
+ * For fonts that load after a layer was edited and measured without them:
+ * `measured` has the boxes from before. Only layers with a line on a side of
+ * that box are followed, so lines saved elsewhere stay there.
+ */
+export function followRemeasuredLayers(
+	document: EditorDocument,
+	measured: ReadonlyMap<Layer, Box>,
+	boxOf: (layer: Layer) => Box,
+): EditorDocument {
+	const byId = new Map(document.layers.map((layer) => [layer.id, layer]));
+	const ids = new Set<string>();
+	for (const line of document.layers) {
+		if (line.type !== "shape" || !isLine(line)) continue;
+		const { start, end } = lineEndpoints(line);
+		for (const [binding, point] of [
+			[line.startBinding, start],
+			[line.endBinding, end],
+		] as const) {
+			const target = binding && byId.get(binding.layerId);
+			const before = target && measured.get(target);
+			if (!before) continue;
+			const after = boxOf(target);
+			if (
+				after.halfWidth === before.halfWidth &&
+				after.halfHeight === before.halfHeight
+			) {
+				continue;
+			}
+			const port = connectorPortPoint(target, binding.anchor, () => before);
+			if (Math.hypot(port.x - point.x, port.y - point.y) < 0.01) {
+				ids.add(target.id);
+			}
+		}
+	}
+	return recomputeBoundLines(document, ids, boxOf);
+}
+
+/**
  * Moves the line ends attached to image `id` onto its ports, for an edit that
  * changed only its box. Other ends stay: their layers didn't change, and a
  * text's box could only be estimated here.

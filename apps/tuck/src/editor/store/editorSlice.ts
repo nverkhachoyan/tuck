@@ -105,6 +105,7 @@ import {
 	setRedactionEffect,
 } from "../layers/redaction/redactionEdits";
 import {
+	followRemeasuredLayers,
 	recomputeBoundLines,
 	remapBindingsOnDuplicate,
 	renumberCopiedBadges,
@@ -713,18 +714,24 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			);
 		},
 
-		restyleSelectedLayers: (patch: LayerRestyle) => {
+		restyleSelectedLayers: (
+			patch: LayerRestyle,
+			boxOf: (layer: Layer) => Box,
+		) => {
 			const { selectedLayerIds } = get();
 			setDocument("editor/restyleSelectedLayers", (document) =>
-				restyleLayers(document, selectedLayerIds, patch),
+				restyleLayers(document, selectedLayerIds, patch, boxOf),
 			);
 		},
 
-		pasteLayerStyle: (style: CopiedLayerStyle) => {
+		pasteLayerStyle: (
+			style: CopiedLayerStyle,
+			boxOf: (layer: Layer) => Box,
+		) => {
 			const { selectedLayerIds } = get();
 			if (selectedLayerIds.length === 0) return;
 			setDocument("editor/pasteLayerStyle", (document) =>
-				applyCopiedLayerStyle(document, selectedLayerIds, style),
+				applyCopiedLayerStyle(document, selectedLayerIds, style, boxOf),
 			);
 		},
 
@@ -775,9 +782,37 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			);
 		},
 
-		updateSelectedText: (patch: TextLayerEdit) => {
+		// Not an edit of its own: it's no undo step, and an open tool's session
+		// doesn't take it for one.
+		followRemeasuredLayers: (
+			measured: ReadonlyMap<Layer, Box>,
+			boxOf: (layer: Layer) => Box,
+		) => {
+			const { document, toolSession } = get();
+			if (!document) return;
+			const next = followRemeasuredLayers(document, measured, boxOf);
+			if (next === document) return;
+			const moved = (held: EditorDocument) => (held === document ? next : held);
+			set(
+				{
+					document: next,
+					toolSession: toolSession && {
+						...toolSession,
+						document: moved(toolSession.document),
+						opened: moved(toolSession.opened),
+					},
+				},
+				false,
+				"editor/followRemeasuredLayers",
+			);
+		},
+
+		updateSelectedText: (
+			patch: TextLayerEdit,
+			boxOf: (layer: Layer) => Box,
+		) => {
 			const selected = selectSelectedTextLayer(get());
-			if (selected) updateTextLayer(selected.id, patch);
+			if (selected) updateTextLayer(selected.id, patch, boxOf);
 		},
 
 		nudgeLayer: (
