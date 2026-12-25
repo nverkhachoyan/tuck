@@ -184,6 +184,8 @@ export const eraseStrokeRenderer: StrokeRenderer<EraseTool> = {
 		if (layer.type === "drawing" && stroke.crossedStrokes) {
 			return (
 				<StrokeErasedDrawing
+					// Strokes are dimmed by place, and an erased one's goes to the next.
+					key={layer.strokes.length}
 					layer={layer}
 					stroke={stroke}
 					opacity={dimmed ? DIMMED_OPACITY : undefined}
