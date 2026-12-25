@@ -1406,7 +1406,7 @@ describe("summarize and listedProject", () => {
 		});
 		assert.equal(
 			JSON.parse(photoSummary).version,
-			`6.6.${THUMBNAIL_DRAWING_VERSION}`,
+			`6.7.${THUMBNAIL_DRAWING_VERSION}`,
 		);
 		const listedPhoto = listedProject("p1", photoSummary);
 		assert.ok(listedPhoto && listedPhoto.status === "ready");
@@ -1497,7 +1497,7 @@ describe("summarize and listedProject", () => {
 	});
 });
 
-describe("thumbnails of projects with a redaction", () => {
+describe("which thumbnails are listed", () => {
 	const url = "data:image/jpeg;base64,AA";
 
 	function redacted(hidden = false): EditorDocument {
@@ -1551,10 +1551,14 @@ describe("thumbnails of projects with a redaction", () => {
 		assert.equal(project.thumbnailOutdated, false);
 	});
 
-	test("leaves out one older than the document, hidden redaction or not", () => {
-		for (const hidden of [false, true]) {
+	test("leaves out one older than the document, whatever the document holds", () => {
+		for (const document of [
+			documentWithText("TOP"),
+			redacted(),
+			redacted(true),
+		]) {
 			const { summary, project } = listed(
-				redacted(hidden),
+				document,
 				THUMBNAIL_DRAWING_VERSION,
 				199,
 			);
@@ -1562,13 +1566,6 @@ describe("thumbnails of projects with a redaction", () => {
 			assert.equal(project.thumbnail, null);
 			assert.equal(project.thumbnailOutdated, true);
 		}
-	});
-
-	test("keeps an outdated one when nothing is redacted", () => {
-		const document = documentWithText("TOP");
-		const { project } = listed(document, THUMBNAIL_DRAWING_VERSION, 199);
-		assert.equal(project.thumbnail, url);
-		assert.equal(project.thumbnailOutdated, true);
 	});
 
 	test("leaves out an older drawing of a loupe", () => {

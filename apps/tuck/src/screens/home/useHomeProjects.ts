@@ -101,11 +101,17 @@ export function useHomeProjects() {
 		() =>
 			projectService.subscribeThumbnailWithheld((id) =>
 				setProjects((current) =>
-					current.map((listed) =>
-						listed.id === id && listed.status === "ready"
-							? { ...listed, thumbnail: null, thumbnailOutdated: true }
-							: listed,
-					),
+					// Every save of an open project says so, but only the first changes the list.
+					current.some(
+						(listed) =>
+							listed.id === id && listed.status === "ready" && listed.thumbnail,
+					)
+						? current.map((listed) =>
+								listed.id === id && listed.status === "ready"
+									? { ...listed, thumbnail: null, thumbnailOutdated: true }
+									: listed,
+							)
+						: current,
 				),
 			),
 		[],

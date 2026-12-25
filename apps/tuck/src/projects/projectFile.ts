@@ -18,7 +18,7 @@ export const PROJECT_VERSION = 6;
 // Bump when `summarize` changes, or when a build saves something older ones list
 // as unavailable without bumping PROJECT_VERSION: they'd trust its summary.
 // The drawing version remakes summaries whose thumbnail may no longer be safe.
-const SUMMARY_VERSION = `${PROJECT_VERSION}.6.${THUMBNAIL_DRAWING_VERSION}`;
+const SUMMARY_VERSION = `${PROJECT_VERSION}.7.${THUMBNAIL_DRAWING_VERSION}`;
 
 // Older drawing code showed what was cropped off a photo through a loupe.
 const LOUPE_DRAWING_VERSION = 2;
@@ -86,27 +86,20 @@ export type ProjectSummary =
 
 type Pictured = Pick<SavedProject, "document" | "updatedAt" | "thumbnail">;
 
-/** Whether the project's thumbnail may be shown, if only until a newer one is drawn. */
-export function isThumbnailShowable({
+/**
+ * Whether the project's thumbnail shows it as it is now. An older one may show
+ * what has since been cropped, deleted or covered, so it's never shown.
+ */
+export function isThumbnailCurrent({
 	document: { layers },
 	updatedAt,
 	thumbnail,
 }: Pictured): boolean {
-	if (!thumbnail) return false;
+	if (thumbnail?.updatedAt !== updatedAt) return false;
 	const has = (type: string) => layers.some((layer) => layer.type === type);
 	const { drawingVersion = 0 } = thumbnail;
 	if (drawingVersion < LOUPE_DRAWING_VERSION && has("loupe")) return false;
-	// An older picture may show what has been redacted since.
-	if (thumbnail.updatedAt !== updatedAt && has("redaction")) return false;
 	return isThumbnailSafe(layers, drawingVersion);
-}
-
-/** Whether the project's thumbnail can stand, without drawing another. */
-export function isThumbnailCurrent(project: Pictured): boolean {
-	return (
-		project.thumbnail?.updatedAt === project.updatedAt &&
-		isThumbnailShowable(project)
-	);
 }
 
 export function summarize({
@@ -124,7 +117,7 @@ export function summarize({
 		layerCount: document.layers.length,
 		name: saved.name ?? projectText(document) ?? undefined,
 		// Home shows what's listed here, so a picture it mustn't show is left out.
-		thumbnail: isThumbnailShowable({ document, updatedAt, thumbnail })
+		thumbnail: isThumbnailCurrent({ document, updatedAt, thumbnail })
 			? thumbnail
 			: undefined,
 		...(saved.template === true && { template: true }),
