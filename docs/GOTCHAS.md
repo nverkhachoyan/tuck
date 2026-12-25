@@ -69,6 +69,17 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 
 **How to trace:** Read the canvas's pixels after every frame around the step. The bad frames are too short to see or screenshot.
 
+## A quick second drag jumped back, or moved a group too far
+
+*In `editor/canvas/selection/liveTransform.ts` (`SyncSelection`) and `useLayerTransformGesture.ts` ([#786](https://github.com/nverkhachoyan/tuck/issues/786)).*
+
+- **Symptom:** With several quick drags of a group, one moved it twice as far as the finger or undid the one before, and that was saved. A single layer jumped back for 0.2–0.4 s after its second drag, then returned. Seen on development bundles; a minified one does the same once the document comes later than a pause and a drag take together.
+- **Cause:** The first drag's document reached the canvas after the second drag had ended. Nothing was held, so the sync put `live` back to the first drag's result. A group's third drag then started from there, and `changeSince` took the second one out of the document.
+- **Fix:** Drags number everything they send the document (`sent`), and `landed` advances in the same render as the document, as `landedStrokeId` does for strokes. A sync that's behind is skipped.
+- **Rule:** Anything a drag sends the document goes through `send`, and so does a drag that ends without a result: the render it causes is what syncs again after a skipped one. Never call `scheduleOnRN` for an edit or a selection directly.
+
+**How to trace:** Delay the `scheduleOnUI` in `SyncSelection` with a `setTimeout` a little longer than a pause and a drag. It then happens every time, on web too.
+
 ## A joined stroke jumped for a frame on release
 
 *In `editor/canvas/SceneLayer.tsx` and `editor/canvas/live/LiveRedaction.tsx` ([#474](https://github.com/nverkhachoyan/tuck/issues/474)).*

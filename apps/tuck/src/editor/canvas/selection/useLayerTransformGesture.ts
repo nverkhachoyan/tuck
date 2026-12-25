@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import {
 	useCompetingGestures,
@@ -210,6 +210,34 @@ export function useLayerTransformGesture({
 	tapWhileDragging?: boolean;
 	enabled?: boolean;
 }) {
+	// Numbers what drags send the document. `landed` advances in the same render as
+	// the document, so a drag's result never loses to a document from before it.
+	const sent = useSharedValue(0);
+	const [landed, setLanded] = useState(0);
+	const landing =
+		<Args extends unknown[]>(edit?: (...args: Args) => void) =>
+		(id: number, ...args: Args) => {
+			setLanded(id);
+			edit?.(...args);
+		};
+	const landSelect = landing(onSelect);
+	const landSelectGroup = landing(onSelectGroup);
+	const landCommit = landing(onCommit);
+	const landCommitGroup = landing(onCommitGroup);
+	const landDuplicate = landing(onDuplicateCommit);
+	const landResize = landing(onResize);
+	const landLineEndpoints = landing(onCommitLineEndpoints);
+	const landControl = landing(onCommitControl);
+	const landNothing = landing();
+	const send = <Args extends unknown[]>(
+		land: (id: number, ...args: Args) => void,
+		...args: Args
+	) => {
+		"worklet";
+		sent.value += 1;
+		scheduleOnRN(land, sent.value, ...args);
+	};
+
 	const canDuplicate =
 		!dragOnly && altHeld !== undefined && onDuplicateCommit !== undefined;
 	// Gesture-start state must be shared values: a worklet copies the `let`s it
@@ -608,6 +636,8 @@ export function useLayerTransformGesture({
 				live.duplicating.value = false;
 			}
 			live.heldId.value = null;
+			// Draws what the document changed while the layer was held.
+			send(landNothing);
 			return;
 		}
 		if (moved.value && id !== null && holding()) {
@@ -633,32 +663,25 @@ export function useLayerTransformGesture({
 					change.rotation === 0;
 				if (unchanged) {
 					live.duplicating.value = false;
+					send(landNothing);
 				} else {
-					scheduleOnRN(onDuplicateCommit, ids, change, live.groupMembers.value);
+					send(landDuplicate, ids, change, live.groupMembers.value);
 				}
 			} else if (id === SELECTION_GROUP_ID) {
 				live.duplicating.value = false;
-				if (onCommitGroup) {
-					scheduleOnRN(
-						onCommitGroup,
-						liveGroupChange(live),
-						live.groupMembers.value,
-					);
-				}
+				send(landCommitGroup, liveGroupChange(live), live.groupMembers.value);
 			} else if (controlMoved.value) {
 				live.duplicating.value = false;
-				if (onCommitControl) {
-					// An elbow's run can stop short of its bend.
-					const elbow = live.elbow.value;
-					const axis = elbow && liveElbowHandle(live, elbow).bendAxis;
-					scheduleOnRN(
-						onCommitControl,
-						id,
-						elbow && axis
-							? { x: axis.x * elbow.bend, y: axis.y * elbow.bend }
-							: { x: live.controlX.value, y: live.controlY.value },
-					);
-				}
+				// An elbow's run can stop short of its bend.
+				const elbow = live.elbow.value;
+				const axis = elbow && liveElbowHandle(live, elbow).bendAxis;
+				send(
+					landControl,
+					id,
+					elbow && axis
+						? { x: axis.x * elbow.bend, y: axis.y * elbow.bend }
+						: { x: live.controlX.value, y: live.controlY.value },
+				);
 			} else if (resizedBox.value) {
 				live.duplicating.value = false;
 				live.connectorPort.value = null;
@@ -678,13 +701,7 @@ export function useLayerTransformGesture({
 						drag.side === "start"
 							? { startBinding: drag.binding }
 							: { endBinding: drag.binding };
-					scheduleOnRN(
-						onCommitLineEndpoints,
-						id,
-						ends.start,
-						ends.end,
-						bindings,
-					);
+					send(landLineEndpoints, id, ends.start, ends.end, bindings);
 				} else {
 					const commitBox =
 						live.resizeMode.value === "endpoints"
@@ -693,14 +710,15 @@ export function useLayerTransformGesture({
 									halfHeight: live.halfHeight.value,
 								}
 							: readLiveBox(live);
-					scheduleOnRN(onResize, id, readLiveTransform(live), commitBox);
+					send(landResize, id, readLiveTransform(live), commitBox);
 				}
 			} else {
 				live.duplicating.value = false;
-				scheduleOnRN(onCommit, id, readLiveTransform(live));
+				send(landCommit, id, readLiveTransform(live));
 			}
 		} else {
 			live.duplicating.value = false;
+			if (id !== null) send(landNothing);
 		}
 		live.heldId.value = null;
 	};
@@ -736,10 +754,10 @@ export function useLayerTransformGesture({
 					: null;
 			if (group && onSelectGroup) {
 				holdGroup(live, group);
-				scheduleOnRN(onSelectGroup, group.ids);
+				send(landSelectGroup, group.ids);
 			} else {
 				holdLayer(live, target.id, target);
-				scheduleOnRN(onSelect, target.id);
+				send(landSelect, target.id);
 			}
 		} else if (inBox) {
 			return;
@@ -932,5 +950,6 @@ export function useLayerTransformGesture({
 
 	const panPinchRotate = useSimultaneousGestures(pan, pinch, rotate);
 	const raceTap = useCompetingGestures(tap, panPinchRotate);
-	return useSimultaneousGestures(hover, raceTap);
+	const transformGesture = useSimultaneousGestures(hover, raceTap);
+	return { transformGesture, sent, landed };
 }
