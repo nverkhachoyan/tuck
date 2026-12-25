@@ -29,6 +29,7 @@ import {
 import type { LineFrame } from "../../layers/shape/elbowRoute";
 import type { ConnectorAnchor } from "../../layers/shape/shape";
 import type { LiveTextMetrics } from "../../render/liveText";
+import { showQueuedWrites } from "../live/useResting";
 import type { GroupFrame } from "./groupSelection";
 import type { ControlMode, HandleExtras, ResizeMode } from "./handleGeometry";
 import {
@@ -350,6 +351,7 @@ export function SyncSelection({
 	useLayoutEffect(() => {
 		const { id, state, groupIds, groupMembers } = frame;
 		scheduleOnUI(applySync, live, id, state, groupIds, groupMembers);
+		showQueuedWrites();
 	}, [live, frame]);
 	return null;
 }

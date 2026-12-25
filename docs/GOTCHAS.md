@@ -75,8 +75,17 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 
 - **Symptom:** When a new Pen stroke joined the previous mark (`continuesMark`/`openedFromLayer`), the mark jumped opposite its growing bounding box for one frame on release, then snapped back. Standalone strokes were fine.
 - **Cause:** `addStroke` → `recenterDrawing` keeps layer `id` while shifting `layer.transform` by `+(centerX, centerY)` and points by `-(centerX, centerY)`. `<Canvas>` commits the updated `<Picture>` in `useLayoutEffect`, while `SceneLayer` stayed mounted and updated its transform closure only in a passive `useEffect` — drawing at the old transform for one frame.
-- **Fix:** Keep one value per layer and hand its mapper what the document changes through `useResting`, queued behind Skia's drawing of the new tree (`useLayerTransformList` in `SceneLayer.tsx`, `LiveFilteredStrokes`). A fresh value per commit also avoids the jump, but ignores a running drag until a passive effect ([#758](https://github.com/nverkhachoyan/tuck/issues/758)).
+- **Fix:** Keep one value per layer and hand its mapper what the document changes through `useResting`, queued behind Skia's drawing of the new tree (`useLayerTransformList` in `SceneLayer.tsx`, `LiveFilteredStrokes`, `LiveRedactionStrokes`). A fresh value per commit also avoids the jump, but ignores a running drag until a passive effect ([#758](https://github.com/nverkhachoyan/tuck/issues/758)).
 - **Rule:** Never drive a Skia prop that must stay atomic with a React-committed `<Picture>` from a `useDerivedValue` closing over a React prop; use `useResting`, or key the leaf component when it changes.
+
+## A drawing jumped for a frame while something else redrew
+
+*In `editor/canvas/live/useResting.ts` (`showQueuedWrites`) ([#789](https://github.com/nverkhachoyan/tuck/issues/789)).*
+
+- **Symptom:** On web, with a line faded under the Stroke eraser, an undo or a second quick erase drew a drawing's new ink at its old place for one frame.
+- **Cause:** Skia draws the new tree in one UI job and the writes queued behind it run later in the same animation frame, so they show in it only if their mappers run before the paint. After a mapper has written during a run, as a chain of derived values does, Reanimated holds the next run for the following frame.
+- **Fix:** Behind each queued write, run the mappers (`showQueuedWrites`). Native draws a new tree from a mapper run, so the two can't come apart there.
+- **Rule:** A queued write that must show with a new tree is followed by `showQueuedWrites`; `useResting` and `SyncSelection` do.
 
 ## A second finger counted as a tap
 

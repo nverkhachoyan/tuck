@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useDerivedValue } from "react-native-reanimated";
 import { Picture } from "react-native-skia";
 import { identityTransform } from "../../layers/base";
@@ -9,6 +10,7 @@ import {
 } from "../../render/redactionPictures";
 import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
+import { useResting } from "../live/useResting";
 import {
 	emptyPicture,
 	noted,
@@ -31,13 +33,21 @@ function LiveRedactionStrokes({
 	stroke: LiveStroke;
 	tool: RedactBrushTool;
 }) {
-	const { brush } = tool;
-	const effect = layer?.effect ?? tool.effect;
-	const transform = layer?.transform ?? null;
-	const marks = layer ? maskMarks(layer.strokes) : EMPTY_MARKS;
-	const idle = layer ? strokesPicture(layer) : null;
+	const { brush, effect: toolEffect } = tool;
 	const built = useBuilt();
+	const resting = useResting(
+		useMemo(
+			() => ({
+				effect: layer?.effect ?? toolEffect,
+				transform: layer?.transform ?? null,
+				marks: layer ? maskMarks(layer.strokes) : EMPTY_MARKS,
+				idle: layer ? strokesPicture(layer) : null,
+			}),
+			[layer, toolEffect],
+		),
+	);
 	const picture = useDerivedValue(() => {
+		const { effect, transform, marks, idle } = resting.value;
 		const points = unlanded(stroke);
 		if (points.length === 0) return idle ?? noted(built, emptyPicture());
 		const path = strokePath(points);
@@ -57,7 +67,7 @@ function LiveRedactionStrokes({
 		);
 		path.dispose();
 		return noted(built, recorded);
-	}, [idle, effect, transform, marks, brush, stroke]);
+	}, [resting, brush, stroke]);
 	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }
