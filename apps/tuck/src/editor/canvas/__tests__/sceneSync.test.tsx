@@ -912,3 +912,36 @@ test("draws the strokes an erase leaves unfaded in their first frame", async () 
 	// The erased drawing starts over, and the other keeps its strokes.
 	expect(mounted).toHaveBeenCalledTimes(1);
 });
+
+test("draws a brushed redaction in place in its first frame after an undo, with the brush up", async () => {
+	const effect = { type: "solid" as const, color: HIDDEN };
+	const mark = (points: number[]) => ({
+		type: "pen" as const,
+		width: 10,
+		points,
+	});
+	const undone = createRedactionStrokes(mark([40, 30, 100, 30]), effect);
+	// The second mark moves the layer's centre, and the first one's points with it.
+	const joined = addStroke(undone, mark([100, 30, 120, 100]));
+	const brushing = {
+		tool: {
+			type: "redactBrush",
+			brush: { type: "pen", width: 10 },
+			effect,
+		},
+		points: mutable([]),
+		id: mutable(0),
+		landedId: 0,
+		previewsInLayer: () => true,
+		previewsNewLayer: false,
+	} as unknown as LiveStroke;
+	const open = (layer: Layer) =>
+		openCanvas(documentOf(layer), null, { stroke: brushing });
+
+	const fresh = await open(undone);
+	const canvas = await open(joined);
+	await canvas.commit(documentOf(undone), null);
+	await canvas.drawTree();
+
+	expect(await canvas.readPixels()).toEqual(await fresh.readPixels());
+});

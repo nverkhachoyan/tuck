@@ -6,14 +6,15 @@ import {
 	jest,
 	test,
 } from "@jest/globals";
-import { renderHook } from "@testing-library/react-native";
+import { render, renderHook } from "@testing-library/react-native";
 import { useRef } from "react";
+import { Platform } from "react-native";
 import * as reanimated from "react-native-reanimated";
 import * as worklets from "react-native-worklets";
 import type { Transform } from "../../document/geometry";
 import { toTransformList } from "../../layers/layerTransform";
 import { useLayerTransformList } from "../SceneLayer";
-import { useLiveTransform } from "../selection/liveTransform";
+import { SyncSelection, useLiveTransform } from "../selection/liveTransform";
 
 type MappedWorklet = () => void;
 
@@ -56,6 +57,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	jest.restoreAllMocks();
+	globalThis.__mapperRun = undefined;
 });
 
 const baseTransform: Transform = {
@@ -99,6 +101,48 @@ describe("useLayerTransformList", () => {
 		await hook.unmount();
 		expect(mappers.size).toBe(0);
 	});
+
+	test.each(["resting", "selected"] as const)(
+		"moves a %s layer in the frame of its new tree on web, with a mapper run a frame off",
+		async (pose) => {
+			jest.replaceProperty(Platform, "OS", "web");
+			globalThis.__mapperRun = () => {
+				for (const mapper of mappers.values()) mapper();
+			};
+			const hook = await renderList(baseTransform);
+			runFrame();
+			const recentered: Transform = { ...baseTransform, x: 250, y: 210 };
+
+			if (pose === "resting") {
+				await hook.rerender({ transform: recentered });
+			} else {
+				await render(
+					<SyncSelection
+						live={hook.result.current.live}
+						frame={{
+							id: "drawing-1",
+							state: {
+								transform: recentered,
+								box: { halfWidth: 40, halfHeight: 30 },
+								resizeMode: "box",
+							},
+							groupIds: [],
+							groupMembers: [],
+						}}
+					/>,
+				);
+			}
+			// The animation frame that draws the new tree: its jobs, then microtasks, and
+			// no mapper run of Reanimated's own.
+			for (const job of jobs.splice(0)) job();
+			await Promise.resolve();
+
+			expect(hook.result.current.list.value).toEqual(
+				toTransformList(recentered),
+			);
+			await hook.unmount();
+		},
+	);
 
 	test("queues nothing when resting is cloned with identical values", async () => {
 		const hook = await renderList(baseTransform);
