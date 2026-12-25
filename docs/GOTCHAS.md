@@ -87,6 +87,16 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Fix:** Behind each queued write, run the mappers (`showQueuedWrites`). Native draws a new tree from a mapper run, so the two can't come apart there.
 - **Rule:** A queued write that must show with a new tree is followed by `showQueuedWrites`; `useResting` and `SyncSelection` do.
 
+## The picture from before a crop flashed after Done
+
+*In `editor/canvas/CanvasCover.tsx` and `editor/chrome/EditorStage.tsx` ([#794](https://github.com/nverkhachoyan/tuck/issues/794)).*
+
+- **Symptom:** After Done in Crop on the canvas, the old picture showed for 1–4 frames (0.3 s on an Android dev bundle), with the part just cut off at full strength.
+- **Cause:** Crop's stage is a view over the editor's canvas, which stays mounted underneath. React took the view away in its own commit, and Skia drew the new document some frames later.
+- **Fix:** While a stage covers the canvas, it draws a plain fill over its picture. Once the tool closes, the stage stays up until the canvas reports that the tree without the fill is on screen.
+- **Rule:** Hide the canvas behind a view only with `covered`, and take the view away in `onUncovered`. Native Skia doesn't say when a frame is on screen, so the report is an estimate; the fill is what keeps the old picture from showing.
+- **Trap:** A wrapper with only layout styles is flattened on Android, and a style such as `pointerEvents` brings it back, which moves the canvas inside to a new parent and blanks it for two frames. Set `collapsable={false}`.
+
 ## A second finger counted as a tap
 
 *In `editor/canvas/input/useCanvasTap.ts` ([#271](https://github.com/nverkhachoyan/tuck/issues/271)).*

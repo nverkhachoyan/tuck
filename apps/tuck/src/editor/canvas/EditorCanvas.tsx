@@ -23,6 +23,7 @@ import { colors, radii, typography } from "@/ui/theme";
 import type { Point, Rect } from "../document/geometry";
 import { type BoxShape, isPhotoSlot } from "../layers/shape/shape";
 import type { CanvasContextMenuState } from "./CanvasContextMenu";
+import { CanvasCover } from "./CanvasCover";
 import { CanvasOverlays } from "./CanvasOverlays";
 import {
 	buildCanvasContextMenuEntries,
@@ -84,6 +85,9 @@ type EditorCanvasProps = CanvasGestureProps & {
 	// VoiceOver goes by position, so a canvas left under a panel comes up between
 	// the panel's rows.
 	behindPanel?: boolean;
+	// Something opaque hides the canvas. `onUncovered` runs once it's drawn again.
+	covered?: boolean;
+	onUncovered?: () => void;
 	// Rulers along the top and left, and the grid on the mat.
 	rulers?: boolean;
 	// Desktop/web right-click context menu; omit during modal/draft sessions.
@@ -118,6 +122,8 @@ export function EditorCanvas({
 	originalCompare,
 	onZoomChange,
 	behindPanel = false,
+	covered = false,
+	onUncovered,
 	rulers = false,
 	contextMenu,
 	onFillSlot,
@@ -355,6 +361,7 @@ export function EditorCanvas({
 								zoomed={zoom !== null}
 							/>
 						)}
+						<CanvasCover covered={covered} onUncovered={onUncovered} />
 					</Canvas>
 					{/* At the bottom, clear of new text at the center and the editor's
 					    save banner at the top. Touches pass through to the canvas. */}
