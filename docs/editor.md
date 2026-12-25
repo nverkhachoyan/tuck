@@ -22,7 +22,7 @@ Subfolders:
   - `viewport/`: `useCanvasViewport`, zoom/pan, `Rulers`/`MatGrid`.
   - `selection/`: UI-thread `LiveTransform` (`Alt`-drag clone, spacing guides, `connectorPort`, bound-line pose), marquee/transform, group drill-down, snapping, `SelectionOverlay`.
   - `input/`: `useCanvasGestures` (same 11 gestures; double-tap drills into selected group), `useImageCropGesture` (in-place crop handle drag/pinch/hover), `canvasInput`/`canvasTool`, `dragRouter.ts`, stroke pipeline, taps, text gesture, keys, brush sizing.
-  - `strokes/`: pure-TS `strokeBehaviors.ts`, Skia `strokeRenderers.ts`, `BrushRing`, `useEraseTracking`.
+  - `strokes/`: pure-TS `strokeBehaviors.ts`, Skia `strokeRenderers.ts`, `BrushRing`, `useEraseTracking`, `eraseFades.ts` (what the erasers fade in the document on screen).
 - `tools/` — `toolSpecs.ts` (`ToolId` union + `ToolSpec` table), `activeTool.tsx` (`TOOL_SESSIONS`, `<ActiveToolSession>`), `useEditorTools.ts`, `useToolVariants.ts`. Own tools `photo`/`kits` (`P`/`K`). `tools/LibraryOverlay.tsx` serves Kits/Stickers; `tools/kits/` holds `KitSheet`.
 
 | Tool | Structural notes |

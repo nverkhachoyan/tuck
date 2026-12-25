@@ -62,6 +62,7 @@ export function usePaintGesture({
 	enabled?: boolean;
 }) {
 	const cancelled = useSharedValue(false);
+	const down = useSharedValue(false);
 	const ownsDrag = useSharedValue(false);
 	const straight = useSharedValue(false);
 	const moved = useSharedValue(false);
@@ -90,7 +91,9 @@ export function usePaintGesture({
 		generation.value += 1;
 		points.value = [];
 		nib?.clear();
-		onSegment?.([]);
+		// Two fingers landing at once cancel before `onBegin`, when the last stroke is
+		// already on its way to the document.
+		if (down.value) onSegment?.([]);
 	};
 
 	const markStraight = () => {
@@ -185,6 +188,7 @@ export function usePaintGesture({
 			else cancel();
 		},
 		onBegin: (event) => {
+			down.value = true;
 			ownsDrag.value = shouldTakeDrag?.(event.x, event.y) ?? true;
 			if (active) active.value = false;
 			straight.value = false;
@@ -230,6 +234,7 @@ export function usePaintGesture({
 			if (straighten) restartStillness(event.x, event.y);
 		},
 		onFinalize: () => {
+			down.value = false;
 			if (active) active.value = false;
 			generation.value += 1;
 			if (!cancelled.value && ownsDrag.value) {

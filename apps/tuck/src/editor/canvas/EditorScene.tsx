@@ -35,6 +35,7 @@ import {
 } from "./selection/SelectionOverlay";
 import type { SpacingGuide } from "./selection/snapping";
 import type { LiveMarquee } from "./selection/useMarqueeGesture";
+import { SyncErase } from "./strokes/eraseFades";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";
 
@@ -309,6 +310,13 @@ export function EditorScene({
 				<Group transform={toTransformList(draft.layer.transform)}>
 					{draft.render(viewScale)}
 				</Group>
+			)}
+			{stroke?.erase && (
+				<SyncErase
+					key={stroke.erase.mode}
+					fades={stroke.erase.fades}
+					show={stroke.erase.show}
+				/>
 			)}
 			{stroke?.previewsNewLayer && (
 				<Fragment key={stroke.landedId}>

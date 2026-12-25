@@ -8,6 +8,7 @@ import type { ConnectorPortTarget } from "../../layers/shape/connectorBindings";
 import type { CanvasTool } from "../input/canvasTool";
 import type { LiveBrushSize } from "../input/useBrushSizing";
 import type { LiveTransform } from "../selection/liveTransform";
+import type { EraseFades, StrokeOpacities } from "./eraseFades";
 
 // Drawn live until `landedId` says the document has it. Clearing `points` instead
 // would blink: a shared value redraws the canvas before the new document renders.
@@ -24,10 +25,14 @@ export type LiveStroke = {
 	erasePath: DerivedValue<SkPath> | null;
 	// By drawing id: only drawings the Eraser has come near save a layer for it.
 	nearDrawings: SharedValue<Record<string, boolean>> | null;
-	// Shape ids, then stroke indices by drawing id, dimmed until the Eraser lifts.
-	crossed: SharedValue<string[]> | null;
-	crossedStrokes: SharedValue<Record<string, number[]>> | null;
-	hoveredStroke: DerivedValue<HoveredStroke | null> | null;
+	erase: {
+		mode: "stroke" | "eraser";
+		fades: EraseFades;
+		// Worklet; what `SyncErase` queues for this version of the document.
+		show: () => void;
+		// By drawing id, for the drawings the Stroke eraser reaches.
+		opacities: ReadonlyMap<string, StrokeOpacities>;
+	} | null;
 	shiftHeld?: SharedValue<boolean>;
 	altHeld?: SharedValue<boolean>;
 	singleHeld?: SharedValue<boolean>;

@@ -87,6 +87,15 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Fix:** Behind each queued write, run the mappers (`showQueuedWrites`). Native draws a new tree from a mapper run, so the two can't come apart there.
 - **Rule:** A queued write that must show with a new tree is followed by `showQueuedWrites`; `useResting` and `SyncSelection` do.
 
+## A swiped line looked whole again when the next erase began
+
+*In `editor/canvas/strokes/eraseFades.ts` ([#790](https://github.com/nverkhachoyan/tuck/issues/790)).*
+
+- **Symptom:** With the Stroke eraser, a second swipe right after the first drew the first line whole again and faded a line nobody touched, until the canvas drew the first erase (0.1–1.8 s on Android with 50 to 500 strokes). An undo or redo under a resting pointer faded the wrong line for one frame.
+- **Cause:** Strokes are faded by their place in the drawing, and a place means a stroke only in one version of it. The press emptied the list while the old drawing was still on screen, and the new swipe wrote places in the app's newer drawing over the old one.
+- **Fix:** Swipes are tested against the drawings on screen (`shownTargets`), not the app's. `SyncErase` changes those behind Skia's drawing of the new tree, drops the swipes that landed in it, and finds the places of the others again from their points.
+- **Rule:** The canvas can be some frames behind the document, so never write a stroke's place into what's drawn from the document's newest version, and never clear a finished swipe at the next press. The same goes for a cancel: it drops only the swipe still down.
+
 ## The picture from before a crop flashed after Done
 
 *In `editor/canvas/CanvasCover.tsx` and `editor/chrome/EditorStage.tsx` ([#794](https://github.com/nverkhachoyan/tuck/issues/794)).*
