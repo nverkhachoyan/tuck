@@ -7,7 +7,7 @@ import {
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { layerBounds } from "./canvas/selection/layerBounds";
-import type { EditorDocument } from "./document/document";
+import { type EditorDocument, findLayer } from "./document/document";
 import type { EditorHost } from "./editorHost";
 import { withImageFiles } from "./layers/image/image";
 import { type Layer, layerKindName } from "./layers/layer";
@@ -132,8 +132,15 @@ export function useLayerClipboard({
 			);
 		},
 		cut: () => {
+			const { document } = useStore.getState();
 			const copied = copySelected();
-			if (copied) deleteLayers(copied.layers.map((layer) => layer.id));
+			if (!document || !copied) return;
+			// A locked redaction is copied unlocked, and its original stays.
+			deleteLayers(
+				copied.layers.flatMap(({ id }) =>
+					findLayer(document, id)?.locked ? [] : id,
+				),
+			);
 		},
 		paste: canPaste
 			? async () => {

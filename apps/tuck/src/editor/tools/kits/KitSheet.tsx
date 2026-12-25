@@ -95,9 +95,8 @@ function KitSheetBody({
 	const pasteLayers = useStore((state) => state.actions.pasteLayers);
 	const { kits, error, insert, rename, remove } = useSavedKits();
 	const [insertingId, setInsertingId] = useState<string | null>(null);
-	const unlocked = selectedLayers.filter((layer) => !layer.locked);
-	const canSave = unlocked.length > 0;
-	const selectionKey = unlocked.map((layer) => layer.id).join(",");
+	const canSave = selectedLayers.some((layer) => !layer.locked);
+	const selectionKey = selectedLayers.map((layer) => layer.id).join(",");
 	const [lastSave, setLastSave] = useState<{
 		key: string;
 		status: "saving" | "saved";
@@ -106,7 +105,7 @@ function KitSheetBody({
 	const saved = lastSave?.key === selectionKey && lastSave.status === "saved";
 
 	const saveSelection = async () => {
-		if (saving || saved || unlocked.length === 0) return;
+		if (saving || saved || !canSave) return;
 		const current = useStore.getState().document;
 		if (!current) return;
 		const key = selectionKey;
@@ -114,7 +113,7 @@ function KitSheetBody({
 		try {
 			const kit = await saveKitFromSelection(
 				current,
-				unlocked.map((layer) => layer.id),
+				selectedLayers.map((layer) => layer.id),
 				layerVisualBounds,
 			);
 			setLastSave({ key, status: "saved" });

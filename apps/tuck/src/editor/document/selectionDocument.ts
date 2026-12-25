@@ -1,5 +1,6 @@
 import { imageShadowScale } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
+import { layersToCopy } from "../layers/layerEdits";
 import { loupeShadowScale } from "../layers/loupe/loupe";
 import {
 	hasLayerShadow,
@@ -87,10 +88,8 @@ export function documentFromSelection(
 	selectedLayerIds: readonly string[],
 	boundsOf: (layer: Layer) => Box,
 ): EditorDocument | null {
-	if (selectedLayerIds.length === 0) return null;
-	const selected = new Set(selectedLayerIds);
-	const layers = document.layers.filter(
-		(layer) => selected.has(layer.id) && !layer.hidden && !layer.locked,
+	const layers = layersToCopy(document, selectedLayerIds).filter(
+		(layer) => !layer.hidden,
 	);
 	if (layers.length === 0) return null;
 

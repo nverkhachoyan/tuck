@@ -286,6 +286,41 @@ function unlockedIds(document: EditorDocument, ids: readonly string[]) {
 		.map((layer) => layer.id);
 }
 
+/**
+ * The layers a copy of `ids` takes, bottom to top as the document has them: the
+ * unlocked ones, and the locked redactions among `ids` or in a group copied
+ * whole, so what they hide stays hidden. None when all of `ids` are locked.
+ */
+export function layersToCopy(
+	document: EditorDocument,
+	ids: readonly string[],
+): Layer[] {
+	const taken = new Set(unlockedIds(document, ids));
+	if (taken.size === 0) return [];
+	const wanted = new Set(ids);
+	const byId = new Map(document.layers.map((layer) => [layer.id, layer]));
+	for (const { layerIds } of document.groups ?? []) {
+		if (!layerIds.some((id) => taken.has(id))) continue;
+		// Selecting a group in the Layers list leaves its hidden layers out.
+		const whole = layerIds.every((id) => {
+			const layer = byId.get(id);
+			return !layer || layer.locked || layer.hidden || taken.has(id);
+		});
+		if (whole) for (const id of layerIds) wanted.add(id);
+	}
+	return document.layers.filter(
+		(layer) =>
+			taken.has(layer.id) ||
+			(layer.locked && layer.type === "redaction" && wanted.has(layer.id)),
+	);
+}
+
+// Only unlocked layers move with a group, and a redaction left behind would
+// uncover what it hides.
+function unlockedCopy<T extends Layer>(layer: T): T {
+	return layer.locked ? { ...layer, locked: false } : layer;
+}
+
 /** The group whose unlocked layers are exactly the unlocked layers in `ids`. */
 export function groupOfLayers(
 	document: EditorDocument,
@@ -599,26 +634,45 @@ export function deleteLayers(
 	return resequenceAfterDelete(detachInvalidBindings(next), deleted);
 }
 
+// Each group whose unlocked layers are all in `copied`, with the layers of it
+// that are, bottom to top.
+function groupsCopiedWhole(
+	document: EditorDocument,
+	copied: ReadonlySet<string>,
+): LayerGroup[] {
+	return (document.groups ?? []).flatMap((group) => {
+		const unlocked = unlockedIds(document, group.layerIds);
+		if (unlocked.length === 0 || !unlocked.every((id) => copied.has(id))) {
+			return [];
+		}
+		const members = new Set(group.layerIds);
+		const layerIds = document.layers
+			.filter(({ id }) => members.has(id) && copied.has(id))
+			.map(({ id }) => id);
+		return [{ ...group, layerIds }];
+	});
+}
+
 function groupsForCopies(
 	document: EditorDocument,
 	newIds: ReadonlyMap<string, string>,
 ): LayerGroup[] {
-	return (document.groups ?? []).flatMap((group) => {
-		const whole = unlockedIds(document, group.layerIds);
-		return whole.length >= 2 && whole.every((id) => newIds.has(id))
-			? [
-					createLayerGroup(
-						group.name,
-						whole.flatMap((id) => newIds.get(id) ?? []),
-						group.from,
-					),
-				]
-			: [];
-	});
+	return groupsCopiedWhole(document, new Set(newIds.keys())).flatMap(
+		({ name, layerIds, from }) =>
+			layerIds.length >= 2
+				? [
+						createLayerGroup(
+							name,
+							layerIds.flatMap((id) => newIds.get(id) ?? []),
+							from,
+						),
+					]
+				: [],
+	);
 }
 
 /**
- * Duplicates each unlocked layer in `ids`, all on top in their bottom-to-top
+ * Duplicates the layers a copy of `ids` takes, all on top in their bottom-to-top
  * document order and all offset by the largest distance any would get alone,
  * preserving any group whose unlocked layers are all included.
  * Returns the document itself when nothing matches, and the new copies' ids for
@@ -628,15 +682,14 @@ export function duplicateLayers(
 	document: EditorDocument,
 	ids: readonly string[],
 ): { document: EditorDocument; copyIds: string[] } {
-	const wanted = new Set(unlockedIds(document, ids));
-	const sources = document.layers.filter((layer) => wanted.has(layer.id));
+	const sources = layersToCopy(document, ids);
 	if (sources.length === 0) return { document, copyIds: [] };
 	// Offsets of their own would slide a redaction off what it covers, and an
 	// arrow off what it points at.
 	const distance = Math.max(...sources.map(duplicateDistance));
 	const pairs = sources.map((source) => ({
 		source,
-		copy: duplicateLayer(source, distance),
+		copy: duplicateLayer(unlockedCopy(source), distance),
 	}));
 	const idMap = new Map(pairs.map(({ source, copy }) => [source.id, copy.id]));
 	const copies = renumberCopiedBadges(
@@ -656,9 +709,9 @@ export function duplicateLayers(
 }
 
 /**
- * Duplicates each unlocked layer in `ids` with `change` applied directly (no
+ * Duplicates the layers a copy of `ids` takes with `change` applied directly (no
  * diagonal offset), preserving any group whose unlocked layers are all included.
- * Copies are inserted immediately above the topmost selected layer. Returns the
+ * Copies are inserted immediately above the topmost layer copied. Returns the
  * document itself when nothing would move or duplicate.
  */
 export function duplicateLayersAt(
@@ -676,15 +729,14 @@ export function duplicateLayersAt(
 	) {
 		return { document, copyIds: [] };
 	}
-	const wanted = new Set(unlockedIds(document, ids));
-	if (wanted.size === 0) return { document, copyIds: [] };
-	const sources = document.layers.filter((layer) => wanted.has(layer.id));
+	const sources = layersToCopy(document, ids);
+	if (sources.length === 0) return { document, copyIds: [] };
 	const newIds = new Map(
 		sources.map((layer) => [layer.id, createLayerId(layer.type)]),
 	);
 	const remapped = remapBindingsOnDuplicate(
 		sources.map((layer) => {
-			const moved = transformLayerAbout(layer, change);
+			const moved = transformLayerAbout(unlockedCopy(layer), change);
 			return {
 				...moved,
 				id: newIds.get(layer.id) ?? createLayerId(layer.type),
@@ -693,11 +745,7 @@ export function duplicateLayersAt(
 		newIds,
 	);
 	const copies = renumberCopiedBadges(document, remapped);
-	const topmost = document.layers.reduce(
-		(top, layer, i) => (wanted.has(layer.id) ? i : top),
-		-1,
-	);
-	const index = topmost === -1 ? document.layers.length : topmost + 1;
+	const index = document.layers.indexOf(sources[sources.length - 1]) + 1;
 	const layers = [
 		...document.layers.slice(0, index),
 		...copies,
@@ -714,24 +762,18 @@ export function duplicateLayersAt(
 	};
 }
 
-/** Unlocked layers bottom to top, with each group whose unlocked layers all came along. */
+/** Layers bottom to top, with each group whose unlocked layers all came along. */
 export type CopiedLayers = { layers: Layer[]; groups: LayerGroup[] };
 
 export function copyLayers(
 	document: EditorDocument,
 	ids: readonly string[],
 ): CopiedLayers | null {
-	const copied = new Set(unlockedIds(document, ids));
-	if (copied.size === 0) return null;
-	const groups = (document.groups ?? []).flatMap((group) => {
-		const whole = unlockedIds(document, group.layerIds);
-		return whole.length > 0 && whole.every((id) => copied.has(id))
-			? [{ ...group, layerIds: whole }]
-			: [];
-	});
+	const layers = layersToCopy(document, ids);
+	if (layers.length === 0) return null;
 	return {
-		layers: document.layers.filter((layer) => copied.has(layer.id)),
-		groups,
+		layers: layers.map(unlockedCopy),
+		groups: groupsCopiedWhole(document, new Set(layers.map(({ id }) => id))),
 	};
 }
 

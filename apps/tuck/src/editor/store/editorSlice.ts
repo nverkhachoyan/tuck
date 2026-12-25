@@ -134,6 +134,7 @@ import {
 	sameIds,
 	selectSelectedLayer,
 	selectSelectedLayerId,
+	selectSelectedLayers,
 	selectSelectedTextLayer,
 } from "./selectors";
 import { createSessionActions } from "./sessionActions";
@@ -620,9 +621,13 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 		) => {
 			const { document } = get();
 			if (!document || ids.length === 0) return;
+			// A drag has only the unlocked layers of the selection.
+			const locked = selectSelectedLayers(get()).filter(
+				(layer) => layer.locked,
+			);
 			const { document: next, copyIds } = duplicateLayersAt(
 				document,
-				ids,
+				[...ids, ...locked.map((layer) => layer.id)],
 				change,
 				boxOf,
 			);

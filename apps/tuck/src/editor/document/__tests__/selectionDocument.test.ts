@@ -10,6 +10,7 @@ import {
 } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
 import { createLoupeLayer } from "../../layers/loupe/loupe";
+import { createRedactionBox } from "../../layers/redaction/redaction";
 import type { LayerShadow } from "../../layers/shadow";
 import { shadowReach } from "../../layers/shadow";
 import { createShapeLayer } from "../../layers/shape/shape";
@@ -140,6 +141,37 @@ describe("documentFromSelection", () => {
 			filtered.layers.map((layer) => layer.id),
 			[visible.id],
 		);
+	});
+
+	test("keeps a copied group's locked redaction, unless it's hidden", () => {
+		const photo = createImageLayer(
+			{ width: 1000, height: 1000 },
+			"file:///photo.png",
+			400,
+			200,
+			true,
+		);
+		const redaction = {
+			...createRedactionBox(
+				{ x: 450, y: 480, width: 100, height: 40 },
+				{ type: "blur", radius: 16 },
+			),
+			locked: true,
+		};
+		const drawn = (hidden: boolean) => {
+			const document = {
+				...createBlankDocument(1000, 1000, "#FFFFFF"),
+				layers: [photo, { ...redaction, hidden }],
+				groups: [
+					{ id: "g", name: "Group 1", layerIds: [photo.id, redaction.id] },
+				],
+			};
+			return documentFromSelection(document, [photo.id], boundsOf)?.layers.map(
+				(layer) => layer.id,
+			);
+		};
+		assert.deepEqual(drawn(false), [photo.id, redaction.id]);
+		assert.deepEqual(drawn(true), [photo.id]);
 	});
 
 	test("does not mutate the input document or layers", () => {

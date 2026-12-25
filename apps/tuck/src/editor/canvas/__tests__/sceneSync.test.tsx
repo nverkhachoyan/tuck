@@ -225,6 +225,7 @@ async function openCanvas(
 				<EditorScene
 					document={document}
 					selectedLayerId={selectionFrame.id}
+					selectedLayers={[]}
 					draft={null}
 					viewScale={mutable(1)}
 					settledScale={1}

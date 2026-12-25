@@ -6,6 +6,7 @@ import {
 	createBlankDocument,
 	createDocumentFromImage,
 	type EditorDocument,
+	findLayer,
 } from "../../document/document";
 import type { Box } from "../../document/geometry";
 import { identityTransform } from "../base";
@@ -28,6 +29,7 @@ import {
 	groupsSelectedWhole,
 	LAYER_NAME_MAX_LENGTH,
 	layerName,
+	layersToCopy,
 	moveLayerEntry,
 	moveLayerInGroup,
 	nudgeLayer,
@@ -1027,6 +1029,149 @@ describe("copyLayers and pasteLayers", () => {
 			],
 		);
 	});
+});
+
+describe("copying a group with a locked redaction", () => {
+	const blank = createBlankDocument(1000, 1000, null);
+	const photo: ImageLayer = {
+		...createImageLayer(blank, "file:///photo.png", 400, 200, true),
+		id: "placed",
+		transform: { x: 300, y: 300, scaleX: 1, scaleY: 1, rotation: 0 },
+	};
+	const box = {
+		...createRedactionBox({ x: 200, y: 280, width: 100, height: 40 }, black),
+		id: "box",
+		locked: true,
+	};
+	const brushed = {
+		...createRedactionStrokes(
+			{ type: "pen", points: [320, 300, 400, 300], width: 30 },
+			black,
+		),
+		id: "brushed",
+		locked: true,
+	};
+	const lockedShape = {
+		...createShapeLayer(
+			"rectangle",
+			{ x: 300, y: 300, width: 50, height: 50, rotation: 0 },
+			{ color: "#FF3B30", strokeWidth: 4 },
+		),
+		id: "shape",
+		locked: true,
+	};
+	const loose = { ...box, id: "loose" };
+	const start: EditorDocument = {
+		...blank,
+		layers: [photo, box, lockedShape, brushed, loose],
+		groups: [
+			{
+				id: "group",
+				name: "ID card",
+				layerIds: [photo.id, box.id, lockedShape.id, brushed.id],
+			},
+		],
+	};
+	const taken = (document: EditorDocument, ids: string[]) =>
+		layersToCopy(document, ids).map((layer) => layer.id);
+
+	test("takes the group's locked redactions, and no other locked layer", () => {
+		assert.deepEqual(taken(start, [photo.id]), ["placed", "box", "brushed"]);
+	});
+
+	test("takes a locked redaction that's selected with something unlocked", () => {
+		const loosened = { ...start, groups: [] };
+		assert.deepEqual(taken(loosened, [photo.id]), ["placed"]);
+		assert.deepEqual(taken(loosened, [photo.id, "loose", "shape"]), [
+			"placed",
+			"loose",
+		]);
+		assert.deepEqual(taken(start, ["box", "loose", "shape"]), []);
+	});
+
+	const extra = { ...photo, id: "extra" };
+	const withExtra = (layer: Layer): EditorDocument => ({
+		...start,
+		layers: [...start.layers, layer],
+		groups: [
+			{ id: "group", name: "ID card", layerIds: ["placed", "box", "extra"] },
+		],
+	});
+
+	test("leaves them for part of a group", () => {
+		assert.deepEqual(taken(withExtra(extra), ["placed"]), ["placed"]);
+	});
+
+	test("takes them when only a hidden layer of the group is left out", () => {
+		const hidden = withExtra({ ...extra, hidden: true });
+		assert.deepEqual(taken(hidden, ["placed"]), ["placed", "box"]);
+	});
+
+	const shift = {
+		pivot: { x: 0, y: 0 },
+		dx: 500,
+		dy: 400,
+		scale: 1,
+		rotation: 0,
+	};
+	const ways: Record<
+		string,
+		() => { document: EditorDocument; ids: readonly string[] }
+	> = {
+		duplicating: () => {
+			const { document, copyIds } = duplicateLayers(start, [photo.id]);
+			return { document, ids: copyIds };
+		},
+		"dragging a copy": () => {
+			const { document, copyIds } = duplicateLayersAt(
+				start,
+				[photo.id],
+				shift,
+				defaultLayerBox,
+			);
+			return { document, ids: copyIds };
+		},
+		pasting: () => {
+			const copied = copyLayers(start, [photo.id]);
+			assert.ok(copied);
+			const { document, pastedIds } = pasteLayers(
+				start,
+				copied,
+				[photo.id],
+				defaultLayerBox,
+			);
+			return { document, ids: pastedIds };
+		},
+	};
+	for (const [way, run] of Object.entries(ways)) {
+		test(`${way} gives a group whose redactions move with it`, () => {
+			const { document: next, ids } = run();
+			const copies = next.layers.filter((layer) => ids.includes(layer.id));
+			assert.deepEqual(
+				copies.map((layer) => [layer.type, layer.locked]),
+				[
+					["image", false],
+					["redaction", false],
+					["redaction", false],
+				],
+			);
+			assert.equal(next.groups?.length, 2);
+			assert.equal(next.groups?.[1].name, "ID card");
+			assert.deepEqual(next.groups?.[1].layerIds, ids);
+			for (const layer of start.layers) {
+				assert.equal(findLayer(next, layer.id), layer);
+			}
+
+			const moved = transformLayers(next, ids, shift, defaultLayerBox);
+			const offsets = copies.map((copy, i) => {
+				const { x, y } = findLayer(moved, copy.id)?.transform ?? copy.transform;
+				const source = [photo, box, brushed][i].transform;
+				return [Math.round(x - source.x), Math.round(y - source.y)];
+			});
+			assert.deepEqual(offsets[1], offsets[0]);
+			assert.deepEqual(offsets[2], offsets[0]);
+		});
+	}
 });
 
 describe("setLayersOpacity", () => {

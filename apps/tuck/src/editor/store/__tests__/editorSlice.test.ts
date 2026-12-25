@@ -2196,6 +2196,38 @@ describe("editorSlice", () => {
 			});
 		});
 
+		test("duplicateLayersAt takes a locked redaction that's selected too, in one step", () => {
+			const { store, text } = storeWithText();
+			const { actions } = store.getState();
+			actions.addRedactionBox(
+				{ x: 800, y: 800, width: 100, height: 100 },
+				{ type: "blur", radius: 8 },
+			);
+			const redaction = store.getState().document?.layers.at(-1);
+			assert.ok(redaction);
+			actions.setLayerLocked(redaction.id, true);
+			actions.selectLayers(["photo", text.id, redaction.id]);
+			const before = store.getState().document;
+			actions.duplicateLayersAt(
+				[text.id],
+				{ pivot: { x: 0, y: 0 }, dx: 80, dy: 0, scale: 1, rotation: 0 },
+				defaultLayerBox,
+			);
+			const { document, selectedLayerIds } = store.getState();
+			const copies = document?.layers.filter((layer) =>
+				selectedLayerIds.includes(layer.id),
+			);
+			assert.deepEqual(
+				copies?.map((layer) => [layer.type, layer.locked]),
+				[
+					["text", false],
+					["redaction", false],
+				],
+			);
+			actions.undo();
+			assert.equal(store.getState().document, before);
+		});
+
 		test("duplicateLayersAt commits clone(s) and group in one atomic undo step and ignores no-ops", () => {
 			const { store, text } = storeWithText();
 			const actions = store.getState().actions;

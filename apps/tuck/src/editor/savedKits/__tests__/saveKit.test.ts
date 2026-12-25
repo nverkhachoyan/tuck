@@ -14,6 +14,7 @@ import type { EditorHost } from "../../editorHost";
 import { createImageLayer, type ImageLayer } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
 import {
+	createRedactionBox,
 	type RedactionMask,
 	THUMBNAIL_DRAWING_VERSION,
 } from "../../layers/redaction/redaction";
@@ -179,6 +180,45 @@ describe("saveKitFromSelection", () => {
 		assert.equal(deleteTemp.mock.calls[0][0], "temp:file:///photo.jpg");
 		assert.equal(deleteTemp.mock.calls[1][0], "temp:file:///mask.png");
 		assert.equal(listener.mock.calls.length, 0);
+	});
+
+	test("saves and pictures a group's locked redaction, unlocked", async () => {
+		const image = imageWithAssets();
+		const redaction = {
+			...createRedactionBox(
+				{ x: 0, y: 0, width: 50, height: 20 },
+				{ type: "blur", radius: 16 },
+			),
+			locked: true,
+		};
+		const document = {
+			...docWith(image, redaction),
+			groups: [
+				{ id: "g", name: "ID card", layerIds: [image.id, redaction.id] },
+			],
+		};
+
+		const kit = await saveKitFromSelection(
+			document,
+			[image.id],
+			defaultLayerBox,
+		);
+
+		assert.equal(kit.name, "ID card");
+		assert.equal(kit.layerCount, 2);
+		assert.deepEqual(
+			renderMock.mock.calls[0][0].map((layer) => layer.id),
+			[image.id, redaction.id],
+		);
+		const payload = addKitMock.mock.calls[0][1];
+		assert.deepEqual(
+			payload.layers.map((layer) => [layer.id, layer.locked]),
+			[
+				[image.id, false],
+				[redaction.id, false],
+			],
+		);
+		assert.deepEqual(payload.groups[0].layerIds, [image.id, redaction.id]);
 	});
 
 	test("notifies subscribers once until unsubscribed", async () => {
