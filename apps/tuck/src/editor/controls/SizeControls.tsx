@@ -101,8 +101,11 @@ export function useSliderDraft(
 	// A tap begins and ends in one go, before the draft renders.
 	const latest = useRef<number | null>(null);
 	const start = useRef(at);
-	// A slider taken away mid-drag never ends it.
-	useEffect(() => endPreview, [endPreview]);
+	const endPreviewRef = useRef(endPreview);
+	endPreviewRef.current = endPreview;
+	// A slider taken away mid-drag never ends it. Only then: callers may pass a
+	// new function on every render, and each preview renders them.
+	useEffect(() => () => endPreviewRef.current(), []);
 	return {
 		draft,
 		move: (along: number) => {
