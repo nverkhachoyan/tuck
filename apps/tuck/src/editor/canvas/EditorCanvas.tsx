@@ -331,7 +331,12 @@ export function EditorCanvas({
 							</Group>
 						)}
 						<SyncViewport shown={shownViewport} target={view.viewport} />
-						<SyncSelection live={live} frame={selection.frame} />
+						<SyncSelection
+							live={live}
+							frame={selection.frame}
+							sent={selection.sent}
+							landed={selection.landed}
+						/>
 						{tool &&
 							!comparingOriginal &&
 							strokeRendererOf(tool).renderOverlay?.({

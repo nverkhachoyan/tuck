@@ -506,7 +506,7 @@ export function useCanvasGestures(
 	}, [handleHoverEnd, hoverDocPoint]);
 
 	const loneFinger = useLoneFinger();
-	const transformGesture = useLayerTransformGesture({
+	const { transformGesture, sent, landed } = useLayerTransformGesture({
 		live,
 		aspectLocked: shiftHeld,
 		altHeld: canAltDuplicate ? altHeld : undefined,
@@ -728,6 +728,8 @@ export function useCanvasGestures(
 			// What the handles are on: a layer, `SELECTION_GROUP_ID`, or nothing.
 			id: selectionFrame.id,
 			frame: selectionFrame,
+			sent,
+			landed,
 			members: selectionFrame.groupIds.length > 0 ? movableLayers : NO_LAYERS,
 			layerIds: selectedLayerIds,
 			transforms: rules.selection === "transforms",

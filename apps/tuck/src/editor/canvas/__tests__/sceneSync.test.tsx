@@ -81,6 +81,8 @@ function mutable<T>(value: T) {
 	return { value, _isReanimatedSharedValue: true } as never;
 }
 
+const nothingSent: SharedValue<number> = mutable(0);
+
 beforeEach(() => {
 	// Skia's own reconciler renders outside any `act`.
 	Object.assign(global, { IS_REACT_ACT_ENVIRONMENT: false });
@@ -246,7 +248,12 @@ async function openCanvas(
 					regions={[]}
 					onImageError={() => {}}
 				/>
-				<SyncSelection live={live} frame={selectionFrame} />
+				<SyncSelection
+					live={live}
+					frame={selectionFrame}
+					sent={nothingSent}
+					landed={0}
+				/>
 			</Group>,
 		);
 		runFrame();

@@ -119,6 +119,8 @@ describe("useLayerTransformList", () => {
 				await render(
 					<SyncSelection
 						live={hook.result.current.live}
+						sent={{ value: 0 } as never}
+						landed={0}
 						frame={{
 							id: "drawing-1",
 							state: {

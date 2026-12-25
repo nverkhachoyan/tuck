@@ -303,8 +303,11 @@ function applySync(
 	layer: LiveLayerState | undefined,
 	groupIds: readonly string[],
 	groupMembers: readonly GroupMember[],
+	sent: SharedValue<number>,
+	landed: number,
 ) {
 	"worklet";
+	if (landed < sent.value) return;
 	const held =
 		id !== null && id === live.heldId.value && id === live.activeId.value;
 	if (!held) {
@@ -341,18 +344,35 @@ export type SelectionFrame = {
 // the selection ahead of every other layer. Skia queues the new tree's first draw on
 // the UI thread before this layout effect runs, so queueing the write behind it
 // shows both in one frame.
+//
+// A frame can come late, with more drags since. `sent` numbers what drags have sent the
+// document and `landed` is the last of it in `frame`, so one that's behind is skipped:
+// the render that brings `landed` level always syncs again, even if nothing changed.
 export function SyncSelection({
 	live,
 	frame,
+	sent,
+	landed,
 }: {
 	live: LiveTransform;
 	frame: SelectionFrame;
+	sent: SharedValue<number>;
+	landed: number;
 }) {
 	useLayoutEffect(() => {
 		const { id, state, groupIds, groupMembers } = frame;
-		scheduleOnUI(applySync, live, id, state, groupIds, groupMembers);
+		scheduleOnUI(
+			applySync,
+			live,
+			id,
+			state,
+			groupIds,
+			groupMembers,
+			sent,
+			landed,
+		);
 		showQueuedWrites();
-	}, [live, frame]);
+	}, [live, frame, sent, landed]);
 	return null;
 }
 
