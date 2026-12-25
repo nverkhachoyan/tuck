@@ -34,6 +34,8 @@ import { createShapeLayer, type ShapeStyle } from "../../layers/shape/shape";
 import { addShape } from "../../layers/shape/shapeEdits";
 import { addStroke, recenterDrawing } from "../../layers/strokes";
 import { EditorScene } from "../EditorScene";
+import type { CanvasTool } from "../input/canvasTool";
+import { placeStroke } from "../input/strokePlaces";
 import { layerBounds } from "../selection/layerBounds";
 import { layerTargets } from "../selection/layerTargets";
 import {
@@ -78,7 +80,14 @@ function runFrame() {
 }
 
 function mutable<T>(value: T) {
-	return { value, _isReanimatedSharedValue: true } as never;
+	const shared = {
+		value,
+		_isReanimatedSharedValue: true,
+		modify: (change: (value: T) => T) => {
+			shared.value = change(shared.value);
+		},
+	};
+	return shared as never;
 }
 
 const nothingSent: SharedValue<number> = mutable(0);
@@ -831,11 +840,16 @@ test("draws a new callout on a large canvas as it lands, with its longer tail", 
 		fillMode: "filled",
 	};
 	// Dragged to a box 3000 by 2400, its bottom edge at y = 2800.
+	const drawn = {
+		id: mutable(1),
+		points: mutable([2000, 400, 5000, 2800]),
+		shares: mutable([]),
+	};
 	const stroke = {
 		tool: { type: "drawShape", shape: "callout", style },
-		points: mutable([2000, 400, 5000, 2800]),
-		id: mutable(1),
+		...drawn,
 		landedId: 0,
+		places: [drawn],
 		previewsInLayer: () => false,
 		previewsNewLayer: true,
 	} as unknown as LiveStroke;
@@ -949,6 +963,7 @@ describe("the Stroke eraser", () => {
 				points: strokePoints,
 				id: strokeId,
 				landedId,
+				places: [],
 				previewsInLayer: () => true,
 				previewsNewLayer: false,
 				...app.result.current.fields,
@@ -1108,6 +1123,7 @@ test("draws a brushed redaction in place in its first frame after an undo, with 
 		points: mutable([]),
 		id: mutable(0),
 		landedId: 0,
+		places: [],
 		previewsInLayer: () => true,
 		previewsNewLayer: false,
 	} as unknown as LiveStroke;
@@ -1120,4 +1136,106 @@ test("draws a brushed redaction in place in its first frame after an undo, with 
 	await canvas.drawTree();
 
 	expect(await canvas.readPixels()).toEqual(await fresh.readPixels());
+});
+
+describe("a stroke begun before the canvas shows the last one", () => {
+	const solid = { type: "solid" as const, color: "#000000" };
+	const style: ShapeStyle = {
+		color: "#000000",
+		strokeWidth: 8,
+		fillMode: "filled",
+	};
+	const pen = { type: "pen" as const, color: "#000000", width: 20 };
+	const faint = { ...pen, opacity: 0.5 };
+	const marker = { ...pen, color: "#808080", tip: "marker" as const };
+	const line = [30, 60, 90, 60];
+	const box = [30, 30, 90, 90];
+	const area = { x: 30, y: 30, width: 60, height: 60 };
+	const kinds: [string, CanvasTool, number[], Layer][] = [
+		[
+			"see-through pen",
+			{ type: "draw", brush: faint },
+			line,
+			createDrawingLayer({ ...faint, points: line }),
+		],
+		[
+			"highlighter",
+			{ type: "draw", brush: marker },
+			line,
+			createDrawingLayer({ ...marker, points: line }),
+		],
+		[
+			"brushed redaction",
+			{ type: "redactBrush", brush: { type: "pen", width: 20 }, effect: solid },
+			line,
+			createRedactionStrokes({ type: "pen", width: 20, points: line }, solid),
+		],
+		[
+			"boxed redaction",
+			{ type: "redactBox", effect: solid },
+			box,
+			createRedactionBox(area, solid) as Layer,
+		],
+		[
+			"shape",
+			{ type: "drawShape", shape: "rectangle", style },
+			box,
+			createShapeLayer(
+				"rectangle",
+				{ x: 60, y: 60, width: 60, height: 60, rotation: 0 },
+				style,
+			),
+		],
+	] as never;
+
+	test.each(kinds)(
+		"leaves a %s as it was until its document is drawn",
+		async (_, tool, first, landed) => {
+			const places = [0, 1, 2].map(() => ({
+				id: mutable(0) as SharedValue<number>,
+				points: mutable([]) as SharedValue<number[]>,
+				shares: mutable([]) as SharedValue<number[]>,
+			}));
+			let id = 0;
+			// Pens and brushes join the layer the last stroke made.
+			const joins = tool.type === "draw" || tool.type === "redactBrush";
+			const strokeWith = (landedId: number) =>
+				({
+					tool,
+					places,
+					id: mutable(id),
+					landedId,
+					previewsInLayer: (layer: Layer) => joins && layer.id === landed.id,
+					previewsNewLayer: !joins || landedId === 0,
+				}) as unknown as LiveStroke;
+			const canvas = await openCanvas(documentOf(), null, {
+				stroke: strokeWith(0),
+			});
+			const look = async () => {
+				const pixels = await canvas.readPixels();
+				// To the four: a layer of its own rounds a see-through line's ink.
+				return [60, 130, 200].map(
+					(x) => Math.round(Number(pixels[(60 * WIDTH + x) * 4 + 1]) / 4) * 4,
+				);
+			};
+			const press = (points: number[]) => {
+				id += 1;
+				placeStroke(places, id, points, []);
+				runFrame();
+			};
+
+			press(first);
+			const [ink, paper] = await look();
+			expect(ink).toBeLessThan(paper - 60);
+			press(first.map((value, i) => (i % 2 ? value : value + 140)));
+			expect(await look()).toEqual([ink, paper, ink]);
+			await canvas.commit(documentOf(landed), null);
+			expect(await look()).toEqual([ink, paper, ink]);
+			await canvas.drawTree(strokeWith(1));
+			expect(await look()).toEqual([ink, paper, ink]);
+			// Before the passive effects of the tree that landed the first.
+			press(first.map((value, i) => (i % 2 ? value : value + 70)));
+			expect(await look()).toEqual([ink, ink, ink]);
+		},
+	);
 });

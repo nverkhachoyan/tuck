@@ -24,6 +24,7 @@ import {
 } from "../strokes/useEraseTracking";
 import type { DocumentViewport } from "../viewport/viewport";
 import type { CanvasLookups, CanvasTool, ToolStroke } from "./canvasTool";
+import { useStrokePlaces } from "./strokePlaces";
 import { usePaintGesture } from "./usePaintGesture";
 import { usePenNib } from "./usePenNib";
 
@@ -75,6 +76,7 @@ export function useToolStroke({
 }) {
 	const strokePoints = useSharedValue<number[]>([]);
 	const strokeId = useSharedValue(0);
+	const places = useStrokePlaces();
 	const painting = useSharedValue(false);
 	const nib = usePenNib();
 	const [landedStrokeId, setLandedStrokeId] = useState(0);
@@ -221,6 +223,7 @@ export function useToolStroke({
 		viewport,
 		points: strokePoints,
 		strokeId,
+		places,
 		onStroke: handleStroke,
 		shouldTakeDrag,
 		straighten: paintOptions?.straighten ?? false,
@@ -239,6 +242,7 @@ export function useToolStroke({
 		const behavior = strokeBehaviorOf(tool);
 		return {
 			tool,
+			places,
 			points: strokePoints,
 			shares: nib.shares,
 			id: strokeId,
@@ -258,6 +262,7 @@ export function useToolStroke({
 		strokePoints,
 		nib,
 		strokeId,
+		places,
 		landedStrokeId,
 		selectedLayer,
 		shiftHeld,

@@ -150,7 +150,11 @@ export function imageBox(layer: { width: number; height: number }) {
 }
 
 // White/black are mask luminance values, not theme colors.
-export function MaskStrokePath({
+export function maskStrokeColor(stroke: Pick<CutStroke, "type">): string {
+	return stroke.type === "pen" ? "white" : "black";
+}
+
+function MaskStrokePath({
 	path,
 	stroke,
 }: {
@@ -164,7 +168,7 @@ export function MaskStrokePath({
 			strokeCap="round"
 			strokeJoin="round"
 			strokeWidth={stroke.width}
-			color={stroke.type === "pen" ? "white" : "black"}
+			color={maskStrokeColor(stroke)}
 		>
 			{stroke.feather !== undefined && (
 				<BlurMask blur={stroke.feather} style="normal" />

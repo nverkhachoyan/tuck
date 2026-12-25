@@ -17,12 +17,17 @@ import {
 	useBuilt,
 	useFreeReplaced,
 } from "../useFreeReplaced";
-import { type LiveStroke, type StrokeRenderer, unlanded } from "./strokeTypes";
+import {
+	type LiveStroke,
+	type StrokeRenderer,
+	unlandedStrokes,
+} from "./strokeTypes";
 
 type RedactBrushTool = Extract<CanvasTool, { type: "redactBrush" }>;
 
 const EMPTY_MARKS: ReturnType<typeof maskMarks> = [];
 
+// One recording for them all: a blur over a blur would hide more until they land.
 // `layer === null` records a standalone stroke in document space for a new layer.
 function LiveRedactionStrokes({
 	layer,
@@ -46,28 +51,29 @@ function LiveRedactionStrokes({
 			[layer, toolEffect],
 		),
 	);
+	const { places, landedId } = stroke;
 	const picture = useDerivedValue(() => {
 		const { effect, transform, marks, idle } = resting.value;
-		const points = unlanded(stroke);
-		if (points.length === 0) return idle ?? noted(built, emptyPicture());
-		const path = strokePath(points);
+		const lines = unlandedStrokes(places, landedId);
+		if (lines.length === 0) return idle ?? noted(built, emptyPicture());
+		const paths = lines.map(strokePath);
 		const recorded = recordRedactionStrokes(
 			effect,
 			transform ?? identityTransform,
 			marks,
 			{
-				mark: {
+				marks: paths.map((path) => ({
 					path,
 					width: brush.width,
 					eraser: brush.type === "eraser",
-				},
+				})),
 				layerTransform: transform,
 			},
 			null,
 		);
-		path.dispose();
+		for (const path of paths) path.dispose();
 		return noted(built, recorded);
-	}, [resting, brush, stroke]);
+	}, [resting, brush, places, landedId]);
 	useFreeReplaced(built, picture);
 	return <Picture picture={picture} />;
 }
@@ -84,6 +90,11 @@ export const redactBrushStrokeRenderer: StrokeRenderer<RedactBrushTool> = {
 		) : null,
 	renderNewLayer: (stroke, tool) =>
 		tool.brush.type === "pen" ? (
-			<LiveRedactionStrokes layer={null} stroke={stroke} tool={tool} />
+			<LiveRedactionStrokes
+				key={stroke.landedId}
+				layer={null}
+				stroke={stroke}
+				tool={tool}
+			/>
 		) : null,
 };

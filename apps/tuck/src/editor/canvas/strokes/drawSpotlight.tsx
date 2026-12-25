@@ -1,41 +1,30 @@
-import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
+import { useCallback } from "react";
+import type { DerivedValue } from "react-native-reanimated";
 import {
-	Group,
-	Oval,
-	Path,
-	RoundedRect,
+	ClipOp,
+	PaintStyle,
 	rect,
 	rrect,
-	type SkPath,
-	type SkRect,
-	type SkRRect,
+	type SkCanvas,
+	Skia,
 } from "react-native-skia";
 import { colors } from "@/ui/theme";
 import type { Size } from "../../document/geometry";
 import { identityTransform } from "../../layers/base";
-import { toTransformList } from "../../layers/layerTransform";
 import { spotlightVeilPath } from "../../layers/spotlight/SpotlightLayerView";
 import {
 	clampSpotlightCornerRadius,
 	spotlightBorderWidth,
 } from "../../layers/spotlight/spotlight";
 import type { CanvasTool } from "../input/canvasTool";
-import {
-	SELECTION_STROKE_PX,
-	useScreenPixels,
-} from "../selection/SelectionOverlay";
+import { SELECTION_STROKE_PX } from "../selection/SelectionOverlay";
 import { shapeFromDrag } from "../selection/shapeDrag";
-import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
-import {
-	dragEnds,
-	type LiveStroke,
-	type StrokeRenderer,
-	unlanded,
-} from "./strokeTypes";
+import { dragEnds, type LiveStroke, type StrokeRenderer } from "./strokeTypes";
+import { UnlandedStrokes } from "./UnlandedStrokes";
 
 type DrawSpotlightTool = Extract<CanvasTool, { type: "drawSpotlight" }>;
 
-function LiveNewSpotlight({
+function LiveNewSpotlights({
 	stroke,
 	tool,
 	viewScale,
@@ -51,124 +40,83 @@ function LiveNewSpotlight({
 	const rawCornerRadius = shape === "rect" ? (style.cornerRadius ?? 0) : 0;
 	const borderWidth = spotlightBorderWidth(style);
 	const borderColor = borderWidth > 0 ? (style.borderColor ?? null) : null;
-	const canvasWidth = documentSize.width;
-	const canvasHeight = documentSize.height;
-	const canvasClip = rect(0, 0, canvasWidth, canvasHeight);
-	const outline = useScreenPixels(viewScale, SELECTION_STROKE_PX);
-
-	const placement = useDerivedValue(() => {
-		const points = unlanded(stroke);
-		if (points.length === 0) return null;
-		const [from, to] = dragEnds(points);
-		return shapeFromDrag(
-			shape === "ellipse" ? "ellipse" : "rectangle",
-			from,
-			to,
-			{
-				shift: stroke.shiftHeld?.value ?? false,
-				alt: stroke.altHeld?.value ?? false,
-			},
-		);
-	});
-
-	const transform = useDerivedValue(() => {
-		const { x = 0, y = 0 } = placement.value ?? {};
-		return toTransformList({ ...identityTransform, x, y });
-	});
-
-	const built = useBuilt();
-	const veilPath = useDerivedValue<SkPath>(() => {
-		const shown = placement.value;
-		if (!shown || shown.width <= 0 || shown.height <= 0) {
-			return noted(
-				built,
-				spotlightVeilPath(shape, 0, 0, 0, identityTransform, 0, 0),
+	const { width: canvasWidth, height: canvasHeight } = documentSize;
+	const { shiftHeld, altHeld } = stroke;
+	const draw = useCallback(
+		(canvas: SkCanvas, points: number[]) => {
+			"worklet";
+			if (points.length === 0) return;
+			const [from, to] = dragEnds(points);
+			const { x, y, width, height } = shapeFromDrag(
+				shape === "ellipse" ? "ellipse" : "rectangle",
+				from,
+				to,
+				{ shift: shiftHeld?.value ?? false, alt: altHeld?.value ?? false },
 			);
-		}
-		return noted(
-			built,
-			spotlightVeilPath(
+			if (width <= 0 || height <= 0) return;
+			const halfWidth = width / 2;
+			const halfHeight = height / 2;
+			const veil = spotlightVeilPath(
 				shape,
-				shown.width / 2,
-				shown.height / 2,
+				halfWidth,
+				halfHeight,
 				rawCornerRadius,
-				{ ...identityTransform, x: shown.x, y: shown.y },
+				{ ...identityTransform, x, y },
 				canvasWidth,
 				canvasHeight,
-			),
-		);
-	}, [built, shape, rawCornerRadius, canvasWidth, canvasHeight, placement]);
-	useFreeReplaced(built, veilPath);
-
-	const cutoutRect = useDerivedValue<SkRect>(() => {
-		const shown = placement.value;
-		if (!shown || shown.width <= 0 || shown.height <= 0) {
-			return rect(0, 0, 0, 0);
-		}
-		return rect(-shown.width / 2, -shown.height / 2, shown.width, shown.height);
-	}, [placement]);
-
-	const cutoutRRect = useDerivedValue<SkRRect>(() => {
-		const shown = placement.value;
-		if (!shown || shown.width <= 0 || shown.height <= 0) {
-			return rrect(rect(0, 0, 0, 0), 0, 0);
-		}
-		const r = clampSpotlightCornerRadius(
-			shown.width / 2,
-			shown.height / 2,
+			);
+			const cutout = rect(-halfWidth, -halfHeight, width, height);
+			const radius = clampSpotlightCornerRadius(
+				halfWidth,
+				halfHeight,
+				rawCornerRadius,
+			);
+			const paint = Skia.Paint();
+			const outline = (color: string, strokeWidth: number) => {
+				paint.setStyle(PaintStyle.Stroke);
+				paint.setStrokeWidth(strokeWidth);
+				paint.setColor(Skia.Color(color));
+				if (shape === "ellipse") canvas.drawOval(cutout, paint);
+				else canvas.drawRRect(rrect(cutout, radius, radius), paint);
+			};
+			canvas.save();
+			canvas.clipRect(
+				rect(0, 0, canvasWidth, canvasHeight),
+				ClipOp.Intersect,
+				true,
+			);
+			canvas.translate(x, y);
+			paint.setAntiAlias(true);
+			paint.setColor(Skia.Color(dimColor));
+			paint.setAlphaf(paint.getAlphaf() * dimOpacity);
+			canvas.drawPath(veil, paint);
+			if (borderColor !== null) outline(borderColor, borderWidth);
+			outline(colors.selection, SELECTION_STROKE_PX / viewScale.value);
+			canvas.restore();
+			paint.dispose();
+			veil.dispose();
+		},
+		[
+			shape,
+			dimColor,
+			dimOpacity,
 			rawCornerRadius,
-		);
-		return rrect(
-			rect(-shown.width / 2, -shown.height / 2, shown.width, shown.height),
-			r,
-			r,
-		);
-	}, [placement, rawCornerRadius]);
-
-	return (
-		<Group clip={canvasClip}>
-			<Group transform={transform}>
-				<Path path={veilPath} color={dimColor} opacity={dimOpacity} />
-				{borderColor !== null &&
-					(shape === "ellipse" ? (
-						<Oval
-							rect={cutoutRect}
-							style="stroke"
-							strokeWidth={borderWidth}
-							color={borderColor}
-						/>
-					) : (
-						<RoundedRect
-							rect={cutoutRRect}
-							style="stroke"
-							strokeWidth={borderWidth}
-							color={borderColor}
-						/>
-					))}
-				{shape === "ellipse" ? (
-					<Oval
-						rect={cutoutRect}
-						style="stroke"
-						strokeWidth={outline}
-						color={colors.selection}
-					/>
-				) : (
-					<RoundedRect
-						rect={cutoutRRect}
-						style="stroke"
-						strokeWidth={outline}
-						color={colors.selection}
-					/>
-				)}
-			</Group>
-		</Group>
+			borderWidth,
+			borderColor,
+			canvasWidth,
+			canvasHeight,
+			shiftHeld,
+			altHeld,
+			viewScale,
+		],
 	);
+	return <UnlandedStrokes stroke={stroke} draw={draw} />;
 }
 
 export const drawSpotlightStrokeRenderer: StrokeRenderer<DrawSpotlightTool> = {
 	renderNewLayer: (stroke, tool, viewScale, documentSize) =>
 		documentSize ? (
-			<LiveNewSpotlight
+			<LiveNewSpotlights
 				stroke={stroke}
 				tool={tool}
 				viewScale={viewScale}

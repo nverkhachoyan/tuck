@@ -1,18 +1,18 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import {
-	useDerivedValue,
 	useSharedValue,
 	withRepeat,
 	withTiming,
 } from "react-native-reanimated";
-import { Group, Path } from "react-native-skia";
+import { Group, Path, type SkCanvas } from "react-native-skia";
 import { colors } from "@/ui/theme";
 import type { MaskStroke } from "../../layers/strokes";
-import { pathFor, strokePath } from "../../render/strokePaths";
+import { pathFor } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
-import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { BrushRing } from "./BrushRing";
-import { type LiveStroke, type StrokeRenderer, unlanded } from "./strokeTypes";
+import { drawLine } from "./drawLine";
+import type { LiveStroke, StrokeRenderer } from "./strokeTypes";
+import { UnlandedStrokes } from "./UnlandedStrokes";
 
 type FillBrushTool = Extract<CanvasTool, { type: "fillBrush" }>;
 
@@ -28,13 +28,16 @@ const BRUSH = {
 	color: colors.selection,
 } as const;
 
-function LiveMark({ stroke, width }: { stroke: LiveStroke; width: number }) {
-	const built = useBuilt();
-	const path = useDerivedValue(() =>
-		noted(built, strokePath(unlanded(stroke))),
+function LiveMarks({ stroke, width }: { stroke: LiveStroke; width: number }) {
+	const draw = useCallback(
+		(canvas: SkCanvas, points: number[]) => {
+			"worklet";
+			const { color } = BRUSH;
+			drawLine(canvas, points, { width, color, opacity: OPACITY });
+		},
+		[width],
 	);
-	useFreeReplaced(built, path);
-	return <Path path={path} {...BRUSH} strokeWidth={width} opacity={OPACITY} />;
+	return <UnlandedStrokes stroke={stroke} draw={draw} />;
 }
 
 // Pulses from when it lands until it's filled.
@@ -64,7 +67,7 @@ export const fillBrushStrokeRenderer: StrokeRenderer<FillBrushTool> = {
 				// biome-ignore lint/suspicious/noArrayIndexKey: a stroke has no id, and the oldest leaves first
 				<FillingMark key={index} mark={mark} />
 			))}
-			<LiveMark stroke={stroke} width={tool.width} />
+			<LiveMarks stroke={stroke} width={tool.width} />
 		</Group>
 	),
 	renderOverlay: ({ tool, ring, scale, stroke, selectionColor }) => (

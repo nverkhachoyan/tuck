@@ -56,6 +56,6 @@ function LiveBox({
 
 export const pickSubjectStrokeRenderer: StrokeRenderer<PickSubjectTool> = {
 	renderNewLayer: (stroke, _tool, viewScale) => (
-		<LiveBox stroke={stroke} viewScale={viewScale} />
+		<LiveBox key={stroke.landedId} stroke={stroke} viewScale={viewScale} />
 	),
 };

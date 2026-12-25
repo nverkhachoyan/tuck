@@ -6,6 +6,7 @@ import type { ColorMatrix } from "../../layers/image/adjustments";
 import type { Layer } from "../../layers/layer";
 import type { ConnectorPortTarget } from "../../layers/shape/connectorBindings";
 import type { CanvasTool } from "../input/canvasTool";
+import type { StrokePlaces } from "../input/strokePlaces";
 import type { LiveBrushSize } from "../input/useBrushSizing";
 import type { LiveTransform } from "../selection/liveTransform";
 import type { EraseFades, StrokeOpacities } from "./eraseFades";
@@ -14,6 +15,9 @@ import type { EraseFades, StrokeOpacities } from "./eraseFades";
 // would blink: a shared value redraws the canvas before the new document renders.
 export type LiveStroke = {
 	tool: CanvasTool;
+	// Holds it and those finished before it, which the canvas may not show in the
+	// document yet.
+	places: StrokePlaces;
 	// Flat pairs in document space.
 	points: SharedValue<number[]>;
 	// A tapered pen's `PenNib.shares`.
@@ -80,9 +84,34 @@ export type StrokeRenderer<T extends CanvasTool = CanvasTool> = {
 	renderOverlay?: (props: StrokeOverlayProps<T>) => ReactNode;
 };
 
+// Stroke `id`, or a later one that took its place.
+export function strokeInPlace(stroke: LiveStroke, id: number): LiveStroke {
+	return {
+		...stroke,
+		...stroke.places[id % stroke.places.length],
+		landedId: id - 1,
+	};
+}
+
 export function unlanded(stroke: LiveStroke): number[] {
 	"worklet";
 	return stroke.id.value > stroke.landedId ? stroke.points.value : [];
+}
+
+// The points of each stroke the canvas doesn't show in the document yet, oldest first.
+export function unlandedStrokes(
+	places: StrokePlaces,
+	landedId: number,
+): number[][] {
+	"worklet";
+	const strokes: number[][] = [];
+	for (let next = landedId + 1; next <= landedId + places.length; next++) {
+		const { id, points } = places[next % places.length];
+		if (id.value > landedId && points.value.length > 0) {
+			strokes.push(points.value);
+		}
+	}
+	return strokes;
 }
 
 export function dragEnds(points: number[]): [Point, Point] {
