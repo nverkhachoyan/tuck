@@ -159,6 +159,25 @@ export function listedProject(
 	};
 }
 
+/** Puts the project last edited first. */
+export function sortByLastEdit(projects: ProjectSummary[]): ProjectSummary[] {
+	return projects.sort(
+		(a, b) =>
+			(b.status === "ready" ? b.updatedAt : 0) -
+			(a.status === "ready" ? a.updatedAt : 0),
+	);
+}
+
+/** The list with `id` as it's now `listed`, or without it when that's null. */
+export function relistProject(
+	projects: readonly ProjectSummary[],
+	id: string,
+	listed: ProjectSummary | null,
+): ProjectSummary[] {
+	const others = projects.filter((project) => project.id !== id);
+	return listed ? sortByLastEdit([...others, listed]) : others;
+}
+
 export function mapImageUris(
 	document: EditorDocument,
 	map: (uri: string) => string,

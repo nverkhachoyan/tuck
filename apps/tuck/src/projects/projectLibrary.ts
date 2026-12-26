@@ -23,6 +23,7 @@ import {
 	projectLabel,
 	projectName,
 	type SavedProject,
+	sortByLastEdit,
 	summarize,
 } from "./projectFile";
 import {
@@ -215,13 +216,7 @@ export function createProjectLibrary(
 		const projects = await Promise.all(
 			ids.filter((id) => !open.isOpen(id)).map(listProject),
 		);
-		return projects
-			.filter((project) => project !== null)
-			.sort(
-				(a, b) =>
-					(b.status === "ready" ? b.updatedAt : 0) -
-					(a.status === "ready" ? a.updatedAt : 0),
-			);
+		return sortByLastEdit(projects.filter((project) => project !== null));
 	}
 
 	async function listProject(id: string): Promise<ProjectSummary | null> {
@@ -310,6 +305,8 @@ export function createProjectLibrary(
 		exportProjectArchive,
 		importProjectArchive,
 		listProjects,
+		listProject,
+		subscribeElsewhere: storage.subscribeElsewhere,
 		updateThumbnail,
 	};
 }

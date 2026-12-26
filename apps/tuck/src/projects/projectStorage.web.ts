@@ -1,5 +1,9 @@
 import { createIndexedDatabase } from "@/platform/indexedDb";
-import { MISSING_IMAGE_MESSAGE, type ProjectStorage } from "./projectContract";
+import {
+	type ChangeElsewhere,
+	MISSING_IMAGE_MESSAGE,
+	type ProjectStorage,
+} from "./projectContract";
 import { PHOTO_FILE } from "./projectFile";
 
 const DATABASE = "tuck";
@@ -66,6 +70,39 @@ async function releaseProject(id: string) {
 	heldLocks.delete(id);
 	held.release();
 	await held.finished;
+}
+
+// Made when first used: one open in Node would keep the web build from ending.
+let otherTabs: BroadcastChannel | null = null;
+
+function openChannel(): BroadcastChannel | null {
+	if (typeof BroadcastChannel === "undefined") return null;
+	otherTabs ??= new BroadcastChannel("tuck-projects");
+	return otherTabs;
+}
+
+function announce(type: "saving" | "saved", id: string) {
+	openChannel()?.postMessage({ type, id } satisfies ChangeElsewhere);
+}
+
+function announceSaving(id: string) {
+	announce("saving", id);
+}
+
+function subscribeElsewhere(listener: (change: ChangeElsewhere) => void) {
+	const channel = openChannel();
+	const onMessage = (event: MessageEvent<ChangeElsewhere>) =>
+		listener(event.data);
+	// A tab that was asleep or in the back/forward cache may have missed some.
+	const onVisibility = () => {
+		if (document.visibilityState === "visible") listener({ type: "missed" });
+	};
+	channel?.addEventListener("message", onMessage);
+	document.addEventListener("visibilitychange", onVisibility);
+	return () => {
+		channel?.removeEventListener("message", onMessage);
+		document.removeEventListener("visibilitychange", onVisibility);
+	};
 }
 
 const { run } = createIndexedDatabase({
@@ -196,11 +233,16 @@ async function writeProjectFile(id: string, json: string, summary: string) {
 		askedToPersist = true;
 		void navigator.storage?.persist?.();
 	}
-	await run([PROJECTS], "readwrite", (t) => {
-		const projects = t.objectStore(PROJECTS);
-		projects.put(summary, summaryKey(id));
-		return projects.put(json, id);
-	});
+	try {
+		await run([PROJECTS], "readwrite", (t) => {
+			const projects = t.objectStore(PROJECTS);
+			projects.put(summary, summaryKey(id));
+			return projects.put(json, id);
+		});
+	} finally {
+		// Also after a failed save, so a picture withheld for it comes back.
+		announce("saved", id);
+	}
 }
 
 async function readSummary(id: string): Promise<string | null> {
@@ -240,6 +282,11 @@ async function remakeSummary(
 }
 
 async function removeProject(id: string) {
+	await deleteProject(id);
+	announce("saved", id);
+}
+
+async function deleteProject(id: string) {
 	await run([PROJECTS, PHOTOS], "readwrite", (t) => {
 		t.objectStore(PROJECTS).delete(id);
 		t.objectStore(PROJECTS).delete(summaryKey(id));
@@ -258,8 +305,10 @@ async function removeInactiveProject(
 		lockName(id),
 		{ ifAvailable: true },
 		async (lock) => {
+			// Not announced: listing a project does this, so two tabs that list one
+			// when told of it would never stop telling each other.
 			if (lock && shouldRemove(await readProjectFile(id))) {
-				await removeProject(id);
+				await deleteProject(id);
 			}
 		},
 	);
@@ -298,6 +347,8 @@ const storage: ProjectStorage = {
 	removeProject,
 	removeInactiveProject,
 	listProjectIds,
+	announceSaving,
+	subscribeElsewhere,
 };
 
 export default storage;

@@ -154,12 +154,15 @@ export function createOpenProjects(
 			name: project.name ?? undefined,
 			...(project.template && { template: true }),
 		};
+		const withheld = thumbnail !== null && !isThumbnailCurrent(written);
+		// Before the write, so another tab's Home hides the old picture as it's saved.
+		if (withheld) storage.announceSaving(id);
 		await storage.writeProjectFile(
 			id,
 			serializeOpenProject(project, saved, updatedAt, thumbnail),
 			summarize(written),
 		);
-		if (thumbnail && !isThumbnailCurrent(written)) {
+		if (withheld) {
 			for (const listener of withheldListeners) listener(id);
 		}
 	}

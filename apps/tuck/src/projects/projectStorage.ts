@@ -227,6 +227,13 @@ async function listProjectIds(): Promise<string[]> {
 	];
 }
 
+// Native has no other tabs.
+function announceSaving(_id: string) {}
+
+function subscribeElsewhere() {
+	return () => {};
+}
+
 const storage: ProjectStorage = {
 	claimProject,
 	releaseProject,
@@ -247,6 +254,8 @@ const storage: ProjectStorage = {
 	removeProject,
 	removeInactiveProject,
 	listProjectIds,
+	announceSaving,
+	subscribeElsewhere,
 };
 
 export default storage;
