@@ -4,7 +4,6 @@ import {
 	type SharedValue,
 	useAnimatedReaction,
 	useDerivedValue,
-	useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
@@ -18,7 +17,7 @@ import {
 	strokeBoxes,
 	strokesHitBy,
 } from "../../layers/strokes";
-import { strokePath } from "../../render/strokePaths";
+import { strokesPath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
 import { HIT_PADDING_PX, type LayerTarget } from "../selection/hitTest";
 import { shareOnce } from "../selection/layerTargets";
@@ -114,7 +113,6 @@ export function useEraseTracking({
 	const erasing = tool?.type === "erase" && tool.mode === "eraser";
 	const fades = useEraseFades();
 	const [keptOpacities] = useState(() => new Map<string, StrokeOpacities>());
-	const nearDrawings = useSharedValue<Record<string, boolean>>({});
 	const eraseTargets = useMemo(
 		() =>
 			tool?.type === "erase" && tool.mode === "eraser"
@@ -212,30 +210,32 @@ export function useEraseTracking({
 		return (points: number[]) => {
 			"worklet";
 			if (points.length === 0) {
-				nearDrawings.value = {};
 				dropSwipe(fades, strokeId.value);
 				return;
 			}
 			// A drawing joins the live eraser a width ahead of it, so it
 			// clears from the first frame the line reaches ink.
-			let near: Record<string, boolean> | null = null;
-			for (const target of eraseTargets) {
-				if (nearDrawings.value[target.id] || near?.[target.id]) continue;
-				const ahead =
-					(eraserWidth * 1.5) / target.transform.scaleX + target.reach;
-				const { halfWidth, halfHeight } = target.box;
-				const inside = (point: Point) => {
-					"worklet";
-					return (
-						Math.abs(point.x) <= halfWidth + ahead &&
-						Math.abs(point.y) <= halfHeight + ahead
-					);
-				};
-				if (segmentsNear(points, target.transform, ahead, inside)) {
-					near = { ...(near ?? {}), [target.id]: true };
+			const nearDrawings = (near: readonly string[]) => {
+				"worklet";
+				const found: string[] = [];
+				for (const target of eraseTargets) {
+					if (near.includes(target.id)) continue;
+					const ahead =
+						(eraserWidth * 1.5) / target.transform.scaleX + target.reach;
+					const { halfWidth, halfHeight } = target.box;
+					const inside = (point: Point) => {
+						"worklet";
+						return (
+							Math.abs(point.x) <= halfWidth + ahead &&
+							Math.abs(point.y) <= halfHeight + ahead
+						);
+					};
+					if (segmentsNear(points, target.transform, ahead, inside)) {
+						found.push(target.id);
+					}
 				}
-			}
-			if (near) nearDrawings.value = { ...nearDrawings.value, ...near };
+				return found;
+			};
 			const hitShapes = (crossed: readonly string[]) => {
 				"worklet";
 				const hits: string[] = [];
@@ -276,6 +276,7 @@ export function useEraseTracking({
 				strokePoints.value,
 				touchReach,
 				hitShapes,
+				nearDrawings,
 			);
 			if (tick && fresh) scheduleOnRN(hapticTick);
 		};
@@ -285,7 +286,6 @@ export function useEraseTracking({
 		eraserWidth,
 		touchReach,
 		eraseTargets,
-		nearDrawings,
 		fades,
 		strokeId,
 		strokePoints,
@@ -322,22 +322,28 @@ export function useEraseTracking({
 			strokeUnderPointer(pointer, strokeTargets, landedStrokeId),
 		);
 	}, [fades, strokeTargets, landedStrokeId, pointer]);
-	// Kept non-empty when the stroke lands so the canvas does not blink before
-	// the committed document renders; `ErasedDrawing` detaches it on render.
+	// Not emptied when `tool` changes: the canvas may still show the document from
+	// before the last erase, and `SyncErase` clears the swipes once it doesn't.
 	const built = useBuilt();
+	const { swipes } = fades;
 	const erasePath = useDerivedValue(
-		() => noted(built, strokePath(erasing ? strokePoints.value : [])),
-		[erasing],
+		() =>
+			noted(
+				built,
+				strokesPath(
+					swipes.value
+						.filter((swipe) => swipe.drawings.length > 0)
+						.map((swipe) => swipe.points),
+				),
+			),
+		[swipes],
 	);
 	useFreeReplaced(built, erasePath);
 
 	const mode = tool?.type === "erase" ? tool.mode : null;
-	const fields = useMemo<
-		Pick<LiveStroke, "erasePath" | "nearDrawings" | "erase">
-	>(
+	const fields = useMemo<Pick<LiveStroke, "erasePath" | "erase">>(
 		() => ({
 			erasePath: erasing ? erasePath : null,
-			nearDrawings: erasing ? nearDrawings : null,
 			erase: mode
 				? {
 						mode,
@@ -349,7 +355,7 @@ export function useEraseTracking({
 					}
 				: null,
 		}),
-		[erasing, mode, erasePath, nearDrawings, fades, showErase, strokeTargets],
+		[erasing, mode, erasePath, fades, showErase, strokeTargets],
 	);
 
 	return { onSegment, fields };

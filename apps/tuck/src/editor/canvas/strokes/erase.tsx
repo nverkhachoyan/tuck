@@ -23,7 +23,7 @@ import {
 
 type EraseTool = Extract<CanvasTool, { type: "erase" }>;
 
-// Joins the live erase path only once `nearDrawings` flags it, so untouched
+// Joins the live erase path only once an erase in it has come near, so untouched
 // drawings avoid paying for a saved layer.
 function ErasedDrawing({
 	layer,
@@ -40,13 +40,14 @@ function ErasedDrawing({
 }) {
 	const [near, setNear] = useState(false);
 	const { id } = layer;
-	const { nearDrawings, erasePath } = stroke;
+	const { erasePath } = stroke;
+	const swipes = stroke.erase?.fades.swipes;
 	useAnimatedReaction(
-		() => stroke.id.value > stroke.landedId && nearDrawings?.value[id] === true,
+		() => swipes?.value.some((swipe) => swipe.drawings.includes(id)) === true,
 		(now, before) => {
 			if (now !== before) scheduleOnRN(setNear, now);
 		},
-		[id, stroke],
+		[id, swipes],
 	);
 	return (
 		<LayerContent
@@ -123,7 +124,7 @@ export const eraseStrokeRenderer: StrokeRenderer<EraseTool> = {
 				/>
 			);
 		}
-		if (layer.type === "drawing" && stroke.nearDrawings) {
+		if (layer.type === "drawing" && stroke.erasePath) {
 			return (
 				<ErasedDrawing
 					layer={layer}

@@ -35,6 +35,8 @@ type Swipe = {
 	// Places in the drawings on screen, by drawing id.
 	strokes: Record<string, number[]>;
 	shapes: string[];
+	// The drawings the pixel eraser has come near.
+	drawings: string[];
 };
 
 // What the erasers have faded in the version of the document that's on screen, which
@@ -53,7 +55,7 @@ export type EraseFades = {
 const NO_TARGETS: readonly StrokeTarget[] = [];
 const NO_SWIPES: readonly Swipe[] = [];
 const NO_OPACITIES: StrokeOpacities = [];
-const NO_SHAPES: readonly string[] = [];
+const NO_IDS: readonly string[] = [];
 
 export function useEraseFades(): EraseFades {
 	const shownTargets = useSharedValue(NO_TARGETS);
@@ -61,7 +63,7 @@ export function useEraseFades(): EraseFades {
 	const swipes = useSharedValue(NO_SWIPES);
 	const hoveredStroke = useSharedValue<HoveredStroke | null>(null);
 	const fadedStrokes = useSharedValue(NO_OPACITIES);
-	const crossedShapes = useSharedValue(NO_SHAPES);
+	const crossedShapes = useSharedValue(NO_IDS);
 	return useMemo(
 		() => ({
 			shownTargets,
@@ -169,8 +171,9 @@ export function dropSwipe(fades: EraseFades, id: number) {
 
 /**
  * Fades what `segment` crosses in the drawings on screen. `points` is the whole
- * swipe so far. `hitShapes` gives the shapes the segment crosses besides those it's
- * given. Returns whether a stroke started to fade.
+ * swipe so far. `hitShapes` and `nearDrawings` give the shapes the segment crosses and
+ * the drawings it comes near, besides those they're given. Returns whether a stroke
+ * started to fade.
  */
 export function crossSegment(
 	fades: EraseFades,
@@ -179,6 +182,7 @@ export function crossSegment(
 	points: number[],
 	reach: number,
 	hitShapes: (crossed: readonly string[]) => string[],
+	nearDrawings: (near: readonly string[]) => string[],
 ): boolean {
 	"worklet";
 	const others = fades.swipes.value.filter((swipe) => swipe.id !== id);
@@ -202,11 +206,19 @@ export function crossSegment(
 			}
 		}
 	}
-	const crossed = running?.shapes ?? NO_SHAPES;
+	const crossed = running?.shapes ?? NO_IDS;
 	const shapes = hitShapes(crossed);
+	const near = running?.drawings ?? NO_IDS;
 	fades.swipes.value = [
 		...others,
-		{ id, points, reach, strokes, shapes: [...crossed, ...shapes] },
+		{
+			id,
+			points,
+			reach,
+			strokes,
+			shapes: [...crossed, ...shapes],
+			drawings: [...near, ...nearDrawings(near)],
+		},
 	];
 	if (fresh.length > 0) {
 		for (const opacity of fresh) opacity.value = DIMMED_OPACITY;

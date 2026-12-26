@@ -15,7 +15,10 @@ import {
 } from "../../document/document";
 import type { Transform } from "../../document/geometry";
 import { createDrawingLayer } from "../../layers/drawing/drawing";
-import { eraseWholeStrokes } from "../../layers/drawing/drawingEdits";
+import {
+	eraseStroke,
+	eraseWholeStrokes,
+} from "../../layers/drawing/drawingEdits";
 import type { Layer } from "../../layers/layer";
 import { transformLayer, transformLayers } from "../../layers/layerEdits";
 import { createLoupeLayer } from "../../layers/loupe/loupe";
@@ -876,13 +879,14 @@ test("draws a new callout on a large canvas as it lands, with its longer tail", 
 	expect(bottom).toBeGreaterThan(2912 * zoom);
 });
 
-describe("the Stroke eraser", () => {
-	const tool = {
+describe("the Eraser", () => {
+	const wholeStrokes = {
 		type: "erase",
 		mode: "stroke",
 		width: 1,
 		scope: null,
 	} as const;
+	const pixels = { ...wholeStrokes, mode: "eraser", width: 16 } as const;
 	const TOPS = [15, 45, 75, 105];
 	const pen = (y: number) => ({
 		type: "pen" as const,
@@ -909,7 +913,10 @@ describe("the Stroke eraser", () => {
 			: Object.values(value).flatMap(inputsOf);
 	};
 
-	async function openEraser(first: EditorDocument) {
+	async function openEraser(
+		first: EditorDocument,
+		tool: typeof wholeStrokes | typeof pixels = wholeStrokes,
+	) {
 		const hover = {
 			x: mutable(0) as SharedValue<number>,
 			y: mutable(0) as SharedValue<number>,
@@ -937,13 +944,17 @@ describe("the Stroke eraser", () => {
 			});
 		}) as never);
 		const app = await renderHook(
-			(props: { document: EditorDocument; landedStrokeId: number }) => {
+			(props: {
+				document: EditorDocument;
+				landedStrokeId: number;
+				tool: CanvasTool | null;
+			}) => {
 				const targets = useMemo(
 					() => layerTargets(props.document, 1),
 					[props.document],
 				);
 				return useEraseTracking({
-					tool,
+					tool: props.tool,
 					viewport: { scale: 1, offsetX: 0, offsetY: 0 },
 					scale: 4,
 					document: props.document,
@@ -954,7 +965,7 @@ describe("the Stroke eraser", () => {
 					hover,
 				});
 			},
-			{ initialProps: { document: first, landedStrokeId: 0 } },
+			{ initialProps: { document: first, landedStrokeId: 0, tool } },
 		);
 		let landedId = 0;
 		const stroke = () =>
@@ -1013,15 +1024,25 @@ describe("the Stroke eraser", () => {
 			// The app's tree has the document, and Skia's doesn't yet.
 			land: async (document: EditorDocument) => {
 				landedId = strokeId.value;
-				await app.rerender({ document, landedStrokeId: landedId });
+				await app.rerender({ document, landedStrokeId: landedId, tool });
 				await canvas.commit(document, null);
 			},
 			undo: async (document: EditorDocument) => {
-				await app.rerender({ document, landedStrokeId: landedId });
+				await app.rerender({ document, landedStrokeId: landedId, tool });
 				await canvas.commit(document, null);
+			},
+			// The app's tree has closed the tool, and Skia's hasn't yet.
+			close: async (document: EditorDocument) => {
+				await app.rerender({ document, landedStrokeId: landedId, tool: null });
+				runFrame();
 			},
 			// Up to the new tree's first frame.
 			draw: () => canvas.drawTree(stroke()),
+			// What's queued behind it, and the state it sets.
+			settle: async () => {
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				runFrame();
+			},
 		};
 	}
 
@@ -1101,6 +1122,79 @@ describe("the Stroke eraser", () => {
 			await eraser.draw();
 			expect(await eraser.look()).toBe(seen);
 		}
+	});
+
+	const erased = (document: EditorDocument, points: number[]) =>
+		eraseStroke(
+			document,
+			{ type: "eraser", width: pixels.width, points },
+			null,
+		);
+
+	test("keeps ink gone from the erase that took it until its document is drawn", async () => {
+		const first = documentOf(drawingAt(60, TOPS), drawingAt(180, TOPS));
+		const eraser = await openEraser(first, pixels);
+		eraser.press(60, 15);
+		await eraser.settle();
+		expect(await eraser.look()).toBe("-FFF FFFF");
+
+		const second = erased(first, [60, 15]);
+		await eraser.land(second);
+		eraser.press(180, 45);
+		expect((await eraser.look()).slice(0, 4)).toBe("-FFF");
+		await eraser.settle();
+		expect(await eraser.look()).toBe("-FFF F-FF");
+
+		const third = erased(second, [180, 45]);
+		await eraser.draw();
+		await eraser.land(third);
+		eraser.press(60, 105);
+		await eraser.settle();
+		expect(await eraser.look()).toBe("-FF- F-FF");
+		eraser.cancel();
+		expect(await eraser.look()).toBe("-FFF F-FF");
+		await eraser.draw();
+		expect(await eraser.look()).toBe("-FFF F-FF");
+		await eraser.settle();
+		expect(await eraser.look()).toBe("-FFF F-FF");
+	});
+
+	test("keeps ink gone when the tool closes before its document is drawn", async () => {
+		const first = documentOf(drawingAt(60, TOPS), drawingAt(180, TOPS));
+		const eraser = await openEraser(first, pixels);
+		eraser.press(60, 15);
+		await eraser.settle();
+		const second = erased(first, [60, 15]);
+		await eraser.land(second);
+		await eraser.close(second);
+		expect(await eraser.look()).toBe("-FFF FFFF");
+	});
+
+	test("shows ink an undo brings back in its first frame, with the next erase down", async () => {
+		const first = documentOf(drawingAt(60, TOPS), drawingAt(180, TOPS));
+		const eraser = await openEraser(first, pixels);
+		eraser.press(60, 15);
+		await eraser.settle();
+		await eraser.land(erased(first, [60, 15]));
+		await eraser.draw();
+		eraser.press(60, 75);
+		expect(await eraser.look()).toBe("-F-F FFFF");
+		await eraser.undo(first);
+		expect(await eraser.look()).toBe("-F-F FFFF");
+		await eraser.draw();
+		expect(await eraser.look()).toBe("FF-F FFFF");
+	});
+
+	test("shows ink again when its erase is undone before the canvas has drawn it", async () => {
+		const first = documentOf(drawingAt(60, TOPS), drawingAt(180, TOPS));
+		const eraser = await openEraser(first, pixels);
+		eraser.press(60, 15);
+		await eraser.settle();
+		await eraser.land(erased(first, [60, 15]));
+		await eraser.undo(first);
+		expect(await eraser.look()).toBe("-FFF FFFF");
+		await eraser.draw();
+		expect(await eraser.look()).toBe("FFFF FFFF");
 	});
 });
 

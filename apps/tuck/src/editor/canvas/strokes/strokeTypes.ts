@@ -26,9 +26,8 @@ export type LiveStroke = {
 	landedId: number;
 	previewsInLayer: (layer: Layer) => boolean;
 	previewsNewLayer: boolean;
+	// Every erase the canvas doesn't show the result of yet.
 	erasePath: DerivedValue<SkPath> | null;
-	// By drawing id: only drawings the Eraser has come near save a layer for it.
-	nearDrawings: SharedValue<Record<string, boolean>> | null;
 	erase: {
 		mode: "stroke" | "eraser";
 		fades: EraseFades;
