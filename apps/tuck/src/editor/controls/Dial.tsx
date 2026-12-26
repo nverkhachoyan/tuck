@@ -20,12 +20,21 @@ import Animated, {
 	useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
+import {
+	isUnseenDrag,
+	lateTravel,
+	type Press,
+	pressAfterUpdate,
+	pressAt,
+} from "@/ui/lateDrag";
 import { Text } from "@/ui/Text";
 import { colors, numerals, typography } from "@/ui/theme";
 import { type DialScale, draggedDialValue } from "./dialDrag";
 
 const TRACK = 28;
 const INDICATOR = 3;
+// A drag starts after a couple of pixels, leaving a double tap to reset.
+const ACTIVE_PX = 2;
 
 type WebKeyDownEvent = {
 	nativeEvent: { key: string };
@@ -72,6 +81,8 @@ export function Dial({
 	const [steps, setSteps] = useState(0);
 	const start = useSharedValue(0);
 	const dragging = useSharedValue(false);
+	const press = useSharedValue<Press | null>(null);
+	const late = useSharedValue(0);
 	const maxSteps = Math.round(max / step);
 
 	useAnimatedReaction(
@@ -81,26 +92,43 @@ export function Dial({
 		},
 	);
 
-	// A drag starts after a couple of pixels, leaving a double tap to reset.
-	const pan = usePanGesture({
-		minDistance: 2,
-		onActivate: () => {
-			dragging.value = true;
-			start.value = value.value;
-			onBegin();
-		},
-		// The ruler moves under the indicator, so dragging it left raises
-		// the value.
-		onUpdate: (event) => {
+	// The ruler moves under the indicator, so dragging it left raises the value.
+	const turn = useCallback(
+		(translationX: number) => {
+			"worklet";
 			onChange(
 				draggedDialValue(
 					start.value,
-					-event.translationX,
+					-(translationX + late.value),
 					value.value,
 					scale,
 					max,
 				),
 			);
+		},
+		[start, late, value, scale, max, onChange],
+	);
+
+	const pan = usePanGesture({
+		minDistance: ACTIVE_PX,
+		onTouchesDown: (event) => {
+			if (event.numberOfTouches > 1) press.value = null;
+		},
+		onBegin: (event) => {
+			press.value = pressAt(event);
+		},
+		onActivate: (event) => {
+			late.value = lateTravel(press.value, event, ACTIVE_PX).x;
+			dragging.value = true;
+			start.value = value.value;
+			onBegin();
+		},
+		onUpdate: (event) => {
+			press.value = pressAfterUpdate(press.value);
+			turn(event.translationX);
+		},
+		onDeactivate: (event) => {
+			if (isUnseenDrag(press.value, event)) turn(event.translationX);
 		},
 		onFinalize: () => {
 			if (!dragging.value) return;
