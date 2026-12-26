@@ -67,7 +67,8 @@ export type LayerTarget = {
 	elbow?: LiveElbow;
 	// Redactions only move when dragged from on themselves, never from empty space.
 	anchored: boolean;
-	covers?: readonly LiveCover[];
+	// What `LiveLayerState` has, for a drag of this layer alone.
+	covers?: Shared<readonly LiveCover[]> | null;
 };
 
 type HitShape = Pick<

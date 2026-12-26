@@ -4,6 +4,7 @@ import { boxCorners, type Point } from "../../document/geometry";
 import { assertNever } from "../../document/values";
 import { isClippedToCanvas, type Layer } from "../../layers/layer";
 import { loupeCornerRadius, loupeSource } from "../../layers/loupe/loupe";
+import type { RedactionLayer } from "../../layers/redaction/redaction";
 import { elbowRouteInLayer, lineFrame } from "../../layers/shape/elbowRoute";
 import {
 	calloutTail,
@@ -33,6 +34,7 @@ export function layerTargets(
 	document: EditorDocument,
 	viewScale: number,
 ): LayerTarget[] {
+	const covers = coversAbove(document.layers);
 	return document.layers
 		.filter((layer) => !layer.hidden)
 		.map((layer) => {
@@ -54,7 +56,7 @@ export function layerTargets(
 				endpointHalfLength: layerEndpointHalfLength(layer),
 				elbow: liveElbowOf(layer),
 				anchored: isAnchored(layer),
-				covers: layer.locked ? NO_COVERS : redactionCovers(document, [layer]),
+				covers: layer.locked ? null : (covers.get(layer.id) ?? null),
 			};
 		});
 }
@@ -77,6 +79,45 @@ export function layerCovers(layer: Layer, point: Point): boolean {
 	return layer.type === "spotlight" ? !hit : hit;
 }
 
+const coverLists = new WeakMap<
+	Layer,
+	{ above: readonly LiveCover[]; covers: readonly LiveCover[] }
+>();
+
+// `redactionCovers` for each layer dragged alone. Layers share these lists, and an
+// edit keeps those of the redactions it leaves alone. With a list of its own in each
+// layer's target, every edit copied layers times redactions to the UI thread.
+function coversAbove(
+	layers: readonly Layer[],
+): ReadonlyMap<string, Shared<readonly LiveCover[]>> {
+	const byLayer = new Map<string, Shared<readonly LiveCover[]>>();
+	let above = NO_COVERS;
+	for (let i = layers.length - 1; i >= 0; i--) {
+		const layer = layers[i];
+		if (layer.type !== "redaction") {
+			if (above.length > 0) byLayer.set(layer.id, shareOnce(above));
+		} else if (layer.effect.type !== "solid") {
+			let list = coverLists.get(layer);
+			if (list?.above !== above) {
+				const cover = list?.covers[0] ?? coverOf(layer, [0]);
+				list = { above, covers: [cover, ...above] };
+				coverLists.set(layer, list);
+			}
+			above = list.covers;
+		}
+	}
+	return byLayer;
+}
+
+function coverOf(layer: RedactionLayer, under: readonly number[]): LiveCover {
+	return {
+		id: layer.id,
+		effect: layer.effect,
+		corners: boxCorners(layer.transform, layerBounds(layer)),
+		under,
+	};
+}
+
 /** The redactions that hold still while `moving` layers under them are dragged. */
 export function redactionCovers(
 	document: EditorDocument,
@@ -94,12 +135,7 @@ export function redactionCovers(
 			layer.effect.type !== "solid" &&
 			below.length > 0
 		) {
-			covers.push({
-				id: layer.id,
-				effect: layer.effect,
-				corners: boxCorners(layer.transform, layerBounds(layer)),
-				under: [...below],
-			});
+			covers.push(coverOf(layer, [...below]));
 		}
 	}
 	return covers.length > 0 ? covers : NO_COVERS;

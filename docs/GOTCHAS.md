@@ -484,3 +484,14 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Rule:** In a gesture's callback, props and state can be one edit behind. Never use them to decide that nothing changed: compare with the store, or save the edit and let the store ignore one that changes nothing.
 
 **How to trace:** Number the JavaScript tasks with a flag that a microtask resets, and log it with the rendered value and the store's as each drag ends. A synthetic test on web can't show this, since Gesture Handler ignores a second press in the same task.
+
+## Quick strokes were saved half a minute late
+
+*In `editor/canvas/selection/layerTargets.ts` ([#840](https://github.com/nverkhachoyan/tuck/issues/840)).*
+
+- **Symptom:** On an older Android phone, 21 quick strokes in a project with 165 layers were on screen at once but reached the document and the saved project up to 48 seconds later, each round slower than the one before.
+- **Cause:** Every edit sends the UI thread a target for each layer, and each target had its own list of the blurs above it. 140 layers under 24 blurs made 3,360 of them, over a second of copying in `react-native-worklets` per stroke. The next strokes waited behind it, and garbage collection made each copy slower than the last.
+- **Fix:** Layers with the same blurs above them share one list. It's handed over once with `shareOnce`, and an edit to another layer keeps it.
+- **Rule:** On native, a value written to a shared value is copied in full unless the same object was copied before. Put nothing in a per-layer value that grows with the number of layers; share it by reference.
+
+**How to trace:** Record a CPU profile over the inspector (`Tracing.start` with `disabled-by-default-v8.cpu_profiler`). The copying runs in a microtask, under `flushUIQueue`, so the profile doesn't show which value it is: count what the shared values written by an edit contain.

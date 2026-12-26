@@ -19,13 +19,14 @@ import {
 	transformLayer,
 	transformLayers,
 } from "../../../layers/layerEdits";
+import { createRedactionBox } from "../../../layers/redaction/redaction";
 import { createShapeLayer } from "../../../layers/shape/shape";
 import { setLineEndpoints } from "../../../layers/shape/shapeEdits";
 import type { DocumentViewport } from "../../viewport/viewport";
 import { handlePosition } from "../handleGeometry";
 import { handleMetrics } from "../handleMetrics";
 import { layerBounds } from "../layerBounds";
-import { layerTargets } from "../layerTargets";
+import { layerTargets, redactionCovers } from "../layerTargets";
 import {
 	type LiveTransform,
 	readLiveBox,
@@ -294,6 +295,25 @@ describe("a document that reaches the canvas after later drags", () => {
 			[0, 137],
 		]);
 	});
+});
+
+test("a drag of a layer that wasn't selected knows the blurs above it", async () => {
+	jest
+		.spyOn(reanimated, "makeMutable")
+		.mockImplementation(((value: unknown) => ({ value })) as never);
+	const blur = {
+		...createRedactionBox(
+			{ x: 580, y: 80, width: 40, height: 40 },
+			{ type: "blur", radius: 12 },
+		),
+		locked: true,
+	};
+	const covered = { ...start, layers: [left, right, blur] };
+	await open([left.id], false, covered);
+	press(600, 100);
+	expect(shown.live.activeId.value).toBe(right.id);
+	expect(shown.live.covers.value).toEqual(redactionCovers(covered, [right]));
+	expect(shown.live.covers.value).toHaveLength(1);
 });
 
 describe("the document wins over a drag", () => {
