@@ -17,6 +17,7 @@ import {
 	type RedactionEffect,
 	type RedactionLayer,
 } from "../../../layers/redaction/redaction";
+import { carryGroupChange } from "../carryDrag";
 import type { GroupFrame } from "../groupSelection";
 import { layerBounds } from "../layerBounds";
 import { redactionCovers, resizeMode } from "../layerTargets";
@@ -24,13 +25,13 @@ import {
 	holdGroup,
 	holdLayer,
 	type LiveTransform,
+	liveDragChange,
 	liveEffectSizeOf,
-	liveGroupChange,
 	noteCommitted,
+	readDragStart,
 	readLiveTransform,
 	useLiveTransform,
 } from "../liveTransform";
-import { changeSince } from "../transformGestureMath";
 
 const box = (effect: RedactionEffect) =>
 	createRedactionBox({ x: 0, y: 0, width: 100, height: 60 }, effect);
@@ -69,6 +70,24 @@ function scaleTo(live: LiveTransform, scale: number) {
 	live.scaleY.value = scale;
 }
 
+// What the document is sent for a drag to `end`.
+function dragTo(
+	live: LiveTransform,
+	end: number,
+	from: GroupFrame,
+	now: readonly Layer[],
+) {
+	live.dragFrom.value = readDragStart(live);
+	scaleTo(live, end);
+	const { change, before } = liveDragChange(live);
+	return carryGroupChange(
+		change,
+		from.members[0],
+		before,
+		frameOf(now).members[0],
+	);
+}
+
 describe("liveEffectSizeOf", () => {
 	const cases = (["box", "strokes", "mask"] as const).flatMap((shape) =>
 		(
@@ -94,13 +113,9 @@ describe("liveEffectSizeOf", () => {
 			holdGroup(live, before);
 			let saved: Layer = start;
 			for (const end of ends) {
-				scaleTo(live, end);
+				const change = dragTo(live, end, before, [saved]);
 				const shown = liveEffectSizeOf(live, start.id, start.effect);
-				const { members } = frameOf([saved]);
-				saved = transformLayerAbout(
-					saved,
-					changeSince(liveGroupChange(live), before.members[0], members[0]),
-				);
+				saved = transformLayerAbout(saved, change);
 				noteCommitted(live);
 				assert.ok(saved.type === "redaction");
 				assert.ok(Math.abs(shown - effectSize(saved.effect)) < 1e-9);
@@ -246,17 +261,10 @@ describe("liveEffectSizeOf for a redaction over what's dragged", () => {
 		});
 		let saved = start;
 		for (const end of [4, 8, 2]) {
-			scaleTo(live, end);
+			const now = frame.ids.map((id) => findLayer(saved, id) as Layer);
+			const change = dragTo(live, end, frame, now);
 			const shown = liveEffectSizeOf(live, near.id, near.effect);
-			const from = frameOf(
-				frame.ids.map((id) => findLayer(saved, id) as Layer),
-			).members;
-			saved = transformLayers(
-				saved,
-				[...frame.ids],
-				changeSince(liveGroupChange(live), frame.members[0], from[0]),
-				layerBounds,
-			);
+			saved = transformLayers(saved, [...frame.ids], change, layerBounds);
 			noteCommitted(live);
 			const size = effectSize(redactionIn(saved, near.id).effect);
 			assert.ok(Math.abs(shown - size) < 1e-9);

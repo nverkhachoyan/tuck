@@ -148,6 +148,8 @@ export type EditorState = {
 	selectedLayerIds: readonly string[];
 	past: EditorSnapshot[];
 	future: EditorSnapshot[];
+	// Counts undos and redos, so a drag under way can tell one from an edit.
+	undos: number;
 	toolSession: ToolSession | null;
 };
 
@@ -929,6 +931,7 @@ export const createEditorSlice: SliceCreator<EditorSlice> = (set, get) => ({
 	selectedLayerIds: NO_IDS,
 	past: [],
 	future: [],
+	undos: 0,
 	toolSession: null,
 	actions: createEditorActions(set, get),
 });

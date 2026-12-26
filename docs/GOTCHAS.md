@@ -65,7 +65,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** `<Canvas>` children render in Skia's own React root, which commits after the app's. The app's layout effect wrote the new pose to `live`, which the tree still on screen draws from too. The viewport went ahead in the same way.
 - **Fix:** Write them from a layout effect inside `<Canvas>`, through `scheduleOnUI`. Skia queues stopping the old mapper and drawing the new tree as it commits, just before layout effects run, so the write follows in the same batch.
 - **Rule:** Only gestures write from outside `<Canvas>` what it draws from. A plain `.value =` in there is still early on web, where it repaints the old tree. A component that mounts with a new selection reads `live` before the write, so keep it mounted (`SelectionHandles`), and a resting value that changes with the document goes through `useResting`, not a closure.
-- **Trap:** A drag can start after React has the last one's result and before `live` does. A group's change is relative, so its commit subtracts what the document already has (`changeSince`).
+- **Trap:** A drag can start after React has the last one's result and before `live` does. So a drag commits what it changed since it began (`carryDrag`, `carryGroupChange`), on top of the newest document.
 
 **How to trace:** Read the canvas's pixels after every frame around the step. The bad frames are too short to see or screenshot.
 
@@ -74,7 +74,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 *In `editor/canvas/selection/liveTransform.ts` (`SyncSelection`) and `useLayerTransformGesture.ts` ([#786](https://github.com/nverkhachoyan/tuck/issues/786)).*
 
 - **Symptom:** With several quick drags of a group, one moved it twice as far as the finger or undid the one before, and that was saved. A single layer jumped back for 0.2–0.4 s after its second drag, then returned. Seen on development bundles; a minified one does the same once the document comes later than a pause and a drag take together.
-- **Cause:** The first drag's document reached the canvas after the second drag had ended. Nothing was held, so the sync put `live` back to the first drag's result. A group's third drag then started from there, and `changeSince` took the second one out of the document.
+- **Cause:** The first drag's document reached the canvas after the second drag had ended. Nothing was held, so the sync put `live` back to the first drag's result. A group's third drag then started from there, and its commit took the second one out of the document.
 - **Fix:** Drags number everything they send the document (`sent`), and `landed` advances in the same render as the document, as `landedStrokeId` does for strokes. A sync that's behind is skipped.
 - **Rule:** Anything a drag sends the document goes through `send`, and so does a drag that ends without a result: the render it causes is what syncs again after a skipped one. Never call `scheduleOnRN` for an edit or a selection directly.
 
@@ -444,3 +444,14 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** React Native queues one task for a batch of touches, and that task delivers every touch that has arrived by the time it runs. The second stroke's touch-down queued it, the stroke's `scheduleOnRN` came behind it, and while JavaScript was busy the press on Undo joined the batch in front.
 - **Fix:** On native, Undo and Redo take their tap from a gesture on the UI thread and send it with `scheduleOnRN`, so it stays in order with what the canvas sends. `Pressable` still answers a screen reader or a keyboard. Whether there's something to undo is judged when it runs. A press that starts with a finger on the canvas is ignored, as it was: the canvas gesture used to cancel React's touches.
 - **Rule:** A React press can run before a gesture that ended earlier. Sending the press to the UI thread and back isn't enough either: it would then come behind strokes drawn after it.
+
+## A drag right after an undo brought the undone move back
+
+*In `editor/canvas/selection/carryDrag.ts`, `liveTransform.ts` (`SyncSelection`), and `useLayerTransformGesture.ts` ([#820](https://github.com/nverkhachoyan/tuck/issues/820)).*
+
+- **Symptom:** Undo a move, then drag the same layer at once: it moved on from where it was before the undo, and that was saved. On a busy canvas the drag could start well after the undo.
+- **Cause:** A drag starts from `live`, which an undo reaches only when Skia draws the new tree. Its result was saved as the layer's whole pose, so the undone move was in it. An undo also restores the selection from back then, and a drag of a layer outside it was dropped.
+- **Fix:** A drag records where it began (`live.dragFrom`), and its result is what it changed, applied to where the newest document has the layer (`carryDrag`, `carryGroupChange`). When an undo reaches the canvas during a drag, `applySync` starts the drag again from there, moved by as much as so far. The store counts undos (`undos`), because other edits must not move a held layer.
+- **Rule:** What a gesture reads from `live` can be older than the document. Send what changed and where it began, not a finished pose.
+
+**How to trace:** Press the undo key and start a drag in the same task (`Input.dispatchKeyEvent`, then mouse events without waiting). It then happens every time on web. Log `live.x` as the drag begins and the layer's `x` in the store.

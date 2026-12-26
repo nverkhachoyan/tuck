@@ -85,6 +85,8 @@ const DOUBLE_TAP_DISTANCE_PX = 28;
 
 export type CanvasGestureProps = {
 	document: EditorDocument;
+	// How many undos and redos the document has had.
+	undos: number;
 	// What a drag of the selection writes each frame (`useLiveTransform`),
 	// which the panel's Properties read too.
 	live: LiveTransform;
@@ -143,6 +145,7 @@ export type CanvasInteraction = ReturnType<typeof useCanvasGestures>;
 export function useCanvasGestures(
 	{
 		document,
+		undos,
 		live,
 		touched,
 		selectedLayers: chosenLayers,
@@ -253,16 +256,17 @@ export function useCanvasGestures(
 		movableLayers,
 		selectionFrame,
 		groups,
+		poseInDocument,
+		reselect,
 		handleCommitGroup,
-		handleDuplicate,
 		handleResize,
 	} = useSelectionFrame({
 		document,
 		selectionRule: rules.selection,
 		selectedLayer,
 		selectedLayers,
+		onSelectLayers,
 		onCommitGroupTransform,
-		onDuplicateLayersAt,
 		onResizeBox,
 	});
 	const sharedGroups = useSharedValue<readonly GroupFrame[]>([]);
@@ -513,7 +517,7 @@ export function useCanvasGestures(
 	}, [handleHoverEnd, hoverDocPoint]);
 
 	const loneFinger = useLoneFinger(touched);
-	const { transformGesture, sent, landed } = useLayerTransformGesture({
+	const { transformGesture, ...sync } = useLayerTransformGesture({
 		live,
 		aspectLocked: shiftHeld,
 		altHeld: canAltDuplicate ? altHeld : undefined,
@@ -529,11 +533,13 @@ export function useCanvasGestures(
 		onSelectGroup: onSelectLayers,
 		onCommit: onCommitTransform,
 		onCommitGroup: handleCommitGroup,
-		onDuplicateCommit:
-			canAltDuplicate && onDuplicateLayersAt ? handleDuplicate : undefined,
+		onDuplicateCommit: canAltDuplicate ? onDuplicateLayersAt : undefined,
 		onResize: handleResize,
 		onCommitLineEndpoints,
 		onCommitControl,
+		poseInDocument,
+		undos,
+		onReselect: reselect,
 		onHover: handleHoverTrack,
 		onHoverEnd: handleHoverEndTrack,
 		shouldTakeDrag: shouldTakeTransform,
@@ -735,8 +741,7 @@ export function useCanvasGestures(
 			// What the handles are on: a layer, `SELECTION_GROUP_ID`, or nothing.
 			id: selectionFrame.id,
 			frame: selectionFrame,
-			sent,
-			landed,
+			sync: { ...sync, undos },
 			members: selectionFrame.groupIds.length > 0 ? movableLayers : NO_LAYERS,
 			layerIds: selectedLayerIds,
 			transforms: rules.selection === "transforms",

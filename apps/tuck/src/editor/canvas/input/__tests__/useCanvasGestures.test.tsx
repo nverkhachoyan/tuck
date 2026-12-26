@@ -83,6 +83,7 @@ async function renderGestures(initialProps: Props) {
 			const { canvasGesture } = useCanvasGestures(
 				{
 					document,
+					undos: 0,
 					live,
 					touched: makeMutable(false),
 					selectedLayers,

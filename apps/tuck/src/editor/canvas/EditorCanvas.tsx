@@ -341,8 +341,7 @@ export function EditorCanvas({
 						<SyncSelection
 							live={live}
 							frame={selection.frame}
-							sent={selection.sent}
-							landed={selection.landed}
+							{...selection.sync}
 						/>
 						{tool &&
 							!comparingOriginal &&

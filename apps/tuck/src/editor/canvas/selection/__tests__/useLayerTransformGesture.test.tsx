@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, jest, test } from "@jest/globals";
-import { act, render } from "@testing-library/react-native";
-import { useRef, useState } from "react";
+import { act, render, screen } from "@testing-library/react-native";
+import { useCallback, useRef, useState } from "react";
 import * as gestures from "react-native-gesture-handler";
 import * as reanimated from "react-native-reanimated";
 import * as worklets from "react-native-worklets";
@@ -9,17 +9,28 @@ import {
 	type EditorDocument,
 	findLayer,
 } from "../../../document/document";
+import { toDocumentSpace } from "../../../document/geometry";
+import { createDrawingLayer } from "../../../layers/drawing/drawing";
+import type { Layer } from "../../../layers/layer";
 import {
 	deleteLayers,
+	resizeBox,
+	setControlPoint,
 	transformLayer,
 	transformLayers,
 } from "../../../layers/layerEdits";
 import { createShapeLayer } from "../../../layers/shape/shape";
+import { setLineEndpoints } from "../../../layers/shape/shapeEdits";
 import type { DocumentViewport } from "../../viewport/viewport";
+import { handlePosition } from "../handleGeometry";
+import { handleMetrics } from "../handleMetrics";
 import { layerBounds } from "../layerBounds";
 import { layerTargets } from "../layerTargets";
 import {
 	type LiveTransform,
+	readLiveBox,
+	readLiveHandleExtras,
+	readLiveTransform,
 	SyncSelection,
 	useLiveTransform,
 } from "../liveTransform";
@@ -32,6 +43,14 @@ jest.mock("react-native-gesture-handler", () => ({
 	usePinchGesture: jest.fn(),
 	useCompetingGestures: () => ({}),
 	useSimultaneousGestures: () => ({}),
+}));
+
+// A worklet at the top of a module keeps the `scheduleOnRN` it was loaded with.
+const mockSend =
+	jest.fn<(job: (...args: unknown[]) => void, ...args: unknown[]) => void>();
+jest.mock("react-native-worklets", () => ({
+	...jest.requireActual<object>("react-native-worklets/src/mock"),
+	scheduleOnRN: (...args: Parameters<typeof mockSend>) => mockSend(...args),
 }));
 
 const box = (x: number) =>
@@ -60,6 +79,8 @@ type Shown = {
 	selected: readonly string[];
 	edit: (change: (document: EditorDocument) => EditorDocument) => void;
 	select: (ids: readonly string[]) => void;
+	// Puts back an earlier document, with the selection it had.
+	undo: (document: EditorDocument, selected?: readonly string[]) => void;
 };
 
 let pan: Pan;
@@ -88,12 +109,9 @@ beforeEach(() => {
 		pan = config;
 		return {};
 	}) as never);
-	jest.spyOn(worklets, "scheduleOnRN").mockImplementation(((
-		job: (...args: unknown[]) => void,
-		...args: unknown[]
-	) => {
+	mockSend.mockImplementation((job, ...args) => {
 		toApp.push(() => job(...args));
-	}) as never);
+	});
 	jest.spyOn(worklets, "scheduleOnUI").mockImplementation(((
 		job: (...args: unknown[]) => void,
 		...args: unknown[]
@@ -120,21 +138,38 @@ function Canvas({
 }) {
 	const live = useLiveTransform();
 	const [document, setDocument] = useState(from);
-	const [selected, select] = useState(initial);
+	const [selected, setSelected] = useState(initial);
+	const [undos, setUndos] = useState(0);
+	const selectedNow = useRef(initial);
+	const select = useCallback((ids: readonly string[]) => {
+		selectedNow.current = ids;
+		setSelected(ids);
+	}, []);
 	const edit = (change: (document: EditorDocument) => EditorDocument) => {
 		if (!refuses) setDocument(change);
 	};
 	const layers = document.layers.filter(({ id }) => selected.includes(id));
-	const { selectionFrame, handleCommitGroup } = useSelectionFrame({
+	const {
+		selectionFrame,
+		poseInDocument,
+		reselect,
+		handleCommitGroup,
+		handleResize,
+	} = useSelectionFrame({
 		document,
 		selectionRule: "transforms",
 		selectedLayer: layers.length === 1 ? layers[0] : undefined,
 		selectedLayers: layers,
-		onCommitGroupTransform: (change) =>
-			edit((now) => transformLayers(now, selected, change, layerBounds)),
+		onSelectLayers: select,
+		onCommitGroupTransform: (change) => {
+			const ids = selectedNow.current;
+			edit((now) => transformLayers(now, ids, change, layerBounds));
+		},
+		onResizeBox: (id, transform, width, height) =>
+			edit((now) => resizeBox(now, id, transform, width, height, layerBounds)),
 	});
 	const viewport: DocumentViewport = { scale: 1, offsetX: 0, offsetY: 0 };
-	const { sent, landed } = useLayerTransformGesture({
+	const { transformGesture: _, ...sync } = useLayerTransformGesture({
 		live,
 		aspectLocked: { value: false } as never,
 		altHeld: altHeld as never,
@@ -151,19 +186,30 @@ function Canvas({
 			edit((now) => transformLayer(now, id, transform, layerBounds)),
 		onCommitGroup: handleCommitGroup,
 		onDuplicateCommit: onCopy,
-		onResize,
-		onCommitLineEndpoints: onLineEnds,
+		onResize: (...args) => {
+			onResize(...args);
+			handleResize(...args);
+		},
+		onCommitLineEndpoints: (...args) => {
+			onLineEnds(...args);
+			edit((now) => setLineEndpoints(now, ...args));
+		},
+		onCommitControl: (id, point) =>
+			edit((now) => setControlPoint(now, id, point)),
+		poseInDocument,
+		undos,
+		onReselect: reselect,
 		onHover: () => {},
 		onHoverEnd: () => {},
 	});
-	shown = { live, document, selected, edit, select };
+	const undo: Shown["undo"] = (previous, ids = selected) => {
+		setDocument(previous);
+		select(ids);
+		setUndos((count) => count + 1);
+	};
+	shown = { live, document, selected, edit, select, undo };
 	return (
-		<SyncSelection
-			live={live}
-			frame={selectionFrame}
-			sent={sent}
-			landed={landed}
-		/>
+		<SyncSelection live={live} frame={selectionFrame} {...sync} undos={undos} />
 	);
 }
 
@@ -288,10 +334,10 @@ describe("the document wins over a drag", () => {
 		await app();
 		canvas();
 		press(100, 237);
-		await act(async () => shown.edit(() => start));
+		await act(async () => shown.undo(start));
 		canvas();
 		move(100, 374);
-		expect(liveOffset()).toEqual([0, 274]);
+		expect(liveOffset()).toEqual([0, 137]);
 		release(100, 374, true);
 		await app();
 		canvas();
@@ -455,4 +501,377 @@ test("a lift after an update doesn't move the layer further", async () => {
 	release(100, 245);
 	await app();
 	expect(poses()[0]).toEqual([0, 137]);
+});
+
+describe("a drag around an undo", () => {
+	const style = { color: "#000000", strokeWidth: 2 } as const;
+	const large = createShapeLayer(
+		"rectangle",
+		{ x: 500, y: 400, width: 200, height: 160, rotation: 0 },
+		{ ...style, fillMode: "filled" },
+	);
+	const line = createShapeLayer(
+		"line",
+		{ x: 500, y: 400, width: 300, height: 0, rotation: 0 },
+		{ ...style, fillMode: "outline" },
+	);
+	const curve = createShapeLayer(
+		"line",
+		{ x: 500, y: 400, width: 300, height: 0, rotation: 0 },
+		{ ...style, fillMode: "outline", routing: "curved", bend: 60 },
+	);
+	const elbow = createShapeLayer(
+		"line",
+		{ x: 500, y: 400, width: 300, height: 200, rotation: 0.6 },
+		{ ...style, fillMode: "outline", routing: "elbow", bend: 30 },
+	);
+	const drawing = createDrawingLayer({
+		type: "pen",
+		color: "#000000",
+		width: 40,
+		points: [420, 400, 580, 400, 580, 460, 420, 460],
+	});
+	const pair = [
+		large,
+		createShapeLayer(
+			"ellipse",
+			{ x: 700, y: 460, width: 120, height: 90, rotation: 0 },
+			{ ...style, fillMode: "filled" },
+		),
+	];
+	type Grab = "body" | "rotate" | "corner" | "right" | "control";
+	const turned = { dx: 160, dy: 40, scale: 1, rotation: 0.5 };
+	const moved = { dx: 160, dy: 40, scale: 1, rotation: 0 };
+	const grown = { dx: 0, dy: 0, scale: 1.5, rotation: 0 };
+
+	const spot = (grab: Grab) => {
+		const { live } = shown;
+		const frame = readLiveTransform(live);
+		const box = readLiveBox(live);
+		if (grab === "body") {
+			const { halfWidth, halfHeight } = box;
+			return toDocumentSpace(frame, {
+				x: halfWidth * 0.3,
+				y: halfHeight * 0.2,
+			});
+		}
+		return handlePosition(
+			frame,
+			box,
+			grab === "corner" ? "bottom-right" : grab,
+			handleMetrics.knobOffset,
+			readLiveHandleExtras(live),
+		);
+	};
+	const pull = (grab: Grab, dx: number, dy: number) => {
+		const { x, y } = spot(grab);
+		press(x, y);
+		return {
+			half: () => move(x + dx / 2, y + dy / 2),
+			rest: () => {
+				move(x + dx, y + dy);
+				release(x + dx, y + dy);
+			},
+		};
+	};
+	const settle = async () => {
+		await app();
+		canvas();
+		await app();
+		canvas();
+	};
+	const changed = (
+		document: EditorDocument,
+		ids: readonly string[],
+		change: typeof moved,
+	) => {
+		const { x, y } = document.layers[0].transform;
+		return transformLayers(
+			document,
+			ids,
+			{ ...change, pivot: { x, y } },
+			layerBounds,
+		);
+	};
+	const figures = (layers: readonly Layer[]) =>
+		layers.map((layer) => {
+			const { transform } = layer;
+			const box = layerBounds(layer);
+			return [
+				transform.x,
+				transform.y,
+				transform.scaleX,
+				transform.scaleY,
+				transform.rotation,
+				box.halfWidth,
+				box.halfHeight,
+				"bend" in layer ? (layer.bend ?? 0) : 0,
+			];
+		});
+	const expectSame = (actual: readonly Layer[], expected: readonly Layer[]) => {
+		const [got, want] = [figures(actual), figures(expected)];
+		expect(got).toHaveLength(want.length);
+		for (const [i, row] of want.entries()) {
+			for (const [k, value] of row.entries()) {
+				expect(got[i][k]).toBeCloseTo(value, 6);
+			}
+		}
+	};
+
+	// Each drag, and what the undo takes back or the redo brings.
+	const cases: [string, readonly Layer[], Grab, typeof moved][] = [
+		["moves a layer", [large], "body", moved],
+		["moves a layer that was turned", [large], "body", turned],
+		["moves a layer that was scaled", [drawing], "body", grown],
+		["resizes a layer by a corner", [large], "corner", moved],
+		["resizes a layer by a corner after a resize", [large], "corner", grown],
+		["resizes a layer by a side", [large], "right", grown],
+		["turns a layer", [large], "rotate", moved],
+		["scales a drawing", [drawing], "corner", moved],
+		["drags a line's end", [line], "right", moved],
+		["bends a curve", [curve], "control", moved],
+		["moves an elbow's run", [elbow], "control", moved],
+		["moves a group", pair, "body", moved],
+		["moves a group that was turned", pair, "body", turned],
+		["scales a group", pair, "corner", moved],
+		["turns a group", pair, "rotate", moved],
+	];
+
+	describe.each(cases)("%s", (_, layers, grab, change) => {
+		const ids = layers.map(({ id }) => id);
+		const before = { ...start, layers: [...layers] };
+		const after = changed(before, ids, change);
+		const [dx, dy] = grab === "control" ? [37, 61] : [43, 71];
+
+		describe.each([
+			["undo", after, before],
+			["redo", before, after],
+		])("%s", (_, from, to) => {
+			// The same drag with the canvas up to date.
+			const wanted = async () => {
+				await open(ids, false, to);
+				const { half, rest } = pull(grab, dx, dy);
+				half();
+				rest();
+				await settle();
+				const { layers } = shown.document;
+				await screen.unmount();
+				toApp = [];
+				toCanvas = [];
+				return layers;
+			};
+
+			test.each([["after the drag"], ["while it's dragged"]])(
+				"that the canvas shows %s",
+				async (when) => {
+					const want = await wanted();
+					await open(ids, false, from);
+					await act(async () => shown.undo(to));
+					const { half, rest } = pull(grab, dx, dy);
+					half();
+					if (when !== "after the drag") canvas();
+					rest();
+					await settle();
+					expectSame(shown.document.layers, want);
+				},
+			);
+		});
+	});
+
+	// The handle was elsewhere, so what counts is how far it went as it was dragged.
+	test.each([
+		["turns a layer", [large], "rotate", turned, false],
+		["turns a layer", [large], "rotate", turned, true],
+		["turns a group", pair, "rotate", turned, false],
+		["turns a group", pair, "rotate", turned, true],
+		["scales a drawing", [drawing], "corner", grown, false],
+		["scales a drawing", [drawing], "corner", grown, true],
+		["scales a group", pair, "corner", grown, false],
+		["scales a group", pair, "corner", grown, true],
+	] as const)(
+		"%s as far as it went, about its new center",
+		async (_, layers, grab, change, seen) => {
+			const ids = layers.map(({ id }) => id);
+			const before = { ...start, layers: [...layers] };
+			const after = changed(before, ids, change);
+			// How far the first layer turned and grew.
+			const outcome = (from: EditorDocument) => {
+				const now = shown.document.layers;
+				const [was, is] = [from.layers[0], now[0]];
+				const width = (layer: Layer) =>
+					layerBounds(layer).halfWidth * layer.transform.scaleX;
+				return {
+					turn: is.transform.rotation - was.transform.rotation,
+					growth: width(is) / width(was),
+				};
+			};
+			await open(ids, false, after);
+			const alone = pull(grab, 43, 71);
+			alone.half();
+			alone.rest();
+			await settle();
+			const want = outcome(after);
+			await screen.unmount();
+			toApp = [];
+			toCanvas = [];
+
+			await open(ids, false, before);
+			const center = readLiveTransform(shown.live);
+			await act(async () => shown.edit(() => after));
+			canvas();
+			await act(async () => shown.undo(before));
+			const { half, rest } = pull(grab, 43, 71);
+			half();
+			if (seen) canvas();
+			rest();
+			await settle();
+			const got = outcome(before);
+			expect(got.turn).toBeCloseTo(want.turn, 6);
+			expect(got.growth).toBeCloseTo(want.growth, 6);
+			expect(want.turn !== 0 || want.growth !== 1).toBe(true);
+			// The group's box is measured again once it's turned.
+			if (grab === "corner") {
+				expect(shown.live.x.value).toBeCloseTo(center.x, 6);
+				expect(shown.live.y.value).toBeCloseTo(center.y, 6);
+			}
+		},
+	);
+
+	test("goes on from where an undo under way puts it, before the next move", async () => {
+		await open([left.id]);
+		drag(100, 100, 137);
+		await settle();
+		press(100, 237);
+		move(130, 237);
+		await act(async () => shown.undo(start));
+		canvas();
+		expect(liveOffset()).toEqual([30, 0]);
+		release(130, 237);
+		await settle();
+		expect(poses()[0]).toEqual([30, 0]);
+		expect(liveOffset()).toEqual([30, 0]);
+	});
+
+	test("counts later drags and undos from it too", async () => {
+		await open([left.id]);
+		drag(100, 100, 137);
+		await settle();
+		const once = shown.document;
+		drag(100, 237, 137);
+		await settle();
+		await act(async () => shown.undo(once));
+		await act(async () => shown.undo(start));
+		drag(100, 374, 50);
+		drag(100, 424, 50);
+		await settle();
+		expect(poses()[0]).toEqual([0, 100]);
+		expect(liveOffset()).toEqual([0, 100]);
+	});
+
+	test.each([[true], [false]])(
+		"keeps what it holds when an undo selects something else (canvas shows it: %s)",
+		async (seen) => {
+			await open([left.id]);
+			drag(100, 100, 137);
+			await settle();
+			await act(async () => shown.select([right.id]));
+			canvas();
+			press(600, 100);
+			move(600, 200);
+			await act(async () => shown.undo(start, [left.id]));
+			if (seen) canvas();
+			move(600, 237);
+			release(600, 237);
+			await settle();
+			expect(shown.selected).toEqual([right.id]);
+			expect(shown.live.activeId.value).toBe(right.id);
+			expect(poses()).toEqual([
+				[0, 0],
+				[0, 137],
+			]);
+			expect(liveOffset(right)).toEqual([0, 137]);
+		},
+	);
+
+	test.each([[true], [false]])(
+		"moves a group, not what the undo selects (canvas shows it: %s)",
+		async (seen) => {
+			await open([left.id, right.id]);
+			press(100, 100);
+			await act(async () => shown.undo(start, [left.id]));
+			if (seen) canvas();
+			move(100, 237);
+			release(100, 237);
+			await settle();
+			expect(shown.selected).toEqual([left.id, right.id]);
+			expect(poses()).toEqual([
+				[0, 137],
+				[0, 137],
+			]);
+		},
+	);
+
+	test.each([[true], [false]])(
+		"does nothing to a layer the undo removes (canvas shows it: %s)",
+		async (seen) => {
+			const without = deleteLayers(start, [right.id]);
+			await open([right.id]);
+			press(600, 100);
+			move(600, 200);
+			await act(async () => shown.undo(without, [left.id]));
+			if (seen) canvas();
+			move(600, 237);
+			release(600, 237);
+			await settle();
+			expect(shown.document).toBe(without);
+			expect(shown.selected).toEqual([left.id]);
+			expect(shown.live.activeId.value).toBe(left.id);
+			expect(liveOffset()).toEqual([0, 0]);
+		},
+	);
+
+	test("draws a layer as the undo leaves it, wherever it's dragged", async () => {
+		const resized = resizeBox(
+			start,
+			left.id,
+			left.transform,
+			120,
+			80,
+			layerBounds,
+		);
+		await open([left.id], false, resized);
+		press(100, 100);
+		move(100, 237);
+		await act(async () => shown.undo(start));
+		canvas();
+		expect(liveOffset()).toEqual([0, 137]);
+		expect(readLiveBox(shown.live)).toEqual(layerBounds(left));
+	});
+
+	test("cancels to where the undo put it", async () => {
+		await open([left.id]);
+		drag(100, 100, 137);
+		await settle();
+		press(100, 237);
+		move(100, 300);
+		await act(async () => shown.undo(start));
+		canvas();
+		release(100, 300, true);
+		expect(liveOffset()).toEqual([0, 0]);
+	});
+
+	test("copies a layer from where the undo put it", async () => {
+		altHeld.value = true;
+		await open([left.id]);
+		await act(async () =>
+			shown.undo(changed(start, [left.id], moved), [right.id]),
+		);
+		drag(100, 100, 137);
+		await app();
+		expect(shown.selected).toEqual([left.id]);
+		expect(onCopy).toHaveBeenCalledWith(
+			[left.id],
+			expect.objectContaining({ dx: 0, dy: 137 }),
+		);
+	});
 });

@@ -22,6 +22,8 @@ let nextMapperId = 1;
 const mappers = new Map<number, MappedWorklet>();
 let jobs: (() => void)[] = [];
 
+const ignore = () => {};
+
 function runFrame() {
 	for (const job of jobs.splice(0)) job();
 	for (const mapper of mappers.values()) mapper();
@@ -121,6 +123,9 @@ describe("useLayerTransformList", () => {
 						live={hook.result.current.live}
 						sent={{ value: 0 } as never}
 						landed={0}
+						undos={0}
+						selectDragged={ignore}
+						reselected={0}
 						frame={{
 							id: "drawing-1",
 							state: {
