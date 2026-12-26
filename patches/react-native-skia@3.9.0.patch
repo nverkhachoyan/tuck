@@ -1421,6 +1421,29 @@ index 0029b0d5e418a02d057c8e2a94498e0a57801dd3..68fcdd0dc161f13be643a54e1fb168f0
      if (canvas.width < width || canvas.height < height) {
        // Sizing the canvas reallocates the buffer: the surfaces on it are
        // rebuilt.
+diff --git a/lib/module/sksg/HostConfig.js b/lib/module/sksg/HostConfig.js
+index 4e96c450254006ae7b39f83e0fc31dbf81b53a2d..d02ae1310bdbb12b5c229480fa66e1be825b56f7 100644
+--- a/lib/module/sksg/HostConfig.js
++++ b/lib/module/sksg/HostConfig.js
+@@ -1,6 +1,6 @@
+ /*global NodeJS*/
+ import { createContext } from "react";
+-import { DefaultEventPriority } from "react-reconciler/constants";
++import { DiscreteEventPriority } from "react-reconciler/constants";
+ import { NodeType } from "../dom/types";
+ import { shallowEq } from "../renderer/typeddash";
+ const NoEventPriority = 0;
+@@ -175,7 +175,9 @@ export const sksgHostConfig = {
+     if (currentUpdatePriority !== NoEventPriority) {
+       return currentUpdatePriority;
+     }
+-    return DefaultEventPriority;
++    // Default priority waits behind every touch still queued, so a steady drag that
++    // updates the canvas from JS would only show once it ends.
++    return DiscreteEventPriority;
+   },
+   resetFormInstance() {},
+   rendererVersion: "0.0.1",
 diff --git a/lib/module/specs/SkiaViewNativeComponent.web.js b/lib/module/specs/SkiaViewNativeComponent.web.js
 index eb5be9797a7ac5385cae74f48016a45c9a493635..f8e2f2424184b135d9bb43a503dec536eb074acc 100644
 --- a/lib/module/specs/SkiaViewNativeComponent.web.js
@@ -1631,6 +1654,30 @@ index d078c7c2835bc33ce11317dd807c443f8ca2f1e6..61468e049c839990350a7786c0af5f2f
      if (canvas.width < width || canvas.height < height) {
        // Sizing the canvas reallocates the buffer: the surfaces on it are
        // rebuilt.
+diff --git a/src/sksg/HostConfig.ts b/src/sksg/HostConfig.ts
+index 1b87f26d5910351b01fddfca8f0f789637635c2c..8e44d6d006fb9bd841f295a9f447d8efcf7c464c 100644
+--- a/src/sksg/HostConfig.ts
++++ b/src/sksg/HostConfig.ts
+@@ -1,7 +1,7 @@
+ /*global NodeJS*/
+ import { createContext } from "react";
+ import type { Fiber, HostConfig, ReactContext } from "react-reconciler";
+-import { DefaultEventPriority } from "react-reconciler/constants";
++import { DiscreteEventPriority } from "react-reconciler/constants";
+ 
+ import { NodeType } from "../dom/types";
+ import { shallowEq } from "../renderer/typeddash";
+@@ -282,7 +282,9 @@ export const sksgHostConfig: SkiaHostConfig = {
+     if (currentUpdatePriority !== NoEventPriority) {
+       return currentUpdatePriority;
+     }
+-    return DefaultEventPriority;
++    // Default priority waits behind every touch still queued, so a steady drag that
++    // updates the canvas from JS would only show once it ends.
++    return DiscreteEventPriority;
+   },
+   resetFormInstance() {},
+ 
 diff --git a/src/specs/SkiaViewNativeComponent.web.ts b/src/specs/SkiaViewNativeComponent.web.ts
 index 1cb853963433b6225314f66d599a07c0918835ea..a0e87616507908a650c92d71e4c56787c8a0f215 100644
 --- a/src/specs/SkiaViewNativeComponent.web.ts

@@ -495,3 +495,14 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Rule:** On native, a value written to a shared value is copied in full unless the same object was copied before. Put nothing in a per-layer value that grows with the number of layers; share it by reference.
 
 **How to trace:** Record a CPU profile over the inspector (`Tracing.start` with `disabled-by-default-v8.cpu_profiler`). The copying runs in a microtask, under `flushUIQueue`, so the profile doesn't show which value it is: count what the shared values written by an edit contain.
+
+## The canvas stood still until a slider was let go
+
+*In `patches/react-native-skia@3.9.0.patch` (`sksg/HostConfig`) ([#827](https://github.com/nverkhachoyan/tuck/issues/827)).*
+
+- **Symptom:** On an iPad, text followed a Letter spacing or Line height drag only once the finger lifted, or in a few jumps, while the slider and its number kept up. A development bundle showed it most. Web didn't have it.
+- **Cause:** The app's tree and the canvas's are drawn by two React renderers. React Native renders a touch's update before it takes the next touch, but Skia's renderer gave the same update default priority. React Native's queue lets that wait up to 5 seconds behind touches, which wait for nothing. When handling one took about as long as the next needed to arrive, the canvas's turn never came.
+- **Fix:** Skia's renderer gives its updates the priority of a touch, so each takes its turn among the touches already waiting.
+- **Rule:** Work that shows what a finger is doing can't be queued at a lower priority than the touches. Making the slider cheaper only hides it on faster devices.
+
+**How to trace:** Record the screen of an iPad simulator during `agent-device gesture pan`, and count how often the slider and the text each change. A `gesture path` arrives there in one jump and shows nothing. `canvasPriority.test.tsx` plays React Native's queue in Jest.

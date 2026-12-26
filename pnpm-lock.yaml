@@ -12,7 +12,7 @@ overrides:
 patchedDependencies:
   expo-router@58.1.0: 1aaf60793edf6eaca5f996cee632a14b4d030b1b7a3d36fa47b2c99a4d94da1b
   react-native-reanimated@4.7.1: 564803f886bfb5678885b6b5af41ffdff31a1b37026b57cd720192f5368d3e10
-  react-native-skia@3.9.0: 4a8aaf27d729d8ec87b35f67e85094689e9cf9188d419020cc034c7477431903
+  react-native-skia@3.9.0: c2b3deb5418227c531a3e88c306e19fe6a5ceb5245901a390adb1038e22aa25c
   react-native-worklets@0.13.0: 00bd29b646bbb5c650d728bd88fbf1b7cf252554bac6f4f0a55027a24a3f9b1f
 
 importers:
@@ -178,7 +178,7 @@ importers:
         version: 4.31.0(react-native@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-skia:
         specifier: 3.9.0
-        version: 3.9.0(patch_hash=4a8aaf27d729d8ec87b35f67e85094689e9cf9188d419020cc034c7477431903)(8e0643c81319ca8684b472ec4f4f1575)
+        version: 3.9.0(patch_hash=c2b3deb5418227c531a3e88c306e19fe6a5ceb5245901a390adb1038e22aa25c)(8e0643c81319ca8684b472ec4f4f1575)
       react-native-web:
         specifier: ^0.21.4
         version: 0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -9806,7 +9806,7 @@ snapshots:
 
   react-native-skia-graphite-apple-tvos@157.1.0: {}
 
-  react-native-skia@3.9.0(patch_hash=4a8aaf27d729d8ec87b35f67e85094689e9cf9188d419020cc034c7477431903)(8e0643c81319ca8684b472ec4f4f1575):
+  react-native-skia@3.9.0(patch_hash=c2b3deb5418227c531a3e88c306e19fe6a5ceb5245901a390adb1038e22aa25c)(8e0643c81319ca8684b472ec4f4f1575):
     dependencies:
       canvaskit-wasm: 0.41.1
       react: 19.3.0
