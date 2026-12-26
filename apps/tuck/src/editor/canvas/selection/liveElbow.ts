@@ -89,3 +89,9 @@ export function elbowHandle(
 	"worklet";
 	return elbowRouteInLayer(halfLength, strokeWidth, bend, frame);
 }
+
+/** An elbow's bend as the point `setLayerControl` takes. */
+export function bendPoint(bend: number, axis: Point | null): Point {
+	"worklet";
+	return axis ? { x: axis.x * bend, y: axis.y * bend } : { x: 0, y: 0 };
+}

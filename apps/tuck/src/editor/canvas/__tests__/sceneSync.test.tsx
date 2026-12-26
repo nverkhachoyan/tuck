@@ -73,6 +73,8 @@ let jobs: (() => void)[] = [];
 const mappers = new Map<number, () => void>();
 let nextMapper = 1;
 
+const ignore = () => {};
+
 function runFrame() {
 	const queue = jobs;
 	jobs = [];
@@ -265,6 +267,9 @@ async function openCanvas(
 					frame={selectionFrame}
 					sent={nothingSent}
 					landed={0}
+					undos={0}
+					selectDragged={ignore}
+					reselected={0}
 				/>
 			</Group>,
 		);

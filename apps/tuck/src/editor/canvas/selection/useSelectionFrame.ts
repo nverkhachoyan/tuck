@@ -23,6 +23,7 @@ import {
 import { getTextTypeface } from "../../render/fonts";
 import type { LiveTextMetrics } from "../../render/liveText";
 import type { InputRules } from "../input/canvasInput";
+import { carryGroupChange, type DragPose } from "./carryDrag";
 import type { GroupFrame } from "./groupSelection";
 import { layerBounds } from "./layerBounds";
 import {
@@ -31,18 +32,14 @@ import {
 	redactionCovers,
 	resizeMode,
 } from "./layerTargets";
-import { liveElbowOf } from "./liveElbow";
+import { bendPoint, elbowHandle, liveElbowOf } from "./liveElbow";
 import {
 	type LiveCover,
 	NO_COVERS,
 	SELECTION_GROUP_ID,
 	type SelectionFrame,
 } from "./liveTransform";
-import {
-	anchorTopEdge,
-	changeSince,
-	type GroupMember,
-} from "./transformGestureMath";
+import { anchorTopEdge, type GroupMember } from "./transformGestureMath";
 
 export const NO_LAYERS: readonly Layer[] = [];
 export const NO_IDS: readonly string[] = [];
@@ -53,6 +50,40 @@ const NO_FRAME: SelectionFrame = {
 	groupIds: NO_IDS,
 	groupMembers: NO_MEMBERS,
 };
+
+function groupMember(layer: Layer, ids: readonly string[]): GroupMember {
+	return {
+		transform: layer.transform,
+		box: layerBounds(layer),
+		resizeMode: resizeMode(layer),
+		endpointHalfLength: layerEndpointHalfLength(layer),
+		control: layerControl(layer).point,
+		elbow: liveElbowOf(layer, ids),
+		effect: layer.type === "redaction" ? layer.effect : undefined,
+	};
+}
+
+// As `readDragPose` has it while the layer is dragged.
+function dragPose(layer: Layer): DragPose {
+	const box = layerBounds(layer);
+	const endpointHalfLength = layerEndpointHalfLength(layer) ?? box.halfWidth;
+	const elbow = liveElbowOf(layer);
+	const { transform } = layer;
+	return {
+		transform,
+		box,
+		endpointHalfLength,
+		control: elbow
+			? bendPoint(
+					elbow.bend,
+					elbowHandle(elbow, endpointHalfLength, elbow.bend, {
+						rotation: transform.rotation,
+						...elbow.sides,
+					}).bendAxis,
+				)
+			: layerControl(layer).point,
+	};
+}
 
 type GroupTurn = { rotation: number; members: ReadonlyMap<string, number> };
 
@@ -68,15 +99,7 @@ function groupFrame(
 			(layer) => turn.members.get(layer.id) === layer.transform.rotation,
 		);
 	const ids = layers.map((layer) => layer.id);
-	const members = layers.map((layer) => ({
-		transform: layer.transform,
-		box: layerBounds(layer),
-		resizeMode: resizeMode(layer),
-		endpointHalfLength: layerEndpointHalfLength(layer),
-		control: layerControl(layer).point,
-		elbow: liveElbowOf(layer, ids),
-		effect: layer.type === "redaction" ? layer.effect : undefined,
-	}));
+	const members = layers.map((layer) => groupMember(layer, ids));
 	const bounds = groupBounds(members, turned ? turn.rotation : 0);
 	return (
 		bounds && {
@@ -92,19 +115,17 @@ export function useSelectionFrame({
 	selectionRule,
 	selectedLayer,
 	selectedLayers,
+	onSelectLayers,
 	onCommitGroupTransform,
-	onDuplicateLayersAt,
 	onResizeBox,
 }: {
 	document: EditorDocument;
 	selectionRule: InputRules["selection"];
 	selectedLayer: Layer | undefined;
 	selectedLayers: readonly Layer[];
+	onSelectLayers?: (ids: readonly string[]) => void;
+	// Changes what's selected.
 	onCommitGroupTransform?: (change: GroupTransformChange) => void;
-	onDuplicateLayersAt?: (
-		ids: readonly string[],
-		change: GroupTransformChange,
-	) => void;
 	onResizeBox?: (
 		id: string,
 		transform: Transform,
@@ -205,26 +226,48 @@ export function useSelectionFrame({
 	);
 
 	// A drag can end with handlers from before the last commit.
-	const latest = useRef({ movableLayers, selectionFrame });
+	const latest = useRef({ document, selectionFrame });
 	useLayoutEffect(() => {
-		latest.current = { movableLayers, selectionFrame };
-	}, [movableLayers, selectionFrame]);
+		latest.current = { document, selectionFrame };
+	}, [document, selectionFrame]);
+
+	const poseInDocument = useCallback((id: string) => {
+		const layer = findLayer(latest.current.document, id);
+		return layer ? dragPose(layer) : null;
+	}, []);
+
+	const reselect = useCallback(
+		(ids: readonly string[]) => {
+			const { document } = latest.current;
+			const kept = ids.filter((id) => findLayer(document, id));
+			if (kept.length > 0) onSelectLayers?.(kept);
+		},
+		[onSelectLayers],
+	);
 
 	const handleCommitGroup = useCallback(
-		(measured: GroupTransformChange, from: readonly GroupMember[]) => {
-			const { movableLayers, selectionFrame } = latest.current;
-			const { groupMembers } = selectionFrame;
-			const change =
-				from.length === groupMembers.length && from.length > 0
-					? changeSince(measured, from[0], groupMembers[0])
-					: measured;
+		(
+			ids: readonly string[],
+			measured: GroupTransformChange,
+			members: readonly GroupMember[],
+			before: GroupTransformChange,
+		) => {
+			const { document, selectionFrame } = latest.current;
+			const layers = ids.flatMap((id) => findLayer(document, id) ?? []);
+			if (layers.length === 0) return;
+			const change = carryGroupChange(
+				measured,
+				members[ids.indexOf(layers[0].id)],
+				before,
+				groupMember(layers[0], ids),
+			);
 			if (change.rotation !== 0) {
 				groupTurn.current = {
 					rotation: normalizeAngle(
 						(selectionFrame.state?.transform.rotation ?? 0) + change.rotation,
 					),
 					members: new Map(
-						movableLayers.map((layer) => [
+						layers.map((layer) => [
 							layer.id,
 							transformAbout(layer.transform, change).rotation,
 						]),
@@ -234,24 +277,6 @@ export function useSelectionFrame({
 			onCommitGroupTransform?.(change);
 		},
 		[onCommitGroupTransform],
-	);
-
-	const handleDuplicate = useCallback(
-		(
-			ids: readonly string[],
-			change: GroupTransformChange,
-			from: readonly GroupMember[],
-		) => {
-			const { groupIds, groupMembers } = latest.current.selectionFrame;
-			const index = groupIds.indexOf(ids[0]);
-			onDuplicateLayersAt?.(
-				ids,
-				index >= 0 && from.length > 0
-					? changeSince(change, from[0], groupMembers[index])
-					: change,
-			);
-		},
-		[onDuplicateLayersAt],
 	);
 
 	const handleResize = useCallback(
@@ -290,8 +315,9 @@ export function useSelectionFrame({
 		movableLayers,
 		selectionFrame,
 		groups,
+		poseInDocument,
+		reselect,
 		handleCommitGroup,
-		handleDuplicate,
 		handleResize,
 	};
 }

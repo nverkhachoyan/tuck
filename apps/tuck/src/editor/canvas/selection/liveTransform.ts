@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo } from "react";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
-import { scheduleOnUI } from "react-native-worklets";
+import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import type {
 	Box,
 	GroupTransformChange,
@@ -30,9 +30,16 @@ import type { LineFrame } from "../../layers/shape/elbowRoute";
 import type { ConnectorAnchor } from "../../layers/shape/shape";
 import type { LiveTextMetrics } from "../../render/liveText";
 import { showQueuedWrites } from "../live/useResting";
+import {
+	carryDrag,
+	changeBetween,
+	type DragKind,
+	type DragPose,
+} from "./carryDrag";
 import type { GroupFrame } from "./groupSelection";
 import type { ControlMode, HandleExtras, ResizeMode } from "./handleGeometry";
 import {
+	bendPoint,
 	elbowBox,
 	elbowHandle,
 	type LineSides,
@@ -93,6 +100,11 @@ export const NO_COVERS: readonly LiveCover[] = [];
 
 type Pose = { transform: Transform; box: Box };
 
+export type DragStart = DragPose & {
+	controlMode: ControlMode;
+	elbow: LiveElbow | null;
+};
+
 // What gestures write each frame and the active layer, or group, draws from; the
 // document gets only the result. A sync leaves whatever `heldId` holds alone.
 export type LiveTransform = {
@@ -106,6 +118,13 @@ export type LiveTransform = {
 	// The selection's pose as the document has it, or as the last drag left it,
 	// which is what the next commit measures growth and overlap from.
 	coversFrom: SharedValue<Pose>;
+	// Where the drag under way began, and what it changes.
+	dragFrom: SharedValue<DragStart>;
+	dragKind: SharedValue<DragKind>;
+	// Counts the times an undo or redo moved `dragFrom` under a drag.
+	dragRestarts: SharedValue<number>;
+	// The last undo or redo (`undos` in the store) that the values here include.
+	undos: SharedValue<number>;
 	groupStartX: SharedValue<number>;
 	groupStartY: SharedValue<number>;
 	groupStartRotation: SharedValue<number>;
@@ -153,6 +172,17 @@ export function useLiveTransform(): LiveTransform {
 		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
 		box: { halfWidth: 0, halfHeight: 0 },
 	});
+	const dragFrom = useSharedValue<DragStart>({
+		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+		box: { halfWidth: 0, halfHeight: 0 },
+		endpointHalfLength: 0,
+		control: { x: 0, y: 0 },
+		controlMode: "none",
+		elbow: null,
+	});
+	const dragKind = useSharedValue<DragKind>("whole");
+	const dragRestarts = useSharedValue(0);
+	const undos = useSharedValue(0);
 	const groupStartX = useSharedValue(0);
 	const groupStartY = useSharedValue(0);
 	const groupStartRotation = useSharedValue(0);
@@ -186,6 +216,10 @@ export function useLiveTransform(): LiveTransform {
 			groupCommitted,
 			covers,
 			coversFrom,
+			dragFrom,
+			dragKind,
+			dragRestarts,
+			undos,
 			groupStartX,
 			groupStartY,
 			groupStartRotation,
@@ -218,6 +252,10 @@ export function useLiveTransform(): LiveTransform {
 			groupCommitted,
 			covers,
 			coversFrom,
+			dragFrom,
+			dragKind,
+			dragRestarts,
+			undos,
 			groupStartX,
 			groupStartY,
 			groupStartRotation,
@@ -297,39 +335,18 @@ function writeGroup(live: LiveTransform, { ids, members, state }: GroupFrame) {
 	live.groupCommitted.value = NOTHING_COMMITTED;
 }
 
-function applySync(
-	live: LiveTransform,
-	id: string | null,
-	layer: LiveLayerState | undefined,
-	groupIds: readonly string[],
-	groupMembers: readonly GroupMember[],
-	sent: SharedValue<number>,
-	landed: number,
-) {
+function writeFrame(live: LiveTransform, frame: SelectionFrame) {
 	"worklet";
-	if (landed < sent.value) return;
-	const held =
-		id !== null && id === live.heldId.value && id === live.activeId.value;
-	if (!held) {
-		live.duplicating.value = false;
-		live.connectorPort.value = null;
-		if (id && layer) {
-			if (id === SELECTION_GROUP_ID) {
-				writeGroup(live, {
-					ids: groupIds,
-					members: groupMembers,
-					state: layer,
-				});
-			} else {
-				writeLayer(live, layer);
-				clearGroup(live);
-			}
-		} else {
-			clearGroup(live);
-			live.covers.value = NO_COVERS;
-		}
+	const { id, state, groupIds, groupMembers } = frame;
+	if (id === null || !state) {
+		clearGroup(live);
+		live.covers.value = NO_COVERS;
+	} else if (id === SELECTION_GROUP_ID) {
+		writeGroup(live, { ids: groupIds, members: groupMembers, state });
+	} else {
+		writeLayer(live, state);
+		clearGroup(live);
 	}
-	live.activeId.value = id;
 }
 
 export type SelectionFrame = {
@@ -338,43 +355,6 @@ export type SelectionFrame = {
 	groupIds: readonly string[];
 	groupMembers: readonly GroupMember[];
 };
-
-// Goes inside `<Canvas>`, whose own React tree commits some frames after the app's.
-// The tree still on screen draws from `live` too, so a write from outside would move
-// the selection ahead of every other layer. Skia queues the new tree's first draw on
-// the UI thread before this layout effect runs, so queueing the write behind it
-// shows both in one frame.
-//
-// A frame can come late, with more drags since. `sent` numbers what drags have sent the
-// document and `landed` is the last of it in `frame`, so one that's behind is skipped:
-// the render that brings `landed` level always syncs again, even if nothing changed.
-export function SyncSelection({
-	live,
-	frame,
-	sent,
-	landed,
-}: {
-	live: LiveTransform;
-	frame: SelectionFrame;
-	sent: SharedValue<number>;
-	landed: number;
-}) {
-	useLayoutEffect(() => {
-		const { id, state, groupIds, groupMembers } = frame;
-		scheduleOnUI(
-			applySync,
-			live,
-			id,
-			state,
-			groupIds,
-			groupMembers,
-			sent,
-			landed,
-		);
-		showQueuedWrites();
-	}, [live, frame, sent, landed]);
-	return null;
-}
 
 // Claims a layer picked on the UI thread before the selection reaches React.
 export function holdLayer(
@@ -500,6 +480,185 @@ export function measureLiveElbow(live: LiveTransform) {
 	live.controlY.value = middle.y;
 }
 
+export function readDragPose(live: LiveTransform): DragPose {
+	"worklet";
+	const elbow = live.elbow.value;
+	return {
+		transform: readLiveTransform(live),
+		box: readLiveBox(live),
+		endpointHalfLength: live.endpointHalfLength.value,
+		control: elbow
+			? bendPoint(elbow.bend, liveElbowHandle(live, elbow).bendAxis)
+			: { x: live.controlX.value, y: live.controlY.value },
+	};
+}
+
+export function readDragStart(live: LiveTransform): DragStart {
+	"worklet";
+	return {
+		...readDragPose(live),
+		controlMode: live.controlMode.value,
+		elbow: live.elbow.value,
+	};
+}
+
+function writeDragPose(live: LiveTransform, pose: DragPose) {
+	"worklet";
+	const { transform, box, control } = pose;
+	live.x.value = transform.x;
+	live.y.value = transform.y;
+	live.scaleX.value = transform.scaleX;
+	live.scaleY.value = transform.scaleY;
+	live.rotation.value = transform.rotation;
+	live.halfWidth.value = box.halfWidth;
+	live.halfHeight.value = box.halfHeight;
+	live.endpointHalfLength.value = pose.endpointHalfLength;
+	const elbow = live.elbow.value;
+	if (elbow === null) {
+		live.controlX.value = control.x;
+		live.controlY.value = control.y;
+		return;
+	}
+	const axis = liveElbowHandle(live, elbow).bendAxis;
+	if (axis) {
+		const bend = control.x * axis.x + control.y * axis.y;
+		live.elbow.value = { ...elbow, bend };
+	}
+	measureLiveElbow(live);
+}
+
+/** Puts what's dragged back where the drag began. */
+export function undoDrag(live: LiveTransform) {
+	"worklet";
+	const start = live.dragFrom.value;
+	live.elbow.value = start.elbow;
+	live.controlMode.value = start.controlMode;
+	writeDragPose(live, start);
+	live.controlActive.value = false;
+	live.duplicating.value = false;
+	live.guideX.value = null;
+	live.guideY.value = null;
+	live.spacingGuides.value = NO_SPACING_GUIDES;
+	live.connectorPort.value = null;
+}
+
+// Puts what's dragged where an undo or redo left it, moved by as much as so far.
+function restartDrag(live: LiveTransform, frame: SelectionFrame) {
+	"worklet";
+	const from = live.dragFrom.value;
+	const to = readDragPose(live);
+	const controlActive = live.controlActive.value;
+	writeFrame(live, frame);
+	const start = readDragStart(live);
+	live.dragFrom.value = start;
+	live.dragRestarts.value += 1;
+	writeDragPose(
+		live,
+		carryDrag(
+			start,
+			from,
+			to,
+			live.dragKind.value,
+			live.connectorPort.value !== null,
+		),
+	);
+	live.controlActive.value = controlActive;
+	live.guideX.value = null;
+	live.guideY.value = null;
+	live.spacingGuides.value = NO_SPACING_GUIDES;
+}
+
+function applySync(
+	live: LiveTransform,
+	frame: SelectionFrame,
+	sent: SharedValue<number>,
+	landed: number,
+	undos: number,
+	selectDragged: (id: number, ids: readonly string[], undos: number) => void,
+	reselected: number,
+) {
+	"worklet";
+	if (landed < sent.value) return;
+	const { id, groupIds } = frame;
+	const active = live.activeId.value;
+	const dragging = active !== null && active === live.heldId.value;
+	const undone = live.undos.value !== undos;
+	if (dragging && undone) {
+		const grouped = active === SELECTION_GROUP_ID;
+		const ids = grouped ? live.groupIds.value : [active];
+		if (
+			id === active &&
+			(!grouped ||
+				(groupIds.every((one) => ids.includes(one)) &&
+					(reselected === undos || groupIds.length === ids.length)))
+		) {
+			restartDrag(live, frame);
+			live.undos.value = undos;
+			return;
+		}
+		// An undo brings back its own selection. The drag goes on with the layers it
+		// has, if they're still there: the render that selects them syncs again.
+		if (reselected !== undos) {
+			sent.value += 1;
+			scheduleOnRN(selectDragged, sent.value, ids, undos);
+			return;
+		}
+	}
+	live.undos.value = undos;
+	if (!dragging || id !== active) {
+		live.duplicating.value = false;
+		live.connectorPort.value = null;
+		writeFrame(live, frame);
+	}
+	live.activeId.value = id;
+}
+
+// Goes inside `<Canvas>`, whose own React tree commits some frames after the app's.
+// The tree still on screen draws from `live` too, so a write from outside would move
+// the selection ahead of every other layer. Skia queues the new tree's first draw on
+// the UI thread before this layout effect runs, so queueing the write behind it
+// shows both in one frame.
+//
+// A frame can come late, with more drags since. `sent` numbers what drags have sent the
+// document and `landed` is the last of it in `frame`, so one that's behind is skipped:
+// the render that brings `landed` level always syncs again, even if nothing changed.
+//
+// While a layer is dragged, only an undo or redo moves it: `undos` counts those.
+export function SyncSelection({
+	live,
+	frame,
+	sent,
+	landed,
+	undos,
+	selectDragged,
+	reselected,
+}: {
+	live: LiveTransform;
+	frame: SelectionFrame;
+	sent: SharedValue<number>;
+	landed: number;
+	undos: number;
+	// Must be stable between renders.
+	selectDragged: (id: number, ids: readonly string[], undos: number) => void;
+	// The undo that `selectDragged` last answered.
+	reselected: number;
+}) {
+	useLayoutEffect(() => {
+		scheduleOnUI(
+			applySync,
+			live,
+			frame,
+			sent,
+			landed,
+			undos,
+			selectDragged,
+			reselected,
+		);
+		showQueuedWrites();
+	}, [live, frame, sent, landed, undos, selectDragged, reselected]);
+	return null;
+}
+
 function groupChangeAt(
 	live: LiveTransform,
 	{ x, y, scaleX, rotation }: Transform,
@@ -519,6 +678,19 @@ function groupChangeAt(
 export function liveGroupChange(live: LiveTransform): GroupTransformChange {
 	"worklet";
 	return groupChangeAt(live, readLiveTransform(live));
+}
+
+/** What the drag has changed, and what had changed `groupMembers` as it began. */
+export function liveDragChange(live: LiveTransform): {
+	change: GroupTransformChange;
+	before: GroupTransformChange;
+} {
+	"worklet";
+	const from = live.dragFrom.value.transform;
+	return {
+		change: changeBetween(from, readLiveTransform(live)),
+		before: groupChangeAt(live, from),
+	};
 }
 
 function liveGroupGrowth(live: LiveTransform): number {

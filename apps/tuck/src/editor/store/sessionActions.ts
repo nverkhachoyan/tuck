@@ -120,7 +120,7 @@ export function createSessionActions(set: EditorSet, get: () => EditorState) {
 		cancelToolSession,
 
 		undo: () => {
-			const { document, selectedLayerIds, past, future } = get();
+			const { document, selectedLayerIds, past, future, undos } = get();
 			const previous = past.at(-1);
 			if (!document || !previous || !selectCanUndo(get())) return;
 			set(
@@ -128,6 +128,7 @@ export function createSessionActions(set: EditorSet, get: () => EditorState) {
 					...previous,
 					past: past.slice(0, -1),
 					future: [{ document, selectedLayerIds }, ...future],
+					undos: undos + 1,
 				},
 				false,
 				"editor/undo",
@@ -135,7 +136,7 @@ export function createSessionActions(set: EditorSet, get: () => EditorState) {
 		},
 
 		redo: () => {
-			const { document, selectedLayerIds, past, future } = get();
+			const { document, selectedLayerIds, past, future, undos } = get();
 			const [next, ...rest] = future;
 			if (!document || !next || !selectCanRedo(get())) return;
 			set(
@@ -143,6 +144,7 @@ export function createSessionActions(set: EditorSet, get: () => EditorState) {
 					...next,
 					past: [...past, { document, selectedLayerIds }],
 					future: rest,
+					undos: undos + 1,
 				},
 				false,
 				"editor/redo",

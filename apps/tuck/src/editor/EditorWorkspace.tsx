@@ -156,6 +156,7 @@ export function EditorWorkspace({
 	const selectedLayer = useStore(selectSelectedLayer);
 	const selectedLayerIds = useStore((state) => state.selectedLayerIds);
 	const selectedLayers = useStore(selectSelectedLayers);
+	const undos = useStore((state) => state.undos);
 	const canUndo = useStore(selectCanUndo);
 	const canRedo = useStore(selectCanRedo);
 	const actions = useStore((state) => state.actions);
@@ -556,6 +557,7 @@ export function EditorWorkspace({
 		canvas: {
 			ref: canvasRef,
 			document: showingOriginal ? compareDocument : shownDocument,
+			undos,
 			live: liveTransform,
 			touched: canvasTouched,
 			selectedLayers: showingOriginal ? NO_LAYERS : shownSelection,

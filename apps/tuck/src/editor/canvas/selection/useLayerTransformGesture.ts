@@ -1,4 +1,10 @@
-import { useEffect, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { Platform } from "react-native";
 import {
 	useCompetingGestures,
@@ -47,11 +53,12 @@ import {
 	type DocumentViewport,
 	viewPointToDocument,
 } from "../viewport/viewport";
+import { carryDrag, type DragKind, type DragPose } from "./carryDrag";
 import { type GroupFrame, groupAt } from "./groupSelection";
 import {
-	type ControlMode,
 	type Handle,
 	type ResizeHandle,
+	type ResizeMode,
 	rotateByDrag,
 	scaleByDrag,
 } from "./handleGeometry";
@@ -62,21 +69,25 @@ import {
 	insidePaddedBox,
 	type LayerTarget,
 } from "./hitTest";
-import type { LineSides, LiveElbow } from "./liveElbow";
+import type { LineSides } from "./liveElbow";
 import {
+	type DragStart,
 	holdGroup,
 	holdLayer,
 	type LiveTransform,
+	liveDragChange,
 	liveElbowHandle,
 	liveElbowSides,
-	liveGroupChange,
 	measureLiveElbow,
 	NO_SPACING_GUIDES,
 	noteCommitted,
+	readDragPose,
+	readDragStart,
 	readLiveBox,
 	readLiveHandleExtras,
 	readLiveTransform,
 	SELECTION_GROUP_ID,
+	undoDrag,
 } from "./liveTransform";
 import {
 	type AxisLines,
@@ -94,43 +105,36 @@ import {
 	computeSnappedMove,
 	computeSnappedRotation,
 	type GroupMember,
+	isUnchanged,
 } from "./transformGestureMath";
 
 const NO_LINES: AxisLines = { edges: [], centers: [] };
 const NO_SIBLINGS: readonly SnapRect[] = [];
 const ACROSS: Point = { x: 0, y: 1 };
 
-type PanStart = {
-	transform: Transform;
-	box: Box;
-	endpointHalfLength: number;
-	controlMode: ControlMode;
-	controlX: number;
-	controlY: number;
-	elbow: LiveElbow | null;
-	elbowSides: LineSides | null;
+type PanStart = DragStart & { elbowSides: LineSides | null };
+
+type LineEndDrag = {
+	side: "start" | "end";
+	binding: ConnectorBinding | null;
 };
 
-function resetLiveToStart(live: LiveTransform, start: PanStart) {
+type DragResult = {
+	kind: DragKind;
+	from: DragPose;
+	to: DragPose;
+	// The layer's own size changed, not its scale.
+	resized: boolean;
+	end: LineEndDrag | null;
+};
+
+function kindOfDrag(handle: Handle | null, mode: ResizeMode): DragKind {
 	"worklet";
-	live.x.value = start.transform.x;
-	live.y.value = start.transform.y;
-	live.scaleX.value = start.transform.scaleX;
-	live.scaleY.value = start.transform.scaleY;
-	live.rotation.value = start.transform.rotation;
-	live.halfWidth.value = start.box.halfWidth;
-	live.halfHeight.value = start.box.halfHeight;
-	live.endpointHalfLength.value = start.endpointHalfLength;
-	live.elbow.value = start.elbow;
-	live.controlMode.value = start.controlMode;
-	live.controlX.value = start.controlX;
-	live.controlY.value = start.controlY;
-	live.controlActive.value = false;
-	live.duplicating.value = false;
-	live.guideX.value = null;
-	live.guideY.value = null;
-	live.spacingGuides.value = NO_SPACING_GUIDES;
-	live.connectorPort.value = null;
+	if (handle === "control") return "control";
+	if (handle === null || handle === "rotate" || mode === "none") return "whole";
+	if (mode === "endpoints") return handle === "left" ? "start" : "end";
+	const corner = handle !== "left" && handle !== "right";
+	return mode === "textWidth" && corner ? "whole" : "sides";
 }
 
 export type LineBindingPatch = {
@@ -158,6 +162,9 @@ export function useLayerTransformGesture({
 	onResize,
 	onCommitLineEndpoints,
 	onCommitControl,
+	poseInDocument,
+	undos,
+	onReselect,
 	onHover,
 	onHoverEnd,
 	shouldTakeDrag,
@@ -181,15 +188,16 @@ export function useLayerTransformGesture({
 	onSelect?: (id: string) => void;
 	onSelectGroup?: (ids: readonly string[]) => void;
 	onCommit: (id: string, transform: Transform) => void;
-	// `from` is the group the change is measured from.
+	// The drag began with `members` moved by `before`.
 	onCommitGroup?: (
+		ids: readonly string[],
 		change: GroupTransformChange,
-		from: readonly GroupMember[],
+		members: readonly GroupMember[],
+		before: GroupTransformChange,
 	) => void;
 	onDuplicateCommit?: (
 		ids: readonly string[],
 		change: GroupTransformChange,
-		from: readonly GroupMember[],
 	) => void;
 	// `box` is in layer-space units.
 	onResize: (id: string, transform: Transform, box: Box) => void;
@@ -201,6 +209,14 @@ export function useLayerTransformGesture({
 	) => void;
 	// `point` is in layer-space units.
 	onCommitControl?: (id: string, point: Point) => void;
+	// Where the newest document has a layer. A drag that began before an undo
+	// reached the canvas counts from there.
+	poseInDocument: (id: string) => DragPose | null;
+	// Undos and redos so far, in the same render as what they changed.
+	undos: number;
+	// Selects what's dragged again after an undo that brought back another
+	// selection. Must be stable between renders.
+	onReselect: (ids: readonly string[]) => void;
 	onHover: (screenX: number, screenY: number) => void;
 	onHoverEnd: () => void;
 	// Worklet; returns true when this gesture owns the touch-down point.
@@ -223,13 +239,79 @@ export function useLayerTransformGesture({
 		};
 	const landSelect = landing(onSelect);
 	const landSelectGroup = landing(onSelectGroup);
-	const landCommit = landing(onCommit);
-	const landCommitGroup = landing(onCommitGroup);
-	const landDuplicate = landing(onDuplicateCommit);
-	const landResize = landing(onResize);
-	const landLineEndpoints = landing(onCommitLineEndpoints);
-	const landControl = landing(onCommitControl);
+	// A drag's result can land with handlers from before the last undo.
+	const undosNow = useRef(undos);
+	useLayoutEffect(() => {
+		undosNow.current = undos;
+	}, [undos]);
+	const landDrag = landing(
+		(
+			undosAtEnd: number,
+			id: string,
+			{ kind, from, to, resized, end }: DragResult,
+		) => {
+			if (undosAtEnd !== undosNow.current) onReselect([id]);
+			const start = poseInDocument(id);
+			if (!start) return;
+			const snapped = end !== null && end.binding !== null;
+			const pose = carryDrag(start, from, to, kind, snapped);
+			const { transform, box, endpointHalfLength } = pose;
+			if (kind === "control") {
+				onCommitControl?.(id, pose.control);
+			} else if (end && onCommitLineEndpoints) {
+				const length = endpointHalfLength * 2;
+				const ends = lineEndpoints({ transform, length });
+				onCommitLineEndpoints(
+					id,
+					ends.start,
+					ends.end,
+					end.side === "start"
+						? { startBinding: end.binding }
+						: { endBinding: end.binding },
+				);
+			} else if (resized) {
+				onResize(
+					id,
+					transform,
+					end ? { ...box, halfWidth: endpointHalfLength } : box,
+				);
+			} else {
+				onCommit(id, transform);
+			}
+		},
+	);
+	const landGroup = landing(
+		(
+			undosAtEnd: number,
+			ids: readonly string[],
+			change: GroupTransformChange,
+			members: readonly GroupMember[],
+			before: GroupTransformChange,
+		) => {
+			if (undosAtEnd !== undosNow.current) onReselect(ids);
+			onCommitGroup?.(ids, change, members, before);
+		},
+	);
+	const landDuplicate = landing(
+		(
+			undosAtEnd: number,
+			ids: readonly string[],
+			change: GroupTransformChange,
+		) => {
+			if (undosAtEnd !== undosNow.current) onReselect(ids);
+			onDuplicateCommit?.(ids, change);
+		},
+	);
 	const landNothing = landing();
+	const [reselected, setReselected] = useState(0);
+	const selectDragged = useCallback(
+		(id: number, ids: readonly string[], undos: number) => {
+			setLanded(id);
+			setReselected(undos);
+			onReselect(ids);
+		},
+		[onReselect],
+	);
 	const send = <Args extends unknown[]>(
 		land: (id: number, ...args: Args) => void,
 		...args: Args
@@ -260,9 +342,8 @@ export function useLayerTransformGesture({
 		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
 		box: { halfWidth: 0, halfHeight: 0 },
 		endpointHalfLength: 0,
+		control: { x: 0, y: 0 },
 		controlMode: "none",
-		controlX: 0,
-		controlY: 0,
 		elbow: null,
 		elbowSides: null,
 	});
@@ -270,7 +351,10 @@ export function useLayerTransformGesture({
 	const activeCount = useSharedValue(0);
 	const moved = useSharedValue(false);
 	const resizedBox = useSharedValue(false);
-	const controlMoved = useSharedValue(false);
+	// How far the undos since the touch moved what was grabbed.
+	const grabShift = useSharedValue<Point>({ x: 0, y: 0 });
+	const dragFrom = useSharedValue<DragPose | null>(null);
+	const restartsSeen = useSharedValue(0);
 	const snapLines = useSharedValue({ x: NO_LINES, y: NO_LINES });
 	const snapLinesAll = useSharedValue({ x: NO_LINES, y: NO_LINES });
 	const snapSiblings = useSharedValue<readonly SnapRect[]>(NO_SIBLINGS);
@@ -278,10 +362,7 @@ export function useLayerTransformGesture({
 	const ownsDrag = useSharedValue(false);
 	const pinned = useSharedValue(false);
 	const canceled = useSharedValue(false);
-	const endpointDrag = useSharedValue<{
-		side: "start" | "end";
-		binding: ConnectorBinding | null;
-	} | null>(null);
+	const endpointDrag = useSharedValue<LineEndDrag | null>(null);
 	const snappedPortKey = useSharedValue("");
 
 	// Pressing Escape on web mid-drag cancels the drag without mutating the document.
@@ -293,12 +374,12 @@ export function useLayerTransformGesture({
 			event.preventDefault();
 			event.stopPropagation();
 			canceled.value = true;
-			resetLiveToStart(live, panStart.value);
+			undoDrag(live);
 			live.heldId.value = null;
 		};
 		window.addEventListener("keydown", onKeyDown, true);
 		return () => window.removeEventListener("keydown", onKeyDown, true);
-	}, [enabled, ownsDrag, live, canceled, panStart]);
+	}, [enabled, ownsDrag, live, canceled]);
 
 	// Toggling Alt mid-drag updates the clone preview immediately, even while stationary.
 	useAnimatedReaction(
@@ -374,13 +455,7 @@ export function useLayerTransformGesture({
 
 	const resizeTo = (handle: ResizeHandle, from: Point, to: Point) => {
 		"worklet";
-		const {
-			transform: start,
-			box,
-			controlMode,
-			controlX,
-			controlY,
-		} = panStart.value;
+		const { transform: start, box, controlMode, control } = panStart.value;
 		const mode = live.resizeMode.value;
 		const textMetrics = mode === "textWidth" ? live.textMetrics.value : null;
 		const minBoxWidth = textMetrics
@@ -428,14 +503,12 @@ export function useLayerTransformGesture({
 		} else {
 			live.halfWidth.value = next.box.halfWidth;
 			live.halfHeight.value = nextHalfHeight;
-			const control = computeResizedControl(
-				controlMode,
-				{ x: controlX, y: controlY },
-				start,
-				{ transform: nextTransform, box: next.box },
-			);
-			live.controlX.value = control.x;
-			live.controlY.value = control.y;
+			const nextControl = computeResizedControl(controlMode, control, start, {
+				transform: nextTransform,
+				box: next.box,
+			});
+			live.controlX.value = nextControl.x;
+			live.controlY.value = nextControl.y;
 		}
 		resizedBox.value = next.resizedBox;
 	};
@@ -543,7 +616,7 @@ export function useLayerTransformGesture({
 
 	const dragControlTo = (to: Point) => {
 		"worklet";
-		const { transform: start, box, controlY } = panStart.value;
+		const { transform: start, box, control } = panStart.value;
 		const mode = live.controlMode.value;
 		const elbow = live.elbow.value;
 		const bendAxis = elbow ? liveElbowHandle(live, elbow).bendAxis : ACROSS;
@@ -562,7 +635,7 @@ export function useLayerTransformGesture({
 			}
 			live.controlX.value = 0;
 			live.controlY.value = next.y;
-			const basePad = Math.max(4, box.halfHeight - Math.abs(controlY));
+			const basePad = Math.max(4, box.halfHeight - Math.abs(control.y));
 			live.halfHeight.value = Math.max(
 				basePad,
 				Math.abs(next.y) + Math.min(basePad, 16),
@@ -571,15 +644,19 @@ export function useLayerTransformGesture({
 			live.controlX.value = next.x;
 			live.controlY.value = next.y;
 		}
-		controlMoved.value = true;
 	};
 
 	const dragHandleBy = (handle: Handle, dx: number, dy: number) => {
 		"worklet";
 		const start = panStart.value.transform;
 		const center = { x: start.x, y: start.y };
+		const shift = grabShift.value;
 		const from = toDocument(downX.value, downY.value);
 		const to = toDocument(downX.value + dx, downY.value + dy);
+		from.x += shift.x;
+		from.y += shift.y;
+		to.x += shift.x;
+		to.y += shift.y;
 		if (handle === "control") {
 			dragControlTo(to);
 		} else if (handle === "rotate") {
@@ -607,12 +684,69 @@ export function useLayerTransformGesture({
 		}
 	};
 
+	const measureSnaps = () => {
+		"worklet";
+		const held = live.heldId.value;
+		const heldGroup = held === SELECTION_GROUP_ID ? live.groupIds.value : null;
+		const otherTargets = layers.value.filter((target) =>
+			heldGroup ? !heldGroup.includes(target.id) : target.id !== held,
+		);
+		snapLines.value = snapLinesFor(documentSize, otherTargets);
+		snapLinesAll.value = snapLinesFor(documentSize, layers.value);
+		// Exclude locked full-bleed base photos from sibling equal-spacing so
+		// floating layers space against each other, not the background print.
+		snapSiblings.value = snapRectsFor(
+			documentSize,
+			otherTargets.filter((target) => !target.clipped),
+		);
+		snapSiblingsAll.value = snapRectsFor(
+			documentSize,
+			layers.value.filter((target) => !target.clipped),
+		);
+	};
+
+	const beginAs = (kind: DragKind) => {
+		"worklet";
+		live.dragKind.value = kind;
+		live.dragFrom.value = readDragStart(live);
+		dragFrom.value = live.dragFrom.value;
+		restartsSeen.value = live.dragRestarts.value;
+		grabShift.value = { x: 0, y: 0 };
+	};
+
+	// Counts the drag from where an undo or redo has put the layer since.
+	const followUndo = () => {
+		"worklet";
+		const from = dragFrom.value;
+		if (restartsSeen.value === live.dragRestarts.value || !from) return;
+		const start = live.dragFrom.value;
+		restartsSeen.value = live.dragRestarts.value;
+		dragFrom.value = start;
+		const grabbed = (pose: DragPose) =>
+			live.dragKind.value === "control"
+				? toDocumentSpace(pose.transform, pose.control)
+				: pose.transform;
+		grabShift.value = {
+			x: grabShift.value.x + grabbed(start).x - grabbed(from).x,
+			y: grabShift.value.y + grabbed(start).y - grabbed(from).y,
+		};
+		startScaleX.value *= start.transform.scaleX / from.transform.scaleX;
+		startScaleY.value *= start.transform.scaleY / from.transform.scaleY;
+		startRotation.value += start.transform.rotation - from.transform.rotation;
+		panStart.value = {
+			...start,
+			...carryDrag(start, from, panStart.value, "whole"),
+			elbowSides: start.elbow?.sides ?? null,
+		};
+		measureSnaps();
+	};
+
 	const gestureStarted = () => {
 		"worklet";
 		if (activeCount.value === 0) {
 			moved.value = false;
 			resizedBox.value = false;
-			controlMoved.value = false;
+			beginAs("whole");
 			live.heldId.value = live.activeId.value;
 		}
 		activeCount.value += 1;
@@ -633,7 +767,7 @@ export function useLayerTransformGesture({
 		live.controlActive.value = false;
 		if (wasCanceled || canceled.value) {
 			if (id !== null && holding()) {
-				resetLiveToStart(live, panStart.value);
+				undoDrag(live);
 			} else {
 				live.duplicating.value = false;
 			}
@@ -644,79 +778,45 @@ export function useLayerTransformGesture({
 		}
 		if (moved.value && id !== null && holding()) {
 			noteCommitted(live);
+			const grouped = id === SELECTION_GROUP_ID;
+			const { change, before } = liveDragChange(live);
 			if (duplicating && onDuplicateCommit) {
-				const start = panStart.value.transform;
-				const current = readLiveTransform(live);
-				const ids = id === SELECTION_GROUP_ID ? live.groupIds.value : [id];
-				const change: GroupTransformChange =
-					id === SELECTION_GROUP_ID
-						? liveGroupChange(live)
-						: {
-								pivot: { x: start.x, y: start.y },
-								dx: current.x - start.x,
-								dy: current.y - start.y,
-								scale: 1,
-								rotation: 0,
-							};
-				const unchanged =
-					change.dx === 0 &&
-					change.dy === 0 &&
-					change.scale === 1 &&
-					change.rotation === 0;
-				if (unchanged) {
+				if (isUnchanged(change)) {
 					live.duplicating.value = false;
 					send(landNothing);
 				} else {
-					send(landDuplicate, ids, change, live.groupMembers.value);
+					send(
+						landDuplicate,
+						live.undos.value,
+						grouped ? live.groupIds.value : [id],
+						change,
+					);
 				}
-			} else if (id === SELECTION_GROUP_ID) {
+			} else if (grouped) {
 				live.duplicating.value = false;
-				send(landCommitGroup, liveGroupChange(live), live.groupMembers.value);
-			} else if (controlMoved.value) {
-				live.duplicating.value = false;
-				// An elbow's run can stop short of its bend.
-				const elbow = live.elbow.value;
-				const axis = elbow && liveElbowHandle(live, elbow).bendAxis;
 				send(
-					landControl,
-					id,
-					elbow && axis
-						? { x: axis.x * elbow.bend, y: axis.y * elbow.bend }
-						: { x: live.controlX.value, y: live.controlY.value },
+					landGroup,
+					live.undos.value,
+					live.groupIds.value,
+					change,
+					live.groupMembers.value,
+					before,
 				);
-			} else if (resizedBox.value) {
-				live.duplicating.value = false;
-				live.connectorPort.value = null;
-				snappedPortKey.value = "";
-				const drag = endpointDrag.value;
-				endpointDrag.value = null;
-				if (
-					live.resizeMode.value === "endpoints" &&
-					drag !== null &&
-					onCommitLineEndpoints
-				) {
-					const ends = lineEndpoints({
-						transform: readLiveTransform(live),
-						length: live.endpointHalfLength.value * 2,
-					});
-					const bindings: LineBindingPatch =
-						drag.side === "start"
-							? { startBinding: drag.binding }
-							: { endBinding: drag.binding };
-					send(landLineEndpoints, id, ends.start, ends.end, bindings);
-				} else {
-					const commitBox =
-						live.resizeMode.value === "endpoints"
-							? {
-									halfWidth: live.endpointHalfLength.value,
-									halfHeight: live.halfHeight.value,
-								}
-							: readLiveBox(live);
-					send(landResize, id, readLiveTransform(live), commitBox);
-				}
 			} else {
 				live.duplicating.value = false;
-				send(landCommit, id, readLiveTransform(live));
+				const end = resizedBox.value ? endpointDrag.value : null;
+				if (resizedBox.value) {
+					live.connectorPort.value = null;
+					snappedPortKey.value = "";
+					endpointDrag.value = null;
+				}
+				send(landDrag, live.undos.value, id, {
+					kind: live.dragKind.value,
+					from: live.dragFrom.value,
+					to: readDragPose(live),
+					resized: resizedBox.value,
+					end,
+				});
 			}
 		} else {
 			live.duplicating.value = false;
@@ -778,6 +878,7 @@ export function useLayerTransformGesture({
 	const dragBy = (dx: number, dy: number) => {
 		"worklet";
 		if (!ownsDrag.value || canceled.value || !holding()) return;
+		followUndo();
 		const handle = dragHandle.value;
 		if (handle !== null) {
 			dragHandleBy(handle, dx, dy);
@@ -801,7 +902,7 @@ export function useLayerTransformGesture({
 		onTouchesDown: (event) => {
 			if (event.numberOfTouches > 1 && live.duplicating.value) {
 				canceled.value = true;
-				resetLiveToStart(live, panStart.value);
+				undoDrag(live);
 				live.heldId.value = null;
 			}
 		},
@@ -840,16 +941,13 @@ export function useLayerTransformGesture({
 			if (dragHandle.value === null && activeCount.value === 1 && oneFinger) {
 				pickUp();
 			}
+			const kind = kindOfDrag(dragHandle.value, live.resizeMode.value);
+			if (activeCount.value === 1) beginAs(kind);
+			else if (dragHandle.value !== null) live.dragKind.value = kind;
 			const elbow = live.elbow.value;
 			panStart.value = {
-				transform: readLiveTransform(live),
-				box: readLiveBox(live),
-				endpointHalfLength: live.endpointHalfLength.value,
-				controlMode: live.controlMode.value,
-				elbow,
+				...readDragStart(live),
 				elbowSides: elbow && liveElbowSides(live, elbow),
-				controlX: live.controlX.value,
-				controlY: live.controlY.value,
 			};
 			const canDupBody =
 				canDuplicate &&
@@ -859,24 +957,7 @@ export function useLayerTransformGesture({
 				oneFinger &&
 				holding();
 			live.duplicating.value = canDupBody && (altHeld?.value ?? false);
-			const held = live.heldId.value;
-			const heldGroup =
-				held === SELECTION_GROUP_ID ? live.groupIds.value : null;
-			const otherTargets = layers.value.filter((target) =>
-				heldGroup ? !heldGroup.includes(target.id) : target.id !== held,
-			);
-			snapLines.value = snapLinesFor(documentSize, otherTargets);
-			snapLinesAll.value = snapLinesFor(documentSize, layers.value);
-			// Exclude locked full-bleed base photos from sibling equal-spacing so
-			// floating layers space against each other, not the background print.
-			snapSiblings.value = snapRectsFor(
-				documentSize,
-				otherTargets.filter((target) => !target.clipped),
-			);
-			snapSiblingsAll.value = snapRectsFor(
-				documentSize,
-				layers.value.filter((target) => !target.clipped),
-			);
+			measureSnaps();
 		},
 		onUpdate: (event) => {
 			panUpdated.value = true;
@@ -922,6 +1003,7 @@ export function useLayerTransformGesture({
 		},
 		onUpdate: (event) => {
 			if (!holding() || dragHandle.value !== null) return;
+			followUndo();
 			scaleTo(
 				startScaleX.value * event.scale,
 				startScaleX.value,
@@ -942,6 +1024,7 @@ export function useLayerTransformGesture({
 		},
 		onUpdate: (event) => {
 			if (!holding() || dragHandle.value !== null) return;
+			followUndo();
 			rotateTo(startRotation.value + event.rotation);
 			moved.value = true;
 		},
@@ -966,5 +1049,5 @@ export function useLayerTransformGesture({
 	const panPinchRotate = useSimultaneousGestures(pan, pinch, rotate);
 	const raceTap = useCompetingGestures(tap, panPinchRotate);
 	const transformGesture = useSimultaneousGestures(hover, raceTap);
-	return { transformGesture, sent, landed };
+	return { transformGesture, sent, landed, selectDragged, reselected };
 }
