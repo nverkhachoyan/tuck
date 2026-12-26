@@ -414,3 +414,14 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Rule:** A gesture callback can be lost, not only run late. Replace a native listener by building the new one before removing the old, without ever letting both answer one event.
 
 **How to trace lost gesture callbacks:** log `onBegin`, `onActivate`, `onDeactivate` and `onFinalize` from the worklets, send back-to-back swipes with `adb shell input swipe`, and look for a gap in the sequence (`adb logcat -s ReactNativeJS`). Swipes 200 ms apart don't show it in a release bundle.
+
+## A slow slider drag stopped the canvas for good
+
+*In `editor/canvas/EditorCanvas.tsx` ([#824](https://github.com/nverkhachoyan/tuck/issues/824)).*
+
+- **Symptom:** On an iPad with a minified bundle, a slow Letter spacing or Gap drag left the canvas frozen: the layers were saved, but nothing new was drawn, and export often stayed on "Preparing" until a restart.
+- **Cause:** The context menu's effect called `setContextMenuState(null)` whenever `selectForContextMenu` changed, which is every preview. Each commit then ended with an update pending, and after 50 in a row React threw "Maximum update depth exceeded" from the slider's handler. React Native drops every queued task after an uncaught error, including the one Skia's own React renderer was waiting for; it believes that task is still queued, so it never renders again.
+- **Fix:** Clear the menu in its own effect, which runs only when the menu is turned on or off.
+- **Rule:** An effect that runs on every preview must not set state unconditionally, not even to the value it has. On native, any uncaught JavaScript error can stop the canvas until a restart, so look for one first when it freezes.
+
+**How to trace nested updates:** a development bundle is too slow to reach the limit. Render the component in Jest and send it 100 previews with `flushSync` (`EditorCanvas.test.tsx`). On a device, install `__REACT_DEVTOOLS_GLOBAL_HOOK__` before React loads and count the commits in a row whose root still has `pendingLanes` in `onPostCommitFiberRoot`; wrap `useState` setters to log the stack of the one that repeats.

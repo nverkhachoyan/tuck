@@ -202,11 +202,14 @@ export function EditorCanvas({
 		interaction.editText === null &&
 		!comparingOriginal;
 
+	// Kept apart from the listener's effect, which runs on every preview: an
+	// update from each step of a drag adds up to React's limit on nested ones.
 	useEffect(() => {
-		if (!contextMenuEnabled) {
-			setContextMenuState(null);
-			return;
-		}
+		if (!contextMenuEnabled) setContextMenuState(null);
+	}, [contextMenuEnabled]);
+
+	useEffect(() => {
+		if (!contextMenuEnabled) return;
 		const node = containerRef.current as unknown as HTMLElement | null;
 		if (!node) return;
 		const onContextMenu = (event: MouseEvent) => {
