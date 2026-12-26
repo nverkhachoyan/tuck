@@ -40,6 +40,7 @@ import {
 	continueTravel,
 	type PointerTravel,
 	startTravel,
+	TAP_SLOP_PX,
 } from "../input/pointerTravel";
 import { useCanvasTap } from "../input/useCanvasTap";
 import {
@@ -252,6 +253,7 @@ export function useLayerTransformGesture({
 	const travel = useSharedValue<PointerTravel>(
 		startTravel({ x: 0, y: 0, numberOfPointers: 0 }),
 	);
+	const panUpdated = useSharedValue(false);
 	const dragHandle = useSharedValue<Handle | null>(null);
 	// Assign `panStart` whole: Reanimated does not track nested field writes.
 	const panStart = useSharedValue<PanStart>({
@@ -773,6 +775,24 @@ export function useLayerTransformGesture({
 		enabled: enabled && (!dragOnly || tapWhileDragging),
 	});
 
+	const dragBy = (dx: number, dy: number) => {
+		"worklet";
+		if (!ownsDrag.value || canceled.value || !holding()) return;
+		const handle = dragHandle.value;
+		if (handle !== null) {
+			dragHandleBy(handle, dx, dy);
+		} else if (pinned.value) {
+			return;
+		} else {
+			if (canDuplicate && activeCount.value === 1 && altHeld) {
+				live.duplicating.value = altHeld.value;
+			}
+			const start = panStart.value.transform;
+			moveTo(start.x + dx / viewport.scale, start.y + dy / viewport.scale);
+		}
+		moved.value = true;
+	};
+
 	// Starts on activation (not touch-down) so a tap on an unselected layer stays
 	// a plain select; in `dragOnly`, a second finger belongs to the view.
 	const pan = usePanGesture({
@@ -808,15 +828,16 @@ export function useLayerTransformGesture({
 			if (!ownsDrag.value || canceled.value) return;
 			gestureStarted();
 			pinned.value = false;
+			panUpdated.value = false;
+			// iOS counts no pointers when a drag activates as its finger lifts.
+			const oneFinger =
+				event.numberOfPointers === 1 ||
+				(event.numberOfPointers === 0 && alone.value);
 			if (dragHandle.value === "control") {
 				live.controlActive.value = true;
 			}
 			// Unless it grabbed a handle or more than one finger is at work.
-			if (
-				dragHandle.value === null &&
-				activeCount.value === 1 &&
-				event.numberOfPointers === 1
-			) {
+			if (dragHandle.value === null && activeCount.value === 1 && oneFinger) {
 				pickUp();
 			}
 			const elbow = live.elbow.value;
@@ -835,7 +856,7 @@ export function useLayerTransformGesture({
 				dragHandle.value === null &&
 				!pinned.value &&
 				activeCount.value === 1 &&
-				event.numberOfPointers === 1 &&
+				oneFinger &&
 				holding();
 			live.duplicating.value = canDupBody && (altHeld?.value ?? false);
 			const held = live.heldId.value;
@@ -858,26 +879,20 @@ export function useLayerTransformGesture({
 			);
 		},
 		onUpdate: (event) => {
+			panUpdated.value = true;
 			travel.value = continueTravel(travel.value, event);
-			const { dx, dy } = travel.value;
-			if (!ownsDrag.value || canceled.value || !holding()) return;
-
-			const handle = dragHandle.value;
-			if (handle !== null) {
-				dragHandleBy(handle, dx, dy);
-			} else if (pinned.value) {
-				return;
-			} else {
-				if (canDuplicate && activeCount.value === 1 && altHeld) {
-					live.duplicating.value = altHeld.value;
-				}
-				const start = panStart.value.transform;
-				moveTo(start.x + dx / viewport.scale, start.y + dy / viewport.scale);
-			}
-			moved.value = true;
+			dragBy(travel.value.dx, travel.value.dy);
 		},
 		onDeactivate: (event) => {
-			if (ownsDrag.value) gestureEnded(event.canceled);
+			if (!ownsDrag.value) return;
+			// iOS sends no update when a drag's last moves and its lift wait together
+			// behind a slow frame. `travel` misses them, as the lift counts no pointers.
+			if (!panUpdated.value && !event.canceled && alone.value) {
+				const dx = event.x - downX.value;
+				const dy = event.y - downY.value;
+				if (Math.hypot(dx, dy) > TAP_SLOP_PX) dragBy(dx, dy);
+			}
+			gestureEnded(event.canceled);
 		},
 		onFinalize: () => {
 			ownsDrag.value = false;
