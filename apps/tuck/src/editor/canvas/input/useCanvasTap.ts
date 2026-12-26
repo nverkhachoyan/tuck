@@ -6,6 +6,13 @@ import {
 } from "react-native-gesture-handler";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import {
+	isUnseenDrag,
+	lateTravel,
+	type Press,
+	pressAfterUpdate,
+	pressAt,
+} from "@/ui/lateDrag";
 import { draggedDialValue } from "../../controls/dialDrag";
 import type { EditorDocument } from "../../document/document";
 import { hitTestBox, type Point } from "../../document/geometry";
@@ -153,6 +160,8 @@ export function useDialGesture({
 	const drag = input?.drag;
 	const start = useSharedValue(0);
 	const dragging = useSharedValue(false);
+	const press = useSharedValue<Press | null>(null);
+	const late = useSharedValue(0);
 	const handleTap = useCallback(
 		(screenX: number, screenY: number) => {
 			if (scale === 0) return;
@@ -161,27 +170,42 @@ export function useDialGesture({
 		[lookups, scale],
 	);
 	const tap = useCanvasTap(handleTap, alone, { enabled: input !== null });
+	const turn = (translationX: number) => {
+		"worklet";
+		if (!drag) return;
+		drag.onChange(
+			draggedDialValue(
+				start.value,
+				translationX + late.value,
+				drag.value.value,
+				drag.scale,
+				drag.max,
+			),
+		);
+	};
 	const pan = usePanGesture({
 		enabled: input !== null,
 		activeOffsetX: [-DIAL_ACTIVE_PX, DIAL_ACTIVE_PX],
 		failOffsetY: [-DIAL_FAIL_PX, DIAL_FAIL_PX],
-		onActivate: () => {
+		onTouchesDown: (event) => {
+			if (event.numberOfTouches > 1) press.value = null;
+		},
+		onBegin: (event) => {
+			press.value = pressAt(event);
+		},
+		onActivate: (event) => {
 			if (!drag) return;
+			late.value = lateTravel(press.value, event, DIAL_ACTIVE_PX).x;
 			dragging.value = true;
 			start.value = drag.value.value;
 			drag.onBegin();
 		},
 		onUpdate: (event) => {
-			if (!drag || event.numberOfPointers > 1) return;
-			drag.onChange(
-				draggedDialValue(
-					start.value,
-					event.translationX,
-					drag.value.value,
-					drag.scale,
-					drag.max,
-				),
-			);
+			press.value = pressAfterUpdate(press.value);
+			if (event.numberOfPointers <= 1) turn(event.translationX);
+		},
+		onDeactivate: (event) => {
+			if (isUnseenDrag(press.value, event)) turn(event.translationX);
 		},
 		onFinalize: () => {
 			if (!dragging.value) return;

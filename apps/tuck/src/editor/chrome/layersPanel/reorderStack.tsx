@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { Platform, StyleSheet } from "react-native";
 import {
 	type NativeGesture,
@@ -12,6 +12,13 @@ import {
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
+import {
+	isUnseenDrag,
+	lateTravel,
+	type Press,
+	pressAfterUpdate,
+	pressAt,
+} from "@/ui/lateDrag";
 import { colors, radii } from "@/ui/theme";
 
 // Blocks one above another at absolute positions, taken on the UI thread from
@@ -172,27 +179,18 @@ export function useReorder(id: string, slot: number, stack: ReorderStack) {
 	const startSlot = useSharedValue(0);
 	const startHeights = useSharedValue<number[]>([]);
 	const dragTop = useSharedValue(0);
+	const press = useSharedValue<Press | null>(null);
+	const late = useSharedValue(0);
 	const renderedTop = tops[slot];
 
-	// The scroll view waits for the handle, so dragging it never scrolls.
-	const pan = usePanGesture({
-		minDistance: 0,
-		block: scrollGesture ?? undefined,
-		onActivate: () => {
-			if (dragId.value !== null) return;
-			const { order, heights } = state.value;
-			startSlot.value = order.indexOf(id);
-			startHeights.value = order.map((other) => heights[other]);
-			dragTop.value = restingTop(state.value, id);
-			state.value = { order, heights, slides: true };
-			dragId.value = id;
-		},
-		onUpdate: (event) => {
+	const follow = useCallback(
+		(translationY: number) => {
+			"worklet";
 			if (dragId.value !== id) return;
 			const next = dragRow(
 				startHeights.value,
 				startSlot.value,
-				event.translationY,
+				translationY + late.value,
 			);
 			dragTop.value = next.top;
 			const { order, heights } = state.value;
@@ -205,6 +203,36 @@ export function useReorder(id: string, slot: number, stack: ReorderStack) {
 				};
 				scheduleOnRN(hapticTick);
 			}
+		},
+		[id, dragId, state, startHeights, startSlot, late, dragTop],
+	);
+
+	// The scroll view waits for the handle, so dragging it never scrolls.
+	const pan = usePanGesture({
+		minDistance: 0,
+		block: scrollGesture ?? undefined,
+		onTouchesDown: (event) => {
+			if (event.numberOfTouches > 1) press.value = null;
+		},
+		onBegin: (event) => {
+			press.value = pressAt(event);
+		},
+		onActivate: (event) => {
+			if (dragId.value !== null) return;
+			late.value = lateTravel(press.value, event).y;
+			const { order, heights } = state.value;
+			startSlot.value = order.indexOf(id);
+			startHeights.value = order.map((other) => heights[other]);
+			dragTop.value = restingTop(state.value, id);
+			state.value = { order, heights, slides: true };
+			dragId.value = id;
+		},
+		onUpdate: (event) => {
+			press.value = pressAfterUpdate(press.value);
+			follow(event.translationY);
+		},
+		onDeactivate: (event) => {
+			if (isUnseenDrag(press.value, event)) follow(event.translationY);
 		},
 		onFinalize: () => {
 			if (dragId.value !== id) return;

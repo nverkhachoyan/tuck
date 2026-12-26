@@ -1,6 +1,12 @@
 import { useRef } from "react";
 import type { LayoutChangeEvent } from "react-native";
 import { usePanGesture } from "react-native-gesture-handler";
+import {
+	isUnseenDrag,
+	type Press,
+	pressAfterUpdate,
+	pressAt,
+} from "./lateDrag";
 
 // Reports where the finger is across the view, from 0 to 1, then the same
 // unclamped for a drag measured from where it began.
@@ -11,6 +17,7 @@ export function useNormalizedDrag(
 	const size = useRef({ width: 1, height: 1 });
 	const handlers = useRef({ onMove, onEnd });
 	handlers.current = { onMove, onEnd };
+	const press = useRef<Press | null>(null);
 	const move = (x: number, y: number) => {
 		const { width, height } = size.current;
 		handlers.current.onMove(
@@ -24,8 +31,20 @@ export function useNormalizedDrag(
 	const gesture = usePanGesture({
 		runOnJS: true,
 		minDistance: 0,
-		onBegin: (event) => move(event.x, event.y),
-		onUpdate: (event) => move(event.x, event.y),
+		onTouchesDown: (event) => {
+			if (event.numberOfTouches > 1) press.current = null;
+		},
+		onBegin: (event) => {
+			press.current = pressAt(event);
+			move(event.x, event.y);
+		},
+		onUpdate: (event) => {
+			press.current = pressAfterUpdate(press.current);
+			move(event.x, event.y);
+		},
+		onDeactivate: (event) => {
+			if (isUnseenDrag(press.current, event)) move(event.x, event.y);
+		},
 		onFinalize: () => handlers.current.onEnd?.(),
 	});
 	const onLayout = (event: LayoutChangeEvent) => {

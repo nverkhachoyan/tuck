@@ -1,4 +1,5 @@
 import {
+	type PanGestureActiveEvent,
 	useHoverGesture,
 	usePanGesture,
 	useSimultaneousGestures,
@@ -10,6 +11,12 @@ import {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
+import {
+	isUnseenDrag,
+	type Press,
+	pressAfterUpdate,
+	pressAt,
+} from "@/ui/lateDrag";
 import {
 	handleMetrics,
 	hasFinePointer,
@@ -56,6 +63,7 @@ export function useCropGesture({
 	const startBox = useSharedValue<Rect>({ x: 0, y: 0, width: 0, height: 0 });
 	const startX = useSharedValue(0);
 	const startY = useSharedValue(0);
+	const press = useSharedValue<Press | null>(null);
 	const snapped = useSharedValue(0);
 
 	// The box's handle under a point on screen.
@@ -75,6 +83,42 @@ export function useCropGesture({
 		);
 	};
 
+	const follow = (event: PanGestureActiveEvent) => {
+		"worklet";
+		const grabbed = handle.value;
+		if (grabbed === null) return;
+		const { scale, offsetX, offsetY } = viewport.value;
+		const state = crop.value;
+		const result = dragCrop(
+			startBox.value,
+			grabbed,
+			(event.x - startX.value) / scale,
+			(event.y - startY.value) / scale,
+			{
+				photo,
+				angle: cropAngle(state),
+				ratio: ratio.value,
+				minSize: MIN_BOX_PX / scale,
+				// The crop tool fits the content with an inset around it.
+				// Using the whole area here leaves that inset as room to drag
+				// an edge outward before the view refits after the gesture.
+				bounds: viewRectToDocument(
+					{
+						scale,
+						offsetX: offsetX - area.x,
+						offsetY: offsetY - area.y,
+					},
+					area,
+				),
+				tolerance: SNAP_PX / scale,
+			},
+		);
+		// Ticks as a snap lands, not while it holds.
+		if (result.snapped & ~snapped.value) scheduleOnRN(hapticTick);
+		snapped.value = result.snapped;
+		crop.value = { ...state, box: result.box };
+	};
+
 	// One finger: a second would move the reported point to between them.
 	const pan = usePanGesture({
 		minDistance: 0,
@@ -85,43 +129,17 @@ export function useCropGesture({
 			startX.value = event.x;
 			startY.value = event.y;
 			snapped.value = 0;
+			press.value = pressAt(event);
 		},
 		onActivate: () => {
 			if (handle.value !== null) dragging.value = true;
 		},
 		onUpdate: (event) => {
-			const grabbed = handle.value;
-			if (grabbed === null) return;
-			const { scale, offsetX, offsetY } = viewport.value;
-			const state = crop.value;
-			const result = dragCrop(
-				startBox.value,
-				grabbed,
-				(event.x - startX.value) / scale,
-				(event.y - startY.value) / scale,
-				{
-					photo,
-					angle: cropAngle(state),
-					ratio: ratio.value,
-					minSize: MIN_BOX_PX / scale,
-					// The crop tool fits the content with an inset around it.
-					// Using the whole area here leaves that inset as room to drag
-					// an edge outward before the view refits after the gesture.
-					bounds: viewRectToDocument(
-						{
-							scale,
-							offsetX: offsetX - area.x,
-							offsetY: offsetY - area.y,
-						},
-						area,
-					),
-					tolerance: SNAP_PX / scale,
-				},
-			);
-			// Ticks as a snap lands, not while it holds.
-			if (result.snapped & ~snapped.value) scheduleOnRN(hapticTick);
-			snapped.value = result.snapped;
-			crop.value = { ...state, box: result.box };
+			press.value = pressAfterUpdate(press.value);
+			follow(event);
+		},
+		onDeactivate: (event) => {
+			if (isUnseenDrag(press.value, event)) follow(event);
 		},
 		onFinalize: () => {
 			if (handle.value === null) return;

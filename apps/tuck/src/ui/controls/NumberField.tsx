@@ -13,6 +13,13 @@ import {
 } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { colors, radii, typography } from "@/ui/theme";
+import {
+	isUnseenDrag,
+	lateTravel,
+	type Press,
+	pressAfterUpdate,
+	pressAt,
+} from "../lateDrag";
 import { MAX_TEXT_SCALE, Text } from "../Text";
 
 // The field's own border shows focus instead of the browser's blue ring.
@@ -25,6 +32,9 @@ const scrubUnitStyle =
 	Platform.OS === "web"
 		? ({ cursor: "ew-resize", userSelect: "none" } as unknown as TextStyle)
 		: null;
+
+// How far a finger moves before it scrubs.
+const SCRUB_ACTIVE_PX = 6;
 
 const STEP_KEYS: Record<string, 1 | -1 | undefined> = {
 	ArrowUp: 1,
@@ -100,7 +110,12 @@ export function NumberField({
 	const [focused, setFocused] = useState(false);
 	const draftRef = useRef<string | null>(null);
 	const cancelled = useRef(false);
-	const scrubState = useRef<{ start: number; last: number } | null>(null);
+	const scrubState = useRef<{
+		start: number;
+		last: number;
+		late: number;
+	} | null>(null);
+	const press = useRef<Press | null>(null);
 	const scrubProps = useRef({ value, scrub, onCommit });
 	scrubProps.current = { value, scrub, onCommit };
 	const displayValue = scrubbed ?? value;
@@ -116,29 +131,46 @@ export function NumberField({
 		[],
 	);
 
+	const scrubBy = (translationX: number) => {
+		const state = scrubState.current;
+		const cfg = scrubProps.current.scrub;
+		if (!state || !cfg) return;
+		const stepPx = cfg.stepPx ?? 2;
+		const raw = state.start + Math.round((translationX + state.late) / stepPx);
+		const min = cfg.min ?? -Infinity;
+		const max = cfg.max ?? Infinity;
+		const next = Math.min(max, Math.max(min, raw));
+		if (next === state.last) return;
+		state.last = next;
+		setScrubbed(next);
+		cfg.onMove?.(next);
+	};
 	const scrubGesture = usePanGesture({
 		runOnJS: true,
 		enabled: Boolean(scrub) && !focused && !readOnly && value !== null,
-		activeOffsetX: [-6, 6],
+		activeOffsetX: [-SCRUB_ACTIVE_PX, SCRUB_ACTIVE_PX],
 		failOffsetY: [-12, 12],
-		onActivate: () => {
+		onTouchesDown: (event) => {
+			if (event.numberOfTouches > 1) press.current = null;
+		},
+		onBegin: (event) => {
+			press.current = pressAt(event);
+		},
+		onActivate: (event) => {
 			const current = scrubProps.current.value;
 			if (current === null) return;
-			scrubState.current = { start: current, last: current };
+			scrubState.current = {
+				start: current,
+				last: current,
+				late: lateTravel(press.current, event, SCRUB_ACTIVE_PX).x,
+			};
 		},
 		onUpdate: (event) => {
-			const state = scrubState.current;
-			const cfg = scrubProps.current.scrub;
-			if (!state || !cfg) return;
-			const stepPx = cfg.stepPx ?? 2;
-			const raw = state.start + Math.round(event.translationX / stepPx);
-			const min = cfg.min ?? -Infinity;
-			const max = cfg.max ?? Infinity;
-			const next = Math.min(max, Math.max(min, raw));
-			if (next === state.last) return;
-			state.last = next;
-			setScrubbed(next);
-			cfg.onMove?.(next);
+			press.current = pressAfterUpdate(press.current);
+			scrubBy(event.translationX);
+		},
+		onDeactivate: (event) => {
+			if (isUnseenDrag(press.current, event)) scrubBy(event.translationX);
 		},
 		onFinalize: () => {
 			const state = scrubState.current;

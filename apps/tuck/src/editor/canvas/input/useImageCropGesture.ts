@@ -1,4 +1,5 @@
 import {
+	type PanGestureActiveEvent,
 	useHoverGesture,
 	usePanGesture,
 	usePinchGesture,
@@ -6,6 +7,12 @@ import {
 } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import {
+	isUnseenDrag,
+	type Press,
+	pressAfterUpdate,
+	pressAt,
+} from "@/ui/lateDrag";
 import { hasFinePointer } from "../selection/handleMetrics";
 import {
 	readShownViewport,
@@ -32,10 +39,23 @@ export function useImageCropGesture({
 	const activeHandle = useSharedValue<string | null>(null);
 	const startX = useSharedValue(0);
 	const startY = useSharedValue(0);
+	const press = useSharedValue<Press | null>(null);
 	const multiTouch = useSharedValue(false);
 	const lastScale = useSharedValue(1);
 	const pinching = useSharedValue(false);
 	const active = useSharedValue(false);
+
+	const follow = (event: PanGestureActiveEvent) => {
+		"worklet";
+		if (!input || activeHandle.value === null) return;
+		const vp = readShownViewport(shown);
+		if (vp.scale <= 0) return;
+		input.onDragUpdate(
+			(event.x - startX.value) / vp.scale,
+			(event.y - startY.value) / vp.scale,
+			vp.scale,
+		);
+	};
 
 	const pan = usePanGesture({
 		enabled,
@@ -60,10 +80,12 @@ export function useImageCropGesture({
 			activeHandle.value = handle;
 			startX.value = event.x;
 			startY.value = event.y;
+			press.value = pressAt(event);
 			active.value = true;
 			input.onDragBegin(handle, docPoint);
 		},
 		onUpdate: (event) => {
+			press.value = pressAfterUpdate(press.value);
 			if (!input || activeHandle.value === null) return;
 			if (event.numberOfPointers > 1) {
 				activeHandle.value = null;
@@ -71,13 +93,10 @@ export function useImageCropGesture({
 				input.onDragEnd();
 				return;
 			}
-			const vp = readShownViewport(shown);
-			if (vp.scale <= 0) return;
-			input.onDragUpdate(
-				(event.x - startX.value) / vp.scale,
-				(event.y - startY.value) / vp.scale,
-				vp.scale,
-			);
+			follow(event);
+		},
+		onDeactivate: (event) => {
+			if (isUnseenDrag(press.value, event)) follow(event);
 		},
 		onFinalize: () => {
 			multiTouch.value = false;

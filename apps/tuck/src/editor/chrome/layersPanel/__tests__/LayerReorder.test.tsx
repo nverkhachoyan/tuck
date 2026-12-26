@@ -4,6 +4,7 @@ import { Profiler } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as worklets from "react-native-worklets";
+import { echoedDrag, lateDrag, unseenDrag } from "@/ui/__tests__/panDrags";
 import {
 	createBlankDocument,
 	type LayerGroup,
@@ -228,6 +229,31 @@ describe("reordering a list with a group", () => {
 			onUpdate({ translationY: ROW_HEIGHT });
 			onUpdate({ translationY: 0 });
 			onFinalize();
+		});
+		expect(onMoveEntry).not.toHaveBeenCalled();
+	});
+
+	test("a quick drag drops a row where a slow one does", async () => {
+		const to = 2 * ROW_HEIGHT + 6;
+		for (const play of [
+			() => lateDrag(pan("d"), { from: ROW_HEIGHT * 1.5, to }),
+			() => unseenDrag(pan("d"), { to }),
+			() => echoedDrag(pan("d"), { to }),
+		]) {
+			const { unmount } = await render(panel(layers, groups));
+			await act(async () => play());
+			expect(onMoveEntry.mock.calls).toEqual([["d", null]]);
+			onMoveEntry.mockReset();
+			await unmount();
+		}
+	});
+
+	test("a canceled drag or a second finger that had no update moves no row", async () => {
+		await render(panel(layers, groups));
+		const to = 2 * ROW_HEIGHT;
+		await act(async () => {
+			unseenDrag(pan("d"), { to, canceled: true });
+			unseenDrag(pan("d"), { to, fingers: 2 });
 		});
 		expect(onMoveEntry).not.toHaveBeenCalled();
 	});

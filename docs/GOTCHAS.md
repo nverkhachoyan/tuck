@@ -464,3 +464,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** A finished stroke crosses from the UI thread with `scheduleOnRN`, but the press that leaves can run first, as with Undo above. The project was saved and closed, and the stroke then found no open document.
 - **Fix:** Leaving, closing and the save on going to the background wait for `gesturesLanded()`, a round trip through the UI thread, before they save. After a second without an answer they go on, once JavaScript has nothing else queued. Home hides its picture at the first edit, not at the save.
 - **Rule:** Before closing or replacing the document, wait for `gesturesLanded()`. Work that comes back from the UI thread stays in order, so the answer is behind everything already on its way. Undo can't use this, since it would also wait for strokes drawn after the press. Timers and React presses keep no such order.
+
+## A quick drag did nothing, or stopped short
+
+*In `ui/lateDrag.ts` ([#816](https://github.com/nverkhachoyan/tuck/issues/816)).*
+
+- **Symptom:** On a busy canvas, a quick drag of a crop handle, a dial, a number or a Layers row did nothing or stopped short on iOS and Android, while the same drag done slowly worked.
+- **Cause:** Touches held back by a slow frame arrive together. `translation` counts from where the pan activates, which is then far from the press. If the lift arrives with the moves, the pan ends without an update for them: iOS sends none at all, Android only the first one, which repeats the activation.
+- **Fix:** Remember the press in `onBegin`, add the travel before a late activation to `translation`, and follow the lift when no update came after the activation's.
+- **Rule:** A pan that does its work in `onUpdate` needs `onDeactivate` too, for the drag that had none. Use `lateTravel`, `pressAfterUpdate` and `isUnseenDrag`; a drag that had more than the first update keeps the place of its last one.
