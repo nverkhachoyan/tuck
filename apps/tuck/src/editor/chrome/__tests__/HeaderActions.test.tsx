@@ -5,6 +5,10 @@ import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import type { SharedValue } from "react-native-reanimated";
 import * as reanimated from "react-native-reanimated";
+import {
+	EditorContext,
+	type EditorContextValue,
+} from "../../tools/editorContext";
 import { HeaderActions, LayersButton } from "../HeaderActions";
 
 type Tap = {
@@ -75,7 +79,6 @@ test.each([false, true])(
 	async (open) => {
 		await render(
 			<HeaderActions
-				canvasTouched={{ value: false } as SharedValue<boolean>}
 				canUndo={false}
 				canRedo={false}
 				onUndo={nothing}
@@ -104,13 +107,16 @@ describe("Undo and Redo", () => {
 		const pressed: string[] = [];
 		mockTaps = [];
 		await render(
-			<HeaderActions
-				canvasTouched={canvasTouched}
-				canUndo={enabled}
-				canRedo={enabled}
-				onUndo={() => pressed.push("undo")}
-				onRedo={() => pressed.push("redo")}
-			/>,
+			<EditorContext.Provider
+				value={{ canvasTouched } as unknown as EditorContextValue}
+			>
+				<HeaderActions
+					canUndo={enabled}
+					canRedo={enabled}
+					onUndo={() => pressed.push("undo")}
+					onRedo={() => pressed.push("redo")}
+				/>
+			</EditorContext.Provider>,
 			{ wrapper: GestureHandlerRootView },
 		);
 		return { pressed, canvasTouched, taps: mockTaps };

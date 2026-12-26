@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { layerBounds } from "../canvas/selection/layerBounds";
-import { BarButton, BarGroup } from "../controls/BarControls";
+import { BarGroup } from "../controls/BarControls";
 import type { LayerAction } from "../controls/toolList";
 import type { EditorDocument } from "../document/document";
 import { framingAnchor } from "../document/framing";
@@ -26,7 +26,11 @@ import {
 import { isPhotoSlot } from "../layers/shape/shape";
 import { useStore } from "../store";
 import { stylingToolFor } from "../tools/toolSpecs";
-import { SelectionBar, SelectionBarItems } from "./SelectionBar";
+import {
+	QueuedBarButton,
+	SelectionBar,
+	SelectionBarItems,
+} from "./SelectionBar";
 import type { TidyControlsProps } from "./TidyControls";
 import { useSharedStyle } from "./useSharedStyle";
 
@@ -161,7 +165,7 @@ export function LayerSelectionBar({
 	if (inBar && movable === 0) {
 		return (
 			<BarGroup>
-				<BarButton
+				<QueuedBarButton
 					icon="lock-outline"
 					label="Unlock"
 					onPress={unlockSelectedLayers}

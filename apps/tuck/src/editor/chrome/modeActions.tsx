@@ -1,16 +1,23 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import {
+	type GestureResponderEvent,
+	Pressable,
+	StyleSheet,
+	View,
+} from "react-native";
 import { Button } from "@/ui/controls/Button";
 import { TextButton } from "@/ui/controls/TextButton";
 import { interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { colors, compactControls, space, webTransition } from "@/ui/theme";
+import { QueuedPress } from "./QueuedPress";
 
 const BUTTON_SIZE = compactControls ? 36 : 44;
 const BUTTON_ICON_SIZE = compactControls ? 24 : 28;
 const BAR_BUTTON_SIZE = compactControls ? 32 : 36;
 const BAR_ICON_SIZE = 20;
+const DOCK_BUTTON_SLOP = { dock: 8, bar: 6 };
 
 export type ModeActionProps = {
 	onReset?: () => void;
@@ -70,14 +77,18 @@ export function modeActionButtons(
 		// Done is a word with no glyph or fill around it.
 		doneIsText: doneVariant !== "primary" && !doneGlyph,
 		remove: onDelete ? (
-			<DockButton
-				icon="trash-outline"
-				label={deleteLabel}
-				shortcut="Delete"
-				place={place}
-				danger
-				onPress={onDelete}
-			/>
+			<QueuedPress hitSlop={DOCK_BUTTON_SLOP[place]} onPress={onDelete}>
+				{(press) => (
+					<DockButton
+						icon="trash-outline"
+						label={deleteLabel}
+						shortcut="Delete"
+						place={place}
+						danger
+						onPress={press}
+					/>
+				)}
+			</QueuedPress>
 		) : null,
 		cancel: onCancel ? (
 			<DockButton
@@ -138,7 +149,7 @@ function DockButton({
 	shortcut?: string;
 	place: "dock" | "bar";
 	danger?: boolean;
-	onPress: () => void;
+	onPress: (event: GestureResponderEvent) => void;
 }) {
 	const { anchor, tooltip } = useTooltip(label, shortcut);
 	const inBar = place === "bar";
@@ -146,7 +157,7 @@ function DockButton({
 		<>
 			<Pressable
 				{...anchor}
-				hitSlop={inBar ? 6 : 8}
+				hitSlop={DOCK_BUTTON_SLOP[place]}
 				onPress={onPress}
 				accessibilityRole="button"
 				accessibilityLabel={label}

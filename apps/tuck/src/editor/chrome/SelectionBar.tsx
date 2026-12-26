@@ -1,6 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type ComponentProps, useCallback, useRef, useState } from "react";
 import {
+	type GestureResponderEvent,
 	Pressable,
 	StyleSheet,
 	useWindowDimensions,
@@ -14,6 +15,7 @@ import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
 import { colors, radii, space, typography, webTransition } from "@/ui/theme";
 import {
+	BAR_ITEM_SLOP,
 	BarChip,
 	BarGroup,
 	BarSections,
@@ -22,6 +24,7 @@ import {
 import type { LayerAction } from "../controls/toolList";
 import type { ArrangeMove } from "../layers/layerEdits";
 import type { Alignment, DistributeAxis } from "../layers/layerLayout";
+import { QueuedPress } from "./QueuedPress";
 import {
 	type SelectionSheet,
 	type SelectionSheetContentProps,
@@ -35,6 +38,7 @@ type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 // Below this width, `Edit` drops its text label so the strip still clears
 // `Original` at 1.35× text scale without clipping.
 const EDIT_LABEL_MIN_WIDTH = 360;
+const STRIP_SLOP = { top: 6, bottom: 6, left: 5, right: 5 };
 
 type StripActions = {
 	canMoveForward: boolean;
@@ -197,7 +201,7 @@ export function SelectionBar({
 				contentStyle={styles.stripContent}
 			>
 				{onEdit && (
-					<StripButton
+					<QueuedStripButton
 						icon="cursor-text"
 						label="Edit"
 						text={showEditLabel ? "Edit" : undefined}
@@ -205,7 +209,7 @@ export function SelectionBar({
 					/>
 				)}
 				{onFillSlot && (
-					<StripButton
+					<QueuedStripButton
 						icon="image-plus"
 						label="Add photo"
 						text={showEditLabel ? "Add photo" : undefined}
@@ -247,7 +251,7 @@ export function SelectionBar({
 						/>
 					</View>
 				)}
-				<StripButton
+				<QueuedStripButton
 					icon="content-duplicate"
 					label="Duplicate"
 					shortcut="mod+D"
@@ -263,7 +267,7 @@ export function SelectionBar({
 					}}
 				/>
 				<View style={styles.divider} />
-				<StripButton
+				<QueuedStripButton
 					icon="trash-can-outline"
 					label="Delete"
 					shortcut="Delete"
@@ -283,14 +287,21 @@ export function SelectionBar({
 			>
 				<View style={styles.arrangeList}>
 					{ARRANGE_MOVES.map(({ move, label, icon, forward }) => (
-						<SheetRow
+						<QueuedPress
 							key={move}
-							icon={icon}
-							label={label}
 							disabled={forward ? !canMoveForward : !canMoveBackward}
-							compact
 							onPress={() => onArrange(move)}
-						/>
+						>
+							{(press) => (
+								<SheetRow
+									icon={icon}
+									label={label}
+									disabled={forward ? !canMoveForward : !canMoveBackward}
+									compact
+									onPress={press}
+								/>
+							)}
+						</QueuedPress>
 					))}
 				</View>
 			</Popover>
@@ -331,7 +342,7 @@ export function SelectionBarItems({
 		<BarSections>
 			<BarGroup key="selection-actions">
 				{onEdit && (
-					<HeaderButton
+					<QueuedBarButton
 						icon="cursor-text"
 						label="Edit"
 						iconOnly
@@ -339,21 +350,21 @@ export function SelectionBarItems({
 					/>
 				)}
 				{onFillSlot && (
-					<HeaderButton
+					<QueuedBarButton
 						icon="image-plus"
 						label="Add photo"
 						onPress={onFillSlot}
 					/>
 				)}
 				{onReplaceImage && (
-					<HeaderButton
+					<QueuedBarButton
 						icon="image-refresh-outline"
 						label="Replace photo"
 						onPress={onReplaceImage}
 					/>
 				)}
 				{onSeparate && (
-					<HeaderButton
+					<QueuedBarButton
 						icon="call-split"
 						label="Separate"
 						iconOnly
@@ -364,7 +375,7 @@ export function SelectionBarItems({
 					<BarChip label="Arrange" icon="arrange-bring-forward">
 						<View style={styles.moves}>
 							{ARRANGE_MOVES.map(({ move, label, icon, shortcut, forward }) => (
-								<HeaderButton
+								<QueuedBarButton
 									key={move}
 									icon={icon}
 									label={label}
@@ -390,7 +401,7 @@ export function SelectionBarItems({
 					</BarChip>
 				)}
 				{onGroup && (
-					<HeaderButton
+					<QueuedBarButton
 						icon="group"
 						label="Group"
 						shortcut="mod+G"
@@ -399,7 +410,7 @@ export function SelectionBarItems({
 					/>
 				)}
 				{onUngroup && (
-					<HeaderButton
+					<QueuedBarButton
 						icon="ungroup"
 						label="Ungroup"
 						shortcut="mod+shift+G"
@@ -407,7 +418,7 @@ export function SelectionBarItems({
 						onPress={onUngroup}
 					/>
 				)}
-				<HeaderButton
+				<QueuedBarButton
 					icon="content-copy"
 					label="Copy"
 					shortcut="mod+C"
@@ -415,7 +426,7 @@ export function SelectionBarItems({
 					onPress={onCopy}
 				/>
 				{onCopyStyle && (
-					<HeaderButton
+					<QueuedBarButton
 						icon="format-paint"
 						label="Copy style"
 						shortcut="alt+mod+C"
@@ -424,7 +435,7 @@ export function SelectionBarItems({
 					/>
 				)}
 				{onPasteStyle && (
-					<HeaderButton
+					<QueuedBarButton
 						icon="content-paste"
 						label="Paste style"
 						shortcut="alt+mod+V"
@@ -433,7 +444,7 @@ export function SelectionBarItems({
 					/>
 				)}
 				{saveToKit && (
-					<HeaderButton
+					<QueuedBarButton
 						icon={saveToKit.icon}
 						label={saveToKit.label}
 						busy={saveToKit.busy}
@@ -442,7 +453,7 @@ export function SelectionBarItems({
 						onPress={saveToKit.onPress}
 					/>
 				)}
-				<HeaderButton
+				<QueuedBarButton
 					icon="content-duplicate"
 					label="Duplicate"
 					shortcut="mod+D"
@@ -451,7 +462,7 @@ export function SelectionBarItems({
 				/>
 			</BarGroup>
 			<BarGroup key="selection-delete">
-				<HeaderButton
+				<QueuedBarButton
 					icon="trash-can-outline"
 					label="Delete"
 					shortcut="Delete"
@@ -461,6 +472,37 @@ export function SelectionBarItems({
 				/>
 			</BarGroup>
 		</BarSections>
+	);
+}
+
+/** For what acts on the selection at once, which the canvas may be changing. */
+export function QueuedBarButton({
+	onPress,
+	...button
+}: Omit<ComponentProps<typeof HeaderButton>, "onPress"> & {
+	onPress: () => void;
+}) {
+	return (
+		<QueuedPress
+			hitSlop={{ top: BAR_ITEM_SLOP, bottom: BAR_ITEM_SLOP }}
+			disabled={button.disabled || button.busy}
+			onPress={onPress}
+		>
+			{(press) => <HeaderButton {...button} onPress={press} />}
+		</QueuedPress>
+	);
+}
+
+function QueuedStripButton({
+	onPress,
+	...button
+}: Omit<ComponentProps<typeof StripButton>, "onPress"> & {
+	onPress: () => void;
+}) {
+	return (
+		<QueuedPress hitSlop={STRIP_SLOP} onPress={onPress}>
+			{(press) => <StripButton {...button} onPress={press} />}
+		</QueuedPress>
 	);
 }
 
@@ -479,7 +521,7 @@ function StripButton({
 	shortcut?: string;
 	expanded?: boolean;
 	danger?: boolean;
-	onPress: () => void;
+	onPress: (event: GestureResponderEvent) => void;
 }) {
 	const { anchor, tooltip } = useTooltip(label, shortcut);
 	const color = danger ? colors.danger : colors.textPrimary;
@@ -487,7 +529,7 @@ function StripButton({
 		<>
 			<Pressable
 				{...anchor}
-				hitSlop={{ top: 6, bottom: 6, left: 5, right: 5 }}
+				hitSlop={STRIP_SLOP}
 				onPress={onPress}
 				accessibilityRole="button"
 				accessibilityLabel={label}

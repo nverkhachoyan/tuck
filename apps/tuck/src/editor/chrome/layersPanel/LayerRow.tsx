@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import { IconButton } from "@/ui/controls/IconButton";
+import { ICON_BUTTON_HIT_SLOP, IconButton } from "@/ui/controls/IconButton";
 import { NameField } from "@/ui/controls/NameField";
 import { chosenOnWeb } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
@@ -30,6 +30,7 @@ import {
 } from "@/ui/theme";
 import type { Layer } from "../../layers/layer";
 import { LAYER_NAME_MAX_LENGTH, layerName } from "../../layers/layerEdits";
+import { QueuedPress } from "../QueuedPress";
 import { LayerThumbnail, layerLabel } from "./LayerThumbnail";
 import { type Reorder, type ReorderStack, useReorder } from "./reorderStack";
 
@@ -351,11 +352,19 @@ export function RowBody({
 					/>
 				</View>
 				<View style={button(visibility.lock)}>
-					<IconButton
-						icon={locked ? "lock-closed-outline" : "lock-open-outline"}
-						label={locked ? `Unlock ${label}` : `Lock ${label}`}
+					{/* Locked first, a layer would refuse a drag that ended before. */}
+					<QueuedPress
+						hitSlop={ICON_BUTTON_HIT_SLOP}
 						onPress={() => onSetLocked(id, !locked)}
-					/>
+					>
+						{(press) => (
+							<IconButton
+								icon={locked ? "lock-closed-outline" : "lock-open-outline"}
+								label={locked ? `Unlock ${label}` : `Lock ${label}`}
+								onPress={press}
+							/>
+						)}
+					</QueuedPress>
 				</View>
 				<View style={button(visibility.delete)}>
 					<IconButton
