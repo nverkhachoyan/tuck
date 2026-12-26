@@ -7,6 +7,8 @@ import { AlphaType, ColorType, Fill, Group, Skia } from "react-native-skia";
 import { SkiaSGRoot } from "react-native-skia/lib/module/sksg/Reconciler";
 import { createBlankDocument } from "../../../document/document";
 import { identityTransform } from "../../../layers/base";
+import { createDrawingLayer } from "../../../layers/drawing/drawing";
+import { taperWidths } from "../../../layers/drawing/penWidths";
 import {
 	type CutStroke,
 	createImageLayer,
@@ -51,6 +53,13 @@ const cyan: ImageLayer = {
 // Reanimated's own mock returns derived values Skia doesn't take for shared ones.
 function mutable<T>(value: T) {
 	return { value, _isReanimatedSharedValue: true } as never;
+}
+
+// As Worklets does in development to what it hands to the UI thread.
+function frozen<T>(value: T): T {
+	if (typeof value !== "object" || value === null) return value;
+	Object.values(value).forEach(frozen);
+	return Object.freeze(value);
 }
 
 function cyanImage() {
@@ -187,6 +196,36 @@ test.each<[string, ShapeKind, Partial<ShapeStyle>]>([
 				</Group>
 			);
 		}),
+	);
+
+	expect(live).toEqual(landed);
+});
+
+// Mounted only once the stroke has points, as a slow canvas does.
+test("draws a tapered line already begun as it'll land", async () => {
+	jest
+		.spyOn(reanimated, "useSharedValue")
+		.mockImplementation((initial) => mutable(frozen(initial)));
+	const brush = { type: "pen" as const, color: "#C81E1E", width: 8 };
+	const shares = Array.from({ length: 20 }, (_, i) => 1 - i / 50);
+	const points = shares.flatMap((_, i) => [12 + i * 5, 60 + (i % 9)]);
+	const tool: CanvasTool = { type: "draw", brush, tapered: true };
+	const stroke = {
+		tool,
+		places: [
+			{ id: mutable(1), points: mutable(points), shares: mutable(shares) },
+		],
+		landedId: 0,
+	} as unknown as LiveStroke;
+	const live = await pixelsOf(
+		strokeRendererOf(tool).renderNewLayer?.(stroke, tool, mutable(1)),
+	);
+	const widths = taperWidths(points, shares, brush.width);
+	const layer = createDrawingLayer({ ...brush, points, widths });
+	const landed = await pixelsOf(
+		<Group transform={toTransformList(layer.transform)}>
+			<LayerContent layer={layer} onImageError={() => {}} />
+		</Group>,
 	);
 
 	expect(live).toEqual(landed);
