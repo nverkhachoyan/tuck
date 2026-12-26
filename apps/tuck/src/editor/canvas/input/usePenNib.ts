@@ -82,6 +82,7 @@ export function usePenNib(): PenNib {
 				"worklet";
 				const now = share();
 				shares.modify((value) => {
+					"worklet";
 					value.push(now);
 					// The speed isn't known at the first point.
 					if (value.length === 2) value[0] = now;

@@ -533,3 +533,14 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** Each backdrop filter reads the canvas, which ends a render pass, and a frame was one submission. The Adreno 615 driver stalls at random on a submission with too many passes: never seen with 120 blurs, often with 140. It isn't the blur: a backdrop filter that only copies stalls too. Drawing without MSAA or depth only moved the limit.
 - **Fix:** On Android a frame is recorded in parts of at most 32 reads, each its own submission. Every part replays the whole scene for its transforms and clips, and draws only its share. If a part fails, the frame isn't shown: the photo would be there without its blurs.
 - **Rule:** A GPU frame time that's normal most of the time and a hundred times longer now and then isn't load. Find the count where it starts before making anything cheaper.
+
+## Fast pen strokes crashed Android
+
+*In `editor/canvas/input/usePaintGesture.ts` and `usePenNib.ts` ([#848](https://github.com/nverkhachoyan/tuck/issues/848)).*
+
+- **Symptom:** On Android, a burst of quick pen strokes in a large project sometimes crashed with `[Worklets] Tried to synchronously call a Remote Function` from `mutables.native.ts`, and the burst was lost.
+- **Cause:** When React updates a gesture, Gesture Handler clears `dispatchesReanimatedEvents` on the JavaScript thread and then sets it again. A touch in between is sent to the JavaScript thread, where the gesture's worklets run as plain functions. There, `modify` sends its callback to the UI thread, and a callback without its own `"worklet"` can't be called on it.
+- **Fix:** Every `modify` callback is a worklet of its own. `invariants.test.ts` checks it. The touch still runs late and out of order: a stroke whose `onBegin` goes that way is saved joined to the one before.
+- **Rule:** A gesture's worklet can run on either thread. A function it hands to another call needs its own `"worklet"`; being inside one isn't enough.
+
+**How to trace:** Log `globalThis.__RUNTIME_KIND` in the gesture's callbacks (1 is the JavaScript thread). It's rare, and `cmd input` sends too few moves to hit it often, so call the worklet from a `useEffect` to see the crash every time.
