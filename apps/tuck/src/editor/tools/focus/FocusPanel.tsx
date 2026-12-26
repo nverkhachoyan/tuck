@@ -23,7 +23,7 @@ import {
 	type SpotlightShape,
 } from "../../layers/spotlight/spotlight";
 import { useColorTarget, useEditorContext } from "../editorContext";
-import type { FocusMode, FocusSettings } from "./focusSettings";
+import type { FocusMode } from "./focusSettings";
 import { LoupeBarGroup, LoupeTrayOptions } from "./LoupeControls";
 import {
 	type FocusController,
@@ -75,9 +75,13 @@ function DimOpacitySlider({
 			accessibilityMin={Math.round(MIN_SPOTLIGHT_DIM_OPACITY * 100)}
 			accessibilityNow={(v) => Math.round(v * 100)}
 			formatValue={(v) => `${Math.round(v * 100)}%`}
-			onPreview={(dimOpacity) => preview({ ...settings, dimOpacity })}
+			onPreview={(dimOpacity) =>
+				preview((current) => ({ ...current, dimOpacity }))
+			}
 			onEndPreview={endPreview}
-			onCommit={(dimOpacity) => change({ ...settings, dimOpacity })}
+			onCommit={(dimOpacity) =>
+				change((current) => ({ ...current, dimOpacity }))
+			}
 		/>
 	);
 }
@@ -101,9 +105,13 @@ function CornerRadiusSlider({
 			max={maxCornerRadius}
 			step={4}
 			accessibilityNow={(px) => px}
-			onPreview={(cornerRadius) => preview({ ...settings, cornerRadius })}
+			onPreview={(cornerRadius) =>
+				preview((current) => ({ ...current, cornerRadius }))
+			}
 			onEndPreview={endPreview}
-			onCommit={(cornerRadius) => change({ ...settings, cornerRadius })}
+			onCommit={(cornerRadius) =>
+				change((current) => ({ ...current, cornerRadius }))
+			}
 		/>
 	);
 }
@@ -128,20 +136,23 @@ function BorderWidthSlider({
 			step={1}
 			accessibilityMin={1}
 			accessibilityNow={(px) => px}
-			onPreview={(borderWidth) => preview({ ...settings, borderWidth })}
+			onPreview={(borderWidth) =>
+				preview((current) => ({ ...current, borderWidth }))
+			}
 			onEndPreview={endPreview}
-			onCommit={(borderWidth) => change({ ...settings, borderWidth })}
+			onCommit={(borderWidth) =>
+				change((current) => ({ ...current, borderWidth }))
+			}
 		/>
 	);
 }
 
-function useSpotlightColors(
-	settings: FocusSettings,
-	change: (next: FocusSettings) => void,
-) {
-	const dim = useColorTarget((dimColor) => change({ ...settings, dimColor }));
+function useSpotlightColors(change: SpotlightStyleControls["change"]) {
+	const dim = useColorTarget((dimColor) =>
+		change((current) => ({ ...current, dimColor })),
+	);
 	const border = useColorTarget((borderColor) =>
-		change({ ...settings, borderColor }),
+		change((current) => ({ ...current, borderColor })),
 	);
 	return { dim, border };
 }
@@ -162,7 +173,7 @@ export function SpotlightStyleDock({
 		onRestylePreview,
 	);
 	const { settings, change } = controls;
-	const colorTargets = useSpotlightColors(settings, change);
+	const colorTargets = useSpotlightColors(change);
 	const selectedShape = SPOTLIGHT_SHAPE_OPTIONS.findIndex(
 		(option) => option.shape === settings.shape,
 	);
@@ -175,16 +186,16 @@ export function SpotlightStyleDock({
 					selected={selectedShape}
 					onSelect={(index) => {
 						const next = SPOTLIGHT_SHAPE_OPTIONS[index]?.shape;
-						if (next && next !== settings.shape) {
-							change({ ...settings, shape: next });
-						}
+						if (next) change((current) => ({ ...current, shape: next }));
 					}}
 				/>
 				<ColorChip
 					label="Dim color"
 					value={settings.dimColor}
 					customColor={colorTargets.dim.customColor}
-					onPick={(dimColor) => dimColor && change({ ...settings, dimColor })}
+					onPick={(dimColor) =>
+						dimColor && change((current) => ({ ...current, dimColor }))
+					}
 					onPickCustom={colorTargets.dim.onPickCustom}
 					onEyedropper={colorTargets.dim.onEyedropper}
 				/>
@@ -193,7 +204,9 @@ export function SpotlightStyleDock({
 					value={settings.borderColor}
 					noneLabel="No border"
 					customColor={colorTargets.border.customColor}
-					onPick={(borderColor) => change({ ...settings, borderColor })}
+					onPick={(borderColor) =>
+						change((current) => ({ ...current, borderColor }))
+					}
 					onPickCustom={colorTargets.border.onPickCustom}
 					onEyedropper={colorTargets.border.onEyedropper}
 				/>
@@ -221,7 +234,7 @@ export function SpotlightProperties({
 		onRestylePreview,
 	);
 	const { settings, change } = controls;
-	const colorTargets = useSpotlightColors(settings, change);
+	const colorTargets = useSpotlightColors(change);
 	return (
 		<PropertyRows>
 			<PropertyRow label="Shape" stacked>
@@ -235,9 +248,7 @@ export function SpotlightProperties({
 					)}
 					onSelect={(index) => {
 						const next = SPOTLIGHT_SHAPE_OPTIONS[index]?.shape;
-						if (next && next !== settings.shape) {
-							change({ ...settings, shape: next });
-						}
+						if (next) change((current) => ({ ...current, shape: next }));
 					}}
 				/>
 			</PropertyRow>
@@ -254,7 +265,9 @@ export function SpotlightProperties({
 					label="Dim color"
 					value={settings.dimColor}
 					customColor={colorTargets.dim.customColor}
-					onPick={(dimColor) => dimColor && change({ ...settings, dimColor })}
+					onPick={(dimColor) =>
+						dimColor && change((current) => ({ ...current, dimColor }))
+					}
 					onPickCustom={colorTargets.dim.onPickCustom}
 					onEyedropper={colorTargets.dim.onEyedropper}
 				/>
@@ -265,7 +278,9 @@ export function SpotlightProperties({
 					value={settings.borderColor}
 					noneLabel="No border"
 					customColor={colorTargets.border.customColor}
-					onPick={(borderColor) => change({ ...settings, borderColor })}
+					onPick={(borderColor) =>
+						change((current) => ({ ...current, borderColor }))
+					}
 					onPickCustom={colorTargets.border.onPickCustom}
 					onEyedropper={colorTargets.border.onEyedropper}
 				/>
@@ -310,7 +325,7 @@ export function FocusPanel({ controller }: { controller: FocusController }) {
 
 function SpotlightBarGroup({ controls }: { controls: SpotlightStyleControls }) {
 	const { settings, change } = controls;
-	const colorTargets = useSpotlightColors(settings, change);
+	const colorTargets = useSpotlightColors(change);
 	const selectedShape = SPOTLIGHT_SHAPE_OPTIONS.findIndex(
 		(option) => option.shape === settings.shape,
 	);
@@ -323,9 +338,7 @@ function SpotlightBarGroup({ controls }: { controls: SpotlightStyleControls }) {
 				selected={selectedShape}
 				onSelect={(index) => {
 					const next = SPOTLIGHT_SHAPE_OPTIONS[index]?.shape;
-					if (next && next !== settings.shape) {
-						change({ ...settings, shape: next });
-					}
+					if (next) change((current) => ({ ...current, shape: next }));
 				}}
 			/>
 			<BarChip
@@ -338,7 +351,9 @@ function SpotlightBarGroup({ controls }: { controls: SpotlightStyleControls }) {
 					<ColorSwatchRow
 						value={settings.dimColor}
 						customColor={colorTargets.dim.customColor}
-						onPick={(dimColor) => dimColor && change({ ...settings, dimColor })}
+						onPick={(dimColor) =>
+							dimColor && change((current) => ({ ...current, dimColor }))
+						}
 						onPickCustom={colorTargets.dim.onPickCustom}
 						onEyedropper={colorTargets.dim.onEyedropper}
 					/>
@@ -369,7 +384,9 @@ function SpotlightBarGroup({ controls }: { controls: SpotlightStyleControls }) {
 						value={settings.borderColor}
 						noneLabel="No border"
 						customColor={colorTargets.border.customColor}
-						onPick={(borderColor) => change({ ...settings, borderColor })}
+						onPick={(borderColor) =>
+							change((current) => ({ ...current, borderColor }))
+						}
 						onPickCustom={colorTargets.border.onPickCustom}
 						onEyedropper={colorTargets.border.onEyedropper}
 					/>
@@ -416,7 +433,7 @@ function SpotlightTrayOptions({
 	controls: SpotlightStyleControls;
 }) {
 	const { settings, change } = controls;
-	const colorTargets = useSpotlightColors(settings, change);
+	const colorTargets = useSpotlightColors(change);
 	return (
 		<>
 			<ToolOption label="Shape">
@@ -430,9 +447,7 @@ function SpotlightTrayOptions({
 					)}
 					onSelect={(index) => {
 						const next = SPOTLIGHT_SHAPE_OPTIONS[index]?.shape;
-						if (next && next !== settings.shape) {
-							change({ ...settings, shape: next });
-						}
+						if (next) change((current) => ({ ...current, shape: next }));
 					}}
 				/>
 			</ToolOption>
@@ -443,7 +458,9 @@ function SpotlightTrayOptions({
 				<ColorSwatchRow
 					value={settings.dimColor}
 					customColor={colorTargets.dim.customColor}
-					onPick={(dimColor) => dimColor && change({ ...settings, dimColor })}
+					onPick={(dimColor) =>
+						dimColor && change((current) => ({ ...current, dimColor }))
+					}
 					onPickCustom={colorTargets.dim.onPickCustom}
 					onEyedropper={colorTargets.dim.onEyedropper}
 				/>
@@ -458,7 +475,9 @@ function SpotlightTrayOptions({
 					value={settings.borderColor}
 					noneLabel="No border"
 					customColor={colorTargets.border.customColor}
-					onPick={(borderColor) => change({ ...settings, borderColor })}
+					onPick={(borderColor) =>
+						change((current) => ({ ...current, borderColor }))
+					}
 					onPickCustom={colorTargets.border.onPickCustom}
 					onEyedropper={colorTargets.border.onEyedropper}
 				/>

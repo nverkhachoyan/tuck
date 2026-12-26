@@ -32,7 +32,7 @@ async function openTool() {
 type Tool = Awaited<ReturnType<typeof openTool>>;
 
 const choose = (tool: Tool, shape: ShapeKind) =>
-	act(() => tool.current.change(withShapeKind(tool.current.settings, shape)));
+	act(() => tool.current.change((current) => withShapeKind(current, shape)));
 
 function nextStyle(tool: Tool) {
 	const input = tool.current.canvasInput;
@@ -62,7 +62,7 @@ async function restyleSelected() {
 		return useSelectedShapeStyle(layer, current());
 	});
 	await act(() =>
-		result.current.change({ ...result.current.settings, color: "#0A84FF" }),
+		result.current.change((current) => ({ ...current, color: "#0A84FF" })),
 	);
 	await unmount();
 }
@@ -87,4 +87,65 @@ describe("useShapeTool", () => {
 			expect(nextStyle(tool).fillMode).toBeUndefined();
 		});
 	}
+});
+
+describe("a second change made before the first one renders", () => {
+	const BLUE = "#0A84FF";
+
+	async function selectRectangle() {
+		const tool = await openTool();
+		await draw(tool);
+		const { layers } = current();
+		await act(() => actions.selectLayer(layers[layers.length - 1].id));
+		return tool;
+	}
+
+	async function openStyle() {
+		await selectRectangle();
+		const { result } = await renderHook(() => {
+			const layer = useStore(selectSelectedShape);
+			if (!layer) throw new Error("expected a selected shape");
+			return useSelectedShapeStyle(layer, current());
+		});
+		return result;
+	}
+
+	for (const [name, open] of [
+		["the shape tool", selectRectangle],
+		["Properties", openStyle],
+	] as const) {
+		test(`can go back to the first color in ${name}`, async () => {
+			const style = await open();
+			const { color } = style.current.settings;
+			await act(() => {
+				style.current.change((now) => ({ ...now, color: BLUE }));
+				style.current.change((now) => ({ ...now, color }));
+			});
+			expect(selectSelectedShape(useStore.getState())?.color).toBe(color);
+			expect(style.current.settings.color).toBe(color);
+		});
+
+		test(`keeps the first change to another setting in ${name}`, async () => {
+			const style = await open();
+			await act(() => {
+				style.current.change((now) => ({ ...now, color: BLUE }));
+				style.current.change((now) => ({ ...now, strokeStyle: "dashed" }));
+			});
+			expect(selectSelectedShape(useStore.getState())).toMatchObject({
+				color: BLUE,
+				strokeStyle: "dashed",
+			});
+			expect(style.current.settings).toMatchObject({
+				color: BLUE,
+				strokeStyle: "dashed",
+			});
+		});
+	}
+
+	test("picking what's already chosen adds no undo step", async () => {
+		const style = await openStyle();
+		const { document } = useStore.getState();
+		await act(() => style.current.change((now) => ({ ...now })));
+		expect(useStore.getState().document).toBe(document);
+	});
 });

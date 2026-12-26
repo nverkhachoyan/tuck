@@ -18,6 +18,7 @@ import {
 	ShadowPopover,
 	ShadowSegments,
 	shadowChipLabel,
+	withShadowColor,
 } from "../../controls/ShadowControls";
 import { SizeDot } from "../../controls/SizeControls";
 import { SHAPE_ICONS } from "../../controls/shapeIcons";
@@ -92,14 +93,15 @@ export function ShapeStyleDock({
 	const isBox = !isLineShape(settings.shape);
 	const hasFill = isBox && settingsFillMode(settings) !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
-	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
-	const fillColor = useColorTarget((color) =>
-		change({ ...settings, fillColor: color }),
+	const strokeColor = useColorTarget((color) =>
+		change((current) => ({ ...current, color })),
 	);
-	const shadowColor = useColorTarget((color) => {
-		if (!settings.shadow) return;
-		change({ ...settings, shadow: { ...settings.shadow, color } });
-	});
+	const fillColor = useColorTarget((color) =>
+		change((current) => ({ ...current, fillColor: color })),
+	);
+	const shadowColor = useColorTarget((color) =>
+		change((current) => withShadowColor(current, color)),
+	);
 	return (
 		<View style={styles.dockColumn}>
 			{/* Scrolls once a label's chip and a line's chips crowd a phone's width. */}
@@ -114,7 +116,9 @@ export function ShapeStyleDock({
 							selected={settings.shape}
 							text={SHAPE_NAMES[settings.shape]}
 							placement="above"
-							onSelect={(shape) => change(withShapeKind(settings, shape))}
+							onSelect={(shape) =>
+								change((current) => withShapeKind(current, shape))
+							}
 						/>
 					</BarGroup>
 					<BarGroup>
@@ -137,9 +141,10 @@ export function ShapeStyleDock({
 											label={STROKE_STYLE_LABELS[style]}
 											selected={settings.strokeStyle === style}
 											onPress={() => {
-												if (style !== settings.strokeStyle) {
-													change({ ...settings, strokeStyle: style });
-												}
+												change((current) => ({
+													...current,
+													strokeStyle: style,
+												}));
 												close();
 											}}
 										>
@@ -191,8 +196,8 @@ export function ShapeStyleDock({
 										)}
 										onSelect={(index) => {
 											const next = shapeFillModes[index];
-											if (next && next !== settingsFillMode(settings)) {
-												change(withFillMode(settings, next));
+											if (next) {
+												change((current) => withFillMode(current, next));
 											}
 										}}
 									/>
@@ -203,10 +208,15 @@ export function ShapeStyleDock({
 												value={settings.fillColor}
 												noneLabel="Match stroke"
 												customColor={fillColor.customColor}
-												onPick={(c) => change({ ...settings, fillColor: c })}
+												onPick={(c) =>
+													change((current) => ({ ...current, fillColor: c }))
+												}
 												onPickCustom={fillColor.onPickCustom}
 												onPreview={(color) =>
-													preview({ ...settings, fillColor: color })
+													preview((current) => ({
+														...current,
+														fillColor: color,
+													}))
 												}
 												onEndPreview={endPreview}
 												onEyedropper={fillColor.onEyedropper}
@@ -267,9 +277,13 @@ export function ShapeStyleDock({
 								<ShadowPopover
 									value={settings.shadow}
 									customColor={shadowColor.customColor}
-									onChange={(shadow) => change({ ...settings, shadow })}
+									onChange={(shadow) =>
+										change((current) => ({ ...current, shadow }))
+									}
 									onPickCustom={shadowColor.onPickCustom}
-									onPreview={(shadow) => preview({ ...settings, shadow })}
+									onPreview={(shadow) =>
+										preview((current) => ({ ...current, shadow }))
+									}
 									onEndPreview={endPreview}
 									onEyedropper={shadowColor.onEyedropper}
 									onClose={close}
@@ -283,7 +297,7 @@ export function ShapeStyleDock({
 				<ColorSwatchRow
 					value={settings.color}
 					customColor={strokeColor.customColor}
-					onPick={(color) => change({ ...settings, color })}
+					onPick={(color) => change((current) => ({ ...current, color }))}
 					onPickCustom={strokeColor.onPickCustom}
 					onEyedropper={strokeColor.onEyedropper}
 				/>
@@ -306,7 +320,7 @@ export function ShapePanel({
 		if (settings.shape === shape) {
 			toggleTray();
 		} else {
-			change(withShapeKind(settings, shape));
+			change((current) => withShapeKind(current, shape));
 		}
 	};
 
@@ -348,8 +362,7 @@ export function ShapePanel({
 				<ShapePickerGrid
 					selected={settings.shape}
 					onSelect={(shape) => {
-						if (shape !== settings.shape)
-							change(withShapeKind(settings, shape));
+						change((current) => withShapeKind(current, shape));
 						setPickerOpen(false);
 					}}
 				/>
@@ -365,14 +378,15 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 	const isBox = !isLineShape(settings.shape);
 	const hasFill = isBox && settingsFillMode(settings) !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
-	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
-	const fillColor = useColorTarget((color) =>
-		change({ ...settings, fillColor: color }),
+	const strokeColor = useColorTarget((color) =>
+		change((current) => ({ ...current, color })),
 	);
-	const shadowColor = useColorTarget((color) => {
-		if (!settings.shadow) return;
-		change({ ...settings, shadow: { ...settings.shadow, color } });
-	});
+	const fillColor = useColorTarget((color) =>
+		change((current) => ({ ...current, fillColor: color })),
+	);
+	const shadowColor = useColorTarget((color) =>
+		change((current) => withShadowColor(current, color)),
+	);
 
 	return (
 		<ToolOptions
@@ -412,8 +426,8 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 						selected={shapeFillModes.indexOf(settingsFillMode(settings))}
 						onSelect={(index) => {
 							const next = shapeFillModes[index];
-							if (next && next !== settingsFillMode(settings)) {
-								change(withFillMode(settings, next));
+							if (next) {
+								change((current) => withFillMode(current, next));
 							}
 						}}
 					/>
@@ -423,9 +437,9 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 				<ColorOptions
 					value={settings.color}
 					customColor={strokeColor.customColor}
-					onPick={(c) => c && change({ ...settings, color: c })}
+					onPick={(c) => c && change((current) => ({ ...current, color: c }))}
 					onPickCustom={strokeColor.onPickCustom}
-					onPreview={(color) => preview({ ...settings, color })}
+					onPreview={(color) => preview((current) => ({ ...current, color }))}
 					onEndPreview={endPreview}
 					onEyedropper={strokeColor.onEyedropper}
 				/>
@@ -436,9 +450,11 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 						value={settings.fillColor}
 						noneLabel="Match stroke"
 						customColor={fillColor.customColor}
-						onPick={(c) => change({ ...settings, fillColor: c })}
+						onPick={(c) => change((current) => ({ ...current, fillColor: c }))}
 						onPickCustom={fillColor.onPickCustom}
-						onPreview={(color) => preview({ ...settings, fillColor: color })}
+						onPreview={(color) =>
+							preview((current) => ({ ...current, fillColor: color }))
+						}
 						onEndPreview={endPreview}
 						onEyedropper={fillColor.onEyedropper}
 					/>
@@ -453,9 +469,7 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 							label={STROKE_STYLE_LABELS[style]}
 							selected={settings.strokeStyle === style}
 							onPress={() => {
-								if (style !== settings.strokeStyle) {
-									change({ ...settings, strokeStyle: style });
-								}
+								change((current) => ({ ...current, strokeStyle: style }));
 							}}
 						>
 							{(ink) => <StrokeStyleGlyph style={style} color={ink} />}
@@ -474,7 +488,7 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 			<ToolOption label="Shadow">
 				<ShadowSegments
 					value={settings.shadow}
-					onChange={(shadow) => change({ ...settings, shadow })}
+					onChange={(shadow) => change((current) => ({ ...current, shadow }))}
 				/>
 			</ToolOption>
 			{settings.shadow && (
@@ -485,12 +499,12 @@ export function ShapeTray({ controller }: { controller: ShapeController }) {
 						onPick={(color) =>
 							color &&
 							settings.shadow &&
-							change({ ...settings, shadow: { ...settings.shadow, color } })
+							change((current) => withShadowColor(current, color))
 						}
 						onPickCustom={shadowColor.onPickCustom}
 						onPreview={(color) =>
 							settings.shadow &&
-							preview({ ...settings, shadow: { ...settings.shadow, color } })
+							preview((current) => withShadowColor(current, color))
 						}
 						onEndPreview={endPreview}
 						onEyedropper={shadowColor.onEyedropper}

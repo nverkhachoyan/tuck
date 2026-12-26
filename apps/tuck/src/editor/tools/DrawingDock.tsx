@@ -46,7 +46,7 @@ export function DrawingDock({
 	const handlePenPress = (tip: PenTipChoice) => {
 		if (active === "pen") {
 			if (pen.settings.tip === tip) toggleTray();
-			else pen.change({ ...pen.settings, tip });
+			else pen.change((current) => ({ ...current, tip }));
 			return;
 		}
 		if (savedPen.tip !== tip) setSavedPen({ ...savedPen, tip });

@@ -24,6 +24,7 @@ import {
 import { setShapeStyle as restyledShapeDocument } from "../../layers/shape/shapeEdits";
 import { useStore } from "../../store";
 import { selectSelectedShape } from "../../store/selectors";
+import { newestLayer } from "../newestLayer";
 import type { ToolEnv } from "../toolEnv";
 import {
 	parseShapeSettings,
@@ -45,10 +46,13 @@ export type BadgeControlsState = {
 	onResequence?: () => void;
 };
 
+// Takes the newest settings, as those last rendered can be behind.
+export type ShapeSettingsEdit = (current: ShapeSettings) => ShapeSettings;
+
 export type ShapeStyleControls = {
 	settings: ShapeSettings;
-	change: (next: ShapeSettings) => void;
-	preview: (next: ShapeSettings) => void;
+	change: (edit: ShapeSettingsEdit) => void;
+	preview: (edit: ShapeSettingsEdit) => void;
 	endPreview: () => void;
 	shortSide: number;
 	maxCornerRadius: number;
@@ -57,6 +61,26 @@ export type ShapeStyleControls = {
 
 export const useShapeSettings = () =>
 	useMigratedPreference("shapeSettings", "brushSettings", parseShapeSettings);
+
+// `edit` made to the settings as `layer` shows them, or to the saved ones when
+// there's no layer, and what it changes on the layer.
+function editedShape(
+	saved: ShapeSettings,
+	layer: ShapeLayer | undefined,
+	documentSize: Size,
+	edit: ShapeSettingsEdit,
+) {
+	const before = layer ? withSelectedShape(saved, layer, documentSize) : saved;
+	const next = edit(before);
+	const patch = shapePatch(
+		before,
+		next,
+		documentSize,
+		layer?.transform.scaleX ?? 1,
+		layer,
+	);
+	return { before, next, patch };
+}
 
 /** Restyles a selected shape layer directly (used in Properties and phone dock). */
 export function useSelectedShapeStyle(
@@ -68,28 +92,30 @@ export function useSelectedShapeStyle(
 		(state) => state.actions,
 	);
 	const document = useStore((state) => state.document);
-	const [shapeSettings, setShapeSettings] = useShapeSettings();
+	const [shapeSettings, setShapeSettings, readShapeSettings] =
+		useShapeSettings();
 	const settings = useMemo(
 		() => withSelectedShape(shapeSettings, layer, documentSize),
 		[shapeSettings, layer, documentSize],
 	);
-	const change = (next: ShapeSettings) => {
-		setShapeSettings(next);
-		setShapeStyle(
-			layer.id,
-			shapePatch(settings, next, documentSize, layer.transform.scaleX, layer),
+	const applyEdit = (edit: ShapeSettingsEdit) =>
+		editedShape(
+			readShapeSettings(),
+			newestLayer(layer.id, "shape"),
+			documentSize,
+			edit,
 		);
+	const change = (edit: ShapeSettingsEdit) => {
+		const { next, patch } = applyEdit(edit);
+		setShapeSettings(next);
+		setShapeStyle(layer.id, patch);
 	};
-	const preview = (next: ShapeSettings) => {
+	const preview = (edit: ShapeSettingsEdit) => {
 		if (!onRestylePreview) return;
 		const document = useStore.getState().document;
 		if (!document) return;
 		onRestylePreview(
-			restyledShapeDocument(
-				document,
-				layer.id,
-				shapePatch(settings, next, documentSize, layer.transform.scaleX, layer),
-			),
+			restyledShapeDocument(document, layer.id, applyEdit(edit).patch),
 		);
 	};
 	const endPreview = useCallback(
@@ -146,7 +172,8 @@ export function useShapeTool({
 	const { setShapeStyle, addShape, selectLayer, resequenceBadges } = useStore(
 		(state) => state.actions,
 	);
-	const [shapeSettings, setShapeSettings] = useShapeSettings();
+	const [shapeSettings, setShapeSettings, readShapeSettings] =
+		useShapeSettings();
 
 	const settings = useMemo(
 		() =>
@@ -167,16 +194,16 @@ export function useShapeTool({
 			restyledShapeDocument(document, unsaved.shapeId, unsaved.patch),
 		[document, unsaved],
 	);
-	const preview = (next: ShapeSettings) => {
-		if (!selectedShape) return;
-		const patch = shapePatch(
-			settings,
-			next,
+	const applyEdit = (edit: ShapeSettingsEdit) =>
+		editedShape(
+			readShapeSettings(),
+			newestLayer(selectedShape?.id, "shape"),
 			documentSize,
-			selectedShape.transform.scaleX,
-			selectedShape,
+			edit,
 		);
-		setUnsaved({ shapeId: selectedShape.id, patch });
+	const preview = (edit: ShapeSettingsEdit) => {
+		if (!selectedShape) return;
+		setUnsaved({ shapeId: selectedShape.id, patch: applyEdit(edit).patch });
 	};
 	const endPreview = useCallback(() => setUnsaved(null), []);
 
@@ -191,35 +218,26 @@ export function useShapeTool({
 	);
 	const nextBadgeValue = nextBadgeOverride ?? autoNextBadge;
 
-	const change = (next: ShapeSettings) => {
-		if (next.badgeSequence !== settings.badgeSequence) {
+	const change = (edit: ShapeSettingsEdit) => {
+		const { before, next, patch } = applyEdit(edit);
+		if (next.badgeSequence !== before.badgeSequence) {
 			setNextBadgeOverride(null);
 		}
-		if (selectedShape && next.shape !== settings.shape) {
+		if (selectedShape && next.shape !== before.shape) {
 			if (next.shape === "badge") setNextBadgeOverride(null);
 			setShapeSettings(next);
 			selectLayer(null);
 			return;
 		}
-		if (next.shape !== settings.shape && next.shape === "badge") {
+		if (next.shape !== before.shape && next.shape === "badge") {
 			setNextBadgeOverride(null);
 		}
 		setShapeSettings(next);
-		if (!selectedShape) return;
-		const edit = shapePatch(
-			settings,
-			next,
-			documentSize,
-			selectedShape.transform.scaleX,
-			selectedShape,
-		);
-		setShapeStyle(selectedShape.id, edit);
+		if (selectedShape) setShapeStyle(selectedShape.id, patch);
 	};
 
-	const stepSize = (step: 1 | -1) => {
-		const next = stepShapeSize(settings, step);
-		if (next !== settings) change(next);
-	};
+	const stepSize = (step: 1 | -1) =>
+		change((current) => stepShapeSize(current, step));
 
 	// Kept stable across one rough drag so live preview and committed layer match,
 	// then rotated on finish so consecutive rough shapes vary organically.

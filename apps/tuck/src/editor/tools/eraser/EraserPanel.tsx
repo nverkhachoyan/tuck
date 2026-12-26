@@ -69,7 +69,8 @@ function EraserSizeOptions({
 		eraserSizeToSlider(saved),
 		noop,
 		noop,
-		(along) => change(withEraserSize(settings, sliderToEraserSize(along))),
+		(along) =>
+			change((current) => withEraserSize(current, sliderToEraserSize(along))),
 	);
 	const [scrubPx, setScrubPx] = useState<number | null>(null);
 	const share =
@@ -89,7 +90,7 @@ function EraserSizeOptions({
 						label={`Size ${index + 1} of ${ERASER_SIZES.length}`}
 						selected={index === chosen}
 						onPress={() => {
-							change(withEraserSize(settings, preset));
+							change((current) => withEraserSize(current, preset));
 							onPickPreset?.();
 						}}
 					>
@@ -109,8 +110,7 @@ function EraserSizeOptions({
 					min: 1,
 					max: shortSide,
 					onCommit: (nextPx) => {
-						const next = withEraserSizePx(settings, nextPx, shortSide);
-						if (next !== settings) change(next);
+						change((current) => withEraserSizePx(current, nextPx, shortSide));
 					},
 					onScrub: setScrubPx,
 					onScrubEnd: () => setScrubPx(null),
@@ -119,8 +119,7 @@ function EraserSizeOptions({
 				onMove={move}
 				onEnd={end}
 				onStep={(step) => {
-					const next = stepEraserSize(settings, step);
-					if (next !== settings) change(next);
+					change((current) => stepEraserSize(current, step));
 				}}
 			/>
 		</View>

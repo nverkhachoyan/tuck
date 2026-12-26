@@ -9,6 +9,7 @@ import type { DrawingLayer } from "../../layers/drawing/drawing";
 import { restyleDrawing as restyledDocument } from "../../layers/drawing/drawingEdits";
 import { useStore } from "../../store";
 import { useColorTarget } from "../editorContext";
+import { newestLayer } from "../newestLayer";
 import {
 	ENDS,
 	PenOpacitySlider,
@@ -17,8 +18,6 @@ import {
 	TIPS,
 } from "./PenPanel";
 import {
-	markPatch,
-	type PenSettings,
 	penColor,
 	penEndsOf,
 	penOpacity,
@@ -26,7 +25,7 @@ import {
 	withPenEnds,
 	withSelectedMark,
 } from "./penSettings";
-import { usePenSettings } from "./usePenTool";
+import { editedMark, type PenSettingsEdit, usePenSettings } from "./usePenTool";
 
 export function PenProperties({
 	layer,
@@ -38,24 +37,28 @@ export function PenProperties({
 	onRestylePreview: (document: EditorDocument | null) => void;
 }) {
 	const { restyleDrawing } = useStore((state) => state.actions);
-	const [penSettings, setPenSettings] = usePenSettings();
+	const [penSettings, setPenSettings, readPenSettings] = usePenSettings();
 	const settings = useMemo(
 		() => withSelectedMark(penSettings, layer, documentSize),
 		[penSettings, layer, documentSize],
 	);
-	const change = (next: PenSettings) => {
+	const applyEdit = (edit: PenSettingsEdit) =>
+		editedMark(
+			readPenSettings(),
+			newestLayer(layer.id, "drawing"),
+			documentSize,
+			edit,
+		);
+	const change = (edit: PenSettingsEdit) => {
+		const { next, patch } = applyEdit(edit);
 		setPenSettings(next);
-		restyleDrawing(layer.id, markPatch(settings, next, documentSize));
+		restyleDrawing(layer.id, patch);
 	};
-	const preview = (next: PenSettings) => {
+	const preview = (edit: PenSettingsEdit) => {
 		const document = useStore.getState().document;
 		if (!document) return;
 		onRestylePreview(
-			restyledDocument(
-				document,
-				layer.id,
-				markPatch(settings, next, documentSize),
-			),
+			restyledDocument(document, layer.id, applyEdit(edit).patch),
 		);
 	};
 	const endPreview = useCallback(
@@ -72,7 +75,7 @@ export function PenProperties({
 		shortSide: shortSide(documentSize),
 	};
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
-		change(withPenColor(settings, color)),
+		change((current) => withPenColor(current, color)),
 	);
 	const ends = penEndsOf(settings);
 	return (
@@ -96,7 +99,7 @@ export function PenProperties({
 					selected={TIPS.findIndex(({ tip }) => tip === settings.tip)}
 					onSelect={(index) => {
 						const tip = TIPS[index]?.tip;
-						if (tip && tip !== settings.tip) change({ ...settings, tip });
+						if (tip) change((current) => ({ ...current, tip }));
 					}}
 				/>
 			</PropertyRow>
@@ -105,7 +108,9 @@ export function PenProperties({
 					label="Color"
 					value={penColor(settings)}
 					customColor={customColor}
-					onPick={(color) => color && change(withPenColor(settings, color))}
+					onPick={(color) =>
+						color && change((current) => withPenColor(current, color))
+					}
 					onPickCustom={onPickCustom}
 					onEyedropper={onEyedropper}
 				/>
@@ -120,7 +125,7 @@ export function PenProperties({
 						selected={ENDS.findIndex((each) => each.ends === ends)}
 						onSelect={(index) => {
 							const next = ENDS[index]?.ends;
-							if (next) change(withPenEnds(settings, next));
+							if (next) change((current) => withPenEnds(current, next));
 						}}
 					/>
 				</PropertyRow>

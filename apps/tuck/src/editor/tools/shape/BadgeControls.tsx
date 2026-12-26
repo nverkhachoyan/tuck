@@ -160,9 +160,7 @@ export function BadgeSequenceSegments({
 			selected={badgeSequences.indexOf(settings.badgeSequence)}
 			onSelect={(index) => {
 				const next = badgeSequences[index];
-				if (next && next !== settings.badgeSequence) {
-					change({ ...settings, badgeSequence: next });
-				}
+				if (next) change((current) => ({ ...current, badgeSequence: next }));
 			}}
 		/>
 	);
@@ -216,9 +214,8 @@ export function BadgePropertyRows({
 					selected={badgeSequences.indexOf(settings.badgeSequence)}
 					onSelect={(index) => {
 						const next = badgeSequences[index];
-						if (next && next !== settings.badgeSequence) {
-							change({ ...settings, badgeSequence: next });
-						}
+						if (next)
+							change((current) => ({ ...current, badgeSequence: next }));
 					}}
 				/>
 			</PropertyRow>
@@ -258,9 +255,8 @@ export function BadgeDockChip({
 					selected={badgeSequences.indexOf(settings.badgeSequence)}
 					onSelect={(index) => {
 						const next = badgeSequences[index];
-						if (next && next !== settings.badgeSequence) {
-							change({ ...settings, badgeSequence: next });
-						}
+						if (next)
+							change((current) => ({ ...current, badgeSequence: next }));
 					}}
 				/>
 				<View style={styles.section}>
@@ -293,9 +289,8 @@ export function BadgeTrayOptions({
 					selected={badgeSequences.indexOf(settings.badgeSequence)}
 					onSelect={(index) => {
 						const next = badgeSequences[index];
-						if (next && next !== settings.badgeSequence) {
-							change({ ...settings, badgeSequence: next });
-						}
+						if (next)
+							change((current) => ({ ...current, badgeSequence: next }));
 					}}
 				/>
 			</ToolOption>

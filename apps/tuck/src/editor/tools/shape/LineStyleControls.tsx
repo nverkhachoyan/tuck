@@ -178,7 +178,7 @@ function LineQuickActions({
 	change,
 }: {
 	settings: ShapeSettings;
-	change: (next: ShapeSettings) => void;
+	change: ShapeStyleControls["change"];
 }) {
 	const bothSame =
 		settings.startTip !== "none" && settings.startTip === settings.endTip;
@@ -188,12 +188,12 @@ function LineQuickActions({
 				label="Swap ends"
 				icon="swap-horizontal"
 				disabled={settings.startTip === settings.endTip}
-				onPress={() => change(withSwappedLineTips(settings))}
+				onPress={() => change((current) => withSwappedLineTips(current))}
 			/>
 			<ActionButton
 				label={bothSame ? "Single end" : "Both ends"}
 				icon="arrow-left-right"
-				onPress={() => change(withBothLineTips(settings))}
+				onPress={() => change((current) => withBothLineTips(current))}
 			/>
 		</View>
 	);
@@ -240,9 +240,7 @@ export function LineRoutingSegments({
 			selected={lineRoutings.indexOf(settings.lineRouting)}
 			onSelect={(index) => {
 				const next = lineRoutings[index];
-				if (next && next !== settings.lineRouting) {
-					change({ ...settings, lineRouting: next });
-				}
+				if (next) change((current) => ({ ...current, lineRouting: next }));
 			}}
 		/>
 	);
@@ -270,7 +268,9 @@ export function LineEndsChip({
 					<TipPickerChoices
 						side="start"
 						selected={settings.startTip}
-						onSelect={(startTip) => change({ ...settings, startTip })}
+						onSelect={(startTip) =>
+							change((current) => ({ ...current, startTip }))
+						}
 					/>
 				</View>
 				<View style={styles.section}>
@@ -278,7 +278,7 @@ export function LineEndsChip({
 					<TipPickerChoices
 						side="end"
 						selected={settings.endTip}
-						onSelect={(endTip) => change({ ...settings, endTip })}
+						onSelect={(endTip) => change((current) => ({ ...current, endTip }))}
 					/>
 				</View>
 				<LineQuickActions settings={settings} change={change} />
@@ -303,9 +303,7 @@ export function LinePropertyRows({
 					selected={lineRoutings.indexOf(settings.lineRouting)}
 					onSelect={(index) => {
 						const next = lineRoutings[index];
-						if (next && next !== settings.lineRouting) {
-							change({ ...settings, lineRouting: next });
-						}
+						if (next) change((current) => ({ ...current, lineRouting: next }));
 					}}
 				/>
 			</PropertyRow>
@@ -318,9 +316,7 @@ export function LinePropertyRows({
 					selected={lineTips.indexOf(settings.startTip)}
 					onSelect={(index) => {
 						const next = lineTips[index];
-						if (next && next !== settings.startTip) {
-							change({ ...settings, startTip: next });
-						}
+						if (next) change((current) => ({ ...current, startTip: next }));
 					}}
 				/>
 			</PropertyRow>
@@ -333,9 +329,7 @@ export function LinePropertyRows({
 					selected={lineTips.indexOf(settings.endTip)}
 					onSelect={(index) => {
 						const next = lineTips[index];
-						if (next && next !== settings.endTip) {
-							change({ ...settings, endTip: next });
-						}
+						if (next) change((current) => ({ ...current, endTip: next }));
 					}}
 				/>
 			</PropertyRow>
@@ -364,9 +358,7 @@ export function LineDockChip({
 					selected={lineRoutings.indexOf(settings.lineRouting)}
 					onSelect={(index) => {
 						const next = lineRoutings[index];
-						if (next && next !== settings.lineRouting) {
-							change({ ...settings, lineRouting: next });
-						}
+						if (next) change((current) => ({ ...current, lineRouting: next }));
 					}}
 				/>
 				<View style={styles.section}>
@@ -374,7 +366,9 @@ export function LineDockChip({
 					<TipPickerChoices
 						side="start"
 						selected={settings.startTip}
-						onSelect={(startTip) => change({ ...settings, startTip })}
+						onSelect={(startTip) =>
+							change((current) => ({ ...current, startTip }))
+						}
 					/>
 				</View>
 				<View style={styles.section}>
@@ -382,7 +376,7 @@ export function LineDockChip({
 					<TipPickerChoices
 						side="end"
 						selected={settings.endTip}
-						onSelect={(endTip) => change({ ...settings, endTip })}
+						onSelect={(endTip) => change((current) => ({ ...current, endTip }))}
 					/>
 				</View>
 				<LineQuickActions settings={settings} change={change} />
@@ -407,9 +401,7 @@ export function LineTrayOptions({
 					selected={lineRoutings.indexOf(settings.lineRouting)}
 					onSelect={(index) => {
 						const next = lineRoutings[index];
-						if (next && next !== settings.lineRouting) {
-							change({ ...settings, lineRouting: next });
-						}
+						if (next) change((current) => ({ ...current, lineRouting: next }));
 					}}
 				/>
 			</ToolOption>
@@ -417,14 +409,16 @@ export function LineTrayOptions({
 				<TipPickerChoices
 					side="start"
 					selected={settings.startTip}
-					onSelect={(startTip) => change({ ...settings, startTip })}
+					onSelect={(startTip) =>
+						change((current) => ({ ...current, startTip }))
+					}
 				/>
 			</ToolOption>
 			<ToolOption label="End">
 				<TipPickerChoices
 					side="end"
 					selected={settings.endTip}
-					onSelect={(endTip) => change({ ...settings, endTip })}
+					onSelect={(endTip) => change((current) => ({ ...current, endTip }))}
 				/>
 			</ToolOption>
 			<LineQuickActions settings={settings} change={change} />
