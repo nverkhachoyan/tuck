@@ -299,8 +299,10 @@ const TOOL_SESSIONS: Readonly<
 			finishStroke: controller.finishStroke,
 			stepSize: controller.stepSize,
 			stepVariant: () => {
-				const { tip } = nextOf(TIPS, (item) => item.tip === settings.tip);
-				change({ ...settings, tip });
+				change((current) => ({
+					...current,
+					tip: nextOf(TIPS, (item) => item.tip === current.tip).tip,
+				}));
 			},
 			phoneTitle: metaOf(settings.tip).title,
 			restyling: controller.restyling,
@@ -317,14 +319,16 @@ const TOOL_SESSIONS: Readonly<
 	}),
 
 	shape: session(useShapeTool, (controller) => {
-		const { settings, change } = controller;
+		const { change } = controller;
 		return {
 			canvasInput: controller.canvasInput,
 			finishStroke: controller.finishStroke,
 			stepSize: controller.stepSize,
 			stepVariant: () => {
-				const shape = nextOf(shapeKinds, (kind) => kind === settings.shape);
-				change({ ...settings, shape });
+				change((current) => ({
+					...current,
+					shape: nextOf(shapeKinds, (kind) => kind === current.shape),
+				}));
 			},
 			restyling: controller.restyling,
 			renderDock: () => <ShapePanel controller={controller} />,

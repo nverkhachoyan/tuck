@@ -44,3 +44,12 @@ test("a canceled drag or one with two fingers that had no update changes nothing
 		[],
 	);
 });
+
+test("a second drag before the first one renders starts from its number", async () => {
+	expect(
+		await scrub((pan) => {
+			unseenDrag(pan, { to: 46 });
+			unseenDrag(pan, { to: -46 });
+		}),
+	).toEqual([[30], [10]]);
+});

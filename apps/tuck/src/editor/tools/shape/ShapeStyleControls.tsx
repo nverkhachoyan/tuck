@@ -19,6 +19,7 @@ import {
 	shapeStrokeStyles,
 } from "../../layers/shape/shape";
 import {
+	type ShapeSettings,
 	settingsCornerRadius,
 	shapePresetIndex,
 	shapeSizePx,
@@ -111,8 +112,8 @@ export function ShapeSizeOptions({
 	onPickPreset?: () => void;
 }) {
 	const saved = settings.size;
-	const sized = (along: number) =>
-		withShapeSize(settings, sliderToShapeSize(along));
+	const sized = (along: number) => (current: ShapeSettings) =>
+		withShapeSize(current, sliderToShapeSize(along));
 	const { draft, move, end } = useSliderDraft(
 		shapeSizeToSlider(saved),
 		(along) => preview(sized(along)),
@@ -138,7 +139,7 @@ export function ShapeSizeOptions({
 							label={`Size ${index + 1} of ${SHAPE_SIZES.length}`}
 							selected={index === chosen}
 							onPress={() => {
-								change(withShapeSize(settings, preset));
+								change((current) => withShapeSize(current, preset));
 								onPickPreset?.();
 							}}
 						>
@@ -158,12 +159,11 @@ export function ShapeSizeOptions({
 					min: 1,
 					max: shortSide,
 					onCommit: (nextPx) => {
-						const next = withShapeSizePx(settings, nextPx, shortSide);
-						if (next !== settings) change(next);
+						change((current) => withShapeSizePx(current, nextPx, shortSide));
 					},
 					onScrub: (nextPx) => {
 						setScrubPx(nextPx);
-						preview(withShapeSizePx(settings, nextPx, shortSide));
+						preview((current) => withShapeSizePx(current, nextPx, shortSide));
 					},
 					onScrubEnd: () => {
 						setScrubPx(null);
@@ -174,8 +174,7 @@ export function ShapeSizeOptions({
 				onMove={move}
 				onEnd={end}
 				onStep={(step) => {
-					const next = stepShapeSize(settings, step);
-					if (next !== settings) change(next);
+					change((current) => stepShapeSize(current, step));
 				}}
 			/>
 		</View>
@@ -198,11 +197,12 @@ export function ShapeCornerRadiusSlider({
 			step={Math.max(1, Math.round(max * 0.05))}
 			numeric={{ accessibilityLabel: "Corner radius in pixels" }}
 			thumbColor={settings.color}
-			onPreview={(radius) => preview(withCornerRadius(settings, radius))}
+			onPreview={(radius) =>
+				preview((current) => withCornerRadius(current, radius))
+			}
 			onEndPreview={endPreview}
 			onCommit={(radius) => {
-				const next = withCornerRadius(settings, radius);
-				if (next !== settings) change(next);
+				change((current) => withCornerRadius(current, radius));
 			}}
 		/>
 	);

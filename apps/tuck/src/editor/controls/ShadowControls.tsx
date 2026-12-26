@@ -35,6 +35,15 @@ export function nextShadowForIndex(
 	return current ?? null;
 }
 
+export function withShadowColor<T extends { shadow: LayerShadow | null }>(
+	settings: T,
+	color: string,
+): T {
+	return settings.shadow
+		? { ...settings, shadow: { ...settings.shadow, color } }
+		: settings;
+}
+
 export function shadowChipLabel(
 	shadow: LayerShadow | null | undefined,
 ): string {

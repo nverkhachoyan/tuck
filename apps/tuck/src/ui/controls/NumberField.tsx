@@ -178,7 +178,10 @@ export function NumberField({
 			scrubState.current = null;
 			setScrubbed(null);
 			if (state.last !== state.start) {
-				scrubProps.current.onCommit(state.last);
+				const { onCommit } = scrubProps.current;
+				// Another drag can start before this one's commit renders.
+				scrubProps.current = { ...scrubProps.current, value: state.last };
+				onCommit(state.last);
 			}
 			scrubProps.current.scrub?.onEnd?.();
 		},

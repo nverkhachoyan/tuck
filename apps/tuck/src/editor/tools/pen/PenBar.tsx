@@ -43,7 +43,7 @@ function penDotSize(tip: PenTipChoice, share: number): number {
 export function PenBar({ controller }: { controller: PenController }) {
 	const { settings, change, shortSide } = controller;
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
-		change(withPenColor(settings, color)),
+		change((current) => withPenColor(current, color)),
 	);
 	const tip = metaOf(settings.tip);
 	const color = penColor(settings);
@@ -86,8 +86,8 @@ export function PenBar({ controller }: { controller: PenController }) {
 							selected={TIPS.findIndex((item) => item.tip === settings.tip)}
 							onSelect={(index) => {
 								const next = TIPS[index]?.tip;
-								if (next && next !== settings.tip) {
-									change({ ...settings, tip: next });
+								if (next) {
+									change((current) => ({ ...current, tip: next }));
 								}
 								close();
 							}}
@@ -98,7 +98,7 @@ export function PenBar({ controller }: { controller: PenController }) {
 					label="Color"
 					value={color}
 					customColor={customColor}
-					onPick={(c) => c && change(withPenColor(settings, c))}
+					onPick={(c) => c && change((current) => withPenColor(current, c))}
 					onPickCustom={onPickCustom}
 					onEyedropper={onEyedropper}
 				/>
@@ -146,7 +146,7 @@ export function PenBar({ controller }: { controller: PenController }) {
 									selected={ENDS.indexOf(endsMeta)}
 									onSelect={(index) => {
 										const next = ENDS[index]?.ends;
-										if (next) change(withPenEnds(settings, next));
+										if (next) change((current) => withPenEnds(current, next));
 									}}
 								/>
 							</View>
@@ -162,7 +162,8 @@ export function PenBar({ controller }: { controller: PenController }) {
 								selected={smoothings.indexOf(settings.smoothing)}
 								onSelect={(index) => {
 									const next = smoothings[index];
-									if (next) change({ ...settings, smoothing: next });
+									if (next)
+										change((current) => ({ ...current, smoothing: next }));
 								}}
 							/>
 						</View>
@@ -178,7 +179,7 @@ export function PenBar({ controller }: { controller: PenController }) {
 									selected={penLines.indexOf(line)}
 									onSelect={(index) => {
 										const next = penLines[index];
-										if (next) change({ ...settings, line: next });
+										if (next) change((current) => ({ ...current, line: next }));
 									}}
 								/>
 							</View>

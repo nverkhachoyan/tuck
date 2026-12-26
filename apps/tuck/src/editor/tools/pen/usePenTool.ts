@@ -3,7 +3,7 @@ import { useMigratedPreference } from "@/platform/usePreference";
 import type { BrushSizing } from "../../canvas/input/brushSizing";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { ToolStroke } from "../../canvas/input/canvasTool";
-import { shortSide } from "../../document/geometry";
+import { type Size, shortSide } from "../../document/geometry";
 import { type DrawingLayer, MIN_OPACITY } from "../../layers/drawing/drawing";
 import {
 	type MarkPatch,
@@ -16,6 +16,7 @@ import {
 } from "../../layers/drawing/marks";
 import { useStore } from "../../store";
 import { selectSelectedLayerId } from "../../store/selectors";
+import { newestLayer } from "../newestLayer";
 import type { ToolEnv } from "../toolEnv";
 import {
 	markPatch,
@@ -31,6 +32,9 @@ import {
 	withSelectedMark,
 } from "./penSettings";
 
+// Takes the newest settings, as those last rendered can be behind.
+export type PenSettingsEdit = (current: PenSettings) => PenSettings;
+
 export type PenController = ReturnType<typeof usePenTool>;
 
 // A mark's last pen stroke, whose style a stroke joining it must match.
@@ -44,13 +48,28 @@ function lastPenOf(mark: DrawingLayer) {
 export const usePenSettings = () =>
 	useMigratedPreference("penSettings", "brushSettings", parsePenSettings);
 
+/**
+ * `edit` made to the settings as `mark` shows them, or to the saved ones when
+ * there's no mark, and what it changes on the mark.
+ */
+export function editedMark(
+	saved: PenSettings,
+	mark: DrawingLayer | undefined,
+	documentSize: Size,
+	edit: PenSettingsEdit,
+) {
+	const before = mark ? withSelectedMark(saved, mark, documentSize) : saved;
+	const next = edit(before);
+	return { next, patch: markPatch(before, next, documentSize) };
+}
+
 export function usePenTool({
 	document,
 	documentSize,
 	openedFromLayer,
 }: Pick<ToolEnv, "document" | "documentSize" | "openedFromLayer">) {
 	const { drawStroke, restyleDrawing } = useStore((state) => state.actions);
-	const [penSettings, setPenSettings] = usePenSettings();
+	const [penSettings, setPenSettings, readPenSettings] = usePenSettings();
 	// The mark whose actions opened Pen: the settings show and restyle it, and
 	// strokes in its style join it.
 	const mark = openedFromLayer?.type === "drawing" ? openedFromLayer : null;
@@ -59,9 +78,17 @@ export function usePenTool({
 			mark ? withSelectedMark(penSettings, mark, documentSize) : penSettings,
 		[penSettings, mark, documentSize],
 	);
-	const setSettings = (next: PenSettings) => {
+	const applyEdit = (edit: PenSettingsEdit) =>
+		editedMark(
+			readPenSettings(),
+			newestLayer(mark?.id, "drawing"),
+			documentSize,
+			edit,
+		);
+	const change = (edit: PenSettingsEdit) => {
+		const { next, patch } = applyEdit(edit);
 		setPenSettings(next);
-		if (mark) restyleDrawing(mark.id, markPatch(settings, next, documentSize));
+		if (mark) restyleDrawing(mark.id, patch);
 	};
 	// Drawn but not saved until a slider's drag ends, so a drag is one undo step.
 	const [unsaved, setUnsaved] = useState<{
@@ -72,17 +99,14 @@ export function usePenTool({
 		() => unsaved && restyledDocument(document, unsaved.markId, unsaved.patch),
 		[document, unsaved],
 	);
-	const preview = (next: PenSettings) => {
+	const preview = (edit: PenSettingsEdit) => {
 		if (!mark) return;
-		const patch = markPatch(settings, next, documentSize);
-		setUnsaved({ markId: mark.id, patch });
+		setUnsaved({ markId: mark.id, patch: applyEdit(edit).patch });
 	};
 	const endPreview = useCallback(() => setUnsaved(null), []);
 
-	const stepSize = (step: 1 | -1) => {
-		const next = stepPenSize(settings, step);
-		if (next !== settings) setSettings(next);
-	};
+	const stepSize = (step: 1 | -1) =>
+		change((current) => stepPenSize(current, step));
 
 	const canvasInput = useMemo(
 		(): CanvasInput => ({
@@ -106,11 +130,10 @@ export function usePenTool({
 		minOpacity: MIN_OPACITY,
 		shortSide: canvasShortSide,
 		onPreview: mark
-			? (size) => preview(withBrushSize(settings, size))
+			? (size) => preview((current) => withBrushSize(current, size))
 			: undefined,
 		onEnd: (size) => {
-			const next = size ? withBrushSize(settings, size) : settings;
-			if (next !== settings) setSettings(next);
+			if (size) change((current) => withBrushSize(current, size));
 			endPreview();
 		},
 	};
@@ -142,7 +165,7 @@ export function usePenTool({
 
 	return {
 		settings,
-		change: setSettings,
+		change,
 		restyling,
 		preview,
 		endPreview,

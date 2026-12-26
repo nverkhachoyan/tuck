@@ -473,3 +473,14 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** Touches held back by a slow frame arrive together. `translation` counts from where the pan activates, which is then far from the press. If the lift arrives with the moves, the pan ends without an update for them: iOS sends none at all, Android only the first one, which repeats the activation.
 - **Fix:** Remember the press in `onBegin`, add the travel before a late activation to `translation`, and follow the lift when no update came after the activation's.
 - **Rule:** A pan that does its work in `onUpdate` needs `onDeactivate` too, for the drag that had none. Use `lateTravel`, `pressAfterUpdate` and `isUnseenDrag`; a drag that had more than the first update keeps the place of its last one.
+
+## A color dragged there and back kept the first drag's color
+
+*In `editor/tools/newestLayer.ts`, `useShapeTool.ts`, `usePenTool.ts`, `useFocusTool.ts`, and `SizeControls.tsx` ([#837](https://github.com/nverkhachoyan/tuck/issues/837)).*
+
+- **Symptom:** On a busy iPad, a quick color drag followed at once by one back to the first color left the color of the first drag.
+- **Cause:** React Native delivers every touch that has arrived in one task, so both drags can end in it, and React renders only after the task. The second drag's color was compared with the one last rendered, which was the same, so nothing was saved.
+- **Fix:** `change` and `preview` take an updater, which is given the settings of the newest document and preferences. The slider and the number field remember what they committed until it renders.
+- **Rule:** In a gesture's callback, props and state can be one edit behind. Never use them to decide that nothing changed: compare with the store, or save the edit and let the store ignore one that changes nothing.
+
+**How to trace:** Number the JavaScript tasks with a flag that a microtask resets, and log it with the rendered value and the store's as each drag ends. A synthetic test on web can't show this, since Gesture Handler ignores a second press in the same task.

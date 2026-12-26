@@ -37,8 +37,7 @@ export function useEraserTool({
 	// The Stroke eraser has no size.
 	const stepSize = (step: 1 | -1) => {
 		if (settings.mode === "stroke") return;
-		const next = stepEraserSize(settings, step);
-		if (next !== settings) setSettings(next);
+		setSettings((current) => stepEraserSize(current, step));
 	};
 
 	const canvasShortSide = shortSide(documentSize);
@@ -52,7 +51,9 @@ export function useEraserTool({
 					minOpacity: 0,
 					shortSide: canvasShortSide,
 					onEnd: (size) => {
-						if (size) setSettings(withEraserSize(settings, size.share));
+						if (size) {
+							setSettings((current) => withEraserSize(current, size.share));
+						}
 					},
 				};
 
@@ -106,7 +107,9 @@ export function useEraserTool({
 	};
 
 	const setMode = (mode: EraserMode) => {
-		if (mode !== settings.mode) setSettings({ ...settings, mode });
+		setSettings((current) =>
+			current.mode === mode ? current : { ...current, mode },
+		);
 	};
 
 	return {

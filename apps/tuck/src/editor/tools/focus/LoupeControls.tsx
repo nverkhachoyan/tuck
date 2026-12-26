@@ -16,6 +16,7 @@ import {
 	ShadowPopover,
 	ShadowSegments,
 	shadowChipLabel,
+	withShadowColor,
 } from "../../controls/ShadowControls";
 import { PixelSlider, RangeSlider } from "../../controls/SizeControls";
 import { ToolOption } from "../../controls/ToolTray";
@@ -29,7 +30,6 @@ import {
 	MIN_LOUPE_ZOOM,
 } from "../../layers/loupe/loupe";
 import { useColorTarget } from "../editorContext";
-import type { LoupeSettings } from "./focusSettings";
 import { type LoupeStyleControls, useSelectedLoupeStyle } from "./useFocusTool";
 
 const LOUPE_SHAPE_OPTIONS = [
@@ -68,9 +68,9 @@ function LoupeZoomSlider({
 			accessibilityMin={Math.round(MIN_LOUPE_ZOOM * 10)}
 			accessibilityNow={(v) => Math.round(v * 10)}
 			formatValue={(v) => formatZoom(v)}
-			onPreview={(zoom) => preview({ ...settings, zoom })}
+			onPreview={(zoom) => preview((current) => ({ ...current, zoom }))}
 			onEndPreview={endPreview}
-			onCommit={(zoom) => change({ ...settings, zoom })}
+			onCommit={(zoom) => change((current) => ({ ...current, zoom }))}
 		/>
 	);
 }
@@ -94,9 +94,13 @@ function LoupeCornerRadiusSlider({
 			max={maxCornerRadius}
 			step={4}
 			accessibilityNow={(px) => px}
-			onPreview={(cornerRadius) => preview({ ...settings, cornerRadius })}
+			onPreview={(cornerRadius) =>
+				preview((current) => ({ ...current, cornerRadius }))
+			}
 			onEndPreview={endPreview}
-			onCommit={(cornerRadius) => change({ ...settings, cornerRadius })}
+			onCommit={(cornerRadius) =>
+				change((current) => ({ ...current, cornerRadius }))
+			}
 		/>
 	);
 }
@@ -121,24 +125,24 @@ function LoupeBorderWidthSlider({
 			step={1}
 			accessibilityMin={1}
 			accessibilityNow={(px) => px}
-			onPreview={(borderWidth) => preview({ ...settings, borderWidth })}
+			onPreview={(borderWidth) =>
+				preview((current) => ({ ...current, borderWidth }))
+			}
 			onEndPreview={endPreview}
-			onCommit={(borderWidth) => change({ ...settings, borderWidth })}
+			onCommit={(borderWidth) =>
+				change((current) => ({ ...current, borderWidth }))
+			}
 		/>
 	);
 }
 
-function useLoupeColors(
-	settings: LoupeSettings,
-	change: (next: LoupeSettings) => void,
-) {
+function useLoupeColors(change: LoupeStyleControls["change"]) {
 	const border = useColorTarget((borderColor) =>
-		change({ ...settings, borderColor }),
+		change((current) => ({ ...current, borderColor })),
 	);
-	const shadow = useColorTarget((color) => {
-		if (!settings.shadow) return;
-		change({ ...settings, shadow: { ...settings.shadow, color } });
-	});
+	const shadow = useColorTarget((color) =>
+		change((current) => withShadowColor(current, color)),
+	);
 	return { border, shadow };
 }
 
@@ -154,7 +158,7 @@ export function LoupeStyleDock({
 }) {
 	const controls = useSelectedLoupeStyle(layer, documentSize, onRestylePreview);
 	const { settings, change, sourceDetached, resetSource } = controls;
-	const colorTargets = useLoupeColors(settings, change);
+	const colorTargets = useLoupeColors(change);
 	const selectedShape = LOUPE_SHAPE_OPTIONS.findIndex(
 		(option) => option.shape === settings.shape,
 	);
@@ -167,9 +171,7 @@ export function LoupeStyleDock({
 					selected={selectedShape}
 					onSelect={(index) => {
 						const next = LOUPE_SHAPE_OPTIONS[index]?.shape;
-						if (next && next !== settings.shape) {
-							change({ ...settings, shape: next });
-						}
+						if (next) change((current) => ({ ...current, shape: next }));
 					}}
 				/>
 				<ColorChip
@@ -177,7 +179,7 @@ export function LoupeStyleDock({
 					value={settings.borderColor}
 					customColor={colorTargets.border.customColor}
 					onPick={(borderColor) =>
-						borderColor && change({ ...settings, borderColor })
+						borderColor && change((current) => ({ ...current, borderColor }))
 					}
 					onPickCustom={colorTargets.border.onPickCustom}
 					onEyedropper={colorTargets.border.onEyedropper}
@@ -210,7 +212,7 @@ export function LoupeProperties({
 	const controls = useSelectedLoupeStyle(layer, documentSize, onRestylePreview);
 	const { settings, change, preview, endPreview, sourceDetached, resetSource } =
 		controls;
-	const colorTargets = useLoupeColors(settings, change);
+	const colorTargets = useLoupeColors(change);
 	return (
 		<PropertyRows>
 			<PropertyRow label="Shape" stacked>
@@ -224,9 +226,7 @@ export function LoupeProperties({
 					)}
 					onSelect={(index) => {
 						const next = LOUPE_SHAPE_OPTIONS[index]?.shape;
-						if (next && next !== settings.shape) {
-							change({ ...settings, shape: next });
-						}
+						if (next) change((current) => ({ ...current, shape: next }));
 					}}
 				/>
 			</PropertyRow>
@@ -244,7 +244,7 @@ export function LoupeProperties({
 					value={settings.borderColor}
 					customColor={colorTargets.border.customColor}
 					onPick={(borderColor) =>
-						borderColor && change({ ...settings, borderColor })
+						borderColor && change((current) => ({ ...current, borderColor }))
 					}
 					onPickCustom={colorTargets.border.onPickCustom}
 					onEyedropper={colorTargets.border.onEyedropper}
@@ -264,9 +264,7 @@ export function LoupeProperties({
 							selected={settings.connector ? 0 : 1}
 							onSelect={(index) => {
 								const next = index === 0;
-								if (next !== settings.connector) {
-									change({ ...settings, connector: next });
-								}
+								change((current) => ({ ...current, connector: next }));
 							}}
 						/>
 					</PropertyRow>
@@ -283,7 +281,7 @@ export function LoupeProperties({
 			<PropertyRow label="Shadow" stacked>
 				<ShadowSegments
 					value={settings.shadow}
-					onChange={(shadow) => change({ ...settings, shadow })}
+					onChange={(shadow) => change((current) => ({ ...current, shadow }))}
 				/>
 			</PropertyRow>
 			{settings.shadow && (
@@ -295,12 +293,12 @@ export function LoupeProperties({
 						onPick={(color) =>
 							color &&
 							settings.shadow &&
-							change({ ...settings, shadow: { ...settings.shadow, color } })
+							change((current) => withShadowColor(current, color))
 						}
 						onPickCustom={colorTargets.shadow.onPickCustom}
 						onPreview={(color) =>
 							settings.shadow &&
-							preview({ ...settings, shadow: { ...settings.shadow, color } })
+							preview((current) => withShadowColor(current, color))
 						}
 						onEndPreview={endPreview}
 						onEyedropper={colorTargets.shadow.onEyedropper}
@@ -315,7 +313,7 @@ export function LoupeProperties({
 export function LoupeBarGroup({ controls }: { controls: LoupeStyleControls }) {
 	const { settings, change, preview, endPreview, sourceDetached, resetSource } =
 		controls;
-	const colorTargets = useLoupeColors(settings, change);
+	const colorTargets = useLoupeColors(change);
 	const selectedShape = LOUPE_SHAPE_OPTIONS.findIndex(
 		(option) => option.shape === settings.shape,
 	);
@@ -327,9 +325,7 @@ export function LoupeBarGroup({ controls }: { controls: LoupeStyleControls }) {
 				selected={selectedShape}
 				onSelect={(index) => {
 					const next = LOUPE_SHAPE_OPTIONS[index]?.shape;
-					if (next && next !== settings.shape) {
-						change({ ...settings, shape: next });
-					}
+					if (next) change((current) => ({ ...current, shape: next }));
 				}}
 			/>
 			<BarChip
@@ -362,7 +358,7 @@ export function LoupeBarGroup({ controls }: { controls: LoupeStyleControls }) {
 						value={settings.borderColor}
 						customColor={colorTargets.border.customColor}
 						onPick={(borderColor) =>
-							borderColor && change({ ...settings, borderColor })
+							borderColor && change((current) => ({ ...current, borderColor }))
 						}
 						onPickCustom={colorTargets.border.onPickCustom}
 						onEyedropper={colorTargets.border.onEyedropper}
@@ -379,9 +375,11 @@ export function LoupeBarGroup({ controls }: { controls: LoupeStyleControls }) {
 					<ShadowPopover
 						value={settings.shadow}
 						customColor={colorTargets.shadow.customColor}
-						onChange={(shadow) => change({ ...settings, shadow })}
+						onChange={(shadow) => change((current) => ({ ...current, shadow }))}
 						onPickCustom={colorTargets.shadow.onPickCustom}
-						onPreview={(shadow) => preview({ ...settings, shadow })}
+						onPreview={(shadow) =>
+							preview((current) => ({ ...current, shadow }))
+						}
 						onEndPreview={endPreview}
 						onEyedropper={colorTargets.shadow.onEyedropper}
 						onClose={close}
@@ -394,7 +392,7 @@ export function LoupeBarGroup({ controls }: { controls: LoupeStyleControls }) {
 					icon="vector-line"
 					checked={settings.connector}
 					onPress={() =>
-						change({ ...settings, connector: !settings.connector })
+						change((current) => ({ ...current, connector: !current.connector }))
 					}
 				/>
 			)}
@@ -417,7 +415,7 @@ export function LoupeTrayOptions({
 }) {
 	const { settings, change, preview, endPreview, sourceDetached, resetSource } =
 		controls;
-	const colorTargets = useLoupeColors(settings, change);
+	const colorTargets = useLoupeColors(change);
 	return (
 		<>
 			<ToolOption label="Shape">
@@ -431,9 +429,7 @@ export function LoupeTrayOptions({
 					)}
 					onSelect={(index) => {
 						const next = LOUPE_SHAPE_OPTIONS[index]?.shape;
-						if (next && next !== settings.shape) {
-							change({ ...settings, shape: next });
-						}
+						if (next) change((current) => ({ ...current, shape: next }));
 					}}
 				/>
 			</ToolOption>
@@ -450,7 +446,7 @@ export function LoupeTrayOptions({
 					value={settings.borderColor}
 					customColor={colorTargets.border.customColor}
 					onPick={(borderColor) =>
-						borderColor && change({ ...settings, borderColor })
+						borderColor && change((current) => ({ ...current, borderColor }))
 					}
 					onPickCustom={colorTargets.border.onPickCustom}
 					onEyedropper={colorTargets.border.onEyedropper}
@@ -471,9 +467,7 @@ export function LoupeTrayOptions({
 								selected={settings.connector ? 0 : 1}
 								onSelect={(index) => {
 									const next = index === 0;
-									if (next !== settings.connector) {
-										change({ ...settings, connector: next });
-									}
+									change((current) => ({ ...current, connector: next }));
 								}}
 							/>
 						</View>
@@ -489,7 +483,7 @@ export function LoupeTrayOptions({
 			<ToolOption label="Shadow">
 				<ShadowSegments
 					value={settings.shadow}
-					onChange={(shadow) => change({ ...settings, shadow })}
+					onChange={(shadow) => change((current) => ({ ...current, shadow }))}
 				/>
 			</ToolOption>
 			{settings.shadow && (
@@ -500,12 +494,12 @@ export function LoupeTrayOptions({
 						onPick={(color) =>
 							color &&
 							settings.shadow &&
-							change({ ...settings, shadow: { ...settings.shadow, color } })
+							change((current) => withShadowColor(current, color))
 						}
 						onPickCustom={colorTargets.shadow.onPickCustom}
 						onPreview={(color) =>
 							settings.shadow &&
-							preview({ ...settings, shadow: { ...settings.shadow, color } })
+							preview((current) => withShadowColor(current, color))
 						}
 						onEndPreview={endPreview}
 						onEyedropper={colorTargets.shadow.onEyedropper}

@@ -25,6 +25,7 @@ import {
 	selectSelectedLoupe,
 	selectSelectedSpotlight,
 } from "../../store/selectors";
+import { newestLayer } from "../newestLayer";
 import type { ToolEnv } from "../toolEnv";
 import {
 	type FocusMode,
@@ -41,18 +42,22 @@ import {
 
 export type FocusController = ReturnType<typeof useFocusTool>;
 
+// Both take the newest settings, as those last rendered can be behind.
+export type SpotlightSettingsEdit = (current: FocusSettings) => FocusSettings;
+export type LoupeSettingsEdit = (current: LoupeSettings) => LoupeSettings;
+
 export type SpotlightStyleControls = {
 	settings: FocusSettings;
-	change: (next: FocusSettings) => void;
-	preview: (next: FocusSettings) => void;
+	change: (edit: SpotlightSettingsEdit) => void;
+	preview: (edit: SpotlightSettingsEdit) => void;
 	endPreview: () => void;
 	maxCornerRadius: number;
 };
 
 export type LoupeStyleControls = {
 	settings: LoupeSettings;
-	change: (next: LoupeSettings) => void;
-	preview: (next: LoupeSettings) => void;
+	change: (edit: LoupeSettingsEdit) => void;
+	preview: (edit: LoupeSettingsEdit) => void;
 	endPreview: () => void;
 	maxCornerRadius: number;
 	sourceDetached: boolean;
@@ -62,6 +67,34 @@ export type LoupeStyleControls = {
 export const useFocusSettings = () =>
 	usePreference("focusSettings", parseFocusSettings);
 
+// `edit` made to the settings as `layer` shows them, or to the saved ones when
+// there's no layer, and what it changes on the layer.
+function editedSpotlight(
+	saved: FocusSettings,
+	layer: SpotlightLayer | undefined,
+	edit: SpotlightSettingsEdit,
+) {
+	const before = layer ? withSelectedSpotlight(saved, layer) : saved;
+	const next = edit(before);
+	return {
+		next,
+		patch: spotlightPatch(before, next, layer?.transform.scaleX ?? 1),
+	};
+}
+
+function editedLoupe(
+	saved: LoupeSettings,
+	layer: LoupeLayer | undefined,
+	edit: LoupeSettingsEdit,
+) {
+	const before = layer ? withSelectedLoupe(saved, layer) : saved;
+	const next = edit(before);
+	return {
+		next,
+		patch: loupePatch(before, next, layer?.transform.scaleX ?? 1),
+	};
+}
+
 /** Restyles a selected spotlight layer directly (used in Properties and phone dock). */
 export function useSelectedSpotlightStyle(
 	layer: SpotlightLayer,
@@ -69,30 +102,32 @@ export function useSelectedSpotlightStyle(
 	onRestylePreview?: (document: EditorDocument | null) => void,
 ): SpotlightStyleControls {
 	const { setSpotlightStyle } = useStore((state) => state.actions);
-	const [focusSettings, setFocusSettings] = useFocusSettings();
+	const [focusSettings, setFocusSettings, readFocusSettings] =
+		useFocusSettings();
 	const settings = useMemo(
 		() => withSelectedSpotlight(focusSettings, layer),
 		[focusSettings, layer],
 	);
 
-	const change = (next: FocusSettings) => {
-		setFocusSettings(next);
-		setSpotlightStyle(
-			layer.id,
-			spotlightPatch(settings, next, layer.transform.scaleX),
+	const applyEdit = (edit: SpotlightSettingsEdit) =>
+		editedSpotlight(
+			readFocusSettings(),
+			newestLayer(layer.id, "spotlight"),
+			edit,
 		);
+
+	const change = (edit: SpotlightSettingsEdit) => {
+		const { next, patch } = applyEdit(edit);
+		setFocusSettings(next);
+		setSpotlightStyle(layer.id, patch);
 	};
 
-	const preview = (next: FocusSettings) => {
+	const preview = (edit: SpotlightSettingsEdit) => {
 		if (!onRestylePreview) return;
 		const document = useStore.getState().document;
 		if (!document) return;
 		onRestylePreview(
-			restyledSpotlightDocument(
-				document,
-				layer.id,
-				spotlightPatch(settings, next, layer.transform.scaleX),
-			),
+			restyledSpotlightDocument(document, layer.id, applyEdit(edit).patch),
 		);
 	};
 
@@ -118,27 +153,32 @@ export function useSelectedLoupeStyle(
 	onRestylePreview?: (document: EditorDocument | null) => void,
 ): LoupeStyleControls {
 	const { setLoupeStyle } = useStore((state) => state.actions);
-	const [focusSettings, setFocusSettings] = useFocusSettings();
+	const [focusSettings, setFocusSettings, readFocusSettings] =
+		useFocusSettings();
 	const settings = useMemo(
 		() => withSelectedLoupe(focusSettings.loupe, layer),
 		[focusSettings.loupe, layer],
 	);
 
-	const change = (next: LoupeSettings) => {
-		setFocusSettings({ ...focusSettings, loupe: next });
-		setLoupeStyle(layer.id, loupePatch(settings, next, layer.transform.scaleX));
+	const applyEdit = (edit: LoupeSettingsEdit) =>
+		editedLoupe(
+			readFocusSettings().loupe,
+			newestLayer(layer.id, "loupe"),
+			edit,
+		);
+
+	const change = (edit: LoupeSettingsEdit) => {
+		const { next, patch } = applyEdit(edit);
+		setFocusSettings((current) => ({ ...current, loupe: next }));
+		setLoupeStyle(layer.id, patch);
 	};
 
-	const preview = (next: LoupeSettings) => {
+	const preview = (edit: LoupeSettingsEdit) => {
 		if (!onRestylePreview) return;
 		const document = useStore.getState().document;
 		if (!document) return;
 		onRestylePreview(
-			restyledLoupeDocument(
-				document,
-				layer.id,
-				loupePatch(settings, next, layer.transform.scaleX),
-			),
+			restyledLoupeDocument(document, layer.id, applyEdit(edit).patch),
 		);
 	};
 
@@ -180,7 +220,8 @@ export function useFocusTool({
 		setLoupeStyle,
 		selectLayer,
 	} = useStore((state) => state.actions);
-	const [focusSettings, setFocusSettings] = useFocusSettings();
+	const [focusSettings, setFocusSettings, readFocusSettings] =
+		useFocusSettings();
 
 	const mode: FocusMode = selectedSpotlight
 		? "spotlight"
@@ -221,48 +262,46 @@ export function useFocusTool({
 
 	const endPreview = useCallback(() => setUnsaved(null), []);
 
-	const previewSpotlight = (next: FocusSettings) => {
-		if (!selectedSpotlight) return;
-		const patch = spotlightPatch(
-			spotlightSettings,
-			next,
-			selectedSpotlight.transform.scaleX,
+	const applySpotlightEdit = (edit: SpotlightSettingsEdit) =>
+		editedSpotlight(
+			readFocusSettings(),
+			newestLayer(selectedSpotlight?.id, "spotlight"),
+			edit,
 		);
+
+	const previewSpotlight = (edit: SpotlightSettingsEdit) => {
+		if (!selectedSpotlight) return;
+		const { patch } = applySpotlightEdit(edit);
 		setUnsaved({ kind: "spotlight", layerId: selectedSpotlight.id, patch });
 	};
 
-	const changeSpotlight = (next: FocusSettings) => {
+	const changeSpotlight = (edit: SpotlightSettingsEdit) => {
+		const { next, patch } = applySpotlightEdit(edit);
 		setFocusSettings({ ...next, mode: "spotlight" });
-		if (selectedSpotlight) {
-			setSpotlightStyle(
-				selectedSpotlight.id,
-				spotlightPatch(
-					spotlightSettings,
-					next,
-					selectedSpotlight.transform.scaleX,
-				),
-			);
-		}
+		if (selectedSpotlight) setSpotlightStyle(selectedSpotlight.id, patch);
 	};
 
-	const previewLoupe = (next: LoupeSettings) => {
-		if (!selectedLoupe) return;
-		const patch = loupePatch(
-			loupeSettings,
-			next,
-			selectedLoupe.transform.scaleX,
+	const applyLoupeEdit = (edit: LoupeSettingsEdit) =>
+		editedLoupe(
+			readFocusSettings().loupe,
+			newestLayer(selectedLoupe?.id, "loupe"),
+			edit,
 		);
+
+	const previewLoupe = (edit: LoupeSettingsEdit) => {
+		if (!selectedLoupe) return;
+		const { patch } = applyLoupeEdit(edit);
 		setUnsaved({ kind: "loupe", layerId: selectedLoupe.id, patch });
 	};
 
-	const changeLoupe = (next: LoupeSettings) => {
-		setFocusSettings({ ...focusSettings, mode: "loupe", loupe: next });
-		if (selectedLoupe) {
-			setLoupeStyle(
-				selectedLoupe.id,
-				loupePatch(loupeSettings, next, selectedLoupe.transform.scaleX),
-			);
-		}
+	const changeLoupe = (edit: LoupeSettingsEdit) => {
+		const { next, patch } = applyLoupeEdit(edit);
+		setFocusSettings((current) => ({
+			...current,
+			mode: "loupe",
+			loupe: next,
+		}));
+		if (selectedLoupe) setLoupeStyle(selectedLoupe.id, patch);
 	};
 
 	const resetLoupeSource = () => {

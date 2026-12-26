@@ -101,6 +101,9 @@ export function useSliderDraft(
 	// A tap begins and ends in one go, before the draft renders.
 	const latest = useRef<number | null>(null);
 	const start = useRef(at);
+	// A second drag can come before the first one's commit renders.
+	const saved = useRef(at);
+	saved.current = at;
 	const endPreviewRef = useRef(endPreview);
 	endPreviewRef.current = endPreview;
 	// A slider taken away mid-drag never ends it. Only then: callers may pass a
@@ -109,7 +112,7 @@ export function useSliderDraft(
 	return {
 		draft,
 		move: (along: number) => {
-			if (latest.current === null) start.current = at;
+			if (latest.current === null) start.current = saved.current;
 			latest.current = along;
 			setDraft(along);
 			preview(along);
@@ -118,7 +121,10 @@ export function useSliderDraft(
 			const along = latest.current;
 			latest.current = null;
 			setDraft(null);
-			if (along !== null && along !== start.current) commit(along);
+			if (along !== null && along !== start.current) {
+				saved.current = along;
+				commit(along);
+			}
 			endPreview();
 		},
 	};
@@ -363,6 +369,8 @@ export function PixelSlider({
 		(along) => onCommit(toInt(along)),
 	);
 	const [scrubValue, setScrubValue] = useState<number | null>(null);
+	const saved = useRef(value);
+	saved.current = value;
 	const shown = scrubValue ?? (draft === null ? value : toInt(draft));
 	const shownAlong = draft ?? toAlong(shown);
 	const numericConfig = numeric === true ? {} : numeric || null;
@@ -395,7 +403,9 @@ export function PixelSlider({
 									boundMax,
 									Math.max(boundMin, Math.round(nextRaw)),
 								);
-								if (clamped !== value) onCommit(clamped);
+								if (clamped === saved.current) return;
+								saved.current = clamped;
+								onCommit(clamped);
 							},
 							...(onPreview && numericConfig.scrub !== false
 								? {

@@ -24,13 +24,14 @@ function current<T>(key: string, parse: (saved: unknown) => T): T {
  * - `parse` must make a valid value of anything: nothing saved, an older
  *   build's shape, or a damaged file. A key has one parser.
  * - Each change is saved, and kept for the session even if saving fails.
+ * - The third item reads the newest value, which may not have rendered yet.
  */
 export function usePreference<T>(key: string, parse: (saved: unknown) => T) {
 	const subscribe = useCallback(
 		(onChange: () => void) => subscribePreference(key, onChange),
 		[key],
 	);
-	const read = () => current(key, parse);
+	const read = useCallback(() => current(key, parse), [key, parse]);
 	const value = useSyncExternalStore(subscribe, read, read);
 	const setValue = useCallback(
 		(next: T | ((current: T) => T)) => {
@@ -46,7 +47,7 @@ export function usePreference<T>(key: string, parse: (saved: unknown) => T) {
 		},
 		[key, parse],
 	);
-	return [value, setValue] as const;
+	return [value, setValue, read] as const;
 }
 
 /**

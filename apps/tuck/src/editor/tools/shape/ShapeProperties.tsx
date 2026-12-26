@@ -2,7 +2,7 @@ import { Segmented } from "@/ui/controls/Segmented";
 import { ColorChip } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
 import { PropertyRow, PropertyRows } from "../../controls/PropertyRow";
-import { ShadowSegments } from "../../controls/ShadowControls";
+import { ShadowSegments, withShadowColor } from "../../controls/ShadowControls";
 import type { EditorDocument } from "../../document/document";
 import type { Size } from "../../document/geometry";
 import {
@@ -54,21 +54,24 @@ export function ShapeProperties({
 	const isBox = !isLineShape(settings.shape);
 	const hasFill = isBox && settingsFillMode(settings) !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
-	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
-	const fillColor = useColorTarget((color) =>
-		change({ ...settings, fillColor: color }),
+	const strokeColor = useColorTarget((color) =>
+		change((current) => ({ ...current, color })),
 	);
-	const shadowColor = useColorTarget((color) => {
-		if (!settings.shadow) return;
-		change({ ...settings, shadow: { ...settings.shadow, color } });
-	});
+	const fillColor = useColorTarget((color) =>
+		change((current) => ({ ...current, fillColor: color })),
+	);
+	const shadowColor = useColorTarget((color) =>
+		change((current) => withShadowColor(current, color)),
+	);
 	return (
 		<PropertyRows>
 			<PropertyRow label="Shape">
 				<ShapePickerChip
 					selected={settings.shape}
 					text={SHAPE_NAMES[settings.shape]}
-					onSelect={(shape) => change(withShapeKind(settings, shape))}
+					onSelect={(shape) =>
+						change((current) => withShapeKind(current, shape))
+					}
 				/>
 			</PropertyRow>
 			{settings.shape === "rectangle" && (
@@ -112,8 +115,8 @@ export function ShapeProperties({
 						selected={shapeFillModes.indexOf(settingsFillMode(settings))}
 						onSelect={(index) => {
 							const next = shapeFillModes[index];
-							if (next && next !== settingsFillMode(settings)) {
-								change(withFillMode(settings, next));
+							if (next) {
+								change((current) => withFillMode(current, next));
 							}
 						}}
 					/>
@@ -124,9 +127,11 @@ export function ShapeProperties({
 					label={hasFill ? "Stroke color" : "Color"}
 					value={settings.color}
 					customColor={strokeColor.customColor}
-					onPick={(color) => color && change({ ...settings, color })}
+					onPick={(color) =>
+						color && change((current) => ({ ...current, color }))
+					}
 					onPickCustom={strokeColor.onPickCustom}
-					onPreview={(color) => preview({ ...settings, color })}
+					onPreview={(color) => preview((current) => ({ ...current, color }))}
 					onEndPreview={endPreview}
 					onEyedropper={strokeColor.onEyedropper}
 				/>
@@ -139,9 +144,13 @@ export function ShapeProperties({
 						swatchColor={settings.fillColor ?? settings.color}
 						noneLabel="Match stroke"
 						customColor={fillColor.customColor}
-						onPick={(color) => change({ ...settings, fillColor: color })}
+						onPick={(color) =>
+							change((current) => ({ ...current, fillColor: color }))
+						}
 						onPickCustom={fillColor.onPickCustom}
-						onPreview={(color) => preview({ ...settings, fillColor: color })}
+						onPreview={(color) =>
+							preview((current) => ({ ...current, fillColor: color }))
+						}
 						onEndPreview={endPreview}
 						onEyedropper={fillColor.onEyedropper}
 					/>
@@ -156,9 +165,7 @@ export function ShapeProperties({
 					selected={shapeStrokeStyles.indexOf(settings.strokeStyle)}
 					onSelect={(index) => {
 						const next = shapeStrokeStyles[index];
-						if (next && next !== settings.strokeStyle) {
-							change({ ...settings, strokeStyle: next });
-						}
+						if (next) change((current) => ({ ...current, strokeStyle: next }));
 					}}
 				/>
 			</PropertyRow>
@@ -173,7 +180,7 @@ export function ShapeProperties({
 			<PropertyRow label="Shadow" stacked>
 				<ShadowSegments
 					value={settings.shadow}
-					onChange={(shadow) => change({ ...settings, shadow })}
+					onChange={(shadow) => change((current) => ({ ...current, shadow }))}
 				/>
 			</PropertyRow>
 			{settings.shadow && (
@@ -185,12 +192,12 @@ export function ShapeProperties({
 						onPick={(color) =>
 							color &&
 							settings.shadow &&
-							change({ ...settings, shadow: { ...settings.shadow, color } })
+							change((current) => withShadowColor(current, color))
 						}
 						onPickCustom={shadowColor.onPickCustom}
 						onPreview={(color) =>
 							settings.shadow &&
-							preview({ ...settings, shadow: { ...settings.shadow, color } })
+							preview((current) => withShadowColor(current, color))
 						}
 						onEndPreview={endPreview}
 						onEyedropper={shadowColor.onEyedropper}

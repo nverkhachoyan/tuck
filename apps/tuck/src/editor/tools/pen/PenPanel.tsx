@@ -114,8 +114,8 @@ export function PenSizeOptions({
 }) {
 	const { tip } = settings;
 	const saved = settings.sizes[tip];
-	const sized = (along: number) =>
-		withPenSize(settings, sliderToSize(tip, along));
+	const sized = (along: number) => (current: PenSettings) =>
+		withPenSize(current, sliderToSize(tip, along));
 	const { draft, move, end } = useSliderDraft(
 		sizeToSlider(tip, saved),
 		(along) => preview(sized(along)),
@@ -142,7 +142,7 @@ export function PenSizeOptions({
 							label={`Size ${index + 1} of ${PEN_SIZES[tip].length}`}
 							selected={index === chosen}
 							onPress={() => {
-								change(withPenSize(settings, preset));
+								change((current) => withPenSize(current, preset));
 								onPickPreset?.();
 							}}
 						>
@@ -163,12 +163,11 @@ export function PenSizeOptions({
 					min: 1,
 					max: shortSide,
 					onCommit: (nextPx) => {
-						const next = withPenSizePx(settings, nextPx, shortSide);
-						if (next !== settings) change(next);
+						change((current) => withPenSizePx(current, nextPx, shortSide));
 					},
 					onScrub: (nextPx) => {
 						setScrubPx(nextPx);
-						preview(withPenSizePx(settings, nextPx, shortSide));
+						preview((current) => withPenSizePx(current, nextPx, shortSide));
 					},
 					onScrubEnd: () => {
 						setScrubPx(null);
@@ -179,8 +178,7 @@ export function PenSizeOptions({
 				onMove={move}
 				onEnd={end}
 				onStep={(step) => {
-					const next = stepPenSize(settings, step);
-					if (next !== settings) change(next);
+					change((current) => stepPenSize(current, step));
 				}}
 			/>
 		</View>
@@ -195,8 +193,8 @@ export function PenOpacitySlider({
 	showLabel?: boolean;
 }) {
 	const saved = penOpacity(settings);
-	const faded = (along: number) =>
-		withPenOpacity(settings, sliderToOpacity(along));
+	const faded = (along: number) => (current: PenSettings) =>
+		withPenOpacity(current, sliderToOpacity(along));
 	const { draft, move, end } = useSliderDraft(
 		opacityToSlider(saved ?? 1),
 		(along) => preview(faded(along)),
@@ -220,8 +218,12 @@ export function PenOpacitySlider({
 			onMove={move}
 			onEnd={end}
 			onStep={(step) => {
-				const next = withPenOpacity(settings, saved + step * 0.05);
-				if (next !== settings) change(next);
+				change((current) => {
+					const base = penOpacity(current);
+					return base === null
+						? current
+						: withPenOpacity(current, base + step * 0.05);
+				});
 			}}
 		/>
 	);
@@ -231,7 +233,7 @@ export function PenCard({ controller }: { controller: PenController }) {
 	const { settings, change } = controller;
 	const { bottomInset, rightInset, closeTray } = useEditorContext();
 	const { customColor, onPickCustom, onEyedropper } = useColorTarget((color) =>
-		change(withPenColor(settings, color)),
+		change((current) => withPenColor(current, color)),
 	);
 	return (
 		<ToolOptions
@@ -246,7 +248,9 @@ export function PenCard({ controller }: { controller: PenController }) {
 				spread
 				value={penColor(settings)}
 				customColor={customColor}
-				onPick={(color) => color && change(withPenColor(settings, color))}
+				onPick={(color) =>
+					color && change((current) => withPenColor(current, color))
+				}
 				onPickCustom={onPickCustom}
 				onEyedropper={onEyedropper}
 			/>
@@ -300,7 +304,9 @@ function MoreOptions({
 								variant="highlight"
 								label={`${each.title} ends`}
 								selected={ends === each.ends}
-								onPress={() => change(withPenEnds(settings, each.ends))}
+								onPress={() =>
+									change((current) => withPenEnds(current, each.ends))
+								}
 							>
 								{(ink) => (
 									<MaterialCommunityIcons
@@ -326,7 +332,8 @@ function MoreOptions({
 							selected={smoothings.indexOf(settings.smoothing)}
 							onSelect={(index) => {
 								const next = smoothings[index];
-								if (next) change({ ...settings, smoothing: next });
+								if (next)
+									change((current) => ({ ...current, smoothing: next }));
 							}}
 						/>
 					</View>
@@ -342,7 +349,7 @@ function MoreOptions({
 							selected={penLines.indexOf(line)}
 							onSelect={(index) => {
 								const next = penLines[index];
-								if (next) change({ ...settings, line: next });
+								if (next) change((current) => ({ ...current, line: next }));
 							}}
 						/>
 					</View>

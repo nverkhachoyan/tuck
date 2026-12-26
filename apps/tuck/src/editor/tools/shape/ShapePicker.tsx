@@ -288,11 +288,12 @@ export function ShapeSidesControl({
 			value={settings.sides}
 			min={MIN_POLYGON_SIDES}
 			max={MAX_POLYGON_SIDES}
-			onPreview={(sides) => preview(withPolygonSides(settings, sides))}
+			onPreview={(sides) =>
+				preview((current) => withPolygonSides(current, sides))
+			}
 			onEndPreview={endPreview}
 			onChange={(sides) => {
-				const next = withPolygonSides(settings, sides);
-				if (next !== settings) change(next);
+				change((current) => withPolygonSides(current, sides));
 			}}
 		/>
 	);
@@ -309,11 +310,12 @@ export function ShapePointsControl({
 			value={settings.points}
 			min={MIN_STAR_POINTS}
 			max={MAX_STAR_POINTS}
-			onPreview={(points) => preview(withStarPoints(settings, points))}
+			onPreview={(points) =>
+				preview((current) => withStarPoints(current, points))
+			}
 			onEndPreview={endPreview}
 			onChange={(points) => {
-				const next = withStarPoints(settings, points);
-				if (next !== settings) change(next);
+				change((current) => withStarPoints(current, points));
 			}}
 		/>
 	);
@@ -340,11 +342,12 @@ export function ShapeInnerRatioSlider({
 			accessibilityNow={(pct) => pct}
 			numeric={{ accessibilityLabel: "Star inner radius percentage" }}
 			thumbColor={settings.color}
-			onPreview={(pct) => preview(withStarInnerRatio(settings, pct / 100))}
+			onPreview={(pct) =>
+				preview((current) => withStarInnerRatio(current, pct / 100))
+			}
 			onEndPreview={endPreview}
 			onCommit={(pct) => {
-				const next = withStarInnerRatio(settings, pct / 100);
-				if (next !== settings) change(next);
+				change((current) => withStarInnerRatio(current, pct / 100));
 			}}
 		/>
 	);

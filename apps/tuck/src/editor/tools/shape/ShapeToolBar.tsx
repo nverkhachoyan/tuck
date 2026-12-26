@@ -4,7 +4,11 @@ import { colors, numerals, space, typography } from "@/ui/theme";
 import { BarChip, BarGroup, BarSections } from "../../controls/BarControls";
 import { ColorChip } from "../../controls/ColorControls";
 import { OptionSegments } from "../../controls/OptionSegments";
-import { ShadowPopover, shadowChipLabel } from "../../controls/ShadowControls";
+import {
+	ShadowPopover,
+	shadowChipLabel,
+	withShadowColor,
+} from "../../controls/ShadowControls";
 import { SizeDot } from "../../controls/SizeControls";
 import { SHAPE_ICONS } from "../../controls/shapeIcons";
 import {
@@ -46,14 +50,15 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 	const hasFill = isBox && settingsFillMode(settings) !== "outline";
 	const hasCorners = supportsCornerRadius(settings.shape);
 	const quickIndex = QUICK_SHAPES.indexOf(settings.shape);
-	const strokeColor = useColorTarget((color) => change({ ...settings, color }));
-	const fillColor = useColorTarget((color) =>
-		change({ ...settings, fillColor: color }),
+	const strokeColor = useColorTarget((color) =>
+		change((current) => ({ ...current, color })),
 	);
-	const shadowColor = useColorTarget((color) => {
-		if (!settings.shadow) return;
-		change({ ...settings, shadow: { ...settings.shadow, color } });
-	});
+	const fillColor = useColorTarget((color) =>
+		change((current) => ({ ...current, fillColor: color })),
+	);
+	const shadowColor = useColorTarget((color) =>
+		change((current) => withShadowColor(current, color)),
+	);
 	const px = shapeSizePx(settings.size, shortSide);
 
 	return (
@@ -69,9 +74,7 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 					selected={quickIndex}
 					onSelect={(index) => {
 						const next = QUICK_SHAPES[index];
-						if (next && next !== settings.shape) {
-							change(withShapeKind(settings, next));
-						}
+						if (next) change((current) => withShapeKind(current, next));
 					}}
 				/>
 				<ShapePickerChip
@@ -79,7 +82,9 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 					label={quickIndex === -1 ? "Choose shape" : "More shapes"}
 					icon={quickIndex === -1 ? SHAPE_ICONS[settings.shape] : "tuck:shapes"}
 					text={quickIndex === -1 ? SHAPE_NAMES[settings.shape] : undefined}
-					onSelect={(shape) => change(withShapeKind(settings, shape))}
+					onSelect={(shape) =>
+						change((current) => withShapeKind(current, shape))
+					}
 				/>
 			</BarGroup>
 			{!isBox && (
@@ -104,8 +109,8 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 						selected={shapeFillModes.indexOf(settingsFillMode(settings))}
 						onSelect={(index) => {
 							const next = shapeFillModes[index];
-							if (next && next !== settingsFillMode(settings)) {
-								change(withFillMode(settings, next));
+							if (next) {
+								change((current) => withFillMode(current, next));
 							}
 						}}
 					/>
@@ -117,9 +122,9 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 					title={hasFill ? "Stroke" : undefined}
 					value={settings.color}
 					customColor={strokeColor.customColor}
-					onPick={(c) => c && change({ ...settings, color: c })}
+					onPick={(c) => c && change((current) => ({ ...current, color: c }))}
 					onPickCustom={strokeColor.onPickCustom}
-					onPreview={(color) => preview({ ...settings, color })}
+					onPreview={(color) => preview((current) => ({ ...current, color }))}
 					onEndPreview={endPreview}
 					onEyedropper={strokeColor.onEyedropper}
 				/>
@@ -131,9 +136,11 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 						swatchColor={settings.fillColor ?? settings.color}
 						noneLabel="Match stroke"
 						customColor={fillColor.customColor}
-						onPick={(c) => change({ ...settings, fillColor: c })}
+						onPick={(c) => change((current) => ({ ...current, fillColor: c }))}
 						onPickCustom={fillColor.onPickCustom}
-						onPreview={(color) => preview({ ...settings, fillColor: color })}
+						onPreview={(color) =>
+							preview((current) => ({ ...current, fillColor: color }))
+						}
 						onEndPreview={endPreview}
 						onEyedropper={fillColor.onEyedropper}
 					/>
@@ -147,9 +154,7 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 					selected={shapeStrokeStyles.indexOf(settings.strokeStyle)}
 					onSelect={(index) => {
 						const next = shapeStrokeStyles[index];
-						if (next && next !== settings.strokeStyle) {
-							change({ ...settings, strokeStyle: next });
-						}
+						if (next) change((current) => ({ ...current, strokeStyle: next }));
 					}}
 				/>
 			</BarGroup>
@@ -227,9 +232,13 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 						<ShadowPopover
 							value={settings.shadow}
 							customColor={shadowColor.customColor}
-							onChange={(shadow) => change({ ...settings, shadow })}
+							onChange={(shadow) =>
+								change((current) => ({ ...current, shadow }))
+							}
 							onPickCustom={shadowColor.onPickCustom}
-							onPreview={(shadow) => preview({ ...settings, shadow })}
+							onPreview={(shadow) =>
+								preview((current) => ({ ...current, shadow }))
+							}
 							onEndPreview={endPreview}
 							onEyedropper={shadowColor.onEyedropper}
 							onClose={close}
@@ -244,12 +253,12 @@ export function ShapeBar({ controller }: { controller: ShapeController }) {
 						onPick={(color) =>
 							color &&
 							settings.shadow &&
-							change({ ...settings, shadow: { ...settings.shadow, color } })
+							change((current) => withShadowColor(current, color))
 						}
 						onPickCustom={shadowColor.onPickCustom}
 						onPreview={(color) =>
 							settings.shadow &&
-							preview({ ...settings, shadow: { ...settings.shadow, color } })
+							preview((current) => withShadowColor(current, color))
 						}
 						onEndPreview={endPreview}
 						onEyedropper={shadowColor.onEyedropper}
