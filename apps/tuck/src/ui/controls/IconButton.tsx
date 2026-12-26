@@ -1,6 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import {
+	type GestureResponderEvent,
+	Pressable,
+	StyleSheet,
+} from "react-native";
 import { chosenOnWeb, interaction } from "../interaction";
 import { useTooltip } from "../overlays/Tooltip";
 import { colors, webTransition } from "../theme";
@@ -12,6 +16,7 @@ type IconButtonTone = "default" | "danger";
 const ICON_SIZE = 22;
 const HALO = 36;
 const HALO_INSET = (HALO - ICON_SIZE) / 2;
+export const ICON_BUTTON_HIT_SLOP = 4;
 
 // Its halo overhangs by a negative margin, so it lays out at the icon's own size.
 export function IconButton({
@@ -31,7 +36,7 @@ export function IconButton({
 	disabled?: boolean;
 	selected?: boolean;
 	expanded?: boolean;
-	onPress: () => void;
+	onPress: (event: GestureResponderEvent) => void;
 }) {
 	const { anchor, tooltip } = useTooltip(label, shortcut);
 	const color = disabled
@@ -43,7 +48,7 @@ export function IconButton({
 		<>
 			<Pressable
 				{...anchor}
-				hitSlop={4}
+				hitSlop={ICON_BUTTON_HIT_SLOP}
 				disabled={disabled}
 				onPress={onPress}
 				accessibilityRole="button"

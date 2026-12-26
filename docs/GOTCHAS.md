@@ -425,3 +425,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Rule:** An effect that runs on every preview must not set state unconditionally, not even to the value it has. On native, any uncaught JavaScript error can stop the canvas until a restart, so look for one first when it freezes.
 
 **How to trace nested updates:** a development bundle is too slow to reach the limit. Render the component in Jest and send it 100 previews with `flushSync` (`EditorCanvas.test.tsx`). On a device, install `__REACT_DEVTOOLS_GLOBAL_HOOK__` before React loads and count the commits in a row whose root still has `pendingLanes` in `onPostCommitFiberRoot`; wrap `useState` setters to log the stack of the one that repeats.
+
+## Undo removed the stroke before the last one
+
+*In `editor/chrome/HeaderActions.tsx` ([#818](https://github.com/nverkhachoyan/tuck/issues/818)).*
+
+- **Symptom:** On Android and iOS, Undo right after two quick strokes, erases or drags took back the first. The second then landed as a new edit, so Redo couldn't bring the first one back.
+- **Cause:** React Native queues one task for a batch of touches, and that task delivers every touch that has arrived by the time it runs. The second stroke's touch-down queued it, the stroke's `scheduleOnRN` came behind it, and while JavaScript was busy the press on Undo joined the batch in front.
+- **Fix:** On native, Undo and Redo take their tap from a gesture on the UI thread and send it with `scheduleOnRN`, so it stays in order with what the canvas sends. `Pressable` still answers a screen reader or a keyboard. Whether there's something to undo is judged when it runs. A press that starts with a finger on the canvas is ignored, as it was: the canvas gesture used to cancel React's touches.
+- **Rule:** A React press can run before a gesture that ended earlier. Sending the press to the UI thread and back isn't enough either: it would then come behind strokes drawn after it.

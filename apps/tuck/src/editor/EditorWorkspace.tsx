@@ -8,6 +8,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { Platform, StyleSheet, View, type ViewInstance } from "react-native";
+import { useSharedValue } from "react-native-reanimated";
 import { ImageFormat } from "react-native-skia";
 import { hapticTick } from "@/platform/haptics";
 import { finishTypingNumber } from "@/ui/controls/NumberField";
@@ -161,6 +162,7 @@ export function EditorWorkspace({
 
 	const [staticToolbox] = useState(buildStaticToolbox);
 	const liveTransform = useLiveTransform();
+	const canvasTouched = useSharedValue(false);
 	// Out of the tab order and accessibility tree under the export sheet.
 	const rootRef = useInert(!focused);
 	const stickerAnchor = useRef<ViewInstance>(null);
@@ -514,6 +516,7 @@ export function EditorWorkspace({
 		);
 
 	const headerActions = {
+		canvasTouched,
 		canUndo,
 		canRedo,
 		onUndo: actions.undo,
@@ -554,6 +557,7 @@ export function EditorWorkspace({
 			ref: canvasRef,
 			document: showingOriginal ? compareDocument : shownDocument,
 			live: liveTransform,
+			touched: canvasTouched,
 			selectedLayers: showingOriginal ? NO_LAYERS : shownSelection,
 			input: canvasInput,
 			brushSizing: eyedropper ? null : activeTool?.brushSizing,
@@ -595,7 +599,7 @@ export function EditorWorkspace({
 			onUndo: draftOpen
 				? undefined
 				: () => {
-						if (!canUndo) return;
+						if (!selectCanUndo(useStore.getState())) return;
 						actions.undo();
 						hapticTick();
 					},
