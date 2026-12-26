@@ -1,7 +1,12 @@
 import type { SkImage } from "react-native-skia";
 
 /** A decoded image, kept in memory until its holder calls `release`. */
-export type HeldImage = { decoded: Promise<SkImage>; release: () => void };
+export type HeldImage = {
+	decoded: Promise<SkImage>;
+	// Set when it had already decoded.
+	image?: SkImage;
+	release: () => void;
+};
 
 /** A point-in-time snapshot of the cache's size and memory usage. */
 export type ImageCacheSnapshot = {
@@ -11,6 +16,9 @@ export type ImageCacheSnapshot = {
 
 export type ImageCache = {
 	acquire: (uri: string) => HeldImage;
+	// The image if it's decoded, and kept long enough to be acquired once what
+	// draws it has mounted.
+	peek: (uri: string) => SkImage | undefined;
 	snapshot: () => ImageCacheSnapshot;
 };
 
@@ -59,7 +67,13 @@ export function createImageCache(
 		});
 	}
 
-	return {
+	const cache: ImageCache = {
+		peek(uri) {
+			if (!entries.get(uri)?.resolved) return undefined;
+			const { image, release } = cache.acquire(uri);
+			release();
+			return image;
+		},
 		acquire(uri) {
 			let entry = entries.get(uri);
 			if (!entry) {
@@ -79,7 +93,11 @@ export function createImageCache(
 				entry = created;
 			}
 			entry.users += 1;
-			return { decoded: entry.decoded, release: () => release(uri, entry) };
+			return {
+				decoded: entry.decoded,
+				image: entry.resolved,
+				release: () => release(uri, entry),
+			};
 		},
 		snapshot() {
 			let bytes = 0;
@@ -102,4 +120,5 @@ export function createImageCache(
 			};
 		},
 	};
+	return cache;
 }

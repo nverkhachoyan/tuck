@@ -43,7 +43,7 @@ import { SyncSelection } from "./selection/liveTransform";
 import { CaughtOutlines, MarqueeBox } from "./selection/SelectionOverlay";
 import { cutImageId, dimExceptId } from "./strokes/strokeBehaviors";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
-import { useCroppedLayerId } from "./useFullImageIds";
+import { HeldPreview, useCroppedLayerId } from "./useFullImageIds";
 import { MatGrid } from "./viewport/MatGrid";
 import { Rulers } from "./viewport/Rulers";
 import { SyncViewport } from "./viewport/shownViewport";
@@ -85,8 +85,10 @@ type EditorCanvasProps = CanvasGestureProps & {
 	// VoiceOver goes by position, so a canvas left under a panel comes up between
 	// the panel's rows.
 	behindPanel?: boolean;
-	// Something opaque hides the canvas. `onUncovered` runs once it's drawn again.
+	// Something opaque hides the canvas. `onCovered` runs once its picture is gone,
+	// `onUncovered` once it's drawn again. Both must be stable.
 	covered?: boolean;
+	onCovered?: () => void;
 	onUncovered?: () => void;
 	// Rulers along the top and left, and the grid on the mat.
 	rulers?: boolean;
@@ -123,6 +125,7 @@ export function EditorCanvas({
 	onZoomChange,
 	behindPanel = false,
 	covered = false,
+	onCovered,
 	onUncovered,
 	rulers = false,
 	contextMenu,
@@ -139,7 +142,8 @@ export function EditorCanvas({
 		draft?.layer.type === "image"
 			? draft.layer
 			: null;
-	const croppedLayerId = useCroppedLayerId(cropped, previewUri);
+	const croppedLayerId = useCroppedLayerId(cropped);
+	const croppedPreview = cropped && previewUri?.(cropped.uri);
 	const view = useCanvasViewport({
 		document,
 		insets,
@@ -369,7 +373,12 @@ export function EditorCanvas({
 								zoomed={zoom !== null}
 							/>
 						)}
-						<CanvasCover covered={covered} onUncovered={onUncovered} />
+						{croppedPreview && <HeldPreview uri={croppedPreview} />}
+						<CanvasCover
+							covered={covered}
+							onCovered={onCovered}
+							onUncovered={onUncovered}
+						/>
 					</Canvas>
 					{/* At the bottom, clear of new text at the center and the editor's
 					    save banner at the top. Touches pass through to the canvas. */}

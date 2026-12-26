@@ -8,19 +8,29 @@ import { colors } from "@/ui/theme";
 // color for a moment, never the old picture.
 const FRAMES_TO_SHOW = 3;
 
-function reportShown(onUncovered: () => void, frames: number) {
+function reportShown(onShown: () => void, frames: number) {
 	"worklet";
 	if (frames === 0) {
-		scheduleOnRN(onUncovered);
+		scheduleOnRN(onShown);
 		return;
 	}
-	requestAnimationFrame(() => reportShown(onUncovered, frames - 1));
+	requestAnimationFrame(() => reportShown(onShown, frames - 1));
 }
 
-function ReportUncovered({ onUncovered }: { onUncovered: () => void }) {
+/**
+ * Goes inside a `<Canvas>`: runs `onShown` once the tree it mounts with should be on
+ * screen. `onShown` must be stable.
+ */
+export function ReportShown({
+	onShown,
+	frames = FRAMES_TO_SHOW,
+}: {
+	onShown: () => void;
+	frames?: number;
+}) {
 	useLayoutEffect(() => {
-		scheduleOnUI(reportShown, onUncovered, FRAMES_TO_SHOW);
-	}, [onUncovered]);
+		scheduleOnUI(reportShown, onShown, frames);
+	}, [onShown, frames]);
 	return null;
 }
 
@@ -30,11 +40,20 @@ function ReportUncovered({ onUncovered }: { onUncovered: () => void }) {
 // there's nothing of it to show, and the view stays until `onUncovered`.
 export function CanvasCover({
 	covered,
+	onCovered,
 	onUncovered,
 }: {
 	covered: boolean;
+	onCovered?: () => void;
 	onUncovered?: () => void;
 }) {
-	if (covered) return <Fill color={colors.canvasWell} />;
-	return onUncovered ? <ReportUncovered onUncovered={onUncovered} /> : null;
+	if (covered) {
+		return (
+			<>
+				<Fill color={colors.canvasWell} />
+				{onCovered && <ReportShown onShown={onCovered} />}
+			</>
+		);
+	}
+	return onUncovered ? <ReportShown onShown={onUncovered} /> : null;
 }

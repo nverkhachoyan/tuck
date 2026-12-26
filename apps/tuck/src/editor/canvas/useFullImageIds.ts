@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { PixelRatio, Platform } from "react-native";
 import type { ImageLayer } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
@@ -56,24 +56,30 @@ export function useFullImageIds(
 }
 
 /**
- * The ID of the photo being cropped, once its full file is ready to draw.
- *
- * Opening and closing the tool each mount a new view of the photo, which is
- * blank until its file has decoded. Holding both files meanwhile means it
- * always mounts with one that has.
+ * The ID of the photo being cropped, once its full file is ready to draw: opening the
+ * tool mounts a new view of the photo, which should have a decoded file from the start.
  */
 export function useCroppedLayerId(
 	layer: ImageLayer | null,
-	previewUri: PhotoPreviews["previewUri"],
 ): string | undefined {
-	const handleError = useCallback((error: unknown) => {
-		console.warn("Couldn't load the photo to crop", error);
-	}, []);
-	const full = useDecodedImage(layer?.uri ?? null, handleError, canvasPhotos);
-	useDecodedImage(
-		(layer && previewUri?.(layer.uri)) ?? null,
-		handleError,
+	const full = useDecodedImage(
+		layer?.uri ?? null,
+		handleCroppedError,
 		canvasPhotos,
 	);
 	return layer && full ? layer.id : undefined;
+}
+
+/**
+ * Goes inside a `<Canvas>` while a photo is cropped: keeps its preview decoded for the
+ * view that closing the tool mounts. That happens in Skia's React tree, some frames
+ * after the app's has closed the tool, so a hold in the app's could be gone by then.
+ */
+export function HeldPreview({ uri }: { uri: string }) {
+	useDecodedImage(uri, handleCroppedError, canvasPhotos);
+	return null;
+}
+
+function handleCroppedError(error: unknown) {
+	console.warn("Couldn't load the photo to crop", error);
 }

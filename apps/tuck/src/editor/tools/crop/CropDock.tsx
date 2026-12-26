@@ -155,16 +155,26 @@ export function CropDock({ controller }: { controller: CropController }) {
 	);
 }
 
-export function CropControls({ controller }: { controller: CropController }) {
+/** How tall `CropControls` is: nothing in a wide window, whose panel has them. */
+export function useCropControlsHeight({ anchor }: CropController): number {
 	const { wide } = useEditorContext();
-	const { anchor } = controller;
-	if (wide) return null;
+	if (wide) return 0;
+	return anchor.layer ? CONTROLS_WITH_DIAL : CONTROLS_WITHOUT_DIAL;
+}
+
+export function CropControls({
+	controller,
+	hidden,
+}: {
+	controller: CropController;
+	hidden: boolean;
+}) {
+	const height = useCropControlsHeight(controller);
+	if (height === 0) return null;
 	return (
 		<View
-			style={[
-				styles.controls,
-				{ height: anchor.layer ? CONTROLS_WITH_DIAL : CONTROLS_WITHOUT_DIAL },
-			]}
+			collapsable={false}
+			style={[styles.controls, { height }, hidden && styles.hidden]}
 		>
 			<TabControls controller={controller} />
 		</View>
@@ -306,6 +316,10 @@ const styles = StyleSheet.create({
 	controls: {
 		justifyContent: "flex-end",
 		paddingBottom: 8,
+	},
+	hidden: {
+		opacity: 0,
+		pointerEvents: "none",
 	},
 	size: {
 		...typography.numeral,

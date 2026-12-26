@@ -6,7 +6,7 @@ import { canvasPhotos } from "../../render/photoCaches";
 import { useCroppedLayerId } from "../useFullImageIds";
 
 jest.mock("../../render/photoCaches", () => ({
-	canvasPhotos: { acquire: jest.fn() },
+	canvasPhotos: { acquire: jest.fn(), peek: () => undefined },
 }));
 jest.mock("../../render/decodedImages", () => ({ decodedImages: {} }));
 
@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 describe("useCroppedLayerId", () => {
-	test("waits for the full file, and holds the preview to go back to", async () => {
+	test("waits for the full file", async () => {
 		const photo = createImageLayer(
 			{ width: 1080, height: 1080 },
 			"full",
@@ -37,15 +37,11 @@ describe("useCroppedLayerId", () => {
 			true,
 		);
 		const { result, rerender, unmount } = await renderHook(
-			({ layer }: { layer: typeof photo | null }) =>
-				useCroppedLayerId(layer, () => "preview"),
+			({ layer }: { layer: typeof photo | null }) => useCroppedLayerId(layer),
 			{ initialProps: { layer: photo as typeof photo | null } },
 		);
 		expect(result.current).toBeUndefined();
-		expect([...held].sort()).toEqual(["full", "preview"]);
-
-		await act(async () => finish.get("preview")?.());
-		expect(result.current).toBeUndefined();
+		expect([...held]).toEqual(["full"]);
 		await act(async () => finish.get("full")?.());
 		expect(result.current).toBe(photo.id);
 

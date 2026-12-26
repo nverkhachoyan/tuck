@@ -51,6 +51,27 @@ describe("createImageCache", () => {
 		assert.deepEqual(disposed, ["photo.jpg"]);
 	});
 
+	test("a peek gives only a decoded image, and keeps it as a release would", async () => {
+		const { decode, disposed } = fakeDecoder();
+		const pending: (() => void)[] = [];
+		const cache = createImageCache(decode, (free) => pending.push(free));
+		assert.equal(cache.peek("photo.jpg"), undefined);
+		const held = cache.acquire("photo.jpg");
+		assert.equal(cache.peek("photo.jpg"), undefined);
+		const image = await held.decoded;
+		held.release();
+
+		assert.equal(cache.peek("photo.jpg"), image);
+		// The release from before the peek no longer frees it.
+		pending[0]();
+		await nextTask();
+		assert.deepEqual(disposed, []);
+		pending[1]();
+		await nextTask();
+		assert.deepEqual(disposed, ["photo.jpg"]);
+		assert.equal(cache.peek("photo.jpg"), undefined);
+	});
+
 	test("frees a released image only when `later` says so", async () => {
 		const { decode, disposed } = fakeDecoder();
 		const pending: (() => void)[] = [];

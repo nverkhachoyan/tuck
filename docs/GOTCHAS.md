@@ -137,6 +137,16 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Rule:** Hide the canvas behind a view only with `covered`, and take the view away in `onUncovered`. Native Skia doesn't say when a frame is on screen, so the report is an estimate; the fill is what keeps the old picture from showing.
 - **Trap:** A wrapper with only layout styles is flattened on Android, and a style such as `pointerEvents` brings it back, which moves the canvas inside to a new parent and blanks it for two frames. Set `collapsable={false}`.
 
+## The picture went blank as Crop opened or closed
+
+*In `editor/tools/crop/CropCanvas.tsx`, `editor/chrome/EditorStage.tsx` and `editor/render/useDecodedImage.ts` ([#821](https://github.com/nverkhachoyan/tuck/issues/821)).*
+
+- **Symptom:** Opening Crop hid the picture for 0.04–0.6 s before Crop drew it. Done or Cancel after cropping a placed photo left a hole where the photo was for a frame or more.
+- **Cause:** (1) Crop's stage had a background color, so it hid the canvas as soon as it mounted, before its own canvas had a size, a photo, or a frame. (2) Opening and closing a photo's crop each mount a new view of the photo. A cached image still came through a promise, one commit after the photo's first empty one. (3) The hold on the preview was let go of in the app's React tree, and the cache freed the file before Skia's tree, some frames behind, had mounted the view that needed it: about one closing in 30 on a phone.
+- **Fix:** (1) Nothing on the stage has a color but Crop's canvas, which spans the whole stage and draws nothing until every file is decoded and the view has its first fit. Its first frame hides the canvas. The plain fill of `CanvasCover` only goes on well after that. (2) `useDecodedImage` and `useDecodedFills` take a cached image in the first render (`ImageCache.peek`). (3) `HeldPreview` holds it from inside the `<Canvas>`.
+- **Rule:** A canvas that takes over from another hides it with its first frame, never with a view's color. Native Skia doesn't say when that frame is on screen, so make a late signal harmless rather than guess the frame. Hold what a canvas will draw next from inside that canvas.
+- **Trap:** A shared value written in an effect reaches derived values later than React's own state. Mounted in between, Crop's frame and rulers were missing from its first frame.
+
 ## A second finger counted as a tap
 
 *In `editor/canvas/input/useCanvasTap.ts` ([#271](https://github.com/nverkhachoyan/tuck/issues/271)).*
