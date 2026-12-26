@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Platform } from "react-native";
 import { useDerivedValue, useSharedValue } from "react-native-reanimated";
 import { Skia, type SkPath } from "react-native-skia";
+import { isUIRuntime } from "react-native-worklets";
 import { BrushStroke } from "../../layers/drawing/DrawingLayerView";
 import type { PenBrush } from "../../layers/drawing/drawing";
 import { addVariedOutline, buildPath } from "../../render/strokePaths";
@@ -24,6 +25,12 @@ type LiveOutline = {
 };
 
 const KEEP_POINTS = 32;
+const web = Platform.OS === "web";
+
+function createOutline(): LiveOutline {
+	"worklet";
+	return { strokeId: -1, live: createLiveWidths(), kept: null, keptTo: 0 };
+}
 
 function startOutline(outline: LiveOutline, strokeId: number) {
 	"worklet";
@@ -90,19 +97,15 @@ export function LiveTaperedPath({
 	const built = useBuilt();
 	const { width } = brush;
 	// Changed in place on the UI thread: assigning it would run the derived value
-	// that reads it again.
-	const outline = useSharedValue<LiveOutline>({
-		strokeId: -1,
-		live: createLiveWidths(),
-		kept: null,
-		keptTo: 0,
-	});
+	// that reads it again. The first run is on the JS thread, where Worklets has
+	// frozen it and a change would be lost, so that one starts its own.
+	const outline = useSharedValue(createOutline());
 	const path = useDerivedValue(
 		() =>
 			noted(
 				built,
 				outlinePath(
-					outline.value,
+					web || isUIRuntime() ? outline.value : createOutline(),
 					stroke.id.value,
 					unlanded(stroke),
 					stroke.shares.value,
@@ -113,7 +116,7 @@ export function LiveTaperedPath({
 	);
 	useFreeReplaced(built, path);
 	useEffect(() => {
-		if (Platform.OS !== "web") return;
+		if (!web) return;
 		return () => startOutline(outline.value, -1);
 	}, [outline]);
 	return <BrushStroke path={path} outline={path} brush={brush} />;
