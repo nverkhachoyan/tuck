@@ -1,15 +1,28 @@
 import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { PixelRatio } from "react-native";
 import {
 	type DerivedValue,
 	useAnimatedReaction,
 	useDerivedValue,
 } from "react-native-reanimated";
-import { BlurMask, Fill, Group, Rect, rect } from "react-native-skia";
+import {
+	BlurMask,
+	Fill,
+	Group,
+	Rect,
+	rect,
+	type SkRect,
+} from "react-native-skia";
 import { scheduleOnRN } from "react-native-worklets";
 import { colorScheme, colors } from "@/ui/theme";
 import type { EditorDocument } from "../document/document";
+import type { Size } from "../document/geometry";
 import { LayerContent } from "../layers/LayerContent";
-import { isClippedToCanvas, type Layer } from "../layers/layer";
+import {
+	firstBesideCanvas,
+	isClippedToCanvas,
+	type Layer,
+} from "../layers/layer";
 import { layersToCopy } from "../layers/layerEdits";
 import { toTransformList } from "../layers/layerTransform";
 import { loupeSceneLayers } from "../layers/loupe/loupe";
@@ -17,6 +30,7 @@ import { isLine } from "../layers/shape/shape";
 import { DocumentBackgroundFill } from "../render/DocumentRenderScene";
 import { CanvasBackground } from "./CanvasBackground";
 import type { LiveAdjustment } from "./input/canvasInput";
+import { useResting } from "./live/useResting";
 import { type CanvasRegion, RegionOutline } from "./RegionOutline";
 import { SceneLayer } from "./SceneLayer";
 import { layerBounds } from "./selection/layerBounds";
@@ -47,6 +61,9 @@ const CONTACT_BLUR_PX = 1.5;
 const LIFT_OFFSET_PX = 8;
 const LIFT_BLUR_PX = 14;
 const EDGE_PX = 1;
+// In device pixels, unlike the shadows. A clip's soft edge must clear the pixels the
+// canvas ends in, or the photo shows through what covers it there.
+const OUTSET_PX = 1.5;
 const showEdge = colorScheme === "dark";
 
 // `render` draws `layer` in place of the document's, or on top when it `isNew`.
@@ -83,6 +100,26 @@ type EditorSceneProps = {
 	previewUri?: (uri: string) => string | null;
 	fullImageIds?: ReadonlySet<string>;
 };
+
+// Where the canvas ends, and `OUTSET_PX` past it at any zoom.
+function useCanvasOutset(
+	{ width, height }: Size,
+	viewScale: DerivedValue<number>,
+): DerivedValue<SkRect> {
+	const resting = useResting(
+		useMemo(() => ({ width, height }), [width, height]),
+	);
+	const px = OUTSET_PX / PixelRatio.get();
+	return useDerivedValue<SkRect>(() => {
+		const outset = px / viewScale.value;
+		return rect(
+			-outset,
+			-outset,
+			resting.value.width + outset * 2,
+			resting.value.height + outset * 2,
+		);
+	}, [resting, viewScale, px]);
+}
 
 export function EditorScene({
 	document,
@@ -203,8 +240,11 @@ export function EditorScene({
 		}
 		return map;
 	}, [document.layers]);
+	const pastCanvas = useCanvasOutset(canvasSize, viewScale);
+	const besideFrom = firstBesideCanvas(document.layers);
 	const renderLayer = (
 		layer: Layer,
+		clip: SkRect | DerivedValue<SkRect> | undefined,
 		loupeSubscene?: ReactNode,
 		inDimmedLens = false,
 	) => {
@@ -220,7 +260,6 @@ export function EditorScene({
 			cuttingOutId === layer.id ? colors.selection : undefined;
 		// A faded loupe fades what its lens shows, which mustn't fade again.
 		const dimmed = !inDimmedLens && dimmedIds.has(layer.id);
-		const clip = isClippedToCanvas(layer) ? canvas : undefined;
 		const boundEndpoints = boundLineSourcesById.get(layer.id) ?? null;
 		const liveNode = (
 			<Group clip={clip}>
@@ -246,9 +285,11 @@ export function EditorScene({
 			return (
 				<Fragment key={`${layer.id}:${layer.type}`}>
 					{liveNode}
-					<Group transform={following} opacity={restingOpacity}>
-						<Group transform={toTransformList(layer.transform)}>
-							<LayerContent layer={layer} onImageError={onImageError} />
+					<Group clip={clip} opacity={restingOpacity}>
+						<Group transform={following}>
+							<Group transform={toTransformList(layer.transform)}>
+								<LayerContent layer={layer} onImageError={onImageError} />
+							</Group>
 						</Group>
 					</Group>
 				</Fragment>
@@ -301,11 +342,21 @@ export function EditorScene({
 								/>
 							)}
 							{loupeSceneLayers(document.layers, index).map((magnified) =>
-								renderLayer(magnified, undefined, dimmedIds.has(layer.id)),
+								renderLayer(
+									magnified,
+									isClippedToCanvas(magnified) ? canvas : undefined,
+									undefined,
+									dimmedIds.has(layer.id),
+								),
 							)}
 						</>
 					) : undefined;
-				return renderLayer(layer, loupeSubscene);
+				const clip = isClippedToCanvas(layer)
+					? canvas
+					: layer.type === "redaction" && index < besideFrom
+						? pastCanvas
+						: undefined;
+				return renderLayer(layer, clip, loupeSubscene);
 			})}
 			{draft?.isNew && (
 				<Group transform={toTransformList(draft.layer.transform)}>

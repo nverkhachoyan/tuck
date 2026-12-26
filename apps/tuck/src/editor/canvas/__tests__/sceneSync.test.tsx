@@ -1338,3 +1338,50 @@ describe("a stroke begun before the canvas shows the last one", () => {
 		},
 	);
 });
+
+describe("a redaction beside the canvas", () => {
+	const covered = [120, 60] as const;
+	const below = at(secret, 60);
+	const cover = at(redaction, 60);
+	const narrow = (...layers: Layer[]) => ({
+		...documentOf(...layers),
+		width: 60,
+	});
+	const look = async (canvas: Awaited<ReturnType<typeof openCanvas>>) => {
+		const pixels = await canvas.readPixels();
+		const i = (covered[1] * WIDTH + covered[0]) * 4;
+		return [...pixels.slice(i, i + 4)].map(Number);
+	};
+
+	test("covers a layer below it in the frame that shows it", async () => {
+		const bare = await look(await openCanvas(narrow(), null));
+		const veiled = await look(await openCanvas(narrow(below, cover), null));
+		expect(veiled).not.toEqual(bare);
+		expect(await look(await openCanvas(narrow(below), null))).not.toEqual(
+			veiled,
+		);
+
+		const hidden = narrow({ ...below, hidden: true }, cover);
+		const canvas = await openCanvas(hidden, null);
+		expect(await look(canvas)).toEqual(bare);
+		await canvas.commit(narrow(below, cover), null);
+		expect(await look(canvas)).toEqual(bare);
+		await canvas.drawTree();
+		expect(await look(canvas)).toEqual(veiled);
+		await canvas.commit(hidden, null);
+		expect(await look(canvas)).toEqual(veiled);
+		await canvas.drawTree();
+		expect(await look(canvas)).toEqual(bare);
+	});
+
+	test("covers what a wider canvas brings back in its first frame", async () => {
+		const red = (document: EditorDocument) => ({
+			...document,
+			background: HIDDEN,
+		});
+		const canvas = await openCanvas(red(narrow(cover)), null);
+		await canvas.commit(red(documentOf(cover)), null);
+		await canvas.drawTree();
+		expect(await look(canvas)).toEqual([0, 0, 0, 255]);
+	});
+});
