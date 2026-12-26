@@ -70,6 +70,7 @@ const WIDE_MIN_WIDTH = 744;
 
 export default function HomeScreen() {
 	const router = useRouter();
+	const [renaming, setRenaming] = useState(false);
 	const {
 		status,
 		busyAction,
@@ -94,7 +95,7 @@ export default function HomeScreen() {
 		importProjectFile,
 		importProjectBytes,
 		announceImport,
-	} = useHomeProjects();
+	} = useHomeProjects({ renaming });
 	const applyUpdate = useUpdateReady();
 	const { width } = useWindowDimensions();
 	const wide = width >= WIDE_MIN_WIDTH;
@@ -122,7 +123,6 @@ export default function HomeScreen() {
 	const [startOpen, setStartOpen] = useState(false);
 	const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
 	const [scrollTopKey, setScrollTopKey] = useState(0);
-	const [renaming, setRenaming] = useState(false);
 	const [selecting, setSelecting] = useState(false);
 	const [selectedIds, setSelectedIds] = useState<string[]>([]);
 	const anchorIdRef = useRef<string | null>(null);

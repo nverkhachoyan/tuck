@@ -145,6 +145,10 @@ function createHarness(options?: {
 		async listProjectIds() {
 			return [...new Set([...images.keys(), ...files.keys()])];
 		},
+		announceSaving() {},
+		subscribeElsewhere() {
+			return () => {};
+		},
 	};
 
 	const { coordination, ...openProjects } = createOpenProjects(storage);

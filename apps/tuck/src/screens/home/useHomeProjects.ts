@@ -4,7 +4,13 @@ import {
 	useLocalSearchParams,
 	useRouter,
 } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+} from "react";
 import type { EditorDocument, Size } from "@/editor/core";
 import {
 	importPhoto,
@@ -22,8 +28,15 @@ import {
 	type CanvasFill,
 	parseCanvasFill,
 } from "@/projects/canvasSize";
-import { isProjectOpenElsewhere } from "@/projects/projectContract";
-import { copyName, type ProjectSummary } from "@/projects/projectFile";
+import {
+	type ChangeElsewhere,
+	isProjectOpenElsewhere,
+} from "@/projects/projectContract";
+import {
+	copyName,
+	type ProjectSummary,
+	relistProject,
+} from "@/projects/projectFile";
 import { editorHref } from "@/projects/projectRoute";
 import { projects as projectService } from "@/projects/projectService";
 import { exportTuckFile, pickTuckFile } from "@/projects/projectTransfer";
@@ -67,7 +80,7 @@ export type HomeBusyAction =
 	| `canvas:${string}`
 	| null;
 
-export function useHomeProjects() {
+export function useHomeProjects({ renaming }: { renaming: boolean }) {
 	const router = useRouter();
 	const [status, setStatus] = useState<HomeStatus>("loading");
 	const [busyAction, setBusyAction] = useState<HomeBusyAction>(null);
@@ -79,6 +92,10 @@ export function useHomeProjects() {
 	// Set synchronously so a second tap can't start work before status re-renders.
 	const busy = useRef(false);
 	const thumbnailPass = useRef(0);
+	// The projects another tab changed since they were last read here.
+	const changedElsewhere = useRef(new Set<string>());
+	const readingChanged = useRef(false);
+	const listing = useRef(false);
 
 	const run = useCallback(
 		async (during: HomeStatus, work: () => Promise<HomeStatus | undefined>) => {
@@ -97,24 +114,25 @@ export function useHomeProjects() {
 		[],
 	);
 
-	useEffect(
-		() =>
-			projectService.subscribeThumbnailWithheld((id) =>
-				setProjects((current) =>
-					// Every save of an open project says so, but only the first changes the list.
-					current.some(
-						(listed) =>
-							listed.id === id && listed.status === "ready" && listed.thumbnail,
+	const withholdThumbnail = useCallback((id: string) => {
+		setProjects((current) =>
+			// Every save of an open project says so, but only the first changes the list.
+			current.some(
+				(listed) =>
+					listed.id === id && listed.status === "ready" && listed.thumbnail,
+			)
+				? current.map((listed) =>
+						listed.id === id && listed.status === "ready"
+							? { ...listed, thumbnail: null, thumbnailOutdated: true }
+							: listed,
 					)
-						? current.map((listed) =>
-								listed.id === id && listed.status === "ready"
-									? { ...listed, thumbnail: null, thumbnailOutdated: true }
-									: listed,
-							)
-						: current,
-				),
-			),
-		[],
+				: current,
+		);
+	}, []);
+
+	useEffect(
+		() => projectService.subscribeThumbnailWithheld(withholdThumbnail),
+		[withholdThumbnail],
 	);
 
 	const updateThumbnails = useCallback(async (list: ProjectSummary[]) => {
@@ -135,16 +153,69 @@ export function useHomeProjects() {
 	}, []);
 
 	const refreshProjects = useCallback(async () => {
+		listing.current = true;
 		try {
-			const list = await projectService.listProjects();
+			let list = await projectService.listProjects();
+			// Another tab may have saved one after it was read.
+			const changed = changedElsewhere.current;
+			for (const id of changed) {
+				changed.delete(id);
+				list = relistProject(list, id, await projectService.listProject(id));
+			}
 			setProjects(list);
 			void updateThumbnails(list);
 		} catch (error) {
 			showAlert("Couldn't load your projects", errorMessage(error));
 		} finally {
+			listing.current = false;
 			setListed(true);
 		}
 	}, [updateThumbnails]);
+
+	const readChangedElsewhere = useEffectEvent(async () => {
+		// Cards can change places, which would end a rename.
+		if (renaming || listing.current || readingChanged.current) return;
+		readingChanged.current = true;
+		const changed = changedElsewhere.current;
+		try {
+			for (const id of changed) {
+				// A list being read may be older, so it reads the rest again itself.
+				if (listing.current) break;
+				changed.delete(id);
+				const listed = await projectService.listProject(id);
+				setProjects((current) => relistProject(current, id, listed));
+			}
+		} catch (error) {
+			console.warn("Couldn't list what another tab changed", error);
+		} finally {
+			readingChanged.current = false;
+		}
+	});
+
+	useEffect(() => {
+		if (!renaming) void readChangedElsewhere();
+	}, [renaming]);
+
+	const onElsewhere = useEffectEvent((change: ChangeElsewhere) => {
+		switch (change.type) {
+			case "saving":
+				withholdThumbnail(change.id);
+				return;
+			case "saved":
+				changedElsewhere.current.add(change.id);
+				void readChangedElsewhere();
+				return;
+			case "missed":
+				// Home lists again by itself once it's done with either.
+				if (!renaming && !busy.current && !hasOpenSession()) {
+					void refreshProjects();
+				}
+		}
+	});
+	useEffect(
+		() => projectService.subscribeElsewhere((change) => onElsewhere(change)),
+		[],
+	);
 
 	const finishSession = useCallback(() => {
 		return run(hasSavedSession() ? "saving" : "loading", async () => {

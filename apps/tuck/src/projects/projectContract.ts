@@ -6,6 +6,15 @@ import {
 	type SavedProject,
 } from "./projectFile";
 
+/**
+ * What another tab did. "saving" comes before it saves a project whose picture
+ * that makes outdated, "saved" after any change to a project's file, its removal
+ * included, and "missed" when this tab may not have heard of some.
+ */
+export type ChangeElsewhere =
+	| { type: "saving" | "saved"; id: string }
+	| { type: "missed" };
+
 // Storage port implemented by `projectStorage.ts` (native) and `projectStorage.web.ts`.
 // Image previews travel with their image on copy, remove, and delete.
 export type ProjectStorage = {
@@ -37,6 +46,8 @@ export type ProjectStorage = {
 		shouldRemove: (json: string | null) => boolean,
 	): Promise<void>;
 	listProjectIds(): Promise<string[]>;
+	announceSaving(id: string): void;
+	subscribeElsewhere(listener: (change: ChangeElsewhere) => void): () => void;
 };
 
 export type MakePreview = (

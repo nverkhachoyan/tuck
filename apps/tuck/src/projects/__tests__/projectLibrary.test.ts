@@ -308,6 +308,23 @@ describe("pictures older than the last edit", () => {
 		});
 	}
 
+	test("is announced to other tabs before the edit is saved", async () => {
+		const harness = createHarness();
+		const { id } = await editAndRestart(harness);
+		assert.deepEqual(harness.announced.slice(-2), [
+			{ type: "saving", id },
+			{ type: "saved", id },
+		]);
+
+		harness.announced.length = 0;
+		await harness.projects.updateThumbnail(id, async () => "data:image/new");
+		await harness.projects.renameProject(id, "Named");
+		assert.deepEqual(harness.announced, [
+			{ type: "saved", id },
+			{ type: "saved", id },
+		]);
+	});
+
 	test("stays unlisted when drawing it again fails", async () => {
 		jest.spyOn(console, "warn").mockImplementation(() => {});
 		const harness = createHarness();

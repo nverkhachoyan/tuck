@@ -8,7 +8,11 @@ import {
 	type ImageLayer,
 } from "@/editor/core";
 import { createOpenProjects } from "../openProjects";
-import type { MakePreview, ProjectStorage } from "../projectContract";
+import type {
+	ChangeElsewhere,
+	MakePreview,
+	ProjectStorage,
+} from "../projectContract";
 import { parseSavedProject } from "../projectFile";
 import { createProjectLibrary } from "../projectLibrary";
 
@@ -85,6 +89,7 @@ export function createHarness(
 	};
 	let writes = 0;
 	const reads: string[] = [];
+	const announced: ChangeElsewhere[] = [];
 	const remove = (id: string) => {
 		files.delete(id);
 		summaries.delete(id);
@@ -144,6 +149,7 @@ export function createHarness(
 			writes++;
 			await write(id, json, files);
 			summaries.set(id, { json, summary });
+			announced.push({ type: "saved", id });
 		},
 		async readSummary(id) {
 			const kept = summaries.get(id);
@@ -165,6 +171,12 @@ export function createHarness(
 		async listProjectIds() {
 			return [...new Set([...images.keys(), ...files.keys()])];
 		},
+		announceSaving(id) {
+			announced.push({ type: "saving", id });
+		},
+		subscribeElsewhere() {
+			return () => {};
+		},
 	};
 	return {
 		projects: createProjectLifecycle(storage, makePreview),
@@ -179,6 +191,8 @@ export function createHarness(
 		imageBytes,
 		// The projects whose files were read, in order.
 		reads,
+		// What other tabs were told, in order.
+		announced,
 		issued,
 		released,
 		openElsewhere,

@@ -333,8 +333,10 @@ describe("dragging a copy of a group with a locked redaction", () => {
 						selected: hidden,
 						groups,
 					});
+					// The first render's effects show the preview and the second mounts it,
+					// so that "paint" runs the preview's own.
 					await root.render(element);
-					await new Promise((done) => setTimeout(done));
+					await root.render(element);
 					const pixel = await paint(root, element);
 					root.unmount();
 					return [
