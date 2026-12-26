@@ -147,18 +147,23 @@ export function useEditorTools({
 	const finishedSessionId = useRef<number | null>(null);
 	// The session ends at once rather than as the tool unmounts, so Back, which
 	// saves before leaving, sees its changes.
-	const finishTool = () => {
+	const keepWork = () => {
 		// Leaving can finish a tool twice before the mode changes, and a second
 		// commit would apply its work again.
 		if (mode.type !== "tool" || finishedSessionId.current === mode.sessionId) {
-			return;
+			return false;
 		}
 		finishedSessionId.current = mode.sessionId;
 		activeToolStore.getSnapshot()?.commit?.();
 		commitToolSession();
 		closeTool();
+		return true;
+	};
+	const finishTool = () => {
 		if (
-			BUILT_IN_SPECS[mode.tool].deselectsOnDone &&
+			keepWork() &&
+			tool &&
+			BUILT_IN_SPECS[tool].deselectsOnDone &&
 			openedFromLayerId === null
 		) {
 			selectLayer(null);
@@ -192,7 +197,9 @@ export function useEditorTools({
 
 	const onLeave = useEffectEvent(() => {
 		finishTypingNumber();
-		leaveTool();
+		// The selection stays: a stroke still on its way may belong to it.
+		if (tool && tool !== "find" && BUILT_IN_SPECS[tool].dropsWork) cancelTool();
+		else keepWork();
 	});
 	useEffect(() => {
 		const leave = () => onLeave();

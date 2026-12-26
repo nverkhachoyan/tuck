@@ -33,6 +33,16 @@ export function addImageLayers(images: readonly PickedImageRef[]) {
 	useStore.getState().actions.addImageLayers(images);
 }
 
+/** Tells `listener` the key of the open document whenever an edit changes it. */
+export function subscribeToEdits(listener: (key: string) => void): () => void {
+	return useStore.subscribe((state, previous) => {
+		const { document, key } = openDocumentOf(state);
+		const before = openDocumentOf(previous);
+		if (!document || !before.document || document === before.document) return;
+		if (key !== null && key === before.key) listener(key);
+	});
+}
+
 const openEditors = new Set<() => void>();
 
 /** Has `finishOpenTools` call `finishTool` until the returned function is called. */

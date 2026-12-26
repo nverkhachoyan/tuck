@@ -56,8 +56,9 @@ export type EditorHost = {
 	retrySave?: () => void;
 	// Whether the editor is the front screen.
 	focused: boolean;
-	// Both are called after any active text edit commits.
+	// Finishes the open tool itself, with `finishOpenTools`.
 	leave: () => void;
+	// Called after any active text edit commits.
 	openExport: () => void;
 	exportProject?: () => void;
 	// The wide header's menu offers each one the host gives.

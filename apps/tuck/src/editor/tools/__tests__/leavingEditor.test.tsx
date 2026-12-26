@@ -4,7 +4,11 @@ import { type ReactElement, useReducer, useState } from "react";
 import { createDocumentFromImage } from "../../document/document";
 import { editorModeReducer, initialEditorMode } from "../../editorMode";
 import type { ImageLayer } from "../../layers/image/image";
-import { finishOpenTools, getOpenDocument } from "../../openDocument";
+import {
+	finishOpenTools,
+	getOpenDocument,
+	subscribeToEdits,
+} from "../../openDocument";
 import { useStore } from "../../store";
 import {
 	ActiveToolSession,
@@ -144,6 +148,22 @@ describe("Leaving the editor with a tool open", () => {
 		expect(size()).toBe("300x300");
 	});
 
+	test("keeps the selection, which a stroke still on its way may belong to", async () => {
+		const { unmount } = await openEditor("redact");
+		const { actions } = useStore.getState();
+		const effect = { type: "solid", color: "#000000" } as const;
+		const stroke = { width: 10, points: [0, 0, 50, 50] };
+		await act(() => actions.paintRedaction({ ...stroke, type: "pen" }, effect));
+
+		await unmount();
+		actions.paintRedaction({ ...stroke, type: "eraser" }, effect);
+
+		expect(saved().layers.at(-1)).toMatchObject({
+			type: "redaction",
+			strokes: [{ type: "pen" }, { type: "eraser" }],
+		});
+	});
+
 	test("changes nothing when the crop wasn't touched", async () => {
 		const before = saved();
 		const { unmount } = await openEditor("crop");
@@ -153,4 +173,24 @@ describe("Leaving the editor with a tool open", () => {
 		expect(saved()).toBe(before);
 		expect(undoSteps()).toBe(0);
 	});
+});
+
+test("an edit is told at once, but not a preview, a selection or another project", async () => {
+	const told: string[] = [];
+	const unsubscribe = subscribeToEdits((key) => told.push(key));
+	const { actions } = useStore.getState();
+	const { key, layers } = { ...getOpenDocument(), layers: saved().layers };
+	actions.selectLayer(layers[0]?.id ?? null);
+	actions.beginToolSession(true);
+	actions.setBackground("#FF0000");
+	actions.cancelToolSession();
+	expect(told).toEqual([]);
+
+	actions.setBackground("#FF0000");
+	expect(told).toEqual([key]);
+
+	actions.openDocument(saved(), "another");
+	actions.closeDocument();
+	expect(told).toEqual([key]);
+	unsubscribe();
 });

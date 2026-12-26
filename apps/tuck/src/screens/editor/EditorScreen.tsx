@@ -15,6 +15,7 @@ import {
 	pickPhotos,
 } from "@/photos/photoImport";
 import { PREVIEW_LONG_SIDE } from "@/photos/photoScale";
+import { gesturesLanded } from "@/platform/gesturesLanded";
 import { deleteTemporaryFile } from "@/platform/temporaryFile";
 import { NAME_MAX_LENGTH, projectName } from "@/projects/projectFile";
 import { editorHref, exportHref, type homeHref } from "@/projects/projectRoute";
@@ -43,6 +44,7 @@ import { showAlert } from "@/ui/overlays/showAlert";
 import { colors, space, typography } from "@/ui/theme";
 import { EditorOpening, leaveEditor } from "./EditorOpening";
 import { importTuckProject, leaveForHome } from "./newProjectFromEditor";
+import { useLeaveProject } from "./useLeaveProject";
 
 export default function EditorScreen() {
 	const router = useRouter();
@@ -110,6 +112,7 @@ function OpenProject({ document }: { document: EditorDocument }) {
 		() => sessionTitle(projectId, document),
 		[projectId, document, named],
 	);
+	const leave = useLeaveProject(router, focused);
 	const startNewPhoto = async (
 		failure: string,
 		load: () => Promise<Awaited<ReturnType<typeof importPhoto>> | null>,
@@ -153,13 +156,15 @@ function OpenProject({ document }: { document: EditorDocument }) {
 		saveProblem: projectId === null ? "Changes can't be saved." : error,
 		retrySave: projectId !== null ? retry : undefined,
 		focused,
-		leave: () => leaveEditor(router),
+		leave: () => void leave(),
 		openExport: () => router.push(exportHref(projectId)),
 		exportProject:
 			projectId !== null
 				? () => {
-						const latest = latestSessionDocument() ?? document;
-						void exportArchive(projectId, latest)
+						void gesturesLanded()
+							.then(() =>
+								exportArchive(projectId, latestSessionDocument() ?? document),
+							)
 							.then(async ({ fileName, bytes }) => {
 								const exported = await exportTuckFile(fileName, bytes);
 								if (!exported) {
@@ -193,8 +198,10 @@ function OpenProject({ document }: { document: EditorDocument }) {
 						deleteTemporaryFile(uri);
 					}
 				}),
-			canvas: () => leaveForHome(homeExit, "canvas"),
-			template: () => leaveForHome(homeExit, "template"),
+			canvas: () =>
+				void gesturesLanded().then(() => leaveForHome(homeExit, "canvas")),
+			template: () =>
+				void gesturesLanded().then(() => leaveForHome(homeExit, "template")),
 			importProject: () => {
 				importTuckProject({
 					...homeExit,

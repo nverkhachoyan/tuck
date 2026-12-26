@@ -380,11 +380,6 @@ export function EditorWorkspace({
 	const drawnSelected =
 		canvasInput.type === "tool" && restyles(canvasInput.tool, selectedLayer);
 
-	const leave = () => {
-		tools.leaveTool();
-		host.leave();
-	};
-
 	const { panel, toolbox } = useEditorChrome({
 		mode,
 		activeTool,
@@ -654,7 +649,7 @@ export function EditorWorkspace({
 										documentSize,
 										saved: !saveProblem,
 										rename: host.rename,
-										onBack: leave,
+										onBack: host.leave,
 										newProject: host.newProject && {
 											photo: () => {
 												tools.leaveTool();
@@ -758,7 +753,7 @@ export function EditorWorkspace({
 											: null
 									}
 									layerCount={document.layers.length}
-									onBack={leave}
+									onBack={host.leave}
 									headerActions={headerActions}
 									stage={stage}
 									panel={panel}
