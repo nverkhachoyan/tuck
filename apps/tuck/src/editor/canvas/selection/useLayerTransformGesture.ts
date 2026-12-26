@@ -858,7 +858,10 @@ export function useLayerTransformGesture({
 				holdGroup(live, group);
 				send(landSelectGroup, group.ids);
 			} else {
-				holdLayer(live, target.id, target);
+				holdLayer(live, target.id, {
+					...target,
+					covers: target.covers?.value,
+				});
 				send(landSelect, target.id);
 			}
 		} else if (inBox) {
