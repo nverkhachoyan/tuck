@@ -216,7 +216,8 @@ function ToolSession<Controller>({
 		[describe, controller, env, id, sessionId],
 	);
 	useLayoutEffect(() => store.publish(active), [store, active]);
-	useLayoutEffect(() => () => store.clear(sessionId), [store, sessionId]);
+	// Not a layout effect: the editor, unmounting, still commits this tool.
+	useEffect(() => () => store.clear(sessionId), [store, sessionId]);
 	return null;
 }
 

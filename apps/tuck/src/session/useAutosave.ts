@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { type EditorDocument, hasEdits } from "@/editor/core";
+import { finishOpenTools } from "@/editor/openDocument";
 import { projects } from "@/projects/projectService";
 
 /**
@@ -50,6 +51,19 @@ export function useAutosave(
 		window.addEventListener("beforeunload", warn);
 		return () => window.removeEventListener("beforeunload", warn);
 	}, [id, document]);
+
+	// Closing the tab doesn't unmount the editor.
+	useEffect(() => {
+		if (Platform.OS !== "web" || !id) return;
+		const keepOpenWork = () => {
+			finishOpenTools();
+			const latest = latestDocument?.();
+			if (latest) projects.queueAutosave(id, latest);
+			projects.flushAutosave();
+		};
+		window.addEventListener("pagehide", keepOpenWork);
+		return () => window.removeEventListener("pagehide", keepOpenWork);
+	}, [id, latestDocument]);
 
 	return { error, retry: projects.flushAutosave };
 }

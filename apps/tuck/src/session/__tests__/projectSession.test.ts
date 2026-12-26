@@ -33,11 +33,16 @@ function addText(document: EditorDocument, text: string): EditorDocument {
 	};
 }
 
+type TestEditor = SessionEditor & {
+	edit(document: EditorDocument): void;
+};
+
 function createHarness(options?: {
 	shouldFailWrite?: (id: string) => boolean;
 	shouldFailClaim?: (id: string) => boolean;
 	beforeOpenRead?: (id: string) => Promise<void>;
 	shouldFailStore?: (file: string, uri: string) => boolean;
+	finishOpenTools?: (editor: TestEditor) => void;
 }) {
 	const files = new Map<string, string>();
 	const images = new Map<string, Set<string>>();
@@ -54,13 +59,12 @@ function createHarness(options?: {
 		key: null,
 	};
 
-	const editor: SessionEditor & {
-		edit(document: EditorDocument): void;
-	} = {
+	const editor: TestEditor = {
 		getOpenDocument: () => openDoc,
 		openDocument(document, key) {
 			openDoc = { document, key };
 		},
+		finishOpenTools: () => options?.finishOpenTools?.(editor),
 		closeDocument() {
 			openDoc = { document: null, key: null };
 		},
@@ -259,6 +263,22 @@ describe("projectSession", () => {
 		const savedSecond = parseSavedProject(files.get(second.id) ?? "");
 		assert.ok(savedSecond);
 		assert.equal(savedSecond.document.layers.length, 1);
+	});
+
+	test("opening another project keeps the work of a tool left open", async () => {
+		const { session, files } = createHarness({
+			finishOpenTools: (editor) => {
+				const { document } = editor.getOpenDocument();
+				if (document) editor.edit(addText(document, "Typed"));
+			},
+		});
+		const first = await session.startFromPhoto(photo);
+		assert(first?.id);
+
+		await assert.rejects(() => session.open("missing"));
+
+		const saved = parseSavedProject(files.get(first.id) ?? "");
+		assert.equal(saved?.document.layers.length, 2);
 	});
 
 	test("a failed save on close keeps the session open and blocks starting another until retry succeeds", async () => {

@@ -237,7 +237,10 @@ async function writeProjectFile(id: string, json: string, summary: string) {
 		await run([PROJECTS], "readwrite", (t) => {
 			const projects = t.objectStore(PROJECTS);
 			projects.put(summary, summaryKey(id));
-			return projects.put(json, id);
+			const written = projects.put(json, id);
+			// Reloading the page drops a transaction that hasn't been committed.
+			t.commit();
+			return written;
 		});
 	} finally {
 		// Also after a failed save, so a picture withheld for it comes back.
