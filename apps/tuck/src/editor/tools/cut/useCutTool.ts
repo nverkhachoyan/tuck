@@ -125,6 +125,7 @@ export function useCutTool({
 	// dropped.
 	const activeLayerIdRef = useRef<string | null>(targetImage?.id ?? null);
 	activeLayerIdRef.current = targetImage?.id ?? null;
+	const keptRef = useRef(false);
 	useEffect(
 		() => () => {
 			activeLayerIdRef.current = null;
@@ -219,6 +220,7 @@ export function useCutTool({
 		notify("Cutout restored to whole photo");
 	};
 	const keepOnly = () => {
+		keptRef.current = true;
 		const { document, toolSession } = useStore.getState();
 		const changed = document !== toolSession?.document;
 		commitToolSession();
@@ -431,6 +433,8 @@ export function useCutTool({
 		doneVariant,
 		commit,
 		finishStroke: (stroke: ToolStroke) => {
+			// One that lands after Cut's preview was dropped would cut the photo itself.
+			if (activeLayerIdRef.current === null && !keptRef.current) return;
 			switch (stroke.type) {
 				case "cutBrush": {
 					// Undone back past the empty selection, an image paints one

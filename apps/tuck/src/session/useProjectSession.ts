@@ -1,7 +1,11 @@
 import { useIsFocused } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EditorDocument } from "@/editor/core";
-import { getOpenDocument, useOpenDocument } from "@/editor/openDocument";
+import {
+	getOpenDocument,
+	subscribeToEdits,
+	useOpenDocument,
+} from "@/editor/openDocument";
 import {
 	isProjectOpenElsewhere,
 	PROJECT_GONE_MESSAGE,
@@ -14,6 +18,8 @@ export const latestSessionDocument = (): EditorDocument | null =>
 	getOpenDocument().document;
 
 export const openSessionKey = (): string | null => getOpenDocument().key;
+
+export const subscribeToSessionEdits = subscribeToEdits;
 
 export function useSessionProjectId(): string | null {
 	return useOpenDocument((openDoc) => openDoc.key);

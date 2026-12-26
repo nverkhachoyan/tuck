@@ -455,3 +455,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Rule:** What a gesture reads from `live` can be older than the document. Send what changed and where it began, not a finished pose.
 
 **How to trace:** Press the undo key and start a drag in the same task (`Input.dispatchKeyEvent`, then mouse events without waiting). It then happens every time on web. Log `live.x` as the drag begins and the layer's `x` in the store.
+
+## The last stroke was lost when leaving for Home
+
+*In `platform/gesturesLanded.ts` ([#831](https://github.com/nverkhachoyan/tuck/issues/831)).*
+
+- **Symptom:** On Android and iOS, two quick strokes, erases or redactions followed at once by a tap on Home saved only the first. Back, a swipe and a link come later and never lost one when measured, but nothing kept them in order either. Home could then show a picture without a redaction that had just been drawn.
+- **Cause:** A finished stroke crosses from the UI thread with `scheduleOnRN`, but the press that leaves can run first, as with Undo above. The project was saved and closed, and the stroke then found no open document.
+- **Fix:** Leaving, closing and the save on going to the background wait for `gesturesLanded()`, a round trip through the UI thread, before they save. After a second without an answer they go on, once JavaScript has nothing else queued. Home hides its picture at the first edit, not at the save.
+- **Rule:** Before closing or replacing the document, wait for `gesturesLanded()`. Work that comes back from the UI thread stays in order, so the answer is behind everything already on its way. Undo can't use this, since it would also wait for strokes drawn after the press. Timers and React presses keep no such order.

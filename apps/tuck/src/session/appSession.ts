@@ -7,6 +7,7 @@ import {
 	openDocument,
 } from "@/editor/openDocument";
 import { PREVIEW_LONG_SIDE } from "@/photos/photoScale";
+import { gesturesLanded } from "@/platform/gesturesLanded";
 import { loadSkia } from "@/platform/skia";
 import { deleteTemporaryFile } from "@/platform/temporaryFile";
 import { projects } from "@/projects/projectService";
@@ -29,6 +30,7 @@ export const appSession = createProjectSession({
 	editor: {
 		getOpenDocument,
 		openDocument,
+		gesturesLanded,
 		finishOpenTools,
 		closeDocument,
 		addImageLayers,

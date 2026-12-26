@@ -54,7 +54,10 @@ import {
 	startFromTemplate as startSessionTemplate,
 	updateThumbnail,
 } from "@/session/appSession";
-import { useHasOpenSession } from "@/session/useProjectSession";
+import {
+	subscribeToSessionEdits,
+	useHasOpenSession,
+} from "@/session/useProjectSession";
 import { errorMessage } from "@/ui/errorMessage";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { displayLabel } from "./projectGrid";
@@ -132,6 +135,13 @@ export function useHomeProjects({ renaming }: { renaming: boolean }) {
 
 	useEffect(
 		() => projectService.subscribeThumbnailWithheld(withholdThumbnail),
+		[withholdThumbnail],
+	);
+
+	// As it's edited rather than saved, or Home would come into view with the
+	// outdated picture until the save is done.
+	useEffect(
+		() => subscribeToSessionEdits(withholdThumbnail),
 		[withholdThumbnail],
 	);
 

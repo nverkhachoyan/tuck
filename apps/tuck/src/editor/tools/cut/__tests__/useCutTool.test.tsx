@@ -118,6 +118,40 @@ describe("useCutTool", () => {
 		expect(notify.mock.calls[0]?.[0]).toBe("Kept only the selection");
 	});
 
+	const cutStroke = (layerId: string) => ({
+		type: "cutBrush" as const,
+		layerId,
+		brush: { type: "eraser" as const, width: 1 },
+		points: [0, 0, 1, 1],
+	});
+
+	test("a stroke that lands after Cut was dropped leaves the photo whole", async () => {
+		const { result, unmount } = await openCut();
+		const { finishStroke } = result.current;
+		await act(() => useStore.getState().actions.cancelToolSession());
+		await unmount();
+
+		finishStroke(cutStroke(editedImage()?.id ?? ""));
+
+		expect(editedImage()?.mask).toBeUndefined();
+		expect(editedImage()?.maskStrokes).toBeUndefined();
+	});
+
+	test("a stroke that lands after Keep only still cuts", async () => {
+		const subject = await maskFile([255, 0, 0, 0], 2);
+		subjectMask.mockResolvedValue(found(subject));
+		const { result, unmount } = await openCut();
+		await act(() => result.current.findAll?.());
+		await waitFor(() => expect(editedImage()?.mask).toBe(subject));
+		const { finishStroke } = result.current;
+		await act(() => result.current.commit());
+		await unmount();
+
+		finishStroke(cutStroke(editedImage()?.id ?? ""));
+
+		expect(editedImage()?.maskStrokes).toHaveLength(1);
+	});
+
 	test("Remove hides what was selected and keeps the rest", async () => {
 		const subject = await maskFile([255, 0, 0, 0], 2);
 		subjectMask.mockResolvedValue(found(subject));

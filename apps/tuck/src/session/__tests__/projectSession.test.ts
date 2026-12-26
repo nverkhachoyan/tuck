@@ -43,6 +43,7 @@ function createHarness(options?: {
 	beforeOpenRead?: (id: string) => Promise<void>;
 	shouldFailStore?: (file: string, uri: string) => boolean;
 	finishOpenTools?: (editor: TestEditor) => void;
+	gesturesLanded?: (editor: TestEditor) => Promise<void>;
 }) {
 	const files = new Map<string, string>();
 	const images = new Map<string, Set<string>>();
@@ -64,6 +65,7 @@ function createHarness(options?: {
 		openDocument(document, key) {
 			openDoc = { document, key };
 		},
+		gesturesLanded: async () => options?.gesturesLanded?.(editor),
 		finishOpenTools: () => options?.finishOpenTools?.(editor),
 		closeDocument() {
 			openDoc = { document: null, key: null };
@@ -279,6 +281,54 @@ describe("projectSession", () => {
 
 		const saved = parseSavedProject(files.get(first.id) ?? "");
 		assert.equal(saved?.document.layers.length, 2);
+	});
+
+	test("ending waits for a late stroke, saves it, and draws it on Home's picture", async () => {
+		const order: string[] = [];
+		const { session, editor, files, thumbnails } = createHarness({
+			gesturesLanded: async (open) => {
+				await Promise.resolve();
+				const { document } = open.getOpenDocument();
+				if (document) open.edit(addText(document, "Late"));
+				order.push("landed");
+			},
+			finishOpenTools: () => order.push("finished tools"),
+		});
+		const started = await session.startFromPhoto(photo);
+		assert(started?.id);
+
+		await session.end();
+
+		const saved = parseSavedProject(files.get(started.id) ?? "");
+		assert.equal(saved?.document.layers.length, 2);
+		assert.equal(saved?.thumbnail?.updatedAt, saved?.updatedAt);
+		assert.equal(thumbnails.length, 1);
+		assert.deepEqual(order, ["landed", "finished tools"]);
+		assert.equal(editor.getOpenDocument().document, null);
+	});
+
+	test("ending twice leaves a project opened after the first alone", async () => {
+		const waits: Array<() => void> = [];
+		const { session, editor } = createHarness({
+			gesturesLanded: () => new Promise((resolve) => waits.push(resolve)),
+		});
+		await session.startFromPhoto(photo);
+		const first = session.end();
+		const second = session.end();
+		waits[0]?.();
+		await first;
+		const next = await session.startFromPhoto(photo);
+		waits[1]?.();
+		await second;
+
+		assert.equal(editor.getOpenDocument().document, next?.document);
+	});
+
+	test("ending with no project open waits for nothing", async () => {
+		const gesturesLanded = jest.fn(async () => {});
+		const { session } = createHarness({ gesturesLanded });
+		await session.end();
+		assert.equal(gesturesLanded.mock.calls.length, 0);
 	});
 
 	test("a failed save on close keeps the session open and blocks starting another until retry succeeds", async () => {

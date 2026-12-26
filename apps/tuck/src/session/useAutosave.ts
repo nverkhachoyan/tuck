@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { type EditorDocument, hasEdits } from "@/editor/core";
 import { finishOpenTools } from "@/editor/openDocument";
+import { gesturesLanded } from "@/platform/gesturesLanded";
 import { projects } from "@/projects/projectService";
 
 /**
@@ -26,18 +27,31 @@ export function useAutosave(
 	}, [id, document]);
 
 	useEffect(() => {
+		let watching = true;
+		const saveLatest = () => {
+			// Read the latest document: React's autosave effect may not run for
+			// it before suspension.
+			const latest = latestDocument?.();
+			if (id && latest) projects.queueAutosave(id, latest);
+			projects.flushAutosave();
+			return latest;
+		};
 		const subscription = AppState.addEventListener("change", (state) => {
 			if (state !== "active") {
-				// Read the latest document: React's autosave effect may not run for
-				// it before suspension.
-				const latest = latestDocument?.();
-				if (id && latest) projects.queueAutosave(id, latest);
-				projects.flushAutosave();
+				const saved = saveLatest();
+				// Android stops timers in the background, so a stroke that lands now
+				// wouldn't be autosaved.
+				void gesturesLanded().then(() => {
+					if (watching && latestDocument?.() !== saved) saveLatest();
+				});
 			} else if (projects.getAutosaveError()) {
 				projects.flushAutosave();
 			}
 		});
-		return () => subscription.remove();
+		return () => {
+			watching = false;
+			subscription.remove();
+		};
 	}, [id, latestDocument]);
 
 	useLayoutEffect(() => {

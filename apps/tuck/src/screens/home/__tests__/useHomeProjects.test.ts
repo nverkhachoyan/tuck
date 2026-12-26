@@ -29,7 +29,12 @@ jest.mock("@/session/appSession", () => ({
 	hasOpenSession: () => mockSessionOpen,
 	updateThumbnail: async () => null,
 }));
+const mockEditListeners = new Set<(id: string) => void>();
 jest.mock("@/session/useProjectSession", () => ({
+	subscribeToSessionEdits: (listener: (id: string) => void) => {
+		mockEditListeners.add(listener);
+		return () => mockEditListeners.delete(listener);
+	},
 	useHasOpenSession: () => false,
 }));
 jest.mock("@/photos/photoImport", () => ({}));
@@ -89,6 +94,18 @@ beforeEach(() => {
 	mockStored.set("b", project("b", 2, "b1"));
 	mockStored.set("a", project("a", 1, "a1"));
 	jest.clearAllMocks();
+});
+
+test("hides an open project's picture at its first edit, before it's saved", async () => {
+	const { shown } = await renderHome();
+	await act(async () => {
+		for (const listener of mockEditListeners) listener("a");
+	});
+	expect(shown()).toEqual([
+		["b", "b1"],
+		["a", null],
+	]);
+	expect(mockListProject).not.toHaveBeenCalled();
 });
 
 describe("what another tab changes", () => {
