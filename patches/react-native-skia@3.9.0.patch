@@ -413,8 +413,205 @@ index c3e7cb9090826e5c7eb255f7433e736da2004fd7..0f55d8a2ebe194f2ea7de5d7e624ce96
 +        assertEquals(0, mHost.stallCount);
 +    }
  }
+diff --git a/cpp/api/recorder/Command.h b/cpp/api/recorder/Command.h
+index c6e56a240d5d40b80a3b61ed5e2a0de80662b7c1..682bad66a1e2255b515b7db53b198ee2312d846d 100644
+--- a/cpp/api/recorder/Command.h
++++ b/cpp/api/recorder/Command.h
+@@ -83,7 +83,7 @@ public:
+       ctx->restorePaint();
+       break;
+     case CommandType::RestoreCTM:
+-      ctx->canvas->restore();
++      ctx->restoreCanvas();
+       break;
+     case CommandType::ComposeColorFilter:
+       ctx->composeColorFilter();
+@@ -117,8 +117,7 @@ public:
+         ctx->paintDeclarations.pop_back();
+         paint = &layerPaint;
+       }
+-      ctx->canvas->saveLayer(
+-          SkCanvas::SaveLayerRec(nullptr, paint, nullptr, 0));
++      ctx->saveLayer(paint);
+       break;
+     }
+     case CommandType::DrawPaint:
+diff --git a/cpp/api/recorder/DrawingCtx.h b/cpp/api/recorder/DrawingCtx.h
+index 440255a289a7cfac771a018110254530c823c869..b1c2bd6abc8c93b274aa60b19dc61e036130cf10 100644
+--- a/cpp/api/recorder/DrawingCtx.h
++++ b/cpp/api/recorder/DrawingCtx.h
+@@ -89,6 +89,48 @@ public:
+     opacities.push_back(opacities.back());
+   }
+ 
++  // One frame can be recorded in parts (see Recorder::playInParts). Every part
++  // plays all the commands that set transforms, clips and paints, but draws
++  // only its own share. A part ends between two reads of the canvas, and never
++  // inside a layer, whose content would be lost with it.
++  void beginPart(int part, int readsPerPart) {
++    _part = part;
++    _readsPerPart = readsPerPart;
++  }
++
++  bool isDrawingPart() const {
++    return _readsPerPart == 0 || _reads / _readsPerPart == _part;
++  }
++
++  bool isLastPart() const {
++    return _readsPerPart == 0 || _reads / _readsPerPart <= _part;
++  }
++
++  /** Something that reads what is drawn below it was played, or may have. */
++  void countRead() {
++    if (_layerSaveCount == 0) {
++      _reads++;
++    }
++  }
++
++  void saveLayer(const SkPaint *paint) {
++    if (isDrawingPart()) {
++      canvas->saveLayer(nullptr, paint);
++    } else {
++      canvas->save();
++    }
++    if (_layerSaveCount == 0) {
++      _layerSaveCount = canvas->getSaveCount();
++    }
++  }
++
++  void restoreCanvas() {
++    canvas->restore();
++    if (canvas->getSaveCount() < _layerSaveCount) {
++      _layerSaveCount = 0;
++    }
++  }
++
+   void saveBackdropFilter() {
+     // Initialize image filter as nullptr
+     sk_sp<SkImageFilter> imageFilter = nullptr;
+@@ -104,14 +146,12 @@ public:
+       imageFilter = SkImageFilters::ColorFilter(colorFilter, nullptr);
+     }
+ 
+-    // Save layer with the image filter
+-    SkPaint layerPaint;
+-    if (imageFilter) {
+-      layerPaint.setImageFilter(imageFilter);
++    if (isDrawingPart()) {
++      canvas->saveLayer(
++          SkCanvas::SaveLayerRec(nullptr, nullptr, imageFilter.get(), 0));
++      canvas->restore();
+     }
+-    canvas->saveLayer(
+-        SkCanvas::SaveLayerRec(nullptr, nullptr, imageFilter.get(), 0));
+-    canvas->restore();
++    countRead();
+   }
+ 
+   SkPaint &getPaint() { return paints.back(); }
+@@ -228,6 +268,14 @@ public:
+ 
+ private:
+   std::vector<float> opacities;
++
++private:
++  int _part = 0;
++  // 0 draws everything in one part.
++  int _readsPerPart = 0;
++  int _reads = 0;
++  // The canvas's save count inside the outermost open layer, 0 outside of one.
++  int _layerSaveCount = 0;
+ };
+ 
+ } // namespace RNSkia
+diff --git a/cpp/api/recorder/Paint.h b/cpp/api/recorder/Paint.h
+index adc4db98f65661c36054b1cff3cfd9e93a138263..376c0e43ebf4fb5b249ef1bf47c182382faa627a 100644
+--- a/cpp/api/recorder/Paint.h
++++ b/cpp/api/recorder/Paint.h
+@@ -75,10 +75,10 @@ public:
+     if (shouldSave) {
+       if (layer.has_value()) {
+         if (std::holds_alternative<bool>(layer.value())) {
+-          ctx->canvas->saveLayer(nullptr, nullptr);
++          ctx->saveLayer(nullptr);
+         } else {
+           auto paint = std::get<SkPaint>(layer.value());
+-          ctx->canvas->saveLayer(nullptr, &paint);
++          ctx->saveLayer(&paint);
+         }
+       } else {
+         ctx->canvas->save();
+diff --git a/cpp/api/recorder/RNRecorder.h b/cpp/api/recorder/RNRecorder.h
+index e664117b345f87a1efba2873eee0d2de94d8984a..a96a67dcc96ef5106483d1b456343e850b04dcc0 100644
+--- a/cpp/api/recorder/RNRecorder.h
++++ b/cpp/api/recorder/RNRecorder.h
+@@ -5,6 +5,7 @@
+ #include <cmath>
+ #include <cstdint>
+ #include <exception>
++#include <functional>
+ #include <memory>
+ #include <mutex>
+ #include <optional>
+@@ -160,6 +161,11 @@ private:
+       cmd->play(ctx);
+       return;
+     }
++    if (!ctx->isDrawingPart()) {
++      ctx->paintDeclarations.clear();
++      countPictureRead(ctx, cmd);
++      return;
++    }
+     // A drawing is played once per paint declared on the node (its <Paint>
+     // children), then with the node's own paint.
+     auto paints = ctx->paintDeclarations;
+@@ -172,6 +178,14 @@ private:
+       cmd->play(ctx);
+       ctx->restorePaint();
+     }
++    countPictureRead(ctx, cmd);
++  }
++
++  // A picture can hold backdrop filters of its own.
++  static void countPictureRead(DrawingCtx *ctx, const Command *cmd) {
++    if (cmd->type == CommandType::DrawPicture) {
++      ctx->countRead();
++    }
+   }
+ 
+ public:
+@@ -485,6 +499,29 @@ public:
+     }
+   }
+ 
++  /**
++   * Plays the recording in as many parts as it takes for none to read the
++   * canvas more than `readsPerPart` times (0 for a single part). `nextCanvas`
++   * ends a part and gives the canvas of the next, over what is drawn so far.
++   * One lock covers all of them, so that every part draws the same values.
++   */
++  void playInParts(SkCanvas *canvas, int readsPerPart,
++                   const std::function<SkCanvas *()> &nextCanvas) {
++    std::lock_guard<std::mutex> lock(_commandsMutex);
++    flushPendingWritesLocked();
++    for (int part = 0;; part++) {
++      DrawingCtx ctx(canvas);
++      ctx.beginPart(part, readsPerPart);
++      for (const auto &cmd : commands) {
++        playCommand(&ctx, cmd.get());
++      }
++      if (ctx.isLastPart()) {
++        return;
++      }
++      canvas = nextCanvas();
++    }
++  }
++
+   /**
+    * Plays the recording into a picture. The cull rect is deliberately huge:
+    * a recording is not tied to a view size.
 diff --git a/cpp/rnskia/RNDawnContext.h b/cpp/rnskia/RNDawnContext.h
-index e3b783a0193ca4682149831342840a2bdcaecb14..04551dd3c37863dc84e89196e2dde5ba2e6215dd 100644
+index e3b783a0193ca4682149831342840a2bdcaecb14..f305767401cc1edd1a5a56e6dd206e4b2422e975 100644
 --- a/cpp/rnskia/RNDawnContext.h
 +++ b/cpp/rnskia/RNDawnContext.h
 @@ -95,6 +95,8 @@ public:
@@ -551,36 +748,53 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..04551dd3c37863dc84e89196e2dde5ba
    }
  
    /**
-@@ -462,15 +555,16 @@ public:
+@@ -462,17 +555,27 @@ public:
     canvas target) and submits them as one batch. A recording Graphite
     rejects is logged and skipped; the others are still submitted. The
     recordings and the surface must be the device's in use (see isCurrent);
 -   nothing runs while it is lost.
 +   nothing runs while it is lost. Returns false when the device is lost or
 +   the GPU submission failed.
++   `complete` is set to false when one was rejected.
     */
 -  void
 +  bool
    insertRecordings(const std::vector<skgpu::graphite::Recording *> &recordings,
-                    SkSurface *targetSurface) {
+-                   SkSurface *targetSurface) {
++                   SkSurface *targetSurface, bool *complete = nullptr) {
      std::lock_guard<std::mutex> lock(_mutex);
      auto *current = _current.load(std::memory_order_acquire);
      if (current->lost.load(std::memory_order_acquire)) {
 -      return;
 +      return false;
      }
++    bool submitted = true;
      for (auto *recording : recordings) {
++#if defined(__ANDROID__)
++      // Each on its own: the Adreno 6xx driver stalls for tens of seconds on
++      // a submission with too many passes (see RNSkGraphiteProducer::produce).
++      if (recording != recordings.front()) {
++        submitted = current->context->submit() && submitted;
++      }
++#endif
        skgpu::graphite::InsertRecordingInfo info;
-@@ -486,9 +580,52 @@ public:
+       info.fRecording = recording;
+       info.fTargetSurface = targetSurface;
+@@ -484,11 +587,57 @@ public:
+             static_cast<int>(
+                 static_cast<skgpu::graphite::InsertStatus::V>(status)),
              status.message().c_str());
++        if (complete != nullptr) {
++          *complete = false;
++        }
        }
      }
 -    current->context->submit();
-+    const bool submitted = current->context->submit();
++    submitted = current->context->submit() && submitted;
 +    handleSubmitResultLocked(current, submitted);
 +    return submitted;
-   }
- 
++  }
++
 +  /**
 +   Ticks Dawn and checks whether the GPU device of `generation` was lost
 +   after a surface acquisition or presentation failed. When `persistent` is
@@ -613,8 +827,8 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..04551dd3c37863dc84e89196e2dde5ba
 +          "Presenting frames failed repeatedly even after recreating the "
 +          "surface.");
 +    }
-+  }
-+
+   }
+ 
 +  /**
 +   Flushes completed GPU work and Dawn's deferred deletions (used before
 +   recreating a Vulkan surface over the same ANativeWindow so the old
@@ -625,7 +839,7 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..04551dd3c37863dc84e89196e2dde5ba
    // GPU objects --------------------------------------------------------------
  
    /**
-@@ -745,6 +882,9 @@ private:
+@@ -745,6 +894,9 @@ private:
      // Whether the device was destroyed (see destroyRetiredDevice). Guarded
      // by _mutex.
      bool deviceDestroyed = false;
@@ -635,7 +849,7 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..04551dd3c37863dc84e89196e2dde5ba
      // Set once, by the loss callback (any thread, see onDeviceLost); the
      // strings are guarded by _lostMutex.
      std::atomic<bool> lost{false};
-@@ -784,6 +924,27 @@ private:
+@@ -784,6 +936,27 @@ private:
      return *registry;
    }
  
@@ -663,7 +877,7 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..04551dd3c37863dc84e89196e2dde5ba
    // Whether the app is in the foreground and active (see isForeground). Not
    // tied to the context: the platform sets it before the GPU is probed.
    static std::atomic<bool> &foregroundFlag() noexcept {
-@@ -952,6 +1113,10 @@ private:
+@@ -952,6 +1125,10 @@ private:
                                                 const std::string &message) {
        onDeviceLost(generation, reason, message);
      };
@@ -674,7 +888,7 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..04551dd3c37863dc84e89196e2dde5ba
      generation->backendContext = DawnUtils::createDawnBackendContext(
          instance.get(), &generation->listener, validate);
  
-@@ -969,6 +1134,54 @@ private:
+@@ -969,6 +1146,54 @@ private:
      return generation;
    }
  
@@ -729,7 +943,7 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..04551dd3c37863dc84e89196e2dde5ba
    static void notifyLossListeners(const LossInfo &info) {
      std::vector<LossListener> listeners;
      {
-@@ -1143,17 +1356,26 @@ private:
+@@ -1143,17 +1368,26 @@ private:
              "React Native Skia: waiting for a readback failed (%d).",
              static_cast<int>(status));
        }
@@ -761,7 +975,7 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..04551dd3c37863dc84e89196e2dde5ba
        }
        std::unique_lock<std::mutex> lock(_readbacksMutex);
        if (_readbacks.empty()) {
-@@ -1177,8 +1399,67 @@ private:
+@@ -1177,8 +1411,67 @@ private:
    void checkFinishedWork() {
      std::lock_guard<std::mutex> lock(_mutex);
      tick();
@@ -831,7 +1045,7 @@ index e3b783a0193ca4682149831342840a2bdcaecb14..04551dd3c37863dc84e89196e2dde5ba
    }
  
    // Processes the instance's events: the completions of every device on it.
-@@ -1247,7 +1528,9 @@ private:
+@@ -1247,7 +1540,9 @@ private:
    // Context operation: never wait for _mutex while holding it.
    std::mutex _lostMutex;
    int _failedRecoveries = 0;
@@ -874,10 +1088,27 @@ index 119b3d2422db647b5efd5ded855ad532e9070faf..f50241a6201b15949fa156691e82a890
    return wgpu::Device::Acquire(nativeAdapter.CreateDevice(&desc));
  }
 diff --git a/cpp/rnskia/RNSkGraphiteProducer.cpp b/cpp/rnskia/RNSkGraphiteProducer.cpp
-index 511edea81a37f2f534e8da6215284c348cdd97d8..34690b262ad4f659b8797e851ac364b0eb39d954 100644
+index 511edea81a37f2f534e8da6215284c348cdd97d8..96a4cd43828b9ee3b9b853ea63187693cb29b33c 100644
 --- a/cpp/rnskia/RNSkGraphiteProducer.cpp
 +++ b/cpp/rnskia/RNSkGraphiteProducer.cpp
-@@ -32,7 +32,18 @@ RNSkThreadPool &renderPool() {
+@@ -19,6 +19,16 @@ namespace RNSkia {
+ 
+ namespace {
+ 
++// How often one submission may read back what it has drawn (a backdrop filter
++// does), each read ending a render pass. On an Adreno 615, a frame with 140
++// blurs in one submission often took over 15 seconds instead of 150 ms, and
++// one with 120 never did. 0 is no limit.
++#if defined(__ANDROID__)
++constexpr int kReadsPerPart = 32;
++#else
++constexpr int kReadsPerPart = 0;
++#endif
++
+ /**
+  The render thread pool, set up on first use to trim the recorders of its
+  threads once GPU resources went away (see DawnContext::trimThreadRecorders):
+@@ -32,7 +42,18 @@ RNSkThreadPool &renderPool() {
      threads.setIdleTask([](bool idle) {
        // What went away with the request is older than this by the time the
        // task runs, what the views still drawing use is not.
@@ -897,7 +1128,7 @@ index 511edea81a37f2f534e8da6215284c348cdd97d8..34690b262ad4f659b8797e851ac364b0
      });
      ImageProvider::setReleaseListener(
          []() { RNSkThreadPool::getInstance().requestIdleTask(); });
-@@ -43,6 +54,8 @@ RNSkThreadPool &renderPool() {
+@@ -43,6 +64,8 @@ RNSkThreadPool &renderPool() {
  
  } // namespace
  
@@ -906,6 +1137,38 @@ index 511edea81a37f2f534e8da6215284c348cdd97d8..34690b262ad4f659b8797e851ac364b0
  RNSkGraphiteProducer::~RNSkGraphiteProducer() {
    // The content goes away with the view: what the recorders of the render
    // threads still cache for it is freed once they are idle.
+@@ -232,15 +255,30 @@ void RNSkGraphiteProducer::produce() {
+       }
+     }
+     if (canvas != nullptr) {
++      bool incomplete = false;
+       try {
+         // The deferred canvas already draws in points.
+-        drawContent(canvas, recorder.get(), picture, /* pixelDensity= */ 1.0f);
++        if (recorder != nullptr) {
++          canvas->clear(SK_ColorTRANSPARENT);
++          recorder->playInParts(canvas, kReadsPerPart, [&]() {
++            // Until the next part is open, the frame is missing the rest.
++            incomplete = true;
++            auto *next = target->nextPart();
++            incomplete = false;
++            return next;
++          });
++        } else {
++          drawContent(canvas, nullptr, picture, /* pixelDensity= */ 1.0f);
++        }
+       } catch (const std::exception &e) {
+         RNSkLogger::logToConsole("Canvas: replaying the scene failed: %s",
+                                  e.what());
+       }
+       try {
+         recording = target->finishRecording();
++        if (incomplete) {
++          recording = nullptr;
++        }
+       } catch (const std::exception &e) {
+         RNSkLogger::logToConsole("Canvas: recording the frame failed: %s",
+                                  e.what());
 diff --git a/cpp/rnskia/RNSkGraphiteProducer.h b/cpp/rnskia/RNSkGraphiteProducer.h
 index 0e4c047ac309ab8caac44d735bac83ca91c21dea..6532ab18c526efad3e9e3d830be6423eb8bcb230 100644
 --- a/cpp/rnskia/RNSkGraphiteProducer.h
@@ -924,6 +1187,139 @@ index 0e4c047ac309ab8caac44d735bac83ca91c21dea..6532ab18c526efad3e9e3d830be6423e
    /**
     The target to record into. JS thread (the registry side, see
     RNSkView::setNativeId).
+diff --git a/cpp/rnskia/RNSkGraphiteTarget.h b/cpp/rnskia/RNSkGraphiteTarget.h
+index 55fbb5c54cef95420bc77f4e97594f4e675603a4..9ec1def341d0d6331eb901f5d5c6eebc95707a99 100644
+--- a/cpp/rnskia/RNSkGraphiteTarget.h
++++ b/cpp/rnskia/RNSkGraphiteTarget.h
+@@ -59,13 +59,21 @@ public:
+    one, kept alive by the recording; nullptr for a thread's recorder.
+    */
+   RNSkGraphiteRecording(
+-      std::unique_ptr<skgpu::graphite::Recording> recording,
++      std::vector<std::unique_ptr<skgpu::graphite::Recording>> parts,
+       uint64_t generation, const RNSkGraphiteTargetInfo &target,
+       std::shared_ptr<RNSkGraphiteRecorder> recorder = nullptr)
+       : _generation(generation), _recorder(std::move(recorder)),
+-        _recording(std::move(recording)), _target(target) {}
+-
+-  skgpu::graphite::Recording *get() const { return _recording.get(); }
++        _parts(std::move(parts)), _target(target) {}
++
++  /** The parts of the frame, in the order they are replayed. */
++  std::vector<skgpu::graphite::Recording *> parts() const {
++    std::vector<skgpu::graphite::Recording *> parts;
++    parts.reserve(_parts.size());
++    for (const auto &part : _parts) {
++      parts.push_back(part.get());
++    }
++    return parts;
++  }
+ 
+   /**
+    Whether the recording can be replayed right now: it was recorded for the
+@@ -122,7 +130,7 @@ private:
+   // it outlives the recording; declared before the recording so that the
+   // recording is released first.
+   std::shared_ptr<RNSkGraphiteRecorder> _recorder;
+-  std::unique_ptr<skgpu::graphite::Recording> _recording;
++  std::vector<std::unique_ptr<skgpu::graphite::Recording>> _parts;
+   RNSkGraphiteTargetInfo _target;
+ };
+ 
+@@ -215,6 +223,20 @@ public:
+                                _ownRecorder->generation, _ownRecorder, target);
+   }
+ 
++  /**
++   Ends a part of the open recording and returns the canvas of the next one,
++   which draws over it. On the thread that opened it.
++   */
++  SkCanvas *nextPart() {
++    std::lock_guard<std::mutex> lock(_stateMutex);
++    if (!_recording) {
++      throw std::runtime_error("SkiaGraphiteView: no recording is open, call "
++                               "beginRecording() first.");
++    }
++    snapPartLocked();
++    return makeCanvasLocked();
++  }
++
+   /**
+    Snaps the open recording, on the thread that opened it. Throws when no
+    recording is open.
+@@ -226,15 +248,11 @@ public:
+                                "beginRecording() first.");
+     }
+     _recording = false;
+-    auto *recorder = std::exchange(_openRecorder, nullptr);
+     auto owner = std::move(_openOwner);
+-    auto recording = recorder->snap();
+-    if (recording == nullptr) {
+-      throw std::runtime_error(
+-          "SkiaGraphiteView: snapping the recording failed.");
+-    }
++    snapPartLocked();
++    _openRecorder = nullptr;
+     return std::make_shared<RNSkGraphiteRecording>(
+-        std::move(recording), _openGeneration, _recordingTarget,
++        std::exchange(_openParts, {}), _openGeneration, _recordingTarget,
+         std::move(owner));
+   }
+ 
+@@ -345,10 +363,32 @@ private:
+     if (target.width <= 0 || target.height <= 0) {
+       return nullptr;
+     }
++    _openRecorder = recorder;
++    _openParts.clear();
++    _recordingTarget = target;
++    auto *canvas = makeCanvasLocked();
++    _recording = true;
++    _openGeneration = generation;
++    _openOwner = std::move(owner);
++    return canvas;
++  }
++
++  void snapPartLocked() {
++    auto part = _openRecorder->snap();
++    if (part == nullptr) {
++      throw std::runtime_error(
++          "SkiaGraphiteView: snapping the recording failed.");
++    }
++    _openParts.push_back(std::move(part));
++  }
++
++  SkCanvas *makeCanvasLocked() {
++    const auto &target = _recordingTarget;
+     auto imageInfo = SkImageInfo::Make(
+         target.width, target.height, target.colorType, kPremul_SkAlphaType,
+         DawnUtils::viewColorSpace(target.useP3ColorSpace));
+-    auto *canvas = recorder->makeDeferredCanvas(imageInfo, target.textureInfo);
++    auto *canvas =
++        _openRecorder->makeDeferredCanvas(imageInfo, target.textureInfo);
+     if (canvas == nullptr) {
+       throw std::runtime_error(
+           "SkiaGraphiteView: could not create a deferred canvas.");
+@@ -356,11 +396,6 @@ private:
+     // The canvas loads whatever the target holds: the producer clears.
+     auto pd = _context->getPixelDensity();
+     canvas->scale(pd, pd);
+-    _recording = true;
+-    _openRecorder = recorder;
+-    _openGeneration = generation;
+-    _openOwner = std::move(owner);
+-    _recordingTarget = target;
+     return canvas;
+   }
+ 
+@@ -445,6 +480,7 @@ private:
+   skgpu::graphite::Recorder *_openRecorder = nullptr;
+   uint64_t _openGeneration = 0;
+   std::shared_ptr<RNSkGraphiteRecorder> _openOwner;
++  std::vector<std::unique_ptr<skgpu::graphite::Recording>> _openParts;
+   RNSkGraphiteTargetInfo _recordingTarget;
+   std::weak_ptr<RNSkWindowSurface> _surface;
+   float _layoutWidth = 0;
 diff --git a/cpp/rnskia/RNSkManager.cpp b/cpp/rnskia/RNSkManager.cpp
 index f255eddfe73a77816547123cd08dd8e37d19436f..efe5f4a09a5ee0c4db33762d721a9908cfac572c 100644
 --- a/cpp/rnskia/RNSkManager.cpp
@@ -979,17 +1375,21 @@ index fadc3d8c7a0a08e9e777f94132d51fa7d48b7835..1a1b166a934878d5c8daca94fcc6878c
  
  } // namespace RNSkia
 diff --git a/cpp/rnskia/RNSkOffscreenSurface.h b/cpp/rnskia/RNSkOffscreenSurface.h
-index 274a20f29865f911b1eb5c5b9e4258c156c5ac75..18159909e1b38a2871e31c18bbe6b35c5d81a54b 100644
+index 274a20f29865f911b1eb5c5b9e4258c156c5ac75..050f1d7a469a30991281e87abbf8e1f6bdafcd0f 100644
 --- a/cpp/rnskia/RNSkOffscreenSurface.h
 +++ b/cpp/rnskia/RNSkOffscreenSurface.h
-@@ -144,8 +144,8 @@ public:
+@@ -143,9 +143,11 @@ public:
+       DawnContext::getInstance().submitRecording(recorder);
        _cleared = true;
      }
-     // A rejected recording is logged and dropped (see RNSkWindowSurface).
+-    // A rejected recording is logged and dropped (see RNSkWindowSurface).
 -    DawnContext::getInstance().insertRecordings(recordings, _surface.get());
 -    return true;
-+    return DawnContext::getInstance().insertRecordings(recordings,
-+                                                       _surface.get());
++    // One that was rejected leaves the texture incomplete: it is not used.
++    bool complete = true;
++    return DawnContext::getInstance().insertRecordings(
++               recordings, _surface.get(), &complete) &&
++           complete;
    }
  
    bool presentImage(const RNSkGraphiteTargetInfo & /* target */,
@@ -1109,8 +1509,40 @@ index d27d0ea0f2428010c285af1a8e0a2e0343e41d99..5e65b40ea633d0e5b7b14dfda9056255
  };
  
  } // namespace RNSkia
+diff --git a/cpp/rnskia/RNSkView.h b/cpp/rnskia/RNSkView.h
+index d6eae7cc13c4daf898e8b0b79024f34eb8bef70b..c43269c5c2e663b46c6abaf3ff35d372a343305b 100644
+--- a/cpp/rnskia/RNSkView.h
++++ b/cpp/rnskia/RNSkView.h
+@@ -574,7 +574,8 @@ private:
+       }
+       if (recording->hasSizeOf(targetInfo) &&
+           recording->hasColorSpaceOf(targetInfo)) {
+-        batch.push_back(recording->get());
++        const auto parts = recording->parts();
++        batch.insert(batch.end(), parts.begin(), parts.end());
+         batchLast = recording;
+         continue;
+       }
+@@ -599,7 +600,7 @@ private:
+         }
+         if (_windowTakesLatestFrame && &surface == _surface.get() &&
+             surface.presentRecordings(recording->getTarget(),
+-                                      {recording->get()})) {
++                                      recording->parts())) {
+           last = recording;
+           done = i + 1;
+           continue;
+@@ -666,7 +667,7 @@ private:
+                                surface.getHeight());
+       return TexturePresent::kConsumed;
+     }
+-    auto image = intermediate.presentRecordings(info, {recording->get()})
++    auto image = intermediate.presentRecordings(info, recording->parts())
+                      ? intermediate.makeImage()
+                      : nullptr;
+     if (image == nullptr) {
 diff --git a/cpp/rnskia/RNSkWindowSurface.cpp b/cpp/rnskia/RNSkWindowSurface.cpp
-index 290b9c29dd9fba6cd1491e658a45cf0f56cab701..28c0b8b25a97cce1639f24c4fe5fea75301a23c4 100644
+index 290b9c29dd9fba6cd1491e658a45cf0f56cab701..6f4964780b587f7e81b89825d5be5a1a1d28c75e 100644
 --- a/cpp/rnskia/RNSkWindowSurface.cpp
 +++ b/cpp/rnskia/RNSkWindowSurface.cpp
 @@ -105,6 +105,7 @@ void RNSkWindowSurface::attach(void *nativeHandle, int width, int height,
@@ -1260,7 +1692,7 @@ index 290b9c29dd9fba6cd1491e658a45cf0f56cab701..28c0b8b25a97cce1639f24c4fe5fea75
      return false;
    }
    // The surface only names the replay target; wrapping the swapchain texture
-@@ -453,16 +555,18 @@ bool RNSkWindowSurface::presentRecordings(
+@@ -453,16 +555,26 @@ bool RNSkWindowSurface::presentRecordings(
        recorder, backendTex, DawnUtils::viewColorSpace(_useP3ColorSpace),
        &surfaceProps);
    if (!surface) {
@@ -1277,15 +1709,23 @@ index 290b9c29dd9fba6cd1491e658a45cf0f56cab701..28c0b8b25a97cce1639f24c4fe5fea75
 -  return true;
 +  // If GPU submission itself failed, reconfigure the surface rather than
 +  // presenting an unrendered swapchain texture.
-+  if (!DawnContext::getInstance().insertRecordings(recordings, surface.get())) {
++  bool complete = true;
++  if (!DawnContext::getInstance().insertRecordings(recordings, surface.get(),
++                                                   &complete)) {
 +    _needsConfigure = true;
 +    return false;
++  }
++  if (!complete) {
++    // A frame in parts that misses one could show what a blur in it hides:
++    // the window keeps its last frame, and this one is done with.
++    _needsConfigure = true;
++    return true;
 +  }
 +  return finishPresentLocked();
  }
  
  bool RNSkWindowSurface::presentImage(const RNSkGraphiteTargetInfo &target,
-@@ -472,15 +576,13 @@ bool RNSkWindowSurface::presentImage(const RNSkGraphiteTargetInfo &target,
+@@ -472,15 +584,13 @@ bool RNSkWindowSurface::presentImage(const RNSkGraphiteTargetInfo &target,
    if (!canPresentLocked() || !ensureDeviceLocked() || !isTargetLocked(target)) {
      return false;
    }
@@ -1303,7 +1743,7 @@ index 290b9c29dd9fba6cd1491e658a45cf0f56cab701..28c0b8b25a97cce1639f24c4fe5fea75
      return false;
    }
    auto backendTex = skgpu::graphite::BackendTextures::MakeDawn(texture.Get());
-@@ -489,15 +591,15 @@ bool RNSkWindowSurface::presentImage(const RNSkGraphiteTargetInfo &target,
+@@ -489,15 +599,15 @@ bool RNSkWindowSurface::presentImage(const RNSkGraphiteTargetInfo &target,
        recorder, backendTex, _colorType,
        DawnUtils::viewColorSpace(_useP3ColorSpace), &surfaceProps);
    if (!surface) {

@@ -524,3 +524,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** The photo is drawn only within the canvas, so out there the filter finds nothing and paints black, which shows through the mat's veil.
 - **Fix:** A redaction is cut off 1.5 device pixels past the canvas, unless something below it can show beside the canvas: a visible text, shape, drawing, loupe or unlocked photo. Then it's drawn whole, as it hides that there too.
 - **Rule:** Never clip a redaction to the canvas's own edge. A clip's edge is soft, and where the canvas ends inside a pixel, the photo and what covers it are each drawn in part, so up to 47 of 255 of the photo showed through. The clip has to follow the zoom that's shown, and take a new canvas size in the frame that draws it (`useResting`), or an undone crop uncovers what it brings back for a frame.
+
+## Android's canvas stayed blank in a project with many blurs
+
+*In `patches/react-native-skia@3.9.0.patch` (`RNSkGraphiteProducer.cpp`, `RNRecorder.h`, `DrawingCtx.h`, `RNSkGraphiteTarget.h`, `RNDawnContext.h`) ([#839](https://github.com/nverkhachoyan/tuck/issues/839)).*
+
+- **Symptom:** On a Pixel 3a, about half the openings of a project with 165 blurs left the canvas blank for over 15 seconds, with `waitForever: Throttling EGL Production` in the log. The other half drew it in 160 ms.
+- **Cause:** Each backdrop filter reads the canvas, which ends a render pass, and a frame was one submission. The Adreno 615 driver stalls at random on a submission with too many passes: never seen with 120 blurs, often with 140. It isn't the blur: a backdrop filter that only copies stalls too. Drawing without MSAA or depth only moved the limit.
+- **Fix:** On Android a frame is recorded in parts of at most 32 reads, each its own submission. Every part replays the whole scene for its transforms and clips, and draws only its share. If a part fails, the frame isn't shown: the photo would be there without its blurs.
+- **Rule:** A GPU frame time that's normal most of the time and a hundred times longer now and then isn't load. Find the count where it starts before making anything cheaper.
