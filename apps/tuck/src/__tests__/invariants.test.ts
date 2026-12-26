@@ -119,6 +119,33 @@ function isWorkletFunction(
 	);
 }
 
+function findNonWorkletModifiers(
+	source: string,
+	fileName = "file.ts",
+): string[] {
+	const sf = parseSource(source, fileName);
+	const violations: string[] = [];
+	const visit = (node: ts.Node): void => {
+		if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			node.expression.name.text === "modify"
+		) {
+			const modifier = node.arguments[0];
+			if (!modifier || !isWorkletFunction(modifier)) {
+				const line =
+					sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+				violations.push(
+					`line ${line}: modify() needs an inline callback that starts with "worklet" — Android can run the caller on the JS thread, and a plain callback then crashes on the UI thread`,
+				);
+			}
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(sf);
+	return violations;
+}
+
 function isReferenceIdentifier(identifier: ts.Identifier): boolean {
 	const parent = identifier.parent;
 	if (!parent) return true;
@@ -625,6 +652,25 @@ describe("runtime and build invariants", () => {
 		assert.deepEqual(violations, []);
 	});
 
+	test("every SharedValue modify callback is a worklet of its own", () => {
+		const roots = [
+			SRC_ROOT,
+			join(WORKSPACE_ROOT, "packages/skia-text-input/src"),
+		];
+		const violations: string[] = [];
+
+		for (const root of roots) {
+			for (const file of findFiles(root, isTsFile)) {
+				const source = readFileSync(file, "utf8");
+				for (const violation of findNonWorkletModifiers(source, file)) {
+					violations.push(`${relative(WORKSPACE_ROOT, file)}: ${violation}`);
+				}
+			}
+		}
+
+		assert.deepEqual(violations, []);
+	});
+
 	test("only platform/bundledAsset.ts calls Asset.fromModule", () => {
 		const allowed = join("platform", "bundledAsset.ts");
 		const matches: string[] = [];
@@ -812,6 +858,29 @@ describe("invariant scanner unit tests", () => {
 		);
 		assert.deepEqual(
 			findWorkletLaterModuleRefs('function f() { "worklet"; return f; }'),
+			[],
+		);
+	});
+
+	test("findNonWorkletModifiers catches callbacks that only sit inside a worklet", () => {
+		const inWorklet = (call: string) =>
+			`const mark = () => { "worklet"; ${call} };`;
+		for (const call of [
+			"points.modify((value) => { value.push(1); return value; });",
+			"nib?.shares.modify(function (value) { return value; }, true);",
+			"points.modify((value) => value);",
+			"points.modify(append);",
+		]) {
+			const violations = findNonWorkletModifiers(inWorklet(call));
+			assert.equal(violations.length, 1, call);
+			assert.match(violations[0] ?? "", /line 1: modify\(\) needs/);
+		}
+		assert.deepEqual(
+			findNonWorkletModifiers(
+				inWorklet(
+					'points.modify((value) => { "worklet"; return value; }, true); // points.modify(append)',
+				),
+			),
 			[],
 		);
 	});

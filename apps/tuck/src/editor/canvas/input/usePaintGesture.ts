@@ -156,6 +156,7 @@ export function usePaintGesture({
 		const first = line.length === 0;
 		if (!first && dx * dx + dy * dy < gap * gap) return;
 		points.modify((value) => {
+			"worklet";
 			value.push(x, y);
 			return value;
 		});
