@@ -84,6 +84,7 @@ async function renderGestures(initialProps: Props) {
 				{
 					document,
 					live,
+					touched: makeMutable(false),
 					selectedLayers,
 					input,
 					spacePans: true,

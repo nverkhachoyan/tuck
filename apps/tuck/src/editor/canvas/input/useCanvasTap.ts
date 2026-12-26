@@ -30,12 +30,16 @@ const DIAL_FAIL_PX = 16;
 
 // A tap that fails is reset while its finger is still down, so on web a second
 // finger begins it afresh. This pan never activates, so it sees every finger.
-export function useLoneFinger() {
+export function useLoneFinger(touched: SharedValue<boolean>) {
 	const alone = useSharedValue(true);
 	const gesture = usePanGesture({
 		minDistance: Number.MAX_SAFE_INTEGER,
 		onTouchesDown: (event) => {
 			alone.value = event.numberOfTouches === 1;
+			touched.value = true;
+		},
+		onFinalize: () => {
+			touched.value = false;
 		},
 	});
 	return { gesture, alone };

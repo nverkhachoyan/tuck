@@ -1,7 +1,11 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { Platform } from "react-native";
 import { useSimultaneousGestures } from "react-native-gesture-handler";
-import { useDerivedValue, useSharedValue } from "react-native-reanimated";
+import {
+	type SharedValue,
+	useDerivedValue,
+	useSharedValue,
+} from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
 import type {
 	GroupTransformChange,
@@ -84,6 +88,8 @@ export type CanvasGestureProps = {
 	// What a drag of the selection writes each frame (`useLiveTransform`),
 	// which the panel's Properties read too.
 	live: LiveTransform;
+	// True while a finger is on the canvas.
+	touched: SharedValue<boolean>;
 	// Locked ones are outlined and otherwise left alone.
 	selectedLayers: readonly Layer[];
 	input: CanvasInput;
@@ -138,6 +144,7 @@ export function useCanvasGestures(
 	{
 		document,
 		live,
+		touched,
 		selectedLayers: chosenLayers,
 		input,
 		brushSizing = null,
@@ -505,7 +512,7 @@ export function useCanvasGestures(
 		handleHoverEnd();
 	}, [handleHoverEnd, hoverDocPoint]);
 
-	const loneFinger = useLoneFinger();
+	const loneFinger = useLoneFinger(touched);
 	const { transformGesture, sent, landed } = useLayerTransformGesture({
 		live,
 		aspectLocked: shiftHeld,

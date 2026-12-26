@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import type { ComponentProps, ReactNode } from "react";
 import {
 	Platform,
 	Pressable,
@@ -9,8 +10,11 @@ import {
 	View,
 	type ViewStyle,
 } from "react-native";
+import { GestureDetector, useTapGesture } from "react-native-gesture-handler";
+import { type SharedValue, useSharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { Highlight } from "@/ui/controls/Highlight";
-import { IconButton } from "@/ui/controls/IconButton";
+import { ICON_BUTTON_HIT_SLOP, IconButton } from "@/ui/controls/IconButton";
 import { chosenOnWeb, interaction } from "@/ui/interaction";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { Text } from "@/ui/Text";
@@ -24,6 +28,7 @@ import {
 } from "@/ui/theme";
 import { INSPECTOR_KEY, LAYERS_KEY } from "../shortcuts";
 
+const MAX_PRESS_MS = 60_000;
 const LAYERS_ICON_SIZE = 22;
 const LAYERS_HALO = 36;
 const LAYERS_HALO_INSET = (LAYERS_HALO - LAYERS_ICON_SIZE) / 2;
@@ -52,6 +57,7 @@ export type InspectorToggle = {
  */
 export function HeaderActions({
 	compact = false,
+	canvasTouched,
 	canUndo,
 	canRedo,
 	onUndo,
@@ -60,6 +66,8 @@ export function HeaderActions({
 	onExport,
 }: {
 	compact?: boolean;
+	// Undo and Redo ignore a press while a finger is on the canvas.
+	canvasTouched: SharedValue<boolean>;
 	canUndo: boolean;
 	canRedo: boolean;
 	onUndo: () => void;
@@ -69,18 +77,20 @@ export function HeaderActions({
 }) {
 	return (
 		<View style={[styles.actions, compact && styles.compactActions]}>
-			<IconButton
+			<HistoryButton
 				icon="arrow-undo-outline"
 				label="Undo"
 				shortcut="mod+Z"
 				disabled={!canUndo}
+				canvasTouched={canvasTouched}
 				onPress={onUndo}
 			/>
-			<IconButton
+			<HistoryButton
 				icon="arrow-redo-outline"
 				label="Redo"
 				shortcut="mod+shift+Z"
 				disabled={!canRedo}
+				canvasTouched={canvasTouched}
 				onPress={onRedo}
 			/>
 			{inspector && (
@@ -96,6 +106,53 @@ export function HeaderActions({
 			)}
 		</View>
 	);
+}
+
+type HistoryButtonProps = Omit<ComponentProps<typeof IconButton>, "onPress"> & {
+	canvasTouched: SharedValue<boolean>;
+	onPress: () => void;
+};
+
+/**
+ * React Native delivers touches in batches, and one can reach JavaScript before
+ * a stroke lifted earlier. The tap comes from the UI thread instead, as strokes
+ * and drags do, so it acts after those before it and before those after it. A
+ * dimmed button takes it too: what it undoes may still be on its way.
+ */
+function QueuedHistoryButton({
+	canvasTouched,
+	onPress,
+	...button
+}: HistoryButtonProps) {
+	const ignored = useSharedValue(false);
+	const tap = useTapGesture({
+		hitSlop: ICON_BUTTON_HIT_SLOP,
+		maxDuration: MAX_PRESS_MS,
+		shouldCancelWhenOutside: true,
+		onBegin: () => {
+			ignored.value = canvasTouched.value;
+		},
+		onDeactivate: (event) => {
+			if (!event.canceled && !ignored.value) scheduleOnRN(onPress);
+		},
+	});
+	return (
+		<GestureDetector gesture={tap}>
+			<IconButton
+				{...button}
+				onPress={(event) => {
+					// A screen reader or a keyboard presses without a touch.
+					if (!("touches" in event.nativeEvent)) onPress();
+				}}
+			/>
+		</GestureDetector>
+	);
+}
+
+function HistoryButton(props: HistoryButtonProps): ReactNode {
+	if (Platform.OS !== "web") return <QueuedHistoryButton {...props} />;
+	const { canvasTouched: _, ...button } = props;
+	return <IconButton {...button} />;
 }
 
 /**
