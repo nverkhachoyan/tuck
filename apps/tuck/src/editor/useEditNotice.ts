@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { EditorDocument } from "./document/document";
 import { layerKindName } from "./layers/layer";
 import { useStore } from "./store";
+import { selectSelectedLayerId, selectSelectedLayers } from "./store/selectors";
 import type { NoticeAction } from "./tools/toolEnv";
 
 // A note with a second action (Refine) stays up longer: deciding on it takes more
@@ -63,6 +64,26 @@ export function useEditNotice(document: EditorDocument) {
 		if (after !== before) show({ message, before, after });
 	};
 
+	const deleteOne = (id: string) => {
+		const layer = useStore
+			.getState()
+			.document?.layers.find((candidate) => candidate.id === id);
+		if (!layer) return;
+		deleted(`${layerKindName(layer)} deleted`, () => deleteLayer(id));
+	};
+	const deleteMany = (ids: readonly string[]) => {
+		const { document } = useStore.getState();
+		if (!document || ids.length === 0) return;
+		const selected = new Set(ids);
+		const targets = document.layers.filter((layer) => selected.has(layer.id));
+		if (targets.length === 0) return;
+		const message =
+			targets.length === 1
+				? `${layerKindName(targets[0])} deleted`
+				: `${targets.length} layers deleted`;
+		deleted(message, () => deleteLayers(targets.map((layer) => layer.id)));
+	};
+
 	return {
 		id: notice?.id ?? 0,
 		message: notice?.message ?? null,
@@ -74,24 +95,23 @@ export function useEditNotice(document: EditorDocument) {
 				notice.action?.onPress();
 			},
 		},
-		deleteLayer: (id: string) => {
-			const layer = document.layers.find((candidate) => candidate.id === id);
-			if (!layer) return;
-			deleted(`${layerKindName(layer)} deleted`, () => deleteLayer(id));
-		},
-		deleteLayers: (ids: readonly string[]) => {
-			if (ids.length === 0) return;
-			const selected = new Set(ids);
-			const targets = document.layers.filter((layer) => selected.has(layer.id));
-			if (targets.length === 0) return;
-			const message =
-				targets.length === 1
-					? `${layerKindName(targets[0])} deleted`
-					: `${targets.length} layers deleted`;
-			deleted(message, () => deleteLayers(targets.map((layer) => layer.id)));
+		deleteLayer: deleteOne,
+		deleteLayers: deleteMany,
+		// These ask the store what's selected: a render may be behind it.
+		deleteSelected: () =>
+			deleteMany(
+				selectSelectedLayers(useStore.getState()).flatMap(({ id, locked }) =>
+					locked ? [] : id,
+				),
+			),
+		deleteDrawn: () => {
+			const id = selectSelectedLayerId(useStore.getState());
+			if (id !== null) deleteOne(id);
 		},
 		deleteGroup: (id: string) => {
-			const group = document.groups?.find((candidate) => candidate.id === id);
+			const group = useStore
+				.getState()
+				.document?.groups?.find((candidate) => candidate.id === id);
 			if (!group) return;
 			deleted(`${group.name} deleted`, () => deleteLayerGroup(id));
 		},

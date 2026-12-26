@@ -1,6 +1,11 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import {
+	type GestureResponderEvent,
+	Pressable,
+	StyleSheet,
+	View,
+} from "react-native";
 import { interaction } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Modal } from "@/ui/overlays/Modal";
@@ -441,7 +446,7 @@ export function SheetRow({
 	checked?: boolean;
 	disabled?: boolean;
 	compact?: boolean;
-	onPress: () => void;
+	onPress: (event: GestureResponderEvent) => void;
 }) {
 	const isSwitch = checked !== undefined;
 	return (

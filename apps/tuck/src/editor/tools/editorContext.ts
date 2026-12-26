@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { SharedValue } from "react-native-reanimated";
 
 /**
  * What a tool's views read from the editor around them, rather than from
@@ -13,6 +14,7 @@ import { createContext, useContext } from "react";
  * - `wide`: whether the window is wide, with a rail and an options bar in
  *   place of the dock.
  * - `rulers`: whether the canvas shows its rulers, for a tool's `renderStage`.
+ * - `canvasTouched`: whether a finger is on the canvas.
  * - `cancel`: the open tool's Cancel.
  * - `previewUri`: the smaller preview for an image layer's URI, when there
  *   is one, for a tool's `renderStage` (Crop's), and `previewLongSide` its
@@ -38,6 +40,7 @@ export type EditorContextValue = {
 	rightInset?: number;
 	wide: boolean;
 	rulers: boolean;
+	canvasTouched?: SharedValue<boolean>;
 	cancel: () => void;
 	previewUri?: (uri: string) => string | null;
 	previewLongSide?: number;

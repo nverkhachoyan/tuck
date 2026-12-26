@@ -244,10 +244,6 @@ export function EditorWorkspace({
 			tools.cropImage(layer);
 		}
 	};
-	const deleteSelected = () => {
-		const ids = selectedLayers.flatMap(({ id, locked }) => (locked ? [] : id));
-		if (ids.length > 0) editNotice.deleteLayers(ids);
-	};
 	const flipSelected = (axis: FlipAxis) => {
 		if (selectedLayers.length !== 1 || !selectedLayer) return;
 		if (!isFlippableLayer(selectedLayer)) return;
@@ -391,9 +387,7 @@ export function EditorWorkspace({
 		entries: staticToolbox.entries,
 		sections: staticToolbox.sections,
 		addBusy: addImage.busy,
-		deleteDrawn: drawnSelected
-			? () => editNotice.deleteLayer(selectedLayer.id)
-			: undefined,
+		deleteDrawn: drawnSelected ? editNotice.deleteDrawn : undefined,
 		onRestylePreview: setInspectorRestyling,
 	});
 
@@ -426,7 +420,7 @@ export function EditorWorkspace({
 		closeInspector: closeFloatingInspector,
 		toggleZen,
 		editSelected,
-		deleteSelected,
+		deleteSelected: editNotice.deleteSelected,
 		flipSelected,
 	});
 	useToolKeys({
@@ -463,6 +457,7 @@ export function EditorWorkspace({
 		rightInset: layout.coveredRight,
 		wide,
 		rulers: effectiveRulers,
+		canvasTouched,
 		cancel: tools.cancel,
 		previewUri,
 		previewLongSide: host.previewLongSide,
@@ -505,14 +500,13 @@ export function EditorWorkspace({
 				onPasteStyle={
 					styleClipboard.canPasteStyle ? styleClipboard.pasteStyle : undefined
 				}
-				onDelete={deleteSelected}
+				onDelete={editNotice.deleteSelected}
 				onRestylePreview={setInspectorRestyling}
 				saveToKit={saveToKitAction}
 			/>
 		);
 
 	const headerActions = {
-		canvasTouched,
 		canUndo,
 		canRedo,
 		onUndo: actions.undo,
@@ -542,7 +536,7 @@ export function EditorWorkspace({
 		styleClipboard,
 		canvasRef,
 		flipSelected,
-		deleteSelected,
+		deleteSelected: editNotice.deleteSelected,
 		onFillSlot: fillSlot,
 		onReplaceImage: replaceImage,
 		toggleRulers,

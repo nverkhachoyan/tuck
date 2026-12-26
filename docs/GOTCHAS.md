@@ -506,3 +506,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Rule:** Work that shows what a finger is doing can't be queued at a lower priority than the touches. Making the slider cheaper only hides it on faster devices.
 
 **How to trace:** Record the screen of an iPad simulator during `agent-device gesture pan`, and count how often the slider and the text each change. A `gesture path` arrives there in one jump and shows nothing. `canvasPriority.test.tsx` plays React Native's queue in Jest.
+
+## Delete, Duplicate and Lock acted on what came before the last gesture
+
+*In `editor/chrome/QueuedPress.tsx` ([#832](https://github.com/nverkhachoyan/tuck/issues/832)).*
+
+- **Symptom:** On Android and iOS, a button pressed right after a stroke, drag or tap on the canvas acted on the state before it. Delete removed an older stroke or the layer selected before, Duplicate copied a layer from its old place, and Lock in Layers lost the drag, since a locked layer refuses to move.
+- **Cause:** React's press overtook the gesture, as with Undo above. The callbacks could also hold the selection from a render that didn't have the gesture yet.
+- **Fix:** `QueuedPress` gives these buttons the tap from the UI thread that Undo and Redo had. It runs the newest `onPress`, and Delete asks the store for the selection.
+- **Rule:** Wrap a button in `QueuedPress` if it's within reach while the canvas is, and changes the selected layers or a layer the canvas may be moving. Buttons that only open a menu or a sheet don't need it.

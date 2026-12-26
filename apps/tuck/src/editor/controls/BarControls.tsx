@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
 	ActivityIndicator,
+	type GestureResponderEvent,
 	Pressable,
 	type StyleProp,
 	StyleSheet,
@@ -77,7 +78,7 @@ export function BarButton({
 	// Makes it a switch, whose icon shows whether it's on.
 	checked?: boolean;
 	iconOnly?: boolean;
-	onPress: () => void;
+	onPress: (event: GestureResponderEvent) => void;
 }) {
 	const { anchor, tooltip } = useTooltip(label, shortcut);
 	const inactive = busy || disabled;
