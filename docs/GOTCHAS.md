@@ -118,6 +118,15 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 
 **How to trace:** Copy the canvas in a `ResizeObserver` callback, which runs after the animation frame's drawing, and look at a pixel of each stroke in every frame. 500 strokes in the document and software rendering make it happen on every stroke.
 
+## Erased ink came back when the next erase began
+
+*In `editor/canvas/strokes/useEraseTracking.ts` and `editor/canvas/strokes/erase.tsx` ([#807](https://github.com/nverkhachoyan/tuck/issues/807)).*
+
+- **Symptom:** With quick pixel erases, ink just erased was drawn again at the next press until the canvas had the document without it (0.02–0.4 s). The same happened on switching to another tool right after an erase.
+- **Cause:** The live eraser was one path and one list of the drawings it had come near. The next press replaced both, and leaving the tool emptied the path from the app's render, before the canvas drew the new document.
+- **Fix:** `erasePath` is built from `EraseFades.swipes`, which keeps each erase with its points and the drawings it came near. `SyncErase` drops them behind Skia's drawing of the tree they landed in, or of the one without the eraser.
+- **Rule:** Never empty what an older tree may still draw from the app's render or at a press. Change it behind Skia's drawing of the new tree.
+
 ## The picture from before a crop flashed after Done
 
 *In `editor/canvas/CanvasCover.tsx` and `editor/chrome/EditorStage.tsx` ([#794](https://github.com/nverkhachoyan/tuck/issues/794)).*

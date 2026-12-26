@@ -20,11 +20,10 @@ export function buildPath(builder: SkPathBuilder): SkPath {
 
 // Curves through the points' midpoints, so a finger's jitter doesn't show as
 // corners.
-export function strokePath(points: number[]): SkPath {
+function addStroke(builder: SkPathBuilder, points: number[]) {
 	"worklet";
-	const builder = Skia.PathBuilder.Make();
 	const count = points.length / 2;
-	if (count === 0) return buildPath(builder);
+	if (count === 0) return;
 	builder.moveTo(points[0], points[1]);
 	// Both ends are straight: `CornerPathEffect` rounds only corners between
 	// lines, so a curve here leaves one of `roundedEndsOutline`'s four sharp.
@@ -42,6 +41,19 @@ export function strokePath(points: number[]): SkPath {
 		);
 	}
 	builder.lineTo(points[count * 2 - 2], points[count * 2 - 1]);
+}
+
+export function strokePath(points: number[]): SkPath {
+	"worklet";
+	const builder = Skia.PathBuilder.Make();
+	addStroke(builder, points);
+	return buildPath(builder);
+}
+
+export function strokesPath(strokes: number[][]): SkPath {
+	"worklet";
+	const builder = Skia.PathBuilder.Make();
+	for (const points of strokes) addStroke(builder, points);
 	return buildPath(builder);
 }
 
