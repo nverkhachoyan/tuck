@@ -10,7 +10,7 @@ jest.mock("react-native-gesture-handler", () => ({
 }));
 
 type Callbacks = Record<
-	"onTouchesDown" | "onBegin" | "onUpdate" | "onFinalize",
+	"onTouchesDown" | "onBegin" | "onUpdate" | "onDeactivate" | "onFinalize",
 	(event: object) => void
 >;
 
@@ -124,4 +124,45 @@ describe("strokes the document doesn't have yet", () => {
 			[2, []],
 		]);
 	});
+});
+
+describe("a lift that comes before any update", () => {
+	const lift = async (
+		travel: number,
+		options: Parameters<typeof paint>[0] = {},
+		landing = 1,
+	) => {
+		const points = mutable<number[]>([]);
+		const gesture = await paint({ points, ...options });
+		gesture.onTouchesDown(touchAt(10, landing));
+		gesture.onBegin(touchAt(10));
+		gesture.onDeactivate(touchAt(10 + travel));
+		gesture.onFinalize(touchAt(10 + travel));
+		return points.value;
+	};
+
+	test("still draws to where the finger was", async () => {
+		expect(await lift(38)).toEqual([10, 5, 48, 5]);
+	});
+
+	test("stays a tap after a wobble, with Shift held too", async () => {
+		expect(await lift(5)).toEqual([10, 5]);
+		const shiftHeld = mutable(true);
+		expect(await lift(0, { straighten: true, shiftHeld })).toEqual([10, 5]);
+	});
+
+	test("draws nothing for two fingers", async () => {
+		expect(await lift(38, {}, 2)).toEqual([]);
+	});
+});
+
+test("a lift after an update doesn't add to the stroke", async () => {
+	const points = mutable<number[]>([]);
+	const gesture = await paint({ points });
+	gesture.onTouchesDown(touchAt(10));
+	gesture.onBegin(touchAt(10));
+	gesture.onUpdate(touchAt(40));
+	gesture.onDeactivate(touchAt(43));
+	gesture.onFinalize(touchAt(43));
+	expect(points.value).toEqual([10, 5, 40, 5]);
 });

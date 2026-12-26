@@ -1,5 +1,8 @@
 import { Platform } from "react-native";
-import { usePanGesture } from "react-native-gesture-handler";
+import {
+	type PanGestureActiveEvent,
+	usePanGesture,
+} from "react-native-gesture-handler";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { hapticTick } from "@/platform/haptics";
@@ -8,6 +11,7 @@ import {
 	type DocumentViewport,
 	viewPointToDocument,
 } from "../viewport/viewport";
+import { TAP_SLOP_PX } from "./pointerTravel";
 import { placeStroke, type StrokePlaces } from "./strokePlaces";
 import type { PenNib } from "./usePenNib";
 
@@ -192,6 +196,29 @@ export function usePaintGesture({
 		armStillness();
 	};
 
+	const follow = (event: PanGestureActiveEvent) => {
+		"worklet";
+		if (event.numberOfPointers > 1) cancel();
+		if (cancelled.value || !ownsDrag.value) return;
+		if (active) active.value = true;
+		const [x, y] = toDocument(event.x, event.y);
+		fingerX.value = x;
+		fingerY.value = y;
+		if (!moved.value) {
+			moved.value = true;
+			if (straighten && shiftHeld?.value) markStraight();
+		}
+		if (straight.value && points.value.length >= 2) {
+			const line = points.value;
+			points.value = straightStroke([line[0], line[1], x, y]);
+			show();
+			return;
+		}
+		nib?.move(event);
+		followFinger(x, y);
+		if (straighten) restartStillness(event.x, event.y);
+	};
+
 	// Simultaneous fingers arrive as one `onTouchesDown` before `onBegin`.
 	return usePanGesture({
 		enabled,
@@ -227,26 +254,15 @@ export function usePaintGesture({
 				armStillness();
 			}
 		},
-		onUpdate: (event) => {
-			if (event.numberOfPointers > 1) cancel();
-			if (cancelled.value || !ownsDrag.value) return;
-			if (active) active.value = true;
-			const [x, y] = toDocument(event.x, event.y);
-			fingerX.value = x;
-			fingerY.value = y;
-			if (straighten && !moved.value) {
-				moved.value = true;
-				if (shiftHeld?.value) markStraight();
+		onUpdate: follow,
+		// iOS sends no update when a drag's last moves and its lift wait together
+		// behind a slow frame. A tap can end here too on web, where a press activates.
+		onDeactivate: (event) => {
+			const dx = event.x - anchorX.value;
+			const dy = event.y - anchorY.value;
+			if (!moved.value && dx * dx + dy * dy > TAP_SLOP_PX * TAP_SLOP_PX) {
+				follow(event);
 			}
-			if (straight.value && points.value.length >= 2) {
-				const line = points.value;
-				points.value = straightStroke([line[0], line[1], x, y]);
-				show();
-				return;
-			}
-			nib?.move(event);
-			followFinger(x, y);
-			if (straighten) restartStillness(event.x, event.y);
 		},
 		onFinalize: () => {
 			down.value = false;
