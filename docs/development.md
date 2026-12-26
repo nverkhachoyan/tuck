@@ -169,6 +169,7 @@ Re-verify or carry forward when upgrading these packages:
   2. `LoadSkiaWeb` retry: block `/canvaskit.wasm`, open a project, unblock, and press "Try again" — it should recover.
   3. Native Graphite/Dawn GPU memory trimming & Android `ComponentCallbacks2` (`onTrimMemory`/`onLowMemory`): open a 12 MP framed project, export, return to Projects, wait ~15 s, and check `dumpsys meminfo com.nverk.tuck` — `Gfx dev`/`EGL mtrack` should return near launch levels instead of retaining ~250–300 MB.
   4. Native swapchain/submission recovery & Android `FrameScheduler` watchdog: run `:react-native-skia:testDebugUnitTest` (`FrameSchedulerTest`), and verify editing + `RUNNING_CRITICAL` + background/resume never leaves a `TextureView` canvas stalled.
+  5. Canvas updates at touch priority (`sksg/HostConfig`): `canvasPriority.test.tsx` must pass, and on an iPad text must follow a Letter spacing drag ([GOTCHAS.md](./GOTCHAS.md#the-canvas-stood-still-until-a-slider-was-let-go)).
 - **`patches/expo-router@58.1.0.patch`** (`build/useScreens.js`):
   - In a web export, block the project chunk (`index-….js`), open a project, unblock, press "Try again"; repeat by reopening from Home — both must re-request and open.
 - **`patches/react-native-reanimated@4.7.1.patch`** (`src/`, which only native bundles read):

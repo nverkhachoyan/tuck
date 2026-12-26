@@ -150,6 +150,8 @@ test.each<[string, Omit<CutStroke, "points">]>([
 });
 
 test("draws Heal's marks that cross as they'll land", async () => {
+	// The mock ends the pulse at once. A mark lands at the opacity it starts from.
+	jest.spyOn(reanimated, "withRepeat").mockReturnValue(0.55);
 	const mark = { type: "pen" as const, width: 20 };
 	const [first, second] = [ACROSS, DOWN].map((points) => ({ ...mark, points }));
 	const marks = (filling: (typeof first)[], landedId: number) => {
