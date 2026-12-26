@@ -515,3 +515,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** React's press overtook the gesture, as with Undo above. The callbacks could also hold the selection from a render that didn't have the gesture yet.
 - **Fix:** `QueuedPress` gives these buttons the tap from the UI thread that Undo and Redo had. It runs the newest `onPress`, and Delete asks the store for the selection.
 - **Rule:** Wrap a button in `QueuedPress` if it's within reach while the canvas is, and changes the selected layers or a layer the canvas may be moving. Buttons that only open a menu or a sheet don't need it.
+
+## A crop left a grey pattern beside the canvas
+
+*In `editor/canvas/EditorScene.tsx` (`useCanvasOutset`) and `editor/layers/layer.ts` (`firstBesideCanvas`) ([#826](https://github.com/nverkhachoyan/tuck/issues/826)).*
+
+- **Symptom:** After a crop left a blur or a pixelation outside the canvas, wholly or in part, a broken grey pattern showed there.
+- **Cause:** The photo is drawn only within the canvas, so out there the filter finds nothing and paints black, which shows through the mat's veil.
+- **Fix:** A redaction is cut off 1.5 device pixels past the canvas, unless something below it can show beside the canvas: a visible text, shape, drawing, loupe or unlocked photo. Then it's drawn whole, as it hides that there too.
+- **Rule:** Never clip a redaction to the canvas's own edge. A clip's edge is soft, and where the canvas ends inside a pixel, the photo and what covers it are each drawn in part, so up to 47 of 255 of the photo showed through. The clip has to follow the zoom that's shown, and take a new canvas size in the frame that draws it (`useResting`), or an undone crop uncovers what it brings back for a frame.

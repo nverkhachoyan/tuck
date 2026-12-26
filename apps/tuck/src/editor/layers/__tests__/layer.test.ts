@@ -23,6 +23,7 @@ import { isImageLayer } from "../image/image";
 import {
 	canStretch,
 	duplicateLayer,
+	firstBesideCanvas,
 	flipLayer,
 	isFlippableLayer,
 	isLayer,
@@ -978,5 +979,50 @@ describe("flipLayer and isFlippableLayer", () => {
 				redactV.strokes[0].points,
 			[-15, 5, 15, -5],
 		);
+	});
+});
+
+describe("the lowest layer that shows beside the canvas", () => {
+	const area = { x: 10, y: 10, width: 50, height: 50 };
+	const photo = landscape().layers[0];
+	const text = createTextLayer(landscape(), "M", {
+		color: "#000000",
+		backgroundColor: null,
+	});
+	const layers: Record<Layer["type"], [layer: Layer, beside: boolean][]> = {
+		image: [
+			[photo, false],
+			[{ ...photo, locked: false }, true],
+		],
+		spotlight: [[createSpotlightLayer(area), false]],
+		redaction: [
+			[createRedactionBox(area, { type: "blur", radius: 12 }) as Layer, false],
+		],
+		text: [[text, true]],
+		drawing: [
+			[
+				createDrawingLayer({
+					type: "pen",
+					color: "#000000",
+					width: 4,
+					points: [0, 0, 9, 9],
+				}),
+				true,
+			],
+		],
+		shape: [
+			[rectangle(), true],
+			[{ ...rectangle(), locked: true }, true],
+			[arrow(), true],
+		],
+		loupe: [[createLoupeLayer(area), true]],
+	};
+
+	test.each(Object.entries(layers))("counts a layer of type %s", (_, kinds) => {
+		for (const [layer, beside] of kinds) {
+			assert.equal(firstBesideCanvas([layer]), beside ? 0 : 1);
+			assert.equal(firstBesideCanvas([photo, layer]), beside ? 1 : 2);
+			assert.equal(firstBesideCanvas([{ ...layer, hidden: true }]), 1);
+		}
 	});
 });

@@ -12,6 +12,7 @@ import {
 } from "@jest/globals";
 import { renderHook } from "@testing-library/react-native";
 import { type ReactElement, useEffect, useState } from "react";
+import { PixelRatio } from "react-native";
 import * as reanimated from "react-native-reanimated";
 import {
 	AlphaType,
@@ -25,6 +26,7 @@ import {
 	createBlankDocument,
 	type EditorDocument,
 } from "../../document/document";
+import type { Size } from "../../document/geometry";
 import { identityTransform } from "../../layers/base";
 import { createImageLayer, type ImageLayer } from "../../layers/image/image";
 import { LayerContent } from "../../layers/LayerContent";
@@ -168,22 +170,40 @@ function scene(
 		dimmedIds = new Set<string>(),
 		selected,
 		groups,
+		size = canvas,
+		offset = 0,
+		zoom = 1,
 	}: {
 		draft?: SceneDraft | null;
 		dimmedIds?: ReadonlySet<string>;
 		selected?: Layer;
 		groups?: EditorDocument["groups"];
+		size?: Size;
+		offset?: number;
+		zoom?: number;
 	} = {},
 ) {
-	const document: EditorDocument = { ...canvas, layers, groups };
+	const document: EditorDocument = {
+		...canvas,
+		width: size.width,
+		height: size.height,
+		layers,
+		groups,
+	};
 	return (
-		<Group>
+		<Group
+			transform={[
+				{ translateX: offset },
+				{ translateY: offset },
+				{ scale: zoom },
+			]}
+		>
 			<EditorScene
 				document={document}
 				selectedLayerId={selected?.id ?? null}
 				selectedLayers={selected ? [selected] : []}
 				draft={draft}
-				viewScale={sharedValue(1)}
+				viewScale={sharedValue(zoom)}
 				settledScale={1}
 				live={live}
 				stroke={null}
@@ -372,6 +392,20 @@ function stripedImage(size: number) {
 	black.setColor(Skia.Color("#000000"));
 	for (let x = 0; x < size; x += 16) {
 		surface.getCanvas().drawRect({ x, y: 0, width: 8, height: size }, black);
+	}
+	surface.flush();
+	return surface.makeImageSnapshot();
+}
+
+// Lines that go on across the canvas's left and right edges.
+function rowsImage(size: number, first: number) {
+	const surface = Skia.Surface.MakeOffscreen(size, size);
+	assert.ok(surface);
+	surface.getCanvas().drawColor(Skia.Color("#FFFFFF"));
+	const black = Skia.Paint();
+	black.setColor(Skia.Color("#000000"));
+	for (let y = first; y < size; y += 16) {
+		surface.getCanvas().drawRect({ x: 0, y, width: size, height: 8 }, black);
 	}
 	surface.flush();
 	return surface.makeImageSnapshot();
@@ -602,4 +636,89 @@ describe("cropping a photo", () => {
 		expect(mounted).not.toHaveBeenCalled();
 		root.unmount();
 	});
+});
+
+describe("a redaction across the canvas's edge", () => {
+	const SIZE = { width: 200, height: 120 };
+	const striped = {
+		...photo("stripes", SIZE.width / 2, 60, 360),
+		locked: true,
+	};
+	const inverted = { ...striped, uri: "inverted" };
+	// Drawn as nothing, yet of a kind that shows beside the canvas.
+	const unseen = { ...box(100, 60, 4, "#808080"), opacity: 0 };
+	const RIGHT_AND_LEFT = [0, SIZE.width];
+
+	beforeEach(() => {
+		// The surface's, where a point is a pixel.
+		jest.spyOn(PixelRatio, "get").mockReturnValue(1);
+		const images = {
+			stripes: rowsImage(360, 0),
+			inverted: rowsImage(360, 8),
+			mask: topHalfMask(80),
+		};
+		jest
+			.mocked(useDecodedImage)
+			.mockImplementation((uri) => images[uri as keyof typeof images] ?? null);
+		jest.mocked(useDecodedFills).mockReturnValue(new Map());
+	});
+
+	// Where the canvas ends inside a pixel, which it then fills only in part.
+	const views = [
+		{ offset: 40, zoom: 1 },
+		{ offset: 40.25, zoom: 1 },
+		{ offset: 40.5, zoom: 1 },
+		{ offset: 40.75, zoom: 0.73 },
+		{ offset: 40.5, zoom: 1.37 },
+	];
+	const viewed = cases.flatMap((one) =>
+		views.map((view) => ({ ...one, ...view })),
+	);
+
+	test.each(viewed)(
+		"covers as much on the canvas and draws nothing beside it: $type $shape, at $offset, zoomed by $zoom",
+		async ({ create, effect, offset, zoom }) => {
+			const live = await liveTransform();
+			const redactions = RIGHT_AND_LEFT.map((x) => {
+				const redaction = create(effect);
+				return {
+					...redaction,
+					id: `${redaction.id}-${x}`,
+					transform: { ...redaction.transform, x, y: 60 },
+				};
+			});
+			const view = { size: SIZE, offset, zoom };
+			const paint = (...layers: Layer[]) => draw(scene(layers, live, view));
+			const plain = await paint(striped);
+			const cut = await paint(striped, ...redactions);
+			const cutInverted = await paint(inverted, ...redactions);
+			const whole = await paint(striped, unseen, ...redactions);
+			const wholeInverted = await paint(inverted, unseen, ...redactions);
+			const start = Math.floor(offset);
+			// How far a pixel lies outside those the canvas fills, even in part.
+			const past = (at: number, size: number) =>
+				Math.max(start - at, at + 1 - Math.ceil(offset + size * zoom));
+			let covered = 0;
+			let beside = 0;
+			for (let y = 0; y < HEIGHT; y++) {
+				// Rows that every kind covers whole, clear of its own soft edges.
+				const inside = Math.abs((y - offset) / zoom - 49) < 7;
+				for (let x = 0; x < WIDTH; x++) {
+					const across = past(x, SIZE.width);
+					if (inside && across <= 0 && across > -10) {
+						// How much of the photo shows through.
+						const now = cut({ x, y })[0] - cutInverted({ x, y })[0];
+						const before = whole({ x, y })[0] - wholeInverted({ x, y })[0];
+						assert.ok(Math.abs(now) <= Math.abs(before) + 3, `${now} at ${x}`);
+						covered++;
+					} else if (Math.max(across, past(y, SIZE.height)) > 2) {
+						near(cut({ x, y }), plain({ x, y }));
+						if (whole({ x, y })[0] !== plain({ x, y })[0]) beside++;
+					}
+				}
+			}
+			assert.ok(covered > 150);
+			assert.ok(beside > 200);
+		},
+	);
 });

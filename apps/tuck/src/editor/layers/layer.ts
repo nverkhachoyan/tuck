@@ -96,6 +96,17 @@ export function layerKindName(layer: Layer): string {
 	}
 }
 
+// The index of the lowest layer that can show beside the canvas, past the end when
+// none does. A redaction above it must cover it there too, wherever either one lies,
+// as they can be dragged.
+export function firstBesideCanvas(layers: readonly Layer[]): number {
+	const index = layers.findIndex(
+		(layer) =>
+			!layer.hidden && layer.type !== "redaction" && !isClippedToCanvas(layer),
+	);
+	return index === -1 ? layers.length : index;
+}
+
 // A locked image is the photo, drawn and hit only within the canvas.
 // A spotlight's dim veil covers the canvas and clips cleanly to its rect.
 export function isClippedToCanvas(layer: Layer): boolean {
