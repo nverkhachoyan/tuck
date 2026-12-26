@@ -73,6 +73,19 @@ afterEach(() => {
 	}
 });
 
+test("commits a save at once, as a page being reloaded has no time left", async () => {
+	const calls: string[] = [];
+	const transaction = {
+		objectStore: () => ({ put: (value: string) => calls.push(value) }),
+		commit: () => calls.push("commit"),
+	};
+	mockRun.mockImplementation(async (_stores, _mode, work) =>
+		(work as (t: typeof transaction) => unknown)(transaction),
+	);
+	await storage.writeProjectFile("a", "project", "summary");
+	expect(calls).toEqual(["summary", "project", "commit"]);
+});
+
 describe("telling other tabs", () => {
 	test("says a project was saved only once it is", async () => {
 		let commit = () => {};

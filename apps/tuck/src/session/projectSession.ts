@@ -21,6 +21,7 @@ export const UNSAVED_REOPEN_MESSAGE =
 export type SessionEditor = {
 	getOpenDocument(): { document: EditorDocument | null; key: string | null };
 	openDocument(document: EditorDocument, key: string | null): void;
+	finishOpenTools(): void;
 	closeDocument(): void;
 	addImageLayers(images: readonly PickedImageRef[]): void;
 };
@@ -206,6 +207,7 @@ export function createProjectSession({
 	// A failed save throws before the editor is cleared, so the session stays open
 	// for a retry.
 	async function end(): Promise<void> {
+		editor.finishOpenTools();
 		const { document, key: projectId } = editor.getOpenDocument();
 		if (!document) return;
 		if (projectId !== null) {

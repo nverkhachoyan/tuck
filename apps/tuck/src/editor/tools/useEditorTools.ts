@@ -6,6 +6,7 @@ import {
 	useState,
 } from "react";
 import { BackHandler, Platform } from "react-native";
+import { finishTypingNumber } from "@/ui/controls/NumberField";
 import type { ToolStarters } from "../controls/toolList";
 import { canFillHoles, isCutOutAvailable } from "../detection/subjectDetection";
 import type { EditorDocument } from "../document/document";
@@ -23,6 +24,7 @@ import {
 import { shapeLabelTransform } from "../layers/shape/shapeGeometry";
 import type { TextLayer } from "../layers/text/text";
 import { textIndexAt } from "../layers/text/textLayerLayout";
+import { onFinishOpenTools } from "../openDocument";
 import { shapeLabelIndexAt } from "../render/shapeLabel";
 import { useStore } from "../store";
 import { selectSelectedLayer, selectSelectedLayers } from "../store/selectors";
@@ -142,14 +144,23 @@ export function useEditorTools({
 	const saveToKit = useSaveToKit({ document, notify });
 	const variants = useToolVariants();
 
+	const finishedSessionId = useRef<number | null>(null);
 	// The session ends at once rather than as the tool unmounts, so Back, which
 	// saves before leaving, sees its changes.
 	const finishTool = () => {
-		if (!tool) return;
+		// Leaving can finish a tool twice before the mode changes, and a second
+		// commit would apply its work again.
+		if (mode.type !== "tool" || finishedSessionId.current === mode.sessionId) {
+			return;
+		}
+		finishedSessionId.current = mode.sessionId;
 		activeToolStore.getSnapshot()?.commit?.();
 		commitToolSession();
 		closeTool();
-		if (BUILT_IN_SPECS[tool].deselectsOnDone && openedFromLayerId === null) {
+		if (
+			BUILT_IN_SPECS[mode.tool].deselectsOnDone &&
+			openedFromLayerId === null
+		) {
 			selectLayer(null);
 		}
 	};
@@ -178,6 +189,21 @@ export function useEditorTools({
 		selectedLayer?.type === "image" && !selectedLayer.hidden
 			? selectedLayer
 			: null;
+
+	const onLeave = useEffectEvent(() => {
+		finishTypingNumber();
+		leaveTool();
+	});
+	useEffect(() => {
+		const leave = () => onLeave();
+		const unregister = onFinishOpenTools(leave);
+		// A swipe or the browser's Back only unmounts the editor. This cleanup runs
+		// before the open tool's own, and before Home ends the session.
+		return () => {
+			unregister();
+			leave();
+		};
+	}, []);
 
 	// `openedFromLayerId` is the layer whose actions opened the tool, which stays selected.
 	const startTool = (

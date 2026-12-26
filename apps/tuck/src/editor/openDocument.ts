@@ -33,6 +33,21 @@ export function addImageLayers(images: readonly PickedImageRef[]) {
 	useStore.getState().actions.addImageLayers(images);
 }
 
+const openEditors = new Set<() => void>();
+
+/** Has `finishOpenTools` call `finishTool` until the returned function is called. */
+export function onFinishOpenTools(finishTool: () => void): () => void {
+	openEditors.add(finishTool);
+	return () => {
+		openEditors.delete(finishTool);
+	};
+}
+
+/** Keeps or drops an open tool's work, as leaving through the Tuck menu does. */
+export function finishOpenTools() {
+	for (const finishTool of openEditors) finishTool();
+}
+
 export function closeDocument() {
 	useStore.getState().actions.closeDocument();
 }

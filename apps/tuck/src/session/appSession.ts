@@ -2,6 +2,7 @@ import type { EditorDocument } from "@/editor/core";
 import {
 	addImageLayers,
 	closeDocument,
+	finishOpenTools,
 	getOpenDocument,
 	openDocument,
 } from "@/editor/openDocument";
@@ -28,6 +29,7 @@ export const appSession = createProjectSession({
 	editor: {
 		getOpenDocument,
 		openDocument,
+		finishOpenTools,
 		closeDocument,
 		addImageLayers,
 	},
