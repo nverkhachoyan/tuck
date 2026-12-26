@@ -9,14 +9,17 @@ import { GestureDetector } from "react-native-gesture-handler";
 import {
 	type DerivedValue,
 	type SharedValue,
+	useAnimatedReaction,
 	useDerivedValue,
 } from "react-native-reanimated";
 import { Canvas, Fill, Group, Path, Skia } from "react-native-skia";
+import { scheduleOnRN } from "react-native-worklets";
 import { colors } from "@/ui/theme";
 import {
 	AnimatedGradientBackground,
 	CanvasBackground,
 } from "../../canvas/CanvasBackground";
+import { ReportShown } from "../../canvas/CanvasCover";
 import {
 	type CanvasCursor,
 	cursorStyle,
@@ -35,6 +38,7 @@ import {
 } from "../../canvas/selection/SelectionOverlay";
 import { noted, useBuilt, useFreeReplaced } from "../../canvas/useFreeReplaced";
 import { useFullImageIds } from "../../canvas/useFullImageIds";
+import { useLayerFilesDecoded } from "../../canvas/useLayerFilesDecoded";
 import { type RulerReading, RulerStrips } from "../../canvas/viewport/Rulers";
 import { RULER_DEPTH } from "../../canvas/viewport/rulerTicks";
 import type { DocumentViewport } from "../../canvas/viewport/viewport";
@@ -62,7 +66,7 @@ import {
 } from "../../layers/shape/shape";
 import { buildPath } from "../../render/strokePaths";
 import { useEditorContext } from "../editorContext";
-import { CropControls } from "./CropDock";
+import { CropControls, useCropControlsHeight } from "./CropDock";
 import type { CropHandle } from "./cropDrag";
 import {
 	type CropState,
@@ -90,20 +94,37 @@ const CURSORS: Record<CropHandle, CanvasCursor> = {
 	move: "move",
 };
 
-/** Opaque canvas replacement and phone controls while Crop is open. */
+// Long enough for a phone to upload the photo for a canvas that has just mounted.
+const FRAMES_TO_SURELY_SHOW = 30;
+
+/**
+ * Canvas replacement and phone controls while Crop is open. None of these views has a
+ * color: the first frame Skia draws hides the editor's canvas, and until then that
+ * stays in sight.
+ */
 export function CropStage({
 	controller,
 	coveredBottom,
+	onShown,
 }: {
 	controller: CropController;
 	coveredBottom: number;
+	onShown: () => void;
 }) {
+	const controlsHeight = useCropControlsHeight(controller);
+	const [drawn, setDrawn] = useState(false);
+	const handleDrawn = useCallback(() => setDrawn(true), []);
 	return (
 		<View style={[styles.stage, { paddingBottom: coveredBottom }]}>
-			<View style={styles.canvas}>
-				<CropCanvas controller={controller} />
+			<View style={styles.container}>
+				<CropCanvas
+					controller={controller}
+					below={coveredBottom + controlsHeight}
+					onDrawn={handleDrawn}
+					onShown={onShown}
+				/>
 			</View>
-			<CropControls controller={controller} />
+			<CropControls controller={controller} hidden={!drawn} />
 		</View>
 	);
 }
@@ -113,8 +134,19 @@ export function CropStage({
  * it'll be, with the document's other layers where they'll land. Outside the
  * box is dimmed; inside it shows the canvas's background where the photo
  * doesn't reach. With no locked photo, nothing is drawn for the anchor.
+ * Reaches `below` past its own bottom, to hide the whole stage in one frame.
  */
-function CropCanvas({ controller }: { controller: CropController }) {
+function CropCanvas({
+	controller,
+	below,
+	onDrawn,
+	onShown,
+}: {
+	controller: CropController;
+	below: number;
+	onDrawn: () => void;
+	onShown: () => void;
+}) {
 	const { previewUri, previewLongSide, rulers } = useEditorContext();
 	const {
 		document,
@@ -240,6 +272,18 @@ function CropCanvas({ controller }: { controller: CropController }) {
 		fullImageIds.has(layer.id)
 			? layer.uri
 			: (previewUri?.(layer.uri) ?? layer.uri);
+	const decoded = useLayerFilesDecoded(document.layers, uriOf, viewScale > 0);
+	// The shared view gets its first fit some time after React's. What mounts before
+	// then draws its first frame from a view without a scale.
+	const [placed, setPlaced] = useState(false);
+	useAnimatedReaction(
+		() => viewport.value.scale > 0,
+		(now, before) => {
+			if (now && !before) scheduleOnRN(setPlaced, true);
+		},
+		[viewport],
+	);
+	const drawable = decoded && placed;
 
 	return (
 		<GestureDetector gesture={gesture}>
@@ -251,8 +295,12 @@ function CropCanvas({ controller }: { controller: CropController }) {
 				    asked for while its surface is still being set up. */}
 				{/* sRGB, like export's offscreen surface: filters and adjustments
 				    work in the canvas's color space, so a P3 one would look stronger. */}
-				<Canvas style={styles.canvas} colorSpace="srgb">
-					{viewScale > 0 && (
+				<Canvas
+					// Skia's web canvas takes no array of styles.
+					style={{ ...styles.canvas, bottom: -below }}
+					colorSpace="srgb"
+				>
+					{drawable && (
 						<Group transform={viewTransform}>
 							<Group clip={box}>
 								{isLinearGradientBackground(background) ? (
@@ -308,13 +356,23 @@ function CropCanvas({ controller }: { controller: CropController }) {
 							<CropFrame crop={crop} viewport={viewport} dragging={dragging} />
 						</Group>
 					)}
-					{rulers && viewScale > 0 && (
+					{rulers && drawable && (
 						<CropRulers
 							crop={crop}
 							viewport={viewport}
 							photoScale={anchor.transform.scaleX}
 							view={size}
 						/>
+					)}
+					{drawable && (
+						<>
+							{/* Beneath the rest, but last, since the scrim is only for what's
+							    drawn by then. The editor stage's color, so nothing jumps in
+							    shade entering the tool. */}
+							<Fill color={colors.canvasWell} blendMode="dstOver" />
+							<ReportShown onShown={onDrawn} />
+							<ReportShown onShown={onShown} frames={FRAMES_TO_SURELY_SHOW} />
+						</>
 					)}
 				</Canvas>
 			</View>
@@ -628,14 +686,15 @@ function CropFrame({
 const styles = StyleSheet.create({
 	stage: {
 		...StyleSheet.absoluteFill,
-		backgroundColor: colors.canvasWell,
 	},
-	// The editor stage's color, so nothing jumps in shade entering the tool.
 	container: {
 		flex: 1,
-		backgroundColor: colors.canvasWell,
 	},
 	canvas: {
-		flex: 1,
+		position: "absolute",
+		top: 0,
+		left: 0,
+		right: 0,
+		pointerEvents: "none",
 	},
 });

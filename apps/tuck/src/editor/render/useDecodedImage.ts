@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SkImage } from "react-native-skia";
 import type { ImageFill } from "../layers/image/image";
 import { decodedImages } from "./decodedImages";
@@ -11,21 +11,26 @@ type Shown = { uri: string | null; image: SkImage | null };
  * the image before (or null, if there was none), so changing the file
  * doesn't blank what's drawn. Null without a `uri`, and undefined until
  * there's an image to draw: before the first has decoded, or once one
- * couldn't be. `onError` must be stable.
+ * couldn't be. One that's in the cache is there from the first render, so a
+ * photo that moves to another view isn't blank for a frame. `onError` must be
+ * stable.
  */
 export function useDecodedImage(
 	uri: string | null,
 	onError: (error: unknown) => void,
 	cache: ImageCache = decodedImages,
 ): SkImage | null | undefined {
-	const [shown, setShown] = useState<Shown | undefined>(() =>
-		uri === null ? { uri, image: null } : undefined,
-	);
+	const [shown, setShown] = useState<Shown | undefined>(() => {
+		if (uri === null) return { uri, image: null };
+		const image = cache.peek(uri);
+		return image && { uri, image };
+	});
 	// The hold on `shown`'s image, let go of only as `shown` moves on, so
 	// it's never an image the cache may have freed.
 	const held = useRef<HeldImage | null>(null);
 
-	useEffect(() => {
+	// Holds the image before the cache can free one that was only peeked at.
+	useLayoutEffect(() => {
 		const show = (next: Shown | undefined, hold: HeldImage | null) => {
 			held.current?.release();
 			held.current = hold;
@@ -39,8 +44,12 @@ export function useDecodedImage(
 			show({ uri, image: null }, null);
 			return;
 		}
-		let pending = true;
 		const hold = cache.acquire(uri);
+		if (hold.image) {
+			show({ uri, image: hold.image }, hold);
+			return;
+		}
+		let pending = true;
 		hold.decoded.then(
 			(image) => {
 				if (!pending) return;
@@ -77,6 +86,19 @@ export function useDecodedImage(
 
 const NO_IMAGES: ReadonlyMap<string, SkImage> = new Map();
 
+function imagesByFile(
+	fills: readonly ImageFill[],
+	images: readonly (SkImage | undefined)[],
+): ReadonlyMap<string, SkImage> | undefined {
+	const byFile = new Map<string, SkImage>();
+	for (const [i, { uri }] of fills.entries()) {
+		const image = images[i];
+		if (!image) return undefined;
+		byFile.set(uri, image);
+	}
+	return byFile;
+}
+
 /**
  * An image layer's fills' images, by file. While new ones decode, it's still
  * those before. Undefined until every fill has decoded, or once one couldn't
@@ -87,11 +109,17 @@ export function useDecodedFills(
 	onError: (error: unknown) => void,
 ): ReadonlyMap<string, SkImage> | undefined {
 	const [shown, setShown] = useState<ReadonlyMap<string, SkImage> | undefined>(
-		() => (fills ? undefined : NO_IMAGES),
+		() =>
+			fills
+				? imagesByFile(
+						fills,
+						fills.map(({ uri }) => decodedImages.peek(uri)),
+					)
+				: NO_IMAGES,
 	);
 	const held = useRef<HeldImage[]>([]);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const show = (
 			next: ReadonlyMap<string, SkImage> | undefined,
 			holds: HeldImage[],
@@ -104,8 +132,16 @@ export function useDecodedFills(
 			show(NO_IMAGES, []);
 			return;
 		}
-		let pending = true;
 		const holds = fills.map(({ uri }) => decodedImages.acquire(uri));
+		const ready = imagesByFile(
+			fills,
+			holds.map(({ image }) => image),
+		);
+		if (ready) {
+			show(ready, holds);
+			return;
+		}
+		let pending = true;
 		const release = () => {
 			pending = false;
 			for (const hold of holds) hold.release();
@@ -114,7 +150,7 @@ export function useDecodedFills(
 			(images) => {
 				if (!pending) return;
 				pending = false;
-				show(new Map(fills.map(({ uri }, i) => [uri, images[i]])), holds);
+				show(imagesByFile(fills, images), holds);
 			},
 			(error: unknown) => {
 				if (!pending) return;

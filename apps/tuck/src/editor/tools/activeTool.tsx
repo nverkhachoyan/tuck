@@ -102,8 +102,10 @@ type ActiveToolController = {
 	renderBar?: () => ReactNode;
 	renderRightPanel?: () => ReactNode;
 	// Covers the canvas, which stays mounted underneath.
-	// `coveredBottom` is how much of the stage's bottom the dock covers.
-	renderStage?: (coveredBottom: number) => ReactNode;
+	// `coveredBottom` is how much of the stage's bottom the dock covers. It draws
+	// nothing until its first frame, which must hide all of the stage at once, and
+	// runs `onShown`, which is stable, when that has surely been on screen.
+	renderStage?: (coveredBottom: number, onShown: () => void) => ReactNode;
 	renderOverlay?: () => ReactNode;
 };
 
@@ -246,8 +248,12 @@ const canvasCropSession = session(useCropTool, (controller) => ({
 	reset: controller.changed ? controller.reset : undefined,
 	renderDock: () => <CropDock controller={controller} />,
 	renderRightPanel: () => <CropPanel controller={controller} />,
-	renderStage: (coveredBottom) => (
-		<CropStage controller={controller} coveredBottom={coveredBottom} />
+	renderStage: (coveredBottom, onShown) => (
+		<CropStage
+			controller={controller}
+			coveredBottom={coveredBottom}
+			onShown={onShown}
+		/>
 	),
 }));
 
