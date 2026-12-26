@@ -3,21 +3,15 @@ import {
 	DashPathEffect,
 	Group,
 	Paint,
-	PaintStyle,
 	Path,
 	Picture,
 	rect,
 	Skia,
-	type SkPath,
 	type SkPicture,
-	StrokeCap,
-	StrokeJoin,
 } from "react-native-skia";
+import { drawShapeParts, type ShapeParts } from "../../render/drawShapeParts";
 import { getBadgeFallbackTypeface, getBadgeTypeface } from "../../render/fonts";
-import {
-	colorWithOpacity,
-	makeDropShadowFilter,
-} from "../../render/shadowFilter";
+import { makeDropShadowFilter } from "../../render/shadowFilter";
 import {
 	layoutShapeLabel,
 	type ShapeLabelLayout,
@@ -59,12 +53,7 @@ import {
 	strokeDashIntervals,
 } from "./shapeGeometry";
 
-type ShapePaths = {
-	fill: SkPath | null;
-	stroke: SkPath | null;
-	filledTips: SkPath | null;
-	strokedTips: SkPath | null;
-	badgeLabel: SkPicture | null;
+type ShapePaths = ShapeParts & {
 	shadowPicture: {
 		picture: SkPicture;
 		labelPicture: SkPicture | null;
@@ -127,57 +116,15 @@ function recordShadowedShape(
 	// saved layer so the whole shape casts a single unified shadow without
 	// double-darkening where stroke meets fill or label (or at opacity < 1).
 	canvas.saveLayer(shadowPaint);
-	if (built.fill && fillColor) {
-		const fillPaint = Skia.Paint();
-		fillPaint.setAntiAlias(true);
-		fillPaint.setStyle(PaintStyle.Fill);
-		fillPaint.setColor(colorWithOpacity(fillColor, fillOpacity));
-		canvas.drawPath(built.fill, fillPaint);
-		fillPaint.dispose();
-	}
-	if (built.stroke) {
-		const strokePaint = Skia.Paint();
-		strokePaint.setAntiAlias(true);
-		strokePaint.setColor(Skia.Color(layer.color));
-		let dashEffect: ReturnType<typeof Skia.PathEffect.MakeDash> | null = null;
-		if (filledStroke) {
-			strokePaint.setStyle(PaintStyle.Fill);
-		} else {
-			strokePaint.setStyle(PaintStyle.Stroke);
-			strokePaint.setStrokeWidth(paintedStrokeWidth);
-			strokePaint.setStrokeCap(StrokeCap.Round);
-			strokePaint.setStrokeJoin(StrokeJoin.Round);
-			if (dashIntervals) {
-				dashEffect = Skia.PathEffect.MakeDash(dashIntervals, 0);
-				strokePaint.setPathEffect(dashEffect);
-			}
-		}
-		canvas.drawPath(built.stroke, strokePaint);
-		dashEffect?.dispose();
-		strokePaint.dispose();
-	}
-	if (built.filledTips) {
-		const tipPaint = Skia.Paint();
-		tipPaint.setAntiAlias(true);
-		tipPaint.setStyle(PaintStyle.Fill);
-		tipPaint.setColor(Skia.Color(layer.color));
-		canvas.drawPath(built.filledTips, tipPaint);
-		tipPaint.dispose();
-	}
-	if (built.strokedTips) {
-		const tipPaint = Skia.Paint();
-		tipPaint.setAntiAlias(true);
-		tipPaint.setStyle(PaintStyle.Stroke);
-		tipPaint.setStrokeWidth(thickness);
-		tipPaint.setStrokeCap(StrokeCap.Round);
-		tipPaint.setStrokeJoin(StrokeJoin.Round);
-		tipPaint.setColor(Skia.Color(layer.color));
-		canvas.drawPath(built.strokedTips, tipPaint);
-		tipPaint.dispose();
-	}
-	if (built.badgeLabel) {
-		canvas.drawPicture(built.badgeLabel);
-	}
+	drawShapeParts(canvas, built, {
+		color: layer.color,
+		fillColor,
+		fillOpacity,
+		filledStroke,
+		paintedStrokeWidth,
+		tipStrokeWidth: thickness,
+		dashIntervals,
+	});
 	if (textLabel) {
 		canvas.drawPicture(textLabel.picture);
 	}

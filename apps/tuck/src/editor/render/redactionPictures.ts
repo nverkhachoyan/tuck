@@ -77,7 +77,7 @@ export function recordRedactionStrokes(
 	effect: RedactionEffect,
 	transform: Transform,
 	strokeMarks: MaskMark[],
-	live: { mark: MaskMark; layerTransform: Transform | null } | null,
+	live: { marks: MaskMark[]; layerTransform: Transform | null } | null,
 	bounds: SkRect | null,
 ): SkPicture {
 	"worklet";
@@ -98,14 +98,14 @@ export function recordRedactionStrokes(
 		if (live) {
 			const t = live.layerTransform;
 			canvas.save();
-			// The live stroke is in document space: `toInverseTransformList`, in the
+			// The live strokes are in document space: `toInverseTransformList`, in the
 			// canvas's own calls.
 			if (t) {
 				canvas.scale(1 / t.scaleX, 1 / t.scaleY);
 				canvas.rotate((-t.rotation * 180) / Math.PI, 0, 0);
 				canvas.translate(-t.x, -t.y);
 			}
-			draw(live.mark);
+			for (const mark of live.marks) draw(mark);
 			canvas.restore();
 		}
 		pen.dispose();

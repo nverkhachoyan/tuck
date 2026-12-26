@@ -1,25 +1,19 @@
-import { type DerivedValue, useDerivedValue } from "react-native-reanimated";
-import { Group, Rect, rect } from "react-native-skia";
+import { useCallback } from "react";
+import type { DerivedValue } from "react-native-reanimated";
+import { ClipOp, PaintStyle, type SkCanvas, Skia } from "react-native-skia";
 import { colors } from "@/ui/theme";
 import { rectFromCorners } from "../../document/geometry";
 import { identityTransform } from "../../layers/base";
-import { FilteredBox } from "../../layers/redaction/RedactionLayerView";
 import type { RedactionEffect } from "../../layers/redaction/redaction";
+import { redactionFilter } from "../../render/redactionFilters";
 import type { CanvasTool } from "../input/canvasTool";
-import {
-	SELECTION_STROKE_PX,
-	useScreenPixels,
-} from "../selection/SelectionOverlay";
-import {
-	dragEnds,
-	type LiveStroke,
-	type StrokeRenderer,
-	unlanded,
-} from "./strokeTypes";
+import { SELECTION_STROKE_PX } from "../selection/SelectionOverlay";
+import { dragEnds, type LiveStroke, type StrokeRenderer } from "./strokeTypes";
+import { UnlandedStrokes } from "./UnlandedStrokes";
 
 type RedactBoxTool = Extract<CanvasTool, { type: "redactBox" }>;
 
-function LiveBox({
+function LiveBoxes({
 	stroke,
 	effect,
 	viewScale,
@@ -28,32 +22,39 @@ function LiveBox({
 	effect: RedactionEffect;
 	viewScale: DerivedValue<number>;
 }) {
-	const outline = useScreenPixels(viewScale, SELECTION_STROKE_PX);
-	const box = useDerivedValue(() => {
-		const points = unlanded(stroke);
-		if (points.length === 0) return rect(0, 0, 0, 0);
-		const [from, to] = dragEnds(points);
-		return rectFromCorners(from, to);
-	});
-	return (
-		<Group>
-			{effect.type === "solid" ? (
-				<Rect rect={box} color={effect.color} />
-			) : (
-				<FilteredBox box={box} effect={effect} transform={identityTransform} />
-			)}
-			<Rect
-				rect={box}
-				color={colors.selection}
-				style="stroke"
-				strokeWidth={outline}
-			/>
-		</Group>
+	const draw = useCallback(
+		(canvas: SkCanvas, points: number[]) => {
+			"worklet";
+			if (points.length === 0) return;
+			const [from, to] = dragEnds(points);
+			const box = rectFromCorners(from, to);
+			const paint = Skia.Paint();
+			paint.setAntiAlias(true);
+			if (effect.type === "solid") {
+				paint.setColor(Skia.Color(effect.color));
+				canvas.drawRect(box, paint);
+			} else {
+				const filter = redactionFilter(effect, identityTransform);
+				canvas.save();
+				canvas.clipRect(box, ClipOp.Intersect, true);
+				canvas.saveLayer(undefined, null, filter);
+				canvas.restore();
+				canvas.restore();
+				filter.dispose();
+			}
+			paint.setStyle(PaintStyle.Stroke);
+			paint.setStrokeWidth(SELECTION_STROKE_PX / viewScale.value);
+			paint.setColor(Skia.Color(colors.selection));
+			canvas.drawRect(box, paint);
+			paint.dispose();
+		},
+		[effect, viewScale],
 	);
+	return <UnlandedStrokes stroke={stroke} draw={draw} />;
 }
 
 export const redactBoxStrokeRenderer: StrokeRenderer<RedactBoxTool> = {
 	renderNewLayer: (stroke, tool, viewScale) => (
-		<LiveBox stroke={stroke} effect={tool.effect} viewScale={viewScale} />
+		<LiveBoxes stroke={stroke} effect={tool.effect} viewScale={viewScale} />
 	),
 };

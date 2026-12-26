@@ -1,29 +1,33 @@
-import { useDerivedValue } from "react-native-reanimated";
-import { Group } from "react-native-skia";
-import { MaskStrokePath } from "../../layers/image/ImagePixels";
+import { useCallback } from "react";
+import { Group, type SkCanvas } from "react-native-skia";
+import { maskStrokeColor } from "../../layers/image/ImagePixels";
 import type { CutStroke } from "../../layers/image/image";
 import { LayerContent } from "../../layers/LayerContent";
 import { toInverseTransformList } from "../../layers/layerTransform";
-import { strokePath } from "../../render/strokePaths";
 import type { CanvasTool } from "../input/canvasTool";
-import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
-import { type LiveStroke, type StrokeRenderer, unlanded } from "./strokeTypes";
+import { drawLine } from "./drawLine";
+import type { LiveStroke, StrokeRenderer } from "./strokeTypes";
+import { UnlandedStrokes } from "./UnlandedStrokes";
 
 type CutBrushTool = Extract<CanvasTool, { type: "cutBrush" }>;
 
-function LiveCutPath({
+function LiveCut({
 	stroke,
 	brush,
 }: {
 	stroke: LiveStroke;
 	brush: Omit<CutStroke, "points">;
 }) {
-	const built = useBuilt();
-	const path = useDerivedValue(() =>
-		noted(built, strokePath(unlanded(stroke))),
+	const { width, feather } = brush;
+	const color = maskStrokeColor(brush);
+	const draw = useCallback(
+		(canvas: SkCanvas, points: number[]) => {
+			"worklet";
+			drawLine(canvas, points, { width, color, blur: feather });
+		},
+		[width, color, feather],
 	);
-	useFreeReplaced(built, path);
-	return <MaskStrokePath path={path} stroke={brush} />;
+	return <UnlandedStrokes stroke={stroke} draw={draw} />;
 }
 
 export const cutBrushStrokeRenderer: StrokeRenderer<CutBrushTool> = {
@@ -50,11 +54,7 @@ export const cutBrushStrokeRenderer: StrokeRenderer<CutBrushTool> = {
 							...toInverseTransformList(layer.transform),
 						]}
 					>
-						<LiveCutPath
-							key={stroke.landedId}
-							stroke={stroke}
-							brush={tool.brush}
-						/>
+						<LiveCut stroke={stroke} brush={tool.brush} />
 					</Group>
 				}
 				matrix={matrix}

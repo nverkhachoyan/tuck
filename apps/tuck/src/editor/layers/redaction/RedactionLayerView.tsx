@@ -48,7 +48,7 @@ export function RedactionLayerView({
 	);
 }
 
-export function FilteredBox({
+function FilteredBox({
 	box,
 	effect,
 	transform,

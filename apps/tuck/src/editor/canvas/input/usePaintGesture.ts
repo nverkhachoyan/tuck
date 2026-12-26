@@ -8,6 +8,7 @@ import {
 	type DocumentViewport,
 	viewPointToDocument,
 } from "../viewport/viewport";
+import { placeStroke, type StrokePlaces } from "./strokePlaces";
 import type { PenNib } from "./usePenNib";
 
 const MIN_POINT_GAP_PX = 1.5;
@@ -23,6 +24,7 @@ export function usePaintGesture({
 	viewport,
 	points,
 	strokeId,
+	places,
 	onStroke,
 	shouldTakeDrag,
 	straighten = false,
@@ -38,6 +40,8 @@ export function usePaintGesture({
 	points: SharedValue<number[]>;
 	// Goes up by one with each stroke.
 	strokeId: SharedValue<number>;
+	// What's drawn of `points` and the strokes before it.
+	places: StrokePlaces;
 	// Times are in milliseconds since the epoch.
 	onStroke: (
 		points: number[],
@@ -84,16 +88,23 @@ export function usePaintGesture({
 		return [Math.round(point.x * 100) / 100, Math.round(point.y * 100) / 100];
 	};
 
+	const show = () => {
+		"worklet";
+		placeStroke(places, strokeId.value, points.value, nib?.shares.value ?? []);
+	};
+
 	const cancel = () => {
 		"worklet";
 		cancelled.value = true;
 		if (active) active.value = false;
 		generation.value += 1;
-		points.value = [];
-		nib?.clear();
 		// Two fingers landing at once cancel before `onBegin`, when the last stroke is
 		// already on its way to the document.
-		if (down.value) onSegment?.([]);
+		if (!down.value) return;
+		points.value = [];
+		nib?.clear();
+		show();
+		onSegment?.([]);
 	};
 
 	const markStraight = () => {
@@ -110,6 +121,7 @@ export function usePaintGesture({
 		points.value = away
 			? straightStroke([line[0], line[1], fingerX.value, fingerY.value])
 			: line;
+		show();
 		if (tick) scheduleOnRN(hapticTick);
 	};
 
@@ -144,6 +156,7 @@ export function usePaintGesture({
 			return value;
 		});
 		nib?.mark();
+		show();
 		onSegment?.(first ? [x, y] : [lastX, lastY, x, y]);
 	};
 
@@ -200,6 +213,7 @@ export function usePaintGesture({
 				cancelled.value || !ownsDrag.value ? [] : toDocument(event.x, event.y);
 			nib?.press(event);
 			if (points.value.length > 0) nib?.mark();
+			show();
 			onSegment?.([]);
 			if (points.value.length > 0) onSegment?.(points.value);
 			brushX.value = points.value[0] ?? 0;
@@ -227,6 +241,7 @@ export function usePaintGesture({
 			if (straight.value && points.value.length >= 2) {
 				const line = points.value;
 				points.value = straightStroke([line[0], line[1], x, y]);
+				show();
 				return;
 			}
 			nib?.move(event);

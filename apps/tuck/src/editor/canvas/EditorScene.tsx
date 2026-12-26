@@ -36,6 +36,7 @@ import {
 import type { SpacingGuide } from "./selection/snapping";
 import type { LiveMarquee } from "./selection/useMarqueeGesture";
 import { SyncErase } from "./strokes/eraseFades";
+import { FollowStrokes } from "./strokes/FollowStrokes";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";
 
@@ -318,16 +319,14 @@ export function EditorScene({
 					show={stroke.erase.show}
 				/>
 			)}
-			{stroke?.previewsNewLayer && (
-				<Fragment key={stroke.landedId}>
-					{strokeRendererOf(stroke.tool).renderNewLayer?.(
-						stroke,
-						stroke.tool,
-						viewScale,
-						canvasSize,
-					)}
-				</Fragment>
-			)}
+			{stroke && <FollowStrokes landedId={stroke.landedId} />}
+			{stroke?.previewsNewLayer &&
+				strokeRendererOf(stroke.tool).renderNewLayer?.(
+					stroke,
+					stroke.tool,
+					viewScale,
+					canvasSize,
+				)}
 			<Group clip={canvas} invertClip>
 				<Fill color={colors.canvasWell} opacity={0.7} />
 				{/* BlurMask on a Rect uses Skia's analytical blurred-rect shader

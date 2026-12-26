@@ -31,12 +31,13 @@ How tapping **Pen**, dragging across the photo, lifting, and closing Pen flow th
 2. **Positive ownership check:** `useToolStroke` looks up `STROKE_BEHAVIORS.draw.paintOptions(tool)` (`straighten`, `straightenAtStart`, `smoothing`, `tapered`) and passes `shouldTakeStroke` to `usePaintGesture`.
    - On touch-down `usePaintGesture` runs `shouldTakeStroke` on the UI thread → `dragOwnerAt(...)` (`canvas/input/dragRouter.ts`) sees `policy.mode === "stroke"` with `!policy.dragsSelection` and returns `"stroke"`.
    - One `DragOwner` per touch-down means transform, marquee, and one-finger pan receive `false` and stay idle.
-3. **UI-thread point accumulation:** `usePaintGesture` maps screen to document space (`viewPointToDocument`, rounded to `0.01`), bumps `strokeId.value`, and appends `[x, y]` to `strokePoints` (`SharedValue<number[]>`). No React state updates mid-stroke.
+3. **UI-thread point accumulation:** `usePaintGesture` maps screen to document space (`viewPointToDocument`, rounded to `0.01`), bumps `strokeId.value`, and appends `[x, y]` to `strokePoints` (`SharedValue<number[]>`). `placeStroke` puts them in the stroke's own place (`canvas/input/strokePlaces.ts`), which the next strokes leave alone. No React state updates mid-stroke.
    - For a tapered pen, `usePenNib` keeps `shares` beside points: width drawn at each point from stylus pressure or speed (`penWidths.ts`). Straightening clears them so it's even.
 4. **Live Skia preview:** `useToolStroke` builds a `LiveStroke` from `STROKE_BEHAVIORS.draw.canAddTo`, `previewsInLayer`, and `previewsNewLayer`.
    - `EditorCanvas` draws the hover/active brush ring via `strokeRendererOf(tool).renderOverlay` (`<BrushRing>`).
    - If Pen can append to the selected drawing (`canAddTo` matches unlocked drawing + same `layerBlend`), `SceneLayer` calls `drawStrokeRenderer.renderInLayer` (`canvas/strokes/draw.tsx`) with `<LivePath>` (or `<LiveTaperedPath>` in inverse layer transform) into `<LayerContent stroke={...}>`.
    - Otherwise `EditorScene` calls `renderNewLayer`, wrapping highlighter (`tip === "marker"`) strokes in `<Group layer={<Paint blendMode="multiply" />}>`.
+   - `<EachStroke>` draws every stroke the canvas doesn't have in the document yet, one node per place, keyed by stroke id. Tools other than pens draw theirs in one recording (`<UnlandedStrokes>`). `<FollowStrokes>` makes nodes new to a tree follow their strokes right behind its commit.
    - In `LivePath`, `unlanded(stroke)` returns points only while `stroke.id.value > stroke.landedId`, feeding `strokePath` → `<BrushStroke>` (`DrawingLayerView.tsx`); on web `useFreeReplaced` disposes superseded per-frame paths.
    - `LiveTaperedPath` fills an outline (`variedOutline.ts`); `updateLiveWidths` gives points the width they'd save with, keeping all but the last few fixed so each frame builds just the end.
 

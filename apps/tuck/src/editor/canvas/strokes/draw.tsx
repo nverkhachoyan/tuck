@@ -18,6 +18,7 @@ import {
 import type { CanvasTool } from "../input/canvasTool";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { BrushRing } from "./BrushRing";
+import { EachStroke } from "./EachStroke";
 import { LiveTaperedPath } from "./LiveTaperedPath";
 import {
 	DIMMED_OPACITY,
@@ -80,6 +81,14 @@ function LivePen({ stroke, tool }: { stroke: LiveStroke; tool: DrawTool }) {
 	);
 }
 
+function LivePens({ stroke, tool }: { stroke: LiveStroke; tool: DrawTool }) {
+	return (
+		<EachStroke stroke={stroke}>
+			{(each) => <LivePen stroke={each} tool={tool} />}
+		</EachStroke>
+	);
+}
+
 const RING_CORNER = { round: 0.5, rounded: ROUNDED_END, square: 0 };
 
 export const drawStrokeRenderer: StrokeRenderer<DrawTool> = {
@@ -110,7 +119,7 @@ export const drawStrokeRenderer: StrokeRenderer<DrawTool> = {
 			uri={uri}
 			stroke={
 				<Group transform={toInverseTransformList(layer.transform)}>
-					<LivePen key={stroke.landedId} stroke={stroke} tool={tool} />
+					<LivePens stroke={stroke} tool={tool} />
 				</Group>
 			}
 			matrix={matrix}
@@ -120,13 +129,13 @@ export const drawStrokeRenderer: StrokeRenderer<DrawTool> = {
 		/>
 	),
 	renderNewLayer: (stroke, tool) => {
-		const path = <LivePen stroke={stroke} tool={tool} />;
+		const paths = <LivePens stroke={stroke} tool={tool} />;
 		// A new highlighter multiplies as it's drawn. It lands as its own
 		// layer, which multiplies the same way.
 		return tool.brush.tip === "marker" ? (
-			<Group layer={<Paint blendMode="multiply" />}>{path}</Group>
+			<Group layer={<Paint blendMode="multiply" />}>{paths}</Group>
 		) : (
-			path
+			paths
 		);
 	},
 };

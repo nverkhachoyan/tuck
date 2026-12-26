@@ -107,6 +107,17 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Fix:** Swipes are tested against the drawings on screen (`shownTargets`), not the app's. `SyncErase` changes those behind Skia's drawing of the new tree, drops the swipes that landed in it, and finds the places of the others again from their points.
 - **Rule:** The canvas can be some frames behind the document, so never write a stroke's place into what's drawn from the document's newest version, and never clear a finished swipe at the next press. The same goes for a cancel: it drops only the swipe still down.
 
+## A finished stroke vanished when the next one began
+
+*In `editor/canvas/input/strokePlaces.ts` and `editor/canvas/strokes/FollowStrokes.tsx` ([#809](https://github.com/nverkhachoyan/tuck/issues/809)).*
+
+- **Symptom:** With quick strokes, a finished pen stroke, shape or redaction disappeared at the next press and came back once the canvas drew it from the document (up to 0.25 s on Android, seconds with a slow canvas). A redaction showed what it hides meanwhile.
+- **Cause:** (1) All strokes were drawn live from one shared value, which the next press emptied. (2) The live nodes were mounted again each time a stroke landed. A new derived value holds what it read while rendering and follows its inputs only after a passive effect, which waits behind the app's next render, so a stroke begun in between was missing.
+- **Fix:** Each stroke has its own place (`placeStroke`), and every one the canvas doesn't have in the document yet is drawn: `UnlandedStrokes` puts them in one recording. Pens keep a node per stroke in `EachStroke`, keyed by the stroke's id and with its first props, so one that lands takes only its own node away and the others don't start over. `FollowStrokes` runs the passive effects right behind the commit for derived values that are new.
+- **Rule:** What the canvas draws ahead of the document stays until the canvas has that document, not until the next gesture. Don't mount a live node per place: Skia replays every node and reads every shared value in each frame, so 12 empty places took a third of the frames from a shape with a shadow. One recording costs the same however many places are empty. While idle it still draws a stroke without points: the GPU compiles a paint's pipelines the first time it's used, and that would otherwise hold up the first stroke by up to 0.3 s.
+
+**How to trace:** Copy the canvas in a `ResizeObserver` callback, which runs after the animation frame's drawing, and look at a pixel of each stroke in every frame. 500 strokes in the document and software rendering make it happen on every stroke.
+
 ## The picture from before a crop flashed after Done
 
 *In `editor/canvas/CanvasCover.tsx` and `editor/chrome/EditorStage.tsx` ([#794](https://github.com/nverkhachoyan/tuck/issues/794)).*
