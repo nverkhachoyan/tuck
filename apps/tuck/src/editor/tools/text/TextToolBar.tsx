@@ -442,7 +442,7 @@ function TextBoxPopover({
 
 const styles = StyleSheet.create({
 	sizePopover: {
-		width: 220,
+		minWidth: 220,
 		padding: space.xs,
 	},
 	popoverScroll: {
