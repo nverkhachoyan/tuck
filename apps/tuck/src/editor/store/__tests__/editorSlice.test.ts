@@ -626,6 +626,36 @@ describe("editorSlice", () => {
 		assert.equal(store.getState().document, start);
 	});
 
+	test("padding or framing a canvas-cropped photo undoes in one step", () => {
+		const { store } = storeWithText();
+		const actions = store.getState().actions;
+		const start = store.getState().document;
+		assert.ok(start);
+		const [base] = start.layers;
+		const cropped = {
+			...start,
+			height: start.height - 100,
+			layers: start.layers.map((layer) => ({
+				...layer,
+				transform: { ...layer.transform, y: layer.transform.y - 100 },
+			})),
+		};
+		actions.openDocument(cropped, "cropped");
+		const beforePast = store.getState().past.length;
+		for (const edit of [
+			() => actions.padCanvas(0),
+			() => actions.padCanvas(canvasPaddingForPreset(cropped, "l")),
+			() => actions.applyCanvasFrame(),
+		]) {
+			edit();
+			assert.ok(firstImage(store).crop);
+			assert.equal(firstImage(store).id, base.id);
+			assert.equal(store.getState().past.length, beforePast + 1);
+			actions.undo();
+			assert.equal(store.getState().document, cropped);
+		}
+	});
+
 	test("edits without a document are ignored", () => {
 		const store = createTestStore();
 		const actions = store.getState().actions;

@@ -1,12 +1,20 @@
 import { createLayerId } from "../layers/base";
 import {
 	canFrameImage,
+	holdImagePixels,
 	type ImageLayer,
 	type ImageStyleEdit,
 	imageChromeHeight,
+	imageLocalToPixel,
+	imageShapeMask,
 	maxImageCornerRadius,
+	withImageCrop,
 	withImageStyle,
 } from "../layers/image/image";
+import {
+	imageVisibleSize,
+	MIN_IMAGE_CROP_PIXELS,
+} from "../layers/image/imageCrop";
 import { replacePhoto } from "../layers/image/imageEdits";
 import { flipLayer, type Layer } from "../layers/layer";
 import {
@@ -41,11 +49,14 @@ import {
 } from "./framing";
 import {
 	type Box,
+	boundingBox,
 	boxCorners,
 	cosSin,
 	liesOver,
 	normalizeAngle,
+	rectFromCorners,
 	type Size,
+	toLayerSpace,
 } from "./geometry";
 import { clampCanvasSide, MAX_CANVAS_PIXELS, MAX_CANVAS_SIDE } from "./values";
 
@@ -64,6 +75,9 @@ const PADDING_MIN: Record<Exclude<CanvasPaddingPreset, "none">, number> = {
 };
 const FRAME_CORNER_RADIUS_SHARE = 0.03;
 const FRAME_CORNER_RADIUS_MIN = 8;
+
+// In canvas pixels: whole-pixel canvas sides can leave this much of a photo out.
+const CANVAS_FIT_TOLERANCE = 0.5;
 
 export type CanvasFrameStyle = {
 	imageStyle?: ImageStyleEdit;
@@ -110,6 +124,105 @@ function anchorCanvasSize(anchor: FramingAnchor): Size {
 	};
 }
 
+/**
+ * Whether the canvas, `side` long, cuts off an anchor that runs from `start` to
+ * `end`. A window bar added to a photo that filled the canvas pushes half its
+ * height (`halfBar`) out at both ends, which nobody cropped off.
+ */
+function cutsOff(
+	start: number,
+	end: number,
+	side: number,
+	halfBar: number,
+): boolean {
+	const before = -start;
+	const after = end - side;
+	const over = Math.max(before, after);
+	if (over <= CANVAS_FIT_TOLERANCE) return false;
+	return (
+		Math.abs(before - after) > 0.01 || over > halfBar + CANVAS_FIT_TOLERANCE
+	);
+}
+
+/**
+ * The document with what the canvas cuts off its photo cropped off the photo
+ * itself, so a larger canvas can't bring it back. Nothing moves on the canvas.
+ * Null when an image crop can't do that: the photo is straightened, a cutout,
+ * or shape-masked, or too little of it is left.
+ */
+function clipAnchorToCanvas(document: EditorDocument): EditorDocument | null {
+	const { layer, width, height, headerHeight, transform } =
+		framingAnchor(document);
+	if (!layer) return document;
+	const { halfWidth, halfHeight } = boundingBox(transform, {
+		halfWidth: width / 2,
+		halfHeight: height / 2,
+	});
+	const { cos, sin } = cosSin(transform.rotation);
+	const axisAligned = Math.abs(cos * sin) < 1e-6;
+	const halfBar = axisAligned ? (headerHeight * transform.scaleY) / 2 : 0;
+	let left = transform.x - halfWidth;
+	let right = transform.x + halfWidth;
+	let top = transform.y - halfHeight;
+	let bottom = transform.y + halfHeight;
+	const cutX = cutsOff(left, right, document.width, halfBar * Math.abs(sin));
+	const cutY = cutsOff(top, bottom, document.height, halfBar * Math.abs(cos));
+	if (!cutX && !cutY) return document;
+	// A shape mask would be refitted to the crop, showing what it hides now.
+	if (!axisAligned || !canFrameImage(layer) || imageShapeMask(layer)) {
+		return null;
+	}
+	if (cutX) {
+		left = Math.max(0, left);
+		right = Math.min(document.width, right);
+	}
+	if (cutY) {
+		top = Math.max(0, top);
+		bottom = Math.min(document.height, bottom);
+	}
+	if (right <= left || bottom <= top) return null;
+
+	const shown = rectFromCorners(
+		toLayerSpace(transform, { x: left, y: top }),
+		toLayerSpace(transform, { x: right, y: bottom }),
+	);
+	const photoTop = Math.max(shown.y, headerHeight - height / 2);
+	const photoBottom = shown.y + shown.height;
+	if (photoBottom <= photoTop) return null;
+	const pixels = rectFromCorners(
+		imageLocalToPixel(layer, { x: shown.x, y: photoTop }),
+		imageLocalToPixel(layer, { x: shown.x + shown.width, y: photoBottom }),
+	);
+	// `withImageCrop` would grow a smaller crop back over what was cut off.
+	if (
+		pixels.width < Math.min(MIN_IMAGE_CROP_PIXELS, layer.width) - 1e-6 ||
+		pixels.height < Math.min(MIN_IMAGE_CROP_PIXELS, layer.height) - 1e-6
+	) {
+		return null;
+	}
+
+	// A window bar can't be cropped, so it goes once its title line, halfway
+	// down, is cut off.
+	const barCutOff =
+		headerHeight > 0 &&
+		(shown.y + height / 2 - headerHeight / 2) * transform.scaleY >
+			CANVAS_FIT_TOLERANCE;
+	const unbarred = barCutOff
+		? holdImagePixels(layer, withImageStyle(layer, { chrome: null }))
+		: layer;
+	const clipped = withImageCrop(
+		unbarred,
+		{
+			x: pixels.x / layer.width,
+			y: pixels.y / layer.height,
+			width: pixels.width / layer.width,
+			height: pixels.height / layer.height,
+		},
+		"pixels",
+	);
+	return replaceLayer(document, layer, clipped);
+}
+
 /** Clamps uniform padding so `base + 2 * pad` stays within side and pixel limits. */
 function clampCanvasPadding(base: Size, padding: number): number {
 	const wanted = Math.max(0, Math.round(padding));
@@ -140,18 +253,15 @@ export function canvasPaddingForPreset(
 	document: EditorDocument,
 	preset: CanvasPaddingPreset,
 ): number {
-	return canvasPaddingForSize(
-		anchorCanvasSize(framingAnchor(document)),
-		preset,
-	);
+	const clipped = clipAnchorToCanvas(document) ?? document;
+	return canvasPaddingForSize(anchorCanvasSize(framingAnchor(clipped)), preset);
 }
 
-function defaultFrameCornerRadius(
-	layer: Pick<ImageLayer, "width" | "height">,
-): number {
+function defaultFrameCornerRadius(layer: ImageLayer): number {
+	const { width, height } = imageVisibleSize(layer);
 	const raw = Math.max(
 		FRAME_CORNER_RADIUS_MIN,
-		Math.round(Math.min(layer.width, layer.height) * FRAME_CORNER_RADIUS_SHARE),
+		Math.round(Math.min(width, height) * FRAME_CORNER_RADIUS_SHARE),
 	);
 	return Math.min(maxImageCornerRadius(layer), raw);
 }
@@ -159,7 +269,9 @@ function defaultFrameCornerRadius(
 export function matchingCanvasPaddingPreset(
 	document: EditorDocument,
 ): CanvasPaddingPreset | null {
-	const anchor = framingAnchor(document);
+	const clipped = clipAnchorToCanvas(document);
+	if (!clipped) return null;
+	const anchor = framingAnchor(clipped);
 	if (!anchor.layer) return null;
 	if (
 		Math.abs(anchor.transform.x - document.width / 2) > 1 ||
@@ -195,13 +307,17 @@ export function matchingCanvasPaddingPreset(
  * `reframeDocument` so every existing annotation moves cleanly with the base
  * photo. Idempotent relative to the anchor size (toggling None/S/M/L never
  * compounds). Optionally pairs an anchor image style and backdrop in one step.
+ * What the canvas cuts off the photo stays off: when it couldn't
+ * (`clipAnchorToCanvas`), the document is left as it is.
  */
 export function padCanvas(
 	document: EditorDocument,
 	padding: number,
 	frameStyle?: CanvasFrameStyle,
 ): EditorDocument {
-	const anchor = framingAnchor(document);
+	const clipped = clipAnchorToCanvas(document);
+	if (!clipped) return document;
+	const anchor = framingAnchor(clipped);
 	const base = anchorCanvasSize(anchor);
 	const safePad = clampCanvasPadding(base, padding);
 	const wantedWidth = base.width + safePad * 2;
@@ -212,13 +328,13 @@ export function padCanvas(
 		frameStyle?.background !== undefined
 			? frameStyle.background
 			: frameStyle?.defaultBackground !== undefined &&
-					document.background === null
+					clipped.background === null
 				? frameStyle.defaultBackground
-				: document.background;
+				: clipped.background;
 	return reframe(
-		document,
+		clipped,
 		{
-			...documentFraming(document),
+			...documentFraming(clipped),
 			width,
 			height,
 			background: nextBackground,
@@ -242,16 +358,17 @@ export function applyCanvasFrame(
 	document: EditorDocument,
 	preset: Exclude<CanvasPaddingPreset, "none"> = "m",
 ): EditorDocument {
-	const anchor = framingAnchor(document).layer;
+	const clipped = clipAnchorToCanvas(document);
+	const anchor = clipped && framingAnchor(clipped).layer;
 	if (!anchor) return document;
-	const padding = canvasPaddingForPreset(document, preset);
+	const padding = canvasPaddingForPreset(clipped, preset);
 	const imageStyle: ImageStyleEdit = canFrameImage(anchor)
 		? {
 				cornerRadius: defaultFrameCornerRadius(anchor),
 				shadow: softShadow(),
 			}
 		: { shadow: softShadow() };
-	return padCanvas(document, padding, {
+	return padCanvas(clipped, padding, {
 		imageStyle,
 		defaultBackground: DEFAULT_FRAME_BACKGROUND,
 	});

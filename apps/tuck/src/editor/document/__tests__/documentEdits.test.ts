@@ -7,11 +7,17 @@ import { assertNear, drawnAt } from "../../layers/image/__tests__/drawnAt";
 import {
 	createImageLayer,
 	type ImageLayer,
+	imageChromeHeight,
 	imageCornerRadius,
+	imageLocalToPixel,
+	withImageStyle,
 } from "../../layers/image/image";
+import { type ImageCrop, imageCrop } from "../../layers/image/imageCrop";
+import { setImageStyle } from "../../layers/image/imageEdits";
 import { withMask } from "../../layers/image/mask";
 import { imageShapeMasks } from "../../layers/image/shapeMask";
 import { type Layer, mirrorLayer } from "../../layers/layer";
+import { createLoupeLayer } from "../../layers/loupe/loupe";
 import {
 	createRedactionBox,
 	createRedactionStrokes,
@@ -41,7 +47,8 @@ import {
 	resizeCanvas,
 	setBackground,
 } from "../documentEdits";
-import { documentFraming } from "../framing";
+import { documentFraming, reframeDocument } from "../framing";
+import { type Point, type Rect, toLayerSpace } from "../geometry";
 
 const boxOf = (layer: Layer) =>
 	"strokes" in layer
@@ -274,6 +281,376 @@ describe("padCanvas & applyCanvasFrame", () => {
 
 		const blank = createBlankDocument(1080, 1080, null);
 		assert.equal(applyCanvasFrame(blank), blank);
+	});
+});
+
+describe("padding and framing a photo the canvas crops", () => {
+	const WIDTH = 600;
+	const HEIGHT = 1000;
+	const uncropped = (style: Partial<ImageLayer> = {}): EditorDocument => {
+		const document = createDocumentFromImage(
+			"file:///shot.png",
+			WIDTH,
+			HEIGHT,
+			true,
+		);
+		const layer = document.layers[0] as ImageLayer;
+		return { ...document, layers: [{ ...layer, ...style }] };
+	};
+	const base = (document: EditorDocument) => document.layers[0] as ImageLayer;
+
+	// Canvas Crop: `rect` of the canvas becomes the canvas.
+	const canvasCrop = (document: EditorDocument, rect: Rect): EditorDocument => {
+		const framing = documentFraming(document);
+		const { transform } = framing;
+		return reframeDocument(
+			document,
+			{
+				...framing,
+				width: rect.width,
+				height: rect.height,
+				transform: {
+					...transform,
+					x: transform.x - rect.x,
+					y: transform.y - rect.y,
+				},
+			},
+			false,
+		);
+	};
+
+	// The image pixel drawn at a spot of the canvas, or null off the photo.
+	const pixelAt = (document: EditorDocument, point: Point): Point | null => {
+		const layer = base(document);
+		const pixel = imageLocalToPixel(
+			layer,
+			toLayerSpace(layer.transform, point),
+		);
+		const crop = imageCrop(layer) ?? { x: 0, y: 0, width: 1, height: 1 };
+		const u = pixel.x / layer.width;
+		const v = pixel.y / layer.height;
+		const inside =
+			u >= crop.x &&
+			v >= crop.y &&
+			u <= crop.x + crop.width &&
+			v <= crop.y + crop.height;
+		return inside ? pixel : null;
+	};
+
+	const assertCrop = (layer: ImageLayer, expected: ImageCrop) => {
+		const crop = imageCrop(layer);
+		assert.ok(crop, "the photo isn't cropped");
+		for (const key of ["x", "y", "width", "height"] as const) {
+			assert.ok(
+				Math.abs(crop[key] - expected[key]) < 1e-9,
+				`${key}: ${crop[key]}, not ${expected[key]}`,
+			);
+		}
+	};
+
+	/** Pads and frames `cropped`, checking the photo shows what the canvas did. */
+	const assertStaysCropped = (cropped: EditorDocument) => {
+		const { width, height } = cropped;
+		const spots = [0.02, 0.5, 0.98].flatMap((u) =>
+			[0.02, 0.5, 0.98].map((v) => ({ x: u * width, y: v * height })),
+		);
+		const check = (document: EditorDocument, pad: number) => {
+			assert.equal(document.width, width + pad * 2);
+			assert.equal(document.height, height + pad * 2);
+			for (const spot of spots) {
+				const before = pixelAt(cropped, spot);
+				const after = pixelAt(document, { x: spot.x + pad, y: spot.y + pad });
+				assert.ok(before && after);
+				assertNear(after, before);
+			}
+			for (const [x, y] of [
+				[-1, height / 2],
+				[width + 1, height / 2],
+				[width / 2, -1],
+				[width / 2, height + 1],
+			]) {
+				assert.equal(pixelAt(document, { x: x + pad, y: y + pad }), null);
+			}
+		};
+		let document = cropped;
+		for (const preset of ["none", "l", "s", "m", "none"] as const) {
+			const pad = canvasPaddingForPreset(document, preset);
+			assert.equal(pad, canvasPaddingForPreset(cropped, preset));
+			document = padCanvas(document, pad);
+			check(document, pad);
+			assert.equal(matchingCanvasPaddingPreset(document), preset);
+			assert.equal(padCanvas(document, pad), document);
+		}
+		const framed = applyCanvasFrame(cropped);
+		check(framed, canvasPaddingForPreset(cropped, "m"));
+		assert.equal(matchingCanvasPaddingPreset(framed), "m");
+		assert.equal(applyCanvasFrame(framed), framed);
+	};
+
+	test.each([
+		["top", { x: 0, y: 149, width: 600, height: 851 }],
+		["bottom", { x: 0, y: 0, width: 600, height: 700 }],
+		["left", { x: 200, y: 0, width: 400, height: 1000 }],
+		["right", { x: 0, y: 0, width: 350, height: 1000 }],
+		["every side", { x: 50, y: 100, width: 400, height: 300 }],
+	])("keeps the %s cropped off", (_, rect) => {
+		const cropped = canvasCrop(uncropped(), rect);
+		assertStaysCropped(cropped);
+		assertCrop(base(padCanvas(cropped, 0)), {
+			x: rect.x / WIDTH,
+			y: rect.y / HEIGHT,
+			width: rect.width / WIDTH,
+			height: rect.height / HEIGHT,
+		});
+	});
+
+	const turns = [0, 90, 180, 270];
+	const mirrors = [
+		{ flipped: false, flippedY: false },
+		{ flipped: true, flippedY: false },
+		{ flipped: false, flippedY: true },
+		{ flipped: true, flippedY: true },
+	];
+	const placements = turns.flatMap((degrees) =>
+		mirrors.flatMap((mirror) =>
+			[undefined, { x: 0.1, y: 0.2, width: 0.7, height: 0.6 }].map((crop) => ({
+				degrees,
+				...mirror,
+				crop,
+			})),
+		),
+	);
+	test.each(placements)(
+		"keeps it off at $degrees°, flipped $flipped, flippedY $flippedY, crop $crop",
+		(placement) => {
+			const { transform, ...rest } = uncropped().layers[0] as ImageLayer;
+			const rotation = (placement.degrees * Math.PI) / 180;
+			const crop = placement.crop ?? { x: 0, y: 0, width: 1, height: 1 };
+			const shownWidth = crop.width * WIDTH * 0.5;
+			const shownHeight = crop.height * HEIGHT * 0.5;
+			const upright = placement.degrees % 180 === 0;
+			const width = upright ? shownWidth : shownHeight;
+			const height = upright ? shownHeight : shownWidth;
+			const full: EditorDocument = {
+				...uncropped(),
+				width,
+				height,
+				layers: [
+					{
+						...rest,
+						flipped: placement.flipped,
+						...(placement.flippedY ? { flippedY: true } : {}),
+						...(placement.crop ? { crop: placement.crop } : {}),
+						transform: {
+							...transform,
+							x: width / 2,
+							y: height / 2,
+							scaleX: 0.5,
+							scaleY: 0.5,
+							rotation,
+						},
+					},
+				],
+			};
+			assert.equal(padCanvas(full, 0), full);
+			assertStaysCropped(
+				canvasCrop(full, {
+					x: 30,
+					y: 20,
+					width: width - 40,
+					height: height - 55,
+				}),
+			);
+		},
+	);
+
+	test("keeps annotations over the same pixels from crop to frame to padding", () => {
+		const document = uncropped();
+		const loupe = createLoupeLayer(
+			{ x: 100, y: 500, width: 200, height: 200 },
+			{ source: { x: 40, y: 120 } },
+		);
+		const text = createTextLayer(document, "Note");
+		text.transform = { ...text.transform, x: 250, y: 480 };
+		const layers: Layer[] = [
+			...document.layers,
+			text,
+			createShapeLayer(
+				"arrow",
+				{ x: 320, y: 610, rotation: 0.25, width: 160, height: 0 },
+				{ color: "#FF3B30", strokeWidth: 8 },
+			),
+			createDrawingLayer({
+				type: "pen",
+				color: "#0A84FF",
+				width: 10,
+				points: [100, 400, 200, 450],
+			}),
+			createRedactionBox(
+				{ x: 300, y: 300, width: 120, height: 60 },
+				{ type: "blur", radius: 12 },
+			),
+			loupe,
+		];
+		const pixels = (at: EditorDocument) =>
+			at.layers
+				.slice(1)
+				.map((layer) =>
+					imageLocalToPixel(
+						base(at),
+						toLayerSpace(base(at).transform, layer.transform),
+					),
+				);
+		const start = { ...document, layers };
+		const expected = pixels(start);
+		let at = canvasCrop(start, { x: 40, y: 149, width: 500, height: 851 });
+		const steps = [
+			applyCanvasFrame,
+			(next: EditorDocument) =>
+				padCanvas(next, canvasPaddingForPreset(next, "l")),
+			(next: EditorDocument) => padCanvas(next, 0),
+		];
+		for (const step of steps) {
+			at = step(at);
+			pixels(at).forEach((pixel, index) => {
+				assertNear(pixel, expected[index]);
+			});
+			assert.deepEqual((at.layers.at(-1) as typeof loupe).source, loupe.source);
+		}
+		assert.equal(at.width, 500);
+		assert.equal(at.height, 851);
+	});
+
+	describe("in a window", () => {
+		const chrome = { style: "browser", theme: "light", title: "a.b" } as const;
+		const windowed = (rotation = 0, flippedY = false) =>
+			padCanvas(
+				{
+					...uncropped({
+						chrome,
+						...(flippedY ? { flippedY } : {}),
+						transform: { x: 1000, y: 1000, scaleX: 1, scaleY: 1, rotation },
+					}),
+					width: 2000,
+					height: 2000,
+				},
+				0,
+			);
+		const bar = imageChromeHeight(base(uncropped({ chrome })));
+
+		test.each([false, true])(
+			"keeps the bar on top when it's still shown, flippedY %s",
+			(flippedY) => {
+				const full = windowed(0, flippedY);
+				assert.equal(full.height, HEIGHT + bar);
+				const cropped = canvasCrop(full, {
+					x: 0,
+					y: 0,
+					width: WIDTH,
+					height: bar + 400,
+				});
+				const clipped = padCanvas(cropped, 0);
+				assert.equal(clipped.height, bar + 400);
+				assert.deepEqual(base(clipped).chrome, chrome);
+				assertCrop(base(clipped), {
+					x: 0,
+					y: flippedY ? 0.6 : 0,
+					width: 1,
+					height: 0.4,
+				});
+				assert.equal(padCanvas(clipped, 0), clipped);
+			},
+		);
+
+		test.each([0, 90, 180, 270])(
+			"drops a bar cropped off at %s°",
+			(degrees) => {
+				const full = windowed((degrees * Math.PI) / 180);
+				const cut = bar + 60;
+				const rect = {
+					0: { x: 0, y: cut },
+					90: { x: 0, y: 0 },
+					180: { x: 0, y: 0 },
+					270: { x: cut, y: 0 },
+				}[degrees] as Point;
+				const upright = degrees % 180 === 0;
+				const cropped = canvasCrop(full, {
+					...rect,
+					width: full.width - (upright ? 0 : cut),
+					height: full.height - (upright ? cut : 0),
+				});
+				assertStaysCropped(cropped);
+				const clipped = base(padCanvas(cropped, 0));
+				assert.equal(clipped.chrome, undefined);
+				assertCrop(clipped, { x: 0, y: 0.06, width: 1, height: 0.94 });
+			},
+		);
+
+		test("still makes room for a bar added to a photo that filled the canvas", () => {
+			const document = uncropped();
+			const added = setImageStyle(document, document.layers[0].id, { chrome });
+			assert.equal(added.height, HEIGHT);
+			const padded = padCanvas(added, 0);
+			assert.equal(padded.height, HEIGHT + bar);
+			assert.equal(base(padded).crop, undefined);
+			assert.deepEqual(base(padded).chrome, chrome);
+		});
+	});
+
+	const top = { x: 0, y: 300, width: 600, height: 700 };
+
+	test.each<[string, EditorDocument]>([
+		[
+			"straightened",
+			canvasCrop(
+				uncropped({
+					transform: {
+						...uncropped().layers[0].transform,
+						rotation: (12 * Math.PI) / 180,
+					},
+				}),
+				top,
+			),
+		],
+		["cut out", canvasCrop(uncropped({ mask: "file:///mask.png" }), top)],
+		[
+			"shape-masked",
+			canvasCrop(
+				{
+					...uncropped(),
+					layers: [withImageStyle(base(uncropped()), { shapeMask: "diamond" })],
+				},
+				top,
+			),
+		],
+		[
+			"all but cropped away",
+			canvasCrop(uncropped(), { x: 595, y: 0, width: 600, height: 1000 }),
+		],
+		[
+			"off the canvas",
+			canvasCrop(uncropped(), { x: 0, y: 1100, width: 600, height: 500 }),
+		],
+	])("leaves a photo that's %s as it is", (_, cropped) => {
+		for (const preset of ["none", "s", "m", "l"] as const) {
+			const pad = canvasPaddingForPreset(cropped, preset);
+			assert.equal(padCanvas(cropped, pad), cropped);
+		}
+		assert.equal(applyCanvasFrame(cropped), cropped);
+		assert.equal(matchingCanvasPaddingPreset(cropped), null);
+	});
+
+	test("still pads a straightened photo that's all on the canvas", () => {
+		const turned = {
+			...uncropped({
+				transform: { x: 1000, y: 1000, scaleX: 1, scaleY: 1, rotation: 0.2 },
+			}),
+			width: 2000,
+			height: 2000,
+		};
+		const padded = padCanvas(turned, 100);
+		assert.notEqual(padded, turned);
+		assert.equal(base(padded).crop, undefined);
 	});
 });
 
