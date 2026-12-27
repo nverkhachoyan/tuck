@@ -73,6 +73,7 @@ export function LayerSelectionBar({
 	inBar = false,
 	onEdit,
 	onCopy,
+	onDuplicate,
 	onCopyStyle,
 	onPasteStyle,
 	onDelete,
@@ -86,6 +87,7 @@ export function LayerSelectionBar({
 	inBar?: boolean;
 	onEdit?: () => void;
 	onCopy: () => void;
+	onDuplicate?: () => void;
 	onCopyStyle?: () => void;
 	onPasteStyle?: () => void;
 	onDelete: () => void;
@@ -159,7 +161,7 @@ export function LayerSelectionBar({
 		onArrange: arrangeSelectedLayers,
 		onGroup: movable >= 2 && !grouped ? groupSelectedLayers : undefined,
 		onUngroup: grouped ? ungroupSelection : undefined,
-		onDuplicate: duplicateSelectedLayers,
+		onDuplicate: onDuplicate ?? duplicateSelectedLayers,
 		onDelete,
 	};
 	if (inBar && movable === 0) {

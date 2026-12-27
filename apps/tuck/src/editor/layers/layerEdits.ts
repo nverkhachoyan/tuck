@@ -14,6 +14,8 @@ import {
 	liesOver,
 	type Point,
 	type Transform,
+	toDocumentSpace,
+	toLayerSpace,
 	transformsEqual,
 } from "../document/geometry";
 import {
@@ -39,7 +41,7 @@ import {
 	transformLayerAbout,
 } from "./layer";
 import { applyLayerStyle, type CopiedLayerStyle } from "./layerStyle";
-import type { RedactionEffect } from "./redaction/redaction";
+import type { RedactionEffect, RedactionLayer } from "./redaction/redaction";
 import {
 	setRedactionEffect,
 	strengthenRedactions,
@@ -377,6 +379,162 @@ export function layersToMove(
 // uncover what it hides.
 function unlockedCopy<T extends Layer>(layer: T): T {
 	return layer.locked ? { ...layer, locked: false } : layer;
+}
+
+function segmentHitsBox(
+	ax: number,
+	ay: number,
+	bx: number,
+	by: number,
+	halfWidth: number,
+	halfHeight: number,
+): boolean {
+	let t0 = 0;
+	let t1 = 1;
+	const dx = bx - ax;
+	const dy = by - ay;
+	const clip = (p: number, q: number): boolean => {
+		if (p === 0) return q >= 0;
+		const r = q / p;
+		if (p < 0) {
+			if (r > t1) return false;
+			if (r > t0) t0 = r;
+		} else {
+			if (r < t0) return false;
+			if (r < t1) t1 = r;
+		}
+		return true;
+	};
+	return (
+		clip(-dx, ax + halfWidth) &&
+		clip(dx, halfWidth - ax) &&
+		clip(-dy, ay + halfHeight) &&
+		clip(dy, halfHeight - ay)
+	);
+}
+
+function redactionOverlapsLayer(
+	redaction: RedactionLayer,
+	redactionBox: Box,
+	redactionCorners: readonly Point[],
+	under: Layer,
+	underBox: Box,
+): boolean {
+	// Test both layers' axes (full OBB SAT) so rotated boxes near a diagonal
+	// corner don't falsely overlap.
+	if (
+		!liesOver(redactionCorners, under.transform, underBox) ||
+		!liesOver(
+			boxCorners(under.transform, underBox),
+			redaction.transform,
+			redactionBox,
+		)
+	) {
+		return false;
+	}
+	if (redaction.shape !== "strokes") return true;
+	const redactionScale = Math.max(
+		redaction.transform.scaleX,
+		redaction.transform.scaleY,
+	);
+	for (const stroke of redaction.strokes) {
+		if (stroke.type !== "pen" || stroke.points.length < 2) continue;
+		const radiusDoc = (stroke.width / 2) * redactionScale;
+		const halfWidth = underBox.halfWidth + radiusDoc / under.transform.scaleX;
+		const halfHeight = underBox.halfHeight + radiusDoc / under.transform.scaleY;
+		let prev = toLayerSpace(
+			under.transform,
+			toDocumentSpace(redaction.transform, {
+				x: stroke.points[0],
+				y: stroke.points[1],
+			}),
+		);
+		if (stroke.points.length === 2) {
+			if (Math.abs(prev.x) <= halfWidth && Math.abs(prev.y) <= halfHeight) {
+				return true;
+			}
+			continue;
+		}
+		for (let i = 2; i < stroke.points.length; i += 2) {
+			const next = toLayerSpace(
+				under.transform,
+				toDocumentSpace(redaction.transform, {
+					x: stroke.points[i],
+					y: stroke.points[i + 1],
+				}),
+			);
+			if (
+				segmentHitsBox(prev.x, prev.y, next.x, next.y, halfWidth, halfHeight)
+			) {
+				return true;
+			}
+			prev = next;
+		}
+	}
+	return false;
+}
+
+/**
+ * Visible redactions in `document` not already in `included` that sit above
+ * and overlap at least one visible non-redaction layer in `included`, returned
+ * bottom to top.
+ */
+export function overlappingRedactionsAbove(
+	document: EditorDocument,
+	included: readonly Layer[],
+	boxOf: (layer: Layer) => Box,
+): RedactionLayer[] {
+	if (included.length === 0) return [];
+	const includedIds = new Set(included.map((layer) => layer.id));
+	const below: { layer: Layer; box: Box }[] = [];
+	const covers: RedactionLayer[] = [];
+	for (const layer of document.layers) {
+		if (includedIds.has(layer.id)) {
+			if (!layer.hidden && layer.type !== "redaction") {
+				below.push({ layer, box: boxOf(layer) });
+			}
+			continue;
+		}
+		if (layer.hidden || layer.type !== "redaction" || below.length === 0) {
+			continue;
+		}
+		const redactionBox = boxOf(layer);
+		const redactionCorners = boxCorners(layer.transform, redactionBox);
+		if (
+			below.some(({ layer: under, box: underBox }) =>
+				redactionOverlapsLayer(
+					layer,
+					redactionBox,
+					redactionCorners,
+					under,
+					underBox,
+				),
+			)
+		) {
+			covers.push(layer);
+		}
+	}
+	return covers;
+}
+
+export type DuplicateExtraOptions = {
+	extraRedactionIds?: readonly string[];
+	reuseCopyIds?: ReadonlyMap<string, string>;
+};
+
+function layersWithExtraRedactions(
+	document: EditorDocument,
+	sources: readonly Layer[],
+	extraRedactionIds?: readonly string[],
+): Layer[] {
+	if (!extraRedactionIds || extraRedactionIds.length === 0) return [...sources];
+	const sourceIds = new Set(sources.map((layer) => layer.id));
+	const extra = new Set(extraRedactionIds);
+	return document.layers.filter(
+		(layer) =>
+			sourceIds.has(layer.id) ||
+			(!layer.hidden && layer.type === "redaction" && extra.has(layer.id)),
+	);
 }
 
 /** The group whose unlocked layers are exactly the unlocked layers in `ids`. */
@@ -739,16 +897,27 @@ function groupsForCopies(
 export function duplicateLayers(
 	document: EditorDocument,
 	ids: readonly string[],
+	options?: DuplicateExtraOptions,
 ): { document: EditorDocument; copyIds: string[] } {
-	const sources = layersToCopy(document, ids);
-	if (sources.length === 0) return { document, copyIds: [] };
+	const baseSources = layersToCopy(document, ids);
+	if (baseSources.length === 0) return { document, copyIds: [] };
 	// Offsets of their own would slide a redaction off what it covers, and an
-	// arrow off what it points at.
-	const distance = Math.max(...sources.map(duplicateDistance));
-	const pairs = sources.map((source) => ({
-		source,
-		copy: duplicateLayer(unlockedCopy(source), distance),
-	}));
+	// arrow off what it points at. Keep the base selection's offset so including
+	// left-out redactions never shifts the copies already placed.
+	const distance = Math.max(...baseSources.map(duplicateDistance));
+	const sources = layersWithExtraRedactions(
+		document,
+		baseSources,
+		options?.extraRedactionIds,
+	);
+	const pairs = sources.map((source) => {
+		const copy = duplicateLayer(unlockedCopy(source), distance);
+		const reusedId = options?.reuseCopyIds?.get(source.id);
+		return {
+			source,
+			copy: reusedId === undefined ? copy : { ...copy, id: reusedId },
+		};
+	});
 	const idMap = new Map(pairs.map(({ source, copy }) => [source.id, copy.id]));
 	const copies = renumberCopiedBadges(
 		document,
@@ -777,6 +946,7 @@ export function duplicateLayersAt(
 	ids: readonly string[],
 	change: GroupTransformChange,
 	boxOf: (layer: Layer) => Box,
+	options?: DuplicateExtraOptions,
 ): { document: EditorDocument; copyIds: string[] } {
 	if (
 		ids.length === 0 ||
@@ -787,10 +957,18 @@ export function duplicateLayersAt(
 	) {
 		return { document, copyIds: [] };
 	}
-	const sources = layersToCopy(document, ids);
-	if (sources.length === 0) return { document, copyIds: [] };
+	const baseSources = layersToCopy(document, ids);
+	if (baseSources.length === 0) return { document, copyIds: [] };
+	const sources = layersWithExtraRedactions(
+		document,
+		baseSources,
+		options?.extraRedactionIds,
+	);
 	const newIds = new Map(
-		sources.map((layer) => [layer.id, createLayerId(layer.type)]),
+		sources.map((layer) => [
+			layer.id,
+			options?.reuseCopyIds?.get(layer.id) ?? createLayerId(layer.type),
+		]),
 	);
 	const remapped = remapBindingsOnDuplicate(
 		sources.map((layer) => {
@@ -832,6 +1010,30 @@ export function copyLayers(
 	return {
 		layers: layers.map(unlockedCopy),
 		groups: groupsCopiedWhole(document, new Set(layers.map(({ id }) => id))),
+	};
+}
+
+/**
+ * Like `copyLayers`, plus any visible redactions above the selection that
+ * overlap it (unlocked, in document order), for kits and the clipboard Include
+ * action.
+ */
+export function copyLayersWithRedactions(
+	document: EditorDocument,
+	ids: readonly string[],
+	boxOf: (layer: Layer) => Box,
+): CopiedLayers | null {
+	const base = layersToCopy(document, ids);
+	if (base.length === 0) return null;
+	const covers = overlappingRedactionsAbove(document, base, boxOf);
+	const included = new Set([
+		...base.map((layer) => layer.id),
+		...covers.map((layer) => layer.id),
+	]);
+	const layers = document.layers.filter((layer) => included.has(layer.id));
+	return {
+		layers: layers.map(unlockedCopy),
+		groups: groupsCopiedWhole(document, included),
 	};
 }
 

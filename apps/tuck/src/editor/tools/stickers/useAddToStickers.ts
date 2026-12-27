@@ -6,7 +6,10 @@ import type { LayerAction } from "../../controls/toolList";
 import type { EditorDocument } from "../../document/document";
 import type { EditorHost } from "../../editorHost";
 import type { Layer } from "../../layers/layer";
-import { layersToCopy } from "../../layers/layerEdits";
+import {
+	layersToCopy,
+	overlappingRedactionsAbove,
+} from "../../layers/layerEdits";
 import {
 	layersForSticker,
 	looksLikeItsFile,
@@ -28,7 +31,10 @@ export function useAddToStickers(
 	} | null>(null);
 	const adding = last?.status === "adding";
 
-	const add = async (layers: readonly Layer[]) => {
+	const add = async (
+		layers: readonly Layer[],
+		trimLayers: readonly Layer[],
+	) => {
 		if (adding) return;
 		setLast({ layers, status: "adding" });
 		try {
@@ -40,7 +46,12 @@ export function useAddToStickers(
 					? await importPhoto(layer.uri, {
 							maxLongSide: SAVED_STICKER_MAX_SIDE,
 						})
-					: await drawSticker(layers, layerVisualBounds, document),
+					: await drawSticker(
+							layers,
+							layerVisualBounds,
+							document,
+							trimLayers.length < layers.length ? trimLayers : undefined,
+						),
 			);
 			setLast({ layers, status: "added" });
 		} catch (error) {
@@ -51,14 +62,27 @@ export function useAddToStickers(
 
 	return (selected: readonly Layer[]): LayerAction | null => {
 		const ids = selected.map((layer) => layer.id);
+		const selectedIds = new Set(ids);
 		const copied = new Set(layersToCopy(document, ids));
 		// Unlike a copy of the layers, their picture has the locked ones too.
-		const layers = layersForSticker(
+		const base = layersForSticker(
 			document.layers.filter(
-				(layer) => copied.has(layer) || ids.includes(layer.id),
+				(layer) => copied.has(layer) || selectedIds.has(layer.id),
 			),
 		);
-		if (layers.length === 0) return null;
+		if (base.length === 0) return null;
+		const covers = overlappingRedactionsAbove(
+			document,
+			base,
+			layerVisualBounds,
+		);
+		const includedIds = new Set([
+			...base.map((layer) => layer.id),
+			...covers.map((layer) => layer.id),
+		]);
+		const layers = document.layers.filter((layer) => includedIds.has(layer.id));
+		const selectedVisible = base.filter((layer) => selectedIds.has(layer.id));
+		const trimLayers = selectedVisible.length > 0 ? selectedVisible : base;
 		const isLast =
 			last?.layers.length === layers.length &&
 			last.layers.every((layer, index) => layer === layers[index]);
@@ -68,7 +92,7 @@ export function useAddToStickers(
 			icon: added ? "sticker-check-outline" : "sticker-plus-outline",
 			busy: isLast && adding,
 			disabled: added || adding,
-			onPress: () => void add(layers),
+			onPress: () => void add(layers, trimLayers),
 		};
 	};
 }

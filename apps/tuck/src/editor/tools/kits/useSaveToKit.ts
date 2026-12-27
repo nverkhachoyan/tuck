@@ -5,7 +5,10 @@ import { layerVisualBounds } from "../../canvas/selection/layerBounds";
 import type { LayerAction } from "../../controls/toolList";
 import type { EditorDocument } from "../../document/document";
 import type { Layer } from "../../layers/layer";
-import { layersToCopy } from "../../layers/layerEdits";
+import {
+	layersToCopy,
+	overlappingRedactionsAbove,
+} from "../../layers/layerEdits";
 import { saveKitFromSelection } from "../../savedKits/saveKit";
 import { useStore } from "../../store";
 
@@ -47,8 +50,18 @@ export function useSaveToKit({
 
 	return (selected: readonly Layer[]): LayerAction | null => {
 		const ids = selected.map((layer) => layer.id);
-		const layers = layersToCopy(document, ids);
-		if (layers.length === 0) return null;
+		const base = layersToCopy(document, ids);
+		if (base.length === 0) return null;
+		const covers = overlappingRedactionsAbove(
+			document,
+			base,
+			layerVisualBounds,
+		);
+		const includedIds = new Set([
+			...base.map((layer) => layer.id),
+			...covers.map((layer) => layer.id),
+		]);
+		const layers = document.layers.filter((layer) => includedIds.has(layer.id));
 		const isLast =
 			last?.layers.length === layers.length &&
 			last.layers.every((layer, index) => layer === layers[index]);

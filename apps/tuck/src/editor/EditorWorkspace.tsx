@@ -41,7 +41,7 @@ import {
 	originalCompareDocument,
 } from "./document/document";
 import { framingAnchor } from "./document/framing";
-import type { Point, Size } from "./document/geometry";
+import type { GroupTransformChange, Point, Size } from "./document/geometry";
 import { documentFromSelection } from "./document/selectionDocument";
 import type { EditorHost } from "./editorHost";
 import {
@@ -54,6 +54,12 @@ import {
 import { useLayerClipboard } from "./layerClipboard";
 import { canCropImage } from "./layers/image/image";
 import { isFlippableLayer, type Layer } from "./layers/layer";
+import {
+	duplicateLayers,
+	duplicateLayersAt,
+	layersToCopy,
+	overlappingRedactionsAbove,
+} from "./layers/layerEdits";
 import { isPhotoSlot, supportsShapeLabel } from "./layers/shape/shape";
 import type { FlipAxis } from "./layers/strokes";
 import { useRedrawn } from "./render/fonts";
@@ -77,7 +83,7 @@ import {
 import { type EditorTools, isToolAvailable } from "./tools/useEditorTools";
 import type { useAddImage } from "./useAddImage";
 import { useArrowsFollowFonts } from "./useArrowsFollowFonts";
-import type { useEditNotice } from "./useEditNotice";
+import { leftOutRedactionsMessage, type useEditNotice } from "./useEditNotice";
 import {
 	offersShortcutsHelp,
 	useEditorShortcuts,
@@ -251,6 +257,99 @@ export function EditorWorkspace({
 		if (selectedLayer.locked && selectedLayer.id !== anchorId) return;
 		actions.flipLayer(selectedLayer.id, axis, layerBounds);
 	};
+	const duplicateSelected = () => {
+		const {
+			document: before,
+			selectedLayerIds: beforeIds,
+			key: beforeKey,
+		} = useStore.getState();
+		if (!before || beforeIds.length === 0) return;
+		const sources = layersToCopy(before, beforeIds);
+		if (sources.length === 0) return;
+		const leftOut = overlappingRedactionsAbove(
+			before,
+			sources,
+			layerVisualBounds,
+		);
+		actions.duplicateSelectedLayers();
+		const { document: after, selectedLayerIds: copyIds } = useStore.getState();
+		if (!after || after === before || leftOut.length === 0) return;
+		const reuseCopyIds = new Map(
+			sources.flatMap((layer, index) => {
+				const copyId = copyIds[index];
+				return copyId === undefined ? [] : [[layer.id, copyId] as const];
+			}),
+		);
+		const extraRedactionIds = leftOut.map((layer) => layer.id);
+		editNotice.inform(leftOutRedactionsMessage(leftOut.length), {
+			label: "Include",
+			onPress: () => {
+				const { document: next, copyIds: allCopyIds } = duplicateLayers(
+					before,
+					beforeIds,
+					{ extraRedactionIds, reuseCopyIds },
+				);
+				if (next !== before) {
+					actions.replaceLastDocument(
+						beforeKey,
+						before,
+						after,
+						next,
+						allCopyIds,
+					);
+				}
+			},
+		});
+	};
+	const duplicateAt = (
+		ids: readonly string[],
+		change: GroupTransformChange,
+	) => {
+		const beforeState = useStore.getState();
+		const { document: before, key: beforeKey } = beforeState;
+		if (!before || ids.length === 0) return;
+		const locked = selectSelectedLayers(beforeState).filter(
+			(layer) => layer.locked,
+		);
+		const allIds = [...ids, ...locked.map((layer) => layer.id)];
+		const sources = layersToCopy(before, allIds);
+		const leftOut = overlappingRedactionsAbove(
+			before,
+			sources,
+			layerVisualBounds,
+		);
+		actions.duplicateLayersAt(ids, change, layerBounds);
+		const { document: after, selectedLayerIds: copyIds } = useStore.getState();
+		if (!after || after === before || leftOut.length === 0) return;
+		const reuseCopyIds = new Map(
+			sources.flatMap((layer, index) => {
+				const copyId = copyIds[index];
+				return copyId === undefined ? [] : [[layer.id, copyId] as const];
+			}),
+		);
+		const extraRedactionIds = leftOut.map((layer) => layer.id);
+		editNotice.inform(leftOutRedactionsMessage(leftOut.length), {
+			label: "Include",
+			onPress: () => {
+				const { document: next, copyIds: allCopyIds } = duplicateLayersAt(
+					before,
+					allIds,
+					change,
+					layerBounds,
+					{ extraRedactionIds, reuseCopyIds },
+				);
+				if (next !== before) {
+					actions.replaceLastDocument(
+						beforeKey,
+						before,
+						after,
+						next,
+						allCopyIds,
+					);
+				}
+			},
+		});
+	};
 	const copyPng = () => {
 		if (Platform.OS !== "web") return;
 		if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
@@ -421,6 +520,7 @@ export function EditorWorkspace({
 		toggleZen,
 		editSelected,
 		deleteSelected: editNotice.deleteSelected,
+		duplicateSelected,
 		flipSelected,
 	});
 	useToolKeys({
@@ -496,6 +596,7 @@ export function EditorWorkspace({
 				onFillSlot={fillSlot}
 				onReplaceImage={replaceImage}
 				onCopy={clipboard.copy}
+				onDuplicate={duplicateSelected}
 				onCopyStyle={styleClipboard.copyStyle}
 				onPasteStyle={
 					styleClipboard.canPasteStyle ? styleClipboard.pasteStyle : undefined
@@ -537,6 +638,7 @@ export function EditorWorkspace({
 		canvasRef,
 		flipSelected,
 		deleteSelected: editNotice.deleteSelected,
+		duplicateSelected,
 		onFillSlot: fillSlot,
 		onReplaceImage: replaceImage,
 		toggleRulers,
@@ -575,8 +677,7 @@ export function EditorWorkspace({
 				actions.transformLayer(id, transform, layerBounds),
 			onCommitGroupTransform: (change) =>
 				actions.transformSelectedLayers(change, layerBounds),
-			onDuplicateLayersAt: (ids, change) =>
-				actions.duplicateLayersAt(ids, change, layerBounds),
+			onDuplicateLayersAt: duplicateAt,
 			onResizeBox: (id, transform, width, height) =>
 				actions.resizeBox(id, transform, width, height, layerBounds),
 			onCommitLineEndpoints: actions.setLineEndpoints,

@@ -94,9 +94,11 @@ export function EditorOverlays({
 				<Toast
 					message={editNotice.message}
 					action={
-						editNotice.undo && { label: "Undo", onPress: editNotice.undo }
+						editNotice.undo
+							? { label: "Undo", onPress: editNotice.undo }
+							: editNotice.action
 					}
-					secondAction={editNotice.action}
+					secondAction={editNotice.undo ? editNotice.action : undefined}
 					onDismiss={editNotice.dismiss}
 					inset={inset}
 				/>

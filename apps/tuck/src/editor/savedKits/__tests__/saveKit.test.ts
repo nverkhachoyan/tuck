@@ -221,6 +221,60 @@ describe("saveKitFromSelection", () => {
 		assert.deepEqual(payload.groups[0].layerIds, [image.id, redaction.id]);
 	});
 
+	test("automatically includes overlapping visible redactions outside any group, unlocked, and skips hidden or non-overlapping ones", async () => {
+		const image = imageWithAssets();
+		const unlockedOver = createRedactionBox(
+			{ x: -30, y: -20, width: 60, height: 40 },
+			{ type: "blur", radius: 16 },
+		);
+		const lockedOver = {
+			...createRedactionBox(
+				{ x: 10, y: -10, width: 50, height: 30 },
+				{ type: "pixelate", size: 12 },
+			),
+			locked: true,
+		};
+		const hiddenOver = {
+			...createRedactionBox(
+				{ x: -10, y: -10, width: 40, height: 40 },
+				{ type: "solid", color: "#000000" },
+			),
+			hidden: true,
+		};
+		const farAway = createRedactionBox(
+			{ x: 500, y: 500, width: 50, height: 50 },
+			{ type: "solid", color: "#000000" },
+		);
+		const document = docWith(
+			image,
+			unlockedOver,
+			hiddenOver,
+			lockedOver,
+			farAway,
+		);
+
+		const kit = await saveKitFromSelection(
+			document,
+			[image.id],
+			defaultLayerBox,
+		);
+
+		assert.equal(kit.layerCount, 3);
+		assert.deepEqual(
+			renderMock.mock.calls[0][0].map((layer) => layer.id),
+			[image.id, unlockedOver.id, lockedOver.id],
+		);
+		const payload = addKitMock.mock.calls[0][1];
+		assert.deepEqual(
+			payload.layers.map((layer) => [layer.id, layer.locked]),
+			[
+				[image.id, false],
+				[unlockedOver.id, false],
+				[lockedOver.id, false],
+			],
+		);
+	});
+
 	test("notifies subscribers once until unsubscribed", async () => {
 		const firstLayer = boxLayer();
 		const firstDocument = docWith(firstLayer);

@@ -47,6 +47,7 @@ export function useEditorShortcuts({
 	toggleZen,
 	editSelected,
 	deleteSelected,
+	duplicateSelected,
 	flipSelected,
 }: {
 	toolsByKey: ReadonlyMap<string, string>;
@@ -69,6 +70,7 @@ export function useEditorShortcuts({
 	toggleZen: () => void;
 	editSelected: () => void;
 	deleteSelected: () => void;
+	duplicateSelected?: () => void;
 	flipSelected: (axis: FlipAxis) => void;
 }) {
 	const {
@@ -158,7 +160,7 @@ export function useEditorShortcuts({
 				selectLayer(null);
 				break;
 			case "duplicate":
-				duplicateSelectedLayers();
+				(duplicateSelected ?? duplicateSelectedLayers)();
 				break;
 			case "copy":
 				clipboard.copy();

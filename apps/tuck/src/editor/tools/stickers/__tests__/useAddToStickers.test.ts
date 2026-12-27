@@ -56,3 +56,45 @@ test("draws a locked layer that's selected", async () => {
 	await add({ ...canvas, layers: [locked] }, [locked]);
 	expect(jest.mocked(drawSticker).mock.lastCall?.[0]).toEqual([locked]);
 });
+
+test("draws overlapping visible redactions outside any group and trims to the selected layer", async () => {
+	const overhanging = createRedactionBox(
+		{ x: 550, y: 350, width: 300, height: 300 },
+		{ type: "solid", color: "#000000" },
+	);
+	const hidden = {
+		...createRedactionBox(
+			{ x: 450, y: 480, width: 100, height: 40 },
+			{ type: "blur", radius: 12 },
+		),
+		hidden: true,
+	};
+	const document = {
+		...canvas,
+		layers: [photo, overhanging, hidden],
+	};
+	const importPhoto = await add(document, [photo]);
+	expect(importPhoto).not.toHaveBeenCalled();
+	expect(jest.mocked(drawSticker).mock.lastCall?.[0]).toEqual([
+		photo,
+		overhanging,
+	]);
+	expect(jest.mocked(drawSticker).mock.lastCall?.[3]).toEqual([photo]);
+});
+
+test("draws overlapping visible redaction over a locked base photo instead of importing raw file", async () => {
+	const lockedPhoto = { ...photo, locked: true };
+	const cover = createRedactionBox(
+		{ x: 450, y: 480, width: 100, height: 40 },
+		{ type: "pixelate", size: 16 },
+	);
+	const importPhoto = await add({ ...canvas, layers: [lockedPhoto, cover] }, [
+		lockedPhoto,
+	]);
+	expect(importPhoto).not.toHaveBeenCalled();
+	expect(jest.mocked(drawSticker).mock.lastCall?.[0]).toEqual([
+		lockedPhoto,
+		cover,
+	]);
+	expect(jest.mocked(drawSticker).mock.lastCall?.[3]).toEqual([lockedPhoto]);
+});

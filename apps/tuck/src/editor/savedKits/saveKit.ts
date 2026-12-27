@@ -7,7 +7,10 @@ import type { EditorDocument } from "../document/document";
 import { type Box, groupBounds, type Rect } from "../document/geometry";
 import type { EditorHost } from "../editorHost";
 import type { Layer } from "../layers/layer";
-import { type CopiedLayers, copyLayers } from "../layers/layerEdits";
+import {
+	type CopiedLayers,
+	copyLayersWithRedactions,
+} from "../layers/layerEdits";
 import { THUMBNAIL_DRAWING_VERSION } from "../layers/redaction/redaction";
 import { renderLayers } from "../render/renderDocument";
 import {
@@ -50,7 +53,7 @@ export async function saveKitFromSelection(
 	boundsOf: (layer: Layer) => Box,
 	name?: string,
 ): Promise<SavedKit> {
-	const copied = copyLayers(document, selectedLayerIds);
+	const copied = copyLayersWithRedactions(document, selectedLayerIds, boundsOf);
 	if (!copied || copied.layers.length === 0) {
 		throw new Error("Nothing is selected.");
 	}

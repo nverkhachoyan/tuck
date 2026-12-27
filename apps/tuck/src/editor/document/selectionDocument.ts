@@ -1,6 +1,6 @@
 import { imageShadowScale } from "../layers/image/image";
 import type { Layer } from "../layers/layer";
-import { layersToCopy } from "../layers/layerEdits";
+import { layersToCopy, overlappingRedactionsAbove } from "../layers/layerEdits";
 import { loupeShadowScale } from "../layers/loupe/loupe";
 import {
 	hasLayerShadow,
@@ -88,16 +88,25 @@ export function documentFromSelection(
 	selectedLayerIds: readonly string[],
 	boundsOf: (layer: Layer) => Box,
 ): EditorDocument | null {
-	const layers = layersToCopy(document, selectedLayerIds).filter(
+	const copied = layersToCopy(document, selectedLayerIds).filter(
 		(layer) => !layer.hidden,
 	);
-	if (layers.length === 0) return null;
+	if (copied.length === 0) return null;
+	const selected = new Set(selectedLayerIds);
+	const boundsLayers = copied.filter((layer) => selected.has(layer.id));
+	if (boundsLayers.length === 0) return null;
+	const covers = overlappingRedactionsAbove(document, copied, boundsOf);
+	const included = new Set([
+		...copied.map((layer) => layer.id),
+		...covers.map((layer) => layer.id),
+	]);
+	const layers = document.layers.filter((layer) => included.has(layer.id));
 
 	let minX = Number.POSITIVE_INFINITY;
 	let minY = Number.POSITIVE_INFINITY;
 	let maxX = Number.NEGATIVE_INFINITY;
 	let maxY = Number.NEGATIVE_INFINITY;
-	for (const layer of layers) {
+	for (const layer of boundsLayers) {
 		const { halfWidth, halfHeight } = boundsOf(layer);
 		const { left, top, right, bottom } = layerMargins(layer);
 		const corners: Point[] = [

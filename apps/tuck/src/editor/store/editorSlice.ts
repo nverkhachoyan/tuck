@@ -644,6 +644,35 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 			setDocument("editor/duplicateLayersAt", () => next, copyIds);
 		},
 
+		// Amends the last edit in place without adding a second undo step, only if
+		// the project, document, and top history entry still match what was amended.
+		replaceLastDocument: (
+			expectedKey: string | null,
+			expectedBefore: EditorDocument,
+			expectedAfter: EditorDocument,
+			next: EditorDocument,
+			nextSelectedLayerIds: readonly string[],
+		): boolean => {
+			const { key, document, past } = get();
+			if (
+				key !== expectedKey ||
+				document !== expectedAfter ||
+				past.at(-1)?.document !== expectedBefore
+			) {
+				return false;
+			}
+			set(
+				{
+					document: next,
+					selectedLayerIds: nextSelectedLayerIds,
+					future: [],
+				},
+				false,
+				"editor/replaceLastDocument",
+			);
+			return true;
+		},
+
 		pasteLayers: (copied: CopiedLayers, boxOf: (layer: Layer) => Box) => {
 			const { document, selectedLayerIds } = get();
 			if (!document) return;

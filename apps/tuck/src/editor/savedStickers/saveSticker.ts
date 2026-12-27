@@ -57,8 +57,11 @@ export async function drawSticker(
 	layers: readonly Layer[],
 	boundsOf: (layer: Layer) => Box,
 	canvasSize?: Size,
+	trimLayers?: readonly Layer[],
 ): Promise<StickerImage> {
+	const measured = trimLayers && trimLayers.length > 0 ? trimLayers : layers;
 	const alone = layers.length === 1;
+	const singleMeasured = measured.length === 1;
 	// The canvas crops the photo, so it stays in place even alone. Any other
 	// layer alone is moved off the canvas to draw at its full size.
 	const inPlace =
@@ -66,8 +69,9 @@ export async function drawSticker(
 			? canvasSize
 			: undefined;
 	const drawn = alone && !inPlace ? layers.map(fullSizeLayer) : [...layers];
+	const measuredDrawn = alone && !inPlace ? drawn : [...measured];
 	const bounds = groupBounds(
-		drawn.map((layer) => ({
+		measuredDrawn.map((layer) => ({
 			transform: layer.transform,
 			box: boundsOf(layer),
 		})),
@@ -80,21 +84,24 @@ export async function drawSticker(
 		width: box.halfWidth * 2,
 		height: box.halfHeight * 2,
 	};
-	const [first] = drawn;
+	const [first] = measuredDrawn;
 	const image = await renderLayers(
 		drawn,
 		// Trimming leaves a margin, which would be empty past the canvas's edge.
-		alone && inPlace ? withinCanvas(area, inPlace) : area,
+		singleMeasured && inPlace && isClippedToCanvas(first)
+			? withinCanvas(area, inPlace)
+			: area,
 		{
 			maxSide: SAVED_STICKER_MAX_SIDE,
 			// A photo has no more detail than its own pixels. The rest draws sharp
 			// at any size, so a small one still makes a sticker to use large.
 			maxScale:
-				alone && first.type === "image"
+				singleMeasured && first.type === "image"
 					? 1 / Math.max(first.transform.scaleX, first.transform.scaleY)
 					: Infinity,
 		},
 		inPlace,
+		measuredDrawn.length < drawn.length ? measuredDrawn : undefined,
 	);
 	try {
 		return {

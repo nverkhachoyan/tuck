@@ -8,10 +8,12 @@ import {
 	type SkImage,
 	Skia,
 } from "react-native-skia";
+import { layerVisualBounds } from "../../canvas/selection/layerBounds";
 import {
 	createBlankDocument,
 	type EditorDocument,
 } from "../../document/document";
+import { documentFromSelection } from "../../document/selectionDocument";
 import { createImageLayer } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
 import { createLoupeLayer } from "../../layers/loupe/loupe";
@@ -23,6 +25,7 @@ import {
 	type RedactionLayer,
 } from "../../layers/redaction/redaction";
 import { crispShadow } from "../../layers/shadow";
+import { createShapeLayer } from "../../layers/shape/shape";
 import { DocumentRenderScene } from "../DocumentRenderScene";
 
 const WIDTH = 360;
@@ -178,3 +181,91 @@ test.each([
 		assert.equal(showsSecret(await drawLens([pastEdge, loupe])), shown);
 	},
 );
+
+describe("documentFromSelection rendered with overlapping redactions", () => {
+	beforeAll(() => {
+		Object.assign(global, { IS_REACT_ACT_ENVIRONMENT: false });
+	});
+
+	async function drawSelection(
+		document: EditorDocument,
+		selectedIds: readonly string[],
+	) {
+		const selection = documentFromSelection(
+			document,
+			selectedIds,
+			layerVisualBounds,
+		);
+		assert.ok(selection);
+		const images = new Map([
+			[
+				"secret",
+				makeImage(SECRET.width, (x) =>
+					Math.floor(x / STRIPE) % 2 === 0 ? [255, 0, 0] : [255, 255, 255],
+				),
+			],
+			["mask", makeImage(COVER.width, () => [255, 255, 255])],
+		]);
+		const picture = await drawAsPicture(
+			<DocumentRenderScene document={selection} images={images} />,
+		);
+		const surface = Skia.Surface.MakeOffscreen(
+			selection.width,
+			selection.height,
+		);
+		assert.ok(surface);
+		surface.getCanvas().drawPicture(picture);
+		surface.flush();
+		const pixels = await surface.makeImageSnapshot().readPixels(0, 0, {
+			width: selection.width,
+			height: selection.height,
+			colorType: ColorType.RGBA_8888,
+			alphaType: AlphaType.Unpremul,
+		});
+		assert.ok(pixels instanceof Uint8Array);
+		return { selection, pixels };
+	}
+
+	function showsBlue(pixels: Uint8Array): boolean {
+		for (let i = 0; i < pixels.length; i += 4) {
+			if (pixels[i + 2] - pixels[i] > 180) return true;
+		}
+		return false;
+	}
+
+	test.each(cases)(
+		"hides secret under $type $shape redaction without leaking intermediate layer or growing size",
+		async ({ create, effect }) => {
+			const intermediate = createShapeLayer(
+				"rectangle",
+				{ x: 60, y: 60, width: 30, height: 30, rotation: 0 },
+				{ color: "#0000FF", strokeWidth: 4, fillMode: "filled" },
+			);
+			const redaction = create(effect);
+			const document: EditorDocument = {
+				...canvas,
+				layers: [secret, intermediate, redaction],
+			};
+			const { selection, pixels } = await drawSelection(document, [secret.id]);
+			assert.equal(selection.width, SECRET.width);
+			assert.equal(selection.height, SECRET.height);
+			assert.ok(!showsSecret(pixels), "redacted secret leaked");
+			assert.ok(!showsBlue(pixels), "unselected intermediate layer leaked");
+		},
+	);
+
+	test("hides secret inside a selected loupe when covered by a redaction above it", async () => {
+		const loupe = createLoupeLayer(LENS, {
+			source: { x: 60 - 250, y: 60 - 100 },
+			borderColor: "#00FF00",
+			shadow: null,
+		});
+		const redaction = createRedactionBox(COVER, { type: "blur", radius: 12 });
+		const document: EditorDocument = {
+			...canvas,
+			layers: [secret, loupe, redaction],
+		};
+		const { pixels } = await drawSelection(document, [secret.id, loupe.id]);
+		assert.ok(!showsSecret(pixels));
+	});
+});

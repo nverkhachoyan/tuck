@@ -2710,4 +2710,68 @@ describe("group transform and nudge with a locked redaction", () => {
 		);
 		assert.equal(store.getState().document, beforeTransform);
 	});
+
+	test("replaceLastDocument amends a duplicate in one undo step and rejects stale documents or switched projects", () => {
+		const store = createTestStore();
+		const actions = store.getState().actions;
+		const blank = createBlankDocument(1000, 1000, null);
+		const card = createShapeLayer(
+			"rectangle",
+			{ x: 300, y: 300, width: 200, height: 120, rotation: 0 },
+			{ color: "#0A84FF", strokeWidth: 4, fillMode: "filled" },
+		);
+		const cover = createRedactionBox(
+			{ x: 240, y: 280, width: 120, height: 40 },
+			{ type: "blur", radius: 12 },
+		);
+		const start = { ...blank, layers: [card, cover] };
+		actions.openDocument(start, "project-795");
+		actions.selectLayer(card.id);
+
+		const before = store.getState().document;
+		assert.ok(before);
+		actions.duplicateSelectedLayers();
+		const after = store.getState().document;
+		assert.ok(after && after !== before);
+		const pastBeforeInclude = store.getState().past.length;
+		const amended = {
+			...after,
+			layers: [...after.layers, { ...cover, id: "redaction-copy" }],
+		};
+
+		// Wrong project key is rejected.
+		assert.equal(
+			actions.replaceLastDocument("other-project", before, after, amended, [
+				...store.getState().selectedLayerIds,
+				"redaction-copy",
+			]),
+			false,
+		);
+		assert.equal(store.getState().document, after);
+
+		// Matching key/before/after amends in place without pushing another undo step.
+		assert.equal(
+			actions.replaceLastDocument("project-795", before, after, amended, [
+				...store.getState().selectedLayerIds,
+				"redaction-copy",
+			]),
+			true,
+		);
+		assert.equal(store.getState().document, amended);
+		assert.equal(store.getState().past.length, pastBeforeInclude);
+
+		// One undo reverts both the duplicated card and the included redaction.
+		actions.undo();
+		assert.equal(store.getState().document, before);
+		assert.deepEqual(store.getState().selectedLayerIds, [card.id]);
+
+		// Stale replace after undo is rejected.
+		assert.equal(
+			actions.replaceLastDocument("project-795", before, after, amended, [
+				"redaction-copy",
+			]),
+			false,
+		);
+		assert.equal(store.getState().document, before);
+	});
 });

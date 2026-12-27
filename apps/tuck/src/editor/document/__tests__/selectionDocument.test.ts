@@ -10,7 +10,10 @@ import {
 } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
 import { createLoupeLayer } from "../../layers/loupe/loupe";
-import { createRedactionBox } from "../../layers/redaction/redaction";
+import {
+	createRedactionBox,
+	createRedactionStrokes,
+} from "../../layers/redaction/redaction";
 import type { LayerShadow } from "../../layers/shadow";
 import { shadowReach } from "../../layers/shadow";
 import { createShapeLayer } from "../../layers/shape/shape";
@@ -557,5 +560,81 @@ describe("documentFromSelection", () => {
 		assert.equal(result.height, 1);
 		assert.equal(result.layers[0].transform.x, 0);
 		assert.equal(result.layers[0].transform.y, 0);
+	});
+
+	test("includes overlapping visible redactions above the selection without growing output size", () => {
+		const photo = {
+			...createImageLayer(
+				{ width: 1000, height: 1000 },
+				"file:///photo.png",
+				400,
+				200,
+				true,
+			),
+			transform: { x: 500, y: 500, scaleX: 1, scaleY: 1, rotation: 0 },
+		};
+		const intermediate = createShapeLayer(
+			"rectangle",
+			{ x: 500, y: 500, width: 100, height: 100, rotation: 0 },
+			{ color: "#0A84FF", strokeWidth: 4 },
+		);
+		const overhangingUnlocked = createRedactionBox(
+			{ x: 550, y: 350, width: 300, height: 300 },
+			{ type: "blur", radius: 18 },
+		);
+		const overhangingLocked = {
+			...createRedactionStrokes(
+				{ type: "pen", points: [250, 500, 450, 500], width: 40 },
+				{ type: "pixelate", size: 20 },
+			),
+			locked: true,
+		};
+		const hidden = {
+			...createRedactionBox(
+				{ x: 400, y: 450, width: 100, height: 100 },
+				{ type: "solid", color: "#000000" },
+			),
+			hidden: true,
+		};
+		const below = createRedactionBox(
+			{ x: 400, y: 450, width: 100, height: 100 },
+			{ type: "solid", color: "#000000" },
+		);
+		const unrelated = createRedactionBox(
+			{ x: 50, y: 50, width: 80, height: 80 },
+			{ type: "solid", color: "#000000" },
+		);
+		const document = {
+			...createBlankDocument(1000, 1000, "#FFFFFF"),
+			layers: [
+				below,
+				photo,
+				intermediate,
+				overhangingUnlocked,
+				hidden,
+				overhangingLocked,
+				unrelated,
+			],
+		};
+
+		const result = documentFromSelection(document, [photo.id], boundsOf);
+		assert.ok(result);
+		// Bounds stay strictly photo's 400x200 even though both redactions overhang.
+		assert.equal(result.width, 400);
+		assert.equal(result.height, 200);
+		assert.deepEqual(
+			result.layers.map((layer) => layer.id),
+			[photo.id, overhangingUnlocked.id, overhangingLocked.id],
+		);
+		assert.equal(result.layers[0].transform.x, 200);
+		assert.equal(result.layers[0].transform.y, 100);
+		assert.equal(
+			result.layers[1].transform.x,
+			overhangingUnlocked.transform.x - 300,
+		);
+		assert.equal(
+			result.layers[1].transform.y,
+			overhangingUnlocked.transform.y - 400,
+		);
 	});
 });
