@@ -178,6 +178,8 @@ Re-verify or carry forward when upgrading these packages:
   - Log the gesture callbacks ([GOTCHAS.md](./GOTCHAS.md#quick-drags-were-lost-while-gesture-handlers-were-swapped)), then on an Android phone send six `adb shell input swipe` calls in one command over a selected layer, ten times, on a dev bundle and on `EXPO_NO_METRO_LAZY=1 pnpm start --no-dev --minify`. Each swipe must log `onBegin`, `onActivate`, `onDeactivate` and `onFinalize`. Drop the patch once upstream's `updateEventHandler` serializes the new handler before it removes the old one.
 - **`patches/react-native-worklets@0.13.0.patch`**:
   - Open/close a project repeatedly on iOS/Hermes measuring the JS heap after `gc()` — closed editor fibers/worklets must not accumulate.
+- **`patches/react-native-gesture-handler@3.3.0.patch`** (`android/` and `apple/` native):
+  - Dispatches Android config and relation updates onto the UI thread, configures new handlers before registering them, synchronizes `RNGestureHandlerInteractionManager`, and avoids clearing `dispatchesReanimatedEvents`/`dispatchesAnimatedEvents`/`needsPointerData` or bouncing `enabled`/`manualActivation` mid-update on Android and iOS (`gestureHandlerPatch.test.ts`). Re-verify with dense pen bursts on a 165-layer project on Android (minified and dev) logging `globalThis.__RUNTIME_KIND === 1` — zero JS-thread dispatches and every stroke saved exact.
 
 ## Releasing
 

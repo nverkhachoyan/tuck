@@ -564,3 +564,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Rule:** Skia replays recordings in any order only as far as its atlases go: `snap()` clears those, but not its cached textures. A frame must not count on a recording that another canvas may show late or never.
 
 **How to trace:** Log each `snap()` with its recorder and each `insertRecording`, then look for a frame that ran while an earlier one on its recorder hadn't. To see it often, send `adb shell am send-trim-memory com.nverk.tuck RUNNING_CRITICAL` before each `tuck://projects/…` link, four links in a row: it empties the recorders, so each table has to be uploaded again.
+
+## Fast strokes ran on the JavaScript thread during gesture config updates
+
+*In `patches/react-native-gesture-handler@3.3.0.patch` (`RNGestureHandlerModule.kt`, `GestureHandler.kt`, `RNGestureHandlerInteractionManager.kt`, `RNGestureHandler.mm`, [#850](https://github.com/nverkhachoyan/tuck/issues/850)).*
+
+- **Symptom:** In dense pen bursts on a busy Android project, rare strokes (about 1–3 per 500) arrived on the JavaScript thread (`__RUNTIME_KIND === 1`) and were saved joined to the previous stroke or cut short.
+- **Cause:** On Android, `setGestureHandlerConfig`, `updateGestureHandlerConfig`, and `configureRelations` ran directly on the NativeModules thread while the UI thread handled `MotionEvent`s, and `setConfig` called `resetConfig()` (clearing `dispatchesReanimatedEvents`, `needsPointerData`, and bouncing `isEnabled`) before re-applying config. On iOS, `setConfig:` ran on the main thread but still cleared `_dispatchesReanimatedEvents` before `self.enabled` ran in `updateConfig:`.
+- **Fix:** Dispatch Android config and relation updates onto the UI thread, configure handlers before registering them, synchronize relation maps, and apply dispatch flags directly without transiently clearing them or bouncing `enabled`/`manualActivation` on Android and iOS.
+- **Rule:** Never mutate gesture handler config or relations off the Android UI thread, and never reset dispatch routing flags to `false` before applying incoming config.

@@ -1,0 +1,324 @@
+diff --git a/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt b/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
+index 1b6c7a9d1eb982d7bbce5dd362a3fa9890312f7e..5021fd651f3e8bdd43746670e95bd81bd39c9a01 100644
+--- a/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
++++ b/android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt
+@@ -150,17 +150,21 @@ open class GestureHandler {
+     }
+   }
+ 
++  private var resettingForConfig = false
++
+   open fun resetConfig() {
+     testID = null
+-    needsPointerData = DEFAULT_NEEDS_POINTER_DATA
+     manualActivation = DEFAULT_MANUAL_ACTIVATION
+     shouldCancelWhenOutside = DEFAULT_SHOULD_CANCEL_WHEN_OUTSIDE
+-    isEnabled = DEFAULT_IS_ENABLED
+     hitSlop = DEFAULT_HIT_SLOP
+     mouseButton = DEFAULT_MOUSE_BUTTON
+-    dispatchesAnimatedEvents = DEFAULT_DISPATCHES_ANIMATED_EVENTS
+-    dispatchesReanimatedEvents = DEFAULT_DISPATCHES_REANIMATED_EVENTS
+     cancelsJSResponder = DEFAULT_CANCELS_JS_RESPONDER
++    if (!resettingForConfig) {
++      needsPointerData = DEFAULT_NEEDS_POINTER_DATA
++      isEnabled = DEFAULT_IS_ENABLED
++      dispatchesAnimatedEvents = DEFAULT_DISPATCHES_ANIMATED_EVENTS
++      dispatchesReanimatedEvents = DEFAULT_DISPATCHES_REANIMATED_EVENTS
++    }
+   }
+ 
+   fun hasCommonPointers(other: GestureHandler): Boolean {
+@@ -908,8 +912,31 @@ open class GestureHandler {
+     fun create(context: Context?, handlerTag: Int): T = create(context).also { it.tag = handlerTag }
+ 
+     fun setConfig(handler: T, config: ReadableMap) {
+-      handler.resetConfig()
++      handler.resettingForConfig = true
++      try {
++        handler.resetConfig()
++      } finally {
++        handler.resettingForConfig = false
++      }
++      handler.dispatchesAnimatedEvents = if (config.hasKey(KEY_DISPATCHES_ANIMATED_EVENTS)) {
++        config.getBoolean(KEY_DISPATCHES_ANIMATED_EVENTS)
++      } else {
++        DEFAULT_DISPATCHES_ANIMATED_EVENTS
++      }
++      handler.dispatchesReanimatedEvents = if (config.hasKey(KEY_DISPATCHES_REANIMATED_EVENTS)) {
++        config.getBoolean(KEY_DISPATCHES_REANIMATED_EVENTS)
++      } else {
++        DEFAULT_DISPATCHES_REANIMATED_EVENTS
++      }
++      handler.needsPointerData = if (config.hasKey(KEY_NEEDS_POINTER_DATA)) {
++        config.getBoolean(KEY_NEEDS_POINTER_DATA)
++      } else {
++        DEFAULT_NEEDS_POINTER_DATA
++      }
+       updateConfig(handler, config)
++      if (!config.hasKey(KEY_ENABLED)) {
++        handler.isEnabled = DEFAULT_IS_ENABLED
++      }
+     }
+ 
+     open fun updateConfig(handler: T, config: ReadableMap) {
+diff --git a/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerInteractionManager.kt b/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerInteractionManager.kt
+index c178c8b79f5317435d8c47d1ae8fc00148e3711f..78226a777be429f7ad7ec2fc2c68046459f0f70e 100644
+--- a/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerInteractionManager.kt
++++ b/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerInteractionManager.kt
+@@ -11,6 +11,7 @@ class RNGestureHandlerInteractionManager : GestureHandlerInteractionController {
+   private val simultaneousRelations = SparseArray<IntArray>()
+   private val blockingRelations = SparseArray<IntArray>()
+ 
++  @Synchronized
+   fun dropRelationsForHandlerWithTag(handlerTag: Int) {
+     waitForRelations.remove(handlerTag)
+     simultaneousRelations.remove(handlerTag)
+@@ -26,6 +27,7 @@ class RNGestureHandlerInteractionManager : GestureHandlerInteractionController {
+     }
+   }
+ 
++  @Synchronized
+   fun configureInteractions(handler: GestureHandler, config: ReadableMap) {
+     handler.setInteractionController(this)
+     if (config.hasKey(KEY_WAIT_FOR)) {
+@@ -42,9 +44,17 @@ class RNGestureHandlerInteractionManager : GestureHandlerInteractionController {
+     }
+   }
+ 
++  @Synchronized
++  fun replaceInteractions(handler: GestureHandler, config: ReadableMap) {
++    dropRelationsForHandlerWithTag(handler.tag)
++    configureInteractions(handler, config)
++  }
++
++  @Synchronized
+   override fun shouldWaitForHandlerFailure(handler: GestureHandler, otherHandler: GestureHandler) =
+     waitForRelations[handler.tag]?.any { tag -> tag == otherHandler.tag } ?: false
+ 
++  @Synchronized
+   override fun shouldRequireHandlerToWaitForFailure(handler: GestureHandler, otherHandler: GestureHandler) =
+     blockingRelations[handler.tag]?.any { tag -> tag == otherHandler.tag } ?: false
+ 
+@@ -59,9 +69,11 @@ class RNGestureHandlerInteractionManager : GestureHandlerInteractionController {
+ 
+     return false
+   }
++  @Synchronized
+   override fun shouldRecognizeSimultaneously(handler: GestureHandler, otherHandler: GestureHandler) =
+     simultaneousRelations[handler.tag]?.any { tag -> tag == otherHandler.tag } ?: false
+ 
++  @Synchronized
+   fun reset() {
+     waitForRelations.clear()
+     simultaneousRelations.clear()
+diff --git a/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerModule.kt b/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerModule.kt
+index 5099eaed4408e378169c012a06eb9fe5f8abbf9e..ef2d8ed8ac95af2f9e7faa92dd091128f358eb4a 100644
+--- a/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerModule.kt
++++ b/android/src/main/java/com/swmansion/gesturehandler/react/RNGestureHandlerModule.kt
+@@ -57,9 +57,17 @@ class RNGestureHandlerModule(reactContext: ReactApplicationContext?) :
+ 
+     val handler = handlerFactory.create(reactApplicationContext, handlerTag)
+     handler.onTouchEventListener = eventDispatcher
+-    registry.registerHandler(handler)
+-    interactionManager.configureInteractions(handler, config)
+     handlerFactory.setConfig(handler, config)
++    interactionManager.configureInteractions(handler, config)
++    registry.registerHandler(handler)
++  }
++
++  private fun runOnUiThread(block: () -> Unit) {
++    if (UiThreadUtil.isOnUiThread()) {
++      block()
++    } else {
++      UiThreadUtil.runOnUiThread(block)
++    }
+   }
+ 
+   @ReactMethod
+@@ -86,28 +94,35 @@ class RNGestureHandlerModule(reactContext: ReactApplicationContext?) :
+   @ReactMethod
+   override fun setGestureHandlerConfig(handlerTagDouble: Double, config: ReadableMap) {
+     val handlerTag = handlerTagDouble.toInt()
+-    val handler = registry.getHandler(handlerTag) ?: return
+-    val factory = RNGestureHandlerFactoryUtil.findFactoryForHandler<GestureHandler>(handler) ?: return
++    runOnUiThread {
++      val handler = registry.getHandler(handlerTag) ?: return@runOnUiThread
++      val factory = RNGestureHandlerFactoryUtil.findFactoryForHandler<GestureHandler>(handler)
++        ?: return@runOnUiThread
+ 
+-    factory.setConfig(handler, config)
++      factory.setConfig(handler, config)
++    }
+   }
+ 
+   @ReactMethod
+   override fun updateGestureHandlerConfig(handlerTagDouble: Double, config: ReadableMap) {
+     val handlerTag = handlerTagDouble.toInt()
+-    val handler = registry.getHandler(handlerTag) ?: return
+-    val factory = RNGestureHandlerFactoryUtil.findFactoryForHandler<GestureHandler>(handler) ?: return
++    runOnUiThread {
++      val handler = registry.getHandler(handlerTag) ?: return@runOnUiThread
++      val factory = RNGestureHandlerFactoryUtil.findFactoryForHandler<GestureHandler>(handler)
++        ?: return@runOnUiThread
+ 
+-    factory.updateConfig(handler, config)
++      factory.updateConfig(handler, config)
++    }
+   }
+ 
+   @ReactMethod
+   override fun configureRelations(handlerTagDouble: Double, relations: ReadableMap) {
+     val handlerTag = handlerTagDouble.toInt()
+-    val handler = registry.getHandler(handlerTag) ?: return
++    runOnUiThread {
++      val handler = registry.getHandler(handlerTag) ?: return@runOnUiThread
+ 
+-    interactionManager.dropRelationsForHandlerWithTag(handlerTag)
+-    interactionManager.configureInteractions(handler, relations)
++      interactionManager.replaceInteractions(handler, relations)
++    }
+   }
+ 
+   @ReactMethod
+diff --git a/apple/RNGestureHandler.mm b/apple/RNGestureHandler.mm
+index 6d746b641323cb1e0ff3d9d5f3f4ebd5541f40b6..9ca3c8f3bf1a2644d03c83e7c2fea876135bb9d6 100644
+--- a/apple/RNGestureHandler.mm
++++ b/apple/RNGestureHandler.mm
+@@ -90,6 +90,7 @@ static NSHashTable<RNGestureHandler *> *allGestureHandlers;
+   NSArray<NSNumber *> *_simultaneousHandlers;
+   RNGHHitSlop _hitSlop;
+   uint16_t _eventCoalescingKey;
++  BOOL _resettingForConfig;
+ }
+ 
+ - (instancetype)initWithTag:(NSNumber *)tag
+@@ -114,64 +115,86 @@ static NSHashTable<RNGestureHandler *> *allGestureHandlers;
+ 
+ - (void)resetConfig
+ {
+-  self.enabled = YES;
+   self.testID = nil;
+-  self.manualActivation = NO;
+   _shouldCancelWhenOutside = NO;
+   _cancelsJSResponder = YES;
+   _hitSlop = RNGHHitSlopEmpty;
+-  _needsPointerData = NO;
+-  _dispatchesAnimatedEvents = NO;
+-  _dispatchesReanimatedEvents = NO;
+ #if !TARGET_OS_OSX
+   _recognizer.cancelsTouchesInView = YES;
+ #endif
++  if (!_resettingForConfig) {
++    self.enabled = YES;
++    self.manualActivation = NO;
++    _needsPointerData = NO;
++    _dispatchesAnimatedEvents = NO;
++    _dispatchesReanimatedEvents = NO;
++  }
+ }
+ 
+ - (void)setConfig:(NSDictionary *)config
+ {
++  _resettingForConfig = YES;
+   [self resetConfig];
++  _resettingForConfig = NO;
++
++  id prop = config[@"dispatchesAnimatedEvents"];
++  _dispatchesAnimatedEvents = prop != nil ? [RCTConvert BOOL:prop] : NO;
++
++  prop = config[@"dispatchesReanimatedEvents"];
++  _dispatchesReanimatedEvents = prop != nil ? [RCTConvert BOOL:prop] : NO;
++
++  prop = config[@"needsPointerData"];
++  _needsPointerData = prop != nil ? [RCTConvert BOOL:prop] : NO;
++
+   [self updateConfig:config];
++
++  if (config[@"enabled"] == nil) {
++    self.enabled = YES;
++  }
++
++  if (config[@"manualActivation"] == nil) {
++    self.manualActivation = NO;
++  }
+ }
+ 
+ - (void)updateConfig:(NSDictionary *)config
+ {
+-  id prop = config[@"enabled"];
++  id prop = config[@"dispatchesAnimatedEvents"];
+   if (prop != nil) {
+-    self.enabled = [RCTConvert BOOL:prop];
++    _dispatchesAnimatedEvents = [RCTConvert BOOL:prop];
+   }
+ 
+-  prop = config[@"testID"];
++  prop = config[@"dispatchesReanimatedEvents"];
+   if (prop != nil) {
+-    self.testID = [RCTConvert NSString:prop];
++    _dispatchesReanimatedEvents = [RCTConvert BOOL:prop];
+   }
+ 
+-  prop = config[@"shouldCancelWhenOutside"];
++  prop = config[@"needsPointerData"];
+   if (prop != nil) {
+-    _shouldCancelWhenOutside = [RCTConvert BOOL:prop];
++    _needsPointerData = [RCTConvert BOOL:prop];
+   }
+ 
+-#if !TARGET_OS_OSX
+-  prop = config[@"cancelsTouchesInView"];
++  prop = config[@"enabled"];
+   if (prop != nil) {
+-    _recognizer.cancelsTouchesInView = [RCTConvert BOOL:prop];
++    self.enabled = [RCTConvert BOOL:prop];
+   }
+-#endif
+ 
+-  prop = config[@"needsPointerData"];
++  prop = config[@"testID"];
+   if (prop != nil) {
+-    _needsPointerData = [RCTConvert BOOL:prop];
++    self.testID = [RCTConvert NSString:prop];
+   }
+ 
+-  prop = config[@"dispatchesAnimatedEvents"];
++  prop = config[@"shouldCancelWhenOutside"];
+   if (prop != nil) {
+-    _dispatchesAnimatedEvents = [RCTConvert BOOL:prop];
++    _shouldCancelWhenOutside = [RCTConvert BOOL:prop];
+   }
+ 
+-  prop = config[@"dispatchesReanimatedEvents"];
++#if !TARGET_OS_OSX
++  prop = config[@"cancelsTouchesInView"];
+   if (prop != nil) {
+-    _dispatchesReanimatedEvents = [RCTConvert BOOL:prop];
++    _recognizer.cancelsTouchesInView = [RCTConvert BOOL:prop];
+   }
++#endif
+ 
+   prop = config[@"manualActivation"];
+   if (prop != nil) {
+@@ -213,7 +236,9 @@ static NSHashTable<RNGestureHandler *> *allGestureHandlers;
+ - (void)setEnabled:(BOOL)enabled
+ {
+   _enabled = enabled;
+-  self.recognizer.enabled = enabled;
++  if (self.recognizer.enabled != enabled) {
++    self.recognizer.enabled = enabled;
++  }
+ }
+ 
+ - (void)setCurrentPointerType:(RNGestureHandlerPointerType)pointerType
+@@ -664,6 +689,10 @@ static NSHashTable<RNGestureHandler *> *allGestureHandlers;
+ 
+ - (void)setManualActivation:(BOOL)manualActivation
+ {
++  if (_manualActivation == manualActivation) {
++    return;
++  }
++
+   _manualActivation = manualActivation;
+ 
+   if (manualActivation) {
