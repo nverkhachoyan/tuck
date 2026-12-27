@@ -30,6 +30,7 @@ import {
 	LAYER_NAME_MAX_LENGTH,
 	layerName,
 	layersToCopy,
+	layersToMove,
 	moveLayerEntry,
 	moveLayerInGroup,
 	nudgeLayer,
@@ -1870,5 +1871,279 @@ describe("copying step badges", () => {
 			"1",
 			"5",
 		]);
+	});
+});
+
+describe("moving a group with a locked redaction", () => {
+	const blank = createBlankDocument(1000, 1000, null);
+	const photo: ImageLayer = {
+		...createImageLayer(blank, "file:///photo.png", 400, 200, true),
+		id: "placed",
+		transform: { x: 300, y: 300, scaleX: 1, scaleY: 1, rotation: 0 },
+	};
+	const blurBox = {
+		...createRedactionBox(
+			{ x: 200, y: 280, width: 100, height: 40 },
+			{ type: "blur", radius: 12 },
+		),
+		id: "box",
+		locked: true,
+	};
+	const brushed = {
+		...createRedactionStrokes(
+			{ type: "pen", points: [320, 300, 400, 300], width: 30 },
+			{ type: "pixelate", size: 16 },
+		),
+		id: "brushed",
+		locked: true,
+	};
+	const masked = {
+		type: "redaction" as const,
+		id: "masked",
+		shape: "mask" as const,
+		mask: "file:///mask.png",
+		width: 80,
+		height: 40,
+		effect: black,
+		transform: { x: 260, y: 300, scaleX: 1, scaleY: 1, rotation: 0 },
+		hidden: false,
+		locked: true,
+	};
+	const lockedShape = {
+		...createShapeLayer(
+			"rectangle",
+			{ x: 300, y: 300, width: 50, height: 50, rotation: 0 },
+			{ color: "#FF3B30", strokeWidth: 4 },
+		),
+		id: "shape",
+		locked: true,
+	};
+	const label = {
+		...createShapeLayer(
+			"rectangle",
+			{ x: 800, y: 700, width: 100, height: 40, rotation: 0 },
+			{ color: "#0A84FF", strokeWidth: 4 },
+		),
+		id: "label",
+	};
+	const movedIds = (document: EditorDocument, ids: readonly string[]) =>
+		layersToMove(document, ids, defaultLayerBox).map((layer) => layer.id);
+
+	test("moves, scales, rotates, and nudges locked redactions with a single-unlocked group while keeping them locked", () => {
+		const start: EditorDocument = {
+			...blank,
+			layers: [photo, blurBox, lockedShape, brushed, masked],
+			groups: [
+				{
+					id: "g",
+					name: "ID card",
+					layerIds: [
+						photo.id,
+						blurBox.id,
+						lockedShape.id,
+						brushed.id,
+						masked.id,
+					],
+				},
+			],
+		};
+		assert.deepEqual(movedIds(start, [photo.id]), [
+			"placed",
+			"box",
+			"brushed",
+			"masked",
+		]);
+
+		const nudged = nudgeLayers(start, [photo.id], 40, -25, defaultLayerBox);
+		for (const id of ["placed", "box", "brushed", "masked"]) {
+			const before = findLayer(start, id);
+			const after = findLayer(nudged, id);
+			assert.ok(before && after);
+			assert.equal(after.transform.x, before.transform.x + 40, id);
+			assert.equal(after.transform.y, before.transform.y - 25, id);
+			assert.equal(after.locked, before.locked, id);
+		}
+		assert.equal(findLayer(nudged, "shape"), lockedShape);
+
+		const transformed = transformLayers(
+			start,
+			[photo.id],
+			{
+				pivot: { x: 300, y: 300 },
+				dx: 100,
+				dy: 50,
+				scale: 2,
+				rotation: Math.PI / 2,
+			},
+			defaultLayerBox,
+		);
+		const afterPhoto = findLayer(transformed, "placed");
+		const afterBox = findLayer(transformed, "box");
+		const afterBrushed = findLayer(transformed, "brushed");
+		const afterMasked = findLayer(transformed, "masked");
+		assert.ok(afterPhoto && afterBox && afterBrushed && afterMasked);
+		assert.equal(afterPhoto.transform.x, 400);
+		assert.equal(afterPhoto.transform.y, 350);
+		assert.equal(afterPhoto.transform.scaleX, 2);
+		assertNear(afterBox.transform, { x: 400, y: 250 });
+		assert.equal(afterBox.transform.rotation, Math.PI / 2);
+		assert.equal(afterBox.locked, true);
+		assert.equal(
+			afterBox.type === "redaction" &&
+				afterBox.shape === "box" &&
+				afterBox.width,
+			200,
+		);
+		assert.equal(
+			afterBox.type === "redaction" &&
+				afterBox.effect.type === "blur" &&
+				afterBox.effect.radius,
+			24,
+		);
+		assert.equal(afterBrushed.transform.scaleX, 2);
+		assert.equal(afterBrushed.locked, true);
+		assert.equal(
+			afterBrushed.type === "redaction" &&
+				afterBrushed.effect.type === "pixelate" &&
+				afterBrushed.effect.size,
+			32,
+		);
+		assert.equal(afterMasked.transform.scaleX, 2);
+		assert.equal(afterMasked.locked, true);
+		assert.equal(findLayer(transformed, "shape"), lockedShape);
+	});
+
+	test("leaves a locked redaction put when it only covers a stationary locked layer", () => {
+		const lockedPhoto: ImageLayer = { ...photo, locked: true };
+		const start: EditorDocument = {
+			...blank,
+			layers: [lockedPhoto, blurBox, label],
+			groups: [
+				{
+					id: "g",
+					name: "Group 1",
+					layerIds: [lockedPhoto.id, blurBox.id, label.id],
+				},
+			],
+		};
+		assert.deepEqual(movedIds(start, [label.id]), ["label"]);
+		const nudged = nudgeLayers(start, [label.id], 50, 20, defaultLayerBox);
+		assert.equal(findLayer(nudged, "placed"), lockedPhoto);
+		assert.equal(findLayer(nudged, "box"), blurBox);
+		assert.equal(findLayer(nudged, "label")?.transform.x, 850);
+
+		const turned = transformLayers(
+			start,
+			[label.id],
+			{
+				pivot: { x: 800, y: 700 },
+				dx: 30,
+				dy: 40,
+				scale: 1.5,
+				rotation: 0.5,
+			},
+			defaultLayerBox,
+		);
+		assert.equal(findLayer(turned, "box"), blurBox);
+		assert.equal(findLayer(turned, "label")?.transform.x, 830);
+	});
+
+	test("moves a locked redaction that covers both a stationary locked layer and a moving layer", () => {
+		const lockedPhoto: ImageLayer = { ...photo, locked: true };
+		const note = {
+			...createShapeLayer(
+				"rectangle",
+				{ x: 250, y: 300, width: 60, height: 40, rotation: 0 },
+				{ color: "#34C759", strokeWidth: 4 },
+			),
+			id: "note",
+		};
+		const start: EditorDocument = {
+			...blank,
+			layers: [lockedPhoto, note, blurBox, label],
+			groups: [
+				{
+					id: "g",
+					name: "Group 1",
+					layerIds: [lockedPhoto.id, note.id, blurBox.id, label.id],
+				},
+			],
+		};
+		assert.deepEqual(movedIds(start, [note.id, label.id]), [
+			"note",
+			"box",
+			"label",
+		]);
+		const nudged = nudgeLayers(
+			start,
+			[note.id, label.id],
+			30,
+			10,
+			defaultLayerBox,
+		);
+		assert.equal(findLayer(nudged, "placed"), lockedPhoto);
+		assert.equal(findLayer(nudged, "note")?.transform.x, 280);
+		assert.equal(
+			findLayer(nudged, "box")?.transform.x,
+			blurBox.transform.x + 30,
+		);
+		assert.equal(findLayer(nudged, "label")?.transform.x, 830);
+	});
+
+	test("carries a hidden locked redaction, skips partial groups, ungrouped redactions, and locked-only selections", () => {
+		const hiddenBox = { ...blurBox, hidden: true };
+		const withHidden: EditorDocument = {
+			...blank,
+			layers: [photo, hiddenBox],
+			groups: [{ id: "g", name: "G", layerIds: [photo.id, hiddenBox.id] }],
+		};
+		assert.deepEqual(movedIds(withHidden, [photo.id]), ["placed", "box"]);
+
+		// Partial group (drilled into one of two unlocked layers) leaves locked redaction behind.
+		const multi: EditorDocument = {
+			...blank,
+			layers: [photo, blurBox, label],
+			groups: [
+				{ id: "g", name: "G", layerIds: [photo.id, blurBox.id, label.id] },
+			],
+		};
+		assert.deepEqual(movedIds(multi, [photo.id]), ["placed"]);
+		assert.deepEqual(movedIds(multi, [photo.id, label.id]), [
+			"placed",
+			"box",
+			"label",
+		]);
+
+		// Ungrouped locked redaction is not carried when only the photo is selected.
+		const ungrouped: EditorDocument = {
+			...blank,
+			layers: [photo, blurBox],
+		};
+		assert.deepEqual(movedIds(ungrouped, [photo.id]), ["placed"]);
+
+		// Locked redaction alone cannot be moved, nudged, resized, or restyled.
+		assert.deepEqual(movedIds(withHidden, [hiddenBox.id]), []);
+		assert.equal(
+			nudgeLayers(multi, [blurBox.id], 20, 20, defaultLayerBox),
+			multi,
+		);
+		assert.equal(
+			transformLayers(
+				multi,
+				[blurBox.id],
+				{ pivot: { x: 0, y: 0 }, dx: 20, dy: 20, scale: 1, rotation: 0 },
+				defaultLayerBox,
+			),
+			multi,
+		);
+		assert.equal(
+			restyleLayers(
+				multi,
+				[blurBox.id],
+				{ effect: { type: "solid", color: "#FFFFFF" } },
+				defaultLayerBox,
+			),
+			multi,
+		);
 	});
 });

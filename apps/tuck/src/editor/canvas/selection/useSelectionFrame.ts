@@ -9,7 +9,7 @@ import {
 	transformAbout,
 } from "../../document/geometry";
 import type { Layer } from "../../layers/layer";
-import { groupsSelectedWhole } from "../../layers/layerEdits";
+import { groupsSelectedWhole, layersToMove } from "../../layers/layerEdits";
 import {
 	textCaseOf,
 	textLetterSpacing,
@@ -91,6 +91,7 @@ function groupFrame(
 	layers: readonly Layer[],
 	turn: GroupTurn | null,
 	covers: readonly LiveCover[],
+	selectedIds?: readonly string[],
 ): GroupFrame | null {
 	const turned =
 		turn !== null &&
@@ -104,10 +105,17 @@ function groupFrame(
 	return (
 		bounds && {
 			ids,
+			...(selectedIds ? { selectedIds } : undefined),
 			members,
 			state: { ...bounds, resizeMode: "none", covers },
 		}
 	);
+}
+
+function visibleLayers(layers: readonly Layer[]): readonly Layer[] {
+	return layers.some((layer) => layer.hidden)
+		? layers.filter((layer) => !layer.hidden)
+		: layers;
 }
 
 export function useSelectionFrame({
@@ -133,14 +141,25 @@ export function useSelectionFrame({
 		height: number,
 	) => void;
 }) {
-	const movableLayers =
-		selectionRule === "still"
-			? NO_LAYERS
-			: selectionRule === "drags"
-				? selectedLayer
-					? [selectedLayer]
-					: NO_LAYERS
-				: selectedLayers;
+	const movedLayers = useMemo(() => {
+		if (selectionRule === "still") return NO_LAYERS;
+		if (selectionRule === "drags") {
+			return selectedLayer
+				? layersToMove(document, [selectedLayer.id], layerBounds)
+				: NO_LAYERS;
+		}
+		if (selectedLayers.length === 0) return NO_LAYERS;
+		return layersToMove(
+			document,
+			selectedLayers.map((layer) => layer.id),
+			layerBounds,
+		);
+	}, [document, selectionRule, selectedLayer, selectedLayers]);
+
+	const movableLayers = useMemo(
+		() => visibleLayers(movedLayers),
+		[movedLayers],
+	);
 
 	// Keeps a rotated group's box turned until a member's rotation or the selection
 	// changes. A ref, so it's turned in the render its committed rotation lands in.
@@ -156,10 +175,10 @@ export function useSelectionFrame({
 	);
 
 	const selectionFrame = useMemo((): SelectionFrame => {
-		if (movableLayers.length === 0) {
+		if (movedLayers.length === 0 || movableLayers.length === 0) {
 			return NO_FRAME;
 		}
-		if (movableLayers.length === 1) {
+		if (movedLayers.length === 1) {
 			const only = movableLayers[0];
 			const control = layerControl(only);
 			const mode = resizeMode(only);
@@ -209,21 +228,45 @@ export function useSelectionFrame({
 					groupMembers: frame.members,
 				}
 			: NO_FRAME;
-	}, [movableLayers, covers]);
+	}, [movedLayers.length, movableLayers, covers]);
 
-	// The groups a tap or drag selects whole, framed as the selection will be.
-	const groups = useMemo(
-		() =>
-			groupsSelectedWhole(document).flatMap(
-				(layers) =>
-					groupFrame(
-						layers,
-						groupTurn.current,
-						redactionCovers(document, layers),
-					) ?? [],
-			),
-		[document],
-	);
+	// The groups a tap or drag picks up together, framed as the selection will be:
+	// every whole-selected group, plus single-unlocked groups whose locked
+	// redactions move along so the very first drag moves them live.
+	const groups = useMemo(() => {
+		const framed: GroupFrame[] = [];
+		const covered = new Set<string>();
+		const push = (unlocked: readonly Layer[]) => {
+			const selectedIds = visibleLayers(unlocked).map((layer) => layer.id);
+			if (selectedIds.length === 0) return;
+			const moved = layersToMove(document, selectedIds, layerBounds);
+			const visible = visibleLayers(moved);
+			if (visible.length === 0) return;
+			const frame = groupFrame(
+				visible,
+				groupTurn.current,
+				redactionCovers(document, visible),
+				selectedIds,
+			);
+			if (!frame) return;
+			framed.push(frame);
+			for (const id of selectedIds) covered.add(id);
+		};
+		for (const unlocked of groupsSelectedWhole(document)) {
+			push(unlocked);
+		}
+		for (const group of document.groups ?? []) {
+			const memberIds = new Set(group.layerIds);
+			const unlocked = document.layers.filter(
+				(layer) => !layer.locked && !layer.hidden && memberIds.has(layer.id),
+			);
+			if (unlocked.length !== 1 || covered.has(unlocked[0].id)) continue;
+			if (layersToMove(document, [unlocked[0].id], layerBounds).length >= 2) {
+				push(unlocked);
+			}
+		}
+		return framed;
+	}, [document]);
 
 	// A drag can end with handlers from before the last commit.
 	const latest = useRef({ document, selectionFrame });
@@ -239,7 +282,10 @@ export function useSelectionFrame({
 	const reselect = useCallback(
 		(ids: readonly string[]) => {
 			const { document } = latest.current;
-			const kept = ids.filter((id) => findLayer(document, id));
+			const kept = ids.filter((id) => {
+				const layer = findLayer(document, id);
+				return layer !== undefined && !layer.locked;
+			});
 			if (kept.length > 0) onSelectLayers?.(kept);
 		},
 		[onSelectLayers],

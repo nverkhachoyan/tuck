@@ -1,26 +1,36 @@
 import type { LiveLayerState } from "./liveTransform";
 import type { GroupMember } from "./transformGestureMath";
 
-// Several layers selected together, `members` in `ids`' order.
+// Several layers moved together, `members` in `ids`' order.
+// `selectedIds` are the unlocked layers selected in the store when the group is
+// tapped or picked up; omitted when every member is unlocked (`ids`).
 export type GroupFrame = {
 	ids: readonly string[];
+	selectedIds?: readonly string[];
 	members: readonly GroupMember[];
 	state: LiveLayerState;
 };
 
-type Group = Pick<GroupFrame, "ids">;
+type Group = Pick<GroupFrame, "ids" | "selectedIds">;
+
+export function groupSelectedIds(group: Group): readonly string[] {
+	"worklet";
+	return group.selectedIds ?? group.ids;
+}
 
 function selectedWithin(group: Group, selectedIds: readonly string[]): boolean {
 	"worklet";
+	const groupIds = groupSelectedIds(group);
 	return (
-		selectedIds.length > 0 && selectedIds.every((id) => group.ids.includes(id))
+		selectedIds.length > 0 && selectedIds.every((id) => groupIds.includes(id))
 	);
 }
 
 function drilledWithin(group: Group, selectedIds: readonly string[]): boolean {
 	"worklet";
 	return (
-		selectedWithin(group, selectedIds) && selectedIds.length < group.ids.length
+		selectedWithin(group, selectedIds) &&
+		selectedIds.length < groupSelectedIds(group).length
 	);
 }
 
@@ -37,7 +47,9 @@ export function groupAt<G extends Group>(
 	selectedIds: readonly string[],
 ): G | null {
 	"worklet";
-	const group = groups.find(({ ids }) => ids.includes(id));
+	const group = groups.find((candidate) =>
+		groupSelectedIds(candidate).includes(id),
+	);
 	return group && !drilledWithin(group, selectedIds) ? group : null;
 }
 
@@ -51,11 +63,15 @@ export function isInSelectedGroup(
 	selectedIds: readonly string[],
 ): boolean {
 	"worklet";
-	const group = groups.find(({ ids }) => ids.includes(id));
+	const group = groups.find((candidate) =>
+		groupSelectedIds(candidate).includes(id),
+	);
+	if (group === undefined) return false;
+	const groupIds = groupSelectedIds(group);
 	return (
-		group !== undefined &&
+		groupIds.length >= 2 &&
 		selectedWithin(group, selectedIds) &&
-		selectedIds.length === group.ids.length
+		selectedIds.length === groupIds.length
 	);
 }
 
@@ -68,9 +84,12 @@ export function idsToToggle(
 	id: string,
 	selectedIds: readonly string[],
 ): readonly string[] {
-	const group = groups.find(({ ids }) => ids.includes(id));
+	const group = groups.find((candidate) =>
+		groupSelectedIds(candidate).includes(id),
+	);
 	if (!group) return [id];
+	const groupIds = groupSelectedIds(group);
 	const partly =
-		selectedWithin(group, selectedIds) && selectedIds.length < group.ids.length;
-	return partly ? [id] : group.ids;
+		selectedWithin(group, selectedIds) && selectedIds.length < groupIds.length;
+	return partly ? [id] : groupIds;
 }

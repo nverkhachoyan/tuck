@@ -27,6 +27,7 @@ import {
 	type EditorDocument,
 } from "../../document/document";
 import type { Size } from "../../document/geometry";
+import { groupBounds } from "../../document/geometry";
 import { identityTransform } from "../../layers/base";
 import { createImageLayer, type ImageLayer } from "../../layers/image/image";
 import { LayerContent } from "../../layers/LayerContent";
@@ -46,8 +47,11 @@ import { useDecodedFills, useDecodedImage } from "../../render/useDecodedImage";
 import { dimmedLayerIds } from "../dimmedLayers";
 import { EditorScene, type SceneDraft } from "../EditorScene";
 import { layerBounds } from "../selection/layerBounds";
+import { resizeMode } from "../selection/layerTargets";
 import {
+	holdGroup,
 	type LiveTransform,
+	SELECTION_GROUP_ID,
 	useLiveTransform,
 } from "../selection/liveTransform";
 
@@ -169,6 +173,8 @@ function scene(
 		draft = null,
 		dimmedIds = new Set<string>(),
 		selected,
+		selectedLayerId,
+		groupMembers = [],
 		groups,
 		size = canvas,
 		offset = 0,
@@ -177,6 +183,8 @@ function scene(
 		draft?: SceneDraft | null;
 		dimmedIds?: ReadonlySet<string>;
 		selected?: Layer;
+		selectedLayerId?: string | null;
+		groupMembers?: readonly Layer[];
 		groups?: EditorDocument["groups"];
 		size?: Size;
 		offset?: number;
@@ -200,7 +208,7 @@ function scene(
 		>
 			<EditorScene
 				document={document}
-				selectedLayerId={selected?.id ?? null}
+				selectedLayerId={selectedLayerId ?? selected?.id ?? null}
 				selectedLayers={selected ? [selected] : []}
 				draft={draft}
 				viewScale={sharedValue(zoom)}
@@ -208,7 +216,7 @@ function scene(
 				live={live}
 				stroke={null}
 				outlinedLayer={null}
-				groupMembers={[]}
+				groupMembers={groupMembers}
 				marquee={
 					{ active: sharedValue(false), replaces: sharedValue(false) } as never
 				}
@@ -369,6 +377,68 @@ describe("dragging a copy of a group with a locked redaction", () => {
 				};
 				assert.deepEqual(await isRed([]), [false, true]);
 				assert.deepEqual(await isRed(groups), [false, false]);
+			} finally {
+				shown.mockRestore();
+			}
+		},
+	);
+
+	test.each(cases)(
+		"keeps both resting and moving group covered when locked redaction is in groupMembers: $type $shape",
+		async ({ create, effect }) => {
+			jest.mocked(useDecodedImage).mockReturnValue(topHalfMask(80));
+			const redaction = { ...create(effect), locked: true };
+			const y = redaction.shape === "mask" ? 140 : 160;
+			const x = redaction.transform.x;
+			const hidden = box(x, y, 12, "#FF0000");
+			const groups = [
+				{ id: "g", name: "Group 1", layerIds: [hidden.id, redaction.id] },
+			];
+			const members = [hidden, redaction].map((layer) => ({
+				transform: layer.transform,
+				box: layerBounds(layer),
+				resizeMode: resizeMode(layer),
+				effect: layer.type === "redaction" ? layer.effect : undefined,
+			}));
+			const bounds = groupBounds(members);
+			assert.ok(bounds);
+			const live = await liveTransform();
+			holdGroup(live, {
+				ids: [hidden.id, redaction.id],
+				selectedIds: [hidden.id],
+				members,
+				state: { ...bounds, resizeMode: "none" },
+			});
+			live.x.value += 150;
+			live.y.value -= 60;
+			live.duplicating.value = true;
+			const shown = jest
+				.spyOn(reanimated, "useAnimatedReaction")
+				.mockImplementation(((
+					prepare: () => unknown,
+					react: (now: unknown, before: unknown) => void,
+				) => {
+					useEffect(() => react(prepare(), null));
+				}) as never);
+			try {
+				const root = createRoot();
+				const element = scene([hidden, redaction], live, {
+					selected: hidden,
+					selectedLayerId: SELECTION_GROUP_ID,
+					groupMembers: [hidden, redaction],
+					groups,
+				});
+				await root.render(element);
+				await root.render(element);
+				const pixel = await paint(root, element);
+				root.unmount();
+				for (const point of [
+					{ x, y },
+					{ x: x + 150, y: y - 60 },
+				]) {
+					const [r, g] = pixel(point);
+					assert.ok(r - g <= 200, `uncovered at (${point.x}, ${point.y})`);
+				}
 			} finally {
 				shown.mockRestore();
 			}

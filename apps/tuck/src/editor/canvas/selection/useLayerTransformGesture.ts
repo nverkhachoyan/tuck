@@ -54,7 +54,7 @@ import {
 	viewPointToDocument,
 } from "../viewport/viewport";
 import { carryDrag, type DragKind, type DragPose } from "./carryDrag";
-import { type GroupFrame, groupAt } from "./groupSelection";
+import { type GroupFrame, groupAt, groupSelectedIds } from "./groupSelection";
 import {
 	type Handle,
 	type ResizeHandle,
@@ -850,13 +850,16 @@ export function useLayerTransformGesture({
 			: findLayerAt(layers.value, point);
 		if (target && selected.includes(target.id)) return;
 		if (onSelect && !dragOnly && target) {
-			const group =
-				onSelectGroup && !singleHeld.value
-					? groupAt(groups.value, target.id, selected)
+			const group = onSelectGroup
+				? groupAt(groups.value, target.id, selected)
+				: null;
+			const pickedGroup =
+				group && (!singleHeld.value || groupSelectedIds(group).length === 1)
+					? group
 					: null;
-			if (group && onSelectGroup) {
-				holdGroup(live, group);
-				send(landSelectGroup, group.ids);
+			if (pickedGroup && onSelectGroup) {
+				holdGroup(live, pickedGroup);
+				send(landSelectGroup, groupSelectedIds(pickedGroup));
 			} else {
 				holdLayer(live, target.id, {
 					...target,

@@ -20,6 +20,7 @@ import {
 import {
 	type GroupFrame,
 	groupAt,
+	groupSelectedIds,
 	idsToToggle,
 	isInSelectedGroup,
 } from "../selection/groupSelection";
@@ -264,7 +265,7 @@ export function useCanvasGestures(
 		document,
 		selectionRule: rules.selection,
 		selectedLayer,
-		selectedLayers,
+		selectedLayers: chosenLayers,
 		onSelectLayers,
 		onCommitGroupTransform,
 		onResizeBox,
@@ -280,7 +281,7 @@ export function useCanvasGestures(
 				id === null || singleHeld.value
 					? null
 					: groupAt(groups, id, selectedLayerIds);
-			if (group) onSelectLayers(group.ids);
+			if (group) onSelectLayers(groupSelectedIds(group));
 			else onSelectLayer(id);
 		},
 		[groups, onSelectLayer, onSelectLayers, selectedLayerIds, singleHeld],
