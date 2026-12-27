@@ -85,6 +85,9 @@ export type HomeBusyAction =
 
 export function useHomeProjects({ renaming }: { renaming: boolean }) {
 	const router = useRouter();
+	const focused = useIsFocused();
+	const focusedRef = useRef(focused);
+	focusedRef.current = focused;
 	const [status, setStatus] = useState<HomeStatus>("loading");
 	const [busyAction, setBusyAction] = useState<HomeBusyAction>(null);
 	const [openingProjectId, setOpeningProjectId] = useState<string | null>(null);
@@ -259,7 +262,7 @@ export function useHomeProjects({ renaming }: { renaming: boolean }) {
 			if (target?.projectId) setOpeningProjectId(target.projectId);
 			try {
 				const opened = await load();
-				if (opened) {
+				if (opened && focusedRef.current) {
 					router.push(editorHref(opened.id));
 				}
 			} catch (error) {
@@ -355,7 +358,7 @@ export function useHomeProjects({ renaming }: { renaming: boolean }) {
 			"Couldn't open project",
 			async () => {
 				try {
-					return await openSession(id);
+					return await openSession(id, () => focusedRef.current);
 				} catch (error) {
 					if (!isProjectOpenElsewhere(error)) throw error;
 					showAlert("Couldn't open project", errorMessage(error), [

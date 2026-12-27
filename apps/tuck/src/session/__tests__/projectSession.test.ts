@@ -384,6 +384,108 @@ describe("projectSession", () => {
 		);
 	});
 
+	test("two quick links in succession skip the superseded project and save the previous editor once", async () => {
+		const reads: string[] = [];
+		let pauseGesture = false;
+		let enteredGesture: (() => void) | null = null;
+		let releaseGesture: (() => void) | null = null;
+		const gestureEntered = new Promise<void>((resolve) => {
+			enteredGesture = resolve;
+		});
+		const { session, editor, files } = createHarness({
+			beforeOpenRead: async (id) => {
+				reads.push(id);
+			},
+			gesturesLanded: async () => {
+				if (!pauseGesture) return;
+				enteredGesture?.();
+				await new Promise<void>((resolve) => {
+					releaseGesture = resolve;
+				});
+			},
+		});
+
+		const alpha = await session.startFromPhoto(photo);
+		assert.ok(alpha?.id);
+		editor.edit(addText(alpha.document, "ALPHA"));
+		await session.end();
+
+		const beta = await session.startBlank(canvas);
+		assert.ok(beta?.id);
+		editor.edit(addText(beta.document, "BETA"));
+		await session.end();
+
+		const active = await session.startBlank(canvas);
+		assert.ok(active?.id);
+		editor.edit(addText(active.document, "ACTIVE"));
+
+		// First link pauses inside `end()` while saving `active`.
+		pauseGesture = true;
+		let wantAlpha = true;
+		const first = session.open(alpha.id, () => wantAlpha);
+		await gestureEntered;
+
+		// Second link arrives before `first` finishes closing `active`.
+		wantAlpha = false;
+		const second = session.open(beta.id, () => true);
+		pauseGesture = false;
+		(releaseGesture as (() => void) | null)?.();
+
+		const [firstResult, secondResult] = await Promise.all([first, second]);
+		assert.equal(firstResult, null);
+		assert.equal(secondResult?.id, beta.id);
+		assert.equal(editor.getOpenDocument().key, beta.id);
+		assert.deepEqual(reads, [beta.id]);
+
+		const savedActive = parseSavedProject(files.get(active.id) ?? "");
+		assert.equal(savedActive?.document.layers.length, 1);
+	});
+
+	test("reopening a project while an abandoned open is still reading it waits instead of failing with open-elsewhere", async () => {
+		const claimed = new Set<string>();
+		let enteredFirstRead: (() => void) | null = null;
+		let releaseFirstRead: (() => void) | null = null;
+		const firstReadEntered = new Promise<void>((resolve) => {
+			enteredFirstRead = resolve;
+		});
+		let readCount = 0;
+		const { session, editor } = createHarness({
+			shouldFailClaim: (id) => {
+				if (claimed.has(id)) return true;
+				claimed.add(id);
+				return false;
+			},
+			beforeOpenRead: async () => {
+				if (++readCount === 1) {
+					enteredFirstRead?.();
+					await new Promise<void>((resolve) => {
+						releaseFirstRead = resolve;
+					});
+				}
+			},
+		});
+
+		const created = await session.startFromPhoto(photo);
+		assert.ok(created?.id);
+		await session.end();
+		claimed.clear();
+
+		let wantFirst = true;
+		const first = session.open(created.id, () => wantFirst);
+		await firstReadEntered;
+
+		wantFirst = false;
+		const second = session.open(created.id, () => true);
+		// Simulate `releaseProject` clearing the lock when `first` closes it.
+		claimed.clear();
+		(releaseFirstRead as (() => void) | null)?.();
+
+		const [firstResult, secondResult] = await Promise.all([first, second]);
+		assert.equal(firstResult, null);
+		assert.equal(secondResult?.id, created.id);
+		assert.equal(editor.getOpenDocument().key, created.id);
+	});
+
 	test("the title follows a rename of the open project, and a blank name gives the date back", async () => {
 		const { session } = createHarness();
 		const started = await session.startBlank(canvas);

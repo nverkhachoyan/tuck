@@ -224,15 +224,30 @@ export function createProjectSession({
 		}
 	}
 
+	// Serializes opens so back-to-back project switches never race over
+	// `claimProject` or the single editor store.
+	let opening: Promise<unknown> = Promise.resolve();
+
 	// Null when it's no longer wanted, or another session opened, by the time it's read.
-	async function open(
+	function open(
 		routeId: string,
 		stillWanted?: () => boolean,
 	): Promise<{ id: string; document: EditorDocument } | null> {
+		const next = opening.then(() => openNow(routeId, stillWanted));
+		opening = next.catch(() => {});
+		return next;
+	}
+
+	async function openNow(
+		routeId: string,
+		stillWanted?: () => boolean,
+	): Promise<{ id: string; document: EditorDocument } | null> {
+		if (stillWanted && !stillWanted()) return null;
 		if (routeId === UNSAVED_PROJECT) {
 			throw new Error(UNSAVED_REOPEN_MESSAGE);
 		}
 		await end();
+		if (stillWanted && !stillWanted()) return null;
 		const opened = await projects.openProject(routeId);
 		if (!opened) {
 			throw new Error(NEWER_VERSION_MESSAGE);
