@@ -73,7 +73,9 @@ export function WideStatusBar({
 				<StatusButton
 					tip="Zoom to 100%"
 					shortcut="shift+0"
-					label={`Zoom ${percent}, zoom to 100%`}
+					label={
+						zoomDisabled ? `Zoom ${percent}` : `Zoom ${percent}, zoom to 100%`
+					}
 					disabled={zoomDisabled || zoomPercent <= 0}
 					onPress={() => onZoom("actual")}
 				>
@@ -163,7 +165,7 @@ function StatusButton({
 			>
 				{children}
 			</Pressable>
-			{tooltip}
+			{!disabled && tooltip}
 		</>
 	);
 }

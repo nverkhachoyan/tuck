@@ -11,6 +11,13 @@ import { colors } from "../theme";
 const FRAMED_MIN_WIDTH = 600;
 const FRAME = 8;
 
+export function canvasStageFrameMargin(
+	windowWidth: number,
+	frameless = false,
+): number {
+	return windowWidth >= FRAMED_MIN_WIDTH && !frameless ? FRAME : 0;
+}
+
 // The editor and Crop share it, so the canvas keeps its place between them.
 export function CanvasStage({
 	ref,
@@ -25,8 +32,8 @@ export function CanvasStage({
 	onLayout?: (event: LayoutChangeEvent) => void;
 	children: ReactNode;
 }) {
-	const wide = useWindowDimensions().width >= FRAMED_MIN_WIDTH;
-	const framed = wide && !frameless;
+	const framed =
+		canvasStageFrameMargin(useWindowDimensions().width, frameless) > 0;
 	return (
 		<View
 			ref={ref}

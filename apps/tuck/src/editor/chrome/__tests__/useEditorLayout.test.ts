@@ -85,6 +85,87 @@ describe("phoneLayoutInsets", () => {
 		assert.equal(idle.coveredRight, 0);
 		assert.deepEqual(idle.windowInset, { left: 0, right: 0, bottom: barInset });
 	});
+
+	test("window notices clear the measured bottom overlay strip without shifting the fitted canvas", () => {
+		const barInset = 154;
+		const withBar = phoneLayoutInsets({
+			barInset,
+			trayHeight: 0,
+			bottomOverlayHeight: 46,
+			stageHeight: 788,
+		});
+		assert.equal(withBar.coveredBottom, barInset);
+		assert.equal(withBar.coveredBottom - withBar.trayInset, barInset);
+		assert.deepEqual(withBar.windowInset, {
+			left: 0,
+			right: 0,
+			bottom: 200,
+			availableHeight: 788,
+		});
+
+		// Taller bar at larger font scale or stacked Fit + SelectionBar.
+		const taller = phoneLayoutInsets({
+			barInset,
+			trayHeight: 0,
+			bottomOverlayHeight: 92,
+			stageHeight: 611,
+		});
+		assert.equal(taller.coveredBottom, barInset);
+		assert.deepEqual(taller.windowInset, {
+			left: 0,
+			right: 0,
+			bottom: 246,
+			availableHeight: 611,
+		});
+	});
+
+	test("window notices stack above an open tool tray, bottom overlay controls, and keyboard overlap", () => {
+		const withTrayAndControls = phoneLayoutInsets({
+			barInset: 154,
+			trayHeight: 180,
+			bottomOverlayHeight: 44,
+			stageHeight: 788,
+		});
+		assert.equal(withTrayAndControls.coveredBottom, 334);
+		assert.equal(withTrayAndControls.windowInset.bottom, 378);
+
+		// A tray field opening the soft keyboard lifts the tray above `keyboardOverlap`.
+		const withTrayKeyboard = phoneLayoutInsets({
+			barInset: 154,
+			trayHeight: 140,
+			bottomOverlayHeight: 0,
+			keyboardOverlap: 280,
+			stageHeight: 788,
+		});
+		assert.equal(withTrayKeyboard.coveredBottom, 294);
+		assert.equal(withTrayKeyboard.windowInset.bottom, 420);
+
+		// Text editing already folds keyboard overlap into `barInset`.
+		const typing = phoneLayoutInsets({
+			barInset: 432,
+			trayHeight: 0,
+			bottomOverlayHeight: 0,
+			keyboardOverlap: 280,
+			stageHeight: 788,
+		});
+		assert.equal(typing.windowInset.bottom, 432);
+	});
+
+	test("includes framed stage bottom margin on 600–743 pt phone layouts", () => {
+		const framed = phoneLayoutInsets({
+			barInset: 154,
+			trayHeight: 0,
+			bottomOverlayHeight: 46,
+			stageHeight: 736,
+			stageBottomMargin: 8,
+		});
+		assert.deepEqual(framed.windowInset, {
+			left: 0,
+			right: 0,
+			bottom: 208,
+			availableHeight: 744,
+		});
+	});
 });
 
 describe("wideLayoutInsets", () => {

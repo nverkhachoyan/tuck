@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useMemo } from "react";
+import type { CanvasZoomState } from "../canvas/EditorCanvas";
 import type { SceneDraft } from "../canvas/EditorScene";
 import type { BrushSizing } from "../canvas/input/brushSizing";
 import type { CanvasInput, LiveAdjustment } from "../canvas/input/canvasInput";
@@ -106,6 +107,9 @@ type ActiveToolController = {
 	// nothing until its first frame, which must hide all of the stage at once, and
 	// runs `onShown`, which is stable, when that has surely been on screen.
 	renderStage?: (coveredBottom: number, onShown: () => void) => ReactNode;
+	// Zoom readout for `renderStage` while it covers `EditorCanvas` (whose own
+	// zoom stays untouched underneath). Omitted by tools on `EditorCanvas`.
+	stageZoom?: CanvasZoomState;
 	renderOverlay?: () => ReactNode;
 };
 
@@ -247,6 +251,7 @@ function nextOf<Item>(
 const canvasCropSession = session(useCropTool, (controller) => ({
 	commit: controller.done,
 	reset: controller.changed ? controller.reset : undefined,
+	stageZoom: { percent: controller.zoomPercent, zoomed: false },
 	renderDock: () => <CropDock controller={controller} />,
 	renderRightPanel: () => <CropPanel controller={controller} />,
 	renderStage: (coveredBottom, onShown) => (

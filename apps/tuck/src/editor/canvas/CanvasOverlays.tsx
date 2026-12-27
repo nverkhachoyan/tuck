@@ -1,6 +1,11 @@
 import { EditMenu, type EditMenuTheme } from "@tuck/skia-text-input";
-import type { ReactNode } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect } from "react";
+import {
+	type LayoutChangeEvent,
+	Platform,
+	StyleSheet,
+	View,
+} from "react-native";
 import Animated, {
 	Easing,
 	useAnimatedStyle,
@@ -60,6 +65,7 @@ export function CanvasOverlays({
 	brushSizing,
 	showPhoneControls = false,
 	selectionBar,
+	onPhoneBottomHeight,
 	originalCompare,
 	contextMenu,
 	photoSlots,
@@ -72,6 +78,7 @@ export function CanvasOverlays({
 	brushSizing?: BrushSizing | null;
 	showPhoneControls?: boolean;
 	selectionBar?: ReactNode;
+	onPhoneBottomHeight?: (height: number) => void;
 	originalCompare?: { active: boolean; onChange: (active: boolean) => void };
 	contextMenu?: {
 		menu: CanvasContextMenuState | null;
@@ -113,6 +120,20 @@ export function CanvasOverlays({
 		showPhoneControls &&
 		!editText &&
 		(showSelectionBar || zoom !== null || Boolean(originalCompare));
+
+	useLayoutEffect(() => {
+		if (!showPhoneBottom) onPhoneBottomHeight?.(0);
+	}, [showPhoneBottom, onPhoneBottomHeight]);
+
+	useEffect(() => () => onPhoneBottomHeight?.(0), [onPhoneBottomHeight]);
+
+	const handlePhoneBottomLayout = useCallback(
+		(event: LayoutChangeEvent) => {
+			const height = Math.ceil(event.nativeEvent.layout.height);
+			onPhoneBottomHeight?.(height > 0 ? height + space.xs : 0);
+		},
+		[onPhoneBottomHeight],
+	);
 
 	const fit = zoom !== null && <FitButton onPress={() => zoomView("fit")} />;
 	const original = originalCompare && (
@@ -172,6 +193,7 @@ export function CanvasOverlays({
 			{showPhoneBottom && (
 				<View
 					pointerEvents="box-none"
+					onLayout={handlePhoneBottomLayout}
 					style={[
 						styles.phoneBottom,
 						{

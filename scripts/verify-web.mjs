@@ -1129,7 +1129,8 @@ async function cmdDrag(session, flags) {
 
 const KEY_CODES = {
 	Escape: { code: "Escape", keyCode: 27 },
-	Enter: { code: "Enter", keyCode: 13 },
+	// Chrome presses a focused button only if Enter comes with its character.
+	Enter: { code: "Enter", keyCode: 13, text: "\r" },
 	Backspace: { code: "Backspace", keyCode: 8 },
 	Tab: { code: "Tab", keyCode: 9 },
 	Space: { key: " ", code: "Space", keyCode: 32 },
@@ -1161,7 +1162,10 @@ async function cmdType(session, flags) {
 				windowsVirtualKeyCode: keyCode,
 				nativeVirtualKeyCode: keyCode,
 				modifiers,
-				text: key.length === 1 && modifiers === 0 ? key : undefined,
+				text:
+					modifiers === 0
+						? (spec?.text ?? (key.length === 1 ? key : undefined))
+						: undefined,
 			});
 			await client.send("Input.dispatchKeyEvent", {
 				type: "keyUp",

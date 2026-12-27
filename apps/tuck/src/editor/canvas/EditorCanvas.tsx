@@ -20,6 +20,7 @@ import { Canvas, Group } from "react-native-skia";
 import { Surface } from "@/ui/controls/Surface";
 import { Text } from "@/ui/Text";
 import { colors, radii, typography } from "@/ui/theme";
+import { useKeepTextFocus } from "@/ui/webFocus";
 import type { Point, Rect } from "../document/geometry";
 import { type BoxShape, isPhotoSlot } from "../layers/shape/shape";
 import type { CanvasContextMenuState } from "./CanvasContextMenu";
@@ -37,7 +38,6 @@ import {
 	type CanvasGestureProps,
 	useCanvasGestures,
 } from "./input/useCanvasGestures";
-import { useKeepTextFocus } from "./input/useEditTextGesture";
 import type { CanvasRegion } from "./RegionOutline";
 import { SyncSelection } from "./selection/liveTransform";
 import { CaughtOutlines, MarqueeBox } from "./selection/SelectionOverlay";
@@ -55,6 +55,7 @@ import {
 	PHOTO_INSET,
 	viewPointToDocument,
 	type ZoomTarget,
+	zoomPercentForScale,
 } from "./viewport/viewport";
 
 const NO_REGIONS: readonly CanvasRegion[] = [];
@@ -79,6 +80,7 @@ type EditorCanvasProps = CanvasGestureProps & {
 	previewLongSide?: number;
 	showPhoneControls?: boolean;
 	selectionBar?: ReactNode;
+	onPhoneBottomHeight?: (height: number) => void;
 	comparingOriginal?: boolean;
 	originalCompare?: { active: boolean; onChange: (active: boolean) => void };
 	onZoomChange?: (zoom: CanvasZoomState) => void;
@@ -120,6 +122,7 @@ export function EditorCanvas({
 	previewLongSide,
 	showPhoneControls = false,
 	selectionBar,
+	onPhoneBottomHeight,
 	comparingOriginal = false,
 	originalCompare,
 	onZoomChange,
@@ -158,7 +161,7 @@ export function EditorCanvas({
 	const { size, documentSize, shownViewport, zoom } = view;
 	const { zoomView, zoomToArea, visibleArea } = view;
 	const { scale } = view.viewport;
-	const zoomPercent = scale > 0 ? Math.round(scale * 100) : 0;
+	const zoomPercent = zoomPercentForScale(scale);
 	const zoomed = zoom !== null;
 	useEffect(() => {
 		onZoomChange?.({ percent: zoomPercent, zoomed });
@@ -420,6 +423,7 @@ export function EditorCanvas({
 				brushSizing={brushSizing}
 				showPhoneControls={showPhoneControls}
 				selectionBar={selectionBar}
+				onPhoneBottomHeight={onPhoneBottomHeight}
 				originalCompare={originalCompare}
 				photoSlots={emptyPhotoSlots}
 				onFillSlot={onFillSlot}
