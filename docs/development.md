@@ -171,6 +171,7 @@ Re-verify or carry forward when upgrading these packages:
   4. Native swapchain/submission recovery & Android `FrameScheduler` watchdog: run `:react-native-skia:testDebugUnitTest` (`FrameSchedulerTest`), and verify editing + `RUNNING_CRITICAL` + background/resume never leaves a `TextureView` canvas stalled.
   5. Canvas updates at touch priority (`sksg/HostConfig`): `canvasPriority.test.tsx` must pass, and on an iPad text must follow a Letter spacing drag ([GOTCHAS.md](./GOTCHAS.md#the-canvas-stood-still-until-a-slider-was-let-go)).
   6. Android frames in parts: on an older Adreno phone, open a project with 165 blurs from Home 25 times — the canvas must draw each time, and a screenshot must match one taken with `kReadsPerPart` at 0 (with 100 blurs, which draws either way).
+  7. No frame relies on another's uploads (`RNSkGraphiteTarget.h`): open projects over each other as in [GOTCHAS.md](./GOTCHAS.md#the-canvas-lost-its-drop-shadow-after-opening-a-project) — the canvas must keep its drop shadow each time.
 - **`patches/expo-router@58.1.0.patch`** (`build/useScreens.js`):
   - In a web export, block the project chunk (`index-….js`), open a project, unblock, press "Try again"; repeat by reopening from Home — both must re-request and open.
 - **`patches/react-native-reanimated@4.7.1.patch`** (`src/`, which only native bundles read):

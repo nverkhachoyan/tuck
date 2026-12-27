@@ -553,3 +553,14 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** Three things dropped the press. On iOS a gesture that never activates is finalized when UIKit resets it, which can be after the next touch began, so `canvasTouched` still said a finger was down and `QueuedPress` ignored the tap. React's touch recognizer is reset as late, and never hears of a touch that starts before. On a phone, the strip had the selection as its `key`, so picking another layer took the pressed button away.
 - **Fix:** `canvasTouched` ends with the last finger's `onTouchesUp`. Arrange and the other buttons that open something from the selection's bar or strip are in `QueuedPress` too. The strip stays mounted, and closes what it has open when the selection changes.
 - **Rule:** `onFinalize` doesn't say when a finger left the screen. Next to the canvas, a button that only opens a menu needs `QueuedPress` as well, and nothing there may be remounted by a change of selection.
+
+## The canvas lost its drop shadow after opening a project
+
+*In `patches/react-native-skia@3.9.0.patch` (`RNSkGraphiteTarget.h`) ([#845](https://github.com/nverkhachoyan/tuck/issues/845)).*
+
+- **Symptom:** On Android, a project sometimes opened without the shadow around its canvas, mostly when one project was opened over another. It stayed away until something redrew the canvas.
+- **Cause:** A blurred rectangle samples a small table that Skia uploads once and then keeps in the recorder. The canvases share a few recorders, one per render thread, and a frame counts on the table as soon as an earlier one on its recorder has recorded the upload. But the frames of a canvas that's covered wait, and are dropped when it closes. The next canvas on that recorder read a table that was never filled.
+- **Fix:** Each frame clears what its recorder has cached once it's recorded, so it uploads all it needs itself.
+- **Rule:** Skia replays recordings in any order only as far as its atlases go: `snap()` clears those, but not its cached textures. A frame must not count on a recording that another canvas may show late or never.
+
+**How to trace:** Log each `snap()` with its recorder and each `insertRecording`, then look for a frame that ran while an earlier one on its recorder hadn't. To see it often, send `adb shell am send-trim-memory com.nverk.tuck RUNNING_CRITICAL` before each `tuck://projects/…` link, four links in a row: it empties the recorders, so each table has to be uploaded again.
