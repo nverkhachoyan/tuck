@@ -105,6 +105,8 @@ describe("turnLayersLabel", () => {
 	test("says text with only text, layers with any other kind", () => {
 		const onlyText = withLayers(text(), redaction());
 		assert.equal(turnLayersLabel(onlyText), "Turn text");
+		const onlyDrawing = withLayers(drawing());
+		assert.equal(turnLayersLabel(onlyDrawing), "Turn layers");
 		const mixed = withLayers(text(), drawing());
 		assert.equal(turnLayersLabel(mixed), "Turn layers");
 	});

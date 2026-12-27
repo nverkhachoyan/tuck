@@ -358,9 +358,12 @@ export function flipLayer(layer: Layer, axis: FlipAxis): Layer {
 	}
 }
 
-/** A photo or a redaction mirrored left to right in its own space. Others stay as they are. */
+/** A photo, drawing, or redaction mirrored left to right in its own space. Others stay as they are. */
 export function mirrorLayer(layer: Layer): Layer {
 	if (layer.type === "image") return flipLayer(layer, "horizontal");
+	if (layer.type === "drawing") {
+		return { ...layer, strokes: mirrorStrokes(layer.strokes, "horizontal") };
+	}
 	return layer.type === "redaction" ? mirrorRedaction(layer) : layer;
 }
 

@@ -2640,6 +2640,47 @@ test("undoing a flipped crop puts arrows and callout tails back", () => {
 	assert.equal(store.getState().document, before);
 });
 
+test("flipping the photo mirrors drawings and undoes in one step", () => {
+	const store = createTestStore();
+	const actions = store.getState().actions;
+	const document = photo();
+	const drawing = createDrawingLayer({
+		type: "pen",
+		color: "#FF3B30",
+		width: 14,
+		points: [600, 400, 900, 500, 820, 430],
+	});
+	document.layers.push(drawing);
+	actions.openDocument(document, "project-1");
+	const before = store.getState().document;
+	assert.ok(before);
+	const originalPoints = (before.layers[1] as DrawingLayer).strokes[0].points;
+
+	// Flip via Crop (reframe).
+	actions.reframe(
+		{ ...documentFraming(before), flipped: true },
+		false,
+		defaultLayerBox,
+	);
+	const afterCrop = store.getState().document?.layers[1] as DrawingLayer;
+	assert.deepEqual(
+		afterCrop.strokes[0].points,
+		originalPoints.map((v, i) => (i % 2 === 0 ? 0 - v : v)),
+	);
+	actions.undo();
+	assert.equal(store.getState().document, before);
+
+	// Flip vertically via flipLayer on the base photo.
+	actions.flipLayer(before.layers[0].id, "vertical", defaultLayerBox);
+	const afterV = store.getState().document?.layers[1] as DrawingLayer;
+	assert.deepEqual(
+		afterV.strokes[0].points,
+		originalPoints.map((v, i) => (i % 2 === 1 ? 0 - v : v)),
+	);
+	actions.undo();
+	assert.equal(store.getState().document, before);
+});
+
 describe("group transform and nudge with a locked redaction", () => {
 	test("transformSelectedLayers and coalesced nudges move a locked redaction and undo in one step", () => {
 		const store = createTestStore();
