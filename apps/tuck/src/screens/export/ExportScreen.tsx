@@ -42,7 +42,7 @@ import { IconButton } from "@/ui/controls/IconButton";
 import { Segmented } from "@/ui/controls/Segmented";
 import { Slider } from "@/ui/controls/Slider";
 import { Surface } from "@/ui/controls/Surface";
-import { isMac } from "@/ui/interaction";
+import { isComposingKey, isMac } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { SheetScrollView } from "@/ui/overlays/SheetScrollView";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
@@ -207,6 +207,7 @@ function ScreenContent({
 	// unless a control or filename input has focus, and ⌘/Ctrl+C copies the image
 	// unless editing text or text is selected.
 	const onKey = useEffectEvent((event: KeyboardEvent) => {
+		if (event.defaultPrevented || isComposingKey(event)) return;
 		const inField =
 			filenameFocusedRef.current || isEditableTarget(event.target);
 		if (event.key === "Escape") {

@@ -1,5 +1,11 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import {
+	type RefObject,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import {
 	ActivityIndicator,
 	Image,
@@ -13,7 +19,7 @@ import {
 	type ViewInstance,
 } from "react-native";
 import { errorMessage } from "@/ui/errorMessage";
-import { interaction } from "@/ui/interaction";
+import { handleEscapeKeyPress, interaction } from "@/ui/interaction";
 import { SheetScrollView } from "@/ui/overlays/SheetScrollView";
 import { showAlert } from "@/ui/overlays/showAlert";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
@@ -255,7 +261,10 @@ function KitCard({
 	const [renaming, setRenaming] = useState(false);
 	const [focused, setFocused] = useState(false);
 	const [draft, setDraft] = useState(kit.name);
+	const cardRef = useRef<ViewInstance>(null);
 	const inputRef = useRef<TextInputInstance>(null);
+	const moreRef = useRef<ViewInstance>(null);
+	const wasRenaming = useRef(false);
 
 	useEffect(() => {
 		if (!renaming) return;
@@ -268,6 +277,19 @@ function KitCard({
 			);
 		}
 	}, [renaming, kit.name.length]);
+
+	// Unmounting the rename field drops web focus to document.body; return it
+	// to this card's menu button so Tab stays trapped inside the popover.
+	useLayoutEffect(() => {
+		const ended = wasRenaming.current && !renaming;
+		wasRenaming.current = renaming;
+		if (!ended || Platform.OS !== "web") return;
+		const active = document.activeElement;
+		const card = cardRef.current as unknown as HTMLElement | null;
+		if (!active || active === document.body || card?.contains(active)) {
+			moreRef.current?.focus();
+		}
+	}, [renaming]);
 
 	const startRename = () => {
 		setMenuOpen(false);
@@ -290,7 +312,7 @@ function KitCard({
 	};
 
 	return (
-		<View style={styles.card}>
+		<View ref={cardRef} style={styles.card}>
 			<Pressable
 				onPress={onInsert}
 				disabled={inserting}
@@ -336,7 +358,7 @@ function KitCard({
 							onBlur={() => setFocused(false)}
 							onSubmitEditing={() => void commitRename()}
 							onKeyPress={(event) => {
-								if (event.nativeEvent.key === "Escape") cancelRename();
+								handleEscapeKeyPress(event, cancelRename);
 							}}
 							maxFontSizeMultiplier={MAX_TEXT_SCALE}
 							maxLength={KIT_NAME_MAX_LENGTH}
@@ -391,6 +413,7 @@ function KitCard({
 							</View>
 						</View>
 						<Pressable
+							ref={moreRef}
 							hitSlop={6}
 							onPress={() => setMenuOpen((shown) => !shown)}
 							accessibilityRole="button"

@@ -1,8 +1,14 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+	Pressable,
+	StyleSheet,
+	TextInput,
+	type TextInputInstance,
+	View,
+} from "react-native";
 import { Segmented } from "@/ui/controls/Segmented";
-import { interaction } from "@/ui/interaction";
+import { handleEscapeKeyPress, interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
 import {
 	colors,
@@ -43,6 +49,9 @@ function BadgeValueEditor({
 }) {
 	const [draft, setDraft] = useState(badge.value);
 	const [focused, setFocused] = useState(false);
+	const inputRef = useRef<TextInputInstance>(null);
+	const initialValue = useRef(badge.value);
+	const cancelled = useRef(false);
 
 	useEffect(() => {
 		if (!focused) setDraft(badge.value);
@@ -65,6 +74,7 @@ function BadgeValueEditor({
 	return (
 		<View style={styles.valueRow}>
 			<TextInput
+				ref={inputRef}
 				value={draft}
 				maxLength={MAX_BADGE_TEXT_LENGTH}
 				maxFontSizeMultiplier={1.35}
@@ -74,10 +84,14 @@ function BadgeValueEditor({
 				autoCapitalize="characters"
 				autoCorrect={false}
 				selectTextOnFocus
-				onFocus={() => setFocused(true)}
+				onFocus={() => {
+					initialValue.current = badge.value;
+					setFocused(true);
+				}}
 				onBlur={() => {
 					setFocused(false);
-					commit(draft);
+					if (!cancelled.current) commit(draft);
+					cancelled.current = false;
 				}}
 				onChangeText={(text) => {
 					const next = text.slice(0, MAX_BADGE_TEXT_LENGTH);
@@ -85,6 +99,15 @@ function BadgeValueEditor({
 					if (next.trim().length > 0) {
 						badge.onChangeValue(next);
 					}
+				}}
+				onKeyPress={(event) => {
+					handleEscapeKeyPress(event, () => {
+						cancelled.current = true;
+						const prior = initialValue.current;
+						setDraft(prior);
+						if (prior !== badge.value) badge.onChangeValue(prior);
+						inputRef.current?.blur();
+					});
 				}}
 				onSubmitEditing={() => commit(draft)}
 				style={[styles.input, focused && styles.inputFocused]}

@@ -1,5 +1,5 @@
 import { expect, jest, test } from "@jest/globals";
-import { act, render } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { usePanGesture } from "react-native-gesture-handler";
 import { echoedDrag, lateDrag, unseenDrag } from "../../__tests__/panDrags";
 import { NumberField } from "../NumberField";
@@ -52,4 +52,32 @@ test("a second drag before the first one renders starts from its number", async 
 			unseenDrag(pan, { to: -46 });
 		}),
 	).toEqual([[30], [10]]);
+});
+
+test("Escape cancels typing and prevents default, while IME Escape does not", async () => {
+	const onCommit = jest.fn();
+	await render(
+		<NumberField accessibilityLabel="Width" value={10} onCommit={onCommit} />,
+	);
+	const input = screen.getByLabelText("Width");
+	await fireEvent(input, "focus");
+	await fireEvent.changeText(input, "99");
+
+	const composingPrevent = jest.fn();
+	await fireEvent(input, "keyPress", {
+		nativeEvent: { key: "Escape", isComposing: true },
+		preventDefault: composingPrevent,
+	});
+	expect(composingPrevent).not.toHaveBeenCalled();
+	expect(input.props.value).toBe("99");
+
+	const escapePrevent = jest.fn();
+	await fireEvent(input, "keyPress", {
+		nativeEvent: { key: "Escape" },
+		preventDefault: escapePrevent,
+	});
+	await fireEvent(input, "blur");
+	expect(escapePrevent).toHaveBeenCalledTimes(1);
+	expect(input.props.value).toBe("10");
+	expect(onCommit).not.toHaveBeenCalled();
 });

@@ -51,7 +51,7 @@ For past bug postmortems and tracing recipes, see [GOTCHAS.md](./GOTCHAS.md). Fo
   - Don't wrap a `TextInput` in a tap-to-dismiss `Pressable` (DOM clicks bubble) — use an `absoluteFill` sibling behind it.
   - On web, `autoFocus` skips `onFocus` (focus in a mount effect; ref is DOM `<textarea>` with `setSelectionRange`).
   - On iOS, `selectTextOnFocus` ignores `autoFocus` (call `setSelection` in `onFocus`) and programmatic `setSelection` skips `onSelectionChange`.
-  - `Popover` stops Escape in capture phase (honor `defaultPrevented`) and restores focus via ref on unmount.
+  - `Popover` handles Escape in the bubble phase on `document.body` (after React's delegated listeners there — even when RNW `TextInput` calls `e.stopPropagation()` — with a `document` fallback, before `window` shortcuts), honoring `defaultPrevented` and IME composition, keeping focus inside the popover after an inner cancel, and restoring focus via ref on unmount.
 - **Hover, styles & animations:**
   - Read web hover with `interaction()` + `webTransition` (under `Link asChild`, style via children callback), or wrapper `onPointerEnter`/`onPointerLeave` filtering `pointerType === "mouse"`.
   - Cast web CSS (`cursor`) via `as unknown as ViewStyle` inside `Platform.OS === "web"`; omit keys instead of setting `undefined`.

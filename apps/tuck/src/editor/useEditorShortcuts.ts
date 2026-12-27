@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
 import { Platform } from "react-native";
+import { isComposingKey } from "@/ui/interaction";
 import type { EditorCanvasHandle } from "./canvas/EditorCanvas";
 import { assertNever } from "./document/values";
 import {
@@ -205,7 +206,7 @@ export function useEditorShortcuts({
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (
 				event.defaultPrevented ||
-				event.isComposing ||
+				isComposingKey(event) ||
 				isEditable(event.target)
 			) {
 				return;
@@ -264,7 +265,7 @@ export function useOriginalCompareKey(
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (
 				event.defaultPrevented ||
-				event.isComposing ||
+				isComposingKey(event) ||
 				isEditable(event.target)
 			) {
 				return;
@@ -326,9 +327,9 @@ export function useToolKeys({
 	useEffect(() => {
 		if (Platform.OS !== "web" || !enabled) return;
 		const handleKeyDown = (event: KeyboardEvent) => {
-			// A popover takes Escape first, in the capture phase, and marks it
-			// handled.
-			if (event.defaultPrevented) return;
+			// A popover stops Escape on `document` before it reaches `window`
+			// and marks it handled.
+			if (event.defaultPrevented || isComposingKey(event)) return;
 			const enter =
 				event.key === "Enter" &&
 				(!typing || event.metaKey || event.ctrlKey) &&

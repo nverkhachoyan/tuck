@@ -17,7 +17,7 @@ import {
 	type ViewInstance,
 	type ViewStyle,
 } from "react-native";
-import { interaction } from "../interaction";
+import { interaction, isComposingKey } from "../interaction";
 import { placeSubmenu, popoverMaxHeight } from "../overlays/popoverPlacement";
 import { Text } from "../Text";
 import {
@@ -262,7 +262,7 @@ export function MenuTree({
 	const back = () => {
 		const label = open?.label;
 		setOpen(null);
-		if (!compactControls || !label) return;
+		if (Platform.OS !== "web" || !label) return;
 		requestAnimationFrame(() => {
 			(treeRef.current as unknown as HTMLElement | null)
 				?.querySelector<HTMLElement>(
@@ -299,17 +299,24 @@ export function MenuTree({
 
 	// The row that opened it is gone, and took the focus with it.
 	useEffect(() => {
-		if (!compactControls || !inPlace) return;
+		if (Platform.OS !== "web" || !inPlace) return;
 		// The back row, where every command is disabled.
 		if (!focusFirstRow(subRef.current)) focusFirstRow(treeRef.current);
 	}, [inPlace]);
 
-	// Desktop keyboard navigation: → opens the focused submenu, ← returns to parent.
+	// Web keyboard navigation: Escape closes an open submenu first; when
+	// cascading, → opens the focused submenu and ← returns to parent.
 	useEffect(() => {
-		if (Platform.OS !== "web" || !cascade) return;
+		if (Platform.OS !== "web") return;
 		const root = treeRef.current as unknown as HTMLElement | null;
 		if (!root) return;
 		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape" && open && !isComposingKey(event)) {
+				back();
+				event.preventDefault();
+				return;
+			}
+			if (!cascade) return;
 			if (event.key === "ArrowRight") {
 				const focused = document.activeElement as HTMLElement | null;
 				if (focused?.getAttribute("aria-haspopup") === "menu") {
