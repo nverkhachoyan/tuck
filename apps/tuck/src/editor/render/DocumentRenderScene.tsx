@@ -12,10 +12,15 @@ import {
 } from "../document/background";
 import type { EditorDocument } from "../document/document";
 import type { Size } from "../document/geometry";
-import { isClippedToCanvas, type Layer } from "../layers/layer";
+import {
+	firstBesideCanvas,
+	isClippedToCanvas,
+	type Layer,
+} from "../layers/layer";
 import { toTransformList } from "../layers/layerTransform";
 import { loupeSceneLayers } from "../layers/loupe/loupe";
 import { LayerView } from "./LayerView";
+import { redactionReach } from "./redactionFilters";
 
 /**
  * The document's background and layers in document space, with no selection
@@ -92,22 +97,14 @@ export function LayersRenderScene({
 	return layers.map((layer, index) => {
 		if (layer.hidden) return null;
 		const loupeSubscene =
-			layer.type === "loupe" ? (
-				<>
-					{background !== null && background !== undefined && canvasSize && (
-						<DocumentBackgroundFill
-							width={canvasSize.width}
-							height={canvasSize.height}
-							background={background}
-						/>
-					)}
-					<LayersRenderScene
-						layers={loupeSceneLayers(layers, index)}
-						images={images}
-						canvasSize={canvasSize}
-					/>
-				</>
-			) : undefined;
+			layer.type === "loupe"
+				? renderLoupeSubscene(
+						loupeSceneLayers(layers, index),
+						images,
+						canvasSize,
+						background,
+					)
+				: undefined;
 		return (
 			<Group
 				key={`${layer.id}:${layer.type}`}
@@ -134,4 +131,48 @@ export function LayersRenderScene({
 			</Group>
 		);
 	});
+}
+
+function renderLoupeSubscene(
+	magnified: readonly Layer[],
+	images: Map<string, SkImage>,
+	canvasSize: Size | undefined,
+	background: DocumentBackground | undefined,
+) {
+	const canvasClip = canvasSize
+		? rect(0, 0, canvasSize.width, canvasSize.height)
+		: undefined;
+	const isolate = canvasClip !== undefined && redactionReach(magnified) > 0;
+	const besideFrom = isolate ? firstBesideCanvas(magnified) : magnified.length;
+	return (
+		<>
+			{isolate && besideFrom < magnified.length && (
+				<Group clip={canvasClip} invertClip>
+					<LayersRenderScene
+						layers={magnified
+							.slice(besideFrom)
+							.filter((layer) => !isClippedToCanvas(layer))}
+						images={images}
+						canvasSize={canvasSize}
+					/>
+				</Group>
+			)}
+			<Group clip={isolate ? canvasClip : undefined}>
+				<Group layer={isolate || undefined}>
+					{background !== null && background !== undefined && canvasSize && (
+						<DocumentBackgroundFill
+							width={canvasSize.width}
+							height={canvasSize.height}
+							background={background}
+						/>
+					)}
+					<LayersRenderScene
+						layers={magnified}
+						images={images}
+						canvasSize={canvasSize}
+					/>
+				</Group>
+			</Group>
+		</>
+	);
 }
