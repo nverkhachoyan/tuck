@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode, useMemo, useState } from "react";
-import { PixelRatio } from "react-native";
+import { PixelRatio, Platform } from "react-native";
 import {
 	type DerivedValue,
 	useAnimatedReaction,
@@ -28,7 +28,7 @@ import { toTransformList } from "../layers/layerTransform";
 import { loupeSceneLayers } from "../layers/loupe/loupe";
 import { isLine } from "../layers/shape/shape";
 import { DocumentBackgroundFill } from "../render/DocumentRenderScene";
-import { redactionReach } from "../render/redactionFilters";
+import { backdropReads, redactionReach } from "../render/redactionFilters";
 import { CanvasBackground } from "./CanvasBackground";
 import type { LiveAdjustment } from "./input/canvasInput";
 import { useResting } from "./live/useResting";
@@ -130,6 +130,12 @@ function useCanvasOutset(
 // while staying within 1/255 of full 8-bit alpha coverage on the edge pixel.
 const SNAP_EPS = 1e-4;
 const FLOAT32_INSET_PX = 0.002;
+
+// Android records a frame in parts so that no submission has too many backdrop
+// reads for an older Adreno, but it can't split a saved layer (`kReadsPerPart` in
+// the react-native-skia patch). With more reads than this, the canvas draws
+// without the layer, and only its cropped edges differ a little from the export.
+const MAX_ISOLATED_READS_ANDROID = 32;
 
 // Inward integer device-pixel rect of the canvas, in document space. A saved
 // layer clipped to a fractional device rect has a partially transparent edge
@@ -296,8 +302,12 @@ export function EditorScene({
 	// Isolate the canvas into its own layer only when a blur or pixelate
 	// redaction is active so backdrop filters clamp at the canvas edge instead
 	// of reading transparent mat pixels, grid lines, or cropped-away layers.
+	const canIsolate =
+		Platform.OS !== "android" ||
+		backdropReads(document.layers) <= MAX_ISOLATED_READS_ANDROID;
 	const isolateCanvas =
-		redactionReach(document.layers) > 0 || newStrokeReadsBackdrop;
+		canIsolate &&
+		(redactionReach(document.layers) > 0 || newStrokeReadsBackdrop);
 	const renderLayer = (
 		layer: Layer,
 		clip: SkRect | DerivedValue<SkRect> | undefined,
@@ -379,7 +389,7 @@ export function EditorScene({
 	};
 	const renderLoupeSubscene = (layer: Layer, index: number): ReactNode => {
 		const magnified = loupeSceneLayers(document.layers, index);
-		const isolate = redactionReach(magnified) > 0;
+		const isolate = canIsolate && redactionReach(magnified) > 0;
 		const loupeBesideFrom = isolate
 			? firstBesideCanvas(magnified)
 			: magnified.length;

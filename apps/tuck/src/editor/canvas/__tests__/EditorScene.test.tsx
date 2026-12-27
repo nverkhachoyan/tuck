@@ -12,7 +12,7 @@ import {
 } from "@jest/globals";
 import { renderHook } from "@testing-library/react-native";
 import { type ReactElement, useEffect, useState } from "react";
-import { PixelRatio } from "react-native";
+import { PixelRatio, Platform } from "react-native";
 import * as reanimated from "react-native-reanimated";
 import {
 	AlphaType,
@@ -1127,4 +1127,33 @@ describe("editor canvas and export agree at the cropped edge", () => {
 			assert.ok(maxDiff <= 3, `editor loupe vs export differed by ${maxDiff}`);
 		},
 	);
+
+	// An older Adreno stalls on a submission with too many backdrop reads, and
+	// Android can't split up a saved layer's.
+	test("draws many redactions without the layer on Android", async () => {
+		const live = await liveTransform();
+		const effect: RedactionEffect = { type: "blur", radius: 12 };
+		const edge = redactionAtRightEdge(kinds.box, effect);
+		const paint = async (reads: number, os: "ios" | "android") => {
+			const platform = jest.replaceProperty(Platform, "OS", os);
+			const layers = [
+				croppedPhoto(),
+				...Array.from({ length: reads - 1 }, (_, i) => ({
+					...createRedactionBox({ x: 4, y: 4, width: 8, height: 8 }, effect),
+					id: `far-${i}`,
+				})),
+				edge,
+			];
+			const at = await draw(
+				scene(layers, live, { size: DOC_SIZE, offset: 40, zoom: 1 }),
+			);
+			platform.restore();
+			return Array.from(
+				{ length: 6 },
+				(_, i) => at({ x: 40 + DOC_SIZE.width - 1 - i, y: 100 })[1],
+			);
+		};
+		assert.deepEqual(await paint(32, "android"), await paint(32, "ios"));
+		assert.notDeepEqual(await paint(33, "android"), await paint(33, "ios"));
+	});
 });

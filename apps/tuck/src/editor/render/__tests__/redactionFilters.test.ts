@@ -19,6 +19,7 @@ import {
 	type RedactionEffect,
 } from "../../layers/redaction/redaction";
 import {
+	backdropReads,
 	type FilterEffect,
 	redactionFilter,
 	redactionReach,
@@ -293,5 +294,24 @@ describe("redactionReach", () => {
 
 	test("adds what a redaction over a lens reads of it", () => {
 		reaches([loupe, blur()], 120);
+	});
+});
+
+describe("backdropReads", () => {
+	const area = { x: 0, y: 0, width: 100, height: 100 };
+	const blur = createRedactionBox(area, { type: "blur", radius: 10 });
+	const pixelate = createRedactionBox(area, { type: "pixelate", size: 16 });
+	const solid = createRedactionBox(area, { type: "solid", color: "#000000" });
+	const loupe = createLoupeLayer(area, { zoom: 3 });
+
+	test("counts the redactions that filter and show", () => {
+		assert.equal(backdropReads([blur, pixelate, solid]), 2);
+		assert.equal(backdropReads([blur, { ...pixelate, hidden: true }]), 1);
+	});
+
+	test("counts those in a lens again, above it and below", () => {
+		assert.equal(backdropReads([blur, loupe, pixelate]), 4);
+		assert.equal(backdropReads([blur, loupe, loupe]), 3);
+		assert.equal(backdropReads([blur, { ...loupe, hidden: true }]), 1);
 	});
 });
