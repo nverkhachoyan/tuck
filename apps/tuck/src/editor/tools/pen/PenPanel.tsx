@@ -188,9 +188,11 @@ export function PenSizeOptions({
 export function PenOpacitySlider({
 	controller: { settings, change, preview, endPreview },
 	showLabel = false,
+	alignWithField = false,
 }: {
 	controller: PenStyle;
 	showLabel?: boolean;
+	alignWithField?: boolean;
 }) {
 	const saved = penOpacity(settings);
 	const faded = (along: number) => (current: PenSettings) =>
@@ -209,6 +211,7 @@ export function PenOpacitySlider({
 		<ToolSlider
 			label="Opacity"
 			showLabel={showLabel}
+			alignWithField={alignWithField}
 			value={draft ?? opacityToSlider(saved)}
 			min={Math.round(MIN_OPACITY * 100)}
 			now={percent}
@@ -255,7 +258,7 @@ export function PenCard({ controller }: { controller: PenController }) {
 				onEyedropper={onEyedropper}
 			/>
 			<PenSizeOptions controller={controller} inCard />
-			<PenOpacitySlider controller={controller} showLabel />
+			<PenOpacitySlider controller={controller} showLabel alignWithField />
 			<MoreOptions controller={controller} />
 		</ToolOptions>
 	);

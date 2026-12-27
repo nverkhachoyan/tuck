@@ -1,9 +1,14 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { StyleSheet, View, type ViewStyle } from "react-native";
+import {
+	StyleSheet,
+	useWindowDimensions,
+	View,
+	type ViewStyle,
+} from "react-native";
 import { NumberField } from "@/ui/controls/NumberField";
 import { RingChoice } from "@/ui/controls/RingChoice";
 import { Slider } from "@/ui/controls/Slider";
-import { Text } from "@/ui/Text";
+import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import {
 	colors,
 	compactControls,
@@ -49,8 +54,20 @@ export function SizeChoices({
 // The dots' diameters in points, which show the sizes' order, not their widths.
 export const SIZE_DOTS = [4, 7, 11, 16, 22];
 
+const LABEL_WIDTH = 50;
+const VALUE_WIDTH = 44;
 const FIELD_WIDTH = 72;
 const noop = () => {};
+
+/** Scaled column widths for `ToolSlider`, capped at `MAX_TEXT_SCALE`. */
+export function sliderColumnWidths(fontScale: number) {
+	const scale = Math.min(Math.max(fontScale, 1), MAX_TEXT_SCALE);
+	return {
+		label: Math.ceil(LABEL_WIDTH * scale),
+		value: Math.ceil(VALUE_WIDTH * scale),
+		field: Math.ceil(FIELD_WIDTH * scale),
+	};
+}
 
 export function roundToStep(
 	value: number,
@@ -228,6 +245,7 @@ export type ToolSliderNumeric = {
 export function ToolSlider({
 	label,
 	showLabel = false,
+	alignWithField = false,
 	value,
 	min = 0,
 	now,
@@ -241,6 +259,8 @@ export function ToolSlider({
 }: {
 	label: string;
 	showLabel?: boolean;
+	// Matches a sibling numeric slider's field width so their tracks line up.
+	alignWithField?: boolean;
 	value: number;
 	min?: number;
 	now?: number;
@@ -252,11 +272,17 @@ export function ToolSlider({
 	onEnd: () => void;
 	onStep: (step: 1 | -1) => void;
 }) {
+	const { fontScale } = useWindowDimensions();
+	const columns = sliderColumnWidths(fontScale);
 	const clamped = Math.min(1, Math.max(0, value));
 	const hasGradient = Boolean(track);
 	return (
 		<View style={styles.slider}>
-			{showLabel && <Text style={styles.sliderLabel}>{label}</Text>}
+			{showLabel && (
+				<Text style={[styles.sliderLabel, { minWidth: columns.label }]}>
+					{label}
+				</Text>
+			)}
 			<View
 				style={[
 					styles.sliderBar,
@@ -307,12 +333,18 @@ export function ToolSlider({
 						onMove: numeric.onScrub,
 						onEnd: numeric.onScrubEnd,
 					}}
-					style={styles.sliderField}
+					style={[
+						styles.sliderField,
+						{ flexBasis: columns.field, width: columns.field },
+					]}
 					inputStyle={styles.sliderInput}
 				/>
 			) : (
 				<Text
-					style={[styles.sliderValue, showLabel && styles.sliderValueInTray]}
+					style={[
+						styles.sliderValue,
+						{ minWidth: alignWithField ? columns.field : columns.value },
+					]}
 				>
 					{valueText}
 				</Text>
@@ -522,6 +554,7 @@ const styles = StyleSheet.create({
 	// is only as wide as its content.
 	sliderBar: {
 		flexGrow: 1,
+		flexShrink: 1,
 		minWidth: 150,
 	},
 	sliderBarWithField: {
@@ -530,7 +563,7 @@ const styles = StyleSheet.create({
 	},
 	sliderBarInTray: {
 		flexShrink: 1,
-		minWidth: 110,
+		minWidth: 96,
 	},
 	sliderTrackHit: {
 		height: SLIDER_HIT,
@@ -571,28 +604,23 @@ const styles = StyleSheet.create({
 	sliderThumbSwatch: {
 		boxShadow: thumbShadow,
 	},
-	// The same for every slider, so their tracks line up.
+	// Shrinks so multi-word labels wrap in fixed-width popovers at large text sizes.
 	sliderLabel: {
-		minWidth: 50,
+		flexShrink: 1,
 		...typography.labelStrong,
 		color: colors.textSecondary,
 	},
 	sliderValue: {
 		...typography.label,
-		minWidth: 44,
+		flexShrink: 0,
 		textAlign: "right",
 		color: colors.textSecondary,
 		...numerals,
-	},
-	sliderValueInTray: {
-		minWidth: FIELD_WIDTH,
 	},
 	// React Native Web ignores an undefined `flex`, so fix the basis explicitly.
 	sliderField: {
 		flexGrow: 0,
 		flexShrink: 0,
-		flexBasis: FIELD_WIDTH,
-		width: FIELD_WIDTH,
 		gap: 3,
 		paddingHorizontal: 6,
 	},
