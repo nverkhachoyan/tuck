@@ -28,3 +28,18 @@ test.each([
 		screen.queryAllByText("V", { includeHiddenElements: true }),
 	).toHaveLength(letters);
 });
+
+test.each([true, false])(
+	"ToolRow (vertical=%s) persists taps past the soft keyboard",
+	async (vertical) => {
+		await render(
+			<ToolRow vertical={vertical}>
+				<ToolButton label="Pen" icon="draw" shortcut="D" onPress={() => {}} />
+			</ToolRow>,
+		);
+		const [scroller] = screen.container.queryAll(
+			(candidate) => candidate.type === "RCTScrollView",
+		);
+		expect(scroller?.props.keyboardShouldPersistTaps).toBe("handled");
+	},
+);

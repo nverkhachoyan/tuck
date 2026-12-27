@@ -113,6 +113,7 @@ export function ReorderableLayerList({
 	return (
 		<ScrollView
 			ref={scrollRef}
+			keyboardShouldPersistTaps="handled"
 			onScroll={scrollFocus.onScroll}
 			scrollEventThrottle={16}
 			onLayout={scrollFocus.onLayout}

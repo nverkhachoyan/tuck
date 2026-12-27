@@ -189,4 +189,12 @@ describe("LayersPanel", () => {
 		expect(await sheetBottom(0)).toBe(0);
 		expect(await sheetBottom(300)).toBe(300);
 	});
+
+	test("persists taps past the soft keyboard in the layers list", async () => {
+		await render(panel([]));
+		const [scroller] = screen.container.queryAll(
+			(candidate) => candidate.type === "RCTScrollView",
+		);
+		expect(scroller?.props.keyboardShouldPersistTaps).toBe("handled");
+	});
 });
