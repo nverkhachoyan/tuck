@@ -1188,10 +1188,17 @@ index 0e4c047ac309ab8caac44d735bac83ca91c21dea..6532ab18c526efad3e9e3d830be6423e
     The target to record into. JS thread (the registry side, see
     RNSkView::setNativeId).
 diff --git a/cpp/rnskia/RNSkGraphiteTarget.h b/cpp/rnskia/RNSkGraphiteTarget.h
-index 55fbb5c54cef95420bc77f4e97594f4e675603a4..9ec1def341d0d6331eb901f5d5c6eebc95707a99 100644
+index 55fbb5c54cef95420bc77f4e97594f4e675603a4..85ec8dfc3cb4f7924fec413cb169d7b88182a19d 100644
 --- a/cpp/rnskia/RNSkGraphiteTarget.h
 +++ b/cpp/rnskia/RNSkGraphiteTarget.h
-@@ -59,13 +59,21 @@ public:
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <chrono>
+ #include <cmath>
+ #include <deque>
+ #include <functional>
+@@ -59,13 +60,21 @@ public:
     one, kept alive by the recording; nullptr for a thread's recorder.
     */
    RNSkGraphiteRecording(
@@ -1217,7 +1224,7 @@ index 55fbb5c54cef95420bc77f4e97594f4e675603a4..9ec1def341d0d6331eb901f5d5c6eebc
  
    /**
     Whether the recording can be replayed right now: it was recorded for the
-@@ -122,7 +130,7 @@ private:
+@@ -122,7 +131,7 @@ private:
    // it outlives the recording; declared before the recording so that the
    // recording is released first.
    std::shared_ptr<RNSkGraphiteRecorder> _recorder;
@@ -1226,7 +1233,7 @@ index 55fbb5c54cef95420bc77f4e97594f4e675603a4..9ec1def341d0d6331eb901f5d5c6eebc
    RNSkGraphiteTargetInfo _target;
  };
  
-@@ -215,6 +223,20 @@ public:
+@@ -215,6 +224,20 @@ public:
                                 _ownRecorder->generation, _ownRecorder, target);
    }
  
@@ -1247,7 +1254,7 @@ index 55fbb5c54cef95420bc77f4e97594f4e675603a4..9ec1def341d0d6331eb901f5d5c6eebc
    /**
     Snaps the open recording, on the thread that opened it. Throws when no
     recording is open.
-@@ -226,15 +248,11 @@ public:
+@@ -226,15 +249,11 @@ public:
                                 "beginRecording() first.");
      }
      _recording = false;
@@ -1258,7 +1265,7 @@ index 55fbb5c54cef95420bc77f4e97594f4e675603a4..9ec1def341d0d6331eb901f5d5c6eebc
 -      throw std::runtime_error(
 -          "SkiaGraphiteView: snapping the recording failed.");
 -    }
-+    snapPartLocked();
++    snapPartLocked(/* last= */ true);
 +    _openRecorder = nullptr;
      return std::make_shared<RNSkGraphiteRecording>(
 -        std::move(recording), _openGeneration, _recordingTarget,
@@ -1266,7 +1273,7 @@ index 55fbb5c54cef95420bc77f4e97594f4e675603a4..9ec1def341d0d6331eb901f5d5c6eebc
          std::move(owner));
    }
  
-@@ -345,10 +363,32 @@ private:
+@@ -345,10 +364,41 @@ private:
      if (target.width <= 0 || target.height <= 0) {
        return nullptr;
      }
@@ -1280,8 +1287,17 @@ index 55fbb5c54cef95420bc77f4e97594f4e675603a4..9ec1def341d0d6331eb901f5d5c6eebc
 +    return canvas;
 +  }
 +
-+  void snapPartLocked() {
++  void snapPartLocked(bool last = false) {
 +    auto part = _openRecorder->snap();
++    if (last) {
++      // A recorder counts a texture (the table a rectangle's blur samples) as
++      // uploaded once it is recorded, but the recording that uploads it may
++      // run after the next one, or never: views share the recorders, and one
++      // that is covered or closed presents late or not at all. So no frame
++      // relies on another's uploads. Unlike freeGpuResources(), this keeps
++      // the buffers the GPU has just given back for the next frame.
++      _openRecorder->performDeferredCleanup(std::chrono::milliseconds(0));
++    }
 +    if (part == nullptr) {
 +      throw std::runtime_error(
 +          "SkiaGraphiteView: snapping the recording failed.");
@@ -1300,7 +1316,7 @@ index 55fbb5c54cef95420bc77f4e97594f4e675603a4..9ec1def341d0d6331eb901f5d5c6eebc
      if (canvas == nullptr) {
        throw std::runtime_error(
            "SkiaGraphiteView: could not create a deferred canvas.");
-@@ -356,11 +396,6 @@ private:
+@@ -356,11 +406,6 @@ private:
      // The canvas loads whatever the target holds: the producer clears.
      auto pd = _context->getPixelDensity();
      canvas->scale(pd, pd);
@@ -1312,7 +1328,7 @@ index 55fbb5c54cef95420bc77f4e97594f4e675603a4..9ec1def341d0d6331eb901f5d5c6eebc
      return canvas;
    }
  
-@@ -445,6 +480,7 @@ private:
+@@ -445,6 +490,7 @@ private:
    skgpu::graphite::Recorder *_openRecorder = nullptr;
    uint64_t _openGeneration = 0;
    std::shared_ptr<RNSkGraphiteRecorder> _openOwner;
