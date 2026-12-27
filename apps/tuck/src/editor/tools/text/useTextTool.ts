@@ -12,6 +12,10 @@ import * as Clipboard from "expo-clipboard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { usePreference } from "@/platform/usePreference";
+import {
+	shouldRefocusTextInput,
+	useTrackWebInputModality,
+} from "@/ui/webFocus";
 import type { CanvasInput } from "../../canvas/input/canvasInput";
 import type { EditTextMenu } from "../../canvas/input/useEditTextGesture";
 import { layerBounds } from "../../canvas/selection/layerBounds";
@@ -172,6 +176,7 @@ export function useTextTool({
 	// New text starts in the style text was last given, unless `newTextStyle`
 	// darkens it.
 	const [textStyle, setTextStyle] = useTextStylePreference();
+	useTrackWebInputModality();
 	const inputRef = useRef<HiddenTextInputHandle>(null);
 	const committed = useRef(false);
 	const [edit, setEdit] = useState<TextEditState>(() => {
@@ -337,16 +342,20 @@ export function useTextTool({
 		commit();
 		close();
 	};
-	// On web, the panel's buttons take focus from the text being typed, so it
-	// takes the keyboard back.
+	// On web, pointer clicks/drags on style controls return focus to the text
+	// input so typing continues at the caret; keyboard operation keeps focus on
+	// the active control.
+	const refocusAfterPointer = () => {
+		if (shouldRefocusTextInput()) inputRef.current?.focus();
+	};
 	const style = (patch: TextLayerEdit) => {
 		setTextStyle((current) => withTextEdit(current, patch));
 		updateTextDraft(patch);
-		if (Platform.OS === "web") inputRef.current?.focus();
+		refocusAfterPointer();
 	};
 	const styleShapeLabel = (patch: ShapeLabelStyleEdit) => {
 		updateShapeLabelStyle(patch);
-		if (Platform.OS === "web") inputRef.current?.focus();
+		refocusAfterPointer();
 	};
 	// Reported back through `changeSelection`.
 	const select = useCallback(
@@ -548,11 +557,11 @@ export function useTextTool({
 		canvasInput,
 		openPicker: (key: TextPickerKey) => {
 			setPicker(key);
-			if (Platform.OS === "web") inputRef.current?.focus();
+			refocusAfterPointer();
 		},
 		closePicker: () => {
 			setPicker(null);
-			if (Platform.OS === "web") inputRef.current?.focus();
+			refocusAfterPointer();
 		},
 		changeText,
 		changeSelection: useCallback(

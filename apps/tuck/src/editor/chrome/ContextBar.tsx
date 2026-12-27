@@ -3,7 +3,7 @@ import { StyleSheet, View, type ViewInstance } from "react-native";
 import { FadeRow } from "@/ui/controls/FadeRow";
 import { Text } from "@/ui/Text";
 import { colors, space, typography } from "@/ui/theme";
-import { useKeepTextFocus } from "../canvas/input/useEditTextGesture";
+import { useKeepTextFocus } from "@/ui/webFocus";
 import { BarSections } from "../controls/BarControls";
 import { type ModeActionProps, ModeActions } from "./modeActions";
 

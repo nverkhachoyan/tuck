@@ -1,12 +1,6 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { type RefObject, useEffect, useRef } from "react";
-import {
-	Platform,
-	Pressable,
-	StyleSheet,
-	View,
-	type ViewInstance,
-} from "react-native";
+import { useRef } from "react";
+import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import { Chip } from "@/ui/controls/Chip";
 import { FadeRow, MeasuredItem } from "@/ui/controls/FadeRow";
 import { interaction } from "@/ui/interaction";
@@ -20,6 +14,7 @@ import {
 	typography,
 	webTransition,
 } from "@/ui/theme";
+import { useKeepTextFocus } from "@/ui/webFocus";
 import {
 	BAR_ITEM_HEIGHT,
 	BAR_ITEM_SLOP,
@@ -56,23 +51,6 @@ const DEFAULT_LINE_HEIGHT_DISPLAY = 1.2;
 const PADDING = 16;
 
 const BOX_STYLE_OPTIONS = [{ title: "Lines" }, { title: "Block" }] as const;
-
-/**
- * Prevents mouse clicks inside a web popover from blurring `HiddenTextInput`
- * while editing text.
- */
-export function useHoldWebFocus(
-	ref: RefObject<ViewInstance | null>,
-	enabled: boolean,
-) {
-	useEffect(() => {
-		if (Platform.OS !== "web" || !enabled) return;
-		const node = ref.current as unknown as HTMLElement | null;
-		const holdFocus = (event: MouseEvent) => event.preventDefault();
-		node?.addEventListener("mousedown", holdFocus, true);
-		return () => node?.removeEventListener("mousedown", holdFocus, true);
-	}, [ref, enabled]);
-}
 
 function PresetSwatch({ preset }: { preset: TextPreset }) {
 	const { style } = preset;
@@ -217,7 +195,7 @@ export function TextPresetMenu({
 	onPick: (preset: TextPresetId) => void;
 }) {
 	const menuRef = useRef<ViewInstance>(null);
-	useHoldWebFocus(menuRef, keepFocus);
+	useKeepTextFocus(menuRef, keepFocus);
 	const active = matchingTextPreset(layer);
 	return (
 		<View

@@ -456,4 +456,65 @@ describe("Popover.web keyboard handling", () => {
 		expect(onClose).toHaveBeenCalledTimes(1);
 		expect(windowShortcut).not.toHaveBeenCalled();
 	});
+
+	test("closes on Escape from outside the popover layer before reaching underlying inputs", async () => {
+		const dom = createPopoverDom();
+		const outsideTextarea = makeEl();
+		mockLayerEl = dom.layer;
+		mockCardEl = dom.card;
+		const onClose = jest.fn();
+		const textareaEscape = jest.fn();
+		const windowShortcut = jest.fn();
+		fakeWindowReg.addEventListener("keydown", windowShortcut);
+
+		await render(
+			<Popover
+				anchor={{ current: dom.anchor as unknown as ViewInstance }}
+				open
+				label="Text effects"
+				onClose={onClose}
+			>
+				{null}
+			</Popover>,
+		);
+
+		// IME composition Escape outside the popover reaches the textarea and leaves the popover open.
+		dispatchKey(
+			"keydown",
+			"Escape",
+			{ target: outsideTextarea, isComposing: true },
+			textareaEscape,
+		);
+		expect(onClose).not.toHaveBeenCalled();
+		expect(textareaEscape).toHaveBeenCalledTimes(1);
+		expect(windowShortcut).not.toHaveBeenCalled();
+		textareaEscape.mockClear();
+
+		// Escape targeting an alert/modal above the popover yields to that modal.
+		const alertButton = {
+			...makeEl(),
+			closest: () => ({ role: "alertdialog" }),
+		};
+		const modalHandler = jest.fn((e: FakeKeyEvent) => {
+			e.preventDefault();
+			e.stopPropagation();
+		});
+		dispatchKey("keydown", "Escape", { target: alertButton }, modalHandler);
+		expect(onClose).not.toHaveBeenCalled();
+		expect(modalHandler).toHaveBeenCalledTimes(1);
+
+		// Plain Escape from a focused hidden textarea closes the popover first,
+		// before the textarea's own Escape handler can end text editing.
+		const escapeEvent = dispatchKey(
+			"keydown",
+			"Escape",
+			{ target: outsideTextarea },
+			textareaEscape,
+		);
+		expect(onClose).toHaveBeenCalledTimes(1);
+		expect(escapeEvent.defaultPrevented).toBe(true);
+		expect(escapeEvent.propagationStopped).toBe(true);
+		expect(textareaEscape).not.toHaveBeenCalled();
+		expect(windowShortcut).not.toHaveBeenCalled();
+	});
 });

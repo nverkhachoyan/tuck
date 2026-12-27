@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TextButton } from "@/ui/controls/TextButton";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
 import { colors, compactControls, space, typography } from "@/ui/theme";
-import { useKeepTextFocus } from "../canvas/input/useEditTextGesture";
+import { useKeepTextFocus } from "@/ui/webFocus";
 import { BarButton } from "../controls/BarControls";
 import type { LayerAction } from "../controls/toolList";
 import { LayersButton, type LayersToggle } from "./HeaderActions";

@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { ScrollView, StyleSheet, View, type ViewInstance } from "react-native";
 import { Text } from "@/ui/Text";
 import { colors, numerals, space, typography } from "@/ui/theme";
+import { useKeepTextFocus } from "@/ui/webFocus";
 import {
 	BarButton,
 	BarChip,
@@ -33,7 +34,6 @@ import {
 	OutlineWidthSlider,
 	TextPresetMenu,
 	UppercaseButton,
-	useHoldWebFocus,
 } from "./TextStyleControls";
 import {
 	matchingTextPreset,
@@ -62,6 +62,7 @@ export function TextToolBar({
 			<ShapeLabelBar
 				layer={text.edit.target.layer}
 				onChange={text.styleShapeLabel}
+				onPreview={text.previewShapeLabel}
 				restoreFocus={restoreFocus}
 			/>
 		);
@@ -83,10 +84,12 @@ const noop = () => {};
 function ShapeLabelBar({
 	layer,
 	onChange,
+	onPreview,
 	restoreFocus,
 }: {
 	layer: ShapeLayer;
 	onChange: (patch: ShapeLabelStyleEdit) => void;
+	onPreview: (patch: ShapeLabelStyleEdit) => void;
 	restoreFocus?: () => void;
 }) {
 	const { customColor, setCustomColor, startEyedropper } = useEditorContext();
@@ -134,7 +137,7 @@ function ShapeLabelBar({
 								max: MAX_SHAPE_LABEL_FONT_SIZE,
 								scrub: false,
 							}}
-							onPreview={(next) => onChange({ fontSize: next })}
+							onPreview={(next) => onPreview({ fontSize: next })}
 							onCommit={(next) => onChange({ fontSize: next })}
 						/>
 					</View>
@@ -289,7 +292,7 @@ function TextEffectsPopover({
 }) {
 	const { customColor, setCustomColor, startEyedropper } = useEditorContext();
 	const containerRef = useRef<ViewInstance>(null);
-	useHoldWebFocus(containerRef, keepFocus);
+	useKeepTextFocus(containerRef, keepFocus);
 	const shadow = layer.shadow;
 	const setShadowColor = (color: string) => {
 		if (!shadow) return;
@@ -393,7 +396,7 @@ function TextBoxPopover({
 }) {
 	const { customColor, setCustomColor, startEyedropper } = useEditorContext();
 	const containerRef = useRef<ViewInstance>(null);
-	useHoldWebFocus(containerRef, keepFocus);
+	useKeepTextFocus(containerRef, keepFocus);
 	return (
 		<View ref={containerRef} style={styles.stylePopover}>
 			<View style={styles.popoverSection}>
