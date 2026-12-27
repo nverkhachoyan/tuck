@@ -20,11 +20,13 @@ import {
 	isSpotlightTool,
 	layerActionsFor,
 	type PhoneChromeInput,
+	type PhonePastePillInput,
 	phoneChrome,
 	phoneDockSections,
 	phoneDockTabMode,
 	phoneHeaderMeta,
 	resolvePhoneDockTab,
+	shouldShowPhonePastePill,
 	toolbarEntries,
 	type WideChromeInput,
 	wideChrome,
@@ -655,5 +657,44 @@ describe("phoneHeaderMeta", () => {
 		);
 		assert.equal(phoneHeaderMeta({ width: 1200, height: 900 }, 150), "150%");
 		assert.equal(phoneHeaderMeta({ width: 4032, height: 3024 }, 50), "50%");
+	});
+});
+
+describe("shouldShowPhonePastePill", () => {
+	const idleWithClipboard: PhonePastePillInput = {
+		wide: false,
+		zen: false,
+		canPaste: true,
+		hasSelection: false,
+		toolOpen: false,
+		draftOpen: false,
+		showingOriginal: false,
+		eyedropperOpen: false,
+		sheetOpen: false,
+		kitsOpen: false,
+		shortcutsOpen: false,
+	};
+
+	test("shows only when idle on a phone with layers on the clipboard", () => {
+		assert.equal(shouldShowPhonePastePill(idleWithClipboard), true);
+	});
+
+	test.each([
+		["wide layout", { wide: true }],
+		["Zen mode", { zen: true }],
+		["empty clipboard", { canPaste: false }],
+		["selected layer", { hasSelection: true }],
+		["active tool", { toolOpen: true }],
+		["text/crop draft", { draftOpen: true }],
+		["hold-to-compare Original", { showingOriginal: true }],
+		["eyedropper", { eyedropperOpen: true }],
+		["open sheet (Layers / All tools)", { sheetOpen: true }],
+		["Kits sheet", { kitsOpen: true }],
+		["Shortcuts overlay", { shortcutsOpen: true }],
+	] as const)("hides during %s", (_label, override) => {
+		assert.equal(
+			shouldShowPhonePastePill({ ...idleWithClipboard, ...override }),
+			false,
+		);
 	});
 });

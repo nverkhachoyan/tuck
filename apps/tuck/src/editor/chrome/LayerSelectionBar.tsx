@@ -73,6 +73,7 @@ export function LayerSelectionBar({
 	inBar = false,
 	onEdit,
 	onCopy,
+	onPaste,
 	onDuplicate,
 	onCopyStyle,
 	onPasteStyle,
@@ -87,6 +88,7 @@ export function LayerSelectionBar({
 	inBar?: boolean;
 	onEdit?: () => void;
 	onCopy: () => void;
+	onPaste?: () => void;
 	onDuplicate?: () => void;
 	onCopyStyle?: () => void;
 	onPasteStyle?: () => void;
@@ -252,6 +254,7 @@ export function LayerSelectionBar({
 			// A tool's dock already restyles these layers in place.
 			{...(stylingToolFor(single) ? undefined : style)}
 			onCopy={onCopy}
+			onPaste={onPaste}
 			onCopyStyle={copyStyle}
 			onPasteStyle={pasteStyle}
 		/>

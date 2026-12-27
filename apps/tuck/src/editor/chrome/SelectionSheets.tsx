@@ -55,6 +55,7 @@ export type SelectionSheetContentProps = SharedStyle & {
 	onGroup?: () => void;
 	onUngroup?: () => void;
 	onCopy: () => void;
+	onPaste?: () => void;
 	onCopyStyle?: () => void;
 	onPasteStyle?: () => void;
 	saveToKit?: LayerAction | null;
@@ -121,6 +122,7 @@ export function SelectionSheets({
 	onGroup,
 	onUngroup,
 	onCopy,
+	onPaste,
 	onCopyStyle,
 	onPasteStyle,
 	saveToKit,
@@ -280,6 +282,13 @@ export function SelectionSheets({
 										label="Copy"
 										onPress={runAndClose(onCopy)}
 									/>
+									{onPaste && (
+										<SheetRow
+											icon="content-paste"
+											label="Paste"
+											onPress={runAndClose(onPaste)}
+										/>
+									)}
 									{onCopyStyle && (
 										<SheetRow
 											icon="format-paint"
