@@ -700,8 +700,8 @@ export function EditorWorkspace({
 			onToggleSelectLayers: actions.toggleLayersSelected,
 			onTapSelectedLayer: editableText ? editSelected : undefined,
 			onDoubleTapLayer: handleDoubleTapLayer,
-			onCommitTransform: (id, transform) =>
-				actions.transformLayer(id, transform, layerBounds),
+			onCommitTransform: (id, transform, holdSpotOffset) =>
+				actions.transformLayer(id, transform, layerBounds, holdSpotOffset),
 			onCommitGroupTransform: (change) =>
 				actions.transformSelectedLayers(change, layerBounds),
 			onDuplicateLayersAt: duplicateAt,

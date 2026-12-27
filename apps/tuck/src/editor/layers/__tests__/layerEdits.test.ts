@@ -8,12 +8,12 @@ import {
 	type EditorDocument,
 	findLayer,
 } from "../../document/document";
-import type { Box } from "../../document/geometry";
+import { type Box, toDocumentSpace } from "../../document/geometry";
 import { identityTransform } from "../base";
 import { assertNear, drawnAt } from "../image/__tests__/drawnAt";
 import { createImageLayer, type ImageLayer } from "../image/image";
 import type { SlotImage } from "../image/photoSlots";
-import { duplicateLayer, type Layer } from "../layer";
+import { duplicateLayer, flipLayer, type Layer } from "../layer";
 import {
 	arrangeLayers,
 	canArrangeLayers,
@@ -317,6 +317,191 @@ describe("transformLayer", () => {
 		const photo = start.layers[0] as ImageLayer;
 		const transform = { ...photo.transform, x: 0 };
 		assert.equal(transformLayer(start, "photo", transform, layerBounds), start);
+	});
+
+	test("holds an aimed loupe source or callout tail on rotation/scale and moves it on pure drag", () => {
+		const base = createBlankDocument(1200, 800, "#FFFFFF");
+		const withLoupe = addLoupe(
+			base,
+			{ x: 500, y: 300, width: 160, height: 160 },
+			{ source: { x: -200, y: 40 } },
+		);
+		const loupe = withLoupe.layers[0];
+		assert.ok(loupe.type === "loupe" && loupe.source);
+		const spotBefore = toDocumentSpace(loupe.transform, loupe.source);
+
+		const rotated = transformLayer(
+			withLoupe,
+			loupe.id,
+			{ ...loupe.transform, rotation: Math.PI / 3 },
+			layerBounds,
+		);
+		const rotatedLoupe = findLayer(rotated, loupe.id);
+		assert.ok(rotatedLoupe?.type === "loupe" && rotatedLoupe.source);
+		const spotAfterRot = toDocumentSpace(
+			rotatedLoupe.transform,
+			rotatedLoupe.source,
+		);
+		assertNear(spotAfterRot, spotBefore, 0.02);
+
+		const pinched = transformLayer(
+			withLoupe,
+			loupe.id,
+			{
+				x: loupe.transform.x + 30,
+				y: loupe.transform.y - 20,
+				scaleX: 1.8,
+				scaleY: 1.8,
+				rotation: -0.5,
+			},
+			layerBounds,
+			{ x: 0, y: 0 },
+		);
+		const pinchedLoupe = findLayer(pinched, loupe.id);
+		assert.ok(pinchedLoupe?.type === "loupe" && pinchedLoupe.source);
+		const spotAfterPinch = toDocumentSpace(
+			pinchedLoupe.transform,
+			pinchedLoupe.source,
+		);
+		assertNear(spotAfterPinch, spotBefore, 0.02);
+
+		const dragged = transformLayer(
+			withLoupe,
+			loupe.id,
+			{ ...loupe.transform, x: loupe.transform.x + 90 },
+			layerBounds,
+		);
+		const draggedLoupe = findLayer(dragged, loupe.id);
+		assert.ok(draggedLoupe?.type === "loupe" && draggedLoupe.source);
+		assert.deepEqual(draggedLoupe.source, loupe.source);
+	});
+
+	test("recomputes an arrow or elbow bound to an aimed callout while holding the tail on its spot", () => {
+		const callout = createShapeLayer(
+			"callout",
+			{ x: 500, y: 350, rotation: 0, width: 180, height: 100 },
+			{ color: "#FF3B30", strokeWidth: 6, tail: { x: -200, y: 60 } },
+		);
+		const anchor = connectorPortPoint(callout, "right", layerBounds);
+		const elbow = createShapeLayer(
+			"arrow",
+			{
+				x: (anchor.x + 850) / 2,
+				y: (anchor.y + 350) / 2,
+				rotation: 0,
+				width: 850 - anchor.x,
+				height: 0,
+			},
+			{
+				color: "#0A84FF",
+				strokeWidth: 6,
+				routing: "elbow",
+				startBinding: { layerId: callout.id, anchor: "right" },
+			},
+		);
+		const startDoc: EditorDocument = {
+			...createBlankDocument(1200, 800, "#FFFFFF"),
+			layers: [callout, elbow],
+		};
+		assert.ok(callout.shape === "callout" && callout.tail);
+		const tipBefore = toDocumentSpace(callout.transform, callout.tail);
+
+		const turned = transformLayer(
+			startDoc,
+			callout.id,
+			{ ...callout.transform, scaleX: 1.4, scaleY: 1.4, rotation: Math.PI / 4 },
+			layerBounds,
+		);
+		const turnedCallout = findLayer(turned, callout.id) as BoxShape;
+		const turnedElbow = findLayer(turned, elbow.id) as LineShape;
+		assert.ok(turnedCallout.tail);
+		const tipAfter = toDocumentSpace(
+			turnedCallout.transform,
+			turnedCallout.tail,
+		);
+		assertNear(tipAfter, tipBefore, 0.02);
+
+		const expectedPort = connectorPortPoint(
+			turnedCallout,
+			"right",
+			layerBounds,
+		);
+		const actualEnds = lineEndpoints(turnedElbow);
+		assertNear(actualEnds.start, expectedPort, 0.05);
+	});
+
+	test("keeps group rotate/scale rigid (including locked redaction moving along) and single-layer Flip unchanged", () => {
+		const callout = createShapeLayer(
+			"callout",
+			{ x: 400, y: 300, rotation: 0, width: 180, height: 100 },
+			{ color: "#FF3B30", strokeWidth: 6, tail: { x: -160, y: 80 } },
+		);
+		const cover = {
+			...createRedactionBox(
+				{ x: 340, y: 270, width: 120, height: 60 },
+				{ type: "solid", color: "#000000" },
+			),
+			locked: true,
+		};
+		const doc: EditorDocument = {
+			...createBlankDocument(1200, 800, "#FFFFFF"),
+			layers: [callout, cover],
+			groups: [{ id: "g1", name: "Group 1", layerIds: [callout.id, cover.id] }],
+		};
+		// Transforming via group (`transformLayers`) rotates & scales the tail with the group.
+		const groupTurned = transformLayers(
+			doc,
+			[callout.id],
+			{
+				pivot: { x: 400, y: 300 },
+				dx: 0,
+				dy: 0,
+				scale: 1.5,
+				rotation: Math.PI / 2,
+			},
+			layerBounds,
+		);
+		const movedCallout = findLayer(groupTurned, callout.id) as BoxShape;
+		assert.deepEqual(movedCallout.tail, { x: -240, y: 120 });
+
+		// Single-layer Flip still mirrors the tail as before.
+		const flipped = flipLayer(callout, "horizontal") as BoxShape;
+		assert.deepEqual(flipped.tail, { x: 160, y: 80 });
+	});
+
+	test("strengthens a blur redaction above an aimed loupe when the loupe is pinched larger", () => {
+		const withLoupe = addLoupe(
+			createBlankDocument(1200, 800, "#FFFFFF"),
+			{ x: 400, y: 300, width: 160, height: 160 },
+			{ source: { x: -180, y: 0 } },
+		);
+		const loupe = withLoupe.layers[0];
+		assert.ok(loupe.type === "loupe" && loupe.source);
+		const blur = createRedactionBox(
+			{ x: 360, y: 260, width: 80, height: 80 },
+			{ type: "blur", radius: 10 },
+		);
+		const doc: EditorDocument = { ...withLoupe, layers: [loupe, blur] };
+		const spotBefore = toDocumentSpace(loupe.transform, loupe.source);
+		const pinched = transformLayer(
+			doc,
+			loupe.id,
+			{ ...loupe.transform, scaleX: 2, scaleY: 2 },
+			layerBounds,
+		);
+		const nextLoupe = findLayer(pinched, loupe.id);
+		const nextBlur = findLayer(pinched, blur.id);
+		assert.ok(nextLoupe?.type === "loupe" && nextLoupe.source);
+		assertNear(
+			toDocumentSpace(nextLoupe.transform, nextLoupe.source),
+			spotBefore,
+			0.02,
+		);
+		assert.ok(
+			nextBlur?.type === "redaction" &&
+				nextBlur.effect.type === "blur" &&
+				nextBlur.effect.radius > 10,
+		);
 	});
 });
 

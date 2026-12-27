@@ -474,6 +474,15 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Fix:** Remember the press in `onBegin`, add the travel before a late activation to `translation`, and follow the lift when no update came after the activation's.
 - **Rule:** A pan that does its work in `onUpdate` needs `onDeactivate` too, for the drag that had none. Use `lateTravel`, `pressAfterUpdate` and `isUnseenDrag`; a drag that had more than the first update keeps the place of its last one.
 
+## A Layers row's drag ended by the drop before the last
+
+*In `editor/chrome/layersPanel/reorderStack.tsx` ([#892](https://github.com/nverkhachoyan/tuck/issues/892)).*
+
+- **Symptom:** On a slow tablet, of five quick drags one after another in Layers, two did nothing. Two in a row always worked.
+- **Cause:** React rendered the first drop after the second one. That order wasn't what the second had left, so `syncStack` took it for a change from elsewhere, put the rows back and ended the third drag.
+- **Fix:** The UI thread counts the drops, and each render says how many React has saved. One that is behind is ignored, and another always follows once React has them all, also when a drop changed nothing.
+- **Rule:** A render can be more than one gesture behind. Comparing it with the last result isn't enough to tell an old one from a change made elsewhere.
+
 ## A color dragged there and back kept the first drag's color
 
 *In `editor/tools/newestLayer.ts`, `useShapeTool.ts`, `usePenTool.ts`, `useFocusTool.ts`, and `SizeControls.tsx` ([#837](https://github.com/nverkhachoyan/tuck/issues/837)).*

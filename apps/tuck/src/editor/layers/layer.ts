@@ -185,6 +185,59 @@ export function layerFiles(layer: Layer): string[] {
 }
 
 /**
+ * Moves a layer to `transform`. When `transform` rotates or scales it — or when
+ * `holdSpotOffset` is given, as after a two-finger pinch/twist — an aimed
+ * callout's saved tail or loupe's source stays on its document spot (shifted by
+ * `holdSpotOffset` if a one-finger drag moved it first). Pure translation moves
+ * the spot along with the layer.
+ */
+export function moveLayerTransform(
+	layer: Layer,
+	transform: Transform,
+	holdSpotOffset?: Point,
+): Layer {
+	const transformChanged = !transformsEqual(layer.transform, transform);
+	const holdsSpot =
+		holdSpotOffset !== undefined ||
+		layer.transform.rotation !== transform.rotation ||
+		layer.transform.scaleX !== transform.scaleX ||
+		layer.transform.scaleY !== transform.scaleY;
+	if (!holdsSpot) {
+		return transformChanged ? { ...layer, transform } : layer;
+	}
+	const from = holdSpotOffset
+		? {
+				...layer.transform,
+				x: layer.transform.x + holdSpotOffset.x,
+				y: layer.transform.y + holdSpotOffset.y,
+			}
+		: layer.transform;
+	if (layer.type === "shape" && !isLine(layer) && layer.tail !== undefined) {
+		const tail = heldInPlace(layer.tail, from, transform);
+		if (
+			!transformChanged &&
+			tail.x === layer.tail.x &&
+			tail.y === layer.tail.y
+		) {
+			return layer;
+		}
+		return { ...layer, transform, tail };
+	}
+	if (layer.type === "loupe" && layer.source !== undefined) {
+		const source = heldInPlace(layer.source, from, transform);
+		if (
+			!transformChanged &&
+			source.x === layer.source.x &&
+			source.y === layer.source.y
+		) {
+			return layer;
+		}
+		return { ...layer, transform, source };
+	}
+	return transformChanged ? { ...layer, transform } : layer;
+}
+
+/**
  * A layer with a box or wrap column its handles resize, resized to `width` by
  * `height` with its center (and, for a line, its angle) moved to `transform`:
  * a redaction's box, a shape (whose length as a line is `width`), or a text

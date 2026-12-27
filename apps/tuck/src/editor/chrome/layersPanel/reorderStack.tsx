@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet } from "react-native";
 import {
 	type NativeGesture,
@@ -90,14 +90,18 @@ function restingTop({ order, heights }: StackState, id: string): number {
 
 // Takes the order and heights React rendered. When they're not what the last
 // drop left, the blocks changed some other way, which ends a drag among them:
-// the dragged one may be gone, and its gesture with it.
+// the dragged one may be gone, and its gesture with it. A render without every
+// drop is older than the list, and another comes once React has them all.
 function syncStack(
 	state: SharedValue<StackState>,
 	rest: SharedValue<readonly string[]>,
 	dragId: SharedValue<string | null>,
+	drops: SharedValue<number>,
 	next: StackState,
+	renderedDrops: number,
 ) {
 	"worklet";
+	if (renderedDrops < drops.value) return;
 	const { order, heights } = next;
 	const unchanged =
 		order.length === rest.value.length &&
@@ -122,7 +126,9 @@ export type ReorderStack = ReorderList & {
 	tops: readonly number[];
 	state: SharedValue<StackState>;
 	rest: SharedValue<readonly string[]>;
+	drops: SharedValue<number>;
 	onMove: (id: string, belowId: string | null) => void;
+	onDrop: (id: string, belowId: string | null) => void;
 };
 
 export function useReorderStack({
@@ -157,6 +163,15 @@ export function useReorderStack({
 		slides: true,
 	});
 	const rest = useSharedValue(ids);
+	const drops = useSharedValue(0);
+	const [renderedDrops, setRenderedDrops] = useState(0);
+	const onDrop = useCallback(
+		(id: string, belowId: string | null) => {
+			onMove(id, belowId);
+			setRenderedDrops((count) => count + 1);
+		},
+		[onMove],
+	);
 	const shownExpanded = useRef(expanded);
 
 	useLayoutEffect(() => {
@@ -166,16 +181,28 @@ export function useReorderStack({
 			slides: shownExpanded.current === expanded,
 		};
 		shownExpanded.current = expanded;
-		if (Platform.OS === "web") syncStack(state, rest, dragId, next);
-		else scheduleOnUI(syncStack, state, rest, dragId, next);
-	}, [state, rest, dragId, ids, heightsById, expanded]);
+		const args = [state, rest, dragId, drops, next, renderedDrops] as const;
+		if (Platform.OS === "web") syncStack(...args);
+		else scheduleOnUI(syncStack, ...args);
+	}, [state, rest, dragId, drops, ids, heightsById, expanded, renderedDrops]);
 
-	return { dragId, scrollGesture, ids, tops, state, rest, onMove };
+	return {
+		dragId,
+		scrollGesture,
+		ids,
+		tops,
+		state,
+		rest,
+		drops,
+		onMove,
+		onDrop,
+	};
 }
 
 /** The drag of one block: `pan` for its handle, `style` for its place. */
 export function useReorder(id: string, slot: number, stack: ReorderStack) {
-	const { dragId, scrollGesture, ids, tops, state, rest, onMove } = stack;
+	const { dragId, scrollGesture, ids, tops, state, rest, drops } = stack;
+	const { onMove, onDrop } = stack;
 	const startSlot = useSharedValue(0);
 	const startHeights = useSharedValue<number[]>([]);
 	const dragTop = useSharedValue(0);
@@ -241,7 +268,8 @@ export function useReorder(id: string, slot: number, stack: ReorderStack) {
 			const end = order.indexOf(id);
 			if (end !== startSlot.value) {
 				rest.value = order;
-				scheduleOnRN(onMove, id, order[end + 1] ?? null);
+				drops.value += 1;
+				scheduleOnRN(onDrop, id, order[end + 1] ?? null);
 			}
 		},
 	});

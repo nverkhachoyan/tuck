@@ -209,6 +209,7 @@ describe("reordering a list with a group", () => {
 			(id) => layers.find((layer) => layer.id === id) as Layer,
 		);
 		await screen.rerender(panel(moved, groups));
+		await screen.rerender(panel(moved, groups));
 		expect(handles()).toEqual(["d", "a", "Pair", "c", "b"]);
 		expect(["d", "a", "Pair", "c", "b"].map(rowTop)).toEqual([0, 1, 2, 3, 4]);
 	});
@@ -323,6 +324,48 @@ describe("a list that changes during a drag", () => {
 		await screen.rerender(panel([...layers], groups));
 		await act(async () => held.onFinalize());
 		expect(onMoveEntry).toHaveBeenCalledWith("d", "a");
+	});
+
+	test("goes on when an earlier drop is drawn after a later one", async () => {
+		const late: (() => void)[] = [];
+		const onRN = jest.spyOn(worklets, "scheduleOnRN").mockImplementation(((
+			run: (...args: unknown[]) => void,
+			...args: unknown[]
+		) => {
+			late.push(() => run(...args));
+		}) as typeof worklets.scheduleOnRN);
+		await render(panel(layers, groups));
+		const [d, a] = [pan("d"), pan("a")];
+		await act(async () => {
+			d.onActivate();
+			d.onUpdate({ translationY: ROW_HEIGHT });
+			d.onFinalize();
+			a.onActivate();
+			a.onUpdate({ translationY: -ROW_HEIGHT });
+			a.onFinalize();
+			d.onActivate();
+			d.onUpdate({ translationY: -ROW_HEIGHT });
+		});
+		// The group, d, a: the first drop alone.
+		const [bottom, inGroupB, inGroupC, top] = layers;
+		await screen.rerender(panel([bottom, top, inGroupB, inGroupC], groups));
+		await act(async () => d.onFinalize());
+		onRN.mockRestore();
+		await act(async () => {
+			for (const run of late) run();
+		});
+		expect(onMoveEntry.mock.calls).toEqual([
+			["d", "a"],
+			["a", "d"],
+			["d", "a"],
+		]);
+	});
+
+	test("puts the rows back when a drop changes nothing", async () => {
+		await render(panel(layers, groups));
+		await drag("d", 1);
+		await screen.rerender(panel(layers, groups));
+		expect(["d", "Pair", "a"].map(rowTop)).toEqual([0, 1, 2]);
 	});
 });
 

@@ -306,6 +306,26 @@ export function computeResizedControl(
 		: control;
 }
 
+/** Where an aimed control goes as its layer rotates or pinches, as `moveLayerTransform` saves it. */
+export function computeHeldControl(
+	controlMode: ControlMode,
+	control: Point,
+	from: Transform,
+	to: Transform,
+	holdSpotOffset?: Point,
+): Point {
+	"worklet";
+	if (controlMode !== "point") return control;
+	const anchor = holdSpotOffset
+		? {
+				...from,
+				x: from.x + holdSpotOffset.x,
+				y: from.y + holdSpotOffset.y,
+			}
+		: from;
+	return heldInPlace(control, anchor, to);
+}
+
 export function computeLineEndDrag(
 	start: Transform,
 	halfLength: number,

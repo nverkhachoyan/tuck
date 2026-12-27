@@ -16,7 +16,6 @@ import {
 	type Transform,
 	toDocumentSpace,
 	toLayerSpace,
-	transformsEqual,
 } from "../document/geometry";
 import {
 	createLayerId,
@@ -36,6 +35,7 @@ import {
 	duplicateLayer,
 	type Layer,
 	layerKindName,
+	moveLayerTransform,
 	resizeLayerBox,
 	setLayerControl,
 	transformLayerAbout,
@@ -700,12 +700,18 @@ export function transformLayer(
 	id: string,
 	transform: Transform,
 	boxOf: (layer: Layer) => Box,
+	holdSpotOffset?: Point,
 ): EditorDocument {
 	const target = findUnlockedLayer(document, id);
-	if (!target || transformsEqual(target.transform, transform)) return document;
-	const bound = isBoundLine(target);
-	const moved = bound ? detachLineBindings(target) : target;
-	const next = replaceLayer(document, target, { ...moved, transform });
+	if (!target) return document;
+	const moved = moveLayerTransform(target, transform, holdSpotOffset);
+	if (moved === target) return document;
+	const bound = isBoundLine(moved);
+	const next = replaceLayer(
+		document,
+		target,
+		bound ? detachLineBindings(moved) : moved,
+	);
 	return strengthenRedactions(
 		document,
 		bound ? next : recomputeBoundLines(next, [id], boxOf),
