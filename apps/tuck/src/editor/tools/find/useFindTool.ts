@@ -5,7 +5,10 @@ import { regionAt } from "../../canvas/selection/hitTest";
 import { useRedactLook } from "../../controls/redactLook";
 import type { DetectionFeature } from "../../detection/imageDetection";
 import { boundingBox, type Point, type Rect } from "../../document/geometry";
-import type { RedactionBoxPlacement } from "../../layers/redaction/redaction";
+import {
+	boxFeatureSize,
+	type RedactionBoxPlacement,
+} from "../../layers/redaction/redaction";
 import { useStore } from "../../store";
 import type { ToolEnv } from "../toolEnv";
 import {
@@ -230,7 +233,15 @@ export function useFindTool({
 			if (!result) return;
 			addRedactionBoxes(
 				result.boxes,
-				effectFor(documentSize),
+				(placement) =>
+					effectFor(
+						documentSize,
+						boxFeatureSize(
+							placement.width,
+							placement.height,
+							placement.transform,
+						),
+					),
 				result.groupName,
 			);
 			notify(redactedNotice(result.boxes.length, result.feature));

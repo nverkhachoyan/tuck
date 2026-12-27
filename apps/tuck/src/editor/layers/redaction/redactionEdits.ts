@@ -16,6 +16,7 @@ import {
 import type { Layer } from "../layer";
 import { addStroke, type MaskStroke } from "../strokes";
 import {
+	blurStrengthFor,
 	createMaskedRedaction,
 	createPlacedRedactionBox,
 	createRedactionBox,
@@ -24,6 +25,8 @@ import {
 	effectsEqual,
 	type RedactionBoxPlacement,
 	type RedactionEffect,
+	redactionFeatureSize,
+	resizedBlurRadius,
 	strengthenedEffectSize,
 	withEffectSize,
 } from "./redaction";
@@ -46,12 +49,19 @@ export function addRedactionBox(
 export function addRedactionBoxes(
 	document: EditorDocument,
 	placements: readonly RedactionBoxPlacement[],
-	effect: RedactionEffect,
+	effect:
+		| RedactionEffect
+		| ((placement: RedactionBoxPlacement) => RedactionEffect),
 	groupName = "Find results",
 ): EditorDocument {
 	const boxes = placements
 		.filter(({ width, height }) => width > 0 && height > 0)
-		.map((placement) => createPlacedRedactionBox(placement, effect));
+		.map((placement) =>
+			createPlacedRedactionBox(
+				placement,
+				typeof effect === "function" ? effect(placement) : effect,
+			),
+		);
 	if (boxes.length === 0) return document;
 	return {
 		...document,
@@ -102,7 +112,18 @@ export function paintRedaction(
 		selected.shape === "strokes" &&
 		!selected.locked
 	) {
-		return replaceLayer(document, selected, addStroke(selected, stroke));
+		const updated = addStroke(selected, stroke);
+		const strengthened =
+			stroke.type === "pen" &&
+			updated.effect.type === "blur" &&
+			effect.type === "blur" &&
+			effect.radius > updated.effect.radius
+				? {
+						...updated,
+						effect: { type: "blur" as const, radius: effect.radius },
+					}
+				: updated;
+		return replaceLayer(document, selected, strengthened);
 	}
 	if (stroke.type !== "pen") return document;
 	return addLayerOnTop(
@@ -140,29 +161,43 @@ export function strengthenRedactions(
 		const growth = scaleGrowth(layer.transform, to.transform);
 		return growth > 1 ? [{ layer, index, growth }] : [];
 	});
-	if (grown.length === 0) return after;
+	const beforeById = new Map(
+		before.layers.map((layer, index) => [layer.id, { layer, index }]),
+	);
+	const beforeCanvas = { width: before.width, height: before.height };
 	let changed = false;
 	const layers = after.layers.map((layer) => {
 		if (layer.type !== "redaction") return layer;
-		const at = before.layers.findIndex((other) => other.id === layer.id);
-		const was = before.layers[at];
-		if (was?.type !== "redaction") return layer;
-		const corners = boxCorners(was.transform, boxOf(was));
-		const growth = Math.max(
-			1,
-			...grown
-				.filter(
-					(under) =>
-						under.index < at &&
-						liesOver(corners, under.layer.transform, boxOf(under.layer)),
-				)
-				.map((under) => under.growth),
-		);
-		const size = strengthenedEffectSize(
-			effectSize(was.effect),
-			effectSize(layer.effect),
-			growth,
-		);
+		const prior = beforeById.get(layer.id);
+		const was = prior?.layer;
+		if (!prior || was?.type !== "redaction") return layer;
+		let size = effectSize(layer.effect);
+		if (grown.length > 0) {
+			const corners = boxCorners(was.transform, boxOf(was));
+			const growth = Math.max(
+				1,
+				...grown
+					.filter(
+						(under) =>
+							under.index < prior.index &&
+							liesOver(corners, under.layer.transform, boxOf(under.layer)),
+					)
+					.map((under) => under.growth),
+			);
+			size = strengthenedEffectSize(effectSize(was.effect), size, growth);
+		}
+		if (was.effect.type === "blur" && layer.effect.type === "blur") {
+			const wasFeature = redactionFeatureSize(was);
+			const nowFeature = redactionFeatureSize(layer);
+			if (nowFeature > wasFeature * (1 + 1e-9)) {
+				const strength = blurStrengthFor(
+					was.effect.radius,
+					beforeCanvas,
+					wasFeature,
+				);
+				size = resizedBlurRadius(size, wasFeature, nowFeature, strength);
+			}
+		}
 		if (size === effectSize(layer.effect)) return layer;
 		changed = true;
 		return { ...layer, effect: withEffectSize(layer.effect, size) };

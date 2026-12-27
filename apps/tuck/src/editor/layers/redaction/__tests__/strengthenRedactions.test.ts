@@ -13,9 +13,11 @@ import { createDrawingLayer } from "../../drawing/drawing";
 import { createImageLayer, type ImageLayer } from "../../image/image";
 import { cropImage } from "../../image/imageEdits";
 import type { Layer } from "../../layer";
-import { transformLayer, transformLayers } from "../../layerEdits";
+import { resizeBox, transformLayer, transformLayers } from "../../layerEdits";
 import { createShapeLayer } from "../../shape/shape";
 import {
+	BLUR_FLOOR_CAPS,
+	BLUR_FLOOR_FACTORS,
 	createRedactionBox,
 	createRedactionStrokes,
 	effectSize,
@@ -135,10 +137,14 @@ describe("a layer enlarged without the redaction over it", () => {
 
 	test.each([
 		["left out of the selection", box, [photo.id]],
-		["selected with it", box, [photo.id, "redaction"]],
+		[
+			"selected with it",
+			{ ...box, effect: { type: "blur" as const, radius: 32 } },
+			[photo.id, "redaction"],
+		],
 		[
 			"locked in the selection",
-			{ ...box, locked: true },
+			{ ...box, locked: true, effect: { type: "blur" as const, radius: 32 } },
 			[photo.id, "redaction"],
 		],
 	])("strengthens a redaction %s once", (_, redaction, ids) => {
@@ -148,7 +154,7 @@ describe("a layer enlarged without the redaction over it", () => {
 			change(4),
 			layerBounds,
 		);
-		assert.equal(sizeIn(next), 32);
+		assert.equal(sizeIn(next), effectSize(redaction.effect) * 4);
 	});
 
 	test("keeps the size a selected redaction was scaled to", () => {
@@ -156,13 +162,17 @@ describe("a layer enlarged without the redaction over it", () => {
 			...photo,
 			transform: { ...photo.transform, scaleX: 0.3, scaleY: 0.3 },
 		};
+		const floored = {
+			...box,
+			effect: { type: "blur" as const, radius: 32 },
+		};
 		const next = transformLayers(
-			documentOf(skewed, box),
-			[skewed.id, box.id],
+			documentOf(skewed, floored),
+			[skewed.id, floored.id],
 			change(1.1),
 			layerBounds,
 		);
-		assert.equal(sizeIn(next), 8 * 1.1);
+		assert.equal(sizeIn(next), 32 * 1.1);
 	});
 
 	test("takes the most any one layer under it grew, not the product", () => {
@@ -244,5 +254,176 @@ describe("a layer enlarged without the redaction over it", () => {
 			);
 			assert.equal(sizeIn(document), size);
 		}
+	});
+});
+
+describe("a blurred redaction resized larger on its own", () => {
+	const screen = createBlankDocument(1600, 1000, "#ffffff");
+	const docWith = (...layers: Layer[]): EditorDocument => ({
+		...screen,
+		layers,
+	});
+	const makeBox = (
+		width: number,
+		height: number,
+		radius: number,
+		transform = { ...identityTransform, x: 500, y: 500 },
+	): RedactionLayer => ({
+		...createRedactionBox(
+			{ x: 0, y: 0, width, height },
+			{ type: "blur", radius },
+		),
+		id: "redaction",
+		transform,
+	});
+
+	test("strengthens Light, Medium, and Strong distinctly as a box grows", () => {
+		for (const [strength, startRadius] of [
+			[0, 8],
+			[1, 16],
+			[2, 30],
+		] as const) {
+			const start = makeBox(200, 20, startRadius);
+			const stretched = resizeBox(
+				docWith(start),
+				start.id,
+				start.transform,
+				400,
+				200,
+				layerBounds,
+			);
+			assert.equal(
+				sizeIn(stretched),
+				Math.min(BLUR_FLOOR_CAPS[strength], BLUR_FLOOR_FACTORS[strength] * 200),
+			);
+		}
+	});
+
+	test("caps each strength separately when stretched very large", () => {
+		for (const [strength, startRadius] of [
+			[0, 8],
+			[1, 16],
+			[2, 30],
+		] as const) {
+			const start = makeBox(200, 20, startRadius);
+			const huge = resizeBox(
+				docWith(start),
+				start.id,
+				start.transform,
+				1200,
+				900,
+				layerBounds,
+			);
+			assert.equal(sizeIn(huge), BLUR_FLOOR_CAPS[strength]);
+		}
+	});
+
+	test("leaves an old saved radius untouched on move, rotate, shrink, or widening only the long side", () => {
+		const saved = makeBox(300, 80, 16);
+		const moved = transformLayer(
+			docWith(saved),
+			saved.id,
+			{ ...saved.transform, x: 700, y: 600, rotation: Math.PI / 4 },
+			layerBounds,
+		);
+		assert.equal(sizeIn(moved), 16);
+
+		const shrunk = resizeBox(
+			docWith(saved),
+			saved.id,
+			saved.transform,
+			300,
+			50,
+			layerBounds,
+		);
+		assert.equal(sizeIn(shrunk), 16);
+
+		const widened = resizeBox(
+			docWith(saved),
+			saved.id,
+			saved.transform,
+			600,
+			80,
+			layerBounds,
+		);
+		assert.equal(sizeIn(widened), 16);
+	});
+
+	test("strengthens an old saved box when explicitly enlarged, alone or in a group", () => {
+		const saved = makeBox(300, 80, 16);
+		const enlarged = resizeBox(
+			docWith(saved),
+			saved.id,
+			saved.transform,
+			300,
+			160,
+			layerBounds,
+		);
+		assert.equal(sizeIn(enlarged), BLUR_FLOOR_FACTORS[0] * 160);
+
+		const grouped = transformLayers(
+			docWith(saved),
+			[saved.id],
+			{ pivot: { x: 500, y: 500 }, dx: 0, dy: 0, scale: 2, rotation: 0 },
+			layerBounds,
+		);
+		assert.equal(sizeIn(grouped), BLUR_FLOOR_FACTORS[0] * 160);
+	});
+
+	test("never weakens a blur when shrunk after enlarging", () => {
+		const start = makeBox(200, 20, 16);
+		const grown = resizeBox(
+			docWith(start),
+			start.id,
+			start.transform,
+			300,
+			150,
+			layerBounds,
+		);
+		const peak = sizeIn(grown);
+		assert.equal(peak, BLUR_FLOOR_FACTORS[1] * 150);
+		const shrunk = resizeBox(
+			grown,
+			start.id,
+			start.transform,
+			200,
+			30,
+			layerBounds,
+		);
+		assert.equal(sizeIn(shrunk), peak);
+	});
+
+	test("accounts for transform scaleX/scaleY and ignores rotation", () => {
+		const tilted = makeBox(200, 40, 25.6, {
+			x: 500,
+			y: 500,
+			scaleX: 1,
+			scaleY: 1,
+			rotation: Math.PI / 4,
+		});
+		const scaled = transformLayer(
+			docWith(tilted),
+			tilted.id,
+			{ ...tilted.transform, scaleX: 1, scaleY: 3 },
+			layerBounds,
+		);
+		// Short side grew from min(200, 40)=40 to min(200, 120)=120 (Medium).
+		assert.equal(sizeIn(scaled), BLUR_FLOOR_FACTORS[1] * 120);
+	});
+
+	test("leaves pixelate and solid boxes untouched when resized alone", () => {
+		const pixelBox: RedactionLayer = {
+			...createRedactionBox({ x: 400, y: 490, width: 200, height: 20 }, pixels),
+			id: "redaction",
+		};
+		const resized = resizeBox(
+			docWith(pixelBox),
+			pixelBox.id,
+			pixelBox.transform,
+			400,
+			200,
+			layerBounds,
+		);
+		assert.equal(sizeIn(resized), 20);
 	});
 });

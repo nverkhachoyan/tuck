@@ -20,7 +20,11 @@ import {
 	eraseWholeStrokes,
 } from "../../layers/drawing/drawingEdits";
 import type { Layer } from "../../layers/layer";
-import { transformLayer, transformLayers } from "../../layers/layerEdits";
+import {
+	resizeBox,
+	transformLayer,
+	transformLayers,
+} from "../../layers/layerEdits";
 import { createLoupeLayer } from "../../layers/loupe/loupe";
 import {
 	createRedactionBox,
@@ -1383,5 +1387,73 @@ describe("a redaction beside the canvas", () => {
 		await canvas.commit(red(documentOf(cover)), null);
 		await canvas.drawTree();
 		expect(await look(canvas)).toEqual([0, 0, 0, 255]);
+	});
+});
+
+describe("a blurred box resized larger on its own", () => {
+	const middle = { x: 120, y: 60 };
+	const stripes = [-36, -12, 12, 36].reduce(
+		(layer, dx) =>
+			addStroke(layer, {
+				type: "pen",
+				color: "#000000",
+				width: 10,
+				points: [middle.x + dx, 20, middle.x + dx, 100],
+			}),
+		{
+			...createDrawingLayer({
+				type: "pen",
+				color: "#000000",
+				width: 10,
+				points: [middle.x - 36, 20, middle.x - 36, 100],
+			}),
+			id: "stripes",
+		},
+	);
+	const across = (pixels: ArrayLike<number>) =>
+		Array.from(
+			{ length: 41 },
+			(_, i) => pixels[(middle.y * WIDTH + middle.x - 20 + i) * 4],
+		);
+	const furthest = (left: number[], right: number[]) =>
+		Math.max(...left.map((value, i) => Math.abs(value - right[i])));
+
+	test("matches the committed blur without jumping on release", async () => {
+		const small = {
+			...createRedactionBox(
+				{ x: middle.x - 40, y: middle.y - 3, width: 80, height: 6 },
+				{ type: "blur", radius: 2 },
+			),
+			id: "box",
+		};
+		const start = documentOf(stripes, small);
+		const canvas = await openCanvas(start, small.id);
+		const look = async () => across(await canvas.readPixels());
+
+		// Live resize to 140 × 60 (short side 60 -> Medium floor 38.4 >> 2).
+		canvas.live.heldId.value = small.id;
+		canvas.live.halfWidth.value = 70;
+		canvas.live.halfHeight.value = 30;
+		runFrame();
+		const dragged = await look();
+
+		const committed = resizeBox(
+			start,
+			small.id,
+			small.transform,
+			140,
+			60,
+			layerBounds,
+		);
+		noteCommitted(canvas.live);
+		canvas.live.heldId.value = null;
+		await canvas.commit(committed, small.id);
+		expect(await look()).toEqual(dragged);
+		await canvas.drawTree();
+		expect(furthest(await look(), dragged)).toBeLessThanOrEqual(1);
+		const fresh = await openCanvas(committed, small.id);
+		expect(
+			furthest(across(await fresh.readPixels()), dragged),
+		).toBeLessThanOrEqual(1);
 	});
 });

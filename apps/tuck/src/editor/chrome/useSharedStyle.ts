@@ -1,11 +1,12 @@
 import { layerBounds } from "../canvas/selection/layerBounds";
 import {
-	changeSharedEffect,
 	type RedactLook,
+	sharedEffectForLayer,
+	sharedRedactLook,
 	useRedactLook,
-	withEffect,
 } from "../controls/redactLook";
 import { type Layer, sharedStyle } from "../layers/layer";
+import type { RedactionLayer } from "../layers/redaction/redaction";
 import type { TextAlign, TextFont } from "../layers/text/text";
 import { useStore } from "../store";
 import { useColorTarget } from "../tools/editorContext";
@@ -37,7 +38,11 @@ export function useSharedStyle(layers: readonly Layer[]): SharedStyle {
 	const size = { width, height };
 	const style = sharedStyle(layers, size);
 	const { look } = useRedactLook();
-	const shownLook = style.effect ? withEffect(look, style.effect, size) : null;
+	const unlockedRedactions = layers.filter(
+		(layer): layer is RedactionLayer =>
+			layer.type === "redaction" && !layer.locked,
+	);
+	const shownLook = sharedRedactLook(unlockedRedactions, look, size);
 	const colorTarget = useColorTarget((color) =>
 		restyleSelectedLayers({ color }, layerBounds),
 	);
@@ -58,16 +63,14 @@ export function useSharedStyle(layers: readonly Layer[]): SharedStyle {
 						onPick: (change) =>
 							restyleSelectedLayers(
 								{
-									effect: changeSharedEffect(
-										layers.flatMap((layer) =>
-											layer.type === "redaction" && !layer.locked
-												? [layer.effect]
-												: [],
+									effect: (layer) =>
+										sharedEffectForLayer(
+											layer,
+											unlockedRedactions,
+											look,
+											change,
+											size,
 										),
-										look,
-										change,
-										size,
-									),
 								},
 								layerBounds,
 							),

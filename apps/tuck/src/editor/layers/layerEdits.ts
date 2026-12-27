@@ -66,7 +66,7 @@ export type ArrangeMove = "front" | "forward" | "backward" | "back";
 // tool's sizes.
 export type LayerRestyle = {
 	color?: string;
-	effect?: RedactionEffect;
+	effect?: RedactionEffect | ((layer: RedactionLayer) => RedactionEffect);
 	width?: number;
 	font?: TextFont;
 	align?: TextAlign;
@@ -736,7 +736,11 @@ export function resizeBox(
 	const resized = target && resizeLayerBox(target, transform, width, height);
 	if (!target || !resized) return document;
 	const next = replaceLayer(document, target, resized);
-	return recomputeBoundLines(next, [id], boxOf);
+	return strengthenRedactions(
+		document,
+		recomputeBoundLines(next, [id], boxOf),
+		boxOf,
+	);
 }
 
 /** Commits a layer's custom on-canvas control handle (`point` in layer units). */
@@ -1303,7 +1307,13 @@ function restyleLayer(
 	if (!layer || layer.locked) return document;
 	switch (layer.type) {
 		case "redaction":
-			return effect ? setRedactionEffect(document, id, effect) : document;
+			return effect
+				? setRedactionEffect(
+						document,
+						id,
+						typeof effect === "function" ? effect(layer) : effect,
+					)
+				: document;
 		case "drawing":
 			return restyleDrawing(document, id, { color, size: width });
 		case "shape": {

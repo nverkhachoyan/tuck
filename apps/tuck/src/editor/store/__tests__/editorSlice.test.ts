@@ -1133,6 +1133,31 @@ describe("editorSlice", () => {
 			assert.deepEqual(redactions(store), [redaction]);
 		});
 
+		test("enlarging a blurred box strengthens its blur and undoes in one step", () => {
+			const { store } = storeWithText();
+			const actions = store.getState().actions;
+			actions.addRedactionBox(
+				{ x: 100, y: 100, width: 200, height: 20 },
+				{ type: "blur", radius: 16 },
+			);
+			const [redaction] = redactions(store);
+			const steps = store.getState().past.length;
+			actions.resizeBox(
+				redaction.id,
+				redaction.transform,
+				400,
+				200,
+				defaultLayerBox,
+			);
+			const [resized] = redactions(store);
+			assert.equal(resized.effect.type, "blur");
+			assert.ok(resized.effect.type === "blur" && resized.effect.radius > 16);
+			assert.equal(store.getState().past.length, steps + 1);
+
+			actions.undo();
+			assert.deepEqual(redactions(store), [redaction]);
+		});
+
 		test("resizing to the same box, or no box, changes nothing", () => {
 			const { store } = storeWithText();
 			const actions = store.getState().actions;
@@ -2183,11 +2208,11 @@ describe("editorSlice", () => {
 			test("grows, and undo and redo take the growth along", () => {
 				const { store, actions } = blurredText();
 				actions.transformSelectedLayers(enlarge, boxOf);
-				assert.deepEqual(effectsIn(store), [{ type: "blur", radius: 32 }]);
+				assert.deepEqual(effectsIn(store), [{ type: "blur", radius: 128 }]);
 				actions.undo();
 				assert.deepEqual(effectsIn(store), [{ type: "blur", radius: 8 }]);
 				actions.redo();
-				assert.deepEqual(effectsIn(store), [{ type: "blur", radius: 32 }]);
+				assert.deepEqual(effectsIn(store), [{ type: "blur", radius: 128 }]);
 			});
 
 			test("grows in the copy alone when it's duplicated larger", () => {
@@ -2233,8 +2258,8 @@ describe("editorSlice", () => {
 					defaultLayerBox,
 				);
 				assert.deepEqual(effectsIn(store), [
-					{ type: "blur", radius: 32 },
-					{ type: "blur", radius: 32 },
+					{ type: "blur", radius: 128 },
+					{ type: "blur", radius: 128 },
 				]);
 			});
 		});

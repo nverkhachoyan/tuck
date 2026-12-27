@@ -32,7 +32,7 @@ export type CanvasTool =
 	| { type: "drawSpotlight"; style: SpotlightStyle }
 	| { type: "drawLoupe"; style: LoupeStyle }
 	| { type: "pickColor" }
-	| { type: "redactBox"; effect: RedactionEffect }
+	| { type: "redactBox"; effect: RedactionEffect; strength?: number }
 	| {
 			type: "redactBrush";
 			brush: Omit<MaskStroke, "points">;

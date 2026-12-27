@@ -118,9 +118,13 @@ export function redactCanvasTool(
 	settings: RedactChoices,
 	size: Size,
 ): CanvasTool {
-	const effect = redactionEffect(settings, size);
 	const brush = maskBrush(settings, size);
+	const effect = redactionEffect(
+		settings,
+		size,
+		brush?.type === "pen" ? brush.width : 0,
+	);
 	return brush
 		? { type: "redactBrush", brush, effect }
-		: { type: "redactBox", effect };
+		: { type: "redactBox", effect, strength: settings.strength };
 }

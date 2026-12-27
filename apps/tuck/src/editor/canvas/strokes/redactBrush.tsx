@@ -41,15 +41,22 @@ function LiveRedactionStrokes({
 	const { brush, effect: toolEffect } = tool;
 	const built = useBuilt();
 	const resting = useResting(
-		useMemo(
-			() => ({
-				effect: layer?.effect ?? toolEffect,
+		useMemo(() => {
+			const baseEffect = layer?.effect ?? toolEffect;
+			const strokeEffect =
+				brush.type === "pen" &&
+				baseEffect.type === "blur" &&
+				toolEffect.type === "blur" &&
+				toolEffect.radius > baseEffect.radius
+					? { type: "blur" as const, radius: toolEffect.radius }
+					: baseEffect;
+			return {
+				effect: strokeEffect,
 				transform: layer?.transform ?? null,
 				marks: layer ? maskMarks(layer.strokes) : EMPTY_MARKS,
 				idle: layer ? strokesPicture(layer) : null,
-			}),
-			[layer, toolEffect],
-		),
+			};
+		}, [layer, toolEffect, brush.type]),
 	);
 	const { places, landedId } = stroke;
 	const picture = useDerivedValue(() => {

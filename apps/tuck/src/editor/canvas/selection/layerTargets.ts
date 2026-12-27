@@ -1,10 +1,15 @@
 import { makeMutable } from "react-native-reanimated";
 import type { EditorDocument } from "../../document/document";
-import { boxCorners, type Point } from "../../document/geometry";
+import { boxCorners, type Point, type Size } from "../../document/geometry";
 import { assertNever } from "../../document/values";
 import { isClippedToCanvas, type Layer } from "../../layers/layer";
 import { loupeCornerRadius, loupeSource } from "../../layers/loupe/loupe";
-import type { RedactionLayer } from "../../layers/redaction/redaction";
+import {
+	blurStrengthFor,
+	type RedactionLayer,
+	redactionFeatureSize,
+	strokesMaxWidth,
+} from "../../layers/redaction/redaction";
 import { elbowRouteInLayer, lineFrame } from "../../layers/shape/elbowRoute";
 import {
 	calloutTail,
@@ -28,6 +33,20 @@ import {
 import { layerBounds, layerVisualBounds } from "./layerBounds";
 import { liveElbowOf } from "./liveElbow";
 import { type LiveCover, NO_COVERS } from "./liveTransform";
+import type { LiveBlurFloor } from "./transformGestureMath";
+
+export function blurFloorOf(
+	layer: Layer,
+	canvasSize: Size,
+): LiveBlurFloor | null {
+	if (layer.type !== "redaction" || layer.effect.type !== "blur") return null;
+	const beforeSize = redactionFeatureSize(layer);
+	return {
+		beforeSize,
+		strength: blurStrengthFor(layer.effect.radius, canvasSize, beforeSize),
+		strokeWidth: layer.shape === "strokes" ? strokesMaxWidth(layer.strokes) : 0,
+	};
+}
 
 // `viewScale` is screen pixels per document unit and must be > 0.
 export function layerTargets(
@@ -35,6 +54,7 @@ export function layerTargets(
 	viewScale: number,
 ): LayerTarget[] {
 	const covers = coversAbove(document.layers);
+	const canvasSize = { width: document.width, height: document.height };
 	return document.layers
 		.filter((layer) => !layer.hidden)
 		.map((layer) => {
@@ -57,6 +77,7 @@ export function layerTargets(
 				elbow: liveElbowOf(layer),
 				anchored: isAnchored(layer),
 				covers: layer.locked ? null : (covers.get(layer.id) ?? null),
+				blurFloor: layer.locked ? null : blurFloorOf(layer, canvasSize),
 			};
 		});
 }
