@@ -8,9 +8,11 @@
 
 import { spawn } from "node:child_process";
 import {
+	appendFileSync,
 	existsSync,
 	mkdirSync,
 	readFileSync,
+	renameSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -21,6 +23,8 @@ import { extname, join, resolve } from "node:path";
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const DIST_DIR = join(REPO_ROOT, "apps/tuck/dist");
 const DEFAULT_SESSION = "default";
+const WATCHER_BINDING = "__tuckVerifyReport";
+const MAX_ERRORS = 200;
 const CDP_PORTS = [9333, 9334, 9335, 9336, 9337, 9338, 9339];
 const EXPORT_PORTS = [8083, 8084, 8085, 8086, 8087, 8088, 8089];
 
@@ -38,7 +42,7 @@ Commands:
                   --mobile               Enable mobile touch emulation
                   --track-canvaskit      Launch with --expose-gc and CanvasKit handle tracker
                   --wait-text <text>     Wait up to 30s for text to appear after load
-  doctor        Read-only health check (PIDs, CDP, URL, viewport, canvas, errors)
+  doctor        Read-only health check (PIDs, watcher, CDP, URL, viewport, canvas, errors)
   navigate      Navigate active target to --url <url> (never port 8081)
   snapshot      List visible interactive elements, canvas bounds, URL, and errors
   click         Click by --label <aria-label> | --text <text> | --selector <css> | --xy <x,y>
@@ -69,6 +73,20 @@ function sessionDir(session) {
 
 function sessionFile(session) {
 	return join(sessionDir(session), "session.json");
+}
+
+function watcherReadyFile(session) {
+	return join(sessionDir(session), "watcher-ready.json");
+}
+
+function errorsFile(session) {
+	return join(sessionDir(session), "errors.jsonl");
+}
+
+function writeFileAtomic(filePath, content) {
+	const tmp = `${filePath}.${process.pid}.tmp`;
+	writeFileSync(tmp, content);
+	renameSync(tmp, filePath);
 }
 
 function fail(message, hint) {
@@ -205,6 +223,7 @@ class CdpClient {
 		this.id = 0;
 		this.pending = new Map();
 		this.listeners = new Map();
+		this.closeListeners = [];
 	}
 
 	async connect() {
@@ -224,12 +243,29 @@ class CdpClient {
 				for (const fn of this.listeners.get(msg.method)) fn(msg.params);
 			}
 		});
+		this.ws.addEventListener("close", (event) => {
+			for (const { reject: rej } of this.pending.values()) {
+				rej(new Error("CDP connection closed"));
+			}
+			this.pending.clear();
+			for (const fn of this.closeListeners) fn(event);
+		});
+		this.ws.addEventListener("error", () => {
+			for (const { reject: rej } of this.pending.values()) {
+				rej(new Error("CDP WebSocket error"));
+			}
+			this.pending.clear();
+		});
 	}
 
 	on(method, fn) {
 		const list = this.listeners.get(method) ?? [];
 		list.push(fn);
 		this.listeners.set(method, list);
+	}
+
+	onClose(fn) {
+		this.closeListeners.push(fn);
 	}
 
 	send(method, params = {}) {
@@ -370,14 +406,32 @@ function runExportServer(port) {
 function initScript(trackCanvaskit) {
 	return `(() => {
 		if (window.__tuckVerify) return;
+		const docId = Math.random().toString(36).slice(2, 10) + "-" + Date.now().toString(36);
+		let seq = 0;
 		const errors = [];
+		const formatVal = (v) => {
+			if (v instanceof Error) return v.stack || v.message;
+			try { return String(v); } catch { return "[unprintable]"; }
+		};
 		const push = (kind, msg) => {
-			errors.push({ kind, msg: String(msg), t: Math.round(performance.now()) });
-			if (errors.length > 200) errors.shift();
+			const entry = {
+				id: docId + ":" + (++seq),
+				kind,
+				msg: formatVal(msg),
+				t: Math.round(performance.now()),
+				url: location.href,
+			};
+			errors.push(entry);
+			if (errors.length > ${MAX_ERRORS}) errors.shift();
+			try {
+				if (typeof window.${WATCHER_BINDING} === "function") {
+					window.${WATCHER_BINDING}(JSON.stringify(entry));
+				}
+			} catch {}
 		};
 		const origError = console.error.bind(console);
 		console.error = (...args) => {
-			push("console.error", args.map((a) => (a instanceof Error ? a.stack || a.message : String(a))).join(" "));
+			push("console.error", args.map(formatVal).join(" "));
 			return origError(...args);
 		};
 		window.addEventListener("error", (e) => push("error", e.error?.stack || e.message));
@@ -385,20 +439,242 @@ function initScript(trackCanvaskit) {
 		const handles = [];
 		if (${Boolean(trackCanvaskit)}) {
 			const origCreate = Object.create;
+			const findCount = (obj, props) => {
+				if (obj && obj.$$ && obj.$$.count && typeof obj.$$.count.value === "number") {
+					return obj.$$.count;
+				}
+				if (props && typeof props === "object") {
+					for (const key of Object.keys(props)) {
+						const c = props[key]?.value?.count;
+						if (c && typeof c.value === "number") return c;
+					}
+				}
+				return null;
+			};
 			Object.create = function(proto, props) {
-				const obj = origCreate.call(this, proto, props);
-				if (proto && proto.$$ && proto.constructor?.name && proto.constructor.name !== "Canvas") {
+				const obj = arguments.length > 1 ? origCreate.call(this, proto, props) : origCreate.call(this, proto);
+				if (
+					proto &&
+					(proto.$$ || typeof proto.isDeleted === "function") &&
+					proto.constructor?.name &&
+					proto.constructor.name !== "Canvas"
+				) {
 					const name = proto.constructor.name;
 					const stack = new Error().stack?.split("\\n").slice(2, 6).join(" | ") ?? "";
-					queueMicrotask(() => {
-						if (obj.$$ && obj.$$.count) handles.push({ name, count: obj.$$.count, stack });
-					});
+					const immediateCount = findCount(obj, props);
+					if (immediateCount) {
+						handles.push({ name, count: immediateCount, stack });
+					} else {
+						queueMicrotask(() => {
+							const count = findCount(obj, props);
+							if (count) handles.push({ name, count, stack });
+						});
+					}
 				}
 				return obj;
 			};
 		}
-		window.__tuckVerify = { errors, handles };
+		window.__tuckVerify = {
+			docId,
+			errors,
+			handles,
+			trackCanvaskit: ${Boolean(trackCanvaskit)},
+		};
 	})();`;
+}
+
+// Holds a persistent CDP session on the page target so addScriptToEvaluateOnNewDocument
+// and Runtime.addBinding survive reloads and navigations, and persists reported errors
+// across document unloads. Exits automatically when Chrome or the target disconnects.
+async function runSessionWatcher(
+	session,
+	cdpPort,
+	targetId,
+	trackCanvaskit,
+	chromePid,
+) {
+	const readyPath = watcherReadyFile(session);
+	const errPath = errorsFile(session);
+	let client = null;
+	const captured = [];
+
+	const persistEntry = (entry) => {
+		captured.push(entry);
+		try {
+			if (captured.length > MAX_ERRORS) {
+				captured.splice(0, captured.length - MAX_ERRORS);
+				writeFileAtomic(
+					errPath,
+					`${captured.map((e) => JSON.stringify(e)).join("\n")}\n`,
+				);
+				return;
+			}
+			appendFileSync(errPath, `${JSON.stringify(entry)}\n`);
+		} catch {}
+	};
+
+	const shutdown = (code = 0) => {
+		client?.close();
+		process.exit(code);
+	};
+
+	process.on("SIGTERM", () => shutdown(0));
+	process.on("SIGINT", () => shutdown(0));
+
+	try {
+		const res = await fetch(`http://127.0.0.1:${cdpPort}/json/list`);
+		const targets = await res.json();
+		const target = targets.find((t) => t.id === targetId);
+		if (!target?.webSocketDebuggerUrl) {
+			throw new Error(
+				`Watcher could not find page target ${targetId} on CDP port ${cdpPort}.`,
+			);
+		}
+
+		client = new CdpClient(target.webSocketDebuggerUrl);
+		await client.connect();
+		client.onClose(() => shutdown(0));
+		client.on("Inspector.detached", () => shutdown(0));
+		client.on("Target.targetDestroyed", (params) => {
+			if (params?.targetId === targetId) shutdown(0);
+		});
+		client.on("Runtime.bindingCalled", (params) => {
+			if (params?.name !== WATCHER_BINDING) return;
+			try {
+				const entry = JSON.parse(params.payload);
+				if (entry && typeof entry === "object") {
+					persistEntry(entry);
+				}
+			} catch {}
+		});
+
+		await client.send("Runtime.enable");
+		await client.send("Page.enable");
+		await client.send("Runtime.addBinding", { name: WATCHER_BINDING });
+		await client.send("Page.addScriptToEvaluateOnNewDocument", {
+			source: initScript(trackCanvaskit),
+		});
+
+		writeFileAtomic(
+			readyPath,
+			JSON.stringify({
+				ok: true,
+				pid: process.pid,
+				targetId,
+				trackCanvaskit,
+				readyAt: new Date().toISOString(),
+			}),
+		);
+
+		const liveness = setInterval(() => {
+			if (chromePid && !isPidAlive(chromePid)) shutdown(0);
+		}, 2000);
+		liveness.unref();
+	} catch (err) {
+		try {
+			writeFileAtomic(
+				readyPath,
+				JSON.stringify({
+					ok: false,
+					error: String(err?.message ?? err),
+				}),
+			);
+		} catch {}
+		shutdown(1);
+	}
+}
+
+async function waitForWatcherReady(session, watcherPid, timeoutMs = 10_000) {
+	const readyPath = watcherReadyFile(session);
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		if (existsSync(readyPath)) {
+			const status = JSON.parse(readFileSync(readyPath, "utf8"));
+			if (!status.ok) {
+				fail(
+					`Session watcher failed to start: ${status.error ?? "unknown error"}`,
+					`Run \`node scripts/verify-web.mjs cleanup --session ${session}\` to clean up.`,
+				);
+			}
+			return status;
+		}
+		if (!isPidAlive(watcherPid)) {
+			fail(
+				`Session watcher (PID ${watcherPid}) exited before becoming ready.`,
+				`Run \`node scripts/verify-web.mjs cleanup --session ${session}\` to clean up.`,
+			);
+		}
+		await sleep(50);
+	}
+	fail(
+		`Timed out waiting for session watcher (PID ${watcherPid}) to attach.`,
+		`Run \`node scripts/verify-web.mjs cleanup --session ${session}\` to clean up.`,
+	);
+}
+
+function readPersistedErrors(session) {
+	const file = errorsFile(session);
+	if (!existsSync(file)) return [];
+	const out = [];
+	for (const line of readFileSync(file, "utf8").split("\n")) {
+		const trimmed = line.trim();
+		if (!trimmed) continue;
+		try {
+			out.push(JSON.parse(trimmed));
+		} catch {}
+	}
+	return out;
+}
+
+function mergeErrors(persisted, live) {
+	const seen = new Set();
+	const merged = [];
+	for (const entry of [...persisted, ...live]) {
+		if (!entry || typeof entry !== "object") continue;
+		const key = entry.id ?? `${entry.kind}|${entry.t}|${entry.msg}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		merged.push({
+			kind: entry.kind,
+			msg: entry.msg,
+			t: entry.t,
+			...(entry.url ? { url: entry.url } : {}),
+		});
+	}
+	return merged.slice(-MAX_ERRORS);
+}
+
+function evaluateTrackerStatus(state, tracker) {
+	const watcherAlive = isPidAlive(state.watcherPid);
+	const trackerAttached = Boolean(
+		tracker?.hasVerifyObject &&
+			tracker?.hasReportBinding &&
+			(!state.trackCanvaskit || tracker?.trackCanvaskit),
+	);
+	const reasons = [];
+	if (!watcherAlive) {
+		reasons.push(
+			state.watcherPid
+				? `Session watcher (PID ${state.watcherPid}) is not running.`
+				: "Session watcher PID is missing.",
+		);
+	}
+	if (!tracker?.hasVerifyObject) {
+		reasons.push("Page tracker (window.__tuckVerify) is not attached.");
+	} else if (!tracker?.hasReportBinding) {
+		reasons.push(
+			`Watcher binding (window.${WATCHER_BINDING}) is not attached.`,
+		);
+	} else if (state.trackCanvaskit && !tracker?.trackCanvaskit) {
+		reasons.push(
+			"CanvasKit handle tracker is not attached on the current document.",
+		);
+	}
+	return {
+		watcherAlive,
+		trackerAttached,
+		trackerError: reasons.length > 0 ? reasons.join(" ") : null,
+	};
 }
 
 async function cmdStart(session, flags) {
@@ -492,10 +768,26 @@ async function cmdStart(session, flags) {
 	});
 	browser.close();
 
+	const watcher = spawn(
+		process.execPath,
+		[
+			import.meta.filename,
+			"__watch-session",
+			session,
+			String(cdpPort),
+			targetId,
+			trackCanvaskit ? "1" : "0",
+			String(chrome.pid),
+		],
+		{ detached: true, stdio: "ignore" },
+	);
+	watcher.unref();
+
 	const state = {
 		session,
 		chromePid: chrome.pid,
 		serverPid,
+		watcherPid: watcher.pid,
 		cdpPort,
 		targetId,
 		url,
@@ -509,17 +801,10 @@ async function cmdStart(session, flags) {
 	};
 	writeFileSync(sessionFile(session), JSON.stringify(state, null, 2));
 
+	await waitForWatcherReady(session, watcher.pid, 10_000);
+
 	const { client } = await connectPage(session);
 	try {
-		await client.send("Emulation.setDeviceMetricsOverride", {
-			width,
-			height,
-			deviceScaleFactor: dpr,
-			mobile,
-		});
-		await client.send("Page.addScriptToEvaluateOnNewDocument", {
-			source: initScript(trackCanvaskit),
-		});
 		const loaded = new Promise((res) => client.on("Page.loadEventFired", res));
 		await client.send("Page.navigate", { url });
 		await Promise.race([loaded, sleep(15_000)]);
@@ -553,23 +838,42 @@ async function cmdDoctor(session) {
 		const info = await client.eval(`(() => {
 			const c = document.querySelector("canvas");
 			const r = c ? c.getBoundingClientRect() : null;
+			const hasVerifyObject = Boolean(window.__tuckVerify && Array.isArray(window.__tuckVerify.errors));
 			return {
 				url: location.href,
 				title: document.title,
 				viewport: { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio },
 				canvas: r ? { width: Math.round(r.width), height: Math.round(r.height), bufferWidth: c.width, bufferHeight: c.height } : null,
-				errors: window.__tuckVerify?.errors ?? [],
+				tracker: {
+					hasVerifyObject,
+					hasReportBinding: typeof window.${WATCHER_BINDING} === "function",
+					trackCanvaskit: Boolean(window.__tuckVerify?.trackCanvaskit),
+				},
+				liveErrors: hasVerifyObject ? window.__tuckVerify.errors : [],
 			};
 		})()`);
+		const status = evaluateTrackerStatus(state, info.tracker);
+		const errors = mergeErrors(readPersistedErrors(session), info.liveErrors);
 		console.log(
 			JSON.stringify(
 				{
-					ok: info.errors.length === 0,
+					ok:
+						status.watcherAlive &&
+						status.trackerAttached &&
+						errors.length === 0,
 					session,
 					chromePid: state.chromePid,
 					serverPid: state.serverPid,
+					watcherPid: state.watcherPid ?? null,
+					watcherAlive: status.watcherAlive,
+					trackerAttached: status.trackerAttached,
+					...(status.trackerError ? { trackerError: status.trackerError } : {}),
 					cdpPort: state.cdpPort,
-					...info,
+					url: info.url,
+					title: info.title,
+					viewport: info.viewport,
+					canvas: info.canvas,
+					errors,
 				},
 				null,
 				2,
@@ -598,7 +902,7 @@ async function cmdNavigate(session, flags) {
 }
 
 async function cmdSnapshot(session) {
-	const { client } = await connectPage(session);
+	const { state, client } = await connectPage(session);
 	try {
 		const data = await client.eval(`(() => {
 			const els = [...document.querySelectorAll('button, [role="button"], [role="tab"], [role="slider"], [role="checkbox"], [role="switch"], a, input, textarea, [aria-label]')];
@@ -625,15 +929,39 @@ async function cmdSnapshot(session) {
 			}
 			const c = document.querySelector("canvas");
 			const cr = c ? c.getBoundingClientRect() : null;
+			const hasVerifyObject = Boolean(window.__tuckVerify && Array.isArray(window.__tuckVerify.errors));
 			return {
 				url: location.href,
 				viewport: { width: window.innerWidth, height: window.innerHeight },
 				canvas: cr ? { x: Math.round(cr.x), y: Math.round(cr.y), width: Math.round(cr.width), height: Math.round(cr.height), bufferWidth: c.width, bufferHeight: c.height } : null,
 				elements: items,
-				errors: window.__tuckVerify?.errors ?? [],
+				tracker: {
+					hasVerifyObject,
+					hasReportBinding: typeof window.${WATCHER_BINDING} === "function",
+					trackCanvaskit: Boolean(window.__tuckVerify?.trackCanvaskit),
+				},
+				liveErrors: hasVerifyObject ? window.__tuckVerify.errors : [],
 			};
 		})()`);
-		console.log(JSON.stringify({ ok: true, ...data }, null, 2));
+		const status = evaluateTrackerStatus(state, data.tracker);
+		const errors = mergeErrors(readPersistedErrors(session), data.liveErrors);
+		console.log(
+			JSON.stringify(
+				{
+					ok: status.watcherAlive && status.trackerAttached,
+					watcherAlive: status.watcherAlive,
+					trackerAttached: status.trackerAttached,
+					...(status.trackerError ? { trackerError: status.trackerError } : {}),
+					url: data.url,
+					viewport: data.viewport,
+					canvas: data.canvas,
+					elements: data.elements,
+					errors,
+				},
+				null,
+				2,
+			),
+		);
 	} finally {
 		client.close();
 	}
@@ -1135,17 +1463,48 @@ async function cmdMemory(session, flags) {
 			}
 			const report = await client.eval(`(() => {
 				if (typeof gc === "function") { gc(); gc(); gc(); }
-				const live = (window.__tuckVerify?.handles ?? []).filter((h) => h.count.value > 0);
+				const hasVerifyObject = Boolean(window.__tuckVerify && Array.isArray(window.__tuckVerify.handles));
+				const tracker = {
+					hasVerifyObject,
+					hasReportBinding: typeof window.${WATCHER_BINDING} === "function",
+					trackCanvaskit: Boolean(window.__tuckVerify?.trackCanvaskit),
+				};
+				if (!hasVerifyObject || !tracker.trackCanvaskit) {
+					return { tracker, gcAvailable: typeof gc === "function" };
+				}
+				const live = window.__tuckVerify.handles.filter((h) => h.count.value > 0);
 				const byType = {};
 				for (const h of live) byType[h.name] = (byType[h.name] ?? 0) + 1;
 				return {
+					tracker,
 					gcAvailable: typeof gc === "function",
 					totalLiveHandles: live.length,
 					byType,
 					sampleStacks: live.slice(0, 10).map((h) => ({ name: h.name, count: h.count.value, stack: h.stack })),
 				};
 			})()`);
-			console.log(JSON.stringify({ ok: true, ...report }, null, 2));
+			const status = evaluateTrackerStatus(state, report.tracker);
+			if (!status.watcherAlive || !status.trackerAttached) {
+				fail(
+					`CanvasKit handle tracking is not active: ${status.trackerError}`,
+					`Restart the session with \`cleanup --session ${session}\` and \`start --track-canvaskit ...\`.`,
+				);
+			}
+			console.log(
+				JSON.stringify(
+					{
+						ok: true,
+						watcherAlive: status.watcherAlive,
+						trackerAttached: status.trackerAttached,
+						gcAvailable: report.gcAvailable,
+						totalLiveHandles: report.totalLiveHandles,
+						byType: report.byType,
+						sampleStacks: report.sampleStacks,
+					},
+					null,
+					2,
+				),
+			);
 			return;
 		}
 		if (flags.webgl) {
@@ -1212,6 +1571,7 @@ async function cmdCleanup(session) {
 	if (existsSync(file)) {
 		const state = JSON.parse(readFileSync(file, "utf8"));
 		for (const [label, pid] of [
+			["watcher", state.watcherPid],
 			["chrome", state.chromePid],
 			["export-server", state.serverPid],
 		]) {
@@ -1244,6 +1604,14 @@ async function cmdCleanup(session) {
 const { command, flags } = parseArgs(process.argv.slice(2));
 if (command === "__serve-export") {
 	runExportServer(Number(process.argv[3]));
+} else if (command === "__watch-session") {
+	runSessionWatcher(
+		process.argv[3],
+		Number(process.argv[4]),
+		process.argv[5],
+		process.argv[6] === "1",
+		Number(process.argv[7] ?? 0),
+	);
 } else if (!command || command === "--help" || command === "-h" || flags.help) {
 	console.log(HELP);
 } else {
