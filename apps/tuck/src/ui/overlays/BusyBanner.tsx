@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
 	ActivityIndicator,
+	type LayoutChangeEvent,
 	StyleSheet,
 	View,
 	type ViewStyle,
@@ -15,8 +16,10 @@ import Animated, {
 import { Text } from "../Text";
 import { colors, radii, space, subtleShadow, typography } from "../theme";
 import { Announcement } from "./Announcement";
+import { clampNoticeBottom, type NoticeInset } from "./Toast";
 
 const RISE = { duration: 160, easing: Easing.out(Easing.cubic) };
+const MIN_BANNER_HEIGHT = 44;
 // How long work runs before `detail` shows, to say it isn't stuck.
 const SLOW_MS = 1800;
 
@@ -30,7 +33,7 @@ export function BusyBanner({
 	message: string;
 	detail?: string;
 	delayMs?: number;
-	inset: Pick<ViewStyle, "left" | "right" | "bottom">;
+	inset: NoticeInset;
 }) {
 	return (
 		<TimedBusyBanner
@@ -52,7 +55,7 @@ function TimedBusyBanner({
 	message: string;
 	detail?: string;
 	delayMs: number;
-	inset: Pick<ViewStyle, "left" | "right" | "bottom">;
+	inset: NoticeInset;
 }) {
 	const [visible, setVisible] = useState(delayMs <= 0);
 	const [showDetail, setShowDetail] = useState(false);
@@ -91,9 +94,10 @@ function BusyBannerView({
 }: {
 	message: string;
 	detail?: string;
-	inset: Pick<ViewStyle, "left" | "right" | "bottom">;
+	inset: NoticeInset;
 }) {
 	const reduceMotion = useReducedMotion();
+	const [measuredHeight, setMeasuredHeight] = useState(MIN_BANNER_HEIGHT);
 	const progress = useSharedValue(reduceMotion ? 1 : 0);
 	useEffect(() => {
 		progress.value = withTiming(1, RISE);
@@ -102,10 +106,27 @@ function BusyBannerView({
 		opacity: progress.value,
 		transform: [{ translateY: (1 - progress.value) * 6 }],
 	}));
+	const handleLayout = useCallback((event: LayoutChangeEvent) => {
+		const next = Math.ceil(event.nativeEvent.layout.height);
+		if (next > 0) setMeasuredHeight((prev) => (prev === next ? prev : next));
+	}, []);
+	const areaInset: Pick<ViewStyle, "left" | "right" | "bottom"> = {
+		left: inset.left,
+		right: inset.right,
+		bottom:
+			typeof inset.bottom === "number"
+				? clampNoticeBottom({
+						bottom: inset.bottom,
+						overlayHeight: measuredHeight,
+						availableHeight: inset.availableHeight,
+					})
+				: inset.bottom,
+	};
 	return (
-		<View style={[styles.area, inset]}>
+		<View style={[styles.area, areaInset]}>
 			<Announcement message={message} />
 			<Animated.View
+				onLayout={handleLayout}
 				accessibilityRole="progressbar"
 				accessibilityLabel={detail ? `${message} ${detail}` : message}
 				style={[styles.banner, appear]}

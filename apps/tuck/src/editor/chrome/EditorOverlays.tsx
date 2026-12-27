@@ -17,6 +17,7 @@ import type { ToolBusy, ToolEnv } from "../tools/toolEnv";
 import type { ToolId } from "../tools/toolSpecs";
 import { DevHud } from "./DevHud";
 import { ShortcutsOverlay } from "./ShortcutsOverlay";
+import type { WindowNoticeInset } from "./useEditorLayout";
 
 type NoticeToast = {
 	id: number;
@@ -50,7 +51,7 @@ export function EditorOverlays({
 }: {
 	busyNotice: ToolBusy | null;
 	editNotice: NoticeToast;
-	bannerInset: { left: number; right: number; bottom: number };
+	bannerInset: WindowNoticeInset;
 	stickerAnchor: RefObject<ViewInstance | null>;
 	kitsOpen: boolean;
 	kitsAnchor: RefObject<ViewInstance | null>;
@@ -74,6 +75,9 @@ export function EditorOverlays({
 		left: bannerInset.left,
 		right: bannerInset.right,
 		bottom: bannerInset.bottom + space.md,
+		...(bannerInset.availableHeight !== undefined
+			? { availableHeight: bannerInset.availableHeight }
+			: {}),
 	};
 	return (
 		<>

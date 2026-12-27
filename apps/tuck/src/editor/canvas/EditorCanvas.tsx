@@ -80,6 +80,7 @@ type EditorCanvasProps = CanvasGestureProps & {
 	previewLongSide?: number;
 	showPhoneControls?: boolean;
 	selectionBar?: ReactNode;
+	onPhoneBottomHeight?: (height: number) => void;
 	comparingOriginal?: boolean;
 	originalCompare?: { active: boolean; onChange: (active: boolean) => void };
 	onZoomChange?: (zoom: CanvasZoomState) => void;
@@ -121,6 +122,7 @@ export function EditorCanvas({
 	previewLongSide,
 	showPhoneControls = false,
 	selectionBar,
+	onPhoneBottomHeight,
 	comparingOriginal = false,
 	originalCompare,
 	onZoomChange,
@@ -420,6 +422,7 @@ export function EditorCanvas({
 				brushSizing={brushSizing}
 				showPhoneControls={showPhoneControls}
 				selectionBar={selectionBar}
+				onPhoneBottomHeight={onPhoneBottomHeight}
 				originalCompare={originalCompare}
 				photoSlots={emptyPhotoSlots}
 				onFillSlot={onFillSlot}

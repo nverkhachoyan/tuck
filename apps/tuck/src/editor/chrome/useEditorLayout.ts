@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useWindowDimensions, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { canvasStageFrameMargin } from "@/ui/controls/CanvasStage";
 import { compactControls } from "@/ui/theme";
 import { useKeyboardOverlap } from "@/ui/useKeyboardOverlap";
 import { PANEL_GAP, useDockInset } from "./Dock";
@@ -36,29 +37,53 @@ export function editorFrame(windowWidth: number) {
 	};
 }
 
+export type WindowNoticeInset = {
+	left: number;
+	right: number;
+	bottom: number;
+	availableHeight?: number;
+};
+
 /**
  * Phone canvas insets (< 744 pt): `coveredBottom - trayInset` stays strictly
  * equal to `barInset` so switching idle tabs, selecting layers, or opening tool
- * trays never shifts the fitted photo.
+ * trays never shifts the fitted photo. Window-level notices (`windowInset`)
+ * additionally clear the measured phone bottom overlay strip (`SelectionBar`,
+ * `Original`, `Fit`, or any future control in that slot) and any keyboard
+ * overlap lifting a tray, and clamp within the stage below the header.
  */
 export function phoneLayoutInsets({
 	barInset,
 	trayHeight,
+	bottomOverlayHeight = 0,
+	keyboardOverlap = 0,
+	stageHeight = 0,
+	stageBottomMargin = 0,
 }: {
 	barInset: number;
 	trayHeight: number;
+	bottomOverlayHeight?: number;
+	keyboardOverlap?: number;
+	stageHeight?: number;
+	stageBottomMargin?: number;
 }) {
 	const coveredBottom = barInset + trayHeight;
+	const noticeBase =
+		keyboardOverlap > 0 ? Math.max(barInset, keyboardOverlap) : barInset;
+	const windowInset: WindowNoticeInset = {
+		left: 0,
+		right: 0,
+		bottom: stageBottomMargin + noticeBase + trayHeight + bottomOverlayHeight,
+		...(stageHeight > 0
+			? { availableHeight: stageHeight + stageBottomMargin }
+			: {}),
+	};
 	return {
 		dockInset: barInset,
 		trayInset: trayHeight,
 		coveredBottom,
 		coveredRight: 0,
-		windowInset: {
-			left: 0,
-			right: 0,
-			bottom: coveredBottom,
-		},
+		windowInset,
 	};
 }
 
@@ -91,14 +116,15 @@ export function wideLayoutInsets({
 		? Math.max(safeBottom, keyboardInset)
 		: keyboardInset;
 	const statusBarHeight = zen ? 0 : STATUS_BAR_HEIGHT + safeBottom;
+	const windowInset: WindowNoticeInset = {
+		left: showRail ? RAIL_WIDTH : 0,
+		right: showDockedInspector ? INSPECTOR_WIDTH : coveredRight,
+		bottom: coveredBottom + statusBarHeight,
+	};
 	return {
 		coveredBottom,
 		coveredRight,
-		windowInset: {
-			left: showRail ? RAIL_WIDTH : 0,
-			right: showDockedInspector ? INSPECTOR_WIDTH : coveredRight,
-			bottom: coveredBottom + statusBarHeight,
-		},
+		windowInset,
 	};
 }
 
@@ -145,6 +171,16 @@ export function useEditorLayout({
 	// An open tray's height on a phone. The photo holds still under it rather
 	// than refitting (`trayInset`), while notices and canvas controls sit above it.
 	const [trayHeight, setTrayHeight] = useState(0);
+	const [bottomOverlayHeight, setBottomOverlayHeightState] = useState(0);
+	const [stageHeight, setStageHeightState] = useState(0);
+	const setBottomOverlayHeight = useCallback((next: number) => {
+		const rounded = Math.max(0, Math.ceil(next));
+		setBottomOverlayHeightState((prev) => (prev === rounded ? prev : rounded));
+	}, []);
+	const setStageHeight = useCallback((next: number) => {
+		const rounded = Math.max(0, Math.floor(next));
+		setStageHeightState((prev) => (prev === rounded ? prev : rounded));
+	}, []);
 
 	if (wide) {
 		const wideInsets = wideLayoutInsets({
@@ -163,6 +199,8 @@ export function useEditorLayout({
 			dockKeyboardOverlap,
 			dockInset: 0,
 			setTrayHeight,
+			setBottomOverlayHeight,
+			setStageHeight,
 			trayInset: 0,
 			...wideInsets,
 		};
@@ -171,6 +209,10 @@ export function useEditorLayout({
 	const insets = phoneLayoutInsets({
 		barInset,
 		trayHeight,
+		bottomOverlayHeight,
+		keyboardOverlap,
+		stageHeight,
+		stageBottomMargin: canvasStageFrameMargin(windowWidth),
 	});
 	return {
 		wide,
@@ -180,6 +222,8 @@ export function useEditorLayout({
 		keyboardOverlap,
 		dockKeyboardOverlap,
 		setTrayHeight,
+		setBottomOverlayHeight,
+		setStageHeight,
 		...insets,
 	};
 }
