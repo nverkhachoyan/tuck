@@ -377,6 +377,7 @@ export function ToolRow({
 						<ScrollView
 							style={styles.railScroll}
 							showsVerticalScrollIndicator={false}
+							keyboardShouldPersistTaps="handled"
 							contentContainerStyle={styles.column}
 							scrollEventThrottle={16}
 							onLayout={(event) => {
@@ -424,6 +425,7 @@ export function ToolRow({
 		<ScrollView
 			horizontal
 			showsHorizontalScrollIndicator={false}
+			keyboardShouldPersistTaps="handled"
 			style={styles.rowScroll}
 			contentContainerStyle={styles.rowContent}
 			onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
