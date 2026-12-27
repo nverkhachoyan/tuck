@@ -689,6 +689,7 @@ async function cmdStart(session, flags) {
 		}
 	}
 
+	const chromeBin = findChrome();
 	let url = flags.url;
 	let serverPid = null;
 	if (flags["serve-export"]) {
@@ -744,10 +745,11 @@ async function cmdStart(session, flags) {
 		"--disable-renderer-backgrounding",
 		"--enable-unsafe-swiftshader",
 		`--window-size=${width},${height}`,
+		`--force-device-scale-factor=${dpr}`,
 		...(trackCanvaskit ? ["--js-flags=--expose-gc"] : []),
 		"about:blank",
 	];
-	const chrome = spawn(findChrome(), chromeArgs, {
+	const chrome = spawn(chromeBin, chromeArgs, {
 		detached: true,
 		stdio: "ignore",
 	});
@@ -765,6 +767,26 @@ async function cmdStart(session, flags) {
 		newWindow: true,
 		width,
 		height,
+	});
+	// Chrome drops a command's metrics override when it disconnects. Make the
+	// real window the same size, or the page resizes around every command and
+	// the canvas moves under a drag.
+	const page = new CdpClient(
+		`ws://127.0.0.1:${cdpPort}/devtools/page/${targetId}`,
+	);
+	await page.connect();
+	const inner = await page.eval("({ width: innerWidth, height: innerHeight })");
+	page.close();
+	const { windowId, bounds } = await browser.send(
+		"Browser.getWindowForTarget",
+		{ targetId },
+	);
+	await browser.send("Browser.setWindowBounds", {
+		windowId,
+		bounds: {
+			width: bounds.width + width - inner.width,
+			height: bounds.height + height - inner.height,
+		},
 	});
 	browser.close();
 
