@@ -704,6 +704,7 @@ export function EditorWorkspace({
 							? { active: showingOriginal, onChange: setComparingOriginal }
 							: undefined,
 						selectionBar: showingOriginal ? undefined : selectionActions,
+						onPhoneBottomHeight: layout.setBottomOverlayHeight,
 						behindPanel: sheet !== null,
 					}),
 		},

@@ -83,7 +83,7 @@ function coversFor(
  * so its WebGL context and zoom survive.
  */
 export function EditorStage({
-	layout: { stageRef, coveredBottom, trayInset, coveredRight },
+	layout: { stageRef, coveredBottom, trayInset, coveredRight, setStageHeight },
 	activeTool,
 	content: { canvas, notices },
 	frameless = false,
@@ -128,9 +128,20 @@ export function EditorStage({
 		() => setCovers((current) => current.filter((cover) => !cover.closing)),
 		[],
 	);
+	const handleStageLayout = useCallback(
+		(event: { nativeEvent: { layout: { height: number } } }) => {
+			setStageHeight?.(event.nativeEvent.layout.height);
+		},
+		[setStageHeight],
+	);
 
 	return (
-		<CanvasStage ref={stageRef} toBottom frameless={frameless}>
+		<CanvasStage
+			ref={stageRef}
+			toBottom
+			frameless={frameless}
+			onLayout={handleStageLayout}
+		>
 			<View
 				collapsable={false}
 				// A stage that isn't drawn yet has the touches already.
