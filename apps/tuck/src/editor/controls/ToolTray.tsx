@@ -14,7 +14,7 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { FadePresence } from "@/ui/overlays/FadePresence";
 import { Text } from "@/ui/Text";
 import { colors, floatingShadow, radii, typography } from "@/ui/theme";
 import { useScrollFocusedIntoView } from "@/ui/useKeyboardOverlap";
@@ -132,9 +132,9 @@ export function Tray({
 					},
 				]}
 			>
-				<Animated.View
-					entering={FadeIn.duration(160)}
-					exiting={FadeOut.duration(100)}
+				<FadePresence
+					open
+					enterDuration={160}
 					style={[styles.tray, card && styles.card]}
 					onLayout={(event) =>
 						setHeight(
@@ -143,7 +143,7 @@ export function Tray({
 					}
 				>
 					{children}
-				</Animated.View>
+				</FadePresence>
 			</View>
 		</View>
 	);

@@ -9,10 +9,14 @@ import { WideEditorLayout } from "../WideEditorLayout";
 
 jest.mock("../WideEditorHeader", () => ({ WideEditorHeader: () => null }));
 jest.mock("../HeaderActions", () => ({ HeaderActions: () => null }));
-jest.mock("../EditorStage", () => ({ EditorStage: () => null }));
+jest.mock("../EditorStage", () => ({
+	EditorStage: ({ children }: { children?: unknown }) => children ?? null,
+}));
 jest.mock("../EditorRail", () => ({ EditorRail: () => null }));
 jest.mock("../WideStatusBar", () => ({ WideStatusBar: () => null }));
 jest.mock("../PanelViews", () => ({ ContextBarContent: () => null }));
+jest.mock("../PropertiesPanel", () => ({ PropertiesPanel: () => null }));
+jest.mock("../layersPanel/LayersPanel", () => ({ LayersPanel: () => null }));
 
 // The stage ends above the status bar, and the docked inspector doesn't.
 const STAGE_OVERLAP = 439;
@@ -49,4 +53,64 @@ test("the docked inspector ends at the keyboard, not behind it", async () => {
 		view = view.parent;
 	}
 	expect(inset).toBe(WINDOW_OVERLAP);
+});
+
+test("floating inspector unmounts immediately when switching to docked", async () => {
+	jest.spyOn(keyboard, "useKeyboardOverlap").mockReturnValue(0);
+	const makeProps = (inspectorDocked: boolean, inspectorOpen: boolean) =>
+		({
+			layout: { inspectorDocked, keyboardOverlap: 0 },
+			mode: { type: "idle" },
+			zen: false,
+			inspectorOpen,
+			inspectorTab: "props",
+			onSelectInspectorTab: () => {},
+			inspectorSplitRatio: 0.5,
+			onChangeInspectorSplitRatio: () => {},
+			panel: {},
+			layerList: { layers: [] },
+			properties: {},
+		}) as unknown as ComponentProps<typeof WideEditorLayout>;
+
+	const { getAllByLabelText, queryByLabelText, rerender } = await render(
+		<SafeAreaProvider
+			initialMetrics={{
+				frame: { x: 0, y: 0, width: 800, height: 1024 },
+				insets: { top: 24, left: 0, right: 0, bottom: 20 },
+			}}
+		>
+			<GestureHandlerRootView>
+				<WideEditorLayout {...makeProps(false, true)} />
+			</GestureHandlerRootView>
+		</SafeAreaProvider>,
+	);
+	expect(getAllByLabelText("Inspector view")).toHaveLength(1);
+
+	await rerender(
+		<SafeAreaProvider
+			initialMetrics={{
+				frame: { x: 0, y: 0, width: 1280, height: 800 },
+				insets: { top: 24, left: 0, right: 0, bottom: 20 },
+			}}
+		>
+			<GestureHandlerRootView>
+				<WideEditorLayout {...makeProps(true, true)} />
+			</GestureHandlerRootView>
+		</SafeAreaProvider>,
+	);
+	expect(getAllByLabelText("Inspector view")).toHaveLength(1);
+
+	await rerender(
+		<SafeAreaProvider
+			initialMetrics={{
+				frame: { x: 0, y: 0, width: 800, height: 1024 },
+				insets: { top: 24, left: 0, right: 0, bottom: 20 },
+			}}
+		>
+			<GestureHandlerRootView>
+				<WideEditorLayout {...makeProps(false, false)} />
+			</GestureHandlerRootView>
+		</SafeAreaProvider>,
+	);
+	expect(queryByLabelText("Inspector view")).toBeNull();
 });
