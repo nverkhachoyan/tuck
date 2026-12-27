@@ -5,12 +5,16 @@ import {
 	groupBounds,
 	heldInPlace,
 	type Point,
+	type Size,
 	type Transform,
 	toDocumentSpace,
 	toLayerSpace,
 	transformAbout,
 } from "../../document/geometry";
-import type { RedactionEffect } from "../../layers/redaction/redaction";
+import type {
+	FilterEffectType,
+	RedactionEffect,
+} from "../../layers/redaction/redaction";
 import type { LineFrame } from "../../layers/shape/elbowRoute";
 import { defaultCalloutTail } from "../../layers/shape/shape";
 import {
@@ -387,12 +391,14 @@ export function computeControlDrag(
 	return { x: local.x, y: local.y, snapped: false };
 }
 
-export type LiveBlurFloor = {
+export type LiveEffectFloor = {
+	type: FilterEffectType;
 	beforeSize: number;
 	strength: number;
 	// Non-zero for brushed redactions (widest pen stroke in layer units); 0 for boxes/masks.
 	strokeWidth: number;
-	minRadius?: number;
+	canvasSize: Size;
+	committedSize: number;
 };
 
 export type GroupMember = {
@@ -406,7 +412,7 @@ export type GroupMember = {
 	elbow?: LiveElbow;
 	// A redaction's.
 	effect?: RedactionEffect;
-	blurFloor?: LiveBlurFloor;
+	effectFloor?: LiveEffectFloor;
 };
 
 export function isUnchanged({

@@ -1456,4 +1456,43 @@ describe("a blurred box resized larger on its own", () => {
 			furthest(across(await fresh.readPixels()), dragged),
 		).toBeLessThanOrEqual(1);
 	});
+
+	test("matches the committed pixelation without jumping on release", async () => {
+		const small = {
+			...createRedactionBox(
+				{ x: middle.x - 40, y: middle.y - 3, width: 80, height: 6 },
+				{ type: "pixelate", size: 4 },
+			),
+			id: "box",
+		};
+		const start = documentOf(stripes, small);
+		const canvas = await openCanvas(start, small.id);
+		const look = async () => across(await canvas.readPixels());
+
+		// Live resize to 140 × 60 (short side 60 -> Medium floor 84 >> 4).
+		canvas.live.heldId.value = small.id;
+		canvas.live.halfWidth.value = 70;
+		canvas.live.halfHeight.value = 30;
+		runFrame();
+		const dragged = await look();
+
+		const committed = resizeBox(
+			start,
+			small.id,
+			small.transform,
+			140,
+			60,
+			layerBounds,
+		);
+		noteCommitted(canvas.live);
+		canvas.live.heldId.value = null;
+		await canvas.commit(committed, small.id);
+		expect(await look()).toEqual(dragged);
+		await canvas.drawTree();
+		expect(furthest(await look(), dragged)).toBeLessThanOrEqual(1);
+		const fresh = await openCanvas(committed, small.id);
+		expect(
+			furthest(across(await fresh.readPixels()), dragged),
+		).toBeLessThanOrEqual(1);
+	});
 });

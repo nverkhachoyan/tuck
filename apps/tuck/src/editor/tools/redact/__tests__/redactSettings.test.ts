@@ -125,24 +125,27 @@ describe("redactCanvasTool", () => {
 		});
 	});
 
-	test("paints with the brush, flooring blur by the brush width", () => {
-		const brushes = {
-			...defaultRedactLook,
-			...defaultRedactSettings,
-			tool: "brush" as const,
-		};
-		const brush = maskBrush(brushes, photo);
-		assert.ok(brush);
-		assert.deepEqual(redactCanvasTool(brushes, photo), {
-			type: "redactBrush",
-			brush,
-			effect: redactionEffect(brushes, photo, brush.width),
-		});
-		const narrow = { ...brushes, brushSize: 0 };
-		assert.deepEqual(redactCanvasTool(narrow, photo), {
-			type: "redactBrush",
-			brush: maskBrush(narrow, photo),
-			effect: redactionEffect(narrow, photo),
-		});
+	test("paints with the brush, flooring blur and pixelate by the brush width", () => {
+		for (const effect of ["blur", "pixelate"] as const) {
+			const brushes = {
+				...defaultRedactLook,
+				...defaultRedactSettings,
+				effect,
+				tool: "brush" as const,
+			};
+			const brush = maskBrush(brushes, photo);
+			assert.ok(brush);
+			assert.deepEqual(redactCanvasTool(brushes, photo), {
+				type: "redactBrush",
+				brush,
+				effect: redactionEffect(brushes, photo, brush.width),
+			});
+			const narrow = { ...brushes, brushSize: 0 };
+			assert.deepEqual(redactCanvasTool(narrow, photo), {
+				type: "redactBrush",
+				brush: maskBrush(narrow, photo),
+				effect: redactionEffect(narrow, photo),
+			});
+		}
 	});
 });

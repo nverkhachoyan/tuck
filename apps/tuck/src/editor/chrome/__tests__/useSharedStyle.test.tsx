@@ -88,4 +88,32 @@ describe("the strength buttons of an enlarged blur", () => {
 		await act(() => change({ ...settings, strength: 1 }));
 		expect(effects()[0]).toEqual({ type: "blur", radius: 64 });
 	});
+
+	test("shared by pixelated boxes of different heights, each keeps its own floor", async () => {
+		actions.openDocument(
+			{
+				...createBlankDocument(1600, 1000, "#FFFFFF"),
+				layers: [
+					createRedactionBox(
+						{ x: 0, y: 0, width: 200, height: 20 },
+						{ type: "pixelate", size: 35 },
+					),
+					createRedactionBox(
+						{ x: 0, y: 100, width: 400, height: 120 },
+						{ type: "pixelate", size: 168 },
+					),
+				],
+			},
+			`project-${++projects}`,
+		);
+		actions.selectAll();
+		const { result } = await renderHook(() => useSharedStyle(redactions()));
+		expect(result.current.effect?.value?.effect).toBe("pixelate");
+		expect(result.current.effect?.value?.strength).toBe(1);
+		await act(() => result.current.effect?.onPick({ strength: 2 }));
+		expect(effects()).toEqual([
+			{ type: "pixelate", size: 55 },
+			{ type: "pixelate", size: 264 },
+		]);
+	});
 });

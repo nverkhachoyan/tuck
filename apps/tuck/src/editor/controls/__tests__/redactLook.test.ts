@@ -5,6 +5,8 @@ import {
 	BLUR_FLOOR_CAPS,
 	BLUR_FLOOR_FACTORS,
 	createRedactionBox,
+	PIXEL_FLOOR_CAPS,
+	PIXEL_FLOOR_FACTORS,
 } from "../../layers/redaction/redaction";
 import {
 	BLUR_STRENGTHS,
@@ -66,12 +68,32 @@ describe("redactionEffect", () => {
 		assert.ok(BLUR_FLOOR_CAPS[1] < BLUR_FLOOR_CAPS[2]);
 	});
 
-	test("pixelates by the canvas's shorter side", () => {
+	test("pixelates by the canvas's shorter side for small lines and floors larger sizes", () => {
 		const look = { ...defaultRedactLook, effect: "pixelate" as const };
 		assert.deepEqual(redactionEffect({ ...look, strength: 0 }, photo), {
 			type: "pixelate",
 			size: PIXEL_SIZES[0] * 3000,
 		});
+		// A small 20 px line on 1600×1000 keeps the exact canvas preset.
+		assert.deepEqual(redactionEffect(look, screenshot, 20), {
+			type: "pixelate",
+			size: PIXEL_SIZES[1] * 1000,
+		});
+		// A large 80 px box raises the pixel size to its size floor.
+		assert.deepEqual(redactionEffect(look, screenshot, 80), {
+			type: "pixelate",
+			size: PIXEL_FLOOR_FACTORS[1] * 80,
+		});
+		// A huge 1000 px box hits each strength's cap while keeping Light < Medium < Strong.
+		const capped = [0, 1, 2].map((strength) =>
+			redactionEffect({ ...look, strength }, screenshot, 1000),
+		);
+		assert.deepEqual(
+			capped,
+			PIXEL_FLOOR_CAPS.map((size) => ({ type: "pixelate", size })),
+		);
+		assert.ok(PIXEL_FLOOR_CAPS[0] < PIXEL_FLOOR_CAPS[1]);
+		assert.ok(PIXEL_FLOOR_CAPS[1] < PIXEL_FLOOR_CAPS[2]);
 	});
 });
 
@@ -100,28 +122,38 @@ describe("withEffect", () => {
 	});
 
 	test("keeps Light, Medium, and Strong distinct on large and capped boxes", () => {
-		for (const boxHeight of [20, 120, 800]) {
-			for (const strength of [0, 1, 2]) {
-				const effect = redactionEffect(
-					{ ...defaultRedactLook, strength },
-					screenshot,
-					boxHeight,
-				);
-				const shown = withEffect(
-					defaultRedactLook,
-					effect,
-					screenshot,
-					boxHeight,
-				);
-				assert.equal(shown.strength, strength);
+		for (const effectType of ["blur", "pixelate"] as const) {
+			for (const boxHeight of [20, 120, 800]) {
+				for (const strength of [0, 1, 2]) {
+					const effect = redactionEffect(
+						{ ...defaultRedactLook, effect: effectType, strength },
+						screenshot,
+						boxHeight,
+					);
+					const shown = withEffect(
+						defaultRedactLook,
+						effect,
+						screenshot,
+						boxHeight,
+					);
+					assert.equal(shown.effect, effectType);
+					assert.equal(shown.strength, strength);
+				}
 			}
 		}
 	});
 
-	test("maps an old saved canvas-preset radius on a large box to Light", () => {
-		const oldMedium = { type: "blur" as const, radius: 16 };
-		const shown = withEffect(defaultRedactLook, oldMedium, screenshot, 120);
-		assert.equal(shown.strength, 0);
+	test("maps an old saved canvas-preset size on a large box to Light", () => {
+		const oldBlur = { type: "blur" as const, radius: 16 };
+		assert.equal(
+			withEffect(defaultRedactLook, oldBlur, screenshot, 120).strength,
+			0,
+		);
+		const oldPixels = { type: "pixelate" as const, size: 35 };
+		assert.equal(
+			withEffect(defaultRedactLook, oldPixels, screenshot, 120).strength,
+			0,
+		);
 	});
 
 	test("comes back to the same effect", () => {
@@ -186,18 +218,42 @@ describe("changeEffect", () => {
 	});
 
 	test("applies the chosen strength's size floor on a large box", () => {
-		const oldSaved = { type: "blur" as const, radius: 16 };
-		const before = withEffect(defaultRedactLook, oldSaved, screenshot, 120);
-		assert.equal(before.strength, 0);
+		const oldSavedBlur = { type: "blur" as const, radius: 16 };
+		const beforeBlur = withEffect(
+			defaultRedactLook,
+			oldSavedBlur,
+			screenshot,
+			120,
+		);
+		assert.equal(beforeBlur.strength, 0);
 		assert.deepEqual(
 			changeEffect(
-				oldSaved,
-				before,
-				{ ...before, strength: 1 },
+				oldSavedBlur,
+				beforeBlur,
+				{ ...beforeBlur, strength: 1 },
 				screenshot,
 				120,
 			),
 			{ type: "blur", radius: BLUR_FLOOR_FACTORS[1] * 120 },
+		);
+
+		const oldSavedPixels = { type: "pixelate" as const, size: 35 };
+		const beforePixels = withEffect(
+			defaultRedactLook,
+			oldSavedPixels,
+			screenshot,
+			120,
+		);
+		assert.equal(beforePixels.strength, 0);
+		assert.deepEqual(
+			changeEffect(
+				oldSavedPixels,
+				beforePixels,
+				{ ...beforePixels, strength: 1 },
+				screenshot,
+				120,
+			),
+			{ type: "pixelate", size: PIXEL_FLOOR_FACTORS[1] * 120 },
 		);
 	});
 
@@ -296,6 +352,67 @@ describe("sharedRedactLook and sharedEffectForLayer", () => {
 				photo,
 			),
 			enlarged.effect,
+		);
+	});
+
+	test("reports pixelated boxes of different heights at the same strength as shared and floors each independently", () => {
+		const pixelLook = { ...defaultRedactLook, effect: "pixelate" as const };
+		const smallPx = createRedactionBox(
+			{ x: 0, y: 0, width: 200, height: 20 },
+			redactionEffect(pixelLook, screenshot, 20),
+		);
+		const tallPx = createRedactionBox(
+			{ x: 0, y: 100, width: 600, height: 120 },
+			redactionEffect(pixelLook, screenshot, 120),
+		);
+		const all = [smallPx, tallPx];
+		assert.deepEqual(sharedRedactLook(all, pixelLook, screenshot), pixelLook);
+		assert.deepEqual(
+			sharedEffectForLayer(
+				smallPx,
+				all,
+				pixelLook,
+				{ strength: 2 },
+				screenshot,
+			),
+			{ type: "pixelate", size: PIXEL_SIZES[2] * 1000 },
+		);
+		assert.deepEqual(
+			sharedEffectForLayer(tallPx, all, pixelLook, { strength: 2 }, screenshot),
+			{ type: "pixelate", size: PIXEL_FLOOR_FACTORS[2] * 120 },
+		);
+	});
+
+	test("handles a mixed blur and pixelate selection, giving each layer its own floor", () => {
+		const pixelTall = createRedactionBox(
+			{ x: 0, y: 100, width: 600, height: 120 },
+			redactionEffect(
+				{ ...defaultRedactLook, effect: "pixelate", strength: 2 },
+				screenshot,
+				120,
+			),
+		);
+		const all = [small, pixelTall];
+		assert.equal(sharedRedactLook(all, defaultRedactLook, screenshot), null);
+		assert.deepEqual(
+			sharedEffectForLayer(
+				small,
+				all,
+				defaultRedactLook,
+				{ effect: "pixelate" },
+				screenshot,
+			),
+			{ type: "pixelate", size: PIXEL_SIZES[2] * 1000 },
+		);
+		assert.equal(
+			sharedEffectForLayer(
+				pixelTall,
+				all,
+				defaultRedactLook,
+				{ effect: "pixelate" },
+				screenshot,
+			),
+			pixelTall.effect,
 		);
 	});
 });

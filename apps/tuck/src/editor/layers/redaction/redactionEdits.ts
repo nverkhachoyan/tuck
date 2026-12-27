@@ -16,17 +16,18 @@ import {
 import type { Layer } from "../layer";
 import { addStroke, type MaskStroke } from "../strokes";
 import {
-	blurStrengthFor,
+	appendedStrokeEffect,
 	createMaskedRedaction,
 	createPlacedRedactionBox,
 	createRedactionBox,
 	createRedactionStrokes,
 	effectSize,
+	effectStrengthFor,
 	effectsEqual,
 	type RedactionBoxPlacement,
 	type RedactionEffect,
 	redactionFeatureSize,
-	resizedBlurRadius,
+	resizedEffectSize,
 	strengthenedEffectSize,
 	withEffectSize,
 } from "./redaction";
@@ -113,16 +114,15 @@ export function paintRedaction(
 		!selected.locked
 	) {
 		const updated = addStroke(selected, stroke);
+		const nextEffect = appendedStrokeEffect(
+			updated.effect,
+			stroke.type,
+			effect,
+		);
 		const strengthened =
-			stroke.type === "pen" &&
-			updated.effect.type === "blur" &&
-			effect.type === "blur" &&
-			effect.radius > updated.effect.radius
-				? {
-						...updated,
-						effect: { type: "blur" as const, radius: effect.radius },
-					}
-				: updated;
+			nextEffect === updated.effect
+				? updated
+				: { ...updated, effect: nextEffect };
 		return replaceLayer(document, selected, strengthened);
 	}
 	if (stroke.type !== "pen") return document;
@@ -186,16 +186,22 @@ export function strengthenRedactions(
 			);
 			size = strengthenedEffectSize(effectSize(was.effect), size, growth);
 		}
-		if (was.effect.type === "blur" && layer.effect.type === "blur") {
+		if (was.effect.type !== "solid" && layer.effect.type === was.effect.type) {
 			const wasFeature = redactionFeatureSize(was);
 			const nowFeature = redactionFeatureSize(layer);
 			if (nowFeature > wasFeature * (1 + 1e-9)) {
-				const strength = blurStrengthFor(
-					was.effect.radius,
+				const strength = effectStrengthFor(
+					was.effect,
 					beforeCanvas,
 					wasFeature,
 				);
-				size = resizedBlurRadius(size, wasFeature, nowFeature, strength);
+				size = resizedEffectSize(
+					was.effect.type,
+					size,
+					wasFeature,
+					nowFeature,
+					strength,
+				);
 			}
 		}
 		if (size === effectSize(layer.effect)) return layer;

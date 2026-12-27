@@ -1,19 +1,19 @@
 import { useMigratedPreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
-import { type Size, shortSide } from "../document/geometry";
+import type { Size } from "../document/geometry";
 import {
 	BLUR_STRENGTHS,
-	blurRadiusFor,
-	blurStrengthFor,
 	effectSize,
+	effectSizeFor,
+	effectStrengthFor,
 	enlargeEffect,
+	PIXEL_SIZES,
 	type RedactionEffect,
 	type RedactionLayer,
 	redactionFeatureSize,
-	STRENGTH_SLACK,
 } from "../layers/redaction/redaction";
 
-export { BLUR_STRENGTHS };
+export { BLUR_STRENGTHS, PIXEL_SIZES };
 
 /**
  * How a new redaction looks, whichever tool adds it: Redact, Find, or Cut
@@ -31,9 +31,6 @@ export const defaultRedactLook: RedactLook = {
 	color: "#000000",
 	strength: 1,
 };
-
-// Pixel sides as a share of the canvas's shorter side.
-export const PIXEL_SIZES = [0.02, 0.035, 0.055];
 
 const EFFECT_TYPES: RedactLook["effect"][] = ["blur", "pixelate", "solid"];
 
@@ -76,12 +73,12 @@ export function redactionEffect(
 		case "blur":
 			return {
 				type: "blur",
-				radius: blurRadiusFor(look.strength, size, featureSize),
+				radius: effectSizeFor("blur", look.strength, size, featureSize),
 			};
 		case "pixelate":
 			return {
 				type: "pixelate",
-				size: PIXEL_SIZES[look.strength] * shortSide(size),
+				size: effectSizeFor("pixelate", look.strength, size, featureSize),
 			};
 	}
 }
@@ -100,20 +97,11 @@ export function withEffect<T extends RedactLook>(
 	if (effect.type === "solid") {
 		return { ...look, effect: "solid", color: effect.color };
 	}
-	if (effect.type === "blur") {
-		return {
-			...look,
-			effect: "blur",
-			strength: blurStrengthFor(effect.radius, size, featureSize),
-		};
-	}
-	const share = effect.size / shortSide(size);
-	const strength = Math.max(
-		0,
-		PIXEL_SIZES.filter((candidate) => share >= candidate * STRENGTH_SLACK)
-			.length - 1,
-	);
-	return { ...look, effect: "pixelate", strength };
+	return {
+		...look,
+		effect: effect.type,
+		strength: effectStrengthFor(effect, size, featureSize),
+	};
 }
 
 /** Whether two looks redact alike. */
@@ -174,7 +162,7 @@ export function sharedRedactLook(
 
 /**
  * `changeEffect` for one redaction inside a multi-layer selection so each
- * layer keeps its own size-based blur floor while unifying mixed strengths to
+ * layer keeps its own size-based floor while unifying mixed strengths to
  * the strongest among `all`.
  */
 export function sharedEffectForLayer(

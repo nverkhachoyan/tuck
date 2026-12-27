@@ -28,7 +28,7 @@ import {
 import type { ControlMode, ResizeMode } from "./handleGeometry";
 import type { LiveElbow } from "./liveElbow";
 import type { LiveCover } from "./liveTransform";
-import type { LiveBlurFloor } from "./transformGestureMath";
+import type { LiveEffectFloor } from "./transformGestureMath";
 
 export const HIT_PADDING_PX = 14;
 
@@ -70,7 +70,7 @@ export type LayerTarget = {
 	anchored: boolean;
 	// What `LiveLayerState` has, for a drag of this layer alone.
 	covers?: Shared<readonly LiveCover[]> | null;
-	blurFloor?: LiveBlurFloor | null;
+	effectFloor?: LiveEffectFloor | null;
 };
 
 type HitShape = Pick<

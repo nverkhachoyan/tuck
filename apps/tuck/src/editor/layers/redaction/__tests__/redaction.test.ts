@@ -4,7 +4,14 @@ import { describe, test } from "@jest/globals";
 import { createDocumentFromImage } from "../../../document/document";
 import { assertNear, drawnAt } from "../../image/__tests__/drawnAt";
 import type { ImageLayer } from "../../image/image";
-import { createMaskedRedaction, effectsEqual } from "../redaction";
+import {
+	appendedStrokeEffect,
+	createMaskedRedaction,
+	effectsEqual,
+	flooredRedactionEffect,
+	PIXEL_FLOOR_CAPS,
+	PIXEL_FLOOR_FACTORS,
+} from "../redaction";
 
 const landscape = () =>
 	createDocumentFromImage("file:///photo.jpg", 4000, 3000, true);
@@ -117,5 +124,43 @@ describe("effectsEqual", () => {
 		assert.equal(effectsEqual(blur, pixels), false, "the same number");
 		assert.equal(effectsEqual(pixels, blur), false);
 		assert.equal(effectsEqual(black, blur), false);
+	});
+});
+
+describe("flooredRedactionEffect and appendedStrokeEffect", () => {
+	test("floors pixelate and blur effects above their crossover and leaves solid alone", () => {
+		const small = { type: "pixelate" as const, size: 35 };
+		assert.equal(flooredRedactionEffect(small, 1, 20), small);
+		assert.deepEqual(flooredRedactionEffect(small, 1, 120), {
+			type: "pixelate",
+			size: PIXEL_FLOOR_FACTORS[1] * 120,
+		});
+		assert.deepEqual(flooredRedactionEffect(small, 1, 1000), {
+			type: "pixelate",
+			size: PIXEL_FLOOR_CAPS[1],
+		});
+		const solid = { type: "solid" as const, color: "#000000" };
+		assert.equal(flooredRedactionEffect(solid, 1, 500), solid);
+	});
+
+	test("strengthens brushed pixelate and blur only for a wider matching pen stroke", () => {
+		const base = { type: "pixelate" as const, size: 35 };
+		const wider = { type: "pixelate" as const, size: 154 };
+		assert.deepEqual(appendedStrokeEffect(base, "pen", wider), wider);
+		assert.equal(
+			appendedStrokeEffect(wider, "pen", base),
+			wider,
+			"narrower stroke keeps existing size",
+		);
+		assert.equal(
+			appendedStrokeEffect(base, "eraser", wider),
+			base,
+			"eraser keeps existing size",
+		);
+		assert.equal(
+			appendedStrokeEffect(base, "pen", { type: "blur", radius: 200 }),
+			base,
+			"other effect keeps existing size",
+		);
 	});
 });

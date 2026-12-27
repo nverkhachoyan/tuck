@@ -1158,6 +1158,71 @@ describe("editorSlice", () => {
 			assert.deepEqual(redactions(store), [redaction]);
 		});
 
+		test("enlarging a pixelated box strengthens its pixels and undoes in one step", () => {
+			const { store } = storeWithText();
+			const actions = store.getState().actions;
+			actions.addRedactionBox(
+				{ x: 100, y: 100, width: 200, height: 20 },
+				{ type: "pixelate", size: 35 },
+			);
+			const [redaction] = redactions(store);
+			const steps = store.getState().past.length;
+			actions.resizeBox(
+				redaction.id,
+				redaction.transform,
+				400,
+				200,
+				defaultLayerBox,
+			);
+			const [resized] = redactions(store);
+			assert.equal(resized.effect.type, "pixelate");
+			assert.ok(resized.effect.type === "pixelate" && resized.effect.size > 35);
+			assert.equal(store.getState().past.length, steps + 1);
+
+			actions.undo();
+			assert.deepEqual(redactions(store), [redaction]);
+		});
+
+		test("adding a wider stroke to a brushed pixelation strengthens it in one undo step", () => {
+			const { store } = storeWithText();
+			const actions = store.getState().actions;
+			actions.paintRedaction(
+				{ type: "pen", width: 20, points: [0, 0, 100, 0] },
+				{ type: "pixelate", size: 35 },
+			);
+			const [started] = redactions(store);
+			const steps = store.getState().past.length;
+			actions.paintRedaction(
+				{ type: "pen", width: 110, points: [0, 40, 100, 40] },
+				{ type: "pixelate", size: 154 },
+			);
+			const [joined] = redactions(store);
+			assert.deepEqual(joined.effect, { type: "pixelate", size: 154 });
+			assert.equal(store.getState().past.length, steps + 1);
+
+			actions.undo();
+			assert.deepEqual(redactions(store), [started]);
+		});
+
+		test("opening a saved document keeps an old pixelated box's saved pixel size untouched", () => {
+			const store = createTestStore();
+			const saved = createRedactionBox(
+				{ x: 100, y: 100, width: 600, height: 200 },
+				{ type: "pixelate", size: 35 },
+			);
+			store.getState().actions.openDocument(
+				{
+					...createBlankDocument(1600, 1000, "#FFFFFF"),
+					layers: [saved],
+				},
+				"saved-pixelate",
+			);
+			assert.deepEqual(redactions(store)[0]?.effect, {
+				type: "pixelate",
+				size: 35,
+			});
+		});
+
 		test("resizing to the same box, or no box, changes nothing", () => {
 			const { store } = storeWithText();
 			const actions = store.getState().actions;
