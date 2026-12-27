@@ -72,13 +72,25 @@ describe("addRedactionBoxes", () => {
 	test("lets a callback size each box's own effect independently", () => {
 		const small = { width: 100, height: 20, transform: identityTransform };
 		const tall = { width: 400, height: 120, transform: identityTransform };
-		const next = addRedactionBoxes(blank(), [small, tall], ({ height }) => ({
+		const blurred = addRedactionBoxes(blank(), [small, tall], ({ height }) => ({
 			type: "blur",
 			radius: Math.max(16, height * 0.64),
 		}));
-		const [first, second] = next.layers as RedactionLayer[];
-		assert.deepEqual(first.effect, { type: "blur", radius: 16 });
-		assert.deepEqual(second.effect, { type: "blur", radius: 76.8 });
+		const [firstBlur, secondBlur] = blurred.layers as RedactionLayer[];
+		assert.deepEqual(firstBlur.effect, { type: "blur", radius: 16 });
+		assert.deepEqual(secondBlur.effect, { type: "blur", radius: 76.8 });
+
+		const pixelated = addRedactionBoxes(
+			blank(),
+			[small, tall],
+			({ height }) => ({
+				type: "pixelate",
+				size: Math.max(35, height * 1.4),
+			}),
+		);
+		const [firstPx, secondPx] = pixelated.layers as RedactionLayer[];
+		assert.deepEqual(firstPx.effect, { type: "pixelate", size: 35 });
+		assert.deepEqual(secondPx.effect, { type: "pixelate", size: 168 });
 	});
 
 	test("adds nothing when no box has an area", () => {
@@ -150,6 +162,31 @@ describe("paintRedaction", () => {
 			radius: 8,
 		});
 		assert.deepEqual(top(narrower).effect, { type: "blur", radius: 64 });
+	});
+
+	test("joins the selected brushed pixelation, strengthening pixels for a wider pen", () => {
+		const start = paintRedaction(blank(), null, pen, {
+			type: "pixelate",
+			size: 35,
+		});
+		const id = top(start).id;
+		const afterErase = paintRedaction(start, id, eraser, black);
+		assert.deepEqual(top(afterErase).effect, { type: "pixelate", size: 35 });
+
+		const wider = paintRedaction(
+			afterErase,
+			id,
+			{ ...pen, width: 100 },
+			{ type: "pixelate", size: 140 },
+		);
+		assert.equal(wider.layers.length, 1);
+		assert.deepEqual(top(wider).effect, { type: "pixelate", size: 140 });
+
+		const narrower = paintRedaction(wider, id, pen, {
+			type: "pixelate",
+			size: 35,
+		});
+		assert.deepEqual(top(narrower).effect, { type: "pixelate", size: 140 });
 	});
 
 	test("starts a new one over a locked selection", () => {

@@ -5,7 +5,7 @@ import { colors } from "@/ui/theme";
 import { rectFromCorners } from "../../document/geometry";
 import { identityTransform } from "../../layers/base";
 import {
-	flooredBlurRadius,
+	flooredEffectSize,
 	type RedactionEffect,
 } from "../../layers/redaction/redaction";
 import {
@@ -42,17 +42,27 @@ function LiveBoxes({
 				paint.setColor(Skia.Color(effect.color));
 				canvas.drawRect(box, paint);
 			} else {
+				const featureSize = Math.min(box.width, box.height);
 				const liveEffect: FilterEffect =
 					effect.type === "blur"
 						? {
 								type: "blur",
-								radius: flooredBlurRadius(
+								radius: flooredEffectSize(
+									"blur",
 									effect.radius,
 									strength,
-									Math.min(box.width, box.height),
+									featureSize,
 								),
 							}
-						: effect;
+						: {
+								type: "pixelate",
+								size: flooredEffectSize(
+									"pixelate",
+									effect.size,
+									strength,
+									featureSize,
+								),
+							};
 				const filter = redactionFilter(liveEffect, identityTransform);
 				canvas.save();
 				canvas.clipRect(box, ClipOp.Intersect, true);

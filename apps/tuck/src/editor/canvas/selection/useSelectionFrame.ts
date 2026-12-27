@@ -28,7 +28,7 @@ import { carryGroupChange, type DragPose } from "./carryDrag";
 import type { GroupFrame } from "./groupSelection";
 import { layerBounds } from "./layerBounds";
 import {
-	blurFloorOf,
+	effectFloorOf,
 	layerControl,
 	layerEndpointHalfLength,
 	redactionCovers,
@@ -58,7 +58,7 @@ function groupMember(
 	ids: readonly string[],
 	canvasSize: Size,
 ): GroupMember {
-	const blurFloor = blurFloorOf(layer, canvasSize);
+	const effectFloor = effectFloorOf(layer, canvasSize);
 	return {
 		transform: layer.transform,
 		box: layerBounds(layer),
@@ -67,7 +67,7 @@ function groupMember(
 		control: layerControl(layer).point,
 		elbow: liveElbowOf(layer, ids),
 		effect: layer.type === "redaction" ? layer.effect : undefined,
-		...(blurFloor ? { blurFloor } : undefined),
+		...(effectFloor ? { effectFloor } : undefined),
 	};
 }
 
@@ -224,7 +224,7 @@ export function useSelectionFrame({
 					elbow: liveElbowOf(only),
 					textMetrics,
 					covers,
-					blurFloor: blurFloorOf(only, canvasSize),
+					effectFloor: effectFloorOf(only, canvasSize),
 				},
 				groupIds: NO_IDS,
 				groupMembers: NO_MEMBERS,

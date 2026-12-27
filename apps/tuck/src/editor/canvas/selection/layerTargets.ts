@@ -5,7 +5,8 @@ import { assertNever } from "../../document/values";
 import { isClippedToCanvas, type Layer } from "../../layers/layer";
 import { loupeCornerRadius, loupeSource } from "../../layers/loupe/loupe";
 import {
-	blurStrengthFor,
+	effectSize,
+	effectStrengthFor,
 	type RedactionLayer,
 	redactionFeatureSize,
 	strokesMaxWidth,
@@ -33,18 +34,21 @@ import {
 import { layerBounds, layerVisualBounds } from "./layerBounds";
 import { liveElbowOf } from "./liveElbow";
 import { type LiveCover, NO_COVERS } from "./liveTransform";
-import type { LiveBlurFloor } from "./transformGestureMath";
+import type { LiveEffectFloor } from "./transformGestureMath";
 
-export function blurFloorOf(
+export function effectFloorOf(
 	layer: Layer,
 	canvasSize: Size,
-): LiveBlurFloor | null {
-	if (layer.type !== "redaction" || layer.effect.type !== "blur") return null;
+): LiveEffectFloor | null {
+	if (layer.type !== "redaction" || layer.effect.type === "solid") return null;
 	const beforeSize = redactionFeatureSize(layer);
 	return {
+		type: layer.effect.type,
 		beforeSize,
-		strength: blurStrengthFor(layer.effect.radius, canvasSize, beforeSize),
+		strength: effectStrengthFor(layer.effect, canvasSize, beforeSize),
 		strokeWidth: layer.shape === "strokes" ? strokesMaxWidth(layer.strokes) : 0,
+		canvasSize,
+		committedSize: effectSize(layer.effect),
 	};
 }
 
@@ -77,7 +81,7 @@ export function layerTargets(
 				elbow: liveElbowOf(layer),
 				anchored: isAnchored(layer),
 				covers: layer.locked ? null : (covers.get(layer.id) ?? null),
-				blurFloor: layer.locked ? null : blurFloorOf(layer, canvasSize),
+				effectFloor: layer.locked ? null : effectFloorOf(layer, canvasSize),
 			};
 		});
 }

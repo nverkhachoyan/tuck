@@ -9,7 +9,11 @@ import {
 } from "../../../document/document";
 import { createImageLayer } from "../../../layers/image/image";
 import { type Layer, transformLayerAbout } from "../../../layers/layer";
-import { transformLayer, transformLayers } from "../../../layers/layerEdits";
+import {
+	resizeBox,
+	transformLayer,
+	transformLayers,
+} from "../../../layers/layerEdits";
 import {
 	createRedactionBox,
 	createRedactionStrokes,
@@ -20,7 +24,7 @@ import {
 import { carryGroupChange } from "../carryDrag";
 import type { GroupFrame } from "../groupSelection";
 import { layerBounds } from "../layerBounds";
-import { redactionCovers, resizeMode } from "../layerTargets";
+import { effectFloorOf, redactionCovers, resizeMode } from "../layerTargets";
 import {
 	holdGroup,
 	holdLayer,
@@ -130,7 +134,7 @@ describe("liveEffectSizeOf", () => {
 		},
 	);
 
-	test("stays as it is for a redaction resized alone", async () => {
+	test("stays as it is for a redaction resized alone without a floor", async () => {
 		const layer = shapes.strokes({ type: "blur", radius: 8 });
 		const { result } = await renderHook(() => useLiveTransform());
 		const [state] = frameOf([layer]).members;
@@ -138,6 +142,125 @@ describe("liveEffectSizeOf", () => {
 		scaleTo(result.current, 4);
 		assert.equal(liveEffectSizeOf(result.current, layer.id, layer.effect), 8);
 	});
+
+	test.each<[string, RedactionEffect]>([
+		["blur", { type: "blur", radius: 16 }],
+		["pixelate", { type: "pixelate", size: 35 }],
+	])(
+		"matches committed %s size across single-box drags and shrinks",
+		async (_, startEffect) => {
+			const canvas = { width: 1600, height: 1000 };
+			const start = createRedactionBox(
+				{ x: 400, y: 490, width: 200, height: 20 },
+				startEffect,
+			);
+			const { result } = await renderHook(() => useLiveTransform());
+			const live = result.current;
+			holdLayer(live, start.id, {
+				transform: start.transform,
+				box: layerBounds(start),
+				resizeMode: "box",
+				effectFloor: effectFloorOf(start, canvas),
+			});
+			let saved: EditorDocument = {
+				...createBlankDocument(canvas.width, canvas.height, "#ffffff"),
+				layers: [start],
+			};
+			for (const height of [150, 40, 220]) {
+				live.halfWidth.value = 200;
+				live.halfHeight.value = height / 2;
+				const shown = liveEffectSizeOf(live, start.id, start.effect);
+				saved = resizeBox(
+					saved,
+					start.id,
+					start.transform,
+					400,
+					height,
+					layerBounds,
+				);
+				noteCommitted(live);
+				const current = findLayer(saved, start.id);
+				assert.ok(current?.type === "redaction");
+				assert.equal(shown, effectSize(current.effect));
+				assert.equal(liveEffectSizeOf(live, start.id, start.effect), shown);
+			}
+		},
+	);
+
+	test.each<[string, RedactionEffect]>([
+		["blur", { type: "blur", radius: 16 }],
+		["pixelate", { type: "pixelate", size: 35 }],
+	])(
+		"matches committed %s size for a brushed redaction scaled alone and in a group",
+		async (_, startEffect) => {
+			const canvas = { width: 1600, height: 1000 };
+			const start = createRedactionStrokes(
+				{ type: "pen", width: 20, points: [450, 500, 550, 500] },
+				startEffect,
+			);
+			const { result } = await renderHook(() => useLiveTransform());
+			const live = result.current;
+			holdLayer(live, start.id, {
+				transform: start.transform,
+				box: layerBounds(start),
+				resizeMode: "none",
+				effectFloor: effectFloorOf(start, canvas),
+			});
+			let saved: EditorDocument = {
+				...createBlankDocument(canvas.width, canvas.height, "#ffffff"),
+				layers: [start],
+			};
+			for (const scale of [4, 2, 6]) {
+				scaleTo(live, scale);
+				const shown = liveEffectSizeOf(live, start.id, start.effect);
+				saved = transformLayer(
+					saved,
+					start.id,
+					readLiveTransform(live),
+					layerBounds,
+				);
+				noteCommitted(live);
+				const current = findLayer(saved, start.id);
+				assert.ok(current?.type === "redaction");
+				assert.equal(shown, effectSize(current.effect));
+			}
+
+			// Group resize of an old saved redaction with a floor.
+			const oldBox = createRedactionBox(
+				{ x: 400, y: 460, width: 300, height: 80 },
+				startEffect,
+			);
+			const group: GroupFrame = {
+				...frameOf([oldBox]),
+				members: [
+					{
+						...frameOf([oldBox]).members[0],
+						effectFloor: effectFloorOf(oldBox, canvas) ?? undefined,
+					},
+				],
+			};
+			holdGroup(live, group);
+			let groupSaved: EditorDocument = {
+				...createBlankDocument(canvas.width, canvas.height, "#ffffff"),
+				layers: [oldBox],
+			};
+			for (const end of [2, 1, 3]) {
+				const now = findLayer(groupSaved, oldBox.id) as Layer;
+				const change = dragTo(live, end, group, [now]);
+				const shown = liveEffectSizeOf(live, oldBox.id, oldBox.effect);
+				groupSaved = transformLayers(
+					groupSaved,
+					[oldBox.id],
+					change,
+					layerBounds,
+				);
+				noteCommitted(live);
+				const current = findLayer(groupSaved, oldBox.id);
+				assert.ok(current?.type === "redaction");
+				assert.ok(Math.abs(shown - effectSize(current.effect)) < 1e-9);
+			}
+		},
+	);
 });
 
 describe("liveEffectSizeOf for a redaction over what's dragged", () => {

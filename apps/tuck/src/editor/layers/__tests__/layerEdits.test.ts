@@ -2193,7 +2193,7 @@ describe("moving a group with a locked redaction", () => {
 			afterBrushed.type === "redaction" &&
 				afterBrushed.effect.type === "pixelate" &&
 				afterBrushed.effect.size,
-			32,
+			48,
 		);
 		assert.equal(afterMasked.transform.scaleX, 2);
 		assert.equal(afterMasked.locked, true);

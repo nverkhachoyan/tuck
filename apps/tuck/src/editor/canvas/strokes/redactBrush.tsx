@@ -2,7 +2,10 @@ import { useMemo } from "react";
 import { useDerivedValue } from "react-native-reanimated";
 import { Picture } from "react-native-skia";
 import { identityTransform } from "../../layers/base";
-import type { RedactionStrokes } from "../../layers/redaction/redaction";
+import {
+	appendedStrokeEffect,
+	type RedactionStrokes,
+} from "../../layers/redaction/redaction";
 import {
 	maskMarks,
 	recordRedactionStrokes,
@@ -43,13 +46,11 @@ function LiveRedactionStrokes({
 	const resting = useResting(
 		useMemo(() => {
 			const baseEffect = layer?.effect ?? toolEffect;
-			const strokeEffect =
-				brush.type === "pen" &&
-				baseEffect.type === "blur" &&
-				toolEffect.type === "blur" &&
-				toolEffect.radius > baseEffect.radius
-					? { type: "blur" as const, radius: toolEffect.radius }
-					: baseEffect;
+			const strokeEffect = appendedStrokeEffect(
+				baseEffect,
+				brush.type,
+				toolEffect,
+			);
 			return {
 				effect: strokeEffect,
 				transform: layer?.transform ?? null,
