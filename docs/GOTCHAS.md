@@ -514,7 +514,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Symptom:** On Android and iOS, a button pressed right after a stroke, drag or tap on the canvas acted on the state before it. Delete removed an older stroke or the layer selected before, Duplicate copied a layer from its old place, and Lock in Layers lost the drag, since a locked layer refuses to move.
 - **Cause:** React's press overtook the gesture, as with Undo above. The callbacks could also hold the selection from a render that didn't have the gesture yet.
 - **Fix:** `QueuedPress` gives these buttons the tap from the UI thread that Undo and Redo had. It runs the newest `onPress`, and Delete asks the store for the selection.
-- **Rule:** Wrap a button in `QueuedPress` if it's within reach while the canvas is, and changes the selected layers or a layer the canvas may be moving. Buttons that only open a menu or a sheet don't need it.
+- **Rule:** Wrap a button in `QueuedPress` if it's within reach while the canvas is, and changes the selected layers or a layer the canvas may be moving (buttons that open a menu or sheet beside the canvas need it too; see below).
 
 ## A crop left a grey pattern beside the canvas
 
@@ -544,3 +544,12 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Rule:** A gesture's worklet can run on either thread. A function it hands to another call needs its own `"worklet"`; being inside one isn't enough.
 
 **How to trace:** Log `globalThis.__RUNTIME_KIND` in the gesture's callbacks (1 is the JavaScript thread). It's rare, and `cmd input` sends too few moves to hit it often, so call the worklet from a `useEffect` to see the crash every time.
+
+## A button did nothing right after the canvas was touched
+
+*In `editor/canvas/input/useCanvasTap.ts` (`useLoneFinger`), `editor/canvas/CanvasOverlays.tsx` and `editor/chrome/SelectionBar.tsx` ([#849](https://github.com/nverkhachoyan/tuck/issues/849)).*
+
+- **Symptom:** Pick or drag a layer and press Delete or Arrange within about 40 ms: nothing happened. Seen on the iPad and on a phone.
+- **Cause:** Three things dropped the press. On iOS a gesture that never activates is finalized when UIKit resets it, which can be after the next touch began, so `canvasTouched` still said a finger was down and `QueuedPress` ignored the tap. React's touch recognizer is reset as late, and never hears of a touch that starts before. On a phone, the strip had the selection as its `key`, so picking another layer took the pressed button away.
+- **Fix:** `canvasTouched` ends with the last finger's `onTouchesUp`. Arrange and the other buttons that open something from the selection's bar or strip are in `QueuedPress` too. The strip stays mounted, and closes what it has open when the selection changes.
+- **Rule:** `onFinalize` doesn't say when a finger left the screen. Next to the canvas, a button that only opens a menu needs `QueuedPress` as well, and nothing there may be remounted by a change of selection.

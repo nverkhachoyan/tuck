@@ -223,6 +223,7 @@ export function LayerSelectionBar({
 		/>
 	) : (
 		<SelectionBar
+			selectionKey={ids.join(",")}
 			{...actions}
 			{...align}
 			saveToKit={saveToKit}

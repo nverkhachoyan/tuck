@@ -1,5 +1,5 @@
 import { EditMenu, type EditMenuTheme } from "@tuck/skia-text-input";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Animated, {
 	Easing,
@@ -25,7 +25,6 @@ import type { BrushSizing } from "./input/brushSizing";
 import type { CanvasInteraction } from "./input/useCanvasGestures";
 import { PhotoSlotHints } from "./PhotoSlotHints";
 import { phoneBottomOverlayLayout } from "./phoneBottomOverlays";
-import { SELECTION_GROUP_ID } from "./selection/liveTransform";
 import { FitButton } from "./viewport/FitButton";
 import { OriginalCompareButton } from "./viewport/OriginalCompareButton";
 import type { CanvasInsets, CanvasView } from "./viewport/useCanvasViewport";
@@ -102,10 +101,6 @@ export function CanvasOverlays({
 	const showSelectionBar = Boolean(
 		selectionBar && selection.transforms && selection.id !== null && scale > 0,
 	);
-	const selectionKey =
-		selection.id === SELECTION_GROUP_ID
-			? selection.layerIds.join(",")
-			: (selection.id ?? "");
 	const effectiveRight = Math.max(space.sm, rightInset);
 	const availableWidth = Math.max(0, size.width - space.sm - effectiveRight);
 	const bottomLayout = phoneBottomOverlayLayout({
@@ -128,9 +123,7 @@ export function CanvasOverlays({
 			/>
 		</Animated.View>
 	);
-	const anchoredSelectionBar = showSelectionBar && (
-		<Fragment key={selectionKey}>{selectionBar}</Fragment>
-	);
+	const anchoredSelectionBar = showSelectionBar && selectionBar;
 
 	return (
 		<>

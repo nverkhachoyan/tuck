@@ -167,6 +167,7 @@ function alignPress(
  * wide windows use `SelectionBarItems`.
  */
 export function SelectionBar({
+	selectionKey,
 	canMoveForward,
 	canMoveBackward,
 	onEdit,
@@ -175,11 +176,22 @@ export function SelectionBar({
 	onDuplicate,
 	onDelete,
 	...sheetProps
-}: StripActions & SelectionSheetContentProps) {
+}: StripActions &
+	SelectionSheetContentProps & {
+		// Another selection closes what is open.
+		selectionKey: string;
+	}) {
 	const { width: windowWidth } = useWindowDimensions();
 	const arrangeRef = useRef<ViewInstance>(null);
 	const [arrangeOpen, setArrangeOpen] = useState(false);
 	const [sheet, setSheet] = useState<SelectionSheet | null>(null);
+	// Not a `key`: remounting the strip would drop a press already on it.
+	const [shownKey, setShownKey] = useState(selectionKey);
+	if (shownKey !== selectionKey) {
+		setShownKey(selectionKey);
+		setArrangeOpen(false);
+		setSheet(null);
+	}
 	const closeSheet = useCallback(() => setSheet(null), []);
 
 	const hasStyle = Boolean(
@@ -217,7 +229,7 @@ export function SelectionBar({
 					/>
 				)}
 				{hasFrame && (
-					<StripButton
+					<QueuedStripButton
 						icon="image-frame"
 						label="Frame"
 						expanded={sheet === "frame"}
@@ -228,7 +240,7 @@ export function SelectionBar({
 					/>
 				)}
 				{hasStyle && (
-					<StripButton
+					<QueuedStripButton
 						icon="palette-outline"
 						label="Style"
 						expanded={sheet === "style"}
@@ -240,7 +252,7 @@ export function SelectionBar({
 				)}
 				{canArrange && (
 					<View ref={arrangeRef} collapsable={false}>
-						<StripButton
+						<QueuedStripButton
 							icon="arrange-bring-forward"
 							label="Arrange"
 							expanded={arrangeOpen}
@@ -257,7 +269,7 @@ export function SelectionBar({
 					shortcut="mod+D"
 					onPress={onDuplicate}
 				/>
-				<StripButton
+				<QueuedStripButton
 					icon="dots-horizontal"
 					label="More"
 					expanded={sheet === "more"}
@@ -372,7 +384,11 @@ export function SelectionBarItems({
 					/>
 				)}
 				{canMoveForward || canMoveBackward ? (
-					<BarChip label="Arrange" icon="arrange-bring-forward">
+					<BarChip
+						label="Arrange"
+						icon="arrange-bring-forward"
+						wrapButton={queuedChip}
+					>
 						<View style={styles.moves}>
 							{ARRANGE_MOVES.map(({ move, label, icon, shortcut, forward }) => (
 								<QueuedBarButton
@@ -396,7 +412,12 @@ export function SelectionBarItems({
 					/>
 				)}
 				{tidy && (
-					<BarChip label="Tidy" icon="view-grid-outline" text="Tidy">
+					<BarChip
+						label="Tidy"
+						icon="view-grid-outline"
+						text="Tidy"
+						wrapButton={queuedChip}
+					>
 						<TidyControls {...tidy} />
 					</BarChip>
 				)}
@@ -474,6 +495,18 @@ export function SelectionBarItems({
 		</BarSections>
 	);
 }
+
+const queuedChip: ComponentProps<typeof BarChip>["wrapButton"] = (
+	toggle,
+	button,
+) => (
+	<QueuedPress
+		hitSlop={{ top: BAR_ITEM_SLOP, bottom: BAR_ITEM_SLOP }}
+		onPress={toggle}
+	>
+		{button}
+	</QueuedPress>
+);
 
 /** For what acts on the selection at once, which the canvas may be changing. */
 export function QueuedBarButton({

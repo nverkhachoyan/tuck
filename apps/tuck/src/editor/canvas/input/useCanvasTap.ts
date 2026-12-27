@@ -45,6 +45,10 @@ export function useLoneFinger(touched: SharedValue<boolean>) {
 			alone.value = event.numberOfTouches === 1;
 			touched.value = true;
 		},
+		// iOS finalizes late, once a press elsewhere may have begun.
+		onTouchesUp: (event) => {
+			if (event.numberOfTouches === 0) touched.value = false;
+		},
 		onFinalize: () => {
 			touched.value = false;
 		},
