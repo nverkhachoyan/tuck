@@ -77,6 +77,7 @@ Metro, checks, web, and Android (with KVM `-gpu host`) run on Linux. For iOS nat
 - Run `TUCK_MAC=<ssh-host> pnpm ios:remote` (extra args forward to `expo run:ios`; set `RCT_METRO_PORT` if Metro isn't on 8081). It sends the working tree, uncommitted files included, to the Mac's clone (`~/Dev/tuck`) as a commit on no branch, builds there, and launches against Linux Metro.
   - It stops if that clone has uncommitted changes, and leaves it on the sent commit: `git switch main` there puts it back.
   - After an `app.json` or config plugin change, regenerate the Mac's `ios/` too: `pnpm expo prebuild --platform ios --clean` there, on the sent commit.
+  - After a `patches/` change to a native library, run `pod install` in the Mac's `apps/tuck/ios/` on the sent commit, then build again. pnpm puts each patch version in its own folder, and the Pods project keeps compiling the old one while the build still succeeds.
 - The Mac needs Node/pnpm on a `zsh -lc` `PATH`.
 - Code signing fails over SSH (`errSecInternalComponent`), so builds for a physical device have to start in the Mac's desktop session.
 
