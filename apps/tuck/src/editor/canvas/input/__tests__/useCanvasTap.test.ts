@@ -10,6 +10,7 @@ jest.mock("react-native-gesture-handler", () => ({
 
 type Callbacks = {
 	onTouchesDown: (event: { numberOfTouches: number }) => void;
+	onTouchesUp: (event: { numberOfTouches: number }) => void;
 	onFinalize: () => void;
 };
 
@@ -23,6 +24,13 @@ test("the canvas is touched from the first finger down to the last one up", asyn
 	expect(touched.value).toBe(true);
 	pan.onTouchesDown({ numberOfTouches: 2 });
 	expect(touched.value).toBe(true);
+	pan.onTouchesUp({ numberOfTouches: 1 });
+	expect(touched.value).toBe(true);
+	// Before the gesture is finalized, which iOS can put off.
+	pan.onTouchesUp({ numberOfTouches: 0 });
+	expect(touched.value).toBe(false);
+
+	pan.onTouchesDown({ numberOfTouches: 1 });
 	pan.onFinalize();
 	expect(touched.value).toBe(false);
 });

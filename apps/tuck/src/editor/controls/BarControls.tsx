@@ -3,6 +3,7 @@ import {
 	Children,
 	Fragment,
 	isValidElement,
+	type ReactElement,
 	type ReactNode,
 	useRef,
 	useState,
@@ -156,6 +157,7 @@ export function BarChip({
 	placement,
 	padding,
 	restoreFocus,
+	wrapButton,
 	children,
 }: {
 	label: string;
@@ -169,62 +171,71 @@ export function BarChip({
 	placement?: PopoverProps["placement"];
 	padding?: PopoverProps["padding"];
 	restoreFocus?: () => void;
+	// Draws the button inside what gives it its press, such as `QueuedPress`.
+	wrapButton?: (
+		toggle: () => void,
+		button: (onPress: (event: GestureResponderEvent) => void) => ReactElement,
+	) => ReactElement;
 	children: ReactNode | ((close: () => void) => ReactNode);
 }) {
 	const [open, setOpen] = useState(false);
 	const close = () => setOpen(false);
+	const toggle = () => {
+		if (!disabled) setOpen((shown) => !shown);
+	};
 	const ownRef = useRef<ViewInstance>(null);
 	const { anchor, tooltip } = useTooltip(label, shortcut);
 	const ref = anchor.ref ?? ownRef;
+	const button = (onPress: (event: GestureResponderEvent) => void) => (
+		<Pressable
+			{...anchor}
+			ref={ref}
+			accessibilityRole="button"
+			accessibilityLabel={label}
+			accessibilityState={{ expanded: open, disabled }}
+			aria-expanded={open}
+			aria-disabled={disabled}
+			disabled={disabled}
+			hitSlop={{ top: BAR_ITEM_SLOP, bottom: BAR_ITEM_SLOP }}
+			onPress={onPress}
+			style={(state) => {
+				const { pressed, hovered } = interaction(state);
+				return [
+					styles.action,
+					flexible && styles.actionFlexible,
+					webTransition,
+					disabled && styles.actionInactive,
+					hovered && !disabled && barItemStyles.hovered,
+					pressed && !disabled && barItemStyles.pressed,
+				];
+			}}
+		>
+			{glyph ??
+				(icon && (
+					<ToolGlyph icon={icon} size={18} color={colors.textPrimary} />
+				))}
+			{text !== undefined && (
+				<Text
+					numberOfLines={1}
+					style={[
+						styles.actionLabel,
+						flexible && styles.actionLabelFlexible,
+						textStyle,
+					]}
+				>
+					{text}
+				</Text>
+			)}
+			<MaterialCommunityIcons
+				name="chevron-down"
+				size={18}
+				color={colors.textPrimary}
+			/>
+		</Pressable>
+	);
 	return (
 		<>
-			<Pressable
-				{...anchor}
-				ref={ref}
-				accessibilityRole="button"
-				accessibilityLabel={label}
-				accessibilityState={{ expanded: open, disabled }}
-				aria-expanded={open}
-				aria-disabled={disabled}
-				disabled={disabled}
-				hitSlop={{ top: BAR_ITEM_SLOP, bottom: BAR_ITEM_SLOP }}
-				onPress={() => {
-					if (!disabled) setOpen((shown) => !shown);
-				}}
-				style={(state) => {
-					const { pressed, hovered } = interaction(state);
-					return [
-						styles.action,
-						flexible && styles.actionFlexible,
-						webTransition,
-						disabled && styles.actionInactive,
-						hovered && !disabled && barItemStyles.hovered,
-						pressed && !disabled && barItemStyles.pressed,
-					];
-				}}
-			>
-				{glyph ??
-					(icon && (
-						<ToolGlyph icon={icon} size={18} color={colors.textPrimary} />
-					))}
-				{text !== undefined && (
-					<Text
-						numberOfLines={1}
-						style={[
-							styles.actionLabel,
-							flexible && styles.actionLabelFlexible,
-							textStyle,
-						]}
-					>
-						{text}
-					</Text>
-				)}
-				<MaterialCommunityIcons
-					name="chevron-down"
-					size={18}
-					color={colors.textPrimary}
-				/>
-			</Pressable>
+			{wrapButton ? wrapButton(toggle, button) : button(toggle)}
 			{tooltip}
 			<Popover
 				anchor={ref}

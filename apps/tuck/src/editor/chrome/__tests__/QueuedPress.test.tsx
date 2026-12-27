@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, jest, test } from "@jest/globals";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ComponentProps, ReactElement } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -26,9 +26,13 @@ jest.mock("react-native-gesture-handler", () => ({
 		children,
 	}: {
 		gesture: Tap;
-		children: React.ReactElement<{ label?: string }>;
+		children: React.ReactElement<{
+			label?: string;
+			accessibilityLabel?: string;
+		}>;
 	}) => {
-		if (children.props.label) mockTaps.set(children.props.label, gesture);
+		const label = children.props.label ?? children.props.accessibilityLabel;
+		if (label) mockTaps.set(label, gesture);
 		return children;
 	},
 }));
@@ -74,7 +78,13 @@ describe("the buttons that act on the selection wait their turn behind the canva
 		"%s in the phone's strip",
 		async (label) => {
 			const log: string[] = [];
-			await render(<SelectionBar {...actionsLogging(log)} stretched={false} />);
+			await render(
+				<SelectionBar
+					{...actionsLogging(log)}
+					stretched={false}
+					selectionKey="a"
+				/>,
+			);
 			const { fromReact, all } = await pressBothWays(label, log);
 			expect(fromReact).toEqual([]);
 			expect(all).toEqual([label]);
@@ -90,10 +100,15 @@ describe("the buttons that act on the selection wait their turn behind the canva
 					insets: { top: 0, left: 0, right: 0, bottom: 0 },
 				}}
 			>
-				<SelectionBar {...actionsLogging(log)} stretched={false} />
+				<SelectionBar
+					{...actionsLogging(log)}
+					stretched={false}
+					selectionKey="a"
+				/>
 			</SafeAreaProvider>,
 		);
-		await fireEvent.press(screen.getByLabelText("Arrange"), touch);
+		mockTaps.get("Arrange")?.onDeactivate({ canceled: false });
+		await act(landed);
 		const { fromReact, all } = await pressBothWays("To back", log);
 		expect(fromReact).toEqual([]);
 		expect(all).toEqual(["back"]);
@@ -156,6 +171,63 @@ describe("the buttons that act on the selection wait their turn behind the canva
 		const { fromReact, all } = await pressBothWays("Lock Note", log);
 		expect(fromReact).toEqual([]);
 		expect(all).toEqual(["note true"]);
+	});
+});
+
+describe("a button that opens something, right after a canvas gesture", () => {
+	const actions = {
+		canMoveForward: true,
+		canMoveBackward: true,
+		onArrange: nothing,
+		onDuplicate: nothing,
+		onDelete: nothing,
+		onCopy: nothing,
+	};
+	const expanded = (label: string) =>
+		screen.getByRole("button", { name: label }).props.accessibilityState
+			.expanded;
+	const tap = async (label: string) => {
+		mockTaps.get(label)?.onDeactivate({ canceled: false });
+		await act(landed);
+	};
+	const wrapper = ({ children }: { children: ReactElement }) => (
+		<SafeAreaProvider
+			initialMetrics={{
+				frame: { x: 0, y: 0, width: 390, height: 844 },
+				insets: { top: 0, left: 0, right: 0, bottom: 0 },
+			}}
+		>
+			{children}
+		</SafeAreaProvider>
+	);
+	const strip = (selectionKey: string) => (
+		<SelectionBar {...actions} selectionKey={selectionKey} stretched={false} />
+	);
+
+	test.each(["Arrange", "More"])(
+		"%s in the phone's strip opens from the tap, not from React's press",
+		async (label) => {
+			await render(strip("a"), { wrapper });
+			await fireEvent.press(screen.getByLabelText(label), touch);
+			expect(expanded(label)).toBe(false);
+			await tap(label);
+			expect(expanded(label)).toBe(true);
+		},
+	);
+
+	test("Arrange in the wide bar opens from the tap, not from React's press", async () => {
+		await render(<SelectionBarItems {...actions} />, { wrapper });
+		await fireEvent.press(screen.getByLabelText("Arrange"), touch);
+		expect(expanded("Arrange")).toBe(false);
+		await tap("Arrange");
+		expect(expanded("Arrange")).toBe(true);
+	});
+
+	test("another selection closes what the strip has open", async () => {
+		const { rerender } = await render(strip("a"), { wrapper });
+		await tap("Arrange");
+		await rerender(strip("b"));
+		expect(expanded("Arrange")).toBe(false);
 	});
 });
 
