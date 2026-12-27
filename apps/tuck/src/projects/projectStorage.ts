@@ -20,7 +20,7 @@ const previewsDirectory = new Directory(
 );
 const previewDirectory = (id: string) => new Directory(previewsDirectory, id);
 
-// Native has one app instance; web holds a cross-tab lock.
+// Asking the disk again on every autosave would hold up the JS thread.
 const createdDirectories = new Set<string>();
 
 function ensureProjectDirectory(id: string): Directory {
@@ -32,6 +32,7 @@ function ensureProjectDirectory(id: string): Directory {
 	return directory;
 }
 
+// Native has one app instance; web holds a cross-tab lock.
 async function claimProject(_id: string): Promise<boolean> {
 	return true;
 }
