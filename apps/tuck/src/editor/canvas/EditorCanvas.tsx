@@ -312,6 +312,7 @@ export function EditorCanvas({
 									selectedLayers={selectedLayers}
 									draft={draft}
 									viewScale={shownViewport.scale}
+									shownViewport={shownViewport}
 									settledScale={scale}
 									live={live}
 									measureGuides={

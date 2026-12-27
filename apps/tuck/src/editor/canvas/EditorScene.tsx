@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode, useMemo, useState } from "react";
-import { PixelRatio } from "react-native";
+import { PixelRatio, Platform } from "react-native";
 import {
 	type DerivedValue,
 	useAnimatedReaction,
@@ -28,6 +28,7 @@ import { toTransformList } from "../layers/layerTransform";
 import { loupeSceneLayers } from "../layers/loupe/loupe";
 import { isLine } from "../layers/shape/shape";
 import { DocumentBackgroundFill } from "../render/DocumentRenderScene";
+import { backdropReads, redactionReach } from "../render/redactionFilters";
 import { CanvasBackground } from "./CanvasBackground";
 import type { LiveAdjustment } from "./input/canvasInput";
 import { useResting } from "./live/useResting";
@@ -53,6 +54,7 @@ import { SyncErase } from "./strokes/eraseFades";
 import { FollowStrokes } from "./strokes/FollowStrokes";
 import { strokeRendererOf } from "./strokes/strokeRenderers";
 import { DIMMED_OPACITY, type LiveStroke } from "./strokes/strokeTypes";
+import type { ShownViewport } from "./viewport/shownViewport";
 
 // Canvas drop shadows in screen pixels; dark mode adds a hairline edge so a
 // black canvas stays visible.
@@ -82,6 +84,9 @@ type EditorSceneProps = {
 	selectedLayers: readonly Layer[];
 	draft: SceneDraft | null;
 	viewScale: DerivedValue<number>;
+	// Optional viewport for device-pixel-aligned redaction isolation; defaults to
+	// origin (0, 0) at `viewScale` when omitted (e.g. unit tests without pan).
+	shownViewport?: ShownViewport;
 	// Settled scale avoids redrawing the checkerboard on every frame of a zoom.
 	settledScale: number;
 	live: LiveTransform;
@@ -121,12 +126,55 @@ function useCanvasOutset(
 	}, [resting, viewScale, px]);
 }
 
+// Device-pixel margin large enough to survive 32-bit float transforms in Skia
+// while staying within 1/255 of full 8-bit alpha coverage on the edge pixel.
+const SNAP_EPS = 1e-4;
+const FLOAT32_INSET_PX = 0.002;
+
+// Android records a frame in parts so that no submission has too many backdrop
+// reads for an older Adreno, but it can't split a saved layer (`kReadsPerPart` in
+// the react-native-skia patch). With more reads than this, the canvas draws
+// without the layer, and only its cropped edges differ a little from the export.
+const MAX_ISOLATED_READS_ANDROID = 32;
+
+// Inward integer device-pixel rect of the canvas, in document space. A saved
+// layer clipped to a fractional device rect has a partially transparent edge
+// pixel that `TileMode.Clamp` repeats outward, weakening the edge weight.
+function useSnappedCanvas(
+	{ width, height }: Size,
+	viewScale: DerivedValue<number>,
+	shownViewport?: ShownViewport,
+): DerivedValue<SkRect> {
+	const resting = useResting(
+		useMemo(() => ({ width, height }), [width, height]),
+	);
+	const dpr = PixelRatio.get();
+	return useDerivedValue<SkRect>(() => {
+		const { width: w, height: h } = resting.value;
+		const s = shownViewport ? shownViewport.scale.value : viewScale.value;
+		if (s <= 0) return rect(0, 0, w, h);
+		const ox = shownViewport ? shownViewport.offsetX.value : 0;
+		const oy = shownViewport ? shownViewport.offsetY.value : 0;
+		const iLeft = Math.ceil(ox * dpr - SNAP_EPS);
+		const iTop = Math.ceil(oy * dpr - SNAP_EPS);
+		const iRight = Math.floor((ox + w * s) * dpr + SNAP_EPS);
+		const iBottom = Math.floor((oy + h * s) * dpr + SNAP_EPS);
+		if (iRight <= iLeft || iBottom <= iTop) return rect(0, 0, w, h);
+		const left = ((iLeft + FLOAT32_INSET_PX) / dpr - ox) / s;
+		const top = ((iTop + FLOAT32_INSET_PX) / dpr - oy) / s;
+		const right = ((iRight - FLOAT32_INSET_PX) / dpr - ox) / s;
+		const bottom = ((iBottom - FLOAT32_INSET_PX) / dpr - oy) / s;
+		return rect(left, top, right - left, bottom - top);
+	}, [resting, viewScale, shownViewport, dpr]);
+}
+
 export function EditorScene({
 	document,
 	selectedLayerId,
 	selectedLayers,
 	draft,
 	viewScale,
+	shownViewport,
 	settledScale,
 	live,
 	measureGuides,
@@ -243,7 +291,23 @@ export function EditorScene({
 		return map;
 	}, [document.layers]);
 	const pastCanvas = useCanvasOutset(canvasSize, viewScale);
+	const snappedCanvas = useSnappedCanvas(canvasSize, viewScale, shownViewport);
 	const besideFrom = firstBesideCanvas(document.layers);
+	const newStrokeReadsBackdrop = Boolean(
+		stroke?.previewsNewLayer &&
+			(stroke.tool.type === "redactBox" ||
+				stroke.tool.type === "redactBrush") &&
+			stroke.tool.effect.type !== "solid",
+	);
+	// Isolate the canvas into its own layer only when a blur or pixelate
+	// redaction is active so backdrop filters clamp at the canvas edge instead
+	// of reading transparent mat pixels, grid lines, or cropped-away layers.
+	const canIsolate =
+		Platform.OS !== "android" ||
+		backdropReads(document.layers) <= MAX_ISOLATED_READS_ANDROID;
+	const isolateCanvas =
+		canIsolate &&
+		(redactionReach(document.layers) > 0 || newStrokeReadsBackdrop);
 	const renderLayer = (
 		layer: Layer,
 		clip: SkRect | DerivedValue<SkRect> | undefined,
@@ -323,64 +387,138 @@ export function EditorScene({
 			</Fragment>
 		);
 	};
+	const renderLoupeSubscene = (layer: Layer, index: number): ReactNode => {
+		const magnified = loupeSceneLayers(document.layers, index);
+		const isolate = canIsolate && redactionReach(magnified) > 0;
+		const loupeBesideFrom = isolate
+			? firstBesideCanvas(magnified)
+			: magnified.length;
+		const inDimmedLens = dimmedIds.has(layer.id);
+		return (
+			<>
+				{isolate && loupeBesideFrom < magnified.length && (
+					<Group clip={canvas} invertClip>
+						{magnified
+							.slice(loupeBesideFrom)
+							.map((child) =>
+								isClippedToCanvas(child)
+									? null
+									: renderLayer(child, undefined, undefined, inDimmedLens),
+							)}
+					</Group>
+				)}
+				<Group clip={isolate ? canvas : undefined}>
+					<Group layer={isolate || undefined}>
+						{document.background !== null && (
+							<DocumentBackgroundFill
+								width={document.width}
+								height={document.height}
+								background={document.background}
+							/>
+						)}
+						{magnified.map((child) =>
+							renderLayer(
+								child,
+								isClippedToCanvas(child) ? canvas : undefined,
+								undefined,
+								inDimmedLens,
+							),
+						)}
+					</Group>
+				</Group>
+			</>
+		);
+	};
+	const renderSceneLayer = (layer: Layer, index: number, inCanvas: boolean) => {
+		if (layer.hidden) return null;
+		if (!inCanvas && isClippedToCanvas(layer)) return null;
+		const loupeSubscene =
+			layer.type === "loupe" ? renderLoupeSubscene(layer, index) : undefined;
+		const clip = !inCanvas
+			? undefined
+			: isClippedToCanvas(layer)
+				? canvas
+				: !isolateCanvas && layer.type === "redaction" && index < besideFrom
+					? pastCanvas
+					: undefined;
+		return renderLayer(layer, clip, loupeSubscene);
+	};
+
+	const isolatedClip = isolateCanvas ? snappedCanvas : undefined;
+	const matClip = isolateCanvas ? snappedCanvas : canvas;
 
 	return (
 		<Group>
-			<CanvasBackground
-				bounds={canvas}
-				background={document.background}
-				viewScale={settledScale}
-			/>
-			{document.layers.map((layer, index) => {
-				if (layer.hidden) return null;
-				const loupeSubscene =
-					layer.type === "loupe" ? (
-						<>
-							{document.background !== null && (
-								<DocumentBackgroundFill
-									width={document.width}
-									height={document.height}
-									background={document.background}
-								/>
-							)}
-							{loupeSceneLayers(document.layers, index).map((magnified) =>
-								renderLayer(
-									magnified,
-									isClippedToCanvas(magnified) ? canvas : undefined,
-									undefined,
-									dimmedIds.has(layer.id),
-								),
-							)}
-						</>
-					) : undefined;
-				const clip = isClippedToCanvas(layer)
-					? canvas
-					: layer.type === "redaction" && index < besideFrom
-						? pastCanvas
-						: undefined;
-				return renderLayer(layer, clip, loupeSubscene);
-			})}
+			{isolateCanvas && besideFrom < document.layers.length && (
+				<Group clip={snappedCanvas} invertClip>
+					{document.layers
+						.slice(besideFrom)
+						.map((layer, offset) =>
+							renderSceneLayer(layer, besideFrom + offset, false),
+						)}
+					{newStrokeReadsBackdrop &&
+						stroke &&
+						strokeRendererOf(stroke.tool).renderNewLayer?.(
+							stroke,
+							stroke.tool,
+							viewScale,
+							canvasSize,
+						)}
+				</Group>
+			)}
+			{document.background === null && (
+				<Group clip={isolatedClip}>
+					<CanvasBackground
+						bounds={canvas}
+						background={null}
+						viewScale={settledScale}
+					/>
+				</Group>
+			)}
+			<Group clip={isolatedClip}>
+				<Group layer={isolateCanvas || undefined}>
+					{document.background !== null && (
+						<CanvasBackground
+							bounds={canvas}
+							background={document.background}
+							viewScale={settledScale}
+						/>
+					)}
+					{document.layers.map((layer, index) =>
+						renderSceneLayer(layer, index, true),
+					)}
+					{stroke?.erase && (
+						<SyncErase
+							key={stroke.erase.mode}
+							fades={stroke.erase.fades}
+							show={stroke.erase.show}
+						/>
+					)}
+					{stroke && <FollowStrokes landedId={stroke.landedId} />}
+					{newStrokeReadsBackdrop &&
+						stroke &&
+						strokeRendererOf(stroke.tool).renderNewLayer?.(
+							stroke,
+							stroke.tool,
+							viewScale,
+							canvasSize,
+						)}
+				</Group>
+			</Group>
 			{draft?.isNew && (
 				<Group transform={toTransformList(draft.layer.transform)}>
 					{draft.render(viewScale)}
 				</Group>
 			)}
-			{stroke?.erase && (
-				<SyncErase
-					key={stroke.erase.mode}
-					fades={stroke.erase.fades}
-					show={stroke.erase.show}
-				/>
-			)}
-			{stroke && <FollowStrokes landedId={stroke.landedId} />}
-			{stroke?.previewsNewLayer &&
+			{!newStrokeReadsBackdrop &&
+				stroke?.previewsNewLayer &&
 				strokeRendererOf(stroke.tool).renderNewLayer?.(
 					stroke,
 					stroke.tool,
 					viewScale,
 					canvasSize,
 				)}
-			<Group clip={canvas} invertClip>
+			<Group clip={matClip} invertClip>
 				<Fill color={colors.canvasWell} opacity={0.7} />
 				{/* BlurMask on a Rect uses Skia's analytical blurred-rect shader
 				    instead of an offscreen drop-shadow pass per frame. */}

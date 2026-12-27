@@ -12,7 +12,7 @@ import {
 } from "@jest/globals";
 import { renderHook } from "@testing-library/react-native";
 import { type ReactElement, useEffect, useState } from "react";
-import { PixelRatio } from "react-native";
+import { PixelRatio, Platform } from "react-native";
 import * as reanimated from "react-native-reanimated";
 import {
 	AlphaType,
@@ -43,6 +43,7 @@ import {
 import { createShapeLayer } from "../../layers/shape/shape";
 import { createSpotlightLayer } from "../../layers/spotlight/spotlight";
 import { createTextLayer } from "../../layers/text/text";
+import { DocumentRenderScene } from "../../render/DocumentRenderScene";
 import { useDecodedFills, useDecodedImage } from "../../render/useDecodedImage";
 import { dimmedLayerIds } from "../dimmedLayers";
 import { EditorScene, type SceneDraft } from "../EditorScene";
@@ -212,6 +213,11 @@ function scene(
 				selectedLayers={selected ? [selected] : []}
 				draft={draft}
 				viewScale={sharedValue(zoom)}
+				shownViewport={{
+					scale: sharedValue(zoom),
+					offsetX: sharedValue(offset),
+					offsetY: sharedValue(offset),
+				}}
 				settledScale={1}
 				live={live}
 				stroke={null}
@@ -788,7 +794,366 @@ describe("a redaction across the canvas's edge", () => {
 				}
 			}
 			assert.ok(covered > 150);
-			assert.ok(beside > 200);
+			// Solid redactions still fill beside the canvas when an unlocked layer
+			// sits below them; blur/pixelate isolate the mat pass from the canvas so
+			// an invisible layer beside the canvas leaves the mat untouched.
+			if (effect.type === "solid") {
+				assert.ok(beside > 200);
+			}
 		},
 	);
+});
+
+describe("editor canvas and export agree at the cropped edge", () => {
+	const DOC_SIZE = { width: 160, height: 120 };
+	const filterEffects: FilterEffect[] = [
+		{ type: "blur", radius: 12 },
+		{ type: "pixelate", size: 24 },
+	];
+	type FilterEffect = Exclude<RedactionEffect, { type: "solid" }>;
+	const filterCases = Object.entries(kinds).flatMap(([shape, create]) =>
+		filterEffects.map((effect) => ({
+			shape,
+			type: effect.type,
+			create,
+			effect,
+		})),
+	);
+
+	// White 6px strip right at the right edge next to bright red, so clamping
+	// to white differs strongly from ignoring transparent pixels outside.
+	function edgeStripeImage(width: number, height: number) {
+		const surface = Skia.Surface.MakeOffscreen(width, height);
+		assert.ok(surface);
+		const c = surface.getCanvas();
+		c.drawColor(Skia.Color("#FFFFFF"));
+		const red = Skia.Paint();
+		red.setColor(Skia.Color("#E61414"));
+		for (let x = 0; x < DOC_SIZE.width - 6; x += 24) {
+			c.drawRect({ x, y: 0, width: 14, height }, red);
+		}
+		// Strong green past the crop boundary (x >= DOC_SIZE.width) inside the
+		// locked photo itself, which must never bleed inside.
+		const green = Skia.Paint();
+		green.setColor(Skia.Color("#00FF00"));
+		c.drawRect(
+			{ x: DOC_SIZE.width, y: 0, width: width - DOC_SIZE.width, height },
+			green,
+		);
+		surface.flush();
+		return surface.makeImageSnapshot();
+	}
+
+	async function drawExport(
+		document: EditorDocument,
+		images: Map<string, ReturnType<typeof solidImage>>,
+	) {
+		const root = createRoot();
+		const element = <DocumentRenderScene document={document} images={images} />;
+		await root.render(element);
+		const surface = Skia.Surface.MakeOffscreen(document.width, document.height);
+		assert.ok(surface);
+		root.drawOnCanvas(surface.getCanvas());
+		surface.flush();
+		const pixels = await surface.makeImageSnapshot().readPixels(0, 0, {
+			width: document.width,
+			height: document.height,
+			colorType: ColorType.RGBA_8888,
+			alphaType: AlphaType.Unpremul,
+		});
+		root.unmount();
+		assert.ok(pixels instanceof Uint8Array);
+		return ({ x, y }: { x: number; y: number }) => {
+			const i = (y * document.width + x) * 4;
+			return [pixels[i], pixels[i + 1], pixels[i + 2]] as const;
+		};
+	}
+
+	function croppedPhoto(): ImageLayer {
+		return {
+			...createImageLayer(canvas, "edge-photo", 240, DOC_SIZE.height, true),
+			transform: {
+				...identityTransform,
+				x: 120,
+				y: DOC_SIZE.height / 2,
+			},
+			locked: true,
+		};
+	}
+
+	function redactionAtRightEdge(
+		create: (effect: RedactionEffect) => RedactionLayer,
+		effect: RedactionEffect,
+	): RedactionLayer {
+		const redaction = create(effect);
+		return {
+			...redaction,
+			transform: {
+				...redaction.transform,
+				x: DOC_SIZE.width - 10,
+				y: DOC_SIZE.height / 2,
+			},
+		};
+	}
+
+	beforeEach(() => {
+		jest.spyOn(PixelRatio, "get").mockReturnValue(1);
+		const images = new Map([
+			["edge-photo", edgeStripeImage(240, DOC_SIZE.height)],
+			["mask", topHalfMask(80)],
+		]);
+		jest
+			.mocked(useDecodedImage)
+			.mockImplementation((uri) => (uri ? (images.get(uri) ?? null) : null));
+		jest.mocked(useDecodedFills).mockReturnValue(new Map());
+	});
+
+	test.each(filterCases)(
+		"editor matches export within 40px of the cropped edge and never tints from a strong color outside: $type $shape",
+		async ({ create, effect }) => {
+			const photoLayer = croppedPhoto();
+			const redaction = redactionAtRightEdge(create, effect);
+			// Bright green unlocked shape just outside the right canvas edge.
+			const outsideGreen = box(
+				DOC_SIZE.width + 20,
+				DOC_SIZE.height / 2,
+				36,
+				"#00FF00",
+			);
+			const images = new Map([
+				["edge-photo", edgeStripeImage(240, DOC_SIZE.height)],
+				["mask", topHalfMask(80)],
+			]);
+			const exported = await drawExport(
+				{
+					...canvas,
+					width: DOC_SIZE.width,
+					height: DOC_SIZE.height,
+					background: null,
+					layers: [photoLayer, outsideGreen, redaction],
+				},
+				images,
+			);
+			const live = await liveTransform();
+			const offset = 40;
+			const editor = await draw(
+				scene([photoLayer, outsideGreen, redaction], live, {
+					size: DOC_SIZE,
+					offset,
+					zoom: 1,
+				}),
+			);
+			let maxDiff = 0;
+			let checked = 0;
+			// Rows covered by every redaction shape (mask covers top half of 80px centered at y=60 -> y=20..58).
+			for (let y = 35; y < 55; y++) {
+				for (let x = DOC_SIZE.width - 40; x < DOC_SIZE.width; x++) {
+					const ed = editor({ x: offset + x, y: offset + y });
+					const ex = exported({ x, y });
+					const diff = Math.max(
+						Math.abs(ed[0] - ex[0]),
+						Math.abs(ed[1] - ex[1]),
+						Math.abs(ed[2] - ex[2]),
+					);
+					if (diff > maxDiff) maxDiff = diff;
+					checked++;
+					// Green channel must never exceed red (no green bleed from outsideGreen or cropped photo).
+					assert.ok(
+						ed[1] <= ed[0] + 2,
+						`green bleed at (${x},${y}): editor=${ed} export=${ex}`,
+					);
+				}
+			}
+			assert.ok(checked > 500);
+			assert.ok(
+				maxDiff <= 3,
+				`editor vs export differed by ${maxDiff} near cropped edge`,
+			);
+			// The unlocked green shape outside the canvas must still be covered by
+			// the redaction on the mat (not uncovered bright green).
+			const onMat = editor({ x: offset + DOC_SIZE.width + 10, y: offset + 45 });
+			assert.ok(
+				onMat[1] - onMat[0] < 120,
+				`outside layer uncovered on mat: ${onMat}`,
+			);
+		},
+	);
+
+	test.each([
+		{ name: "fractional offset 40.5", offset: 40.5, zoom: 1 },
+		{ name: "fractional offset 40.9", offset: 40.9, zoom: 1 },
+		{ name: "fractional zoom 1.37", offset: 40.5, zoom: 1.37 },
+		{ name: "zoomed in with left/top off-screen", offset: -120.5, zoom: 2 },
+	])("blur and pixelate match export at $name", async ({ offset, zoom }) => {
+		const photoLayer = croppedPhoto();
+		const images = new Map([
+			["edge-photo", edgeStripeImage(240, DOC_SIZE.height)],
+		]);
+		const live = await liveTransform();
+		for (const effect of filterEffects) {
+			const redaction = createRedactionBox(
+				{
+					x: DOC_SIZE.width - 50,
+					y: 20,
+					width: 80,
+					height: 80,
+				},
+				effect,
+			);
+			const outsideGreen = box(DOC_SIZE.width + 20, 60, 36, "#00FF00");
+			const exported = await drawExport(
+				{
+					...canvas,
+					width: DOC_SIZE.width,
+					height: DOC_SIZE.height,
+					background: null,
+					layers: [photoLayer, outsideGreen, redaction],
+				},
+				images,
+			);
+			const editor = await draw(
+				scene([photoLayer, outsideGreen, redaction], live, {
+					size: DOC_SIZE,
+					offset,
+					zoom,
+				}),
+			);
+			let maxDiff = 0;
+			let checked = 0;
+			for (let y = 35; y < 80; y += 3) {
+				for (let x = DOC_SIZE.width - 36; x < DOC_SIZE.width - 1; x++) {
+					const sx = Math.round(offset + (x + 0.5) * zoom - 0.5);
+					const sy = Math.round(offset + (y + 0.5) * zoom - 0.5);
+					if (sx < 0 || sx >= WIDTH || sy < 0 || sy >= HEIGHT) continue;
+					const ed = editor({ x: sx, y: sy });
+					// A 0.5px subpixel shift can straddle a sharp 24px pixelate block
+					// seam; allow matching the adjacent document pixel on that seam.
+					const candidates =
+						effect.type === "pixelate"
+							? [
+									exported({ x, y }),
+									exported({ x: Math.max(0, x - 1), y }),
+									exported({ x: Math.min(DOC_SIZE.width - 1, x + 1), y }),
+								]
+							: [exported({ x, y })];
+					const diff = Math.min(
+						...candidates.map((ex) =>
+							Math.max(
+								Math.abs(ed[0] - ex[0]),
+								Math.abs(ed[1] - ex[1]),
+								Math.abs(ed[2] - ex[2]),
+							),
+						),
+					);
+					if (diff > maxDiff) maxDiff = diff;
+					checked++;
+					assert.ok(
+						ed[1] <= ed[0] + 2,
+						`green bleed at (${x},${y}): editor=${ed}`,
+					);
+				}
+			}
+			assert.ok(checked > 200, `too few visible samples: ${checked}`);
+			const limit = effect.type === "pixelate" ? 8 : 4;
+			assert.ok(
+				maxDiff <= limit,
+				`${effect.type} at ${offset}x${zoom} differed by ${maxDiff}`,
+			);
+		}
+	});
+
+	test.each(filterEffects)(
+		"editor loupe matches export at the cropped edge with outside color: $type",
+		async (effect) => {
+			const photoLayer = croppedPhoto();
+			const redaction = createRedactionBox(
+				{ x: DOC_SIZE.width - 50, y: 20, width: 80, height: 80 },
+				effect,
+			);
+			const outsideGreen = box(DOC_SIZE.width + 20, 60, 36, "#00FF00");
+			const behindLens = box(60, 60, 100, "#0000FF");
+			const edgeLoupe = createLoupeLayer(
+				{ x: 20, y: 20, width: 80, height: 80 },
+				{
+					source: { x: DOC_SIZE.width - 12 - 60, y: 0 },
+					zoom: 2,
+					connector: false,
+					borderColor: "#FFFFFF",
+					shadow: null,
+				},
+			);
+			const layers = [
+				photoLayer,
+				behindLens,
+				outsideGreen,
+				redaction,
+				edgeLoupe,
+			];
+			const images = new Map([
+				["edge-photo", edgeStripeImage(240, DOC_SIZE.height)],
+			]);
+			const exported = await drawExport(
+				{
+					...canvas,
+					width: DOC_SIZE.width,
+					height: DOC_SIZE.height,
+					background: null,
+					layers,
+				},
+				images,
+			);
+			const live = await liveTransform();
+			const offset = 40;
+			const editor = await draw(
+				scene(layers, live, { size: DOC_SIZE, offset, zoom: 1 }),
+			);
+			let maxDiff = 0;
+			let checked = 0;
+			// Left half of the lens shows the magnified inside of the canvas edge.
+			for (let y = 36; y < 84; y += 2) {
+				for (let x = 32; x < 78; x += 2) {
+					const ed = editor({ x: offset + x, y: offset + y });
+					const ex = exported({ x, y });
+					const diff = Math.max(
+						Math.abs(ed[0] - ex[0]),
+						Math.abs(ed[1] - ex[1]),
+						Math.abs(ed[2] - ex[2]),
+					);
+					if (diff > maxDiff) maxDiff = diff;
+					checked++;
+				}
+			}
+			assert.ok(checked > 400);
+			assert.ok(maxDiff <= 3, `editor loupe vs export differed by ${maxDiff}`);
+		},
+	);
+
+	// An older Adreno stalls on a submission with too many backdrop reads, and
+	// Android can't split up a saved layer's.
+	test("draws many redactions without the layer on Android", async () => {
+		const live = await liveTransform();
+		const effect: RedactionEffect = { type: "blur", radius: 12 };
+		const edge = redactionAtRightEdge(kinds.box, effect);
+		const paint = async (reads: number, os: "ios" | "android") => {
+			const platform = jest.replaceProperty(Platform, "OS", os);
+			const layers = [
+				croppedPhoto(),
+				...Array.from({ length: reads - 1 }, (_, i) => ({
+					...createRedactionBox({ x: 4, y: 4, width: 8, height: 8 }, effect),
+					id: `far-${i}`,
+				})),
+				edge,
+			];
+			const at = await draw(
+				scene(layers, live, { size: DOC_SIZE, offset: 40, zoom: 1 }),
+			);
+			platform.restore();
+			return Array.from(
+				{ length: 6 },
+				(_, i) => at({ x: 40 + DOC_SIZE.width - 1 - i, y: 100 })[1],
+			);
+		};
+		assert.deepEqual(await paint(32, "android"), await paint(32, "ios"));
+		assert.notDeepEqual(await paint(33, "android"), await paint(33, "ios"));
+	});
 });

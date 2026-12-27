@@ -269,3 +269,74 @@ describe("documentFromSelection rendered with overlapping redactions", () => {
 		assert.ok(!showsSecret(pixels));
 	});
 });
+
+describe("a loupe magnifying a redacted canvas edge", () => {
+	beforeAll(() => {
+		Object.assign(global, { IS_REACT_ACT_ENVIRONMENT: false });
+	});
+
+	const filterCases = cases.filter(({ effect }) => effect.type !== "solid");
+
+	test.each(filterCases)(
+		"clamps at the canvas edge instead of sampling behind the lens or outside the canvas: $type $shape",
+		async ({ create, effect }) => {
+			// Blue rectangle behind the loupe lens, and bright green unlocked shape
+			// just past the right canvas edge. Neither may tint the magnified canvas
+			// edge inside the lens.
+			const behindLens = createShapeLayer(
+				"rectangle",
+				{ x: 250, y: 100, width: 140, height: 140, rotation: 0 },
+				{ color: "#0000FF", strokeWidth: 2, fillMode: "filled" },
+			);
+			const outsideGreen = createShapeLayer(
+				"rectangle",
+				{ x: WIDTH + 16, y: 60, width: 32, height: 120, rotation: 0 },
+				{ color: "#00FF00", strokeWidth: 2, fillMode: "filled" },
+			);
+			const edgeRed = createShapeLayer(
+				"rectangle",
+				{ x: WIDTH - 20, y: 60, width: 32, height: 120, rotation: 0 },
+				{ color: "#FF0000", strokeWidth: 2, fillMode: "filled" },
+			);
+			const base = create(effect);
+			const redaction: RedactionLayer = {
+				...base,
+				transform: { ...base.transform, x: WIDTH - 10, y: 60 },
+			};
+			// Source sits right at the right edge (x = WIDTH - 12, y = 48).
+			const loupe = createLoupeLayer(LENS, {
+				source: { x: WIDTH - 12 - 250, y: 48 - 100 },
+				zoom: 2,
+				connector: false,
+				borderColor: "#FFFFFF",
+				shadow: null,
+			});
+			const clean = await drawLens([edgeRed, redaction, loupe]);
+			const polluted = await drawLens([
+				edgeRed,
+				behindLens,
+				outsideGreen,
+				redaction,
+				loupe,
+			]);
+			// Compare the left half of the lens (which shows the inside of the canvas
+			// right up to x = WIDTH - 1).
+			let maxDiff = 0;
+			for (let y = 20; y < 80; y++) {
+				for (let x = 10; x < 68; x++) {
+					const i = (y * LENS.width + x) * 4;
+					const diff = Math.max(
+						Math.abs(clean[i] - polluted[i]),
+						Math.abs(clean[i + 1] - polluted[i + 1]),
+						Math.abs(clean[i + 2] - polluted[i + 2]),
+					);
+					if (diff > maxDiff) maxDiff = diff;
+				}
+			}
+			assert.ok(
+				maxDiff <= 2,
+				`loupe edge differed by ${maxDiff} with outside/behind-lens colors`,
+			);
+		},
+	);
+});

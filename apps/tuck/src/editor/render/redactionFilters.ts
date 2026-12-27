@@ -7,6 +7,7 @@ import {
 } from "react-native-skia";
 import { type Point, type Transform, toLayerSpace } from "../document/geometry";
 import type { Layer } from "../layers/layer";
+import { loupeSceneLayers } from "../layers/loupe/loupe";
 import type { RedactionEffect } from "../layers/redaction/redaction";
 
 // In sigmas: past three, a Gaussian's weights round to nothing.
@@ -182,4 +183,18 @@ export function redactionReach(layers: readonly Layer[]): number {
 		if (zoom > 0) aboveLens += own;
 	}
 	return zoom > 0 ? reach * zoom + aboveLens : reach;
+}
+
+// How many times drawing `layers` reads back what's already drawn. A loupe draws
+// the redactions in its lens again.
+export function backdropReads(layers: readonly Layer[]): number {
+	let reads = 0;
+	layers.forEach((layer, index) => {
+		if (layer.hidden) return;
+		if (layer.type === "redaction" && layer.effect.type !== "solid") reads++;
+		if (layer.type === "loupe") {
+			reads += backdropReads(loupeSceneLayers(layers, index));
+		}
+	});
+	return reads;
 }
