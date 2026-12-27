@@ -6,6 +6,7 @@ import {
 	type ErrorBoundaryProps,
 	Stack,
 	ThemeProvider,
+	useNavigationContainerRef,
 	usePathname,
 	useRouter,
 } from "expo-router";
@@ -17,6 +18,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { bundledAsset } from "@/platform/bundledAsset";
 import { isSkiaLoaded, loadSkia, resetFailedSkia } from "@/platform/skia";
 import { leaveEditor } from "@/screens/editor/EditorOpening";
+import { setRootStateReader } from "@/screens/editor/projectLink";
 import { PageHead, SUPPORT_EMAIL } from "@/site";
 import { Button } from "@/ui/controls/Button";
 import { errorMessage } from "@/ui/errorMessage";
@@ -41,8 +43,13 @@ const navigationTheme = {
 if (Platform.OS !== "web")
 	void SystemUI.setBackgroundColorAsync(colors.background);
 
-// A screen that fails leaves the Stack, and so the address, in place.
-export const unstable_settings = { screenErrorBoundary: ScreenErrorBoundary };
+// A screen that fails leaves the Stack, and so the address, in place. On native,
+// anchoring to Home puts it behind a route opened by a cold link so Back and
+// swipe-back go Home; web leaves browser history as the browser manages it.
+export const unstable_settings = {
+	screenErrorBoundary: ScreenErrorBoundary,
+	...(Platform.OS !== "web" && { anchor: "index" }),
+};
 
 // Basic Latin subsets, made as docs/development.md describes.
 const numeralFaces = [
@@ -57,6 +64,14 @@ const numeralFaces = [
 ] as const;
 
 export default function Layout() {
+	const navigationRef = useNavigationContainerRef();
+	useEffect(() => {
+		setRootStateReader(() =>
+			navigationRef.isReady() ? navigationRef.getRootState() : undefined,
+		);
+		return () => setRootStateReader(null);
+	}, [navigationRef]);
+
 	// Only the editor waits for the text fonts (its route suspends on them),
 	// so every other page shows at once, with the system font standing in
 	// for Home's wordmark until Anton loads. On web this waits for CanvasKit

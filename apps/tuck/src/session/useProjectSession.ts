@@ -1,5 +1,5 @@
 import { useIsFocused } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { EditorDocument } from "@/editor/core";
 import {
 	getOpenDocument,
@@ -71,23 +71,14 @@ export function useProjectSession(routeId: string): ProjectSession {
 		gone: boolean;
 	} | null>(null);
 	const failed = failure?.routeId === routeId ? failure : null;
-	// Set at once, so a render before the project opens can't open it again.
-	const opening = useRef(false);
-	const wanted = useRef(focused);
 
 	useEffect(() => {
-		wanted.current = focused;
-		return () => {
-			wanted.current = false;
-		};
-	}, [focused]);
-
-	useEffect(() => {
-		if (document || !focused || failed || opening.current) return;
-		opening.current = true;
+		if (document || !focused || failed) return;
+		let wanted = true;
 		void appSession
-			.open(routeId, () => wanted.current)
+			.open(routeId, () => wanted)
 			.catch((error: unknown) => {
+				if (!wanted) return;
 				const message = errorMessage(error);
 				setFailure({
 					routeId,
@@ -95,10 +86,10 @@ export function useProjectSession(routeId: string): ProjectSession {
 					openElsewhere: isProjectOpenElsewhere(error),
 					gone: message === PROJECT_GONE_MESSAGE,
 				});
-			})
-			.finally(() => {
-				opening.current = false;
 			});
+		return () => {
+			wanted = false;
+		};
 	}, [document, focused, failed, routeId]);
 
 	const retry = useCallback(() => setFailure(null), []);

@@ -57,7 +57,7 @@ export default function EditorScreen() {
 			<Suspense fallback={<EditorOpening />}>
 				<LoadFonts />
 				<LoadDocumentFonts document={session.document} />
-				<OpenProject document={session.document} />
+				<OpenProject key={id} document={session.document} />
 			</Suspense>
 		);
 	}
