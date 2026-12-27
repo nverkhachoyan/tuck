@@ -1071,6 +1071,28 @@ describe("thumbnails", () => {
 		});
 	});
 
+	test("a save in the same millisecond as the old thumbnail still withholds it", async () => {
+		const fixedNow = 1_700_000_000_000;
+		jest.spyOn(Date, "now").mockReturnValue(fixedNow);
+		const harness = createHarness();
+		const { id, document } = await harness.projects.createProject(photo);
+		await harness.projects.closeProject(id, document, render("data:image/old"));
+		const reopened = await harness.projects.openProject(id);
+		assert.ok(reopened);
+
+		const redacted = addRedaction(reopened);
+		harness.projects.queueAutosave(id, redacted);
+		harness.projects.flushAutosave();
+		await tick();
+
+		const autosaved = savedProject(harness, id);
+		assert.notEqual(autosaved.updatedAt, autosaved.thumbnail?.updatedAt);
+		const listed = await harness.projects.listProject(id);
+		assert.ok(listed?.status === "ready");
+		assert.equal(listed.thumbnail, null);
+		assert.equal(listed.thumbnailOutdated, true);
+	});
+
 	test("a thumbnail that fails to render doesn't stop closing", async () => {
 		jest.spyOn(console, "warn").mockImplementation(() => {});
 		const harness = createHarness();

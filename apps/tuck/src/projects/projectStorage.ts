@@ -20,6 +20,18 @@ const previewsDirectory = new Directory(
 );
 const previewDirectory = (id: string) => new Directory(previewsDirectory, id);
 
+// Asking the disk again on every autosave would hold up the JS thread.
+const createdDirectories = new Set<string>();
+
+function ensureProjectDirectory(id: string): Directory {
+	const directory = projectDirectory(id);
+	if (!createdDirectories.has(id)) {
+		directory.create({ intermediates: true, idempotent: true });
+		createdDirectories.add(id);
+	}
+	return directory;
+}
+
 // Native has one app instance; web holds a cross-tab lock.
 async function claimProject(_id: string): Promise<boolean> {
 	return true;
@@ -132,16 +144,22 @@ async function readProjectFile(id: string): Promise<string | null> {
 }
 
 // Write to a draft first so an interrupted save can't leave a half-written file.
+// File writes and move run off the JS thread so periodic autosaves don't hitch drawing.
 async function writeProjectFile(id: string, json: string, summary: string) {
-	const directory = projectDirectory(id);
-	directory.create({ intermediates: true, idempotent: true });
+	const directory = ensureProjectDirectory(id);
 	const draft = new File(directory, PROJECT_DRAFT);
-	draft.create({ overwrite: true });
-	await draft.write(json);
-	// Emptied first: file times can be whole seconds, too coarse for the stamp to
-	// tell an interrupted save from the one before it.
-	new File(directory, SUMMARY).create({ overwrite: true });
-	draft.moveSync(new File(directory, PROJECT), { overwrite: true });
+	const summaryFile = new File(directory, SUMMARY);
+	// Emptied before moving the draft: file times can be whole seconds, too coarse
+	// for the stamp to tell an interrupted save from the one before it.
+	try {
+		await Promise.all([draft.write(json), summaryFile.write("")]);
+	} catch (error) {
+		if (directory.exists) throw error;
+		createdDirectories.delete(id);
+		ensureProjectDirectory(id);
+		await Promise.all([draft.write(json), summaryFile.write("")]);
+	}
+	await draft.move(new File(directory, PROJECT), { overwrite: true });
 	await writeSummary(id, projectStamp(id), summary);
 }
 
@@ -158,7 +176,6 @@ async function writeSummary(id: string, stamp: string | null, summary: string) {
 	if (stamp === null) return;
 	try {
 		const file = new File(projectsDirectory, id, SUMMARY);
-		file.create({ overwrite: true });
 		await file.write(`${stamp}\n${summary}`);
 	} catch (error) {
 		console.warn("Couldn't keep the project's summary", error);
@@ -190,6 +207,7 @@ async function remakeSummary(
 }
 
 async function removeProject(id: string) {
+	createdDirectories.delete(id);
 	for (const directory of [projectDirectory(id), previewDirectory(id)]) {
 		if (directory.exists) directory.delete();
 	}
