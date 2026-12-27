@@ -8,8 +8,7 @@ import {
 	useCanvasTextGesture,
 	useSelectionHandleGesture,
 } from "@tuck/skia-text-input";
-import { type RefObject, useCallback, useEffect, useMemo } from "react";
-import { Platform, type ViewInstance } from "react-native";
+import { useCallback, useMemo } from "react";
 import { useSimultaneousGestures } from "react-native-gesture-handler";
 import {
 	type Point,
@@ -137,19 +136,4 @@ export function useEditTextGesture({
 	});
 
 	return useSimultaneousGestures(handle.gesture, textGesture);
-}
-
-// While text is typed, a press in `containerRef` leaves the caret in the hidden
-// text input on web.
-export function useKeepTextFocus(
-	containerRef: RefObject<ViewInstance | null>,
-	keepFocus: boolean,
-) {
-	useEffect(() => {
-		if (Platform.OS !== "web" || !keepFocus) return;
-		const node = containerRef.current as unknown as HTMLElement | null;
-		const holdFocus = (event: MouseEvent) => event.preventDefault();
-		node?.addEventListener("mousedown", holdFocus, true);
-		return () => node?.removeEventListener("mousedown", holdFocus, true);
-	}, [containerRef, keepFocus]);
 }

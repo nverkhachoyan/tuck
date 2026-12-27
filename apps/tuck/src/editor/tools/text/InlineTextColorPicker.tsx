@@ -1,5 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef } from "react";
+import {
+	Platform,
+	Pressable,
+	StyleSheet,
+	View,
+	type ViewInstance,
+} from "react-native";
 import { clampHue, useHsvColor } from "@/ui/color/ColorPicker";
 import { ColorSliderBar } from "@/ui/color/ColorSliderBar";
 import { hsvToHex, hsvToTone, toneToHsv } from "@/ui/color/color";
@@ -14,6 +21,7 @@ import { RingChoice } from "@/ui/controls/RingChoice";
 import { interaction } from "@/ui/interaction";
 import { Text } from "@/ui/Text";
 import { colors, numerals, radii, typography, webTransition } from "@/ui/theme";
+import { isKeyboardModality } from "@/ui/webFocus";
 import { visibleRecentColors } from "../../controls/recentColors";
 import { softShadow } from "../../layers/shadow";
 import type { TextLayer, TextLayerEdit } from "../../layers/text/text";
@@ -40,6 +48,11 @@ export function InlineTextColorPicker({
 	onPreview?: (patch: TextLayerEdit) => void;
 	onClose: () => void;
 }) {
+	const backRef = useRef<ViewInstance>(null);
+	useEffect(() => {
+		if (Platform.OS !== "web" || !isKeyboardModality()) return;
+		(backRef.current as unknown as HTMLElement | null)?.focus();
+	}, []);
 	const value =
 		colorKey === "shadowColor"
 			? (layer.shadow?.color ?? "#000000")
@@ -93,6 +106,7 @@ export function InlineTextColorPicker({
 				]}
 			>
 				<Pressable
+					ref={backRef}
 					accessibilityRole="button"
 					accessibilityLabel="Back to text style tabs"
 					onPress={onClose}

@@ -20,6 +20,7 @@ import { Canvas, Group } from "react-native-skia";
 import { Surface } from "@/ui/controls/Surface";
 import { Text } from "@/ui/Text";
 import { colors, radii, typography } from "@/ui/theme";
+import { useKeepTextFocus } from "@/ui/webFocus";
 import type { Point, Rect } from "../document/geometry";
 import { type BoxShape, isPhotoSlot } from "../layers/shape/shape";
 import type { CanvasContextMenuState } from "./CanvasContextMenu";
@@ -37,7 +38,6 @@ import {
 	type CanvasGestureProps,
 	useCanvasGestures,
 } from "./input/useCanvasGestures";
-import { useKeepTextFocus } from "./input/useEditTextGesture";
 import type { CanvasRegion } from "./RegionOutline";
 import { SyncSelection } from "./selection/liveTransform";
 import { CaughtOutlines, MarqueeBox } from "./selection/SelectionOverlay";

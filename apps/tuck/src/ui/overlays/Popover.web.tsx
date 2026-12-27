@@ -181,8 +181,24 @@ function PopoverFrame({
 		const items = focusableIn(card);
 		(items[0] ?? card).focus();
 
-		const trapTab = (event: KeyboardEvent) => {
-			if (event.key !== "Tab" || !isTopmost()) return;
+		const handleCaptureKeyDown = (event: KeyboardEvent) => {
+			if (!isTopmost()) return;
+			// When focus returned outside the popover (for example to a hidden
+			// text input after a mouse drag inside a text popover), close the
+			// popover before underlying Escape handlers finish text editing.
+			if (
+				event.key === "Escape" &&
+				!isComposingKey(event) &&
+				!layer.contains(event.target as Node) &&
+				!isInsideModal(event.target)
+			) {
+				swallowNextEscapeKeyUp();
+				event.preventDefault();
+				event.stopPropagation();
+				onCloseRef.current();
+				return;
+			}
+			if (event.key !== "Tab") return;
 			const all = focusableIn(card);
 			if (all.length === 0) {
 				card.focus();
@@ -234,14 +250,14 @@ function PopoverFrame({
 			if (layer.contains(event.target as Node)) event.stopPropagation();
 		};
 
-		window.addEventListener("keydown", trapTab, true);
+		window.addEventListener("keydown", handleCaptureKeyDown, true);
 		document.body.addEventListener("keydown", handleKeyDown);
 		document.addEventListener("keydown", handleKeyDown);
 		return () => {
 			if (focusFrame !== null) cancelAnimationFrame(focusFrame);
 			const index = openPopovers.lastIndexOf(card);
 			if (index !== -1) openPopovers.splice(index, 1);
-			window.removeEventListener("keydown", trapTab, true);
+			window.removeEventListener("keydown", handleCaptureKeyDown, true);
 			document.body.removeEventListener("keydown", handleKeyDown);
 			document.removeEventListener("keydown", handleKeyDown);
 			const restore = restoreRef.current;
@@ -307,6 +323,14 @@ function PopoverFrame({
 
 function focusableIn(card: HTMLElement) {
 	return [...card.querySelectorAll<HTMLElement>(FOCUSABLE)];
+}
+
+function isInsideModal(target: EventTarget | null) {
+	return Boolean(
+		target &&
+			typeof (target as { closest?: unknown }).closest === "function" &&
+			(target as Element).closest('[aria-modal="true"], [role="alertdialog"]'),
+	);
 }
 
 // React Native's style types omit web-only `position: "fixed"`.

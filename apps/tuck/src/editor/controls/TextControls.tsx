@@ -1,7 +1,6 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { type ComponentProps, useEffect, useRef } from "react";
+import { type ComponentProps, useRef } from "react";
 import {
-	Platform,
 	Pressable,
 	ScrollView,
 	StyleSheet,
@@ -19,6 +18,7 @@ import {
 	space,
 	webTransition,
 } from "@/ui/theme";
+import { useKeepTextFocus } from "@/ui/webFocus";
 import {
 	resolveTextFontWeight,
 	supportsFontWeight,
@@ -110,13 +110,7 @@ function FontMenu({
 	onPick: (font: TextFont) => void;
 }) {
 	const menuRef = useRef<ViewInstance>(null);
-	useEffect(() => {
-		if (Platform.OS !== "web" || !keepFocus) return;
-		const node = menuRef.current as unknown as HTMLElement | null;
-		const holdFocus = (event: MouseEvent) => event.preventDefault();
-		node?.addEventListener("mousedown", holdFocus, true);
-		return () => node?.removeEventListener("mousedown", holdFocus, true);
-	}, [keepFocus]);
+	useKeepTextFocus(menuRef, keepFocus);
 	return (
 		<ScrollView
 			style={styles.menuScroll}
