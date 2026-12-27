@@ -582,7 +582,6 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 - **Cause:** `WorkletHermesRuntime` allocates too slowly per cycle for Hades to trigger an Old-Gen collection on its own, and `WorkletsModule.kt` registered no `ComponentCallbacks2` handler. Uncollected Old-Gen UI closures kept `std::shared_ptr<SerializableRemoteFunction>` alive, pinning JS callbacks as strong `(Custom)` GC roots in the main JS runtime. Even when React Native's `MemoryPressureRouter` ran a JS GC on `onTrimMemory`, it ran before any UI runtime GC could drop those roots.
 - **Fix:** Patch `WorkletsModule.kt` to register `ComponentCallbacks2` (unregistering in `invalidate()`), filter to severe/background trim levels (`TRIM_MEMORY_RUNNING_CRITICAL`, `>= TRIM_MEMORY_BACKGROUND`, and `onLowMemory`), schedule `rt.instrumentation().collectGarbage(cause)` on each queued `WorkletRuntime`'s own thread/lock, and schedule a follow-up JS GC only after every worklet runtime finishes. Also expose `collectGarbageOnUI` and call it once idle after `appSession` closes a document (`platform/trimWorklets.ts`), freeing UI-held roots before OS pressure arrives (~15 ms on Pixel 3a while idle on Home).
 - **Rule:** Cross-runtime GC must collect worklet runtimes before the main JS runtime, and never hold `RNRuntimeStatus`'s `shared_mutex` across `collectGarbage` (finalizers take the same `shared_lock`, which can deadlock with a waiting writer on Bionic).
-||||||| ccc31874
 
 ## Reanimated `FadeIn*` layout animations stalled or mispositioned overlays on Android
 
