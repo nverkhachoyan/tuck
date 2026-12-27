@@ -77,6 +77,7 @@ Metro, checks, web, and Android (with KVM `-gpu host`) run on Linux. For iOS nat
 - Run `TUCK_MAC=<ssh-host> pnpm ios:remote` (extra args forward to `expo run:ios`; set `RCT_METRO_PORT` if Metro isn't on 8081). It sends the working tree, uncommitted files included, to the Mac's clone (`~/Dev/tuck`) as a commit on no branch, builds there, and launches against Linux Metro.
   - It stops if that clone has uncommitted changes, and leaves it on the sent commit: `git switch main` there puts it back.
   - After an `app.json` or config plugin change, regenerate the Mac's `ios/` too: `pnpm expo prebuild --platform ios --clean` there, on the sent commit.
+  - After a `patches/` change to a native library, run `pod install` in the Mac's `apps/tuck/ios/` on the sent commit, then build again. pnpm puts each patch version in its own folder, and the Pods project keeps compiling the old one while the build still succeeds.
 - The Mac needs Node/pnpm on a `zsh -lc` `PATH`.
 - Code signing fails over SSH (`errSecInternalComponent`), so builds for a physical device have to start in the Mac's desktop session.
 
@@ -176,8 +177,9 @@ Re-verify or carry forward when upgrading these packages:
   - In a web export, block the project chunk (`index-….js`), open a project, unblock, press "Try again"; repeat by reopening from Home — both must re-request and open.
 - **`patches/react-native-reanimated@4.7.1.patch`** (`src/`, which only native bundles read):
   - Log the gesture callbacks ([GOTCHAS.md](./GOTCHAS.md#quick-drags-were-lost-while-gesture-handlers-were-swapped)), then on an Android phone send six `adb shell input swipe` calls in one command over a selected layer, ten times, on a dev bundle and on `EXPO_NO_METRO_LAZY=1 pnpm start --no-dev --minify`. Each swipe must log `onBegin`, `onActivate`, `onDeactivate` and `onFinalize`. Drop the patch once upstream's `updateEventHandler` serializes the new handler before it removes the old one.
-- **`patches/react-native-worklets@0.13.0.patch`**:
-  - Open/close a project repeatedly on iOS/Hermes measuring the JS heap after `gc()` — closed editor fibers/worklets must not accumulate.
+- **`patches/react-native-worklets@0.13.0.patch`** (`src/memory/serializable.native.ts`, `Common/cpp/`, `android/`):
+  1. Weak-caching clones holding remote functions: open/close a project repeatedly on iOS/Hermes measuring the JS heap after `gc()` — closed editor fibers/worklets must not accumulate.
+  2. Android `ComponentCallbacks2` memory trimming & `collectGarbageOnUI` (`workletsPatch.test.ts`): on Android, repeat 6 open → export → Home cycles on a multi-layer / 12 MP framed project, send `TRIM_MEMORY_RUNNING_CRITICAL` and `TRIM_MEMORY_BACKGROUND`, and check `dumpsys meminfo com.nverk.tuck` — `Worklet[UI]` collects its Old-Gen heap before follow-up JS GC so closed editor `NativeState` and `(Custom)` roots do not accumulate, and trimming while the editor is open does not break drawing, panning, export, backgrounding, or reload.
 - **`patches/react-native-gesture-handler@3.3.0.patch`** (`android/` and `apple/` native):
   - Dispatches Android config and relation updates onto the UI thread, configures new handlers before registering them, synchronizes `RNGestureHandlerInteractionManager`, and avoids clearing `dispatchesReanimatedEvents`/`dispatchesAnimatedEvents`/`needsPointerData` or bouncing `enabled`/`manualActivation` mid-update on Android and iOS (`gestureHandlerPatch.test.ts`). Re-verify with dense pen bursts on a 165-layer project on Android (minified and dev) logging `globalThis.__RUNTIME_KIND === 1` — zero JS-thread dispatches and every stroke saved exact.
 

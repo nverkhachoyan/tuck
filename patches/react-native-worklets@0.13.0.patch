@@ -1,3 +1,382 @@
+diff --git a/Common/cpp/worklets/NativeModules/JSIWorkletsModuleProxy.cpp b/Common/cpp/worklets/NativeModules/JSIWorkletsModuleProxy.cpp
+index 54ffc1e45ad82477a2c817d6d14d4ff640f9ddde..4c1e268f57d5dd97147f16bdb07e2445a4eadb9e 100644
+--- a/Common/cpp/worklets/NativeModules/JSIWorkletsModuleProxy.cpp
++++ b/Common/cpp/worklets/NativeModules/JSIWorkletsModuleProxy.cpp
+@@ -1,3 +1,4 @@
++#include <jsi/instrumentation.h>
+ #include <jsi/jsi.h>
+ #include <react/debug/react_native_assert.h>
+ #include <worklets/Compat/Holders.h>
+@@ -750,6 +751,19 @@ jsi::Object JSIWorkletsModuleProxy::toOptimizedObject(jsi::Runtime &rt) const {
+         return jsi::Value(std::move(obj));
+       });
+ 
++  jsi_utils::addMethod<1>(
++      rt,
++      obj,
++      "collectGarbageOnUI",
++      [uiWorkletRuntime = uiWorkletRuntime_](jsi::Runtime &rt, const jsi::Value &, const jsi::Value(&args)[1]) {
++        const auto cause = args[0].isString() ? args[0].asString(rt).utf8(rt) : std::string("manual");
++        if (auto strongRuntime = uiWorkletRuntime.lock()) {
++          if (strongRuntime->hasAsyncQueue()) {
++            strongRuntime->schedule([cause](jsi::Runtime &uiRt) { uiRt.instrumentation().collectGarbage(cause); });
++          }
++        }
++      });
++
+   /* #region deprecated */
+ 
+   jsi_utils::addMethod<2>(
+diff --git a/Common/cpp/worklets/NativeModules/WorkletsModuleProxy.cpp b/Common/cpp/worklets/NativeModules/WorkletsModuleProxy.cpp
+index 340f8177378a2dd95ce34f46208010ee4d48dae0..258b48e37adfaa94e4e249a527d70f6337b91e04 100644
+--- a/Common/cpp/worklets/NativeModules/WorkletsModuleProxy.cpp
++++ b/Common/cpp/worklets/NativeModules/WorkletsModuleProxy.cpp
+@@ -1,3 +1,4 @@
++#include <jsi/instrumentation.h>
+ #include <worklets/NativeModules/JSIWorkletsModuleProxy.h>
+ #include <worklets/NativeModules/WorkletsModuleProxy.h>
+ #include <worklets/RunLoop/AsyncQueueImpl.h>
+@@ -10,6 +11,8 @@
+ 
+ #include <memory>
+ #include <stdexcept>
++#include <string>
++#include <vector>
+ 
+ using namespace facebook;
+ 
+@@ -25,7 +28,7 @@ void WorkletsModuleProxy::start() {
+   if (!rnRuntimeProxy_) [[unlikely]] {
+     throw std::runtime_error("[Worklets] WorkletsModuleProxy must be attached to the RN runtime before start.");
+   }
+-  if (uiRuntimeStarted_) {
++  if (uiRuntimeStarted_.load(std::memory_order_acquire)) {
+     return;
+   }
+ 
+@@ -60,7 +63,7 @@ void WorkletsModuleProxy::startUIRuntimeInBundleModeAOT(const BundleModeConfig &
+   if (rnRuntimeProxy_) [[unlikely]] {
+     throw std::runtime_error("[Worklets] startUIRuntimeInBundleModeAOT must be called before attachToRNRuntime.");
+   }
+-  if (uiRuntimeStarted_) [[unlikely]] {
++  if (uiRuntimeStarted_.load(std::memory_order_acquire)) [[unlikely]] {
+     throw std::runtime_error("[Worklets] The UI Worklet Runtime was already started.");
+   }
+ 
+@@ -87,10 +90,11 @@ void WorkletsModuleProxy::attachToRNRuntime(
+   if (rnRuntimeProxy_) [[unlikely]] {
+     throw std::runtime_error("[Worklets] WorkletsModuleProxy is already attached to the RN runtime.");
+   }
+-  if (uiRuntimeStarted_ && bundleModeConfig.has_value()) [[unlikely]] {
++  const bool started = uiRuntimeStarted_.load(std::memory_order_acquire);
++  if (started && bundleModeConfig.has_value()) [[unlikely]] {
+     throw std::runtime_error("[Worklets] The Bundle Mode config was already set by startUIRuntimeInBundleModeAOT.");
+   }
+-  if (!uiRuntimeStarted_ && !bundleModeConfig.has_value()) [[unlikely]] {
++  if (!started && !bundleModeConfig.has_value()) [[unlikely]] {
+     throw std::runtime_error(
+         "[Worklets] attachToRNRuntime requires a Bundle Mode config unless startUIRuntimeInBundleModeAOT was called.");
+   }
+@@ -133,7 +137,66 @@ void WorkletsModuleProxy::startUIRuntime(const std::shared_ptr<JSIWorkletsModule
+   UIRuntimeDecorator::decorate(
+       uiWorkletRuntime_->getJSIRuntime(), animationFrameBatchinator_->getJsiRequestAnimationFrame());
+ 
+-  uiRuntimeStarted_ = true;
++  uiRuntimeStarted_.store(true, std::memory_order_release);
++}
++
++void WorkletsModuleProxy::trimMemory(const std::string &cause) {
++  if (!uiRuntimeStarted_.load(std::memory_order_acquire)) {
++    return;
++  }
++
++  auto runtimes = runtimeManager_->getAllRuntimes();
++  std::vector<std::shared_ptr<WorkletRuntime>> schedulable;
++  schedulable.reserve(runtimes.size());
++  for (auto &runtime : runtimes) {
++    if (runtime->hasAsyncQueue()) {
++      schedulable.push_back(std::move(runtime));
++    }
++  }
++  if (schedulable.empty()) {
++    return;
++  }
++
++  // Run JS GC only after every worklet runtime finishes collecting so released
++  // SerializableRemoteFunction roots can be reclaimed in the same trim pass.
++  struct TrimCompletion {
++    std::shared_ptr<JSScheduler> jsScheduler;
++    std::shared_ptr<RNRuntimeStatus> rnRuntimeStatus;
++    std::string cause;
++
++    TrimCompletion(
++        std::shared_ptr<JSScheduler> jsScheduler,
++        std::shared_ptr<RNRuntimeStatus> rnRuntimeStatus,
++        std::string cause)
++        : jsScheduler(std::move(jsScheduler)),
++          rnRuntimeStatus(std::move(rnRuntimeStatus)),
++          cause(std::move(cause)) {}
++
++    TrimCompletion(const TrimCompletion &) = delete;
++    TrimCompletion &operator=(const TrimCompletion &) = delete;
++    TrimCompletion(TrimCompletion &&) = delete;
++    TrimCompletion &operator=(TrimCompletion &&) = delete;
++
++    ~TrimCompletion() {
++      bool isDead = false;
++      rnRuntimeStatus->runWhileLocked([&isDead](bool dead) { isDead = dead; });
++      if (!isDead) {
++        jsScheduler->scheduleOnJS([cause = std::move(cause), rnRuntimeStatus = rnRuntimeStatus](jsi::Runtime &rt) {
++          bool deadNow = false;
++          rnRuntimeStatus->runWhileLocked([&deadNow](bool dead) { deadNow = dead; });
++          if (!deadNow) {
++            rt.instrumentation().collectGarbage(cause);
++          }
++        });
++      }
++    }
++  };
++
++  auto completion = std::make_shared<TrimCompletion>(jsScheduler_, rnRuntimeStatus_, cause);
++
++  for (const auto &runtime : schedulable) {
++    runtime->schedule([cause, completion](jsi::Runtime &rt) { rt.instrumentation().collectGarbage(cause); });
++  }
+ }
+ 
+ } // namespace worklets
+diff --git a/Common/cpp/worklets/NativeModules/WorkletsModuleProxy.h b/Common/cpp/worklets/NativeModules/WorkletsModuleProxy.h
+index 4af9e0fb9c42106832babbd2868163ddef967872..d9b0330acf2c38470610b39332727a0048bec206 100644
+--- a/Common/cpp/worklets/NativeModules/WorkletsModuleProxy.h
++++ b/Common/cpp/worklets/NativeModules/WorkletsModuleProxy.h
+@@ -16,8 +16,10 @@
+ #include <worklets/WorkletRuntime/RuntimeManager.h>
+ #include <worklets/WorkletRuntime/WorkletRuntime.h>
+ 
++#include <atomic>
+ #include <memory>
+ #include <optional>
++#include <string>
+ 
+ namespace worklets {
+ 
+@@ -72,6 +74,8 @@ class WorkletsModuleProxy : public std::enable_shared_from_this<WorkletsModulePr
+ 
+   void start();
+ 
++  void trimMemory(const std::string &cause);
++
+   explicit WorkletsModuleProxy(
+       const std::shared_ptr<JSScheduler> &jsScheduler,
+       const std::shared_ptr<UIScheduler> &uiScheduler,
+@@ -117,7 +121,7 @@ class WorkletsModuleProxy : public std::enable_shared_from_this<WorkletsModulePr
+   std::shared_ptr<WorkletRuntime> uiWorkletRuntime_;
+   std::shared_ptr<JSIWorkletsModuleProxy> rnRuntimeProxy_;
+   std::shared_ptr<AnimationFrameBatchinator> animationFrameBatchinator_;
+-  bool uiRuntimeStarted_;
++  std::atomic<bool> uiRuntimeStarted_{false};
+ #ifndef NDEBUG
+   SingleInstanceChecker<WorkletsModuleProxy> singleInstanceChecker_;
+ #endif // NDEBUG
+diff --git a/Common/cpp/worklets/WorkletRuntime/WorkletRuntime.h b/Common/cpp/worklets/WorkletRuntime/WorkletRuntime.h
+index 6d2ac97da38fa389c2540862ee755d44d0047a62..b846be2cb9c7def2cf6abc15c16e1c9d71688d1b 100644
+--- a/Common/cpp/worklets/WorkletRuntime/WorkletRuntime.h
++++ b/Common/cpp/worklets/WorkletRuntime/WorkletRuntime.h
+@@ -252,6 +252,10 @@ class WorkletRuntime : public jsi::HostObject, public std::enable_shared_from_th
+     return enableLocking_;
+   }
+ 
++  [[nodiscard]] bool hasAsyncQueue() const noexcept {
++    return queue_ != nullptr;
++  }
++
+   explicit WorkletRuntime(
+       RuntimeData::RuntimeId runtimeId,
+       RuntimeData::RuntimeKind runtimeKind,
+diff --git a/android/src/main/cpp/worklets/android/WorkletsModule.cpp b/android/src/main/cpp/worklets/android/WorkletsModule.cpp
+index 76c90598a0e1a7808090f154e5daa0dad36475d0..2a64cfa0c37571a683fd7a3392bac0c4f002dc1c 100644
+--- a/android/src/main/cpp/worklets/android/WorkletsModule.cpp
++++ b/android/src/main/cpp/worklets/android/WorkletsModule.cpp
+@@ -55,8 +55,10 @@ void WorkletsModule::prepareBundleModeAOTCpp() {
+ }
+ 
+ void WorkletsModule::installTurboModuleCpp(jboolean bundleModeEnabled) {
+-  workletsModuleProxy_ = initializer_->finalize(
++  auto proxy = initializer_->finalize(
+       *rnRuntime_, static_cast<bool>(bundleModeEnabled), [this] { return loadBundleModeConfig(); });
++  std::lock_guard<std::mutex> lock(workletsModuleProxyMutex_);
++  workletsModuleProxy_ = std::move(proxy);
+ }
+ 
+ std::shared_ptr<RuntimeBindings> WorkletsModule::getRuntimeBindings(
+@@ -98,11 +100,26 @@ void WorkletsModule::invalidateCpp() {
+   initializer_->invalidate();
+   initializer_.reset();
+   javaPart_.reset();
+-  workletsModuleProxy_.reset();
++  std::shared_ptr<WorkletsModuleProxy> proxy;
++  {
++    std::lock_guard<std::mutex> lock(workletsModuleProxyMutex_);
++    proxy = std::move(workletsModuleProxy_);
++  }
++  proxy.reset();
+ }
+ 
+ void WorkletsModule::startCpp() {
+-  workletsModuleProxy_->start();
++  auto proxy = getWorkletsModuleProxy();
++  if (proxy) {
++    proxy->start();
++  }
++}
++
++void WorkletsModule::trimMemoryCpp(jni::alias_ref<jstring> cause) {
++  auto proxy = getWorkletsModuleProxy();
++  if (proxy) {
++    proxy->trimMemory(cause->toStdString());
++  }
+ }
+ 
+ void WorkletsModule::registerNatives() {
+@@ -114,6 +131,7 @@ void WorkletsModule::registerNatives() {
+       makeNativeMethod("installTurboModuleCpp", WorkletsModule::installTurboModuleCpp),
+       makeNativeMethod("invalidateCpp", WorkletsModule::invalidateCpp),
+       makeNativeMethod("startCpp", WorkletsModule::startCpp),
++      makeNativeMethod("trimMemoryCpp", WorkletsModule::trimMemoryCpp),
+   });
+ }
+ 
+diff --git a/android/src/main/cpp/worklets/android/WorkletsModule.h b/android/src/main/cpp/worklets/android/WorkletsModule.h
+index 1144b2f65c28763206ae303e033822a4893d905a..edd99e4df620a5c55dbc12e367f245fcd1d6a146 100644
+--- a/android/src/main/cpp/worklets/android/WorkletsModule.h
++++ b/android/src/main/cpp/worklets/android/WorkletsModule.h
+@@ -14,6 +14,7 @@
+ #include <worklets/android/networking/AndroidNetworkingBackend.h>
+ 
+ #include <memory>
++#include <mutex>
+ #include <string>
+ 
+ namespace worklets {
+@@ -35,6 +36,7 @@ class WorkletsModule : public jni::HybridClass<WorkletsModule> {
+   static void registerNatives();
+ 
+   inline std::shared_ptr<WorkletsModuleProxy> getWorkletsModuleProxy() {
++    std::lock_guard<std::mutex> lock(workletsModuleProxyMutex_);
+     return workletsModuleProxy_;
+   }
+ 
+@@ -56,6 +58,8 @@ class WorkletsModule : public jni::HybridClass<WorkletsModule> {
+ 
+   void startCpp();
+ 
++  void trimMemoryCpp(jni::alias_ref<jstring> cause);
++
+   void invalidateCpp();
+ 
+   template <class Signature>
+@@ -79,6 +83,7 @@ class WorkletsModule : public jni::HybridClass<WorkletsModule> {
+   jsi::Runtime *rnRuntime_;
+   std::shared_ptr<RNRuntimeStatus> rnRuntimeStatus_;
+   std::shared_ptr<WorkletsModuleProxyInitializer> initializer_;
++  std::mutex workletsModuleProxyMutex_;
+   std::shared_ptr<WorkletsModuleProxy> workletsModuleProxy_;
+ };
+ 
+diff --git a/android/src/main/java/com/swmansion/worklets/WorkletsModule.kt b/android/src/main/java/com/swmansion/worklets/WorkletsModule.kt
+index cd34afeeb017533768781d16b7f88c6b4d588fc6..00bc26b2eea3c0448b3733d250a6e2f526ccebd7 100644
+--- a/android/src/main/java/com/swmansion/worklets/WorkletsModule.kt
++++ b/android/src/main/java/com/swmansion/worklets/WorkletsModule.kt
+@@ -1,5 +1,7 @@
+ package com.swmansion.worklets
+ 
++import android.content.ComponentCallbacks2
++import android.content.res.Configuration
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+ import com.facebook.react.bridge.LifecycleEventListener
+@@ -18,7 +20,8 @@ import com.swmansion.worklets.runloop.AnimationFrameQueue
+ class WorkletsModule(
+     reactContext: ReactApplicationContext,
+ ) : NativeWorkletsModuleSpec(reactContext),
+-    LifecycleEventListener {
++    LifecycleEventListener,
++    ComponentCallbacks2 {
+     companion object {
+         const val NAME = "WorkletsModule"
+ 
+@@ -45,6 +48,7 @@ class WorkletsModule(
+      */
+     private val mInvalidationLock = Any()
+     private var mInvalidated = false
++    private var mComponentCallbacksRegistered = false
+ 
+     @OptIn(FrameworkAPI::class)
+     private external fun initHybrid(
+@@ -114,8 +118,14 @@ class WorkletsModule(
+     }
+ 
+     override fun initialize() {
+-        reactApplicationContext.addLifecycleEventListener(this)
+         createHybrid()
++        synchronized(mInvalidationLock) {
++            if (!mInvalidated) {
++                reactApplicationContext.addLifecycleEventListener(this)
++                reactApplicationContext.applicationContext.registerComponentCallbacks(this)
++                mComponentCallbacksRegistered = true
++            }
++        }
+         Thread({ prepareProxyCpp() }, "WorkletsProxyPrepare").start()
+     }
+ 
+@@ -126,6 +136,10 @@ class WorkletsModule(
+             }
+             mInvalidated = true
+             reactApplicationContext.removeLifecycleEventListener(this)
++            if (mComponentCallbacksRegistered) {
++                reactApplicationContext.applicationContext.unregisterComponentCallbacks(this)
++                mComponentCallbacksRegistered = false
++            }
+         }
+         mAnimationFrameQueue.invalidate()
+         if (mHybridData != null && mHybridData!!.isValid) {
+@@ -138,6 +152,36 @@ class WorkletsModule(
+ 
+     private external fun startCpp()
+ 
++    private external fun trimMemoryCpp(cause: String)
++
++    override fun onTrimMemory(level: Int) {
++        val cause =
++            when (level) {
++                ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> "TRIM_MEMORY_RUNNING_CRITICAL"
++                ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> "TRIM_MEMORY_BACKGROUND"
++                ComponentCallbacks2.TRIM_MEMORY_MODERATE -> "TRIM_MEMORY_MODERATE"
++                ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> "TRIM_MEMORY_COMPLETE"
++                else -> if (level > ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) "low-memory" else return
++            }
++        val hybridData =
++            synchronized(mInvalidationLock) {
++                if (mInvalidated) {
++                    return
++                }
++                mHybridData
++            }
++        if (hybridData != null && hybridData.isValid) {
++            trimMemoryCpp(cause)
++        }
++    }
++
++    @Deprecated("Deprecated in Java")
++    override fun onLowMemory() {
++        onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
++    }
++
++    override fun onConfigurationChanged(newConfig: Configuration) {}
++
+     override fun onHostResume() {
+         synchronized(mInvalidationLock) {
+             if (mInvalidated) {
 diff --git a/src/memory/serializable.native.ts b/src/memory/serializable.native.ts
 index 78a98750434e1c8f181caaaeabf6743f2085c3ee..525db3919e1ff1d7dde739922110ede7ffc16f62 100644
 --- a/src/memory/serializable.native.ts

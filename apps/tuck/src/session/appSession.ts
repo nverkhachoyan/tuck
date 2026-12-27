@@ -10,8 +10,40 @@ import { PREVIEW_LONG_SIDE } from "@/photos/photoScale";
 import { gesturesLanded } from "@/platform/gesturesLanded";
 import { loadSkia } from "@/platform/skia";
 import { deleteTemporaryFile } from "@/platform/temporaryFile";
+import { trimWorkletsUI } from "@/platform/trimWorklets";
 import { projects } from "@/projects/projectService";
 import { createProjectSession } from "./projectSession";
+
+// Wait past the native stack transition back to Home so the ~15 ms UI-runtime
+// GC runs while idle after EditorScreen unmount cleanups have settled.
+const EDITOR_CLOSE_TRIM_DELAY_MS = 500;
+let pendingWorkletsTrim: ReturnType<typeof setTimeout> | null = null;
+
+function cancelPendingWorkletsTrim() {
+	if (pendingWorkletsTrim !== null) {
+		clearTimeout(pendingWorkletsTrim);
+		pendingWorkletsTrim = null;
+	}
+}
+
+function openSessionDocument(
+	document: EditorDocument,
+	key: string | null,
+): void {
+	cancelPendingWorkletsTrim();
+	openDocument(document, key);
+}
+
+function closeSessionDocument(): void {
+	closeDocument();
+	cancelPendingWorkletsTrim();
+	pendingWorkletsTrim = setTimeout(() => {
+		pendingWorkletsTrim = null;
+		if (!getOpenDocument().document) {
+			trimWorkletsUI("editor-close");
+		}
+	}, EDITOR_CLOSE_TRIM_DELAY_MS);
+}
 
 // Loaded dynamically once CanvasKit is ready, so Home and the other non-drawing
 // pages never evaluate Skia statically.
@@ -29,10 +61,10 @@ export const appSession = createProjectSession({
 	projects,
 	editor: {
 		getOpenDocument,
-		openDocument,
+		openDocument: openSessionDocument,
 		gesturesLanded,
 		finishOpenTools,
-		closeDocument,
+		closeDocument: closeSessionDocument,
 		addImageLayers,
 	},
 	renderThumbnail,
