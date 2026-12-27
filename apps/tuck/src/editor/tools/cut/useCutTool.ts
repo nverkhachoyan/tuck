@@ -222,7 +222,7 @@ export function useCutTool({
 	const keepOnly = () => {
 		keptRef.current = true;
 		const { document, toolSession } = useStore.getState();
-		const changed = document !== toolSession?.document;
+		const changed = document !== toolSession?.opened;
 		commitToolSession();
 		close();
 		if (changed && targetImage) {

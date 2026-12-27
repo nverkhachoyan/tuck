@@ -175,6 +175,17 @@ export function stillFits(before: ImageLayer, now: ImageLayer): boolean {
 		before.uri === now.uri &&
 		before.mask === now.mask &&
 		before.maskStrokes === now.maskStrokes &&
-		before.fills === now.fills
+		sameFills(before.fills, now.fills)
+	);
+}
+
+// By item: the steps of an open tool's session each hold their own list.
+function sameFills(
+	before: ImageLayer["fills"] = [],
+	now: ImageLayer["fills"] = [],
+): boolean {
+	return (
+		before.length === now.length &&
+		before.every((fill, index) => fill === now[index])
 	);
 }

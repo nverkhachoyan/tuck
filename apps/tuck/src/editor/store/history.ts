@@ -44,6 +44,58 @@ export function pastBefore(
 	return undoStop ? past.slice(0, past.indexOf(undoStop) + 1) : [];
 }
 
+/**
+ * Puts an edit that finished in the background just before the open session, as
+ * an undo step of its own: Cancel keeps it, and Done doesn't squash it.
+ * `update` is told whether it gets one of the session's previews.
+ */
+export function editBeforeSession(
+	{
+		document,
+		past,
+		future,
+	}: { document: EditorDocument } & Record<"past" | "future", EditorSnapshot[]>,
+	toolSession: ToolSession,
+	update: (document: EditorDocument, previewed: boolean) => EditorDocument,
+) {
+	// The session compares documents by identity, so equal ones have to stay equal.
+	const updated = new Map<EditorDocument, EditorDocument>();
+	const within = (held: EditorDocument) => {
+		const next = updated.get(held) ?? update(held, toolSession.previews);
+		updated.set(held, next);
+		return next;
+	};
+	const stepWithin = (step: EditorSnapshot): EditorSnapshot => ({
+		...step,
+		document: within(step.document),
+	});
+	const undoStop = snapshotOf(toolSession);
+	const redoStop = toolSession.redoStop
+		? future.indexOf(toolSession.redoStop)
+		: -1;
+	return {
+		document: within(document),
+		past: [
+			...pastBefore(past, toolSession),
+			undoStop,
+			...pastIn(past, toolSession).map(stepWithin),
+		].slice(-MAX_HISTORY),
+		// Like any edit, it drops what could be redone before it.
+		future: (redoStop === -1 ? future : future.slice(0, redoStop)).map(
+			stepWithin,
+		),
+		toolSession: {
+			...toolSession,
+			document: toolSession.previews
+				? update(toolSession.document, false)
+				: within(toolSession.document),
+			opened: within(toolSession.opened),
+			undoStop,
+			redoStop: undefined,
+		},
+	};
+}
+
 // One step per run of changes to the same mark, dropping a mark that ends as it began.
 // Marks come from the documents, since a tap between changes moves the selection unrecorded.
 export function stepsByMark(
