@@ -9,6 +9,12 @@ export type DocumentViewport = {
 	offsetY: number;
 };
 
+/** Rounded zoom percentage for a document-pixel scale, or 0 when unmeasured. */
+export function zoomPercentForScale(scale: number): number {
+	"worklet";
+	return scale > 0 ? Math.round(scale * 100) : 0;
+}
+
 export function fitDocumentToView(
 	documentSize: Size,
 	viewSize: Size,

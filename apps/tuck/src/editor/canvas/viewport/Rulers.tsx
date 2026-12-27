@@ -19,7 +19,7 @@ import { type LiveTransform, liveFrame } from "../selection/liveTransform";
 import { noted, useBuilt, useFreeReplaced } from "../useFreeReplaced";
 import { RULER_DEPTH, rulerSpacing, stepsBetween } from "./rulerTicks";
 import { readShownViewport, type ShownViewport } from "./shownViewport";
-import type { DocumentViewport } from "./viewport";
+import { type DocumentViewport, zoomPercentForScale } from "./viewport";
 
 const LABEL_SIZE = 10;
 const LABEL_BASELINE = 10;
@@ -190,7 +190,7 @@ function drawRulers(
 	paint.setStyle(PaintStyle.Fill);
 	if (font && scale > 0) {
 		paint.setColor(Skia.Color(colors.rulerInk));
-		const zoom = `${Math.round(scale * 100)}%`;
+		const zoom = `${zoomPercentForScale(scale)}%`;
 		const width = font.measureText(zoom).width * CORNER_SCALE;
 		canvas.save();
 		canvas.translate((RULER_DEPTH - width) / 2, 14);

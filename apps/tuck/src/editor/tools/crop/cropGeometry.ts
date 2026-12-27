@@ -371,6 +371,15 @@ export function cropViewBounds(state: CropState, photo: Size): Rect {
 	return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
+/** Screen pixels per output document pixel for a crop view scale. */
+export function cropDocumentScale(
+	viewScale: number,
+	photoScale: number,
+): number {
+	"worklet";
+	return photoScale > 0 ? viewScale / photoScale : 0;
+}
+
 /**
  * The canvas a crop makes, in canvas pixels from the photo's turned corner.
  * The box's edges land on whole pixels, inward while it's on the photo, so a

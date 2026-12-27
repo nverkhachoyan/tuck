@@ -55,6 +55,7 @@ import {
 	PHOTO_INSET,
 	viewPointToDocument,
 	type ZoomTarget,
+	zoomPercentForScale,
 } from "./viewport/viewport";
 
 const NO_REGIONS: readonly CanvasRegion[] = [];
@@ -158,7 +159,7 @@ export function EditorCanvas({
 	const { size, documentSize, shownViewport, zoom } = view;
 	const { zoomView, zoomToArea, visibleArea } = view;
 	const { scale } = view.viewport;
-	const zoomPercent = scale > 0 ? Math.round(scale * 100) : 0;
+	const zoomPercent = zoomPercentForScale(scale);
 	const zoomed = zoom !== null;
 	useEffect(() => {
 		onZoomChange?.({ percent: zoomPercent, zoomed });

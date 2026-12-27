@@ -15,7 +15,11 @@ import {
 import { rect } from "react-native-skia";
 import { scheduleOnRN } from "react-native-worklets";
 import { layerBounds } from "../../canvas/selection/layerBounds";
-import { blendViewports, fitRectToView } from "../../canvas/viewport/viewport";
+import {
+	blendViewports,
+	fitRectToView,
+	zoomPercentForScale,
+} from "../../canvas/viewport/viewport";
 import type { EditorDocument } from "../../document/document";
 import { documentFraming, framingAnchor } from "../../document/framing";
 import type { Rect, Size } from "../../document/geometry";
@@ -23,6 +27,7 @@ import { useStore } from "../../store";
 import type { ToolEnv } from "../toolEnv";
 import {
 	type CropState,
+	cropDocumentScale,
 	cropFraming,
 	cropPixels,
 	cropsEqual,
@@ -238,6 +243,10 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 		scheduleOnRN(settle);
 	}, [dragging, settle]);
 
+	const zoomPercent = zoomPercentForScale(
+		cropDocumentScale(fit.scale, anchor.transform.scaleX),
+	);
+
 	return {
 		document,
 		anchor,
@@ -248,6 +257,7 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 		viewport,
 		visible,
 		viewScale: fit.scale,
+		zoomPercent,
 		area,
 		setArea,
 		size,
