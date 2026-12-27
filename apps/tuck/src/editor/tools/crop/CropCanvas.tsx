@@ -147,7 +147,12 @@ function CropCanvas({
 	onDrawn: () => void;
 	onShown: () => void;
 }) {
-	const { previewUri, previewLongSide, rulers } = useEditorContext();
+	const {
+		previewUri,
+		previewLongSide,
+		rulers,
+		rightInset = 0,
+	} = useEditorContext();
 	const {
 		document,
 		anchor,
@@ -184,10 +189,10 @@ function CropCanvas({
 		setArea({
 			x: depth,
 			y: depth,
-			width: size.width - depth,
-			height: size.height - depth,
+			width: Math.max(0, size.width - depth - rightInset),
+			height: Math.max(0, size.height - depth),
 		});
-	}, [size, rulers, setArea]);
+	}, [size, rulers, rightInset, setArea]);
 
 	const handleHover = useCallback(
 		(handle: CropHandle | null) =>

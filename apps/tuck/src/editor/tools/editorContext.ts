@@ -11,6 +11,8 @@ import type { SharedValue } from "react-native-reanimated";
  * - `startEyedropper`: picks a color from the canvas, handing it to `apply`.
  * - `trayOpen`: whether the phone's tray of tool options is open.
  * - `bottomInset`: what a tray over the dock clears.
+ * - `rightInset`: what floating chrome on the stage's right covers (the
+ *   744–1023 pt inspector), cleared by trays and Crop's stage.
  * - `wide`: whether the window is wide, with a rail and an options bar in
  *   place of the dock.
  * - `rulers`: whether the canvas shows its rulers, for a tool's `renderStage`.

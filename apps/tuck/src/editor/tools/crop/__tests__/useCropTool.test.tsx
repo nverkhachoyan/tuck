@@ -76,4 +76,41 @@ describe("useCropTool", () => {
 		expect(current()).toBe(framed);
 		expect(useStore.getState().past).toHaveLength(0);
 	});
+
+	test("refitting area preserves an in-progress crop and aspect ratio", async () => {
+		const crop = await openCrop();
+		await act(() =>
+			crop.current.setArea({ x: 0, y: 0, width: 400, height: 800 }),
+		);
+		const narrowScale = crop.current.viewScale;
+		expect(narrowScale).toBeGreaterThan(0);
+
+		await act(() => crop.current.pickAspect("1:1"));
+		await act(() => crop.current.rotate());
+		await act(() => {
+			crop.current.straightenBegin();
+			crop.current.straightenChange(0.15);
+			crop.current.straightenEnd();
+		});
+		const savedCrop = crop.current.settledCrop;
+		const savedAspect = crop.current.aspect;
+
+		// Expand area (floating inspector collapsed), then shrink back (reopened).
+		await act(() =>
+			crop.current.setArea({ x: 0, y: 0, width: 712, height: 800 }),
+		);
+		const wideScale = crop.current.viewScale;
+		expect(wideScale).toBeGreaterThan(narrowScale);
+		expect(crop.current.settledCrop).toEqual(savedCrop);
+		expect(crop.current.crop.value).toEqual(savedCrop);
+		expect(crop.current.aspect).toBe(savedAspect);
+
+		await act(() =>
+			crop.current.setArea({ x: 0, y: 0, width: 400, height: 800 }),
+		);
+		expect(crop.current.viewScale).toBeLessThan(wideScale);
+		expect(crop.current.settledCrop).toEqual(savedCrop);
+		expect(crop.current.crop.value).toEqual(savedCrop);
+		expect(crop.current.aspect).toBe(savedAspect);
+	});
 });
