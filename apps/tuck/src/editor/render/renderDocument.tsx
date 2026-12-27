@@ -49,15 +49,25 @@ export async function renderDocument(
 			offscreenPhotos,
 		);
 		try {
-			const result = await drawOffscreen(
+			const width = Math.round(document.width * scale);
+			const height = Math.round(document.height * scale);
+			const scene = (
 				<Group transform={[{ scale }]}>
 					<DocumentRenderScene document={document} images={decoded.images} />
-				</Group>,
-				{
-					width: Math.round(document.width * scale),
-					height: Math.round(document.height * scale),
-				},
+				</Group>
 			);
+			// Web's shared offscreen surface can be larger than the export, so a
+			// layer clipped to the export size keeps backdrop filters clamping at
+			// its edges rather than reading transparent pixels beyond them.
+			const element =
+				Platform.OS === "web" && redactionReach(document.layers) > 0 ? (
+					<Group clip={rect(0, 0, width, height)}>
+						<Group layer>{scene}</Group>
+					</Group>
+				) : (
+					scene
+				);
+			const result = await drawOffscreen(element, { width, height });
 			if (!result) {
 				throw new Error("Could not render exported image");
 			}
@@ -200,13 +210,35 @@ export async function renderLayers(
 	area: Rect,
 	limits: { maxSide: number; maxScale: number },
 	canvasSize?: Size,
+	trimLayers?: Layer[],
 ): Promise<SkImage> {
 	await loadLayerFonts(layers);
 	// A spotlight dims the canvas around it, which is no part of the layers.
 	const drawn = layers.filter((layer) => layer.type !== "spotlight");
-	const { image } = await renderTrimmed(drawn, area, limits, (images) => (
-		<LayersRenderScene layers={drawn} images={images} canvasSize={canvasSize} />
-	));
+	const measured = trimLayers
+		? trimLayers.filter((layer) => layer.type !== "spotlight")
+		: drawn;
+	const { image } = await renderTrimmed(
+		drawn,
+		area,
+		limits,
+		(images) => (
+			<LayersRenderScene
+				layers={drawn}
+				images={images}
+				canvasSize={canvasSize}
+			/>
+		),
+		measured.length > 0 && measured.length < drawn.length
+			? (images) => (
+					<LayersRenderScene
+						layers={measured}
+						images={images}
+						canvasSize={canvasSize}
+					/>
+				)
+			: undefined,
+	);
 	return image;
 }
 
@@ -239,28 +271,47 @@ async function renderTrimmed(
 	area: Rect,
 	{ maxSide, maxScale }: { maxSide: number; maxScale: number },
 	content: (images: Map<string, SkImage>) => ReactNode,
+	previewContent: (images: Map<string, SkImage>) => ReactNode = content,
 ): Promise<{ image: SkImage; rect: Rect }> {
 	const decoded = await decodeImageLayers(
 		layers,
 		decodedImages,
 		offscreenPhotos,
 	);
-	const draw = (rect: Rect, scale: number, width: number, height: number) =>
-		drawOffscreen(
+	const boundBackdrop = Platform.OS === "web" && redactionReach(layers) > 0;
+	const draw = (
+		bounds: Rect,
+		scale: number,
+		width: number,
+		height: number,
+		render: (images: Map<string, SkImage>) => ReactNode,
+		isolateBackdrop: boolean,
+	) => {
+		const scene = (
 			<Group>
 				<Fill blendMode="clear" />
 				<Group
 					transform={[
 						{ scale },
-						{ translateX: -rect.x },
-						{ translateY: -rect.y },
+						{ translateX: -bounds.x },
+						{ translateY: -bounds.y },
 					]}
 				>
-					{content(decoded.images)}
+					{render(decoded.images)}
 				</Group>
-			</Group>,
+			</Group>
+		);
+		return drawOffscreen(
+			isolateBackdrop ? (
+				<Group clip={rect(0, 0, width, height)}>
+					<Group layer>{scene}</Group>
+				</Group>
+			) : (
+				scene
+			),
 			{ width, height },
 		);
+	};
 	try {
 		const quick = Math.min(
 			maxScale,
@@ -268,7 +319,14 @@ async function renderTrimmed(
 		);
 		const width = Math.max(1, Math.round(area.width * quick));
 		const height = Math.max(1, Math.round(area.height * quick));
-		const preview = await draw(area, quick, width, height);
+		const preview = await draw(
+			area,
+			quick,
+			width,
+			height,
+			previewContent,
+			false,
+		);
 		if (!preview) throw new Error("Couldn't draw the selection");
 		let pixels: Float32Array | Uint8Array | null;
 		try {
@@ -296,7 +354,7 @@ async function renderTrimmed(
 			area.height,
 			Math.ceil((kept.y + kept.height + 1) / quick),
 		);
-		const rect = {
+		const trimmed = {
 			x: area.x + left,
 			y: area.y + top,
 			width: right - left,
@@ -304,16 +362,18 @@ async function renderTrimmed(
 		};
 		const scale = Math.min(
 			maxScale,
-			maxSide / Math.max(rect.width, rect.height),
+			maxSide / Math.max(trimmed.width, trimmed.height),
 		);
 		const image = await draw(
-			rect,
+			trimmed,
 			scale,
-			Math.max(1, Math.round(rect.width * scale)),
-			Math.max(1, Math.round(rect.height * scale)),
+			Math.max(1, Math.round(trimmed.width * scale)),
+			Math.max(1, Math.round(trimmed.height * scale)),
+			content,
+			boundBackdrop,
 		);
 		if (!image) throw new Error("Couldn't draw the selection");
-		return { image, rect };
+		return { image, rect: trimmed };
 	} finally {
 		decoded.release();
 	}

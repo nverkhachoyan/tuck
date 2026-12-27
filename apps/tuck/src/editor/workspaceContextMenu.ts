@@ -64,6 +64,7 @@ export function buildWorkspaceContextMenu({
 	canvasRef,
 	flipSelected,
 	deleteSelected,
+	duplicateSelected,
 	onFillSlot,
 	onReplaceImage,
 	toggleRulers,
@@ -89,6 +90,7 @@ export function buildWorkspaceContextMenu({
 	canvasRef: RefObject<EditorCanvasHandle | null>;
 	flipSelected: (axis: FlipAxis) => void;
 	deleteSelected: () => void;
+	duplicateSelected?: () => void;
 	onFillSlot?: (slotId: string) => void;
 	onReplaceImage?: (layerId: string) => void;
 	toggleRulers: () => void;
@@ -164,7 +166,7 @@ export function buildWorkspaceContextMenu({
 			onCopy: clipboard.copy,
 			onCut: clipboard.cut,
 			onPaste: clipboard.paste ? () => void clipboard.paste?.() : null,
-			onDuplicate: actions.duplicateSelectedLayers,
+			onDuplicate: duplicateSelected ?? actions.duplicateSelectedLayers,
 			onCopyStyle: styleClipboard.copyStyle,
 			onPasteStyle: styleClipboard.canPasteStyle
 				? styleClipboard.pasteStyle

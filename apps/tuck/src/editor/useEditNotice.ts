@@ -21,6 +21,19 @@ type Notice = {
 	plain?: boolean;
 };
 
+export function leftOutRedactionsMessage(count: number): string {
+	return count === 1 ? "Redaction left out" : `${count} redactions left out`;
+}
+
+export function includedRedactionsMessage(count: number): string {
+	return count === 1 ? "Redaction included" : `${count} redactions included`;
+}
+
+export type DeleteNoticeOverride = {
+	message?: string;
+	action?: NoticeAction;
+};
+
 // The note goes once anything else changes the document or drops its undo step,
 // since Undo would then take back another change instead.
 export function useEditNotice(document: EditorDocument) {
@@ -57,11 +70,15 @@ export function useEditNotice(document: EditorDocument) {
 	}, [notice]);
 
 	// Runs `remove`, then shows `message` if it changed the document.
-	const deleted = (message: string, remove: () => void) => {
+	const deleted = (
+		message: string,
+		remove: () => void,
+		action?: NoticeAction,
+	) => {
 		const before = useStore.getState().document;
 		remove();
 		const after = useStore.getState().document;
-		if (after !== before) show({ message, before, after });
+		if (after !== before) show({ message, before, after, action });
 	};
 
 	const deleteOne = (id: string) => {
@@ -71,17 +88,25 @@ export function useEditNotice(document: EditorDocument) {
 		if (!layer) return;
 		deleted(`${layerKindName(layer)} deleted`, () => deleteLayer(id));
 	};
-	const deleteMany = (ids: readonly string[]) => {
+	const deleteMany = (
+		ids: readonly string[],
+		override?: DeleteNoticeOverride,
+	) => {
 		const { document } = useStore.getState();
 		if (!document || ids.length === 0) return;
 		const selected = new Set(ids);
 		const targets = document.layers.filter((layer) => selected.has(layer.id));
 		if (targets.length === 0) return;
 		const message =
-			targets.length === 1
+			override?.message ??
+			(targets.length === 1
 				? `${layerKindName(targets[0])} deleted`
-				: `${targets.length} layers deleted`;
-		deleted(message, () => deleteLayers(targets.map((layer) => layer.id)));
+				: `${targets.length} layers deleted`);
+		deleted(
+			message,
+			() => deleteLayers(targets.map((layer) => layer.id)),
+			override?.action,
+		);
 	};
 
 	return {
@@ -115,8 +140,13 @@ export function useEditNotice(document: EditorDocument) {
 			if (!group) return;
 			deleted(`${group.name} deleted`, () => deleteLayerGroup(id));
 		},
-		inform: (message: string) =>
-			show({ message, after: useStore.getState().document, plain: true }),
+		inform: (message: string, action?: NoticeAction) =>
+			show({
+				message,
+				after: useStore.getState().document,
+				action,
+				plain: true,
+			}),
 		// Call it once the tool has changed the document.
 		notify: (message: string, action?: NoticeAction) =>
 			show({ message, after: useStore.getState().document, action }),

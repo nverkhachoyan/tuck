@@ -18,6 +18,7 @@ import {
 	arrangeLayers,
 	canArrangeLayers,
 	copyLayers,
+	copyLayersWithRedactions,
 	deleteLayer,
 	deleteLayerGroup,
 	deleteLayers,
@@ -35,6 +36,7 @@ import {
 	moveLayerInGroup,
 	nudgeLayer,
 	nudgeLayers,
+	overlappingRedactionsAbove,
 	pasteLayerStyle,
 	pasteLayers,
 	renameLayer,
@@ -2145,5 +2147,259 @@ describe("moving a group with a locked redaction", () => {
 			),
 			multi,
 		);
+	});
+});
+
+describe("overlappingRedactionsAbove and including left-out redactions", () => {
+	const blank = createBlankDocument(1000, 1000, null);
+	const photo: ImageLayer = {
+		...createImageLayer(blank, "file:///photo.png", 200, 200, true),
+		id: "placed",
+		transform: { x: 500, y: 500, scaleX: 1, scaleY: 1, rotation: 0 },
+	};
+
+	test("finds locked and unlocked visible redactions above the selection and skips hidden, below, or non-overlapping ones", () => {
+		const below = {
+			...createRedactionBox(
+				{ x: 450, y: 450, width: 100, height: 100 },
+				{ type: "solid", color: "#000000" },
+			),
+			id: "below",
+		};
+		const hidden = {
+			...createRedactionBox(
+				{ x: 450, y: 450, width: 100, height: 100 },
+				{ type: "blur", radius: 12 },
+			),
+			id: "hidden",
+			hidden: true,
+		};
+		const far = {
+			...createRedactionBox(
+				{ x: 800, y: 800, width: 80, height: 80 },
+				{ type: "pixelate", size: 16 },
+			),
+			id: "far",
+		};
+		const unlocked = {
+			...createRedactionBox(
+				{ x: 460, y: 460, width: 80, height: 80 },
+				{ type: "blur", radius: 16 },
+			),
+			id: "unlocked",
+		};
+		const locked = {
+			...createRedactionBox(
+				{ x: 520, y: 520, width: 120, height: 80 },
+				{ type: "pixelate", size: 20 },
+			),
+			id: "locked",
+			locked: true,
+		};
+		const document: EditorDocument = {
+			...blank,
+			layers: [below, photo, hidden, far, unlocked, locked],
+		};
+
+		assert.deepEqual(
+			overlappingRedactionsAbove(document, [photo], defaultLayerBox).map(
+				(layer) => layer.id,
+			),
+			["unlocked", "locked"],
+		);
+		assert.deepEqual(
+			overlappingRedactionsAbove(
+				document,
+				[photo, unlocked],
+				defaultLayerBox,
+			).map((layer) => layer.id),
+			["locked"],
+		);
+	});
+
+	test("uses two-sided OBB SAT for rotated layers and stroke segments for brushed redactions", () => {
+		// Rotated diagonal bar near photo's corner: its AABB overlaps photo,
+		// but the rotated box is >30 px away from (600, 600).
+		const diagonalMiss = {
+			...createRedactionBox(
+				{ x: 530, y: 620, width: 200, height: 20 },
+				{ type: "solid", color: "#000000" },
+			),
+			id: "diag-miss",
+			transform: {
+				x: 630,
+				y: 630,
+				scaleX: 1,
+				scaleY: 1,
+				rotation: -Math.PI / 4,
+			},
+		};
+		const diagonalHit = {
+			...createRedactionBox(
+				{ x: 500, y: 500, width: 200, height: 20 },
+				{ type: "solid", color: "#000000" },
+			),
+			id: "diag-hit",
+			transform: {
+				x: 590,
+				y: 590,
+				scaleX: 1,
+				scaleY: 1,
+				rotation: -Math.PI / 4,
+			},
+		};
+		// Brushed redaction with two strokes straddling photo without touching it.
+		const brushedMiss = {
+			...createRedactionStrokes(
+				{ type: "pen", points: [400, 300, 600, 300], width: 24 },
+				{ type: "blur", radius: 12 },
+			),
+			id: "brush-miss",
+		};
+		brushedMiss.strokes.push({
+			type: "pen",
+			points: [-100, 400, 100, 400],
+			width: 24,
+		});
+		// Brushed redaction passing across photo.
+		const brushedHit = {
+			...createRedactionStrokes(
+				{ type: "pen", points: [420, 500, 580, 500], width: 24 },
+				{ type: "blur", radius: 12 },
+			),
+			id: "brush-hit",
+		};
+		const document: EditorDocument = {
+			...blank,
+			layers: [photo, diagonalMiss, diagonalHit, brushedMiss, brushedHit],
+		};
+
+		assert.deepEqual(
+			overlappingRedactionsAbove(document, [photo], layerBounds).map(
+				(layer) => layer.id,
+			),
+			["diag-hit", "brush-hit"],
+		);
+	});
+
+	test("deduplicates a redaction overlapping multiple selected layers", () => {
+		const second: ImageLayer = {
+			...photo,
+			id: "second",
+			transform: { x: 650, y: 500, scaleX: 1, scaleY: 1, rotation: 0 },
+		};
+		const spanning = {
+			...createRedactionBox(
+				{ x: 520, y: 460, width: 160, height: 80 },
+				{ type: "solid", color: "#000000" },
+			),
+			id: "spanning",
+		};
+		const document: EditorDocument = {
+			...blank,
+			layers: [photo, second, spanning],
+		};
+
+		assert.deepEqual(
+			overlappingRedactionsAbove(document, [photo, second], layerBounds).map(
+				(layer) => layer.id,
+			),
+			["spanning"],
+		);
+	});
+
+	test("copyLayersWithRedactions unlocks overlapping redactions and preserves z-order", () => {
+		const middle = createShapeLayer(
+			"rectangle",
+			{ x: 500, y: 500, width: 50, height: 50, rotation: 0 },
+			{ color: "#0A84FF", strokeWidth: 4 },
+		);
+		const redaction = {
+			...createRedactionBox(
+				{ x: 450, y: 450, width: 100, height: 100 },
+				{ type: "blur", radius: 14 },
+			),
+			id: "cover",
+			locked: true,
+		};
+		const document: EditorDocument = {
+			...blank,
+			layers: [photo, middle, redaction],
+		};
+		const copied = copyLayersWithRedactions(document, [photo.id], layerBounds);
+		assert.ok(copied);
+		assert.deepEqual(
+			copied.layers.map((layer) => [layer.id, layer.locked]),
+			[
+				[photo.id, false],
+				[redaction.id, false],
+			],
+		);
+	});
+
+	test("duplicateLayers and duplicateLayersAt keep base offset and reuse copy ids when including redactions", () => {
+		const hugeRedaction = {
+			...createRedactionBox(
+				{ x: 200, y: 200, width: 600, height: 600 },
+				{ type: "blur", radius: 16 },
+			),
+			id: "huge",
+			locked: true,
+		};
+		const document: EditorDocument = {
+			...blank,
+			layers: [photo, hugeRedaction],
+		};
+		const plain = duplicateLayers(document, [photo.id]);
+		const included = duplicateLayers(document, [photo.id], {
+			extraRedactionIds: [hugeRedaction.id],
+			reuseCopyIds: new Map([[photo.id, plain.copyIds[0]]]),
+		});
+		const plainPhotoCopy = findLayer(plain.document, plain.copyIds[0]);
+		const includedPhotoCopy = findLayer(included.document, included.copyIds[0]);
+		const includedRedactionCopy = findLayer(
+			included.document,
+			included.copyIds[1],
+		);
+		assert.ok(plainPhotoCopy && includedPhotoCopy && includedRedactionCopy);
+		assert.equal(includedPhotoCopy.id, plainPhotoCopy.id);
+		assert.equal(includedPhotoCopy.transform.x, plainPhotoCopy.transform.x);
+		assert.equal(includedPhotoCopy.transform.y, plainPhotoCopy.transform.y);
+		assert.equal(includedRedactionCopy.locked, false);
+		assert.equal(
+			includedRedactionCopy.transform.x - hugeRedaction.transform.x,
+			plainPhotoCopy.transform.x - photo.transform.x,
+		);
+
+		const change = {
+			pivot: { x: 500, y: 500 },
+			dx: 60,
+			dy: -40,
+			scale: 1,
+			rotation: 0,
+		};
+		const plainAt = duplicateLayersAt(
+			document,
+			[photo.id],
+			change,
+			layerBounds,
+		);
+		const includedAt = duplicateLayersAt(
+			document,
+			[photo.id],
+			change,
+			layerBounds,
+			{
+				extraRedactionIds: [hugeRedaction.id],
+				reuseCopyIds: new Map([[photo.id, plainAt.copyIds[0]]]),
+			},
+		);
+		assert.equal(includedAt.copyIds.length, 2);
+		assert.equal(includedAt.copyIds[0], plainAt.copyIds[0]);
+		const atRedaction = findLayer(includedAt.document, includedAt.copyIds[1]);
+		assert.ok(atRedaction);
+		assert.equal(atRedaction.locked, false);
+		assert.equal(atRedaction.transform.x, hugeRedaction.transform.x + 60);
+		assert.equal(atRedaction.transform.y, hugeRedaction.transform.y - 40);
 	});
 });
