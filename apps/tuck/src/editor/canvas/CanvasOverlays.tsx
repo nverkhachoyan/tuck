@@ -65,6 +65,7 @@ export function CanvasOverlays({
 	brushSizing,
 	showPhoneControls = false,
 	selectionBar,
+	pastePill,
 	onPhoneBottomHeight,
 	originalCompare,
 	contextMenu,
@@ -78,6 +79,7 @@ export function CanvasOverlays({
 	brushSizing?: BrushSizing | null;
 	showPhoneControls?: boolean;
 	selectionBar?: ReactNode;
+	pastePill?: ReactNode;
 	onPhoneBottomHeight?: (height: number) => void;
 	originalCompare?: { active: boolean; onChange: (active: boolean) => void };
 	contextMenu?: {
@@ -108,18 +110,25 @@ export function CanvasOverlays({
 	const showSelectionBar = Boolean(
 		selectionBar && selection.transforms && selection.id !== null && scale > 0,
 	);
+	const showPastePill = !showSelectionBar && Boolean(pastePill && scale > 0);
+	const anchoredBottomBar = showSelectionBar
+		? selectionBar
+		: showPastePill
+			? pastePill
+			: null;
+	const hasBottomBar = Boolean(anchoredBottomBar);
 	const effectiveRight = Math.max(space.sm, rightInset);
 	const availableWidth = Math.max(0, size.width - space.sm - effectiveRight);
 	const bottomLayout = phoneBottomOverlayLayout({
 		availableWidth,
-		hasSelectionBar: showSelectionBar,
+		hasSelectionBar: hasBottomBar,
 		hasFit: zoom !== null,
 		hasOriginal: Boolean(originalCompare),
 	});
 	const showPhoneBottom =
 		showPhoneControls &&
 		!editText &&
-		(showSelectionBar || zoom !== null || Boolean(originalCompare));
+		(hasBottomBar || zoom !== null || Boolean(originalCompare));
 
 	useLayoutEffect(() => {
 		if (!showPhoneBottom) onPhoneBottomHeight?.(0);
@@ -144,7 +153,6 @@ export function CanvasOverlays({
 			/>
 		</Animated.View>
 	);
-	const anchoredSelectionBar = showSelectionBar && selectionBar;
 
 	return (
 		<>
@@ -214,7 +222,7 @@ export function CanvasOverlays({
 								{fit}
 							</View>
 							<View pointerEvents="box-none" style={styles.slotCenter}>
-								{anchoredSelectionBar}
+								{anchoredBottomBar}
 							</View>
 							<View pointerEvents="box-none" style={styles.slotEnd}>
 								{original}
@@ -222,11 +230,11 @@ export function CanvasOverlays({
 						</View>
 					) : bottomLayout.rowMode === "centered" ? (
 						<View pointerEvents="box-none" style={styles.bottomRowCentered}>
-							{anchoredSelectionBar}
+							{anchoredBottomBar}
 						</View>
 					) : bottomLayout.rowMode === "split" ? (
 						<View pointerEvents="box-none" style={styles.bottomRowSplit}>
-							{anchoredSelectionBar}
+							{anchoredBottomBar}
 							<View pointerEvents="box-none" style={styles.originalSlot}>
 								{original}
 							</View>

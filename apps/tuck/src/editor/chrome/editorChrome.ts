@@ -109,6 +109,54 @@ export function phoneHeaderMeta(
 		: `${documentSize.width} × ${documentSize.height}`;
 }
 
+export type PhonePastePillInput = {
+	wide: boolean;
+	zen: boolean;
+	canPaste: boolean;
+	hasSelection: boolean;
+	toolOpen: boolean;
+	draftOpen: boolean;
+	showingOriginal: boolean;
+	eyedropperOpen: boolean;
+	sheetOpen: boolean;
+	kitsOpen: boolean;
+	shortcutsOpen: boolean;
+};
+
+/**
+ * Single source of truth for the phone's idle floating Paste pill above the
+ * dock. Shows only when idle with layers on the clipboard and no active tool,
+ * draft, sheet, hold-to-compare, or wide/Zen layout covering or competing with
+ * the canvas.
+ */
+export function shouldShowPhonePastePill({
+	wide,
+	zen,
+	canPaste,
+	hasSelection,
+	toolOpen,
+	draftOpen,
+	showingOriginal,
+	eyedropperOpen,
+	sheetOpen,
+	kitsOpen,
+	shortcutsOpen,
+}: PhonePastePillInput): boolean {
+	return (
+		!wide &&
+		!zen &&
+		canPaste &&
+		!hasSelection &&
+		!toolOpen &&
+		!draftOpen &&
+		!showingOriginal &&
+		!eyedropperOpen &&
+		!sheetOpen &&
+		!kitsOpen &&
+		!shortcutsOpen
+	);
+}
+
 export function layerActionsFor(
 	layer: Layer,
 	toolbar: readonly BuiltInToolbarItem[],

@@ -18,7 +18,14 @@ const SHAPE_STYLE: ShapeStyle = {
 	fill: "solid",
 };
 
-const NOOP_CLIPBOARD = { copy: () => {}, cut: () => {}, paste: null };
+const NOOP_CLIPBOARD = {
+	canPaste: false,
+	copiedCount: 0,
+	clear: () => {},
+	copy: () => {},
+	cut: () => {},
+	paste: null,
+};
 const NOOP_STYLE_CLIPBOARD = {
 	copyStyle: () => true,
 	canPasteStyle: false,

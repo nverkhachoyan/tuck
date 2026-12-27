@@ -120,3 +120,70 @@ test("reports the measured phone bottom overlay height and resets to 0 when hidd
 	await unmount();
 	expect(onPhoneBottomHeight).toHaveBeenLastCalledWith(0);
 });
+
+test("renders the idle pastePill in phoneBottom, measures its height, and yields to selectionBar or text editing", async () => {
+	const onPhoneBottomHeight = jest.fn<(height: number) => void>();
+	const idleInteraction = {
+		selection: { id: null, layerIds: [], transforms: true },
+		interacting: { value: false },
+	};
+	const { getByTestId, queryByTestId, rerender } = await render(
+		<CanvasOverlays
+			{...makeProps({
+				interaction: idleInteraction,
+				pastePill: <View testID="paste-pill" />,
+				onPhoneBottomHeight,
+			})}
+		/>,
+	);
+
+	// Idle with nothing selected shows pastePill inside phoneBottom and reports height.
+	let node = getByTestId("paste-pill").parent;
+	while (node && typeof node.props.onLayout !== "function") {
+		node = node.parent;
+	}
+	if (!node) throw new Error("expected phoneBottom container with onLayout");
+
+	await fireEvent(node, "layout", {
+		nativeEvent: { layout: { x: 0, y: 0, width: 366, height: 36 } },
+	});
+	expect(onPhoneBottomHeight).toHaveBeenLastCalledWith(36 + space.xs);
+
+	// Selecting a layer swaps pastePill for selectionBar in the same slot.
+	await rerender(
+		<CanvasOverlays
+			{...makeProps({
+				selectionBar: <View testID="strip" />,
+				pastePill: <View testID="paste-pill" />,
+				onPhoneBottomHeight,
+			})}
+		/>,
+	);
+	expect(getByTestId("strip")).toBeTruthy();
+	expect(queryByTestId("paste-pill")).toBeNull();
+
+	// Text editing hides phoneBottom and resets height to 0.
+	await rerender(
+		<CanvasOverlays
+			{...makeProps({
+				interaction: { ...idleInteraction, editText: { editMenu: null } },
+				pastePill: <View testID="paste-pill" />,
+				onPhoneBottomHeight,
+			})}
+		/>,
+	);
+	expect(queryByTestId("paste-pill")).toBeNull();
+	expect(onPhoneBottomHeight).toHaveBeenLastCalledWith(0);
+
+	// Clearing pastePill while idle resets height to 0.
+	await rerender(
+		<CanvasOverlays
+			{...makeProps({
+				interaction: idleInteraction,
+				pastePill: undefined,
+				onPhoneBottomHeight,
+			})}
+		/>,
+	);
+	expect(onPhoneBottomHeight).toHaveBeenLastCalledWith(0);
+});

@@ -80,6 +80,7 @@ type EditorCanvasProps = CanvasGestureProps & {
 	previewLongSide?: number;
 	showPhoneControls?: boolean;
 	selectionBar?: ReactNode;
+	pastePill?: ReactNode;
 	onPhoneBottomHeight?: (height: number) => void;
 	comparingOriginal?: boolean;
 	originalCompare?: { active: boolean; onChange: (active: boolean) => void };
@@ -122,6 +123,7 @@ export function EditorCanvas({
 	previewLongSide,
 	showPhoneControls = false,
 	selectionBar,
+	pastePill,
 	onPhoneBottomHeight,
 	comparingOriginal = false,
 	originalCompare,
@@ -422,6 +424,7 @@ export function EditorCanvas({
 				brushSizing={brushSizing}
 				showPhoneControls={showPhoneControls}
 				selectionBar={selectionBar}
+				pastePill={pastePill}
 				onPhoneBottomHeight={onPhoneBottomHeight}
 				originalCompare={originalCompare}
 				photoSlots={emptyPhotoSlots}

@@ -43,7 +43,21 @@ function subscribe(listener: () => void) {
 	};
 }
 
-const hasLayers = () => clipboard !== null;
+const copiedLayerCount = () => clipboard?.layers.length ?? 0;
+
+function releaseFiles(entry: Clipboard | null) {
+	for (const { copy } of entry?.files.values() ?? []) {
+		copy.then(deleteTemporaryFile, () => {});
+	}
+}
+
+export function clearLayerClipboard() {
+	const previous = clipboard;
+	if (!previous) return;
+	clipboard = null;
+	releaseFiles(previous);
+	for (const listener of listeners) listener();
+}
 
 function imageFiles(layers: readonly Layer[]): Map<string, boolean> {
 	const files = new Map<string, boolean>();
@@ -77,9 +91,7 @@ function keep(copied: CopiedLayers) {
 		}),
 	);
 	clipboard = { ...copied, files };
-	for (const { copy } of previous?.files.values() ?? []) {
-		copy.then(deleteTemporaryFile, () => {});
-	}
+	releaseFiles(previous);
 	for (const listener of listeners) listener();
 	// So ⌘V pastes these layers rather than an image copied earlier.
 	if (Platform.OS === "web") navigator.clipboard?.writeText("").catch(() => {});
@@ -125,7 +137,12 @@ export function useLayerClipboard({
 		override?: DeleteNoticeOverride,
 	) => void;
 }) {
-	const canPaste = useSyncExternalStore(subscribe, hasLayers, hasLayers);
+	const copiedCount = useSyncExternalStore(
+		subscribe,
+		copiedLayerCount,
+		copiedLayerCount,
+	);
+	const canPaste = copiedCount > 0;
 	const pasteLayers = useStore((state) => state.actions.pasteLayers);
 
 	const copySelected = () => {
@@ -143,6 +160,9 @@ export function useLayerClipboard({
 	};
 
 	return {
+		canPaste,
+		copiedCount,
+		clear: clearLayerClipboard,
 		copy: () => {
 			const result = copySelected();
 			if (!result) return;

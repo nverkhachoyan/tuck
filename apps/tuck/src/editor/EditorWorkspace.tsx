@@ -26,10 +26,14 @@ import { useLiveTransform } from "./canvas/selection/liveTransform";
 import { restyles } from "./canvas/strokes/strokeBehaviors";
 import { EditorOverlays } from "./chrome/EditorOverlays";
 import type { EditorStageContent } from "./chrome/EditorStage";
-import { toolbarEntries } from "./chrome/editorChrome";
+import {
+	shouldShowPhonePastePill,
+	toolbarEntries,
+} from "./chrome/editorChrome";
 import { useInert } from "./chrome/InertArea";
 import { LayerSelectionBar } from "./chrome/LayerSelectionBar";
 import { layerListProps } from "./chrome/layersPanel/LayersPanel";
+import { PastePill } from "./chrome/PastePill";
 import { PhoneEditorLayout } from "./chrome/PhoneEditorLayout";
 import { useEditorChrome } from "./chrome/useEditorChrome";
 import { WideEditorLayout } from "./chrome/WideEditorLayout";
@@ -598,6 +602,13 @@ export function EditorWorkspace({
 				onFillSlot={fillSlot}
 				onReplaceImage={replaceImage}
 				onCopy={clipboard.copy}
+				onPaste={
+					clipboard.canPaste
+						? () => {
+								void clipboard.paste?.();
+							}
+						: undefined
+				}
 				onDuplicate={duplicateSelected}
 				onCopyStyle={styleClipboard.copyStyle}
 				onPasteStyle={
@@ -608,6 +619,20 @@ export function EditorWorkspace({
 				saveToKit={saveToKitAction}
 			/>
 		);
+
+	const showPastePill = shouldShowPhonePastePill({
+		wide,
+		zen,
+		canPaste: clipboard.canPaste,
+		hasSelection: selectedLayers.length > 0,
+		toolOpen: mode.type !== "idle",
+		draftOpen,
+		showingOriginal,
+		eyedropperOpen: eyedropper !== null,
+		sheetOpen: sheet !== null,
+		kitsOpen,
+		shortcutsOpen: modeState.shortcutsOpen,
+	});
 
 	const headerActions = {
 		canUndo,
@@ -706,6 +731,15 @@ export function EditorWorkspace({
 							? { active: showingOriginal, onChange: setComparingOriginal }
 							: undefined,
 						selectionBar: showingOriginal ? undefined : selectionActions,
+						pastePill: showPastePill ? (
+							<PastePill
+								copiedCount={clipboard.copiedCount}
+								onPaste={() => {
+									void clipboard.paste?.();
+								}}
+								onClear={clipboard.clear}
+							/>
+						) : undefined,
 						onPhoneBottomHeight: layout.setBottomOverlayHeight,
 						behindPanel: sheet !== null,
 					}),
