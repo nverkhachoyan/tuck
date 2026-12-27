@@ -34,3 +34,28 @@ export function chosenOnWeb(chosen: boolean | undefined) {
 			: {}
 	) as object;
 }
+
+// During an IME composition, browsers report `isComposing` or `keyCode === 229`
+// (notably Safari on Escape), so the key cancels the composition, not the UI.
+export function isComposingKey(event: {
+	isComposing?: boolean;
+	keyCode?: number;
+}): boolean {
+	return Boolean(event.isComposing) || event.keyCode === 229;
+}
+
+// Marks an Escape handled by an inner control so an enclosing popover stays open.
+export function handleEscapeKeyPress(
+	event: {
+		nativeEvent: { key: string; isComposing?: boolean; keyCode?: number };
+		preventDefault?: () => void;
+	},
+	onEscape: () => void,
+): boolean {
+	if (event.nativeEvent.key !== "Escape" || isComposingKey(event.nativeEvent)) {
+		return false;
+	}
+	event.preventDefault?.();
+	onEscape();
+	return true;
+}

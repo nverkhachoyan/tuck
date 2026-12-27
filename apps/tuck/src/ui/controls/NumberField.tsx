@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { colors, radii, typography } from "@/ui/theme";
+import { handleEscapeKeyPress } from "../interaction";
 import {
 	isUnseenDrag,
 	lateTravel,
@@ -59,7 +60,12 @@ export function finishTypingNumber() {
 }
 
 type KeyEvent = {
-	nativeEvent: { key: string; shiftKey?: boolean };
+	nativeEvent: {
+		key: string;
+		shiftKey?: boolean;
+		isComposing?: boolean;
+		keyCode?: number;
+	};
 	preventDefault?: () => void;
 };
 
@@ -219,13 +225,16 @@ export function NumberField({
 		};
 	});
 	const onKeyPress = (event: KeyEvent) => {
-		const { key, shiftKey } = event.nativeEvent;
-		if (key === "Escape") {
-			cancelled.current = true;
-			setTyped(null);
-			inputRef.current?.blur();
+		if (
+			handleEscapeKeyPress(event, () => {
+				cancelled.current = true;
+				setTyped(null);
+				inputRef.current?.blur();
+			})
+		) {
 			return;
 		}
+		const { key, shiftKey } = event.nativeEvent;
 		const step = STEP_KEYS[key];
 		if (!step || value === null || readOnly) return;
 		event.preventDefault?.();

@@ -8,6 +8,7 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { type MenuEntry, MenuTree } from "@/ui/controls/Menu";
+import { isComposingKey } from "@/ui/interaction";
 import { colors, floatingShadow, radii, space } from "@/ui/theme";
 import type { CanvasContextMenuProps } from "./CanvasContextMenu";
 
@@ -114,10 +115,12 @@ function ContextMenuFrame({
 		}
 	}, [position, entered]);
 
-	// Capture Escape before editor shortcuts so closing the menu never closes the tool.
+	// Handle Escape and stop keys from reaching window shortcuts at `document`
+	// bubble, after `MenuTree` and React's delegated listeners on `document.body`.
 	useEffect(() => {
 		const card = cardRef.current as unknown as HTMLElement | null;
-		if (!card) return;
+		const layer = layerRef.current as unknown as HTMLElement | null;
+		if (!card || !layer) return;
 		const first = card.querySelector<HTMLElement>(
 			'[role="menuitem"]:not([aria-disabled="true"])',
 		);
@@ -125,36 +128,28 @@ function ContextMenuFrame({
 
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
-				event.preventDefault();
 				event.stopPropagation();
+				if (isComposingKey(event) || event.defaultPrevented) return;
+				event.preventDefault();
 				onCloseRef.current();
+				return;
 			}
-		};
-		window.addEventListener("keydown", handleKeyDown, true);
-		return () => window.removeEventListener("keydown", handleKeyDown, true);
-	}, []);
-
-	// Stop keys from reaching window shortcuts at document.body (after React's
-	// delegated listener) so arrow keys still navigate MenuTree (docs/GOTCHAS.md).
-	useEffect(() => {
-		const layer = layerRef.current as unknown as HTMLElement | null;
-		if (!layer) return;
-		const stop = (event: KeyboardEvent) => {
 			if (layer.contains(event.target as Node)) event.stopPropagation();
 		};
 		const suppressBackdropContextMenu = (event: MouseEvent) => {
 			if (layer.contains(event.target as Node)) {
 				event.preventDefault();
-				const card = cardRef.current as unknown as HTMLElement | null;
-				if (!card?.contains(event.target as Node)) {
+				if (!card.contains(event.target as Node)) {
 					onCloseRef.current();
 				}
 			}
 		};
-		document.body.addEventListener("keydown", stop);
+		document.body.addEventListener("keydown", handleKeyDown);
+		document.addEventListener("keydown", handleKeyDown);
 		layer.addEventListener("contextmenu", suppressBackdropContextMenu);
 		return () => {
-			document.body.removeEventListener("keydown", stop);
+			document.body.removeEventListener("keydown", handleKeyDown);
+			document.removeEventListener("keydown", handleKeyDown);
 			layer.removeEventListener("contextmenu", suppressBackdropContextMenu);
 		};
 	}, []);

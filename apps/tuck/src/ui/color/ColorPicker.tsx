@@ -3,6 +3,7 @@ import {
 	Platform,
 	StyleSheet,
 	TextInput,
+	type TextInputInstance,
 	type TextStyle,
 	View,
 	type ViewInstance,
@@ -11,6 +12,7 @@ import {
 import { GestureDetector } from "react-native-gesture-handler";
 import { IconButton } from "../controls/IconButton";
 import { STEP_ACTIONS, stepOf, type WebKeyDownEvent } from "../controls/Slider";
+import { handleEscapeKeyPress } from "../interaction";
 import { MAX_TEXT_SCALE } from "../Text";
 import { colors, radii, typography } from "../theme";
 import { useNormalizedDrag } from "../useNormalizedDrag";
@@ -191,6 +193,8 @@ function HexField({
 	color: string;
 	onPick: (hex: string) => void;
 }) {
+	const inputRef = useRef<TextInputInstance>(null);
+	const cancelled = useRef(false);
 	const [typed, setTyped] = useState<string | null>(null);
 	const [focused, setFocused] = useState(false);
 	const pick = () => {
@@ -201,6 +205,7 @@ function HexField({
 	};
 	return (
 		<TextInput
+			ref={inputRef}
 			maxFontSizeMultiplier={MAX_TEXT_SCALE}
 			value={typed ?? color}
 			onChangeText={setTyped}
@@ -208,7 +213,16 @@ function HexField({
 			onSubmitEditing={pick}
 			onBlur={() => {
 				setFocused(false);
-				pick();
+				if (!cancelled.current) pick();
+				cancelled.current = false;
+				setTyped(null);
+			}}
+			onKeyPress={(event) => {
+				handleEscapeKeyPress(event, () => {
+					cancelled.current = true;
+					setTyped(null);
+					inputRef.current?.blur();
+				});
 			}}
 			selectTextOnFocus
 			autoCapitalize="characters"

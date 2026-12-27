@@ -10,6 +10,7 @@ import {
 	type TextStyle,
 } from "react-native";
 import { colors, radii, typography } from "@/ui/theme";
+import { handleEscapeKeyPress } from "../interaction";
 import { MAX_TEXT_SCALE } from "../Text";
 
 // The field's own border shows focus instead of the browser's blue ring.
@@ -129,9 +130,10 @@ export function NameField({
 			onSubmitEditing={() => inputRef.current?.blur()}
 			onBlur={finish}
 			onKeyPress={(event) => {
-				if (event.nativeEvent.key !== "Escape") return;
-				cancelled.current = true;
-				inputRef.current?.blur();
+				handleEscapeKeyPress(event, () => {
+					cancelled.current = true;
+					inputRef.current?.blur();
+				});
 			}}
 			// On iOS a focus from the mount effect can come before the field can
 			// take it; web focuses only from the effect (its `onFocus` would be lost).

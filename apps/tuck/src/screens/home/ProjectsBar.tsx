@@ -21,7 +21,7 @@ import {
 } from "react-native";
 import { IconButton } from "@/ui/controls/IconButton";
 import { MenuList, MenuRow } from "@/ui/controls/Menu";
-import { interaction } from "@/ui/interaction";
+import { handleEscapeKeyPress, interaction } from "@/ui/interaction";
 import { Popover } from "@/ui/overlays/Popover";
 import { useTooltip } from "@/ui/overlays/Tooltip";
 import { MAX_TEXT_SCALE, Text } from "@/ui/Text";
@@ -227,10 +227,10 @@ export function SearchField({
 				onFocus={() => setFocused(true)}
 				onBlur={() => setFocused(false)}
 				onKeyPress={(event) => {
-					if (event.nativeEvent.key === "Escape") {
+					handleEscapeKeyPress(event, () => {
 						if (value) onChange("");
 						else inputRef.current?.blur();
-					}
+					});
 				}}
 				placeholder="Search"
 				placeholderTextColor={colors.textTertiary}

@@ -17,6 +17,7 @@ import {
 	type TextStyle,
 	View,
 } from "react-native";
+import { handleEscapeKeyPress } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
 import { Modal } from "@/ui/overlays/Modal";
 import { SheetScrollView } from "@/ui/overlays/SheetScrollView";
@@ -289,9 +290,10 @@ function ImageChromeTitleField({
 			onSubmitEditing={() => inputRef.current?.blur()}
 			onBlur={finish}
 			onKeyPress={(event) => {
-				if (event.nativeEvent.key !== "Escape") return;
-				cancelled.current = true;
-				inputRef.current?.blur();
+				handleEscapeKeyPress(event, () => {
+					cancelled.current = true;
+					inputRef.current?.blur();
+				});
 			}}
 			selectTextOnFocus
 			maxLength={MAX_IMAGE_CHROME_TITLE_LENGTH}

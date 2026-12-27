@@ -14,23 +14,54 @@ import {
 	type ViewInstance,
 	type ViewStyle,
 } from "react-native";
+import { isComposingKey } from "../interaction";
 import { colors, floatingShadow, radii, space } from "../theme";
 import type { PopoverPadding, PopoverProps } from "./Popover";
 import { type PopoverPlacement, placePopover } from "./popoverPlacement";
 
 // React Native Web pressables render as `role="button"` rather than `<button>`.
 const FOCUSABLE = [
-	"button",
+	'button:not([disabled]):not([aria-disabled="true"])',
 	"a[href]",
 	"input:not([disabled])",
 	"select:not([disabled])",
 	"textarea:not([disabled])",
 	'[role="button"]:not([aria-disabled="true"])',
 	'[role="radio"]:not([aria-disabled="true"])',
-	'[role="menuitem"]',
+	'[role="menuitem"]:not([aria-disabled="true"])',
 	'[role="slider"]:not([tabindex="-1"])',
-	'[role="switch"]',
+	'[role="switch"]:not([aria-disabled="true"])',
 ].join(", ");
+
+// Open popovers in mount order so nested popovers handle keys topmost-first.
+const openPopovers: HTMLElement[] = [];
+
+// RNW's `Modal` closes on Escape's `keyup`; when a popover consumes Escape on
+// `keydown`, swallow that key's `keyup` so an underlying dialog stays open.
+let swallowEscapeUp: (() => void) | null = null;
+function swallowNextEscapeKeyUp() {
+	swallowEscapeUp?.();
+	const targetWindow = window;
+	const clear = () => {
+		if (swallowEscapeUp !== clear) return;
+		targetWindow.removeEventListener("keyup", onKeyUp, true);
+		targetWindow.removeEventListener("keydown", onNextKeyDown, true);
+		targetWindow.removeEventListener("blur", clear);
+		swallowEscapeUp = null;
+	};
+	const onKeyUp = (event: KeyboardEvent) => {
+		if (event.key !== "Escape") return;
+		event.stopPropagation();
+		clear();
+	};
+	const onNextKeyDown = (event: KeyboardEvent) => {
+		if (event.key === "Escape" && !event.repeat) clear();
+	};
+	swallowEscapeUp = clear;
+	targetWindow.addEventListener("keyup", onKeyUp, true);
+	targetWindow.addEventListener("keydown", onNextKeyDown, true);
+	targetWindow.addEventListener("blur", clear);
+}
 
 // Portaled to the body, as a transformed ancestor would move a fixed position.
 export function Popover({
@@ -141,52 +172,83 @@ function PopoverFrame({
 
 	useEffect(() => {
 		const card = cardRef.current as unknown as HTMLElement | null;
+		const layer = layerRef.current as unknown as HTMLElement | null;
 		const returnTo = anchor.current as unknown as HTMLElement | null;
-		if (!card) return;
+		if (!card || !layer) return;
+		openPopovers.push(card);
+		const isTopmost = () => openPopovers[openPopovers.length - 1] === card;
+
 		const items = focusableIn(card);
 		(items[0] ?? card).focus();
 
-		// In the capture phase, so a window shortcut doesn't see the Escape too.
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				event.preventDefault();
-				event.stopPropagation();
-				onCloseRef.current();
-				return;
-			}
-			if (event.key !== "Tab") return;
+		const trapTab = (event: KeyboardEvent) => {
+			if (event.key !== "Tab" || !isTopmost()) return;
 			const all = focusableIn(card);
 			if (all.length === 0) {
 				card.focus();
 			} else {
 				const at = all.indexOf(document.activeElement as HTMLElement);
 				const step = event.shiftKey ? -1 : 1;
-				const next = at === -1 ? 0 : (at + step + all.length) % all.length;
+				const next =
+					at === -1
+						? event.shiftKey
+							? all.length - 1
+							: 0
+						: (at + step + all.length) % all.length;
 				all[next]?.focus();
 			}
 			event.preventDefault();
 			event.stopPropagation();
 		};
-		window.addEventListener("keydown", handleKeyDown, true);
+
+		let focusFrame: number | null = null;
+		const keepFocusInside = () => {
+			if (!card.isConnected) return;
+			if (!card.contains(document.activeElement)) card.focus();
+		};
+
+		// Bubble phase on `document.body` runs after React's delegated listeners
+		// there (even when RNW's `TextInput` calls `e.stopPropagation()`, which
+		// stops native bubbling above `document.body`), and before `window`
+		// shortcuts. The `document` listener catches Escape if `event.target` is
+		// outside `document.body` (e.g. `<html>` or `document`).
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (!isTopmost()) return;
+			if (event.key === "Escape") {
+				event.stopPropagation();
+				if (isComposingKey(event)) return;
+				swallowNextEscapeKeyUp();
+				if (event.defaultPrevented) {
+					keepFocusInside();
+					if (focusFrame !== null) cancelAnimationFrame(focusFrame);
+					focusFrame = requestAnimationFrame(() => {
+						focusFrame = null;
+						keepFocusInside();
+					});
+					return;
+				}
+				event.preventDefault();
+				onCloseRef.current();
+				return;
+			}
+			if (layer.contains(event.target as Node)) event.stopPropagation();
+		};
+
+		window.addEventListener("keydown", trapTab, true);
+		document.body.addEventListener("keydown", handleKeyDown);
+		document.addEventListener("keydown", handleKeyDown);
 		return () => {
-			window.removeEventListener("keydown", handleKeyDown, true);
+			if (focusFrame !== null) cancelAnimationFrame(focusFrame);
+			const index = openPopovers.lastIndexOf(card);
+			if (index !== -1) openPopovers.splice(index, 1);
+			window.removeEventListener("keydown", trapTab, true);
+			document.body.removeEventListener("keydown", handleKeyDown);
+			document.removeEventListener("keydown", handleKeyDown);
 			const restore = restoreRef.current;
 			if (restore) restore();
 			else returnTo?.focus();
 		};
 	}, [anchor]);
-
-	// Keeps other keys from window shortcuts. On the body, after React's own
-	// listener there, which stopping them on the layer would cut off.
-	useEffect(() => {
-		const layer = layerRef.current as unknown as HTMLElement | null;
-		if (!layer) return;
-		const stop = (event: KeyboardEvent) => {
-			if (layer.contains(event.target as Node)) event.stopPropagation();
-		};
-		document.body.addEventListener("keydown", stop);
-		return () => document.body.removeEventListener("keydown", stop);
-	}, []);
 
 	const isAbove =
 		anchorBox && position ? position.top < anchorBox.y : placement === "above";
