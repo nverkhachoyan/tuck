@@ -8,7 +8,10 @@ import {
 	type SkImage,
 	Skia,
 } from "react-native-skia";
-import { layerVisualBounds } from "../../canvas/selection/layerBounds";
+import {
+	layerBounds,
+	layerVisualBounds,
+} from "../../canvas/selection/layerBounds";
 import {
 	createBlankDocument,
 	type EditorDocument,
@@ -16,6 +19,7 @@ import {
 import { documentFromSelection } from "../../document/selectionDocument";
 import { createImageLayer } from "../../layers/image/image";
 import type { Layer } from "../../layers/layer";
+import { transformLayer } from "../../layers/layerEdits";
 import { createLoupeLayer } from "../../layers/loupe/loupe";
 import {
 	createMaskedRedaction,
@@ -162,6 +166,27 @@ describe.each([
 			assert.ok(Buffer.from(above).equals(Buffer.from(below)));
 		},
 	);
+
+	test("still magnifies and stays hidden by redactions above it after rotation and pinch", async () => {
+		const startDoc: EditorDocument = { ...canvas, layers: [secret, loupe] };
+		const transformedDoc = transformLayer(
+			startDoc,
+			loupe.id,
+			{
+				...loupe.transform,
+				scaleX: 1.35,
+				scaleY: 1.35,
+				rotation: Math.PI / 5,
+			},
+			layerBounds,
+		);
+		const turnedLoupe = transformedDoc.layers[1];
+		assert.ok(showsSecret(await drawLens([secret, turnedLoupe])));
+		for (const { create, effect } of cases) {
+			const redaction = create(effect);
+			assert.ok(!showsSecret(await drawLens([secret, turnedLoupe, redaction])));
+		}
+	});
 });
 
 // The crop cut the canvas at its right edge, and the image is just past it.

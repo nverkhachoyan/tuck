@@ -12,6 +12,7 @@ import {
 } from "../../../document/geometry";
 import {
 	type Layer,
+	moveLayerTransform,
 	resizeLayerBox,
 	transformLayerAbout,
 } from "../../../layers/layer";
@@ -28,6 +29,7 @@ import {
 	anchorTopEdge,
 	clampScale,
 	computeControlDrag,
+	computeHeldControl,
 	computeLineEndDrag,
 	computeResizedControl,
 	computeResizedFrame,
@@ -494,6 +496,79 @@ describe("anchorTopEdge", () => {
 
 		// Unchanged halfHeight returns the same transform object.
 		assert.equal(anchorTopEdge(turned, 30, 30), turned);
+	});
+	it("matches moveLayerTransform for rotated, scaled, flipped, and shifted aimed layers", () => {
+		const callout = createShapeLayer(
+			"callout",
+			{ x: 420, y: 280, rotation: 0.35, width: 180, height: 100 },
+			{ color: "#FF3B30", strokeWidth: 6, tail: { x: -160, y: 75 } },
+		);
+		const loupe = createLoupeLayer(
+			{ x: 340, y: 220, width: 160, height: 160 },
+			{ source: { x: 140, y: -90 } },
+		);
+		const flippedLoupe = {
+			...loupe,
+			transform: {
+				...loupe.transform,
+				scaleX: -1.5,
+				scaleY: 1.5,
+				rotation: 0.2,
+			},
+		};
+		for (const layer of [callout, loupe, flippedLoupe]) {
+			const control = layerControl(layer);
+			assert.equal(control.mode, "point");
+			const targets: { to: Transform; offset?: { x: number; y: number } }[] = [
+				{
+					to: { ...layer.transform, rotation: layer.transform.rotation + 1.1 },
+				},
+				{
+					to: {
+						...layer.transform,
+						scaleX: layer.transform.scaleX * 1.6,
+						scaleY: layer.transform.scaleY * 1.6,
+					},
+				},
+				{
+					to: {
+						x: layer.transform.x + 55,
+						y: layer.transform.y - 35,
+						scaleX: layer.transform.scaleX * 0.8,
+						scaleY: layer.transform.scaleY * 0.8,
+						rotation: layer.transform.rotation - 0.9,
+					},
+					offset: { x: 25, y: -15 },
+				},
+			];
+			for (const { to, offset } of targets) {
+				const live = computeHeldControl(
+					control.mode,
+					control.point,
+					layer.transform,
+					to,
+					offset,
+				);
+				const committed = moveLayerTransform(layer, to, offset);
+				const saved =
+					committed.type === "loupe"
+						? committed.source
+						: committed.type === "shape" && committed.shape === "callout"
+							? committed.tail
+							: undefined;
+				assert.deepEqual(live, saved);
+			}
+		}
+
+		// Non-"point" modes (defaultTail, defaultSource, none) stay unchanged.
+		const pt = { x: -28, y: 70 };
+		const rotated = { ...UNIT, rotation: Math.PI / 2, scaleX: 2, scaleY: 2 };
+		assert.deepEqual(computeHeldControl("defaultTail", pt, UNIT, rotated), pt);
+		assert.deepEqual(
+			computeHeldControl("defaultSource", { x: 0, y: 0 }, UNIT, rotated),
+			{ x: 0, y: 0 },
+		);
+		assert.deepEqual(computeHeldControl("none", pt, UNIT, rotated), pt);
 	});
 });
 

@@ -47,6 +47,7 @@ import {
 } from "./liveElbow";
 import type { SpacingGuide } from "./snapping";
 import {
+	computeHeldControl,
 	type GroupMember,
 	groupElbowFrame,
 	groupMemberPose,
@@ -121,6 +122,8 @@ export type LiveTransform = {
 	// Where the drag under way began, and what it changes.
 	dragFrom: SharedValue<DragStart>;
 	dragKind: SharedValue<DragKind>;
+	// Document-space shift before holding an aimed control spot in place; null while moving rigidly.
+	dragHoldOffset: SharedValue<Point | null>;
 	// Counts the times an undo or redo moved `dragFrom` under a drag.
 	dragRestarts: SharedValue<number>;
 	// The last undo or redo (`undos` in the store) that the values here include.
@@ -181,6 +184,7 @@ export function useLiveTransform(): LiveTransform {
 		elbow: null,
 	});
 	const dragKind = useSharedValue<DragKind>("whole");
+	const dragHoldOffset = useSharedValue<Point | null>(null);
 	const dragRestarts = useSharedValue(0);
 	const undos = useSharedValue(0);
 	const groupStartX = useSharedValue(0);
@@ -218,6 +222,7 @@ export function useLiveTransform(): LiveTransform {
 			coversFrom,
 			dragFrom,
 			dragKind,
+			dragHoldOffset,
 			dragRestarts,
 			undos,
 			groupStartX,
@@ -254,6 +259,7 @@ export function useLiveTransform(): LiveTransform {
 			coversFrom,
 			dragFrom,
 			dragKind,
+			dragHoldOffset,
 			dragRestarts,
 			undos,
 			groupStartX,
@@ -533,6 +539,7 @@ export function undoDrag(live: LiveTransform) {
 	const start = live.dragFrom.value;
 	live.elbow.value = start.elbow;
 	live.controlMode.value = start.controlMode;
+	live.dragHoldOffset.value = null;
 	writeDragPose(live, start);
 	live.controlActive.value = false;
 	live.duplicating.value = false;
@@ -552,15 +559,28 @@ function restartDrag(live: LiveTransform, frame: SelectionFrame) {
 	const start = readDragStart(live);
 	live.dragFrom.value = start;
 	live.dragRestarts.value += 1;
+	const carried = carryDrag(
+		start,
+		from,
+		to,
+		live.dragKind.value,
+		live.connectorPort.value !== null,
+	);
+	const holdSpotOffset = live.dragHoldOffset.value;
 	writeDragPose(
 		live,
-		carryDrag(
-			start,
-			from,
-			to,
-			live.dragKind.value,
-			live.connectorPort.value !== null,
-		),
+		holdSpotOffset !== null && start.controlMode === "point"
+			? {
+					...carried,
+					control: computeHeldControl(
+						start.controlMode,
+						start.control,
+						start.transform,
+						carried.transform,
+						holdSpotOffset,
+					),
+				}
+			: carried,
 	);
 	live.controlActive.value = controlActive;
 	live.guideX.value = null;
@@ -608,6 +628,7 @@ function applySync(
 	if (!dragging || id !== active) {
 		live.duplicating.value = false;
 		live.connectorPort.value = null;
+		live.dragHoldOffset.value = null;
 		writeFrame(live, frame);
 	}
 	live.activeId.value = id;

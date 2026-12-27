@@ -98,6 +98,7 @@ import {
 import {
 	anchorTopEdge,
 	computeControlDrag,
+	computeHeldControl,
 	computeLineEndDrag,
 	computeResizedControl,
 	computeResizedFrame,
@@ -126,6 +127,7 @@ type DragResult = {
 	// The layer's own size changed, not its scale.
 	resized: boolean;
 	end: LineEndDrag | null;
+	holdSpotOffset: Point | null;
 };
 
 function kindOfDrag(handle: Handle | null, mode: ResizeMode): DragKind {
@@ -187,7 +189,7 @@ export function useLayerTransformGesture({
 	// Without `onSelect`, a drag only moves the current selection.
 	onSelect?: (id: string) => void;
 	onSelectGroup?: (ids: readonly string[]) => void;
-	onCommit: (id: string, transform: Transform) => void;
+	onCommit: (id: string, transform: Transform, holdSpotOffset?: Point) => void;
 	// The drag began with `members` moved by `before`.
 	onCommitGroup?: (
 		ids: readonly string[],
@@ -248,7 +250,7 @@ export function useLayerTransformGesture({
 		(
 			undosAtEnd: number,
 			id: string,
-			{ kind, from, to, resized, end }: DragResult,
+			{ kind, from, to, resized, end, holdSpotOffset }: DragResult,
 		) => {
 			if (undosAtEnd !== undosNow.current) onReselect([id]);
 			const start = poseInDocument(id);
@@ -276,7 +278,7 @@ export function useLayerTransformGesture({
 					end ? { ...box, halfWidth: endpointHalfLength } : box,
 				);
 			} else {
-				onCommit(id, transform);
+				onCommit(id, transform, holdSpotOffset ?? undefined);
 			}
 		},
 	);
@@ -417,6 +419,36 @@ export function useLayerTransformGesture({
 		value.value = snapped ?? raw;
 	};
 
+	// Locks an aimed loupe source or callout tail at its current document spot
+	// for the rest of the gesture (recording any prior 1-finger drag shift).
+	const beginHoldingControl = () => {
+		"worklet";
+		if (live.dragHoldOffset.value !== null) return;
+		if (live.controlMode.value !== "point") return;
+		const from = live.dragFrom.value.transform;
+		live.dragHoldOffset.value = {
+			x: live.x.value - from.x,
+			y: live.y.value - from.y,
+		};
+	};
+
+	const syncHeldControl = () => {
+		"worklet";
+		const offset = live.dragHoldOffset.value;
+		if (offset === null) return;
+		const start = live.dragFrom.value;
+		if (start.controlMode !== "point") return;
+		const next = computeHeldControl(
+			start.controlMode,
+			start.control,
+			start.transform,
+			readLiveTransform(live),
+			offset,
+		);
+		live.controlX.value = next.x;
+		live.controlY.value = next.y;
+	};
+
 	const moveTo = (x: number, y: number) => {
 		"worklet";
 		const movedTo = computeSnappedMove(
@@ -431,6 +463,7 @@ export function useLayerTransformGesture({
 		settle(live.x, x, movedTo.snappedX);
 		settle(live.y, y, movedTo.snappedY);
 		measureLiveElbow(live);
+		syncHeldControl();
 		live.guideX.value = movedTo.guideX;
 		live.guideY.value = movedTo.guideY;
 		live.spacingGuides.value =
@@ -445,12 +478,14 @@ export function useLayerTransformGesture({
 		live.scaleX.value = scaleX;
 		live.scaleY.value = scaleY;
 		measureLiveElbow(live);
+		syncHeldControl();
 	};
 
 	const rotateTo = (angle: number) => {
 		"worklet";
 		settle(live.rotation, angle, computeSnappedRotation(angle));
 		measureLiveElbow(live);
+		syncHeldControl();
 	};
 
 	const resizeTo = (handle: ResizeHandle, from: Point, to: Point) => {
@@ -746,6 +781,7 @@ export function useLayerTransformGesture({
 		if (activeCount.value === 0) {
 			moved.value = false;
 			resizedBox.value = false;
+			live.dragHoldOffset.value = null;
 			beginAs("whole");
 			live.heldId.value = live.activeId.value;
 		}
@@ -764,12 +800,14 @@ export function useLayerTransformGesture({
 		if (activeCount.value > 0) return;
 		const id = live.heldId.value;
 		const duplicating = live.duplicating.value;
+		const holdSpotOffset = live.dragHoldOffset.value;
 		live.controlActive.value = false;
 		if (wasCanceled || canceled.value) {
 			if (id !== null && holding()) {
 				undoDrag(live);
 			} else {
 				live.duplicating.value = false;
+				live.dragHoldOffset.value = null;
 			}
 			live.heldId.value = null;
 			// Draws what the document changed while the layer was held.
@@ -816,12 +854,14 @@ export function useLayerTransformGesture({
 					to: readDragPose(live),
 					resized: resizedBox.value,
 					end,
+					holdSpotOffset,
 				});
 			}
 		} else {
 			live.duplicating.value = false;
 			if (id !== null) send(landNothing);
 		}
+		live.dragHoldOffset.value = null;
 		live.heldId.value = null;
 	};
 
@@ -910,6 +950,15 @@ export function useLayerTransformGesture({
 				canceled.value = true;
 				undoDrag(live);
 				live.heldId.value = null;
+				return;
+			}
+			if (
+				event.numberOfTouches > 1 &&
+				activeCount.value > 0 &&
+				dragHandle.value === null &&
+				holding()
+			) {
+				beginHoldingControl();
 			}
 		},
 		onBegin: (event) => {
@@ -950,6 +999,13 @@ export function useLayerTransformGesture({
 			const kind = kindOfDrag(dragHandle.value, live.resizeMode.value);
 			if (activeCount.value === 1) beginAs(kind);
 			else if (dragHandle.value !== null) live.dragKind.value = kind;
+			if (
+				holding() &&
+				(dragHandle.value === "rotate" ||
+					(dragHandle.value === null && !oneFinger))
+			) {
+				beginHoldingControl();
+			}
 			const elbow = live.elbow.value;
 			panStart.value = {
 				...readDragStart(live),
@@ -968,6 +1024,13 @@ export function useLayerTransformGesture({
 		onUpdate: (event) => {
 			panUpdated.value = true;
 			travel.value = continueTravel(travel.value, event);
+			if (
+				event.numberOfPointers > 1 &&
+				dragHandle.value === null &&
+				holding()
+			) {
+				beginHoldingControl();
+			}
 			dragBy(travel.value.dx, travel.value.dy);
 		},
 		onDeactivate: (event) => {
@@ -1004,6 +1067,7 @@ export function useLayerTransformGesture({
 		enabled: enabled && !dragOnly,
 		onActivate: () => {
 			gestureStarted();
+			if (dragHandle.value === null && holding()) beginHoldingControl();
 			startScaleX.value = live.scaleX.value;
 			startScaleY.value = live.scaleY.value;
 		},
@@ -1026,6 +1090,7 @@ export function useLayerTransformGesture({
 		enabled: enabled && !dragOnly,
 		onActivate: () => {
 			gestureStarted();
+			if (dragHandle.value === null && holding()) beginHoldingControl();
 			startRotation.value = live.rotation.value;
 		},
 		onUpdate: (event) => {

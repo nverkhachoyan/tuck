@@ -19,8 +19,9 @@ import {
 	transformLayer,
 	transformLayers,
 } from "../../../layers/layerEdits";
+import { createLoupeLayer } from "../../../layers/loupe/loupe";
 import { createRedactionBox } from "../../../layers/redaction/redaction";
-import { createShapeLayer } from "../../../layers/shape/shape";
+import { type BoxShape, createShapeLayer } from "../../../layers/shape/shape";
 import { setLineEndpoints } from "../../../layers/shape/shapeEdits";
 import type { DocumentViewport } from "../../viewport/viewport";
 import { handlePosition } from "../handleGeometry";
@@ -45,6 +46,7 @@ jest.mock("react-native-gesture-handler", () => ({
 	...jest.requireActual<object>("react-native-gesture-handler"),
 	usePanGesture: jest.fn(),
 	usePinchGesture: jest.fn(),
+	useRotationGesture: jest.fn(),
 	useCompetingGestures: () => ({}),
 	useSimultaneousGestures: () => ({}),
 }));
@@ -89,8 +91,10 @@ type Shown = {
 
 let pan: Pan;
 let pinch: Pan;
+let rotate: Pan;
 let shown: Shown;
 let alone = { value: true };
+let aspectLocked = { value: false };
 let altHeld = { value: false };
 let singleHeld = { value: false };
 const onCopy = jest.fn<NonNullable<Hook["onDuplicateCommit"]>>();
@@ -104,11 +108,18 @@ beforeEach(() => {
 	toApp = [];
 	toCanvas = [];
 	alone = { value: true };
+	aspectLocked = { value: false };
 	altHeld = { value: false };
 	singleHeld = { value: false };
 	jest.clearAllMocks();
 	jest.mocked(gestures.usePinchGesture).mockImplementation(((config: Pan) => {
 		pinch = config;
+		return {};
+	}) as never);
+	jest.mocked(gestures.useRotationGesture).mockImplementation(((
+		config: Pan,
+	) => {
+		rotate = config;
 		return {};
 	}) as never);
 	jest.mocked(gestures.usePanGesture).mockImplementation(((config: Pan) => {
@@ -178,7 +189,7 @@ function Canvas({
 	const viewport: DocumentViewport = { scale: 1, offsetX: 0, offsetY: 0 };
 	const { transformGesture: _, ...sync } = useLayerTransformGesture({
 		live,
-		aspectLocked: { value: false } as never,
+		aspectLocked: aspectLocked as never,
 		altHeld: altHeld as never,
 		layers: { value: layerTargets(document, 1) } as never,
 		connectorTargets: { value: portTargets } as never,
@@ -190,8 +201,10 @@ function Canvas({
 		onTap: () => {},
 		onSelect: (id) => select([id]),
 		onSelectGroup: select,
-		onCommit: (id, transform) =>
-			edit((now) => transformLayer(now, id, transform, layerBounds)),
+		onCommit: (id, transform, holdSpotOffset) =>
+			edit((now) =>
+				transformLayer(now, id, transform, layerBounds, holdSpotOffset),
+			),
 		onCommitGroup: handleCommitGroup,
 		onDuplicateCommit: onCopy,
 		onResize: (...args) => {
@@ -1145,5 +1158,389 @@ describe("group transforms with a locked redaction", () => {
 			cover.transform.x + 40,
 			5,
 		);
+	});
+});
+
+describe("aimed loupe and callout rotate and pinch gestures", () => {
+	const aimedLoupe = () =>
+		createLoupeLayer(
+			{ x: 500, y: 300, width: 160, height: 160 },
+			{ source: { x: -200, y: 40 } },
+		);
+	const aimedCallout = () =>
+		createShapeLayer(
+			"callout",
+			{ x: 580, y: 380, rotation: 0, width: 180, height: 100 },
+			{ color: "#FF3B30", strokeWidth: 6, tail: { x: -180, y: 60 } },
+		);
+	const liveSpot = () =>
+		toDocumentSpace(readLiveTransform(shown.live), {
+			x: shown.live.controlX.value,
+			y: shown.live.controlY.value,
+		});
+	const savedPointOf = (id: string) => {
+		const layer = findLayer(shown.document, id);
+		if (layer?.type === "loupe") return layer.source;
+		if (layer?.type === "shape" && layer.shape === "callout") return layer.tail;
+		return undefined;
+	};
+	const savedSpotOf = (id: string) => {
+		const layer = findLayer(shown.document, id);
+		const pt = savedPointOf(id);
+		if (!layer || !pt) {
+			throw new Error(`Expected aimed point for layer ${id}`);
+		}
+		return toDocumentSpace(layer.transform, pt);
+	};
+
+	test.each([
+		{ name: "loupe", make: aimedLoupe, withShift: false },
+		{ name: "callout", make: aimedCallout, withShift: true },
+	])(
+		"rotation handle holds an aimed $name spot live and matches commit (including 90° snap)",
+		async ({ make, withShift }) => {
+			const layer = make();
+			const doc: EditorDocument = {
+				...createBlankDocument(2000, 1000, "#FFFFFF"),
+				layers: [layer],
+			};
+			aspectLocked.value = withShift;
+			await open([layer.id], false, doc);
+			const spotBefore = savedSpotOf(layer.id);
+
+			const knob = handlePosition(
+				readLiveTransform(shown.live),
+				readLiveBox(shown.live),
+				"rotate",
+				handleMetrics.knobOffset,
+				readLiveHandleExtras(shown.live),
+			);
+			const center = readLiveTransform(shown.live);
+			const radius = Math.hypot(knob.x - center.x, knob.y - center.y);
+
+			// Free angle (~60°)
+			press(knob.x, knob.y);
+			const freeX = center.x + Math.sin(Math.PI / 3) * radius;
+			const freeY = center.y - Math.cos(Math.PI / 3) * radius;
+			move(freeX, freeY);
+			const midSpot = liveSpot();
+			expect(midSpot.x).toBeCloseTo(spotBefore.x, 1);
+			expect(midSpot.y).toBeCloseTo(spotBefore.y, 1);
+
+			// Near 90° (89° -> snaps to 90°)
+			const snapAngle = (89 * Math.PI) / 180;
+			const snapX = center.x + Math.sin(snapAngle) * radius;
+			const snapY = center.y - Math.cos(snapAngle) * radius;
+			move(snapX, snapY);
+			expect(shown.live.rotation.value).toBeCloseTo(Math.PI / 2, 5);
+			const liveControl = {
+				x: shown.live.controlX.value,
+				y: shown.live.controlY.value,
+			};
+			const liveSnapSpot = liveSpot();
+			expect(liveSnapSpot.x).toBeCloseTo(spotBefore.x, 1);
+			expect(liveSnapSpot.y).toBeCloseTo(spotBefore.y, 1);
+
+			release(snapX, snapY);
+			await app();
+			canvas();
+			expect(savedPointOf(layer.id)).toEqual(liveControl);
+			const committedSpot = savedSpotOf(layer.id);
+			expect(committedSpot.x).toBeCloseTo(spotBefore.x, 1);
+			expect(committedSpot.y).toBeCloseTo(spotBefore.y, 1);
+		},
+	);
+
+	test.each([
+		{ name: "loupe", make: aimedLoupe },
+		{ name: "callout", make: aimedCallout },
+	])(
+		"two-finger pinch, twist, and midpoint drift hold an aimed $name spot live and match commit",
+		async ({ make }) => {
+			const layer = make();
+			const doc: EditorDocument = {
+				...createBlankDocument(2000, 1000, "#FFFFFF"),
+				layers: [layer],
+			};
+			await open([layer.id], false, doc);
+			const spotBefore = savedSpotOf(layer.id);
+			const { x: cx, y: cy } = layer.transform;
+
+			alone.value = false;
+			pan.onBegin?.({ x: cx, y: cy, numberOfPointers: 2 } as never);
+			pan.onActivate?.({ x: cx, y: cy, numberOfPointers: 2 } as never);
+			pinch.onActivate?.({} as never);
+			rotate.onActivate?.({} as never);
+
+			pan.onUpdate?.({ x: cx + 35, y: cy - 25, numberOfPointers: 2 } as never);
+			pinch.onUpdate?.({ scale: 1.6 } as never);
+			rotate.onUpdate?.({ rotation: 0.7 } as never);
+
+			const liveMidSpot = liveSpot();
+			const liveMidControl = {
+				x: shown.live.controlX.value,
+				y: shown.live.controlY.value,
+			};
+			expect(liveMidSpot.x).toBeCloseTo(spotBefore.x, 1);
+			expect(liveMidSpot.y).toBeCloseTo(spotBefore.y, 1);
+
+			pinch.onDeactivate?.({ canceled: false } as never);
+			rotate.onDeactivate?.({ canceled: false } as never);
+			// One finger remains down and drags further: spot stays locked with zero jump.
+			pan.onUpdate?.({ x: cx + 35, y: cy - 25, numberOfPointers: 1 } as never);
+			pan.onUpdate?.({ x: cx + 75, y: cy - 10, numberOfPointers: 1 } as never);
+			const liveAfterLift = liveSpot();
+			const liveFinalControl = {
+				x: shown.live.controlX.value,
+				y: shown.live.controlY.value,
+			};
+			expect(liveAfterLift.x).toBeCloseTo(spotBefore.x, 1);
+			expect(liveAfterLift.y).toBeCloseTo(spotBefore.y, 1);
+			expect(liveFinalControl).not.toEqual(liveMidControl);
+
+			pan.onDeactivate?.({ x: cx + 75, y: cy - 10, canceled: false } as never);
+			pan.onFinalize?.({} as never);
+			await app();
+			canvas();
+			expect(savedPointOf(layer.id)).toEqual(liveFinalControl);
+			const committedSpot = savedSpotOf(layer.id);
+			expect(committedSpot.x).toBeCloseTo(spotBefore.x, 1);
+			expect(committedSpot.y).toBeCloseTo(spotBefore.y, 1);
+		},
+	);
+
+	test("1-finger drag turning into a 2-finger pinch has zero jump and live matches commit", async () => {
+		const loupe = aimedLoupe();
+		const doc: EditorDocument = {
+			...createBlankDocument(2000, 1000, "#FFFFFF"),
+			layers: [loupe],
+		};
+		await open([loupe.id], false, doc);
+		const spotBefore = savedSpotOf(loupe.id);
+		const { x: cx, y: cy } = loupe.transform;
+
+		// Phase 1: 1-finger drag (+80, +30) moves the whole layer and its spot together.
+		press(cx, cy);
+		move(cx + 80, cy + 30);
+		const spotAfterDrag = liveSpot();
+		expect(spotAfterDrag.x).toBeCloseTo(spotBefore.x + 80, 5);
+		expect(spotAfterDrag.y).toBeCloseTo(spotBefore.y + 30, 5);
+
+		// Phase 2: 2nd finger lands -> zero jump! Spot locks at spotAfterDrag.
+		alone.value = false;
+		pan.onTouchesDown?.({ numberOfTouches: 2 } as never);
+		pinch.onActivate?.({} as never);
+		rotate.onActivate?.({} as never);
+		const spotAtSecondFinger = liveSpot();
+		expect(spotAtSecondFinger.x).toBeCloseTo(spotAfterDrag.x, 5);
+		expect(spotAtSecondFinger.y).toBeCloseTo(spotAfterDrag.y, 5);
+
+		// Pinch + twist + drift: spot stays locked at spotAfterDrag.
+		pinch.onUpdate?.({ scale: 1.5 } as never);
+		rotate.onUpdate?.({ rotation: 0.5 } as never);
+		pan.onUpdate?.({ x: cx + 80, y: cy + 30, numberOfPointers: 2 } as never);
+		pan.onUpdate?.({ x: cx + 100, y: cy + 10, numberOfPointers: 2 } as never);
+		const liveControl = {
+			x: shown.live.controlX.value,
+			y: shown.live.controlY.value,
+		};
+		const spotAfterPinch = liveSpot();
+		expect(spotAfterPinch.x).toBeCloseTo(spotAfterDrag.x, 1);
+		expect(spotAfterPinch.y).toBeCloseTo(spotAfterDrag.y, 1);
+
+		pinch.onDeactivate?.({ canceled: false } as never);
+		rotate.onDeactivate?.({ canceled: false } as never);
+		pan.onDeactivate?.({ x: cx + 100, y: cy + 10, canceled: false } as never);
+		pan.onFinalize?.({} as never);
+		await app();
+		canvas();
+		expect(savedPointOf(loupe.id)).toEqual(liveControl);
+		const committedSpot = savedSpotOf(loupe.id);
+		expect(committedSpot.x).toBeCloseTo(spotAfterDrag.x, 1);
+		expect(committedSpot.y).toBeCloseTo(spotAfterDrag.y, 1);
+	});
+
+	test("two-finger pan returning to scale=1 and rotation=0 still holds the spot on commit", async () => {
+		const callout = aimedCallout();
+		const doc: EditorDocument = {
+			...createBlankDocument(2000, 1000, "#FFFFFF"),
+			layers: [callout],
+		};
+		await open([callout.id], false, doc);
+		const spotBefore = savedSpotOf(callout.id);
+		const { x: cx, y: cy } = callout.transform;
+
+		alone.value = false;
+		pan.onBegin?.({ x: cx, y: cy, numberOfPointers: 2 } as never);
+		pan.onActivate?.({ x: cx, y: cy, numberOfPointers: 2 } as never);
+		pinch.onActivate?.({} as never);
+		pan.onUpdate?.({ x: cx + 50, y: cy - 30, numberOfPointers: 2 } as never);
+		pinch.onUpdate?.({ scale: 1.2 } as never);
+		pinch.onUpdate?.({ scale: 1.0 } as never);
+		const liveControl = {
+			x: shown.live.controlX.value,
+			y: shown.live.controlY.value,
+		};
+		expect(liveSpot().x).toBeCloseTo(spotBefore.x, 1);
+		expect(liveSpot().y).toBeCloseTo(spotBefore.y, 1);
+
+		pinch.onDeactivate?.({ canceled: false } as never);
+		pan.onDeactivate?.({ x: cx + 50, y: cy - 30, canceled: false } as never);
+		pan.onFinalize?.({} as never);
+		await app();
+		canvas();
+		expect(savedPointOf(callout.id)).toEqual(liveControl);
+		expect(savedSpotOf(callout.id).x).toBeCloseTo(spotBefore.x, 1);
+		expect(savedSpotOf(callout.id).y).toBeCloseTo(spotBefore.y, 1);
+	});
+
+	test("pure 1-finger drag and Alt-drag copy move the aimed spot along rigidly", async () => {
+		const loupe = aimedLoupe();
+		const doc: EditorDocument = {
+			...createBlankDocument(2000, 1000, "#FFFFFF"),
+			layers: [loupe],
+		};
+		await open([loupe.id], false, doc);
+		const { x: cx, y: cy } = loupe.transform;
+		const spotBefore = savedSpotOf(loupe.id);
+
+		press(cx, cy);
+		move(cx + 90, cy - 40);
+		expect(liveSpot().x).toBeCloseTo(spotBefore.x + 90, 5);
+		expect(liveSpot().y).toBeCloseTo(spotBefore.y - 40, 5);
+		release(cx + 90, cy - 40);
+		await app();
+		canvas();
+		expect(savedPointOf(loupe.id)).toEqual(loupe.source);
+
+		// Alt-drag copy sends a translation change without altering original source.
+		altHeld.value = true;
+		press(cx + 90, cy - 40);
+		move(cx + 150, cy - 10);
+		release(cx + 150, cy - 10);
+		await app();
+		canvas();
+		expect(onCopy).toHaveBeenCalledTimes(1);
+		expect(savedPointOf(loupe.id)).toEqual(loupe.source);
+	});
+
+	test("canceled rotation restores the aimed control cleanly and undo mid-rotation carries it", async () => {
+		const loupe = aimedLoupe();
+		const source = loupe.source ?? { x: 0, y: 0 };
+		const shifted = {
+			...loupe,
+			transform: { ...loupe.transform, x: loupe.transform.x + 120 },
+		};
+		const doc: EditorDocument = {
+			...createBlankDocument(2000, 1000, "#FFFFFF"),
+			layers: [loupe],
+		};
+		const beforeUndoDoc: EditorDocument = { ...doc, layers: [shifted] };
+		await open([loupe.id], false, beforeUndoDoc);
+
+		// Canceled rotation restores start control.
+		const knob = handlePosition(
+			readLiveTransform(shown.live),
+			readLiveBox(shown.live),
+			"rotate",
+			handleMetrics.knobOffset,
+			readLiveHandleExtras(shown.live),
+		);
+		const center = readLiveTransform(shown.live);
+		const r = Math.hypot(knob.x - center.x, knob.y - center.y);
+		press(knob.x, knob.y);
+		move(center.x + r, center.y);
+		expect(shown.live.controlX.value).not.toBe(source.x);
+		pan.onDeactivate?.({
+			x: center.x + r,
+			y: center.y,
+			canceled: true,
+		} as never);
+		pan.onFinalize?.({} as never);
+		await app();
+		canvas();
+		expect(shown.live.controlX.value).toBe(source.x);
+		expect(shown.live.controlY.value).toBe(source.y);
+
+		// Undo mid-rotation carries the rotation onto the undone layer while holding its spot.
+		press(knob.x, knob.y);
+		move(center.x + r, center.y);
+		await act(async () => shown.undo(doc, [loupe.id]));
+		canvas();
+		const spotAfterUndo = toDocumentSpace(loupe.transform, source);
+		expect(liveSpot().x).toBeCloseTo(spotAfterUndo.x, 1);
+		expect(liveSpot().y).toBeCloseTo(spotAfterUndo.y, 1);
+		const liveControl = {
+			x: shown.live.controlX.value,
+			y: shown.live.controlY.value,
+		};
+		release(center.x + r, center.y);
+		await app();
+		canvas();
+		expect(savedPointOf(loupe.id)).toEqual(liveControl);
+		expect(savedSpotOf(loupe.id).x).toBeCloseTo(spotAfterUndo.x, 1);
+		expect(savedSpotOf(loupe.id).y).toBeCloseTo(spotAfterUndo.y, 1);
+	});
+
+	test("unaimed loupe, default-tail callout, multi-layer group, and locked-redaction group stay rigid", async () => {
+		const unaimed = createLoupeLayer({
+			x: 400,
+			y: 300,
+			width: 160,
+			height: 160,
+		});
+		const defaultCallout = createShapeLayer(
+			"callout",
+			{ x: 700, y: 300, rotation: 0, width: 180, height: 100 },
+			{ color: "#FF3B30", strokeWidth: 6 },
+		);
+		const doc: EditorDocument = {
+			...createBlankDocument(2000, 1000, "#FFFFFF"),
+			layers: [unaimed, defaultCallout],
+		};
+		await open([unaimed.id], false, doc);
+		pinch.onActivate?.({} as never);
+		pinch.onUpdate?.({ scale: 1.5 } as never);
+		pinch.onDeactivate?.({ canceled: false } as never);
+		await app();
+		canvas();
+		expect(savedPointOf(unaimed.id)).toBeUndefined();
+
+		await open([defaultCallout.id], false, doc);
+		rotate.onActivate?.({} as never);
+		rotate.onUpdate?.({ rotation: 0.7 } as never);
+		rotate.onDeactivate?.({ canceled: false } as never);
+		await app();
+		canvas();
+		expect(savedPointOf(defaultCallout.id)).toBeUndefined();
+
+		// Aimed callout with a locked redaction moving along (#797) rotates as a group.
+		const aimed = aimedCallout();
+		const tail = aimed.shape === "callout" ? aimed.tail : undefined;
+		expect(tail).toBeDefined();
+		const cover = {
+			...createRedactionBox(
+				{ x: 520, y: 350, width: 120, height: 60 },
+				{ type: "solid", color: "#000000" },
+			),
+			locked: true,
+		};
+		const groupDoc: EditorDocument = {
+			...createBlankDocument(2000, 1000, "#FFFFFF"),
+			layers: [aimed, cover],
+			groups: [{ id: "g", name: "Group 1", layerIds: [aimed.id, cover.id] }],
+		};
+		await open([aimed.id], false, groupDoc);
+		expect(shown.live.activeId.value).toBe(SELECTION_GROUP_ID);
+		pinch.onActivate?.({} as never);
+		pinch.onUpdate?.({ scale: 1.5 } as never);
+		pinch.onDeactivate?.({ canceled: false } as never);
+		await app();
+		canvas();
+		const afterGroup = findLayer(shown.document, aimed.id) as BoxShape;
+		expect(afterGroup.tail).toEqual({
+			x: Math.round((tail?.x ?? 0) * 1.5 * 100) / 100,
+			y: Math.round((tail?.y ?? 0) * 1.5 * 100) / 100,
+		});
 	});
 });

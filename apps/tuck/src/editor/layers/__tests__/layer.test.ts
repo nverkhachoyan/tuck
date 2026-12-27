@@ -30,6 +30,7 @@ import {
 	type Layer,
 	layerKindName,
 	mirrorLayer,
+	moveLayerTransform,
 	reorderLayer,
 	resizeLayerBox,
 	setLayerControl,
@@ -532,6 +533,182 @@ describe("setLayerControl", () => {
 		}) as ShapeLayer;
 		assert.ok(groupScaledCallout && groupScaledCallout.shape === "callout");
 		assert.deepEqual(groupScaledCallout.tail, { x: 80.13, y: -47.75 });
+	});
+});
+
+describe("moveLayerTransform", () => {
+	const aimedLoupe = () =>
+		createLoupeLayer(
+			{ x: 400, y: 200, width: 200, height: 160 },
+			{ source: { x: -180, y: 60 } },
+		);
+	const aimedCallout = () =>
+		createShapeLayer(
+			"callout",
+			{ x: 500, y: 280, rotation: 0, width: 200, height: 120 },
+			{ ...style, tail: { x: -150, y: 95 } },
+		);
+
+	test("holds an aimed loupe source and callout tail on their document spots when rotated or scaled", () => {
+		for (const start of [aimedLoupe(), aimedCallout()]) {
+			const pointBefore =
+				start.type === "loupe"
+					? start.source
+					: start.shape === "callout"
+						? start.tail
+						: undefined;
+			assert.ok(pointBefore);
+			const spotBefore = toDocumentSpace(start.transform, pointBefore);
+
+			const variants = [
+				{ ...start.transform, rotation: Math.PI / 2 },
+				{ ...start.transform, rotation: -0.73 },
+				{ ...start.transform, scaleX: 1.75, scaleY: 1.75 },
+				{
+					x: start.transform.x + 42,
+					y: start.transform.y - 28,
+					scaleX: 1.6,
+					scaleY: 1.6,
+					rotation: 0.85,
+				},
+				// Negative scale (flipped transform) still holds the spot.
+				{
+					...start.transform,
+					scaleX: -1.5,
+					scaleY: 1.5,
+					rotation: 0.4,
+				},
+			];
+
+			for (const nextTransform of variants) {
+				const moved = moveLayerTransform(start, nextTransform);
+				const pointAfter =
+					moved.type === "loupe"
+						? moved.source
+						: moved.type === "shape" && moved.shape === "callout"
+							? moved.tail
+							: undefined;
+				assert.ok(pointAfter);
+				const spotAfter = toDocumentSpace(moved.transform, pointAfter);
+				assert.ok(Math.abs(spotAfter.x - spotBefore.x) <= 0.02);
+				assert.ok(Math.abs(spotAfter.y - spotBefore.y) <= 0.02);
+			}
+		}
+	});
+
+	test("keeps an aimed spot stored even when scaling or moving puts the box center over it", () => {
+		const loupe = aimedLoupe();
+		assert.ok(loupe.source);
+		const spot = toDocumentSpace(loupe.transform, loupe.source);
+		const centered = moveLayerTransform(
+			loupe,
+			{ ...loupe.transform, x: spot.x, y: spot.y, scaleX: 2, scaleY: 2 },
+			{ x: 0, y: 0 },
+		) as LoupeLayer;
+		assert.deepEqual(centered.source, { x: 0, y: 0 });
+
+		const callout = aimedCallout();
+		assert.ok(callout.shape === "callout" && callout.tail);
+		const tip = toDocumentSpace(callout.transform, callout.tail);
+		const calloutOverTip = moveLayerTransform(callout, {
+			...callout.transform,
+			x: tip.x,
+			y: tip.y,
+			rotation: 0.5,
+		}) as ShapeLayer;
+		assert.ok(calloutOverTip.shape === "callout");
+		assert.deepEqual(calloutOverTip.tail, { x: 0, y: 0 });
+	});
+
+	test("holds from the shifted spot when holdSpotOffset is given, even without net scale or rotation", () => {
+		const loupe = aimedLoupe();
+		assert.ok(loupe.source);
+		const spotBefore = toDocumentSpace(loupe.transform, loupe.source);
+		// 1-finger drag (+50, -20) then 2-finger pinch/pan to (+70, +10), scale 1.5, rot 0.4
+		const shifted = moveLayerTransform(
+			loupe,
+			{
+				x: loupe.transform.x + 70,
+				y: loupe.transform.y + 10,
+				scaleX: 1.5,
+				scaleY: 1.5,
+				rotation: 0.4,
+			},
+			{ x: 50, y: -20 },
+		) as LoupeLayer;
+		assert.ok(shifted.source);
+		const spotAfter = toDocumentSpace(shifted.transform, shifted.source);
+		assert.ok(Math.abs(spotAfter.x - (spotBefore.x + 50)) <= 0.02);
+		assert.ok(Math.abs(spotAfter.y - (spotBefore.y - 20)) <= 0.02);
+
+		// Pure 2-finger pan with zero scale/rotation still holds the spot.
+		const twoFingerPan = moveLayerTransform(
+			loupe,
+			{ ...loupe.transform, x: loupe.transform.x + 60 },
+			{ x: 0, y: 0 },
+		) as LoupeLayer;
+		assert.ok(twoFingerPan.source);
+		const panSpot = toDocumentSpace(
+			twoFingerPan.transform,
+			twoFingerPan.source,
+		);
+		assert.ok(Math.abs(panSpot.x - spotBefore.x) <= 0.02);
+		assert.ok(Math.abs(panSpot.y - spotBefore.y) <= 0.02);
+
+		// Returning to the starting transform after a non-zero holdSpotOffset still saves the moved spot.
+		const returned = moveLayerTransform(
+			loupe,
+			{ ...loupe.transform },
+			{ x: 50, y: 0 },
+		) as LoupeLayer;
+		assert.notEqual(returned, loupe);
+		assert.deepEqual(returned.source, {
+			x: loupe.source.x + 50,
+			y: loupe.source.y,
+		});
+	});
+
+	test("leaves pure drag, unaimed loupe, default-tail callout, and no-op unchanged", () => {
+		const loupe = aimedLoupe();
+		const dragged = moveLayerTransform(loupe, {
+			...loupe.transform,
+			x: loupe.transform.x + 80,
+			y: loupe.transform.y - 30,
+		}) as LoupeLayer;
+		assert.deepEqual(dragged.source, loupe.source);
+		assert.equal(moveLayerTransform(loupe, { ...loupe.transform }), loupe);
+		assert.equal(
+			moveLayerTransform(loupe, { ...loupe.transform }, { x: 0, y: 0 }),
+			loupe,
+		);
+
+		const unaimed = createLoupeLayer({
+			x: 400,
+			y: 200,
+			width: 200,
+			height: 160,
+		});
+		const turnedUnaimed = moveLayerTransform(unaimed, {
+			...unaimed.transform,
+			scaleX: 1.5,
+			scaleY: 1.5,
+			rotation: 0.7,
+		}) as LoupeLayer;
+		assert.equal(turnedUnaimed.source, undefined);
+
+		const defaultCallout = createShapeLayer(
+			"callout",
+			{ x: 500, y: 280, rotation: 0, width: 200, height: 120 },
+			style,
+		);
+		const turnedDefault = moveLayerTransform(defaultCallout, {
+			...defaultCallout.transform,
+			scaleX: 1.4,
+			scaleY: 1.4,
+			rotation: 0.6,
+		}) as ShapeLayer;
+		assert.ok(turnedDefault.shape === "callout");
+		assert.equal(turnedDefault.tail, undefined);
 	});
 });
 
