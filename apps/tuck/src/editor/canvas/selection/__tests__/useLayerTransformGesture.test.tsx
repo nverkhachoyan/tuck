@@ -29,9 +29,12 @@ import { layerBounds } from "../layerBounds";
 import { layerTargets, redactionCovers } from "../layerTargets";
 import {
 	type LiveTransform,
+	liveBoxOf,
+	liveTransformOf,
 	readLiveBox,
 	readLiveHandleExtras,
 	readLiveTransform,
+	SELECTION_GROUP_ID,
 	SyncSelection,
 	useLiveTransform,
 } from "../liveTransform";
@@ -89,6 +92,7 @@ let pinch: Pan;
 let shown: Shown;
 let alone = { value: true };
 let altHeld = { value: false };
+let singleHeld = { value: false };
 const onCopy = jest.fn<NonNullable<Hook["onDuplicateCommit"]>>();
 const onResize = jest.fn<Hook["onResize"]>();
 const onLineEnds = jest.fn<NonNullable<Hook["onCommitLineEndpoints"]>>();
@@ -101,6 +105,7 @@ beforeEach(() => {
 	toCanvas = [];
 	alone = { value: true };
 	altHeld = { value: false };
+	singleHeld = { value: false };
 	jest.clearAllMocks();
 	jest.mocked(gestures.usePinchGesture).mockImplementation(((config: Pan) => {
 		pinch = config;
@@ -152,6 +157,7 @@ function Canvas({
 	const layers = document.layers.filter(({ id }) => selected.includes(id));
 	const {
 		selectionFrame,
+		groups,
 		poseInDocument,
 		reselect,
 		handleCommitGroup,
@@ -176,13 +182,14 @@ function Canvas({
 		altHeld: altHeld as never,
 		layers: { value: layerTargets(document, 1) } as never,
 		connectorTargets: { value: portTargets } as never,
-		groups: { value: [] } as never,
-		singleHeld: { value: false } as never,
+		groups: { value: groups } as never,
+		singleHeld: singleHeld as never,
 		viewport,
 		documentSize: { width: document.width, height: document.height },
 		alone: alone as never,
 		onTap: () => {},
 		onSelect: (id) => select([id]),
+		onSelectGroup: select,
 		onCommit: (id, transform) =>
 			edit((now) => transformLayer(now, id, transform, layerBounds)),
 		onCommitGroup: handleCommitGroup,
@@ -892,6 +899,251 @@ describe("a drag around an undo", () => {
 		expect(onCopy).toHaveBeenCalledWith(
 			[left.id],
 			expect.objectContaining({ dx: 0, dy: 137 }),
+		);
+	});
+});
+
+describe("group transforms with a locked redaction", () => {
+	const card = createShapeLayer(
+		"rectangle",
+		{ x: 300, y: 300, width: 200, height: 120, rotation: 0 },
+		{ color: "#0A84FF", strokeWidth: 4, fillMode: "filled" },
+	);
+	const cover = {
+		...createRedactionBox(
+			{ x: 240, y: 280, width: 120, height: 40 },
+			{ type: "blur", radius: 12 },
+		),
+		locked: true,
+	};
+	const singleGroupDoc: EditorDocument = {
+		...createBlankDocument(2000, 1000, "#FFFFFF"),
+		layers: [card, cover],
+		groups: [{ id: "g", name: "Group 1", layerIds: [card.id, cover.id] }],
+	};
+
+	test("immediate drag from unselected moves locked redaction live and matches commit with no jump", async () => {
+		await open([], false, singleGroupDoc);
+		press(300, 300);
+		move(440, 390);
+		// Live preview moves both layers together as a group before release.
+		expect(shown.live.activeId.value).toBe(SELECTION_GROUP_ID);
+		expect(shown.live.groupIds.value).toEqual([card.id, cover.id]);
+		const liveCover = liveTransformOf(shown.live, cover.id, cover.transform);
+		expect(liveCover.x).toBeCloseTo(cover.transform.x + 140, 6);
+		expect(liveCover.y).toBeCloseTo(cover.transform.y + 90, 6);
+
+		release(440, 390);
+		await app();
+		canvas();
+		expect(shown.selected).toEqual([card.id]);
+		const committedCard = findLayer(shown.document, card.id);
+		const committedCover = findLayer(shown.document, cover.id);
+		expect(committedCard?.transform.x).toBeCloseTo(card.transform.x + 140, 6);
+		expect(committedCard?.transform.y).toBeCloseTo(card.transform.y + 90, 6);
+		expect(committedCover?.transform.x).toBeCloseTo(liveCover.x, 6);
+		expect(committedCover?.transform.y).toBeCloseTo(liveCover.y, 6);
+		expect(committedCover?.locked).toBe(true);
+	});
+
+	test("scaling and rotating via handles keep live and committed redaction poses aligned", async () => {
+		await open([card.id], false, singleGroupDoc);
+		const corner = handlePosition(
+			readLiveTransform(shown.live),
+			readLiveBox(shown.live),
+			"bottom-right",
+			handleMetrics.knobOffset,
+			readLiveHandleExtras(shown.live),
+		);
+		press(corner.x, corner.y);
+		move(corner.x + 50, corner.y + 30);
+		const liveScaledTransform = liveTransformOf(
+			shown.live,
+			cover.id,
+			cover.transform,
+		);
+		const liveScaledBox = liveBoxOf(shown.live, cover.id, layerBounds(cover));
+		release(corner.x + 50, corner.y + 30);
+		await app();
+		canvas();
+		const scaledCover = findLayer(shown.document, cover.id);
+		expect(scaledCover?.type).toBe("redaction");
+		expect(scaledCover?.transform.x).toBeCloseTo(liveScaledTransform.x, 5);
+		expect(scaledCover?.transform.y).toBeCloseTo(liveScaledTransform.y, 5);
+		expect(
+			scaledCover?.type === "redaction" &&
+				scaledCover.shape === "box" &&
+				scaledCover.width / 2,
+		).toBeCloseTo(liveScaledBox.halfWidth, 5);
+		expect(scaledCover?.locked).toBe(true);
+
+		const knob = handlePosition(
+			readLiveTransform(shown.live),
+			readLiveBox(shown.live),
+			"rotate",
+			handleMetrics.knobOffset,
+			readLiveHandleExtras(shown.live),
+		);
+		press(knob.x, knob.y);
+		move(knob.x + 120, knob.y + 80);
+		const liveTurned = liveTransformOf(
+			shown.live,
+			cover.id,
+			scaledCover?.transform ?? cover.transform,
+		);
+		release(knob.x + 120, knob.y + 80);
+		await app();
+		canvas();
+		const turnedCover = findLayer(shown.document, cover.id);
+		expect(turnedCover?.transform.x).toBeCloseTo(liveTurned.x, 5);
+		expect(turnedCover?.transform.y).toBeCloseTo(liveTurned.y, 5);
+		expect(turnedCover?.transform.rotation).toBeCloseTo(liveTurned.rotation, 5);
+	});
+
+	test("does not snap to its own locked redaction and snaps using the protruding redaction edge", async () => {
+		const protruding = {
+			...createRedactionBox(
+				{ x: 380, y: 280, width: 120, height: 40 },
+				{ type: "solid", color: "#000000" },
+			),
+			locked: true,
+		};
+		const guide = createShapeLayer(
+			"rectangle",
+			{ x: 580, y: 700, width: 100, height: 40, rotation: 0 },
+			{ color: "#FF3B30", strokeWidth: 2, fillMode: "filled" },
+		);
+		// Card right edge is 400; protruding redaction right edge is 500; guide left edge is 530.
+		const doc: EditorDocument = {
+			...createBlankDocument(2000, 1000, "#FFFFFF"),
+			layers: [card, protruding, guide],
+			groups: [{ id: "g", name: "G", layerIds: [card.id, protruding.id] }],
+		};
+		await open([card.id], false, doc);
+		// Move by +3 px: would snap to protruding's own old right edge (500) if it were in snapLines.
+		press(300, 300);
+		move(303, 300);
+		expect(shown.live.guideX.value).toBeNull();
+		move(325, 300);
+		// Protruding redaction's right edge (500 + 25 = 525) snaps to guide's left edge (530).
+		expect(shown.live.guideX.value).toBe(530);
+		release(325, 300);
+		await app();
+		canvas();
+		expect(findLayer(shown.document, card.id)?.transform.x).toBeCloseTo(330, 5);
+		expect(findLayer(shown.document, protruding.id)?.transform.x).toBeCloseTo(
+			protruding.transform.x + 30,
+			5,
+		);
+	});
+
+	test("singleHeld drills into one unlocked layer of a multi-unlocked group without moving its locked redaction", async () => {
+		const extra = createShapeLayer(
+			"rectangle",
+			{ x: 600, y: 300, width: 80, height: 60, rotation: 0 },
+			{ color: "#34C759", strokeWidth: 4, fillMode: "filled" },
+		);
+		const doc: EditorDocument = {
+			...createBlankDocument(2000, 1000, "#FFFFFF"),
+			layers: [card, cover, extra],
+			groups: [{ id: "g", name: "G", layerIds: [card.id, cover.id, extra.id] }],
+		};
+		singleHeld.value = true;
+		await open([], false, doc);
+		press(300, 300);
+		move(350, 340);
+		expect(shown.live.activeId.value).toBe(card.id);
+		expect(liveTransformOf(shown.live, cover.id, cover.transform)).toEqual(
+			cover.transform,
+		);
+		release(350, 340);
+		await app();
+		canvas();
+		expect(shown.selected).toEqual([card.id]);
+		expect(findLayer(shown.document, card.id)?.transform.x).toBeCloseTo(350, 5);
+		expect(findLayer(shown.document, cover.id)?.transform).toEqual(
+			cover.transform,
+		);
+	});
+
+	test("leaves a stationary locked redaction put when only its locked photo is beneath it", async () => {
+		const lockedCard = { ...card, locked: true };
+		const label = createShapeLayer(
+			"rectangle",
+			{ x: 700, y: 500, width: 100, height: 40, rotation: 0 },
+			{ color: "#34C759", strokeWidth: 4, fillMode: "filled" },
+		);
+		const doc: EditorDocument = {
+			...createBlankDocument(2000, 1000, "#FFFFFF"),
+			layers: [lockedCard, cover, label],
+			groups: [
+				{ id: "g", name: "G", layerIds: [lockedCard.id, cover.id, label.id] },
+			],
+		};
+		await open([label.id], false, doc);
+		expect(shown.live.activeId.value).toBe(label.id);
+		press(700, 500);
+		move(780, 560);
+		expect(liveTransformOf(shown.live, cover.id, cover.transform)).toEqual(
+			cover.transform,
+		);
+		release(780, 560);
+		await app();
+		canvas();
+		expect(findLayer(shown.document, label.id)?.transform.x).toBeCloseTo(
+			780,
+			5,
+		);
+		expect(findLayer(shown.document, cover.id)?.transform).toEqual(
+			cover.transform,
+		);
+	});
+
+	test("moves a hidden locked redaction on commit without expanding visible bounds", async () => {
+		const hiddenFar = {
+			...createRedactionBox(
+				{ x: 900, y: 700, width: 120, height: 40 },
+				{ type: "solid", color: "#000000" },
+			),
+			locked: true,
+			hidden: true,
+		};
+		const doc: EditorDocument = {
+			...createBlankDocument(2000, 1000, "#FFFFFF"),
+			layers: [card, hiddenFar],
+			groups: [{ id: "g", name: "G", layerIds: [card.id, hiddenFar.id] }],
+		};
+		await open([card.id], false, doc);
+		expect(shown.live.activeId.value).toBe(SELECTION_GROUP_ID);
+		expect(readLiveBox(shown.live)).toEqual(layerBounds(card));
+		press(300, 300);
+		move(360, 340);
+		release(360, 340);
+		await app();
+		canvas();
+		expect(findLayer(shown.document, card.id)?.transform.x).toBeCloseTo(360, 5);
+		expect(findLayer(shown.document, hiddenFar.id)?.transform.x).toBeCloseTo(
+			hiddenFar.transform.x + 60,
+			5,
+		);
+	});
+
+	test("mid-drag undo keeps only unlocked ids in selection", async () => {
+		await open([card.id], false, singleGroupDoc);
+		press(300, 300);
+		move(340, 320);
+		await act(async () => shown.undo(singleGroupDoc, []));
+		canvas();
+		await app();
+		canvas();
+		expect(shown.selected).toEqual([card.id]);
+		release(340, 320);
+		await app();
+		canvas();
+		expect(shown.selected).toEqual([card.id]);
+		expect(findLayer(shown.document, cover.id)?.transform.x).toBeCloseTo(
+			cover.transform.x + 40,
+			5,
 		);
 	});
 });

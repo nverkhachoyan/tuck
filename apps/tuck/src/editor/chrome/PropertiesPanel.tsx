@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useAnimatedReaction } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -36,7 +36,7 @@ import {
 } from "../controls/TextControls";
 import type { EditorDocument } from "../document/document";
 import { framingAnchor } from "../document/framing";
-import type { Size } from "../document/geometry";
+import { normalizeAngle, type Size } from "../document/geometry";
 import { assertNever } from "../document/values";
 import {
 	type LayerBlendMode,
@@ -45,7 +45,7 @@ import {
 } from "../layers/base";
 import { canCropImage, type ImageLayer } from "../layers/image/image";
 import { canStretch, isFlippableLayer, type Layer } from "../layers/layer";
-import { selectionTitle } from "../layers/layerEdits";
+import { layersToMove, selectionTitle } from "../layers/layerEdits";
 import { type ShapeLayer, shapeHasLabel } from "../layers/shape/shape";
 import { minTextWidth, textSelectionPadding } from "../layers/text/text";
 import { textLayerBounds } from "../layers/text/textLayerLayout";
@@ -98,8 +98,13 @@ function sameFields(left: LiveFields | null, right: LiveFields | null) {
 }
 
 // What a drag of the selection shows as it moves: the active layer's box, or
-// the upright box around a group's members.
-function useLiveFields(live: LiveTransform, layers: readonly Layer[]) {
+// the upright box around a group's members. When a single unlocked layer carries
+// locked redactions along, its own rotation still follows the turn live.
+function useLiveFields(
+	live: LiveTransform,
+	layers: readonly Layer[],
+	singleId: string | null,
+) {
 	const [fields, setFields] = useState<LiveFields | null>(null);
 	// A commit reaches React before the live values sync to it; until they
 	// move again, the document has the newer numbers.
@@ -119,11 +124,24 @@ function useLiveFields(live: LiveTransform, layers: readonly Layer[]) {
 					groupMemberPose(member, change),
 				),
 			);
-			return group && { id, ...group };
+			if (!group) return null;
+			let rotation = group.rotation;
+			if (singleId !== null) {
+				const index = live.groupIds.value.indexOf(singleId);
+				const member = index >= 0 ? live.groupMembers.value[index] : undefined;
+				if (member) {
+					rotation =
+						(normalizeAngle(member.transform.rotation + change.rotation) *
+							180) /
+						Math.PI;
+				}
+			}
+			return { id, ...group, rotation };
 		},
 		(next, previous) => {
 			if (!sameFields(next, previous ?? null)) scheduleOnRN(setFields, next);
 		},
+		[live, singleId],
 	);
 	return fields;
 }
@@ -154,15 +172,30 @@ export function PropertiesPanel({
 	live: LiveTransform;
 	callbacks: PropertiesPanelCallbacks;
 }) {
-	const liveFields = useLiveFields(live, layers);
-	const title = useStore(({ document }) =>
-		document ? selectionTitle(document, layers) : "",
+	const single = layers.length === 1 ? layers[0] : null;
+	const liveFields = useLiveFields(live, layers, single?.id ?? null);
+	const document = useStore((state) => state.document);
+	const title = document ? selectionTitle(document, layers) : "";
+	const moving = useMemo(
+		() =>
+			document && layers.length > 0
+				? layersToMove(
+						document,
+						layers.map((layer) => layer.id),
+						layerBounds,
+					)
+				: [],
+		[document, layers],
 	);
 	if (layers.length === 0) {
 		return <CanvasSection onRestylePreview={callbacks.onRestylePreview} />;
 	}
-	const single = layers.length === 1 ? layers[0] : null;
-	const liveId = single ? single.id : SELECTION_GROUP_ID;
+	const groupMove = moving.length > 1;
+	const liveId = groupMove
+		? SELECTION_GROUP_ID
+		: single
+			? single.id
+			: SELECTION_GROUP_ID;
 	return (
 		<>
 			<PanelSection title={title}>
@@ -170,6 +203,7 @@ export function PropertiesPanel({
 					// A fresh lock for each selection (re-keyed by type for in-place slot fills).
 					key={single ? `${single.type}:${single.id}` : "group"}
 					layers={layers}
+					moving={moving}
 					single={single}
 					liveFields={liveFields?.id === liveId ? liveFields : null}
 				/>
@@ -406,10 +440,12 @@ function SharedStyleSection({ layers }: { layers: readonly Layer[] }) {
 
 function PropertyFields({
 	layers,
+	moving,
 	single,
 	liveFields,
 }: {
 	layers: readonly Layer[];
+	moving: readonly Layer[];
 	single: Layer | null;
 	liveFields: Properties | null;
 }) {
@@ -429,19 +465,31 @@ function PropertyFields({
 		useLayoutItemCount(layers),
 	);
 	const [boxFree, setBoxFree] = useState(false);
-	const items = layers.map((layer) => ({
+	const groupMove = moving.length > 1;
+	const boxLayers = groupMove
+		? moving.some((layer) => !layer.hidden)
+			? moving.filter((layer) => !layer.hidden)
+			: moving
+		: layers;
+	const items = boxLayers.map((layer) => ({
 		transform: layer.transform,
 		box: layerBounds(layer),
 	}));
 	const fields =
 		liveFields ??
-		(single
+		(single && !groupMove
 			? propertiesOf(single.transform, items[0].box)
 			: groupPropertiesOf(items));
 	if (!fields) return null;
+	const rotation =
+		liveFields !== null
+			? liveFields.rotation
+			: single
+				? (single.transform.rotation * 180) / Math.PI
+				: fields.rotation;
 
-	const mode = single ? resizeMode(single) : "none";
-	const stretches = single !== null && canStretch(single);
+	const mode = single && !groupMove ? resizeMode(single) : "none";
+	const stretches = single !== null && !groupMove && canStretch(single);
 	const canFreeRatio = mode === "box" || stretches;
 	const ratioFree = stretches ? single.resizable === true : boxFree;
 	const toggleRatio = () => {
@@ -459,7 +507,7 @@ function PropertyFields({
 		blends.size === 1 ? ([...blends][0] ?? null) : null;
 
 	const move = (to: { x?: number; y?: number }) => {
-		if (single) {
+		if (single && !groupMove) {
 			transformLayer(
 				single.id,
 				movedTo(single.transform, items[0].box, to),
@@ -481,7 +529,7 @@ function PropertyFields({
 
 	const resize = (typed: Partial<Size>) => {
 		const current = { width: fields.width, height: fields.height };
-		if (!single) {
+		if (!single || groupMove) {
 			// A group only scales evenly, about its top-left corner.
 			const scale =
 				typed.width !== undefined
@@ -621,17 +669,30 @@ function PropertyFields({
 						/>
 					}
 					accessibilityLabel="Rotation"
-					value={single ? fields.rotation : null}
+					value={single ? rotation : null}
 					unit="°"
 					readOnly={readOnly || !single}
 					onCommit={(degrees) => {
-						if (single) {
-							transformLayer(
-								single.id,
-								turnedTo(single.transform, degrees),
+						if (!single) return;
+						const turned = turnedTo(single.transform, degrees);
+						if (groupMove) {
+							const delta = normalizeAngle(
+								turned.rotation - single.transform.rotation,
+							);
+							if (delta === 0) return;
+							transformSelectedLayers(
+								{
+									pivot: { x: single.transform.x, y: single.transform.y },
+									dx: 0,
+									dy: 0,
+									scale: 1,
+									rotation: delta,
+								},
 								layerBounds,
 							);
+							return;
 						}
+						transformLayer(single.id, turned, layerBounds);
 					}}
 				/>
 				<View style={styles.between} />

@@ -175,15 +175,17 @@ export function EditorScene({
 		}
 		return new Set([selectedLayerId]);
 	}, [duplicatingPreview, selectedLayerId, groupMembers]);
-	// A drag moves only unlocked layers, so the copies of locked redactions follow
-	// it on their own, or the preview would show what they hide.
+	// Locked redactions copied along without moving in the drag follow on their
+	// own, so the preview never uncovers what they hide.
 	const followingIds = useMemo(() => {
 		if (!movingIds) return null;
 		return new Set(
 			layersToCopy(
 				document,
 				selectedLayers.map((layer) => layer.id),
-			).flatMap((layer) => (layer.locked ? layer.id : [])),
+			).flatMap((layer) =>
+				layer.locked && !movingIds.has(layer.id) ? layer.id : [],
+			),
 		);
 	}, [movingIds, document, selectedLayers]);
 	const draggedFrom = document.layers.find(
@@ -431,7 +433,7 @@ export function EditorScene({
 				<SelectionOutline layer={outlinedLayer} viewScale={viewScale} />
 			)}
 			<Group opacity={selectionOpacity}>
-				{groupMembers.length > 0 && (
+				{groupMembers.length > 1 && (
 					<GroupMemberOutlines
 						layers={groupMembers}
 						live={live}

@@ -9,7 +9,9 @@ import {
 import {
 	type Box,
 	boundingBox,
+	boxCorners,
 	type GroupTransformChange,
+	liesOver,
 	type Point,
 	type Transform,
 	transformsEqual,
@@ -325,6 +327,50 @@ export function layersToCopy(
 			taken.has(layer.id) ||
 			(layer.locked && layer.type === "redaction" && wanted.has(layer.id)),
 	);
+}
+
+/**
+ * The layers moving, scaling, or turning `ids` takes along, bottom to top: the
+ * unlocked ones in `ids`, and each locked redaction `layersToCopy` brings along
+ * unless it lies only over stationary locked layers beneath it.
+ */
+export function layersToMove(
+	document: EditorDocument,
+	ids: readonly string[],
+	boxOf: (layer: Layer) => Box,
+): Layer[] {
+	const candidates = layersToCopy(document, ids);
+	if (!candidates.some((layer) => layer.locked)) return candidates;
+	const moving = new Set(unlockedIds(document, ids));
+	const boxes = new Map<string, Box>();
+	const boxFor = (layer: Layer) => {
+		let box = boxes.get(layer.id);
+		if (!box) {
+			box = boxOf(layer);
+			boxes.set(layer.id, box);
+		}
+		return box;
+	};
+	return candidates.filter((layer) => {
+		if (!layer.locked) return true;
+		const index = document.layers.indexOf(layer);
+		const corners = boxCorners(layer.transform, boxFor(layer));
+		let coversLocked = false;
+		for (let under = 0; under < index; under++) {
+			const covered = document.layers[under];
+			if (
+				covered.hidden ||
+				covered.type === "redaction" ||
+				(!moving.has(covered.id) && !covered.locked) ||
+				!liesOver(corners, covered.transform, boxFor(covered))
+			) {
+				continue;
+			}
+			if (moving.has(covered.id)) return true;
+			coversLocked = true;
+		}
+		return !coversLocked;
+	});
 }
 
 // Only unlocked layers move with a group, and a redaction left behind would
@@ -979,13 +1025,12 @@ export function nudgeLayers(
 	boxOf: (layer: Layer) => Box,
 ): EditorDocument {
 	if (ids.length === 0 || (dx === 0 && dy === 0)) return document;
-	const selected = new Set(ids);
-	const movedIds = new Set<string>();
-	let changed = false;
+	const movedIds = new Set(
+		layersToMove(document, ids, boxOf).map((layer) => layer.id),
+	);
+	if (movedIds.size === 0) return document;
 	const nextLayers = document.layers.map((layer) => {
-		if (layer.locked || !selected.has(layer.id)) return layer;
-		changed = true;
-		movedIds.add(layer.id);
+		if (!movedIds.has(layer.id)) return layer;
 		return {
 			...layer,
 			transform: {
@@ -995,7 +1040,6 @@ export function nudgeLayers(
 			},
 		};
 	});
-	if (!changed) return document;
 	const detached = detachFreeBoundLines(nextLayers, movedIds);
 	const next = withLayers(document, detached);
 	return recomputeBoundLines(next, movedIds, boxOf);
@@ -1016,11 +1060,14 @@ export function transformLayers(
 	) {
 		return document;
 	}
-	const selected = new Set(ids);
+	const targets = new Set(
+		layersToMove(document, ids, boxOf).map((layer) => layer.id),
+	);
+	if (targets.size === 0) return document;
 	const movedIds = new Set<string>();
 	let changed = false;
 	const nextLayers = document.layers.map((layer) => {
-		if (layer.locked || !selected.has(layer.id)) return layer;
+		if (!targets.has(layer.id)) return layer;
 		const next = transformLayerAbout(layer, change);
 		if (next !== layer) {
 			changed = true;
