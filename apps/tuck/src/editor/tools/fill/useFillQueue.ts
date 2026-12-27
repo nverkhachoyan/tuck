@@ -17,6 +17,7 @@ import type { ImageLayer } from "../../layers/image/image";
 import { isCutOut } from "../../layers/image/mask";
 import { decodedImages, decodeImage } from "../../render/decodedImages";
 import { useStore } from "../../store";
+import { selectAppDocument } from "../../store/selectors";
 import type { ToolBusy } from "../toolEnv";
 import {
 	brushedBox,
@@ -54,6 +55,12 @@ export function latestImage(id: string): ImageLayer | undefined {
 	return document ? visibleImageLayer(document, id) : undefined;
 }
 
+// Like `latestImage`, but without the selection Cut previews as the image's mask.
+function latestSavedImage(id: string): ImageLayer | undefined {
+	const document = selectAppDocument(useStore.getState());
+	return document ? visibleImageLayer(document, id) : undefined;
+}
+
 export type FillQueue = ReturnType<typeof useFillQueue>;
 
 /**
@@ -62,7 +69,7 @@ export type FillQueue = ReturnType<typeof useFillQueue>;
  * visible, and cleans up the object/hole-filler models once idle.
  */
 export function useFillQueue(addImage: EditorHost["addImage"]) {
-	const { addFill } = useStore((state) => state.actions);
+	const { applyBackgroundFill } = useStore((state) => state.actions);
 	const [marks, setMarks] = useState<readonly FillMark[]>([]);
 	const queueRef = useRef<readonly FillMark[]>(marks);
 	const runningRef = useRef(false);
@@ -82,7 +89,7 @@ export function useFillQueue(addImage: EditorHost["addImage"]) {
 		const imageId = batch[0].imageId;
 		const dequeueBatch = () =>
 			updateQueue(queueRef.current.filter((mark) => !batch.includes(mark)));
-		const initialImage = latestImage(imageId);
+		const initialImage = latestSavedImage(imageId);
 		if (!initialImage) return dequeueBatch();
 		const brushedImage = brushedSelection(initialImage, batch);
 		// Brushed over more of the same thing meanwhile, it's filled as one.
@@ -125,9 +132,9 @@ export function useFillQueue(addImage: EditorHost["addImage"]) {
 		const decodedHold = decodedImages.acquire(fill.uri);
 		try {
 			await decodedHold.decoded;
-			const currentImage = latestImage(imageId);
+			const currentImage = latestSavedImage(imageId);
 			if (currentImage && stillFits(initialImage, currentImage)) {
-				addFill(imageId, fill, mask);
+				applyBackgroundFill(imageId, fill, mask);
 				// Only changed text is read out, so a repeat gets a trailing space.
 				setAnnouncement((last) =>
 					last === HEALED ? `${HEALED}\u00a0` : HEALED,
@@ -145,7 +152,7 @@ export function useFillQueue(addImage: EditorHost["addImage"]) {
 		try {
 			while (queueRef.current.length > 0) await fillNext();
 		} catch (error) {
-			const gone = !latestImage(queueRef.current[0]?.imageId ?? "");
+			const gone = !latestSavedImage(queueRef.current[0]?.imageId ?? "");
 			updateQueue([]);
 			if (gone) return;
 			if (error instanceof NothingToFillFrom) {

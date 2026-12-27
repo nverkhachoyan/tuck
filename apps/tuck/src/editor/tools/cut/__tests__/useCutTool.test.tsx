@@ -61,7 +61,7 @@ let projects = 0;
 async function openCut(document = photo()) {
 	const { actions } = useStore.getState();
 	actions.openDocument(document, `project-${++projects}`);
-	actions.beginToolSession();
+	actions.beginToolSession(true);
 	const env = {
 		close: jest.fn<ToolEnv["close"]>(),
 		notify: jest.fn<ToolEnv["notify"]>(),
@@ -116,6 +116,28 @@ describe("useCutTool", () => {
 		expect(useStore.getState().past).toHaveLength(1);
 		expect(close).toHaveBeenCalledTimes(1);
 		expect(notify.mock.calls[0]?.[0]).toBe("Kept only the selection");
+	});
+
+	test("Keep only on an untouched cutout says nothing of a heal that landed", async () => {
+		const document = photo();
+		const [layer] = document.layers;
+		const { result, notify } = await openCut({
+			...document,
+			layers: [{ ...layer, mask: "file:///cut.png" } as ImageLayer],
+		});
+		const fill = { uri: "file:///heal.png", x: 0, y: 0, width: 1, height: 1 };
+		await act(() =>
+			useStore
+				.getState()
+				.actions.applyBackgroundFill(layer.id, fill, "file:///revealed.png"),
+		);
+
+		await act(() => result.current.commit());
+		expect(editedImage()).toMatchObject({
+			mask: "file:///revealed.png",
+			fills: [fill],
+		});
+		expect(notify).not.toHaveBeenCalled();
 	});
 
 	const cutStroke = (layerId: string) => ({

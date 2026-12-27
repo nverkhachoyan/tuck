@@ -33,6 +33,7 @@ import {
 	createImageLayer,
 	createImageLayers,
 	createStickerLayer,
+	type ImageFill,
 	type ImageLayer,
 	imageFrameBounds,
 	type PickedImageRef,
@@ -128,7 +129,12 @@ import {
 	updateTextLayer as editTextLayer,
 	addTextLayer as placeTextLayer,
 } from "../layers/text/textEdits";
-import { type EditorSnapshot, MAX_HISTORY, type ToolSession } from "./history";
+import {
+	type EditorSnapshot,
+	editBeforeSession,
+	MAX_HISTORY,
+	type ToolSession,
+} from "./history";
 import {
 	NO_IDS,
 	normalizeSelection,
@@ -806,6 +812,34 @@ function createEditorActions(set: EditorSet, get: () => EditorState) {
 				},
 				false,
 				"editor/followRemeasuredLayers",
+			);
+		},
+
+		// A session that keeps its steps takes the fill as one more. One that ends as
+		// a single step, or cancels, would swallow or drop it.
+		applyBackgroundFill: (
+			id: string,
+			fill: ImageFill,
+			mask: string | null | undefined,
+		) => {
+			const { document, past, future, toolSession } = get();
+			if (!document) return;
+			if (toolSession?.steps !== "one") {
+				setDocument("editor/applyBackgroundFill", (current) =>
+					addFill(current, id, fill, mask),
+				);
+				return;
+			}
+			set(
+				editBeforeSession(
+					{ document, past, future },
+					toolSession,
+					// A preview's mask is the selection being made.
+					(held, previewed) =>
+						addFill(held, id, fill, previewed ? undefined : mask),
+				),
+				false,
+				"editor/applyBackgroundFill",
 			);
 		},
 
