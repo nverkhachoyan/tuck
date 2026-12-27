@@ -77,3 +77,29 @@ test("off the web the menu shows no keyboard shortcuts", async () => {
 		shortcutsIn(jest.mocked(MarkMenu).mock.lastCall?.[0].items ?? []),
 	).toEqual([]);
 });
+
+test("omitting onZoom hides zoom actions from View while keeping other View toggles", async () => {
+	await render(
+		<WideEditorHeader
+			title="Untitled"
+			documentSize={{ width: 100, height: 100 }}
+			saved
+			onBack={() => {}}
+			rulers={{ shown: true, toggle: () => {} }}
+			inspector={{ open: true, toggle: () => {} }}
+			zen={{ active: false, toggle: () => {} }}
+		>
+			{null}
+		</WideEditorHeader>,
+	);
+	const viewMenu = jest
+		.mocked(MarkMenu)
+		.mock.lastCall?.[0].items.find(
+			(item) => item.type === "submenu" && item.label === "View",
+		);
+	const labels =
+		viewMenu?.type === "submenu"
+			? viewMenu.items.flatMap((item) => ("label" in item ? [item.label] : []))
+			: [];
+	expect(labels).toEqual(["Hide rulers", "Hide inspector", "Zen mode"]);
+});

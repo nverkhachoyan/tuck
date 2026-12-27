@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, jest, test } from "@jest/globals";
 import { act, renderHook } from "@testing-library/react-native";
+import { zoomPercentForScale } from "../../../canvas/viewport/viewport";
 import { GRADIENT_PRESETS } from "../../../document/background";
 import {
 	createDocumentFromImage,
@@ -7,6 +8,7 @@ import {
 } from "../../../document/document";
 import { applyCanvasFrame } from "../../../document/documentEdits";
 import { useStore } from "../../../store";
+import { cropDocumentScale } from "../cropGeometry";
 import { useCropTool } from "../useCropTool";
 
 // The library's mock makes a new value on every render, which would start the
@@ -112,5 +114,99 @@ describe("useCropTool", () => {
 		expect(crop.current.settledCrop).toEqual(savedCrop);
 		expect(crop.current.crop.value).toEqual(savedCrop);
 		expect(crop.current.aspect).toBe(savedAspect);
+	});
+
+	test("zoomPercent tracks Crop's own document-pixel scale across refits and stays still mid-gesture", async () => {
+		const crop = await openCrop();
+		const expectedZoom = () =>
+			zoomPercentForScale(
+				cropDocumentScale(
+					crop.current.viewScale,
+					crop.current.anchor.transform.scaleX,
+				),
+			);
+
+		expect(crop.current.zoomPercent).toBe(0);
+
+		await act(() =>
+			crop.current.setArea({ x: 22, y: 22, width: 378, height: 800 }),
+		);
+		const narrowZoom = crop.current.zoomPercent;
+		expect(narrowZoom).toBeGreaterThan(0);
+		expect(narrowZoom).toBe(expectedZoom());
+
+		// Straighten changes fit only after the dial settles, not mid-gesture.
+		await act(() => {
+			crop.current.straightenBegin();
+			crop.current.straightenChange(0.35);
+		});
+		expect(crop.current.zoomPercent).toBe(narrowZoom);
+		await act(() => crop.current.straightenEnd());
+		expect(crop.current.zoomPercent).toBeLessThan(narrowZoom);
+		expect(crop.current.zoomPercent).toBe(expectedZoom());
+
+		// Reset, then rotate 90° and expand past the photo: zoom tracks every refit.
+		await act(() => crop.current.reset());
+		expect(crop.current.zoomPercent).toBe(expectedZoom());
+		const uprightZoom = crop.current.zoomPercent;
+		await act(() => crop.current.rotate());
+		expect(crop.current.zoomPercent).toBeGreaterThan(uprightZoom);
+		expect(crop.current.zoomPercent).toBe(expectedZoom());
+
+		await act(() => crop.current.resize({ width: 1600 }));
+		const expandedZoom = crop.current.zoomPercent;
+		expect(expandedZoom).toBeLessThan(uprightZoom);
+		expect(expandedZoom).toBe(expectedZoom());
+
+		// Changing ratio on an expanded box refits and updates zoomPercent.
+		await act(() => crop.current.pickAspect("1:1"));
+		expect(crop.current.zoomPercent).toBe(expectedZoom());
+
+		// Resizing the stage / collapsing floating inspector updates zoomPercent.
+		await act(() =>
+			crop.current.setArea({ x: 22, y: 22, width: 690, height: 800 }),
+		);
+		expect(crop.current.zoomPercent).toBeGreaterThan(expandedZoom);
+		expect(crop.current.zoomPercent).toBe(expectedZoom());
+
+		// Zero-width area yields 0 rather than NaN or stale percent.
+		await act(() =>
+			crop.current.setArea({ x: 22, y: 22, width: 0, height: 800 }),
+		);
+		expect(crop.current.zoomPercent).toBe(0);
+	});
+
+	test("zoomPercent divides by a scaled anchor photo's scaleX just like CropRulers", async () => {
+		const base = createDocumentFromImage("photo.jpg", 800, 600, true);
+		const scaledPhoto = {
+			...base,
+			width: 400,
+			height: 300,
+			layers: base.layers.map((layer) =>
+				layer.type === "image"
+					? {
+							...layer,
+							transform: {
+								...layer.transform,
+								x: 200,
+								y: 150,
+								scaleX: 0.5,
+								scaleY: 0.5,
+							},
+						}
+					: layer,
+			),
+		};
+		actions.openDocument(scaledPhoto, `project-${++projects}`);
+		actions.beginToolSession();
+
+		const crop = await openCrop();
+		await act(() =>
+			crop.current.setArea({ x: 0, y: 0, width: 440, height: 340 }),
+		);
+		// Photo is 800×600 fitted into 400×300 (viewScale = 0.5); with scaleX = 0.5,
+		// output document is 400×300 at 100% (0.5 / 0.5 = 1).
+		expect(crop.current.viewScale).toBeCloseTo(0.5);
+		expect(crop.current.zoomPercent).toBe(100);
 	});
 });

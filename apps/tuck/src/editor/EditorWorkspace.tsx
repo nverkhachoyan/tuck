@@ -423,6 +423,8 @@ export function EditorWorkspace({
 		percent: 0,
 		zoomed: false,
 	});
+	const stageCoversCanvas = Boolean(activeTool?.renderStage);
+	const activeZoom = activeTool?.stageZoom ?? canvasZoom;
 	const [comparingOriginal, setComparingOriginal] = useState(false);
 	// Cut puts an empty preview mask on an uncut photo as it opens; ignore that
 	// opening state so an unedited photo doesn't offer Original compare.
@@ -775,7 +777,9 @@ export function EditorWorkspace({
 														host.exportProject?.();
 													}
 												: undefined,
-										onZoom: (target) => canvasRef.current?.zoom(target),
+										onZoom: stageCoversCanvas
+											? undefined
+											: (target) => canvasRef.current?.zoom(target),
 										rulers: { shown: effectiveRulers, toggle: toggleRulers },
 										inspector: {
 											open: inspectorVisible,
@@ -797,8 +801,8 @@ export function EditorWorkspace({
 									}}
 									stage={stage}
 									statusBar={{
-										zoomPercent: canvasZoom.percent,
-										zoomed: canvasZoom.zoomed,
+										zoomPercent: activeZoom.percent,
+										zoomed: activeZoom.zoomed,
 										onZoom: (target) => canvasRef.current?.zoom(target),
 										rulers: effectiveRulers,
 										onToggleRulers: toggleRulers,
@@ -843,8 +847,8 @@ export function EditorWorkspace({
 									title={host.title}
 									documentSize={documentSize}
 									zoomPercent={
-										canvasZoom.zoomed && canvasZoom.percent > 0
-											? canvasZoom.percent
+										activeZoom.zoomed && activeZoom.percent > 0
+											? activeZoom.percent
 											: null
 									}
 									layerCount={document.layers.length}

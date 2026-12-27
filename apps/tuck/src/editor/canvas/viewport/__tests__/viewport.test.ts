@@ -17,6 +17,7 @@ import {
 	visibleFrameArea,
 	zoomForArea,
 	zoomForViewport,
+	zoomPercentForScale,
 	zoomViewportAbout,
 } from "../viewport";
 
@@ -454,5 +455,15 @@ describe("a frame with a tray over its bottom", () => {
 			width: 4000,
 			height: 2500,
 		});
+	});
+});
+
+describe("zoomPercentForScale", () => {
+	test("rounds positive scales to percentages and returns 0 when unmeasured", () => {
+		assert.equal(zoomPercentForScale(0), 0);
+		assert.equal(zoomPercentForScale(-0.5), 0);
+		assert.equal(zoomPercentForScale(0.456), 46);
+		assert.equal(zoomPercentForScale(1), 100);
+		assert.equal(zoomPercentForScale(1.314), 131);
 	});
 });

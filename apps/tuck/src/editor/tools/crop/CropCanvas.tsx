@@ -71,6 +71,7 @@ import type { CropHandle } from "./cropDrag";
 import {
 	type CropState,
 	cropAngle,
+	cropDocumentScale,
 	cropSpaceLine,
 	cropSpacePoint,
 	cropSpaceTransform,
@@ -575,7 +576,7 @@ function CropRulers({
 		const height = box.height * photoScale;
 		return {
 			viewport: {
-				scale: scale / photoScale,
+				scale: cropDocumentScale(scale, photoScale),
 				offsetX: offsetX + box.x * scale,
 				offsetY: offsetY + box.y * scale,
 			},
