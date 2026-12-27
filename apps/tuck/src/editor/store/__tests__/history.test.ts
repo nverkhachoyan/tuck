@@ -7,7 +7,11 @@ import { createBlankDocument } from "../../document/document";
 import type { DrawingLayer, Stroke } from "../../layers/drawing/drawing";
 import { neutralAdjustments } from "../../layers/image/adjustments";
 import { createLoupeLayer, type LoupeLayer } from "../../layers/loupe/loupe";
-import { defaultLayerBox } from "../../layers/shape/connectorBindings";
+import {
+	connectorPortPoint,
+	defaultLayerBox,
+} from "../../layers/shape/connectorBindings";
+import { createShapeLayer, type ShapeLayer } from "../../layers/shape/shape";
 import { MAX_HISTORY, stepsByMark } from "../history";
 import {
 	selectAppDocument,
@@ -72,6 +76,79 @@ describe("history", () => {
 		actions.undo();
 		assert.deepEqual(store.getState().document?.layers.at(-1), loupe);
 		assert.equal(selectCanUndo(store.getState()), false);
+	});
+
+	test("one undo restores an aimed loupe or callout (and bound connector) after rotation or pinch", () => {
+		const store = createTestStore();
+		const actions = store.getState().actions;
+		const loupe = createLoupeLayer(
+			{ x: 500, y: 300, width: 160, height: 160 },
+			{ source: { x: -180, y: 30 } },
+		);
+		const callout = createShapeLayer(
+			"callout",
+			{ x: 600, y: 500, rotation: 0, width: 180, height: 100 },
+			{ color: "#FF3B30", strokeWidth: 6, tail: { x: -160, y: 70 } },
+		);
+		const port = connectorPortPoint(callout, "right", layerBounds);
+		const arrow = createShapeLayer(
+			"arrow",
+			{
+				x: (port.x + 900) / 2,
+				y: (port.y + 500) / 2,
+				rotation: 0,
+				width: 900 - port.x,
+				height: 0,
+			},
+			{
+				color: "#0A84FF",
+				strokeWidth: 6,
+				routing: "elbow",
+				startBinding: { layerId: callout.id, anchor: "right" },
+			},
+		);
+		actions.openDocument(
+			{
+				...createBlankDocument(1200, 800, "#FFFFFF"),
+				layers: [loupe, callout, arrow],
+			},
+			"project-1",
+		);
+		const beforeLoupe = store.getState().document;
+		actions.transformLayer(
+			loupe.id,
+			{ ...loupe.transform, scaleX: 1.5, scaleY: 1.5, rotation: Math.PI / 2 },
+			layerBounds,
+			{ x: 0, y: 0 },
+		);
+		const afterLoupe = store.getState().document;
+		assert.ok(afterLoupe);
+		assert.notDeepEqual(
+			(afterLoupe.layers[0] as LoupeLayer).source,
+			loupe.source,
+		);
+		actions.undo();
+		assert.equal(store.getState().document, beforeLoupe);
+		actions.redo();
+		assert.equal(store.getState().document, afterLoupe);
+
+		const beforeCallout = store.getState().document;
+		actions.transformLayer(
+			callout.id,
+			{ ...callout.transform, rotation: Math.PI / 3 },
+			layerBounds,
+		);
+		const afterCallout = store.getState().document;
+		assert.ok(afterCallout && callout.shape === "callout");
+		assert.notDeepEqual(
+			(afterCallout.layers[1] as ShapeLayer & { shape: "callout" }).tail,
+			callout.tail,
+		);
+		assert.notEqual(afterCallout.layers[2], beforeCallout?.layers[2]);
+		actions.undo();
+		assert.equal(store.getState().document, beforeCallout);
+		actions.redo();
+		assert.equal(store.getState().document, afterCallout);
 	});
 
 	test("undoing a move restores the order", () => {

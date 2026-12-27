@@ -107,7 +107,11 @@ export type CanvasGestureProps = {
 	onTapSelectedLayer?: (point: Point) => void;
 	// Double-tap / double-click on a layer (e.g. to edit a shape's label).
 	onDoubleTapLayer?: (id: string, point: Point) => void;
-	onCommitTransform: (id: string, transform: Transform) => void;
+	onCommitTransform: (
+		id: string,
+		transform: Transform,
+		holdSpotOffset?: Point,
+	) => void;
 	onCommitGroupTransform: (change: GroupTransformChange) => void;
 	onDuplicateLayersAt?: (
 		ids: readonly string[],
