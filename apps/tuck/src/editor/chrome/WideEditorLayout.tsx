@@ -18,8 +18,6 @@ import {
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
 	Easing,
-	FadeInRight,
-	FadeOutRight,
 	useAnimatedStyle,
 	useSharedValue,
 } from "react-native-reanimated";
@@ -27,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { Surface } from "@/ui/controls/Surface";
 import { interaction } from "@/ui/interaction";
+import { FadePresence } from "@/ui/overlays/FadePresence";
 import { Text } from "@/ui/Text";
 import {
 	colors,
@@ -83,8 +82,9 @@ const oneLineTab =
 // `webTransition`'s curve for arriving, and its mirror for leaving.
 const DECELERATE = Easing.bezier(0.2, 0, 0, 1);
 const ACCELERATE = Easing.bezier(0.3, 0, 1, 1);
-const INSPECTOR_IN = FadeInRight.duration(200).easing(DECELERATE);
-const INSPECTOR_OUT = FadeOutRight.duration(150).easing(ACCELERATE);
+const INSPECTOR_ENTER_MS = 200;
+const INSPECTOR_EXIT_MS = 150;
+const FLOATING_INSPECTOR_SLIDE = 25;
 
 const INSPECTOR_TABS: readonly { id: InspectorTab; label: string }[] = [
 	{ id: "split", label: "Split" },
@@ -425,18 +425,24 @@ export function WideEditorLayout({
 						frameless
 					>
 						{/* Plain outer wrapper because Reanimated's inline styles drop
-						    `box-none` on web; stays mounted so exit animations finish. */}
-						<View
-							pointerEvents="box-none"
-							style={[
-								styles.floatingArea,
-								{ bottom: keyboardOverlap + FLOATING_INSPECTOR_MARGIN },
-							]}
-						>
-							{showFloatingInspector && (
-								<Animated.View
-									entering={INSPECTOR_IN}
-									exiting={INSPECTOR_OUT}
+						    `box-none`/`none` on web; unmounts immediately when docking so
+						    docked and exiting inspectors never share refs. */}
+						{!inspectorDocked && (
+							<View
+								collapsable={false}
+								pointerEvents={showFloatingInspector ? "box-none" : "none"}
+								style={[
+									styles.floatingArea,
+									{ bottom: keyboardOverlap + FLOATING_INSPECTOR_MARGIN },
+								]}
+							>
+								<FadePresence
+									open={showFloatingInspector}
+									slideX={FLOATING_INSPECTOR_SLIDE}
+									enterDuration={INSPECTOR_ENTER_MS}
+									exitDuration={INSPECTOR_EXIT_MS}
+									enterEasing={DECELERATE}
+									exitEasing={ACCELERATE}
 									style={styles.floatingFrame}
 								>
 									<Surface
@@ -445,9 +451,9 @@ export function WideEditorLayout({
 									>
 										{inspectorContent}
 									</Surface>
-								</Animated.View>
-							)}
-						</View>
+								</FadePresence>
+							</View>
+						)}
 					</EditorStage>
 					{!zen && (
 						<WideStatusBar
@@ -497,7 +503,6 @@ const styles = StyleSheet.create({
 		top: FLOATING_INSPECTOR_MARGIN,
 		right: FLOATING_INSPECTOR_MARGIN,
 		width: INSPECTOR_WIDTH,
-		pointerEvents: "box-none",
 	},
 	floatingFrame: {
 		flex: 1,

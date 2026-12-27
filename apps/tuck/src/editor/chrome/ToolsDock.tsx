@@ -9,10 +9,10 @@ import {
 	View,
 	type ViewInstance,
 } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { FadeRow, MeasuredItem } from "@/ui/controls/FadeRow";
 import { interaction } from "@/ui/interaction";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
+import { FadePresence } from "@/ui/overlays/FadePresence";
 import { Text } from "@/ui/Text";
 import {
 	colors,
@@ -316,10 +316,14 @@ export function AllToolsSheet({
 
 	return (
 		<View style={styles.sheetArea} accessibilityViewIsModal={open}>
-			{open && (
-				<Animated.View
-					entering={FadeIn.duration(200)}
-					exiting={FadeOut.duration(150)}
+			<View
+				pointerEvents={open ? "auto" : "none"}
+				style={StyleSheet.absoluteFill}
+			>
+				<FadePresence
+					open={open}
+					enterDuration={200}
+					exitDuration={150}
 					style={StyleSheet.absoluteFill}
 				>
 					<Pressable
@@ -327,8 +331,8 @@ export function AllToolsSheet({
 						onPress={onClose}
 						accessibilityLabel="Close all tools"
 					/>
-				</Animated.View>
-			)}
+				</FadePresence>
+			</View>
 			<View style={styles.sheetColumn}>
 				{open && (
 					<BottomSheet

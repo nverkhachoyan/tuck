@@ -2639,3 +2639,75 @@ test("undoing a flipped crop puts arrows and callout tails back", () => {
 	actions.undo();
 	assert.equal(store.getState().document, before);
 });
+
+describe("group transform and nudge with a locked redaction", () => {
+	test("transformSelectedLayers and coalesced nudges move a locked redaction and undo in one step", () => {
+		const store = createTestStore();
+		const actions = store.getState().actions;
+		const blank = createBlankDocument(1000, 1000, null);
+		const card = createShapeLayer(
+			"rectangle",
+			{ x: 300, y: 300, width: 200, height: 120, rotation: 0 },
+			{ color: "#0A84FF", strokeWidth: 4, fillMode: "filled" },
+		);
+		const redaction = {
+			...createRedactionBox(
+				{ x: 240, y: 280, width: 120, height: 40 },
+				{ type: "blur", radius: 12 },
+			),
+			locked: true,
+		};
+		const start = {
+			...blank,
+			layers: [card, redaction],
+			groups: [{ id: "g", name: "Group 1", layerIds: [card.id, redaction.id] }],
+		};
+		actions.openDocument(start, "project-797");
+		actions.selectLayers([card.id]);
+
+		const beforeTransform = store.getState().document;
+		const stepsBefore = store.getState().past.length;
+		actions.transformSelectedLayers(
+			{
+				pivot: { x: 300, y: 300 },
+				dx: 80,
+				dy: -40,
+				scale: 1.5,
+				rotation: Math.PI / 4,
+			},
+			layerBounds,
+		);
+		assert.equal(store.getState().past.length, stepsBefore + 1);
+		const afterTransform = store.getState().document;
+		assert.ok(afterTransform);
+		assert.equal(afterTransform.layers[0].transform.x, 380);
+		assert.equal(afterTransform.layers[1].transform.x, 380);
+		assert.equal(afterTransform.layers[1].locked, true);
+
+		actions.undo();
+		assert.equal(store.getState().document, beforeTransform);
+		assert.deepEqual(store.getState().selectedLayerIds, [card.id]);
+
+		// Coalesced nudges move both and undo in one step.
+		for (let i = 0; i < 3; i++) {
+			actions.nudgeSelectedLayers(10, 5, layerBounds);
+		}
+		assert.equal(store.getState().past.length, stepsBefore + 1);
+		const afterNudge = store.getState().document;
+		assert.ok(afterNudge);
+		assert.equal(afterNudge.layers[0].transform.x, 330);
+		assert.equal(afterNudge.layers[1].transform.x, 330);
+		assert.equal(afterNudge.layers[1].locked, true);
+		actions.undo();
+		assert.equal(store.getState().document, beforeTransform);
+
+		// Selecting only the locked redaction alone blocks transforms and nudges.
+		actions.selectLayer(redaction.id);
+		actions.nudgeSelectedLayers(10, 10, layerBounds);
+		actions.transformSelectedLayers(
+			{ pivot: { x: 0, y: 0 }, dx: 20, dy: 20, scale: 1, rotation: 0 },
+			layerBounds,
+		);
+		assert.equal(store.getState().document, beforeTransform);
+	});
+});

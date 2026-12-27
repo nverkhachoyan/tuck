@@ -75,7 +75,7 @@ export function useCropTool({ document }: Pick<ToolEnv, "document">) {
 	const [tab, setTab] = useState<CropTab>("crop");
 	const dragging = useSharedValue(false);
 	const straightenStart = useSharedValue<CropState>(initialCrop);
-	// The part of the view clear of the rulers.
+	// The unobstructed part of the view, clear of rulers and a floating inspector.
 	const [area, setArea] = useState<Rect>(NO_AREA);
 
 	const [seededDocument, setSeededDocument] =

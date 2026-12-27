@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useCallback, useRef } from "react";
 import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { BottomSheet } from "@/ui/overlays/BottomSheet";
+import { FadePresence } from "@/ui/overlays/FadePresence";
 import { Popover } from "@/ui/overlays/Popover";
 import { colors } from "@/ui/theme";
 
@@ -48,10 +48,14 @@ export function LibraryOverlay({
 	}
 	return (
 		<View style={styles.sheetArea} accessibilityViewIsModal={open}>
-			{open && (
-				<Animated.View
-					entering={FadeIn.duration(200)}
-					exiting={FadeOut.duration(150)}
+			<View
+				pointerEvents={open ? "auto" : "none"}
+				style={StyleSheet.absoluteFill}
+			>
+				<FadePresence
+					open={open}
+					enterDuration={200}
+					exitDuration={150}
 					style={StyleSheet.absoluteFill}
 				>
 					{/* Behind the sheet, not around it: on web, a click on the
@@ -61,8 +65,8 @@ export function LibraryOverlay({
 						onPress={close}
 						accessibilityLabel={closeLabel}
 					/>
-				</Animated.View>
-			)}
+				</FadePresence>
+			</View>
 			<View style={styles.sheetColumn}>
 				{open && (
 					<BottomSheet title={title} closeLabel={closeLabel} onClose={close}>
