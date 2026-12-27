@@ -112,16 +112,24 @@ function cropPlacement(
 
 /**
  * Where a layer lands in crop space, with the anchor at the origin at one unit
- * per pixel. `turn` is whether it turns with the photo.
+ * per pixel. `turn` is whether it turns with the photo; `mirror` is whether
+ * its content mirrors on flip.
  */
 export function cropSpaceTransform(
 	transform: Transform,
 	anchor: PhotoPlacement & { headerHeight: number },
 	crop: CropState,
 	turn: boolean,
+	mirror = false,
 ): Transform {
 	"worklet";
-	return rebaseTransform(transform, anchor, cropPlacement(anchor, crop), turn);
+	return rebaseTransform(
+		transform,
+		anchor,
+		cropPlacement(anchor, crop),
+		turn,
+		mirror,
+	);
 }
 
 /** A point in a layer's own space, as `cropSpaceTransform` places the layer. */

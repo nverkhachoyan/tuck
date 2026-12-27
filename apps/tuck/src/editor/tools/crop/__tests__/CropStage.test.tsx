@@ -18,6 +18,7 @@ import * as worklets from "react-native-worklets";
 import { colors } from "@/ui/theme";
 import { RULER_DEPTH } from "../../../canvas/viewport/rulerTicks";
 import { createDocumentFromImage } from "../../../document/document";
+import { createDrawingLayer } from "../../../layers/drawing/drawing";
 import { EditorContext, type EditorContextValue } from "../../editorContext";
 import { CropStage } from "../CropCanvas";
 import { type CropController, useCropTool } from "../useCropTool";
@@ -88,15 +89,17 @@ beforeEach(() => {
 const document = createDocumentFromImage("photo.jpg", 800, 600, true);
 
 function OpenCrop({
+	document: propDocument = document,
 	rulers = false,
 	rightInset = 0,
 	onController,
 }: {
+	document?: ReturnType<typeof createDocumentFromImage>;
 	rulers?: boolean;
 	rightInset?: number;
 	onController?: (controller: CropController) => void;
 }) {
-	const controller = useCropTool({ document });
+	const controller = useCropTool({ document: propDocument });
 	onController?.(controller);
 	return (
 		<EditorContext
@@ -277,4 +280,63 @@ test("Crop clamps area width to zero if rightInset exceeds stage width", async (
 	});
 	assert.ok(latest);
 	expect((latest as CropController).area.width).toBe(0);
+});
+
+test("Crop live preview mirrors a drawing's ink when flipped", async () => {
+	let finish = (_image: SkImage) => {};
+	mockDecode = new Promise((resolve) => {
+		finish = resolve;
+	});
+	const withDrawing = createDocumentFromImage("photo-draw.jpg", 800, 600, true);
+	// Asymmetric green L-shaped mark on the left half of the photo:
+	// a vertical stem at x=120 (y=120..480) and a foot extending right to x=340 at y=480.
+	withDrawing.layers.push(
+		createDrawingLayer({
+			type: "pen",
+			color: "#00FF00",
+			width: 40,
+			points: [120, 120, 120, 480, 340, 480],
+		}),
+	);
+	let latest: CropController | null = null;
+	const { root } = await render(
+		<OpenCrop
+			document={withDrawing}
+			onController={(controller) => {
+				latest = controller;
+			}}
+		/>,
+		{ wrapper: GestureHandlerRootView },
+	);
+	assert.ok(root);
+	const sized = root.queryAll(() => true).find(({ props }) => props.onLayout);
+	assert.ok(sized);
+	await fireEvent(sized, "layout", {
+		nativeEvent: { layout: { x: 0, y: 0, ...VIEW } },
+	});
+	await act(async () => finish(blueImage()));
+	assert.ok(latest);
+	const controller: CropController = latest;
+	const toScreen = (docX: number, docY: number) => {
+		const { scale, offsetX, offsetY } = controller.viewport.value;
+		return [
+			Math.round((docX - 400) * scale + offsetX),
+			Math.round((docY - 300) * scale + offsetY),
+		] as const;
+	};
+	const isGreen = (rgba: number[]) => rgba[1] > 180 && rgba[2] < 80;
+
+	// Before flip: top of the vertical stem is at (120, 140), empty at mirrored (680, 140).
+	const before = await pixels();
+	expect(isGreen(before(...toScreen(120, 140)))).toBe(true);
+	expect(isGreen(before(...toScreen(680, 140)))).toBe(false);
+
+	// Flip in Crop: stem moves and mirrors to x=680 (y=140), while (120, 140) is blue again,
+	// and the foot now extends left from x=680 to x=460 (not right past x=680).
+	await act(() => controller.flip());
+	const after = await pixels();
+	expect(isGreen(after(...toScreen(680, 140)))).toBe(true);
+	expect(isGreen(after(...toScreen(120, 140)))).toBe(false);
+	expect(isGreen(after(...toScreen(500, 480)))).toBe(true);
+	expect(isGreen(after(...toScreen(760, 480)))).toBe(false);
 });

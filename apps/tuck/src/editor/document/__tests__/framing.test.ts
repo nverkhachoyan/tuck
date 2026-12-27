@@ -2,11 +2,16 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import {
+	createDrawingLayer,
+	type DrawingLayer,
+	type Stroke,
+} from "../../layers/drawing/drawing";
+import {
 	createImageLayer,
 	createStickerLayer,
 	type ImageLayer,
 } from "../../layers/image/image";
-import type { Layer } from "../../layers/layer";
+import { flipLayer, type Layer } from "../../layers/layer";
 import { createLoupeLayer, type LoupeLayer } from "../../layers/loupe/loupe";
 import {
 	createMaskedRedaction,
@@ -41,11 +46,14 @@ import { flipDocumentLayer, padCanvas, resizeCanvas } from "../documentEdits";
 import {
 	documentFraming,
 	type Framing,
+	followsFrame,
 	framingAnchor,
 	framingsEqual,
+	mirrorsWithFrame,
 	rebaseTransform,
 	reframeDocument,
 	targetImageLayer,
+	turnsWithPhoto,
 	visibleImageLayer,
 } from "../framing";
 import {
@@ -1164,5 +1172,300 @@ describe("gradient framings", () => {
 			false,
 		);
 		assert.deepEqual(reframed.background, ocean);
+	});
+});
+
+describe("reframing drawings", () => {
+	// Asymmetric hand-drawn arrow pointing up-right near an off-center detail.
+	const handArrow = (
+		extra: Partial<Extract<Stroke, { type: "pen" }>> = {},
+		layerExtra: Partial<DrawingLayer> = {},
+	): DrawingLayer => ({
+		...createDrawingLayer({
+			type: "pen",
+			color: "#FF3B30",
+			width: 16,
+			points: [600, 400, 900, 500, 820, 430, 900, 500, 810, 540],
+			...extra,
+		}),
+		...layerExtra,
+	});
+
+	const strokeDocumentPoints = (layer: DrawingLayer, index = 0): Point[] => {
+		const points = layer.strokes[index].points;
+		const out: Point[] = [];
+		for (let i = 0; i < points.length; i += 2) {
+			out.push(
+				toDocumentSpace(layer.transform, {
+					x: points[i],
+					y: points[i + 1],
+				}),
+			);
+		}
+		return out;
+	};
+
+	const onPhotoPoint = (document: EditorDocument, point: Point): Point => {
+		const anchor = framingAnchor(document);
+		const local = toLayerSpace(anchor.transform, point);
+		return {
+			x: anchor.flipped ? -local.x : local.x,
+			y: anchor.flippedY ? anchor.headerHeight - local.y : local.y,
+		};
+	};
+
+	const nearPt = (actual: Point, expected: Point) => {
+		near(actual.x, expected.x);
+		near(actual.y, expected.y);
+	};
+
+	test("mirrorsWithFrame includes drawings while followsFrame and turnsWithPhoto keep turnLayers control", () => {
+		const draw = handArrow();
+		assert.equal(followsFrame(draw), false);
+		assert.equal(mirrorsWithFrame(draw), true);
+		assert.equal(turnsWithPhoto(draw, false), false);
+		assert.equal(turnsWithPhoto(draw, true), true);
+	});
+
+	test("mirrors pen, marker, highlighter, neon, and eraser strokes on H and V flip while keeping styles", () => {
+		const document = createDocumentFromImage(
+			"file:///photo.jpg",
+			4000,
+			3000,
+			true,
+		);
+		const tapered = handArrow({ widths: [60, 100, 80, 100, 50] });
+		const withEraser: DrawingLayer = {
+			...tapered,
+			strokes: [
+				...tapered.strokes,
+				{ type: "eraser", width: 24, points: [-50, 10, 40, -20] },
+			],
+		};
+		const marker = handArrow({ tip: "ink", ends: "rounded", opacity: 0.6 });
+		const highlighter = handArrow({ tip: "marker", ends: "square" });
+		const neon = handArrow({ tip: "neon", opacity: 0.85 });
+		const rotated: DrawingLayer = {
+			...handArrow(),
+			transform: { ...handArrow().transform, rotation: 0.45 },
+		};
+		const alreadyFlipped = flipLayer(
+			{
+				...handArrow(),
+				transform: { ...handArrow().transform, rotation: -0.3 },
+			},
+			"horizontal",
+		) as DrawingLayer;
+		const locked = handArrow({}, { locked: true });
+		const hidden = handArrow({}, { hidden: true });
+		const drawings = [
+			withEraser,
+			marker,
+			highlighter,
+			neon,
+			rotated,
+			alreadyFlipped,
+			locked,
+			hidden,
+		];
+		document.layers.push(...drawings);
+		document.groups = [
+			{ id: "g1", name: "Markup", layerIds: [withEraser.id, marker.id] },
+		];
+
+		for (const axis of ["horizontal", "vertical"] as const) {
+			const flipped = flipDocumentLayer(
+				document,
+				"photo",
+				axis,
+				defaultLayerBox,
+			);
+			assert.deepEqual(flipped.groups, document.groups);
+
+			drawings.forEach((before, index) => {
+				const after = flipped.layers[index + 1] as DrawingLayer;
+				assert.equal(after.type, "drawing");
+				assert.equal(after.locked, before.locked);
+				assert.equal(after.hidden, before.hidden);
+				assert.equal(after.blend, before.blend);
+				assert.equal(after.strokes.length, before.strokes.length);
+				assert.ok(after.transform.scaleX > 0 && after.transform.scaleY > 0);
+				for (let s = 0; s < before.strokes.length; s++) {
+					const bStroke = before.strokes[s];
+					const aStroke = after.strokes[s];
+					assert.equal(aStroke.type, bStroke.type);
+					assert.equal(aStroke.width, bStroke.width);
+					if (bStroke.type === "pen" && aStroke.type === "pen") {
+						assert.equal(aStroke.color, bStroke.color);
+						assert.equal(aStroke.tip, bStroke.tip);
+						assert.equal(aStroke.ends, bStroke.ends);
+						assert.equal(aStroke.opacity, bStroke.opacity);
+						assert.deepEqual(aStroke.widths, bStroke.widths);
+					}
+					const beforePts = strokeDocumentPoints(before, s).map((p) =>
+						onPhotoPoint(document, p),
+					);
+					const afterPts = strokeDocumentPoints(after, s).map((p) =>
+						onPhotoPoint(flipped, p),
+					);
+					beforePts.forEach((pt, i) => {
+						nearPt(afterPts[i], pt);
+					});
+				}
+			});
+
+			// Flipping twice returns to the original drawing.
+			const back = flipDocumentLayer(flipped, "photo", axis, defaultLayerBox);
+			drawings.forEach((before, index) => {
+				const restored = back.layers[index + 1] as DrawingLayer;
+				assert.deepEqual(restored.strokes, before.strokes);
+				near(restored.transform.x, before.transform.x);
+				near(restored.transform.y, before.transform.y);
+				near(restored.transform.rotation, before.transform.rotation);
+			});
+		}
+	});
+
+	test("mirrors both axes when flipped horizontally and vertically together", () => {
+		const document = createDocumentFromImage(
+			"file:///photo.jpg",
+			4000,
+			3000,
+			true,
+		);
+		const drawing: DrawingLayer = {
+			...handArrow(),
+			transform: { ...handArrow().transform, rotation: 0.35 },
+		};
+		document.layers.push(drawing);
+		for (const turnLayers of [false, true]) {
+			const flipped = reframeDocument(
+				document,
+				{ ...documentFraming(document), flipped: true, flippedY: true },
+				turnLayers,
+			);
+			const after = flipped.layers[1] as DrawingLayer;
+			const beforePts = strokeDocumentPoints(drawing).map((p) =>
+				onPhotoPoint(document, p),
+			);
+			const afterPts = strokeDocumentPoints(after).map((p) =>
+				onPhotoPoint(flipped, p),
+			);
+			beforePts.forEach((pt, i) => {
+				nearPt(afterPts[i], pt);
+			});
+			near(after.transform.rotation, 0.35);
+		}
+	});
+
+	test("keeps existing turnLayers behavior on turn and straighten without flip", () => {
+		const document = createDocumentFromImage(
+			"file:///photo.jpg",
+			4000,
+			3000,
+			true,
+		);
+		const drawing: DrawingLayer = {
+			...handArrow(),
+			transform: { ...handArrow().transform, rotation: 0.2 },
+		};
+		document.layers.push(drawing);
+
+		const turnedOff = reframeDocument(document, turnLeft(document), false);
+		const drawOff = turnedOff.layers[1] as DrawingLayer;
+		assert.deepEqual(drawOff.strokes, drawing.strokes);
+		near(drawOff.transform.rotation, 0.2);
+
+		const turnedOn = reframeDocument(document, turnLeft(document), true);
+		const drawOn = turnedOn.layers[1] as DrawingLayer;
+		assert.deepEqual(drawOn.strokes, drawing.strokes);
+		near(drawOn.transform.rotation, 0.2 - Math.PI / 2);
+		const beforePts = strokeDocumentPoints(drawing).map((p) =>
+			onPhotoPoint(document, p),
+		);
+		const afterPts = strokeDocumentPoints(drawOn).map((p) =>
+			onPhotoPoint(turnedOn, p),
+		);
+		beforePts.forEach((pt, i) => {
+			nearPt(afterPts[i], pt);
+		});
+	});
+
+	test("handles flip combined with turn and straighten in one crop session", () => {
+		const document = createDocumentFromImage(
+			"file:///photo.jpg",
+			4000,
+			3000,
+			true,
+		);
+		const drawing: DrawingLayer = {
+			...handArrow(),
+			transform: { ...handArrow().transform, rotation: 0.25 },
+		};
+		document.layers.push(drawing);
+		const framing: Framing = {
+			...documentFraming(document),
+			flipped: true,
+			transform: {
+				...photoLayer(document).transform,
+				rotation: normalizeAngle(-Math.PI / 2 + 0.18),
+			},
+		};
+
+		// With turnLayers on, every point stays pinned to the rotated + flipped photo.
+		const turnedOn = reframeDocument(document, framing, true);
+		const drawOn = turnedOn.layers[1] as DrawingLayer;
+		const beforePts = strokeDocumentPoints(drawing).map((p) =>
+			onPhotoPoint(document, p),
+		);
+		const afterPts = strokeDocumentPoints(drawOn).map((p) =>
+			onPhotoPoint(turnedOn, p),
+		);
+		beforePts.forEach((pt, i) => {
+			nearPt(afterPts[i], pt);
+		});
+
+		// With turnLayers off, strokes mirror and rotation reflects without taking the turn.
+		const turnedOff = reframeDocument(document, framing, false);
+		const drawOff = turnedOff.layers[1] as DrawingLayer;
+		near(drawOff.transform.rotation, -0.25);
+		assert.deepEqual(
+			drawOff.strokes[0].points,
+			(flipLayer(drawing, "horizontal") as DrawingLayer).strokes[0].points,
+		);
+	});
+
+	test("mirrors drawings on whole-canvas flip (no locked photo) but not on per-photo flip of an unlocked photo", () => {
+		const blank = createBlankDocument(1200, 900, "#FFFFFF");
+		const addedPhoto = createImageLayer(
+			blank,
+			"file:///added.jpg",
+			600,
+			450,
+			true,
+		);
+		const drawing = handArrow();
+		blank.layers.push(addedPhoto, drawing);
+
+		// Whole-canvas flip (Crop with no locked photo): mirrors the drawing.
+		const wholeFlipped = reframeDocument(
+			blank,
+			{ ...documentFraming(blank), flipped: true },
+			false,
+		);
+		const afterWhole = wholeFlipped.layers[1] as DrawingLayer;
+		assert.deepEqual(
+			afterWhole.strokes[0].points,
+			(flipLayer(drawing, "horizontal") as DrawingLayer).strokes[0].points,
+		);
+
+		// Per-photo flip of an unlocked added photo: leaves the drawing untouched.
+		const perPhoto = flipDocumentLayer(
+			blank,
+			addedPhoto.id,
+			"horizontal",
+			defaultLayerBox,
+		);
+		assert.equal(perPhoto.layers[1], drawing);
 	});
 });

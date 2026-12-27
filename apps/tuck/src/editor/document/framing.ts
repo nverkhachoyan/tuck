@@ -169,7 +169,9 @@ const MIRROR_X: Matrix = { a: -1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
 /**
  * A layer's transform after the photo moves from one placement to another,
  * keeping it over the same spot of the photo. It keeps its angle on the canvas
- * unless `turn` is set, when it turns with the photo instead. Mirroring what
+ * unless `turn` is set, when it turns with the photo instead. When `mirror` is
+ * set and the photo mirrors without turning the layer, its angle reflects
+ * across the mirror axis so its mirrored content stays aligned. Mirroring what
  * the layer draws, for one that isn't text, is left to `mirrorLayer`/`flipLayer`.
  * A vertical mirror is about the photo's middle, half of `from.headerHeight`
  * below its origin, since a window bar stays on top.
@@ -179,6 +181,7 @@ export function rebaseTransform(
 	from: PhotoPlacement & { headerHeight: number },
 	to: PhotoPlacement,
 	turn: boolean,
+	mirror = false,
 ): Transform {
 	"worklet";
 	const flipX = from.flipped !== to.flipped;
@@ -196,12 +199,17 @@ export function rebaseTransform(
 	const turned = flip
 		? to.transform.rotation + from.transform.rotation - transform.rotation
 		: transform.rotation + to.transform.rotation - from.transform.rotation;
+	const rotation = turn
+		? normalizeAngle(turned)
+		: flip && mirror
+			? normalizeAngle(0 - transform.rotation)
+			: transform.rotation;
 	return {
 		x,
 		y,
 		scaleX: transform.scaleX * scale,
 		scaleY: transform.scaleY * scale,
-		rotation: turn ? normalizeAngle(turned) : transform.rotation,
+		rotation,
 	};
 }
 
@@ -437,7 +445,8 @@ function rebaseCallout(
 /**
  * Whether a layer always turns and mirrors with the frame. A photo is part of
  * the picture, a redaction that didn't follow would show what it hides, and a
- * line only means something between its two spots.
+ * line only means something between its two spots. Drawings mirror on flip too
+ * (see `mirrorsWithFrame`), while still following the crop tool's turn toggle.
  */
 export function followsFrame(layer: Layer): boolean {
 	return (
@@ -445,6 +454,15 @@ export function followsFrame(layer: Layer): boolean {
 		(layer.type === "image" && !layer.sticker) ||
 		(layer.type === "shape" && isLine(layer))
 	);
+}
+
+/**
+ * Whether a layer mirrors with the frame when the photo under it is flipped.
+ * Drawings mirror alongside photos, redactions, and lines so freehand markup
+ * stays fitted to off-center details, while still following `turnLayers` on turns.
+ */
+export function mirrorsWithFrame(layer: Layer): boolean {
+	return followsFrame(layer) || layer.type === "drawing";
 }
 
 /**
@@ -458,8 +476,9 @@ export function turnsWithPhoto(layer: Layer, turnLayers: boolean): boolean {
 /**
  * The document with a new framing. Every layer but the anchor follows it, as
  * `rebaseTransform` and `rebaseLine` describe, turning along with it as
- * `turnsWithPhoto` says. If the anchor stays put, so does everything else,
- * exactly. `boxOf` measures what lines are attached to.
+ * `turnsWithPhoto` says and mirroring as `mirrorsWithFrame` says. If the anchor
+ * stays put, so does everything else, exactly. `boxOf` measures what lines are
+ * attached to.
  */
 export function reframeDocument(
 	document: EditorDocument,
@@ -489,11 +508,13 @@ export function reframeDocument(
 		return next;
 	};
 	const follow = (layer: Layer): Layer => {
+		const mirrors = mirrorsWithFrame(layer);
 		let transform = rebaseTransform(
 			layer.transform,
 			anchor,
 			to,
 			turnsWithPhoto(layer, turnLayers),
+			mirrors,
 		);
 		// A follower's own bar stays on top while its photo flips under it.
 		if (mirroredY && layer.type === "image") {
@@ -522,9 +543,7 @@ export function reframeDocument(
 			return rebaseCallout(layer as BoxShape, transform, anchor, to);
 		}
 		const mirrored =
-			(mirroredX || mirroredY) && followsFrame(layer)
-				? mirrorFollower(layer)
-				: layer;
+			(mirroredX || mirroredY) && mirrors ? mirrorFollower(layer) : layer;
 		return { ...mirrored, transform };
 	};
 	const followAll = (): Layer[] => {

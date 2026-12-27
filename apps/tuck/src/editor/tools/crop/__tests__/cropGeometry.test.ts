@@ -20,6 +20,10 @@ import {
 	toDocumentSpace,
 	toLayerSpace,
 } from "../../../document/geometry";
+import {
+	createDrawingLayer,
+	type DrawingLayer,
+} from "../../../layers/drawing/drawing";
 import { createLoupeLayer, type LoupeLayer } from "../../../layers/loupe/loupe";
 import { createRedactionBox } from "../../../layers/redaction/redaction";
 import {
@@ -625,6 +629,97 @@ describe("a line in the crop preview", () => {
 					const onShown = toLayerSpace(photoInCrop, lineEndpoints(shown)[end]);
 					near(onShown.x, onSaved.x, 1e-6);
 					near(onShown.y, onSaved.y, 1e-6);
+				}
+			});
+		}
+	}
+});
+
+describe("a drawing in the crop preview", () => {
+	const start = resetCrop(photo);
+	const document = landscape();
+	const anchor = framingAnchor(document);
+	const unrotated = createDrawingLayer({
+		type: "pen",
+		color: "#FF3B30",
+		width: 14,
+		points: [600, 400, 950, 520, 860, 440, 950, 520, 850, 560],
+	});
+	const rotated: DrawingLayer = {
+		...createDrawingLayer({
+			type: "pen",
+			tip: "ink",
+			color: "#0A84FF",
+			width: 20,
+			points: [1100, 800, 1500, 950, 1300, 1100],
+		}),
+		transform: {
+			...unrotated.transform,
+			x: 1300,
+			y: 950,
+			rotation: 0.4,
+		},
+	};
+	document.layers.push(unrotated, rotated);
+
+	const straightened = straightenTo(start, 0.2, photo);
+	const crops: [string, CropState][] = [
+		["flipped", flipCrop(start)],
+		["turned a quarter", rotateLeft(start)],
+		["straightened", straightened],
+		["turned and flipped", flipCrop(rotateLeft(start))],
+		["straightened, turned and flipped", flipCrop(rotateLeft(straightened))],
+	];
+
+	for (const [name, crop] of crops) {
+		for (const turnLayers of [true, false]) {
+			test(`matches saved document, ${name}, turn layers ${turnLayers}`, () => {
+				const applied = reframeDocument(
+					document,
+					cropFraming(crop, photo, 1, document.background),
+					turnLayers,
+				);
+				const photoInCrop = {
+					x: 0,
+					y: 0,
+					scaleX: 1,
+					scaleY: 1,
+					rotation: cropAngle(crop),
+				};
+				const mirrorX = crop.flipped !== anchor.flipped ? -1 : 1;
+
+				for (const index of [1, 2]) {
+					const before = document.layers[index] as DrawingLayer;
+					const saved = applied.layers[index] as DrawingLayer;
+					const shownTransform = cropSpaceTransform(
+						before.transform,
+						anchor,
+						crop,
+						turnLayers,
+						true,
+					);
+					near(shownTransform.rotation, saved.transform.rotation, 1e-6);
+
+					const beforePoints = before.strokes[0].points;
+					const savedPoints = saved.strokes[0].points;
+					for (let i = 0; i < beforePoints.length; i += 2) {
+						// Live CropCanvas applies `shownTransform` followed by `{ scaleX: mirrorX }`.
+						const shownInCrop = toDocumentSpace(shownTransform, {
+							x: beforePoints[i] * mirrorX,
+							y: beforePoints[i + 1],
+						});
+						const savedInDoc = toDocumentSpace(saved.transform, {
+							x: savedPoints[i],
+							y: savedPoints[i + 1],
+						});
+						const onShown = toLayerSpace(photoInCrop, shownInCrop);
+						const onSaved = toLayerSpace(
+							applied.layers[0].transform,
+							savedInDoc,
+						);
+						near(onShown.x, onSaved.x, 1e-6);
+						near(onShown.y, onSaved.y, 1e-6);
+					}
 				}
 			});
 		}

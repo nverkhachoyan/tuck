@@ -29,6 +29,7 @@ import {
 	isLayer,
 	type Layer,
 	layerKindName,
+	mirrorLayer,
 	reorderLayer,
 	resizeLayerBox,
 	setLayerControl,
@@ -967,6 +968,13 @@ describe("flipLayer and isFlippableLayer", () => {
 			drawV.type === "drawing" && drawV.strokes[0].points,
 			[-20, 10, 20, -10],
 		);
+		const mirrored = mirrorLayer({
+			...draw,
+			transform: { ...draw.transform, rotation: 0.3 },
+		});
+		assert.ok(mirrored.type === "drawing");
+		assert.deepEqual(mirrored.strokes[0].points, [20, -10, -20, 10]);
+		assert.equal(mirrored.transform.rotation, 0.3);
 
 		const strokes = createRedactionStrokes(
 			{ type: "pen", width: 10, points: [-15, -5, 15, 5] },

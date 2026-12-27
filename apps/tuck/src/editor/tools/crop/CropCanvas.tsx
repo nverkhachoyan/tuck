@@ -44,7 +44,7 @@ import { RULER_DEPTH } from "../../canvas/viewport/rulerTicks";
 import type { DocumentViewport } from "../../canvas/viewport/viewport";
 import { isLinearGradientBackground } from "../../document/background";
 import {
-	followsFrame,
+	mirrorsWithFrame,
 	type PhotoPlacement,
 	turnsWithPhoto,
 } from "../../document/framing";
@@ -256,6 +256,7 @@ function CropCanvas({
 						anchor,
 						settledCrop,
 						turnsWithPhoto(layer, turnLayers),
+						mirrorsWithFrame(layer),
 					),
 				})),
 		[document.layers, anchor, settledCrop, turnLayers],
@@ -403,12 +404,12 @@ function CropLayer({
 	live: LiveTransform;
 	onImageError: (error: unknown) => void;
 }) {
-	const mirrors = followsFrame(layer);
+	const mirrors = mirrorsWithFrame(layer);
 	const transform = useDerivedValue(() => {
 		const mirror = mirrors && crop.value.flipped !== anchor.flipped ? -1 : 1;
 		return [
 			...toTransformList(
-				cropSpaceTransform(layer.transform, anchor, crop.value, turn),
+				cropSpaceTransform(layer.transform, anchor, crop.value, turn, mirrors),
 			),
 			{ scaleX: mirror },
 		];
