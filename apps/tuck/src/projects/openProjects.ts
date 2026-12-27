@@ -30,6 +30,7 @@ import {
 	type SavedProject,
 	summarize,
 } from "./projectFile";
+import { serializeDocument } from "./serializeDocument";
 import { packTuckArchive, tuckArchiveFileName } from "./tuckArchive";
 
 // `document` has filenames for image URIs, and `json` is it as written.
@@ -68,7 +69,7 @@ function isWorthKeeping(
 }
 
 function asWritten(document: EditorDocument): SavedDocument {
-	return { document, json: JSON.stringify(document) };
+	return { document, json: serializeDocument(document) };
 }
 
 // The open document with each image's URL swapped for its stored filename.
@@ -410,7 +411,10 @@ export function createOpenProjects(
 		return queueWrite(project, async () => {
 			if (saved.json === project.saved?.json) return;
 			if (project.saved === null && !isWorthKeeping(project, saved)) return;
-			const updatedAt = Date.now();
+			const now = Date.now();
+			// Never match the previous thumbnail's stamp (e.g. same-ms save or clock jump),
+			// or Home would treat an outdated thumbnail as current after a redaction.
+			const updatedAt = now === project.thumbnail?.updatedAt ? now + 1 : now;
 			await writeProject(id, project, saved, updatedAt, project.thumbnail);
 			project.saved = saved;
 			project.updatedAt = updatedAt;

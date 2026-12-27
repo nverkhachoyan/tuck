@@ -1,6 +1,7 @@
 import type { EditorDocument } from "@/editor/core";
 
-const AUTOSAVE_DELAY_MS = 500;
+export const AUTOSAVE_DELAY_MS = 500;
+export const AUTOSAVE_MAX_WAIT_MS = 5000;
 const AUTOSAVE_FAILED_MESSAGE = "Your latest edits couldn't be saved.";
 
 type PendingSave = {
@@ -18,7 +19,13 @@ export function createAutosaveQueue({
 }) {
 	let latestSaveRevision = 0;
 	let pendingSave: PendingSave | null = null;
-	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+	// Monotonic deadline from the first unsaved edit so continuous drawing still
+	// saves periodically, without depending on wall-clock Date.now().
+	let maxWaitTimer: ReturnType<typeof setTimeout> | undefined;
+	// Serializes writes here so slow storage never queues redundant intermediate saves.
+	let writing = false;
+	let flushWhenDone = false;
 	let autosaveError: string | null = null;
 	const listeners = new Set<() => void>();
 
@@ -41,24 +48,52 @@ export function createAutosaveQueue({
 		setAutosaveError(null);
 	}
 
+	function clearTimers() {
+		clearTimeout(debounceTimer);
+		debounceTimer = undefined;
+		clearTimeout(maxWaitTimer);
+		maxWaitTimer = undefined;
+	}
+
 	function cancelPending(id: string) {
 		if (pendingSave?.id !== id) return;
-		clearTimeout(saveTimer);
+		clearTimers();
 		pendingSave = null;
+		flushWhenDone = false;
 	}
 
 	function queueAutosave(id: string, document: EditorDocument) {
+		if (pendingSave !== null && pendingSave.id !== id) {
+			clearTimeout(maxWaitTimer);
+			maxWaitTimer = undefined;
+			flushWhenDone = false;
+		}
 		pendingSave = { id, document, revision: ++latestSaveRevision };
-		clearTimeout(saveTimer);
-		saveTimer = setTimeout(flushAutosave, AUTOSAVE_DELAY_MS);
+		clearTimeout(debounceTimer);
+		debounceTimer = setTimeout(flushAutosave, AUTOSAVE_DELAY_MS);
+		if (maxWaitTimer === undefined) {
+			maxWaitTimer = setTimeout(flushAutosave, AUTOSAVE_MAX_WAIT_MS);
+		}
 	}
 
 	function flushAutosave() {
-		clearTimeout(saveTimer);
+		clearTimers();
+		if (!pendingSave) return;
+		if (writing) {
+			flushWhenDone = true;
+			return;
+		}
 		const pending = pendingSave;
 		pendingSave = null;
-		if (!pending) return;
-		save(pending.id, pending.document)
+		writing = true;
+		flushWhenDone = false;
+		let saving: Promise<void>;
+		try {
+			saving = save(pending.id, pending.document);
+		} catch (error) {
+			saving = Promise.reject(error);
+		}
+		saving
 			.then(() => {
 				if (!pendingSave && pending.revision === latestSaveRevision) {
 					setAutosaveError(null);
@@ -72,6 +107,13 @@ export function createAutosaveQueue({
 				}
 				console.warn("Autosave failed", error);
 				setAutosaveError(AUTOSAVE_FAILED_MESSAGE);
+			})
+			.finally(() => {
+				writing = false;
+				if (flushWhenDone && pendingSave) {
+					flushWhenDone = false;
+					flushAutosave();
+				}
 			});
 	}
 
