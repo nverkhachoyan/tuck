@@ -9,7 +9,11 @@ import {
 	withEffect,
 } from "../../controls/redactLook";
 import type { Size } from "../../document/geometry";
-import type { RedactionLayer } from "../../layers/redaction/redaction";
+import {
+	flooredRedactionEffect,
+	type RedactionLayer,
+	redactionFeatureSize,
+} from "../../layers/redaction/redaction";
 import { useStore } from "../../store";
 import { selectSelectedRedaction } from "../../store/selectors";
 import type { ToolEnv } from "../toolEnv";
@@ -29,15 +33,16 @@ export function useSelectedRedactionStyle(
 ) {
 	const { look, changeLook } = useRedactLook();
 	const { setRedactionEffect } = useStore((state) => state.actions);
+	const featureSize = redactionFeatureSize(layer);
 	const settings = useMemo(
-		() => withEffect(look, layer.effect, documentSize),
-		[look, layer.effect, documentSize],
+		() => withEffect(look, layer.effect, documentSize, featureSize),
+		[look, layer.effect, documentSize, featureSize],
 	);
 	const change = (next: RedactLook) => {
 		changeLook(next);
 		setRedactionEffect(
 			layer.id,
-			changeEffect(layer.effect, settings, next, documentSize),
+			changeEffect(layer.effect, settings, next, documentSize, featureSize),
 		);
 	};
 	return { settings, change };
@@ -73,12 +78,20 @@ export function useRedactTool({ documentSize }: Pick<ToolEnv, "documentSize">) {
 	}, []);
 	// They show the selected redaction's style, which new ones then share, so a
 	// redaction can be picked to match.
+	const selectedFeatureSize = selectedRedaction
+		? redactionFeatureSize(selectedRedaction)
+		: 0;
 	const settings = useMemo(() => {
 		const choices: RedactChoices = { ...look, ...chosen };
 		return selectedRedaction
-			? withEffect(choices, selectedRedaction.effect, documentSize)
+			? withEffect(
+					choices,
+					selectedRedaction.effect,
+					documentSize,
+					selectedFeatureSize,
+				)
 			: choices;
-	}, [look, chosen, selectedRedaction, documentSize]);
+	}, [look, chosen, selectedRedaction, documentSize, selectedFeatureSize]);
 	const change = (next: RedactChoices) => {
 		const { effect, color, strength, tool, brushSize, eraserSize } = next;
 		changeLook({ effect, color, strength });
@@ -86,7 +99,13 @@ export function useRedactTool({ documentSize }: Pick<ToolEnv, "documentSize">) {
 		if (selectedRedaction) {
 			setRedactionEffect(
 				selectedRedaction.id,
-				changeEffect(selectedRedaction.effect, settings, next, documentSize),
+				changeEffect(
+					selectedRedaction.effect,
+					settings,
+					next,
+					documentSize,
+					selectedFeatureSize,
+				),
 			);
 		}
 	};
@@ -113,7 +132,14 @@ export function useRedactTool({ documentSize }: Pick<ToolEnv, "documentSize">) {
 				);
 				break;
 			case "redactBox":
-				addRedactionBox(stroke.rect, stroke.effect);
+				addRedactionBox(
+					stroke.rect,
+					flooredRedactionEffect(
+						stroke.effect,
+						stroke.strength ?? 1,
+						Math.min(stroke.rect.width, stroke.rect.height),
+					),
+				);
 				break;
 		}
 	};

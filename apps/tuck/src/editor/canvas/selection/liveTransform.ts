@@ -18,6 +18,7 @@ import {
 	effectSize,
 	enlargedEffectSize,
 	type RedactionEffect,
+	resizedBlurRadius,
 	strengthenedEffectSize,
 	withEffectSize,
 } from "../../layers/redaction/redaction";
@@ -51,6 +52,7 @@ import {
 	groupElbowFrame,
 	groupMemberPose,
 	isUnchanged,
+	type LiveBlurFloor,
 	liveGroupFrame,
 } from "./transformGestureMath";
 
@@ -118,6 +120,9 @@ export type LiveTransform = {
 	// The selection's pose as the document has it, or as the last drag left it,
 	// which is what the next commit measures growth and overlap from.
 	coversFrom: SharedValue<Pose>;
+	// Floor metadata for the active blurred redaction being resized alone.
+	blurFloor: SharedValue<LiveBlurFloor | null>;
+	blurCommittedRadius: SharedValue<number | null>;
 	// Where the drag under way began, and what it changes.
 	dragFrom: SharedValue<DragStart>;
 	dragKind: SharedValue<DragKind>;
@@ -172,6 +177,8 @@ export function useLiveTransform(): LiveTransform {
 		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
 		box: { halfWidth: 0, halfHeight: 0 },
 	});
+	const blurFloor = useSharedValue<LiveBlurFloor | null>(null);
+	const blurCommittedRadius = useSharedValue<number | null>(null);
 	const dragFrom = useSharedValue<DragStart>({
 		transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
 		box: { halfWidth: 0, halfHeight: 0 },
@@ -216,6 +223,8 @@ export function useLiveTransform(): LiveTransform {
 			groupCommitted,
 			covers,
 			coversFrom,
+			blurFloor,
+			blurCommittedRadius,
 			dragFrom,
 			dragKind,
 			dragRestarts,
@@ -252,6 +261,8 @@ export function useLiveTransform(): LiveTransform {
 			groupCommitted,
 			covers,
 			coversFrom,
+			blurFloor,
+			blurCommittedRadius,
 			dragFrom,
 			dragKind,
 			dragRestarts,
@@ -294,6 +305,7 @@ export type LiveLayerState = {
 	textMetrics?: LiveTextMetrics | null;
 	// The redactions that dragging it may strengthen.
 	covers?: readonly LiveCover[];
+	blurFloor?: LiveBlurFloor | null;
 };
 
 function writeLayer(live: LiveTransform, layer: LiveLayerState) {
@@ -316,6 +328,8 @@ function writeLayer(live: LiveTransform, layer: LiveLayerState) {
 	live.textMetrics.value = layer.textMetrics ?? null;
 	live.covers.value = layer.covers ?? NO_COVERS;
 	live.coversFrom.value = { transform: layer.transform, box: layer.box };
+	live.blurFloor.value = layer.blurFloor ?? null;
+	live.blurCommittedRadius.value = null;
 }
 
 function clearGroup(live: LiveTransform) {
@@ -341,6 +355,8 @@ function writeFrame(live: LiveTransform, frame: SelectionFrame) {
 	if (id === null || !state) {
 		clearGroup(live);
 		live.covers.value = NO_COVERS;
+		live.blurFloor.value = null;
+		live.blurCommittedRadius.value = null;
 	} else if (id === SELECTION_GROUP_ID) {
 		writeGroup(live, { ids: groupIds, members: groupMembers, state });
 	} else {
@@ -729,6 +745,23 @@ function coveredSize(live: LiveTransform, cover: LiveCover): number {
 	return strengthenedEffectSize(size, size, growth);
 }
 
+function liveActiveBlurSize(live: LiveTransform, floor: LiveBlurFloor): number {
+	"worklet";
+	if (floor.strokeWidth > 0) {
+		return (
+			floor.strokeWidth *
+			Math.min(Math.abs(live.scaleX.value), Math.abs(live.scaleY.value))
+		);
+	}
+	return (
+		2 *
+		Math.min(
+			Math.abs(live.halfWidth.value * live.scaleX.value),
+			Math.abs(live.halfHeight.value * live.scaleY.value),
+		)
+	);
+}
+
 /** Call it as a drag commits. */
 export function noteCommitted(live: LiveTransform) {
 	"worklet";
@@ -740,16 +773,59 @@ export function noteCommitted(live: LiveTransform) {
 		transform: readLiveTransform(live),
 		box: readLiveBox(live),
 	};
+	const activeFloor = live.blurFloor.value;
+	if (
+		activeFloor &&
+		live.activeId.value !== null &&
+		live.activeId.value !== SELECTION_GROUP_ID
+	) {
+		const nowSize = liveActiveBlurSize(live, activeFloor);
+		const next = resizedBlurRadius(
+			live.blurCommittedRadius.value ?? 0,
+			activeFloor.beforeSize,
+			nowSize,
+			activeFloor.strength,
+		);
+		if (next > 0) live.blurCommittedRadius.value = next;
+		live.blurFloor.value = { ...activeFloor, beforeSize: nowSize };
+	}
+	const prevGroupScale = live.groupCommitted.value.scale;
+	const growth = liveGroupGrowth(live);
+	if (
+		live.activeId.value === SELECTION_GROUP_ID &&
+		live.groupMembers.value.some((member) => member.blurFloor !== undefined)
+	) {
+		const groupScale = live.scaleX.value;
+		live.groupMembers.value = live.groupMembers.value.map((member) => {
+			if (!member.blurFloor || member.effect?.type !== "blur") return member;
+			const beforeSize = member.blurFloor.beforeSize * prevGroupScale;
+			const nowSize = member.blurFloor.beforeSize * groupScale;
+			const base = Math.max(
+				member.effect.radius * growth,
+				member.blurFloor.minRadius ?? 0,
+			);
+			const minRadius = resizedBlurRadius(
+				base,
+				beforeSize,
+				nowSize,
+				member.blurFloor.strength,
+			);
+			return {
+				...member,
+				blurFloor: { ...member.blurFloor, minRadius },
+			};
+		});
+	}
 	live.groupCommitted.value = {
 		scale: live.scaleX.value,
-		growth: liveGroupGrowth(live),
+		growth,
 	};
 }
 
 /**
  * The size of redaction `id`'s effect as a commit of the drag will save it: it
- * grows with a group it's dragged in, or with what it covers. A redaction
- * resized alone doesn't enlarge what it hides.
+ * grows with a group it's dragged in, with what it covers, or as a blurred
+ * redaction's own size enlarges past its floor.
  */
 export function liveEffectSizeOf(
 	live: LiveTransform,
@@ -763,10 +839,33 @@ export function liveEffectSizeOf(
 		// had the last one's result.
 		return Math.max(effectSize(resting), coveredSize(live, cover));
 	}
+	if (live.activeId.value === id && resting.type === "blur") {
+		const base = Math.max(resting.radius, live.blurCommittedRadius.value ?? 0);
+		const floor = live.blurFloor.value;
+		return floor
+			? resizedBlurRadius(
+					base,
+					floor.beforeSize,
+					liveActiveBlurSize(live, floor),
+					floor.strength,
+				)
+			: base;
+	}
 	const member = liveMemberOf(live, id);
-	return member?.effect?.type === resting.type
-		? effectSize(member.effect) * liveGroupGrowth(live)
-		: effectSize(resting);
+	if (member?.effect?.type === resting.type) {
+		const enlarged = effectSize(member.effect) * liveGroupGrowth(live);
+		if (resting.type === "blur" && member.blurFloor) {
+			const base = Math.max(enlarged, member.blurFloor.minRadius ?? 0);
+			return resizedBlurRadius(
+				base,
+				member.blurFloor.beforeSize * live.groupCommitted.value.scale,
+				member.blurFloor.beforeSize * live.scaleX.value,
+				member.blurFloor.strength,
+			);
+		}
+		return enlarged;
+	}
+	return effectSize(resting);
 }
 
 function livePoseOf(

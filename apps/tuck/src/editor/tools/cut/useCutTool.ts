@@ -25,6 +25,7 @@ import {
 	removalOf,
 	selectsNothing,
 } from "../../layers/image/mask";
+import { boxFeatureSize } from "../../layers/redaction/redaction";
 import { renderCutShape } from "../../render/renderDocument";
 import { drawSticker, saveSticker } from "../../savedStickers/saveSticker";
 import { useStore } from "../../store";
@@ -305,7 +306,10 @@ export function useCutTool({
 				selectionImage.id,
 				mask,
 				rect,
-				effectFor(documentSize),
+				effectFor(
+					documentSize,
+					boxFeatureSize(rect.width, rect.height, selectionImage.transform),
+				),
 			);
 			notify("Selection redacted");
 			close();

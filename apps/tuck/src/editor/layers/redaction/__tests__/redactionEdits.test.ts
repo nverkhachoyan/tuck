@@ -69,6 +69,18 @@ describe("addRedactionBoxes", () => {
 		assert.equal(next.groups?.[0].name, "Find results");
 	});
 
+	test("lets a callback size each box's own effect independently", () => {
+		const small = { width: 100, height: 20, transform: identityTransform };
+		const tall = { width: 400, height: 120, transform: identityTransform };
+		const next = addRedactionBoxes(blank(), [small, tall], ({ height }) => ({
+			type: "blur",
+			radius: Math.max(16, height * 0.64),
+		}));
+		const [first, second] = next.layers as RedactionLayer[];
+		assert.deepEqual(first.effect, { type: "blur", radius: 16 });
+		assert.deepEqual(second.effect, { type: "blur", radius: 76.8 });
+	});
+
 	test("adds nothing when no box has an area", () => {
 		const document = blank();
 		assert.equal(
@@ -114,15 +126,30 @@ describe("paintRedaction", () => {
 		assert.deepEqual(added.effect, blur);
 	});
 
-	test("joins the selected brushed redaction, keeping its effect", () => {
+	test("joins the selected brushed redaction, strengthening blur for a wider pen", () => {
 		const first = paintRedaction(blank(), null, pen, blur);
 		const id = top(first).id;
-		const next = paintRedaction(first, id, eraser, black);
-		assert.equal(next.layers.length, 1);
-		const joined = top(next);
+		const afterErase = paintRedaction(first, id, eraser, black);
+		assert.equal(afterErase.layers.length, 1);
+		const joined = top(afterErase);
 		assert.equal(joined.id, id);
 		assert.equal(joined.shape === "strokes" && joined.strokes.length, 2);
 		assert.deepEqual(joined.effect, blur);
+
+		const wider = paintRedaction(
+			afterErase,
+			id,
+			{ ...pen, width: 100 },
+			{ type: "blur", radius: 64 },
+		);
+		assert.equal(wider.layers.length, 1);
+		assert.deepEqual(top(wider).effect, { type: "blur", radius: 64 });
+
+		const narrower = paintRedaction(wider, id, pen, {
+			type: "blur",
+			radius: 8,
+		});
+		assert.deepEqual(top(narrower).effect, { type: "blur", radius: 64 });
 	});
 
 	test("starts a new one over a locked selection", () => {

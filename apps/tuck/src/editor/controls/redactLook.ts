@@ -2,10 +2,18 @@ import { useMigratedPreference } from "@/platform/usePreference";
 import { isHexColor } from "@/ui/color/color";
 import { type Size, shortSide } from "../document/geometry";
 import {
+	BLUR_STRENGTHS,
+	blurRadiusFor,
+	blurStrengthFor,
 	effectSize,
 	enlargeEffect,
 	type RedactionEffect,
+	type RedactionLayer,
+	redactionFeatureSize,
+	STRENGTH_SLACK,
 } from "../layers/redaction/redaction";
+
+export { BLUR_STRENGTHS };
 
 /**
  * How a new redaction looks, whichever tool adds it: Redact, Find, or Cut
@@ -24,11 +32,7 @@ export const defaultRedactLook: RedactLook = {
 	strength: 1,
 };
 
-// Blur sigmas and pixel sides as a share of the canvas's shorter side, so
-// they look the same on a screenshot as on a camera photo. The lightest blur,
-// and the smallest pixels, still leave text in a screenshot unreadable: a
-// line of it is about two pixels tall.
-export const BLUR_STRENGTHS = [0.008, 0.016, 0.03];
+// Pixel sides as a share of the canvas's shorter side.
 export const PIXEL_SIZES = [0.02, 0.035, 0.055];
 
 const EFFECT_TYPES: RedactLook["effect"][] = ["blur", "pixelate", "solid"];
@@ -60,15 +64,19 @@ export function parseRedactLook(saved: unknown): RedactLook {
 	};
 }
 
-/** The effect `look` redacts with on a canvas of `size`. */
-export function redactionEffect(look: RedactLook, size: Size): RedactionEffect {
+/** The effect `look` redacts with on a canvas of `size` (and optional redaction `featureSize`). */
+export function redactionEffect(
+	look: RedactLook,
+	size: Size,
+	featureSize = 0,
+): RedactionEffect {
 	switch (look.effect) {
 		case "solid":
 			return { type: "solid", color: look.color };
 		case "blur":
 			return {
 				type: "blur",
-				radius: BLUR_STRENGTHS[look.strength] * shortSide(size),
+				radius: blurRadiusFor(look.strength, size, featureSize),
 			};
 		case "pixelate":
 			return {
@@ -77,9 +85,6 @@ export function redactionEffect(look: RedactLook, size: Size): RedactionEffect {
 			};
 	}
 }
-
-// A canvas whose size changed slightly still shows the strength that was picked.
-const STRENGTH_SLACK = 0.9;
 
 /**
  * `look` showing an existing redaction's effect: its color, or the strongest
@@ -90,21 +95,25 @@ export function withEffect<T extends RedactLook>(
 	look: T,
 	effect: RedactionEffect,
 	size: Size,
+	featureSize = 0,
 ): T {
 	if (effect.type === "solid") {
 		return { ...look, effect: "solid", color: effect.color };
 	}
-	const [strengths, value] =
-		effect.type === "blur"
-			? [BLUR_STRENGTHS, effect.radius]
-			: [PIXEL_SIZES, effect.size];
-	const share = value / shortSide(size);
+	if (effect.type === "blur") {
+		return {
+			...look,
+			effect: "blur",
+			strength: blurStrengthFor(effect.radius, size, featureSize),
+		};
+	}
+	const share = effect.size / shortSide(size);
 	const strength = Math.max(
 		0,
-		strengths.filter((candidate) => share >= candidate * STRENGTH_SLACK)
+		PIXEL_SIZES.filter((candidate) => share >= candidate * STRENGTH_SLACK)
 			.length - 1,
 	);
-	return { ...look, effect: effect.type, strength };
+	return { ...look, effect: "pixelate", strength };
 }
 
 /** Whether two looks redact alike. */
@@ -127,32 +136,87 @@ export function changeEffect(
 	shown: RedactLook,
 	next: RedactLook,
 	size: Size,
+	featureSize = 0,
 ): RedactionEffect {
 	if (sameEffect(shown, next)) return effect;
-	const preset = redactionEffect(next, size);
+	const preset = redactionEffect(next, size, featureSize);
 	return effect.type === "solid" || next.strength !== shown.strength
 		? preset
 		: enlargeEffect(
 				preset,
-				effectSize(effect) / effectSize(redactionEffect(shown, size)),
+				effectSize(effect) /
+					effectSize(redactionEffect(shown, size, featureSize)),
 			);
 }
 
-/** `changeEffect` for several redactions, which all take the strongest it gives. */
-export function changeSharedEffect(
-	effects: readonly RedactionEffect[],
+/** Shared look across `redactions`, or null when their effects or strengths differ. */
+export function sharedRedactLook(
+	redactions: readonly RedactionLayer[],
+	look: RedactLook,
+	size: Size,
+): RedactLook | null {
+	if (redactions.length === 0) return null;
+	const first = withEffect(
+		look,
+		redactions[0].effect,
+		size,
+		redactionFeatureSize(redactions[0]),
+	);
+	return redactions.every((layer) =>
+		sameEffect(
+			first,
+			withEffect(look, layer.effect, size, redactionFeatureSize(layer)),
+		),
+	)
+		? first
+		: null;
+}
+
+/**
+ * `changeEffect` for one redaction inside a multi-layer selection so each
+ * layer keeps its own size-based blur floor while unifying mixed strengths to
+ * the strongest among `all`.
+ */
+export function sharedEffectForLayer(
+	layer: RedactionLayer,
+	all: readonly RedactionLayer[],
 	look: RedactLook,
 	change: Partial<RedactLook>,
 	size: Size,
 ): RedactionEffect {
-	return effects
-		.map((effect) => {
-			const shown = withEffect(look, effect, size);
-			return changeEffect(effect, shown, { ...shown, ...change }, size);
-		})
-		.reduce((strongest, effect) =>
-			effectSize(effect) > effectSize(strongest) ? effect : strongest,
-		);
+	const featureSize = redactionFeatureSize(layer);
+	const shown = withEffect(look, layer.effect, size, featureSize);
+	const targetStrength =
+		change.strength ??
+		(change.effect !== undefined && change.effect !== "solid"
+			? Math.max(
+					...all.map((other) => {
+						const otherShown = withEffect(
+							look,
+							other.effect,
+							size,
+							redactionFeatureSize(other),
+						);
+						return other.effect.type === "solid"
+							? look.strength
+							: otherShown.strength;
+					}),
+				)
+			: shown.strength);
+	const next: RedactLook = {
+		...shown,
+		...change,
+		strength: targetStrength,
+	};
+	const updated = changeEffect(layer.effect, shown, next, size, featureSize);
+	if (
+		change.strength === undefined &&
+		updated.type === layer.effect.type &&
+		effectSize(updated) < effectSize(layer.effect)
+	) {
+		return layer.effect;
+	}
+	return updated;
 }
 
 export function useRedactLook() {
@@ -167,6 +231,7 @@ export function useRedactLook() {
 			const { effect, color, strength } = { ...current, ...change };
 			return { effect, color, strength };
 		});
-	const effectFor = (size: Size) => redactionEffect(look, size);
+	const effectFor = (size: Size, featureSize = 0) =>
+		redactionEffect(look, size, featureSize);
 	return { look, changeLook, effectFor };
 }

@@ -45,8 +45,35 @@ describe("the strength buttons of an enlarged blur", () => {
 		expect(useStore.getState().past).toHaveLength(0);
 		await act(() => result.current.effect?.onPick({ strength: 0 }));
 		expect(effects()).toEqual([
-			{ type: "blur", radius: 8 },
-			{ type: "blur", radius: 8 },
+			{ type: "blur", radius: 32 },
+			{ type: "blur", radius: 32 },
+		]);
+	});
+
+	test("shared by boxes of different heights, each keeps its own floor", async () => {
+		actions.openDocument(
+			{
+				...createBlankDocument(1600, 1000, "#FFFFFF"),
+				layers: [
+					createRedactionBox(
+						{ x: 0, y: 0, width: 200, height: 20 },
+						{ type: "blur", radius: 16 },
+					),
+					createRedactionBox(
+						{ x: 0, y: 100, width: 400, height: 120 },
+						{ type: "blur", radius: 76.8 },
+					),
+				],
+			},
+			`project-${++projects}`,
+		);
+		actions.selectAll();
+		const { result } = await renderHook(() => useSharedStyle(redactions()));
+		expect(result.current.effect?.value?.strength).toBe(1);
+		await act(() => result.current.effect?.onPick({ strength: 2 }));
+		expect(effects()).toEqual([
+			{ type: "blur", radius: 30 },
+			{ type: "blur", radius: 144 },
 		]);
 	});
 
@@ -59,6 +86,6 @@ describe("the strength buttons of an enlarged blur", () => {
 		await act(() => change({ ...settings, strength: 2 }));
 		expect(effects()[0]).toEqual(enlarged);
 		await act(() => change({ ...settings, strength: 1 }));
-		expect(effects()[0]).toEqual({ type: "blur", radius: 16 });
+		expect(effects()[0]).toEqual({ type: "blur", radius: 64 });
 	});
 });

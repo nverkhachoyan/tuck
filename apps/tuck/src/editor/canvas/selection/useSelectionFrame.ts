@@ -5,6 +5,7 @@ import {
 	type GroupTransformChange,
 	groupBounds,
 	normalizeAngle,
+	type Size,
 	type Transform,
 	transformAbout,
 } from "../../document/geometry";
@@ -27,6 +28,7 @@ import { carryGroupChange, type DragPose } from "./carryDrag";
 import type { GroupFrame } from "./groupSelection";
 import { layerBounds } from "./layerBounds";
 import {
+	blurFloorOf,
 	layerControl,
 	layerEndpointHalfLength,
 	redactionCovers,
@@ -51,7 +53,12 @@ const NO_FRAME: SelectionFrame = {
 	groupMembers: NO_MEMBERS,
 };
 
-function groupMember(layer: Layer, ids: readonly string[]): GroupMember {
+function groupMember(
+	layer: Layer,
+	ids: readonly string[],
+	canvasSize: Size,
+): GroupMember {
+	const blurFloor = blurFloorOf(layer, canvasSize);
 	return {
 		transform: layer.transform,
 		box: layerBounds(layer),
@@ -60,6 +67,7 @@ function groupMember(layer: Layer, ids: readonly string[]): GroupMember {
 		control: layerControl(layer).point,
 		elbow: liveElbowOf(layer, ids),
 		effect: layer.type === "redaction" ? layer.effect : undefined,
+		...(blurFloor ? { blurFloor } : undefined),
 	};
 }
 
@@ -91,6 +99,7 @@ function groupFrame(
 	layers: readonly Layer[],
 	turn: GroupTurn | null,
 	covers: readonly LiveCover[],
+	canvasSize: Size,
 	selectedIds?: readonly string[],
 ): GroupFrame | null {
 	const turned =
@@ -100,7 +109,7 @@ function groupFrame(
 			(layer) => turn.members.get(layer.id) === layer.transform.rotation,
 		);
 	const ids = layers.map((layer) => layer.id);
-	const members = layers.map((layer) => groupMember(layer, ids));
+	const members = layers.map((layer) => groupMember(layer, ids, canvasSize));
 	const bounds = groupBounds(members, turned ? turn.rotation : 0);
 	return (
 		bounds && {
@@ -202,6 +211,7 @@ export function useSelectionFrame({
 					typeface: getTextTypeface(only.font, only.fontWeight),
 				};
 			}
+			const canvasSize = { width: document.width, height: document.height };
 			return {
 				id: only.id,
 				state: {
@@ -214,12 +224,19 @@ export function useSelectionFrame({
 					elbow: liveElbowOf(only),
 					textMetrics,
 					covers,
+					blurFloor: blurFloorOf(only, canvasSize),
 				},
 				groupIds: NO_IDS,
 				groupMembers: NO_MEMBERS,
 			};
 		}
-		const frame = groupFrame(movableLayers, groupTurn.current, covers);
+		const canvasSize = { width: document.width, height: document.height };
+		const frame = groupFrame(
+			movableLayers,
+			groupTurn.current,
+			covers,
+			canvasSize,
+		);
 		return frame
 			? {
 					id: SELECTION_GROUP_ID,
@@ -228,7 +245,13 @@ export function useSelectionFrame({
 					groupMembers: frame.members,
 				}
 			: NO_FRAME;
-	}, [movedLayers.length, movableLayers, covers]);
+	}, [
+		document.width,
+		document.height,
+		movedLayers.length,
+		movableLayers,
+		covers,
+	]);
 
 	// The groups a tap or drag picks up together, framed as the selection will be:
 	// every whole-selected group, plus single-unlocked groups whose locked
@@ -246,6 +269,7 @@ export function useSelectionFrame({
 				visible,
 				groupTurn.current,
 				redactionCovers(document, visible),
+				{ width: document.width, height: document.height },
 				selectedIds,
 			);
 			if (!frame) return;
@@ -305,7 +329,10 @@ export function useSelectionFrame({
 				measured,
 				members[ids.indexOf(layers[0].id)],
 				before,
-				groupMember(layers[0], ids),
+				groupMember(layers[0], ids, {
+					width: document.width,
+					height: document.height,
+				}),
 			);
 			if (change.rotation !== 0) {
 				groupTurn.current = {

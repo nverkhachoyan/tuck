@@ -2000,7 +2000,7 @@ describe("moving a group with a locked redaction", () => {
 			afterBox.type === "redaction" &&
 				afterBox.effect.type === "blur" &&
 				afterBox.effect.radius,
-			24,
+			25.6,
 		);
 		assert.equal(afterBrushed.transform.scaleX, 2);
 		assert.equal(afterBrushed.locked, true);

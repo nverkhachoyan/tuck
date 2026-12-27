@@ -2,18 +2,25 @@
 import assert from "node:assert/strict";
 import { describe, test } from "@jest/globals";
 import {
+	BLUR_FLOOR_CAPS,
+	BLUR_FLOOR_FACTORS,
+	createRedactionBox,
+} from "../../layers/redaction/redaction";
+import {
 	BLUR_STRENGTHS,
 	changeEffect,
-	changeSharedEffect,
 	defaultRedactLook,
 	PIXEL_SIZES,
 	parseRedactLook,
 	redactionEffect,
 	sameEffect,
+	sharedEffectForLayer,
+	sharedRedactLook,
 	withEffect,
 } from "../redactLook";
 
 const photo = { width: 4000, height: 3000 };
+const screenshot = { width: 1600, height: 1000 };
 
 describe("redactionEffect", () => {
 	test("blurs at medium strength by default", () => {
@@ -31,12 +38,32 @@ describe("redactionEffect", () => {
 		});
 	});
 
-	test("blurs by the canvas's shorter side", () => {
+	test("blurs by the canvas's shorter side for small lines and floors larger sizes", () => {
 		const look = { ...defaultRedactLook, effect: "blur" as const };
 		assert.deepEqual(redactionEffect({ ...look, strength: 2 }, photo), {
 			type: "blur",
 			radius: BLUR_STRENGTHS[2] * 3000,
 		});
+		// A small 20 px line on 1600×1000 keeps the exact canvas preset.
+		assert.deepEqual(redactionEffect(look, screenshot, 20), {
+			type: "blur",
+			radius: BLUR_STRENGTHS[1] * 1000,
+		});
+		// A large 80 px box raises the blur radius to its size floor.
+		assert.deepEqual(redactionEffect(look, screenshot, 80), {
+			type: "blur",
+			radius: BLUR_FLOOR_FACTORS[1] * 80,
+		});
+		// A huge 1000 px box hits each strength's GPU cap while keeping Light < Medium < Strong.
+		const capped = [0, 1, 2].map((strength) =>
+			redactionEffect({ ...look, strength }, screenshot, 1000),
+		);
+		assert.deepEqual(
+			capped,
+			BLUR_FLOOR_CAPS.map((radius) => ({ type: "blur", radius })),
+		);
+		assert.ok(BLUR_FLOOR_CAPS[0] < BLUR_FLOOR_CAPS[1]);
+		assert.ok(BLUR_FLOOR_CAPS[1] < BLUR_FLOOR_CAPS[2]);
 	});
 
 	test("pixelates by the canvas's shorter side", () => {
@@ -70,6 +97,31 @@ describe("withEffect", () => {
 			effect: "pixelate",
 			strength: 1,
 		});
+	});
+
+	test("keeps Light, Medium, and Strong distinct on large and capped boxes", () => {
+		for (const boxHeight of [20, 120, 800]) {
+			for (const strength of [0, 1, 2]) {
+				const effect = redactionEffect(
+					{ ...defaultRedactLook, strength },
+					screenshot,
+					boxHeight,
+				);
+				const shown = withEffect(
+					defaultRedactLook,
+					effect,
+					screenshot,
+					boxHeight,
+				);
+				assert.equal(shown.strength, strength);
+			}
+		}
+	});
+
+	test("maps an old saved canvas-preset radius on a large box to Light", () => {
+		const oldMedium = { type: "blur" as const, radius: 16 };
+		const shown = withEffect(defaultRedactLook, oldMedium, screenshot, 120);
+		assert.equal(shown.strength, 0);
 	});
 
 	test("comes back to the same effect", () => {
@@ -133,6 +185,22 @@ describe("changeEffect", () => {
 		);
 	});
 
+	test("applies the chosen strength's size floor on a large box", () => {
+		const oldSaved = { type: "blur" as const, radius: 16 };
+		const before = withEffect(defaultRedactLook, oldSaved, screenshot, 120);
+		assert.equal(before.strength, 0);
+		assert.deepEqual(
+			changeEffect(
+				oldSaved,
+				before,
+				{ ...before, strength: 1 },
+				screenshot,
+				120,
+			),
+			{ type: "blur", radius: BLUR_FLOOR_FACTORS[1] * 120 },
+		);
+	});
+
 	test("goes as far past the strength in another effect", () => {
 		const pixels = changeEffect(
 			enlarged,
@@ -157,32 +225,77 @@ describe("changeEffect", () => {
 	});
 });
 
-describe("changeSharedEffect", () => {
-	const light = { type: "blur", radius: BLUR_STRENGTHS[0] * 3000 } as const;
-	const enlarged = { type: "blur", radius: 400 } as const;
+describe("sharedRedactLook and sharedEffectForLayer", () => {
+	const small = createRedactionBox(
+		{ x: 0, y: 0, width: 200, height: 20 },
+		redactionEffect(defaultRedactLook, screenshot, 20),
+	);
+	const tall = createRedactionBox(
+		{ x: 0, y: 100, width: 600, height: 120 },
+		redactionEffect(defaultRedactLook, screenshot, 120),
+	);
 
-	test("gives a mix of strengths the strongest", () => {
-		const change = { effect: "blur" as const };
-		for (const effects of [
-			[light, enlarged],
-			[enlarged, light],
-		]) {
-			assert.equal(
-				changeSharedEffect(effects, defaultRedactLook, change, photo),
-				enlarged,
-			);
-		}
+	test("reports boxes of different heights at the same strength as shared", () => {
+		assert.deepEqual(
+			sharedRedactLook([small, tall], defaultRedactLook, screenshot),
+			defaultRedactLook,
+		);
 	});
 
-	test("gives all of them the strength that's picked", () => {
+	test("applies each layer's own floor when changing strength on a group", () => {
+		const all = [small, tall];
 		assert.deepEqual(
-			changeSharedEffect(
-				[enlarged, enlarged],
+			sharedEffectForLayer(
+				small,
+				all,
 				defaultRedactLook,
-				{ strength: 0 },
+				{ strength: 2 },
+				screenshot,
+			),
+			{ type: "blur", radius: BLUR_STRENGTHS[2] * 1000 },
+		);
+		assert.deepEqual(
+			sharedEffectForLayer(
+				tall,
+				all,
+				defaultRedactLook,
+				{ strength: 2 },
+				screenshot,
+			),
+			{ type: "blur", radius: BLUR_FLOOR_FACTORS[2] * 120 },
+		);
+	});
+
+	test("unifies a mix of strengths to the strongest without weakening an enlarged layer", () => {
+		const light = createRedactionBox(
+			{ x: 0, y: 0, width: 100, height: 20 },
+			{ type: "blur", radius: BLUR_STRENGTHS[0] * 3000 },
+		);
+		const enlarged = createRedactionBox(
+			{ x: 0, y: 0, width: 100, height: 20 },
+			{ type: "blur", radius: 400 },
+		);
+		const all = [light, enlarged];
+		assert.equal(sharedRedactLook(all, defaultRedactLook, photo), null);
+		assert.deepEqual(
+			sharedEffectForLayer(
+				light,
+				all,
+				defaultRedactLook,
+				{ effect: "blur" },
 				photo,
 			),
-			light,
+			{ type: "blur", radius: BLUR_STRENGTHS[2] * 3000 },
+		);
+		assert.equal(
+			sharedEffectForLayer(
+				enlarged,
+				all,
+				defaultRedactLook,
+				{ effect: "blur" },
+				photo,
+			),
+			enlarged.effect,
 		);
 	});
 });

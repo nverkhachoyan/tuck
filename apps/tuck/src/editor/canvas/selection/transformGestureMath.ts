@@ -367,6 +367,14 @@ export function computeControlDrag(
 	return { x: local.x, y: local.y, snapped: false };
 }
 
+export type LiveBlurFloor = {
+	beforeSize: number;
+	strength: number;
+	// Non-zero for brushed redactions (widest pen stroke in layer units); 0 for boxes/masks.
+	strokeWidth: number;
+	minRadius?: number;
+};
+
 export type GroupMember = {
 	transform: Transform;
 	box: Box;
@@ -378,6 +386,7 @@ export type GroupMember = {
 	elbow?: LiveElbow;
 	// A redaction's.
 	effect?: RedactionEffect;
+	blurFloor?: LiveBlurFloor;
 };
 
 export function isUnchanged({

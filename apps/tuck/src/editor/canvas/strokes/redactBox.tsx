@@ -4,8 +4,14 @@ import { ClipOp, PaintStyle, type SkCanvas, Skia } from "react-native-skia";
 import { colors } from "@/ui/theme";
 import { rectFromCorners } from "../../document/geometry";
 import { identityTransform } from "../../layers/base";
-import type { RedactionEffect } from "../../layers/redaction/redaction";
-import { redactionFilter } from "../../render/redactionFilters";
+import {
+	flooredBlurRadius,
+	type RedactionEffect,
+} from "../../layers/redaction/redaction";
+import {
+	type FilterEffect,
+	redactionFilter,
+} from "../../render/redactionFilters";
 import type { CanvasTool } from "../input/canvasTool";
 import { SELECTION_STROKE_PX } from "../selection/SelectionOverlay";
 import { dragEnds, type LiveStroke, type StrokeRenderer } from "./strokeTypes";
@@ -16,10 +22,12 @@ type RedactBoxTool = Extract<CanvasTool, { type: "redactBox" }>;
 function LiveBoxes({
 	stroke,
 	effect,
+	strength,
 	viewScale,
 }: {
 	stroke: LiveStroke;
 	effect: RedactionEffect;
+	strength: number;
 	viewScale: DerivedValue<number>;
 }) {
 	const draw = useCallback(
@@ -34,7 +42,18 @@ function LiveBoxes({
 				paint.setColor(Skia.Color(effect.color));
 				canvas.drawRect(box, paint);
 			} else {
-				const filter = redactionFilter(effect, identityTransform);
+				const liveEffect: FilterEffect =
+					effect.type === "blur"
+						? {
+								type: "blur",
+								radius: flooredBlurRadius(
+									effect.radius,
+									strength,
+									Math.min(box.width, box.height),
+								),
+							}
+						: effect;
+				const filter = redactionFilter(liveEffect, identityTransform);
 				canvas.save();
 				canvas.clipRect(box, ClipOp.Intersect, true);
 				canvas.saveLayer(undefined, null, filter);
@@ -48,13 +67,18 @@ function LiveBoxes({
 			canvas.drawRect(box, paint);
 			paint.dispose();
 		},
-		[effect, viewScale],
+		[effect, strength, viewScale],
 	);
 	return <UnlandedStrokes stroke={stroke} draw={draw} />;
 }
 
 export const redactBoxStrokeRenderer: StrokeRenderer<RedactBoxTool> = {
 	renderNewLayer: (stroke, tool, viewScale) => (
-		<LiveBoxes stroke={stroke} effect={tool.effect} viewScale={viewScale} />
+		<LiveBoxes
+			stroke={stroke}
+			effect={tool.effect}
+			strength={tool.strength ?? 1}
+			viewScale={viewScale}
+		/>
 	),
 };

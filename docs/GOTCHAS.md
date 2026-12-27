@@ -531,7 +531,7 @@ Non-obvious bugs in Tuck's own code (races, memory leaks, framework edge cases) 
 
 - **Symptom:** On a Pixel 3a, about half the openings of a project with 165 blurs left the canvas blank for over 15 seconds, with `waitForever: Throttling EGL Production` in the log. The other half drew it in 160 ms.
 - **Cause:** Each backdrop filter reads the canvas, which ends a render pass, and a frame was one submission. The Adreno 615 driver stalls at random on a submission with too many passes: never seen with 120 blurs, often with 140. It isn't the blur: a backdrop filter that only copies stalls too. Drawing without MSAA or depth only moved the limit.
-- **Fix:** On Android a frame is recorded in parts of at most 32 reads, each its own submission. Every part replays the whole scene for its transforms and clips, and draws only its share. If a part fails, the frame isn't shown: the photo would be there without its blurs.
+- **Fix:** On Android a frame is recorded in parts of at most 32 reads, each its own submission. Every part replays the whole scene for its transforms and clips, and draws only its share. If a part fails, the frame isn't shown: the photo would be there without its blurs. A saved layer around the scene can't be split, so drawing the canvas in one brought the blank canvas back with 165 blurs; the editor only does it up to 32 reads.
 - **Rule:** A GPU frame time that's normal most of the time and a hundred times longer now and then isn't load. Find the count where it starts before making anything cheaper.
 
 ## Fast pen strokes crashed Android

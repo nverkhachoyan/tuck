@@ -1,6 +1,9 @@
 import {
 	normalizeAngle,
 	type Rect,
+	type Size,
+	shortSide,
+	type Transform,
 	toDocumentSpace,
 } from "../../document/geometry";
 import { type Fields, isFields, isPositive } from "../../document/values";
@@ -38,6 +41,113 @@ export function isThumbnailSafe(
 		isRedactionDrawingCurrent(drawingVersion) ||
 		!layers.some((layer) => layer.type === "redaction")
 	);
+}
+
+// Blur sigmas as a share of the canvas's shorter side, so they look the same
+// on a screenshot as on a camera photo.
+export const BLUR_STRENGTHS = [0.008, 0.016, 0.03] as const;
+
+// Blur sigma floor as a share of a redaction's own size (box short side or
+// brush stroke width), matching `BLUR_STRENGTHS` ratios so small screenshot
+// lines (<= 2.5% of the canvas's shorter side) keep the canvas preset while
+// large text gets enough blur to hide letters at Medium.
+export const BLUR_FLOOR_FACTORS = [0.32, 0.64, 1.2] as const;
+
+// Per-strength GPU-safe cap on the size-based blur floor (document pixels),
+// keeping Light / Medium / Strong distinct on very large boxes while bounding
+// backdrop filter reach and 12 MP export cost on mobile GPUs.
+export const BLUR_FLOOR_CAPS = [128, 256, 384] as const;
+
+// A canvas whose size changed slightly still shows the strength that was picked.
+export const STRENGTH_SLACK = 0.9;
+
+function blurFloorRadius(strength: number, featureSize: number): number {
+	"worklet";
+	if (featureSize <= 0) return 0;
+	const factor = BLUR_FLOOR_FACTORS[strength] ?? BLUR_FLOOR_FACTORS[1];
+	const cap = BLUR_FLOOR_CAPS[strength] ?? BLUR_FLOOR_CAPS[1];
+	return Math.min(cap, factor * featureSize);
+}
+
+export function flooredBlurRadius(
+	canvasRadius: number,
+	strength: number,
+	featureSize: number,
+): number {
+	"worklet";
+	return Math.max(canvasRadius, blurFloorRadius(strength, featureSize));
+}
+
+export function blurRadiusFor(
+	strength: number,
+	canvasSize: Size,
+	featureSize = 0,
+): number {
+	"worklet";
+	const share = BLUR_STRENGTHS[strength] ?? BLUR_STRENGTHS[1];
+	return flooredBlurRadius(
+		share * shortSide(canvasSize),
+		strength,
+		featureSize,
+	);
+}
+
+export function blurStrengthFor(
+	radius: number,
+	canvasSize: Size,
+	featureSize = 0,
+): number {
+	"worklet";
+	let strength = 0;
+	for (let i = 1; i < BLUR_STRENGTHS.length; i++) {
+		if (radius >= blurRadiusFor(i, canvasSize, featureSize) * STRENGTH_SLACK) {
+			strength = i;
+		}
+	}
+	return strength;
+}
+
+export function resizedBlurRadius(
+	beforeRadius: number,
+	beforeSize: number,
+	nowSize: number,
+	strength: number,
+): number {
+	"worklet";
+	if (nowSize <= beforeSize * (1 + 1e-9)) return beforeRadius;
+	const floor = blurFloorRadius(strength, nowSize);
+	return Math.max(floor, beforeRadius);
+}
+
+export function boxFeatureSize(
+	width: number,
+	height: number,
+	transform: Transform,
+): number {
+	"worklet";
+	return Math.min(
+		Math.abs(width * transform.scaleX),
+		Math.abs(height * transform.scaleY),
+	);
+}
+
+export function strokesMaxWidth(strokes: readonly MaskStroke[]): number {
+	let max = 0;
+	for (const stroke of strokes) {
+		if (stroke.type === "pen" && stroke.width > max) max = stroke.width;
+	}
+	return max;
+}
+
+export function flooredRedactionEffect(
+	effect: RedactionEffect,
+	strength: number,
+	featureSize: number,
+): RedactionEffect {
+	"worklet";
+	if (effect.type !== "blur") return effect;
+	const radius = flooredBlurRadius(effect.radius, strength, featureSize);
+	return radius === effect.radius ? effect : { type: "blur", radius };
 }
 
 // `radius` and `size` are in document pixels so scaling a redaction never weakens it.
@@ -156,6 +266,22 @@ export type RedactionMask = RedactionBase & {
 };
 
 export type RedactionLayer = RedactionBox | RedactionStrokes | RedactionMask;
+
+export function redactionFeatureSize(layer: RedactionLayer): number {
+	switch (layer.shape) {
+		case "box":
+		case "mask":
+			return boxFeatureSize(layer.width, layer.height, layer.transform);
+		case "strokes":
+			return (
+				strokesMaxWidth(layer.strokes) *
+				Math.min(
+					Math.abs(layer.transform.scaleX),
+					Math.abs(layer.transform.scaleY),
+				)
+			);
+	}
+}
 
 export function createRedactionBox(
 	rect: Rect,
